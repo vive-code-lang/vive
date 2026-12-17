@@ -5881,7 +5881,10 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     if shared && (supplied || fields.isEmpty && names.isSome && (!scalar || complete)) then
       (read,{readings with rows := readings.rows.insert key read}) else (read,readings)
   let original := Thunk.mk fun _ => (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
-  let issue : CallPath → Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun assigned invoked rows slots => do
+  -- In Lean, `let rec` gives these readers compiled names. Share the
+  -- same reader across the ordinary, guarded and supplied rows.
+  let rec issue (assigned : CallPath) (invoked : Invocation) (rows : Array Frame.ExpandedRow)
+      (slots : List String) : Option BodyRead := do
     let headers := rows.size - lines.size
     let condition := typed && Frame.FamilyDirective.control? source.toSubstring.trimLeft == some "if"
     let operand := typed || !path.closed && !invoked.openValues.isEmpty
@@ -5972,7 +5975,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       choices.map fun _ refs =>
         let resolved := refs.filter fun a => !(nominalMatches b.providers a).isEmpty
         if resolved.isEmpty then refs else resolved
-  let suppliedRows : CallPath → Option Invocation → Bool → Option BodyRead := fun path concrete? exact => do
+  let rec suppliedRows (path : CallPath) (concrete? : Option Invocation) (exact : Bool) : Option BodyRead := do
     -- Omitting a syntax word must still test each supplied tuple.
     let root ← concrete? <|> if symbolic?.isNone then path.call?.get else
       original.get.bind path.issueFrom <|> path.call?.get
@@ -8019,7 +8022,8 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
     if Frame.FamilyDirective.control? row.text.toSubstring.trimLeft != some "for" then [] else
     (columnBinders file ((lex file row.text 1).toOption.getD #[])).map Frame.Family.roleKey
   let empty : OperandSelections × Array (Std.HashSet String) := ({},#[])
-  let project := fun (track : Bool) (forwarded? : Option Invocation) (ambient : Bool) (invoked : Invocation) => Id.run do
+  let rec project (track : Bool) (forwarded? : Option Invocation) (ambient : Bool) (invoked : Invocation) :
+      OperandSelections × Array (Std.HashSet String) := Id.run do
     unless ambient || syntax_ do return empty
     let call := invoked.withConstants path.root
     let some site := call.site? | return empty
@@ -11014,6 +11018,7 @@ private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes
   let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
   return {column with rows := cells}
 
+set_option maxRecDepth 2048 in
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
@@ -11538,7 +11543,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if supplied.isEmpty then row else row.setObjVal! "operandLists" (toJson supplied)
         let row := scope_.use (item.report row b.display)
         guards ← record none row (if branch then some call.names else none) (← get).expansions.size guards
-      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (plan? : Option ColumnDemand)
+      let rec review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (plan? : Option ColumnDemand)
           (pending : List String) : HeaderScan (List GuardCall) := do
         let group? := plan?.map (·.holes)
         let picked := plan?.elim #[] (·.exact)
