@@ -5770,7 +5770,19 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
   let file := path.root.file
   let keys := syntaxKeys path.root
   let fixed := (rows.extract 0 headers).all fun r => (mentions keys {} r.text).isEmpty
-  let ts := tokens.filter fun t => t.line > headers && t.text != "<eof>"
+  -- A residual prefix and the decimal suffix issued in this row arrive
+  -- as adjacent tokens, on either side of the selection.
+  let mut ts : Array Token := #[]
+  let mut joined : List Nat := []
+  for i in [:tokens.size] do
+    let t := tokens[i]!
+    if t.line ≤ headers || t.text == "<eof>" then continue
+    if let some p := ts.back? then
+      if p.text.contains '{' && Frame.Template.adjacent tokens (i-1) && t.text.toNat?.isSome then
+        joined := (ts.size-1) :: joined
+        ts := ts.set! (ts.size-1) {p.through t with text := p.text ++ t.text}
+        continue
+    ts := ts.push t
   if fixed && ts.isEmpty then return ([],true)
   let original := Core.deferredIndex fun _ =>
     let text := "\n".intercalate (f.body.extract line stop_).toList
@@ -5778,27 +5790,19 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
     Frame.rowTemplate (ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t)
   let b := if multiple then {b with callPath := .pure (some {path with multiple := true})} else b
   let mut terms := []
-  let mut suffix := false
   let mut stop := 0
   for j in [:ts.size] do
     if j < stop then continue
     let t := ts[j]!
-    -- A residual catalog prefix and the digits computed by this row
-    -- are adjacent tokens. Preserve their pairing in each issued arm.
-    let digits := t.text.contains '{' && Frame.Template.adjacent ts j && ts[j+1]!.text.toNat?.isSome
-    suffix := suffix || digits
-    let k := if digits then j+1 else j
-    let (name,slot?,last) := selectorAt ts k
-    guard (!name.contains '{' && (input? keys t.text).isNone && (!digits || slot?.isSome))
+    let (name,slot?,last) := selectorAt ts j
+    guard ((!name.contains '{' || joined.contains j && slot?.isSome) && (input? keys t.text).isNone)
     if let some slot := slot? then
       let holes := if Frame.Family.bracedName slot then #[slot] else (holeNames slot).map marker
-      let holes := if digits then (holeNames t.text).map marker ++ holes else holes
+      let holes := if joined.contains j then (holeNames name).map marker ++ holes else holes
       guard (!holes.isEmpty && holes.all fun h => (input? keys h).isSome)
       let end_ := if ts[last]?.any (·.text == ".") then last+2 else last
       guard (!indexedAt ts j end_)
-      let actual := ts.extract k end_
-      let actual := if !digits then actual else
-        actual.set! 0 {t.through ts[k]! with text := t.text ++ ts[k]!.text}
+      let actual := ts.extract j end_
       let mut written := actual
       -- An imported operand keeps its name here, just as in a default.
       if (suppliedOrigin file sites t).1 != f.file then
@@ -5817,7 +5821,7 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
   guard (!terms.isEmpty)
   -- Digits from a private alias can still vary with a captured input.
   -- Inspect the bound header's operand marks past its indentation.
-  let complete := fixed && (!suffix || (rows.extract 0 headers).all fun r =>
+  let complete := fixed && (joined.isEmpty || (rows.extract 0 headers).all fun r =>
     let pad := Frame.FamilyBody.padding r.text
     r.origin.changes.all fun e =>
       let col := e.start+1

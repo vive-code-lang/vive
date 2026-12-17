@@ -5866,10 +5866,14 @@ pub fragment Quote(place dst, syntax name=A)
             pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
         self.assertNotEqual(*pins)
 
-    def test_open_catalog_prefix_keeps_each_rows_computed_suffix(self):
-        books = "".join(f"codes Fee_Blue_{i} = At={i + 2}\n" for i in range(3))
-        head = books + "pub fragment Read(place dst,syntax kind=Blue)\n  dst = 0\n"
-        row = "    static n := i\n    dst = dst +% word(Fee_{kind}_{(n+i)}::At)\n"
+    def test_computed_catalog_and_entry_suffixes_follow_each_row(self):
+        fixed = ("codes Fee_Blue_0 = At=2\ncodes Fee_Blue_1 = At=3\n"
+                 "pub fragment Read(place dst, syntax kind=Blue)\n"
+                 "  static n := 0\n  dst = word(Fee_{kind}_{(n)}::At)\n")
+        paired = ("codes Fee_Blue_0 = At_0=2 At_1=3\ncodes Fee_Blue_2 = At_1=4\n"
+                  "pub fragment Read(place dst, syntax kind, syntax field)\n"
+                  "  dst = 0\n  static for i in [0 1]\n    static n := i\n"
+                  "    dst = dst +% word(Fee_{kind}_{(n+i)}::{field}_{(i)})\n")
         opened = ("codes Fee_Blue_0 = At=2\n"
                   "pub fragment Read(place dst, syntax kind, syntax column)\n"
                   "  dst = 0\n  static for {column} in [0]\n"
@@ -5877,13 +5881,13 @@ pub fragment Quote(place dst, syntax name=A)
         edits = ((2, 3), (3, 0))
         for body, args, total, changes in (
             (opened, "Blue,key", 2, ((2, 3),)),
-            (head + "  static for i in [0 1]\n" + row, "Blue", 6, edits),
-            (head + "  static n := 0\n  dst = word(Fee_{kind}_{(n)}::At)\n", "Blue", 2, edits),
+            (paired, "Blue,At", 6, edits),
+            (fixed, "Blue", 2, edits),
         ):
             app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{args})\n"
             pin = request("api", path="lib.vive", source=body)["fingerprint"]
             for amount, delta in changes:
-                edited = body.replace(f"At={amount}", "At=5")
+                edited = body.replace(f"={amount}", "=5")
                 run = request("run", source=app, path="app.vive", files={"lib.vive": edited}, entry="run")
                 self.assertEqual(run["observation"]["result"], total + delta)
                 self.assertEqual(request("api", path="lib.vive", source=edited)["fingerprint"] != pin, bool(delta))
