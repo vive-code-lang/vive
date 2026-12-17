@@ -26,6 +26,11 @@ commands, use the [Surface guide](../README.md) and [editor guide](../EDITING.md
 
 ## Check current source before a lock
 
+The installed checks use ordinary expressions without a trailing `?`.
+A failed call still propagates unless an explicit handler such as
+`match try` handles it. For the previous spellings and historical token
+counts, use the [earlier clients](https://github.com/vive-code-lang/vive/tree/3ccdfeac5f/surface/authoring).
+
 Run `python3 surface/authoring/prelock.py --vive "$compiler"` with an
 installed Vive launcher and a C compiler. The [direct checks](prelock.py)
 distinguish duplicate tuple names from repeated discards and nested
