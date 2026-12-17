@@ -1322,6 +1322,8 @@ and writes `dst.E{key}`, the chosen layout belongs to the helper,
 including when `tail` comes from the caller and `part` varies independently.
 An input can supply a column’s spelling even when the parameter and
 column have different names. A literal prefix retains its issuer.
+If the column supplies a computed suffix, review MUST retain
+the possible decimal spellings of the selected layout.
 A leading input can instead select the declaration of its default
 or of the protected column passed by the caller.
 A protected input can select an arm or change a loop bound

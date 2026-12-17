@@ -6534,7 +6534,7 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
           let t := (layoutFields b site args ts[i]! false key).1
           -- A syntax operand can name an enclosing column even if
           -- this explicit hole never mentions the formal's name.
-          if !text.contains '{' || text.front == '{' || (holeNames text).isEmpty ||
+          if !text.contains '{' || text.front == '{' || !text.endsWith ")}" && (holeNames text).isEmpty ||
               !b.callPath?.any (fun p => p.root.parameters.any (!·.input.captured)) then [t] else
           t :: (layoutFields b site (.pure {}) ts[i]! true key).2
       let extra ← extras i

@@ -6309,6 +6309,10 @@ The parameter and column can have different names. If `Edit` takes
 `syntax name=i` and uses `` F_{`U`} `` inside `static for U in [i,j]`,
 passing `U` from `` static for `U` in [k] `` selects `F_k`.
 The input supplies a spelling even if the body never mentions `name`.
+If the helper loops over `[0,1]` and writes
+`` dst.F_{({`U`}+1)}[@0] ``, passing `U` from
+`` static for `U` in [2] `` selects `F_3`.
+Review the possible decimal suffixes, including `F_3`.
 For a leading quoted input in `` `name`_F ``, review the default
 and any private column the caller can select. Passing `{U}` can
 select `i_F` and `j_F` from `static for {U} in [i,j]`.

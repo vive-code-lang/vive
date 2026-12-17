@@ -9624,6 +9624,10 @@ pub fn probe(edit raw:mutbytes):word
   static for U in [i,j]
     expand Write(data,F_{`U`})
 """, "  static for `U` in [k]\n    expand Edit(raw,U)"),
+            ("F_3", """pub fragment Edit(place data, syntax name=0)
+  static for U in [0,1]
+    expand Write(data,F_{({`U`}+1)})
+""", "  static for `U` in [2]\n    expand Edit(raw,U)"),
             ("j_F", """type i_F = bytes<u16le>
 pub fragment Edit(place data, syntax `name`=i)
   static for {U} in [i,j]
