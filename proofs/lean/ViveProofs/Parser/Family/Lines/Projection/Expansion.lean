@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Text.Replace.Reader
 import ViveProofs.Parser.Family.Lines.Lookup
 import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Projection.Origin
@@ -269,23 +268,6 @@ private theorem splitParts (h : Single text) (sep : Char) :
       exact List.forall_mem_cons.mpr ⟨clean.1,ih clean.2.2⟩
   exact ok ((Text.splitOn_iff text sep).mp rfl) h
 
-/-- Rendering a quoted component can erase backticks. The remaining
-    characters all come from the original component. -/
-private theorem quotedPart (ok : Single s) :
-    Single (Logical.renderedName (Vive.Surface.Site.token default s)).text := by
-  unfold Logical.renderedName
-  split
-  · exact ok
-  · dsimp only
-    split
-    · exact ok
-    · have sub {xs ys} (h : Text.Replaces ['`'] [] xs ys) : ys.Sublist xs := by
-        induction h with
-        | stop => exact .slnil
-        | hit _ _ ih => exact ih.cons _
-        | skip _ _ ih => exact ih.cons₂ _
-      exact fun hit => ok ((sub (Text.replacement s "`" "" (by decide))).subset hit)
-
 private theorem quotedPath (ok : Single path) :
     Single (if !path.contains '`' then path else
       ".".intercalate ((path.splitOn ".").map fun part =>
@@ -295,7 +277,7 @@ private theorem quotedPath (ok : Single path) :
   · apply Written.join _ (by decide : Single ".")
     intro _ h
     obtain ⟨part,hit,rfl⟩ := List.mem_map.mp h
-    exact quotedPart (splitParts ok '.' part hit)
+    exact renderedName (t := Vive.Surface.Site.token default part) (splitParts ok '.' part hit)
 
 private theorem catalogOperandParts (ok : Single s) (hit : CodeColumns.operand? s = some (offset,book,key)) :
     Single (s.take offset) ∧ Single book ∧ Single key := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Text.Replace.Reader
 import ViveProofs.Parser.Family.Lines.Projection.Bindings
 import ViveProofs.Parser.Family.Lines.Substitution
 import ViveProofs.Parser.Family.Projection.Rows
@@ -158,6 +159,54 @@ private theorem singleGroups {bound : Array Token} (clean : ∀ v ∈ bound, Sin
     exact partLine (clean _ index) part
   · exact clean _ mem
 
+section
+open Vive.Surface Vive.Surface.Frame
+
+private theorem unquote (ok : Single s) : Single (s.replace "`" "") := by
+  have sub {xs ys} (h : Text.Replaces ['`'] [] xs ys) : ys.Sublist xs := by
+    induction h with
+    | stop => exact .slnil
+    | hit _ _ ih => exact ih.cons _
+    | skip _ _ ih => exact ih.cons₂ _
+  exact fun hit => ok ((sub (Text.replacement s "`" "" (by decide))).subset hit)
+
+private abbrev MarkedParts := MProd LocalMarks (MProd Nat String)
+
+private theorem markedParts (holes : LocalMarks) (b : MarkedParts)
+    (step : Nat × LocalMark → MarkedParts → Id (ForInStep MarkedParts))
+    (ok : Single b.snd.snd)
+    (preserves : ∀ x b, Single b.snd.snd → ∃ n, step x b = .yield n ∧ Single n.snd.snd) :
+    Single (forIn holes b step).snd.snd := by
+  induction holes generalizing b with
+  | nil => exact ok
+  | cons x xs ih =>
+    obtain ⟨n,hit,clean⟩ := preserves x b ok
+    rw [List.forIn_cons,hit]
+    exact ih n clean
+
+/-- Each rendered piece comes from a slice of the token. Removing its
+    backticks preserves the original physical line. -/
+theorem renderedName {t : Token} (ok : Single t.text) :
+    Single (Logical.renderedName t).text := by
+  unfold Logical.renderedName
+  split
+  · exact ok
+  dsimp only
+  split
+  · exact ok
+  split
+  · unfold RowBinding.compose
+    apply Single.append _ (unquote (ok.drop _))
+    apply markedParts _ _ _ (by decide : Single "")
+    rintro ⟨start,key⟩ b clean
+    dsimp only
+    split
+    · exact ⟨_,rfl,clean⟩
+    · exact ⟨_,rfl,(clean.append (unquote (ok.extract _ _))).append (unquote (ok.extract _ _))⟩
+  · exact unquote ok
+
+end
+
 theorem operand (s : Scanned path line n ts) (h : Environment env)
     (mem : t ∈ operands sources env (rowTemplate ts) start) : Single t.text := by
   unfold operands at mem
@@ -167,7 +216,7 @@ theorem operand (s : Scanned path line n ts) (h : Environment env)
     List.extract_eq_drop_take] at mem
   obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
   have part := List.mem_of_mem_drop (List.mem_of_mem_take (List.getElem_mem hi))
-  exact (boundToken h (rejoined (scanned_iff.mpr s) _ part)).1
+  exact renderedName (boundToken h (rejoined (scanned_iff.mpr s) _ part)).text
 
 private theorem supplied {nm : String} (s : Staged.Supply src env nm computed codes) (h : Available src) : Books codes := by
   unfold Staged.Supply at s
