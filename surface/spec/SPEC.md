@@ -6901,6 +6901,8 @@ A syntax input that supplies all or part of `static`, `for`,
 statement iteration, including the filters on its rows. A keyword
 assignment MUST still hold when projecting caller-controlled columns
 for a guarded layout.
+Review of a forwarded operand MUST use the same iteration assignment
+as the other operands in the guarded statement.
 In a composed layout name, an open input MUST preserve the label
 choices of a different component supplied by a known catalog.
 When a keyword defaults to an earlier input, overriding the keyword

@@ -4335,6 +4335,9 @@ pub fragment Read(place dst,syntax op)
         for body, fee in ((direct, 0), (forwarded, 4)):
             source = definitions + body
             first = request("api", source=source, path="lib.vive")["fingerprint"]
+            if fee:
+                edit = source.replace("A=4", "A=7")
+                self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
             for dormant in (9, 10):
                 edit = source.replace(f"u8[{dormant}]", "u8[7]")
                 self.assertEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])

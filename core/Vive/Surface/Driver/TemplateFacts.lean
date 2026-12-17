@@ -7889,6 +7889,24 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
           | .supplied key | .selected (some key) => out := out.insert (Frame.Family.roleKey key)
           | _ => continue
       return out
+    -- An unbound iteration leaves its header and column holes in the
+    -- token stream. The statement plan binds its possible keywords.
+    let deferred := Thunk.mk fun _ => Id.run do
+      let mut lines : Std.HashSet Nat := {}
+      if invoked.openValues.isEmpty then return lines
+      let body := rows.map (·.text)
+      for t in ts, i in [:ts.size] do
+        if i > 0 && ts[i-1]!.line == t.line || lines.contains t.line then continue
+        unless t.text == "static" || t.text.contains '{' || invoked.openValues.contains t.text do continue
+        let j := t.line-1
+        let (first,.ok head) := columnHeader file 1 body j invoked.openValues.contains | continue
+        let some sep := iterationSeparator? head invoked.openValues.contains | continue
+        if head[0]!.text == "static" && (head[1]!.text matches "for" | "expand") && head[sep]!.text == "in" then continue
+        let margin := Frame.FamilyBody.padding body[j]!
+        let stop := Frame.FamilyBody.nextStart body
+          (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row ≤ margin) first
+        for line in [first:stop] do lines := lines.insert (line+1)
+      return lines
     let mut needed : Array (Std.HashSet String) := #[]
     let mut direct := []
     let mut columnTypes := []
@@ -7905,6 +7923,7 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
         let roles := ts.foldl supplies {} i last
         if !roles.isEmpty then needed := needed.push roles
       unless observed do continue
+      if (word.contains '{' || label?.any (·.contains '{')) && deferred.get.contains ts[i]!.line then continue
       if label?.isSome then
         let terms := ts.extract i last
         let terms := if indexedAt ts i stop then

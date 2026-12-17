@@ -1002,6 +1002,10 @@ Review both layouts. If the header uses `i,k in [A,B]`
 and the body runs only for `i == 0`, changing `Lane_for_B` does
 not require approval for this read.
 
+If a helper also reads `word(Fee::{k})` in that row, review
+`Fee::A` and the layouts reached for `A` together. Passing the
+list and keyword separately still excludes `B`.
+
 In `Lane_{tag}_{label}`, the caller can supply `tag` while
 `nameof(Names,id)` supplies `label`. If `Names` lists only `Paid`
 and `Spare`, `Lane_One_Other` stays private even when the caller
