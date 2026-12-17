@@ -7048,8 +7048,11 @@ and optional `move` before `()`, `(item:Ty)`, `(..Args)` or `:Whole`.
 A template can also supply the initializer marker `:=`. A compact
 `item(field):Record` binds `item` and opens `field`. In a fragment’s
 local worker `fn(edit rows[i].value:Cell[2],i:word):word`, assigning
-`value = 9` MUST write the selected field at its captured index. A
-caller’s place named `value` remains separate. A worker can bind
+`value = 9` MUST write the selected field at its captured index.
+The same rule applies to a protected field and a catalog count.
+In `` rows[i].`cell-value`:Cell[Bounds::N] ``, `i` is the runtime
+index and `Bounds::N` fixes the length of the array. A caller’s
+place named `value` remains separate. A worker can bind
 roles with the same names as the columns that supplied its two keywords.
 Inside
 `static for n in [7]` and then `static for mk in [fn]`,

@@ -304,6 +304,8 @@ pub fn report(i:word) -> result:word
 """
         self.assertEqual(report(source, [0]), 914)
         self.assertEqual(report(source, [1]), 120)
+        counted = 'codes Bounds = N=2\n' + source.replace('Cell[2],i', 'Cell[Bounds::N],i')
+        self.assertEqual(report(counted.replace('value', '`cell-value`'), [1]), 120)
         with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
             report(source.replace("edit ", ""), [0])
 

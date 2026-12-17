@@ -868,9 +868,17 @@ where
     if h : i < ts.size then
       if i < stop then scan (i+1) false stop (sites.set! i true) else
       let t := ts[i]
+      if t.text == ":=" && Logical.Layout.Line.functionBody ts (i+1) indented then
+        let row := ts.extract (i+1) ts.size
+        let end_ := (row.findIdx? (fun token => token.text matches "=>" | "<indent>")).getD row.size
+        let first := if row[0]!.text == "move" then 2 else 1
+        let names := Logical.workerNames row first
+        let sites := names.annotations.foldl (fun marked j =>
+          (if marked.isEmpty then Array.replicate ts.size false else marked).set! (i+1+j) true) sites
+        scan (i+1+end_) false 0 sites
+      else
       let annotation := match t.text with
-        | ":=" => Logical.Layout.Line.functionBody ts (i+1) indented
-        | "=" | "=>" => false
+        | ":=" | "=" | "=>" => false
         -- A default ends one annotation inside a still-active worker.
         | ":" => annotation || inType {} ts (i+1) indented
         | _ => annotation
