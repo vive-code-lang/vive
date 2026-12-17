@@ -2059,6 +2059,18 @@ pub fragment Read(place dst,syntax x,syntax y)
             self.assertEqual(observed["observation"]["result"], price)
             self.assertNotEqual(base, review(lib.replace(f"N={price}", "N=9")))
 
+        helper = """codes Quiet = N=8
+fragment Step(place dst,syntax a,syntax b)
+  dst = word(Book_{a}_{b}::N) +% word(Quiet::N)
+"""
+        body = lib.replace("import fees (Step)\n", helper).replace("Book_{T}_{U}", "{T},{U}")
+        caller = app + "  static for ({T},{U}) in [(w,z)]\n    expand Read(dst,T,U)"
+        got = request("run", path="app.vive", source=caller, files={"lib.vive": body}, entry="run")
+        self.assertEqual(got["observation"]["result"], 11)
+        pin = review(body)
+        self.assertNotEqual(pin, review(body.replace("N=3", "N=9")))
+        self.assertEqual(pin, review(body.replace("N=8", "N=9")))
+
     def test_a_helper_can_select_the_input_beside_its_protected_column(self):
         lib = """codes Rate_item = N=17
 codes Rate_New = N=15

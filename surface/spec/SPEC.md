@@ -6216,6 +6216,8 @@ module’s `Left_Book` and `Rates::{book}[0]` uses the helper’s
 `Rates::Left` column. A declaration with the same name in another
 module MUST NOT displace either selection. The same rule applies
 to a single-column table such as `Price_{book}[0]`.
+When a helper assembles one catalog member in its body, review MUST
+consider the caller columns used in that selector together.
 For a fixed list of catalog and member pairs, review MUST retain
 which two names each row supplied together. When one syntax cell
 starts with a digit, keep its spelling when forming the name.

@@ -848,6 +848,10 @@ look for `A::N` or `pickX::N` in its `constants` under `expansions`.
 When a syntax default copies a quoted input, check the nested
 helper's `constants` in `expansions`. If `{key}` selects `j` in
 `word(Book_{key}::N)`, the pin covers `Book_j::N`.
+If two caller columns supply `w,z` to `word(Book_{a}_{b}::N)`
+in that body, check `Book_w_z::N`. An adjacent literal such as
+`word(Quiet::N)` stays private.
+
 Suppose a fragment passes `{key}` from `static for {key} in [Right]`
 to a private helper as `root`. The helper defaults `syntax key=root`
 and loops over `static for key in [Left]`.

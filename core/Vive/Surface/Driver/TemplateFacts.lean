@@ -8030,6 +8030,9 @@ private def inputRequirements (b : Review) (templates : Thunk Source.FamilyMap)
       else if projected || !f.statements || inlineBody || Frame.FamilyDirective.starts source.toSubstring.trimLeft "static" ||
           f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) then
         modify (read source :: ·)
+      else if source.contains '{' && Vive.Text.hasPair source ':' then
+        for selector in operandGroups source true (spelled := true) do
+          if selector.contains "::" then modify (read (String.join selector.toList) :: ·)
       continue
     if words?.isNone then modify (read source :: ·)
     let loops := (selectors.get.at? j).elim [] (·.loops)
