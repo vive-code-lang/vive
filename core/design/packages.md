@@ -6719,6 +6719,14 @@ A helper can get that zero from a fixed code member such as
 the caller can supply one in place of the default, the pin covers
 `Lane_third_2` as well. These rules also apply to a domain
 conversion such as `Charge_{(index+1)}(n)`.
+The argument can select a member in a private catalog. For example,
+with `codes West = Low=2 High=3`, passing `West::{part}` to a
+helper as `k` selects `Lane_3` or `Lane_4` in
+`sizeof<Lane_{(k+1)}>()`. A protected caller column can change
+`part` even when the helper gets the selector from an omitted
+default. Review includes the selected members and both layouts.
+If the caller supplies the catalog itself, its values can reach
+other layouts.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 

@@ -5360,6 +5360,44 @@ pub fragment Quote(place dst,syntax index=Bias::N)
         base = observe(forwarded, computed, 4)
         self.assertNotEqual(base, observe(forwarded, computed.replace('u64', 'u16'), 2, other))
 
+    def test_a_protected_caller_selects_the_amount_in_a_private_layout(self):
+        lib = """codes West = Low=2 High=3
+type Lane_1 = u8
+type Lane_3 = u16
+type Lane_4 = u32
+fragment Jump(place dst,syntax k)
+  dst = sizeof<Lane_{(k+1)}>()
+pub fragment Quote(place dst,syntax Part=Low)
+  static for Part in [High]
+    expand Jump(dst,West::{Part})
+"""
+        caller = """import lib (Quote)
+pub fn probe() -> dst:word
+  static for {`Part`} in [Low]
+    expand Quote(dst,`Part`)
+"""
+        default = lib.replace("syntax k)", "syntax label,syntax k=West::{label})")
+        default = default.replace("Jump(dst,West::{Part})", "Jump(dst,Part)")
+
+        def read(source, expected, app=caller):
+            got = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='probe')
+            self.assertEqual(got['observation']['result'], expected)
+            return request('api', path='lib.vive', source=source)['fingerprint']
+
+        for source in (lib, default):
+            pin = read(source, 2)
+            self.assertNotEqual(pin, read(source.replace('u16', 'u64'), 8))
+            self.assertNotEqual(pin, read(source.replace('Low=2', 'Low=0'), 1))
+            self.assertEqual(pin, read(source.replace('u8', 'u64'), 2))
+
+        repeated = lib.replace("Lane_1", "Lane_5").replace("(k+1)", "(k+l-1)")
+        repeated = repeated.replace("syntax k)", "syntax k,syntax l)")
+        repeated = repeated.replace("West::{Part}", "West::{Part},West::{Part}")
+        pin = read(repeated, 2)
+        self.assertEqual(pin, read(repeated.replace("u32", "u64"), 2))
+        high = caller.replace("[Low]", "[High]")
+        self.assertNotEqual(pin, read(repeated.replace("u8", "u64"), 8, high))
+
     def test_a_local_column_completes_a_forwarded_layout_name(self):
         lib = """type Book_Fresh_T = u16
 type Book_Fresh_Y = u32

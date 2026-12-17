@@ -5293,7 +5293,70 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
   if typed.values.all List.isEmpty then return none
   return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
 
-private def completedTypes (f : Frame.DeclarationFamily) (view : Review)
+/-- Recover the code values available to an arithmetic input. An omitted
+    selector can use the protected part of an earlier whole argument. -/
+private def memberAmounts? (view : Review) (args : Captured) (a : Fixed)
+    (link : Link) (default? : Option String) : Option (String × List (String × String)) := do
+  if let some (root,key) := default?.bind Source.memberParts? then
+    let resolve := fun name =>
+      match (input? args name).join with
+      | none => if !name.contains '{' then name else
+          renderedPattern (bound (nameParts args (literals args)) name)
+      | some v =>
+        let part? := if name.front == '{' then v.spelling?.bind (spellingPart? v) else none
+        renderedPattern (part?.elim v.text Prod.snd)
+    let book := resolve root
+    let label := resolve key
+    if book.contains '{' then return (key,[(label,book ++ "::" ++ label)])
+    if label.contains '{' then
+      let group ← (view.books a.site.1).group? book
+      let labels := choices label fun _ => group.members.map Prod.fst
+      return (key,labels.toList.map fun m => (m,toString group.byName[m]!))
+  -- A caller can supply other amounts. A folded input with no separate
+  -- member reads already carries its number.
+  guard (!a.emitted && (!link.reads.isEmpty || a.text == link.text))
+  let (book,label) ← Source.memberParts? link.text
+  guard (Identifier.valid book)
+  unless Identifier.valid label || Frame.Family.bracedName label do
+    let ts := codeTokens a.site label
+    guard (Frame.Template.starts ts 0 && (Frame.Template.gather ts 0 "").1+1 == ts.size)
+  -- An imported selector records the root as written by its receiver.
+  let written := link.reads.head?.bind (fun r => (Source.memberParts? r.1).map Prod.fst)
+  let values ← link.reads.filterMapM fun (name,n) => do
+    let (root,member) ← Source.memberParts? name
+    guard (some root == written)
+    -- A count or attribute read does not name a member.
+    if !Identifier.valid member then return none
+    let value ← n.getStr?.toOption <|> n.getInt?.toOption.map toString
+    return some (member,value)
+  return (label,values.eraseDups)
+
+/-- The same selected label can have different values in two books. -/
+private def amountRows (f : Frame.DeclarationFamily) (view : Review)
+    (args : Captured) (keys : List String) : List Captured :=
+  let defaults := Thunk.mk fun _ =>
+    f.parameters.foldl (init := ({} : Keys)) fun known p =>
+      match p.default?,view.supplied[p.key]? with
+      | some text,some link =>
+        if link.interpolation != .defaulted then known else
+        known.insert p.key ((input? known text).getD text)
+      | _,_ => known
+  let slots := keys.filterMap fun k => do
+    let link ← view.supplied[k]?
+    guard (!link.argument)
+    let a ← args[k]?.join
+    let default? := if link.interpolation == .defaulted then defaults.get[k]? else none
+    let (label,values) ← memberAmounts? view args a link default?
+    let values := if keys.tail.isEmpty then values else values.mergeSort fun p q => p.1 ≤ q.1
+    return ((a.site,label,values.map Prod.fst),k,a,values.toArray)
+  (slots.map Prod.fst).eraseDups.foldl (init := [args]) fun rows src =>
+    let same := slots.filter (·.1 == src)
+    let (_,_,labels) := src
+    rows.flatMap fun row => labels.zipIdx.map fun (_,i) =>
+      same.foldl (init := row) fun row (_,k,a,values) =>
+        row.insert k (some {a with text := values[i]!.2,literal := true})
+
+private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs : Thunk Keys)
     (scope : Thunk Captured) (loops : List Frame.Family) (text : String)
     (typed names : TypeOperands) (columns? : Option TypeColumns) : TypeOperands := Id.run do
   let mut typed := typed
@@ -5306,13 +5369,18 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review)
     -- spelling still belongs to the implementation.
     if Frame.Family.bracedName name && (input? typed name).any (fun cells =>
         !cells.isEmpty && cells.all (fun a => a.literal && a.refs?.any List.isEmpty)) then continue
-    let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
+    let outerSlot := fun key => !rowReads loops (marker key)
+    let arithmetic := if !name.contains '(' then [] else
+      (mentions inputs.get {} name).toList.filter outerSlot
+    let read := fun (env : Thunk Captured) term =>
+      (amountRows f view env.get arithmetic).filterMap fun row => fixedArgument view f.definitionId row true term
     if let some values := names[name]? then
       -- The statement was issued with one public assignment.
       -- A hole supplied from outside this row can take another.
       -- A local column can still supply the rest of that name.
-      let offered := view.callPath?.any (!·.closed) && (holeNames name).any fun key =>
-        (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
+      let offered := view.callPath?.any (!·.closed) &&
+        (arithmetic.any (fun k => (input? scope.get k).isSome) || (holeNames name).any fun key =>
+          (argument? scope.get (marker key)).isSome && outerSlot key)
       if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
         let values := if !offered then values else
           -- Resolve a computed suffix before matching the offered name.
@@ -5360,7 +5428,7 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review)
     let (scope,env,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
     let some selected := if complete then names.get else some ({} : TypeOperands)
       | return (p.key, if reads then .value [] [] else .name [])
-    let env := if complete then completedTypes f b scope loops raw env selected slots else env
+    let env := if complete then completedTypes f b inputs scope loops raw env selected slots else env
     let read := fun name => typeWords f.definitionId env name slots
     if reads then
       let view := {b with place := fun key name => localName key || b.place key name}
@@ -5529,7 +5597,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               let values : List Fixed := c.rows.toList.map fun cells =>
                 {site := f.definitionId,text := cells[0]!,literal := true}
               typed := typed.insert key values
-        if assembled then typed := completedTypes f view scope loops spelling typed names columns?
+        if assembled then typed := completedTypes f view inputs scope loops spelling typed names columns?
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do
             for a in typeWords f.definitionId typed name.key columns? do
@@ -6113,7 +6181,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- All columns of a closed tuple belong to one row, including a
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
-  let relay := fun (p : Operand) => inherited?.any fun r => (input? r.names (operandText p)).isSome
+  let relay := fun (p : Operand) => inherited?.any fun r =>
+    let key := operandText p
+    (input? r.names key).isSome || key.contains ':' && composed key &&
+      (holeNames key).any fun v => (input? r.names (marker v)).isSome
   -- An input and a column can use different roles of the same
   -- name. Reissue the caller's choices to find which cell wins.
   let peers := if !open_ then [] else f.parameters.toList.filterMap fun p =>
@@ -6234,7 +6305,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     collect computed paired call site params projections holes lexical component (pins.length != projected.length) symbols prior
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
-      let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
+      let link : Link := value.elim {text := k,kind := .caller} fun a =>
+        let reads := if !a.text.contains ':' || !a.text.contains '{' then [] else
+          constants (selectableCodes b a.site {} false (.pure {}) a.text)
+        {text := a.text,reads}
       values.insert k (.supplied ⟨false,value,link⟩)
   let forward := fun (offers : Array ColumnOffer) =>
     if !forwards.get then none else
