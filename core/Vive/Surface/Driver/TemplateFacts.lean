@@ -5869,7 +5869,7 @@ private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
 private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     (inputs : Thunk Captured) (loops : List Frame.Family) (source : String) :
     Option (Thunk (List String × Frame.ExpandedRow)) := do
-  guard (!loops.isEmpty && hasColumnMember source)
+  guard (!loops.isEmpty && hasColumnMember false source)
   let family := invoked.inputCall.use.family
   let parameters := Thunk.mk fun _ => syntaxKeys family
   let publicInputs := Thunk.mk fun _ => syntaxKeys path.root
