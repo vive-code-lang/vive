@@ -4980,7 +4980,10 @@ compare the counts under `Tint_R::*.len`, `Tint_B::*.len` and the other
 matching catalogs. Adding a label changes the array size.
 The same count appears for `Book::{member}.len` when the input can
 supply `*`. Changing a tag without changing the number of members
-leaves this count unchanged.
+leaves this count unchanged. The same open input can also supply
+`Color+Spare::*`. That makes the size `Book::Color+Spare::*.len`.
+If `Spare` has one member and `Color` changes from 4 to 5, the array
+grows from five elements to six. Check `Book::Color` in `constants`.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 If it uses `static if` to select clauses or instructions, check
 `selections` and the `bindings`, rows and `constants` that supply

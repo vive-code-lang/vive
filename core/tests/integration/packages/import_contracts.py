@@ -2313,11 +2313,29 @@ fragment Read(place dst, syntax items)
     for size in (
         length.replace(".len]", ".`len`]"),
         length.replace("shade=R", "shade=R suffix=en").replace(".len]", ".l{suffix}]"),
-        length.replace("shade=R", "member shade=R").replace("::*.len]", "::{member}.len]"),
     ):
         old = capture(size)["templates"]
         assert capture(size.replace("Color=4", "Color=4 Blue=5"))["templates"] != old
         assert capture(size.replace("Color=4", "Color=5"))["templates"] == old
+
+    member = length.replace("shade=R", "member shade=R").replace("::*.len]", "::{member}.len]")
+    assert capture(member.replace("Color=4", "Color=4 Blue=5"))["templates"] != capture(member)["templates"]
+    seller = package(work, "palette", member)
+    customer = package(work, "canvas", """pub import palette (Make)
+codes Spare = X=1
+instantiate Make(Size,Color+Spare::*,B)
+""", "palette")
+    before = invoke(customer, "contract")
+    (seller / "lib.vive").write_text(member.replace("Color=4", "Color=5"))
+    after = invoke(customer, "contract")
+    assert [pin["Size"]["type"]["fields"][0]["ty"]["count"] for pin in (before, after)] == [5, 6]
+    assert before["Make"] != after["Make"]
+    # Pin only the template to distinguish its refusal from the emitted type change.
+    (customer / "api.json").write_text(json.dumps({"Make": before["Make"]}))
+    spec = customer / "vive.toml"
+    spec.write_text(spec.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(customer, error="Make.template changed")
+
     default = tint.split("pub family", 1)[0] + "pub fragment Price(syntax shade, n:word=Tint_{shade}::Color)\n  return n\n"
     assert capture(default)["templates"] != capture(default.replace("Color=4", "Color=5"))["templates"]
     delegated = """codes Tone_R = Tag
