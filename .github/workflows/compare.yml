@@ -86,6 +86,7 @@ jobs:
             gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$PLATFORM" -D "$RUNNER_TEMP/$arm/wheels"
           done
       - name: Install each compiler and check out its sources
+        id: install
         run: |
           {
             echo "Study revision $GITHUB_SHA"
@@ -153,6 +154,25 @@ jobs:
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
             --out "$RESULTS/native" '*'
+      - name: Check Surface authoring on the installed candidate
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          # Keep the study clients and tokenizer setup outside both timed arms.
+          out="$RESULTS/authoring"
+          mkdir "$out"
+          runtime=$("${CANDIDATE_VIVE%/*}/python" -I -c 'import vive; print(vive.runtime)')
+          python -m pip install -r surface/authoring/requirements.txt
+          status=0
+          for client in prelock syntax_trial recovery_trial; do
+            args=(--vive "$CANDIDATE_VIVE")
+            if [[ "$client" == recovery_trial ]]; then args+=(--runtime "$runtime"); fi
+            rc=0
+            python "surface/authoring/$client.py" "${args[@]}" > "$out/$client.json" || rc=$?
+            echo "$rc" > "$out/$client.exit"
+            echo "Candidate $client exit: $rc" >> "$GITHUB_STEP_SUMMARY"
+            if (( rc != 0 )); then status=1; fi
+          done
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
