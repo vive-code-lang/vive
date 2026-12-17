@@ -1448,7 +1448,7 @@ private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
     some (String.join ((ts.extract (i-1) (stop+1)).toList.map (·.text)))
   return scalarReads b origin at? ts
 
-private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
+private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured) (joint : Bool)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
     (amounts : List (Nat × Array Token)) (prices : Observed) : Observed × List IndexedRead := Id.run do
   let suffixes := use matches .offer true
@@ -1600,6 +1600,14 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
       if key == "*" then continue
       let members := choices key fun _ => group.members.map (·.1)
+      -- The unbound part of an emitted catalog name can also supply
+      -- the member. Match both before forgetting the catalog's prefix.
+      let members := if !joint || target.text.contains '(' || !target.text.contains '{' ||
+          !key.contains '{' then members else
+        let root := renderedPattern (bound keys target.text)
+        let start := catalog ++ "::"
+        let same := choices (root ++ "::" ++ key) fun _ => members.map (start ++ ·)
+        same.map (·.drop start.length)
       let declared := fun _ : Unit =>
         let columns := group.columns.get.val.toOption.getD #[]
         columns.filterMap fun c =>
@@ -1626,17 +1634,18 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
   return (out,columns)
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
-    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none) : Observed × List IndexedRead := Id.run do
+    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none)
+    (joint := false) : Observed × List IndexedRead := Id.run do
   let read := resolvedSelections b origin fixed args
-  unless Frame.Logical.CodeScope.Formula.present ts do return read ts use hidden? [] []
+  unless Frame.Logical.CodeScope.Formula.present ts do return read joint ts use hidden? [] []
   let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) fixed args.get.contains ts true
   -- A replaced operand can itself assemble a catalog, label or field.
   -- Resolve it in the supplying scope before reviewing the resulting name.
   let role := match use with | .initializer sites _ => SelectorUse.initializer sites #[] | _ => .input
   let prices := amounts.flatMap fun (_,amount) =>
     let issued := if role matches .input then issuedOperand b origin args amount else []
-    (read amount role none [] issued).1
-  return read terms use hidden? amounts prices
+    (read false amount role none [] issued).1
+  return read joint terms use hidden? amounts prices
 
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
@@ -4718,6 +4727,19 @@ private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
     out := out.set! headers {r with text}
   return out
 
+/-- If the caller's column name and its value survive in the same
+    selection, both letters can still vary independently. -/
+private def independentNames (node : Invocation) (tokens : Array Token) : Bool :=
+  node.openValues.toList.any fun (cell,key) =>
+    let slot := marker (Frame.Family.roleKey key)
+    if cell != ambientCell slot then false else Id.run do
+      for i in [:tokens.size] do
+        let (root,label?,_) := selectorAt tokens i
+        let some label := label? | continue
+        let text := root ++ "::" ++ label
+        if (text.splitOn cell).length > 1 && (text.splitOn slot).length > 1 then return true
+      return false
+
 /-- A selected catalog or member name can lose its marker during row binding. -/
 private def joinedCatalog (source : String) :=
   (operandGroups source true (spelled := true)).any fun parts =>
@@ -4846,7 +4868,10 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
-  let selected := path.closed && scalar && (path.selected ||
+  let supplied := openRow && path.selected && scalar && !loops.isEmpty &&
+    (loopScopes written (written.sites[line]?.getD 0)).any (fun g =>
+      (g.literalList || g.rows?.isSome) && g.dependency.front != '[')
+  let selected := supplied || path.closed && scalar && (path.selected ||
     (written.at? line).any (fun g => !g.loops.isEmpty) ||
     (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
   guard (typed || selected || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
@@ -4856,49 +4881,80 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let columns ← Scopes.columnLines? (.pure scopes) line loops true
     (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := selected)
   let lines := (List.range' line (stop-line)).toArray
-  let prior := scopes.inputColumns family line columns
+  let columns := scopes.inputColumns family line columns
   -- An unrelated operand may introduce a private word in the caller.
   -- Use its header only when the selected rows read a supplied slot.
   let call := if !scalar || invoked.inputHeaders?.isNone || !path.closed then call else
     let keys := staticKeys (placeholders family).get
-    let used := prior.foldl (fun acc j =>
+    let used := columns.foldl (fun acc j =>
       mentions keys acc (Frame.FamilyBody.group family.body j true).2) (mentions keys {} source)
     let needs := family.parameters.any fun p =>
       used.contains (Frame.Family.unbraced p.key) && ((p.input matches .capture .constant) ||
         (p.input matches .text) &&
         call.use.keys[p.key]?.any (fun key => !key.marks.isEmpty))
     if needs then call else invoked.toIssuedCall
-  let rows ← (call.rows prior lines).toOption
   let file := path.root.file
   let books := b.issuedBooks file
-  let headers := rows.size - lines.size
-  let rows := if !path.closed then projectArms invoked rows headers else rows
-  let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
-  let names := if typed then statementTypes family (reviewPieces family scopes line source) sites ts headers else some {}
-  unless scalar do return ([],[],names,false)
-  guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
-  let use := SelectorUse.initializer sites #[]
-  let literal? := literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
-  let selected? := if !openRow then none else
-    issuedMembers? b family path line stop headers rows sites ts (loops.any (·.rows.size > 1))
-  let (values,fields) := match selected? with
-    | some (values,_) => (values,[])
-    | none => openSelections b family.definitionId {} (.pure {}) ts use literal?
-  -- Each computed name replaces its arithmetic operands. Review the
-  -- reached words in their original scopes before that replacement.
-  let mut prices := values
-  if !path.closed || raw.size != ts.size then
-    for i in [:raw.size] do
-      unless Frame.Logical.CodeScope.Formula.opener raw i do continue
-      let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
-      -- A column can deliver a label in one token. Retain its site
-      -- so the same reader distinguishes equally spelled catalogs.
-      let amount := (raw.extract (i+1) stop).flatMap fun t =>
-        if t.text != "::" && Vive.Text.hasPair t.text ':' then
-          (codeTokens family.definitionId t.text).pop.map fun part => t.toSite.token part.text
-        else #[t]
-      prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
-  return (prices,fields,names,selected?.elim path.closed Prod.snd)
+  let issue : Invocation → Array Frame.ExpandedRow → List String →
+      Option (Observed × List IndexedRead × Option TypeOperands × Bool) := fun invoked rows slots => do
+    let headers := rows.size - lines.size
+    let rows := if !path.closed then projectArms invoked rows headers else rows
+    let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books) (if supplied then some invoked else none)).toOption
+    let ts := if !supplied then ts else ts.map fun t => ambientToken slots t.operandName
+    let names := if typed then statementTypes family (reviewPieces family scopes line source) sites ts headers else some {}
+    unless scalar do return ([],[],names,false)
+    guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
+    let use := SelectorUse.initializer sites #[]
+    let literal? := literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
+    let selected? := if !openRow || supplied then none else
+      issuedMembers? b family path line stop headers rows sites ts (loops.any (·.rows.size > 1))
+    let (values,fields) := match selected? with
+      | some (values,_) => (values,[])
+      | none => openSelections b family.definitionId {} (.pure {}) ts use literal? (joint := supplied)
+    -- Each computed name replaces its arithmetic operands. Review the
+    -- reached words in their original scopes before that replacement.
+    let mut prices := values
+    if !path.closed || raw.size != ts.size then
+      for i in [:raw.size] do
+        unless Frame.Logical.CodeScope.Formula.opener raw i do continue
+        let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
+        -- A column can deliver a label in one token. Retain its site
+        -- so the same reader distinguishes equally spelled catalogs.
+        let amount := (raw.extract (i+1) stop).flatMap fun t =>
+          if t.text != "::" && Vive.Text.hasPair t.text ':' then
+            (codeTokens family.definitionId t.text).pop.map fun part => t.toSite.token part.text
+          else #[t]
+        prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
+    let complete := if supplied then !independentNames invoked ts else selected?.elim path.closed Prod.snd
+    return (prices,fields,names,complete)
+  if !supplied then
+    let rows ← (call.rows columns lines).toOption
+    issue invoked rows []
+  else
+    let root ← path.call?.get
+    let rows ← (root.inputCall.rows columns lines).toOption
+    let ordinary := issue root rows []
+    if path.fixedSyntax then
+      let (values,fields,names,_) ← ordinary <|> do
+        let headers := rows.extract 0 (rows.size - lines.size)
+        let (call,slots) ← path.ambient? b.subject headers
+        let rows ← (call.rows columns lines).toOption
+        issue root rows slots
+      return (values,fields,names,true)
+    let calls := path.listCalls b.subject invoked
+    let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
+    let mut prices := ordinary.elim [] (·.1)
+    let mut fields := ordinary.elim [] (·.2.1)
+    let mut emitted := ordinary.isSome
+    for node in calls do
+      let .ok rows := node.inputCall.rows columns lines | continue
+      let some (values,types,_,fixed) := issue node rows [] | continue
+      complete := complete && fixed
+      prices := values ++ prices
+      fields := types ++ fields
+      emitted := true
+    guard emitted
+    return (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)

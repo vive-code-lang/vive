@@ -8751,6 +8751,36 @@ pub fn probe():word
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 37)
 
+    def test_list_cells_keep_the_column_selected_through_public_inputs(self):
+        read = """codes Left_Pos = Left=5
+fragment Take(place dst,syntax field,syntax items=[{`Key`}])
+  static for cell in items
+    dst = word({cell}_Pos::{field})
+"""
+        relay = """fragment Inner(place dst,syntax Key,syntax member)
+  static for Key in [Left]
+    expand Take(dst,{member},[`Key`])
+pub fragment Get(place dst,syntax alias=First,syntax member=At)
+  expand Inner(dst,{alias},{member})
+"""
+        tied = """pub fragment Get(place dst,syntax `Key`=First)
+  static for `Key` in [Left]
+    expand Take(dst,{`Key`},[{Key}])
+"""
+        for wire, inputs, items in (
+            (read + relay, "`Key`,Left", "[`Key`]"),
+            (read.replace("{`Key`}", "{Key}") + tied, "{Key}", "[{Key}]"),
+        ):
+            client = f"import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst,{inputs})\n"
+            for source in (wire, wire.replace("," + items + ")", ")")):
+                pins = []
+                for value in (5, 7):
+                    edited = source.replace("Left=5", f"Left={value}")
+                    run = request("run", path="app.vive", source=client, files={"wire.vive": edited}, entry="probe")
+                    self.assertEqual(run["observation"]["result"], value)
+                    pins.append(request("api", path="wire.vive", source=edited)["fingerprint"])
+                self.assertNotEqual(*pins)
+
     def test_a_supplied_list_can_select_a_quoted_helper_price(self):
         price = """codes Fee = left=8 right=16
 fragment Give(place dst,syntax field,n:word=word(Fee::{field}))

@@ -6432,6 +6432,10 @@ If a protected caller column determines a component of a private
 name, review MUST retain the possible declarations with that
 component. A column that replaces the supplied name keeps its own
 selection.
+This includes a cell in a supplied list or an omitted list default
+when an earlier call renames the column. If the cell also supplies a
+catalog member, review MUST include the value selected with both uses
+of the column bound together.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

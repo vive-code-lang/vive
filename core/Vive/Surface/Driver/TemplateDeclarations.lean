@@ -1336,6 +1336,36 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let scalar? := variable?.map fun _ => written
   return ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩
 
+/-- Reissue the lexical roles and the inner cells that an earlier
+    column can replace. Carry unbound names as private slots. -/
+def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) :
+    Array Invocation := Id.run do
+  let (mapped,names,cells) := node.headerKeys
+  let values := cells.get
+  let spellings := fun key => (roleSpellings key ++ mapped key).eraseDups
+  let direct := fun key => (spellings key ++ names ++ values).eraseDups
+  let ambient := fun key =>
+    let label := ambientCell (marker (Frame.Family.roleKey key))
+    marker ("`" ++ label ++ "`") :: spellings key
+  let mut calls := path.roleCalls subject node direct ++ path.ambientCalls subject node ambient
+  -- A protected forward can retain its identity through an extra
+  -- helper while the caller's cell names a later literal value.
+  if values.isEmpty || path.steps.length < 2 then return calls
+  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
+  let some root := top.call?.get | return calls
+  let params := path.root.parameters.toList
+  let cells := ",".intercalate values
+  for p in params do
+    if p.input.captured || !path.used.contains p.key then continue
+    let key := Frame.Family.roleKey p.key
+    let text := "  static for " ++ key ++ " in [" ++ cells ++ "]"
+    let row := Frame.ExpandedRow.mk text {number := path.root.firstLine}
+    let args := params.map fun k =>
+      if k.key == p.key then key else if k.input.captured then k.key else marker k.key
+    if let some call := path.reinvoke root args (some row) (some p.key) then
+      calls := calls.push call
+  return calls
+
 /-- Preserve branch nesting and token adjacency, without comments or
     incidental spacing from the source file. -/
 def projectedText (rows : Array String) : String := Id.run do

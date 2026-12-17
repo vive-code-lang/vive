@@ -6579,6 +6579,14 @@ can also select a private cell. For example, a protected column
 price of `Book_m::Value` in the file that supplies `Book_`. When
 another column replaces `m`, check the replacement's price.
 
+For example, a client can supply `` `Key` `` as `alias`. If
+`expand Inner(dst,{alias},Left)` gives that name to `syntax Key`,
+`static for Key in [Left]` can supply the cell in `` [`Key`] ``
+or a helper’s default `` syntax items=[{`Key`}] ``. With `Left`
+as the member, `word({cell}_Pos::{field})` reads `Left_Pos::Left`.
+Check its value in the helper’s `constants`, including expansions
+under `selections` for omitted inputs, before renewing an older approval.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or
