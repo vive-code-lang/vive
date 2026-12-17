@@ -826,13 +826,15 @@ def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (in
     (ts : Array Token) : Array Token :=
   (computedInputs codes keys input ts false).1
 
+private def Invocation.residualSlots (node : Invocation) : Thunk (Std.TreeMap String String) := Thunk.mk fun _ =>
+    node.openValues.fold (init := ({} : Std.TreeMap String String)) fun (m : Std.TreeMap String String) key value =>
+      if key.startsWith Frame.privateStem then m.insert (Frame.privateSymbol key) ("{" ++ Frame.Family.unbraced value ++ "}") else m
+
 /-- Replace only live private static slots. Their addresses are prefix-free.
     The enclosing tokens and arithmetic operators keep their original sites. -/
 def Invocation.residualTokens (node : Invocation) (ts : Array Token) : Array Token :=
   if node.openValues.isEmpty then ts else
-  let slots : Thunk (Std.TreeMap String String) := Thunk.mk fun _ =>
-    node.openValues.fold (init := ({} : Std.TreeMap String String)) fun (m : Std.TreeMap String String) key value =>
-      if key.startsWith Frame.privateStem then m.insert (Frame.privateSymbol key) value else m
+  let slots := node.residualSlots
   ts.map fun t =>
     if !t.text.contains Identifier.privatePrefix.front then t else
     match t.text.splitOn Identifier.privatePrefix with
@@ -842,7 +844,7 @@ def Invocation.residualTokens (node : Invocation) (ts : Array Token) : Array Tok
         match slots.get.getEntryLE? part with
         | some (mark,key) =>
           if !part.startsWith mark then word ++ part else
-          word ++ "{" ++ Frame.Family.unbraced key ++ "}" ++ part.drop mark.length
+          word ++ key ++ part.drop mark.length
         | none => word ++ part
       {t with text}
     | [] => t
@@ -888,7 +890,11 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let ts := varies?.elim ts fun supplied =>
     inputCells ts (picked?.elim supplied fun name t => t.text != name && supplied t)
   let mode := if offer then some (fun _ => false) else varies?
-  let mode := mode.map fun supplied => ({supplied,openRows,predicates} : Frame.Logical.Static.Offer)
+  let mode := mode.map fun supplied =>
+    let copy? : Option (String → String) := open?.map fun node =>
+      let keys := node.residualSlots
+      fun k => keys.get.getD k k
+    ({supplied,openRows,predicates,copy?} : Frame.Logical.Static.Offer)
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
   let resolved := if books?.isNone then ts else

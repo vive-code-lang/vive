@@ -1419,6 +1419,11 @@ If the column supplies a computed suffix, review MUST retain
 the possible decimal spellings of the selected layout.
 A leading input can instead select the declaration of its default
 or of the protected column passed by the caller.
+When a helper captures that value as a static input or evaluates
+it in a static binding, review MUST retain the layout selected in
+the helper’s scope. A row `static for key in [{key}]` reads the
+preceding `static key` before installing the new column. The
+selected name MUST retain the same supplier under that guard.
 A protected input can select an arm or change a loop bound
 through an interpolated cell, even if a same-named local
 column supplies a single value. Passing the input through an

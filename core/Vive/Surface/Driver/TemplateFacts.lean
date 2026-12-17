@@ -509,15 +509,16 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
         (Frame.Family.bracedName k.text || Identifier.valid k.text)
       unless literal || selected k.text do continue
       if supplied && (Frame.ownerAt? sites t.toSite).isNone then continue
-      if leading && t.text.front == '{' then
+      let static := leading && t.text.startsWith ("{" ++ Frame.privateStem)
+      if leading && !static && (t.text.front == '{' || t.text.startsWith "`{") then
         found := found.record k.text {site := suppliedOrigin f.file sites t,text := t.text,emitted := true,refs? := some []}
         continue
       let word := Source.labelPath t.text
       -- A fixed prefix can select several layouts through a residual word.
       let residual := word.front != '{' && word.contains '{'
-      unless residual || (word.splitOn ".").all (Identifier.valid · true) do continue
+      unless static || residual || (word.splitOn ".").all (Identifier.valid · true) do continue
       let site := suppliedOrigin f.file sites t
-      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)],literal}
+      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)],literal,openWord := static}
     return found
   if annotation then
     let some item := projectedType? f.file sites actual | return known

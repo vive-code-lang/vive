@@ -5021,6 +5021,40 @@ pub fn run(edit data:mutbytes):word
                       entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
         self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
 
+    def test_a_guarded_static_copy_retains_its_layout_across_a_shadowing_row(self):
+        helper = """type true_Size = u8[7]
+pub fragment Read(place dst, MODE key)
+  BODY
+"""
+        lib = """import helper (Read)
+type true_Size = u8[9]
+pub fragment Choose(place dst, syntax gate)
+  dst = 0
+  static for gate in [0]
+    static for (flag,spare) in [({gate},0)]
+      static if {flag} == 1
+        expand Read(dst,{flag})
+"""
+        app = """import lib (Choose)
+type true_Size = u8[11]
+pub fn run() -> dst:word
+  static for {`Y`} in [true]
+    expand Choose(dst,`Y`)
+"""
+        for mode, statement, captured in (
+            ("syntax", "dst = sizeof<{key}_Size>()", False),
+            ("syntax", "static copy := key\n  dst = sizeof<{copy}_Size>()", True),
+            ("static", "static for key in [{key}]\n    dst = sizeof<{key}_Size>()", True),
+        ):
+            grants = []
+            for size in (7, 8):
+                body = helper.replace("MODE", mode).replace("BODY", statement).replace("[7]", f"[{size}]")
+                files = {"helper.vive": body}
+                got = request("run", path="app.vive", source=app, entry="run", files=files | {"lib.vive": lib})
+                self.assertEqual(got["observation"]["result"], size if captured else 11)
+                grants.append(request("api", source=lib, path="lib.vive", files=files)["fingerprint"])
+            self.assertEqual(grants[0] != grants[1], captured)
+
     def test_repeated_rows_keep_the_prices_selected_by_a_protected_input(self):
         lib = """codes Fee_A = L=1 R=3
 codes Fee_B = L=2 R=4

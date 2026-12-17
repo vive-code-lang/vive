@@ -162,6 +162,16 @@ structure Offer where
   openRows : Bool
   /-- Retain the instantiated tests for consumers of the selected operand. -/
   predicates : Bool := false
+  copy? : Option (String → String) := none
+
+/-- In a review, a skipped initializer leaves an input unbound.
+    A new column copying that input still selects the old slot. -/
+private def retainCopies (selection : Family) (offer : Option Offer) :=
+  (offer.bind (·.copy?)).elim selection fun copied =>
+    if !selection.names.any privateName then selection else
+    let rows := selection.rows.map fun row => row.mapIdx fun i value =>
+      if value == selection.names[i]! && privateName value then copied value else value
+    {selection with rows}
 
 mutual
 
@@ -203,6 +213,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       let pos := if enabled then first else body.stop
       walk pending tables path tokens pos (level :: active) out offer
     | .family selection =>
+      let selection := retainCopies selection offer
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
       let repeated := repeatsCalls tables anchor.line source (splice && selection.rows.size > 1)

@@ -6028,6 +6028,12 @@ when only `width` appears in the resulting assignment. This also
 applies if you use `static enabled := N == pick` followed by
 `static if enabled` to select the tuple. A protected
 column that enables the test can also supply a name to a helper.
+If a guarded helper receives a protected caller column as
+`static key`, check the helper’s layout for `sizeof<{key}_Size>()`.
+A second `static for key in [{key}]` copies that value, so the
+same layout stays in the approval. With `syntax key`, the caller
+can supply the leading name. Evaluating `static copy := key` in
+the helper makes `{copy}_Size` select the helper’s layout.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier

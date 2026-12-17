@@ -4605,6 +4605,11 @@ their ranges match.
 Inside `` static for {`Cell`} in [Wide] ``, pass `` {`Cell`} ``
 to select that layout. A literal `` `Cell` `` still reads the
 helper’s own type even if the caller has a quoted column.
+When a protected caller column supplies `true` to `syntax key`,
+`sizeof<{key}_Size>()` uses the caller’s `true_Size`. With
+`static key`, it uses the helper’s `true_Size`. Binding
+`static copy := key` in the helper and reading `{copy}_Size`
+also selects the helper’s type.
 When a helper binds a private `` `T` `` column, both
 `` Width::{`T`} `` and `` Cell_{`T`} `` keep its label beside
 a separate input with the same spelling. An open `` {`T`} ``
