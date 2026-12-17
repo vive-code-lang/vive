@@ -993,6 +993,12 @@ If a public input defaults to `::Later+Aux::`, omitting it selects
 the provider's `Aux` member. Writing the same expression at the call
 site selects the buyer's `Aux`. The approval covers the provider's
 default and its eligible choices for the first member.
+A replaceable name in one row leaves the other rows fixed. In
+`[(Fee,which,A),(Tide,Item,B)]`, a caller can choose `Spare` for
+`which`. With `op=.`, the guard `{Book}::{Kind} {op} rank` covers
+`Fee::Spare.rank`. It still reads only `Item` from `Tide`. A
+helper receiving that whole guard expression keeps those suppliers.
+A same-name catalog in the helper contributes only its own reads.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.

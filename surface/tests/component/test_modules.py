@@ -9332,6 +9332,64 @@ pub family Make(name,mode,op=::)
         self.assertEqual((original, edited), ([7, 7], [7, 8]))
         self.assertNotEqual(before, after)
 
+    def test_a_projected_member_can_vary_in_only_one_catalog_row(self):
+        lib = """import helper (Visit)
+codes Fee columns rank:u8
+  Item 2
+  Spare 3
+codes Tide columns rank:u8
+  Item 4
+  Spare 5
+pub family Make(name,op=.,which=Item)
+  static codes Cell columns price:u8
+    expand Visit((Book,Kind,Id),[(Fee,which,A),(Tide,Item,B)],op)
+  pub fn {name}(i:word):word
+    return Cell::price[i]
+"""
+        guard = "static if ({Book}::{Kind} op rank) == 3"
+        helper = """codes Fee columns rank:u8
+  Item 6
+pub fragment Visit(syntax names,syntax rows,syntax op)
+  static for names in rows
+    """ + guard + """
+      Pick{Id} 7
+    static else
+      Pick{Id} 8
+"""
+        nested = helper.replace(guard, """expand Decide(({Book}::{Kind} op rank),{Id})
+fragment Decide(syntax amount,syntax Id)
+    static if amount == 3""")
+        buyer = "import lib (Make)\ninstantiate Make(probe,.,Spare)"
+
+        def inspect(provider, visitor, relay=None):
+            files = {"lib.vive": provider, "helper.vive": visitor}
+            if relay:
+                files["relay.vive"] = relay
+            pin = request("api", path="app.vive", source="pub import lib (Make)", files=files)
+            run = request("run", path="app.vive", source=buyer, files=files, entry="probe", inputs=[0])
+            return pin["fingerprint"], run["observation"]["result"]
+
+        for visitor in (helper, nested):
+            before, value = inspect(lib, visitor)
+            changed, edited = inspect(lib.replace("Spare 3", "Spare 9"), visitor)
+            self.assertEqual((value, edited), (7, 8))
+            self.assertNotEqual(before, changed)
+            self.assertEqual(inspect(lib.replace("Spare 5", "Spare 9"), visitor), (before, 7))
+            self.assertEqual(inspect(lib, visitor.replace("Item 6", "Item 9")), (before, 7))
+
+        relay = """import helper (Visit)
+codes Fee columns rank:u8
+  Item 4
+  Spare 5
+pub fragment Quote(syntax first, syntax kind, syntax pass)
+  expand Visit((Book,Kind,Id),[(first,kind,A),(Fee,kind,B)],pass)
+"""
+        via = lib.replace("helper (Visit)", "relay (Quote)").replace(
+            "Visit((Book,Kind,Id),[(Fee,which,A),(Tide,Item,B)],op)", "Quote(Fee,which,op)")
+        before, _ = inspect(via, nested, relay)
+        self.assertNotEqual(before, inspect(via.replace("Spare 3", "Spare 9"), nested, relay)[0])
+        self.assertNotEqual(before, inspect(via, nested, relay.replace("Spare 5", "Spare 9"))[0])
+
     def test_projected_syntax_keeps_each_part_of_a_completed_read_in_scope(self):
         helper = """pub fragment Visit(syntax names,syntax rows,syntax op)
   static for names in rows

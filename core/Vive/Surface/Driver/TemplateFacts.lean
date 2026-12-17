@@ -925,6 +925,7 @@ private def CellSites.read (sites : CellSites) (name : String) :=
 
 private structure CellSource where
   home : Origin
+  inputs : Array (Option String) := #[]
   varying : Array Origin := #[]
   words : Array (Nat × Fixed) := #[]
 
@@ -2345,7 +2346,10 @@ private def selectorRows (f : Frame.DeclarationFamily) (slots : Keys) :=
   let rows := use.rows
   fun i =>
     let call := use.atLine i rows
-    (f.expandRow i call.bindings "" call.keys (indent := 0)).toOption
+    -- The selected punctuation can precede unresolved row columns.
+    -- Record its offsets here. Check joined names on the issued row.
+    let origin := {number := f.firstLine+i,file := some f.file}
+    (Frame.expandLine f.file origin f.body[i]! 0 (Frame.Assembly.bindings f.literal 0 i call.bindings)).toOption
 
 /-- Keep one lazy traversal for all calls and headings in the body.
     Inlining the thunk lets each call repeat the traversal. -/
@@ -2481,7 +2485,16 @@ private def ProjectionInputs.targets (inputs : ProjectionInputs) (text : String)
 
 private def offeredPrice (b : Review) (site : Origin) (args : Thunk Captured) (term : String) : Observed :=
   let ts := Review.selectorTokens b args term (codeTokens site term)
-  (openSelections b site {} args ts (.offer true)).1
+  (openSelections b site (literals args.get) args ts (.offer true)).1
+
+/-- Two visits can read the same label in distinct suppliers. Use the
+    same display index in an operand and its forwarded condition. -/
+private def receiverPrices (b : Review) (site : Origin) (term : String)
+    (choices : List (String × Origin)) (providers : Std.HashMap String Nat) :
+    Std.HashMap String Nat × Observed :=
+  choices.foldl (init := (providers,[])) fun (seen,out) (name,home) =>
+    let (next,shown) := priceName seen site home term
+    (next,shownPrices shown (offeredPrice b home (.pure {}) name) ++ out)
 
 private def projectedGuard (text : String) (supplied := false) :=
   (supplied || text.contains ':' || maskApplication text) &&
@@ -2532,7 +2545,7 @@ private def boundGuards (f : Frame.DeclarationFamily) (args : Captured) (values 
 private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Substitution.Bindings)
     (b : Review) (before : Nat → Review)
     (known : Thunk Captured) (g : Scopes) (outer? : Option Projection)
-    (origins : Nat → String → CellSites) : CatalogReads := Id.run do
+    (origins : Nat → String → CellSites) (receivers : Nat → String → List (String × Origin)) : CatalogReads := Id.run do
   if outer?.isNone && !g.groups.any (·.fields?.isSome) then return {}
   let nameOf := fun (args : Thunk Captured) (word : String) =>
     if word.contains '`' then slotName args.get word else word
@@ -2605,6 +2618,10 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         continue
       let mut term := word
       let open_ := targets.contains word
+      if open_ && !loops.isEmpty then
+        let (index,prices) := receiverPrices b f.definitionId word (receivers i word) providers
+        providers := index
+        out := prices ++ out
       let prices := fun home args name =>
         let direct := selectableCodes b home fixed true args name
         if open_ then offeredPrice b home args name ++ direct else direct
@@ -2617,6 +2634,12 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         term := word.drop offset
       else if !open_ then
         if supplied then
+          -- The approved input already records the bound prices of
+          -- this expression. Its flattened text cannot distinguish a
+          -- supplied catalog from a same-name catalog in the helper.
+          if test && loops.isEmpty && (input? b.supplied word).any (fun link =>
+              !link.reads.isEmpty && link.tuple?.any (fun (_,text) => text.front == '(')) then
+            continue
           let read := suppliedCode b f.definitionId
           if !test || loops.isEmpty || !word.contains '.' then out := fromLoops read known loops word ++ out
           else
@@ -3559,6 +3582,7 @@ private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : T
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     (known : Thunk Captured) (outer? : Option Projection) (r : Reads)
     (originals : Std.HashSet Nat) (origins : Nat → String → CellSites)
+    (receivers : Nat → String → List (String × Origin))
     (statement : Review → List Frame.Family → String → CatalogReads) : CatalogReads := Id.run do
   let f := r.scopes.declarations f
   let before := fun site => b.withSiblings known fun name =>
@@ -3640,7 +3664,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
             seen := seen.insert value
             out := select value ++ out
   let identity := placeholders f
-  let projected := projectedCodes f identity b before known r.scopes outer? origins
+  let projected := projectedCodes f identity b before known r.scopes outer? origins receivers
   let mut fields := []
   let mut seen : Std.HashSet (Nat × String) := {}
   for (site,text) in r.patterns do
@@ -4664,7 +4688,7 @@ private def writtenCells? (group : TemplateDeclarations.Scope) (home : Origin) (
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
     (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
-    (openDefault := false) : Option (OperandScope × Array (Array String) × Nat) := do
+    (openDefault := false) (roles := false) : Option (OperandScope × Array (Array String) × Nat) := do
   let o ← tuples[i]?
   guard (text.front == '[' && (!openDefault || o.inDefault))
   let home := o.family.definitionId
@@ -4682,7 +4706,7 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   -- the collection reads. Other words can still filter the resulting row.
   let used := Thunk.mk fun _ => mentions (staticKeys (inputKeys o.family o.early)) {} text
   guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
-    else acquired || forwarded && reader.1 != home.1 ||
+    else roles || acquired || forwarded && reader.1 != home.1 ||
       o.early.toList.any fun (key,a) => a.any fun k =>
         k.site != home || k.openWord && used.get.contains key)
   let (source,ordinal) ← writtenCells? group home text
@@ -4703,8 +4727,9 @@ private def loopScopes (scopes : Scopes) (site : Nat) : List TemplateDeclaration
     become the same word after substitution. -/
 private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk Links)
     (tuples : Array OperandScope) (reader : Origin) (known : Captured) : Option (Array (Thunk CellSource)) := do
-  let (i,text) ← (input? links.get group.dependency).bind Link.tuple?
-  let (o,source,ordinal) ← mixedCells? group tuples i text reader known
+  let link ← input? links.get group.dependency
+  let (i,text) ← link.tuple?
+  let (o,source,ordinal) ← mixedCells? group tuples i text reader known (roles := link.argument)
   let home := o.family.definitionId
   let loop ← group.loops.head?
   return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ => Id.run do
@@ -4720,8 +4745,13 @@ private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk L
         else if !a.text.contains '{' then
           words := words.push (r,{a with literal := true})
     unless words.any (fun p => !p.2.literal) do words := #[]
+    let inputs := if !link.argument then #[] else
+      source.map fun fields => do
+        let input ← input? o.route.get fields[j-ordinal]!
+        guard (input.kind == .caller)
+        return marker (Frame.Family.unbraced input.text)
     let first := sites[0]?.getD home
-    return if sites.all (· == first) then {home := first,words} else {home,varying := sites,words}
+    return if sites.all (· == first) then {home := first,words,inputs} else {home,varying := sites,words,inputs}
 
 /-- A separately marked or quoted column wins over its bare alias. -/
 private def columnMatch? (word : String) (first : (String → Bool) → Option α) : Option α :=
@@ -4783,6 +4813,7 @@ private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : 
     with a hole resolved by the helper. -/
 private structure CellOrigin where
   home : Origin
+  input? : Option String := none
   literal := false
   deriving BEq, Hashable
 
@@ -4822,7 +4853,8 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
               if list && Frame.Family.bracedName row[j]! then none else
               let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
               let home := field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
-              some ({home,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
+              let input? := field?.bind fun c => c.get.inputs[r]?.join
+              some ({home,input?,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
             (substitute entry.1 env,site?)) fields
         let (found,next) := seen.containsThenInsert values
         seen := next
@@ -4853,6 +4885,28 @@ private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String
     let seen := cells.getD name []
     unless seen.contains site do cells := cells.insert name (site :: seen)
   return {defaults := [source.home],cells}
+
+/-- A forwarded tuple can fix the receiving catalog while leaving one
+    component of its member replaceable. Keep the receiver and its
+    spelling choices in the same visit, even beside an open default. -/
+private def ColumnSites.receivers (s : ColumnSites) (line : Nat) (term : String) :
+    List (String × Origin) := Id.run do
+  let some (_,book,member) := Frame.CodeColumns.operand? term | return []
+  let fields := ((holeNames member).map marker).toList
+  if fields.isEmpty then return []
+  let names := book :: fields
+  let groups := names.filterMap fun text => (s.source? line text).map Prod.fst
+  if groups.isEmpty then return []
+  let groups := groups.eraseDups.mergeSort (· ≥ ·)
+  let mut out := []
+  for row in s.project groups names do
+    let (catalog,origin) :: cells := row | continue
+    if !cells.any (·.2.input?.isSome) then continue
+    let bindings : Keys := .ofList (fields.zip (cells.map fun (value,cell) => cell.input?.getD value))
+    let value := catalog ++ "::" ++ substitute member bindings
+    out := (value,origin.home) :: out
+  return out.reverse.eraseDups
+
 
 private def ColumnSites.active (s : ColumnSites) (line : Nat) :=
   s.rows.sites[line]?.all fun i => s.margins.get[i]!.isSome
@@ -7184,7 +7238,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let sites := Core.deferredIndex fun _ =>
       columnSources f.definitionId r.scopes scope.get owners.get.1 owners.get.2
     let origins := fun i text => sites.get.origins i text
-    declarationCodes f body scope outer? r originals origins fun view loops word =>
+    let receivers := fun i word => sites.get.receivers i word
+    declarationCodes f body scope outer? r originals origins receivers fun view loops word =>
       expressionReads f view scope.get links inputs loops true word (static_ := true)
   reads := reads ++ catalog.direct
   let values := valueReads.toList.flatMap fun k => b.supplied[k]!.layouts
@@ -12454,7 +12509,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let read := fun (bindings : Thunk Captured) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
             let targets := receivers.targets text
-            let extra := targets.flatMap (offeredPrice b f.definitionId bindings)
+            let extra := targets.flatMap fun term =>
+              let choices := if loops.isEmpty then [] else sites.get.receivers j term
+              offeredPrice b f.definitionId bindings term ++ (receiverPrices b f.definitionId term choices {}).2
             let inserted := !receivers.fixed.isEmpty && !(mentions receivers.fixed {} text).isEmpty ||
               !targets.isEmpty && !(receivers.defaults bindings.get).isEmpty
             let extra := if !inserted then extra else

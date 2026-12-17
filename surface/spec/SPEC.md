@@ -942,6 +942,10 @@ the call’s `constants` MUST retain both prices.
 The same rule applies to a selected default and to an amount assembled
 from several inputs. The supplier of the catalog determines the
 member or column value, even if the set of selected names is unchanged.
+When rows pass a catalog and an overridable member together,
+review MUST retain the member choices of each catalog in that
+row. Passing a grouped selector to another helper MUST preserve
+each supplier, even if the helper declares the same catalog name.
 Copying a name with an open amount MUST preserve that supplier.
 A literal member used only in a private statement stays private
 when a different operand of that statement computes a suffix.
