@@ -9901,14 +9901,16 @@ pub fragment Get(place dst,syntax Key=First,syntax field=At)
         wire = """codes Left_Blue = Blue=5 Last=8
 table Add_Left_Blue u16
   1
+fragment Deposit(place out,syntax a,syntax b,n:word=word(Add_{a}_{b}[0]),fee:word=word({a}_{b}::{b}))
+  out = n +% fee
 fragment Take(place dst,static flag,syntax pairs)
   static for (p,q) in pairs
-    static enabled := flag == 1
-    static if enabled
-      dst = word(Add_{p}_{q}[0])
-      dst +%= word({p}_{q}::{q})
-    static else
-      dst = 0
+    static enabled := flag
+    static for flag in [1]
+      static if INPUT == 1
+        READ
+      static else
+        dst = 0
 pub fragment Get(place dst,syntax Key=First,syntax Side=Second)
   static for (Key,Side) in [(Left,Blue)]
     expand Take(dst,ACTIVE,[({Key},{`Side`})])
@@ -9918,14 +9920,15 @@ pub fragment Get(place dst,syntax Key=First,syntax Side=Second)
         def pin(source):
             return request("api", path="wire.vive", source=source)["fingerprint"]
 
-        for flag in (0, 1):
-            source = wire.replace("ACTIVE", str(flag))
-            run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
-            self.assertEqual(run["observation"]["result"], flag * 6)
-            original = pin(source)
-            self.assertEqual(original, pin(source.replace("Last=8", "Last=9")))
-            for old, new in [("Blue=5", "Blue=7"), ("u16", "f64")]:
-                self.assertEqual(flag == 1, original != pin(source.replace(old, new)))
+        for read in ("dst = word(Add_{p}_{q}[0]) +% word({p}_{q}::{q})", "expand Deposit(dst,{p},{q})"):
+            for test, flag, price in (("enabled", 0, 0), ("enabled", 1, 6), ("flag", 0, 6)):
+                source = wire.replace("READ", read).replace("ACTIVE", str(flag)).replace("INPUT", test)
+                run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+                self.assertEqual(run["observation"]["result"], price)
+                original = pin(source)
+                self.assertEqual(original, pin(source.replace("Last=8", "Last=9")))
+                for old, new in [("Blue=5", "Blue=7"), ("u16", "f64")]:
+                    self.assertEqual(price != 0, original != pin(source.replace(old, new)))
 
     def test_a_split_pair_can_choose_both_parts_of_a_private_name(self):
         wire = """codes Left_Blue = Last=5

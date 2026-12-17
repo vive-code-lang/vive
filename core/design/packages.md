@@ -6807,8 +6807,13 @@ If the helper reads `{p}_{q}::{q}`, the `Left, Blue` pair selects
 `Left_Blue::Blue`. Changing `Left_Blue::Last` leaves approval
 unchanged. With a fixed false guard, even changing `Blue` leaves
 approval unchanged. A helper that indexes `Add_{p}_{q}[0]` in that
-arm reports the table’s value type only when the arm can run. Callers
-can override a public static argument whose default disables it.
+arm reports the table’s value type only when the arm can run. The
+same rule applies if that arm calls a helper whose omitted argument
+reads the table or the joined member. Even if you pass `0` for `flag`,
+`static for flag in [1]` still enables `static if flag == 1`.
+A word bound as `static prior := flag` before that loop keeps its
+earlier value. Callers can also override a public static argument
+whose default disables the arm.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from

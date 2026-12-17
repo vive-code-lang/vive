@@ -6573,8 +6573,14 @@ catalog value. Splitting a binder across lines or writing the same
 row with spaces instead of a parenthesized tuple preserves those selections.
 If a closed condition prevents a statement from using a supplied
 row, its inactive selections and indexed value types MUST NOT change
-the public contract. If a caller can override that condition, review
-MUST include the selections reachable under the override.
+the public contract. A helper called in that arm MUST still bind its
+arguments. Its omitted defaults also remain inactive. When a default
+uses the same column in a catalog name and a member, review MUST
+preserve that common choice. The condition
+and each initializer it reads MUST use the columns in scope at their
+respective sites, including columns shadowing a fixed input. If a caller can
+override the condition, review MUST include the selections reachable
+under the override.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

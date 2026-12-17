@@ -1813,7 +1813,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   let out := if qualified then codeReads b origin args tokens else []
   unless dynamic || cell && out.isEmpty do return out
   let ts := b.selectorTokens args text (if cell then codeTokens origin text else tokens)
-  return (openSelections b origin fixed args ts (.operand operand?)).1 ++ out
+  return (openSelections b origin fixed args ts (.operand operand?) (joint := b.callPath?.any (·.selected))).1 ++ out
 
 private def localRoot (args : Captured) (root : String) :=
   root.front != '{' && !args.contains (root.takeWhile fun c => c != '.' && c != ':')
@@ -5074,22 +5074,15 @@ private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Sc
       prices := (openSelections b f.definitionId {} (.pure {}) ts (.initializer sites #[])).1 ++ prices
   return (stop,prices)
 
-/-- A malformed open heading cannot establish that an arm is empty.
-    Replay a guard independently when it reads only private static
-    operands of this invocation. Keep every other arm open. -/
-private def excludedArm (node : Invocation) (columns : List Nat) (line : Nat) : Bool := Id.run do
+/-- A marked row retains all of its guarding columns and static words.
+    Only skip the statement when the binder can issue that entire row. -/
+private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
+    (columns : List Nat) (line : Nat) : Bool := Id.run do
   let f := node.use.family
-  let op := fun (i : Nat) => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft
-  unless columns.any (fun i => op i == some "if") do return false
-  let gates := columns.filter (Frame.FamilyDirective.staged ∘ op)
-  let call := ({node with inputHeaders? := some #[]} : Invocation).inputCall
-  let .ok rows := call.rows gates #[line] | return false
-  let e := Frame.Expansion.pack rows.pop
-  let .ok tokens := lex f.file e.source 1 | return false
-  let tokens := Frame.Logical.privateTokens e.sites tokens
-  if tokens.any (fun t => Identifier.valid t.text && !["static","if","else"].contains t.text) then
+  unless columns.any (fun i => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if") do
     return false
-  let .ok (_,ts) := issuedTokens f.file rows | return false
+  let .ok rows := node.inputCall.rows columns #[line] | return false
+  let .ok (_,ts,_,_) := issuedSpelling root.file rows (rows.size - 1) true (guarded? := some root) | return false
   return !ts.any fun t => t.line == rows.size && t.text != "<eof>"
 
 /-- Bind a computed body selector with its invocation's static operands.
@@ -5218,7 +5211,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let rows ← (call.rows columns lines).toOption
         issue root rows slots
       return keep (values,fields,names,true)
-    if excludedArm invoked columns line then return keep ([],[],some {},true)
+    if excludedArm invoked path.root columns line then return keep ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
     let calls := path.listCalls b.subject (node.get.getD invoked) receiver
     let calls := symbolic?.elim calls calls.push
@@ -9995,7 +9988,17 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let procedural := outer?.isNone && fields?.isNone && !assembly && (f.statements || site.any (·.body?.isSome))
       -- Even in a dormant arm the helper must accept its arguments.
       -- Carry that arm through the call, including the shared report key.
-      let scope_ := if procedural && (branches || site.isSome) && !sites.get.active j then
+      let excluded := fun (path : CallPath) => Id.run do
+        unless path.selected && !path.closed && !loops.isEmpty do return false
+        let s := selectors.get
+        let s := {s with groups := s.sourceRows?.getD s.groups}
+        let loops := (s.at? j).elim loops (·.loops)
+        let some columns := Scopes.columnLines? (.pure s) j loops true (catalogs := true) | return false
+        unless columns.any (fun i => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if") do return false
+        let some node := (path.marked?.getD path.call?).get | return false
+        return excludedArm node path.root (s.inputColumns f j columns) j
+      let scope_ := if procedural && (branches || site.isSome) &&
+          (!sites.get.active j || b.callPath?.any excluded) then
         {scope_ with inactive := true} else scope_
       if procedural then previous := written
       let dispatch := if !procedural || loops.isEmpty then loops else if f.statements then [] else
