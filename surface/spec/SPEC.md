@@ -1334,6 +1334,9 @@ catalog row filter MUST exclude layouts used only by rows it skips.
 When a static word controls the read but supplies neither cell, it
 MUST leave both cell bindings intact. This also holds when the test
 reads a copy of the static word.
+When a helper builds a fixed list from an earlier argument, review
+MUST carry the bound cell and its supplier together through another
+call. This applies equally to an explicit list and an omitted default.
 If the helper omits an operand, its default MUST use that joint
 selection. Each selected name retains its supplier. This applies
 to code values, layout queries and indexed column types.

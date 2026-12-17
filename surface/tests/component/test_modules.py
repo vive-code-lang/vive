@@ -10937,6 +10937,44 @@ pub fn run() -> dst:word
         self.assertEqual(value, 0)
         self.assertEqual(observe(dormant.replace('u16\n  3', 'f64\n  7')), (0, approval))
 
+    def test_a_fixed_list_relay_keeps_the_selected_pair_and_supplier(self):
+        helper = """bytefields Lane_A_X 1 id:u8@0
+bytefields Lane_B_Y 5 id:u8@0
+bytefields Lane_A_Y 2 id:u8@0
+bytefields Lane_A_label 3 id:u8@0
+fragment Add(place dst,n:word)
+  dst = 10 *% dst +% n
+fragment Rows(place dst,syntax book,syntax cells)
+  static for v in cells
+    expand Add(dst,Lane_{book}_{v}.extent)
+pub fragment Pass(place dst,syntax book,syntax label,syntax cells=[label])
+  expand Rows(dst,book,cells)
+"""
+        lib = """import helper (Pass)
+bytefields Lane_A_X 1 id:u8@0
+pub fragment Read(place dst)
+  dst = 0
+  static for (book,label) in [(A,X),(B,Y)]
+    expand Pass(dst,book,label)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+
+        def observe(owner, reader):
+            files = {"helper.vive": reader}
+            pin = request("api", source=owner, path="lib.vive", files=files)["fingerprint"]
+            value = request("run", source=app, path="app.vive", entry="run",
+                            files={**files, "lib.vive": owner})["observation"]["result"]
+            return value, pin
+
+        before = observe(lib, helper)
+        self.assertEqual(before[0], 15)
+        for width, expected in ((1, 95), (5, 19)):
+            value, pin = observe(lib, helper.replace(f" {width} id:", " 9 id:"))
+            self.assertEqual(value, expected)
+            self.assertNotEqual(pin, before[1])
+        inactive = helper.replace("A_Y 2", "A_Y 9").replace("A_label 3", "A_label 9")
+        self.assertEqual(observe(lib.replace("A_X 1", "A_X 9"), inactive), before)
+
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
 type Lane_first = u16

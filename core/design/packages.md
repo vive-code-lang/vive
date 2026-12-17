@@ -5755,6 +5755,12 @@ for that binding. A separate quoted column can supply the second cell.
 If a static input enables that read through `static bit := active`,
 keep the caller’s bindings for the pair. A fixed zero in place of
 `active` can skip the read and leave its layout private.
+If a caller iterates `[(A,X),(B,Y)]` and supplies `book,label` to
+a helper with `syntax cells=[label]`, forwarding `cells` passes
+`[X]` and then `[Y]`. A receiving loop over `v in cells` that passes
+`Lane_{book}_{v}.extent` selects `Lane_A_X` and then `Lane_B_Y`
+in the file that supplied the literal prefix `Lane_`. Changes to
+`Lane_A_label` or `Lane_A_Y` leave this approval valid.
 With `syntax {left}=unused`, a loop `static for {left} in [right]`
 can pass `[left]` to a helper. By default the cell names `left`.
 Passing `left` as the column name makes the cell select `right`.
