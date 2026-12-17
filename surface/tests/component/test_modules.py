@@ -6315,6 +6315,14 @@ pub fn probe() -> dst:word
             self.assertNotEqual(pin, read(source.replace("u16", "u64"), 8))
             self.assertEqual(pin, read(source.replace("Lane_1 = u8", "Lane_1 = u64"), 2))
 
+        # A relay can forward the protected column under the name of
+        # another public input. An unrelated field still stays private.
+        relay = "fragment Via(place dst,syntax x,syntax y)\n  expand Jump(dst,x,y)\n"
+        swapped = fee.replace("syntax label,", "syntax Part,syntax Next,").replace("{label}", "{Next}")
+        swapped = swapped.replace("pub fragment Quote(", relay + "pub fragment Quote(")
+        swapped = swapped.replace("Part=Low)", "Part=Low,syntax Next=Low)").replace("Jump(dst,Part)", "Via(dst,Next,Part)")
+        self.assertEqual(read(swapped, 2), read(swapped.replace("Low 2 6", "Low 2 9"), 2))
+
         pin = read(fee, 2)
         self.assertEqual(pin, read(fee.replace("Low 2 6", "Low 2 9"), 2))
         self.assertNotEqual(pin, read(fee.replace("Low 2 6", "Low 0 6"), 1))

@@ -7120,7 +7120,8 @@ For `West::{part}.mask` or an unsigned column such as
 `West::{part}.fee`, the mask or cell value supplies `k`.
 If `part` must name a statement column, changing the member in
 `West::{part}.fee` selects another fee. Editing an unread `.cost`
-leaves the pin unchanged. An unrestricted syntax argument can supply
+leaves the pin unchanged, even when several helpers forward the
+column under other names. An unrestricted syntax argument can supply
 a wider expression. Review then includes any other member fields that
 expression can select. A column that binds a separate protected
 name leaves the plain argument unrestricted.

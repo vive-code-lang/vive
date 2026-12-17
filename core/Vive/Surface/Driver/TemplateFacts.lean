@@ -803,6 +803,7 @@ private structure OperandRelay where
   offers : Array ColumnOffer
 
 private structure Passed where
+  columnNames : List String
   relay? : Option OperandRelay
   pending : List String
   plan? : Option ControlPlan
@@ -843,7 +844,7 @@ private def selectedInputs (path? : Option CallPath) (actuals : List Actual) :
   return names
 
 private abbrev UseId := Origin × List Actual × List (String × Option Fixed) ×
-  Option Projection × Option String × ReturnScope × Option (Origin × List CallStep) × List (String × Nat × String) × List String
+  Option Projection × Option String × ReturnScope × Option (Origin × List CallStep) × List (String × Nat × String) × List String × List String
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
 private abbrev Observed := List (Array Token × Int)
@@ -1868,7 +1869,9 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     -- column name varies the label and keeps the written field.
     let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{' ||
       (input? b.supplied label).all Link.argument &&
-        !b.columnNames.get.contains ((input? b.supplied key).elim key fun v => marker v.text))
+        -- Initializer slots already name the issuing input.
+        !b.columnNames.get.contains (if use matches .initializer .. then key else
+          (input? b.supplied key).elim key fun v => marker v.text))
     if indexed && !caller && !openKey then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
@@ -11081,7 +11084,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         modify fun r => {r with clauses := r.clauses.insert f.definitionId scopes?}
       return scopes?
   let scope := b.inputs?.getD {}
-  let b := passed?.elim b fun args => {b with supplied := args.links,pending := args.pending}
+  let b := passed?.elim b fun args => {b with supplied := args.links, pending := args.pending, columnNames := .pure args.columnNames}
   let passed := passed?.elim {} (·.arguments)
   let links : Thunk Links := match passed? with
     | some args => .pure args.links
@@ -12041,7 +12044,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let tuplePath? := if !g.statements || callPath?.isSome then none else
                   (b.tuplePath? <|> b.callPath?).bind fun p => p.enter g.definitionId selectors j []
                 let marked := selectedInputs (callPath? <|> tuplePath?) actuals
-                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuer?,marked,b.pending)
+                let roles := if b.hasCatalogs.get then b.columnNames.get else []
+                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuer?,marked,b.pending,roles)
                 if first? == some i then
                   let (repeated,next) := relays.containsThenInsert use
                   relays := next
@@ -12058,7 +12062,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let selectors? ← if seen then pure none else do
                   set {r with rowInputs := []}
                   let choices? := if direct then some {} else fieldChoices?
-                  follow g ⟨relay?,b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,tuplePath?,callPath?,initializerChoices?,choices?⟩ project? _found
+                  follow g ⟨roles,relay?,b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,tuplePath?,callPath?,initializerChoices?,choices?⟩ project? _found
                 -- All bound default rows share this invocation. Report their
                 -- prices once, even if several syntax arguments are offered.
                 let mut priced := false
