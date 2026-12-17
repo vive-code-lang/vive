@@ -2038,8 +2038,21 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
     let links := links?.elim b.supplied Thunk.get
     let issue? := if project?.isSome || f.statements && !links.isEmpty then
       some (columnResolver local_ links project? tuples) else none
-    scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies issue? fun k =>
+    -- Bind supplied punctuation before classifying the guard or forwarding
+    -- its expression. Other components keep their original column suppliers.
+    let operands? : Option (Array String) := do
+      guard project?.isSome
+      let slots := local_.filterMap fun _ arg => (arg.map (·.text)).filter fun t => t == "::" || t == "."
+      guard (!slots.isEmpty)
+      let use : Frame.DeclarationFamily.Use := {name := "",family := f,bindings := slots}
+      let rows := use.rows
+      return f.body.mapIdx fun i text =>
+        let args := use.atLine i rows
+        ((f.expandRow i args.bindings "" args.keys (indent := 0)).toOption.map (·.text)).getD text
+    let f := ({products? := operands?} : Scopes).declarations f
+    let scan := scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies issue? fun k =>
       (input? links k).any fun a => a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
+    {scan with products? := scan.products? <|> operands?}
 
 private structure CatalogReads where
   layouts : List TypeSelection := []

@@ -697,6 +697,9 @@ The item still selects `u8` if a second helper binds `B` again.
 When a row selects identically named private members from different
 files, the review MUST retain each selection. This includes the
 supplied and lexical members that a `static if` reads to choose the row.
+This rule also applies when an argument or default supplies the
+`::` qualifier or `.` field separator, including in a condition
+passed to a helper.
 If a guard selects a numeric field of a supplied member, the review
 MUST include that field from the member’s original supplier.
 The component that names the field keeps its written binding through

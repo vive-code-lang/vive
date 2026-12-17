@@ -919,6 +919,10 @@ A private column named `` {`suffix`} `` replaces that exact hole.
 It leaves the protected component in `` {row}.co`suffix` `` bound
 to the input. If `field` is plain, a column named `` `field` ``
 likewise leaves the supplied `{field}` in `{row}.{field}` intact.
+With `syntax sep=::` and `syntax dot=.`, a guard reading
+`{Book}_Price {sep} Tag_{Kind} {dot} cost` selects the same field as
+`{Book}_Price::Tag_{Kind}.cost`. Passing that expression to a helper
+keeps the catalog and its supplier in the approval.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.

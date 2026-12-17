@@ -7565,8 +7565,12 @@ fragment Select(syntax row,syntax threshold,syntax field=cost)
   static for `field` in [cold]
     static if {row}.{field} == threshold"""
         shadow = suffix.replace("  expand Decide(", "  static for {`suffix`} in [ld]\n    expand Decide(")
-        for form in (test, call, protected, member, suffix, direct, shadow):
+        spaced = test.replace(" :: ", " {sep} ")
+        forwarded = call.replace("{Book}_Switch::Tag_{Kind}.cost", "({Book}_Switch {sep} Tag_{Kind} {dot} cost)")
+        for form in (test, call, protected, member, suffix, direct, shadow, spaced, forwarded):
             source = helper.replace(test, form)
+            if "{sep}" in form:
+                source = source.replace("syntax rows)", "syntax rows,syntax sep=::,syntax dot=.)")
             files = {"lib.vive": lib, "helper.vive": source}
             before, value = inspect(files)
             self.assertEqual(value, 8)
