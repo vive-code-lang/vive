@@ -1317,6 +1317,9 @@ This includes a column named by a quoted argument of an imported
 fragment. A literal prefix or suffix remains part of each layout name.
 A syntax default that copies an earlier input carries that selection
 through to the field. An unused alias with the column’s name stays private.
+When a local column binds an alias in a closed call, an omitted
+syntax expression MUST retain that column’s value and supplier
+through any earlier input defaults.
 In `` E`tail` `` beside `static for tail in [arly, xtra]`,
 `syntax {tail}=arly` leaves the selected column private. With
 `` syntax `tail`=arly `` the caller can supply the quoted component.

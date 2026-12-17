@@ -6162,6 +6162,31 @@ pub fragment Pair(place dst)
             self.assertNotEqual(pin(lib.replace("Buy=4", "Buy=5"), body), before)
             self.assertNotEqual(pin(lib, body.replace("Buy=3", "Buy=5")), before)
 
+    def test_a_private_input_alias_keeps_the_inner_column_in_a_syntax_default(self):
+        lib = """codes Left_Offer = Price=21
+codes Right_Offer = Price=13
+fragment Price(place dst,syntax key,syntax n=word({key}_Offer::Price))
+  dst = n
+fragment Relay(place dst,syntax root,syntax key=root)
+  static for key in [Left]
+    expand Price(dst,{key})
+pub fragment Read(place dst)
+  static for {key} in [Right]
+    expand Relay(dst,{key})
+"""
+        app = 'import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst)'
+
+        def observe(source):
+            run = request('run', path='app.vive', entry='main', source=app, files={'lib.vive': source})
+            return run['observation']['result'], request('api', path='lib.vive', source=source)['fingerprint']
+
+        value, approval = observe(lib)
+        self.assertEqual(value, 21)
+        self.assertEqual(observe(lib.replace('Price=13', 'Price=99')), (21, approval))
+        value, changed = observe(lib.replace('Price=21', 'Price=99'))
+        self.assertEqual(value, 99)
+        self.assertNotEqual(changed, approval)
+
     def test_indexed_default_keeps_the_table_selected_by_a_private_caller(self):
         lib = """table Price_Left u8
   7

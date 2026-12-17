@@ -848,6 +848,13 @@ look for `A::N` or `pickX::N` in its `constants` under `expansions`.
 When a syntax default copies a quoted input, check the nested
 helper's `constants` in `expansions`. If `{key}` selects `j` in
 `word(Book_{key}::N)`, the pin covers `Book_j::N`.
+Suppose a fragment passes `{key}` from `static for {key} in [Right]`
+to a private helper as `root`. The helper defaults `syntax key=root`
+and loops over `static for key in [Left]`.
+If it passes `{key}` to a helper whose default reads
+`word({key}_Offer::Price)`, check `Left_Offer::Price` in the
+supplying module. Editing only `Right_Offer::Price` leaves this
+closed call’s approval unchanged.
 
 If a caller supplies `(lhs,rhs)` to a loop over `[(Low,High)]`,
 a member can read `{Book}::{Kind}`. Passing `Book,Kind` selects

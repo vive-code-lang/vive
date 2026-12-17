@@ -184,7 +184,8 @@ private def formalKey (f : Frame.DeclarationFamily) (keys : Frame.LocalKeys) (ke
 
 /-- Preserve the supplying operands when a static capture gets a private
     name. A compound expression may carry a role after its first token. -/
-private def controlRoles (u : Frame.DeclarationFamily.Use) (site? : Option Frame.ExpandedRow) :=
+private def controlRoles (u : Frame.DeclarationFamily.Use) (site? : Option Frame.ExpandedRow)
+    (supplied : (String × Nat) × Frame.OperandUse → Bool := fun _ => false) :=
   let keys := u.values.foldl (init := u.keys) fun keys v =>
     if !(v.binding matches .constant) then keys else
     let uses : List ((String × Nat) × Frame.OperandUse) := match site?, v.supplied? with
@@ -209,7 +210,9 @@ private def controlRoles (u : Frame.DeclarationFamily.Use) (site? : Option Frame
         match item.2 with
         | .selected (some name) =>
           if item.1 == u.family.definitionId then
-            item :: (formalKey u.family ks name).parameters.flatMap Prod.snd
+            -- Only public operands can reopen a conditional. Adding the
+            -- intervening roles would redirect a lexical column read.
+            item :: ((formalKey u.family ks name).parameters.flatMap Prod.snd).filter supplied
           else [item]
         | _ => [item]
       (offset,(uses.flatMap expand).eraseDups)
@@ -574,7 +577,7 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
   let r := rows.back!
   let use ← (Frame.FamilyFragment.resolve root.file parent.prepared r parent.active).toOption
   guard (use.family.definitionId == step.target)
-  let use := if symbolic then controlRoles use (some r) else use
+  let use := if symbolic then controlRoles use (some r) (suppliedOperand root) else use
   let active := Frame.FamilyFragment.Active.enter parent.active r use
   let range := use.values.any fun v => v.start != v.stop && v.supplied?.isSome
   let prior := if step.line == 0 || (symbolic && !range) then step.columns else
