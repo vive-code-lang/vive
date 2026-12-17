@@ -8886,6 +8886,22 @@ pub fn probe() -> dst:word
         self.assertNotEqual(approval, changed)
         self.assertEqual(observe(provider.replace("At=1", "At=2")), (5, approval))
 
+        middle = """import fees (Read as Inner)
+codes j_Fee = At=3
+pub fragment Read(place dst,syntax name=i)
+  expand Inner(dst,{name})
+"""
+        def through(source):
+            run = request("run", path="app.vive", source=app.replace("import fees", "import relay"),
+                          files={"relay.vive": middle, "fees.vive": source}, entry="probe")
+            grant = request("api", path="relay.vive", source=middle, files={"fees.vive": source})
+            return run["observation"]["result"], grant["fingerprint"]
+
+        before, approval = through(provider)
+        after, changed = through(provider.replace("At=3", "At=5"))
+        self.assertEqual((before, after), (4, 6))
+        self.assertNotEqual(approval, changed)
+
         guarded = provider.replace(
             "dst = word({T}_Fee::At) +% word(Idle::At)",
             "static if {T}_Fee::At < 4\n      dst = 11\n    static else\n      dst = 17",

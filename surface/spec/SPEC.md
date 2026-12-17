@@ -937,6 +937,8 @@ A public slot can name another local column or carry an enclosing
 column through a protected spelling. For an assembled catalog name,
 review MUST follow the selected member at its supplying statement,
 including a condition, initializer or range bound.
+Forwarding the slot through another fragment MUST retain each
+column and the catalog it selects in its supplying scope.
 An independent literal on the same row stays private.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even

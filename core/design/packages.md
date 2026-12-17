@@ -1858,6 +1858,12 @@ A public argument can name a column in the fragment itself.
 Given `syntax T=i`, `static for {U} in [i,j]` and
 `word({T}_Fee::At)`, passing `{U}` selects the fragment’s
 `i_Fee::At` and `j_Fee::At`. Inspect both in `constants`.
+A public wrapper can forward this choice under another name.
+If `Relay(place dst,syntax key=i)` calls `expand Read(dst,{key})`,
+inspect the same two fees when callers pass `{U}` to `Relay`.
+The wrapper can have its own `j_Fee` with the same price.
+Edit the catalog in the module that declares `Read` to change
+the amount selected by its local column.
 An enclosing caller column can also supply a suffix through a
 protected argument, as in `` expand Read(dst,`T`) `` inside
 `` static for {`T`} in [k] ``. Check `Fee_k::At` when the

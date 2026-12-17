@@ -4872,8 +4872,8 @@ private abbrev ColumnHeads := Std.HashMap (Nat × Nat) Bool
     supply the suffix. Ask the binder for those two kinds of use. -/
 private def directColumns (path : CallPath) (name source : String) (columns : List String) :
     Option (ColumnHeads × Array (ColumnOrigin × Invocation)) := do
-  guard (path.steps.isEmpty && !path.closed)
-  let inputs := path.root.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun m p =>
+  let node ← (path.marked?.getD path.call?).get
+  let inputs := node.use.family.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun m p =>
     if p.input.captured then m else
     let key := Frame.Family.roleKey p.key
     (roleSpellings key).foldl (fun s k => s.insert k key) m
@@ -4891,17 +4891,25 @@ private def directColumns (path : CallPath) (name source : String) (columns : Li
     positions := positions.insert (colon.line,colon.column) (head.front == '{' || head.front == '`')
     used := keys.fold (init := used) fun s k => s.insert k
   guard (!used.isEmpty)
-  let node ← (path.marked?.getD path.call?).get
+  -- A receiving slot can have a different name in the public fragment.
+  -- Reissue the actual public operand along the same chain of binders.
+  let slots := if path.steps.isEmpty then used.toList.map fun k => (k,k) else
+    node.use.family.parameters.toList.filterMap fun p => do
+      let role := Frame.Family.roleKey p.key
+      guard (used.contains role)
+      let value ← node.use.bindings[p.key]?
+      guard (node.openValues.contains value)
+      return (Frame.Family.roleKey value,role)
+  guard (!slots.isEmpty)
   let ids := (columns.map Frame.Family.roleKey).eraseDups
   -- A column named independently of the public inputs retains its
   -- declared spelling. A renamed column can offer every protection.
   let names := (columns.flatMap fun k =>
     if inputs.contains (Frame.Family.roleKey k) then roleSpellings k else [k,marker k]).eraseDups
-  let roles := fun k => if used.contains (Frame.Family.roleKey k) then names else []
-  let exterior := fun k =>
-    let key := Frame.Family.roleKey k
-    if used.contains key && ids.contains key then [marker ("`" ++ key ++ "`")] else []
-  let issued := path.roleCalls name node roles ++ path.ambientCalls name node exterior
+  let roles := fun k => if slots.any (·.1 == Frame.Family.roleKey k) then names else []
+  let exterior := fun k => slots.filterMap fun (key,role) =>
+    if key == Frame.Family.roleKey k && ids.contains role then some (marker ("`" ++ role ++ "`")) else none
+  let issued := if names.isEmpty then #[] else path.roleCalls name node roles ++ path.ambientCalls name node exterior
   let omitted := if path.optional then path.call?.get.toList.toArray else #[]
   let marked := if positions.values.all id then #[] else #[(ColumnOrigin.marked,node)]
   return (positions,marked ++ omitted.map (.defaulted,·) ++ issued.map (.explicit,·))
@@ -4936,12 +4944,11 @@ private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : C
 private def hasColumnMember (text : String) :=
   (text.contains '{' || text.contains '`') && Vive.Text.hasPair text ':'
 
-private def directPrices (b : Review) (scopes : Scopes) (line : Nat)
+private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) (stable : Bool) : Nat × Observed := Id.run do
   let empty := (line+1,([] : Observed))
   let some path := b.callPath? | return empty
-  if !path.steps.isEmpty || path.closed then return empty
-  let f := path.root
+  if path.closed then return empty
   let scopes := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
   let loops := (scopes.at? line).elim loops (·.loops)
   let mut stop := Frame.FamilyBody.groupEnd f.body line 0 true
@@ -4963,7 +4970,7 @@ private def directPrices (b : Review) (scopes : Scopes) (line : Nat)
   let some (positions,calls) := directColumns path b.subject source (loops.flatMap (·.names.toList)) | return (stop,[])
   let some columns := Scopes.columnLines? (.pure scopes) line loops true (conditions := true) (catalogs := true) | return empty
   let columns := scopes.inputColumns f line columns
-  let books := b.issuedBooks f.file
+  let books := b.issuedBooks path.root.file
   let mut prices := []
   for (origin,node) in calls do
     let some (sites,groups) := roleTerms origin node positions columns lines books | continue
@@ -5323,7 +5330,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
                 reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
       if f.statements && nextPrice ≤ i && hasColumnMember grouped then
-        let (stop,members) := directPrices view scopes i loops stable
+        let (stop,members) := directPrices view f scopes i loops stable
         nextPrice := stop
         reads := members ++ reads
       if computed then
