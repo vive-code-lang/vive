@@ -842,6 +842,22 @@ in the same private statement stays private. An explicit layout argument
 MUST use earlier static bindings and only the rows selected by its
 caller's guards. After `static K := 0x1`,
 passing `sizeof<Gate_{(K+1)}>()` selects `Gate_2`.
+In a statement selected by equality, review MUST retain the relation
+between a public static input and the column it matches. With
+`(P,N) in [(Gate,0),(Door,1)]` and `N == pick`, the query
+`sizeof<{P}_{(pick+1)}>()` selects `Gate_1` or `Door_2`.
+Equal static inputs can spell a name piece differently. Both `1` and
+`true` compare equal to one. A negative integer retains its sign in a
+name piece. In `pick == ~0`, the value of the complement depends on
+the width of the input. A replaceable syntax operand can change the test
+itself.
+Review MUST include selected layouts read in a static binding or
+condition even when the expanded statement contains only the result.
+A copy of a column or of the test preserves the selection for
+both `P` and `{P}`.
+A protected caller column can both enable the test and supply the
+selected operand of a helper. A missing layout on one row MUST NOT
+erase the selections made on another.
 
 When a loop supplies a computed index, review MUST use the position
 of each row in the original list. In `static for i,key in [A,A,B]`,

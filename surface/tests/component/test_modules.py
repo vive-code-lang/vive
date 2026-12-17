@@ -3374,6 +3374,82 @@ pub fn probe():word
         self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 42)
         self.assertEqual(set(request("api", **fields)["templates"]["Read"]["references"]), {"types.A"})
 
+    def test_selected_layouts_reach_static_initializers_and_conditions(self):
+        lib = """type A = u8
+type B = u16
+type C = u32
+type D = u64
+pub fragment Stage(place dst,static pick=0)
+  static for (P,Q,N) in [(A,C,0),(B,D,1)]
+    static prior := N
+    static enabled := prior == pick
+    static if enabled
+      static width := P.bit_width / 8
+      static if {Q}.bit_width == 32
+        dst = width +% 2
+      static else
+        dst = width +% 3
+"""
+        app = """import lib (Stage)
+pub fn probe():word
+  let a b:word
+  expand Stage(a)
+  expand Stage(b,1)
+  return a +% b
+"""
+        probe = request("run", entry="probe", path="app.vive", source=app, files={"lib.vive": lib})
+        self.assertEqual(probe["observation"]["result"], 8)
+        stage = request("api", path="lib.vive", source=lib)["templates"]["Stage"]
+        self.assertEqual(set(stage["references"]), {"A", "B", "C", "D"})
+
+    def test_static_guard_constrains_assembled_layouts(self):
+        files = {"digits.vive": "pub type One = u8\npub type Yes = u16\n"}
+        lib = """import digits (One as Gate_1, Yes as Gate_true)
+type Gate_-1 = u8
+type Gate_2 = u64
+type Door_1 = u64
+type Door_2 = u32
+type Width_255 = u8
+type Width_65535 = u16
+type Width_18446744073709551615 = u64
+pub fragment ByValue(place dst,static n=1,syntax stem=Gate)
+  static alias := n
+  static for i in [alias]
+    static for value in [1,-1]
+      static if i == value
+        dst = sizeof<{stem}_{i}>()
+pub fragment ByRow(place dst,static pick=0,static key=0)
+  static for (P,N,J) in [(Gate,0,0),(Door,1,1),(Gate,0,1)]
+    static if pick == key
+      static if N == pick
+        static if J == key
+          dst = sizeof<{P}_{(key+1)}>()
+pub fragment ByWidth(place dst,static x=0)
+  static other := x
+  static for i in [other]
+    static if i == ~0
+      dst = sizeof<Width_{i}>()
+"""
+        app = """import lib (ByValue, ByRow, ByWidth)
+pub fn probe():word
+  let a b c d e f g:word
+  expand ByValue(a)
+  expand ByValue(b,true)
+  expand ByRow(c)
+  expand ByRow(d,1,1)
+  expand ByValue(e,-1)
+  expand ByWidth(f,u8(255))
+  expand ByWidth(g,u16(65535))
+  return a +% b +% c +% d +% e +% f +% g
+"""
+        probe = request("run", entry="probe", path="app.vive", source=app, files={**files, "lib.vive": lib})
+        self.assertEqual(probe["observation"]["result"], 12)
+        rows = request("api", path="lib.vive", source=lib, files=files)["templates"]
+        self.assertEqual(set(rows["ByValue"]["references"]), {"digits.One", "digits.Yes", "Gate_-1"})
+        self.assertIn(["Gate_true", "digits.Yes"], rows["ByValue"]["matchedImports"])
+        self.assertEqual(set(rows["ByRow"]["references"]), {"digits.One", "Door_2"})
+        self.assertEqual(set(rows["ByWidth"]["references"]), {"Width_255", "Width_65535", "Width_18446744073709551615"})
+
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
 pub type Little = bytes<u16le>
@@ -9021,6 +9097,9 @@ pub fn probe() -> dst:word
         for guard in guards:
             live = owner + guard
             self.assertNotEqual(review(live, 7), review(live.replace('[7]', '[8]'), 8))
+            data = owner.replace('Lane_left', 'Lane_1').replace('key=left', 'key')
+            data += guard.replace('Read(dst)', 'Read(dst,{x})')
+            self.assertNotEqual(review(data, 7), review(data.replace('[7]', '[8]'), 8))
             fixed = owner + guard.replace('{y}', '0')
             self.assertEqual(review(fixed, 0), review(fixed.replace('[7]', '[8]'), 0))
 

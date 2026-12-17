@@ -596,7 +596,9 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
       if !(v.binding matches .constant) then keys else
       let source := v.supplied?.elim ((r.text.drop v.start).take (v.stop-v.start)) Prod.fst
       let name := use.bindings.getD v.formal v.formal
-      if (mentions keys {} source).isEmpty then keys.erase name else keys.insert name name
+      if (mentions keys {} source).isEmpty then keys.erase name else
+      let slot := keys.getD source name
+      keys.insert name (if slot.startsWith Frame.privateStem then slot else name)
   return {use,active,openValues,inputHeaders?,prepared := parent.prepared,site? := some r,headers,
           pad := Frame.FamilyFragment.indentation r : Invocation}
 
@@ -863,7 +865,8 @@ private def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run 
 
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) (open? : Option Invocation := none) (offer := false)
-    (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none) (openRows := true) :
+    (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none)
+    (openRows := true) (predicates := false) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
@@ -885,7 +888,7 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let ts := varies?.elim ts fun supplied =>
     inputCells ts (picked?.elim supplied fun name t => t.text != name && supplied t)
   let mode := if offer then some (fun _ => false) else varies?
-  let mode := mode.map fun supplied => ({supplied,openRows} : Frame.Logical.Static.Offer)
+  let mode := mode.map fun supplied => ({supplied,openRows,predicates} : Frame.Logical.Static.Offer)
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
   let resolved := if books?.isNone then ts else

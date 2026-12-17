@@ -6013,6 +6013,21 @@ literal read of `Gate_2` in that statement stays private.
 In `static for (P,J) in [(Gate,1),(Door,2)]`,
 `sizeof<{P}_{J}>()` selects `Gate_1` and `Door_2` even without
 a guard. The loop never combines `Gate` with `2`.
+If a public static input `pick` must equal `N` in the row
+`(P,N) in [(Gate,0),(Door,1)]`, check `sizeof<{P}_{(pick+1)}>()`
+against `Gate_1` and `Door_2`. The same condition on raw syntax
+can admit other spellings. For a static value equal to one, a plain
+name piece `{pick}` can spell `1` or `true`. A static value of minus one
+can select `Gate_-1` through `Gate_{pick}`. In `pick == ~0`, the
+complement takes its width from the input, so both `u8(255)` and
+`u16(65535)` satisfy the condition.
+Check selected layouts in static tests and bindings too. If a row
+stores `static width := P.bit_width / 8` and tests
+`static if {Q}.bit_width == 32`, look for both selected types even
+when only `width` appears in the resulting assignment. This also
+applies if you use `static enabled := N == pick` followed by
+`static if enabled` to select the tuple. A protected
+column that enables the test can also supply a name to a helper.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier

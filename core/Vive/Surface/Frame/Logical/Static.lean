@@ -160,6 +160,8 @@ open scoped Vive.Analysis.ResultOrder Lean.Order
 structure Offer where
   supplied : Token → Bool
   openRows : Bool
+  /-- Retain the instantiated tests for consumers of the selected operand. -/
+  predicates : Bool := false
 
 mutual
 
@@ -191,6 +193,9 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
         test && (tokens.extract (i+2) (Rows.stop tokens i)).any o.supplied
     let (kind,first) ← if both then pure (Directive.condition (some true),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first
+    let retain := offer.any (·.predicates) &&
+      (FamilyDirective.operation tokens i == "let" || both && tokens[i+1]!.text == "if")
+    let out := if retain then out ++ tokens.extract i first else out
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test

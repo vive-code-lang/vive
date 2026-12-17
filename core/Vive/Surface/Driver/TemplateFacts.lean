@@ -92,6 +92,8 @@ private structure SuppliedHeading where
 private def SuppliedHeading.defaulted (h : SuppliedHeading) := h.defaultKey?.isSome
 
 private structure Fixed extends Binding where
+  /-- Keep the static selection through a leading syntax input and an imported name. -/
+  tests : List (String × Int) := []
   /-- An open static value selects names in its receiving scope. -/
   openWord := false
   /-- An indexed use keeps the whole selector even if its bare spelling
@@ -486,7 +488,8 @@ private def staticSlots (f : Frame.DeclarationFamily) :=
     if p.input matches .capture .constant then keys.insert p.key p.key else keys
 
 private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
-    (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) (supplied := false) : TypeOperands := Id.run do
+    (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) (supplied := false)
+    (leading := false) (columns : List Nat := []) : TypeOperands := Id.run do
   let slots := Core.deferredIndex fun _ => staticSlots f
   let text := issuedPieces text f.names.contains (fun k => slots.get.contains k)
   let .ok raw := lex f.file text 1 | return known
@@ -502,14 +505,19 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
   let mut found := known
   if expected.size == actual.size then
     for k in expected, t in actual do
-      unless selected k.text do continue
+      let literal := !columns.isEmpty && columns.contains t.sourceLine &&
+        (Frame.Family.bracedName k.text || Identifier.valid k.text)
+      unless literal || selected k.text do continue
       if supplied && (Frame.ownerAt? sites t.toSite).isNone then continue
+      if leading && t.text.front == '{' then
+        found := found.record k.text {site := suppliedOrigin f.file sites t,text := t.text,emitted := true,refs? := some []}
+        continue
       let word := Source.labelPath t.text
       -- A fixed prefix can select several layouts through a residual word.
       let residual := word.front != '{' && word.contains '{'
       unless residual || (word.splitOn ".").all (Identifier.valid · true) do continue
       let site := suppliedOrigin f.file sites t
-      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)]}
+      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)],literal}
     return found
   if annotation then
     let some item := projectedType? f.file sites actual | return known
@@ -2208,19 +2216,19 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         columns := selectedCodes column site inputs (here.elim [] (·.forTerm term)) term (cell := true) ++ columns
   return {direct := out,cells := columns,bytes}
 
-private def matched (names : Frame.TypeNames) (lookup : String → Option String) (term : String) :
+private def matched (names : Frame.TypeNames) (lookup : String → Option String) (term : String) (selected := false) :
     List TypeSelection :=
   let term := renderedPattern term
   if term.contains '{' then
     let selected := (choices term fun _ => names.bindings.keys.toArray).qsort (· < ·)
     selected.toList.filterMap fun n => (lookup n).map fun key => ⟨key,some n⟩
-  else (lookup term).toList.map fun key => {key}
+  else (lookup term).toList.map fun key => {key,selector? := if selected then some term else none}
 
 /-- A fixed operand binds before the generated declaration introduces its type parameters. -/
 private def nominalMatches (providers : String → Frame.TypeNames) (arg : Fixed) :=
   arg.refs.flatMap fun (file,ty) =>
     let names := providers file
-    matched names names.nominal? ty
+    matched names names.nominal? ty (arg.literal && !arg.tests.isEmpty)
 
 private def numericReceiver? (a : Fixed) :=
   (bitsOwner? a.text).map fun text => {a with text}
@@ -4866,20 +4874,156 @@ private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thun
       active := active.insert k ((margin,next) :: stack.dropWhile (·.1 == margin))
   return inputs
 
+/-- A static binding derived from an open slot can remain unbound
+    after expansion. A copy of a static input retains that slot. -/
+private def openStatementWords (node : Invocation) (rows : Array Frame.ExpandedRow) (headers : Nat) :=
+  if node.openValues.isEmpty then node else Id.run do
+    let mut keys := node.openValues
+    for i in [:headers] do
+      let row := rows[i]!.text
+      unless Frame.FamilyDirective.control? row.toSubstring.trimLeft == some "let" do continue
+      let .ok raw := lex "" row 1 | continue
+      let .ok (key,c) := Frame.StaticWord.binder "" (Frame.rowTemplate raw) 0 | continue
+      let copy := if c.pos+2 == c.tokens.size then keys.getD c.tokens[c.pos]!.text key else key
+      keys := keys.insert key (if copy.startsWith Frame.privateStem then copy else key)
+    return {node with openValues := keys}
+
+private abbrev GuardTest := String × Sum String Int
+
+/-- The binder has substituted this iteration's private columns. Only a
+    static input is a single value. Raw syntax can change the whole test. -/
+private def predicate? (file : String) (rows : Array Frame.ExpandedRow) (row : Array Token) :
+    Option GuardTest := do
+  let head ← row[0]?
+  guard (row[1]?.any (·.text == "if"))
+  let source := rows[head.line-1]!
+  let second := rows[head.line+1]?.any fun g =>
+    Frame.FamilyDirective.control? g.text.toSubstring.trimLeft == some "else" &&
+      Frame.FamilyBody.padding source.text == Frame.FamilyBody.padding g.text
+  let terms := (row.extract 2 row.size).toList.map fun t =>
+    let slot := Frame.Family.unbraced t.text
+    if slot.startsWith Frame.privateStem then slot else t.text
+  let ts ← (lex file (" ".intercalate terms) 1).toOption
+  let (.binary op x y,_) ← (Pass.finish (Vive.Surface.expression <* expect "<eof>")
+    {path := file,tokens := ts,pos := 0}).toOption | none
+  guard (op.text == if second then "!=" else "==")
+  let slot? : Expr → Option String
+    | .name t => if t.text.startsWith Frame.privateStem then some t.text else none
+    | _ => none
+  -- An untyped expression such as ~0 takes its width from the other operand.
+  let atom : Expr → Option Int
+    | .boolean _ v => some (if v then 1 else 0)
+    | e => Frame.integerAtom? e
+  match slot? x,slot? y with
+  | some a,some b => return (a,.inl b)
+  | some a,none => return (a,.inr (← atom y))
+  | none,some b => return (b,.inr (← atom x))
+  | _,_ => none
+
+/-- Two compared static inputs can share a value but spell it differently. -/
+private def equalityInputs? (facts : List GuardTest) : Option (List (String × Int)) := do
+  let mut pins : Std.HashMap String Int := {}
+  let mut aliases := []
+  for (key,value) in facts do
+    match value with
+    | .inl other => aliases := (key,other) :: aliases
+    | .inr n =>
+      guard (pins.getD key n == n)
+      pins := pins.insert key n
+  for _ in [:aliases.length] do
+    let before := pins.size
+    for (x,y) in aliases do
+      if let some n := pins[x]? then
+        guard (pins.getD y n == n)
+        pins := pins.insertIfNew y n
+      else if let some n := pins[y]? then pins := pins.insert x n
+    if before == pins.size then break
+  return pins.toList
+
+/-- Match the declarations in the selected scope. Several inputs may
+    each spell one as 1 or true without producing every combination. -/
+private def guardedTerms (b : Review) (pins : List (String × Int)) (a : Fixed) := Id.run do
+  if pins.isEmpty then return [a]
+  let [(file,key)] := a.refs | return [a]
+  let rule : String → Option SlotRule := fun k => do
+    let n ← pins.lookup (Frame.Family.unbraced k)
+    return fun _ s => s == toString n || (n == 1 && s == "true") || (n == 0 && s == "false")
+  let some test := slotFilter? (renderedPattern key) rule | return [a]
+  let names := b.providers file
+  return (matched names names.nominal? key).filterMap fun choice => do
+    let word ← choice.selector?
+    guard (test word)
+    return {site := a.site,text := word,refs? := some [(file,word)],literal := true,tests := pins : Fixed}
+
+private def guardedNames (b : Review) (pins : List (String × Int)) (names : TypeOperands) :=
+  if pins.isEmpty then names else
+  let keys : Keys := .ofList (pins.map fun (k,n) => (k,toString n))
+  names.map fun _ values => values.flatMap fun a => Id.run do
+    let text := if !a.text.contains '(' then a.text else
+      let ts := Frame.rowTemplate (codeTokens a.site a.text)
+      let tokens := computedNames (operandBooks b a.site {} ts) keys keys.contains ts
+      Frame.DeclarationFamily.tokenText {path := a.site.1,tokens} (tokens.size-1)
+    let tests := pins.filter fun (k,n) =>
+      (n == 0 || n == 1) && (text.splitOn (marker k)).length > 1
+    let fixed := tests.foldl (fun env (k,_) => env.erase k) keys
+    let word := bound fixed text
+    if word == a.text && tests.isEmpty then return [a]
+    let fixed? := fixedArgument b a.site {} true word
+    if a.emitted then return [{a with text := fixed?.elim word (·.text),tests}]
+    let some v := fixed? | return []
+    if !tests.isEmpty then return guardedTerms b tests v
+    if (nominalMatches b.providers v).isEmpty then return []
+    return [{v with literal := true,tests := pins}]
+
 -- A grouped statement retains its line numbers throughout static expansion.
 -- Header tokens separate iterations even when an operand changes width.
 -- No emitted statement means the guard excludes every operand on this row.
-private def statementTypes (f : Frame.DeclarationFamily) (text : String)
-    (sites : Array Frame.RowOrigin) (tokens : Array Token) (headers : Nat) : Option TypeOperands := Id.run do
+private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
+    (f : Frame.DeclarationFamily) (text : String) (open_ : Bool) (sites : Array Frame.RowOrigin)
+    (tokens : Array Token) (headers : Nat) : Option TypeOperands := Id.run do
   let mut known : Option TypeOperands := none
   let mut row := #[]
-  for t in tokens do
+  let mut tests : Std.HashMap Nat (Option GuardTest × List Nat) := {}
+  let mut words : Std.HashMap String (List Nat) := {}
+  for t in tokens, i in [:tokens.size] do
     if t.line ≤ headers || t.text == "<eof>" then
       unless row.isEmpty do
-        known := some (initializerPairs f sites (known.getD {}) text row)
+        let guards := tests.values
+        if let some pins := equalityInputs? (guards.filterMap Prod.fst) then
+          let previous := known.getD {}
+          let found := initializerPairs f sites (if pins.isEmpty then previous else {}) text row
+            (leading := open_) (columns := guards.flatMap Prod.snd)
+          let chosen := guardedNames b pins found
+          known := some (if pins.isEmpty then found else chosen.fold (init := previous) fun out k values =>
+            values.foldl (fun prior v => prior.record k v) out)
         row := #[]
-    else if t.text != "\n" then row := row.push t
-  return known
+      if t.text == "<indent>" && !tests.isEmpty then tests := tests.filter fun n _ => n < t.line
+      if t.text == "static" then
+        tests := tests.erase t.line
+        let stop := Frame.Logical.Calls.through tokens.size (fun j => tokens[j]!.line == t.line) (i+1)
+        let test := tokens.extract i stop
+        -- The guard and the name retain the source row of each substituted
+        -- cell. A fixed test has already disappeared in static expansion.
+        let start := Frame.FamilyDirective.binderHead test 0 + 1
+        let key := test[start]!.text
+        let columns := (test.extract (start+1) test.size).toList.flatMap fun v =>
+          if v.sourceLine != t.line then [v.sourceLine] else
+          if words.isEmpty then [] else
+          if let some prior := words[v.text]? then prior else
+          -- A folded integer retains the source span of its private slot.
+          let source := (rows[v.line-1]!.text.drop (v.sourceColumn-1)).take v.width
+          words.getD (marker source) []
+        if key == "if" then tests := tests.insert t.line (predicate? f.file rows test,columns)
+        else words := words.insert key columns.eraseDups
+    else if t.text != "\n" then
+      -- An open prefix and a computed decimal can arrive as adjacent tokens.
+      if let some head := row.back? then
+        if head.text.contains '{' && t.text.toNat?.isSome && head.line == t.line && head.endColumn == t.column then
+          let joined := head.through t
+          row := row.pop.push {joined with text := head.text ++ t.text}
+          continue
+      row := row.push t
+  return known.map (·.map fun _ values => values.reverse)
 
 private def joinedQuote (word : String) :=
   if word.front == '`' then Frame.Family.followsQuote word else word.contains '`'
@@ -5067,13 +5211,15 @@ private def iterationCalls? (path : CallPath) (original : Thunk (Option Invocati
 
 /-- Expose an operand before static evaluation, keeping the columns
     that identify its lexical suppliers. The binder owns earlier controls. -/
+private def initializerText (text : String) (operand : Bool) :=
+  let op := Frame.FamilyDirective.control? text.toSubstring.trimLeft
+  if op == some "let" || operand && op.isSome then
+    let offset := Frame.FamilyBody.padding text + "static ".length
+    String.mk (List.replicate offset ' ') ++ text.drop offset
+  else text
+
 private def exposeInitializer (rows : Array Frame.ExpandedRow) (headers : Nat) (operand := false) :=
-  rows.modify headers fun r =>
-    let op := Frame.FamilyDirective.control? r.text.toSubstring.trimLeft
-    if op == some "let" || operand && op.isSome then
-      let offset := Frame.FamilyBody.padding r.text + "static ".length
-      {r with text := String.mk (List.replicate offset ' ') ++ r.text.drop offset}
-    else r
+  rows.modify headers fun r => {r with text := initializerText r.text operand}
 
 /-- If the caller's column name and its value survive in the same
     selection, both letters can still vary independently. -/
@@ -5287,25 +5433,42 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let original := Thunk.mk fun _ => (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
   let issue : Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun invoked rows slots => do
     let headers := rows.size - lines.size
-    let rows := if path.closed || invoked.openValues.isEmpty then rows else exposeInitializer rows headers
+    let condition := typed && Frame.FamilyDirective.control? source.toSubstring.trimLeft == some "if"
+    let operand := typed || !path.closed && !invoked.openValues.isEmpty
+    let rows := if operand then exposeInitializer rows headers condition else rows
     -- The binder sees each guard after substituting that row's cells.
     let guarded? := if path.closed then none else statementControl? path.root rows
-    let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)
-      (if supplied then some invoked else symbolic?) (guarded? := guarded?)).toOption
+    let retain := typed && guarded?.isSome && !invoked.openValues.isEmpty
+    let open? := if retain then some (openStatementWords invoked rows headers)
+      else if supplied then some invoked else symbolic?
+    let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books) open?
+      (guarded? := guarded?) (predicates := retain)).toOption
     let ts := if !supplied then ts else ts.map fun t => ambientToken slots t.operandName
     let names := if !typed then some {} else
-      let read := statementTypes family (reviewPieces family scopes line source)
-      read sites ts headers <|> do
-        guard guarded?.isSome
+      let spelling := reviewPieces family scopes line (initializerText source condition)
+      let read := fun rows => statementTypes b rows family spelling retain
+      let merge := fun (prior? extra? : Option TypeOperands) =>
+        match prior?,extra? with
+        | some cells,some more =>
+          some (more.fold (init := cells) fun out key values =>
+            values.foldl (init := out) fun m value => m.record key value)
+        | _,_ => prior? <|> extra?
+      let prior? := read rows sites ts headers
+      let extra? : Option TypeOperands := do
+        guard (prior?.isSome || !ts.any fun t => t.line > headers && t.text != "<eof>")
+        guard (guarded?.isSome && (!path.multiple || prior?.isNone))
         -- A local column can bind the marked spelling to zero. The
         -- omitted word keeps the caller role needed to vary the guard.
         let project := fun (original : Invocation) => do
           let rows ← (original.inputCall.rows columns lines).toOption
           let headers := rows.size - lines.size
-          let (sites,ts,_,_) ← (issuedSpelling file rows headers true (some books) (guarded? := some path.root)).toOption
-          read sites ts headers
-        let primary? := if path.optional then primary.get.bind project else none
-        primary? <|> do
+          let rows := exposeInitializer rows headers condition
+          let open_ := openStatementWords original rows headers
+          let (sites,ts,_,_) ← (issuedSpelling file rows headers true (some books) (some open_)
+            (guarded? := some path.root) (predicates := true)).toOption
+          read rows sites ts headers
+        let primary? := if prior?.isNone && path.optional then primary.get.bind project else none
+        let protected? : Option TypeOperands := do
           -- Two protected caller columns can control the same statement.
           -- Bind them together, even when only one has an omission.
           guard (!path.closed && path.marked?.isSome)
@@ -5314,9 +5477,18 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           let word := fun key => "`" ++ ambientCell key ++ "`"
           let env := ambientHeader path.root.firstLine (slots.map (marker ∘ word)) (slots.map (marker ∘ ambientCell))
           let args := params.map fun p => if p.input.captured then p.key else word p.key
-          let root ← original.get
-          project (← path.reinvoke root args (some env))
+          let root ← (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
+          let call ← path.reinvoke root args (some env) (some "")
+          let openValues := slots.foldl (init := call.openValues) fun values key =>
+            values.insert (ambientCell (marker (ambientCell key))) key
+          project {call with openValues}
+        merge primary? protected?
+      merge prior? extra?
     unless scalar do return ([],[],names,false)
+    let terminal := fun (ts : Array Token) => if !retain then ts else ts.filter fun t =>
+      t.line > headers || !(Frame.FamilyDirective.control? rows[t.line-1]!.text.toSubstring.trimLeft matches some "if" | some "let")
+    let ts := terminal ts
+    let raw := terminal raw
     guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
     let use := SelectorUse.initializer sites #[]
     let literal? := literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
@@ -5609,11 +5781,14 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
   for t in tokens do
     let name := t.text
     let stem := name.takeWhile (· != '{')
-    if stem == name then continue
     -- An unrelated static guard can emit a whole private cell. Its
     -- spelling still belongs to the implementation.
-    if Frame.Family.bracedName name && (input? typed name).any (fun cells =>
-        !cells.isEmpty && cells.all (fun a => a.literal && a.refs?.any List.isEmpty)) then continue
+    let privateCell := Frame.Family.bracedName name && (input? typed name).any (fun cells =>
+      !cells.isEmpty && cells.all (fun a => a.literal && a.refs?.any List.isEmpty))
+    if privateCell || stem == name then
+      let selected := (names.getD name []).filter (·.literal)
+      if !selected.isEmpty then typed := typed.insert name selected
+      continue
     let outerSlot := fun key => !rowReads loops (marker key)
     let arithmetic := if !name.contains '(' then [] else
       (mentions inputs.get {} name).toList.filter outerSlot
@@ -5623,15 +5798,30 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
       -- The statement was issued with one public assignment.
       -- A hole supplied from outside this row can take another.
       -- A local column can still supply the rest of that name.
+      let fixed := values.all fun a => a.literal && !a.text.contains '{'
       let offered := view.callPath?.any (!·.closed) &&
-        (arithmetic.any (fun k => (input? scope.get k).isSome) || (holeNames name).any fun key =>
-          (argument? scope.get (marker key)).isSome && outerSlot key)
-      if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
-        let values := if !offered then values else
-          -- Resolve a computed suffix before matching the offered name.
+        (!fixed && arithmetic.any (fun k => (input? scope.get k).isSome) || (holeNames name).any fun key =>
+          let slot := marker key
+          let word := (input? typed slot).any (·.all (·.openWord))
+          (argument? scope.get slot).isSome && outerSlot key && !(fixed && word))
+      let chosen := values.map fun a =>
+        if !a.emitted then [a] else
+        let terms := typeWords f.definitionId typed a.text columns?
+        if a.tests.isEmpty then terms else terms.flatMap (guardedTerms view a.tests)
+      let completed := values.all fun a =>
+        let words : Keys := .ofList (a.tests.map fun (k,n) => (k,toString n))
+        a.emitted && !((bound words a.text).drop 1).contains '{'
+      let values := chosen.flatten
+      let selected := values.filter fun a => !(nominalMatches view.providers a).isEmpty
+      -- A spelling without a local provider cannot erase the choices
+      -- reached on the other rows. Keep the fallback for that row.
+      unless selected.isEmpty do
+        let whole := chosen.all (!·.isEmpty) && selected.length == values.length
+        let values := if completed || whole && !offered then selected else
+          -- Resolve a computed suffix before looking up its shape.
           let existing := if name.contains '(' then [] else typeWords f.definitionId typed name columns?
           let choices := if existing.isEmpty then fromLoops read scope loops name else existing
-          (values ++ choices).eraseDups
+          (selected ++ choices).eraseDups
         typed := typed.insert name values
         continue
     unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
@@ -5659,7 +5849,9 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     let raw := operandText p
     let reads := raw.contains '.' || raw.contains '<' && raw.contains '('
     guard (!omitted p && raw.front != '[' && (reads || !p.input.captured && !raw.contains '<' && composed raw))
-    let complete := raw.contains '{' &&
+    let guarded := !loops.isEmpty &&
+      selectors.get.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
+    let complete := guarded || raw.contains '{' &&
       (!selectors.get.words.isEmpty ||
         raw.contains '(' && Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId raw))
     guard (reads || !loops.isEmpty || complete)
@@ -5866,7 +6058,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             for k in openNames do
               let label : Fixed := {site := f.definitionId,text := marker k,literal := true,openWord := true}
               typed := (typed.erase (marker k)).insert k [label]
-        if assembled then typed := completedTypes f view inputs scope loops spelling typed names columns?
+        if assembled || typeRow && guarded then typed := completedTypes f view inputs scope loops spelling typed names columns?
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do
             for a in typeWords f.definitionId typed name.key columns? do
