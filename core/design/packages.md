@@ -5813,6 +5813,11 @@ For a pair such as `` [({rows},`rows`)] ``, a caller can select
 `left` for the first cell while the second still spells `rows`.
 If the helper passes `sizeof<Lane_{a}_{b}>()`, review `Lane_left_rows`
 for that binding. A separate quoted column can supply the second cell.
+If `{role}` passes unchanged in a list, a loop in the receiving helper
+can still bind it. For example, when `` static for {role} in [`T`] ``
+binds a caller’s `Old` layout, a later `{item}.extent` read of that
+cell selects `Old` in the caller’s file. Review its width even if
+another cell comes from a different caller.
 If a static input enables that read through `static bit := active`,
 keep the caller’s bindings for the pair. A fixed zero in place of
 `active` can skip the read and leave its layout private.

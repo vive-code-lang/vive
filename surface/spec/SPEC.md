@@ -1347,6 +1347,8 @@ plain or quoted cell in a supplied list, the review MUST follow the
 selected column through the receiving helper. If a row supplies a
 catalog and a member, the review MUST include their joint selection.
 Explicit holes in the same list keep their own bindings.
+When a list passes a hole through unchanged, review MUST retain the
+supplier of the later column that fills it.
 If the helper passes `sizeof<Lane_{a}_{b}>()` from a supplied pair,
 review MUST include each type the paired cells can select. A fixed
 catalog row filter MUST exclude layouts used only by rows it skips.

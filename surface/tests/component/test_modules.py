@@ -11416,6 +11416,33 @@ pub fragment Read(place dst)
         inactive = helper.replace("A_Y 2", "A_Y 9").replace("A_label 3", "A_label 9")
         self.assertEqual(observe(lib.replace("A_X 1", "A_X 9"), inactive), before)
 
+    def test_an_unfilled_list_cell_keeps_its_later_supplier(self):
+        lib = """import helper (Enter)
+bytefields Old 4 tag:u8@0
+pub fragment Choose(place dst,syntax offered)
+  expand Enter(dst,Old,[{`offered`},{role}])
+"""
+        helper = """pub fragment Enter(place dst,syntax `T`,syntax items)
+  static for {role} in [`T`]
+    static for item in items
+      dst = dst *% 16 +% {item}.extent
+"""
+        app = """import lib (Choose)
+bytefields Fresh 10 tag:u8@0
+pub fn run() -> dst:word
+  dst = 0
+  static for `offered` in [Fresh]
+    expand Choose(dst,offered)
+"""
+        pins = []
+        for source, expected in ((lib, 164), (lib.replace("Old 4", "Old 7"), 167)):
+            files = {"helper.vive": helper}
+            pins.append(request("api", source=source, path="lib.vive", files=files)["fingerprint"])
+            value = request("run", source=app, path="app.vive", entry="run",
+                            files={**files, "lib.vive": source})
+            self.assertEqual(value["observation"]["result"], expected)
+        self.assertNotEqual(*pins)
+
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
 type Lane_first = u16

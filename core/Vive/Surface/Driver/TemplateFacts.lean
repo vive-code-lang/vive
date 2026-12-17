@@ -6071,7 +6071,7 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
           -- The projected row already binds fixed cells. Recover each
           -- component's supplier without undoing that substitution.
           let fixed? := (fixedArgument b o.family.definitionId o.early true text).map fun a =>
-            if a.literal && source?.any (·.literal) then {a with text := cell} else a
+            if a.literal && source?.any (·.literal) && cell != text then {a with text := cell} else a
           each?.getD fixed?.toList
         else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
         else read prior earlier cell (group.loops.headD l).names[j]!
