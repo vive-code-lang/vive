@@ -30,8 +30,8 @@ theorem Assigned.fragment (h : Assigned u pad j slot r) :
   cases h with
   | direct plain row =>
     rw [rowSite,if_neg plain]
-    have eq := Assembly.Outcome.fragment row
-    exact eq
+    obtain ⟨_,_,mapped⟩ := Assembly.Issued.mapping row
+    exact mapped.fragment
   | chosen asm_ schedule hit row =>
     simp only [rowSite,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
     obtain ⟨_,mapped⟩ := row.mapping

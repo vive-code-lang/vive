@@ -235,6 +235,8 @@ mutual
     let power := if membership then 4 else Parser.power op.text
     let compare := power == 4
     if power < minimum then pure lhs
+    else if op.text == "-" && (op.part matches .assembled ..) then
+      syntaxError op "joined inputs must form one name"
     else if compare && compared then syntaxError op "comparison operators require explicit grouping"
     else
       discard take

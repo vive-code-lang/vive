@@ -154,6 +154,71 @@ def written (ts : Array Token) (first last removed : Nat) :=
   let row := ts.extract first last
   RowBinding.dedent row removed
 
+private def issue? (tables : Family.Scope) (t : Token) : Option (String × Nat × Nat) := do
+  let row ← tables.sites[t.sourceLine-1]?
+  guard row.fragment.isSome
+  let issued := (row.token t.sourceColumn).uses row
+  issued.findSome? fun (site,use) => match use with
+    | .malformed col => some (site.1,site.2,col)
+    | _ => none
+
+def joinedHyphen (tables : Family.Scope) (t : Token) : Token :=
+  if t.text != "-" then t else
+  match issue? tables t with
+  | none => t
+  | some (file,line,_) => {t with part := .assembled file line t.ordinal}
+
+def boundInputs (pending : Option RowBinding.Context) (tables : Family.Scope) (tokens : Array Token) :=
+  let (pending,ts) := RowBinding.rebind pending tables tokens
+  let marked := !tables.sites.isEmpty && ts.any (·.text == "-")
+  (pending,if marked then (ts.pop.map (joinedHyphen tables)).push ts.back! else ts)
+
+private def joins (src : Token) : Bool := Id.run do
+  let input := src.text
+  if input.contains Identifier.privatePrefix.front && Substitution.nameSpelling input then
+    return match src.role with
+      | .composed [(0,m)] => m.width < input.length
+      | .composed _ => true
+      | _ => !input.startsWith Identifier.privatePrefix
+  if !input.contains '{' || Family.bracedName input then return false
+  let .ok raw := lex "" input 1 | return false
+  if !Substitution.joinedStart raw 0 then return false
+  let (stop,_) := Template.gather raw 0 ""
+  return stop+1 == raw.size && stop != (Template.piece raw 0 "" id).1
+
+private def markedRow (row : RowOrigin) : Bool :=
+  row.joins?.isSome || !row.changes.isEmpty && row.fragment.any fun source =>
+    source.keys.fold (init := false) fun marked _ key =>
+      marked || key.parameters.any (fun (_,uses) => uses.any (·.2 matches .malformed _))
+
+def invalidName? (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String)
+    (tokens : Array Token) (first last : Nat) : Option Site := Id.run do
+  if tables.sites.isEmpty && pending.isNone then return none
+  let mut seen := 0
+  let mut marked := false
+  for j in [first:last] do
+    let t := tokens[j]!
+    if t.text == "-" then continue
+    if t.sourceLine != seen then
+      seen := t.sourceLine
+      marked := tables.sites[seen-1]?.any markedRow
+    if marked then if let some (file,line,col) := issue? tables t then
+      return some (if file == path then Site.atPosition line col else t.toSite)
+    let some p := pending | continue
+    let some src := p.template[j]? | continue
+    if t.text != src.text && joins src && !Substitution.nameSpelling t.operandName.text then
+      let ctx := p.inside j
+      -- The row can bind an already constructed name to an arbitrary value.
+      if (ctx.lexical.binding? ctx.env src 0 src.text src.text).isSome then continue
+      return some t.toSite
+  return none
+
+def issuedNames (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String)
+    (tokens : Array Token) (first last : Nat) : Except String Unit :=
+  match invalidName? pending tables path tokens first last with
+  | some site => failAt path site "S_SYNTAX" "joined inputs must form one name"
+  | none => .ok ()
+
 open scoped Vive.Analysis.ResultOrder Lean.Order
 
 /-- An issued initializer can have an open test inside a list whose
@@ -329,8 +394,9 @@ mutual
 
 def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token)
     (offer : Option Offer := none) : Except String (Array Token) :=
-  let (pending,tokens) := RowBinding.rebind pending tables tokens
-  if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] offer else .ok tokens
+  let (pending,tokens) := boundInputs pending tables tokens
+  if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] offer else
+    (issuedNames pending tables path tokens 0 tokens.size).map fun _ => tokens
 partial_fixpoint
 
 def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
@@ -340,6 +406,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
   let active := scope i levels
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
+  issuedNames pending tables path tokens i (Rows.stop tokens i)
   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
     let row ← Elements.row pending i removed tables path (written tokens i last removed)

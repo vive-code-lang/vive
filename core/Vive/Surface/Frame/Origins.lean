@@ -39,6 +39,7 @@ inductive OperandUse where
   | selected (slot? : Option String)
   | supplied (slot : String)
   | assembly
+  | malformed (column : Nat)
   deriving DecidableEq
 
 structure SuppliedInput (roles : Type) where
@@ -210,6 +211,9 @@ structure RowOrigin where
   role : RowRole := .source
   caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
+  /-- Delayed diagnostics keyed by the bound occurrence. Keep them separate
+      from the lexical ownership and column map of the emitted row. -/
+  joins? : Option LocalKeys := none
   cache : Replacement.Cache changes := none
   deriving Inhabited
 
@@ -405,10 +409,14 @@ def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKe
       selectedPart (entry.bind (·.holes.lookup i)) i arg ||
         i == 0 && (entry.bind (·.marks.lookup 0)).any (·.width < arg.length)
 
+/-- An input can forward a pending check to another template. -/
+@[inline] def RowOrigin.joinNotes (row : RowOrigin) (key : String) (i : Nat) :=
+  (row.joins?.bind fun keys => (keys.find? key).bind (·.parameters.lookup i)).getD []
+
 def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
     List ((String × Nat) × OperandUse) := Id.run do
   let .bound name entry i := source | return []
-  let inherited := (entry.bind (·.parameters.lookup i)).getD []
+  let inherited := row.joinNotes name i ++ (entry.bind (·.parameters.lookup i)).getD []
   let some site := row.statement? | return inherited
   -- A part may already be selected when the complete name supplies
   -- a new binder. A parameter was read before the receiving body.
@@ -437,7 +445,7 @@ def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
 def TokenOrigin.supplies (source : TokenOrigin) (row : RowOrigin) :=
   (source.uses row).foldr (init:=[]) fun (site,use) acc =>
     match use with
-    | .assembly => acc
+    | .assembly | .malformed _ => acc
     | .supplied key => (site,key) :: acc
     | .selected key? => match key?.filter (·.front != '{') with
       | some key => (site,key) :: acc

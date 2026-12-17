@@ -29,6 +29,14 @@ private theorem run (term : Terminal base.tokens) (read : Readers base) (before 
     simp only [low,↓reduceIte]
     exact (After.pure lhs).start
   have live : (token s).text ≠ "<eof>" := fun eof => low (by rw [zero s eof]; exact pos)
+  have high := low
+  unfold rank isMember at high
+  simp only [high,↓reduceIte,pure_bind]
+  change Preserves (if ((token s).text == "-" && ((token s).part matches .assembled ..)) then _ else _) s
+  by_cases joined : ((token s).text == "-" && ((token s).part matches .assembled ..)) = true
+  · rw [if_pos joined]
+    exact (After.syntaxError _ _).start
+  rw [if_neg joined]
   let power := rank s
   by_cases repeated : (power == 4 && seen) = true
   · unfold rank isMember at low

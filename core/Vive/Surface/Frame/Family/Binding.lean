@@ -1916,7 +1916,7 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
     let origin := if i == 0 then source else operand row (component t i)
     (origin.uses row).findSome? fun (owner,used) => do
       let key ← match used with
-        | .assembly => none
+        | .assembly | .malformed _ => none
         | .supplied key => some key
         | .selected key? => key?.filter (·.front != '{')
       let use := (owner,key)

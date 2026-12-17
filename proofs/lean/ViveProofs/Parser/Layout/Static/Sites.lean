@@ -62,16 +62,16 @@ private theorem rooted (h : Expansion pending codes path ts out) :
     (fun ctx _ _ ts out _ => ∀ roots, Sourced roots ctx ts → Traced roots out.toList.dropLast)
     (fun ctx _ _ ts _ _ xs _ => ∀ roots, Sourced roots ctx ts → Traced roots xs.dropLast)
     (fun _ _ p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ _ _ _ h
-  · intro _ _ _ _ _ _ src; exact (src.rebind _).written
+  · intro _ _ _ _ _ _ _ src; exact (src.issued _).written
   · intro _ _ _ _ _ _ _ ih roots src
-    exact ih roots (src.rebind _)
+    exact ih roots (src.issued _)
   · intros; simp [Traced]
-  · intro i ts _ levels _ _ row xs live _ read rest ih roots src
+  · intro i ts _ levels _ _ row xs live _ read rest _ ih roots src
     rw [List.dropLast_append_of_ne_nil rest.nonempty]
     exact (Elements.sites live src (src.written.trans (copied live)) read).append (ih roots src)
   · intros; assumption
   · intros; assumption
-  · intro _ _ ts i f first area _ levels chunks xs sel _ tail emitted after roots src
+  · intro _ _ ts i f first area _ levels chunks xs sel _ tail _ emitted after roots src
     rw [List.dropLast_append_of_ne_nil tail.nonempty]
     exact ((parents sel src).trans emitted).append (after roots src)
   · intros; simp [Traced]

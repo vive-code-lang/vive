@@ -45,10 +45,10 @@ theorem prepend_iff :
 def Issue (u : Use) (pad : String) (j : Nat) (msg : String) :=
   let u := u.atLine j
   let d := u.family
-  Assembly.Outcome d.file (Collection.callSite d j u.keys u.bindings u.privateRoots) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j u.bindings) d.file (Collection.callSite d j u.keys u.bindings u.privateRoots) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
 
 theorem issue_iff {u : Use} : u.family.expandRow i (u.atLine i).bindings pad (u.atLine i).keys u.privateRoots = .error msg ↔ Issue u pad i msg :=
-  Assembly.expandLine_iff
+  Assembly.issued_iff
 
 def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
   ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, Plain u pad k x

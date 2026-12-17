@@ -349,7 +349,7 @@ theorem parameter_scope {row : RowOrigin} {id : String × Nat} (site : row.state
     (parameter : row.role.isParameter = true) (read : row.token column = .bound key entry i) :
     let slot? := if key.front == '{' || (i == 0 && row.fragment.any (·.source == key))
       then some key else none
-    (row.token column).uses row = (id,.selected slot?) :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
+    (row.token column).uses row = (id,.selected slot?) :: (row.joinNotes key i ++ (entry.bind fun k => k.parameters.lookup i).getD []) := by
   simp [read,TokenOrigin.uses,Id.run,RowOrigin.selected,parameter,site]
 
 /-- A body forwards the input it used and retains all previous selections. -/
@@ -357,7 +357,7 @@ theorem supplied_scope {row : RowOrigin} {id : String × Nat} {e : LocalKey}
     (site : row.statement? = some id) (input : e.declared = false ∨ Family.inBraces key)
     (whole : row.selected key (some e) 0 = false)
     (read : row.token col = .bound key (some e) 0) :
-    (row.token col).uses row = (id,.supplied key) :: (e.parameters.lookup 0).getD [] := by
+    (row.token col).uses row = (id,.supplied key) :: (row.joinNotes key 0 ++ (e.parameters.lookup 0).getD []) := by
   simp [read, TokenOrigin.uses, LocalKey.suppliesName, Id.run, site, whole, input]
 
 /-- Putting an annotation after the formal name preserves each

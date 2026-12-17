@@ -237,7 +237,7 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : St
 private theorem inputs (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
     Environment u.bindings ∧ Omitted u ∧ Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
+  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq,_⟩ := spec
   rw [eq]
   exact bound_single (arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span)))
 

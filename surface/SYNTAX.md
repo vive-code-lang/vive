@@ -5718,6 +5718,54 @@ in that caller's loop. Passing `stem` and `{(1+1)}` separately still
 leaves the fragment without access to `right2`. Selecting the name
 from a list or forwarding it preserves this rule.
 
+### Complete a name or supply a whole operand
+
+Joined pieces such as `size_{T}` must spell one name when the active
+row finishes binding them. A later default can supply the final
+piece. Keep backticks around a quoted name, including a hyphenated
+name or a protected keyword.
+
+In a value position, the pieces can also form one numerical literal.
+With `idx=1`, `{idx}0 == 10` compares 10 with 10. The receiving
+type determines which literals it accepts. A complete `..` argument
+still forwards inputs by name.
+
+Suppose a caller forwards its `Cell` of type `u32` as `syntax T`.
+The receiving fragment also has a private `Cell` of type `u16`.
+Inside `` static for `T` in [Cell] ``, `expand Count(dst,{T})`
+keeps the caller’s selection. `` expand Count(dst,{`T`}) `` selects
+the private column. The helper can complete and read the same name
+in both cases.
+
+```vive
+fragment Count(place dst,syntax T,syntax amount=size_{T})
+  static {amount} := {T}.bit_width
+  dst = {amount}
+```
+
+The two calls write 32 and 16 respectively, even with an unrelated
+private `size_Cell` in the outer scope. Ordinary duplicate-name
+errors still apply to declarations in the same scope.
+
+If an older template reports `S_SYNTAX` with
+`joined inputs must form one name`, use the spelling for the operation
+you intended.
+
+| Operation | Source |
+| --- | --- |
+| Select a grouped input | Write `{root}.{field}` with `src,data`, or pass `src.data` to one `syntax` input. |
+| Iterate up to a bound | Replace `0{mark}{hi}` with `0..{hi}` when `mark=..`, or pass the whole `0..Bound::N` range. |
+| Add a value to a field | Write `{before}+%{name}.extent+%{add}`. Pass each value where it is read. |
+
+The error can point to `{bounds}` in a helper’s `static for`.
+Follow that input back to the call and change the expression
+that supplied the range.
+
+A forwarded `Offset::I` index still selects its supplier’s `Offset`.
+An omitted index with that default uses the defining module.
+The same distinction applies to a range endpoint. A computed digit
+suffix such as `Item{(i+1)}` stays part of the name.
+
 A fragment with `syntax stem` can declare a fresh place with
 `{stem}_count:word := 0`. Supply `row` to expose `row_count` in the
 caller. The expansion can read or update it and pass its complete name

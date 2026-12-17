@@ -144,8 +144,11 @@ emitted directive under arbitrary bindings.
 row renderer. `Assembly.expandLine_iff` specifies its ordinary,
 literal-pipe and interpolated assembly outputs and exact errors.
 `Assembly.raw` keeps every register and operand in literal assembly.
-For every emitted row, `Assembly.rendered_iff` and `Rendered.mapping`
-give its full sequence of copies and substitutions.
+For every lexical row, `Assembly.rendered_iff` gives the full
+sequence of copies and substitutions. `Assembly.issued_iff`
+adds the production check for joined names. A worker may defer
+an issue until the statement is active. `Issued.mapping` proves
+that this annotation preserves the fragment, text and column map.
 `Mapping.locate` pins each changed width to its original columns.
 `Family.Collection.collected_iff` specifies the whole-file discovery of
 named templates as a deterministic walk. Its distinct publications

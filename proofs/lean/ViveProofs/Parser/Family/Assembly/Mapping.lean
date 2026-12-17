@@ -44,6 +44,14 @@ theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
   obtain ⟨segs,layout,rfl⟩ := h
   exact ⟨segs,layout,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
 
+theorem Issued.mapping (h : Issued delay file o row indent env pad (.ok out)) :
+    ∃ segs, Plan file o row indent env pad segs ∧ Mapping row o out segs := by
+  cases h with
+  | @valid raw notes plan _ =>
+    obtain ⟨segs,layout,mapped⟩ := plan.mapping
+    refine ⟨segs,layout,?_⟩
+    cases notes <;> exact ⟨mapped.fragment,mapped.source,mapped.output,mapped.column⟩
+
 theorem Mapping.locate (h : Mapping row o out segs) (split_ : segs = before ++ cur::after_) (live : pos < cur.output.length) :
     out.origin.column ((before.flatMap Segment.output).length + pos + 1) =
       o.column ((before.flatMap Segment.original).length + (if cur.value?.isSome then 0 else pos) + 1) := by

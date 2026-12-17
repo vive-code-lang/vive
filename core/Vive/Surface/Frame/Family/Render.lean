@@ -91,6 +91,42 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
+def ExpandedRow.annotate (out : ExpandedRow) (notes : Option LocalKeys) :=
+  notes.elim out fun keys => {out with origin := {out.origin with joins? := some keys}}
+
+/-- Check joined inputs in the emitted row. A body can still discard a
+    statement, so keep its issue at the exact occurrence until then. -/
+def issueNames (delayed : Unit → Bool) (file source : String) (raw : ExpandedRow) :
+    Except Nat (Option LocalKeys) := do
+  let issues := Substitution.nameIssues source raw
+  if issues.isEmpty || (source.toSubstring.trimLeft.dropPrefix? "|>".toSubstring).isSome then return none
+  let mut notes := none
+  for bad in issues do
+    let defer := bad.hyphen || raw.origin.statement?.isSome || delayed ()
+    let issued? := if defer then bad.marked? file (raw.annotate notes) else none
+    if let some issued := issued? then notes := some issued
+    else if !bad.hyphen then throw bad.column
+  return notes
+
+def expandIn (delayed : Unit → Bool) (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
+    (bindings : Bindings) (pad := "") : Except String ExpandedRow := do
+  let raw ← expandLine file origin row indent bindings pad
+  match issueNames delayed file row raw with
+  | .ok notes => return raw.annotate notes
+  | .error column => failAt file (Site.atPosition origin.number column) "S_SYNTAX" "joined inputs must form one name"
+
+/-- Only a worker body will still prune statement arms. A declaration
+    header and its record or table rows must be read now. -/
+def workerBody (rows : Array String) (j : Nat) (bindings : Bindings) : Bool := Id.run do
+  let mut column := FamilyBody.padding rows[j]!
+  for offset in [:j] do
+    let row := AssemblyHead.read rows[j-offset-1]!
+    if row.text.isEmpty || row.padding ≥ column then continue
+    let head := Substitution.text row.text.toString bindings
+    if Source.Bodies.logicalHead head.toSubstring then return true
+    column := row.padding
+  return false
+
 def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : RowRole :=
   let label? := rows.val.labels[j]?
   match rows.val.operands[j]? with
@@ -118,7 +154,8 @@ def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :
    fragment := LocalRow.authored? body.rows[j]! {} workerInputs pending}
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
-  expandLine file (body.slot j env) body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
+  expandIn (fun _ => workerBody body.rows j env) file (body.slot j env)
+    body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
@@ -135,7 +172,7 @@ def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (instance? : Option FamilyInstance := none) (indent := family.indent) :=
   let workers := family.locals.workers
   let origin := family.origin j keys (workers.inputs j bindings) (workers.inputs j bindings true)
-  expandLine family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
+  expandIn (fun _ => workerBody family.body j bindings) family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
     (Assembly.bindings family.literal indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)

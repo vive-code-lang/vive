@@ -7313,13 +7313,15 @@ pub fn main():word
                           files={'lib.vive': lib}, entry='main')
             return run['observation']['result']
 
-        for actual, root in [('right', 'right2'), ('part', 'right2'), ('row.left', 'row')]:
+        for actual, root in [('right', 'right2'), ('part', 'right2')]:
             with self.subTest(actual=actual), self.assertRaisesRegex(Diagnostic, f"needs an input for '{root}'"):
                 result(actual)
+        with self.assertRaisesRegex(Diagnostic, 'must form one name'):
+            result('row.left')
         self.assertEqual(result('part,{part}2'), 128)
         self.assertEqual(result('row.left,row.left2'), 122)
 
-    def test_joining_syntax_inputs_keeps_independent_places(self):
+    def test_explicit_operators_keep_partial_and_whole_place_reads_distinct(self):
         source = """fragment Read(place dst,syntax first,syntax last,n:word={first}{last})
   dst = n
 bytefields right2 9 tag:u8@0
@@ -7329,9 +7331,95 @@ pub fn main() -> answer:word
   right2 := View(23)
   expand Read(answer,%s)
 """
-        for inputs, want in [('held+%right,2.extent+%held', 151), ('right2,.extent+%held', 94)]:
-            run = request('run', path='app.vive', source=source % inputs, entry='main')
+        for inputs in ('held+%right,2.extent+%held', 'right2,.extent+%held'):
+            with self.assertRaisesRegex(Diagnostic, 'must form one name'):
+                request('run', path='app.vive', source=source % inputs, entry='main')
+        explicit = source.replace('syntax first,syntax last,n:word={first}{last}',
+                                  'syntax stem,syntax add,syntax before=0,syntax name={stem}2,'
+                                  'n:word=({before}+%{name}.extent+%{add})')
+        for inputs, want in [('right,held,held', 151), ('right,held,0,right2', 94)]:
+            run = request('run', path='app.vive', source=explicit.replace('%s', inputs), entry='main')
             self.assertEqual(run['observation']['result'], want)
+
+    def test_a_completed_default_keeps_the_scope_of_the_selected_input(self):
+        lib = """type Cell = u16
+fragment Count(place dst,syntax T,syntax amount=size_{T})
+  static {amount} := {T}.bit_width
+  dst = {amount}
+pub fragment Relay(place dst,syntax T)
+  static size_Cell := 3
+  static for `T` in [Cell]
+    expand Count(dst,%s)
+    dst = dst +%% size_Cell
+"""
+        app = """import lib (Relay)
+type Cell = u32
+pub fn main() -> dst:word
+  static for {`T`} in [Cell]
+    expand Relay(dst,{`T`})
+"""
+        for tag, size in (("{T}", 32), ("{`T`}", 16)):
+            for args in (tag, tag + ",size_" + tag):
+                run = request("run", path="app.vive", source=app, files={"lib.vive": lib % args}, entry="main")
+                self.assertEqual(run["observation"]["result"], size + 3)
+
+    def test_a_complete_numeric_operand_keeps_its_literal_syntax(self):
+        source = """fragment Read(place dst,syntax a,syntax b,n:f32={a}{b})
+  dst = word(f32(12) + n)
+pub fn main() -> r:word
+  expand Read(r,%s)
+"""
+        for args, expected in (("1,.5", 13), ("1,e+2", 112), ("-,1", 11)):
+            run = request("run", path="main.vive", source=source % args, entry="main")
+            self.assertEqual(run["observation"]["result"], expected)
+        with self.assertRaisesRegex(Diagnostic, "must form one name"):
+            request("run", path="main.vive", source=source.replace("f32", "word") % "2,+1", entry="main")
+
+    def test_a_generated_heading_checks_the_enabled_arm(self):
+        lib = """codes Fee = slot_A=7
+pub family Make name part kw=n
+  static for keyword in [kw]
+    pub f{keyword} name() -> dst:word
+      static if false
+        dst = word(Fee::slot_{part})
+      static else
+        dst = 42
+"""
+        app = "import lib (Make)\ninstantiate Make(Out,A+1)\npub fn main() -> n:word\n  n = Out()?\n"
+
+        def run(lib, app):
+            result = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+            return result["observation"]["result"]
+
+        self.assertEqual(run(lib, app), 42)
+        active = lib.replace("if false", "if true")
+        with self.assertRaisesRegex(Diagnostic, "must form one name"):
+            run(active, app)
+        self.assertEqual(run(active.replace("{part})", "{part}+1)"), app.replace("A+1", "A")), 8)
+
+    def test_a_range_keeps_the_supplier_of_its_endpoint(self):
+        def count(selection, actual="", active=True):
+            lib = """codes Bound = N=3
+fragment Add(place dst,syntax span)
+  static for i in {span}
+    dst = dst +% 1
+pub fragment Count(place dst,static hi=Bound::N,syntax xs=0..Bound::N,syntax mark=..)
+  dst = 0
+"""
+            indent = "  " if active else "    "
+            if not active:
+                lib += "  static if 0 == 1\n"
+            lib += f"{indent}expand Add(dst,{selection})\n"
+            app = f"import lib (Count)\ncodes Bound = N=5\npub fn run() -> r:word\n  expand Count(r{actual})\n"
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            return run["observation"]["result"]
+
+        for selection in ("0..{hi}", "{xs}"):
+            self.assertEqual(count(selection), 3)
+            self.assertEqual(count(selection, ",Bound::N,0..Bound::N"), 5)
+        self.assertEqual(count("0{mark}{hi}", active=False), 0)
+        with self.assertRaisesRegex(Diagnostic, "must form one name"):
+            count("0{mark}{hi}")
 
     def test_a_partial_place_keeps_nominal_scope_and_worker_bindings(self):
         lib = """bytefields right2 7 tag:u8@0

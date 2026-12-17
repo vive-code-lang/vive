@@ -131,7 +131,7 @@ theorem Initialized.lookup (h : Initialized u xs) (explicit : k ∉ u.omitted.ma
 
 theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.names.toList.Nodup) :
     ∃ xs, Supplied source out.family.parameters s xs t ∧ Initialized out xs := by
-  obtain ⟨xs,chosen,eq⟩ := h
+  obtain ⟨xs,chosen,eq,_⟩ := h
   refine ⟨xs,chosen,?_⟩
   obtain ⟨_,cells,_⟩ := chosen
   have keys : xs.map (·.key) = out.family.names.toList := by

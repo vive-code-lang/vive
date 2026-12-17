@@ -52,7 +52,7 @@ theorem substitutedLiteral (h : Assembly.LiteralOutcome path origin row indent e
   · exact pad_
   · exact assembled ps (fun a => row_ (List.mem_of_mem_drop a)) bindings
 
-theorem substituted (h : Assembly.Outcome path origin row indent env pad (.ok out))
+private theorem emittedRow (h : Assembly.Outcome path origin row indent env pad (.ok out))
     (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
   generalize eq : Except.ok out = res at h
   cases h with
@@ -68,6 +68,13 @@ theorem substituted (h : Assembly.Outcome path origin row indent env pad (.ok ou
     | ok segs =>
       cases eq
       exact joined (begin_ row_.1.1 pad_) (assembled parts row_.2 bindings)
+
+theorem substituted (h : Assembly.Issued delay path origin row indent env pad (.ok out))
+    (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
+  cases h with
+  | @valid raw notes plan _ =>
+    have single := emittedRow (Assembly.expandLine_iff.mp (Assembly.rendered_iff.mpr plan)) row_ pad_ bindings
+    cases notes <;> exact single
 
 end Lines
 

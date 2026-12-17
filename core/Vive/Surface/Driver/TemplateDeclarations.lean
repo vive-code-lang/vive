@@ -301,7 +301,7 @@ private def suppliedRole (splices : Bool) (root : Frame.DeclarationFamily) (role
   let name? := match role.2 with
     | .supplied name => some name
     | .selected name? => name?
-    | .assembly => none
+    | .assembly | .malformed _ => none
   role.1 == root.definitionId && root.parameters.any fun p =>
     (!p.input.captured || !splices && p.input matches .capture .constant) &&
     name?.all (fun key => Frame.Family.roleKey p.key == Frame.Family.roleKey key)

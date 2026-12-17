@@ -104,7 +104,7 @@ theorem bound_parts (name : String) (family : DeclarationFamily) (args : List Op
   simp [initial] <;> rfl
 
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
-  ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
+  ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin ∧ out.malformedDefault = false
 
 def Bound (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (name : Token) (s : Cursor) (out : Use) (t : Cursor) :=
@@ -121,13 +121,20 @@ private theorem bound_iff {name : Token} : Reads (Frame.DeclarationFamily.applyT
     by_cases context : f.statements = kind
     · simp [context,supplied_iff,and_assoc,exists_and_left]
       constructor
-      · rintro ⟨xs,read,rfl⟩
-        have eq := bound_parts name.text f xs origin
-        rw [eq]
-        cases body : f.statements <;> simp only [body,Bool.false_eq_true,↓reduceIte] at eq ⊢ <;>
-          exact ⟨rfl,rfl,context,xs,read,eq.symm⟩
-      · rintro ⟨eq,rfl,_,xs,read,chosen⟩
-        exact ⟨xs,read,by simpa [eq] using chosen.symm⟩
+      · rintro ⟨xs,u,read,done⟩
+        cases allowed : (bound name.text f xs origin).malformedDefault with
+        | true => simp [allowed] at done
+        | false =>
+          simp only [allowed,Bool.false_eq_true,↓reduceIte,reads_pure] at done
+          obtain ⟨rfl,rfl⟩ := done
+          have eq := bound_parts name.text f xs origin
+          rw [eq] at allowed ⊢
+          cases body : f.statements <;> simp only [body,Bool.false_eq_true,↓reduceIte] at eq allowed ⊢ <;>
+            exact ⟨rfl,rfl,context,xs,read,eq.symm,allowed⟩
+      · rintro ⟨eq,rfl,_,xs,read,chosen,allowed⟩
+        refine ⟨xs,t,read,?_⟩
+        rw [eq,←chosen,allowed]
+        simp
     · simp [context]; rintro _ rfl ctx; contradiction
 
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)

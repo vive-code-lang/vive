@@ -26,12 +26,21 @@ private theorem copied (s : Selected codes path ts i (.family f) first body) (te
   have marker : EndMarker (bound.push ts.back!) := by simp [EndMarker,term.back]
   exact (prior small marker).bind (by intros; trivial)
 
+private theorem checkedNames (pending codes path ts first last) :
+    Result path (Frame.Logical.Static.issuedNames pending codes path ts first last) := by
+  unfold Frame.Logical.Static.issuedNames
+  split
+  · exact ⟨_,"S_SYNTAX",_,by simp [Total.Code],rfl⟩
+  · trivial
+
 private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
     (i : Nat) (levels : List Level) (acc : Array Token) : Result path (walk pending codes path ts i levels acc) := by
   have follow (live : i+1 < ts.size) {j} (go : i < j) (levels) (acc) := checked (pending:=pending) (codes:=codes) term prior j levels acc
   by_cases live : i+1 < ts.size
   · by_cases at_ : At ts i
     · rw [command live at_]
+      apply (checkedNames ..).bind
+      intro _ _
       apply (checked_header term).bind
       rintro ⟨kind,first⟩ head
       apply (checked_area _ _ _ _ _).bind
@@ -51,6 +60,8 @@ private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
         exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows.toList.zipIdx acc).bind
           (fun next_ _ => follow live skip _ next_)
     · rw [plain live at_]
+      apply (checkedNames ..).bind
+      intro _ _
       exact (Elements.outcomes ..).bind (fun _ _ => follow live (rowEnd_progress live) _ _)
   · rw [finish (Nat.le_of_not_lt live)]
     trivial
@@ -58,8 +69,8 @@ termination_by ts.size - i
 decreasing_by omega
 
 private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path (expand pending codes path ts) := by
-  let input := Frame.RowBinding.rebind pending codes ts
-  have bounds := rebind_bounds pending codes ts
+  let input := Frame.Logical.Static.boundInputs pending codes ts
+  have bounds := boundInputs_bounds pending codes ts
   have marker : EndMarker input.2 := by simpa only [input,EndMarker,bounds.2] using term
   have earlier : Prior path input.2.size := by
     intro _ _ inner lt ended
@@ -69,7 +80,10 @@ private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path 
   dsimp only
   split
   · exact checked marker earlier 0 [] #[]
-  · trivial
+  · have valid := checkedNames input.1 codes path input.2 0 input.2.size
+    cases h : Frame.Logical.Static.issuedNames input.1 codes path input.2 0 input.2.size with
+    | ok _ => trivial
+    | error msg => exact valid.failure h
 termination_by ts.size
 
 theorem outcomes (term : EndMarker ts) : Result path (expandStatic codes path ts) := selected ts term

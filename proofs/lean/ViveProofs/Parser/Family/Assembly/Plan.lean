@@ -68,6 +68,61 @@ theorem origin (h : expandLine file o row indent env pad = .ok out) :
       cases ok
       exact Diagnostics.Substitution.fold_file _ _
 
+open Vive.Surface (failAt Site)
+open Vive.Surface.Frame (expandIn issueNames)
+
+/-- A row keeps its complete lexical plan. A deferred check adds
+    occurrence metadata only. An immediate failure names its column. -/
+inductive Issued (delay : Unit → Bool) (file : String) (o : RowOrigin) (row : String)
+    (indent : Nat) (env : Bindings) (pad : String) : Except String ExpandedRow → Prop
+  | scan (failure : Outcome file o row indent env pad (.error msg)) :
+      Issued delay file o row indent env pad (.error msg)
+  | invalid (plan : Rendered file o row indent env pad raw)
+      (check : issueNames delay file row raw = .error col) :
+      Issued delay file o row indent env pad
+        (failAt file (Site.atPosition o.number col) "S_SYNTAX" "joined inputs must form one name")
+  | valid (plan : Rendered file o row indent env pad raw)
+      (check : issueNames delay file row raw = .ok notes) :
+      Issued delay file o row indent env pad (.ok (raw.annotate notes))
+
+theorem issued_iff : expandIn delay file o row indent env pad = result ↔
+    Issued delay file o row indent env pad result := by
+  unfold expandIn
+  constructor
+  · intro run
+    cases read : expandLine file o row indent env pad with
+    | error msg => rw [read] at run; cases run; exact .scan (expandLine_iff.mp read)
+    | ok raw =>
+      simp only [read,bind,Except.bind] at run
+      cases check : issueNames delay file row raw with
+      | error col => rw [check] at run; cases run; exact .invalid (rendered_iff.mp read) check
+      | ok notes => rw [check] at run; cases run; exact .valid (rendered_iff.mp read) check
+  · intro h
+    cases h with
+    | scan bad => rw [expandLine_iff.mpr bad]; rfl
+    | invalid plan check => simp only [rendered_iff.mpr plan,bind,Except.bind,check]
+    | valid plan check => simp only [rendered_iff.mpr plan,bind,Except.bind,check]; rfl
+
+theorem Issued.origin (h : Issued delay file o row indent env pad (.ok out)) :
+    out.origin.file = o.file ∧ out.origin.number = o.number := by
+  cases h with
+  | @valid raw notes plan _ =>
+    have mapped := Assembly.origin (rendered_iff.mpr plan)
+    cases notes <;> exact mapped
+
+def Refused (file : String) (line : Nat) (env : Bindings) (src : List Char) (msg : String) :=
+  Refusal file line env 1 src msg ∨ ∃ col, failAt file (Site.atPosition line col) "S_SYNTAX" "joined inputs must form one name" =
+    (.error msg : Except String ExpandedRow)
+
+theorem refused (bad : expandIn delay file o row indent env pad = .error msg) :
+    Refused file o.number env row.toList msg := by
+  have run := issued_iff.mp bad
+  generalize e : Except.error msg = result at run
+  cases run with
+  | scan h => cases e; exact Or.inl (failure (expandLine_iff.mpr h))
+  | @invalid raw col _ _ => exact Or.inr ⟨col,e.symm⟩
+  | valid _ _ => contradiction
+
 end Assembly
 
 end ViveProofs.Parser.Family

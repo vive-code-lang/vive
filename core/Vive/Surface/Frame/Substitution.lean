@@ -180,6 +180,117 @@ def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
   if env.isEmpty then {row with text := row.text ++ source}
   else scan source env 0 0 row origin.role.qualifier
 
+structure NameIssue where
+  column : Nat
+  first : Nat
+  stop : Nat
+  hyphen : Bool
+
+def NameIssue.includes (bad : NameIssue) (t : Token) :=
+  bad.first < t.column && t.column ≤ bad.stop
+
+def NameIssue.note (bad : NameIssue) (site : String × Nat) (key : LocalKey) (i : Nat) : LocalKey :=
+  let prior := (key.parameters.lookup i).getD []
+  {key with parameters := (i,(site,.malformed bad.column) :: prior) :: key.parameters}
+
+/-- A later evaluation can fill a placeholder. It cannot remove
+    a separator already emitted outside it. -/
+def nameSpelling (value : String) : Bool := Id.run do
+  let text := (value.replace Identifier.privatePrefix "_").replace "`" ""
+  if !text.contains '{' then
+    if Identifier.valid text true then return true
+    -- A value or length can be a complete numerical literal.
+    let magnitude := if value.front == '-' then value.drop 1 else value
+    unless magnitude.front.isDigit do return false
+    let .ok #[t,_] := lex "" magnitude 1 | return false
+    return t.text == magnitude
+  let mut depth := 0
+  for c in text.toList do
+    if c == '{' then depth := depth+1
+    else if c == '}' then depth := depth-1
+    else if depth == 0 && !(Template.nameChar c || c == '-') then return false
+  return true
+
+/-- Edits in source order still have their recorded offsets in the
+    emitted ASCII row. Plain identifier characters cannot insert syntax. -/
+private def plainEdits (authored : String) (row : ExpandedRow) : Bool := Id.run do
+  let s := row.text
+  if s.length != s.utf8ByteSize then return false
+  let mut last := s.length
+  for e in row.origin.changes do
+    let stop := e.start+e.inserted
+    if stop > last then return false
+    last := e.start
+    let v : Substring := ⟨s,⟨e.start⟩,⟨stop⟩⟩
+    if e.start == 0 && (e.removed == 0 || authored.front.isWhitespace) && v.all Char.isWhitespace then continue
+    if v.isEmpty || !v.all Template.nameChar then return false
+    if v.front.isDigit && (e.start == 0 || !Template.nameChar (s.get ⟨e.start-1⟩)) then return false
+  return true
+
+/-- A numeral followed by a hole can complete a longer literal. -/
+def joinedStart (ts : Array Token) (i : Nat) :=
+  Template.starts ts i || ts[i]!.text.front.isDigit && Template.follows ts (i+1)
+
+/-- Identify the manufactured part of one name, using the same adjacent
+    pieces as the statement binder and the actual edits to this row. -/
+def nameIssues (authored : String) (row : ExpandedRow) : Array NameIssue := Id.run do
+  if row.origin.changes.isEmpty || !(authored.contains '{' || authored.contains '`') then return #[]
+  if plainEdits authored row then return #[]
+  let .ok tokens := lex "" authored 1 | return #[]
+  let mut issues := #[]
+  let ts := tokens.map fun t =>
+    if t.text.front == '`' then {t with role := .composed []} else t
+  let edits := row.origin.changes.reverse
+  let emitted := fun (col : Nat) => edits.foldl (init := col) fun pos e =>
+    if pos < e.start+e.removed then pos else pos-e.removed+e.inserted
+  let mut stop := 0
+  for i in [:ts.size] do
+    if i < stop || !joinedStart ts i then continue
+    let first := (Template.piece ts i "" id).1
+    let (last,_) := Template.gather ts i ""
+    stop := last
+    let computed := Template.adjacent ts (last-1) && ts[last]!.text == "{" &&
+      Template.adjacent ts last && ts[last+1]!.text == "("
+    let after := i ≥ 2 && ts[i-2]!.text == ")" && ts[i-1]!.text == "}" && Template.adjacent ts (i-1)
+    if first == last && !computed && !after then continue
+    let from_ := ts[i]!.column-1
+    let to_ := ts[last-1]!.endColumn-1
+    let raw := (authored.drop from_).take (to_-from_)
+    let left := emitted from_
+    let value := (row.text.drop left).take (emitted to_ - left)
+    if value == raw then continue
+    if !nameSpelling (if after then "_" ++ value else value) then
+      issues := issues.push ⟨ts[i]!.column,left,emitted to_,false⟩
+    else if value.contains '-' then
+      -- An unquoted hyphen can be part of a nominal type. Only the
+      -- expression reader knows if this punctuation became subtraction.
+      let mut depth := 0
+      for t in (lex "" value 1).toOption.getD #[] do
+        if t.text == "{" then depth := depth+1
+        else if t.text == "}" then depth := depth-1
+        else if depth == 0 && t.text == "-" then
+          if (i > 0 && ts[i-1]!.text == "::") ||
+              (i ≥ 3 && ts[i-1]!.text == "." && ts[i-3]!.text == "::") then
+            issues := issues.push ⟨ts[i]!.column,left,emitted to_,false⟩
+            break
+          issues := issues.push ⟨ts[i]!.column,left+t.column-1,left+t.column,true⟩
+  return issues
+
+def NameIssue.marked? (bad : NameIssue) (file : String) (row : ExpandedRow) : Option LocalKeys := do
+  let file := (row.origin.statement?.map Prod.fst).getD file
+  guard row.origin.fragment.isSome
+  let ts ← (lex "" row.text 1).toOption
+  let mut keys := row.origin.joins?.getD {}
+  let mut changed := false
+  for t in ts do
+    unless bad.includes t do continue
+    let .bound name _ offset := row.origin.token t.column | continue
+    let key := (keys.find? name).getD {}
+    keys := keys.insert name (bad.note (file,row.origin.number) key offset)
+    changed := true
+  guard changed
+  return keys
+
 end Substitution
 
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=

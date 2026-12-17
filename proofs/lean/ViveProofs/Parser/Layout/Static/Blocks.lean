@@ -12,12 +12,12 @@ theorem Walk.ending (h : Walk pending codes path ts i levels xs) : ∃ ys, xs = 
   · intros; trivial
   · intros; trivial
   · intros; exact ⟨[],rfl⟩
-  · intro i ts _ levels _ _ row xs _ _ _ _ ih
+  · intro i ts _ levels _ _ row xs _ _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨row.toList ++ ys, by simp⟩
   · intros; assumption
   · intros; assumption
-  · intro _ _ ts i f first body _ levels chunks xs _ _ _ _ ih
+  · intro _ _ ts i f first body _ levels chunks xs _ _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨chunks ++ ys,by simp⟩
   · intros; trivial
@@ -29,10 +29,10 @@ theorem Walk.nonempty (h : Walk pending codes path ts i levels xs) : xs ≠ [] :
 
 theorem Expansion.terminal (h : Expansion pending codes path ts out) : out.back? = ts.back? := by
   cases h with
-  | raw => exact (rebind_bounds pending codes ts).2
+  | raw => exact (boundInputs_bounds pending codes ts).2
   | run active trace =>
-    let input := (Frame.RowBinding.rebind pending codes ts).2
-    apply Eq.trans _ (rebind_bounds pending codes ts).2
+    let input := (Frame.Logical.Static.boundInputs pending codes ts).2
+    apply Eq.trans _ (boundInputs_bounds pending codes ts).2
     obtain ⟨t,mem,_⟩ := active
     obtain ⟨j,live,_⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
     have last : input.size-1 < input.size := by dsimp only [input]; omega

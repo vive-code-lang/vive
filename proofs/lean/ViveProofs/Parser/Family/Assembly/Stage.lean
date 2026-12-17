@@ -44,21 +44,21 @@ def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String Expanded
   if Vive.Surface.Frame.FamilyAssembly.instruction d j then
     Assembly.LiteralOutcome d.file (Collection.site d j p.env.keys) d.body[j]! p.indent p.env.values pad result
   else
-    Assembly.Outcome d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
+    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j p.env.values) d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
       (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env.values) pad result
 
 theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
   simp only [Pick.line,Emits]
   split
   · exact Assembly.literal_row _
-  · exact Assembly.expandLine_iff
+  · exact Assembly.issued_iff
 
 theorem Emits.origin {p : Pick u} (h : Emits p pad (.ok r)) :
     r.origin.file = some u.family.file ∧ r.origin.number = u.family.firstLine+p.slot.val := by
   simp only [Emits] at h
   split at h
   · exact h.origin
-  · exact Assembly.origin (Assembly.expandLine_iff.mpr h)
+  · exact Assembly.Issued.origin h
 
 /-- An instruction keeps its literal scope. Other rows bind worker
     roles under the actual argument environment. -/
@@ -74,7 +74,7 @@ theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
     simp only [Emits,emittedSite,emittedScope,literal,↓reduceIte] at h ⊢
   · obtain ⟨_,_,mapped⟩ := h.mapping
     exact ⟨_,mapped⟩
-  · obtain ⟨_,_,mapped⟩ := (Assembly.rendered_iff.mp (Assembly.expandLine_iff.mpr h)).mapping
+  · obtain ⟨_,_,mapped⟩ := h.mapping
     exact ⟨_,mapped.authored⟩
 
 inductive Written (u : Use) (pad : String) : List (Pick u) → List ExpandedRow → Prop where

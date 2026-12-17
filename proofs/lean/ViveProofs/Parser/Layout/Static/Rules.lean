@@ -167,32 +167,60 @@ theorem rebind_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : Array
     (rebind pending codes ts).2.size ≤ ts.size ∧ (rebind pending codes ts).2.back? = ts.back? :=
   editBounds _ pending ts
 
+open Frame.Logical.Static (boundInputs joinedHyphen issuedNames)
+
+theorem boundInputs_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : Array Token) :
+    (boundInputs pending codes ts).2.size ≤ ts.size ∧ (boundInputs pending codes ts).2.back? = ts.back? := by
+  have bounds := rebind_bounds pending codes ts
+  unfold boundInputs
+  cases input : rebind pending codes ts with
+  | mk p tokens =>
+    simp only [input] at bounds
+    dsimp only
+    split
+    · rename_i marked
+      have positive : tokens.size ≠ 0 := by
+        intro empty
+        simp [Array.size_eq_zero_iff.mp empty] at marked
+      have live : tokens.size-1 < tokens.size := by omega
+      refine ⟨by simp; omega,?_⟩
+      rw [←bounds.2]
+      simp only [Array.back?_push]
+      simp [Array.back!,Array.back?,live,getElem!_pos tokens (tokens.size-1) live]
+    · exact bounds
+
 mutual
 
 inductive Expansion : Outer → Frame.Family.Scope → String → Array Token → Array Token → Prop
-  | raw (quiet : ¬HasStatic (rebind pending codes ts).2) :
-      Expansion pending codes path ts (rebind pending codes ts).2
-  | run (present : HasStatic (rebind pending codes ts).2)
-      (walk : Walk (rebind pending codes ts).1 codes path (rebind pending codes ts).2 0 [] out.toList) :
+  | raw (quiet : ¬HasStatic (boundInputs pending codes ts).2)
+      (names : let input := boundInputs pending codes ts
+               issuedNames input.1 codes path input.2 0 input.2.size = .ok ()) :
+      Expansion pending codes path ts (boundInputs pending codes ts).2
+  | run (present : HasStatic (boundInputs pending codes ts).2)
+      (walk : Walk (boundInputs pending codes ts).1 codes path (boundInputs pending codes ts).2 0 [] out.toList) :
       Expansion pending codes path ts out
 
 inductive Walk : Outer → Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk pending codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
       (read : Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels) = .ok row)
-      (tail : Walk pending codes path ts (rowEnd ts i) (scope i levels) xs) :
+      (tail : Walk pending codes path ts (rowEnd ts i) (scope i levels) xs)
+      (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ()) :
       Walk pending codes path ts i levels (row.toList ++ xs)
   | enabled (apply_ : Selected codes path ts i (.condition test) first body)
       (yes : Choice ts[i]! i levels test true)
-      (tail : Walk pending codes path ts first (child ts i levels body test) xs) :
+      (tail : Walk pending codes path ts first (child ts i levels body test) xs)
+      (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ()) :
       Walk pending codes path ts i levels xs
   | disabled (apply_ : Selected codes path ts i (.condition test) first body)
       (no : Choice ts[i]! i levels test false)
-      (tail : Walk pending codes path ts body.stop (child ts i levels body test) xs) :
+      (tail : Walk pending codes path ts body.stop (child ts i levels body test) xs)
+      (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ()) :
       Walk pending codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
       (copies : Copies codes path (pattern pending ts i levels f first body codes) f.rows.toList.zipIdx chunks)
-      (tail : Walk pending codes path ts body.stop (scope i levels) xs) :
+      (tail : Walk pending codes path ts body.stop (scope i levels) xs)
+      (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ()) :
       Walk pending codes path ts i levels (chunks ++ xs)
 
 inductive Copies : Frame.Family.Scope → String → Pattern → List (Array String × Nat) → List Token → Prop

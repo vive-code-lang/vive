@@ -10,12 +10,12 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 
 def Copy (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Outcome path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal body.indent i env.values) "" (.ok row)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody body.rows i env.values) path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal body.indent i env.values) "" (.ok row)
 
-theorem copy_iff {body : FamilyBody} : body.expandRow path i env.values = .ok r ↔ Copy path body env i r := Assembly.expandLine_iff
+theorem copy_iff {body : FamilyBody} : body.expandRow path i env.values = .ok r ↔ Copy path body env i r := Assembly.issued_iff
 
 theorem Copy.origin (h : Copy path body env i r) : r.origin.file = none ∧ r.origin.number = line body i :=
-  Assembly.origin (copy_iff.mpr h)
+  Assembly.Issued.origin h
 
 def Stamped (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (row : ExpandedRow) :=
   ∃ raw, Copy path body env i raw ∧ row = env.record path body.rows[i]! raw

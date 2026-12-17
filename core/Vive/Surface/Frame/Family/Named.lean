@@ -17,6 +17,10 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
   let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin file k origin t (t.column-1)) {}
+  let roles := if !family.statements then roles else
+    (Substitution.nameIssues src row).foldl (init := roles) fun kept bad =>
+      ts.foldl (fun k t => if bad.includes t then
+        bad.note family.definitionId k (t.column-1) else k) kept
   (row.text,roles)
 
 def selectedKey (name : String) := "{" ++ Family.unbraced name ++ "}"
@@ -78,12 +82,22 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
   -- Fragment defaults wait for capture and local names.
   if family.statements then u else u.completed
 
+def Use.malformedDefault (u : Use) :=
+  !u.family.statements && u.omitted.any fun d =>
+    if !(d.source.contains '{' || d.source.contains '`') then false else
+    let earlier := preceding u.family u.bindings d.key
+    let visible := earlier.filter fun k _ => u.family.parameters.any fun p => p.key == k && !p.input.captured
+    let row := Substitution.scan d.source visible 0 0 ⟨"",{number := 0}⟩
+    (Substitution.nameIssues d.source row).any (!·.hyphen)
+
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do
   let some family := families.at? (← get).path origin name | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
   let args ← operands family.parameters origin
-  return bound name.text family args origin
+  let u := bound name.text family args origin
+  if u.malformedDefault then syntaxError name "joined inputs must form one name"
+  return u
 
 /-- Nested calls are reread before the statement parser annotates local
     places. Only a marked private root can supply a different spelling

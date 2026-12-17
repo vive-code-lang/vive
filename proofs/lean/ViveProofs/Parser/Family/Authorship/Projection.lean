@@ -79,9 +79,9 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
 
 theorem Captured.copy {body : FamilyBody} (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
     Output.Located text body.rows[i] (body.slot i env.values) r := by
-  have eq := Assembly.expandLine_iff.mpr copy
-  rw [getElem!_pos body.rows i live] at eq
-  obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
+  unfold Composed.Copy at copy
+  rw [getElem!_pos body.rows i live] at copy
+  obtain ⟨segs,_,map⟩ := copy.mapping
   obtain ⟨raw,pos,width⟩ := h _ live
   exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
 

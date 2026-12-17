@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Static.Walk
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical (expandStatic)
-open Vive.Surface.Frame.Logical.Static (expand)
+open Vive.Surface.Frame.Logical.Static (expand boundInputs issuedNames)
 
 private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") ↔ HasStatic ts := by
   rw [←Array.any_toList]
@@ -14,10 +14,10 @@ private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") �
 
 private theorem run_iff (ts out : Array Token) :
     expand pending codes path ts = .ok out ↔ Expansion pending codes path ts out := by
-  let input := Frame.RowBinding.rebind pending codes ts
+  let input := boundInputs pending codes ts
   have prior : Earlier path input.2.size := by
     intro _ _ xs result shorter
-    have : xs.size < ts.size := Nat.lt_of_lt_of_le shorter (rebind_bounds pending codes ts).1
+    have : xs.size < ts.size := Nat.lt_of_lt_of_le shorter (boundInputs_bounds pending codes ts).1
     exact run_iff xs result
   rw [start]
   dsimp only
@@ -31,12 +31,18 @@ private theorem run_iff (ts out : Array Token) :
       cases sel with
       | raw quiet => exact False.elim (quiet active)
       | run _ trace => exact ⟨_,trace,rfl⟩
-  · rw [if_neg (mt (present_iff input.2).mp active),Except.ok.injEq]
+  · rw [if_neg (mt (present_iff input.2).mp active)]
     constructor
-    · rintro rfl; exact .raw active
+    · intro ok
+      cases check : issuedNames input.1 codes path input.2 0 input.2.size with
+      | error msg => rw [check] at ok; contradiction
+      | ok _ =>
+        rw [check] at ok
+        cases Except.ok.inj ok
+        exact .raw active check
     · intro sel
       cases sel with
-      | raw => rfl
+      | raw _ check => rw [check]; rfl
       | run present _ => exact False.elim (active present)
 termination_by ts.size
 

@@ -5,12 +5,13 @@ import ViveProofs.Parser.Layout.Static.Copies
     remainder of the walk. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (expand walk scope Directive Region Level area choose)
+open Vive.Surface.Frame.Logical.Static (expand walk scope boundInputs issuedNames Directive Region Level area choose)
 
 theorem start (codes path ts) :
     expand pending codes path ts =
-      let selected := Frame.RowBinding.rebind pending codes ts
-      if selected.2.any (·.text == "static") then walk selected.1 codes path selected.2 0 [] #[] else .ok selected.2 := by
+      let selected := boundInputs pending codes ts
+      if selected.2.any (·.text == "static") then walk selected.1 codes path selected.2 0 [] #[] else
+        (issuedNames selected.1 codes path selected.2 0 selected.2.size).map fun _ => selected.2 := by
   rw [Vive.Surface.Frame.Logical.Static.expand.eq_1]
 
 theorem choose_iff : choose path head i levels test = .ok b ↔ Choice head i levels test b := by
@@ -48,13 +49,15 @@ private theorem resume_end (pending codes path ts i levels acc) :
 private theorem unpack (codes path ts i levels acc) :
     walk pending codes path ts i levels acc =
       if ts.size ≤ i+1 then .ok (acc.push ts.back!)
-      else if ordinary ts i then (do
-        let row ← Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels)
-        walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row))
       else (do
-        let (kind,first) ← Frame.Logical.Static.read codes path ts i
-        let body ← area codes path ts i first
-        resume pending codes path ts i levels acc first body kind) := by
+        issuedNames pending codes path ts i (rowEnd ts i)
+        if ordinary ts i then (do
+          let row ← Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels)
+          walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row))
+        else (do
+          let (kind,first) ← Frame.Logical.Static.read codes path ts i
+          let body ← area codes path ts i first
+          resume pending codes path ts i levels acc first body kind)) := by
   rw [Vive.Surface.Frame.Logical.Static.walk.eq_1]
   simp (config := {zeta := false}) only [Frame.RowBinding.foldM,one_row]
   simp only [resume_end]
@@ -62,12 +65,14 @@ private theorem unpack (codes path ts i levels acc) :
 
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
     walk pending codes path ts i levels acc = (do
+      issuedNames pending codes path ts i (rowEnd ts i)
       let row ← Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels)
       walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row)) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :
     walk pending codes path ts i levels acc = (do
+      issuedNames pending codes path ts i (rowEnd ts i)
       let (kind,first) ← Frame.Logical.Static.read codes path ts i
       let body ← area codes path ts i first
       resume pending codes path ts i levels acc first body kind) := by
@@ -76,18 +81,22 @@ theorem command (live : i+1 < ts.size) (at_ : At ts i) :
 
 theorem perform (live : i+1 < ts.size) (at_ : At ts i) :
     walk pending codes path ts i levels acc = .ok out ↔
-      ∃ kind first body, Selected codes path ts i kind first body ∧ resume pending codes path ts i levels acc first body kind = .ok out := by
+      ∃ kind first body, Selected codes path ts i kind first body ∧
+        issuedNames pending codes path ts i (rowEnd ts i) = .ok () ∧ resume pending codes path ts i levels acc first body kind = .ok out := by
   rw [command live at_,bind_result]
   constructor
-  · rintro ⟨⟨kind,first⟩,head,tail⟩
+  · rintro ⟨_,names,start⟩
+    obtain ⟨⟨kind,first⟩,head,tail⟩ := (bind_result _ _).mp start
     obtain ⟨body,area,more⟩ := (bind_result _ _).mp tail
-    exact ⟨_,_,_,⟨live,at_,header_iff.mp head,area_iff.mp area⟩,more⟩
-  · rintro ⟨kind,first,body,s,more⟩
+    exact ⟨_,_,_,⟨live,at_,header_iff.mp head,area_iff.mp area⟩,names,more⟩
+  · rintro ⟨kind,first,body,s,names,more⟩
+    refine ⟨(),names,(bind_result _ _).mpr ?_⟩
     exact ⟨(kind,first),header_iff.mpr s.header,(bind_result _ _).mpr ⟨body,area_iff.mpr s.interval,more⟩⟩
 
 theorem Selected.resume (h : Selected codes path ts i kind first body)
+    (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ())
     (start : resume pending codes path ts i levels acc first body kind = .ok out) :
     walk pending codes path ts i levels acc = .ok out :=
-  (perform h.live h.directive).mpr ⟨kind,first,body,h,start⟩
+  (perform h.live h.directive).mpr ⟨kind,first,body,h,names,start⟩
 
 end ViveProofs.Parser.Layout.Static

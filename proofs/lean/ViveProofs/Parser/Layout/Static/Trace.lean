@@ -284,6 +284,33 @@ theorem Sourced.rebind (src : Sourced roots pending ts) (codes : Frame.Family.Sc
   edited src _
 
 
+open Frame.Logical.Static (boundInputs joinedHyphen)
+
+theorem Sourced.issued (src : Sourced roots pending ts) (codes : Frame.Family.Scope) :
+    Sourced roots (boundInputs pending codes ts).1 (boundInputs pending codes ts).2 := by
+  have prior := src.rebind codes
+  unfold boundInputs
+  cases input : Frame.RowBinding.rebind pending codes ts with
+  | mk p tokens =>
+    simp only [input] at prior
+    dsimp only
+    split
+    · rename_i marked
+      refine ⟨?_,?_⟩
+      · simp only [Array.push_toList,List.dropLast_concat,Array.toList_map,Array.toList_pop]
+        intro t mem
+        obtain ⟨u,hit,rfl⟩ := List.mem_map.mp mem
+        obtain ⟨x,original,loc⟩ := prior.written _ hit
+        refine ⟨x,original,loc.trans ?_⟩
+        unfold joinedHyphen
+        split
+        · exact .refl
+        · split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+      · intro c e
+        obtain ⟨size,sites⟩ := prior.template c e
+        exact ⟨by simp; omega,sites⟩
+    · exact prior
+
 private theorem carried (ok : Frame.RowBinding.Context.carried? c h t scopes = some v) : Located t v := by
   unfold Frame.RowBinding.Context.carried? at ok
   obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ok

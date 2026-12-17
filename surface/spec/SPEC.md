@@ -5858,10 +5858,22 @@ private binding. This includes the root of an opened product or
 an element edit. An input for `row.left` permits further projections
 of `row.left`. Appending `2` cannot select the caller's `row.left2`.
 Give the fragment the whole name, or pass `row` and select `.left2`.
-Adjacent inputs change only the names that meet at the join. For
-`{a}{b}`, the inputs `row,.left2` keep `row` whole. The inputs
-`held+%row.left,2` keep `held` whole and cannot select `row.left2`.
-The same rule applies to aliases, indices, worker captures and `..`.
+In an identifier slot the completed spelling MUST be one name.
+A deferred component keeps its supplying scope until the active
+row completes it. The ordinary rules for quoted names, including
+hyphens, protected names and duplicate declarations, still apply.
+An unexpanded row MUST NOT diagnose an unfinished or invalid join.
+A join such as `{root}{tail}` with `row,.left2` MUST fail with
+`S_SYNTAX`. Write `{root}.{field}` with `row,left2` or supply the
+whole path `row.left2` to one syntax input. Keep each index and
+arithmetic operand at its own evaluation site. Likewise, write
+`0..{hi}` or supply a complete range. `0{mark}{hi}` with `mark=..`
+MUST fail. A computed suffix such as `Item{(i+1)}` completes a name.
+A value or length may also be a single numerical literal, subject to
+the receiving type. For example, `{idx}0` with `idx=1` MUST still
+supply the integer `10`. An inserted exponent sign or unary minus in
+one literal MUST NOT act as a binary operator.
+A complete `..` operand in an argument list retains its forwarding rule.
 The first component of a generated name can still select a type or
 other declaration in the caller's module. A local function requires
 its complete name as an input. A partially supplied name can select a
