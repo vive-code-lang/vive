@@ -6724,6 +6724,8 @@ by a public argument at that receiver. A local column that shadows
 the argument determines the selection within that row. If a
 column supplies one component and a caller supplies another, review
 MUST preserve the layouts selected by those components together.
+For a qualified type, review MUST bind the module and the completed
+member from the same row in the scope that supplies the module name.
 When local columns assemble a type name, review MUST include the
 layout selected by each row even without a guard.
 Passing one column in a list and another as a syntax argument

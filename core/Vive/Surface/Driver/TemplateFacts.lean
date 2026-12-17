@@ -511,6 +511,13 @@ private def staticSlots (f : Frame.DeclarationFamily) :=
   f.parameters.foldl (init := ({} : Keys)) fun keys p =>
     if p.input matches .capture .constant then keys.insert p.key p.key else keys
 
+private def qualifiedPiece? (tokens : Array Token) (i : Nat) : Option String := do
+  guard (i ≥ 2 && tokens[i-1]!.text == ".")
+  let root := tokens[i-2]!.text
+  let member := tokens[i]!.text
+  guard (root.contains '{' || member.contains '{')
+  return root ++ "." ++ member
+
 private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
     (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) (supplied := false)
     (leading := false) (columns : List Nat := []) : TypeOperands := Id.run do
@@ -528,10 +535,12 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
   let actual := actual.map (·.operandName)
   let mut found := known
   if expected.size == actual.size then
-    for k in expected, t in actual do
+    for k in expected, t in actual, i in [:expected.size] do
       let literal := !columns.isEmpty && columns.contains t.sourceLine &&
         (Frame.Family.bracedName k.text || Identifier.valid k.text)
-      unless literal || selected k.text do continue
+      let single := literal || selected k.text
+      let path? := qualifiedPiece? expected i
+      unless single || path?.isSome do continue
       if supplied && (Frame.ownerAt? sites t.toSite).isNone then continue
       let static := leading && t.text.startsWith ("{" ++ Frame.privateStem)
       if leading && !static && (t.text.front == '{' || t.text.startsWith "`{") then
@@ -541,8 +550,16 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
       -- A fixed prefix can select several layouts through a residual word.
       let residual := word.front != '{' && word.contains '{'
       unless static || residual || (word.splitOn ".").all (Identifier.valid · true) do continue
-      let site := suppliedOrigin f.file sites t
-      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)],literal,openWord := static}
+      if single then
+        let site := suppliedOrigin f.file sites t
+        found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)],literal,openWord := static}
+      -- A selected module and its member belong to the same row.
+      -- The head supplies the file that binds the whole name.
+      if let some path := path? then
+        let root := actual[i-2]!
+        let site := suppliedOrigin f.file sites root
+        let text := root.text ++ "." ++ t.text
+        found := found.record path {site,text,refs? := some [(site.1,Source.labelPath text)]}
     return found
   if annotation then
     let some item := projectedType? f.file sites actual | return known
@@ -3112,7 +3129,10 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let .ok raw := lex site.1 text site.2 | return []
   let ts := if caller then rejoinedTokens text raw else Frame.rowTemplate raw
   let ts := b.initializerChoices?.elim ts fun names => initializerNames text ts fun key => names.get.types.contains key
-  let ts := if issued.isEmpty then ts else initializerNames text ts issued.contains
+  let ts := if issued.isEmpty then ts else initializerNames text ts fun key =>
+    -- A module prefix can name no layout by itself.
+    issued.contains key || text.contains '.' && issued.keys.any fun path =>
+      path.startsWith (key ++ ".") || path.endsWith ("." ++ key)
   let ts := if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then
       let keys := loops.reverse.foldl (init := formulaSlots known.get (literals known.get)) fun keys l =>
         if l.argument?.isNone && l.rows.size == 1 then
@@ -6294,8 +6314,13 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     (scope : Thunk Captured) (loops : List Frame.Family) (text : String)
     (typed names : TypeOperands) (columns? : Option TypeColumns) : TypeOperands := Id.run do
   let mut typed := typed
-  let tokens := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text).pop)
-  for t in tokens do
+  let mut tokens := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text).pop)
+  let written := tokens.size
+  if !names.isEmpty && text.contains '.' then
+    for i in [2:tokens.size] do
+      if let some path := qualifiedPiece? tokens i then
+        if names.contains path then tokens := tokens.push {tokens[i]! with text := path}
+  for t in tokens, i in [:tokens.size] do
     let name := t.text
     let stem := name.takeWhile (· != '{')
     -- An unrelated static guard can emit a whole private cell. Its
@@ -6312,6 +6337,8 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     let read := fun (env : Thunk Captured) term =>
       (amountRows view env.get arithmetic term).filterMap fun (row,value) => fixedArgument view f.definitionId row true value
     if let some values := names[name]? then
+      -- Qualified members follow the order of their lexical rows.
+      let values := if i < written then values else values.reverse
       -- The statement was issued with one public assignment.
       -- A hole supplied from outside this row can take another.
       -- A local column can still supply the rest of that name.

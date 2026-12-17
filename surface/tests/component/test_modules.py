@@ -3571,6 +3571,26 @@ pub fn main() -> dst:word
         self.assertEqual(request("run", entry="main", **fields)["observation"]["result"], 8)
         self.assertEqual(set(request("api", **fields)["aliases"]), {"calc.Gate_1"})
 
+    def test_review_pairs_a_qualified_layout_member_with_its_module(self):
+        source = """import "a.vive" as Mod_1
+import "b.vive" as Mod_2
+pub fragment Width(place dst,static pick=0,static step=1)
+  static for (M,P,K,J,R) in [(Mod_1,Cell,0,1,Mod),(Mod_2,Cell,1,2,Mod)]
+    static if K == pick
+      dst = sizeof<Mod_1.Cell_{(K+1)}>() +% sizeof<{M}.{P}_{J}>()
+      dst = dst +% sizeof<{R}_{(K+step)}.Tag>()
+pub fn read() -> amount:word
+  expand Width(amount,1)
+"""
+        files = {
+            "a.vive": "pub type Cell_1 = u16\npub type Cell_2 = u32\npub type Tag = u8\n",
+            "b.vive": "pub type Cell_1 = u8\npub type Cell_2 = u64\npub type Tag = u16\n",
+        }
+        fields = dict(path="lib.vive", source=source, files=files)
+        self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 14)
+        self.assertEqual(set(request("api", **fields).get("aliases", {})),
+                         {"a.Cell_1", "a.Cell_2", "a.Tag", "b.Cell_2", "b.Tag"})
+
     def test_review_keeps_the_layouts_assembled_by_each_unguarded_row(self):
         source = """type Cell_1 = u8
 type Cell_2 = u64

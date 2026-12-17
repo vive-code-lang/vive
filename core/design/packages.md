@@ -6249,6 +6249,12 @@ literal read of `Gate_2` in that statement stays private.
 In `static for (P,J) in [(Gate,1),(Door,2)]`,
 `sizeof<{P}_{J}>()` selects `Gate_1` and `Door_2` even without
 a guard. The loop never combines `Gate` with `2`.
+If two imports `Left` and `Right` each define `Cell_1` and `Cell_2`,
+`sizeof<Left.Cell_{(K+1)}>()` selects a type from `Left`.
+For `(M,P,J) in [(Left,Cell,1),(Right,Cell,2)]`,
+`sizeof<{M}.{P}_{J}>()` selects `Left.Cell_1` and `Right.Cell_2`.
+A row can also generate the module in `sizeof<Mod_{(K+1)}.Tag>()` when
+the member `Tag` is fixed.
 If a public static input `pick` must equal `N` in the row
 `(P,N) in [(Gate,0),(Door,1)]`, check `sizeof<{P}_{(pick+1)}>()`
 against `Gate_1` and `Door_2`. The same condition on raw syntax
