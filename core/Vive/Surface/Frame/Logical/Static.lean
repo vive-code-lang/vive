@@ -237,12 +237,17 @@ structure Offer where
     identity, distinct from the local that can be shadowed in the next row. -/
 def labelSlot (line : Nat) := privateStem ++ "label" ++ toString line
 
-private def Offer.label? (o : Offer) (tables : Family.Scope) (path : String)
+private def Offer.label? (o : Offer) (path : String)
     (tokens : Array Token) (i : Nat) : Option Directive := do
   guard (o.predicates && FamilyDirective.operation tokens i == "let")
   let (key,c) ← (StaticWord.binder path tokens i).toOption
-  let (book,_) ← StaticWord.nameOf? (tokens.extract c.pos (Rows.stop tokens i))
-  guard (!o.supplied book && (tables.codes.groupAt? book).isSome)
+  guard (tokens[c.pos]?.any (·.operandName.text == "nameof"))
+  -- A caller's catalog hole has no book yet. Keep its label distinct
+  -- from the literal spelling of a later column.
+  let terms := rowTemplate (tokens.extract c.pos (Rows.stop tokens i))
+  let terms := terms.map fun t =>
+    if Family.bracedName t.text then t.toSite.token (Family.unbraced t.text) else t
+  let _ ← StaticWord.nameOf? terms
   return .family {names := #[key],rows := #[#[privateSymbol (labelSlot tokens[i]!.line)]]}
 
 /-- In a review, a skipped initializer leaves an input unbound.
@@ -453,7 +458,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     let decided? : Option Directive := bound?.bind fun (key?,term,_) => do
       let .boolean _ b := term | none
       return key?.elim (.condition (some b)) fun k => .family {names := #[k],rows := #[#[toString b]]}
-    let decided? := decided? <|> if both then offer.bind (·.label? tables path tokens i) else none
+    let decided? := decided? <|> if both then offer.bind (·.label? path tokens i) else none
     let (kind,first) ← if both then
       pure (decided?.getD (.condition (some true)),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first

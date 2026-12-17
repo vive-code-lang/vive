@@ -797,6 +797,9 @@ supplies `Item_`, even when the caller declares its own `Item_Paid`.
 If `syntax labels` supplies the catalog in `nameof(labels,1)`,
 the caller can make that member spell a name in your file. Check
 the available types and catalog reads on the template itself.
+If `static tag := nameof(labels,1)` supplies the first part of
+`{tag}_Cost::Tax`, check the `Tax` prices in the file that binds
+`tag`. A caller can supply a label absent from your default catalog.
 The same review applies if you declare `syntax {labels}` or
 `` syntax `labels` `` and write `nameof({labels},1)`. A bare
 `labels` column leaves a declared `{labels}` input in scope.

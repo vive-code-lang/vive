@@ -6055,8 +6055,8 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
         if let some pins := equalityInputs? facts then
           let excluded := (terms.filter (!·.1)).map Prod.snd
           let rule := labelRule books facts excluded
-          if scalar && !books.isEmpty && row.any (fun t => t.text == "::" || t.text == "maskof") then
-            let use := SelectorUse.initializer sites #[] books.contains
+          if scalar && (!books.isEmpty || !labels.isEmpty) && row.any (fun t => t.text == "::" || t.text == "maskof") then
+            let use := SelectorUse.initializer sites #[] (fun k => books.contains k || labels.contains k)
             let (prices,fields) := openSelections b f.definitionId {} (.pure {}) row use literal? true (some rule)
             let prior := amounts?.getD ([],[])
             amounts? := some (prices ++ prior.1,fields ++ prior.2)
@@ -6073,7 +6073,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
                   return (matched names names.nominal? a.text).filterMap fun ref => do
                     let text ← ref.selector?
                     guard (test text)
-                    return {a with text,emitted := false,literal := true,refs? := some [(a.site.1,text)]}
+                    return {a with text,emitted := true,literal := true,refs? := some [(a.site.1,text)]}
               let text := bound labels a.text
               return [if text == a.text then a else {a with text,emitted := true}]
           let chosen := guardedNames b pins found
@@ -6610,6 +6610,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let symbolic? := if path.multiple && (openRow || typed) then path.symbolic?.bind Thunk.get else none
   let invoked ← symbolic? <|> node.get
   let call := invoked.inputCall
+  let typed := typed || scalar && call.headers.any fun row =>
+    (row.text.splitOn ":=")[1]?.any fun rhs => nameApplication (fun _ => false) rhs.trim
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
@@ -7134,7 +7136,7 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
           !stem.isEmpty && loops.any (fun l => openOrdinal view.supplied l && rowReads [l] slot) ||
             (argument? scope.get slot).isSome && outerSlot key && !(fixed && word))
       let chosen := values.map fun a =>
-        if !a.emitted then [a] else
+        if !a.emitted || a.literal && !a.text.contains '{' then [a] else
         let terms := typeWords f.definitionId typed a.text columns?
         if a.tests.isEmpty then terms else terms.flatMap (guardedTerms view a.tests)
       let completed := values.all fun a =>

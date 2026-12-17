@@ -3830,6 +3830,30 @@ pub fn probe():word
             report = request("api", path="lib.vive", source=changed)
             self.assertEqual(report["fingerprint"] != base, total != 27)
 
+    def test_a_replacement_catalog_can_select_a_price_in_the_capturing_file(self):
+        lib = """codes Names = Paid=1
+codes Paid_Cost = Tax=11
+codes Free_Cost = Tax=13
+codes tag_Cost = Tax=17
+pub fragment Price(place dst,static id=1,syntax book=Names)
+  static tag := nameof(book,id)
+  dst = {tag}_Cost::Tax
+"""
+        app = """import lib (Price)
+codes Buyer = Free=7
+codes Free_Cost = Tax=19
+pub fn probe() -> dst:word
+  expand Price(dst,7,Buyer)
+"""
+        shadow = lib.replace("  dst =", "  static for (tag,k) in [(`tag`,0)]\n    dst =")
+        for source, total in ((lib, 23), (shadow, 17)):
+            changed = source.replace("Tax=13", "Tax=23")
+            run = request("run", path="app.vive", source=app, files={"lib.vive": changed}, entry="probe")
+            self.assertEqual(run["observation"]["result"], total)
+            before = request("api", path="lib.vive", source=source)
+            after = request("api", path="lib.vive", source=changed)
+            self.assertEqual(before["fingerprint"] != after["fingerprint"], source == lib)
+
     def test_forwarded_label_can_come_from_a_replacement_catalog(self):
         lib = """codes Names = Paid=1
 type Item_Paid = u8

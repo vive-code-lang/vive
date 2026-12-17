@@ -6735,6 +6735,8 @@ the cell beside the ordinal MUST preserve its supplier in the helper’s
 defaults and body.
 When several rows issue, review MUST retain the association of each
 ordinal with its catalog even if exchanging labels preserves the set.
+A leading label from a replacement catalog MUST retain the scope
+where it became a static word, including in a scalar catalog read.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
 Passing such an input through a tuple or using the selected type in a
