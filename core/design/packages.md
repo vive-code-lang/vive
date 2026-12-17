@@ -6235,7 +6235,9 @@ A relay that calls `expand Next(dst,part)` carries both spellings
 to `Next`. Its own body can use just the whole name. A helper with
 `syntax {tag}` can forward that hole with `expand Next(dst,{tag})`
 even inside `static for tag in [Left]`. Include the names a protected
-caller column can still select.
+caller column can still select. In
+`Book_{(Fee::{part}*10+Fee::{peer})}`, a fixed `peer` leaves
+the choices for `{part}` open.
 Use the same cell for `Cost_{(Fee::{part})}::N` in a statement or
 default. If you fix the input to `First` and no other cell supplies
 the hole, edits to `Book_2` leave that approval unchanged.

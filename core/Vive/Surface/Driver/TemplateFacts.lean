@@ -1424,7 +1424,9 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
         if link.argument then keys else
         let number? := args[k]?.join.filter (fun a => a.text.toNat?.isSome)
         number?.elim keys fun a => keys.insert k a.text
-      let assigned := b.initializerChoices?.any (·.get.types.contains word)
+      let assigned := (b.initializerChoices?.bind (·.get.types[word]?)).any (fun xs =>
+        let pattern := amountPattern word
+        xs.any fun a => a.refs.any fun (file,name) => file == site.1 && amountPattern name == pattern)
       let tokens := computedNames (operandBooks b site args original) (formulaSlots args values assigned) args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
@@ -7639,6 +7641,9 @@ private def callerComponent (loops : List Frame.Family) (related : List String) 
     (if slot then !binds term else term == input || binds term) &&
       !binds (marker input) && !binds (marker key)
 
+private def heldHole (known : Captured) (name : String) :=
+  known[name]?.join.any (fun a => a.spelling?.any fun h => h.component && h.openPart)
+
 private structure SpellingSlots where
   members : List Operand := []
   columns : List Operand := []
@@ -7654,8 +7659,11 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
   let inspect := fun (match_ : String → Bool) => nested || call.operands.any fun p =>
     omitted p && match_ p.text ||
       if let .capture (.value (some ty)) := p.input then match_ ty.val else false
-  unless inspect (·.contains '{') do return {}
   let words := call.operands.filter (fun p => !omitted p && !p.input.captured)
+  -- A leaf can still consume a hole assigned by an earlier invocation.
+  unless inspect (·.contains '{') do
+    let supplied := fun key => heldHole known key && !loops.any (·.names.contains key)
+    return {components := (words.filter (supplied ∘ operandText)).map (·.key)}
   let some word := words.head? | return {}
   let joined := fun (leading : Bool) (s : String) => s.contains '}' &&
     ((lex f.file s 1).toOption.map Frame.rowTemplate).any (fun ts => ts.any fun t =>
@@ -7855,8 +7863,7 @@ private def rowSpelling (f : Frame.DeclarationFamily) (args : List Operand) (kno
       (raw.front != '`' || known.contains raw ||
         !known.contains name && (raw != p.text || f.locals.keys.contains name))
     -- A marked input can carry a caller's hole beside the local row.
-    let hole := component && (Frame.Family.bracedName p.key ||
-      known[raw]?.join.any (fun a => a.spelling?.any fun h => h.component && h.openPart))
+    let hole := component && (Frame.Family.bracedName p.key || heldHole known raw)
     some {whole?,late,component,exact,openPart := hole || openPart && !late.isEmpty}
 
 private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : Captured)

@@ -446,6 +446,35 @@ pub fn run() -> dst:word
             approvals.append(request("api", path="owner.vive", source=source)["fingerprint"])
         self.assertNotEqual(*approvals)
 
+    def test_a_marked_component_reaches_a_computed_name_beside_a_fixed_peer(self):
+        provider = """codes Fee = First=1 Left=2
+bytefields Book_12 4 tag:u8@0
+bytefields Book_22 6 tag:u8@0
+fragment Via(place dst,syntax {tag},syntax peer)
+  static for (tag,peer) in [(Left,Left)]
+    expand Next(dst,{tag},peer)
+pub fragment Give(place dst,syntax T,syntax U)
+  static for (T,U) in [(Left,Left)]
+    expand Via(dst,T,U)
+"""
+        client = """import lib (Give)
+fragment Echo(place dst,syntax T,syntax U)
+  expand Give(dst,{T},{U})
+pub fn run() -> dst:word
+  static for {`tag`} in [First]
+    expand Echo(dst,`tag`,Left)
+"""
+        name = "Book_{(Fee::{part}*10+Fee::{peer})}.extent"
+        for inputs, body in (("", name), (",n:word=" + name, "n")):
+            source = provider + f"fragment Next(place dst,syntax part,syntax peer{inputs})\n  dst = {body}\n"
+            grants = []
+            for size in (4, 9):
+                lib = source.replace("Book_12 4", f"Book_12 {size}")
+                run = request("run", path="app.vive", source=client, files={"lib.vive": lib}, entry="run")
+                self.assertEqual(run["observation"]["result"], size)
+                grants.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertNotEqual(*grants)
+
     def test_a_formula_reads_the_selected_hole_beside_a_whole_name(self):
         provider = """codes Fee = First=1 Left=2
 codes Cost_1 = N=21

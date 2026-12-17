@@ -1231,14 +1231,17 @@ def slotFilter? (key : String) (rule : String → Option SlotRule) : Option (Str
   some fun n => n.startsWith left && matchPieces columns (n.drop left.length) [] (some rules)
 
 
+/-- An unresolved amount contributes one decimal suffix, even if the
+    expression contains further input holes. -/
+def amountPattern (key : String) :=
+  if !key.endsWith ")}" then key else
+    let tail := (key.splitOn "{(").getLast!
+    if tail == key then key else key.dropRight tail.length ++ ")}"
+
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 def choices (key : String) (names : Unit → Array String) : Array String :=
   if !key.contains '{' then #[key] else
-  -- An unresolved amount can contain holes. It contributes one decimal suffix.
-  let key := if key.endsWith ")}" then
-      let tail := (key.splitOn "{(").getLast!
-      if tail == key then key else key.dropRight tail.length ++ ")}"
-    else key
+  let key := amountPattern key
   let left := key.takeWhile (· != '{')
   let parts := key.splitOn "}"
   let right := parts.getLast!
