@@ -1348,6 +1348,7 @@ private def workerText? (args : Captured) (text : String) : Option String := do
   guard (text.contains '(' || text.contains ':')
   let head := text.takeWhile fun c => c != '(' && c != ':'
   guard (selectedForm? args head #["fn"] args.contains).isSome
+  guard (!(argument? args head).any fun a => a.text.contains '[' || a.text.contains '.')
   return "fn _" ++ text.drop head.length
 
 /-- A supplied name component can include either colon of a selector. -/
@@ -9830,6 +9831,24 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
         else fixedSelection f known.get key
       if let some role := role? then read role
 
+/-- A syntax input can replace the complete parenthesized list.
+    Review its groups with the same bindings used when the list was passed. -/
+private def workerListSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
+    (ts : Array Token) (sites : Thunk ColumnSites) (line : Nat) : StateM Reads Unit := do
+  let some t := ts[2]? | return
+  let key := selectorName t
+  let some arg := argument? known.get key | return
+  unless arg.text.front == '(' do return
+  let heading := fun site text => ts.extract 0 2 ++ Frame.rowTemplate (codeTokens site text)
+  if let some (i,text) := (input? b.supplied key).bind Link.tuple? then
+    if let some o := (← get).tuples[i]? then
+      workerSettings o.family b (.pure o.early) (heading o.family.definitionId text) false none o.sites o.line
+        (some ({},false)) o.route (selected := {receiver? := some f.definitionId})
+      return
+  let default? := (f.parameters.find? (·.key == slotName known.get key)).bind (·.default?)
+  let text := (default?.filter (·.front == '(')).getD arg.text
+  workerSettings f b known (heading arg.site text) false none sites line (some ({},true))
+
 private def matchingTemplates
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
     (site : Origin) (key : String) : List Selection := Id.run do
@@ -9892,6 +9911,13 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
     unless i+1+extra == stop do
+      if !assembly && depth > 0 then
+        let tokens := c.tokens.extract i (stop+1)
+        let roles := (Frame.Logical.workerDefaults tokens 0).filter fun t => !(t.text matches "," | ")" | "=" | "::")
+        let name := fun (t : Token) => Identifier.valid t.unquoted.text true || t.text.contains '{'
+        if roles.all name && roles.any (·.column != c.tokens[i]!.column) then
+          let text := Frame.DeclarationFamily.tokenText {c with pos := i} stop
+          names := ("fn(" ++ text ++ ")") :: names
       let applied := c.tokens[i+1+extra]!.text == "<" && c.tokens[stop-1]!.text.back == '>'
       let computed := c.tokens[stop-1]!.text == "}" &&
         Frame.Logical.CodeScope.Formula.opener c.tokens (i+1+extra)
@@ -12853,6 +12879,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
       if settings && live then
+        workerListSettings f b known ts sites j
         workerSettings f b known ts (literal || words[op]!.text == ":=") shape sites j
       let mut applied := false
       let mut settings? := some []

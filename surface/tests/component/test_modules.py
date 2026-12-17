@@ -1091,6 +1091,38 @@ pub fragment Read(place dst)
                 self.assertEqual(skipped, review(idle.replace("u16", "u32", 1), 73))
                 self.assertEqual(skipped, review(idle.replace("a=3", "a=4"), 73))
 
+        indexed = ("record Box<T> size:T derive copy forget\nsignature: rows:Box<u16>[1]\n"
+                   "fragment Open(place dst,syntax next,syntax path)\n  expand next(dst,{path}(size))\n"
+                   "pub fragment Give(place dst,syntax job)\n  expand Open(dst,job,rows[0])\n"
+                   "fragment Use(place dst,syntax key)\n  f := fn({key}):word => word(size -% 1)\n"
+                   "  dst = f([Box(0)])?\npub fragment Read(place dst)\n  expand Give(dst,Use)\n")
+        self.assertNotEqual(review(indexed, 65535)["Give"],
+                            review(indexed.replace("u16", "u32"), 4294967295)["Give"])
+
+    def test_supplied_worker_input_lists_keep_their_group_types(self):
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)\n"
+        source = ("signature: left:u16 right:u16\nfragment Use(place dst,syntax inputs)\n"
+                  "  f := fn {inputs}:word => word(left -% 1) +% word(right -% 1)\n"
+                  "  dst = f(0,0)?\npub fragment Send(place dst,syntax job)\n"
+                  "  expand job(dst,(left right))\npub fragment Read(place dst)\n"
+                  "  expand Send(dst,Use)\n")
+
+        def review(src, expected):
+            result = request("run", path="app.vive", source=app, files={"lib.vive": src}, entry="run")
+            self.assertEqual(result["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=src)["templates"]
+
+        narrow, wide = 2**16 - 1, 2**32 - 1
+        for group in ("left right", "left,right", "left right:u16"):
+            text = source.replace("(left right)", "(" + group + ")")
+            old = review(text, 2 * narrow)
+            for key in ("left:u16", "right:u16"):
+                typed = ":" in group
+                after = text.replace(key, key.replace("u16", "u32"), 1)
+                new = review(after, narrow + (narrow if typed else wide))
+                for name in ("Send", "Read"):
+                    self.assertEqual(old[name] == new[name], typed)
+
     def test_a_forwarded_worker_array_name_keeps_its_issuer(self):
         roles = "signature: rows:Row<u16>[2]\n"
         sender = ("pub record Box<T> size:T derive copy forget\n"
