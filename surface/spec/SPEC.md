@@ -1690,8 +1690,10 @@ For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1))` returns 0.
 `sum(u8(255), u16(1))` and `sum<word>(u8(255), 1)` return 256.
 For `fn byte(n:u8):u8 => n` and `fn buy<T:integer>(x:T):word => word(x)`,
-`buy(byte(.(n)) +% "A".len)` calls `buy<u8>`. The parameter of `byte`
-supplies the conversion target. Writing `u8(n)` selects the same worker.
+the parameter of `byte` supplies the target of `.(n)`. The length in
+`buy(byte(.(n)) +% "A".len)` widens the sum to `word` and selects
+`buy<word>`. Converting the length with `u8("A".len)` selects
+`buy<u8>`. Both selections are the same with `u8(n)` in place of `.(n)`.
 [Integer call examples](../../core/tests/integration/source_forms/logical_calls/scalars.py) · [Uniqueness of a common integer type](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
 
 For other bare parameters shared by the result and its inputs, declared
@@ -8252,6 +8254,8 @@ indexing a byte checks the window first.
 
 A quoted byte literal has the same read-only properties and window bounds
 as a `bytes` place. Its `.len` counts decoded bytes and its `.stride` is 1.
+Both properties have type `word` in a procedure expression, even when
+the compiler computes them at compile time.
 For example, `"é.\0".len` is 4 and `"é.\0"[2..]` selects the last two bytes.
 A direct call can pass such a window to a `bytes` parameter. If the
 evaluated offset and count exceed the literal’s extent, the call takes

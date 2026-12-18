@@ -823,8 +823,9 @@ type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
 
 If `byte` takes and returns a `u8`, use `byte(.(n))` to convert `n`.
-In `buy(byte(.(n)) +% "A".len)`, the sum wraps at eight bits.
-A generic `buy<T>(x:T)` receives a `u8`.
+In `buy(byte(.(n)) +% "A".len)`, the length makes the sum a `word`.
+Use `buy(byte(.(n)) +% u8("A".len))` for an eight-bit sum and
+a `u8` worker.
 
 Given `record Pair<A,B> front:A back:B derive copy forget` and
 `x:u8`, `[Pair(255 +% 1,3), .(x,4)]` has type `Pair<u8,word>[2]`.
@@ -3547,7 +3548,8 @@ For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
 Use `"\u{ff}"` for the Unicode scalar U+00FF (two UTF-8 bytes, C3 BF)
 and `b"\xff"` for the single byte FF. Neither form adds a terminator.
-To measure a literal or take its suffix, count decoded bytes.
+A byte literal’s `.len` counts decoded bytes and its `.stride` is 1.
+Both are `word` values, just as on a named `bytes` place.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 Pass that range directly to a reader with `read("é.\0"[2..])`.
 

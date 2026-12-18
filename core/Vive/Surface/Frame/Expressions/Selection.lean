@@ -239,7 +239,10 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
     (dest expected : Option String) : Compile String := do
   match byteLiteralProperty? base field.text with
   | .error why => problem (base.site.token "") why
-  | .ok (some n) => return ← assignSlot field.toSite dest (toString n)
+  | .ok (some n) =>
+    let out ← resultPlace dest
+    emit field.toSite ["set",out,toString n]
+    return out
   | .ok none => pure ()
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some part := EncodingPart.ofName? field.text then

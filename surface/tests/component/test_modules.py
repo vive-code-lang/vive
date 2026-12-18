@@ -1359,7 +1359,8 @@ instantiate Supply((Fee::At.amount +% {markup}))
 
     def test_a_catalog_index_keeps_the_width_of_each_operand(self):
         app = "pub import book (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
-        for operand, value in (('"A".len', 7), ("nameof(Fee,0).len", 9),
+        for operand, value in (('"A".len', 9), ('u8("A".len)', 7),
+                               ('b"A".stride', 9), ("nameof(Fee,0).len", 9),
                                ("maskof(Fee,A)", 7), ("maskof(Fee,A:true)", 9)):
             book = f"""codes Fee columns amount:u8
   A 7

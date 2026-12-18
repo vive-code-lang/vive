@@ -1989,7 +1989,7 @@ pub fn caller(n:word) -> a b c held charged:word
   lent := buy(hold(byte(edit paid, .(n))))
   return direct, named, mask, lent, paid
 """, [WORD], outputs=5)
-        assert observe(fn, 255) == (7, 7, 7, 262, 4)
+        assert observe(fn, 255) == (275, 275, 7, 262, 4)
         assert observe(fn, 256) == (99, 99, 99, 99, 0)
         self.check_framed("sourceProgram")
 

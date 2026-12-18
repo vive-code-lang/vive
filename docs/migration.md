@@ -213,6 +213,13 @@ caller's saved approval still matches. To keep calling `fee<bool>` for
 two predicates, replace `fee(p ^ q)` with `fee(p != q)` in the provider.
 [Repack it](#rebuild-packages-and-proofs) and check the amount the caller pays.
 
+A quoted byte sequence has the same `word` length and stride as a named
+one. When `n:u8` is 255, `n +% "A".len` gives 256. To wrap at
+eight bits, write `n +% u8("A".len)`. If an earlier call used the word
+worker on that wrapped sum, write `bill<word>(word(n +% u8("A".len)))`.
+Check the worker’s grant as well as its result. Use `i8("A".len)` for
+a signed byte operand. These conversions refuse an out-of-range value.
+
 Check static calculations involving a predicate and a typed integer.
 `static key := min(true +% 255, u8(7))` gives a byte of value zero.
 To keep the word sum of 256 and a word result of 7, write
