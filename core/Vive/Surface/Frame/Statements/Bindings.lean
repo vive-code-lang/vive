@@ -122,7 +122,7 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   | .boolean _ v => return some (if v then "1" else "0")
   | _ => return none
 
-private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : Bool) : Compile String := do
+private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : Bool) (width : Option String) : Compile String := do
   -- A sole result can transfer a taken input in its original slot.
   -- In a tuple, a move must still vacate its source before later reads.
   if exit_ then
@@ -134,7 +134,9 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : 
       if scope.path src.text == dst then return ← hold e (← resolveOperand src,later)
   let slot := (← get).calls.resultPlace (← destinationType dst)
   let place ← if single || slot.direct then pure dst else freshSlot slot.ty
-  expressionTo place e
+  if let some ty := width then
+    discard <| Expressions.scalarResult e.site ty (some place) none (fun out => expressionTo out e)
+  else expressionTo place e
   -- Loans open in the result slot. On implicit refusal, undo a new
   -- grant unless the failure exit keeps it. A handler owns its cleanup.
   -- Fresh match locals end at last use. A refusal-edge drop would
@@ -144,8 +146,8 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : 
     closeOnExit e.site ["drop",dst] false
   return place
 
-private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) (yielding := false) :
-    Compile (Array (String × String)) := Observe.group do
+private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) (yielding := false)
+    (widths : Array (Option String) := #[]) : Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
   let distinct := single || Vive.allDistinct destinations
   let prepare := do
@@ -158,8 +160,9 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
     for (dst,e) in destinations.zip values do
       if mayEdit e then edits := edits - 1
       let later := edits != 0
-      let held ← if !single && distinct then readyWord? dst e later published else pure none
-      let operand := held.elim (stagePlace dst e single exit_ later yielding) pure
+      let width := widths[staged.size]?.join
+      let held ← if !single && distinct && width.isNone then readyWord? dst e later published else pure none
+      let operand := held.elim (stagePlace dst e single exit_ later yielding width) pure
       let src ← if yielding then yieldOperand dst e operand else operand
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
@@ -229,13 +232,16 @@ def tupleTerms (names : Array Token) : Compile (Array Expr) := do
   resultOperands names[0]! (← syntaxP resultOperand) (names.toList.map tupleRole)
 
 def tupleResults (start : Token) (exprs : Array Expr) (names : Array Token) (declaration : Bool)
-    (places : Array (Option String)) (yielding : Bool) : Compile (Array String) := do
+    (places : Array (Option String)) (yielding : Bool) (exit? : Option Bool := none) : Compile (Array String) := do
+  let exits := ((← get).editor?.map (·.owner)).getD (← get).logical
   if let #[first] := exprs then
     let targets : Array Expressions.Destination := if places.isEmpty then
         names.map fun n => if n.text == "_" then .temporary else .bind n declaration
       else places.map (·.elim .temporary .place)
-    if let some slots ← bindCall? targets first (yielding := !places.isEmpty) then
+    if let some slots ← bindCall? targets first (exit?.any (exits.canComplete · 1)) (!places.isEmpty) then
       return slots
+  let supplied := exprs.size
+  let exprs := exit?.elim exprs (fun ok => (exits.complete ok exprs.toList).toArray)
   unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
   if declaration then return ← declareTuple names exprs
   let destinations ← names.mapIdxM fun i n => do
@@ -244,7 +250,8 @@ def tupleResults (start : Token) (exprs : Array Expr) (names : Array Token) (dec
     freshSlot (← initialHint exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else
-    for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false yielding do
+    let widths := ((← get).blockValue?.bind (·.join?)).map (·.widths) |>.getD #[]
+    for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList exit?.isSome yielding (widths.extract 0 supplied) do
       publishOne n.toSite dst src
   return destinations
 

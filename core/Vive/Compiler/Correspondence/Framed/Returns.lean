@@ -14,7 +14,7 @@ private structure Held where
   saved : String
   readAt : String
 
-private def inspect (dst : String) (e : Expr) (later exit_ yielding : Bool) : Read Held := do
+private def inspect (dst : String) (e : Expr) (later exit_ yielding : Bool) (width : Option String) : Read Held := do
   let ty := (← typeOf dst).getD "word"
   if let .name token := e then
     if exit_ && (← name token.text) == dst then
@@ -25,7 +25,9 @@ private def inspect (dst : String) (e : Expr) (later exit_ yielding : Bool) : Re
   let storage ← if slot.direct then pure dst else temporary slot.ty
   let from_ ← if ty == "word" then Tuple.simple e else pure none
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
-  let saved ← valueInto e storage
+  let saved ← match width with
+    | none => valueInto e storage
+    | some ty => receiveNumber e.site ty (some storage) none fun out => discard (valueInto e out)
   if !yielding && slot.direct && (← get).scope.rescue.target.isNone &&
       !(← read).source.body.logical.failure.contains dst then
     register e.site ["drop",dst] false
@@ -59,14 +61,16 @@ def yieldOperand (dst : String) (e : Expr) (work : Read α) : Read α := do
     modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.lent dst since pending st.types)}
   return v
 
-private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false) : Read (List Held) := stageOperands do
+private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false)
+    (widths : Array (Option String) := #[]) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
     if let some slots ← siblingResults? (some destinations) exprs exit_ then
       let at_ ← checkpoint exprs.head!.site
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
-  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
-    if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    let operand := inspect dst e later exit_ yielding
+  let checked ← Tuple.prepare destinations exprs Held.saved fun i dst e later ready => do
+    let width := widths[i]?.join
+    if let some src := ready.filter (fun _ => width.isNone) then return ⟨dst,src,src,← checkpoint e.site⟩
+    let operand := inspect dst e later exit_ yielding width
     if yielding then yieldOperand dst e operand else operand
   return checked.val
 
@@ -77,8 +81,10 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
     else effect site "move" [x.saved, x.destination]
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
-def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) (yielding := false) : Read Unit := do
-  for n in names, x in ← stage places es false yielding do discard <| x.publish n.toSite
+def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) (yielding := false)
+    (exit_ := false) (supplied := es.length) : Read Unit := do
+  let widths := ((← get).blockValue?.bind (·.join?)).map (·.widths) |>.getD #[]
+  for n in names, x in ← stage places es exit_ yielding (widths.extract 0 supplied) do discard <| x.publish n.toSite
 
 private def destination (dst : String) (e : Expr) : Read String := do
   let names := (← get).scope.names

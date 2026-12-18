@@ -70,7 +70,7 @@ def simple : Surface.Expr → Read (Option String)
     remaining operands. Each source, including any temporary created
     while staging, must survive the preceding writes. -/
 def prepare (dst : List String) (args : List Surface.Expr) (source : α → String)
-    (stage : String → Surface.Expr → Bool → Option String → Read α) :
+    (stage : Nat → String → Surface.Expr → Bool → Option String → Read α) :
     Read {values : List α // independent [] (dst.zip (values.map source)) = true} := do
   let select := Vive.allDistinct dst
   let mut writes := args.countP mayWrite
@@ -82,7 +82,7 @@ def prepare (dst : List String) (args : List Surface.Expr) (source : α → Stri
     let simpleWord := select && !((← typeOf n).any (· != "word")) &&
       !(later && (e matches .name _))
     let ready ← if simpleWord then simple e else pure none
-    let v ← stage n e later (ready.filter (!written.contains ·))
+    let v ← stage values.size n e later (ready.filter (!written.contains ·))
     written := touched n (source v) written
     values := values.push v
   let saved := values.toList

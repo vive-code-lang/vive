@@ -27,7 +27,7 @@ private def closeYield (keep : Nat) : Read Unit := do
 private def deliver (site : Site) (es : Array Surface.Expr) (hint width : Option String := none) : Read Unit := do
   let some (.slots names places join keep inferred) := (← get).blockValue? | return
   let slots ← if names.size > 1 then
-      List.toArray <$> tuple names.toList false es.toList places.toList inferred
+      List.toArray <$> tuple names.toList false es.toList places.toList inferred (match join.target with | .exit ok => some ok | _ => none)
     else do
       let e := es[0]!
       let dst ← if let some dst := places[0]?.join then pure dst else temporary (← hint.elim (initialHint e true) pure)
@@ -67,9 +67,9 @@ private def finishArms : Read Unit := do
   let some first := arms.head? | return
   let some (target@(.slots names _ join _ inferred)) := (← get).blockValue? | return
   let width := (operandContext (← read) (← get)).shapes.commonInteger? join.types
-  let rows ← if !inferred then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
+  let rows ← if !inferred && names.size < 2 then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
   mark first.site first.edge
-  let target ← if !inferred then pure target else (operandContext (← read) (← get)).yieldBindings target rows (temporary ·) typeOf label
+  let target ← if rows.isEmpty then pure target else (operandContext (← read) (← get)).yieldBindings target rows (temporary ·) typeOf label
   modify fun s => {s with blockValue? := some target}
   inArm first (deliver first.site first.operands none width)
   for a in arms.tail do inArm a do
@@ -100,7 +100,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
       if let some (next,hint) ← (operandContext (← read) (← get)).readyYield? target current es[0]! then
         modify fun s => {s with blockValue? := some next}
         return ← deliver site es hint
-    else if !inferred then return ← deliver site es
+    else if !inferred && !(← (operandContext (← read) (← get)).hasInteger places typeOf) then return ← deliver site es
     let edge ← label
     let ctx ← read
     modify fun s => {s with delayed := ⟨edge,site,es,s.pastLabel,s.scope,ctx⟩ :: s.delayed}
@@ -136,8 +136,8 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
     let ok := ts[0]!.text == "return"
     let ctx ← read
     let s ← get
-    if let some slot ← (operandContext ctx s).exitSlot? ok ctx.source.body.logical s.editor? typeOf (temporary ·) then
-      return ← intoSlots site cases #[] #[some slot] false (some ok)
+    if let some slots ← (operandContext ctx s).exitSlots? ok ctx.source.body.logical s.editor? typeOf (temporary ·) then
+      return ← intoSlots site cases (slots.map (site.token ·)) (slots.map some) false (some ok)
     let previous := (← get).blockValue?
     modify fun s => {s with blockValue? := some (.exit (ts[0]!.text == "return"))}
     cases

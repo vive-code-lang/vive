@@ -195,13 +195,16 @@ def tuplePlace (n : Surface.Token) : Read (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n.text
 
 def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := [])
-    (yielding := false) : Read (List String) := do
+    (yielding := false) (exit? : Option Bool := none) : Read (List String) := do
+  let exits := ((← get).editor?.map (·.owner)).getD (← read).source.body.logical
   if let [e] := es then
     let targets : List Destination := if slots.isEmpty then
         names.map fun n => if n.text == "_" then .temporary else .binding n.text fresh
       else slots.map (·.elim .temporary .place)
-    if let some outputs ← applied? e (some targets) (yielding := !slots.isEmpty) then
+    if let some outputs ← applied? e (some targets) (exit?.any (exits.canComplete · 1)) (yielding := !slots.isEmpty) then
       return outputs
+  let supplied := es.length
+  let es := exit?.elim es (fun ok => exits.complete ok es)
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
     let one := fun e => do
@@ -219,7 +222,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
     if let some dst := place then return dst
     temporary (← initialHint e)
   if let [dst] := places then discard <| valueInto es.head! dst
-  else publishTuple names places es yielding
+  else publishTuple names places es yielding exit?.isSome supplied
   return places
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do

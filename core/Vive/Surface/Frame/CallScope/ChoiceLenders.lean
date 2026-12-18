@@ -26,14 +26,15 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) 
     (invoke : Array (Option String) → m (Array String)) (copy : String → String → IntegerRead → m Unit)
     (publish : String → String → m Unit) :
     m (Option (Array String)) := do
-  let some (.slots _ places _ _ inferred) := block | return none
+  let some (.slots _ places join _ inferred) := block | return none
   let mut targets := places
   let mut snapshots := #[]
   for i in [:places.size], role in roles do
     let some dst := places[i]! | continue
     if !inferred && role.onRefusal then continue
     let ty := (← typeOf dst).getD "word"
-    let actual := (role.ty?.map unanchored).getD (if role.loan then "ref<" ++ ty ++ ">" else ty)
+    let peer := join.widths[i]?.join.getD ty
+    let actual := (role.ty?.map unanchored).getD (if role.loan then "ref<" ++ peer ++ ">" else peer)
     let read := h.shapes.integerRead h.calls.storageType? (some actual) (some ty)
     if h.shapes.isScalar ty && read.implicit then
       targets := targets.set! i (some (← fresh actual))
@@ -111,18 +112,23 @@ def OperandContext.directYield? (h : OperandContext m) (current : Option String)
   if let some prev := current then return if ty == prev then current else none
   return (some ty).filter h.shapes.isScalar
 
+def OperandContext.hasInteger (h : OperandContext m) (places : Array (Option String))
+    (typeOf : String → m (Option String)) : m Bool := do
+  for place in places do
+    if (← place.mapM typeOf).join.any h.shapes.isInteger then return true
+  return false
+
 /-- Use the declared slot for each payload of an exit. An edit worker
     instead forwards the payload to its enclosing frame. -/
-def OperandContext.exitSlot? (h : OperandContext m) (ok : Bool) (exits : LogicalExits)
+def OperandContext.exitSlots? (h : OperandContext m) (ok : Bool) (exits : LogicalExits)
     (editor? : Option EditTarget) (typeOf : String → m (Option String)) (fresh : String → m String) :
-    m (Option String) := do
+    m (Option (Array String)) := do
   if let some e := editor? then
-    let [raw] := e.types ok | return none
-    let ty := (h.calls.resultPlace raw).ty
-    unless h.shapes.isInteger ty do return none
-    return some (← fresh ty)
-  let [slot] := if ok then exits.success else exits.failure | return none
-  return if (← typeOf slot).any h.shapes.isInteger then some slot else none
+    let types := (e.types ok).toArray.map fun raw => (h.calls.resultPlace raw).ty
+    unless types.any h.shapes.isInteger do return none
+    return some (← types.mapM fresh)
+  let slots := (if ok then exits.success else exits.failure).toArray
+  return if ← h.hasInteger (slots.map some) typeOf then some slots else none
 
 /-- An independently typed operand can go directly into the destination.
     Its type may resolve contextual operands elsewhere in the match. -/
@@ -140,6 +146,20 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
+  if !inferred then
+    let mut widths := #[]
+    for i in [:places.size] do
+      let dest := (← places[i]!.mapM typeOf).join
+      let width? := do
+        let dst ← dest
+        guard (h.shapes.isInteger dst)
+        let peers := rows.filterMap fun row => row[i]?.bind (·.ty?)
+        let values := peers.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
+        let width ← h.shapes.commonInteger? values
+        guard (h.shapes.widening? width dst).isSome
+        return width
+      widths := widths.push width?
+    return .slots names places {join with widths} keep false
   if let some src := places[0]?.join then
     let some old ← typeOf src | return target
     let some new ← h.yieldColumn? (⟨some old,some false,none⟩ :: rows.filterMap (·[0]?)) | return target

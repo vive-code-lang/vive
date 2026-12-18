@@ -23,7 +23,7 @@ private def closeYield (keep : Nat) : Compile Unit := do
 private def deliver (site : Site) (es : Array Expr) (hint width : Option String := none) : Compile Unit := do
   let some (.slots names places join keep inferred) := (← get).blockValue? | return
   let slots ← if names.size > 1 then
-      tupleResults (site.token "yield") es names false places inferred
+      tupleResults (site.token "yield") es names false places inferred (match join.target with | .exit ok => some ok | _ => none)
     else do
       let value := es[0]!
       let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← hint.elim (initialHint value true) pure)
@@ -62,10 +62,10 @@ private def finishArms : Compile Unit := do
   let some first := arms.head? | return
   let some (target@(.slots names _ join _ inferred)) := (← get).blockValue? | return
   let width := (Expressions.operandContext (← get)).shapes.commonInteger? join.types
-  let rows ← if !inferred then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
+  let rows ← if !inferred && names.size < 2 then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
   -- Allocate outputs after the label so the first call can use them directly.
   Expressions.mark first.site first.edge
-  let target ← if !inferred then pure target else do
+  let target ← if rows.isEmpty then pure target else do
     letI := Expressions.operandLift (first.site.token "yield")
     (Expressions.operandContext (← get)).yieldBindings target rows freshSlot placeType freshLabel
   modify fun s => {s with blockValue? := some target}
@@ -99,7 +99,7 @@ def yieldValue (t : Token) : Compile Unit := do
       if let some (next,hint) ← (Expressions.operandContext (← get)).readyYield? target current es[0]! then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
-    else if !inferred then return ← deliver t.toSite es
+    else if !inferred && !(← (Expressions.operandContext (← get)).hasInteger places placeType) then return ← deliver t.toSite es
     let edge ← freshLabel
     modify fun s =>
       let scope : YieldScope := ⟨s.toScope,s.cursor,s.logical.arithmetic.ambient,s.loop,s.retry⟩
@@ -152,8 +152,8 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
       return ← readMatch (← peek) (selected block) true
     let ok := t.text == "return"
     let s ← get
-    if let some slot ← (Expressions.operandContext s).exitSlot? ok s.logical s.editor? placeType freshSlot then
-      return ← intoSlots t.toSite block #[] #[some slot] false (some ok)
+    if let some slots ← (Expressions.operandContext s).exitSlots? ok s.logical s.editor? placeType freshSlot then
+      return ← intoSlots t.toSite block (slots.map (t.toSite.token ·)) (slots.map some) false (some ok)
     discard <| withTarget (.exit ok) block
   else
     let (n,rest,ty,fresh) ← syntaxP matchDestination

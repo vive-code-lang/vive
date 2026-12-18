@@ -1082,6 +1082,11 @@ For `item count := match kind`, supply both results together with
 `yield move job, n` or forward a call that returns both. Each position
 gets its type from all the arms. Use
 `item count = match kind` to update two existing places.
+Each integer column can set the width of a calculation or a generic
+call before widening into its place. If one arm gives `u8(7), u16(9)`
+and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,
+even when both places are words. This also applies to `return match`
+and `fail match`.
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.
 With a shared type, `a b:word := match kind` selects one word for

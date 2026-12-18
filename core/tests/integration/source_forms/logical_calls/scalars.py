@@ -1049,6 +1049,25 @@ pub fn caller(which n:word):word
         assert observe(fn, 1, 300)[0] == 0
         self.check_framed("sourceProgram")
 
+    def test_typed_match_forwards_at_the_peer_width_before_editing(self):
+        fn = self.export("""fn issue<T:integer>(n:T,edit fee:word) -> price:T,count:u8
+  fee += 1
+  return n +% 1, 13
+fn quote(n:word,edit fee:word) -> price:word,count:word=700
+  return match n
+    0 => u8(7)
+    _ => issue(.(n),edit fee)
+pub fn caller(n:word):word
+  fee := 0
+  on fail return 9000 + fee
+  value paid := quote(n,edit fee)
+  return value + paid * 100 + fee
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 70007
+        assert observe(fn, 255)[0] == 1301
+        assert observe(fn, 300)[0] == 9000
+        self.check_framed("sourceProgram")
+
     def test_match_combines_private_arguments_in_distinct_payload_scopes(self):
         (self.work / "seller.vive").write_text("""record Chip n:word derive copy forget
 record Pin n:word derive copy forget
