@@ -352,13 +352,12 @@ private def openOperands? (codes : Codes) (terms : Array Token)
     (reader := CodeColumns.unsignedCell codes) (spell : String → String := id)
     (inputs : Substitution.Bindings := {}) (places : Std.HashSet String := {}) : Option (Array Token) := do
   let ts := rowTemplate terms
-  let read := fun first stop => (codes.bindReferences (ts.extract first stop) (some reader)).toOption
-  let mut out := #[]
-  let mut first := 0
+  let mut out := Array.mkEmpty ts.size
   let mut next := 0
-  for i in [:ts.size] do
+  for token in ts, i in [:ts.size] do
     if i < next then continue
-    let some ref := Codes.codeAt? ts[i]!.operandName.text ts i codes | continue
+    let codes := codes.atSite token.toSite
+    let some ref := Codes.codeAt? token.operandName.text ts i codes | out := out.push token; continue
     let stop := i+1+ref.extra
     next := stop
     -- A column hole or a computed suffix can extend a recognized prefix.
@@ -366,23 +365,20 @@ private def openOperands? (codes : Codes) (terms : Array Token)
     let last := if field then stop+1 else stop-1
     let pending := (Logical.CodeScope.Formula.head? ts last).isSome ||
       field && ts[last]?.any (·.text.contains '{') && !ts[last+1]?.any (·.text == "(")
-    let supplied := inputs.contains (slotName ts[i]!.text)
+    let supplied := inputs.contains (slotName token.text)
     if supplied || pending || ts.any (·.text.contains '{') i stop then
       let mut selector := ts.extract i stop
       if !supplied then
         if let some catalog := codes.group? ref.family then
           if let some j := selector.findIdx? (·.text == "::") then
-            selector := #[{ts[i]! with text := spell catalog.family}] ++ selector.extract j selector.size
-      out := out ++ (← read first i) ++ selector
-      first := stop
+            selector := #[{token with text := spell catalog.family}] ++ selector.extract j selector.size
+      out := out ++ selector
     else if ref.member == "[" then
       let close ← elementEnd? ts stop ["]"]
-      let openLabel := fun (t : Token) => t.text.contains '{' || inputs.contains (slotName t.text)
-      unless ts.any openLabel stop close do continue
       -- Each member of a subset selects from the same catalog. A supplied
       -- label keeps its issuer without obscuring the fixed ordinals.
       let group ← codes.group? ref.family
-      out := (out ++ (← read first i)).push {ts[i]! with text := "["}
+      out := out.push {token with text := "["}
       for t in ts[stop:close] do
         if t.text == "," then
           out := out.push t
@@ -394,9 +390,11 @@ private def openOperands? (codes : Codes) (terms : Array Token)
         else
           let n ← (group.value ref.family (Source.labelName key)).toOption
           out := out.push {t with text := toString n}
-      first := close
       next := close
-  return out ++ (← read first ts.size)
+    else if ref.member == "*" && ref.read == .ordinal then
+      out := out ++ (← codes.group? ref.family).membership token.toSite
+    else out ← (codes.expand out token ref.family ref.member ref.read (some reader)).toOption
+  return out
 
 /-- An open count may still contain literal catalog references. Keep
     its operators and input names when a complete width is unavailable. -/

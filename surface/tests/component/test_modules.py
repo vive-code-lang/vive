@@ -302,6 +302,11 @@ pub fn probe() -> dst:word
         self.assertNotEqual(first, view(source, 6))
         self.assertNotEqual(first, view(source.replace("left", "right")))
 
+        for selection in ("Book::[At,Idle]", "Book::*"):
+            body = source.replace("yes:bool=(5 in Book::[A,{Idle}])", f"syntax choices={selection}")
+            body = body.replace("if yes", "if 5 in choices")
+            self.assertNotEqual(view(body), view(body, 6))
+
     def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
         source = """import alpha
 import beta

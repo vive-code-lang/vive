@@ -700,6 +700,8 @@ the default catalog’s issuer.
 The same rule applies to a subset. With a `syntax member` input,
 `tag in Fee::[{member},At]` retains the open selection from `Fee`
 and records the fixed ordinal 2 for `At`.
+`syntax choices=Fee::[At]` records `[2]` even when
+the membership test is in the body. `Fee::*` supplies the whole set.
 
 A type selected in a default also belongs to the approval. With
 `type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
