@@ -1387,6 +1387,10 @@ pub fn caller(x:i16) -> lesser wrapped selected:word
             self.source.write_text(body.replace(typed, untyped))
             self.assert_rejected([VIVE, "check", self.source], ".(...)")
 
+        for ty, number in (("u8", -1), ("i8", -129)):
+            self.source.write_text(f"pub fn caller(p:bool,x:{ty}):word\n  y := min(p,{number},x)\n  return y.bits\n")
+            self.assert_rejected([VIVE, "check", self.source], ":2:14:", "negative min operand", ty, "signed type")
+
     def test_shifted_predicates_leave_the_width_open(self):
         body = """record Row<T,V> amount:T tag:V derive copy forget
 fn first<T,V>(row:Row<T,V>):T => row.amount

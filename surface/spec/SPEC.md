@@ -3053,6 +3053,9 @@ open. It supplies 0 or 1 when the domain admits both. Replacing `u8(x)`
 with `.(x)` requires an integer destination or a typed integer operand.
 A separately bound `q := max(p, 7)` has already defaulted to `word`,
 so `max(q, .(x))` has a typed peer.
+For `p:bool` and `x:u8`, `min(p,-1,x)` requires `-1` to fit in `u8`.
+Use `min(p,-1,i64(x))` to select a signed result. For `x:i8`,
+`min(p,-129,x)` needs a wider range, as in `min(p,-129,i16(x))`.
 In `max(.(x), p <<% 8, u8(9))` the last operand selects eight bits,
 so the wrapping count of 8 reduces to zero. Even a typed shift count
 cannot fix the width of the shifted value. Nor can that value fix

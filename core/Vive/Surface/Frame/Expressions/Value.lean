@@ -142,8 +142,16 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       let inputs ← inputs ty fun arg => eval.input arg (some ty) (some ty)
       if s.logical.arithmetic.ambient then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
       return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
+    -- A negative prefix can default to i64 before it reaches a narrower receiver.
+    let checkLiteral := fun (e : Expr) => do
+      if let some n := negatedInteger? e then
+        let dst := if ty == "i64" && dest.isSome then target.getD ty else ty
+        if n != 0 && (s.shapes.integerDomain? dst).any (fun d => -(n : Int) < d.lo) then
+          syntaxP <| parseError (e.site.token "-") "S_TYPE" s!"negative {t.text} operand outside {s.calls.nominals.visible dst}. Use a signed type that includes this value."
     return ← scalarResult t.toSite ty dest expected fun out => do
+      checkLiteral a
       let (x,y) ← eval.pair a b (some out) (ready := ready)
+      checkLiteral b
       let x ← if immediateNumber a && immediateNumber b then assignSlot a.site (some (← freshSlot ty)) x else pure x
       let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
       pick x y out
