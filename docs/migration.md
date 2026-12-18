@@ -214,9 +214,9 @@ word width. A stored `Cell<u8>` keeps its type.
 
 With `x:word` and `x _ = match tag`, an arm yielding
 `rate(edit fee, .(n)), Cell(1)` opposite a worker returning
-`T, Cell<T>` can now require a type for the conversion.
-Write `rate(edit fee, word(n)), Cell(1)` to keep the word fees
-on both arms. Removing the conversion can select narrower workers.
+`T, Cell<T>` can use the declared word width for the conversion.
+In a fresh match, write `rate(edit fee, word(n)), Cell(1)` to keep
+the word fees on both arms. Removing the conversion can select narrower workers.
 
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use

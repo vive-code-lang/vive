@@ -481,6 +481,25 @@ pub fn caller(k:word) -> fee total:word
             self.source.write_text(code.replace("[7]", "[u16(7)]"))
             self.assert_rejected([VIVE, "check", self.source])
 
+    def test_conversion_beside_discarded_literal_field(self):
+        source = """record Cell<T> data:T derive copy forget
+fn rate<T:integer>(n:T):T => n +% T(T.bit_width)
+fn pair<T:integer>(n:T) -> x:T c:Cell<T>
+  return rate<T>(n),Cell(n)
+pub fn caller(k n:word):word
+  let x:word
+  x _ = match k
+    0 => rate(.(n)),Cell(1)
+    _ => pair(1)
+  return x
+"""
+        fn = self.export(source, [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 70000)[0] == 70064
+        assert observe(fn, 1, 70000)[0] == 65
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("let x:word\n  x _ =", "x _ :="))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
+
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>

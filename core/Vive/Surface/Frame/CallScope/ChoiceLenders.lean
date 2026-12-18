@@ -355,7 +355,10 @@ private def OperandContext.structuredRows (h : OperandContext m)
       supplied := supplied.insert i key
     return slots
   if positions.any (fun i => shapes[i]!.isNone) then
-    if let some types ← TypeNet.infer group then
+    -- The declared place can still type a conversion that has no peer.
+    let joint := TypeNet.infer group
+    let types ← if inferred then joint else pure joint.toOption.join
+    if let some types := types then
       for i in positions, t in types do shapes := shapes.set! i (some t)
     else if inferred then
       throw "Cannot determine common result fields. Specify a result type or a worker type argument."
