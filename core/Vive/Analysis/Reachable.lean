@@ -143,7 +143,7 @@ private theorem Scan.no_duplicates (run : Scan callees pending seen found) (init
   | skip _ _ ih => exact ih initial
   | visit fresh _ _ ih =>
     apply ih
-    exact List.nodup_cons.mpr ⟨fun mem => by rw [List.contains_iff_mem.mpr mem] at fresh; contradiction,initial⟩
+    exact List.nodup_cons.mpr ⟨by simpa using fresh,initial⟩
 
 /-- Every reachable fact occurs once and all its successors belong to the result. -/
 theorem reachableFromRoots_exact (returned : reachableFromRoots roots callees = .ok found) :
@@ -154,38 +154,28 @@ theorem reachableFromRoots_exact (returned : reachableFromRoots roots callees = 
 
 omit [Hashable α] in
 /-- A finite successful closed set bounds the search, including across cycles. Each
-    fresh visit removes one available fact. Repeated visits shorten the pending list. -/
+    fresh visit reduces the number of undiscovered facts. Repeated visits shorten the pending list. -/
 private theorem finite_scan (permitted : List α)
     (closed : ∀ f ∈ permitted, ∃ cs, callees f = .ok cs ∧ ∀ c ∈ cs, c ∈ permitted)
-    (available pending seen : List α)
-    (covers : ∀ f ∈ permitted, f ∈ seen ∨ f ∈ available)
-    (scheduled : ∀ f ∈ pending, f ∈ permitted) : ∃ out, Scan callees pending seen out := by
+    (pending seen : List α) (scheduled : ∀ f ∈ pending, f ∈ permitted) :
+    ∃ out, Scan callees pending seen out := by
   cases pendingEq : pending with
   | nil => exact ⟨_,.finish⟩
   | cons f rest =>
-    rw [pendingEq] at scheduled
+    rw [pendingEq, List.forall_mem_cons] at scheduled
     by_cases known : seen.contains f
-    · obtain ⟨out,run⟩ := finite_scan permitted closed available rest seen covers
-        (fun c hc => scheduled c (List.mem_cons_of_mem _ hc))
+    · obtain ⟨out,run⟩ := finite_scan permitted closed rest seen scheduled.2
       exact ⟨out,.skip known run⟩
-    · have hf := scheduled f List.mem_cons_self
-      have present := (covers f hf).resolve_left (fun h => known (List.contains_iff_mem.mpr h))
-      obtain ⟨cs,expanded,valid⟩ := closed f hf
-      have remain : ∀ x ∈ permitted, x ∈ f :: seen ∨ x ∈ available.erase f := by
-        intro x hx
-        by_cases same : x = f
-        · simp [same]
-        · simpa [same,List.mem_erase_of_ne same] using covers x hx
-      obtain ⟨out,run⟩ := finite_scan permitted closed (available.erase f) (cs ++ rest) (f :: seen) remain
-        (fun x hx => (List.mem_append.mp hx).elim (valid x) (fun h => scheduled x (List.mem_cons_of_mem _ h)))
+    · have fewer := discover_lt seen.contains scheduled.1 known
+      obtain ⟨cs,expanded,valid⟩ := closed f scheduled.1
+      obtain ⟨out,run⟩ := finite_scan permitted closed (cs ++ rest) (f :: seen)
+        (List.forall_mem_append.mpr ⟨valid,scheduled.2⟩)
       exact ⟨out,.visit (Bool.eq_false_iff.mpr known) expanded run⟩
-termination_by (available.length,pending.length)
+termination_by ((permitted.filter (!seen.contains ·)).length,pending.length)
 decreasing_by
   · exact Prod.Lex.right _ (by simp [pendingEq])
   · apply Prod.Lex.left
-    rw [List.length_erase_of_mem present]
-    have nonempty : 0 < available.length := List.length_pos_of_mem present
-    omega
+    simpa only [List.contains_cons, BEq.comm] using fewer
 
 /-- The executable worklist accepts exactly when there is a finite assignment
     containing the roots and all their successful consequences. -/
@@ -198,7 +188,7 @@ theorem admits_iff_finite_solution :
     obtain ⟨_,reach,closed⟩ := reachableFromRoots_exact ok
     exact ⟨found,fun r hr => (reach r).2 (.root hr),closed⟩
   · rintro ⟨allowed,seeds,closed⟩
-    obtain ⟨found,scanned⟩ := finite_scan allowed closed allowed roots [] (fun _ h => .inr h) seeds
+    obtain ⟨found,scanned⟩ := finite_scan allowed closed roots [] seeds
     exact ⟨found,result_of_scan scanned⟩
 
 /-- Every cached fact was inspected with the same transfer. All its
@@ -248,22 +238,9 @@ theorem extendFromRoots_iff (start : Closed callees cache) :
     obtain ⟨closed,roots⟩ := extendFromRoots_closed start ok
     exact ⟨out.toList,roots,closed⟩
   · rintro ⟨allowed,seeds,closed⟩
-    obtain ⟨found,run⟩ := finite_scan allowed closed allowed roots cache.toList (fun _ h => .inr h) seeds
+    obtain ⟨found,run⟩ := finite_scan allowed closed roots cache.toList seeds
     obtain ⟨out,ran,_⟩ := Scan.exec (inspect := id) (getCalls := callees) run (prior cache)
     exact ⟨out.members,by rw [extendFromRoots,ran]; rfl⟩
-
-omit [Hashable α] in
-theorem Scan.transport {next : α → Except String (List α)} (run : Scan callees pending seen found)
-    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : Scan next pending seen found := by
-  induction run with
-  | finish => exact .finish
-  | skip known _ ih => exact .skip known (ih same)
-  | visit fresh hit rest ih =>
-    exact .visit fresh (same _ (rest.covered _ (.inl List.mem_cons_self)) _ hit) (ih same)
-
-theorem reachableFromRoots_transport (ran : reachableFromRoots roots callees = .ok found)
-    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : reachableFromRoots roots next = .ok found :=
-  result_of_scan ((reachableFromRoots_scan ran).transport same)
 
 omit [Hashable α] in
 theorem Scan.rename [BEq β] [LawfulBEq β] (f : α → β) {next : β → Except String (List β)}
@@ -293,6 +270,15 @@ theorem reachableFromRoots_rename [BEq β] [LawfulBEq β] [Hashable β] (f : α 
     (edges : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next (f a) = .ok (xs.map f)) :
     reachableFromRoots (roots.map f) next = .ok (found.map f) :=
   result_of_scan ((reachableFromRoots_scan ran).rename f one edges)
+
+omit [Hashable α] in
+theorem Scan.transport {next : α → Except String (List α)} (run : Scan callees pending seen found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : Scan next pending seen found := by
+  simpa using run.rename id (next := next) (by simp) (by simpa using same)
+
+theorem reachableFromRoots_transport (ran : reachableFromRoots roots callees = .ok found)
+    (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : reachableFromRoots roots next = .ok found :=
+  result_of_scan ((reachableFromRoots_scan ran).transport same)
 
 private theorem Scan.replay {other : α → β} (run : Scan (getCalls ∘ inspect) pending seen found)
     (same : ∀ x ∈ found, other x = inspect x)
