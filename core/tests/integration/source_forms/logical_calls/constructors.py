@@ -747,10 +747,10 @@ pub fn caller(x:u8,on:bool) -> first second price:word
 fn front<A,B>(row:Row<A,B>):A => row.cost
 variant Fare<A,B> = Full cost:A fee:B | Just cost:A derive copy forget
 pub fn caller(x:i16):word
-  fares := [.Full(u8(1),u8(7)),Fare.Just(front(Row(.(x),u8(7))))]
+  fares := [.Full(u8(1),u8(7)),Fare.Just(front(Row(.(x),u8(7))) +% 1)]
   match fares[1]
     Full(v,n) => return 99
-    Just(v) => return word(v +% 1)
+    Just(v) => return word(v)
 """
         fn = self.export(source, [c.c_int16], outputs=1)
         assert observe(fn, 255) == (0,)

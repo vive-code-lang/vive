@@ -356,6 +356,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
     (input : Option String → {x // x ∈ args} → m OperandType) : m OperandType := do
   let input := if expected.any openFields then fun ctx x => do
       let v ← input ctx x
+      if ctx == some openArgument && arithmeticInput x.val then return v
       h.storedType x.val v
     else input
   let unknown := fun (k : Evidence) => (⟨none,k⟩ : OperandType)
