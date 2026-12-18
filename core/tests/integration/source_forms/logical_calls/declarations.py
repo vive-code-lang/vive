@@ -224,6 +224,10 @@ pub fn caller():word
         self.source.write_text(f"pub fn caller(n:word,b:bool):word\n  value := ({cast}) ^ b\n  return value\n")
         value = subprocess.check_output([VIVE, "run", self.source, "caller", "0", "true", "--fuel", "524288"])
         self.assertEqual(json.loads(value)["result"], 131073)
+        amount = "id(.(n))" + " +% 1" * 32768
+        self.source.write_text(f"fn id<T>(x:T):T => x\npub fn caller(n:word):bool => ({amount}) in u8(1)..=u8(1)\n")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "1", "--fuel", "131072"])
+        assert json.loads(result) == {"status": "ok", "result": 1}
         value = "x" + " -% 1" * 131072
         self.source.write_text(f"""type Label<I> = I
 fn factor<P:float,I:integer>(ratio:P,n:Label<I>):P => if n == 0 then ratio else 0.0
