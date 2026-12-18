@@ -31,4 +31,4 @@ pub fn low_mask count => if count >= 64 then word.max else wrapping_low_mask(cou
 # Split off the lowest set bit. Each part is zero for an empty mask.
 pub fn low_bit mask => mask & -mask
 pub fn clear_low_bit mask => mask & (mask - 1)
-pub fn has_single_bit mask => mask != 0 && clear_low_bit(mask) == 0
+pub fn has_single_bit(mask):bool => mask != 0 && clear_low_bit(mask) == 0

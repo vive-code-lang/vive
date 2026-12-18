@@ -30,7 +30,8 @@ returns the full word for counts of 64 or more. Use
 `wrapping_low_mask(bit)` for a position within a word. Position 64
 wraps to zero. `low_bit(mask)` isolates the lowest set bit,
 `clear_low_bit(mask)` removes it, and `has_single_bit(mask)`
-recognizes a nonzero power of two.
+returns `true` for a nonzero power of two. Use it directly in an `if` or
+`guard`. Write `word(has_single_bit(mask))` for a numeric flag.
 
 To repeat a bit pattern across a word, divide `word.max` by the
 lane’s mask and multiply by the pattern. This example tests whether

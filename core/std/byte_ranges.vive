@@ -53,16 +53,16 @@ namespace byte
     guard left == right
 
   # A period may end in a partial copy of its first block.
-  pub fn is_periodic(src:bytes, period):word
+  pub fn is_periodic(src:bytes, period):bool
     guard period > 0
-    if period >= src.len return 1
+    if period >= src.len return true
     n := src.len - period
     return src[..n] == src[period,n]
 
-  pub fn is_filled(src:bytes, value):word
+  pub fn is_filled(src:bytes, value):bool
     guard value < 256
-    if src.len == 0 return 1
-    return src[0] == value && is_periodic(src, 1) != 0
+    if src.len == 0 return true
+    return src[0] == value && is_periodic(src, 1)
 
   fn fill_view data value
     n := data.len

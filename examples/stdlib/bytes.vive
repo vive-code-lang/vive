@@ -9,4 +9,4 @@ pub fn run(edit input:mutbytes):Report
   on fail return Report.Unexpected()
   byte_fill(input, 0, input.len, 170)
   guard input.len == 8
-  return Report.Ok(input.len, byte_is_filled(input, 170) != 0)
+  return Report.Ok(input.len, byte_is_filled(input, 170))

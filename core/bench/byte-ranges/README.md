@@ -18,7 +18,9 @@ to handle a mismatch or invalid window locally.
 The last block may be partial, so `"abcabcab"` has period 3. A period at least
 as long as the span matches, and period zero refuses. `byte_is_filled(src, value)`
 tests whether every byte equals `value` and accepts the same values from 0
-through 255 as `byte_fill`. Both predicates match empty spans for valid arguments.
+through 255 as `byte_fill`. Both functions return `bool` and match empty spans
+for valid arguments. Use them directly in a condition or convert the result
+with `word` when a caller needs a numeric flag.
 
 From `core/`, run `lake env lean --run bench/byte-ranges/Reference.lean` for the interpreter comparison. Run `python3 bench/byte-ranges/check.py` for the guarded native comparison. Use `--native-c PATH` to select a compiler and `--sanitize` to enable address and undefined-behavior sanitizers.
 

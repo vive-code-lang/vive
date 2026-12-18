@@ -210,7 +210,8 @@ pub fn selected(mask limit) -> order
 
 pub fn bit_window(mask start limit) -> first rest single
   live := mask & (word.max ^ wrapping_low_mask(start)) & low_mask(limit)
-  return low_bit(live), clear_low_bit(live), has_single_bit(live)
+  if has_single_bit(live) return live, 0, 1
+  return low_bit(live), clear_low_bit(live), 0
 
 pub fn pending_from(mask first) -> pending
   let i:word
