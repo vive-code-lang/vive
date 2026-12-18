@@ -941,6 +941,9 @@ private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence
     let v ← h.inspect none e
     if v.kind matches .contextual then return .contextual
     if v.spelling?.any h.readsBoolean then return .digits
+    if v.spelling?.isNone && (e matches .call ..) then
+      if let some result ← h.network .value e then
+        if TypeNet.infer (do return [← result]) matches .ok (some [.boolean]) then return .digits
   return kind
 
 private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence

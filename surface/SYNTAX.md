@@ -4265,6 +4265,8 @@ has no width. With a signed integer, `~x` equals `-1 - x`.
 For `pick<T>(k:u8):T`, `~u8(if p then pick(.(n)) else false)`
 converts the Boolean choice to a byte before flipping its bits.
 A loan of that choice also needs an integer conversion before `~`.
+In `u8(~(id(choice) ^ 1))`, the identity call supplies 0 or 1
+to the XOR. Both integer operations use eight bits.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 

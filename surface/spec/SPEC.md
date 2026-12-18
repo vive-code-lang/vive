@@ -7189,6 +7189,8 @@ For `pick<T>(k:u8):T`, the choice `if p then pick(.(n)) else false`
 selects `pick<bool>`. The byte type of `k` does not give `T` an integer
 width. To flip eight bits, write `~u8(if p then pick(.(n)) else false)`.
 A loan of that choice also needs an integer conversion before `~`.
+In `u8(~(id(choice) ^ 1))`, the identity call supplies 0 or 1
+to the XOR. Both integer operations use eight bits.
 To complement a restricted value, convert it to a full integer type first.
 With `x:u8`, `(&x) ^ (if k < 8 then .(n) else k == 8)` uses eight-bit XOR.
 The read of `x` supplies the width to the choice in either operand order.
