@@ -796,7 +796,7 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     let some producer ← h.network .hold e | return none
     return (TypeNet.windowParent? producer elem).map h.calls.spelling
   let .ref t := formal | return none
-  unless (e matches .call ..) && (t.isScalar || (t matches .named .. | .array .. | .buf _ | .var _)) do return none
+  unless (e matches .call ..) && (t matches .named .. | .array .. | .buf _ | .var _) do return none
   if ← h.lendsResult e then return none
   if e matches .call {text := "if word", ..} _ then
     if (← h.sharedChoice? e).isNone then return none
@@ -937,7 +937,7 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
         return (some "word",some "word")
       if let some scalar := loan then
         let w ← h.width e
-        if h.shapes.isInteger scalar && (w.kind matches .typed | .contextual) then
+        if !(w.kind matches .signed) then
           unless ← h.lendsResult e false do return (some scalar,some scalar)
         if w.needsLoanType then
           if arithmeticInput e then return (some scalar,hint)
