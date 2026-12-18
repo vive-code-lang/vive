@@ -834,7 +834,7 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
     builds := b :: builds
   let group : TypeNet.Build (List TypeNet.Key) := do
     let i ← match valueChoice, builds with
-      | true, [a] => do TypeNet.numericResult (← a)
+      | true, [a] => if target.isSome then a else a >>= TypeNet.numericResult
       | true, [a,b] => do (if choice then TypeNet.alternative target.isSome else TypeNet.arithmetic) (← a) (← b)
       | _, _ => do
         let i ← TypeNet.fresh

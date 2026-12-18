@@ -2139,7 +2139,7 @@ pub fn caller(x:i8) -> total high bits:word
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32,n:i8) -> low high:word
   lower:f32 := min(id(1), id(2), x)
-  upper := max(id(-1), id(-2), x)
+  upper := max(-id(1), id(-2), x)
   return lower.bits, max((if n < 0 then .(n) else 0), upper).bits
 """, [c.c_uint32, c.c_int8], outputs=2)
         assert observe(fn, 0x40000000, 4) == (0x3f800000, 0x40000000)
