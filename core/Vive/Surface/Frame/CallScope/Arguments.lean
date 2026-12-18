@@ -219,9 +219,9 @@ inductive ResultConversion
   | requiresCast (actual : String)
 
 /-- A taken input or a result retained on refusal keeps its declared place. -/
-def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
-  match exits.success with
-  | [n] => !exits.consumed.contains n && !exits.failure.contains n
+def singleFreshResult (c : Callable) : Bool :=
+  match c.successResults with
+  | [f] => !f.live && !c.failureResults.any (·.name == f.name)
   | _ => false
 
 /-- Use the types of the resolved places. A type parameter can have the
@@ -230,10 +230,10 @@ def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
     (resolve : String → Option Core.Ty) (typeOf : String → m (Option String))
     (src : String) (dst hint : Option String) :
     m (Option (String × ResultConversion)) := do
-  if dst == some src || !c.singleFreshResult then return none
+  if dst == some src then return none
   let some target ← dst.elim (pure hint) typeOf | return none
   let some actual ← typeOf src | return none
-  if actual == target then return none
+  if actual == target || !c.singleFreshResult then return none
   unless shapes.isScalar target do return none
   let r := shapes.integerRead resolve (some actual) (some target)
   if r.implicit then return some (target, .integer r)

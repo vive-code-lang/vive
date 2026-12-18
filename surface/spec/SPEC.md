@@ -6717,12 +6717,17 @@ its checked or wrapping policy. If `i` is −1, the resulting coordinate
 is zero. Reads, writes and loans evaluate each coordinate once and
 preserve effects completed before refusal.
 
-When a logical call returns one fresh integer on success, its consumer
-can widen the result. A fresh boolean result can also supply a word,
-including through aliases. False yields zero and true yields one.
-The call resolves its type arguments and finishes before the conversion.
-If it refuses, the consumer makes no assignment.
-This rule does not apply to a returned input or a result shared by both exits.
+When an expression calls a logical or physical procedure, its consumer
+can widen an integer result if the resolved signature returns exactly
+one result on success. That result must be fresh and absent on refusal.
+Under the same conditions, a boolean result can supply a word, including
+through aliases. False yields zero and true yields one. The call resolves
+its type arguments and bindings, then finishes before the consumer
+converts the result. On refusal, the consumer leaves its destination
+untouched and prior edits remain visible. Returned inputs, results shared
+by both exits, multiple success results and complete `invoke` calls keep
+their declared storage types.
+[Call examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 When two typed integer operands have different types, comparisons,
 `+`, `-`, `*`, `/`, `%`, `+%`, `-%`, `*%`, `&`, `|` and `^` can use

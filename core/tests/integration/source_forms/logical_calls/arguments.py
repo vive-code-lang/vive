@@ -980,16 +980,20 @@ pub fn caller() -> item cell fill:word
 
     def test_physical_and_taken_inputs_fix_the_call_width(self):
         fn = self.export("""method fee<T>(x:T y:T out?:T) ok = out err =
+fn flag(x y:bool):bool => x
 fn small(x y:u16):u16 => 7
 fn large(x y:word):word => 37
+bind fee<bool> flag
 bind fee<u16> small
 bind fee<word> large
 fn next<T:integer>(take x:T):T => x +% 1
 fn same(x:u8):u8 => x
-pub fn caller(p:u8) -> price result:word
-  return word(fee(same(p), u16(p))), word(next(same(p)))
-""", [c.c_uint8], outputs=2)
-        assert observe(fn, 255) == (7, 0)
+pub fn caller(on:bool p:u8) -> enabled price result:word
+  return fee(on,on), fee(same(p), u16(p)), next(same(p))
+""", [c.c_bool, c.c_uint8])
+        assert observe(fn, False, 255) == (0, 7, 0)
+        assert observe(fn, True, 1) == (1, 7, 2)
+        self.check_framed("sourceProgram")
 
     def test_forwarded_type_arguments_follow_the_selected_fields(self):
         fn = self.export("""type Mark<T> = T

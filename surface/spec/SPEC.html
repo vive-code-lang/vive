@@ -6125,12 +6125,17 @@ For <code>i:i8</code>, <code>row[i + 1]</code> evaluates the addition at eight b
 its checked or wrapping policy. If <code>i</code> is −1, the resulting coordinate
 is zero. Reads, writes and loans evaluate each coordinate once and
 preserve effects completed before refusal.</p>
-<p>When a logical call returns one fresh integer on success, its consumer
-can widen the result. A fresh boolean result can also supply a word,
-including through aliases. False yields zero and true yields one.
-The call resolves its type arguments and finishes before the conversion.
-If it refuses, the consumer makes no assignment.
-This rule does not apply to a returned input or a result shared by both exits.</p>
+<p>When an expression calls a logical or physical procedure, its consumer
+can widen an integer result if the resolved signature returns exactly
+one result on success. That result must be fresh and absent on refusal.
+Under the same conditions, a boolean result can supply a word, including
+through aliases. False yields zero and true yields one. The call resolves
+its type arguments and bindings, then finishes before the consumer
+converts the result. On refusal, the consumer leaves its destination
+untouched and prior edits remain visible. Returned inputs, results shared
+by both exits, multiple success results and complete <code>invoke</code> calls keep
+their declared storage types.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Call examples</a></p>
 <p>When two typed integer operands have different types, comparisons,
 <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>+%</code>, <code>-%</code>, <code>*%</code>, <code>&amp;</code>, <code>|</code> and <code>^</code> can use
 one operand’s type if the other widens to it. For equal bounds
