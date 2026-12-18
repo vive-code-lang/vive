@@ -702,7 +702,7 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
   framedEdits (fileCatalog input integers) integers [("combine", "+", "+%"), ("combine_scores", "+", "-")]
   let input ← Source.load "tests/integration/ambient_f32/policy.vive"
   let floats ← IO.ofExcept (Compiler.fromFiles input)
-  framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
+  framedEdits (fileCatalog input floats) floats [("policy", "/", "+"), ("_closure_6_policy_0", "+", "/")]
   let entries ← Source.load "tests/integration/native_assembly/segments.vive"
   let segments ← IO.ofExcept (Compiler.fromFiles entries)
   framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]

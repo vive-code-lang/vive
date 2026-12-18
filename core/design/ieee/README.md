@@ -128,6 +128,9 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 In a logical procedure, write `sqrt(x)` or `fma(a, b, c)`. In a
 `with ambient` block these calls use the host environment and require
 the file’s native grant. Otherwise they lower to `fp.sqrt` and `fp.fma`.
+A [local function](../../tests/integration/ambient_f32/policy.vive) inherits
+the arithmetic mode where you declare it. Calling it inside `with ambient`
+preserves that mode.
 An ordinary expression `a * b + c` still rounds the product before adding.
 
 For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)

@@ -137,10 +137,10 @@ private def retryBlock (t : Token) (block : Compile Unit) : Compile Unit := do
 private def withBlock (contents block : Compile Unit) : Compile Unit := do
   syntaxP takeKeyword
   if ← accept "ambient" then
-    let outer := (← get).ambientArithmetic
-    modify fun s => {s with ambientArithmetic := true}
+    let outer := (← get).logical.arithmetic.ambient
+    modify fun s => {s with logical.arithmetic.ambient := true}
     block
-    modify fun s => {s with ambientArithmetic := outer}
+    modify fun s => {s with logical.arithmetic.ambient := outer}
     return
   openPlace contents
 
@@ -314,7 +314,6 @@ private def initial (path : String) (file : Option String) (declaration : Source
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
-    ambientArithmetic := logical.arithmetic.ambient
     signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,tables := env.tables,codes := env.codes
     observed := if observe then some {} else none}
 

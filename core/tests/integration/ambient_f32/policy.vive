@@ -36,9 +36,10 @@ pub fn policy which a b -> out
   else if which == 8
     result = x
     with ambient
+      plus := fn(x:f64):f64 => x + y
       for i in 0..2
         if result >= 0.0
-          result = result + y
+          result = plus(result)
         else
           result = result / y
   else if which == 9

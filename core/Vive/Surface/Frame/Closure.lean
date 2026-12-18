@@ -38,7 +38,6 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     slotLabels := h.declaration.sourceSlots
     calls
     observed := s.observed.map fun _ => {}
-    ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
     editor?, blockValue? := editor?.map fun _ => .resident, capturePass := pass

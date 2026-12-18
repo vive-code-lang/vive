@@ -172,7 +172,7 @@ private def leafOperands (e : Expr) (cmp : Comparison) (x y : String) (direct :=
     unless left == right || right.bind shapes.floatName? == some ty do
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
-    if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
+    if (← get).logical.arithmetic.ambient then return ("eq",← ambient site ty op [l,r] "word","1")
     return ← numberTest e cmp.swapped ty op l r
   if !direct then
     if ← [x,y].anyM (fun z => return (← integerType? z).isSome) then
@@ -217,7 +217,7 @@ def predicateOperands (e : Expr) (cmp : Comparison) (x y : String) (direct := fa
 
 def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String := do
   let from_ := (← placeType x).getD "word"
-  let env := (← get).ambientArithmetic
+  let env := (← get).logical.arithmetic.ambient
   if let some precision := (← get).shapes.floatName? from_ then
     if precision == ty then return ← assignSlot s dst x
     if env then return ← ambient s ty ("from_" ++ precision) [x] ty dst
@@ -310,7 +310,7 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
   return out
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
-  if (← get).ambientArithmetic then return ← ambient site ((← floatName? ty).getD ty) op args ty dest
+  if (← get).logical.arithmetic.ambient then return ← ambient site ((← floatName? ty).getD ty) op args ty dest
   floatResult site ty dest ("fp." ++ op) args
 
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)

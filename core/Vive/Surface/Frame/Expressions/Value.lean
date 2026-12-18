@@ -130,7 +130,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
         (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
     if (s.shapes.floatName? ty).isSome then
       let inputs ← inputs ty fun arg => eval.input arg (some ty) (some ty)
-      if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
+      if s.logical.arithmetic.ambient then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
       return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
     return ← scalarResult t.toSite ty dest expected fun out => do
       let (x,y) ← eval.pair a b (some out) (ready := ready)
