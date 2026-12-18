@@ -3380,7 +3380,11 @@ type, use <code>T.from_bits(raw)</code> to interpret a bit pattern.</p>
 <code>fn read&lt;T&gt;(x:&amp;T):T =&gt; x</code>, <code>read&lt;word&gt;(.(v))</code> converts <code>v</code> to
 <code>word</code> before lending the result. A failed conversion skips <code>read</code>.
 For <code>y:u8</code>, both <code>read&lt;u16&gt;(y +% 1)</code> and <code>read&lt;word&gt;(y +% 1)</code>
-wrap at eight bits before widening and lending the result.</p>
+wrap at eight bits before widening and lending the result.
+In expression calls and logical <code>invoke</code>, <code>T(v)</code>, <code>.(v)</code> and
+<code>v.bits</code> lend the computed scalar. The snapshot is independent of
+<code>v</code> even when its type and bits are unchanged. Use <code>&amp;v</code> to lend
+the original place.</p>
 <p>In <code>.(x) &lt; f32(y)</code>, the right operand supplies <code>f32</code>. Name an
 operand type in <code>.(x) &lt; .(y)</code> or <code>.(x) &lt; 0</code> because neither
 comparison supplies a conversion target.</p>

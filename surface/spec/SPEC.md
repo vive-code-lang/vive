@@ -3807,6 +3807,10 @@ A shared numeric input with a known referent supplies that type. With
 `word` before lending the result. A failed conversion skips `read`.
 For `y:u8`, both `read<u16>(y +% 1)` and `read<word>(y +% 1)`
 wrap at eight bits before widening and lending the result.
+In expression calls and logical `invoke`, `T(v)`, `.(v)` and
+`v.bits` lend the computed scalar. The snapshot is independent of
+`v` even when its type and bits are unchanged. Use `&v` to lend
+the original place.
 
 In `.(x) < f32(y)`, the right operand supplies `f32`. Name an
 operand type in `.(x) < .(y)` or `.(x) < 0` because neither

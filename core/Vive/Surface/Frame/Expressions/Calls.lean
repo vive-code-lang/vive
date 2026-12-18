@@ -549,9 +549,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if let some v ← eval.application? arg hint none then return v
       let ty ← hint.elim (bindingType arg) pure
       eval.value arg (some (← freshSlot ty))
-    let slot ← inputSlot operand (detach || i < last)
+    let evaluated := (!complete || callee.logical) && !(arg matches .name _)
+    let slot ← inputSlot operand (detach || evaluated || i < last)
     let v := slot.1
     let mut snap? := none
+    -- An identity conversion may reuse a place. Lend the resulting scalar value.
+    if evaluated && slot.2 && grant.isNone && (f.type.bind (calls.formalType? callee) matches some (.ref _)) then
+      snap? := (← placeType v).filter (← get).isScalar
     -- The lender plan has already reserved a separate slot for this input.
     if detach && grant.isNone then
       if !complete && v.front.isDigit then snap? := some "word"

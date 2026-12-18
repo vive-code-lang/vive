@@ -803,18 +803,22 @@ pub fn caller(n:word):word
         self.check_framed("sourceOwnership", "selectedExecution")
 
     def test_explicit_word_loan_keeps_both_lenders(self):
-        source = """fn hold<T>(v:&T):&T@v => &v
+        source = """type Price = word
+fn hold<T>(v:&T):&T@v => &v
 pub fn caller(first:bool):word
-  x := 5
+  x := Price(5)
   y := 13
   loan := hold<word>(if first then &x else &y)
   saved:word := loan
+  named := hold(Price(x))
+  invoke hold<Price>(.(x), typed) ?
+  encoded := hold(x.bits)
   x = 7
-  return saved +% hold<word>(if first then .(first) else 2)
+  return saved +% named +% typed +% encoded +% hold<word>(if first then .(first) else 2)
 """
         fn = self.export(source, [c.c_bool], outputs=1)
-        assert observe(fn, True) == (6,)
-        assert observe(fn, False) == (15,)
+        assert observe(fn, True) == (21,)
+        assert observe(fn, False) == (30,)
         self.check_framed("sourceProgram")
         late = source.replace("return saved", "return loan")
         for lender in ("x", "y"):

@@ -325,7 +325,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
     let some ty := ty | arg.readAs none expected
     arg.pass ty expected
-  let slot ← inputSlot operand (!storage && (detach || later))
+  let evaluated := (!complete || c.logical) && !(arg.term matches .name _)
+  let slot ← inputSlot operand (!storage && (detach || evaluated || later))
   let value := slot.1
   let actual ← typeOf value
   let generic := actual.any ctx.calls.abstractInput
@@ -337,6 +338,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let aggregate := actual.isSome && !actual.any ctx.isScalar
   let capture ← if storage || actual.isNone || actual.any ctx.calls.reborrows then pure false
     else if (f.type.bind (ctx.calls.formalType? c)).any (fun ty => ty.isView || ty matches .slice _) then pure false
+    else if evaluated && slot.2 && grant.isNone && (f.type.bind (ctx.calls.formalType? c) matches some (.ref _)) &&
+        actual.any ctx.isScalar then pure true
     else if InputEdits.savedRead grants value then pure true
     else if later && slot.2 then pure ((← liftM changes.get).changesAfter i value)
     else pure false
