@@ -656,7 +656,7 @@ of those positions. A slice sorter supplies `slice.swap` and its child.
 
 ## Borrowed elements
 
-`vector_get` takes a `&Vector<T>` and an index. It returns a `&T` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
+`vector_get` takes a `&Vector<T>` and an index. It returns a `&T` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. The empty test returns `bool`. With `import std.vector as v`, write `if v.is_empty(xs)`. To pass an integer flag to a generic worker, use `word(v.is_empty(xs))`. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
 
 For a borrowed vector of any element type, `vive coverage` can certify
 a selected caller that returns the count, capacity or empty flag as a

@@ -22,7 +22,7 @@ def code (test : String) : List Instr :=
    .step (.len 3 0) 2 2,
    .step (.len 4 1) 3 3,
    .step (.cmp .eq (.reg 3) (.reg 4)) 6 4,
-   .step (.set 2 (.lit 0)) 5 5,
+   .step (.scalar 2 (.boolSet false)) 5 5,
    .ret true,
    .step (.call test [] [0,1,5,2] []) 7 8,
    .ret true,
@@ -56,7 +56,7 @@ theorem run (g : Worker rs p q ty) (live : a.Valid g.edge.key) (ok : b.Valid g.e
     refine At.finish (t.site 7) (Ends.args a b (word (StructuralKeys.bit answer))) rfl ⟨answer,rfl,rfl,rfl,?_⟩
     simpa only [same_iff,size,true_and] using matched
   · intro size
-    refine At.set (t.site 4) 0 rfl ?_
+    refine At.write (t.site 4) 2 0 rfl ?_
     refine At.finish (t.site 5) (Ends.args a b (word 0)) rfl ⟨false,rfl,rfl,rfl,?_⟩
     simp [Same,size]
 

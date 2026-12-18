@@ -42,16 +42,16 @@ theorem complete (op : Match) : op ∈ all := by
   | _ => simp [all,matching,comparing]
 
 def signatures (rs : List Record) (ty : Ty) : Match → List (List Ty)
-  | .equal => [[.slice .word,.slice .word,.word]]
-  | .same => [[.slice ty,.slice ty,.word]]
-  | .contains => [[.slice ty,.ref ty,.word]]
+  | .equal => [[.slice .word,.slice .word,.boolean]]
+  | .same => [[.slice ty,.slice ty,.boolean]]
+  | .contains => [[.slice ty,.ref ty,.boolean]]
   | .find => Contains.positions rs ty
-  | .sorted => [[.slice ty,.word]]
-  | .check _ => [[.slice ty,.slice ty,.word]]
+  | .sorted => [[.slice ty,.boolean]]
+  | .check _ => [[.slice ty,.slice ty,.boolean]]
   | .strip _ => [[.slice ty,.slice ty,.slice ty]]
 
 def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Match → Type
-  | .equal => PLift (Body q WordEquality.code 0)
+  | .equal => PLift (Body q WordEquality.code 1)
   | .same => Equal.Worker rs p q ty
   | .contains => Contains.Worker rs p q ty
   | .find => Contains.Search rs p q ty
@@ -61,7 +61,7 @@ def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) 
 
 def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) :
     (op : Match) → Option (Implementation rs p q ty op)
-  | .equal => body? q WordEquality.code 0
+  | .equal => body? q WordEquality.code 1
   | .same => Equal.inspect rs p q ty
   | .contains => Contains.inspect rs p q ty
   | .find => Contains.search? rs p q ty

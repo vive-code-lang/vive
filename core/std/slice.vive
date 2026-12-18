@@ -10,7 +10,7 @@ pub fn vector_as_slice<T>(data:&buffer<T>) -> view => data[..]
 namespace slice
   pub fn sub<T> data, first end -> view => data[first..end]
   pub fn get<T> data, index -> item => &data[index]
-  pub fn is_empty<T> data -> result => data.len == 0
+  pub fn is_empty<T> data -> result:bool => data.len == 0
   pub fn first<T> data -> item => &data[0]
   # A wrapped index on empty input takes the ordinary missing exit.
   pub fn last<T> data -> item => &data[data.len - 1]

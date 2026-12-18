@@ -30,7 +30,7 @@ def name : Basic → String
 def signature (t : Ty) : Basic → List Ty
   | .region => [.slice t,.word,.word,.slice t]
   | .get => [.slice t,.word,.ref t]
-  | .empty => [.slice t,.word]
+  | .empty => [.slice t,.boolean]
   | .first => [.slice t,.ref t]
   | .last => [.slice t,.ref t]
   | .atIndex => [.slice t,.word,.slice t,.slice t]

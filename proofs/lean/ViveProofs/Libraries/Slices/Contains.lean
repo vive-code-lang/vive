@@ -16,11 +16,11 @@ def scanCode (locate : Bool) (equal : String) : List Instr :=
    .step (.set 3 (.lit 1)) 6 6,
    .step (.call equal [] [7, 1, 3] []) 15 15,
    .step (.cmp .eq (.reg 3) (.lit 1)) 8 10,
-   .step (if locate then .inject 2 1 [5] else .set 2 (.lit 1)) 9 9,
+   .step (if locate then .inject 2 1 [5] else .scalar 2 (.boolSet true)) 9 9,
    .ret true,
    .step (.bin .add 6 (.reg 6) (.lit 1)) 11 11,
    .jump 2,
-   .step (if locate then .inject 2 0 [] else .set 2 (.lit 0)) 13 13,
+   .step (if locate then .inject 2 0 [] else .scalar 2 (.boolSet false)) 13 13,
    .ret true,
    .ret false,
    .step (.endLoans [7]) 7 7]
@@ -91,7 +91,7 @@ private theorem loop (i : Nat) (bound : i ≤ v.n) (miss : ∀ j, j < i → ¬g.
     · intro hit
       have found : Member g.key v x := ⟨i,inside,cmp.tied.mp hit⟩
       cases locate
-      · refine At.set (b.site 8) 1 rfl ?_
+      · refine At.write (b.site 8) 2 1 rfl ?_
         exact At.finish (b.site 9) (args v x (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [found]⟩
       · refine At.advance (b.site 8) (t := (t.set 5 none).set 2 (indexValue (some i))) rfl ?_
         exact At.finish (b.site 9) (args v x (indexValue (some i))) rfl
@@ -107,7 +107,7 @@ private theorem loop (i : Nat) (bound : i ≤ v.n) (miss : ∀ j, j < i → ¬g.
   · intro done
     have none_ : ¬Member g.key v x := by rintro ⟨j,lt,eq⟩; exact miss j (by omega) eq
     cases locate
-    · refine At.set (b.site 12) 0 rfl ?_
+    · refine At.write (b.site 12) 2 0 rfl ?_
       exact At.finish (b.site 13) (args v x (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [none_]⟩
     · refine At.advance (b.site 12) (t := (state v x i s).set 2 (indexValue none)) rfl ?_
       exact At.finish (b.site 13) (args v x (indexValue none)) rfl ⟨none,rfl,rfl,rfl,none_⟩

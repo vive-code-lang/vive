@@ -11,7 +11,7 @@ The two vector readers in [`std.slice`](../../std/slice.vive) take `&buffer<T>` 
 | `slice_sub<T>` | Borrow a half-open range relative to an existing slice. |
 | `slice_get<T>` | Borrow the original element at an index relative to the slice. |
 | `slice_first<T>`, `slice_last<T>` | Borrow an endpoint or refuse on empty input. |
-| `slice_is_empty<T>` | Return 1 for an empty slice and 0 otherwise. |
+| `slice_is_empty<T>` | Return `true` for an empty slice and `false` otherwise. |
 | `slice_split_at<T>` | Return both windows at the split index, including empty endpoints. |
 | `slice_split_first<T>`, `slice_split_last<T>` | Return an endpoint element and the remaining window. Empty input returns no outputs. |
 | `slice_lower_bound<T>`, `slice_upper_bound<T>`, `slice_binary_search<T>` | Return a relative position in a sorted slice, including its length for an insertion after the last element. Binary search also returns a found word. |

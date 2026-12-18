@@ -1,7 +1,7 @@
 import std.slice_order_by (slice_is_sorted_by)
 
 pub proc scan_with<P> in policy:ref<P> count:word a:word b:word c:word out?:word ok = out err =
-  locals vec:buffer<word> data:slice<word> item:word
+  locals vec:buffer<word> data:slice<word> item:word sorted:bool
   buffer.init vec 3 ?
   set item a
   buffer.put vec item else no_put
@@ -10,7 +10,8 @@ pub proc scan_with<P> in policy:ref<P> count:word a:word b:word c:word out?:word
   set item c
   buffer.put vec item else no_put
   slice.open data vec 0 count else no_view
-  call slice_is_sorted_by policy data out else no_answer
+  call slice_is_sorted_by policy data sorted else no_answer
+  bool-word out sorted
   drop data
   drop vec
   return ok

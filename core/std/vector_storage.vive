@@ -61,7 +61,7 @@ namespace vector
   pub fn pop<T> vec -> item
     buffer.take vec item ?
 
-  pub fn is_empty<T>(data:&buffer<T>) -> empty => data.len == 0
+  pub fn is_empty<T>(data:&buffer<T>) -> empty:bool => data.len == 0
 
   pub fn len<T>(vec:&buffer<T>) -> size => vec.len
 

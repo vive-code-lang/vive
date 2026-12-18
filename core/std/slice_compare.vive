@@ -2,7 +2,7 @@
 
 places: word
 
-fn slice_edge_match<T> open in slice_match.vive data pattern:T[] back -> same
+fn slice_edge_match<T> open in slice_match.vive data pattern:T[] back -> same:bool
   n := data.len
   k := pattern.len
   guard k <= n else absent
@@ -11,17 +11,17 @@ fn slice_edge_match<T> open in slice_match.vive data pattern:T[] back -> same
   for i in 0..k
     ref.eq(equal, &data[first +% i], &pattern[i])
     guard equal != 0 else absent
-  return 1
+  return true
   absent:
-  return 0
+  return false
 
-pub fn slice_is_sorted<T>(data:T[]) -> sorted
+pub fn slice_is_sorted<T>(data:T[]) -> sorted:bool
   for i in 1..data.len
     ref.cmp(order, &data[i -% 1], &data[i])
-    if order == 2 return 0
-  return 1
+    if order == 2 return false
+  return true
 
 # Compare entire views by the structural equality of their residents.
-pub fn slice_equal<T> data other:T[] -> same
-  if data.len != other.len return 0
+pub fn slice_equal<T> data other:T[] -> same:bool
+  if data.len != other.len return false
   invoke slice_edge_match data other 0 same?

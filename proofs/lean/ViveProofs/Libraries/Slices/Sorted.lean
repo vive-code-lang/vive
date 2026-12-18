@@ -19,11 +19,11 @@ def code (compare : String) : List Instr :=
    .step (.set 8 (.lit 1)) 8 8,
    .step (.call compare [] [6, 7, 8] []) 18 18,
    .step (.cmp .eq (.reg 8) (.lit 2)) 10 12,
-   .step (.set 1 (.lit 0)) 11 11,
+   .step (.scalar 1 (.boolSet false)) 11 11,
    .ret true,
    .step (.bin .add 4 (.reg 4) (.lit 1)) 13 13,
    .jump 2,
-   .step (.set 1 (.lit 1)) 15 15,
+   .step (.scalar 1 (.boolSet true)) 15 15,
    .ret true,
    .ret false,
    .step (.endLoans [6]) 16 16,
@@ -57,7 +57,7 @@ private theorem loop (j : Nat) (fit : j+1 < UInt64.size) (ordered : Sorted g.key
     refine At.eq (b.site 9) r rfl ?_ ?_
     · intro gt
       have no : ¬ Sorted g.key.order v.read v.n := fun all => rank.left.mpr (all j (j+1) (by omega) inside) gt
-      refine At.set (b.site 10) 0 rfl ?_
+      refine At.write (b.site 10) 1 0 rfl ?_
       exact At.finish (b.site 11) (args v (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [no]⟩
     · intro le
       have next : (j+1)+1 < UInt64.size := Nat.lt_of_le_of_lt inside v.sized
@@ -65,7 +65,7 @@ private theorem loop (j : Nat) (fit : j+1 < UInt64.size) (ordered : Sorted g.key
       exact At.rebase (loop (j+1) next (ordered.step (rank.left.mp le))) rfl
   · intro stop
     have all : Sorted g.key.order v.read v.n := fun i k le end_ => ordered i k le (by omega)
-    refine At.set (b.site 14) 1 rfl ?_
+    refine At.write (b.site 14) 1 1 rfl ?_
     exact At.finish (b.site 15) (args v (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [all]⟩
 termination_by v.n-j
 

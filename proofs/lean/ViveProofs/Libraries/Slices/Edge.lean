@@ -59,9 +59,9 @@ def code (equal : String) : List Instr :=
    .step (.cmp .eq (.reg 13) (.lit 0)) 19 15,
    .step (.bin .add 9 (.reg 9) (.lit 1)) 16 16,
    .jump 7,
-   .step (.set 3 (.lit 1)) 18 18,
+   .step (.scalar 3 (.boolSet true)) 18 18,
    .ret true,
-   .step (.set 3 (.lit 0)) 20 20,
+   .step (.scalar 3 (.boolSet false)) 20 20,
    .ret true,
    .ret false,
    .step (.endLoans [11]) 21 21,
@@ -84,7 +84,7 @@ variable {v pat : View} {side : Edge} (g : Worker rs p q ty) (valid : v.Valid g.
 
 private theorem absent (no : ¬side.Matches g.key v pat) (out : Prefix (args v pat side (word 0)) (packed 14 (Bank.put s 3 0))) :
     At p pol q 14 19 m s (goal v pat side g.key m) := by
-  refine At.set (g.body.site 19) 0 rfl ?_
+  refine At.write (g.body.site 19) 3 0 rfl ?_
   exact At.finish (g.body.site 20) (args v pat side (word 0)) out ⟨false,rfl,rfl,rfl,by simp [no]⟩
 
 include valid ready in
@@ -125,7 +125,7 @@ private theorem loop (fits_ : pat.n ≤ v.n) (i : Nat) (low : i ≤ pat.n)
       exact At.rebase (loop fits_ (i+1) inside done) rfl
   · intro hi
     have yes : side.Matches g.key v pat := ⟨fits_,fun j h => checked j (by omega)⟩
-    refine At.set (b.site 17) 1 rfl ?_
+    refine At.write (b.site 17) 3 1 rfl ?_
     exact At.finish (b.site 18) (args v pat side (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [yes]⟩
 termination_by pat.n-i
 

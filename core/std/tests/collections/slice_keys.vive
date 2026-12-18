@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.slice (slice_is_empty)
 import std.slice_match (slice_is_sorted, slice_contains, slice_find, slice_strip_prefix)
 import std.slice_search (slice_binary_search, slice_upper_bound)
 record Key group id:word derive copy forget
@@ -8,8 +9,8 @@ pub fn main()
   using values := rows[..]
   using key := &values[1]
   using rest := slice_strip_prefix(values, values[0,1])
-  guard slice_is_sorted(values) == 1
-  guard slice_contains(rest, key) == 1
+  guard slice_is_empty(values[0,0]), !slice_is_empty(rest)
+  guard slice_is_sorted(values), slice_contains(rest, key)
   pos found := slice_binary_search(values, key)
   guard pos == 1, found == 1, slice_upper_bound(rest, key) == 2
 

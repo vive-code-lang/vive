@@ -24,11 +24,12 @@ failed:
 end
 
 proc compare_parts in a:slice<word> b:slice<word> val first:word val n:word val other:word val m:word equal?:word ok = equal err =
-  locals left:slice<word> right:slice<word>
+  locals left:slice<word> right:slice<word> same:bool
   slice.open left a first n ?
   slice.open right b other m else held
-  call slice_equal_words left right equal -> done failed
+  call slice_equal_words left right same -> done failed
 done:
+  bool-word equal same
   drop right
   drop left
   return ok

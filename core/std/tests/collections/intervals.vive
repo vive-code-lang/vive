@@ -18,7 +18,9 @@ pub fn main()
   guard tiled[1].tag == 3, tiled[2].tag == 3, tiled[3].tag == 11, tiled[4].tag == 11
 
   using nested := vec.init<vec.Vector<Row>>(3)
+  guard vec.is_empty(nested)
   vec.push_slice(edit nested, rows[0,0])
+  guard !vec.is_empty(nested)
   vec.push_slice(edit nested, rows[0,0])
   using gaps := slice_join_copy(nested[..], rows[..])
   vec.push_slice(edit nested, rows[..])

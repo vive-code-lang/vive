@@ -5,8 +5,7 @@ places: word
 
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
-pub fn slice_equal_words(data other:word[]) -> same
-  slice.equal same data other
+pub fn slice_equal_words(data other:word[]) -> same:bool => data == other
 
 # Specialize the two answers without copying a key or traversing the window twice.
 fragment FirstKey place data place needle place found static search
@@ -18,25 +17,25 @@ fragment FirstKey place data place needle place found static search
         inject found Some i
         return
       static else
-        return 1
+        return true
   static if search
     return None()
   static else
-    return 0
+    return false
 
-pub fn slice_contains<T>(data:T[], needle:&T) -> found
+pub fn slice_contains<T>(data:T[], needle:&T) -> found:bool
   expand FirstKey .. false
 
 pub fn slice_find<T>(data:T[], needle:&T) -> found:Option<word>
   expand FirstKey .. true
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
-  pub fn slice_{kind}_with<T>(data pattern:T[]) -> same
+  pub fn slice_{kind}_with<T>(data pattern:T[]) -> same:bool
     invoke slice_edge_match data pattern value same?
 
 fn slice_strip_edge<T> data pattern:T[] back -> rest:T[]@data
   invoke slice_edge_match .. ?
-  guard same == 1
+  guard same
   len := data.len
   k := pattern.len
   len -%= k

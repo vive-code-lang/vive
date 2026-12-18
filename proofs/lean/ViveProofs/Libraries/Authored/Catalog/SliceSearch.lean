@@ -140,7 +140,7 @@ def Words.spec (r : Words) :=
     (Slices.WordEquality.region r.left = Slices.WordEquality.region r.right)
 def equal := relation "Slices.WordEquality.region" "two windows of words"
   "bit iff both windows contain the same sequence" "total" frame Words.spec fun _ q => do
-    let g ← Reference.Library.body? q Slices.WordEquality.code 0
+    let g ← Reference.Library.body? q Slices.WordEquality.code 1
     return ⟨fun r => Keyed.decision (Slices.WordEquality.run g.down r.a r.b)⟩
 
 def registry : Registry

@@ -3,9 +3,9 @@ import std.ordering (Ordering, order_code)
 pub method compare_by<P,T>(policy:&P previous item:&T order?:Ordering) ok = order err =
 
 # Compare adjacent borrowed values. An ordinary refusal leaves sorted vacant.
-pub fn slice_is_sorted_by<P,T>(policy:&P, data:T[]) -> sorted:word
+pub fn slice_is_sorted_by<P,T>(policy:&P, data:T[]) -> sorted:bool
   for i in 1..data.len
     invoke compare_by(policy, &data[i -% 1], &data[i], order)?
     if order_code(move order) == 2
-      return 0
-  return 1
+      return false
+  return true

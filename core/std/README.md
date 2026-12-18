@@ -495,7 +495,7 @@ check their order. The windows can overlap and the elements stay in place.
 ```vive
 import std.slice_compare (slice_equal)
 
-fn same_windows<T>(rows:T[], first second count:word):word
+fn same_windows<T>(rows:T[], first second count:word):bool
   return slice_equal(rows[first,count], rows[second,count])
 ```
 
@@ -504,7 +504,8 @@ the first differing pair ends the comparison. Two empty slices are equal.
 `slice_is_sorted(rows[..])` needs borrowed ordering, which can
 use just the fields marked `order`. Marking a field for ordering does
 not grant key equality. For prefix, suffix and containment tests, import
-[`slice_match`](slice_match.vive), which also exports both queries.
+[`slice_match`](slice_match.vive), which also exports both queries. These predicates return `bool`, so you can
+write `guard slice_is_sorted(rows[..])`.
 
 Use `slice_find(rows[..], &key)` for the first matching position in
 an unsorted window. `Some(i)` counts from the window's start. `None`

@@ -52,7 +52,7 @@ def refusals(tmp):
     imp = 'std.slice_match (slice_equal, slice_strip_prefix, slice_strip_suffix)\nimport std.owned_vector (Vector)'
     bad = [
         ("record Item order rank:word payload:word derive copy forget\n"
-         "pub proc bad(a:slice<Item>, b:slice<Item>, same?:word) ok = same err =\n"
+         "pub proc bad(a:slice<Item>, b:slice<Item>, same?:bool) ok = same err =\n"
          "  call slice_equal<Item> a b same else miss\n  return ok", "key bound"),
         ("pub proc bad(vec:Vector<word>) ok = err =\n"
          "  locals data:slice<word> pat:slice<word> rest:slice<word> n:word\n"
