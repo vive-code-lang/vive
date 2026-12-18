@@ -2536,17 +2536,18 @@ fn bit(edit paid:word,k:u8):bool
 bind pick<bool> bit
 fn hold<T>(x:&T):&T@x => &x
 fn pass<T>(x:T):T => x
-pub fn caller(p:bool,n:word) -> visits value advanced parity selected:word
+pub fn caller(p:bool,n:word) -> visits value advanced parity selected shifted:word
   paid := 0
   mask := ~u8(if p then pick(edit paid,.(n)) else false)
   next := u8(~(hold(if p then pick(edit paid,.(n)) else false) +% 1))
   last := u8(~(pass(hold(if p then pick(edit paid,.(n)) else false)) ^ false))
   inner := u8(if p then hold(pick(edit paid,.(n))) else false)
-  return paid, mask, next, last, inner
+  moved := u8(~((if p then pick(edit paid,.(n)) else false) <<% word(9)))
+  return paid, mask, next, last, inner, moved
 """
-        fn = self.export(source, [c.c_bool, WORD], outputs=5)
-        assert observe(fn, True, 7) == (4, 254, 253, 254, 1)
-        assert observe(fn, False, 300) == (0, 255, 254, 255, 0)
+        fn = self.export(source, [c.c_bool, WORD], outputs=6)
+        assert observe(fn, True, 7) == (5, 254, 253, 254, 1, 253)
+        assert observe(fn, False, 300) == (0, 255, 254, 255, 0, 255)
         self.check_framed()
         for prefix in ("~", "~hold"):
             self.source.write_text(source.replace("~u8", prefix))

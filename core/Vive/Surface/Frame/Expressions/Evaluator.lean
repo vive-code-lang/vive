@@ -143,7 +143,7 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
   let target := do return (← dest.mapM placeType).join <|> expected
   let solved ←
     letI := operandLift (lhs.site.token "")
-    (computedOperands (← get)).contextualScalar? source peer target compared
+    (computedOperands (← get)).contextualScalar? source peer target compared shifted
   if let some ty := solved then
     let input : Expr → Compile String := fun e => do
       let src ← eval.atWidth e ty

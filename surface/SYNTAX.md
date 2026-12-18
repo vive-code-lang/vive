@@ -4272,6 +4272,8 @@ With `hold<T>(x:&T):&T@x`, the same Boolean worker is selected by
 `u8(if p then hold(pick(.(n))) else false)`.
 In `u8(~(id(choice) ^ 1))`, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
+In `u8(~(choice <<% word(9)))`, the shift also uses eight bits.
+The independent word count wraps to 1.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 

@@ -6570,6 +6570,8 @@ With <code>hold&lt;T&gt;(x:&amp;T):&amp;T@x</code>, the same Boolean worker is s
 <code>u8(if p then hold(pick(.(n))) else false)</code>.
 In <code>u8(~(id(choice) ^ 1))</code>, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
+In <code>u8(~(choice &lt;&lt;% word(9)))</code>, the shift also uses eight bits.
+The independent word count wraps to 1.
 To complement a restricted value, convert it to a full integer type first.
 With <code>x:u8</code>, <code>(&amp;x) ^ (if k &lt; 8 then .(n) else k == 8)</code> uses eight-bit XOR.
 The read of <code>x</code> supplies the width to the choice in either operand order.
