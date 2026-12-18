@@ -61,10 +61,10 @@ theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String ×
 theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)
     (source : p.source? = some (file,lines)) (shared : b.family.sites = .common sites index)
     (width : b.family.names.size = row.1.size) :
-    (extend b p row).keys = (fields b row.1).foldl (fun keys (k,v) =>
+    (extend b p row).keys = (fields b row.1).foldl (fun keys (k,_) =>
       Vive.Surface.Frame.FamilyOutput.bindKey keys k
         (((b.family.origins row.2).get? k).bind fun cell =>
-          if b.family.catalogSupplied then (p.input? file lines none v cell.toSite).map Vive.Surface.Frame.FamilyOutput.labelKey else file.key? cell.toSite)) p.keys := by
+          if b.family.catalogSupplied then (p.authored? file lines cell.toSite).map Vive.Surface.Frame.FamilyOutput.labelKey else file.key? cell.toSite)) p.keys := by
   have complete : b.family.names.toList.length ≤ row.1.toList.length := by simpa using Nat.le_of_eq width
   simp only [extend,InstanceScope.plan,RowSelection.select,source,shared,
     InstanceScope.catalogKeys,fields,←Array.foldl_toList]
@@ -79,7 +79,7 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String �
   obtain ⟨⟨k,v⟩,mem⟩ := x
   have hit := Array.mem_toList_iff.mp (List.of_mem_zip mem).1
   cases sites <;> by_cases skip : k = "_" <;> by_cases pos : index = some k <;>
-    simp [Vive.Surface.Frame.Family.origins,RowSites.get?,shared,hit,InstanceScope.input?,skip,pos]
+    simp [Vive.Surface.Frame.Family.origins,RowSites.get?,shared,hit,skip,pos]
 
 /-- A list keeps the source and lexical slice of each individual cell. -/
 theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)

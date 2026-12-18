@@ -58,7 +58,7 @@ private def selectorLine (file : RowAuthor) (lines : Array String) (rows : Array
 def RowAuthor.key? (owner : RowAuthor) (site : Site) : Option LocalKey :=
   (owner.at? site).map fun src => {modules := [(site.ordinal,src)]}
 
-private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
+def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (site : Site) (line : SelectorLine := none) : Option LocalKey := Id.run do
   unless s.values.isEmpty do
     let src := lines[owner.line site]!
@@ -66,12 +66,6 @@ private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lin
     let part := Substitution.step src s.values start .bare
     if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
   return owner.key? site
-
-def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
-    (argument? : Option String) (value : String) (site : Site) (line : SelectorLine := none) : Option LocalKey :=
-  if let some name := argument? then
-    (s.keys.find? name).map (·.slice (site.sourceColumn-1) value.length)
-  else s.authored? owner lines site line
 
 /-- Identify the owner of each selector before substituting its name. -/
 @[inline] def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
@@ -90,7 +84,14 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
     the root. Keep its owner at the offset used by the rendered row. -/
 def InstanceScope.cellKey? (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg : Option String) (v : String) (cell : CellSite) (line : SelectorLine) : Option LocalKey := Id.run do
-  let mut key := s.input? file lines arg v cell.toSite line
+  let authored (site : Site) := s.authored? file lines site line
+  let source := arg.bind s.keys.find?
+  let mut key := if arg.isSome then source.map (·.slice (cell.sourceColumn-1) v.length) else authored cell.toSite
+  -- Read one token in the original argument without slicing its other marks.
+  let owner? (site : Site) :=
+    if arg.isNone then (authored site).bind (·.modules.lookup site.ordinal)
+    else if site.ordinal < v.length then source.bind (·.modules.lookup (site.sourceColumn-1+site.ordinal))
+    else none
   if let some positions := cell.indices? then
     -- The root operand may already contain an index. Match the
     -- remaining sites from the last bracket back toward the root.
@@ -100,12 +101,12 @@ def InstanceScope.cellKey? (s : InstanceScope) (file : RowAuthor) (lines : Array
       let index := offset + (part.startsWith "@").toNat
       -- A shortened index may put a caller operand on an old provider mark.
       key := key.map fun k => {k with modules := k.modules.filter (·.1 != index)}
-      if let some owner := (s.input? file lines arg v site.toSite line).bind (·.modules.lookup site.ordinal) then
+      if let some owner := owner? site.toSite then
         let prior := key.getD {}
         key := some {prior with modules := (index,owner) :: prior.modules}
       stop := offset - 1
   let .opening site := cell.role | return key
-  let some owner := (s.input? file lines arg v site line).bind (·.modules.lookup site.ordinal) | return key
+  let some owner := owner? site | return key
   let root := key.getD {}
   -- A declaration loop reads the binding directly. A generated statement
   -- reads the `..` token in the rendered spelling of `Type(..)`.
