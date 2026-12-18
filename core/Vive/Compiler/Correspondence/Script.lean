@@ -91,7 +91,8 @@ inductive Statement where
 def operationStart (d : Proc) (first : Nat) : Nat := Id.run do
   let mut pos := first
   for line in d.body[pos:] do
-    unless line.words.head? == some "borrow.place" && line.words[1]?.any FieldProjection.isActual do break
+    let .text ("borrow.place" :: field :: _) := line.content | break
+    unless FieldProjection.isActual field do break
     pos := pos + 1
   return pos
 
