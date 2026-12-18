@@ -133,21 +133,6 @@ def parameters (name : String) :=
 def shadow (env : TypeNames) (name : String) :=
   if env.isEmpty then env else env.under (parameters name)
 
-/-- Physical rows retain spaces around arithmetic, while the token reader
-    joins spellings. Never fuse two names or digits across a gap. -/
-private def countSpelling (expression : String) : String := Id.run do
-  if !expression.any Char.isWhitespace then return expression
-  let delimiter := fun c => c matches '(' | ')' | '+' | '-' | '*' | '/' | '%'
-  let mut result := ""
-  for part in expression.split Char.isWhitespace do
-    if part.isEmpty then continue
-    if !result.isEmpty && !delimiter result.back && !delimiter part.front then return expression
-    result := result ++ part
-  return result
-
-/-- Keep a length in the array argument namespace, separate from type paths. -/
-def dimensionKey (expression : String) := "array," ++ countSpelling expression
-
 @[inline] private def atomChar (c : Char) := Core.TypeExpr.plain c && c != '@'
 
 /-- Visit type terms and dimension slots up to the loan origin.
@@ -185,7 +170,7 @@ def mentions (params : List String) (ty : String) :=
 
 @[specialize] private def mapAtoms (env : TypeNames) (rename : String → String → String) (ty : String) : String :=
   let replace := fun (state : Nat × String) (start : Nat) (name raw : String) (dim : Bool) =>
-    let value := if dim then env.getD (dimensionKey name) raw else rename name raw
+    let value := if dim then (env.counts.bind (·.spelling? name)).getD raw else rename name raw
     if value == raw then ForInStep.yield state else
     .yield (start + raw.utf8ByteSize,state.2 ++ ty.extract ⟨state.1⟩ ⟨start⟩ ++ value)
   let (end_,result) := visitAtoms ty replace (0,"")

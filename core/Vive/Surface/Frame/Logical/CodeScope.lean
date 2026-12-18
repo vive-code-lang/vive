@@ -41,7 +41,7 @@ def splice (codes : Codes) (ts : Array Token) (i : Nat) : Except String Spelling
   unless stop < ts.size do throw "expected a word expression and a closing '}'"
   match Dimension.integer codes (ts.extract start stop) with
   | .error issue? => throw (issue?.elim "expected constant arithmetic in a computed name" (·.message))
-  | .ok (_,n) =>
+  | .ok n =>
     unless 0 ≤ n && n < UInt64.size do throw "computed name needs an unsigned word"
     return .join (name ++ toString n) (stop-i)
 

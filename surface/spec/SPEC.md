@@ -213,7 +213,9 @@ body. In an explicit Core procedure, each instruction also continues
 across newlines within parentheses. Put `end` on its own line.
 
 Physical entries, exits and locals use the same quoted type names, loans
-and array counts as a `fn`. Both `word[2]` and `array<word,1 + 1>`
+and array counts as a `fn`. The catalog selector `::` is one token.
+Spaces around it are allowed in a count like `word[Axis :: Last + 1]`.
+Both `word[2]` and `array<word,1 + 1>`
 hold two words. The [picker](../../core/bench/static-methods/picker.vive) takes
 `order:&word[2]` and `rows:T[]`. The procedure uses
 `order:&word[Axis::Last + 1]` for the same width. Its [implementation](../../core/bench/static-methods/pick.vive)

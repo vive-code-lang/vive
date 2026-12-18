@@ -327,7 +327,7 @@ private def Context.typedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.
 def Context.issuedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.Row) (s : Blocks.State)
     (line : Line) : Except String Blocks.State := do
   if ctx.sites.isEmpty then
-    unless ctx.calls.nominals.isEmpty || ctx.calls.nominals.counts.isEmpty && !row.slice.contains '-' do
+    unless ctx.calls.nominals.isEmpty || !ctx.calls.nominals.counts.any (·.pending) && !row.slice.contains '-' do
       discard (ctx.typedOperands idx row s.current line)
     s.add ctx.calls.nominals line
   else

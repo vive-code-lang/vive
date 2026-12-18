@@ -1313,7 +1313,7 @@ pub fn allowed(state:word): word
     _ => fail
 ```
 
-Use `=` or indent members. Codes increment from zero or assignments. `.mask` gives the bit. Quote `mask` columns even in types. `columns low high:u16` groups integers (`u8 u16 u32 word u64`). Column defaults and `u8<Op>` require `codes`. `u8[Op::Flush.weight]` holds eight bytes. `Op::weight[i]` checks bounds. `Op::*.len` counts members. Use `tag in Status::*` or `tag in Status::[New Done]`. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
+Use `=` or indentation. Codes increment from zero or assignments. `.mask` gives the bit. Quote `mask` columns. Keep `::` together. `columns low high:u16` groups integers (`u8 u16 u32 word u64`). Defaults and `u8<Op>` require `codes`. `u8[Op::Flush.weight]` holds eight bytes. `Op::weight[i]` checks bounds. `Op::*.len` counts members. Use `tag in Status::*` or `tag in Status::[New Done]`. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks need constants. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
 
 `palette.vive`
 

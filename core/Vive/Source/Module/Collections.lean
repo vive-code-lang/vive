@@ -273,7 +273,7 @@ def ExpandedFiles.dimensions (expanded : ExpandedFiles) (books : String → Surf
         let issued := expanded.issued.getD input.file {}
         let instances := generatedBindings {issued with nominal := {}} ns.own declaration?
         Surface.Frame.CodeProjection.fragmentScope {codes with declaration?} e instances
-    let names := Headers.dimensions (input.expansion?.elim input.source (·.source)) catalog ns.codes.contains
+    let names := Headers.dimensions (input.expansion?.elim input.source (·.source)) catalog ns.codes.contains input.expansion?.isSome
     if !names.isEmpty then result := result.insert input.file names
   return result
 

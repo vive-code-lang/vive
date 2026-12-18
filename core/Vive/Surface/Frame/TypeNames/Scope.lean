@@ -8,12 +8,17 @@ namespace Vive.Surface.Frame
 /-- Nominal bindings exported by a module. -/
 abbrev TypeBindings := Std.HashMap String String
 
+structure TypeCounts where
+  read : Array Token → SyntaxResult (Option String)
+  spelling? : String → Option String
+  pending : Bool
+
 structure TypeNames where
   bindings : TypeBindings := {}
   /-- Bare type identities of the entry file, outside this file's lexical scope. -/
   entryTypes : TypeBindings := {}
   /-- Counts in generated types can share a spelling but differ by token origin. -/
-  counts : Std.HashMap (Nat × Nat) (Thunk (SyntaxResult String)) := {}
+  counts : Option TypeCounts := none
   /-- A physical slot in this file uses a loan or dimension spelling. -/
   annotatedSlots : Bool := false
   deriving Inhabited
@@ -22,7 +27,7 @@ instance : Coe TypeBindings TypeNames := ⟨fun bindings => {bindings}⟩
 
 namespace TypeNames
 
-def isEmpty (s : TypeNames) := s.bindings.isEmpty && s.counts.isEmpty && (s.entryTypes.isEmpty && !s.annotatedSlots)
+def isEmpty (s : TypeNames) := s.bindings.isEmpty && s.counts.isNone && (s.entryTypes.isEmpty && !s.annotatedSlots)
 
 def insert (s : TypeNames) (name target : String) := {s with bindings := s.bindings.insert name target}
 
@@ -30,7 +35,7 @@ def insertMany (s own : TypeNames) : TypeNames :=
   if own.isEmpty then s else if s.isEmpty then own else
   {bindings := s.bindings.union own.bindings,
    entryTypes := if own.entryTypes.isEmpty then s.entryTypes else own.entryTypes,
-   counts := if own.counts.isEmpty then s.counts else own.counts,
+   counts := if own.counts.isNone then s.counts else own.counts,
    annotatedSlots := s.annotatedSlots || own.annotatedSlots}
 
 end TypeNames

@@ -12,8 +12,6 @@ namespace Vive.Surface.Frame.Dimension
 
 private def countText (ts : Array Token) := String.join (ts.toList.map (·.text))
 
-def key (ts : Array Token) := TypeNames.dimensionKey (countText ts)
-
 def fold : Expr → Option Int
   | .call ty ⟨[.literal _ n]⟩ => do
     let rep ← StaticWord.integer? ty.text
@@ -35,62 +33,69 @@ abbrev phrase (ts expanded : Array Token) :=
 
 /-- Report a failed count from the same tokens and expression that
     supplied the code references, catalog lengths and arithmetic. -/
-def integer (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Array Token × Int) := do
+def integer (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) Int := do
   let out ← (codes.bindReferences ts (some (CodeColumns.readCell .count codes))).mapError some
   let some (e,_) := phrase ts out | throw none
   let some n := fold e | throw none
-  return (out,n)
+  return n
 
-def evaluate (codes : Codes) (ts : Array Token) :=
-  (integer codes ts).map fun (out,n) => (out,toString n)
-
-def countResult (ts : Array Token) (value : Except (Option SyntaxIssue) (Array Token × String)) :
-    SyntaxResult (Array Token × String) :=
-  match value with
-  | .ok result => .ok result
+def readCount (codes : Codes) (ts : Array Token) : SyntaxResult String :=
+  match integer codes ts with
+  | .ok n => .ok (toString n)
   | .error issue =>
     let text := countText ts
     match primitiveCell? text with
-    | some n => .ok (ts,toString n)
-    | none => .error (issue.getD ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩)
-
-def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × String) :=
-  countResult ts (evaluate codes ts)
-
-def required (codes : Codes) (ts : Array Token) :=
-  (readCount codes ts).map Prod.snd
+    | some n => .ok (toString n)
+    | none =>
+      let expected : SyntaxIssue := match ts.find? (·.text == ":") with
+        | some t => ⟨t,"use '::' to select a catalog member in an array count"⟩
+        | none => ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩
+      .error (issue.getD expected)
 
 def readAt (path : String) (codes : Codes) (ts : Array Token) :=
-  (SyntaxResult.inFile path (required codes ts)).map some
-
-private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
+  (SyntaxResult.inFile path (readCount codes ts)).map some
 
 /-- A generated row can get every operand from the caller. -/
 def siteBound (codes : Codes) (ts : Array Token) :=
   codes.fragmentSites[ts[0]!.line-1]?.any (fun r => r.instance?.isSome || r.fragment.isSome || !r.changes.isEmpty) ||
     ts.any (fun t => (codes.definition? t.toSite).isSome)
 
-/-- A generated count can mix names from the caller and the template.
-    Bind it at its own site. Only the file's other counts share a spelling. -/
-def bind (codes : Codes) (known : String → Bool) (types : TypeNames) (ts : Array Token) : TypeNames :=
-  let here := fun value => {types with counts := types.counts.insert (location ts) value}
-  if siteBound codes ts then
-    here (Thunk.mk fun _ => required codes ts)
-  else
-    let name := key ts
-    if types.bindings.contains name then types else
-    match readCount codes ts with
-    | .ok (expanded,literal) => (types.insert name literal).insert (key expanded) literal
-    | .error issue =>
-      -- A catalog that failed to expand still owns its name. Let its
-      -- declaration report the cause before any use of its length.
-      if known issue.token.text && (codes.groupAt? issue.token).isNone then types
-      else here (Thunk.pure (.error issue))
+/-- A physical count has a file spelling. Generated types resolve their
+    operands before storage, while the individual sites are available. -/
+def spelling? (file : Thunk Codes) (text : String) : Option String := do
+  guard (text.any fun c => c matches ':' | '.' | '(' | '+' | '-' | '*' | '/' | '%')
+  let ts ← (lex "" text 1).toOption
+  guard (ts.size > 1)
+  (readCount file.get ts.pop).toOption
 
-def bound? (env : TypeNames) (ts : Array Token) : Option String :=
-  match env.counts[location ts]? with
-  | some value => value.get.toOption
-  | none => env.bindings[key ts]?
+/-- A memoized physical spelling computes exactly the file reader's result. -/
+abbrev SpellingIndex (file : Thunk Codes) := Std.DHashMap String fun text =>
+  {size : Thunk (Option String) // size = Thunk.mk fun _ => spelling? file text}
+
+def scope (catalog : Thunk Codes) (known : String → Bool)
+    (spellings : Option (SpellingIndex catalog) := none) : TypeNames :=
+  let read : Array Token → SyntaxResult (Option String) := fun ts =>
+    let codes := catalog.get
+    match readCount codes ts with
+    | .ok literal => .ok (some literal)
+    | .error issue =>
+      -- An invalid catalog reports its cause before any use of its length.
+      if known issue.token.text && (codes.groupAt? issue.token).isNone && !siteBound codes ts then .ok none
+      else .error issue
+  let find := fun name => spellings.bind fun index =>
+    match index.get? name with
+    | some result => result.val.get
+    | none => spelling? catalog name
+  let pending := spellings.all fun index =>
+    index.fold (fun need text size => need || text.contains '`' || size.val.get.isNone) false
+  {counts := some ⟨read,find,pending⟩}
+
+def resolve (env : TypeNames) (ts : Array Token) : SyntaxResult (Option String) :=
+  match env.counts with
+  | some counts => counts.read ts
+  | none => .ok none
+
+def bound? (env : TypeNames) (ts : Array Token) : Option String := (resolve env ts).toOption.bind id
 
 /-- The initialized prefix is a role in the last argument of an explicit
     array, even when a type has the same name. -/
@@ -120,18 +125,15 @@ private def withCounts (name? : Site → String → Option String) (read : Array
     return (← substitute ts (uses ts) fun count => read (count.map Token.operandName)).toList}
 
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
-  withCounts name? fun count =>
-    match env.counts[location count]? with
-    | some value => value.get.map some
-    | none => pure env.bindings[key count]?
+  withCounts name? (resolve env)
 
 /-- A file without a template needs only the count reader. -/
 @[inline] def pending? (env : TypeNames) (bindCounts := lookup env) : Option TypeLookup :=
-  if env.counts.isEmpty then none else some (bindCounts fun _ name => some name)
+  if env.counts.any (·.pending) then some (bindCounts fun _ name => some name) else none
 
 /-- Resolve before a stored role loses its token sites. A missing catalog
     cannot then acquire a count from the importing file. -/
 def declared (codes : Codes) (name? : Site → String → Option String) : TypeLookup :=
-  withCounts name? fun count => (required codes count).map some
+  withCounts name? fun count => (readCount codes count).map some
 
 end Vive.Surface.Frame.Dimension

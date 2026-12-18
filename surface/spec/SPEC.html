@@ -206,7 +206,9 @@ use the supplied type for <code>left</code> and the declaring file’s <code>Cou
 body. In an explicit Core procedure, each instruction also continues
 across newlines within parentheses. Put <code>end</code> on its own line.</p>
 <p>Physical entries, exits and locals use the same quoted type names, loans
-and array counts as a <code>fn</code>. Both <code>word[2]</code> and <code>array&lt;word,1 + 1&gt;</code>
+and array counts as a <code>fn</code>. The catalog selector <code>::</code> is one token.
+Spaces around it are allowed in a count like <code>word[Axis :: Last + 1]</code>.
+Both <code>word[2]</code> and <code>array&lt;word,1 + 1&gt;</code>
 hold two words. The <a href="../../core/bench/static-methods/picker.vive">picker</a> takes
 <code>order:&amp;word[2]</code> and <code>rows:T[]</code>. The procedure uses
 <code>order:&amp;word[Axis::Last + 1]</code> for the same width. Its <a href="../../core/bench/static-methods/pick.vive">implementation</a>

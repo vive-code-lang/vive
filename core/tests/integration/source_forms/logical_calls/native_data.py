@@ -119,9 +119,11 @@ end
         self.assertEqual(observe(fn)[:2], (16, 4))
 
     def test_proc_layout_accepts_spaced_array_counts(self):
-        fn = self.export("""pub proc caller in width?:word alignment?:word ok = width alignment err =
-  type.size width u16[(2 + 1) * 2]
-  type.align alignment array<u16,2 * 3>
+        fn = self.export("""codes Shape = Width=2
+type Pair = u16[Shape :: Width]
+pub proc caller in width?:word alignment?:word ok = width alignment err =
+  type.size width Pair[(2 + 1)]
+  type.align alignment array<u16,Shape :: Width * 3>
   return ok
 end
 """, [])
@@ -161,6 +163,9 @@ pub fn caller() -> n:word
         self.assertEqual(observe(fn)[0], 15)
         self.check_framed("sourceProgram")
         for body, issue in [
+            ("signature Good(x:u8[K::B])\nsignature Bad(x:u8[K : : B])\n"
+             "pub fn caller():word => 0",
+             ":3:22: S_SYNTAX: use '::' to select a catalog member in an array count"),
             ("record Row derive copy forget\n  cells:u8[K::B + K::C]\n"
              "pub fn caller():word => sizeof<Row>()", ":3:19: S_SYNTAX: unknown code 'K::C'"),
             ("pub fn caller() -> n:word\n  type.size(n, array<u8,K::B / 0>)",
