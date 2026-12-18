@@ -43,6 +43,12 @@ theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byt
   rw [CodeColumns.token_fold]
   exact push_char (escaped_line h (by decide)) (by decide)
 
+private theorem label (h : Single key) : Single (Vive.Source.spellLabel key) := by
+  unfold Vive.Source.spellLabel
+  split
+  · exact ((show Single "`" by decide).append h).append (by decide)
+  · exact h
+
 private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
   unfold Vive.Surface.Frame.CodeColumns.bindings at h
   split at h
@@ -53,7 +59,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     rw [Array.toList_map]
     intro vs mem
     obtain ⟨⟨key,i⟩,at_,rfl⟩ := List.mem_map.mp mem
-    exact List.forall_mem_cons.mpr ⟨ok.names _ at_,by simpa using number i⟩
+    exact List.forall_mem_cons.mpr ⟨label (ok.names _ at_),by simpa using number i⟩
   rename_i a hit
   obtain ⟨src,names,pending,rfl,_⟩ := ok.cells a hit
   obtain ⟨d,_,h⟩ := bind_ok h
@@ -69,7 +75,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   split at entry <;> try contradiction
   obtain ⟨rest,vs,same⟩ := (CodeColumns.readCells_iff ..).mp entry
   rw [same]
-  refine List.forall_mem_cons.mpr ⟨first,?_⟩
+  refine List.forall_mem_cons.mpr ⟨label first,?_⟩
   intro v hit
   obtain ⟨j,idx⟩ := List.getElem?_of_mem hit
   obtain ⟨⟨field,x⟩,value,got⟩ := Vive.Core.Result.mapM_source vs idx
@@ -99,7 +105,7 @@ theorem fields (read : Vive.Surface.Frame.Family.declaredFields? codes site key 
   rw [fieldRow_at] at idx
   obtain ⟨⟨k,t⟩,hit,rfl⟩ := Option.map_eq_some.mp idx
   have single := name ((Grammar.Lexical.name_iff _ true).mp (valid _ (List.mem_of_getElem? hit)))
-  cases indexed <;> simp [Written,single,number i]
+  cases indexed <;> simp [Written,label single,number i]
 
 private theorem contents (bound : Contents (({codes,bindings?} : Vive.Surface.Frame.Family.Scope).atSite site) key pair n product rows)
     (books : Books codes) :
@@ -119,12 +125,12 @@ private theorem contents (bound : Contents (({codes,bindings?} : Vive.Surface.Fr
   rw [read,Array.toList_map]
   intro v mem
   obtain ⟨⟨name,_⟩,hit,rfl⟩ := List.mem_map.mp mem
-  simpa [Written] using ok.names _ hit
+  simpa [Written] using label (ok.names _ hit)
 
 theorem byName (h : ByName { codes, bindings? } pair n s rows t) (books : Books codes) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
   obtain ⟨_,_,_,_,_,_,bound⟩ := h
-  exact contents bound books
+  exact contents bound.2 books
 
 end Projection
 

@@ -247,10 +247,13 @@ frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | "..", catalog-name | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
 (* Named Core frames can accompany Surface declarations. Clauses end at dedent. *)
-named-frame = "frame", name-part, frame-field, { frame-field }, NEWLINE,
+named-frame = "frame", frame-name, frame-field, { frame-field }, NEWLINE,
               [ INDENT, frame-clause, { frame-clause }, DEDENT ] ;
-frame-field = name-part, ":", place-type ;
-frame-clause = ( "expose" | "state", name-part ), { name-part }, NEWLINE ;
+(* A physical name starts with an unquoted identifier. Each FRAME-TAIL
+   touches the preceding token and contains only letters, digits, _ or -. *)
+frame-name = FRAME-NAME, { FRAME-TAIL } | family-name ;
+frame-field = frame-name, ":", place-type ;
+frame-clause = ( "expose" | "state", frame-name ), { frame-name }, NEWLINE ;
 frame-state = "%", role-path ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order

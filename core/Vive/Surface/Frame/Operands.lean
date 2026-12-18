@@ -21,7 +21,7 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
       pure (number.decimal (symbolText site.placeKey))
     else collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   let stop := (← get).pos
-  if start.pos+1 < stop && Identifier.validPath word true then
+  if start.pos+1 < stop && (site.text == "%" || Identifier.validPath word true) then
     Parser.checkTypeWords start.tokens start.pos stop
     if start.tokens.any (·.text == "-") start.pos stop then
       syntaxError site "quote each hyphenated name in a place with backticks"

@@ -7,12 +7,26 @@ import Vive.Source.Delimited
     and Surface field projection. -/
 namespace Vive.Source
 
+/-- A Surface identifier may contain a hyphen only when the whole component is quoted. -/
+def validMember (word : String) :=
+  if word.front == '`' then Identifier.valid (memberName word) true
+  else Identifier.valid word
+
+/-- Check each Surface component before decoding the delimiters. -/
+def validMemberPath (path : String) :=
+  if path.contains '`' then (path.splitOn ".").all validMember else Identifier.validPath path
+
 /-- Decode one protected name. Qualified paths and quoted punctuation
     keep their spelling for the reader of the enclosing form. -/
 def labelName (word : String) :=
   if word.front != '`' then word else
     let n := memberName word
     if Identifier.valid n true then n else word
+
+/-- A catalog or field carries its decoded label. Restore punctuation
+    when the label becomes a whole source operand. -/
+def spellLabel (name : String) :=
+  if name.contains '-' then "`" ++ name ++ "`" else name
 
 /-- A substituted selection may contain several protected components. -/
 @[inline] def labelPath (name : String) :=
@@ -86,18 +100,17 @@ def allocate : List String → Option (String × String) × List String
 /-- Keep physical provider names distinct from encoded storage policies. -/
 def cDisposer (s : String) := !(s.startsWith "via:" || s.startsWith "fp:")
 
+/-- Keep the authored worker until the caller has checked the layout names. -/
 def dispose (words : List String) (workerName : String → String := id) : Option String × List String :=
   match words with
   | "dispose" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some symbol,rest) else (none,words)
   | "dispose" :: "via" :: worker :: rest =>
-    let worker := workerName worker
-    if SourceSlots.symbol worker then (some ("via:" ++ worker),rest) else (none,words)
+    if SourceSlots.symbol (workerName worker) then (some ("via:" ++ worker),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some ("fp:" ++ symbol),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "via" :: worker :: rest =>
-    let worker := workerName worker
-    if SourceSlots.symbol worker then (some ("fp:" ++ ("via:" ++ worker)),rest) else (none,words)
+    if SourceSlots.symbol (workerName worker) then (some ("fp:" ++ ("via:" ++ worker)),rest) else (none,words)
   | _ => (none,words)
 
 def origins : List String → Option String × Option String × Option (String × String) × List String

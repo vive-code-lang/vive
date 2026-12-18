@@ -40,7 +40,7 @@ theorem procedure_segment_iff :
       NamedProcedure s name cold t := by
   unfold Frame.procedureName NamedProcedure
   rw [accept_bind]
-  simp only [Bool.false_eq_true, if_false, if_true, pure_bind, reads_bind (Frame.typeOperand _), reads_bind peek,
+  simp only [Bool.false_eq_true, if_false, if_true, pure_bind, reads_bind (Frame.namedWord _), reads_bind peek,
     hint, reads_ite, reads_peek, beq_iff_eq, and_assoc, exists_and_left, exists_eq_left']
   constructor
   · rintro (⟨label,(⟨args,n,u,read,rfl,hint⟩ | ⟨plain,rfl,hint⟩)⟩ | ⟨plain,n,u,read,rfl,hint⟩)
@@ -54,7 +54,7 @@ theorem procedure_segment_iff :
     | generic label args word => exact .inl ⟨label,.inl ⟨args,_,_,typeOperand_iff.mpr word,rfl,place⟩⟩
 
 def TypeWord (stops : List String) (s : Cursor) (name : String) (t : Cursor) :=
-  Word stops s name t ∧ WholeWords t.tokens s.pos t.pos
+  Word stops s name t ∧ WholeWords t.tokens s.pos t.pos ∧ Vive.Surface.Parser.typeHyphen? s t.pos name = none
 
 private theorem header_word (ended : Ended (input s)) :
     Header (TypeOperand ["cold","("]) s name t ↔ Header (TypeWord ["cold","("]) s name t := by

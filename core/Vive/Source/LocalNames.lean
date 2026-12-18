@@ -39,10 +39,11 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
       | [target] => pure (target,Identifier.short target)
       | [target,"as",name] => pure (target,name)
       | _ => site.problem error
-    let path := (target.splitOn ".").map memberName
+    unless validMemberPath target && validMember name do
+      Surface.failAt (site.file.getD "<source>") (Surface.Site.atPosition site.number site.column)
+        "S_SYNTAX" "expected a method name. Quote each hyphenated name with backticks."
     let name := memberName name
-    unless path.all (Identifier.valid · true) && Identifier.valid name true do site.problem error
-    let target := String.intercalate "." path
+    let target := labelPath target
     if let some (first,_) := methods[name]? then
       site.problem s!"method '{name}' already selects '{first}'. Give '{target}' a different name with 'as'."
     methods := methods.insert name (target,site)
@@ -105,7 +106,7 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     let name := memberName name
     return {found with codes := found.codes.push (name,public_,row),catalog := found.catalog.add row public_}
   | "table" :: name :: tail =>
-    let tables := found.tables.push (name,public_,row)
+    let tables := found.tables.push (memberName name,public_,row)
     let _ :: "offsets" :: offsets :: _ := tail | return {found with tables}
     return {found with tables := tables.push (offsets,public_,row)}
   | "static" :: "table" :: name :: _ =>

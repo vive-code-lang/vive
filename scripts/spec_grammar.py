@@ -6,7 +6,7 @@ import re
 from typing import NamedTuple
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'TABLE-WORD', 'BE-QUOTED-BYTES',
-            'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT',
+            'CORE-NAME', 'FRAME-NAME', 'FRAME-TAIL', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT',
             'BOUND-NAME'}  # The paired reader resolves this class in the lexical scope.
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 C_BASE_EXCLUDED = {
@@ -160,8 +160,11 @@ def terminals(words, position):
         matches['GROUP-TAIL'] = end
         if value not in GROUP_PREFIXES:
             matches['GROUP-NAME'] = end
+    if position and words[position-1].offset + len(words[position-1].text) == words[position].offset:
+        if re.fullmatch(r'[A-Za-z_0-9-]+', value):
+            matches['FRAME-TAIL'] = end
     if IDENT.fullmatch(value):
-        matches['CORE-NAME'] = end
+        matches['CORE-NAME'] = matches['FRAME-NAME'] = end
         if value not in C_BASE_EXCLUDED:
             matches['C-BASE'] = end
     elif value.startswith('`'):

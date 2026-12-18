@@ -309,6 +309,27 @@ instantiate Pick(probe,Shape%s)
                                files={"seller.vive": seller}, entry="probe")
             self.assertEqual(observed["observation"]["result"], expected)
 
+    def test_supplied_collection_name_keeps_its_quotes(self):
+        for data, selector in [
+            ("static table `Fees-1`\n  fee", "amounts"),
+            ("record `Fees-1` fee:word derive copy forget", "amounts(..)"),
+            ("import seller as Q", "Q.{amounts}"),
+        ]:
+            source = f"""{data}
+fn fee():word => 7
+pub family Pick(name, amounts)
+  static for key in {selector}
+    pub fn {{name}}():word => {{key}}()
+instantiate Pick(probe, %s)
+"""
+            with self.subTest(data=data):
+                run = dict(path="app.vive", entry="probe",
+                           files={"seller.vive": "pub static table `Fees-1`\n  fee"})
+                bought = request("run", source=source % "`Fees-1`", **run)
+                self.assertEqual(bought["observation"]["result"], 7)
+                with self.assertRaises(Diagnostic):
+                    request("run", source=source % "Fees-1", **run)
+
     def test_imported_collection_labels_leave_caller_places_private(self):
         seller = """pub static table Fields
   balance

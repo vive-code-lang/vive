@@ -64,7 +64,8 @@ private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound sc
       · simp [last,token,hit]
       · simp [advance,last,afterBound,rangeWidth,Frame.Family.boundExtra?,k,Nat.add_assoc]
 
-private theorem namedClosed (h : CatalogLabel s) : ClosedAt (advance s) := by
+private theorem namedClosed (label : CatalogLabel s) : ClosedAt (advance s) := by
+  have h := label.physical
   refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
   intro bad
   have plain : ¬Vive.Identifier.privateName (token s).text := by rw [bad]; decide +kernel

@@ -210,7 +210,7 @@ theorem Sourced.rebind (src : Sourced roots pending ts) (codes : Frame.Family.Sc
   edited src _
 
 
-open Frame.Logical.Static (boundInputs joinedHyphen)
+open Frame.Logical.Static (boundInputs)
 
 theorem Sourced.issued (src : Sourced roots pending ts) (codes : Frame.Family.Scope) :
     Sourced roots (boundInputs pending codes ts).1 (boundInputs pending codes ts).2 := by
@@ -228,13 +228,9 @@ theorem Sourced.issued (src : Sourced roots pending ts) (codes : Frame.Family.Sc
         obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
         obtain ⟨x,original,loc⟩ := prior.written _ (List.getElem_mem hi)
         refine ⟨x,original,loc.trans ?_⟩
-        unfold Frame.Logical.Static.markedInput
         split
         · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-        · unfold joinedHyphen
-          split
-          · exact .refl
-          · split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+        · exact .refl
       · intro c e
         obtain ⟨size,sites⟩ := prior.template c e
         exact ⟨by simp; omega,sites⟩

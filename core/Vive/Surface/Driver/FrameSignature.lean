@@ -122,7 +122,7 @@ def quotedWorker? (name : String) (empty conflict : Bool) : Option String := do
   let key := match member with
     | none => "`" ++ stem ++ "`"
     | some (root,selector) => spellPlace root ++ ".`" ++ selector ++ "`"
-  return if generic then key ++ name.drop stem.length else key
+  return if generic then key ++ spellType (name.drop stem.length) else key
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int)
     (success : List Source.Formal) (tag : Bool) (frameName? : String → Option String) :
@@ -178,7 +178,8 @@ structure SignatureNames where
   visible : TypeBindings := {}
   qualified : Thunk TypeBindings := .pure {}
   hasCase? : Option (Source.Formal → String → Bool) := none
-  spell : String → String := id
+  /-- Approval facts use canonical identities. Source queries quote type names. -/
+  spell? : Option (String → String) := none
 
 def qualifiedType (qualified : TypeBindings) (owner key label : String) : String :=
   let name := qualified.getD key key
@@ -233,7 +234,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       | _ => false
   let visible := fun f =>
     let (name,ty) := slot paths owner f
-    (name,labels.spell (if c.logical then logicalType ty else ty))
+    (name,(labels.spell?.getD spellType) (if c.logical then logicalType ty else ty))
   { name := target
     kind := if words.head? == some "extern" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
@@ -253,11 +254,11 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     -- can itself name an unrelated frame in the publishing module.
     callTemplates := templates target original paths defaults results tag fun key =>
       let name := (names.lookup? key).getD key
-      if labels.visible.contains name then some ("%" ++ qualify name) else none
+      if labels.visible.contains name then some ("%" ++ spellType (qualify name)) else none
     physical? := some (Thunk.mk fun _ =>
       let (ok,err) := c.frame.masks typeOf
-      let render := labels.spell ∘ exitText paths owner
-      ⟨c.frame.entry.map (labels.spell ∘ entryText paths owner (!c.logical)),ok.map render,err.map render⟩) }
+      let render := labels.spell?.getD id ∘ exitText paths owner
+      ⟨c.frame.entry.map (labels.spell?.getD id ∘ entryText paths owner (!c.logical)),ok.map render,err.map render⟩) }
 
 private def templateParameter (spell : String → String)
     (f : TemplateFormal) (bound? : Option String) : Json :=
@@ -428,7 +429,7 @@ def signatureRoots (f : DeclarationFamily) (defining : TypeBindings) : Except St
 def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (render : String → String := id)
     (defining : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
   if let some sig := completeSignature? f then return ← wholeSchema f sig types.get labels
-  let spell := labels.spell ∘ render
+  let spell := (labels.spell?.getD spellType) ∘ render
   let (kind,params,roots) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types.get spell,inputs.val.map (·.ty))
     | none =>
@@ -452,6 +453,8 @@ structure TemplateInfo where
   imported? : Option String := none
   labels : SignatureNames := {}
 
+def importText (moduleName : String) := "import " ++ spellPlace moduleName
+
 def importTarget (moduleName name : String) :=
   Identifier.short moduleName ++ "." ++ Identifier.short name
 
@@ -467,7 +470,7 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
       let form := if f.statements then "expand" else "instantiate"
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
-  let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
+  let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson (importText m))]
   let calls := imports.toArray.push (Json.mkObj [("form",form),("text",call)])
   let calls := if schema.header?.isSome && f.inputs?.isSome then
     calls.push (Json.mkObj [("form","splice"),("text",toJson (Logical.publicKey target))]) else calls

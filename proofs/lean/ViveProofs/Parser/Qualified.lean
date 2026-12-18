@@ -45,7 +45,7 @@ theorem DeclaredFields.split (h : DeclaredFields s xs t) (root : String) :
   splitFields h root (·.text) (fun _ name => component name)
 
 private theorem undotted (label : CatalogLabel s) : '.' ∉ (token s).operandName.unquoted.text.toList :=
-  Grammar.Lexical.Name.excludes label (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  Grammar.Lexical.Name.excludes label.physical (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
 
 theorem Path.split (h : Path s n t) :
     CatalogLabel s ∧ ∃ fs, CatalogFields (advance s) fs t ∧

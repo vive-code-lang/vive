@@ -7,7 +7,7 @@ namespace ViveProofs.Grammar
 /-- Categories supplied by the Surface lexer, indentation and template scopes. -/
 def lexicalClasses : List String :=
   ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "TABLE-WORD", "BE-QUOTED-BYTES",
-   "CORE-NAME", "C-BASE", "GROUP-NAME", "GROUP-TAIL", "FRAGMENT-TOKEN",
+   "CORE-NAME", "FRAME-NAME", "FRAME-TAIL", "C-BASE", "GROUP-NAME", "GROUP-TAIL", "FRAGMENT-TOKEN",
    "BOUND-NAME", "NEWLINE", "INDENT", "DEDENT"]
 
 /-- The entry production and lexical classes of a published grammar. -/

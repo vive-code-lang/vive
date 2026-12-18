@@ -128,13 +128,38 @@ theorem selectorFields_iff :
     Reads (dottedFields identifier name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value :=
   dottedFields_iff (fun _ _ _ => reads_identifier)
 
-def CatalogLabel (s : Cursor) := Grammar.Lexical.Name (token s).operandName.unquoted.text true
+def CatalogLabel (s : Cursor) :=
+  let word := (token s).operandName.text
+  if word.front == '`' then Grammar.Lexical.Name (Vive.Source.memberName word) true
+  else Grammar.Lexical.Name word
+
+theorem CatalogLabel.physical (h : CatalogLabel s) :
+    Grammar.Lexical.Name (token s).operandName.unquoted.text true := by
+  unfold CatalogLabel at h
+  dsimp only at h
+  unfold Token.unquoted
+  split <;> rename_i quote
+  · rw [if_pos quote] at h
+    unfold Vive.Source.memberName at h
+    split at h
+    · exact h
+    have bad := h.initial
+    simp [beq_iff_eq.mp quote,Grammar.Lexical.Initial] at bad
+  · rw [if_neg quote] at h
+    unfold Grammar.Lexical.Name at h ⊢
+    split at h <;> simp_all [Grammar.Lexical.Subsequent]
+    intro c mem
+    rcases h.2 c mem with letter | digit
+    · exact .inl letter
+    · exact .inr (.inl digit)
 
 abbrev CatalogFields := Links (fun s _ => CatalogLabel s)
 
 theorem memberName_iff : Reads (Parser.memberName kind) s n t ↔
     CatalogLabel s ∧ (token s).operandName.unquoted = n ∧ advance s = t := by
-  simp [Parser.memberName,CatalogLabel,Grammar.Lexical.name_iff,reads_ite,and_assoc]
+  by_cases quote : (token s).operandName.text.front = '`' <;>
+    simp [Parser.memberName,Vive.Source.validMember,CatalogLabel,quote,Grammar.Lexical.name_iff,
+      reads_ite,and_assoc]
 
 /-- Recover the underlying token to use the common dotted-field theorem. -/
 private def rawMember : Parse Token := do

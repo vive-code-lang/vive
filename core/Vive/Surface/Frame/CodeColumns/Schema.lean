@@ -57,9 +57,8 @@ def storage (ty : String) : String × Option (String × Bool) :=
   match Text.splitField? ty '<' with
   | some (width,some tail) =>
     let width := Core.IR.WordWidth.storageName width
-    let raw := familyRole (tail.dropRight 1)
-    let role := (Source.labelPath raw.1,raw.2)
-    if width.startsWith "u" && tail.endsWith ">" && Identifier.validPath role.1 true then
+    let role := familyRole (tail.dropRight 1)
+    if width.startsWith "u" && tail.endsWith ">" && Source.validMemberPath role.1 then
       (width,some role)
     else (ty,none)
   | _ => (Core.IR.WordWidth.storageName ty,none)

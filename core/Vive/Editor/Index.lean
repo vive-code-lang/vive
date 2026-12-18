@@ -367,6 +367,9 @@ def recordName : Core.Ty → String
   | .named n _ => n
   | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
 
+def placeDetail (types : Surface.Frame.TypeNames) (name ty : String) :=
+  Surface.spellType name ++ ": " ++ Surface.spellType (types.resolve ty)
+
 def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
   {s with typeName := recordName ty, placeType? := some ty}
 
@@ -399,7 +402,7 @@ def Index.memberView (i : Index) (receiver : Option Core.Ty) : Symbol → Symbol
   fun field => match params,field.placeType? with
     | some bindings,some declared =>
       let ty := declared.subst bindings
-      let detail := field.name ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty.spelling
+      let detail := placeDetail i.typeNames field.name ty.spelling
       {field.withPlace ty with presentation := .pure {detail}}
     | _,_ => field
 

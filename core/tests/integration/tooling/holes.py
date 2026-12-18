@@ -567,7 +567,7 @@ fn update(edit row:Row, x:word)
 
 
 def quoted_places(path):
-    path.write_text("""record Box a-b:word derive copy forget
+    path.write_text("""record Box `a-b`:word derive copy forget
 proc leaf(n?:word) ok = n err =
   set n 1
   return ok
@@ -583,8 +583,8 @@ fn `ask-box`(edit box:Box, n:word):word
     assert "`saved-id`" in options(answer)
     assert not query(path, seed="n", answer="`saved-id`")
 
-    path.write_text("""record Box a-b:word derive copy forget
-variant Choice = some-id n:word | true | clz n:word derive copy forget
+    path.write_text("""record Box `a-b`:word derive copy forget
+variant Choice = `some-id` n:word | true | clz n:word derive copy forget
 fn `copy-id`(n:word):word => n
 pub fn run(`my-id`:word):word => ??read
 fn box(`my-id`:word):Box => ??wrap

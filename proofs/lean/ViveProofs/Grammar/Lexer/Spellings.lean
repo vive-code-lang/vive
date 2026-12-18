@@ -30,15 +30,20 @@ theorem numeral_bare {text : String} (h : Numeral text.toList) : BareWord text :
   rw [empty] at h
   cases h; contradiction
 
+private theorem subsequent_char (h : Lexical.Subsequent c hyphen) : WordChar c := by
+  rcases h with letter | number | ⟨_,rfl⟩
+  · exact .inl letter
+  · exact .inr (.inl (.inl number))
+  · decide
+
 theorem name_bare (name : Lexical.Name text hyphen) : BareWord text := by
   rcases text with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
-  · refine ⟨by simp, List.forall_mem_cons.mpr ⟨.inl name.1,?_⟩⟩
-    intro d m
-    rcases name.2 d m with letter | number | ⟨_,rfl⟩
-    · exact .inl letter
-    · exact .inr (.inl (.inl number))
-    · decide
+  · exact ⟨by simp, List.forall_mem_cons.mpr ⟨.inl name.1,fun d m => subsequent_char (name.2 d m)⟩⟩
+
+theorem frame_tail_bare {t : Token} (h : Lexical.frameTail t) : BareWord t.text := by
+  obtain ⟨nonempty,valid⟩ := (Lexical.frame_tail_iff t).mp h
+  exact ⟨fun empty => nonempty (String.ext empty), fun c m => subsequent_char (valid c m)⟩
 
 theorem float_bare (h : Lexical.Floating text) : BareWord text := by
   obtain ⟨_,_,eq,_⟩ := h.initial
@@ -75,6 +80,7 @@ theorem class_form {t : Token} (word : OperandClass kind)
   · simp at word
   · simp at word
   · exact physical_form ((Lexical.core_name_iff t).mp h)
+  · exact .inl (name_bare ((Lexical.frame_name_iff t).mp h))
   · apply Or.inl
     rcases Bool.or_eq_true_iff.mp h with name | base
     · exact name_bare ((Lexical.name_iff _).mp (Bool.and_eq_true_iff.mp name).1)

@@ -90,7 +90,7 @@ private def Index.formalLabel (i : Index) (owner : Symbol) (key : String) (f : S
   let location := match owner.formalSites.get[root]? with
     | some (loc,true) => some loc
     | other => (i.supplied? owner).bind (·.places[root]?) <|> other.map Prod.fst
-  let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
+  let detail := f.type.elim key fun ty => placeDetail i.typeNames key ty
   -- A body place can be shared. Its argument labels select one instance.
   {name := key,kind := .variable,location,worker? := if owner.sharedBody then none else owner.worker?
    callee? := some (owner.worker?.getD owner.target),presentation := .pure {detail}}
@@ -134,7 +134,7 @@ private def Document.scopedSite? (d : Document) (ts : Array Token) (body : Nat) 
 private def typedPlace (types : Surface.Frame.TypeNames) (name : String)
     (site : Location) (ty : Core.Ty) (spelling := name) : Symbol :=
   let presentation : Thunk Presentation := .mk fun _ =>
-    {detail := spelling ++ ": " ++ Surface.Frame.TypeNames.resolve types ty.spelling}
+    {detail := placeDetail types spelling ty.spelling}
   ({name,kind := .variable,location := some site,presentation} : Symbol).withPlace ty
 
 private def Document.formalSites (doc : Document) (after : Token) :=
@@ -933,7 +933,7 @@ private def Index.recordFields (idx : Index) (r : Core.Record) (origin : String)
   let mut fields := {}
   for f in r.fields do
     unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
-    let detail := f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling
+    let detail := placeDetail idx.typeNames f.name f.ty.spelling
     let some s := symbol f.name detail | continue
     fields := fields.insert f.name (s.withPlace f.ty)
   return fields
@@ -1103,7 +1103,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
           let scope := ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩
           for f in frame.fields do
             let some (word,_) := tokens[f.name]? | continue
-            let detail := f.name ++ ": " ++ Surface.Frame.TypeNames.resolve names (f.type.getD "vacant")
+            let detail := placeDetail names f.name (f.type.getD "vacant")
             idx := idx.bind (fieldSymbol doc owner f.name word detail) scope
           if let some caller := env.get then
             for t in ts do

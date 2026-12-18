@@ -86,7 +86,7 @@ def display (types : Surface.Frame.TypeNames) (e : ExportedName) (h : Header) :
   let info := Surface.Driver.frameSignatureInfo {} (qualify e.localName) call types (labels e.source) qualify h.lenders?
   return {info with
     name := e.name, scope := "package", public_ := true
-    callTemplates := ("import","import " ++ e.source.qualifiedName) :: info.calls}
+    callTemplates := ("import",Surface.Driver.importText e.source.qualifiedName) :: info.calls}
 
 structure DisplayTypes where
   shared : Surface.Frame.TypeNames

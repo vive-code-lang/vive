@@ -24,10 +24,11 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   if raw.front.isDigit then
     if let some value := number.value? raw then return value
   if let some key := CodeLabel.joined? raw then
-    let some group := codes.group? key.family | throw s!"unknown code '{raw}'"
+    let some group := codes.group? key.family
+      | throw (Codes.unknownFamily key.family (if key.read == .count then none else some key.member))
     if key.read == .count then return group.members.size
     return ← group.value key.family key.member (key.read == .mask)
-  if raw.endsWith "::[]" then
+  if raw.endsWith "::[]" && Source.validMemberPath (raw.dropRight 4) then
     let family := Source.labelPath (raw.dropRight 4)
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
@@ -106,7 +107,8 @@ def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declarat
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let some (family,field) := Identifier.qualified label | throw "expected ..Family.column in a byte cell"
-  let some group := codes.group? (Source.labelPath family) | throw s!"unknown code family '{family}'"
+  let some group := (if Source.validMemberPath family then codes.group? (Source.labelPath family) else none)
+    | throw s!"unknown code family '{family}'"
   let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs
   columnToken group attrs d (d.header.words[1]! ++ "." ++ field) label
@@ -134,7 +136,7 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do
     unless arity == 2 do throw "expected a member or (member, value)"
-    return group.members.map fun (name,value) => #[name,toString value]
+    return group.members.map fun (name,value) => #[Source.spellLabel name,toString value]
   let codes := attrs.scope codes
   let d ← readAttributes attrs
   let fields ← group.columns.get.val
@@ -145,7 +147,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let row := d.body[i+1]!
     let inputs := row.words.tail
     unless inputs.length == fields.size do invalidCodeRow row (arityError name fields.size inputs)
-    readCells cols inputs ((Array.mkEmpty arity).push name) fun col raw => do
+    readCells cols inputs ((Array.mkEmpty arity).push (Source.spellLabel name)) fun col raw => do
       let data ← if attrs matches .compiled _ then pure raw else cell codes row col raw
       return match col.encoding with
         | .bytes => byteToken data

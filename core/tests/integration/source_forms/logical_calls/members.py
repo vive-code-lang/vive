@@ -750,6 +750,42 @@ pub fn caller(n:word) -> first second:word
         other.write_text(source)
         self.assert_rejected([VIVE, "check", other], "private to its module")
 
+    def test_declared_empty_value_keeps_quoted_constructor_names(self):
+        provider = """places: word
+pub variant `Price-item`<`Unit-type`>
+  `In-stock` `unit-cost`=7
+  Stored item:`Unit-type`
+  derive copy forget zero(`unit-cost`:19)
+"""
+        caller = """import price (`Price-item` as Price)
+pub fn caller() -> initial empty:word
+  original:Price<word> := .`In-stock`()
+  vacant:Price<word> := ..0
+  case(original, `In-stock`, a)?
+  case(vacant, `In-stock`, b)?
+  return a, b
+"""
+        for text in (provider, self.saved(provider + "pub fn caller():word => 0\n")):
+            (self.work / "price.vive").write_text(text)
+            assert observe(self.export(caller, [], outputs=2)) == (7, 19)
+
+    def test_quoted_fields_keep_subtraction_distinct(self):
+        source = """places: word
+record Leaf
+  cost `cost-2`=19
+  derive copy forget
+record Row
+  child(cost `cost-2`):Leaf
+  derive copy forget
+pub fn caller() -> difference actual:word
+  row := Row(Leaf(13))
+  return row.cost-2, row.`cost-2`
+"""
+        assert observe(self.export(source, [], outputs=2)) == (11, 19)
+        for end, raw, line in (("=", ":word=", 3), ("=", "=", 3), (")", ")", 6)):
+            self.source.write_text(source.replace("`cost-2`" + end, "cost-2" + raw))
+            self.assert_rejected([VIVE, "check", self.source], f":{line}:1: S_SYNTAX", "cost-2")
+
     def test_selected_members(self):
         (self.work / "window.vive").write_text("""places: word
 pub record Cell repr C payload derive copy forget

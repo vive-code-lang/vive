@@ -50,7 +50,8 @@ theorem Mode.span (h : Mode k s m t) : Span s t := by
   split at h <;> rw [←h.2] <;> split <;> first | exact .advance | exact .refl
 
 def TypeRead (s : Cursor) (ty : Frame.TemplateType) (t : Cursor) :=
-  ∃ n, Frame.DeclarationFamily.inputType? s = some (ty,n) ∧ {s with pos:=s.pos+n} = t
+  ∃ n, Frame.DeclarationFamily.inputType? s = some (ty,n) ∧
+    Parser.typeHyphen? s (s.pos+n) ty.val = none ∧ {s with pos:=s.pos+n} = t
 
 theorem typeRead_iff : Reads Frame.DeclarationFamily.typedInput s ty t ↔ TypeRead s ty t := by
   unfold Frame.DeclarationFamily.typedInput TypeRead
@@ -59,11 +60,14 @@ theorem typeRead_iff : Reads Frame.DeclarationFamily.typedInput s ty t ↔ TypeR
   | none => simp
   | some pair =>
     obtain ⟨v,n⟩ := pair
-    change EStateM.Result.ok v {s with pos := s.pos+n} = .ok ty t ↔ _
-    simp [and_assoc,exists_and_left]
+    cases issue : Parser.typeHyphen? s (s.pos+n) v.val
+    · simp only [issue]
+      change EStateM.Result.ok v {s with pos := s.pos+n} = .ok ty t ↔ _
+      by_cases same : v = ty <;> simp_all [and_assoc,exists_and_left]
+    · by_cases same : v = ty <;> simp_all [and_assoc,exists_and_left]
 
 theorem TypeRead.progress (h : TypeRead s ty t) : Run s t ∧ s.pos < t.pos := by
-  obtain ⟨n,pick,rfl⟩ := h
+  obtain ⟨n,pick,_,rfl⟩ := h
   unfold Frame.DeclarationFamily.inputType? at pick
   obtain ⟨_,_,q⟩ := Option.bind_eq_some.mp pick
   obtain ⟨last,step,r⟩ := Option.bind_eq_some.mp q

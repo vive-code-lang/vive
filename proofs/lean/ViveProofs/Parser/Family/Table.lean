@@ -15,7 +15,7 @@ open Vive.Surface
     exactly one entry per name in the static iteration. -/
 theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows) :
     rows.size = group.members.size ∧ ∀ (i : Nat) row, rows[i]? = some row →
-      row.size = n ∧ row[0]? = group.members[i]?.map Prod.fst := by
+      row.size = n ∧ row[0]? = group.members[i]?.map (Vive.Source.spellLabel ∘ Prod.fst) := by
   unfold Frame.CodeColumns.bindings at h
   split at h
   rotate_left
@@ -61,7 +61,7 @@ def Contents (scope : Frame.Family.Scope) (key : String) (tuple : Bool) (width :
   else NamedTable scope key width rows ∨ scope.codes.namedRows? key = none ∧
     ∃ group, scope.codes.group? key = some group ∧
       if tuple then Frame.CodeColumns.bindings scope.codes group width = .ok rows
-      else rows = group.members.map (fun (word,_) => #[word])
+      else rows = group.members.map (fun (word,_) => #[Vive.Source.spellLabel word])
 
 theorem contents_iff : Frame.Family.Scope.resolveRows scope name tuple n product = .ok rows ↔
     Contents scope name tuple n product rows := by
@@ -106,7 +106,9 @@ theorem fieldOrigin {codes : Frame.Codes}
 /-- Row i names field i. An indexed selection also supplies its ordinal. -/
 theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :
     (Frame.Family.fieldRows fs indexed)[i]? =
-    fs[i]?.map (fun (name,_) => if indexed then #[name,toString i] else #[name]) := by
+    fs[i]?.map (fun (name,_) =>
+      let field := Vive.Source.spellLabel name
+      if indexed then #[field,toString i] else #[field]) := by
   simp [Frame.Family.fieldRows,Array.getElem?_mapIdx]
 
 theorem end_check {p : Parse α} :
@@ -121,12 +123,16 @@ theorem end_check {p : Parse α} :
 
 def ResolvedRows (scope : Frame.Family.Scope) (name : String) (pair : Bool) (n : Nat)
     (product : Bool) (rows : Array (Array String)) :=
-  let value := scope.collection name
-  let fields := if product then some value else Frame.Family.openedName? value
-  Contents scope (Vive.Source.labelPath (fields.getD value)) pair n fields.isSome rows
+  let input := scope.bindings?.bind (·[name]?)
+  let value := input.getD name
+  let opening := if product then none else Frame.Family.openedName? value
+  (input.isSome && opening.isNone && value.contains '-' && !Vive.Source.validMemberPath value) = false ∧
+  Contents scope (Vive.Source.labelPath (opening.getD value)) pair n (product || opening.isSome) rows
 
 theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n product = .ok rows ↔
-    ResolvedRows scope name pair n product rows := contents_iff
+    ResolvedRows scope name pair n product rows := by
+  dsimp only [Frame.Family.Scope.boundRows,ResolvedRows]
+  split <;> split <;> simp_all [contents_iff]
 
 /-- A supplied field selector consumes one qualified name and its opening. -/
 theorem openedName_iff : Frame.Family.openedName? value = some name ↔
@@ -206,7 +212,7 @@ theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
   · dsimp only [ResolvedRows] at contents
-    refine contents.width ?_ present
+    refine contents.2.width ?_ present
     intro single
     simp at single
     omega

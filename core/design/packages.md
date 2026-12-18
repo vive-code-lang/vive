@@ -489,7 +489,9 @@ The full input returns `true`. The short input returns `false`.
 Package and file calls with `--entry` use the same
 [typed JSON format](../../surface/BUILDING.md#pass-inputs-to-an-entry). `signature` reports
 the declared roles. Public call examples use the printed import and the
-names it exports. With `import tools.meter`, the call can read
+names it exports. Select `--entry layout.count-rows` by the raw name.
+Call examples and source types quote hyphenated components, as in
+`` layout.`count-rows` `` and ``layout.`row-size`[]``. With `import tools.meter`, the call can read
 `invoke meter.step(%meter.State) else refused`. If that import omits a
 required frame name, the example uses `(..)` to forward matching slots.
 Use `file.vive#worker` to select a private helper
@@ -565,6 +567,18 @@ An imported path must identify one module. For example, `a.b.c`
 could name module `b.c` of dependency `a` or module `c` of dependency
 `"a.b"`. If both exist, rename one dependency in `vive.toml`. The
 `as` on an import changes only the local qualifier.
+
+For a package named `fee-book`, write
+`fee_book = { package = "fee-book", path = "../fee-book" }` under `[dependencies]`.
+With `pub import fee_book.prices (Fee as Ticket)`, a saved approval for the
+`Ticket` catalog still identifies `fee-book` as its issuer.
+
+Quote each hyphenated component of a Surface import. For a dependency
+named `row-kit`, write ``import `row-kit`.layout``. The manifest key and
+CLI entry names need no backticks. For example, selecting
+`--entry layout.count-rows` in the package signature gives the import
+and the source call ``expand layout.`count-rows`(row)``. To open a
+relative `.vive` file by its literal filename, use double quotes.
 
 For two versions of a package, give each dependency its own name.
 

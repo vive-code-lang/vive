@@ -659,6 +659,25 @@ pub fn read(data:bytes):word
     assert invoke(app, "contract", "--entry", "Step")["Step"]["signature"] == signature
 
 
+def quoted_import_calls(work):
+    provider = package(work, "row-kit", """pub fn seed() -> row:word => 5
+pub fragment `count-rows`(place row)
+  row = row +% 3
+""", module="layout")
+    worker, = invoke(provider, "signature", "--entry", "layout.seed")["signatures"]
+    template, = invoke(provider, "signature", "--entry", "layout.count-rows")["templates"]
+    seed = {c["form"]: c["text"] for c in worker["calls"]}
+    count = {c["form"]: c["text"] for c in template["calls"]}
+    assert seed["import"] == count["import"]
+    caller = package(work, "rows", f"""{seed['import']}
+pub fn probe():word
+  {seed['binding']}
+  {count['expand']}
+  return row
+""", "row-kit")
+    assert invoke(caller, "run", "--entry", "probe")["result"] == 8
+
+
 def grouped_imports(work):
     provider = package(work, "gauges", """record Count value:u8 derive copy forget
 pub frame State data:word count:Count
@@ -1301,5 +1320,5 @@ if __name__ == "__main__":
     run(static_types, packed_callback_grant)
     run(private_mapper_import, public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
         private_constructor_lookup, public_signatures,
-        grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
+        quoted_import_calls, grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
         generated_columns, supplied_columns, column_dimensions, first_publication, issued_workers, fixed_defaults, dimension_defaults, table_dependencies)

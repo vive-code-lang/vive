@@ -76,6 +76,7 @@ theorem joined {label token : String} (h : Vive.Surface.Frame.CodeColumns.joined
   rename_i group visible
   split at h <;> try contradiction
   rename_i attrs schema
+  split at visible <;> try contradiction
   obtain ⟨d,body,h⟩ := bind_ok h
   exact ⟨family,field,group,attrs,d,Text.qualified_iff.mp key,visible,schema,body,
     rendered (ViveProofs.CodeColumns.Scope.declaration_index group schema body) h⟩

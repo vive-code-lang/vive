@@ -174,6 +174,25 @@ available to importers. <a href="../../core/design/packages.md#mix-surface-and-c
 </section><section class="chapter"><h2 id="physical-frame-procedures">Physical frame procedures</h2>
 <p><a id="s-frame-001"></a>
 <strong>S-FRAME-001 - Physical frames.</strong> Use <code>proc</code> to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An <code>invoke</code> passes the complete frame in physical order. The <a href="../../core/spec/SPEC.html#file-authored-procedures">Core file procedure reference</a> defines the entry and exit rules.</p>
+<p>In <code>frame</code>, <code>expose</code> and <code>state</code>, write frame, slot and state names
+without backticks. Use the same spelling in an explicit Core worker’s
+masks, instructions and loan roots after <code>@</code>.
+In Surface headers, calls and expressions, <a href="#s-lex-001">quote each hyphenated
+component</a>. Quote hyphenated type names in either form.
+For example, write <code>field out obj `Host-A`.id</code> in a Core worker.
+Here <code>main</code> returns 7.</p>
+<!-- vive:check -->
+
+<pre><code class="language-vive">frame Line-item unit-price:word
+  expose unit-price
+  state in-stock unit-price
+proc price(%`Line-item`.empty) -&gt; %`Line-item`.`in-stock`
+  `unit-price` = 7
+pub fn main():word
+  let `unit-price`:word
+  invoke price(%`Line-item`)?
+  return `unit-price`
+</code></pre>
 <p>A <code>proc</code> can list its slots before the arrow. For example,
 <a href="../../core/std/owned_map_storage.vive"><code>map_init&lt;K,V&gt; map? reserve -&gt; map</code></a>
 starts with a vacant map and reads the requested capacity. Both types
@@ -2811,8 +2830,8 @@ reserved.</p>
 If <code>src.value</code> is a grouped input of type <code>&amp;Row</code>, <code>&amp;src.value.`else`</code>
 borrows the same field from that input.
 Quotes also work on typed variant payloads and packed fields.</p>
-<p>The labels after <code>paired</code> and the field after <code>anchored Type via</code> identify
-the same fields with or without backticks. For example,
+<p>Quote hyphenated names after <code>paired</code>, <code>anchored Type via</code> and
+<code>dispose via</code>. Other field names allow either spelling. For example,
 <code>paired `left` right</code> retains the origins in that order. Backticks
 around a <code>dispose via</code> worker preserve its defining scope. The symbols
 after <code>allocator c</code> and <code>dispose c</code> may be quoted and must still be valid
@@ -3816,8 +3835,11 @@ piece supplies its literal bytes, and <code>..</code> supplies the exact member 
 supply a quoted piece such as <code>reason</code> in <code>("transfer " reason " failed")</code>.
 Each piece has the ordinary byte-literal escaping rules, so a <code>\x</code> escape
 takes both digits from its own quoted literal.</p>
-<p>Catalog paths in column types, field groups and byte cells accept protected
-components, as in <code>u8&lt;`my-data`.Flags.mask&gt;</code> and <code>..`my-data`.Keys:u8</code>.
+<p>Quote each hyphenated component of a catalog path in column types,
+field groups and cells. For example, write <code>u8&lt;`my-data`.Flags.mask&gt;</code>,
+<code>..`my-data`.Keys:u8</code> and <code>`my-data`.Flags::Start</code>.
+For a hyphenated variant case, use a qualified cell such as
+<code>Flags::`in-use`.mask</code> in an ordinary unsigned column.
 In a template, quoting the first component keeps it literal when a bare
 input has the same name. A byte cell such as
 <code>(`Keys`::Start.text ..Keys.text)</code> can therefore join bytes from
@@ -3858,6 +3880,11 @@ and <code>A::B_x[i]</code> select different columns. Neither creates a source
 binding named <code>A_B_x</code>. In one file, a code family and a numeric table
 can share a name if their column labels are distinct. Each declaration
 has its own visibility.</p>
+<p>Quote a hyphenated name when declaring a column table or a flat <code>f32</code>
+or <code>f64</code> table. Quote it again in imports and lookups. For example,
+<code>`Rate-2`::amount[i]</code> and <code>Rate_2::amount[i]</code> select distinct tables.
+Integer-width table headers and their offset names use Core’s physical
+spelling.</p>
 <p>A floating column uses <code>f32</code> or <code>f64</code>. Each cell in a code family or
 numeric table accepts a decimal such as <code>16</code>, <code>-0.0</code> or <code>1e3</code>, or
 an integer ratio such as <code>1/3</code> or <code>-22/7</code>. Write the numerator and
@@ -3960,7 +3987,9 @@ A public template can forward a complete earlier type input with
 A specialized call such as <code>width&lt;u8,array&lt;u8,(Lane::First + 1)&gt;&gt;()</code>
 likewise supplies one captured value. Its count uses the names visible
 where the call was written. Write <code>x &lt; y</code> with a space before <code>&lt;</code>
-when later operands could complete a type list.
+when later operands could complete a type list. In <code>expand Compare(x&lt;hi-gap,lo&gt;(y))</code>,
+<code>hi-gap</code> is subtraction, so the call has two comparison inputs. A
+negative range endpoint or subtraction in an array count stays in the type.
 Shared interface inputs, member signatures, receivers and associated
 types in <code>impl</code> or <code>dynamic</code> follow the same lexical scoping rules.</p>
 <p>A type parameter, including an interface’s <code>Self</code>, shadows named types
@@ -4853,8 +4882,7 @@ edit. <a href="../../core/tests/integration/object_views/access.vive">Worked cal
 uses the zero-based row index as its key. With <code>table Price</code> and
 <code>columns unit:f32 group:u16</code>, each row supplies both values.
 <code>Price::unit[i]</code> returns an <code>f32</code> and <code>Price::group[i]</code> returns a word.
-When <code>Price</code> names neither a place nor a code family, these expressions
-select the visible numeric tables <code>Price_unit</code> and <code>Price_group</code>.
+Read a separate <code>table Price_unit f32</code> with <code>Price_unit[i]</code>.
 <code>table Rate f64</code> accepts several values on one line. Each value takes
 one index. Floating cells round directly to the declared precision.
 <code>pub table</code> shares the payload, its columns and any offsets with importers.
@@ -4991,6 +5019,19 @@ bindings.</p>
 </section><section class="chapter"><h2 id="source-text-and-grammar">Source text and grammar</h2>
 <p><a id="s-lex-001"></a>
 <strong>S-LEX-001 - Tokens.</strong> Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. A bare semicolon is a syntax error. <code>#</code> and <code>//</code> comments end at the next newline. <code>/*</code> comments end at the next <code>*/</code> and do not nest. Comments separate tokens even in an import or a header. They preserve line breaks and character columns. Keep a top-level declaration in column 1 by placing a leading comment on its own line. Markers inside quotes or literal assembly instructions are data. The lexer chooses the longest token.</p>
+<p>In Surface, quote each hyphenated identifier in full with backticks
+at its declaration and every use. This rule also applies to names
+emitted by templates. For example, declare <code>pub type `Lane-2` = u8</code>
+in <code>layout.vive</code>. After <code>import layout</code>, write
+<code>x:layout.`Lane-2`</code>. To use <code>x:Width</code>, import
+<code>layout (`Lane-2` as Width)</code>. <code>Lane_2</code> is a distinct name.
+For a type parameter, put any bound outside the quotes.
+For example, <code>fn next&lt;`V-1`:integer&gt;(x:`V-1`):`V-1` =&gt; x +% 1</code>
+gives <code>next&lt;u8&gt;(255)</code> the value zero.
+In an expression <code>a-b</code> subtracts <code>b</code> from <code>a</code>, even if a place
+named <code>`a-b`</code> exists. <a href="#methods-and-associated-types">Open interface methods</a>
+still require names without hyphens. File paths, physical Core
+symbols and <a href="#s-export-002">CLI entry names</a> keep their own spellings.</p>
 <p>A <code>0x</code> or <code>0b</code> prefix needs a digit in its base. An underscore also needs a following digit in that base. At end of input <code>0xa_</code> yields <code>0xa</code>, <code>_</code> and the end marker at column 5. Adding one space moves the end marker to column 6. <a href="../../core/tests/unit/SurfaceLexer.lean">Lexer regression</a> · <a href="../../proofs/lean/ViveProofs/Grammar/Lexer/Spans.lean">Token span proof</a></p>
 <p><code>INT</code> is a decimal, <code>0x</code> hexadecimal or <code>0b</code> binary integer. Code assignments and unsigned column literals use this same spelling, including the lowercase prefix. Underscores may occur only between digits. A leading minus is a separate operator. <code>FLOAT</code> contains a decimal point with digits on both sides, or an exponent <code>e</code>/<code>E</code> with optional sign and digits. The token includes the exponent. Two consecutive dots start a range. <code>STRING</code> uses double quotes, valid Unicode scalars and escapes <code>\\</code>, <code>\"</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\0</code>, <code>\u{hex}</code>. Invalid escapes, surrogates and values above <code>0x10FFFF</code> are errors. There is no implicit Unicode normalization.</p>
 <p><code>BYTE-STRING</code> accepts text (<code>STRING</code>) or a byte literal written <code>b"..."</code>. A raw scalar contributes its UTF-8 bytes in both forms. The short escapes are <code>\\</code>, <code>\"</code>, <code>\n</code>, <code>\r</code>, <code>\t</code> and <code>\0</code>. Only text accepts <code>\u{hex}</code>. Only byte literals accept <code>\xHH</code>, which consumes two hexadecimal digits and emits one octet. For example, <code>"\u{ff}"</code> equals <code>b"\xc3\xbf"</code>, and <code>b"\xff"</code> has length one. Both forms end on the same line and add no terminator. Family constants, membership sets, match arms and byte operands use these rules. <a href="../../core/spec/SPEC.html#quoted-byte-arguments">Core operands</a> · <a href="../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean">Decoder proof</a></p>
@@ -5290,10 +5331,13 @@ frame-roles = frame-state, { &quot;,&quot;, frame-state } | named-outputs ;
 frame-formal = frame-state | &quot;..&quot;, catalog-name | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, &quot;:&quot;, role-type ) ;
 frame-slot = name-part, [ &quot;?&quot; ] ;
 (* Named Core frames can accompany Surface declarations. Clauses end at dedent. *)
-named-frame = &quot;frame&quot;, name-part, frame-field, { frame-field }, NEWLINE,
+named-frame = &quot;frame&quot;, frame-name, frame-field, { frame-field }, NEWLINE,
               [ INDENT, frame-clause, { frame-clause }, DEDENT ] ;
-frame-field = name-part, &quot;:&quot;, place-type ;
-frame-clause = ( &quot;expose&quot; | &quot;state&quot;, name-part ), { name-part }, NEWLINE ;
+(* A physical name starts with an unquoted identifier. Each FRAME-TAIL
+   touches the preceding token and contains only letters, digits, _ or -. *)
+frame-name = FRAME-NAME, { FRAME-TAIL } | family-name ;
+frame-field = frame-name, &quot;:&quot;, place-type ;
+frame-clause = ( &quot;expose&quot; | &quot;state&quot;, frame-name ), { frame-name }, NEWLINE ;
 frame-state = &quot;%&quot;, role-path ;
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
 (* In a logical procedure, name trailing operands in declaration order
@@ -9083,7 +9127,9 @@ and field openings. A whole signature offers a <code>header</code> using <code>f
 <code>result_defaults</code> and <code>cold</code>. Actual arguments are checked at expansion. Imported template rows
 use the names visible in the entry file. Select a hyphenated name with
 <code>--entry layout.count-rows</code>. The returned call uses backticks, as in
-<code>expand layout.`count-rows`(row)</code>. A visible
+<code>expand layout.`count-rows`(row)</code>. A package signature also quotes
+import components when needed, as in <code>import `row-kit`.layout</code>.
+The dependency key remains <code>row-kit</code>. A visible
 procedure and template of the same name can both appear under <code>--entry</code>,
 in <code>signatures</code> and <code>templates</code> respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A

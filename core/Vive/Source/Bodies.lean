@@ -287,7 +287,7 @@ private def Context.typedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.
   let roles := if expanded then Rows.Physical.fragmentOperand op args targets else fun _ => some .selector
   let slot := fun w => current.any fun d => d.procedure.any fun p => idx.val ctx p (localRows d) w
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
-  let route := if typed then calls.localTypes? name else none
+  let route := if typed then Headers.lexicalTypes (calls.localTypes? name) row.slice else none
   let head := if label.isSome then 2 else 1
   let (_,words) ← Rows.foldWords row line.words continued
       (targets,#[]) fun (targets,words) n l col word => do
@@ -320,12 +320,12 @@ private def Context.typedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args.words)}
 
-/-- The ordinary reader uses the original words. Check any pending
-    counts before a physical annotation loses the site of its operand. -/
+/-- Keep the original Core words. In a nominal scope, check counts
+    and hyphenated type names while their source sites are available. -/
 def Context.issuedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.Row) (s : Blocks.State)
     (line : Line) : Except String Blocks.State := do
   if ctx.sites.isEmpty then
-    unless ctx.calls.nominals.counts.isEmpty do
+    unless ctx.calls.nominals.isEmpty || ctx.calls.nominals.counts.isEmpty && !row.slice.contains '-' do
       discard (ctx.typedOperands idx row s.current line)
     s.add ctx.calls.nominals line
   else

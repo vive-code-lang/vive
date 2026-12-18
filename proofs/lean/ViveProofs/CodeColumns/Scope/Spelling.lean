@@ -49,9 +49,9 @@ private theorem familyRole_name {f : String} (plain : ¬f.endsWith ".mask") (mas
 
 /-- The optional mask marker follows the entire path. A protected
     component named `mask` remains part of the selected catalog. -/
-theorem path (w : WordWidth) (family : Codes.FamilyName (Vive.Source.labelPath f) true)
+theorem path (w : WordWidth) (family : Codes.FamilyName f)
     (plain : ¬f.endsWith ".mask") (bare : '<' ∉ f.toList) (mask := false) :
-    storage (spec w f mask) = (type_ w, some (Vive.Source.labelPath f,mask)) := by
+    storage (spec w f mask) = (type_ w, some (f,mask)) := by
   have less : '<' ∉ (familyName f mask).toList := by
     cases mask <;> simp [familyName] <;> exact bare
   have split_ : (spec w f mask).splitOn "<" = [type_ w,familyName f mask ++ ">"] :=
@@ -59,7 +59,7 @@ theorem path (w : WordWidth) (family : Codes.FamilyName (Vive.Source.labelPath f
   have end_ : (familyName f mask ++ ">").endsWith ">" :=
     (Text.endsWith_iff ..).mpr ⟨(familyName f mask).toList,by simp⟩
   simp [storage,Text.field_eq,show String.singleton '<' = "<" from rfl,split_,storageName,end_,unsigned,cut,familyRole_name plain mask,
-    (Codes.familyName_iff _ true).mpr family]
+    (Codes.familyName_iff _).mpr family]
 
 theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
     storage (spec w f mask) = (type_ w, some (f,mask)) := by
@@ -69,7 +69,7 @@ theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
     obtain ⟨_,eq⟩ := (Text.endsWith_iff ..).mp post
     apply noDot family
     rw [eq]; simp
-  simpa [name.labelPath] using path w (by rw [name.labelPath]; exact name.hyphen) plain (before family) mask
+  exact path w name plain (before family) mask
 
 theorem basic (w : WordWidth) : storage (type_ w) = (type_ w,none) := by
   have split_ : (type_ w).splitOn "<" = [type_ w] := (Text.splitOn_one _ '<').mpr ⟨rfl,noOpen w⟩

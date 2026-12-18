@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Syntax.Bounds
 import Vive.Core.Syntax.Alternatives
+import Vive.Core.StorageProvider
 
 /-! Expand each nominal header once into fields or ordered cases.
     Staged projection and body admission use the same reader. -/
@@ -64,8 +65,8 @@ private def readEmpty (header : Line) (derives : List String) :
   let body := ((" ".intercalate (items ++ [end_])).drop 5).dropRight 1
   let values ← (body.splitOn ",").mapM fun t => do
     let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
+    unless validMember k.trim do Frame.invalidCodeRow header "expected a field name in derive zero"
     let k := memberName k.trim
-    unless Identifier.valid k true do header.problem "expected a field name in derive zero"
     let some n := fieldDefault? v.trim | header.problem "expected an integer literal in derive zero"
     return (k,n)
   return (some values, rest after)
@@ -123,9 +124,10 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
   for word in words do
     if spread word then
       let raw := spreadName word
-      let name := labelPath raw
       let suffix := word.drop (2 + raw.length)
-      unless Identifier.validPath name true && suffix.length > 1 do Frame.invalidCodeRow line "expected ..Collection:Type"
+      unless validMemberPath raw && suffix.length > 1 do
+        Frame.invalidCodeRow line "expected ..Collection:Type. Quote each hyphenated name with backticks."
+      let name := labelPath raw
       let codes := ((← get).headD none).getD codes
       modify List.tail
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
@@ -133,7 +135,7 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
       if rows.isEmpty then Frame.invalidCodeRow line s!"expected fields from '{name}'"
       for i in [:rows.size] do
         let key := rows[i]![0]?.getD ""
-        unless Identifier.valid key true do Frame.invalidCodeRow line s!"expected a field name in '{name}', found '{key}'"
+        unless validMember key do Frame.invalidCodeRow line s!"expected a field name in '{name}', found '{key}'"
         if i > 0 then out := out ++ flags
         out := out.push (key ++ suffix)
     else out := out.push word
@@ -172,14 +174,19 @@ def withParameters (route : TypeLookup) (r : Row) (name : String) :=
   if !name.contains '<' then route else
   route.shadow (rawBinders r ((Core.declaredProc name).toOption.map (·.params) |>.getD []))
 
+/-- A local type operand with a minus sign needs the same lexical
+    reader as a template. It can resolve its own names directly. -/
+def lexicalTypes (route? : Option TypeLookup) (text : Substring) : Option TypeLookup :=
+  route? <|> if text.contains '-' then some {name? := fun _ n => some n} else none
+
 def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
-  unless ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') do
+  unless ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`' || c == '-') do
     return ← SyntaxResult.inFile path (route.bindAt (Site.atPosition line start) ty)
   let ts ← lex path ty line
   let args := ts.pop.map fun t =>
     if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
   discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
-  SyntaxResult.inFile path (bindTypeNames route args.toList)
+  SyntaxResult.inFile path (typeArguments (some route) args.toList)
 
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/
@@ -193,7 +200,8 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     unless i >= skip && w.front != '@' && (rhs || w.contains ':') do return (w,w::out,sources)
     let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
     if offset >= w.length then return (w,w::out,sources)
-    let ty := (w.drop offset).takeWhile (· != '=')
+    -- A physical slot's lender after @ is a Core name.
+    let ty := (w.drop offset).takeWhile fun c => c != '=' && (c != '@' || kind != "proc")
     let bound ← if kind == "proc" && ty == "vacant" then pure ty else memberType route path ty line (col + offset)
     let sources := if !rhs && spread w then
         spread? (Site.atPosition line (col+2)) (labelPath (spreadName w)) :: sources
@@ -206,14 +214,14 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     visibility, until the word reader has recovered each type's site. -/
 def layoutHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
   let skip := if line.words.head? == some "pub" then 3 else 2
-  let (words,_) ← memberTypes route? (line.file.getD "<source>") "proc" r line.words skip
+  let (words,_) ← memberTypes (lexicalTypes route? r.slice) (line.file.getD "<source>") "proc" r line.words skip
   return {line with content := .text words}
 
 /-- Bind the types and frame names of a physical declaration at the
     authored columns. Keep commas until both kinds of names have sites. -/
 def physicalProcedure (route? : Option TypeLookup) (r : Row) (line : Line) (words : List String) :
     Except String (Line × Procedure) := do
-  let some route := route? | return (line,← Declaration.parseProcedure {header := line})
+  let some route := lexicalTypes route? r.slice | return (line,← Declaration.parseProcedure {header := line})
   let raw := if words.contains "(" then words.flatMap Signature.groupWords else words
   let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
@@ -243,6 +251,14 @@ private def packedOffset (field : String) : String := Id.run do
   let [head,n] := (field.dropRight 1).splitOn "[" | return field
   return head ++ "[" ++ number.decimal n ++ "]"
 
+/-- Check typed fields, grouped names and selections before their row
+    is flattened or any protected component loses its quotes. -/
+private def checkFieldNames (line : Line) (words : List String) : Except String Unit := do
+  for w in words do
+    let name := w.takeWhile fun c => c != ':' && c != '='
+    if !validMember name && RecordMembers.bare name false then
+      Frame.invalidCodeRow line s!"use backticks around the field name '{name}'"
+
 /-- A typed field contains its own separator. Case and selection names
     keep their quotes until the reader separates the derive clause. -/
 private def fieldName (w : String) : String :=
@@ -263,6 +279,12 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     (spread? : SpreadLookup) (initial : Sources) : Except String Declaration := do
   let (hidden,mobile,head) := recordModifiers header.words
   let kind :: raw :: rest := head | header.problem "expected a nominal declaration"
+  if kind != "domain" && raw.contains '-' then
+    let root := Targets.name raw
+    let params := if root == raw then [] else (Core.TypeExpr.applicationArgs raw root).toOption.getD []
+    unless (root :: params).all validMember do
+      failAt (header.file.getD "<source>") (Site.atPosition header.number 1) "S_SYNTAX"
+        "quote a hyphenated type name with backticks"
   let name := productName kind raw
   let defaultType := defaults.defaultType.map fun ty =>
     Frame.TypeNames.instantiate defaults.nominals (Frame.TypeNames.parameters name) ty
@@ -272,6 +294,9 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     header.problem s!"write 'packed {name}' to declare a wire layout"
   if kind == "packed" && (hidden || mobile) then
     header.problem "a packed layout describes borrowed bytes and has no product permissions"
+  let members := recordMembers rest labelName
+  if ["record","resource","variant","packed","bytefields"].contains kind then
+    checkFieldNames header (if kind == "packed" then rest else members.fields)
   let complete (line : Line) (words : List String) (sources : Sources) := do
     unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
@@ -286,6 +311,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     let line : Line := ⟨r.number,words,header.file,1⟩
     unless traits.isEmpty do line.problem "derive must end the product"
     if word == "derive" then return ((fields,words,sites),skip)
+    checkFieldNames line words
     if kind == "variant" then
       if words.contains "|" then line.problem "put each variant case on its own indented line"
       let marker := if fields.isEmpty then "=" else "|"
@@ -300,7 +326,10 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     let layout := ["type",name,"packed"] ++ (rest ++ fields.reverse).map (packedOffset ∘ fieldName)
     return {header := {header with content := .text layout}}
-  let members := recordMembers rest labelName
+  let worker := members.disposer.bind Core.StorageProvider.worker?
+  unless worker.all validMember && members.viaField.all validMember &&
+      members.paired.all (fun (a,b) => validMember a && validMember b) do
+    Frame.invalidCodeRow header "quote each hyphenated name after via or paired with backticks"
   let body ← if fields.isEmpty then complete header members.fields initial
     else if members.fields.isEmpty then pure fields.reverse
     else header.problem s!"put {kind} fields on the header or in an indented block"
@@ -308,12 +337,12 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let settings := if members.allocator.isSome || members.disposer.isSome || members.viaField.isSome || members.paired.isSome then
       settings.map labelName else settings
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
-  let body := if body.any (·.front == '`') then body.map fieldName else body
   -- Early indices need case names before staged field sources are available.
-  if indexOnly then return {header := {header with content := .text (settings ++ body)}}
-  let body ← if kind == "variant" then
+  let body ← if kind == "variant" && !indexOnly then
       (variantBody header body defaultType codes).run' (initial ++ sites.reverse)
     else pure body
+  let body := if body.any (·.front == '`') then body.map fieldName else body
+  if indexOnly then return {header := {header with content := .text (settings ++ body)}}
   let derives := members.derives ++ traits
   completeHeader header (settings ++ if derives.isEmpty then body else body ++ derives)
 
@@ -326,6 +355,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   if raw[if exported then 1 else 0]? == some "private" then
     failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"
       "omit pub for a local type name. Use opaque record or opaque variant to hide its representation."
+  let route? := lexicalTypes route? text.toSubstring
   let (words,route?,sources) ← match route?,recordModifiers words with
     | _,(_,_, "packed" :: _) => pure (words,none,[])
     | some bind,(_,_,kind :: name :: tail) => do

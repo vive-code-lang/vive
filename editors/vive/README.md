@@ -71,6 +71,10 @@ The server checks open buffers together, including the selected Core provider an
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. Select a name in a `module` header to find imports and uses under each local qualifier. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics and quick fixes | The first compiler error for each checked root, reported at its source location. A missing argument mode shows the callee's parameter using the caller's visible type names and suggests the required spelling. Use [Quick Fix](#requests-for-editor-clients) to try a checked edit. |
 
+Hover and completion show the source spelling of a hyphenated type, even
+inside a type argument such as ``Box<`Lane-2`>``. Quote each hyphenated
+component of an imported name, as in `` `rate-book`.`Lane-2` ``.
+
 In [the scoped task example](../../surface/spec/examples/tasks.vive), **Go to Definition** on `first` in `await first` selects the spawn binding. Hover explains when to await that child.
 
 In `import std.words as w`, select `std`, `words` or `w` to open the module. The link selects the declared header even if a catalog member is named `module`. Quoted paths can include spaces and braces, as in `import "helpers {1}.vive" as h`. **Find All References** lists each imported path once, along with its qualifiers.

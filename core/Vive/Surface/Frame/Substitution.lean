@@ -217,7 +217,6 @@ structure NameIssue where
   column : Nat
   first : Nat
   stop : Nat
-  hyphen : Bool
 
 def NameIssue.includes (bad : NameIssue) (t : Token) :=
   bad.first < t.column && t.column ≤ bad.stop
@@ -231,7 +230,7 @@ def NameIssue.note (bad : NameIssue) (site : String × Nat) (key : LocalKey) (i 
 def nameSpelling (value : String) : Bool := Id.run do
   let text := (value.replace Identifier.privatePrefix "_").replace "`" ""
   if !text.contains '{' then
-    if Identifier.valid text true then return true
+    if Source.validMember value || value != text && Identifier.valid text then return true
     -- A value or length can be a complete numerical literal.
     let magnitude := if value.front == '-' then value.drop 1 else value
     unless magnitude.front.isDigit do return false
@@ -241,7 +240,7 @@ def nameSpelling (value : String) : Bool := Id.run do
   for c in text.toList do
     if c == '{' then depth := depth+1
     else if c == '}' then depth := depth-1
-    else if depth == 0 && !(Template.nameChar c || c == '-') then return false
+    else if depth == 0 && !Template.nameChar c then return false
   return true
 
 /-- Edits in source order still have their recorded offsets in the
@@ -309,21 +308,9 @@ def nameIssues (authored : String) (row : ExpandedRow) : Array NameIssue := Id.r
     let left := emitted from_
     let value := (row.text.drop left).take (emitted to_ - left)
     if value == raw then continue
-    let qualified := path && first == last && Identifier.validPath (Source.labelPath value) true
+    let qualified := path && first == last && Source.validMemberPath value
     if !qualified && !nameSpelling (if after then "_" ++ value else value) then
-      issues := issues.push ⟨ts[i]!.column,left,emitted to_,false⟩
-    else if value.contains '-' then
-      -- An unquoted hyphen can be part of a nominal type. Only the
-      -- expression reader knows if this punctuation became subtraction.
-      let mut depth := 0
-      for t in (lex "" value 1).toOption.getD #[] do
-        if t.text == "{" then depth := depth+1
-        else if t.text == "}" then depth := depth-1
-        else if depth == 0 && t.text == "-" then
-          if path || member then
-            issues := issues.push ⟨ts[i]!.column,left,emitted to_,false⟩
-            break
-          issues := issues.push ⟨ts[i]!.column,left+t.column-1,left+t.column,true⟩
+      issues := issues.push ⟨ts[i]!.column,left,emitted to_⟩
   return issues
 
 def NameIssue.marked? (bad : NameIssue) (file : String) (row : ExpandedRow) : Option LocalKeys := do

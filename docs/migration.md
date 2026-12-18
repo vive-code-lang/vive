@@ -48,6 +48,17 @@ vive build example.vive --entry main -o example
 ./example
 ```
 
+In Surface, `a-b` is subtraction. Put backticks around a whole name
+component containing a hyphen wherever you declare or use it. Suppose
+`layout.vive` declares ``pub type `Lane-2` = u8``. After `import layout`,
+use `` layout.`Lane-2` ``. To use a shorter name, write
+``import layout (`Lane-2` as Lane)`` and use `Lane`. `Lane_2` is
+a different name. Open interface methods and `codes` members require names
+without hyphens. A code family can have a name such as `` `Sale-Prices` ``.
+Keep filenames and external symbols unchanged. The command
+`vive signature main.vive --entry layout.count-rows` takes the raw
+entry name and shows a call such as ``expand layout.`count-rows`(dst, x)``.
+
 When updating a template, pass names that belong to the caller as
 `syntax` inputs. Give private bindings a `local` declaration. Put
 `..body` where the caller’s block should execute, including when one
@@ -91,6 +102,11 @@ If a draft used `x:T` and `syntax T=word`, write `x:word` for a fixed
 type or require `syntax T` to let the caller choose. Replace a constructed
 name like `x:Lane_{kind}` with `x:T` and pass the whole name `Lane_Blue` for `T`.
 
+If a public default used `amount:word=book::Tier-1`, name the
+selected member first. Use
+`syntax book, syntax tier=book::Tier, amount:word=(tier-1)`.
+If `Tier` is 5, the default amount is 4.
+
 If a draft used `fn price(base fee:word=1)`, decide whether `base` is
 required. Write `base:word fee:word=1` to require it, or
 `base:word=1 fee:word=1` to give both inputs a default. With
@@ -118,6 +134,12 @@ the field can hold and the first value it refuses.
 [Field conversion example](../surface/spec/SPEC.md#contextual-construction)
 
 ## Keep the intended arithmetic width
+
+A typed field in either arm of a [choice](../surface/spec/SPEC.md#resolved-frame-calls)
+can set the width of a literal expression in the other arm.
+Given `record Pair<A,B> first:A second:B derive copy forget` and `x:u8`,
+`if on then Pair(255 +% 1,3) else Pair(x,4)` wraps the sum to 0 when `on` is true.
+To keep a 64-bit sum of 256, write `Pair(word(x),4)` in the second arm.
 
 An alias can supply a type argument even if every value occupies a
 `word`. Check generic calls after a static expression, conversion,

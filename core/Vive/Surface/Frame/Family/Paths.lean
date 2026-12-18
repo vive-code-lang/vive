@@ -11,7 +11,7 @@ namespace Selector
 /-- Keep identifier characters, the private prefix and a marked index
     together. Field, index and code qualifiers form separate tokens. -/
 def inName (c : Char) :=
-  c.isAlphanum || c == '_' || c == '-' || c == '#' || c == '`' || c == '@'
+  c.isAlphanum || c == '_' || c == '#' || c == '`' || c == '@'
 
 open Lexer in
 /-- Read a protected component with the lexer. Inside a private name,
@@ -20,7 +20,6 @@ def endAt (s : String) (pos : Nat) (live : pos < s.utf8ByteSize) : Offset pos :=
   let c := s.getUtf8Byte pos live
   let next := Offset.first pos
   if c == ascii ':' && byteAt s next == ascii ':' then return next.add 1
-  if c == ascii '-' then return next
   let quote := ascii '`'
   if c == quote || (c == ascii '@' && byteAt s next == quote) then
     let start := if c == quote then next else next.add 1
@@ -81,7 +80,7 @@ def Family.operandCell (s : String) :=
     last part its width to preserve adjacency to the next token. -/
 def Selector.plain (t : Token) : List Token :=
   let cell := integerCell? t.text
-  if cell.isSome || Family.pathCell t.text then
+  if cell.isSome || Family.compoundCell t.text (· == '-') then
     let (text,role) := match cell with
       | some (some ty,n) => (integerSpelling none n, TokenRole.integer ty)
       | some (none,n) => (integerSpelling none n,t.role)
@@ -102,7 +101,7 @@ def selectorParts (t : Token) : List Token :=
 private def selected (ts : Array Token) := Id.run do
   let mut field := false
   for t in ts do
-    if (field && privateName t.text) || Family.pathCell t.text || integerCandidate t.text then return true
+    if (field && privateName t.text) || Family.compoundCell t.text (· == '-') || integerCandidate t.text then return true
     field := t.text == "."
   return false
 

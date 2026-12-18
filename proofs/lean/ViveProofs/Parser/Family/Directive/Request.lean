@@ -22,7 +22,7 @@ private theorem invalid_initial {key : String} (bad : ¬ Grammar.Lexical.Initial
     input slot, its decoded catalog spelling and every other token. -/
 theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     (live : i < ts.size) (marked : Frame.Family.bracedName ts[i]!.text || Frame.quotedName ts[i]!.text)
-    (done : ts[i+1]?.any (·.text == "<eof>"))
+    (done : ts[i+1]?.any fun t => t.text == "<eof>" || t.text == "(")
     (supplied : env[Frame.slotName ts[i]!.text]? = some value) :
     let key := Frame.slotName ts[i]!.text
     let s := selector sources env ts i

@@ -30,7 +30,8 @@ theorem Placed.angles (h : Placed g xs) (closed_ : Closed g) :
 theorem Placed.logical (h : Placed g xs) (closed_ : Closed g) :
     Grammar.Profile.logical.Derivation g (ref "static-header" ⋅ gap) xs := by
   obtain ⟨_,layout_,rule⟩ := h.complete
-  exact ⟨_,layout_,Grammar.Angles.Derives.ofRaw closed_ (by decide) rule⟩
+  exact ⟨_,layout_,Grammar.Angles.Derives.ofRaw closed_ (by decide)
+    (Grammar.Layout.Template.carry rule (by intro; simp [Grammar.Layout.vocabulary,Grammar.Lexical.vocabulary]))⟩
 
 theorem static_table (schema_ : StaticSchema g) (scan : Scanned path text n ts)
     (read : Whole (Header none) path ts f) (geo : Spaced ts.toList.dropLast) :

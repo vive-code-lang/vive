@@ -92,6 +92,11 @@ Without a place default, `fn next(n:u8) => n +% 1` returns a byte.
 `fn tail(a b:bytes) => b[1..]` returns `bytes@b`.
 A public header names the type, here `i16`, or uses an enclosing default.
 
+Enclose a hyphenated name in backticks wherever you declare or use it.
+For ``pub type `Lane-2` = u8``, write `` x:layout.`Lane-2` `` after
+`import layout`, or ``import layout (`Lane-2` as Width)`` and `x:Width`.
+Bare `a-b` subtracts. See [names and tokens](spec/SPEC.md#s-lex-001).
+
 If a template input, private local or static binding shares its name
 with a statement keyword, `val`, an integer type, a value intrinsic, a
 layout query, a word instruction, `dup`, `release`, `pack`, `unpack` or
@@ -2535,7 +2540,9 @@ In `family Make Colors`, `codes Colors = Red Blue` takes the name
 supplied for `Colors`. After `instantiate Make Paint`, read `Paint::Blue`.
 Quoting `Colors` keeps the same binding. If the code family should always
 be named `Colors`, give the input a different name. Quote a hyphenated
-name, as in `` `paint-colors`::Blue ``.
+name, as in `` `paint-colors`::Blue ``. For a family that evaluates
+`static price := bank::{key}.mask`, pass both names with their
+quotes, as in ``instantiate Quote(read, Q.`Fee-table`, `unit-cost`)``.
 
 <!-- vive:check -->
 ```vive
@@ -2987,6 +2994,8 @@ A default can read a single length. A static or explicitly typed
 value can also read a numeric property such as `T.bit_width` or
 a column of a member selected from a supplied catalog. For example,
 use `syntax book, syntax member=book::Base, n:word=member.cost`.
+To subtract from a numeric member, name it first, as in
+`syntax book, syntax tier=book::Tier, n:word=(tier-1)`.
 For a longer path such as `data.Packet.tag.stride`, pass the complete
 operand or do the lookup in the body.
 
@@ -2994,6 +3003,8 @@ In a public parameter type, use a complete name or a whole type input.
 Pass an array count or interval endpoint directly. Build identifiers in
 the body or at the call. For example, pass `Cell2` to `syntax T` and
 write `x:T`. A private helper can still calculate `Cell{n}`.
+Quote a whole hyphenated type, as in `` x:`Lane-2` ``. The minus
+sign in `samples:u8[n-1]` subtracts one from the element count.
 [Publish the policy data](../core/design/packages.md#pin-a-public-promise)
 when callers need to approve it.
 
@@ -3002,6 +3013,8 @@ when callers need to approve it.
 Inside a procedure, `static for field in Cursor(..)` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
+If a field or catalog member has a hyphen, the loop supplies its quoted
+name. Use the same `row.{field}` or `Rate::{key}` syntax as for other names.
 Write `row.{field}` to select the loop’s current field. In `row.field`,
 `field` is literal. A call label works the same way. In
 `read(field: x)` the label stays `field`, even when the colon

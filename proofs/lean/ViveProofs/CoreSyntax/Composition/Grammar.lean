@@ -86,7 +86,7 @@ theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover
     obtain ⟨right,after,last,_⟩ := build c env r suffix_
     refine ⟨left,ts,right,before,lex,after,?_⟩
     obtain ⟨_,_,_,_,_,_,_,_,d,_⟩ := lex
-    exact env.named _ (.seq first (.seq (embed d _) last))
+    exact env.named _ (.seq first (.seq (embed (Grammar.Layout.Template.project d) _) last))
 
 def Document (path text : String) (ctx : Context := {}) :=
   ∃ view, Vive.Source.Comments.read path text = .ok view ∧

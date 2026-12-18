@@ -395,6 +395,14 @@ Use `--opt s` for size optimization and `--link-layout compact` for the compact 
 
 Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
+Generated headers use backticks around hyphenated types and their parameters. In
+`` row-id:`Lane-2` ``, the physical slot is named `row-id`. Its type is
+the same `` `Lane-2` `` you write in a logical procedure. In the body,
+``call width-of<`Lane-2`> n ?`` applies that type to the physical
+worker `width-of`. A `locals` annotation, layout query or host field
+owner uses the same type spelling. Core value and lender names stay
+as written.
+
 If the generated module imports the defining file, keep that file and
 its dependencies available. A [column read](tests/component/test_named_exports.py)
 such as `Rate::fee[i]` keeps this import if the column comes from

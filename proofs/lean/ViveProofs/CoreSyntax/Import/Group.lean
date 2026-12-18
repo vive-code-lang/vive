@@ -15,11 +15,11 @@ open Grammar.Lexical (TextLiteral)
 
 def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
   if (token s).text = "as" then
-    (token (advance s)).operandName.unquoted.text = name ∧ advance (advance s) = t
+    (CatalogLabel (advance s) ∧ (token (advance s)).operandName.unquoted.text = name) ∧ advance (advance s) = t
   else initial = name ∧ s = t
 
 def MemberName (s : Cursor) (name : String) :=
-  (token s).operandName.unquoted.text = name ∧ Grammar.Lexical.Name name true
+  (token s).operandName.unquoted.text = name ∧ CatalogLabel s
 
 def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
   let next := advance s
@@ -30,16 +30,28 @@ def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
 theorem selection_iff : Reads FileImport.selection s key t ↔ Selection s key t := by
   obtain ⟨name,local_⟩ := key
   by_cases alias : (token (advance s)).text = "as" <;>
-    simp [FileImport.selection,memberName_iff,CatalogLabel,accept_bind,Selection,MemberName,
+    simp [FileImport.selection,memberName_iff,accept_bind,Selection,MemberName,
       alias,reads_ite,and_assoc,exists_and_left]
   · constructor <;> rintro ⟨_,_,_,_,_,_⟩ <;> subst_vars <;> simp_all
   · constructor <;> rintro ⟨_,_,_,_,_⟩ <;> subst_vars <;> simp_all
 
 def ModuleName (s : Cursor) (name : String) (t : Cursor) :=
-  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧ spelling (token s).text xs = name
+  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧
+    spelling (token s).unquoted.text (xs.map Token.unquoted) = name
 
+open Vive.Surface in
 theorem moduleName_iff : Reads FileImport.moduleName s name t ↔ ModuleName s name t := by
-  simp [FileImport.moduleName,selectorFields_iff,ModuleName,and_assoc,exists_and_left]
+  let part : Parse Vive.Surface.Token := do return (← identifier).unquoted
+  let add := fun (path : String) (field : Vive.Surface.Token) => path ++ "." ++ field.unquoted.text
+  have fields (root : String) : dottedFields part root =
+      Pass.Recursion.loop (fieldStep identifier add) root := by
+    unfold part dottedFields fieldStep add
+    simp only [bind_assoc,pure_bind,bind_pure]
+    rfl
+  change Reads (do dottedFields part (← part).text) s name t ↔ _
+  simp only [reads_bind,fields]
+  simp [fieldLoop_iff (fun _ _ _ => reads_identifier),part,add,ModuleName,spelling,
+    List.foldl_map,and_assoc,exists_and_left]
 
 def FilePath (s : Cursor) (path : String) (t : Cursor) :=
   TextLiteral (token s).text path ∧ (System.FilePath.mk path).isRelative ∧
@@ -79,8 +91,11 @@ theorem members_iff : Reads FileImport.members s names t ↔ Members s names t :
 theorem qualifier_reads : Reads (FileImport.qualifier head dep) s n t ↔
     Alias s dep.defaultAlias n t ∧ Header.Name n := by
   by_cases kw : (token s).text = "as"
-  · simp [FileImport.qualifier,Alias,kw,accept_bind,memberName_iff,CatalogLabel,and_assoc,exists_and_left]
-    by_cases eq : (token (advance s)).operandName.unquoted.text = n <;> simp [eq,Header.Name,and_comm]
+  · simp [FileImport.qualifier,Alias,kw,accept_bind,memberName_iff,and_assoc,exists_and_left]
+    intro ok
+    constructor
+    · rintro ⟨stop,rfl⟩; exact ⟨rfl,stop,ok.physical⟩
+    · rintro ⟨name,stop,_⟩; exact ⟨stop,name⟩
   · rw [←qualifier_iff]
     simp [FileImport.qualifier,Alias,kw,accept_bind]
     by_cases eq : dep.defaultAlias = n

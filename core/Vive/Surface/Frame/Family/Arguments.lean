@@ -262,6 +262,8 @@ def inputType? (s : Cursor) : Option (TemplateType × Nat) := do
 def typedInput : Parse TemplateType := do
   let s ← get
   let some (ty,n) := inputType? s | syntaxError (← peek) "expected a fragment input type"
+  if let some t := Parser.typeHyphen? s (s.pos+n) ty.val then
+    syntaxError t (Parser.hyphenIssue t).message
   set {s with pos := s.pos+n}
   return ty
 

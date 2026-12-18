@@ -109,7 +109,7 @@ def Use.malformedDefault (u : Use) :=
     if !Substitution.hasNameSlots d.source then false else
     let visible := preceding u.family u.bindings d.key (captures := false)
     let row := Substitution.scan d.source visible 0 0 ⟨"",{number := 0}⟩
-    (Substitution.nameIssues d.source row).any (!·.hyphen)
+    !(Substitution.nameIssues d.source row).isEmpty
 
 def writtenName (name : Token) : Option LocalMark → Token
   | some {width, spelling? := some key} =>

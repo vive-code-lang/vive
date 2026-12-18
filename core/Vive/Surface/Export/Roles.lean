@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Headers.Render
 import Vive.Source.Procedure
 import Vive.Surface.Export.Provider
 import Vive.Surface.Spelling
@@ -30,6 +31,12 @@ private def arguments (offset : Nat) (fields : List (List String × String)) : L
     declarations := ("signature " ++ groupName i ++ args i) :: declarations
   return (declarations,args 0)
 
+private def spellProcedure (name : String) :=
+  if !name.contains ':' || !name.contains '-' then spellTarget name else
+    match Core.typeApplication name with
+    | .ok (base,params) => spellPlace base ++ "<" ++ ",".intercalate (spellFields params false) ++ ">"
+    | .error _ => spellTarget name
+
 /-- Physical masks omit consumption and the order of returned inputs.
     Reconstruct a role header whose projection has the same slot order. -/
 def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Option (List String × String) := do
@@ -59,7 +66,7 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let paths := Std.HashMap.ofList (roles.inputPaths?.getD [])
   let defaults := Std.HashMap.ofList (roles.defaults?.getD [])
   let label := fun n => spellPlace ((paths[n]?).elim n (".".intercalate ·))
-  let ty := fun (f : Formal) => Frame.mapAnchors (f.type.getD "vacant") label
+  let ty := fun (f : Formal) => spellType (Frame.mapAnchors (f.type.getD "vacant") label)
   let param := fun (f : Formal) =>
     let path := (paths[f.name]?).getD [f.name]
     let mode := if !f.live then "" else match f.mode with
@@ -76,7 +83,7 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let spawn := sig.spawn?.elim "" fun allow => if allow then " !{spawn}" else " !{}"
   let pre := (if d.isPrivate then d.words else "pub" :: d.header.words).takeWhile (· != "proc")
   let kind := if ordinary then "fn" else "proc"
-  let head := " ".intercalate (pre ++ [kind,spellTarget proc.name])
+  let head := " ".intercalate (pre ++ [kind,spellProcedure proc.name])
   let hint := match d.words.drop 2 with
     | "cold" :: "deadlock_free" :: _ => " cold [deadlock_free]"
     | "cold" :: _ => " cold "

@@ -45,7 +45,7 @@ private theorem operands (src : statement ws = (label,op :: args))
 
 private theorem renamed (types : TypeNames) (target : String → String) (x : Line) : Row x (types.coreRow target x) := by
   refine ⟨rfl,?_⟩
-  unfold TypeNames.coreRow
+  unfold TypeNames.coreRow TypeNames.mapCoreWords
   split
   · rename_i ws found
     rw [found]
@@ -77,7 +77,7 @@ private theorem renamed (types : TypeNames) (target : String → String) (x : Li
           by_cases field : op = "field"
           · exact .inl field
           cases query : LayoutQuery.fromOp? op with
-          | none => simp [TypeNames.typeOperands?,field,query] at hit
+          | none => simp [TypeNames.typeOperands?,TypeNames.mapTypeOperands?,field,query] at hit
           | some q => exact .inr ⟨q,LayoutQuery.fromOp?_iff.mp query⟩
 
 theorem body_rows (env : TypeNames) (d : Declaration) :

@@ -52,7 +52,8 @@ theorem static_iff : readLine (familyHeader none) path row n = .ok f ↔ Declare
 theorem static_sentence (valid : StaticSchema g) (closed_ : Closed g) (clean : '\n' ∉ text.toList)
     (read : readLine (familyHeader none) path text 1 = .ok f) : Sentence g "static-header" path text .mixed := by
   obtain ⟨ts,scan,h⟩ := static_iff.mp read
-  exact ⟨ts,scanned_iff.mpr scan,scan.terminal.last,Grammar.Angles.Derives.original closed_ (static_line valid clean scan h)⟩
+  exact ⟨ts,scanned_iff.mpr scan,scan.terminal.last,Grammar.Angles.Derives.original closed_
+    (Grammar.Layout.Template.carry (static_line valid clean scan h) (by intro; rfl))⟩
 
 theorem static_capture {rows : Array String} (valid : StaticSchema g) (live : start < rows.size) (h : Block path rows start b)
     (line : '\n' ∉ (Block.source rows start b.body.first).toList) :

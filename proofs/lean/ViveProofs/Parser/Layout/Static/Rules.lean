@@ -154,7 +154,7 @@ theorem rebind_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : Array
     (rebind pending codes ts).2.size ≤ ts.size ∧ (rebind pending codes ts).2.back? = ts.back? :=
   editBounds _ pending ts
 
-open Frame.Logical.Static (boundInputs joinedHyphen issuedNames)
+open Frame.Logical.Static (boundInputs issuedNames)
 
 theorem boundInputs_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : Array Token) :
     (boundInputs pending codes ts).2.size ≤ ts.size ∧ (boundInputs pending codes ts).2.back? = ts.back? := by

@@ -74,7 +74,6 @@ private theorem assigned (h : Assign raw col) (s : Single raw) : Single col.1 :=
   simp only [Vive.Surface.Frame.CodeColumns.storage]
   split
   · rename_i eq
-    dsimp only
     split
     · have parts := (Text.splitOn_iff ty '<').mpr ((Text.field_iff ty '<' _).mp eq)
       exact (single_storage _).mpr (pieces kind parts).1

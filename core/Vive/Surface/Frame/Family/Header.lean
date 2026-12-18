@@ -107,7 +107,9 @@ def Scope.privateRoots (s : Scope) (line : Nat) :=
   s.sites[line-1]?.map RowOrigin.privateRoots |>.getD (.pure {})
 
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
-  fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
+  fields.toArray.mapIdx fun i (name,_) =>
+    let field := Source.spellLabel name
+    if indexed then #[field,toString i] else #[field]
 
 def Scope.resolveRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :
     Except String (Array (Array String)) :=
@@ -125,7 +127,7 @@ def Scope.resolveRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (
       else .error s!"unknown table or code family '{name}'"
     | some group =>
       if tuple then CodeColumns.bindings s.codes group arity
-      else .ok (group.members.map fun (member, _) => #[member])
+      else .ok (group.members.map fun (member,_) => #[Source.spellLabel member])
   | some (.invalid error) => .error error
   | some (.table t) =>
     if (s.codes.group? name).isSome then .error s!"ambiguous collection '{name}'"
@@ -199,13 +201,15 @@ def openedName? (value : String) : Option String := do
   guard (product && stop.tokenAt.text == "<eof>")
   return name.text
 
-@[inline] def rowSource (value : String) (product : Bool) :=
-  let fields := if product then some value else openedName? value
-  (Source.labelPath (fields.getD value),fields.isSome)
-
+/-- Direct names and field openings have passed the lexer. An input can
+    still carry an expression, including subtraction, as one string. -/
 def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :=
-  let (key,fields) := rowSource (s.collection name) product
-  s.resolveRows key tuple arity fields
+  let input := s.bindings?.bind (·[name]?)
+  let value := input.getD name
+  let opening := if product then none else openedName? value
+  if input.isSome && opening.isNone && value.contains '-' && !Source.validMemberPath value then
+    .error s!"Quote each hyphenated name in '{value}' with backticks."
+  else s.resolveRows (Source.labelPath (opening.getD value)) tuple arity (product || opening.isSome)
 
 /-- An enclosing loop can supply a complete path or opening as one cell. -/
 @[inline] def rowPath (first : Token) : Parse Token :=

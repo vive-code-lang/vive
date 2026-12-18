@@ -15,7 +15,7 @@ theorem starts (h : Template.Hole ts i) : Symbol ts i ∧ Atom ts i :=
 theorem links (h : Template.Hole ts i) (types : Option (Nat × Nat) := none) :
     selector ts types (i+1) ∧ selector ts types (i+2) ∧ attached ts (i+1) ∧ attached ts (i+2) := by
   let punctuation := ["?","->",";",":=","=","{","}","("]
-  have bad : ∀ n ∈ punctuation, ¬Frame.Template.holeName n = true := by decide +kernel
+  have bad : ∀ n ∈ punctuation, ¬Vive.Source.validMember n = true := by decide +kernel
   have name : ts[i+1]!.text ∉ punctuation := fun hn => bad _ hn h.named
   simp only [punctuation,List.mem_cons,List.not_mem_nil,or_false,not_or] at name
   have one : adjacent ts (i+1) := by simp [adjacent,h.a.column]
@@ -58,7 +58,7 @@ theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k
   | names n =>
     have one : namePart ts (k+1) := by
       have key := h.named
-      unfold Frame.Template.holeName at key
+      unfold Vive.Source.validMember at key
       split at key
       · rename_i quoted
         unfold Vive.Source.memberName at key

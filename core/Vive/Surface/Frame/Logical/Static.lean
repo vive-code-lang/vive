@@ -166,20 +166,11 @@ private def issue? (tables : Family.Scope) (t : Token) : Option (String × Nat �
     | .malformed col => some (site.1,site.2,col)
     | _ => none
 
-def joinedHyphen (tables : Family.Scope) (t : Token) : Token :=
-  if t.text != "-" then t else
-  match issue? tables t with
-  | none => t
-  | some (file,line,_) => {t with part := .assembled file line t.ordinal}
-
-def markedInput (tables : Family.Scope) (commands : Array Bool) (i : Nat) (t : Token) :=
-  if commands[i]?.getD false then {t with role := .intrinsic} else joinedHyphen tables t
-
 def boundInputs (pending : Option RowBinding.Context) (tables : Family.Scope) (tokens : Array Token) :=
   let (pending,ts) := RowBinding.rebind pending tables tokens
   let commands := WorkerSites.instructions pending.isNone ts
-  let marked := !commands.isEmpty || !tables.sites.isEmpty && ts.any (·.text == "-")
-  (pending,if marked then (ts.pop.mapIdx (markedInput tables commands)).push ts.back! else ts)
+  let mark := fun i (t : Token) => if commands[i]?.getD false then {t with role := .intrinsic} else t
+  (pending,if !commands.isEmpty then (ts.pop.mapIdx mark).push ts.back! else ts)
 
 private def joins (src : Token) : Bool := Id.run do
   let input := src.text
@@ -206,7 +197,6 @@ def invalidName? (pending : Option RowBinding.Context) (tables : Family.Scope) (
   let mut marked := false
   for j in [first:last] do
     let t := tokens[j]!
-    if t.text == "-" then continue
     if t.sourceLine != seen then
       seen := t.sourceLine
       marked := tables.sites[seen-1]?.any markedRow
@@ -218,7 +208,7 @@ def invalidName? (pending : Option RowBinding.Context) (tables : Family.Scope) (
     let value := t.operandName.text
     let path := Substitution.selectionPath p.template j (j+1)
     let member := j > 0 && p.template[j-1]!.text == "::"
-    if (member || path && !Identifier.validPath (Source.labelPath value) true) &&
+    if (member || path && !Source.validMemberPath value) &&
         !Substitution.nameSpelling value then return some t.toSite
     if joins src && !Substitution.nameSpelling value then
       let ctx := p.inside j

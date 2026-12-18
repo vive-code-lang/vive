@@ -20,7 +20,7 @@ theorem no_number (h : ¬ Grammar.Lexer.Digit none (w.toList.headD ' ')) :
     | nil => contradiction
     | cons => exact h d.1
 
-def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
+def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ [",",".","["]
 
 def punctuation := [".","::","+","-","*","/","%"]
 
@@ -40,6 +40,7 @@ def Depth (prior w : String) (before after level : Nat) : Prop :=
   | "<" => after = before + 1
   | ">" => before = after + 1
   | "&" => prior ∈ ["<",","] ∧ before = after
+  | "-" => (before = 0 ∨ prior ∈ ["<",","]) ∧ before = after
   | ">>" => before = after + 2
   | "(" => (before > 1 ∧ (Vive.Surface.Intrinsic.integer? prior).isSome) ∧ before = after
   | _ => piece w ∧ before = after
@@ -55,6 +56,7 @@ theorem depth_iff : angleDepth prior w before level = some after ↔ Depth prior
   split
   · simp [eq_comm]
   · cases before <;> simp
+  · split <;> simp_all
   · split <;> simp_all
   · cases before with
     | zero => simp

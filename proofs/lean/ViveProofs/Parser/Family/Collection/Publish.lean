@@ -39,14 +39,14 @@ open Vive.Surface.Frame.Collection (inputNames publicInputIssue?)
 private theorem names_iff (f : TemplateSource) (line) :
     inputNames f line = .ok () ↔ DirectNames f line := by
   unfold inputNames DirectNames
-  by_cases read : (f.exported && f.headerText.contains '{') = true
+  by_cases read : (f.exported && (f.headerText.contains '{' || f.headerText.contains '`')) = true
   · simp only [read,true_implies,←pasted.eq_def]
     cases Vive.Surface.lex f.file f.headerText line with
     | error e => simp [pure,Except.pure,bind,Except.bind]
     | ok ts =>
       simp only [Except.ok.injEq,exists_eq_left',← Array.find?_eq_none]
-      cases h : (Vive.Surface.Frame.rowTemplate ts).find? pasted <;>
-        simp [bind,Except.bind,pure,Except.pure,failAt,h]
+      cases h : (headerParts ts).find? pasted <;>
+        simp only [bind,Except.bind,←headerParts.eq_def,h] <;> simp [pure,Except.pure,failAt]
   · simp [read,pure,Except.pure]
 
 private theorem names_checked (f : TemplateSource) (line) : Result f.file (inputNames f line) := by

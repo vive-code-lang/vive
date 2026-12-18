@@ -117,14 +117,18 @@ theorem validate_iff : Vive.Surface.Frame.Collection.validate path b asm = .ok (
   cases misplacedAt? b asm <;> simp [Vive.Surface.failAt,pure,Except.pure]
 
 def pasted (t : Token) : Bool :=
-  t.text.contains '{' && !Vive.Core.ByteLiterals.quoted t.text &&
+  (!t.lexical || t.text.contains '{') && !Vive.Core.ByteLiterals.quoted t.text &&
     (!Vive.Surface.Frame.Family.inBraces t.text || (Vive.Surface.Frame.Family.unbraced t.text).contains '{')
+
+/-- Escaped pieces can join an interpolation in a template. -/
+def headerParts (ts : Array Vive.Surface.Token) :=
+  Vive.Surface.Frame.rowTemplate (ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t)
 
 /-- Every public input names a whole operand. -/
 def DirectNames (src : Vive.Surface.Frame.TemplateSource) (line : Nat) : Prop :=
-  src.exported && src.headerText.contains '{' →
+  src.exported && (src.headerText.contains '{' || src.headerText.contains '`') →
     ∃ ts, Vive.Surface.lex src.file src.headerText line = .ok ts ∧
-      ∀ t ∈ Vive.Surface.Frame.rowTemplate ts, ¬pasted t
+      ∀ t ∈ headerParts ts, ¬pasted t
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size

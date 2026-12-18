@@ -21,7 +21,14 @@ def starts : List String → Bool
 
 /-- Keep just the schema until the body pass reads the original cells. -/
 def header (row : Rows.Row) (line : Line) : Except String Declaration := do
-  let decl : Declaration := {header := line}
+  let raw : Declaration := {header := line}
+  unless starts raw.words do return raw
+  let name := raw.words[1]!
+  unless validMember name do Surface.Frame.invalidCodeRow line "expected a table name, with backticks if it contains a hyphen"
+  let header := if name.front != '`' then line else
+    let words := line.words.set (line.words.idxOf "table" + 1) (memberName name)
+    {line with content := .text words}
+  let decl : Declaration := {header}
   if decl.words.length != 2 then return decl
   let next := (Rows.seek row.slice.str (fun s => !Rows.blank s) row.after).2
   let some schema := next.filter (fun r => !Rows.topLevel r.slice)

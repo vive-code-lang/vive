@@ -95,7 +95,7 @@ theorem columnRows {fields : List Field} {j : Nat}
   have at_ : j < next.words.tail.length := by rw [←holds,data.2.1]; exact (Array.getElem?_eq_some_iff.mp entry_).1
   obtain ⟨selected,site⟩ := pair.original present at_
   obtain ⟨n,meaning,fit,emitted⟩ := cells i next next_
-  rw [selected.meaning ((normalized (w:=w) col family mask).name rfl)] at meaning
+  rw [selected.meaning (Codes.FamilyName.simple family),Codes.literalPath family] at meaning
   rw [site] at emitted
   exact ⟨n,meaning,fit,emitted⟩
 

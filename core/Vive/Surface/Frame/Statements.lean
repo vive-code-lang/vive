@@ -368,14 +368,15 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let (_,_, kind :: ty :: tail) := Source.recordModifiers d.words | d.header.problem "expected a nominal declaration"
   let file := d.header.file
   let path := file.getD "<source>"
+  let name := spellTarget raw
   let constructor ←
     if kind == "variant" then do
       let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
       let some (tag :: _) := arms.head? | d.header.problem "derive zero needs a variant case"
-      pure (Source.Targets.name raw ++ "." ++ tag)
+      pure (Source.Targets.name name ++ "." ++ spellName tag)
     else pure "."
-  let defaults := String.join (fields.map fun (k,n) => s!", {k}: {n}")
-  let text := s!"pub fn {raw}() -> result:{raw} => {constructor}(..0{defaults})"
+  let defaults := String.join (fields.map fun (k,n) => s!", {spellName k}: {n}")
+  let text := s!"pub fn {name}() -> result:{name} => {constructor}(..0{defaults})"
   let tokens ← lex path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let worker := (calls.nominals.declaration h.declaration).renameProcedure (calls.zeroFactory ty)

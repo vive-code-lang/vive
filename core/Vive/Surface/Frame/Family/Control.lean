@@ -41,7 +41,7 @@ structure Selector where
 def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token)
     (start : Nat) : Selector :=
   let first := tokens[start]!
-  let whole := tokens[start+1]?.any (·.text == "<eof>")
+  let whole := tokens[start+1]?.any fun t => t.text == "<eof>" || t.text == "("
   if whole && Identifier.valid first.text then ⟨tokens,env⟩
   else if whole && (Family.bracedName first.text || quotedName first.text) then
     let key := slotName first.text

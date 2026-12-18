@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
 import Vive.Source.TypeGroups
+import Vive.Source.RecordSyntax
 import Vive.Core.TypeSyntax
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Lexer
 import Vive.Surface.Intrinsic
 import Vive.Surface.Pass.Recursion
@@ -178,10 +180,10 @@ def declaredName : Parse Token := readName (fun _ => validName)
 /-- Read one declaration or member name, resolving backticks and the
     authored spelling of a private place at its own site. -/
 def Parser.memberName (kind := "a catalog") : Parse Token := do
-  let name := (← take).operandName.unquoted
-  unless Identifier.valid name.text true do
+  let name := (← take).operandName
+  unless Source.validMember name.text do
     syntaxError name s!"expected {kind} name, found '{name.text}'"
-  return name
+  return name.unquoted
 
 def reference : Parse Token := do
   let root ← Parser.memberName
@@ -308,10 +310,12 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
   | "&" => if ["<",","].contains prior then some depth else none
+  -- A top-level annotation groups punctuation for the type reader to diagnose.
+  | "-" => if depth == 0 || ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
   -- At depth one two adjacent comparison arguments can look like a type application.
   | "(" => if depth > 1 && (Intrinsic.integer? prior).isSome then some depth else none
-  | _ => if angleWord word || [",",".","-","["].contains word then some depth else none
+  | _ => if angleWord word || [",",".","["].contains word then some depth else none
 
 /-- Parentheses in a type argument may belong to a checked range bound.
     Other calls can be operands of adjacent comparisons. -/
@@ -373,6 +377,63 @@ def Parser.checkTypeWords (ts : Array Token) (first stop : Nat) : Parse Unit :=
   | none => pure ()
   | some t => syntaxError t "keep the name or integer together, or insert a comma or operator"
 
+namespace Frame.Dimension
+
+/-- A count follows a comma in an explicit array or opens a trailing
+    dimension. Counts contain no nested type arguments or indexes. -/
+def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.run do
+  for i in [start:ts.size] do
+    let token := ts[i]!.text
+    if (if suffix then token == "]" else token == ">" || token == ">>") then
+      if i == start || (i == start+1 && ts[start]!.text.front.isDigit) then return none
+      -- A malformed spelling like `1 2+3` must not reuse the binding for `12+3`.
+      return if (Parser.splitWord? ts start i).isNone then some i else none
+    if [",", "<", "[", "]", ">", ">>"].contains token then return none
+  return none
+
+/-- A count belongs to its explicit array head or its bracket suffix. -/
+structure Count where
+  first : Nat
+  stop : Nat
+  owner : Nat
+
+/-- Find explicit counts and possible bracket dimensions. The
+    enclosing row determines which bracket suffixes index values. -/
+def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
+  let mut arrays : List (Option Nat) := []
+  let mut uses := #[]
+  for i in [:ts.size] do
+    match ts[i]!.text with
+    | "<" => arrays := (if Logical.Rows.arrayHead ts[i-1]!.text then some (i-1) else none) :: arrays
+    | ">" => arrays := arrays.drop 1
+    | ">>" => arrays := arrays.drop 2
+    | "," | "[" =>
+      let suffix := ts[i]!.text == "["
+      if suffix && !suffixes then continue
+      let some owner := if suffix then some (i+1) else arrays.headD none | continue
+      if let some stop := stop? ts (i+1) suffix then
+        uses := uses.push ⟨i+1,stop,owner⟩
+    | _ => pure ()
+  return uses
+
+end Frame.Dimension
+
+/-- A minus sign can introduce a signed bound or subtract in an array
+    count. A trailing hyphen can share the closing angle token (`->`).
+    A hyphenated identifier travels as one quoted token. -/
+def Parser.bareHyphen? (ts : Array Token) : Option Token := Id.run do
+  let ranges := Frame.Dimension.uses ts
+  for t in ts, i in [:ts.size] do
+    if t.text.front == '-' && i > 0 && !(ts[i-1]!.text matches "(" | "<" | ",") &&
+        !ranges.any (fun r => r.first ≤ i && i < r.stop) then return some t
+  return none
+
+@[inline] def Parser.typeHyphen? (s : Cursor) (stop : Nat) (raw : String) :=
+  if s.pos+1 < stop && raw.contains '-' then Parser.bareHyphen? (s.tokens.extract s.pos stop) else none
+
+def Parser.hyphenIssue (t : Token) : SyntaxIssue :=
+  ⟨t,"quote a hyphenated type name with backticks"⟩
+
 /-- Keep dotted names together and leave the lender after @ untouched. -/
 def bindTypeNames (resolve : TypeLookup) (ts : List Token) : SyntaxResult String := do
   let flush := fun (word : Option Token) => word.elim (.ok "") fun t =>
@@ -413,7 +474,9 @@ def capturedName (resolve : TypeLookup) (owner : Token) (raw : String) : SyntaxR
   | .ok ty => pure ty
   | .error e => syntaxError e.token e.message
 
-def typeArguments (resolve? : Option TypeLookup) (args : List Token) : SyntaxResult String :=
+def typeArguments (resolve? : Option TypeLookup) (args : List Token) : SyntaxResult String := do
+  if args.any (·.text.front == '-') then
+    if let some t := Parser.bareHyphen? args.toArray then throw (Parser.hyphenIssue t)
   match resolve? with
   | some resolve => bindTypeNames resolve args
   | none => .ok (String.join (args.map (·.callee.operandName.text)))

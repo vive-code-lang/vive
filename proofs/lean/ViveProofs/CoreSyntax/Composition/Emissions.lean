@@ -16,8 +16,8 @@ def Lexed (sg : Rules) (ctx : Context) (path : String) (p : Interval)
     (out : List Vive.Surface.Token) (name := "logical-program") :=
   ∃ ts layout marks, Vive.Surface.lex path p.text p.line = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     Grammar.Layout.Valid (Grammar.capturedWords ctx.privateSites ts.toList.dropLast) layout ∧ Grammar.Angles.Expansion layout marks ∧
-    Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary Grammar.Layout.vocabulary) (.ref name) marks ∧
-    Derives sg Grammar.Layout.vocabulary (.ref name) out ∧ out = marks.map Grammar.Angles.Mark.token
+    Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary (Grammar.Layout.Template.scope none layout)) (.ref name) marks ∧
+    Derives sg (Grammar.Layout.Template.scope none layout) (.ref name) out ∧ out = marks.map Grammar.Angles.Mark.token
 
 theorem lexed_iff : (∃ out, Lexed sg ctx path p out name) ↔
     Sentence sg name path p.text ctx.profile p.line := by
@@ -48,14 +48,14 @@ def admits (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (p
   @decide _ (physical c r ctx path p)
 
 def vocabulary (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :=
-  sum Grammar.Layout.vocabulary (admits c r ctx path)
+  sum Grammar.Layout.Template.spellings (admits c r ctx path)
 
 theorem Declaration.emits (c : Closed sg) (env : Envelope sg) (r : Reference md)
     (h : Declaration sg r.rules ctx path p) : ∃ xs, Emits sg r.rules ctx path p xs ∧
       Derives (syntaxOf sg) (vocabulary c r ctx path) sequence_ xs := by
   rcases h with h | h
   · have ready : admits c r ctx path p := by simp [admits,h]
-    have d := introduce (v := Grammar.Layout.vocabulary) env.declared ready
+    have d := introduce (v := Grammar.Layout.Template.spellings) env.declared ready
     exact ⟨[.inr p],.physical h,.seq d .nil⟩
   · obtain ⟨ts,lex⟩ := lexed_iff.mpr h
     refine ⟨_,.logical lex,?_⟩
@@ -63,6 +63,6 @@ theorem Declaration.emits (c : Closed sg) (env : Envelope sg) (r : Reference md)
     cases d with
     | ref found body =>
       cases Option.some.inj (found.symm.trans env.body)
-      exact embed body _
+      exact embed (Grammar.Layout.Template.project body) _
 
 end ViveProofs.CoreSyntax.Composition

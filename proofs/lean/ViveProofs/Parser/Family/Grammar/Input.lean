@@ -45,7 +45,7 @@ private theorem whole_quote (tail : List Char) (atom : Lexeme ('`' :: tail)) :
 private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     ¬Frame.Family.pathCell word true := by
   intro hit
-  simp only [Frame.Family.pathCell,Bool.true_and,Bool.and_eq_true,Bool.or_eq_true] at hit
+  simp only [Frame.Family.pathCell,Frame.Family.compoundCell,Bool.true_and,Bool.and_eq_true,Bool.or_eq_true] at hit
   obtain ⟨hit,unquoted⟩ := hit
   have single : ¬ ((word.front == '`') = true ∧ Frame.Family.followsQuote word) := by
     rintro ⟨front,more⟩
@@ -155,7 +155,8 @@ theorem Input.span (h : Input s) (move : Span s t) : Input t :=
 theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
 
 theorem Input.labels (input : Input s) : LabelStream s.tokens := by
-  intro t eq id
+  intro t eq label
+  have id := label.physical
   by_cases name : Frame.placeWord (token t).text
   · exact (input.at_ eq).name (by simp [Frame.Family.placeCell,name])
   have plain : ¬Vive.Identifier.privateName (token t).text ∧ (token t).text.front ≠ '`' := by

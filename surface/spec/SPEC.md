@@ -178,6 +178,27 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 <a id="s-frame-001"></a>
 **S-FRAME-001 - Physical frames.** Use `proc` to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An `invoke` passes the complete frame in physical order. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the entry and exit rules.
 
+In `frame`, `expose` and `state`, write frame, slot and state names
+without backticks. Use the same spelling in an explicit Core worker’s
+masks, instructions and loan roots after `@`.
+In Surface headers, calls and expressions, [quote each hyphenated
+component](#s-lex-001). Quote hyphenated type names in either form.
+For example, write ``field out obj `Host-A`.id`` in a Core worker.
+Here `main` returns 7.
+
+<!-- vive:check -->
+```vive
+frame Line-item unit-price:word
+  expose unit-price
+  state in-stock unit-price
+proc price(%`Line-item`.empty) -> %`Line-item`.`in-stock`
+  `unit-price` = 7
+pub fn main():word
+  let `unit-price`:word
+  invoke price(%`Line-item`)?
+  return `unit-price`
+```
+
 A `proc` can list its slots before the arrow. For example,
 [`map_init<K,V> map? reserve -> map`](../../core/std/owned_map_storage.vive)
 starts with a vacant map and reads the requested capacity. Both types
@@ -3184,8 +3205,8 @@ If `src.value` is a grouped input of type `&Row`, `` &src.value.`else` ``
 borrows the same field from that input.
 Quotes also work on typed variant payloads and packed fields.
 
-The labels after `paired` and the field after `anchored Type via` identify
-the same fields with or without backticks. For example,
+Quote hyphenated names after `paired`, `anchored Type via` and
+`dispose via`. Other field names allow either spelling. For example,
 ``paired `left` right`` retains the origins in that order. Backticks
 around a `dispose via` worker preserve its defining scope. The symbols
 after `allocator c` and `dispose c` may be quoted and must still be valid
@@ -4357,8 +4378,11 @@ supply a quoted piece such as `reason` in `("transfer " reason " failed")`.
 Each piece has the ordinary byte-literal escaping rules, so a `\x` escape
 takes both digits from its own quoted literal.
 
-Catalog paths in column types, field groups and byte cells accept protected
-components, as in `` u8<`my-data`.Flags.mask> `` and `` ..`my-data`.Keys:u8 ``.
+Quote each hyphenated component of a catalog path in column types,
+field groups and cells. For example, write `` u8<`my-data`.Flags.mask> ``,
+`` ..`my-data`.Keys:u8 `` and `` `my-data`.Flags::Start ``.
+For a hyphenated variant case, use a qualified cell such as
+`` Flags::`in-use`.mask `` in an ordinary unsigned column.
 In a template, quoting the first component keeps it literal when a bare
 input has the same name. A byte cell such as
 `` (`Keys`::Start.text ..Keys.text) `` can therefore join bytes from
@@ -4405,6 +4429,12 @@ and `A::B_x[i]` select different columns. Neither creates a source
 binding named `A_B_x`. In one file, a code family and a numeric table
 can share a name if their column labels are distinct. Each declaration
 has its own visibility.
+
+Quote a hyphenated name when declaring a column table or a flat `f32`
+or `f64` table. Quote it again in imports and lookups. For example,
+`` `Rate-2`::amount[i] `` and `Rate_2::amount[i]` select distinct tables.
+Integer-width table headers and their offset names use Core’s physical
+spelling.
 
 A floating column uses `f32` or `f64`. Each cell in a code family or
 numeric table accepts a decimal such as `16`, `-0.0` or `1e3`, or
@@ -4514,7 +4544,9 @@ A public template can forward a complete earlier type input with
 A specialized call such as `width<u8,array<u8,(Lane::First + 1)>>()`
 likewise supplies one captured value. Its count uses the names visible
 where the call was written. Write `x < y` with a space before `<`
-when later operands could complete a type list.
+when later operands could complete a type list. In `expand Compare(x<hi-gap,lo>(y))`,
+`hi-gap` is subtraction, so the call has two comparison inputs. A
+negative range endpoint or subtraction in an array count stays in the type.
 Shared interface inputs, member signatures, receivers and associated
 types in `impl` or `dynamic` follow the same lexical scoping rules.
 
@@ -5501,8 +5533,7 @@ A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes
 uses the zero-based row index as its key. With `table Price` and
 `columns unit:f32 group:u16`, each row supplies both values.
 `Price::unit[i]` returns an `f32` and `Price::group[i]` returns a word.
-When `Price` names neither a place nor a code family, these expressions
-select the visible numeric tables `Price_unit` and `Price_group`.
+Read a separate `table Price_unit f32` with `Price_unit[i]`.
 `table Rate f64` accepts several values on one line. Each value takes
 one index. Floating cells round directly to the declared precision.
 `pub table` shares the payload, its columns and any offsets with importers.
@@ -5648,6 +5679,20 @@ The [draft scalar profile](https://github.com/vive-code-lang/vive/blob/909abda2d
 
 <a id="s-lex-001"></a>
 **S-LEX-001 - Tokens.** Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. A bare semicolon is a syntax error. `#` and `//` comments end at the next newline. `/*` comments end at the next `*/` and do not nest. Comments separate tokens even in an import or a header. They preserve line breaks and character columns. Keep a top-level declaration in column 1 by placing a leading comment on its own line. Markers inside quotes or literal assembly instructions are data. The lexer chooses the longest token.
+
+In Surface, quote each hyphenated identifier in full with backticks
+at its declaration and every use. This rule also applies to names
+emitted by templates. For example, declare ``pub type `Lane-2` = u8``
+in `layout.vive`. After `import layout`, write
+`` x:layout.`Lane-2` ``. To use `x:Width`, import
+``layout (`Lane-2` as Width)``. `Lane_2` is a distinct name.
+For a type parameter, put any bound outside the quotes.
+For example, ``fn next<`V-1`:integer>(x:`V-1`):`V-1` => x +% 1``
+gives `next<u8>(255)` the value zero.
+In an expression `a-b` subtracts `b` from `a`, even if a place
+named `` `a-b` `` exists. [Open interface methods](#methods-and-associated-types)
+still require names without hyphens. File paths, physical Core
+symbols and [CLI entry names](#s-export-002) keep their own spellings.
 
 A `0x` or `0b` prefix needs a digit in its base. An underscore also needs a following digit in that base. At end of input `0xa_` yields `0xa`, `_` and the end marker at column 5. Adding one space moves the end marker to column 6. [Lexer regression](../../core/tests/unit/SurfaceLexer.lean) · [Token span proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Spans.lean)
 
@@ -5965,10 +6010,13 @@ frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | "..", catalog-name | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
 (* Named Core frames can accompany Surface declarations. Clauses end at dedent. *)
-named-frame = "frame", name-part, frame-field, { frame-field }, NEWLINE,
+named-frame = "frame", frame-name, frame-field, { frame-field }, NEWLINE,
               [ INDENT, frame-clause, { frame-clause }, DEDENT ] ;
-frame-field = name-part, ":", place-type ;
-frame-clause = ( "expose" | "state", name-part ), { name-part }, NEWLINE ;
+(* A physical name starts with an unquoted identifier. Each FRAME-TAIL
+   touches the preceding token and contains only letters, digits, _ or -. *)
+frame-name = FRAME-NAME, { FRAME-TAIL } | family-name ;
+frame-field = frame-name, ":", place-type ;
+frame-clause = ( "expose" | "state", frame-name ), { frame-name }, NEWLINE ;
 frame-state = "%", role-path ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
@@ -9962,7 +10010,9 @@ and field openings. A whole signature offers a `header` using `fn` or
 `result_defaults` and `cold`. Actual arguments are checked at expansion. Imported template rows
 use the names visible in the entry file. Select a hyphenated name with
 `--entry layout.count-rows`. The returned call uses backticks, as in
-``expand layout.`count-rows`(row)``. A visible
+``expand layout.`count-rows`(row)``. A package signature also quotes
+import components when needed, as in ``import `row-kit`.layout``.
+The dependency key remains `row-kit`. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A

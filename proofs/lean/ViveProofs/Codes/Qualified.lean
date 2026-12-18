@@ -50,13 +50,14 @@ theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s) hyphen) : CodeLab
     exact unjoinedText (Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no))
   · exact unjoinedLabel (hyphen:=hyphen) (by simpa [Vive.SourceSlots.spelling,linked] using h)
 
+private theorem plainFront (h : Name s hyphen) : s.front ≠ '`' := by
+  intro eq
+  have first := h.initial
+  rw [eq] at first
+  exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '`') first
+
 theorem literalLabel (h : Name s hyphen) : labelName s = s := by
-  have plain : s.front ≠ '`' := by
-    intro eq
-    have first := h.initial
-    rw [eq] at first
-    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '`') first
-  simp [labelName,plain]
+  simp [labelName,plainFront h]
 
 theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s) hyphen) : labelName s = s := by
   by_cases linked : Vive.SourceSlots.marked s
@@ -64,70 +65,84 @@ theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s) hyphen) : labelName 
     simp [labelName,mark]
   · exact literalLabel (by simpa [Vive.SourceSlots.spelling,linked] using h : Name s hyphen)
 
-def FamilyName (s : String) (hyphen := false) :=
-  ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x hyphen
+/-- Each component is an ordinary name or one complete protected name. -/
+def FamilyName (s : String) :=
+  ∃ xs, Text.Delimited '.' s.toList xs ∧
+    ∀ x ∈ xs, Name x ∨ ∃ n, Name n true ∧ x.toList = '`' :: (n.toList ++ ['`'])
 
-theorem familyName_iff (s : String) (hyphen := false) : Vive.Identifier.validPath s hyphen ↔ FamilyName s hyphen :=
-  Grammar.Lexical.namePath_iff s hyphen
+theorem memberName_iff (s : String) :
+    Vive.Source.validMember s ↔ Name s ∨ ∃ n, Name n true ∧ s.toList = '`' :: (n.toList ++ ['`']) := by
+  constructor
+  · unfold Vive.Source.validMember
+    split
+    · rename_i tick
+      unfold Vive.Source.memberName
+      split
+      · rename_i pair
+        simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at pair
+        intro valid
+        refine .inr ⟨_,(name_iff _ true).mp valid,?_⟩
+        have eq := congrArg String.toList (Text.enclosed s pair.1.2)
+        simpa [pair.1.1,pair.2] using eq
+      · exact fun h => (plainFront ((name_iff _ true).mp h) (beq_iff_eq.mp tick)).elim
+    · exact fun h => .inl ((name_iff _).mp h)
+  · rintro (h|⟨n,body,chars⟩)
+    · simp [Vive.Source.validMember,plainFront h,(name_iff _).mpr h]
+    · obtain ⟨first,size,last,eq⟩ := Text.delimiters chars
+      change Vive.Identifier.inside s = n at eq
+      simp [Vive.Source.validMember,Vive.Source.memberName,first,size,last,eq,(name_iff _ true).mpr body]
+
+private theorem pieces (xs : Text.Delimited '.' cs parts) (dot : c ≠ '.') :
+    c ∉ cs ↔ ∀ x ∈ parts, c ∉ x.toList := by
+  induction xs with
+  | last => simp
+  | more _ _ ih => simp [dot,ih]
 
 theorem FamilyName.simple (h : Name s) : FamilyName s := by
   have plain : '.' ∉ s.toList := h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  exact ⟨[s],.last plain,by simpa⟩
+  exact ⟨[s],.last plain,by simp [h]⟩
 
-theorem FamilyName.hyphen (h : FamilyName s allow) : FamilyName s true := by
-  cases allow
-  · obtain ⟨xs,path,names⟩ := h
-    exact ⟨xs,path,fun x hx => Grammar.Lexer.name_hyphen (names x hx)⟩
-  · exact h
-
-private theorem excludes (xs : Text.Delimited '.' cs parts) (valid : ∀ x ∈ parts, Name x allow)
-    (no : ¬Grammar.Lexical.Subsequent c allow) (dot : c ≠ '.') : c ∉ cs := by
-  induction xs with
-  | last _ => exact (valid _ (List.mem_cons_self ..)).excludes no
-  | more _ _ ih =>
-    have first := (valid _ (List.mem_cons_self ..)).excludes no
-    have rest := ih (fun n m => valid n (List.mem_cons_of_mem _ m))
-    simpa [dot] using And.intro first rest
-
-theorem FamilyName.excludes (h : FamilyName s allow)
-    (no : ¬Grammar.Lexical.Subsequent c allow) (dot : c ≠ '.') : c ∉ s.toList := by
-  obtain ⟨_,xs,valid⟩ := h
-  exact ViveProofs.Codes.excludes xs valid no dot
-
-theorem FamilyName.plain (h : FamilyName s allow) : ':' ∉ s.toList :=
-  h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
-
-theorem FamilyName.labelPath (h : FamilyName s allow) : Vive.Source.labelPath s = s := by
+theorem literalPath (h : Name s) : Vive.Source.labelPath s = s := by
   have bare : ¬s.contains '`' := by
     rw [Text.contains_iff]
-    exact h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+    exact h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
   simp [Vive.Source.labelPath,bare]
 
+theorem familyName_iff (s : String) : Vive.Source.validMemberPath s ↔ FamilyName s := by
+  unfold Vive.Source.validMemberPath
+  split
+  · simp only [FamilyName,←Text.splitOn_iff,exists_eq_left',List.all_eq_true,memberName_iff]
+    rfl
+  · rename_i bare
+    rw [Grammar.Lexical.namePath_iff]
+    constructor
+    · rintro ⟨xs,path,names⟩
+      exact ⟨xs,path,fun x hx => .inl (names x hx)⟩
+    · rintro ⟨xs,path,names⟩
+      refine ⟨xs,path,fun x hx => ?_⟩
+      rcases names x hx with h|⟨_,_,eq⟩
+      · exact h
+      · have no := (pieces path (c:='`') (by decide)).mp (mt (Text.contains_iff ..).mpr bare) x hx
+        simp [-String.toList,eq] at no
+
+theorem FamilyName.excludes (h : FamilyName s) (no : ¬ Grammar.Lexical.Subsequent c true)
+    (dot : c ≠ '.') (tick : c ≠ '`') : c ∉ s.toList := by
+  obtain ⟨_,path,names⟩ := h
+  apply (pieces path dot).mpr
+  intro x hx
+  rcases names x hx with name|⟨_,name,eq⟩
+  · exact (Grammar.Lexer.name_hyphen name).excludes no
+  · simp [-String.toList,eq,tick,name.excludes no]
+
 theorem FamilyName.unquoted (h : FamilyName s) : '"' ∉ s.toList :=
-  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide) (by decide)
 
-theorem FamilyName.line (h : FamilyName s allow) : '\n' ∉ s.toList :=
-  h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
-
-theorem FamilyName.first (h : FamilyName s) :
-    ∃ c cs, s.toList = c::cs ∧ Grammar.Lexical.Initial c := by
-  obtain ⟨_,xs,valid⟩ := h
-  generalize s.toList = cs at *
-  cases xs with
-  | last _ =>
-    have n := valid _ (List.mem_cons_self ..)
-    cases cs with
-    | nil => contradiction
-    | cons c cs => exact ⟨c,cs,rfl,n.1⟩
-  | @more left right _ _ _ =>
-    have n := valid _ (List.mem_cons_self ..)
-    cases left with
-    | nil => contradiction
-    | cons c cs => exact ⟨c,cs ++ '.'::right,rfl,n.1⟩
+theorem FamilyName.line (h : FamilyName s) : '\n' ∉ s.toList :=
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide) (by decide)
 
 /-- A joined spelling decodes its family and leaves the member untouched. -/
 theorem separate {family : String} (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList)
-    (decoded : Vive.Source.labelPath a = family) (valid : Vive.Identifier.validPath family true) :
+    (decoded : Vive.Source.labelPath a = family) (valid : Vive.Source.validMemberPath a) :
     Codes.parts? (a ++ "::" ++ b) = some (family,b) := by
   let s := a ++ "::" ++ b
   have win : Suffix s 0 (a.toList ++ ':'::':'::b.toList) := by
@@ -147,17 +162,18 @@ theorem separate {family : String} (a b : String) (left : ':' ∉ a.toList) (rig
     simp [show ':'.utf8Size = 1 from rfl,sep.inside,Nat.ne_of_lt lt,sep.char,root,key,no]
   simp [Codes.parts?,pair,decoded,valid,guard]
 
-theorem parts {family member : String} (a : FamilyName family allow) (b : ':' ∉ member.toList) :
-    Codes.parts? (family ++ "::" ++ member) = some (family,member) :=
-  separate _ _ a.plain b a.labelPath ((familyName_iff _ true).mpr a.hyphen)
+theorem parts {family member : String} (a : FamilyName family) (b : ':' ∉ member.toList) :
+    Codes.parts? (family ++ "::" ++ member) = some (Vive.Source.labelPath family,member) :=
+  separate _ _ (a.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide) (by decide))
+    b rfl ((familyName_iff _).mpr a)
 
-theorem joined {family member : String} (a : FamilyName family allow) (b : Name member) :
-    CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨family,member,0,.ordinal⟩ := by
+theorem joined {family member : String} (a : FamilyName family) (b : Name member) :
+    CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨Vive.Source.labelPath family,member,0,.ordinal⟩ := by
   have bare : '.' ∉ member.toList := b.excludes (by
     unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
     decide)
   simp [CodeLabel.joined?,parts a (plain b),Text.unqualified bare,literalLabel b,
-    (name_iff _ true).mpr (Grammar.Lexer.name_hyphen b),guard]
+    (memberName_iff _).mpr (.inl b),guard]
 
 theorem quotedLabel {raw s : String} (h : Name s true) (chars : raw.toList = '`' :: (s.toList ++ ['`'])) :
     Vive.Source.labelName raw = s := by
@@ -182,12 +198,12 @@ theorem joinedProtected {f m front back : String} (family : Name f true) (member
   have no : '.' ∉ back.toList := by rw [key]; simp [-String.toList,markFree member (.inr rfl)]
   have both := separate (family := f) front back (by rw [root]; simp [-String.toList,markFree family (.inl rfl)])
     (by rw [key]; simp [-String.toList,markFree member (.inl rfl)])
-  have valid : Vive.Identifier.validPath f true := (familyName_iff _ true).mpr
-    ⟨[f],.last (markFree family (.inr rfl)),by simpa⟩
+  have valid : Vive.Source.validMemberPath front := by
+    simp [Vive.Source.validMemberPath,tick,one,(memberName_iff front).mpr (.inr ⟨f,family,root⟩)]
   have parts : Codes.parts? (front ++ "::" ++ back) = some (f,back) := by
     have same : ".".intercalate [f] = f := rfl
     apply both _ valid
     simp [Vive.Source.labelPath,tick,one,quotedLabel family root,same]
-  simp [CodeLabel.joined?,parts,Text.unqualified no,quotedLabel member key,(name_iff _ true).mpr member,guard]
+  simp [CodeLabel.joined?,parts,Text.unqualified no,quotedLabel member key,(memberName_iff back).mpr (.inr ⟨m,member,key⟩),guard]
 
 end ViveProofs.Codes

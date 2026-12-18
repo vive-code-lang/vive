@@ -230,9 +230,10 @@ def validate (path : String) (body : FamilyBody) (asm := false) : Except String 
 /-- Public defaults can forward a whole name or project a member.
     Both source and archive readers reject synthesized names in the header. -/
 def inputNames (src : TemplateSource) (line : Nat) : Except String Unit := do
-  unless src.exported && src.headerText.contains '{' do return
+  unless src.exported && (src.headerText.contains '{' || src.headerText.contains '`') do return
   let ts ← lex src.file src.headerText line
-  let joined := fun (t : Token) => t.text.contains '{' && !Core.ByteLiterals.quoted t.text &&
+  let ts := ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t
+  let joined := fun (t : Token) => (!t.lexical || t.text.contains '{') && !Core.ByteLiterals.quoted t.text &&
     (!Family.inBraces t.text || (Family.unbraced t.text).contains '{')
   if let some t := (rowTemplate ts).find? joined then
     failAt src.file t.toSite "S_SYNTAX"
@@ -289,7 +290,6 @@ private def publicValue (inputs : Std.HashMap String PublicRoot) (p : TemplateFo
   if s == "[]" || (number.value? s).isSome then return true
   if Core.ByteLiterals.quoted s then return ((lex "" s 1).toOption.map Array.size) == some 2
   let supplied := fun name => inputs[slotName name]? == some .argument
-  let atom := fun name => Identifier.valid (Source.memberName name) true || name == "_"
   if Family.inBraces s then return refers inputs p s
   if s.contains '(' || s.front.isDigit || s.front == '-' then
     let .ok ts := lex "" s 1 | return false
@@ -308,11 +308,11 @@ private def publicValue (inputs : Std.HashMap String PublicRoot) (p : TemplateFo
     if !supplied book then return false
     if key == "*.len" then return true
     let parts := key.splitOn "."
-    return parts.length ≤ 2 && parts.all atom
+    return parts.length ≤ 2 && parts.all Source.validMember
   | [key] =>
-    if atom key then return refers inputs p key
+    if Source.validMember key then return refers inputs p key
     let [root,member] := key.splitOn "." | return false
-    return atom member && inputProjection inputs p root member
+    return Source.validMember member && inputProjection inputs p root member
   | _ => return false
 
 /-- A type may refer to an entire input later in the same header. -/

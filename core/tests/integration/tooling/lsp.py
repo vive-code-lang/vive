@@ -245,7 +245,9 @@ def session(work):
     ask("imported-size", "definition", "named_wire", 12, 42)
     ask("group-extent", "definition", "named_wire", 14, 47)
     ask("group-name", "definition", "named_wire", 16, 37)
-    open_file("boxes", "pub record `my-box`<T> data:T\n")
+    open_file("boxes", "pub record `my-box`<T> data:T\n"
+                       "fn peek(item:`my-box`<word>):word => item.data\n")
+    ask("box-view", "hover", "boxes", 1, 10)
     props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
     body = "  return box.data.capacity + input.len + state.tag"
@@ -543,6 +545,7 @@ pub fn main():word
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
+    assert values["box-view"]["contents"]["value"] == "item: `my-box`<word>"
     assert values[106] == {**doc("boxes"), "range": {"start": at(0, 11), "end": at(0, 19)}}
     assert values[107] == {**doc("boxes"), "range": {"start": at(0, 23), "end": at(0, 27)}}
     for id in (27, 28):

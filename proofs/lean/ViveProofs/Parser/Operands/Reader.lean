@@ -388,7 +388,7 @@ theorem initializer_forward (ts : Array Token) (h : Frame.Logical.typedInitializ
 theorem Operand.span (h : Operand stops s x t) : Span s t := (progress h.reads).1
 
 def TypeOperand (stops : List String) (s : Cursor) (text : String) (t : Cursor) :=
-  Operand stops s text t ∧ WholeWords t.tokens s.pos t.pos
+  Operand stops s text t ∧ WholeWords t.tokens s.pos t.pos ∧ Vive.Surface.Parser.typeHyphen? s t.pos text = none
 
 theorem checkedType_iff {read : Parse String} : Reads (Frame.typeOperand read) s text t ↔
     Reads read s text t ∧ WholeWords t.tokens s.pos t.pos := by
@@ -402,8 +402,16 @@ theorem checkedType_iff {read : Parse String} : Reads (Frame.typeOperand read) s
   · rintro ⟨read,whole⟩
     exact ⟨text,t,read,by simp [(splitWord_iff ..).mpr whole]⟩
 
-theorem typeOperand_iff : Reads (Frame.typeOperand (Frame.parseWord stops)) s text t ↔ TypeOperand stops s text t := by
-  simp only [checkedType_iff,operand_iff,TypeOperand]
+theorem typeOperand_iff : Reads (Frame.namedWord stops) s text t ↔ TypeOperand stops s text t := by
+  unfold Frame.namedWord TypeOperand
+  simp [checkedType_iff,operand_iff,and_assoc]
+  constructor
+  · rintro ⟨value,u,read,whole,returned⟩
+    cases h : Vive.Surface.Parser.typeHyphen? s u.pos value <;> simp [h] at returned
+    obtain ⟨rfl,rfl⟩ := returned
+    exact ⟨read,whole,h⟩
+  · rintro ⟨read,whole,h⟩
+    exact ⟨text,t,read,whole,by simp [h]⟩
 
 theorem TypeOperand.span (h : TypeOperand stops s text t) : Span s t := h.1.span
 

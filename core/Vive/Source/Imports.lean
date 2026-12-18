@@ -58,7 +58,8 @@ def filePath : Parse String := do
   return path
 
 def moduleName : Parse String := do
-  dottedFields identifier (← identifier).text
+  let part : Parse Token := do return (← identifier).unquoted
+  dottedFields part (← part).text
 
 def defaultAlias (d : FileImport) :=
   if d.relative then (System.FilePath.mk d.name).fileStem.getD "" else Identifier.short d.name

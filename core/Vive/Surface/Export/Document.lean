@@ -65,14 +65,25 @@ private def importLabel (path : String) :=
   if Vive.Std.Library.all.any (·.name == path) then "std." ++ path
   else PathLiteral.render path
 
+private def spellOperands (words : List String) : List String :=
+  if !words.any (·.contains '-') then words else
+    let target := fun w =>
+      let name := Targets.name w
+      if name == w then w else name ++ spellType (w.drop name.length)
+    let typed? := Frame.TypeNames.mapTypeOperands? spellType spellType
+    Frame.TypeNames.mapCoreWords words (spellFields · true) typed? target
+
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
   if (d.exported && d.procedure.isNone) || (Frame.TypeNames.declared? d).isSome then
     return writeWords name d.nominalWords text
   let words := match sourceHeader d.headerWords with
     | "import" :: path :: tail => "import" :: importLabel path :: tail
     | "pub" :: "import" :: path :: tail => "pub" :: "import" :: importLabel path :: tail
+    | "bind" :: args => spellOperands ("bind" :: args)
     | "providers" :: paths => "providers" :: paths.map importLabel
     | other => other
+  let physical := d.procedure.isSome || d.words.head? == some "frame"
+  let words := if physical || (d.words matches ["table",_] | "codes" :: _) then spellFields words physical else words
   let some proc := d.procedure | return writeWords name words text
   let (pre,rest) := words.span (· != "(")
   let "(" :: rest := rest | return writeWords name words text
@@ -154,8 +165,10 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
         (if sourceFiles then d.header.file else none)
     else out := out.row (writeHeader name d)
     let labels := if role?.isNone then {} else Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
+    let instructions := d.procedure.isSome && d.words.head? != some "asm"
     for ln in d.body do
       let words := if labels.isEmpty then ln.words else mappedFields (ln.words.map (inputOperand labels))
+      let words := if instructions then spellOperands words else words
       let (mark,op) := Source.statement words
       let site := if op.isEmpty || op.head? == some "locals" then none
         else some (Site.atPosition ln.number ln.column)

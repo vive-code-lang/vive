@@ -22,7 +22,9 @@ def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
     else if key.read == .mask then
       ∃ i, Codes.lookup codes key.family key.member = some i ∧ i < 64 ∧ n = 1 <<< i
     else Codes.lookup codes key.family key.member = some n
-  | none => if raw.endsWith "::[]" then (codes.group? (Vive.Source.labelPath (raw.dropRight 4))).isSome ∧ n = 0
+  | none =>
+    if raw.endsWith "::[]" && Vive.Source.validMemberPath (raw.dropRight 4) then
+      (codes.group? (Vive.Source.labelPath (raw.dropRight 4))).isSome ∧ n = 0
     else ViveProofs.Codes.NaturalConstant raw n
 
 private theorem lookup_eq : Codes.lookup codes family member =
@@ -66,7 +68,7 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
         by_cases fits : idx < 64 <;> cases mask : (key.read == .mask) <;>
           simp [fits,h,entry,mask,CodeGroup.value,CodeGroup.bit,bind,Except.bind,pure,Except.pure,eq_comm]
   | none =>
-    by_cases empty : raw.endsWith "::[]" = true
+    by_cases empty : (raw.endsWith "::[]" && Vive.Source.validMemberPath (raw.dropRight 4)) = true
     · cases h : codes.group? (Vive.Source.labelPath (raw.dropRight 4)) <;> simp [h,empty,bind,Except.bind,pure,Except.pure,eq_comm,throw]
     · cases read : integerConstant? raw with
       | none => simp [empty,read,throw]

@@ -15,7 +15,7 @@ open Lean.Lsp (Position Range SymbolKind)
 open Surface (Token)
 
 private def presentSignature (s : Surface.Driver.SignatureInfo) : Presentation := Id.run do
-  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
+  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," (s.typeParams.map Surface.spellType) ++ ">"
   let name := Surface.spellTarget s.name ++ params
   let names := String.intercalate ", "
   unless s.kind == "logical" do

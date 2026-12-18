@@ -107,10 +107,10 @@ def rowIssues (delay : Unit → Bool) (file source : String) (raw : ExpandedRow)
   if issues.isEmpty || (source.toSubstring.trimLeft.dropPrefix? "|>".toSubstring).isSome then return none
   let mut notes := none
   for bad in issues do
-    let defer := bad.hyphen || raw.origin.statement?.isSome || delay ()
+    let defer := raw.origin.statement?.isSome || delay ()
     let issued? := if defer then bad.marked? file (raw.annotate notes) else none
     if let some issued := issued? then notes := some issued
-    else if !bad.hyphen then throw (.joined bad.column)
+    else throw (.joined bad.column)
   return notes
 
 def expandIn (delayed : Unit → Bool) (file : String) (origin : RowOrigin) (row : String) (indent : Nat)

@@ -46,11 +46,19 @@ def intervals (ts : Array Token) := (List.range ts.size).filterMap (interval? ts
 def position? (ts : Array Token) (t : Token) :=
   ts.findIdx? fun w => w.line == t.line && w.column == t.column && w.text == t.text
 
+def previous? (ts : Array Token) (t : Token) : Option Token := do
+  let i+1 ← position? ts t | none
+  ts[i]?
+
 def scope (ambient : Option (Array String)) (xs : List Token) (base := vocabulary) : Vocabulary Token :=
+  let ts := xs.toArray
+  let read := fun kind t =>
+    if kind != "FRAME-TAIL" then base.token kind t else
+      Lexical.frameTail t && (previous? ts t).any fun prev => prev.line == t.line && prev.endColumn == t.column
+  let base := {base with token := read}
   match ambient with
   | none => base
   | some names =>
-    let ts := xs.toArray
     let scopes := intervals ts
     { base with token := fun kind t =>
         if kind != "BOUND-NAME" then base.token kind t else
@@ -60,6 +68,48 @@ def scope (ambient : Option (Array String)) (xs : List Token) (base := vocabular
 
 @[simp] theorem literal : (scope ambient xs base).literal = base.literal := by
   cases ambient <;> rfl
+
+theorem frame_tail_iff :
+    (scope ambient xs base).token "FRAME-TAIL" t ↔ Lexical.frameTail t ∧
+      ∃ prev ∈ previous? xs.toArray t, prev.line = t.line ∧ prev.endColumn = t.column := by
+  cases ambient <;> cases h : previous? xs.toArray t <;> simp [scope,h]
+
+private theorem transfer {src dst : Vocabulary Token} (h : Derives g src r ts) (lit : src.literal = dst.literal)
+    (token : ∀ kind t, src.token kind t → dst.token kind t) : Derives g dst r ts := by
+  induction h with
+  | literal ok => exact .literal (lit ▸ ok)
+  | token ok => exact .token (token _ _ ok)
+  | ref hit _ ih => exact .ref hit ih
+  | seq _ _ l r => exact .seq l r
+  | left _ ih => exact .left ih
+  | right _ ih => exact .right ih
+  | absent => exact .absent
+  | present _ ih => exact .present ih
+  | nil => exact .nil
+  | more _ _ l r => exact .more l r
+
+theorem carry (h : Derives g base r ts) (free : ∀ t, base.token "FRAME-TAIL" t = false) :
+    Derives g (scope none xs base) r ts := by
+  apply transfer h
+  · rfl
+  intro kind t ok
+  by_cases tail : kind = "FRAME-TAIL"
+  · simp [tail,free] at ok
+  · simp [scope,tail,ok]
+
+/-- Whole-file composition keeps the spelling of each token. Its source
+    interval carries the derivation that checks the preceding column. -/
+def spellings : Vocabulary Token :=
+  {vocabulary with token := fun kind t =>
+    if kind != "FRAME-TAIL" then vocabulary.token kind t else Lexical.frameTail t}
+
+theorem project (h : Derives g (scope none xs) r ts) : Derives g spellings r ts := by
+  apply transfer h
+  · rfl
+  intro kind t ok
+  by_cases tail : kind = "FRAME-TAIL" <;> simp [spellings,scope,tail] at ok ⊢
+  · exact ok.1
+  · exact ok
 
 /-- An inner binding is visible only in its lexical interval.
     Its selector or initializer still sees the enclosing scope. -/

@@ -14,43 +14,6 @@ private def countText (ts : Array Token) := String.join (ts.toList.map (·.text)
 
 def key (ts : Array Token) := TypeNames.dimensionKey (countText ts)
 
-/-- A count follows a comma in an explicit array or opens a trailing
-    dimension. Counts contain no nested type arguments or indexes. -/
-def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.run do
-  for i in [start:ts.size] do
-    let token := ts[i]!.text
-    if (if suffix then token == "]" else token == ">" || token == ">>") then
-      if i == start || (i == start+1 && ts[start]!.text.front.isDigit) then return none
-      -- A malformed spelling like `1 2+3` must not reuse the binding for `12+3`.
-      return if (Parser.splitWord? ts start i).isNone then some i else none
-    if [",", "<", "[", "]", ">", ">>"].contains token then return none
-  return none
-
-/-- A count belongs to its explicit array head or its bracket suffix. -/
-structure Count where
-  first : Nat
-  stop : Nat
-  owner : Nat
-
-/-- Find explicit counts and possible bracket dimensions. The
-    enclosing row determines which bracket suffixes index values. -/
-def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
-  let mut arrays : List (Option Nat) := []
-  let mut uses := #[]
-  for i in [:ts.size] do
-    match ts[i]!.text with
-    | "<" => arrays := (if Logical.Rows.arrayHead ts[i-1]!.text then some (i-1) else none) :: arrays
-    | ">" => arrays := arrays.drop 1
-    | ">>" => arrays := arrays.drop 2
-    | "," | "[" =>
-      let suffix := ts[i]!.text == "["
-      if suffix && !suffixes then continue
-      let some owner := if suffix then some (i+1) else arrays.headD none | continue
-      if let some stop := stop? ts (i+1) suffix then
-        uses := uses.push ⟨i+1,stop,owner⟩
-    | _ => pure ()
-  return uses
-
 def fold : Expr → Option Int
   | .call ty ⟨[.literal _ n]⟩ => do
     let rep ← StaticWord.integer? ty.text

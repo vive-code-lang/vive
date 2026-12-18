@@ -284,31 +284,40 @@ def slot (env : TypeNames) := mapSlot env.slotType
     occupancy. Nested types and record fields use the nominal scope. -/
 def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then ty else env.slotType ty)
 
-/-- Type operands are resolved before any local value names. -/
-def layoutOperands (env : TypeNames) : List String → List String
-  | out :: ty :: edge =>
-    let name := env.annotation ty
-    out :: (if ty.front == '`' then SourceSlots.operandName name else name) :: edge
-  | args => args
-
-/-- Both procedure forms resolve type operands in the declaring scope. -/
-def typeOperands? (env : TypeNames) (op : String) (args : List String) : Option (List String) := do
+/-- A field operation selects its owner by type name. Layout operations
+    take an entire type after the destination. -/
+@[inline] def mapTypeOperands? (owner layout : String → String) (op : String) (args : List String) : Option (List String) := do
   if op == "field" then
     let dst :: src :: selector :: tail := args | none
-    let (owner,field) ← Identifier.qualified selector
-    return dst :: src :: (env.getD owner owner ++ "." ++ field) :: tail
-  (Source.LayoutQuery.fromOp? op).map fun _ => env.layoutOperands args
+    let (name,field) ← Identifier.qualified selector
+    return dst :: src :: (owner name ++ "." ++ field) :: tail
+  (Source.LayoutQuery.fromOp? op).map fun _ => match args with
+    | dst :: ty :: tail => dst :: layout ty :: tail
+    | _ => args
+
+def typeOperands? (env : TypeNames) (op : String) (args : List String) :=
+  let layout := fun ty =>
+    let name := env.annotation ty
+    if ty.front == '`' then SourceSlots.operandName name else name
+  let owner := fun n =>
+    let key := Source.labelPath n
+    env.getD key key
+  mapTypeOperands? owner layout op args
+
+/-- Binding a procedure and rendering its source visit the same operands. -/
+@[inline] def mapCoreWords (words : List String) (slots : List String → List String)
+    (typed? : String → List String → Option (List String)) (target : String → String) :=
+  match words with
+  | "locals" :: xs => "locals" :: slots xs
+  | words => Id.run do
+    let (label,line) := Source.statement words
+    if let op :: args := line then
+      if let some bound := typed? op args then
+        return (label.map (· ++ ":")).toList ++ op :: bound
+    Source.Targets.mapApplications words (pure ∘ target)
 
 def coreRow (types : TypeNames) (target : String → String) (l : Source.Line) : Source.Line :=
-  let words := match l.words with
-    | "locals" :: xs => "locals" :: xs.map types.slot
-    | words => Id.run do
-      let (label,line) := Source.statement words
-      if let op :: args := line then
-        if let some bound := types.typeOperands? op args then
-          return (label.map (· ++ ":")).toList ++ op :: bound
-      Source.Targets.mapApplications words (pure ∘ target)
-  {l with content := .text words}
+  {l with content := .text (mapCoreWords l.words (·.map types.slot) types.typeOperands? target)}
 
 def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
   if env.isEmpty then return d

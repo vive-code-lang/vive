@@ -96,7 +96,11 @@ private theorem typeRead_end : After base Frame.DeclarationFamily.typedInput := 
     exact Total.After.syntaxError (α:=Frame.TemplateType) (token s) "expected a fragment input type" s earlier
   | some pair =>
     obtain ⟨v,n⟩ := pair
-    exact ⟨rfl, Nat.le_add_right _ _⟩
+    cases issue : Parser.typeHyphen? s (s.pos+n) v.val
+    · simp only [issue]
+      exact ⟨rfl, Nat.le_add_right _ _⟩
+    · simp only [issue]
+      exact Total.After.syntaxError (α:=Frame.TemplateType) _ _ s earlier
 
 private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.textual) :
     Ends (Frame.DeclarationFamily.formals kind fragment) := by

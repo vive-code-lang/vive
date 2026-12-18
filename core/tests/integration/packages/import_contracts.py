@@ -2580,6 +2580,22 @@ pub fn bill():word
 
     assert hosts("price_a", "price_b") != hosts("price_b", "price_a")
 
+    # Equal field storage keeps the first written tag when selecting the host call.
+    def tagged(first, second):
+        return capture(f"""type Tag<I> = word
+record Box<I,T> value:Tag<I> units:T derive copy forget
+extern c fn pay() -> n:word = charge
+fn bill<I,T>(p:Box<I,T>):word => pay()
+fn free(p:Box<u8,word>):word => 7
+bind bill<u8,word> free
+pub fn total(x:Tag<u8>, y:Tag<u16>, flag:bool):word
+  return bill(if flag then Box({first},1) else Box({second},2))
+""")["procedures"]["total"].get("providers", [])
+
+    assert not tagged("x", "y")
+    provider, = tagged("y", "x")
+    assert provider["leaf"]["external"]["symbol"] == "charge"
+
     old = capture(source)
     assert capture("fn helper(x:word):word\n  return x +% 17\n" + source) == old
     data = "pub codes Schema = Fee=7\npub static table Schema\n  Low 2\n"

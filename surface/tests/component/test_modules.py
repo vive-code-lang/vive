@@ -84,6 +84,7 @@ pub fn probe() -> dst:word
         provider = """pub asm fragment Host(arch,isa)
   target arch
   target x86_64 cpu.{isa}
+  target x86_64 cpu.x86-64-v3
   target x86_64
 """
         source = """import wire (Host)
@@ -98,7 +99,8 @@ end
         report = request('api', path='cpu.vive', source=source, files={'wire.vive': provider}, entry='run')
         host, = report['functions'][0]['providers']
         targets = [(t['arch'], t['features']) for t in host['leaf']['assembly']]
-        self.assertEqual(targets, [('aarch64', []), ('x86_64', [{'cpu': 'avx2'}]), ('x86_64', [])])
+        self.assertEqual(targets, [('aarch64', []), ('x86_64', [{'cpu': 'avx2'}]),
+                                   ('x86_64', [{'cpu': 'x86-64-v3'}]), ('x86_64', [])])
 
     def test_imported_instructions_still_require_trust_in_the_assembly_leaf(self):
         source = """import wire (Bits)
@@ -1510,13 +1512,19 @@ pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
         source = "pub frame State x:word\n  state ready x\npub proc step(%State.ready)\n  return\n"
         files = {"left.vive": source, "right.vive": source.replace("ready", "live")}
         view = dict(path="app.vive", files=files, source="""pub import left (State as A, step as first)
-pub import right (State as B, step as second)
+pub import right (State as `B-state`, step as second)
 frame Local x:word
 """)
-        self.assertEqual(set(request("api", **view)["frames"]), {"A", "B"})
+        self.assertEqual(set(request("api", **view)["frames"]), {"A", "B-state"})
         second = request("api", **view, entry="second")
-        self.assertEqual(set(second["frames"]), {"B"})
-        self.assertIn("%B.live", second["functions"][0]["frame"])
+        self.assertEqual(set(second["frames"]), {"B-state"})
+        self.assertIn("%B-state.live", second["functions"][0]["frame"])
+        row, = request("signature", **view, entry="second")["signatures"]
+        call = row["calls"][0]["text"].replace(" else refused", "?")
+        client = view["source"] + "pub proc use(%`B-state`.live)\n  "
+        request("check", **dict(view, source=client + call))
+        with self.assertRaisesRegex(Diagnostic, "hyphenated"):
+            request("check", **dict(view, source=client + "invoke second(%B-state)?"))
         with self.assertRaises(Diagnostic):
             request("check", path="app.vive", source="import left (State)\n",
                     files={"left.vive": source.replace("pub frame", "frame")})
@@ -1706,6 +1714,45 @@ pub fn probe() -> dst:word
         quoted = source.replace('std.bit_count', '"std/bit_count.vive"')
         local = request('run', path='entry.vive', source=quoted, entry='run', **fields)
         self.assertEqual(local['observation']['result'], 30)
+
+    def test_method_selections_quote_each_hyphenated_component(self):
+        files = {'shop.vive': 'pub fn `get-item`(x:word):word => x +% 3'}
+        pick = 'methods `shop-ref`.`get-item` as `via-now`'
+        source = 'import shop as `shop-ref`\n' + pick + '\npub fn main(x:word):word => x.`via-now`()'
+        fields = dict(path='app.vive', files=files, entry='main', inputs=[22])
+        self.assertEqual(request('run', source=source, **fields)['observation']['result'], 25)
+        for key in ('shop-ref', 'get-item', 'via-now'):
+            bare = pick.replace(f'`{key}`', key)
+            with self.assertRaisesRegex(Diagnostic, 'hyphenated name'):
+                request('run', source=source.replace(pick, bare), **fields)
+
+    def test_record_origins_and_disposer_keep_whole_names(self):
+        source = """opaque record Leaf value:word
+opaque record Boxes `low-a`:Leaf right:Leaf
+opaque record Position anchored Leaf value:word
+opaque record Left anchored Boxes via `low-a` inner:Position
+opaque record Marks paired `low-a` right `low-a`:Position right:Position
+fn `drop-it`(value:word)
+opaque mobile record Token dispose via `drop-it` value:word
+pub fn receipt():word
+  using t := Token(9)
+  return t.value
+"""
+        fields = dict(path='receipt.vive', entry='receipt')
+        self.assertEqual(request('run', source=source, **fields)['observation']['result'], 9)
+        for label in ('via `low-a`', 'paired `low-a`', 'via `drop-it`'):
+            bare = source.replace(label, label.replace('`', ''))
+            with self.assertRaisesRegex(Diagnostic, 'hyphenated name'):
+                request('run', source=bare, **fields)
+
+    def test_integer_binder_keeps_its_quoted_name(self):
+        source = """pub fn next<`V-1`:integer>(x:`V-1`):`V-1` => x +% 1
+pub fn main():word => next<u8>(255).bits
+"""
+        fields = dict(path='count.vive', entry='main')
+        self.assertEqual(request('run', source=source, **fields)['observation']['result'], 0)
+        with self.assertRaisesRegex(Diagnostic, 'hyphenated name'):
+            request('run', source=source.replace('<`V-1`:', '<V-1:'), **fields)
 
     def test_reexported_receiver_keeps_methods_and_their_hidden_result_types(self):
         files = {'model.vive': """domain Count = 0..=9
@@ -1967,19 +2014,29 @@ pub fn run() -> dst:word
         self.assertEqual(request("run", **call)["observation"]["result"], 0)
 
     def test_signature_roundtrip_keeps_array_count_and_element_bindings(self):
-        source = """type Lane = u8
-pub fragment Build(place dst, static count, v:Lane[count])
+        source = """type `Lane-A` = u8
+pub fragment Build(place dst, static count, v:`Lane-A`[count])
   dst = word(v[0] +% 1)
 """
         row, = request("signature", path="app.vive", source=source, entry="Build")["templates"]
         shown = row["parameters"][2]["type"]
-        client = source.replace("Lane[count]", shown) + "pub fn run() -> dst:word\n  expand Build(dst,2,[255,4])"
+        client = source.replace("`Lane-A`[count]", shown) + "pub fn run() -> dst:word\n  expand Build(dst,2,[255,4])"
         call = dict(path="app.vive", entry="run")
         self.assertEqual(request("run", source=client, **call)["observation"]["result"], 0)
-        wider = client.replace("Lane = u8", "Lane = u16")
+        wider = client.replace("`Lane-A` = u8", "`Lane-A` = u16")
         self.assertEqual(request("run", source=wider, **call)["observation"]["result"], 256)
         with self.assertRaises(Diagnostic):
             request("run", source=client.replace("Build(dst,2,", "Build(dst,3,"), **call)
+
+    def test_signature_example_keeps_a_quoted_type_argument(self):
+        source = """pub type `Input-T` = u16
+pub fn `read-it`<`Input-T`>(arg:`Input-T`):`Input-T` => arg
+"""
+        row, = request("signature", path="app.vive", source=source, entry="read-it")["signatures"]
+        ty = row["parameters"][0]["type"]
+        binding = next(c["text"] for c in row["calls"] if c["form"] == "binding")
+        client = source + f"pub fn run():word\n  arg:{ty} := 321\n  {binding}\n  return word(result)\n"
+        self.assertEqual(request("run", path="app.vive", source=client, entry="run")["observation"]["result"], 321)
 
     def test_layout_amount_uses_the_supplied_catalog(self):
         calc = """codes A = N=2
@@ -2312,6 +2369,30 @@ instantiate Build main
         with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'main_varying'"):
             run(split.replace("Read(dst,slot)", "Read(dst,{slot}_varying)"))
 
+
+    def test_a_signed_input_cannot_split_a_generated_type_name(self):
+        seller = """type Lane2 = u8
+type `Lane-2` = u8
+pub family Issue(name,static n)
+  pub fn name(x:Lane{n}=255):word => word(x +% 1)
+pub fragment Read(place dst,static n)
+  x:Lane{n} := 255
+  dst = word(x +% 1)
+"""
+        buyer = """import seller (Issue, Read)
+type Lane2 = u16
+type `Lane-2` = u16
+instantiate Issue(read,2)
+pub fn probe():word
+  dst := 0
+  expand Read(dst,2)
+  return dst +% read()
+"""
+        case = dict(path="buyer.vive", files={"seller.vive": seller}, entry="probe")
+        self.assertEqual(request("run", source=buyer, **case)["observation"]["result"], 0)
+        for argument in ("read", "dst"):
+            with self.subTest(argument=argument), self.assertRaises(Diagnostic):
+                request("run", source=buyer.replace(f"{argument},2", f"{argument},-2"), **case)
 
     def test_split_name_cannot_cast_to_an_unreported_numeric_alias(self):
         lib = """type Rate_1_1 = u8
@@ -2807,6 +2888,62 @@ pub fn probe() -> dst:word
             result = request("run", path="app.vive", source=private, entry="probe")
             self.assertEqual(result["observation"]["result"], expected)
 
+    def test_a_catalog_default_cannot_subtract_a_private_layout(self):
+        seller = """bytefields Charge 1 fee:u8@0
+pub fragment Quote(place dst,syntax book,amount:word=book::Tier-Charge.extent)
+  dst = amount
+"""
+        buyer = """codes Book = Tier=5
+import wire (Quote)
+pub fn probe() -> dst:word
+  expand Quote(dst,Book)
+"""
+        with self.assertRaisesRegex(Diagnostic, "Public default amount"):
+            request("api", path="wire.vive", source=seller)
+        seller = seller.replace("amount:word=book::Tier-Charge.extent",
+                                "syntax tier=book::`Tier`,amount:word=(tier-1)")
+        result = request("run", path="app.vive", source=buyer, entry="probe",
+                         files={"wire.vive": seller})
+        self.assertEqual(result["observation"]["result"], 4)
+
+    def test_generic_type_cannot_hide_a_trailing_hyphen_in_the_closing_angle(self):
+        seller = """type `Lane-` = u8
+type Echo<T> = T
+pub family Make
+  type Small = Echo<`Lane-`>
+  pub fn size():word => sizeof<Small>()
+"""
+        buyer = """type `Lane-` = u16
+import wire (Make)
+instantiate Make
+pub fn probe():word => size()
+"""
+        def run(source):
+            return request("run", entry="probe", path="app.vive", source=buyer,
+                           files={"wire.vive": source})["observation"]["result"]
+        self.assertEqual(run(seller), 1)
+        with self.assertRaisesRegex(Diagnostic, "hyphenated type"):
+            run(seller.replace("Echo<`Lane-`>", "Echo<Lane->"))
+
+    def test_quoted_type_keeps_its_issuer_beside_a_computed_count(self):
+        seller = """type `Lane-2` = u8
+pub fragment Read(place dst,static n=2,x:`Lane-2`=255,grid:u8[n-1]=..0)
+  dst = word(x +% 1) +% grid.len
+"""
+        buyer = """type `Lane-2` = u16
+import wire (Read)
+pub fn probe() -> dst:word
+  expand Read(dst)
+"""
+        result = request("run", path="app.vive", source=buyer, entry="probe",
+                         files={"wire.vive": seller})
+        self.assertEqual(result["observation"]["result"], 1)
+        for name in ("Lane-2", "Lane-{n}", "`Lane-`{n}"):
+            with self.subTest(name=name):
+                with self.assertRaises(Diagnostic) as error:
+                    request("api", path="wire.vive", source=seller.replace("x:`Lane-2`", "x:" + name))
+                self.assertEqual(error.exception.code, "S_SYNTAX")
+
     def test_a_static_boolean_cannot_supply_a_public_type_constructor(self):
         for alias, header, arg in [
             ("true<A>", "static range=(1 == 1), x:range<u8> = 0", ""),
@@ -3195,6 +3332,58 @@ pub fn run():word => sizeof<Item>()
         with self.assertRaises(Diagnostic):
             request("run", source=supplied, **call)
 
+    def test_generic_declarations_quote_the_head_and_each_parameter(self):
+        source = "type `Cell-2`<`T-`> = `T-`[2]\npub fn probe():word => sizeof<`Cell-2`<u8>>()\n"
+        call = dict(path="cell.vive", entry="probe")
+        self.assertEqual(request("run", source=source, **call)["observation"]["result"], 2)
+        for name in ("Cell-2", "T-"):
+            with self.assertRaisesRegex(Diagnostic, "hyphenated type name"):
+                request("api", source=source.replace(f"`{name}`", name, 1), **call)
+
+    def test_generated_array_keeps_its_quoted_element_and_subtracts_in_the_count(self):
+        issuer = """type `Lane-2` = u8
+pub family Make
+  pub type Cells = `Lane-2`[5-2]
+"""
+        buyer = """import issuer (Make)
+type `Lane-2` = u16
+instantiate Make
+pub fn run():word => sizeof<Cells>()
+"""
+        call = dict(path="buyer.vive", source=buyer, files={"issuer.vive": issuer}, entry="run")
+        self.assertEqual(request("run", **call)["observation"]["result"], 3)
+        call["files"]["issuer.vive"] = issuer.replace("`Lane-2`[", "Lane-2[")
+        with self.assertRaises(Diagnostic):
+            request("run", **call)
+
+        with self.assertRaises(Diagnostic):
+            request("api", path="issuer.vive", source="type `Lane-2` = u8\npub type Cell = Lane-2\n")
+
+    def test_physical_host_fields_bind_their_quoted_type(self):
+        source = """pub host `Box-A` item:word
+pub proc inspect in value-row:`Box-A` out?:word ok = out err =
+  field out value-row `Box-A`.item
+  return ok
+end
+"""
+        request("check", path="app.vive", source=source)
+        with self.assertRaises(Diagnostic):
+            request("check", path="app.vive", source=source.replace("`Box-A`.item", "Box-A.item"))
+
+    def test_template_scope_keeps_physical_lender_names(self):
+        source = """pub record `Box-A` item:word
+pub proc choose in value-row:ref<`Box-A`> gate:word found?:ref<word>@value-row ok = found err =
+  eq gate 0 ?
+  ref.field found value-row item
+  return ok
+end
+"""
+        dormant = "pub family Make name\n  pub fn {name}(x:word):word => x\n"
+        frame = request("api", path="app.vive", source=source)["functions"]
+        self.assertEqual(request("api", path="app.vive", source=source + dormant)["functions"], frame)
+        with self.assertRaises(Diagnostic):
+            request("api", path="app.vive", source=source.replace("ref<`Box-A`>", "ref<Box-A>"))
+
     def test_generated_worker_path_reads_coordinates_from_both_catalogs(self):
         issuer = """codes Offer columns at:u8
   First 0
@@ -3358,6 +3547,19 @@ pub fn read(x:u8) -> out:word
         out = request("run", path="app.vive", source=source, files={"supplier.vive": supplier}, entry="read", inputs=[1])
         self.assertEqual(out["observation"]["result"], 256)
 
+    def test_quoted_numeric_table_names_stay_distinct_on_import(self):
+        for schema, access, expected in (
+            ("\n  columns amount:u16\n  19", "::amount[0]", 19),
+            (" f32\n  1", "[0].bits", 0x3F800000),
+        ):
+            with self.subTest(schema=schema):
+                seller = f"pub table `Rate-2`{schema}\npub table Rate_2 u8\n  3\n"
+                source = f"import seller (`Rate-2` as Price, Rate_2)\npub fn read():word => Price{access} +% Rate_2[0]\n"
+                result = request("run", path="app.vive", source=source, files={"seller.vive": seller}, entry="read")
+                self.assertEqual(result["observation"]["result"], expected + 3)
+                with self.assertRaises(Diagnostic):
+                    request("api", path="seller.vive", source=seller.replace("`Rate-2`", "Rate-2"))
+
     def test_unused_named_table_rejects_unresolved_columns(self):
         for cell in ("row[Offer::First.missing]", "Offer::price[0]"):
             source = f"""codes Offer columns price:u8
@@ -3412,6 +3614,20 @@ pub fragment Read(place dst)
             issued = slots("Fee::Base", "5")
             self.assertEqual(issued, slots("4", "5"))
             self.assertNotEqual(issued, slots("5", "Fee::Base"))
+
+    def test_supplied_static_selectors_quote_each_hyphenated_component(self):
+        files = {"lib.vive": "pub variant `Fee-table` = Free | `unit-cost`\n"}
+        source = """import lib as Q
+pub family Quote(name,bank,key)
+  static price := bank::{key}.mask
+  pub fn name():word => price
+instantiate Quote(probe,Q.`Fee-table`,`unit-cost`)
+"""
+        call = dict(path="app.vive", files=files, entry="probe")
+        self.assertEqual(request("run", source=source, **call)["observation"]["result"], 2)
+        for name in ("Fee-table", "unit-cost"):
+            with self.assertRaises(Diagnostic):
+                request("run", source=source.replace(f"`{name}`", name), **call)
 
     def test_catalog_selector_uses_a_column_and_a_static_index(self):
         source = """pub codes Rates columns fee:u8
@@ -4397,6 +4613,32 @@ pub fragment Measure(place out)
             args = dict(path="app.vive", source=app, files={"wire.vive": wire})
             self.assertEqual(request("run", entry="size", **args)["observation"]["result"], count)
 
+    def test_hyphenated_catalog_in_a_column_and_its_cells(self):
+        data = """codes `Fee-Book` columns label:bytes
+  At "x"
+pub static codes Order columns bit:u8<`Fee-Book`.mask> empty:u8 seq:u8 label:bytes
+  Item At `Fee-Book`::[] `Fee-Book`::At (..`Fee-Book`.label `Fee-Book`::At.label)
+"""
+
+        def cells(text):
+            api = request("api", path="buyer.vive", source="pub import seller (Order)\n",
+                          files={"seller.vive": text})
+            return api["codes"]["Order"]["cells"]
+
+        self.assertEqual(cells(data), [["1", "0", "0", "7878"]])
+        for use in (".mask", "::[]", "::At ", ".label", "::At.label"):
+            with self.subTest(use=use), self.assertRaises(Diagnostic):
+                cells(data.replace("`Fee-Book`" + use, "Fee-Book" + use))
+
+        flags = """variant Flags = Off | `in-use`
+pub codes Order columns flag:u8
+  Item Flags::`in-use`%s
+"""
+        for suffix, value in (("", "1"), (".mask", "2")):
+            self.assertEqual(cells(flags % suffix), [[value]])
+            with self.assertRaises(Diagnostic):
+                cells((flags % suffix).replace("::`in-use`", "::in-use"))
+
     def test_public_catalog_reexports_keep_materialized_cells_and_supplier(self):
         data = """codes Action = A=0 B=1
 pub codes Order columns op:u8<Action> text:bytes
@@ -4736,10 +4978,11 @@ pub fn quote():word
   expand Count(..,array<z+1,z>(array),width<u8,array<`array`<u8,(Fee::Width - 1)>,2>>())
   n := 0
   expand Count(n,array<z,array<z+1,dst>>(1))
+  expand Count(n,array<dst-z,z>(array-1),n +% 1)
   return dst +% n
 """
         query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
-        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 7)
+        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 8)
 
     def test_explicit_arguments_bind_nested_counts_in_both_call_forms(self):
         generated = """family Supply name
@@ -5533,6 +5776,20 @@ pub fn count()->out:word
         hidden = next(n for n in request("api", path="app.vive", source=visible)["nominals"]
                       if n["name"] == "Hidden")
         self.assertEqual(hidden["fields"][0]["name"], "tile")
+
+    def test_spread_reads_a_whole_quoted_collection_and_field(self):
+        source = """import names as source
+pub record Row ..source.`Labels-Q`:u16 derive copy forget
+pub fn run():word
+  row := Row(13,4)
+  return row.`cost-a`.bits
+"""
+        for labels in ("pub static table `Labels-Q`\n  `cost-a`\n  tail\n",
+                       "pub variant `Labels-Q` = `cost-a` | tail\n"):
+            call = dict(path="buyer.vive", files={"names.vive": labels}, entry="run")
+            self.assertEqual(request("run", source=source, **call)["observation"]["result"], 13)
+            with self.assertRaisesRegex(Diagnostic, "hyphenated name"):
+                request("run", source=source.replace("`Labels-Q`", "Labels-Q"), **call)
 
     def test_spread_carries_generated_labels_into_an_ordinary_record(self):
         data = """pub family Palette name

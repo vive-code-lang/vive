@@ -11,7 +11,7 @@ open Lean
     use can decide which of the open operands and branches it selects. -/
 def definitionFact (f : Frame.DeclarationFamily) (symbol : String) (labels : SignatureNames)
     (display? : Option Frame.TypeNames := none) (names : SelectionNames := {}) : Except String (Json × List String) := do
-  let schema ← templateHeader f (.pure (display?.getD {})) id labels.visible {labels with spell := names.spell}
+  let schema ← templateHeader f (.pure (display?.getD {})) id labels.visible {labels with spell? := some names.spell}
   let mut row := schema.data.setObjVal! "arithmetic" (toJson f.arithmetic.text)
   row := row.setObjVal! "name" (.str (names.spell symbol))
   if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)

@@ -72,7 +72,8 @@ theorem Span.read (h : Span content c hd row) (a : Adjacent content hd row) (ok 
   have head : l.words = ["private","table",c.name,Physical.Tables.spelling c.table.width] :=
     ok.head (h.source (file:=file))
   have start : Vive.Source.NumericTables.header hd l = .ok {header:=l} := by
-    simp [Vive.Source.NumericTables.header,Declaration.words,head,pure,Except.pure]
+    cases ty : c.table.width <;>
+      simp [Vive.Source.NumericTables.header,Declaration.words,head,ty,Physical.Tables.spelling,Vive.Source.NumericTables.starts,pure,Except.pure]
   have body : Vive.Source.NumericTables.authored hd {header:=l} = columnAt file hd row := by
     simp [Vive.Source.NumericTables.authored,h.firstRow.source,h.payload a ok,l]
   have args : Vive.Source.TableOffsets.arguments (columnAt file hd row) =

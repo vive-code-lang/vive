@@ -79,7 +79,13 @@ def skipWord (stops : List String) : Parse Bool :=
   Parser.checkTypeWords c.tokens first c.pos
   return word
 
-abbrev namedWord (stops : List String) := typeOperand (parseWord stops)
+/-- Keep quoted names whole, including parameters inside a worker header. -/
+def namedWord (stops : List String) : Parse String := do
+  let start ← get
+  let word ← typeOperand (parseWord stops)
+  match Parser.typeHyphen? start (← get).pos word with
+  | none => return word
+  | some t => Surface.syntaxError t "quote each hyphenated name with backticks"
 
 /-- Read a type or operation name. A loan origin after `@` still
     selects the physical input, even in an otherwise nominal type. -/
@@ -92,6 +98,7 @@ def declaredWord (stops : List String) := typeOperand <| collectWord stops fun p
 /-- Bind types before joining tokens can erase the provider of an argument. -/
 def boundWord (start : Cursor) (stop : Nat) (raw : String) (callee := false) : SyntaxResult String := do
   if callee && !raw.contains '<' then return raw
+  if let some t := Parser.typeHyphen? start stop raw then throw (Parser.hyphenIssue t)
   if start.typeName?.isNone && !start.tokens.any (fun t => t.role matches .signatureType _) start.pos stop then return raw
   let resolve := start.typeName?.getD {name? := fun _ name => some name}
   let tokens := (start.tokens.extract start.pos stop).toList

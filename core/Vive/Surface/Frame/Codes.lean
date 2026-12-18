@@ -145,20 +145,17 @@ structure CodeLabel where
     as one token. Decode each family component in that case. -/
 @[inline] def Codes.parts? (name : String) : Option (String × String) := do
   let (group,member) ← Source.memberParts? name
-  let family := Source.labelPath group
-  guard (Identifier.validPath family true)
-  return (family,member)
+  guard (Source.validMemberPath group)
+  return (Source.labelPath group,member)
 
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
   let (family,key) ← Codes.parts? name
   if let some (member,field) := Identifier.qualified key then
     if member == "*" && CodeRead.isProperty true field then return ⟨family,member,0,.count⟩
-    let member := Source.labelName member
-    guard (Identifier.valid member true)
-    return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
-  let key := Source.labelName key
-  guard (Identifier.valid key true || key == "*")
-  return ⟨family,key,0,.ordinal⟩
+    guard (Source.validMember member)
+    return ⟨family,Source.labelName member,0,← CodeRead.suffix? codes family field⟩
+  guard (Source.validMember key || key == "*")
+  return ⟨family,Source.labelName key,0,.ordinal⟩
 
 /-- Dots before `::` qualify the family. A dot after its member selects a column. -/
 def CodeLabel.written? (name : String) (ts : Array Token) (i extra : Nat) : Option CodeLabel :=

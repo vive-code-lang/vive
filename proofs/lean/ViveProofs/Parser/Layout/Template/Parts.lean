@@ -51,7 +51,7 @@ theorem adjacent_iff : adjacent ts i = true ↔ Touch ts i := by
 structure Hole (ts : Array Token) (i : Nat) : Prop where
   left : ts[i]!.text = "{"
   a : Touch ts i
-  named : holeName ts[i+1]!.text = true
+  named : Vive.Source.validMember ts[i+1]!.text = true
   b : Touch ts (i+1)
   right : ts[i+2]!.text = "}"
 

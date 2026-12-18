@@ -286,6 +286,11 @@ fn score a b:word -> total:word
   if (Grammar.recognize grammar "program" "outer domain" escaped (.logical (some #[]))).isOk then
     throwError "a static local remained bound after dedent"
 
+  let layout := "frame Line-item unit-price:word\n  expose unit-price\n  state in-stock unit-price"
+  discard <| IO.ofExcept (Grammar.recognize grammar "named-frame" "physical names" layout .logical)
+  if (Grammar.recognize grammar "named-frame" "split slot" (layout.replace "unit-price" "unit -price") .logical).isOk then
+    throwError "a physical slot crossed a word boundary"
+
   let names := "static table Labels
   left 3
   right 5

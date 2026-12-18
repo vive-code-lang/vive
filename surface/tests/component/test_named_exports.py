@@ -41,6 +41,40 @@ pub fn run(n:word):word => quote(Bid(n))
         unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
         self.assertEqual(self.replay(unit, 7)['result'], 14)
 
+    def test_reopen_preserves_quoted_names_in_a_column_and_its_reader(self):
+        path = self.base / 'quote.vive'
+        path.write_text("""type `Price-unit` = word
+record `Lane-2` `unit-price`:`Price-unit` derive copy forget
+table `rate-book`
+  columns amount:u8
+  7
+proc raw in row-id:`Lane-2` fee?:`Price-unit` ok = fee err =
+  read.place fee row-id unit-price
+  return ok
+end
+fn cost<`Price-int`:integer>(row:`Lane-2`, extra:`Price-int`):word => word(raw(row)) +% word(extra)
+pub fn run():word => cost<word>(`Lane-2`(`rate-book`::amount[0]), 2)
+""")
+        unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+        self.assertEqual(self.replay(unit)['result'], 9)
+
+    def test_reopen_preserves_type_operands_in_physical_instructions(self):
+        source = """type `Lane-2` = u16
+proc width-of<T> in out?:word ok = out err =
+  type.size out T
+  return ok
+end
+pub proc size in total?:word ok = total err =
+  locals first:word second:word
+  type.size first `Lane-2`
+  call width-of<`Lane-2`> second ?
+  add total first second
+  return ok
+end
+"""
+        unit = request('emit-core-export', path='sizes.vive', source=source, entry='size')
+        self.assertEqual(self.replay(unit)['result'], 4)
+
     def test_reexport_fingerprint_follows_the_defining_worker(self):
         worker = 'fn hidden():word => 7\npub fn stamp():word => hidden()'
         files = {'north.vive': worker, 'south.vive': worker,

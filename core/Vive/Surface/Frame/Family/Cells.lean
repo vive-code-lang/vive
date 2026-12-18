@@ -27,13 +27,16 @@ def followsQuote (s : String) :=
   (Lexer.quoteEnd s (Lexer.ascii '`') (Lexer.Offset.first 0) 1 false).any fun end_ =>
     end_.1.val < s.utf8ByteSize
 
-/-- Forward a joined code as one cell. Only fields and indices need
-    to be split back into tokens before the code reader runs. -/
-@[inline] def pathCell (s : String) (members := false) :=
+/-- Identify field and index syntax. Each reader chooses which other
+    punctuation to restore, such as subtraction in an expression. -/
+@[inline] def compoundCell (s : String) (mark : Char → Bool) :=
   let first := Lexer.byteAt s 0
   (Lexer.letter first || privateName s || (s.front == '`' && followsQuote s)) &&
-    s.any (fun c => c == '[' || c == '.' || (members && c == ':')) &&
+    s.any (fun c => c == '[' || c == '.' || mark c) &&
     Lexer.bytePrefix s 0 first == 0
+
+@[inline] def pathCell (s : String) (members := false) :=
+  compoundCell s fun c => members && c == ':'
 
 def placeCell (s : String) := placeWord s || pathCell s true
 

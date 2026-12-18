@@ -207,7 +207,7 @@ def check_immediates(tmp):
 pub static table Steps
   dd 010
   nd 15
-asm fragment Load(static n)
+asm fragment `Load-Word`(static n)
   | movq $29, %[width]
 asm fragment Start(op,static n)
   expand op(n)
@@ -218,11 +218,11 @@ pub asm fragment Bits(ops,op,static start=010)
 """)
     source = tmp / "digits.vive"
     source.write_text("""import bits (Bits,Steps)
-asm fragment Load(static n)
+asm fragment `Load-Word`(static n)
   |> movq ${n}, %[width]
 asm fn digits -> width:word
   target x86_64
-  expand Bits(Steps,Load)
+  expand Bits(Steps,`Load-Word`)
 end
 pub fn main():word => digits()
 """)

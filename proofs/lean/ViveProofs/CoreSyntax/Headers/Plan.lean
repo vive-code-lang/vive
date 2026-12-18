@@ -32,12 +32,9 @@ def NumericGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop :
   stop = boundary text r ∧ ctx.numeric s r = .ok (t,ds)
 
 theorem numeric_header_size (h : Vive.Source.NumericTables.header r line = .ok d) : d.body.size ≤ 1 := by
-  unfold Vive.Source.NumericTables.header at h
-  dsimp only at h
-  split at h
-  · cases h; simp
-  · split at h <;> cases h
-    simp
+  simp only [Vive.Source.NumericTables.header,bind,Except.bind,pure,Except.pure] at h
+  repeat' split at h
+  all_goals cases h <;> simp
 
 /-- Without a column schema, the body is precisely the sequence of
     original lexical rows ending at a dedent or the end of the file. -/

@@ -47,6 +47,7 @@ def vocabulary : Vocabulary Token where
     | "TABLE-WORD" => if let .ok (some _) := Vive.Source.tableWord? t.text then true else false
     | "BE-QUOTED-BYTES" => (Vive.Core.ByteLiterals.decodePacked t.text).isOk
     | "CORE-NAME" => physicalName t.text
+    | "FRAME-NAME" => Vive.Identifier.valid t.text true
     | "C-BASE" => Vive.Core.Foreign.isCBase t.text
     | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true
     | "FRAGMENT-TOKEN" => fragmentWord t.text
@@ -61,6 +62,17 @@ theorem float_iff (t : Token) : vocabulary.token "FLOAT" t ↔ Floating t.text :
 
 theorem string_iff (t : Token) : vocabulary.token "STRING" t ↔ ∃ value, TextLiteral t.text value :=
   text_literal_iff _
+
+theorem frame_name_iff (t : Token) : vocabulary.token "FRAME-NAME" t ↔ Name t.text true :=
+  name_iff _ true
+
+def frameTail (t : Token) :=
+  t.text != "" && t.text.toList.all (fun c => c.isAlphanum || c == '_' || c == '-')
+
+theorem frame_tail_iff (t : Token) :
+    frameTail t ↔ t.text ≠ "" ∧ ∀ c ∈ t.text.toList, Subsequent c true := by
+  change (t.text != "" && t.text.toList.all _) = true ↔ _
+  simp only [Bool.and_eq_true, bne_iff_ne, List.all_eq_true, ← subsequent_iff, Bool.true_and]
 
 theorem core_name_iff (t : Token) : vocabulary.token "CORE-NAME" t ↔ PhysicalName t.text := physical_iff _
 

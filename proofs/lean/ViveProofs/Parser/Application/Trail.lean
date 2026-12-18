@@ -230,6 +230,12 @@ private theorem Trail.parts (h : Trail prev d count ts) (sep : Separated (prev :
       simp [Pending,Parser.countAfter,ready,amp] at next
       simp [emit,amp]
       exact .borrow amp next
+    · rename_i minus
+      left
+      obtain ⟨_,rfl⟩ := move
+      simp [Pending,Parser.countAfter,ready,minus,show (Intrinsic.integer? "-").isSome = false from rfl] at next
+      simp [emit,minus]
+      exact .atom (.inr (.inr (.inr (by simp [punctuation,minus])))) next
     · rename_i close
       left
       have size : n = k + 1 := by omega
@@ -264,7 +270,7 @@ private theorem Trail.parts (h : Trail prev d count ts) (sep : Separated (prev :
       simp [Pending,Parser.countAfter,ready,ne,comma,square,outside] at next
       have item : Data t := data_of (by
         simp [piece,comma,square] at part
-        rcases part with ok | ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
+        rcases part with ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
       rcases next with tail | ⟨_,typed⟩
       · exact .atom item tail
       · cases ready prev <;> first | exact typed.1 | exact typed.2

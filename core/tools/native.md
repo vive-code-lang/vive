@@ -393,6 +393,10 @@ use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
 without checking whether the OS saves AVX state. Build the surrounding code
 for the minimum supported CPU so the fallback can run there.
 
+Pass a CPU feature with hyphens as a complete flag. In the body of
+`asm fragment Probe(feature)`, write `target x86_64 feature`. Call
+`expand Probe(cpu.x86-64-v3)` inside the assembly declaration.
+
 Use `instructions` to write a block of native instructions. Indent its
 rows past the header. A source comment at the header's indentation
 or farther left keeps the block open. Within an instruction, `#`,
