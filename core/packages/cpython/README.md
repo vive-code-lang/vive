@@ -660,11 +660,11 @@ or `0` for a list. Each insertion fills the next empty slot.
 - `row.adopt(raw)` takes an existing new reference on either exit.
 - `row.retain(raw)` acquires the borrowed item for the sequence.
 - `row.repeat(index)` shares an earlier item at the current position.
-- `PyBuilder_extend(edit row, values[..])` appends signed or unsigned
-  integers. The call edits the builder and borrows the slice. Equal
-  adjacent values share one Python integer.
+- `row.extend(values)` borrows a slice. By default, it boxes each
+  element with `py_box` and appends the result. Built-in integer
+  specializations share one Python integer for each run of equal values.
 - `row.extend_bools(flags)` appends a slice of bytes as Python booleans.
-  Zero is false. Use `PyBuilder_extend(edit row, flags[..])` for integer bytes.
+  Zero is false. Use `row.extend(flags)` for integer bytes.
 
 Both operations keep the populated prefix on refusal. An empty slice
 adds nothing. As with `row.adopt`, integer conversion takes place before
@@ -672,13 +672,18 @@ a full row refuses the next item. A failed conversion retains its Python
 exception. The slice is borrowed only for the call.
 
 ```vive
-import cpython (PyBuilder_extend, PyRef, py_begin)
+import cpython (PyRef, py_begin)
 
 pub fn signed_tuple(values:i64[]):PyRef
   using row := py_begin(values.len 1)
-  PyBuilder_extend(edit row, values[..])
+  row.extend(values)
   return row.finish()
 ```
+
+For a local record `T` with `derive copy forget`, bind `py_box<T>` to
+use the default loop. A `PyBuilder_extend<T>` binding can work directly
+on elements that cannot be copied. Its worker takes
+`edit row:PyBuilder, values:T[]`. Put either binding in the module that defines `T`.
 
 `row.finish()` transfers the completed sequence to a `PyRef` and empties
 the builder. An early finish leaves the partial builder in its caller's

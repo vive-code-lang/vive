@@ -1,5 +1,5 @@
 import cpython (
-  Adopt, Hold, HoldField, PyBuilder_extend, PyBytesView, PyEntries, PyFieldNames, PyIter, PyRef,
+  Adopt, Hold, HoldField, PyBytesView, PyEntries, PyFieldNames, PyIter, PyRef,
   PyReportError, PySharedError, py_adopt, py_allow_threads, py_append, py_at, py_begin,
   py_box, py_call, py_caller_frame, py_capsule_address, py_copy_bytearray, py_copy_bytes,
   py_detach, py_detach_view, py_dict, py_dict_set, py_ensure_gil, py_exception_traceback,
@@ -41,8 +41,14 @@ pub fn extend(tuple count):word
   sample:i64[3] := .(-4000, -4000, 29)
   flags:u8[2] := .(0 7)
   using row := py_begin(count tuple)
-  if !try PyBuilder_extend(edit row, sample[..]) return py_detach(row.finish())
+  if !try row.extend(sample[..]) return py_detach(row.finish())
   row.extend_bools(flags[..])
+  return py_detach(row.finish())
+
+pub fn float_pair(tuple):word
+  values:f64[2] := .(1.5, -0.25)
+  using row := py_begin(2 tuple)
+  row.extend(values[..])
   return py_detach(row.finish())
 
 pub fn collect(source):word

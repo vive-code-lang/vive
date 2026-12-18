@@ -45,7 +45,7 @@ int other_mode(void) { return fegetround() == FE_UPWARD ? FE_DOWNWARD : FE_UPWAR
         ("stack_site", 2, 1), ("report_stride", 2, 0),
         ("allocate_ticket", 1, 1), ("ticket_address", 1, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
-        ("extend", 2, 1), ("visit_lines", 3, 0), ("visit_once", 3, 0),
+        ("extend", 2, 1), ("float_pair", 1, 1), ("visit_lines", 3, 0), ("visit_once", 3, 0),
         ("recover", 1, 1), ("names", 1, 1), ("choose", 3, 1),
     ):
         fn = getattr(lib, "vive_" + name)
@@ -404,6 +404,8 @@ def exercise(lib):
                 assert row[0] is row[1]
             if count == 5:
                 assert row[-2] is False and row[-1] is True
+
+        assert result(lib.vive_float_pair, int(kind is tuple)) == kind((1.5, -0.25))
 
         assemble(kind, 0, 0)
         assemble(kind, 3, 3)

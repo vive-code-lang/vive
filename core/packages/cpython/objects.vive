@@ -333,7 +333,10 @@ bind py_box<f64> make_float
 extern c noescape fn py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
 extern c noescape fn install items index raw = vive_cpython_install(void*, _, PyObject*) void
 
-pub method PyBuilder_extend<T>(row:PyBuilder values:slice<T>) ok = err =
+pub policy fn PyBuilder_extend<T> edit row, values:T[]
+  for value in values
+    row.put(py_box(value))
+
 # A byte flag selects a Boolean singleton. An integer selects the same
 # signedness for a single value and a repeated run in a sequence.
 static for Type Wide make integer in [
