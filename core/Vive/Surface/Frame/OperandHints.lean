@@ -727,7 +727,7 @@ private def contextualOperand (e : Expr) := applicationCount (fun t => t.text ==
       for ty in ← query false prior peer do
         family := h.matchFields family ty
     if family == prior then break
-    if !openFields family then return family
+  if !openFields family then return family
   if let some ty := receiver then
     family := h.calls.fillPeer family ty
     if !openFields family then return family

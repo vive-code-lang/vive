@@ -623,6 +623,16 @@ pub fn caller(x:u8, on:bool):word
         assert observe(fn, 7, False) == (0,)
         self.check_framed("sourceProgram")
 
+    def test_both_arms_supply_widths_through_alternating_record_names(self):
+        fn = self.export("""record Cell<T> value:T derive copy forget
+pub fn caller(x:u8,on:bool):word
+  row := if on then Cell(.(Cell(.(u16(511))))) else .(Cell(.(Cell(x +% 1))))
+  return row.value.value.value.value.bits
+""", [c.c_uint8, c.c_bool], outputs=1)
+        assert observe(fn, 255, True) == (511,)
+        assert observe(fn, 255, False) == (0,)
+        self.check_framed("sourceProgram")
+
     def test_choice_defaults_each_variant_field_inside_an_array(self):
         for last, expected in [(1, 1), (-1, 2**64 - 1)]:
             fn = self.export(f"""variant Pair<A,B> = Item front:A back:B | Empty derive copy forget

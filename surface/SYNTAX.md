@@ -1306,7 +1306,9 @@ If `peer:T` is a stored `word[1]` array, a fresh `Pair([x],1)`
 can fill a `Pair<T,U>` input.
 For nested records, different inputs can identify the outer and inner
 records and supply the wider integer field. In an array, the element
-with the wider value can come before either record name.
+with the wider value can come before either record name. In a choice,
+either arm can supply the wider field even if the arms alternate
+between naming a record and using `.(...)` at each level.
 
 A nested call selects its worker from its own inputs. Given
 `fn keep<T>(a:T):T => a` and `x:u8`, `keep(Box(x))` returns

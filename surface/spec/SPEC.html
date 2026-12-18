@@ -1397,7 +1397,9 @@ at 16 bits. Reordering these elements preserves their field types.
 In a choice,
 <code>(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value</code>
 is a byte. The first arm names the outer record, the second names the
-inner record, and <code>x</code> sets the width of the sum.
+inner record, and <code>x</code> sets the width of the sum. Either arm can
+supply a wider field even when the record names alternate between
+arms at successive levels.
 <a href="../../core/tests/integration/source_forms/logical_calls/constructors.py">Computed aggregate inputs</a></p>
 <p>Each arm of a scalar choice computes with its own input types.
 The operands and result of <code>sqrt</code> or <code>fma</code> share one precision.
