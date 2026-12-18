@@ -2,6 +2,9 @@
 
 Start with [Select a standard module](modules.md) for byte and word operations and generic collections. A file, a package and the installed wheel all import the same checked declarations. The guides below cover specialty algorithms, resource policies and host calls.
 
+When updating a draft program, [check library predicates](../../docs/migration.md#check-library-predicates)
+and the workers they select.
+
 Use [native storage and floating-point scopes](native-services.md) for mapped files, private pages, POSIX mutexes, lazy shared bytes and calls that restore the thread’s floating-point environment.
 
 Run `vive signature std.fold` with an installed wheel or

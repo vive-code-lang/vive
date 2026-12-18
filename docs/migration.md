@@ -162,6 +162,45 @@ Given `fn first<T>(a b:T):T => a` and `ready()` returning `bool`,
 Write `first(ready(), true)` to select `bool` or
 `first(ready(), word(1))` to select `word`.
 
+## Check library predicates
+
+Standard library predicates such as `is_empty` from `std.vector` and
+`contains` from `std.map` return `bool`. Use them directly in a condition.
+To keep a `word` worker or a 64-bit calculation, convert the predicate
+**before** the call or operation.
+
+<!-- vive:check -->
+```vive
+import std.vector as vec
+
+fn price<T>(x:T):word => 20
+fn old_price(x:word):word => 100 + x
+bind price<word> old_price
+
+pub fn main() -> current previous small wide:word
+  using xs := vec.init<word>(0)
+  empty := vec.is_empty(xs)
+  guard empty
+  a := (255 +% empty) +% u8(0)
+  b := (255 +% word(empty)) +% u8(0)
+  return price(empty), price(word(empty)), a, b
+```
+
+Expect 20 from `price<bool>` and 101 from `price<word>`. The last two
+results are 0 and 256. In `a`, the typed `u8(0)` gives the sum its
+eight-bit width. Converting `a` afterward leaves it at 0. In `b`,
+`word(empty)` makes the first sum a word. In physical Core, receive the
+predicate in a `bool` slot and use `bool-word` when you need a word.
+
+Rebuild packages that share an updated standard module together.
+Different imports can reach the same module indirectly. An archived
+copy can conflict with the installed module even if your program
+never calls the changed predicate. Review the new package
+contract and check the arguments to foreign calls. Two private workers
+can pass different values to the same approved external function.
+An unchanged approval or C header alone does not guarantee the same
+results or effects.
+
 ## Replace erased type parameters
 
 Each type parameter of a `type` alias must occur in its expansion.
