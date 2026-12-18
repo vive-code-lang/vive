@@ -199,12 +199,16 @@ private theorem entries {P : Reading String}
 theorem cells (values : RowCells RowValue comma flag s xs t) (h : Stream s) : Written xs :=
   entries rowValue RowValue.span values h
 
+private theorem bound (h : Single v) : Single (DeclarationFamily.boundSpelling f v) := by
+  unfold DeclarationFamily.boundSpelling
+  split <;> repeat' first | exact h | apply Single.append | decide
+
 private theorem defaults (h : Declared.Defaults s fs xs) : Written (xs.map (·.text)) := by
   induction fs generalizing xs with
   | nil => cases h; simp [Written]
   | cons _ _ ih =>
     obtain ⟨_,⟨_,_,line,rfl⟩,_,rest,rfl⟩ := h
-    exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
+    exact List.forall_mem_cons.mpr ⟨bound line,ih rest⟩
 
 private theorem spelling (values : Declared.Chosen p sep n fs s xs t) (h : Stream s) : Written (xs.map (·.text)) := by
   induction values with
@@ -213,11 +217,11 @@ private theorem spelling (values : Declared.Chosen p sep n fs s xs t) (h : Strea
   | cons _ mark v _ ih =>
     have here := h.span mark.span
     refine List.forall_mem_cons.mpr ⟨?_,ih (here.span v.progress.1)⟩
-    have term := v.1
+    obtain ⟨_,term,rfl⟩ := v
+    apply bound
     unfold Declared.Spelling at term
     split at term
-    · dsimp only
-      rw [term.2]
+    · rw [term.2]
       split
       · exact tokenText here _
       · exact (by decide : Single "")
@@ -230,7 +234,7 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
     unfold Declared.Inserted at first
     split at first
     · obtain ⟨_,_,line,rfl⟩ := first
-      exact List.forall_mem_cons.mpr ⟨line,ih⟩
+      exact List.forall_mem_cons.mpr ⟨bound line,ih⟩
     · obtain ⟨_,line,rfl⟩ := first
       exact List.forall_mem_cons.mpr ⟨line,ih⟩
 

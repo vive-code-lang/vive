@@ -235,7 +235,7 @@ theorem textual (valid : Schema g) (read : Declared.Textual s text t) : Syntax g
 
 private theorem argument (valid : Schema g)
     (h : Declared.Selected f bare s x t) : Syntax g actual s t := by
-  have read := h.1
+  obtain ⟨_,read,_⟩ := h
   unfold Declared.Spelling at read
   split at read
   · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))
