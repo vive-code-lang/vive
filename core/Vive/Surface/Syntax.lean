@@ -234,7 +234,7 @@ mutual
     let t ← peek
     unless t.text.front.isDigit || (!negative && (t.text == "true" || t.text == "false")) do
       syntaxError t "expected a scalar literal after '..'"
-    let value ← Parser.primary t t.text
+    let value := t.integerValue (← Parser.primary t t.text)
     return .unary gap (if negative then .unary next value else value)
   partial_fixpoint
 

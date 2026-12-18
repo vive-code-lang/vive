@@ -3425,6 +3425,19 @@ pub fn run():word
         call = dict(path="compare.vive", source=source, entry="run")
         self.assertEqual(request("run", **call)["observation"]["result"], 1)
 
+    def test_repeating_a_static_integer_keeps_its_worker(self):
+        source = """fn gate<T>(v:T):T => v
+fn fee(v:u8):u8 => 13
+bind gate<u8> fee
+pub fn run():word
+  static n := u8(7)
+  typed:u16 := gate(..n)
+  bare:u16 := gate(..7)
+  return typed.bits + bare.bits
+"""
+        call = dict(path="repeat.vive", source=source, entry="run")
+        self.assertEqual(request("run", **call)["observation"]["result"], 20)
+
     def test_negative_cell_cannot_open_a_call_on_the_previous_operand(self):
         for cell in ("i8(-5)", "-5"):
             source = f"""fn sample(v:i8):i8 => v +% 10

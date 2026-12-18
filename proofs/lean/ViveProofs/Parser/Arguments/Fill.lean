@@ -52,9 +52,10 @@ inductive Remaining (s : Cursor) : Expr → Cursor → Prop
   | source (root : projected (advance s)) (path : ProjectedArgument (token s) (advance s) val t) :
       Remaining s val t
   | pos (value : FillLiteral false (advance s) val) :
-      Remaining s (.unary (token s) val) (advance (advance s))
+      Remaining s (.unary (token s) ((token (advance s)).integerValue val)) (advance (advance s))
   | neg (minus : (token (advance s)).text = "-") (value : FillLiteral true (advance (advance s)) val) :
-      Remaining s (.unary (token s) (.unary (token (advance s)) val)) (advance (advance (advance s)))
+      Remaining s (.unary (token s) (.unary (token (advance s)) ((token (advance (advance s))).integerValue val)))
+        (advance (advance (advance s)))
 
 theorem Remaining.afterHead (h : Remaining s e t) : Span (advance s) t := by
   cases h
