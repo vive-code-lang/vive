@@ -183,6 +183,9 @@ def tokenText (s : Cursor) (stop : Nat) :=
   if stop-s.pos == 1 then (atToken s.tokens s.pos).text
   else tokenSpan s stop "" fun text t gap => (if gap then text.push ' ' else text) ++ t.text
 
+/-- A borrowed type starts with `&` and can contain array counts. -/
+def bracketRoot (t : Token) := t.text == "&" || placeWord t.text
+
 /-- Keep the grammar inside a place subscript or a supplied type list.
     A list of separate cells cannot grant that authority. -/
 def indexDepth (path typed : Bool) (depth : Nat) (t : Token) :=
@@ -190,7 +193,7 @@ def indexDepth (path typed : Bool) (depth : Nat) (t : Token) :=
   else if typed then Logical.Direct.depth depth t.text else depth
 
 def originSpan (row : RowOrigin) (s : Cursor) (stop : Nat) :=
-  let path := placeWord (atToken s.tokens s.pos).text
+  let path := bracketRoot (atToken s.tokens s.pos)
   let typed := (inputTypes? s.tokens s.pos).any (· ≤ stop)
   let span := tokenSpan s stop (0,0,({} : LocalKey)) fun (i,depth,key) t gap =>
     let offset := if gap then i+1 else i

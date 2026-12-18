@@ -19,7 +19,7 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
   -- A default expression may introduce a second name after the first
   -- input mark. Earlier supplied components keep their own issuers.
   let defaults := statement?.isNone && (role matches .default)
-  let path := ts[0]?.any fun t => placeWord t.text
+  let path := ts[0]?.any bracketRoot
   let typed := (inputTypes? ts 0).isSome
   let span := ts.foldl (init := (0,({} : LocalKey))) fun (depth,key) t =>
     let offset := t.column-1
@@ -74,7 +74,7 @@ def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run 
       ⟨x.key,x.text,if x.input.captured then some u.values.size else none⟩ :: u.omitted
     else u.omitted
   if let some v := x.capture? then return {u with bindings,omitted,values := u.values.push v}
-  let origin := origin <|> if Family.pathCell x.text || x.text.endsWith ">" then some {number := x.site.line} else none
+  let origin := origin <|> if x.last.pos > x.begin_.pos+1 then some {number := x.site.line} else none
   let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
   -- An empty role still identifies the caller. A private wrapped
   -- declaration with the same letters cannot supply its origin.

@@ -143,6 +143,20 @@ pub fn caller() -> n:word
 """, [])
         self.assertEqual(observe(fn)[0], 128)
 
+    def test_supplied_borrowed_array_uses_the_callers_count(self):
+        (self.work / "shapes.vive").write_text("""codes Shape = Width=8
+pub family Build name T
+  fn name(row:T):word => row.len
+""")
+        fn = self.export("""import shapes (Build)
+codes Shape = Width=3
+instantiate Build(width,&u8[Shape::Width+1])
+pub fn caller() -> n:word
+  row:u8[4] := [1,2,3,4]
+  n = width(row)
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (4,))
+
     def test_direct_counts_keep_their_source_sites(self):
         (self.work / "metrics.vive").write_text("pub fn size(a:word,b:word):word => a +% b\n")
         fn = self.export("""import metrics as type

@@ -4264,7 +4264,9 @@ For example, `u8[u8(255)+1]` holds 256 octets.
 `u32[Color::*.len*Answer::*.len]` has six elements and
 `u32[Color::Blue]` has two. Parentheses let an array count span
 lines in an alias, field or case. In a type, `Color::*.len` denotes
-the family size. Fixed counts apply to every local function parameter
+the family size. A family input such as `&u8[Color::Blue+1]` uses the caller’s
+`Color` and keeps the arithmetic inside the borrowed type. Fixed counts
+apply to every local function parameter
 and result, including those after a default input. The comma in
 `fn(x:word=1):array<word,1+2>` belongs to the result type.
 In a call such as `probe(i: rows[Color.len + Color::Red])`,
