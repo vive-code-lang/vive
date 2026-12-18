@@ -8,34 +8,25 @@ import Vive.Core.IR.Traversal
 namespace Vive.Core.Check.PlaceLoans
 open Flow (touches changed Outside refreshAll)
 
-private def add (places : Option Places) (slots : Array Slot) (read : Contents) (loans : PlaceLoans) (i : Nat) :=
-  changeMany loans places slots[i]! (read i).parents true
-
-private theorem scanned (places : Option Places) (slots : Array Slot) (state : Array SlotState) :
-    ofState places slots state = (List.range state.size).foldl (add places slots (state[·]!)) {} := by
-  have pairs : state.toList.zipIdx = (List.range state.size).map (fun i => (state[i]!,i)) := by
-    refine List.ext_getElem (by simp) ?_
-    intro i h k; simp [List.getElem_zipIdx,getElem!_pos state i (by simpa using h)]
-  unfold ofState Analysis.Indexed.foldlArray Analysis.Indexed.foldlArrayM
-  rw [←List.foldl_eq_foldlM,pairs,List.foldl_map]
-  congr 1
-  funext loans i
-  dsimp only [add,changeMany]
-  cases state[i]! <;> try rfl
+private theorem changeSlot_eq :
+    changeSlot loans places slots i value inserting = changeMany loans places slots[i]! value.parents inserting := by
+  cases value <;> try rfl
   rename_i roots; cases roots <;> rfl
-
-private theorem range_counts (places : Option Places) (slots : Array Slot) (read : Contents) (n : Nat) :
-    Counts places ((List.range n).foldl (add places slots read) {}) slots n read := by
-  induction n with
-  | zero => exact Counts.empty
-  | succ n ih =>
-    rw [List.range_succ,List.foldl_append]
-    exact ih.add
 
 theorem ofState_indexed (places : Option Places) (slots : Array Slot) (state : Array SlotState) :
     Indexed (ofState places slots state) places slots state := by
-  rw [scanned]
-  exact range_counts _ _ _ _
+  let visit := fun (loans : PlaceLoans) (value,i) => loans.changeSlot places slots i value true
+  have scanned (n : Nat) (bound : n ≤ state.size) :
+      Counts places ((state.toList.take n).zipIdx.foldl visit {}) slots n (state[·]!) := by
+    induction n with
+    | zero => exact Counts.empty
+    | succ n ih =>
+      have live : n < state.toList.length := by simpa using bound
+      rw [List.take_succ_eq_append_getElem live,List.zipIdx_append,List.foldl_append]
+      simpa [visit,Nat.min_eq_left (Nat.le_of_lt live),changeSlot_eq,getElem!_pos state n (by omega)]
+        using (ih (by omega)).add
+  simpa [Indexed,ofState,Analysis.Indexed.foldlArray,Analysis.Indexed.foldlArrayM,visit,←List.foldl_eq_foldlM]
+    using scanned _ (Nat.le_refl _)
 
 private theorem writes_mem (single : refreshAll op = false) : i ∈ writes op ↔ touches op i := by
   rw [touches,single,Bool.false_or]
@@ -69,9 +60,7 @@ private theorem applyOne_new (h : mixed old next st.seen i ≠ next i) :
   unfold mixed at h
   split at h <;> try contradiction
   rename_i absent
-  simp [applyOne,mixed,absent,h,replaceParents]
-  intro lost gained
-  simp [lost,gained,changeMany]
+  simp [applyOne,mixed,absent,h,replaceParents,changeSlot_eq]
 
 private theorem complete (xs : List Nat) (st : Edits) (old next : Contents)
     (before : Counts places st.loans slots n (mixed old next st.seen))

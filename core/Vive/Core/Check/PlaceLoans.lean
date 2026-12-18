@@ -16,15 +16,18 @@ structure PlaceLoans where
   subtrees : Std.HashMap Nat Nat := {}
   deriving Inhabited
 
-def PlaceLoans.adjust (counts : Std.HashMap Nat Nat) (root : Nat) (add : Bool) :=
+namespace PlaceLoans
+
+def adjust (counts : Std.HashMap Nat Nat) (root : Nat) (add : Bool) :=
   let n := counts.getD root 0
   if add then counts.insert root (n+1) else if n ≤ 1 then counts.erase root else counts.insert root (n-1)
 
-def PlaceLoans.adjustAll (counts : Std.HashMap Nat Nat) (keys : List Nat) (add : Bool) :=
+def adjustAll (counts : Std.HashMap Nat Nat) (keys : List Nat) (add : Bool) :=
   keys.foldl (fun table key => adjust table key add) counts
 
-def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (exclusive : Bool)
-    (parent : Nat) (add : Bool) : PlaceLoans :=
+variable (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
+
+def change (exclusive : Bool) (parent : Nat) (add : Bool) : PlaceLoans :=
   let roots := adjust loans.roots parent add
   let mutableRoots := if exclusive then adjust loans.mutableRoots parent add else loans.mutableRoots
   match places with
@@ -36,49 +39,43 @@ def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (exclusive :
     {roots,mutableRoots,homes,subtrees}
 
 /-- All parents of a descriptor carry the same access mode. -/
-def PlaceLoans.changeMany (loans : PlaceLoans) (places : Option Places)
-    (slot : Slot) (parents : List Nat) (add : Bool) : PlaceLoans :=
+def changeMany (slot : Slot) (parents : List Nat) (add : Bool) : PlaceLoans :=
   let exclusive := slot.ty.isExclusiveView
   parents.foldl (fun t p => t.change places exclusive p add) loans
 
-/-- Build the index in one pass. For a single exact parent the update
-    does not need a temporary list. -/
-def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans :=
-  Analysis.Indexed.foldlArray state {} fun loans i slot =>
-    if slot matches .vacant | .live | .maybeScalar then loans
-    else match slot with
-    | .child p _ | .loan (.exact p _) => loans.change places slots[i]!.ty.isExclusiveView p true
-    | _ => loans.changeMany places slots[i]! slot.parents true
+/-- Count a single exact parent without constructing a temporary list. -/
+@[inline] def changeSlot (i : Nat) (value : SlotState) (add : Bool) : PlaceLoans :=
+  if value matches .vacant | .live | .maybeScalar then loans else
+  match value with
+  | .unresolved => loans
+  | .child p _ | .loan (.exact p _) => loans.change places slots[i]!.ty.isExclusiveView p add
+  | _ => loans.changeMany places slots[i]! value.parents add
 
-@[inline] def PlaceLoans.writes (op : Op) := op.foldOperands []
+def ofState (state : Array SlotState) : PlaceLoans :=
+  Analysis.Indexed.foldlArray state {} fun loans i value => loans.changeSlot places slots i value true
+
+@[inline] def writes (op : Op) := op.foldOperands []
   (fun xs role i => if Flow.changed role then i :: xs else xs) (fun xs _ => xs)
 
-def PlaceLoans.replaceParents (loans : PlaceLoans) (places : Option Places)
-    (slots : Array Slot) (i : Nat) (before value : SlotState) : PlaceLoans :=
-  let removed := before.parents
-  let added := value.parents
-  if removed.isEmpty && added.isEmpty then loans else
-    let slot := slots[i]!
-    let loans := loans.changeMany places slot removed false
-    loans.changeMany places slot added true
+def replaceParents (i : Nat) (before value : SlotState) : PlaceLoans :=
+  let loans := loans.changeSlot places slots i before false
+  loans.changeSlot places slots i value true
 
-abbrev PlaceLoans.Contents := Nat → SlotState
+abbrev Contents := Nat → SlotState
 
 /-- An operation can name the same destination more than once. Its
     parent counts change only on the first visit. -/
-structure PlaceLoans.Edits where
+structure Edits where
   seen : Std.HashSet Nat
   loans : PlaceLoans
 
-@[inline] def PlaceLoans.applyOne (places : Option Places) (slots : Array Slot)
-    (old next : Contents) (edit : Edits) (i : Nat) : Edits :=
+@[inline] def applyOne (old next : Contents) (edit : Edits) (i : Nat) : Edits :=
   let before := old i
   let value := next i
   if before == value || edit.seen.contains i then edit
   else ⟨edit.seen.insert i, edit.loans.replaceParents places slots i before value⟩
 
-def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
-    (old next : Array SlotState) (op : Op) : PlaceLoans :=
+def after (old next : Array SlotState) (op : Op) : PlaceLoans :=
   if Flow.refreshAll op then ofState places slots next
   else
     let visit := applyOne places slots (old[·]!) (next[·]!)
@@ -87,6 +84,8 @@ def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Arra
     -- Projecting the index here lets the compiler omit the final set insertion.
     | [i] => (visit ⟨{}, loans⟩ i).loans
     | indices => (indices.foldl visit ⟨{}, loans⟩).loans
+
+end PlaceLoans
 
 theorem PlaceLoans.after_one (loans : PlaceLoans) (h : writes op = [i]) :
     loans.after places slots old next op =
