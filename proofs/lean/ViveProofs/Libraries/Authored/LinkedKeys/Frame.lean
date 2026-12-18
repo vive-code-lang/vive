@@ -11,14 +11,14 @@ include z in
 theorem hit (yes : P) (s : Bank) :
     At p pol q 11 21 m (state a x cur s) (Slices.decision (args a x) m P) := by
   refine At.endLoans (z.body.site 21) rfl ?_
-  refine At.set (z.body.site 9) 1 rfl ?_
+  refine At.write (z.body.site 9) 2 1 rfl ?_
   exact At.finish (z.body.site 10) (args a x (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [yes]⟩
 
 include z in
 theorem miss (no : ¬P) (s : Bank) :
     At p pol q 11 18 m (state a x cur s) (Slices.decision (args a x) m P) := by
   refine At.endLoans (z.body.site 18) rfl ?_
-  refine At.set (z.body.site 15) 0 rfl ?_
+  refine At.write (z.body.site 15) 2 0 rfl ?_
   exact At.finish (z.body.site 16) (args a x (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [no]⟩
 
 include z in

@@ -17,9 +17,9 @@ def code (equal : String) : List Instr :=
    .step (.cmp .eq (.reg 3) (.lit 0)) 18 4,.step (.bin .sub 6 (.reg 3) (.lit 1)) 5 5,
    .step (.borrowCell 7 4 (.reg 6)) 6 19,.step (.set 8 (.lit 1)) 7 7,
    .step (.call equal [] [7,1,8] []) 20 20,
-   .step (.cmp .eq (.reg 8) (.lit 1)) 21 11,.step (.set 2 (.lit 1)) 10 10,.ret true,
+   .step (.cmp .eq (.reg 8) (.lit 1)) 21 11,.step (.scalar 2 (.boolSet true)) 10 10,.ret true,
    .step (.bin .mul 9 (.reg 6) (.lit 2)) 12 12,.step (.bin .add 10 (.reg 9) (.lit 1)) 13 13,
-   .step (.load 3 5 (.reg 10)) 14 22,.jump 3,.step (.set 2 (.lit 0)) 16 16,.ret true,.ret false,
+   .step (.load 3 5 (.reg 10)) 14 22,.jump 3,.step (.scalar 2 (.boolSet false)) 16 16,.ret true,.ret false,
    .step (.endLoans [4,5]) 15 15,.step (.endLoans [4,5]) 17 17,
    .step (.endLoans [7]) 8 8,.step (.endLoans [4,5]) 9 9,.step (.endLoans [4,5]) 17 17]
 abbrev Worker := Slices.Keyed .equality code 8

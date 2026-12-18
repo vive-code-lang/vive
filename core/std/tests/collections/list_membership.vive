@@ -12,6 +12,6 @@ pub fn main()
   using walk := list_iter(view)
   using resident := list_iter_next(view, edit walk)
   missing := Key(3, 8)
-  guard list_contains(view, resident) == 1
-  guard list_contains(view, &missing) == 0
+  guard list_contains(view, resident)
+  guard !list_contains(view, &missing)
   guard !list_is_empty(view), list_iter_len(view, walk) == 1

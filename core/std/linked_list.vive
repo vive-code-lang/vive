@@ -296,17 +296,17 @@ namespace list
 
 namespace
   arithmetic checked
-  pub fn list_contains<K:key> list:&LinkedList<K> query:&K -> found
+  pub fn list_contains<K:key> list:&LinkedList<K> query:&K -> found:bool
     node := list.first
     entries := &list.entries
     links := &list.links
     while node != 0
       index := node -% 1
       ref.eq(equal, &entries[index], query)
-      if equal == 1 return 1
+      if equal == 1 return true
       # Each occupied index has two links. The capacity is at most i64.max.
       node = links[index *% 2 +% 1]
-    return 0
+    return false
 
   pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty:bool => list_len(list) == 0
 
