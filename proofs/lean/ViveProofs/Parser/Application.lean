@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Cursor
+import ViveProofs.Parser.Number
 
 /-! A name's type arguments consume a balanced prefix with a call or
     a member immediately after it. -/
@@ -7,19 +7,35 @@ namespace ViveProofs.Parser.Applications
 open Vive.Surface
 open Vive.Surface.Parser (applicationEnd applicationName countAfter angleDepth angleEnd splitWord? checkTypeWords)
 
+theorem no_number (h : ¬ Grammar.Lexer.Digit none (w.toList.headD ' ')) :
+    (number.value? w).isSome = false := by
+  apply Bool.eq_false_iff.mpr
+  intro num
+  have numeral := (Grammar.Lexer.numeral_iff _).mpr ((Grammar.Lexical.integer_iff _).mp num)
+  generalize w.toList = chars at numeral h
+  cases numeral with
+  | prefixed => exact h (by decide : Grammar.Lexer.Digit none '0')
+  | decimal d =>
+    cases chars with
+    | nil => contradiction
+    | cons => exact h d.1
+
 def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
 def punctuation := [".","::","+","-","*","/","%"]
 
-def countPiece (w : String) (level : Nat) : Prop :=
-  if level = 1 then w.front.isDigit ∨ w = "-" ∨ w = ")" else
+def countPiece (prior w : String) (level : Nat) : Prop :=
+  if level = 1 then
+    if prior = "(" ∨ prior = "-" then (prior = "(" ∧ w = "-") ∨ (Vive.Surface.number.value? w).isSome
+    else w = ")"
+  else
   match w with
   | "]" => level = 2
   | ")" => level > 2
   | _ => Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
 
 def Depth (prior w : String) (before after level : Nat) : Prop :=
-  if level > 0 then countPiece w level ∧ before = after else
+  if level > 0 then countPiece prior w level ∧ before = after else
   match w with
   | "<" => after = before + 1
   | ">" => before = after + 1
@@ -149,13 +165,20 @@ private def ends (w : String) := if w = ">" then 1 else if w = ">>" then 2 else 
 def opens (ws : List String) := (ws.map starts).sum
 def closes (ws : List String) := (ws.map ends).sum
 
+theorem noAngle (angle : x ∈ ["<",">",">>"]) : ¬countPiece prior x level := by
+  simp at angle
+  have no : (number.value? x).isSome = false := no_number (by
+    rcases angle with rfl | rfl | rfl <;> decide +kernel)
+  rcases angle with rfl | rfl | rfl <;> by_cases h : level = 1 <;>
+    simp [countPiece,h,no] <;> decide +kernel
+
 private theorem Depth.counts (step : Depth prior w n k level) : n + starts w = k + ends w := by
   unfold Depth at step
   split at step
   · obtain ⟨ok,same⟩ := step
-    have ne (t : String) (excluded : ¬countPiece t level) : w ≠ t := fun eq => excluded (eq ▸ ok)
-    simp [starts,ends,same,ne "<" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel),
-      ne ">" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel),ne ">>" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel)]
+    have ne (t : String) (excluded : ¬countPiece prior t level) : w ≠ t := fun eq => excluded (eq ▸ ok)
+    simp [starts,ends,same,ne "<" (noAngle (by simp)),
+      ne ">" (noAngle (by simp)),ne ">>" (noAngle (by simp))]
   split at step <;> simp_all [starts,ends]
 
 @[simp] private theorem opens_cons : opens (w :: ws) = starts w + opens ws := rfl

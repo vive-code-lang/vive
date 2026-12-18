@@ -270,10 +270,20 @@ def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (de
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
+/-- A supplied signed numeral can carry parentheses to isolate its
+    sign from the surrounding expression. -/
+def defaultInteger (site : Token) : Parse Int := do
+  if !site.lexical && site.text == "(" then
+    discard Surface.take
+    let n ← Parser.signedNumber
+    Surface.expect ")"
+    return n
+  Parser.declaredInteger
+
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
   unless ← Surface.acceptKeyword "=" do return none
   let site ← Surface.peek
-  return some (site,← Parser.declaredInteger)
+  return some (site,← defaultInteger site)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless part matches .inputs | .suffix _ do return ps

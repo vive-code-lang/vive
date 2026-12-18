@@ -294,7 +294,11 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
 
 @[inline] def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
   if level > 0 then
-    let inside := if level == 1 then word.front.isDigit || word == "-" || word == ")" else
+    let inside := if level == 1 then
+      if prior == "(" || prior == "-" then
+        (prior == "(" && word == "-") || (number.value? word).isSome
+      else word == ")"
+    else
       match word with
       | "]" => level == 2
       | ")" => level > 2

@@ -97,17 +97,34 @@ theorem Opened.root (h : Opened stop part m defaults s p t) :
   obtain ⟨n,b,_,⟨_,_,sel,_⟩,_,_,_,_,rfl⟩ := h
   exact ⟨_,rfl,congrArg Token.text sel.target⟩
 
+def DefaultValue (s : Cursor) (v : Int) (t : Cursor) :=
+  if !(token s).lexical && (token s).text == "(" then
+    ∃ u, Declarations.Signed (advance s) v u ∧ (token u).text = ")" ∧ advance u = t
+  else Declarations.DeclaredInteger s v t
+
+theorem defaultValue_iff : Reads (Vive.Surface.Frame.Logical.defaultInteger (token s)) s v t ↔
+    DefaultValue s v t := by
+  unfold Vive.Surface.Frame.Logical.defaultInteger DefaultValue
+  split <;> simp [Declarations.signed_iff,Declarations.declared_iff,and_assoc,exists_and_left,and_comm,and_left_comm]
+
+theorem DefaultValue.span (h : DefaultValue s n t) : Span s t := by
+  unfold DefaultValue at h
+  split at h
+  · obtain ⟨_,v,_,rfl⟩ := h
+    exact (Span.advance.trans v.span).trans .advance
+  · exact h.span
+
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
   let written := (part = .inputs ∨ (part matches .suffix _)) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
-    ((written ∧ (token s).lexical) ∧ ∃ v, Declarations.DeclaredInteger (advance s) v t ∧
+    ((written ∧ (token s).lexical) ∧ ∃ v, DefaultValue (advance s) v t ∧
       (part = .inputs → xs.length = 1) ∧ (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
   delta readDefault
   by_cases authored : (token s).lexical <;> by_cases mark : (token s).text = "=" <;> by_cases arity : xs.length = 1 <;> cases part <;>
     simp [authored,arity,Vive.Surface.Frame.Logical.integerDefault?,Defaulted,accept_bind,
-      Declarations.declared_iff,reads_ite,mark,and_assoc,exists_and_left]
+      defaultValue_iff,reads_ite,mark,and_assoc,exists_and_left]
   case neg.inputs =>
     rintro _ _ _ _ rfl
     simp

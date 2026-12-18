@@ -276,8 +276,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
 (* Lookahead retains a primitive integer's parentheses and groups in
    trailing counts. The range-bound and dimension rules determine their values. *)
 frame-count-part = frame-word | "(", { frame-count-part }, ")" ;
-frame-type-part = frame-part | "(", { frame-count-part }, ")" ;
-frame-type-word = frame-type-part, { frame-type-part } ;
+frame-type-word = ( frame-part | typed-integer ), { frame-part | typed-integer } ;
 frame-type-arguments = "<", frame-type-word, { ",", frame-type-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", role-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;

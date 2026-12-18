@@ -8,7 +8,7 @@ import Vive.Source.Catalog
 namespace Vive.Source.Rows.Schema
 open Physical (Part)
 
-private def kinds := ["record","variant","resource","packed","type","bytefields","frame","codes","table","map","arithmetic"]
+private def kinds := ["record","variant","resource","packed","type","domain","bytefields","frame","codes","table","map","arithmetic"]
 private def modifiers := ["pub","static","opaque","mobile","sealed","private"]
 
 def starts (text : Substring) :=
@@ -109,7 +109,7 @@ private def suffix (key : String) (ws : List String) : List Part :=
     let n := (ws.head? == some "reverse").toNat
     ws.mapIdx fun i w => if i < n || (i == n && w == "inplace") || (i == n+3 && w == "with") ||
       w == "!{spawn}" || w == "!{}" then .keyword else .operand
-  | "type" => if ws.head? == some "=" then [.keyword] else []
+  | "type" | "domain" => if ws.head? == some "=" then [.keyword] else []
   | "frame" | "packed" | "bytefields" => ws.map fun _ => .slot
   | _ =>
     let opts := layout ws

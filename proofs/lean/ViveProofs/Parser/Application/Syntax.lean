@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Application.Trail
+import ViveProofs.Surface.Intrinsic
 import ViveProofs.Grammar.Shapes
 import ViveProofs.Parser.Family.Grammar.Private
 
@@ -15,26 +16,30 @@ local infixr:60 " ⋅ " => Rule.seq
 
 private def part := Rule.ref "frame-part"
 private def word := Rule.ref "frame-word"
-private def typePart := Rule.ref "frame-type-part"
+private def typePart := Rule.alt part (.ref "typed-integer")
 private def typeWord := Rule.ref "frame-type-word"
 private def group := Rule.ref "frame-type-arguments"
 private def trailing := Rule.many (.literal "," ⋅ typeWord)
 private def item := Rule.ref "frame-count-part"
 private def count := Rule.literal "[" ⋅ .many item ⋅ .literal "]"
 private def parens := Rule.literal "(" ⋅ .many item ⋅ .literal ")"
+private def signed := Rule.optional (.literal "-") ⋅ .token "INT"
+private def primitive := Rule.alt (.literal "word") (.ref "integer-type")
+private def numberCell := primitive ⋅ .literal "(" ⋅ .ref "signed-integer" ⋅ .literal ")"
+private def widths : Rules := ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type",.literal name)
 private def suffix (started : Bool) := (if started then Rule.many typePart else typeWord) ⋅ trailing
 private def closer (marked : Bool) := if marked then Rule.token "" else Rule.literal ">"
 private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ closer marked
 
 /-- The two interpretations differ at the closing angle. Its marked
     version permits a half of a double closer in this role. -/
-def argumentShapes (marked : Bool) : Rules := [
+def argumentShapes (marked : Bool) : Rules := (widths ++ [
   ("frame-word", part ⋅ .many part),
   ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
-  ("frame-part", .literal "&"), ("frame-part", count), ("frame-type-part",part),
-  ("frame-type-part",parens), ("frame-type-word",typePart ⋅ .many typePart),
+  ("frame-part", .literal "&"), ("frame-part", count), ("frame-type-word",typePart ⋅ .many typePart),
+  ("typed-integer",numberCell), ("signed-integer",signed),
   ("frame-count-part",word), ("frame-count-part",parens),
-  ("frame-part", group), ("frame-type-arguments", angled marked)] ++
+  ("frame-part", group), ("frame-type-arguments", angled marked)]) ++
   punctuation.map (fun symbol => ("frame-part",.literal symbol))
 
 structure ArgumentForms (g : Rules) : Prop where
@@ -120,18 +125,31 @@ private theorem counted (forms : Supplies g (argumentShapes marked)) (data : Cou
       (Derives.seq (symbol open_) (.seq body (symbol close)))
     simpa [shape,List.append_assoc] using more.prepend wrapped
 
-private theorem forType (forms : Supplies g (argumentShapes marked)) (value : ReadsAs g marked part xs) :
-    ReadsAs g marked typePart xs :=
-  forms _ part (by simp [argumentShapes]) _ value
+private theorem typed {ty left right : Token} (forms : Supplies g (argumentShapes marked))
+    (kind : (Vive.Surface.Intrinsic.integer? ty.text).isSome) (start : left.text = "(")
+    (digits : Digits ws) (finish : right.text = ")") :
+    ReadsAs g marked typePart (.raw ty :: .raw left :: ws.map Mark.raw ++ [.raw right]) := by
+  have width : ReadsAs g marked primitive [.raw ty] := by
+    rcases ViveProofs.Surface.Intrinsic.integer_name.mp kind with word | size
+    · exact .left (symbol word)
+    have fixed : ("integer-type",Rule.literal ty.text) ∈ widths := List.mem_map.mpr ⟨_,size,rfl⟩
+    exact .right (forms _ _ (by simp [argumentShapes,fixed]) _ (symbol rfl))
+  have value : ReadsAs g marked signed (ws.map Mark.raw) := by
+    cases digits with
+    | plain v => exact .seq (xs := []) .absent (classified (by decide) v)
+    | negative minus v => exact .seq (.present (symbol minus)) (classified (by decide) v)
+  have number : ReadsAs g marked (.ref "signed-integer") (ws.map Mark.raw) :=
+    forms _ signed (by simp [argumentShapes]) _ value
+  have full : ReadsAs g marked numberCell ([.raw ty] ++ ([.raw left] ++ (ws.map Mark.raw ++ [.raw right]))) :=
+    .seq width (.seq (symbol start) (.seq number (symbol finish)))
+  exact .right (forms _ numberCell (by simp [argumentShapes]) _ full)
 
-private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked))
-    (pair : (t.text = "[" ∧ right.text = "]") ∨ (t.text = "(" ∧ right.text = ")"))
-    (data : CountParts 0 ws) :
-    ReadsAs g marked typePart (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
-  change ReadsAs g marked typePart ([Mark.raw t] ++ (ws.map Mark.raw ++ [.raw right]))
-  rcases pair with ⟨a,b⟩ | ⟨a,b⟩
-  · exact forType forms <| forms _ count (by simp [argumentShapes]) _ (.seq (symbol a) (.seq (counted forms data) (symbol b)))
-  · exact forms _ parens (by simp [argumentShapes]) _ (.seq (symbol a) (.seq (counted forms data) (symbol b)))
+private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked)) (start : t.text = "[")
+    (data : CountParts 0 ws) (finish : right.text = "]") :
+    ReadsAs g marked part (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
+  have body : ReadsAs g marked count ([.raw t] ++ (ws.map Mark.raw ++ [.raw right])) :=
+    .seq (symbol start) (.seq (counted forms data) (symbol finish))
+  exact forms _ count (by simp [argumentShapes]) _ body
 
 private theorem morePart (forms : Supplies g (argumentShapes marked))
     (p : ReadsAs g marked typePart xs) (h : ReadsAs g marked (suffix true) ys) :
@@ -166,13 +184,17 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
   | borrow amp next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
     have piece := forms "frame-part" _ (by simp [argumentShapes]) _ (symbol (marked:=marked) amp)
-    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (forType forms piece) parts,last,rest⟩
+    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (.left piece) parts,last,rest⟩
   | atom piece next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
-    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (forType forms (atom forms piece)) parts,last,rest⟩
-  | dimension pair data next =>
+    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (.left (atom forms piece)) parts,last,rest⟩
+  | typed kind open_ digits end_ next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
-    refine ⟨_,_,_,?_,morePart forms (bracketed forms pair data) parts,last,rest⟩
+    refine ⟨_,_,_,?_,morePart forms (typed forms kind open_ digits end_) parts,last,rest⟩
+    simp [eq,List.append_assoc]
+  | dimension start data finish next =>
+    obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
+    refine ⟨_,_,_,?_,morePart forms (.left (bracketed forms start data finish)) parts,last,rest⟩
     simp [eq,List.append_assoc]
   | comma sep next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
@@ -182,7 +204,7 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
     obtain ⟨suffix_,c,tail,second,parts,last,rest⟩ := extract forms more
     have nested := wrap forms left inside close
     have sub := forms "frame-part" group (by simp [argumentShapes]) _ nested
-    refine ⟨(.raw _ :: inner ++ [m]) ++ suffix_,c,tail,?_,morePart forms (forType forms sub) parts,last,rest⟩
+    refine ⟨(.raw _ :: inner ++ [m]) ++ suffix_,c,tail,?_,morePart forms (.left sub) parts,last,rest⟩
     simp [first,second,List.append_assoc]
 termination_by ms.length
 decreasing_by

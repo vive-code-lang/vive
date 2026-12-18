@@ -66,10 +66,16 @@ private def logicalCases (grammar : Grammar.Rules) : Lean.Elab.Command.CommandEl
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path) .logical)
   IO.println s!"Checked Surface syntax for {cases.size} sources using {grammar.length} EBNF productions."
 
-  let capture := "extern c noescape fn walk(src:bytes, edit dst:mutbytes) = scan via visit"
+  let endpoint := fun low =>
+    Grammar.recognize grammar "frame-type-arguments" "range" ("<range<" ++ low ++ ",255,i16>>") .mixed
+  discard <| IO.ofExcept (endpoint "-i8(-128)")
+  for bad in ["word()","word(1+2)","visit(3)"] do
+    if (endpoint bad).isOk then throwError "expected a complete integer endpoint"
+
+  let capture := "extern c noescape fn walk(src:bytes, edit dst:mutbytes) = scan via "
   let callback := fun args => Grammar.recognize grammar "logical-provider" "callback" (capture ++ args) .logical
-  discard <| IO.ofExcept (callback "(src, dst)")
-  for bad in ["()", "(src,)", "(src, dst]"] do
+  discard <| IO.ofExcept (callback "visit(src, dst)")
+  for bad in ["visit()", "visit(src,)", "visit(src, dst]", "api.word(1)"] do
     if (callback bad).isOk then throwError "expected complete, nonempty callback captures"
   let fields := fun keys => Grammar.recognize grammar "logical-type-decl" "child fields"
     ("record Window bounds(" ++ keys ++ "):Span") .logical

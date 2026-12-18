@@ -1256,7 +1256,11 @@ call. Widening an expression result preserves the worker's type.</p>
 <p>A byte-view operand resolves its packet in the declaring scope.
 For <code>type Tag&lt;I,Format&gt; = word</code> and <code>packed P value:u16le</code>,
 matching <code>Tag&lt;I,bytes&lt;P&gt;&gt;</code> against <code>Tag&lt;u8,bytes&lt;P&gt;&gt;</code> infers
-<code>I = u8</code>. A private alias for the view preserves this match.</p>
+<code>I = u8</code>. A private alias for the view preserves this match.
+Specialization leaves a built-in byte format unchanged. For example,
+in <code>fn lend&lt;u16le&gt;(x:u16le, data:bytes&lt;u16le&gt;) -&gt; part:bytes&lt;u16le&gt;@data</code>,
+<code>lend&lt;u8&gt;</code> gives <code>x</code> type <code>u8</code>. Both views still read two-byte
+little-endian elements.</p>
 <p>Given <code>type Mark&lt;U&gt; = u8</code>, define
 <code>fn width&lt;I&gt;(x:Mark&lt;I&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>.
 In <code>fn open_width&lt;P&gt;(x:Mark&lt;P&gt;):word =&gt; width(x, 0)</code>,
@@ -1622,7 +1626,7 @@ in source order takes precedence. In <code>1/0+First.len+Second.len</code> it
 is <code>First</code> when both names are unknown.
 In <code>array&lt;array&lt;T,n&gt;,prefix&gt;</code>, the last argument marks the initialized
 prefix of the array. It keeps this meaning even when the client or
-template declares a type named <code>prefix</code>.
+template declares a type or type parameter named <code>prefix</code>.
 Quoting an ordinary identifier preserves its lexical binding. Use
 distinct names for the constructor and its count, as in
 <code>sizeof&lt;array&lt;u8,width&gt;&gt;()</code>.
@@ -5282,8 +5286,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
 (* Lookahead retains a primitive integer's parentheses and groups in
    trailing counts. The range-bound and dimension rules determine their values. *)
 frame-count-part = frame-word | &quot;(&quot;, { frame-count-part }, &quot;)&quot; ;
-frame-type-part = frame-part | &quot;(&quot;, { frame-count-part }, &quot;)&quot; ;
-frame-type-word = frame-type-part, { frame-type-part } ;
+frame-type-word = ( frame-part | typed-integer ), { frame-part | typed-integer } ;
 frame-type-arguments = &quot;&lt;&quot;, frame-type-word, { &quot;,&quot;, frame-type-word }, &quot;&gt;&quot; ;
 authority = &quot;!&quot;, &quot;{&quot;, [ &quot;spawn&quot; ], &quot;}&quot; ;
 procedure-signature = ( logical-signature | &quot;:&quot;, role-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
@@ -6117,7 +6120,11 @@ the destination. A shift count has its own type. For <code>x:u8</code>,
 <code>(255 +% 1) + x</code> yields <code>x</code>, even into a word. In <code>step := 1 &lt;&lt; x</code>,
 the data defaults to a word, so a count of 8 yields 256.
 A Boolean operand takes the type of a structural integer peer that
-admits both 0 and 1. For <code>x:u8</code> equal to 255 and <code>on:bool</code> true,
+admits both 0 and 1. With only literal integer data and a Boolean,
+the declared integer destination supplies the width. For a <code>u8</code> result
+and <code>on:bool</code>, both <code>(255 +% 1) +% on</code> and <code>on +% (255 +% 1)</code>
+wrap the inner sum to zero. A typed integer peer supplies its own width.
+For <code>x:u8</code> equal to 255 and <code>on:bool</code> true,
 <code>x +% on</code> yields 0 and <code>x +% word(on)</code> yields 256. A literal, a
 comparison, a call result and a shared Boolean supply the same value.
 <a href="../../core/tests/integration/source_forms/logical_calls/native_values.py">A Boolean field or indexed element</a>
