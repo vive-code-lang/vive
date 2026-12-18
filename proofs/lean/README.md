@@ -335,6 +335,9 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Certificate.label_iff`](ViveProofs/Codes/Lookup.lean#L54) identifies the decoded cell in the source row.
   [`CHeader.both`](ViveProofs/Codes/CHeader.lean#L98) pairs the search with the package X-macro. [`Certificate.cell`](ViveProofs/Codes/CHeader.lean#L53) identifies each source cell and its encoded argument.
   [`Both.byLabel`](ViveProofs/Codes/CHeader.lean#L115) equates each hit with the corresponding header bytes. The host supplies C preprocessing and evaluation.
+- For [shared workers](../../core/design/packages.md#what-the-compiler-reuses),
+  [`Publication.ABI.permissions`](ViveProofs/Packages/Publication.lean) relates fault freedom, concurrent use and isolation to the selected call graph. Each published permission holds on that graph. For concrete workers the permissions agree exactly.
+  [`Codec.merge_requirements`](ViveProofs/Packages/Codec/Coalesce.lean) shows that two workers merged across imports have the same obligations, including the order of bodies and type arguments in each dispatch path. The first worker’s diagnostic witnesses survive the merge.
 - For [pinned owner permissions](../../core/design/packages.md#pin-a-public-promise),
   [`Publication.ABI.owner`](ViveProofs/Packages/Publication.lean) ties each `ownerReads` position to a live, nonexclusive owner and the checked read plan.
   [`ownerCheck`](ViveProofs/Inputs/Scalar/Obligations.lean) covers a plain owner whose selected worker needs no further specialization. The position is nonexclusive. An opaque worker must grant the read, and an ordinary body has no direct write to that position. If every reachable position has a valid slot, `ownerScope` extends this result to open forwarded calls and exact overrides of defaults. Ground calls have separate checks. The result does not establish preservation during native execution.

@@ -26,6 +26,32 @@ theorem merge (a b : Member) : (member a).merge (member b) = (a.merge b).map mem
   cases l : a.body <;> cases r : b.body <;>
     simp only [Option.map,member,l,r,procedure_stable,body_stable,name,map_then,Option.orElse] <;> repeat' first | rfl | split
 
+def workerObligations (m : Member) := m.requirements.map fun u => (u.goal, u.selectedBodies)
+
+/-- A successful merge keeps the first worker’s diagnostics. Its
+    obligations have the same goals, typed dispatch paths and multiplicity
+    as the second worker’s. -/
+theorem merge_requirements {a b c : Member} (h : a.merge b = .ok c) :
+    c.requirements = a.requirements ∧ (workerObligations a).Perm (workerObligations b) := by
+  unfold Member.merge at h
+  dsimp only at h
+  constructor
+  · repeat' first | cases h; rfl | contradiction | split at h
+  split at h
+  next good =>
+    have same := (Bool.and_eq_true_iff.mp good).2
+    change (a.requirements == b.requirements || (workerObligations a).isPerm (workerObligations b)) = true at same
+    rcases Bool.or_eq_true_iff.mp same with eq|perm
+    · simp [workerObligations,eq_of_beq eq]
+    · have sameBEq : (instBEqProd : BEq (Requirements.Predicate × List ProcInstance)) =
+          instBEqOfDecidableEq := by
+        apply congrArg BEq.mk
+        funext l r
+        exact Bool.beq_eq_decide_eq l r
+      rw [sameBEq] at perm
+      exact List.isPerm_iff.mp perm
+  next => contradiction
+
 private theorem members (xs : List Member) :
     unionWith (xs.map member) Member.key Member.merge =
       (unionWith xs Member.key Member.merge).map (List.map member) :=
