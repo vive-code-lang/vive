@@ -2146,7 +2146,7 @@ pub fn caller(k:word) -> pair selected mixed opposite fee:word
   a = Low(3)
   b = High(18)
   return x.bits, y.bits, z.bits, w.bits, n
-""", [WORD])
+""", [WORD], outputs=5)
         assert observe(fn, 0) == (19, 91, 91, 25, 3)
         assert observe(fn, 1) == (91, 1, 1, 19, 0)
         assert observe(fn, 300) == (91, 300, 300, 91, 6)
