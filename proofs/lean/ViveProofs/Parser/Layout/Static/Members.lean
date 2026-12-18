@@ -138,28 +138,16 @@ theorem calculated_iff : Frame.Dimension.integer codes ts = .ok size ↔
 def ComputedSize (codes : Frame.Codes) (ts : Array Token) (size : String) :=
   ∃ n, (∃ out, Calculated codes ts out n) ∧ size = toString n
 
-/-- If no computed count exists, only a whole checked primitive cell
-    can supply the size. -/
+/-- A successful size comes from the expression over the supplied tokens. -/
 theorem readCount_iff : Frame.Dimension.readCount codes ts = .ok size ↔
-    ComputedSize codes ts size ∨
-    (∀ s, ¬ ComputedSize codes ts s) ∧
-      ∃ n, Family.PrimitiveNumber (String.join (ts.toList.map (·.text))) n ∧ toString n = size := by
-  simp only [ComputedSize, ← calculated_iff, ← Family.primitive_iff]
+    ComputedSize codes ts size := by
+  simp only [ComputedSize, ← calculated_iff]
   unfold Frame.Dimension.readCount
-  cases Frame.Dimension.integer codes ts with
-  | ok n => simp [eq_comm]
-  | error issue =>
-    simp only [reduceCtorEq,false_and,exists_false,false_or]
-    split <;> rename_i hit <;>
-      change Frame.primitiveCell? (String.join (ts.toList.map (·.text))) = _ at hit <;> simp [hit]
+  cases Frame.Dimension.integer codes ts <;> simp [eq_comm]
 
-theorem required_code_issue (bad : (Frame.Dimension.readCount codes ts).toOption = none)
-    (failed : codes.bindReferences ts (some (readCell .count codes)) = .error issue) :
+theorem required_code_issue (failed : codes.bindReferences ts (some (readCell .count codes)) = .error issue) :
     Frame.Dimension.readCount codes ts = .error issue := by
-  have ev : Frame.Dimension.integer codes ts = .error (some issue) := by
-    simp [Frame.Dimension.integer,Except.map,failed,Except.mapError,Bind.bind,Except.bind]
-  simp only [Frame.Dimension.readCount,ev] at bad ⊢
-  split <;> simp_all [Except.toOption]
+  simp [Frame.Dimension.readCount,Frame.Dimension.integer,failed,Except.mapError,Bind.bind,Except.bind]
 
 theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
     ∃ size, Frame.Dimension.readCount codes ts = .ok size ∧ n = some size := by

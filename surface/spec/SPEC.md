@@ -4277,6 +4277,7 @@ A fixed array count can combine integer literals, visible member values,
 unsigned column cells and family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
+Write the digits of a literal together, including inside parentheses.
 Each literal may name a primitive integer type and must fit that type.
 For example, `u8[u8(255)+1]` holds 256 octets.
 `u8[0x10]` and `u8[1_6]` each hold 16 octets.

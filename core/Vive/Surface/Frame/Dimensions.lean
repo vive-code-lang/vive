@@ -44,13 +44,10 @@ def readCount (codes : Codes) (ts : Array Token) : SyntaxResult String :=
   | .ok n => .ok (toString n)
   | .error issue =>
     let text := countText ts
-    match primitiveCell? text with
-    | some n => .ok (toString n)
-    | none =>
-      let expected : SyntaxIssue := match ts.find? (·.text == ":") with
-        | some t => ⟨t,"use '::' to select a catalog member in an array count"⟩
-        | none => ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩
-      .error (issue.getD expected)
+    let expected : SyntaxIssue := match ts.find? (·.text == ":") with
+      | some t => ⟨t,"use '::' to select a catalog member in an array count"⟩
+      | none => ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩
+    .error (issue.getD expected)
 
 def readAt (path : String) (codes : Codes) (ts : Array Token) :=
   (SyntaxResult.inFile path (readCount codes ts)).map some

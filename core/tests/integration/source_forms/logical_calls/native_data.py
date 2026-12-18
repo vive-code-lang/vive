@@ -177,6 +177,8 @@ pub fn caller() -> n:word
         self.assertEqual(observe(fn)[0], 15)
         self.check_framed("sourceProgram")
         for body, issue in [
+            ("type T = u8[(1 2)]\npub fn caller():word => sizeof<T>()",
+             ":2:16: S_SYNTAX: keep the name or integer together"),
             ("signature Good(x:u8[K::B])\nsignature Bad(x:u8[K : : B])\n"
              "pub fn caller():word => 0",
              ":3:22: S_SYNTAX: use '::' to select a catalog member in an array count"),

@@ -3774,6 +3774,7 @@ value, including any gaps.</p>
 unsigned column cells and family lengths with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
+Write the digits of a literal together, including inside parentheses.
 Each literal may name a primitive integer type and must fit that type.
 For example, <code>u8[u8(255)+1]</code> holds 256 octets.
 <code>u8[0x10]</code> and <code>u8[1_6]</code> each hold 16 octets.
