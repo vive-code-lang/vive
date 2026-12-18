@@ -1512,6 +1512,8 @@ If a worker expects `Pair<I,I>`, both fields of `Pair(x +% 1,y)`
 supply types for `I`. The byte sum wraps before it widens to a word.
 The same rule applies when `I` occurs in fields of separate inputs.
 A stored `Pair<u8,word>` cannot satisfy `Pair<I,I>`.
+For `Pair([x +% 1],[y])`, `I` is `word[1]` and the byte sum still
+wraps before widening.
 
 For `record Cell<A> value:A derive copy forget` and `x:u8`,
 the elements of `[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]`

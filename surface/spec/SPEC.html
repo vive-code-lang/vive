@@ -1366,7 +1366,9 @@ and inputs sharing a generic parameter. With
 If a worker expects <code>Pair&lt;I,I&gt;</code>, both fields of <code>Pair(x +% 1,y)</code>
 supply types for <code>I</code>. The byte sum wraps before it widens to a word.
 The same rule applies when <code>I</code> occurs in fields of separate inputs.
-A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.</p>
+A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.
+For <code>Pair([x +% 1],[y])</code>, <code>I</code> is <code>word[1]</code> and the byte sum still
+wraps before widening.</p>
 <p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
 the elements of <code>[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]</code>
 share <code>Cell&lt;Pair&lt;u16,word&gt;&gt;</code>. The first two elements identify the

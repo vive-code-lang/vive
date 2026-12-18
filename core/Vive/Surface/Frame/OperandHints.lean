@@ -352,11 +352,6 @@ private def parameterEvidence (p ty : String) : Source.Formal × String :=
 private def repeatedInput (ty : Core.Ty) : Bool :=
   !decide ((Core.TypeGrowth.variables ty).map Prod.fst).Nodup
 
-private def Callables.collectShapes (s : Callables) (c : Callable) (shapes : Std.HashMap String String)
-    (f : Source.Formal) (ty : String) : Std.HashMap String String :=
-  (s.occurrences c f ty).foldl (fun bs (p,u) =>
-    if u == openArgument then bs else bs.insert p (s.fillPeer (bs[p]?.getD u) u)) shapes
-
 private def OperandContext.aggregate (ty : String) :=
   !openFields ty && !h.shapes.isScalar ty && h.calls.aggregateInput ty
 
@@ -401,6 +396,12 @@ private def OperandContext.commonPeer? (x y : String) : Option String := do
   let b ← (read y).toOption
   let ty ← h.shapes.commonFields h.calls a b
   return if ty == a then x else h.calls.spelling ty
+
+private def OperandContext.collectShapes (c : Callable) (shapes : Std.HashMap String String)
+    (f : Source.Formal) (ty : String) : Std.HashMap String String :=
+  (h.calls.occurrences c f ty).foldl (fun bs (p,u) =>
+    if u == openArgument then bs else bs.alter p fun prior =>
+      some (prior.elim u fun t => (h.commonPeer? t u).getD (h.calls.fillPeer t u))) shapes
 
 /-- A shared parameter identifies contextual constructors. Match
     the typed fields of its operands before applying defaults. -/
@@ -569,7 +570,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   -- individual fields receive their final storage.
   if provided.any (fun (_,t) => openFields t) &&
       provided.any (fun (f,_) => f.type.any (appliedParameter c.typeParams)) then
-    let shapes := provided.foldl (fun bs (f,u) => h.calls.collectShapes c bs f u) {}
+    let shapes := provided.foldl (fun bs (f,u) => h.collectShapes c bs f u) {}
     let bs := c.typeParams.map fun p => (p,shapes[p]?.getD openArgument)
     provided := provided.map fun (f,u) =>
       if openFields u then (f,h.calls.fillPeer u (TypeNames.substitute bs (f.type.getD ""))) else (f,u)
@@ -1270,13 +1271,14 @@ def OperandHints.nestedHints
       -- Match written inputs in declaration order before applying defaults.
       let offered := f.type.map (TypeNames.substitute openArgs)
       if let some ty ← h.toOperandContext.aliasInput? offered (h.term x) then
-        shapes := h.calls.collectShapes c shapes f ty
+        shapes := h.toOperandContext.collectShapes c shapes f ty
         -- A whole argument needs all its fields from a complete peer.
         unless openFields ty && (f.type.bind (h.calls.peerParameter? c)).isSome do
           known := known.push (f,ty)
   -- Match a shared argument wherever its formal contains it, including
   -- repeated positions in one input. Use its family to read contextual peers.
   if structured then
+    let mut shared := #[]
     for p in c.typeParams do
       let ty := shapes[p]?.getD openArgument
       let mentions := fun (f : Source.Formal) => f.type.any (needsTypeArgument [p])
@@ -1290,7 +1292,8 @@ def OperandHints.nestedHints
         return (h.calls.occurrences c f t).filterMap fun (q,u) => if p == q then some u else none
       let joint ← h.toOperandContext.completeFields ty peers (h.term ∘ Prod.snd) query
       unless openFields joint do
-        known := known.push (parameterEvidence p joint)
+        shared := shared.push (parameterEvidence p joint)
+    known := shared ++ known
   let (ordered,wider) := if structured then h.toOperandContext.storedPeers c known else (known,[])
   known := ordered
   unless contextual || !wider.isEmpty do return hints

@@ -489,6 +489,13 @@ pub fn caller(on:bool) -> before width after:word
         bad.write_text(source.replace("= u8", "= range<1,7,u8>"))
         self.assert_rejected([VIVE, "check", bad], "bool", "Label")
 
+        self.source.write_text("""record Pair<A,B> first:A last:B derive copy forget
+pub fn caller(x:u8,p:bool):word
+  row := if p then Pair(255 +% 1,1) else Pair(x,p)
+  return row.first.bits
+""")
+        self.assert_rejected([VIVE, "check", self.source], "bool")
+
     def test_selected_float_loan_uses_its_own_nominal_argument(self):
         fn = self.export("""record FloatKey<P> value:f32 derive copy forget
 type Key<P> = FloatKey<P>
@@ -653,6 +660,17 @@ pub fn caller(x:u8,which:word) -> left right:word
 """, [c.c_uint8, WORD], outputs=2)
         assert observe(fn, 255, 0) == (0, 301)
         assert observe(fn, 255, 1) == (256, 0)
+        self.check_framed("sourceProgram")
+
+    def test_repeated_field_shares_nested_widths(self):
+        fn = self.export("""record Both<A,B> front:A back:B derive copy forget
+record Ticket<T> cells:Both<T,T> derive copy forget
+pub fn caller(x:u8,y:word) -> a b c d:word
+  p := Ticket(Both(Both(x +% 1,1),Both(y,2)))
+  q := Ticket(Both([x +% 1],[y]))
+  return p.cells.front.front,p.cells.back.front,q.cells.front[0],q.cells.back[0]
+""", [c.c_uint8, WORD], outputs=4)
+        assert observe(fn, 255, 301) == (0, 301, 0, 301)
         self.check_framed("sourceProgram")
 
     def test_contextual_choice_supplies_a_signed_field_default(self):
@@ -1061,6 +1079,18 @@ pub fn caller(x:u8,i:word):word
         assert observe(fn, 255, 1) == (0,)
         assert observe(fn, 255, 2) == (511,)
         self.check_framed("sourceProgram")
+
+    def test_contextual_record_ranges_use_declared_fields(self):
+        fn = self.export("""record Pair<A,B> fee:word=19 first:A last:B derive copy forget
+pub fn caller(first:u8,last:word,on:bool) -> indexed updated total:word
+  seed := Pair(first:first,last:last)
+  rows := [Pair(first:255 +% 1,last:last), .(..)]
+  item := if on then .(..seed,first:255 +% 1) else Pair(..)
+  return rows[0].first, item.first, rows[1].fee +% item.last
+""", [c.c_uint8, WORD, c.c_bool])
+        assert observe(fn, 7, 21, True) == (0, 0, 40)
+        assert observe(fn, 7, 21, False) == (0, 7, 40)
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_inferred_array(self):
         source = """pub fn caller(i:word) -> x y n:word
