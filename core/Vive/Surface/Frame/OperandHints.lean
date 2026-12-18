@@ -1074,7 +1074,9 @@ def OperandContext.booleanType? (other : Expr) (peer : m String) (target : m (Op
   let ty ← peer
   if ty == "bool" then return ← target
   if h.defaultInteger ty then
-    if (← h.width other).kind.integer then return (← target) <|> some ty
+    let dst ← target
+    if dst.any (· != ty) then
+      if (← h.width other).kind.integer then return dst
   return some ty
 
 private def OperandContext.integerWidth? (w : OperandWidth)
