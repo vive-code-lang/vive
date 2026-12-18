@@ -1375,7 +1375,10 @@ Given <code>fn emit&lt;U,I:integer&gt;(flag:U):I =&gt; 1</code>, the argument in
 elements and <code>[emit(7),255]</code> has <code>word</code> elements. For
 <code>[emit(7),emit(7)]</code>, declare the element type or supply the type
 arguments of a call. In <code>[emit(false) +% 0,u8(255)]</code>, the Boolean
-sets <code>U</code> and the second element supplies <code>u8</code> for <code>I</code> and the sum.</p>
+sets <code>U</code> and the second element supplies <code>u8</code> for <code>I</code> and the sum.
+In <code>(if flag then first(Row(emit(false),u16(7))) else 1) +% u8(255)</code>,
+the tag fixes <code>B</code> and <code>false</code> fixes <code>U</code>. The byte operand sets <code>A</code>
+and <code>I</code>, so the sum wraps to zero on either arm.</p>
 <p>The receiving type identifies a variant case such as <code>.Some(...)</code> or
 a record written as <code>.(...)</code>, even through a generic call. Match
 its fields as for the qualified case or named record. When a

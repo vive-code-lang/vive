@@ -1523,6 +1523,9 @@ elements and `[emit(7),255]` has `word` elements. For
 `[emit(7),emit(7)]`, declare the element type or supply the type
 arguments of a call. In `[emit(false) +% 0,u8(255)]`, the Boolean
 sets `U` and the second element supplies `u8` for `I` and the sum.
+In `(if flag then first(Row(emit(false),u16(7))) else 1) +% u8(255)`,
+the tag fixes `B` and `false` fixes `U`. The byte operand sets `A`
+and `I`, so the sum wraps to zero on either arm.
 
 The receiving type identifies a variant case such as `.Some(...)` or
 a record written as `.(...)`, even through a generic call. Match

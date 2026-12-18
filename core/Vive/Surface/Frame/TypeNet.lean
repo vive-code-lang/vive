@@ -369,7 +369,7 @@ def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.r
   if v.fractional || v.floatBound then return .floating
   if v.numericRequest then return .contextual
   if v.integer then return if v.negative then .signed else .digits
-  return fallback
+  return if v.needs.isEmpty then .digits else fallback
 
 private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
   let (wanted,net) ← evidence <| inputs.run {}

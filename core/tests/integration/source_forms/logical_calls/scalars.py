@@ -1524,6 +1524,25 @@ pub fn caller(on:bool) -> expanded current stored:word
         assert observe(fn, False) == (1, 1, 0, 1)
         self.check_framed()
 
+    def test_an_independent_tag_leaves_the_worker_result_open(self):
+        fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
+fn first<A,B>(row:Row<A,B>):A => row.amount
+fn tick<T:integer>(edit paid:word):T
+  paid += 7
+  return 255
+fn byte(edit paid:word):u8
+  paid += 3
+  return 255
+bind tick<u8> byte
+pub fn caller(active:bool,n:u8) -> value fee:word
+  paid := word(0)
+  sum := (if active then first(Row(tick(edit paid),u16(7))) else 1) +% n
+  return sum, paid
+""", [c.c_bool, c.c_uint8], outputs=2)
+        assert observe(fn, True, 1) == (0, 3)
+        assert observe(fn, False, 255) == (0, 0)
+        self.check_framed()
+
     def test_a_typed_endpoint_selects_the_worker_before_an_edit(self):
         text = """fn issue<T>(edit paid:word, value:T):T => value
 fn byte_fee(edit paid:word, value:u8):u8
