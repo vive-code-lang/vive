@@ -56,7 +56,9 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
       return {r with openType? := some ty}
     return {r with ty? := some (h.calls.spelling ty),openType? := none}
 
-private def productType (t : Core.Ty) := t.referent matches .named .. | .array .. | .view .. | .slice ..
+private def productType (t : Core.Ty) :=
+  let value := t.referent
+  (value matches .named ..) || value.inner?.isSome
 
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
@@ -169,15 +171,12 @@ def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Arra
   return (hints.zip graph).map fun (hint,node?) =>
     if hint.ty?.isSome then hint else {hint with node?}
 
-def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) (discarded := false) : m (Option String) := do
+def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
-    -- Complementary fields can determine a discarded product. Its
-    -- other arguments must stay open for the whole call and receivers.
-    let product := discarded && column.all (fun h => h.openType?.isSome && h.parameter?.isNone)
-    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared (!product))
-    if inferred.isNone && !product && !column.isEmpty && (shared || column.all (·.node?.isSome)) then
+    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
+    if inferred.isNone && !column.isEmpty && (shared || column.all (·.node?.isSome)) then
       liftM (Except.error "Cannot determine a common result type. Specify a result type or a worker type argument." : Except String Unit)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
@@ -414,7 +413,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         column.map fun hint =>
           if hint.parameter?.isNone then hint else
             {hint with ty? := some (if hint.loan == some true then "ref<" ++ ty ++ ">" else ty)}
-    (← h.yieldColumn? hints (!inferred)).mapM fresh
+    (← h.yieldColumn? hints).mapM fresh
   if !inferred then
     let mut slots := places
     let mut accepted := #[]

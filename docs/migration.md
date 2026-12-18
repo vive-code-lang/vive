@@ -207,7 +207,9 @@ supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type
 argument on each affected call and rebuild with the saved approval.
 
-Discarded records, arrays, slices and views also share one type across a value match.
+The arms of a value match must agree on the type of a discarded record,
+array, slice, view or container. This includes the element type of a
+discarded loan such as `&buffer<T>`.
 Suppose `left<T>` returns `T, Cell<T>` and `right<U>` returns
 `u8, Cell<U>`. With `a:u8`, assigning `a _ = match k` can select
 `right<u8>` even if the earlier worker used `word`. To keep the

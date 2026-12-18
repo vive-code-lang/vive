@@ -336,12 +336,11 @@ def numericDestination (key : Key) (dst : Ty) (choice : Bool) : Build Unit := do
     if n.negative && dst.intDomain?.any (·.lo ≥ 0) then return
   destination key dst
 
-private def close (n : Node) (defaults : Bool) : Except Need Application := do
+private def close (n : Node) : Except Need Application := do
   if let some t ← choose n then return t
   if let t :: ts := n.hints then
     unless ts.all (· == t) do throw Need.evidence
     return {head := t}
-  unless defaults do throw Need.evidence
   if n.fractional then return {head := .fp .binary64}
   if n.numericRequest then throw Need.numericType
   unless n.integer do throw Need.evidence
@@ -366,12 +365,12 @@ def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
     return .ref (← container (← g.nodes[j]!.ty).head)
   container source.head
 
-private def assemble (nodes : Array Node) (wanted : List Key) (defaults : Bool) : Except Need (List Ty) := do
+private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) := do
   let canon := fun i => nodes[i]!.parent
   let order ← evidence <| dependencies nodes wanted
   let mut types := Array.replicate nodes.size Ty.word
   for i in order do
-    let t ← close nodes[i]! defaults
+    let t ← close nodes[i]!
     let args := t.args.map fun arg => types[canon arg]!
     let result := match t.head with
       | .named name _ => Ty.named name args
@@ -398,15 +397,15 @@ def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.r
   if v.integer then return if v.negative then .signed else .digits
   return if v.needs.isEmpty then .digits else fallback
 
-private def selectArgs (inputs : Build (List Key)) (defaults : Bool) : Except Need (List Ty) := do
+private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
   let (wanted,net) ← evidence <| inputs.run {}
-  assemble (← prepare net) wanted defaults
+  assemble (← prepare net) wanted
 
 /-- Unknown syntax needs the ordinary checker. A digit-only default
     cannot supply the target of an anonymous numeric conversion. -/
-def infer (inputs : Build (List Key)) (choice? : Option (Ty → String) := none) (defaults := true) :
+def infer (inputs : Build (List Key)) (choice? : Option (Ty → String) := none) :
     Except String (Option (List Ty)) :=
-  match selectArgs inputs defaults with
+  match selectArgs inputs with
   | .ok types => .ok (some types)
   | .error .evidence => .ok none
   | .error (.incompatible a b) =>

@@ -549,6 +549,31 @@ pub fn caller(k:word):word
         self.source.write_text(source.replace("tag(5,edit paid)", "loose<word>(edit paid)"))
         self.assert_rejected([VIVE, "check", self.source])
 
+    def test_discarded_buffer_loan_has_one_element_type(self):
+        source = """record Pair<A,B> x:A y:B derive copy forget
+record Stock a:buffer<Pair<u8,u8>> b:buffer<Pair<u8,word>>
+fn pick<A:integer,B:integer>(s:&Stock,i:B) -> n:A row:&buffer<Pair<A,B>>@s
+  fail
+fn small(s:&Stock,i:u8) -> n:u8 row:&buffer<Pair<u8,u8>>@s
+  return 8,&s.a
+fn large(s:&Stock,i:word) -> n:u8 row:&buffer<Pair<u8,word>>@s
+  return 64,&s.b
+bind pick<u8,u8> small
+bind pick<u8,word> large
+pub fn caller(k:word):word
+  using s := Stock(..0)
+  let n:u8
+  n _ = match k
+    0 => pick(&s,u8(1))
+    _ => pick(&s,2)
+  return word(n)
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert [observe(fn, k)[0] for k in range(2)] == [8, 8]
+        self.check_proofs("sourceProgram")
+        self.source.write_text(source.replace("pick(&s,2)", "pick(&s,word(2))"))
+        self.assert_rejected([VIVE, "check", self.source])
+
     def test_discarded_product_shares_partial_worker_types(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn both<T:integer,U:integer>(edit bill:word) -> x:T y:U pair:Cell<T,U>
