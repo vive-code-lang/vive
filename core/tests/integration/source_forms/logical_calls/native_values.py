@@ -142,7 +142,7 @@ pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
   ready := identity(x < 0)
   selected := if ready then allowed else false
   a := if !(selected && check(edit count)) then 3 else 7
-  b := if check(edit count) ^ selected then 1 else 0
+  b := if check(edit count) != selected then 1 else 0
   return count, a, b
 """
         fn = self.export(source, [c.c_int16, c.c_bool])
