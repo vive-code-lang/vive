@@ -31,7 +31,7 @@ def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Arra
     open parameter before its other scalar occurrences widen. -/
 private def OperandContext.fixedResults (h : OperandContext m) (roles : List YieldRole)
     (actual : Nat → m (Option String)) : m (List YieldRole) := do
-  let mut fixed : Std.HashMap String String := {}
+  let mut fixed : Std.HashMap String Core.Ty := {}
   for role in roles, i in [:roles.length] do
     let some formal := role.openType? | continue
     if !role.onRefusal && (formal matches .var _) then continue
@@ -39,12 +39,14 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
     let args := if role.onRefusal then formal.referent.receiverBindings? target.referent
       else formal.receiverBindings? target
     let some args := args | continue
-    for (name,t) in args do fixed := fixed.insert name (h.calls.spelling t)
+    for (name,t) in args do fixed := fixed.insert name t
   if fixed.isEmpty then return roles
-  return roles.map fun r =>
-    match (openParameter r.openType?).bind (fixed[·]?) with
-    | none => r
-    | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),openType? := none}
+  let fields := fixed.toList
+  return roles.map fun r => Id.run do
+    let some formal := r.openType? | return r
+    let ty := formal.subst fields
+    if !Core.TypeGrowth.isGround ty then return {r with openType? := some ty}
+    return {r with ty? := some (h.calls.spelling ty),openType? := none}
 
 private def productType (t : Core.Ty) := t.referent matches .named .. | .array ..
 
@@ -317,16 +319,7 @@ private def OperandContext.structuredRows (h : OperandContext m)
       let k ← TypeNet.fresh
       for node in column.filterMap (·.node?) do TypeNet.link k (← node)
       return k
-  let mut shapes := Array.replicate arity none
-  let mut positions := []
-  for i in indices do
-    if !inferred && places[i]?.join.isSome then continue
-    if !inferred || indices.length == 1 then
-      if let some [ty] := (TypeNet.infer (do return [← slot i]) none false).toOption.join then
-        shapes := shapes.set! i (some ty)
-      -- With only open workers, each can supply its own discarded type.
-      else if !inferred && rows.all (fun row => row[i]?.any (·.openType?.isSome)) then continue
-    positions := i :: positions
+  let positions := indices.filter fun i => places[i]?.join.isNone
   let group : TypeNet.Build (List TypeNet.Key) := do
     let slots ← positions.mapM slot
     let mut peers := []
@@ -356,16 +349,12 @@ private def OperandContext.structuredRows (h : OperandContext m)
     -- A conversion needs its destination before unrelated fields close.
     for place in places, i in [:arity] do
       if let (some k, some dst) := (supplied[i]?,place.bind h.calls.storageType?) then
-        TypeNet.destination k dst.referent
+        TypeNet.numericDestination k dst.referent true
     return slots
-  if positions.any (fun i => shapes[i]!.isNone) then
-    -- The declared place can still type a conversion that has no peer.
-    let joint := TypeNet.infer group
-    let types ← if inferred then joint else pure joint.toOption.join
-    if let some types := types then
-      for i in positions, t in types do shapes := shapes.set! i (some t)
-    else if inferred then
-      throw "Cannot determine common result fields. Specify a result type or a worker type argument."
+  let some types ← TypeNet.infer group
+    | throw "Cannot determine common result fields. Specify a result type or a worker type argument."
+  let mut shapes := Array.replicate arity none
+  for i in positions, t in types do shapes := shapes.set! i (some t)
   rows.mapM fun (row : Array YieldHint) => do
     let mut fields := []
     for r in row, shape in shapes do

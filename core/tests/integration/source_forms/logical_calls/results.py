@@ -541,13 +541,58 @@ pub fn caller(k:word):word
     _ => tag(5,edit paid)
   return paid
 """
-        for peer, fee in (("tag(5,edit paid)", 13), ("cross(edit paid)", 64)):
+        for peer, fee in (("tag(5,edit paid)", 13), ("cross(edit paid)", 64), ("loose(edit paid)", 8)):
             fn = self.export(source.replace("tag(5,edit paid)", peer), [WORD], outputs=1)
             assert observe(fn, 0)[0] == 11
             assert observe(fn, 1)[0] == fee
             self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("tag(5,edit paid)", "loose(edit paid)"))
-        self.assert_rejected([VIVE, "check", self.source], "loose", "supply type arguments")
+        self.source.write_text(source.replace("tag(5,edit paid)", "loose<word>(edit paid)"))
+        self.assert_rejected([VIVE, "check", self.source])
+
+    def test_discarded_product_shares_partial_worker_types(self):
+        source = """record Cell<A,B> first:A second:B derive copy forget
+fn both<T:integer,U:integer>(edit bill:word) -> x:T y:U pair:Cell<T,U>
+  bill += 100*T.bit_width + U.bit_width
+  return T(1),U(2),Cell(T(3),U(4))
+fn alt<S:integer>(edit bill:word) -> x:S y:word pair:Cell<S,u8>
+  bill += S.bit_width
+  return S(5),6,Cell(S(7),u8(8))
+pub fn caller(k:word):word
+  bill := 0
+  let a b:word
+  a b _ = match k
+    0 => both(edit bill)
+    _ => alt(edit bill)
+  return bill
+"""
+        separate = source.replace("a b _ = match k", "match k").replace("=> ", "=> a b _ = ")
+        named = source.replace("=> alt(", "=> alt<word>(")
+        for code, fee in ((source, 6408), (named, 6408), (separate, 6464)):
+            fn = self.export(code, [WORD], outputs=1)
+            assert observe(fn, 0)[0] == fee
+            assert observe(fn, 1)[0] == 64
+            self.check_framed("sourceProgram")
+
+    def test_loan_receiver_fixes_a_discarded_field(self):
+        fn = self.export("""record Cell<T> v:T derive copy forget
+record Item part:u8
+fn read<T:integer>(p:&Item) -> n:&T@p c:Cell<T>
+  fail
+fn byte(p:&Item) -> n:&u8@p c:Cell<u8>
+  return &p.part,Cell(u8(1))
+bind read<u8> byte
+pub fn caller(k:word):word
+  using a := Item(17)
+  using b := Item(19)
+  let n:&u8
+  n _ = match k
+    0 => read(&a)
+    _ => read(&b)
+  return word(n)
+""", [WORD], outputs=1)
+        assert observe(fn, 0) == (17,)
+        assert observe(fn, 1) == (19,)
+        self.check_framed("sourceProgram")
 
     def test_held_results_need_compatible_referents(self):
         source = """type Band = range<1,31,u8>

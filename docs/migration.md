@@ -207,6 +207,20 @@ supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type
 argument on each affected call and rebuild with the saved approval.
 
+Discarded records and arrays also share one type across a value match.
+Suppose `left<T>` returns `T, Cell<T>` and `right<U>` returns
+`u8, Cell<U>`. With `a:u8`, assigning `a _ = match k` can select
+`right<u8>` even if the earlier worker used `word`. To keep the
+two widths and their fees, move the assignment inside both arms.
+
+```vive
+let a:u8
+match k
+  true => a _ = left<u8>(edit fee)
+  false => a _ = right<word>(edit fee,1)
+return word(a)
+```
+
 In a new tuple, `word(70000), Cell(u8(3))` can select a byte worker
 returning `T, Cell<T>` even though the first result widens to a word.
 Write `pair<word>(edit fee)` if both the fee and the cell should use
