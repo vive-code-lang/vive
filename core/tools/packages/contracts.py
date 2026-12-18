@@ -1,5 +1,5 @@
 """Project checked images into caller contracts and native revision facts."""
-from .images import admission_bodies, bounded_worker, method_targets
+from .images import admission_bodies, bounded_worker, method_targets, selected_workers
 from .manifest import encode, public_names
 
 
@@ -22,17 +22,6 @@ def procedure_key(file, decl):
 
 def signature_key(sig):
     return (sig["origin"], sig["sourceName"]) if sig["isPrivate"] else sig["name"]
-
-
-def selected_workers(edges, seeds):
-    reached = set(seeds)
-    pending = list(reached)
-    while pending:
-        for child in edges.get(pending.pop(), ()):
-            if child not in reached:
-                reached.add(child)
-                pending.append(child)
-    return reached
 
 
 def selection_inputs(image):
@@ -77,15 +66,13 @@ def selection_paths(indices):
     roots = {w for i in indices for w in i["workers"]}
     if not roots:
         return {}, [], []
-    calls = {}
+    calls, parents = {}, {}
     for i in indices:
         for name, children in i["calls"].items():
             # A second image can extend the first supplier's method.
             calls[name] = calls[name] + children if name in calls else children
-    parents = {}
-    for caller, children in calls.items():
-        for child in children:
-            parents.setdefault(child, []).append(caller)
+            for child in children:
+                parents.setdefault(child, []).append(name)
     selected = selected_workers(parents, roots)
     paths = {n: calls.get(n, []) for n in selected}
     cleanup = [n for i in indices for n in i["disposers"] if n in selected]
@@ -95,12 +82,12 @@ def selection_paths(indices):
 
 def review_workers(index, roots):
     paths, generic, cleanup = index
-    used = selected_workers(paths, roots.intersection(paths))
+    seeds = roots & paths.keys()
     # Closed applications already carry cleanup calls. A generic caller
     # can fix one stored type while another type is still open.
     if not roots.isdisjoint(generic):
-        used.update(selected_workers(paths, cleanup))
-    return used
+        seeds.update(cleanup)
+    return selected_workers(paths, seeds)
 
 
 def reviewed_imports(logical, own, imports):

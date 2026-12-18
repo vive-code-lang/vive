@@ -74,6 +74,21 @@ def admission_bodies(image):
             yield d["name"]
 
 
+def selected_workers(edges, seeds, methods=None):
+    """Visit each reachable worker once, including supplied method targets."""
+    reached = set(seeds)
+    pending = list(reached)
+    for name in pending:
+        children = edges.get(name, ())
+        if methods and (targets := methods.get(name)):
+            children = (*children, *targets)
+        for child in children:
+            if child not in reached:
+                reached.add(child)
+                pending.append(child)
+    return reached
+
+
 class CallIndex:
     def __init__(self, headers):
         self.calls, self.methods = {}, {}
@@ -95,15 +110,7 @@ class CallIndex:
                 self.calls[n] = [*self.calls.get(n, []), edit["target"]]
 
     def reachable(self, roots):
-        pending = list(roots)
-        needed = set()
-        while pending:
-            name = pending.pop()
-            if name not in needed:
-                needed.add(name)
-                pending.extend(self.calls.get(name, []))
-                pending.extend(self.methods.get(name, []))
-        return needed
+        return selected_workers(self.calls, roots, self.methods)
 
     def archive_workers(self):
         # Archives can reach different roots of the same dependency. Decide
