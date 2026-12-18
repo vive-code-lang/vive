@@ -6015,6 +6015,15 @@ keeps workers for later buyers. If both paths supply checked bodies,
 they must agree. A packed reader can already contain code inlined from
 the old body. Repack the reader to update that code.
 
+Even without `--body`, a relay can retain a checked body for a worker
+it never compiled. Suppose a new provider ships only a native object
+for `premium` that charges 17. The relay supplies only the earlier
+checked body that charges 11. If the declarations, bindings and other
+checked facts agree, the buyer can compile the relay’s body and pay
+11 under the same approval. To update a fixed charge, rebuild every
+dependency that carries the earlier worker and test the buyer with
+the complete set of suppliers.
+
 A shared worker must have the same type requirements, including the
 implementation choices that make each requirement apply. Checking
 different roots can discover these requirements in a different order or
@@ -6333,9 +6342,10 @@ relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
 encodes the changes in one pass over the mask array. An empty row
 reuses the previous mask. [The decoder restores every mask](../Vive/Compiler/Package/MaskDeltas.lean).
-Existing archives with full masks remain readable. To share a checked body with an older
-compiler that cannot read `xor64`, pack it with that compiler. Native
-objects, headers and the calling convention are unaffected.
+Within the supported archive format, Vive can also read full masks.
+Use the consumer’s compiler to pack a checked body. The choice of
+mask encoding leaves native objects, headers and the calling convention
+unchanged.
 
 For a replan, the driver streams the selected checked bodies from the
 cache. Derived equality, ordering and hashing workers have names based
