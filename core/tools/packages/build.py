@@ -201,8 +201,8 @@ def case_slots(packages, images, local, label):
                     yield from names
 
 
-def operand_headers(owners, public, logical):
-    """One public header per distinct annotation that could expose an erased operand."""
+def public_operands(owners, public, logical, images):
+    """Collect checked slot types and representative headers for erased operands."""
     exposed = {n for m in logical.values() for n in m["nominals"].values()}
     seen = set()
     selected = []
@@ -215,7 +215,10 @@ def operand_headers(owners, public, logical):
             if any(n not in exposed for t in annotations - seen for n in LINKED_TYPE.findall(t)):
                 selected.append(proc["name"])
                 seen.update(annotations)
-    return selected
+    slots = {repr(ty): ty for image in images for m in image["members"]
+             if m["signature"]["name"] in public for a in m["signature"]["args"]
+             if isinstance(ty := a["ty"], dict)}
+    return selected, list(slots.values())
 
 
 def declaration_query(packages, images, entry, *, contract):
@@ -318,13 +321,7 @@ def declaration_query(packages, images, entry, *, contract):
             # An exclusive worker has hidden coordinate slots. The compiler
             # projects its grants and effects onto the public slice arguments.
             workers = names | {bounded_worker(s) for s in slices}
-            selected = []
-            for member in image["members"]:
-                frame = member["signature"]
-                if frame["name"] in workers:
-                    selected.append(member)
-                elif frame["name"] in public:
-                    request["publicSlots"].extend(a["ty"] for a in frame["args"] if isinstance(a["ty"], dict))
+            selected = [m for m in image["members"] if m["signature"]["name"] in workers]
             # A grant or a default condition uses the callee's frame, which
             # can belong to a private helper or a different package.
             for m in selected:
@@ -362,8 +359,10 @@ def declaration_query(packages, images, entry, *, contract):
         needed.difference_update(names)
     operands = set()
     if contract and public:
-        operands.update(images.store.derive("operand-headers", root.key, "admission-graph",
-                                            lambda: operand_headers(owners, public, logical)))
+        extra, request["publicSlots"] = images.store.derive(
+            "public-operands", root.key, "admission-graph",
+            lambda: public_operands(owners, public, logical, map(images.header, reversed(packages))))
+        operands.update(extra)
     # Source and archive imports can share a supplier. Read each file once.
     for file, output in owners.values():
         # An implementation can replace the call while the method
@@ -380,7 +379,6 @@ def declaration_query(packages, images, entry, *, contract):
         if rows:
             output.append(dict(file, declarations=rows) if contract else (file["frameNames"], rows))
     if contract:
-        request["publicSlots"] = list({repr(ty): ty for ty in request["publicSlots"]}.values())
         # A receiver binding can consume a type argument. Keep the original
         # dispatch table for typed calls, including extensions from other images.
         dispatch.update(n for unit in request["units"] for m in unit["members"] if m.get("callTypes")

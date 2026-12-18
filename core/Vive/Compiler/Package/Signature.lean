@@ -18,7 +18,7 @@ structure DeclarationRequest where
 
 structure ContractRequest extends DeclarationRequest where
   units : List Unit
-  /-- Checked slot types of public workers outside this request's call graph. -/
+  /-- Distinct checked slot types across public workers in the admitted graph. -/
   publicSlots : List Ty
   deriving FromJson
 
