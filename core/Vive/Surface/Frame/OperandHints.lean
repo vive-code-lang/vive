@@ -1278,10 +1278,9 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   h.peerType? lhs rhs right target width
 
 @[inline] def OperandContext.binaryType (op : String) (a b : Expr) (x y : String) : m String := do
-  -- Matching hints or a plain literal need no widening, even for min and max.
-  let mixed := x != y && !(b matches .literal ..) && !(a matches .literal ..)
+  -- Plain literals and predicates inherit their peer's width, even for min and max.
+  let mixed := x != y && x != "bool" && y != "bool" && !(b matches .literal ..) && !(a matches .literal ..)
   if mixed then
-    if (x == "word" && y == "bool") || (x == "bool" && y == "word") then return "word"
     if let some ty ← h.integerContext? a b x y then return ty
     if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
   return h.shapes.operandType a b x y (mixed && commonArithmetic op)

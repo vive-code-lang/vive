@@ -376,9 +376,9 @@ private def untyped : Expr → Bool
 
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     (left right : String) (widen := true) : String := Id.run do
-  if left == right then
+  if left == right || right == "bool" then
     return if left == "word" || shapes.fixedInteger left then left else (shapes.floatName? left).getD "word"
-  let b := untyped rhs || right == "bool"
+  let b := untyped rhs
   -- A literal on the right needs no second traversal of a typed prefix.
   if b && shapes.fixedInteger left then return left
   let a := untyped lhs || left == "bool"
