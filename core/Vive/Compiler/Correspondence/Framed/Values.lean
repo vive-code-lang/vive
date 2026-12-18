@@ -526,7 +526,8 @@ private def selectNumber (token : Token) (a b : Input) (expected dst ready : Opt
     consumes reads
     return reads.map (·.saved)
   let receiver := (← dst.mapM typeOf).join <|> expected
-  let selected ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver readyType
+  let h := (operandHints ctx (← get) [a,b]).toOperandContext
+  let selected ← h.selection? a.term b.term a.numberType b.numberType receiver readyType
   if let some ty := selected.filter (· != "word") then
     let s := token.toSite
     let pick := fun x y out => do
@@ -622,7 +623,7 @@ where
     | .number dst expected =>
       if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
       let ty ← widths.head?.bindM fun w => do
-        (operandContext (← read) (← get)).infixReceiver w s.op s.left.term s.right.term
+        (operandHints (← read) (← get) [s.left,s.right]).toOperandContext.infixReceiver w s.op s.left.term s.right.term
           s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
       descend child tail widths.tail (.number (← ty.mapM (temporary ·)) none) later
 

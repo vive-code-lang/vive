@@ -1018,7 +1018,8 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   if let some ty := target.bind h.shapes.floatName? then return some ty
   if (ready.isNone || contextualOperand b) && (peerCandidate a || peerCandidate b) then
     if let some ty ← h.solvePeers [a,b] true target .value then
-      if h.shapes.isInteger ty (target.any h.shapes.isWord) then return some ty
+      if h.shapes.isInteger ty (target.all h.shapes.isWord) ||
+          (target.isNone && (h.shapes.floatName? ty).isSome) then return some ty
   -- A selection has a fixed width. Arithmetic can still widen at this boundary.
   let (a,x) ← match ready with
     | some (name,ty) =>

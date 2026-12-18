@@ -1138,13 +1138,14 @@ pub fn caller(n:word) -> best sum difference:word
 
     def test_literal_extrema_take_the_peer_width(self):
         fn = self.export("""fn max(a b:word):word => a + b + 256
-pub fn caller(x:u8) -> least low wide:word
+pub fn caller(x:u8) -> least low wide peak:word
   a := min(255 +% 1, 2, x)
   y := x +% min(255 +% 1, 2)
-  return a, y +% 255, x +% `max`(1, 2)
-""", [c.c_uint8])
-        assert observe(fn, 1) == (0, 0, 260)
-        assert observe(fn, 255) == (0, 254, 514)
+  z := max(255 +% 1, u8(1), [1][0], (if x == 1 then 0 else .(x) +% 1)).bits
+  return a, y +% 255, x +% `max`(1, 2), z
+""", [c.c_uint8], outputs=4)
+        assert observe(fn, 1) == (0, 0, 260, 1)
+        assert observe(fn, 255) == (0, 254, 514, 256)
         self.check_framed()
 
     def test_fragment_extrema_keep_their_defining_scope(self):
@@ -1439,13 +1440,13 @@ pub fn caller(x:i8) -> total high bits:word
 
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
-pub fn caller(x:f32) -> low high:word
+pub fn caller(x:f32,n:i8) -> low high:word
   lower:f32 := min(id(1), id(2), x)
   upper := max(id(-1), id(-2), x)
-  return lower.bits, upper.bits
-""", [c.c_uint32], outputs=2)
-        assert observe(fn, 0x40000000) == (0x3f800000, 0x40000000)
-        assert observe(fn, 0xc0000000) == (0xc0000000, 0xbf800000)
+  return lower.bits, max((if n < 0 then .(n) else 0), upper).bits
+""", [c.c_uint32, c.c_int8], outputs=2)
+        assert observe(fn, 0x40000000, 4) == (0x3f800000, 0x40000000)
+        assert observe(fn, 0xc0000000, -3) == (0xc0000000, 0xbf800000)
         self.check_framed()
 
     def test_extremum_order(self):

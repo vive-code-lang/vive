@@ -124,7 +124,8 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       | _ => pure x
     Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
   let target := (← dest.mapM placeType).join <|> expected
-  let selected ← (operandContext s).selection? a b (numberType a) (numberType b) target readyType
+  let h := (operandHints s (bindingHint true)).toOperandContext
+  let selected ← h.selection? a b (numberType a) (numberType b) target readyType
   if let some ty := selected.filter (· != "word") then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands (.binary t a b) ⟨.lt,t.text == "min",false⟩ x y
@@ -215,7 +216,7 @@ where
         if !arithmeticOperator child.text || (← booleanXor child a b none peer) then start
         else
           let ty ← widths.head?.bindM fun w => do
-            (operandContext (← get)).infixReceiver w op lhs rhs
+            (operandHints (← get) (bindingHint true)).toOperandContext.infixReceiver w op lhs rhs
               (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
           walk widths.tail (next::rest) child a b (.number (← ty.mapM freshSlot) none)
     | _ => start

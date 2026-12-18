@@ -3742,7 +3742,8 @@ cannot select its target. A numeric selector such as `.bits` requires
 the type of the value it reads. A field or index selection fixes
 the type of its producer before the read, even for a fresh record or
 array. The selected value can supply a type to a peer, including
-the arms of a conditional operand.
+the arms of a conditional operand in an arithmetic expression
+or in `min` or `max`.
 Other literals keep their usual defaults.
 [Executable cases](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 

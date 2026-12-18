@@ -1127,7 +1127,8 @@ In `Pair(.(n), 0)`, neither field chooses the conversion target.
 Use `Pair(word(n), 0)` for words. Write `Pair(7, 0)` for two
 integer literals. In `(if keep then .(n) else 0) + [1][0]`,
 the array takes its default element type first. The element supplies
-`word` to both arms.
+`word` to both arms. The same rule applies to the operands of
+`min` and `max`.
 To read the bits of an eight-bit wrapping sum, use
 `(u8(n) +% 1).bits`. In `(.(n) +% 1).bits` the operand width is missing.
 [Constructor examples](../core/tests/integration/source_forms/logical_calls/constructors.py)
