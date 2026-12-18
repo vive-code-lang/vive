@@ -18,8 +18,13 @@ abbrev OwnerSlots := List (String × String)
 def unevenOwners : String :=
   "Borrowing arms must keep the same fresh owner types in the same order. Bind the owners before the choice."
 
+inductive YieldTarget where
+  | jump (label : String)
+  | exit (ok : Bool)
+
 structure YieldJoin where
-  label : String
+  target : YieldTarget
+  types : Array String := #[]
   homes : List (String × OwnerSlots) := []
   yields : Nat := 0
   retained : List String := []

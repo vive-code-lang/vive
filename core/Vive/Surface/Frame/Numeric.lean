@@ -92,7 +92,11 @@ def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option Stri
 /-- A receiving type must occur among the supplied integers and admit
     every one of them by an implicit conversion. -/
 def RecordShapes.commonInteger? (shapes : RecordShapes) (types : Array String) : Option String :=
-  types.find? fun dst => shapes.isInteger dst && types.all fun src =>
+  -- A member that can receive every input survives the fold. Verify
+  -- the candidate because earlier inputs can be incomparable.
+  let candidate := types.foldl (fun prev ty =>
+    if prev.isNone || (shapes.integerFit prev (some ty) matches .wider _) then some ty else prev) none
+  candidate.filter fun dst => shapes.isInteger dst && types.all fun src =>
     !(shapes.integerFit (some src) (some dst) matches .checked)
 
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=

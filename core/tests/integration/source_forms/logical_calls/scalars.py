@@ -1028,6 +1028,27 @@ pub fn caller(which n:word):word
         self.source.write_text(self.source.read_text().replace("255 +% 1, y", "255 +% 1, &y"))
         self.assert_rejected([VIVE, "check", self.source], "u8", "u16", "scalar type")
 
+    def test_selected_width_precedes_publication_to_a_word(self):
+        fn = self.export("""fn mark<T>(edit seen:word, x:T):T
+  seen += 1
+  return x
+pub fn caller(which n:word):word
+  slots := [word(6), word(8)]
+  seen := 0
+  on fail return seen +% slots[1]
+  slots[mark(edit seen, 1)] = match which
+    0 => mark(edit seen, .(n))
+    _ => u8(3)
+  return match which
+    1 => 255 +% 1
+    2 => u8(3)
+    _ => return seen +% slots[1]
+""", [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 25)[0] == 27
+        assert observe(fn, 0, 300)[0] == 9
+        assert observe(fn, 1, 300)[0] == 0
+        self.check_framed("sourceProgram")
+
     def test_match_combines_private_arguments_in_distinct_payload_scopes(self):
         (self.work / "seller.vive").write_text("""record Chip n:word derive copy forget
 record Pin n:word derive copy forget

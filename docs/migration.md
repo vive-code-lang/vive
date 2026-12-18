@@ -160,6 +160,14 @@ its saved approval to check that the worker still requests the same grants.
 
 ## Keep the intended arithmetic width
 
+If one arm of a value match supplies a byte, check the arithmetic and
+generic calls in the other arms. Even with a word destination, `255 +% 1`
+can wrap at byte width. Use `word(255) +% 1` to get 256. For a generic
+`debit<T>(n:T):T`, use `debit<word>(.(n))` to keep the word worker.
+A byte conversion might refuse at 300 before the call makes its edit.
+[Selecting a value](../surface/SYNTAX.md#get-a-value-from-a-match)
+works this way in declarations, assignments, returns and failure results.
+
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
 `(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.

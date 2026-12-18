@@ -1067,8 +1067,11 @@ pub fn price(kind:bytes, units:word):word
 Only the selected arm runs. The bulk arm supplies 1 or refuses the
 block. Its `u8` also gives the earlier literal `2` its width. Unknown
 kinds return 0 without multiplying. Write `rate:word := match kind`
-to choose the receiving type.
-In a generic call, write `issue<word>(2)` to keep that type
+to store the selected value in a word. The byte still sets the width of
+arithmetic in an arm with no typed operands. For example, `255 +% 1`
+wraps to zero before widening to a word. Write `word(255) +% 1`
+to add at word width. This applies to `return match` and `fail match`
+when they select a single integer. In a generic call, write `issue<word>(2)` to keep that type
 argument even if another arm supplies a narrower width.
 Use `item.rate = match kind` or `rates[i] = match kind` to update
 an existing place. The index is evaluated before `kind`. An arm that

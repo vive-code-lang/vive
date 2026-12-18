@@ -111,6 +111,31 @@ def OperandContext.directYield? (h : OperandContext m) (current : Option String)
   if let some prev := current then return if ty == prev then current else none
   return (some ty).filter h.shapes.isScalar
 
+/-- Use the declared slot for each payload of an exit. An edit worker
+    instead forwards the payload to its enclosing frame. -/
+def OperandContext.exitSlot? (h : OperandContext m) (ok : Bool) (exits : LogicalExits)
+    (editor? : Option EditTarget) (typeOf : String → m (Option String)) (fresh : String → m String) :
+    m (Option String) := do
+  if let some e := editor? then
+    let [raw] := e.types ok | return none
+    let ty := (h.calls.resultPlace raw).ty
+    unless h.shapes.isInteger ty do return none
+    return some (← fresh ty)
+  let [slot] := if ok then exits.success else exits.failure | return none
+  return if (← typeOf slot).any h.shapes.isInteger then some slot else none
+
+/-- An independently typed operand can go directly into the destination.
+    Its type may resolve contextual operands elsewhere in the match. -/
+def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue)
+    (current : Option String) (value : Expr) : m (Option (BlockValue × Option String)) := do
+  let .slots names places join keep inferred := target | return none
+  if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
+  unless current.any h.shapes.isInteger do return some (target,none)
+  let some t ← h.yieldType? value | return none
+  let t := (h.shapes.scalarLoan? t).getD t
+  let types := if join.types.back? == some t then join.types else join.types.push t
+  return some (.slots names places {join with types} keep inferred,none)
+
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
@@ -121,7 +146,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     let some d := h.shapes.widening? old new | return target
     let dst ← fresh new
     let next ← label
-    return .slots names #[some dst] {join with label := next, promotion? := some (d,dst,src)} keep inferred
+    return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
   let mut places := #[]
   for i in [:names.size] do
     let ty ← h.yieldColumn? (rows.filterMap (·[i]?))
