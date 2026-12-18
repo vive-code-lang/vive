@@ -1421,6 +1421,10 @@ With inputs <code>r:Pair&lt;I,J&gt;, n:I[1]</code>, passing <code>Pair(flag,1)</
 <code>[word(1)]</code> selects <code>I = word</code>. The fresh field stores the Boolean
 as zero or one. A caller that consumes a result of type <code>I</code> sees a
 word even if it uses the result directly in another generic call.
+A Boolean and an integer literal alone cannot supply a common type
+for two call inputs sharing an inferred parameter.
+For <code>fn left&lt;T&gt;(a b:T):T =&gt; a</code> and <code>p:bool</code>, <code>left(p,-1)</code> refuses.
+Use <code>left(p,false)</code> for a Boolean call or <code>left&lt;i64&gt;(p,-1)</code> for a signed one.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Boolean input examples</a></p>
 <p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
 the elements of <code>[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]</code>

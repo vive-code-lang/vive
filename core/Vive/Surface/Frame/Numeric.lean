@@ -311,6 +311,7 @@ def RecordShapes.negativeType? (shapes : RecordShapes) (n : Nat)
     (context : Option String) : Except String (Option String) := do
   let some ty := context | return if n == 0 then none else some "i64"
   if shapes.fixedInteger ty then return some ty
+  if shapes.boolean ty then throw s!"expected bool, found integer literal -{n}. Use true or false."
   if n != 0 && shapes.isWord ty then
     throw s!"literal -{n} is outside word. To negate a word, write -word({n})."
   return none

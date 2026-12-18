@@ -566,6 +566,8 @@ pub fn caller(on:bool) -> before width after:word
         bad = self.work / "positive.vive"
         bad.write_text(source.replace("= u8", "= range<1,7,u8>"))
         self.assert_rejected([VIVE, "check", bad], "bool", "Label")
+        bad.write_text(source.replace("left(id(b), id(n))", "left<bool>(id(b), -1)"))
+        self.assert_rejected([VIVE, "check", bad], "bool", "integer literal -1")
 
         self.source.write_text("""record Pair<A,B> first:A last:B derive copy forget
 pub fn caller(x:u8,p:bool):word
