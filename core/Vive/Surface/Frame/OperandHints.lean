@@ -74,7 +74,7 @@ private abbrev OperandContext.scalarLoan? := h.shapes.scalarLoan?
 private def scalarRead (ty : Core.Ty) := ty.isScalar || (ty matches .var _)
 
 private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Formal) : Option Core.Ty := do
-  guard (c.mode f matches .read | .value)
+  guard (c.mode f matches .read | .value | .frame)
   f.type.bind (s.formalType? c)
 
 private def NamedConstructor.spelling (c : NamedConstructor) :=

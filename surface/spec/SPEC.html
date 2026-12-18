@@ -2825,7 +2825,9 @@ the referent’s written type arguments for later generic calls.
 An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of <code>T</code>.
 A bare generic read or <code>val</code> parameter infers the scalar type from
-<code>src:&amp;T</code>. With <code>n:&amp;u8</code> and <code>fn sum&lt;I:integer&gt;(a b:I):I =&gt; a +% b</code>,
+<code>src:&amp;T</code>. A plain argument to a physical expression call also supplies
+the scalar for a detached input. An explicit edit or move still names
+the caller’s place. With <code>n:&amp;u8</code> and <code>fn sum&lt;I:integer&gt;(a b:I):I =&gt; a +% b</code>,
 <code>sum(n, 1)</code> uses <code>u8</code> and <code>sum(n, u16(1))</code> uses <code>u16</code>.
 Writing <code>&amp;n</code> passes a reference. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Read before a later edit</a>
 A call that returns a fresh shared scalar reference can supply

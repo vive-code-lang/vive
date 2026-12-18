@@ -989,7 +989,8 @@ bind fee<word> large
 fn next<T:integer>(take x:T):T => x +% 1
 fn same(x:u8):u8 => x
 pub fn caller(on:bool p:u8) -> enabled price result:word
-  return fee(on,on), fee(same(p), u16(p)), next(same(p))
+  bit := &on
+  return fee(bit,bit), fee(same(p), u16(p)), next(same(p))
 """, [c.c_bool, c.c_uint8])
         assert observe(fn, False, 255) == (0, 7, 0)
         assert observe(fn, True, 1) == (1, 7, 2)
