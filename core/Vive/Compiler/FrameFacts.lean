@@ -53,7 +53,6 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
   for line in calls.aliases do
     let ["type",lhs,"=",rhs] := line.words | continue
     let key := Source.Targets.name lhs
-    unless relevant.contains key do continue
     let some (params,_) := scope.alias? key | continue
     let some ty := read params rhs | continue
     let refs := Core.Declarations.typeReferences [ty]

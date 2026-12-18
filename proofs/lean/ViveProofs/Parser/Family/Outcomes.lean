@@ -186,19 +186,19 @@ private theorem rowValue : Ends Frame.Family.rowValue := by
   · cases Vive.Core.ByteLiterals.decodePacked s.tokenAt.text <;> resolve Total.After.take
   cases Frame.Family.numberCell? s <;> simp only <;> resolve scalar, move
 
-theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
+theorem valueSpan_end (bare) (text := false) : Ends (Frame.DeclarationFamily.valueSpan bare text) := by
   intro base term s earlier
   unfold Total.Preserves Frame.DeclarationFamily.valueSpan
   simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
   split
   · simp only [EStateM.bind,peek_eq]
     exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
-  · exact (Declared.run s bare).span
+  · exact (Declared.run s bare text).span
 
 theorem textual_end : Ends Frame.DeclarationFamily.textual := by
   intro base term
   have grouped := comma_end (valueSpan_end false) term
-  have scalar := valueSpan_end true term
+  have scalar := valueSpan_end true true term
   unfold Frame.DeclarationFamily.textual
   repeat' first
     | exact Total.After.pure _

@@ -275,29 +275,26 @@ end Family
 
 /-- A named catalog supplies its labels. Only a catalog written in this
     caller's file can also name the caller's operands. -/
-def Family.Scope.suppliesLabels (s : Family.Scope) (start stop : Cursor) : Bool :=
-  if !s.tracksSites then false else
-    let first := start.tokenAt
-    let key := if stop.pos == start.pos + 1 then first.text else
-      String.join ((start.tokens.extract start.pos stop.pos).toList.map Token.text)
-    let key := Source.labelPath (s.collection key)
-    let codes := s.codes.atSite first.toSite
-    let file := ((s.codes.owner? first.toSite).map (·.file) <|> s.codes.caller?).getD start.path
-    match codes.namedRows? key with
-    | some (.table t) => t.site.file == some file
-    | _ => (codes.group? key).all (·.site.file == some file)
-
-def Family.selectorSite (start stop : Cursor) : Site :=
-  (Family.openingSite? start stop.pos).getD start.tokenAt.toSite
+def Family.Scope.ownsCatalog (s : Family.Scope) (start stop : Cursor) : Bool :=
+  let first := start.tokenAt
+  let key := if stop.pos == start.pos + 1 then first.text else
+    String.join ((start.tokens.extract start.pos stop.pos).toList.map Token.text)
+  let key := Source.labelPath (s.collection key)
+  let codes := s.codes.atSite first.toSite
+  let file := ((s.codes.owner? first.toSite).map (·.file) <|> s.codes.caller?).getD start.path
+  match codes.namedRows? key with
+  | some (.table t) => t.site.file == some file
+  | _ => (codes.group? key).all (·.site.file == some file)
 
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (start stop : Cursor) (rows : Array (Array String)) : Family :=
   let first := start.tokenAt
-  let catalogSupplied := scope.any (·.suppliesLabels start stop)
+  let opening := Family.openingSite? start stop.pos
+  let catalogSupplied := scope.any fun s => s.tracksSites && (opening.isSome || s.ownsCatalog start stop)
   let sites : FamilySites b.names :=
     if (scope.any (·.bindings?.isSome) || catalogSupplied) && Family.namedSource first.text then
       -- A placeholder may occupy both the position and a field.
-      .common (some {toSite := Family.selectorSite start stop}) (b.index?.filter (!b.fields.contains ·))
+      .common (some {toSite := opening.getD first.toSite}) (b.index?.filter (!b.fields.contains ·))
     else .common none none
   {b.family rows with sites,catalogSupplied}
 

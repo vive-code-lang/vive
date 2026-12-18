@@ -183,7 +183,7 @@ theorem inputRun (valid : Schema g) (run : Declared.Run s t) (moved : s.pos < t.
     | group pair a b => exact (enclosed valid pair (trail valid a)).seq (trail valid b)
   exact items.grant (valid.forms _ _ (by simp [named]))
 
-private theorem captured (valid : Schema g) (h : Declared.Capture b s t) : Syntax g (ref "fragment-input") s t :=
+private theorem captured (valid : Schema g) (h : Declared.Capture b s t typ) : Syntax g (ref "fragment-input") s t :=
   inputRun valid h.run h.progress.2
 
 theorem textual (valid : Schema g) (read : Declared.Textual s text t) : Syntax g actual s t := by

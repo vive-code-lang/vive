@@ -157,11 +157,13 @@ theorem literal_site (b : Binders) (rows : Array (Array (String × Frame.CellSit
 /-- Only a lexical selection can lend the caller's site to its fields. -/
 theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cursor)
     (rows : Array (Array String)) (key : String) (i : Nat) :
+    let opening := Frame.Family.openingSite? s t.pos
+    let supplied := scope.any fun e => e.tracksSites && (opening.isSome || e.ownsCatalog s t)
+    let authorized := (scope.any (·.bindings?.isSome) || supplied) && Frame.Family.namedSource s.tokenAt.text
     ((b.catalog scope s t rows).origins i).get? key =
-      if (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text && b.fields.contains key
-      then some {toSite := Frame.Family.selectorSite s t} else none := by
+      if authorized && b.fields.contains key then some {toSite := opening.getD s.tokenAt.toSite} else none := by
   simp only [Frame.Family.Binders.catalog, Frame.Family.origins]
-  cases (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text
+  cases (_ && Frame.Family.namedSource s.tokenAt.text)
   · simp [Frame.RowSites.get?]
   · cases pos : b.index? <;> by_cases mem : key ∈ b.fields <;>
       simp [Frame.RowSites.get?,Frame.Family.Binders.family,Frame.Family.Binders.names,pos,mem]

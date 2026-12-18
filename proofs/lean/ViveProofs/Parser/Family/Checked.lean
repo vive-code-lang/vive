@@ -66,7 +66,7 @@ private theorem definition_end (kind asm) : Ends (Frame.DeclarationFamily.defini
 private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
   intro base term
   have one (sep b f) : Total.After base (Frame.DeclarationFamily.actuals.next sep b f) := by
-    have mark := valueSpan_end (b || f.key == "..") term
+    have mark := valueSpan_end (b || f.key == "..") false term
     have syntactic := textual_end term
     unfold Frame.DeclarationFamily.actuals.next Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic

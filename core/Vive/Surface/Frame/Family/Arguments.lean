@@ -92,28 +92,35 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
           else angle
           valueEnd ts bare outer start (i+1) end_ fuel
 
-/-- An attached type list can end before a separator or another bare
-    operand. Don't join two comparisons across an ordinary gap. -/
-def inputTypes? (ts : Array Token) (start : Nat) (bare := true) : Option Nat := do
-  let (_,stop) ← Logical.Calls.invokedTypes? ts start ts.size
+/-- A complete type can itself be a syntax input. The same angle list
+    opens a call when it precedes value operands. -/
+def inputTypes? (ts : Array Token) (start : Nat) : Option Nat := do
+  let (open_,stop) ← Logical.Calls.invokedTypes? ts start ts.size
   guard (Logical.Calls.symbol ts start || ts[start]!.text == "&")
-  guard (ts[stop-1]!.text matches ">" | ">>")
+  let close := ts[stop-1]!
+  guard (close.text matches ">" | ">>")
+  -- A delimiter inside a value, or in the next default, cannot
+  -- complete this type. The terminal can leave an outer angle open.
+  let mut angles := 0
+  let mut grouped := 0
+  for t in ts[open_:stop] do
+    if (partner? t.text).isSome then grouped := grouped+1
+    else if lastPart t.text then grouped := grouped-1
+    else if grouped == 0 then
+      guard (t.text != "=")
+      angles := Logical.Direct.depth angles t.text
+  guard (angles == 0 && grouped == 0)
   let next := atToken ts stop
-  unless next.text matches "," | ")" | "<eof>" | "[" do
-    guard (bare && separated ts[stop-1]! next)
-    let boundary ← valueEnd ts true true start start 0 ts.size
-    let mark := (atToken ts boundary).text
-    let dimension := mark == "[" && Template.bracketEnd ts boundary 0 < stop
-    guard (stop ≤ boundary || dimension || (mark matches "," | ">" | ">>") || ts[boundary-1]!.text == "<")
+  guard ((next.text matches "," | ")" | "<eof>" | "[") || separated close next)
   return stop
 
-def endAt (bare : Bool) (s : Cursor) :=
-  let angle := (inputTypes? s.tokens s.pos bare).getD 0
+def endAt (bare : Bool) (s : Cursor) (text := false) :=
+  let angle := if text then (inputTypes? s.tokens s.pos).getD 0 else 0
   (valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size).getD s.pos
 
-def valueSpan (bare : Bool) : Parse Unit := do
+def valueSpan (bare : Bool) (text := false) : Parse Unit := do
   let s ← get
-  let i := endAt bare s
+  let i := endAt bare s text
   if i == s.pos then syntaxError (← peek) "expected a fragment input"
   set {s with pos := i}
 
@@ -184,7 +191,7 @@ def textual : Parse String := do
     let _ ← Family.series (valueSpan false) (accept ",")
     expect ")"
   else
-    valueSpan true
+    valueSpan true true
     let first := atToken s.tokens s.pos
     if (← get).pos == s.pos+1 && !atom first then
       syntaxError first "expected a name or literal as a template input"
@@ -300,17 +307,27 @@ def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let text ← spelling f.input (bare || f.key == "..")
   return ⟨f,text,start,← get,none⟩
 
-/-- One pass over the explicit tail fixes its arity. Commas delimit
-    parenthesized operands. In the bare form one attached group,
-    including balanced delimiters, occupies one position. -/
-def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
-  | 0 => []
-  | fuel+1 =>
-    let pos := if paren && (atToken s.tokens s.pos).text == "," then s.pos+1 else s.pos
-    let stop := endAt (!paren) {s with pos}
-    if stop == pos then [] else
-    let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
-    gap :: suffix paren {s with pos:=stop} fuel
+/-- The explicit prefix follows the formals from the left. Inputs after
+    a forwarding range align from the right. If a possible type ends in
+    a value capture, keep the expression boundaries within that span. -/
+def suffix (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : List Bool :=
+  scan s fields false s.tokens.size s.tokens.size
+where
+  scan (s : Cursor) (fields : List TemplateFormal) (tail : Bool) (limit : Nat) : Nat → List Bool
+    | 0 => []
+    | fuel+1 =>
+      let pos := if paren && (atToken s.tokens s.pos).text == "," then s.pos+1 else s.pos
+      if pos ≥ limit then [] else
+      let cursor := {s with pos}
+      let text := tail || fields.head?.any (fun f => !f.input.captured)
+      let stop := endAt (!paren) cursor text
+      if stop == pos then [] else
+      let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
+      let next := if tail then fields else if gap then fields.reverse else fields.drop 1
+      let rest := scan {s with pos:=stop} next (tail || gap) limit fuel
+      if tail && endAt (!paren) cursor < stop && fields[rest.length]?.any (·.input.captured) then
+        scan s [] false stop fuel ++ rest
+      else gap :: rest
 
 /-- A marked private column forwards its selected root. -/
 def roleAlias? (lookup : String → Option StatementInput) (name : String) : Option String := do
@@ -427,7 +444,7 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
 @[inline] def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
   let spread := s.tokens.any (·.text == "..") s.pos
   let count := !paren && fields.any optional
-  let positions := if spread || count then suffix paren s s.tokens.size else []
+  let positions := if spread || count then suffix paren s fields else []
   let limit := if paren then 0 else fields.length
   (if spread then alignArguments positions fields id else ArgumentRange.direct,
    if count then min limit positions.length else limit)

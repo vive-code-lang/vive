@@ -59,25 +59,25 @@ theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angl
             exact ih (advance s) step
           · exact ih (advance s) ok
 
-theorem run (s : Cursor) (bare) : Run s {s with pos := endAt bare s} := by
+theorem run (s : Cursor) (bare) (text := false) : Run s {s with pos := endAt bare s text} := by
   unfold endAt
   dsimp only
-  generalize (Frame.DeclarationFamily.inputTypes? s.tokens s.pos bare).getD 0 = angle
+  generalize (if text then (Frame.DeclarationFamily.inputTypes? s.tokens s.pos).getD 0 else 0) = angle
   cases found : valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size with
   | none => exact .stop
   | some j => exact stopped s found
 
-def Capture (bare : Bool) (s t : Cursor) := endAt bare s ≠ s.pos ∧ {s with pos := endAt bare s} = t
+def Capture (bare : Bool) (s t : Cursor) (text := false) := endAt bare s text ≠ s.pos ∧ {s with pos := endAt bare s text} = t
 
-theorem capture_iff : Reads (Frame.DeclarationFamily.valueSpan bare) s () t ↔ Capture bare s t := by
-  by_cases h : endAt bare s = s.pos <;>
+theorem capture_iff : Reads (Frame.DeclarationFamily.valueSpan bare text) s () t ↔ Capture bare s t text := by
+  by_cases h : endAt bare s text = s.pos <;>
     simp [Frame.DeclarationFamily.valueSpan,Capture,h,and_assoc,exists_and_left]
 
-theorem Capture.run (h : Capture b s t) : Run s t := by
+theorem Capture.run (h : Capture b s t text) : Run s t := by
   rw [←h.2]
-  exact Declared.run _ _
+  exact Declared.run _ _ _
 
-theorem Capture.progress (h : Capture b s t) : Span s t ∧ s.pos < t.pos := by
+theorem Capture.progress (h : Capture b s t text) : Span s t ∧ s.pos < t.pos := by
   have a := h.run.span
   have ne := h.1
   have eq := congrArg Cursor.pos h.2
@@ -134,7 +134,7 @@ def Textual (s : Cursor) (v : String) (t : Cursor) :=
   if (token s).text = "(" then ∃ u,
     GroupedText (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
       Frame.DeclarationFamily.invalidOperand? s t.pos = none ∧ Frame.DeclarationFamily.tokenText s t.pos = v
-  else Capture true s t ∧ (t.pos = s.pos+1 → Frame.DeclarationFamily.atom (token s)) ∧
+  else Capture true s t true ∧ (t.pos = s.pos+1 → Frame.DeclarationFamily.atom (token s)) ∧
     Frame.DeclarationFamily.invalidOperand? s t.pos = none ∧ Frame.DeclarationFamily.tokenText s t.pos = v
 
 theorem textual_iff : Reads Frame.DeclarationFamily.textual s v t ↔ Textual s v t := by

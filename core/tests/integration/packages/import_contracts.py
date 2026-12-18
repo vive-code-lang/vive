@@ -17,6 +17,9 @@ signature Defaults(fee:word=7)
 pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
 type Tag<I> = word
+type Narrow = Tag<u8>
+pub signature Tagged(key:Narrow)
+pub fn extent<I>(key:Tag<I>):word => sizeof<I>()
 pub host Ticket code:Tag<u8>
 type Id<I> = I
 pub variant Choice = Empty | Item row:Price derive copy forget
@@ -24,8 +27,9 @@ pub opaque record Receipt secret:word=1 derive copy forget
 pub fn price():Price => Price(35)
 """
     dep = package(work, "tariff", source)
-    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, Quantity as Units, Ticket, price)\n", "tariff")
-    client = package(work, "bill", """import billing (Row, price, Coins, Units)
+    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, Quantity as Units, Tagged, extent, Ticket, price)\n", "tariff")
+    client = package(work, "bill", """import billing (Row, price, Coins, Units, Tagged, extent)
+pub fn width(..Tagged):word => extent(key)
 fn cap():Coins => 512
 fn charge(amount:word, ..Units):word => amount + fee
 pub fn main():word
@@ -39,6 +43,9 @@ pub fn main():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
+    assert invoke(client, "run", "--entry", "width", "--inputs", "0")["result"] == 1
+    body.write_text(source.replace("Narrow = Tag<u8>", "Narrow = Tag<u64>"))
+    invoke(client, error="Tagged.signature changed")
     body.write_text(source.replace("Coins = u16", "Coins = Id<u16>"))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     relay = lib / "lib.vive"

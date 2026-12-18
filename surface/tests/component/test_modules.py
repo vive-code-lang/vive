@@ -284,6 +284,24 @@ pub fn probe() -> dst:word
         self.assertNotEqual(wider, first)
         self.assertNotEqual(view(provider.replace("maskof(Fee,At)", "128"), 10), wider)
 
+    def test_a_subset_default_keeps_fixed_members_beside_an_input(self):
+        source = """import left (Keys as Book)
+pub fragment Read(place dst, Idle:word=42, syntax A=At, yes:bool=(5 in Book::[A,{Idle}]))
+  dst = if yes then 7 else 9
+pub fn probe() -> dst:word
+  expand Read(dst)
+"""
+        def view(provider, idle=5):
+            files = {name + ".vive": f"pub codes Keys = At=2 Idle={idle}" for name in ("left", "right")}
+            case = dict(path="app.vive", source=provider, files=files)
+            self.assertEqual(request("run", entry="probe", **case)["observation"]["result"], 7 if idle == 5 else 9)
+            return request("api", **case)["fingerprint"]
+
+        first = view(source)
+        self.assertEqual(first, view(source.replace("Book::[A,{Idle}]", "[Book::{A},Book::Idle]")))
+        self.assertNotEqual(first, view(source, 6))
+        self.assertNotEqual(first, view(source.replace("left", "right")))
+
     def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
         source = """import alpha
 import beta
@@ -4287,8 +4305,8 @@ pub fn quote():word => width<Current>()
 
     def test_template_types_keep_their_commas_and_lexical_counts(self):
         seller = """codes Fee = Width=2
-pub fragment Size(place dst,p:bool,q:bool,syntax T=array<u8,Fee::Width+1>)
-  if p && q
+pub fragment Size(place dst,p:bool,q:bool,syntax enabled=true,syntax T=array<u8,Fee::Width+1>)
+  if p && q && enabled
     dst = sizeof<T>()
 """
         source = """import model (Size)
@@ -4296,10 +4314,10 @@ codes Fee = Width=3
 record Pair<L,R> left:L right:R derive copy forget
 pub fn quote():word
   n := 0
-  m := 1
-  expand Size(n,n<m,m> n,..)
-  expand Size(m,true,true,Pair<u8[2],array<u8, (Fee::Width + 3)>>)
-  return n *% 10 +% m
+  dst := 1
+  expand Size(n,n<dst,dst>[0][0],..)
+  expand Size(..,true,dst<n,(n > dst),Pair<u8[2],array<u8, (Fee::Width + 3)>>)
+  return n *% 10 +% dst
 """
         query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
         self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 38)

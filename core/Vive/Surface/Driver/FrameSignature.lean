@@ -347,7 +347,8 @@ private def templateRoot (f : DeclarationFamily) (p : TemplateFormal) (n : Strin
 /-- Defer a selector with an unknown supplier or member. Literal
     references on either side still belong to the defining scope. -/
 private def openOperands? (codes : Codes) (terms : Array Token)
-    (reader := CodeColumns.unsignedCell codes) (spell : String → String := id) (defer : Token → Bool := fun _ => false) : Option (Array Token) := do
+    (reader := CodeColumns.unsignedCell codes) (spell : String → String := id)
+    (inputs : Substitution.Bindings := {}) (places : Std.HashSet String := {}) : Option (Array Token) := do
   let ts := rowTemplate terms
   let read := fun first stop => (codes.bindReferences (ts.extract first stop) (some reader)).toOption
   let mut out := #[]
@@ -363,7 +364,7 @@ private def openOperands? (codes : Codes) (terms : Array Token)
     let last := if field then stop+1 else stop-1
     let pending := (Logical.CodeScope.Formula.head? ts last).isSome ||
       field && ts[last]?.any (·.text.contains '{') && !ts[last+1]?.any (·.text == "(")
-    let supplied := defer ts[i]!
+    let supplied := inputs.contains (slotName ts[i]!.text)
     if supplied || pending || ts.any (·.text.contains '{') i stop then
       let mut selector := ts.extract i stop
       if !supplied then
@@ -372,6 +373,27 @@ private def openOperands? (codes : Codes) (terms : Array Token)
             selector := #[{ts[i]! with text := spell catalog.family}] ++ selector.extract j selector.size
       out := out ++ (← read first i) ++ selector
       first := stop
+    else if ref.member == "[" then
+      let close ← elementEnd? ts stop ["]"]
+      let openLabel := fun (t : Token) => t.text.contains '{' || inputs.contains (slotName t.text)
+      unless ts.any openLabel stop close do continue
+      -- Each member of a subset selects from the same catalog. A supplied
+      -- label keeps its issuer without obscuring the fixed ordinals.
+      let group ← codes.group? ref.family
+      out := (out ++ (← read first i)).push {ts[i]! with text := "["}
+      for t in ts[stop:close] do
+        if t.text == "," then
+          out := out.push t
+          continue
+        let key := slotName t.text
+        if inputs.contains key || (t.text.contains '{' && !places.contains key) then
+          let member := if t.text.contains '{' then t.text else "{" ++ key ++ "}"
+          out := out.push {t with text := spell group.family ++ "::" ++ member}
+        else
+          let n ← (group.value ref.family (Source.labelName key)).toOption
+          out := out.push {t with text := toString n}
+      first := close
+      next := close
   return out ++ (← read first ts.size)
 
 /-- An open count may still contain literal catalog references. Keep
@@ -402,11 +424,22 @@ private def syntaxInput (p : TemplateFormal) := p.input matches .text | .capture
 
 private def templateSlot (key : String) := "{" ++ Family.unbraced key ++ "}"
 
-private def bindDefaultName (names : Substitution.Bindings) (p : TemplateFormal) :=
+/-- A growing intermediate piece can only contribute to an actual
+    name in the defining vocabulary. Keep impossible joins symbolic. -/
+private def nominalExtent (owner : TypeNames) := Core.deferredIndex fun _ =>
+  owner.bindings.fold (init := 0) fun size name _ => max size name.utf8ByteSize
+
+private def bindDefaultName (extent : Thunk Nat) (names : Substitution.Bindings) (p : TemplateFormal) :=
   let raw? := p.default?.bind fun raw =>
     if p.input.captured then (number.value? raw).map toString <|> (primitiveCell? raw).map toString
     else some raw
-  let value := raw?.elim (templateSlot p.key) fun raw => (names[slotName raw]?).getD raw
+  let value := raw?.elim (templateSlot p.key) fun raw =>
+    if raw.contains '{' || raw.contains '.' then
+      let value := Substitution.text raw names
+      if value.utf8ByteSize ≤ raw.utf8ByteSize ||
+          (Source.labelPath (Substitution.spelling true value)).utf8ByteSize ≤ extent.get then value
+      else templateSlot p.key
+    else (names[slotName raw]?).getD (Source.labelName raw)
   names.insert p.key value
 
 /-- An interpolated type name can have a lexical default. Follow declared
@@ -435,7 +468,7 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
   let (vars,captures) := f.parameters.toList.partition syntaxInput
   let slot := templateSlot ∘ TemplateFormal.key
   let mut slots : Substitution.Bindings := .ofList (vars.map fun p => (p.key,slot p))
-  let mut names := names?.getD (vars.foldl bindDefaultName {})
+  let mut names := names?.getD (vars.foldl (bindDefaultName (nominalExtent defining)) {})
   let owner : TypeNames := defining
   for p in captures ++ vars.reverse do
     let raw ← match p.input with
@@ -559,13 +592,13 @@ private def templateEffect : TemplateEffect → Json
 /-- Resolve a constructor or scalar member at the token that selects it.
     An earlier place shadows a dotted field, but cannot supply a type. -/
 private def defaultType? (owner : TypeNames) (display : String → String)
-    (earlier : Substitution.Bindings) (places : Std.HashSet String) (ts angles : Array Token) (i : Nat) :
+    (earlier : Substitution.Bindings) (places : Std.HashSet String) (ts operands angles : Array Token) (i : Nat) :
     Option (Nat × String × List String) := do
   guard (ts[i+1]?.any fun t => t.text matches "(" | "<" | ".")
   let t := ts[i]!
   guard (i == 0 || !(ts[i-1]!.text matches "." | "::"))
   let key := slotName t.text
-  let mut name := (if earlier.contains key then t else angles[i]!).unquoted.text
+  let mut name := (if earlier.contains key then t else operands[i]!).unquoted.text
   let mut lexical? := none
   let mut j := i+1
   if ts[j]?.any (·.text == ".") then
@@ -714,8 +747,14 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
       let ts := rowTemplate ts.pop
       unbrace ts fun i key => places.contains key && !preceding.contains key &&
         ((Codes.codeAt? key ts i codes).isSome || (i >= 3 && ts[i-3]!.text == "::" && ts[i-1]!.text == "."))
-    openOperands? codes words (read codes) spell fun t => preceding.contains (slotName t.text)
+    openOperands? codes words (read codes) spell preceding places
   let operands := if holes && (named || queries) then unbrace terms bound else terms
+  -- A composed type argument is one word for angle lookahead.
+  let angles := if !named || !holes || !raw.contains '<' then operands else
+    operands.map fun t =>
+      if !t.text.contains '{' then t else
+        let row := Substitution.scan t.text preceding 0 0 ⟨"",{number := 0}⟩
+        if row.origin.changes.isEmpty then t else {t with text := "_"}
   let receivers := if static then {} else places
   let chars := raw.toList.toArray
   let mut text := ""
@@ -751,7 +790,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
       let name := group?.elim col.family fun g => spell g.family
       text := text ++ name ++ "::" ++ col.field
       continue
-    let selected := if named then defaultType? owner display preceding receivers terms operands i else none
+    let selected := if named then defaultType? owner display preceding receivers terms operands angles i else none
     let (stop,piece,refs) := selected.getD (i+1,token.text,[])
     next := stop
     text := text ++ piece
@@ -764,6 +803,7 @@ private def defaultArguments (f : DeclarationFamily) (owner : TypeNames) (displa
     (scope? : Option StaticWord.Scope) :
     Array TemplateFormal × List String × List String × Option Substitution.Bindings := Id.run do
   if !f.parameters.any (·.default?.isSome) then return (f.parameters,[],[],none)
+  let extent := nominalExtent owner
   let mut preceding : Substitution.Bindings := {}
   let mut places : Std.HashSet String := {}
   let mut args := #[]
@@ -778,19 +818,27 @@ private def defaultArguments (f : DeclarationFamily) (owner : TypeNames) (displa
     args := args.push formal
     -- Only runtime projections see places, including syntax that forwards one.
     if syntaxInput p then
-      preceding := bindDefaultName preceding (if p.input.captured then formal else p)
+      preceding := bindDefaultName extent preceding (if p.input.captured then formal else p)
       if !p.input.captured && p.default?.any (fun name => places.contains (slotName name)) then
         places := places.insert p.key
     else places := places.insert p.key
   return (args,used,books,some preceding)
 
 /-- Types named by the declared slots, without visiting a body or rendering a report. -/
-def signatureRoots (f : DeclarationFamily) (defining : Source.FileExports) : Except String (List String) := do
+def signatureRoots (f : DeclarationFamily) (defining : Source.FileExports)
+    (defaults : Thunk StaticWord.Scope) : Except String (List String) := do
   if let some sig := completeSignature? f then
     let view ← readHeader f sig {} {visible := defining.nominals}
     return typeRoots view.roots
   if let some inputs := f.inputs? then return typeRoots (inputs.val.map (·.ty))
-  let (_,refs,_,names?) := defaultArguments f defining.nominals id id none
+  -- A static operand can supply the digits of a declared type name.
+  let counted := fun (p : TemplateFormal) => p.input matches .capture .constant && p.default?.isSome
+  let joined := fun (p : TemplateFormal) => p.default?.any (·.contains '{') || match p.input with
+    | .capture (.value (some ty)) => ty.val.contains '{'
+    | _ => false
+  let values? := if !defining.nominals.isEmpty && f.parameters.any counted && f.parameters.any joined then
+    some defaults.get else none
+  let (_,refs,_,names?) := defaultArguments f defining.nominals id id values?
   return (templateCaptures f defining (.pure {}) none {} refs names?).2
 
 def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (render : String → String := id)

@@ -611,6 +611,10 @@ exits of a whole `fn` or `proc` header. To splice `..Name` into a header,
 use a nonempty input group. In a package contract, a linked type such as
 `wire@1::Lane` has the same name in the signature’s parameters, results
 and frame as in its `referencedTypes`. A re-export keeps that name.
+Suppose `type Tag<I> = word` and `type Narrow = Tag<u8>` are private.
+In `pub signature Tagged(key:Narrow)`, the entry for `Narrow` also
+gives the `target` application. Changing it to `Tag<u64>` changes
+what a caller can infer from `key`, so the signature pin refuses it.
 
 Create `schema/vive.toml` with one source file.
 
@@ -693,13 +697,17 @@ An input can also select the module in `R.Fee` or the catalog in
 `rates`, use `syntax K=rates.Fee` and `maskof(K,At)` to record
 the default catalog’s issuer.
 
+The same rule applies to a subset. With a `syntax member` input,
+`tag in Fee::[{member},At]` retains the open selection from `Fee`
+and records the fixed ordinal 2 for `At`.
+
 A type selected in a default also belongs to the approval. With
 `type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
 Making `Coin` a `u16` would change that to 256. The approval
 records the type even when an earlier `syntax C=Coin` supplies
 it to `word(C(255) +% 1)`. With `syntax I=rates, syntax T=Price, n=I.{T}.max`,
-the approval includes `rates.Price`. Adding an earlier `static level=2`
-and using `n=I.{T}{level}.max` selects `rates.Price2` for the default.
+the approval includes `rates.Price`. With `static level=2` before
+`syntax T=Price{level}`, the same default selects `rates.Price2`.
 The caller can still supply either name or a different level.
 If the module or type name is required, the caller chooses the type.
 
@@ -2568,7 +2576,10 @@ or signature and the types named by a published fragment’s inputs and
 their defaults. For example, `p=make<Measures>(1)` exposes `Measures`
 just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,
 the earlier default supplies the type. A quoted input also works, as in
-``syntax `word`=Measures, p=make<`word`>(1)``. Opaque storage stays private.
+``syntax `word`=Measures, p=make<`word`>(1)``. If `Tier::Base` is 2,
+`static n=Tier::Base, p=make<Measures{n}>(1)` exposes `Measures2`
+and its provider roles. If `n` is required, the type stays open. Other
+literal type arguments still count. Opaque storage stays private.
 `package contract --entry` uses the same public names as a full review.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
