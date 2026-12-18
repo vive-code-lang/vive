@@ -1347,10 +1347,12 @@ pub fn caller(n:word) -> sum original current:word
 
     def test_integer_choices(self):
         fn = self.export("""fn first<T>(value cue:T) -> r:T => value
+fn hold<I:integer>(x:&I):&I => x
 pub fn caller(flag:word) -> wide small ok:word
   mask:u32 := if flag != 0 then u32.max else 0
   zero:u8 := 0
-  x := first(if flag != 0 then 255 else 7, zero)
+  cue := first(hold(.(flag)), zero)
+  x := first(if cue != 0 then 255 else 7, zero)
   on fail return mask.bits, x.bits, 0
   y:u8 := if flag != 0 then x else x / zero
   return mask.bits, y.bits, first(if flag != 2 then 1 else .(i16(-1)), flag)
@@ -1358,6 +1360,7 @@ pub fn caller(flag:word) -> wide small ok:word
         assert observe(fn, 1) == (0xffffffff, 255, 1)
         assert observe(fn, 0) == (0, 7, 0)
         assert observe(fn, 2) == (0xffffffff, 255, 0)
+        assert not fn(256, WORD(), WORD(), WORD())
         self.check_framed()
 
     def test_static_choice_keeps_the_refined_domain(self):
