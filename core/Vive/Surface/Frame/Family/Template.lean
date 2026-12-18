@@ -44,10 +44,7 @@ theorem bracket_bounds (ts : Array Token) (i depth : Nat) (live : i < ts.size) :
   · dsimp only
     split
     · omega
-    · let word := ts[i].text
-      let next := if word == "[" then depth+1 else if word == "]" then depth-1 else depth
-      have h := bracket_bounds ts (i+1) next (by omega)
-      exact ⟨Nat.lt_trans (by omega) h.1,h.2⟩
+    · exact (bracket_bounds ts (i+1) _ (by omega)).imp (Nat.lt_trans (Nat.lt_succ_self i)) id
   · omega
 termination_by ts.size-i
 
@@ -142,10 +139,9 @@ theorem progress (live : i < ts.size) : i < (entry ts i).1 := by
   split
   · rw [gather,if_pos live]
     dsimp only
-    have advance := piece_progress (ts:=ts) (i:=i) (out:="") (word:=id)
     split
-    · exact Nat.lt_of_lt_of_le advance (gather_forward _ _ _)
-    · exact advance
+    · exact Nat.lt_of_lt_of_le piece_progress (gather_forward _ _ _)
+    · exact piece_progress
   · exact Nat.lt_succ_self i
 
 def walk (ts : Array Token) (i : Nat) (out : Array Token) : Array Token :=
@@ -160,11 +156,8 @@ theorem capacity (ts) (i) (out) : (walk ts i out).size ≤ out.size + (ts.size-i
   rw [walk]
   split
   · rename_i live
-    dsimp only
     have advance := progress live
-    have rest := capacity ts (entry ts i).1 (out.push (entry ts i).2)
-    rw [Array.size_push] at rest
-    omega
+    exact Nat.le_trans (capacity _ _ _) (by rw [Array.size_push]; omega)
   · omega
 termination_by ts.size-i
 
