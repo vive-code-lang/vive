@@ -311,11 +311,11 @@ pub fn mark(edit seen:members.Set<word>, take key:word) -> inserted:word ! key
 `get` lends the resident. To remove it, use `take` to own the original key
 or `erase` to dispose of it. Both preserve the query and refuse a miss.
 
-With `import std.set as members`, call `members.is_subset(&a, &b)`,
-`members.is_superset(&a, &b)` or `members.is_disjoint(&a, &b)`.
-Each returns 1 when the relation holds and 0 otherwise. Pass existing
-shared references directly. A [borrowed key](tests/collections/set_relations.vive)
-can remain live across all three queries.
+Use `members.is_empty(&a)` and `members.contains(&a, &key)` directly in
+conditions. Both return `bool`, as do `members.is_subset(&a, &b)`,
+`members.is_superset(&a, &b)` and `members.is_disjoint(&a, &b)`. Pass
+existing shared references directly. A [borrowed key](tests/collections/set_relations.vive)
+can remain live across all these queries.
 
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
@@ -533,7 +533,7 @@ or allocating memory. Insertion, replacement and membership use the
 On a miss, the search returns the terminal link. Insertion can reuse it
 until the directory grows. Packed-byte sets follow the same chain
 with a byte comparison, outside the word proof. Set `is_empty`
-borrows the set and returns 1 exactly when its resident count is zero.
+borrows the set and returns `true` exactly when its resident count is zero.
 
 Select `subset` to check two word sets. For two sets of owners use
 `subset_members`, `superset_members` or `disjoint_members`. An owner

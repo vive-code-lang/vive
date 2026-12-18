@@ -4,6 +4,7 @@ import std.set as members
 pub fn main()
   using a := members.init<word>(3)
   using b := members.init<word>(3)
+  guard members.is_empty(&a)
   for i in ..3
     members.try_insert(edit a, i + 7)
     members.try_insert(edit b, i + 7)
@@ -14,8 +15,9 @@ pub fn main()
   using right := &b
   key := 9
   using held := members.get(left, &key)
-  guard members.is_subset(left, right) == 1
-  guard members.is_superset(left, right) == 0
-  guard members.is_disjoint(left, right) == 0
-  guard members.is_subset(left, left) == 1
+  guard members.contains(left, &key)
+  guard members.is_subset(left, right)
+  guard !members.is_superset(left, right)
+  guard !members.is_disjoint(left, right)
+  guard members.is_subset(left, left)
   guard word(held) == 9

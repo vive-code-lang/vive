@@ -29,7 +29,7 @@ pub proc set_init<K> set? reserve -> set
 namespace set
   pub fn len<K> &set -> n => set.cells.len
 
-  pub fn is_empty<K> &set -> empty => set.cells.len == 0
+  pub fn is_empty<K> &set -> empty:bool => set.cells.len == 0
 
   pub fn capacity<K> &set -> count => set.cells.capacity
 
@@ -315,7 +315,7 @@ namespace set_algebra
         # Union accepts every left key. Intersection accepts matches.
         # The other passes accept keys absent from the opposite set.
         while try invoke set_cursor_next(active, item)
-          if mode == 0 || set_contains(&other, &item.key) == (mode == 1)
+          if mode == 0 || set_contains_word(&other, &item.key) == (mode == 1)
             pack visit ..
             return
           if !try invoke set_visit_close(item, active) then fault()
@@ -344,27 +344,27 @@ namespace set
       pack iter active right mode
 
   # Exactly count slots below left.top are occupied. Stop at the last key.
-  fn relation<K> &left &right count want -> result
+  fn relation<K> &left &right count want -> result:bool
     cells := &left.cells
     remaining := count
     i := 0
     while remaining != 0
       if try slots.borrow(resident, cells, i)
-        if contains(right, resident) != want return 0
+        if contains_word(right, resident) != want return false
         remaining -%= 1
       i +%= 1
-    return 1
+    return true
 
-  pub fn is_subset<K> &left &right -> result
+  pub fn is_subset<K> &left &right -> result:bool
     a := len(left)
     b := len(right)
-    if a > b return 0
+    if a > b return false
     return relation(left, right, a, 1)
 
-  pub fn is_superset<K> &left &right -> result
+  pub fn is_superset<K> &left &right -> result:bool
     return is_subset(right, left)
 
-  pub fn is_disjoint<K> &left &right -> result
+  pub fn is_disjoint<K> &left &right -> result:bool
     a := len(left)
     b := len(right)
     if a > b return relation(right, left, b, 0)
@@ -382,9 +382,12 @@ namespace set
     drop(pred)
     fail
 
-  pub fn contains<K> &set query -> found
+  # The relation and algebra proofs use a word slot for the membership test.
+  fn contains_word<K> &set query -> found
     if try invoke get(set, query, key) return 1
     return 0
+
+  pub fn contains<K> &set query -> found:bool => contains_word(set, query) != 0
 
   pub fn get<K> &set query -> key:&K@set
     invoke lookup .. ?
