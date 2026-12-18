@@ -1093,6 +1093,34 @@ pub fn caller(n:word):word
         assert observe(fn, 1)[0] == 702
         self.check_framed("sourceProgram")
 
+    def test_boolean_peer_selects_the_worker_before_widening(self):
+        fn = self.export("""fn buy<T>(edit paid:word):T
+  fail
+fn bit(edit paid:word):bool
+  paid += 7
+  return true
+fn digit(edit paid:word):word
+  paid += 3
+  return 2
+bind buy<bool> bit
+bind buy<word> digit
+fn hold<T>(v:&T):&T@v => &v
+pub fn caller(select:word):word
+  paid := 0
+  first:word := match select
+    0 => true
+    _ => hold(buy(edit paid))
+  flag := 0
+  count := 0
+  flag,count = match select
+    0 => buy(edit paid),255 +% 1
+    _ => false,true
+  return paid * 10000 + first * 1000 + flag * 100 + count
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 71356
+        assert observe(fn, 1)[0] == 71001
+        self.check_framed("sourceProgram")
+
     def test_typed_match_forwards_at_the_peer_width_before_editing(self):
         fn = self.export("""fn issue<T:integer>(n:T,edit fee:word) -> price:T,count:u8
   fee += 1

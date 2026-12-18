@@ -1073,6 +1073,9 @@ wraps to zero before widening to a word. Write `word(255) +% 1`
 to add at word width. This applies to `return match` and `fail match`
 when they select a single integer. In a generic call, write `issue<word>(2)` to keep that type
 argument even if another arm supplies a narrower width.
+If the other arms supply Booleans, an open call such as `pick()`
+can select `pick<bool>()` even with a word destination. The selected
+Boolean widens to 0 or 1.
 Use `item.rate = match kind` or `rates[i] = match kind` to update
 an existing place. The index is evaluated before `kind`. An arm that
 leaves the function skips the store. Write

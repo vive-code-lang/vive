@@ -168,6 +168,11 @@ A byte conversion might refuse at 300 before the call makes its edit.
 [Selecting a value](../surface/SYNTAX.md#get-a-value-from-a-match)
 works this way in declarations, assignments, returns and failure results.
 
+If a match arm supplies `true`, a call in another arm can select
+`pick<bool>()` even when the destination is a word. To keep the
+word worker, write `pick<word>()`. Check the client's saved approval
+if the workers use different providers.
+
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
 `(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.

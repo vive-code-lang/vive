@@ -45,7 +45,7 @@ private def inArm (arm : Delayed YieldScope) (work : Compile α) : Compile α :=
   modify fun s => {s with toScope,cursor,logical,loop,retry,pastLabel}
   return value
 
-private def hintRow (arity : Nat) (es : Array Expr) : Compile (Array YieldHint) := do
+private def hintRow (arity : Nat) (es : Array Expr) (declared : Array (Option String) := #[]) : Compile (Array YieldHint) := do
   let h := Expressions.computedOperands (← get)
   if arity > 1 && es.size == 1 then
     if let .awaitTask t arg := es[0]! then
@@ -54,14 +54,16 @@ private def hintRow (arity : Nat) (es : Array Expr) : Compile (Array YieldHint) 
         return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
     if let some call ← expressionCall? es[0]! false then
       return ← h.yieldHints call.callee call.args
-  es.mapM h.yieldHint
+  es.mapIdxM fun i e => h.yieldHint e (declared[i]?.join.isSome)
 
 private def finishArms : Compile Unit := do
   let arms := (← get).delayed.reverse
   let some first := arms.head? | return
-  let some (target@(.slots names _ join _ inferred)) := (← get).blockValue? | return
-  let width := (Expressions.operandContext (← get)).shapes.commonInteger? join.types
-  let rows ← if !inferred && names.size < 2 then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
+  let some (target@(.slots names places join _ inferred)) := (← get).blockValue? | return
+  let width ← (Expressions.operandContext (← get)).yieldWidth? join.types fun _ =>
+    arms.mapM fun a => inArm a do (Expressions.computedOperands (← get)).yieldNetwork? a.operands[0]! true
+  let rows ← if !inferred && names.size < 2 then pure [] else
+    arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
   -- Allocate outputs after the label so the first call can use them directly.
   Expressions.mark first.site first.edge
   let target ← if rows.isEmpty then pure target else do

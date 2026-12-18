@@ -808,7 +808,8 @@ termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | exact first.property | exact q.property | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
-def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) := h.network .hold e
+def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := false) :=
+  h.network (if scalar then .value else .hold) e
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/

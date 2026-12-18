@@ -67,12 +67,12 @@ structure YieldHint where
   loan : Option Bool
   node? : Option TypeNet.Producer := none
 
-def OperandContext.yieldHint (h : OperandContext m) (e : Expr) : m YieldHint := do
+def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false) : m YieldHint := do
   if let some t ← h.yieldType? e then
     let loan ← if e matches .call {text := "if word", ..} _ then h.sharedChoice? e
       else pure (some (h.calls.reborrows t))
     return ⟨some (unanchored t),loan,none⟩
-  return ⟨none,← h.sharedChoice? e,← h.yieldNetwork? e⟩
+  return ⟨none,← h.sharedChoice? e,← h.yieldNetwork? e scalar⟩
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   ⟨r.ty?.map unanchored,some r.loan,none⟩
@@ -169,6 +169,16 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
     else if join.peers.head? == some ts then join else {join with peers := ts :: join.peers}
   return some (.slots names places join keep false)
 
+/-- Boolean peers may select an open worker. A numeric operand still
+    takes its width from the destination when no integer peer supplies it. -/
+def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext m)
+    (values : Array String) (pending : Unit → n (List (Option TypeNet.Producer))) : n (Option String) := do
+  if !values.isEmpty && values.all h.shapes.boolean then
+    let peer := some (TypeNet.scalar .boolean)
+    let result := h.calls.yieldType? (peer :: (← pending ()))
+    return result.toOption.join.filter h.shapes.boolean
+  return h.shapes.commonInteger? values
+
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
@@ -190,7 +200,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         let peers := rows.filterMap fun row => row[i]?.bind (·.ty?)
         let all := join.peers.reverse.filterMap (·[i]?) ++ peers
         let values := all.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
-        let width ← h.shapes.commonInteger? values
+        let width ← Id.run <| h.yieldWidth? values fun _ => pure (rows.map fun row => row[i]?.bind (·.node?))
         guard (h.shapes.widening? width dst).isSome
         return width
       widths := widths.push width?

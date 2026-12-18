@@ -52,7 +52,7 @@ private def inArm (arm : Surface.Frame.Delayed (Scope × Context)) (work : Read 
 private def yieldOperands (ctx : Context) (s : Environment) : Surface.Frame.OperandContext Read :=
   {operandContext ctx s with valueType? := some (fun e => (term e).toInput.typeHint true)}
 
-private def hintRow (arity : Nat) (es : Array Surface.Expr) : Read (Array Surface.Frame.YieldHint) := do
+private def hintRow (arity : Nat) (es : Array Surface.Expr) (declared : Array (Option String) := #[]) : Read (Array Surface.Frame.YieldHint) := do
   let h := yieldOperands (← read) (← get)
   if arity > 1 && es.size == 1 then
     if let .awaitTask _ arg := es[0]! then
@@ -62,14 +62,16 @@ private def hintRow (arity : Nat) (es : Array Surface.Expr) : Read (Array Surfac
     if let some (token,args) := invocation es[0]! then
       if let some c ← callee? token args[0]? then
         return ← h.yieldHints c.signature args
-  es.mapM h.yieldHint
+  es.mapIdxM fun i e => h.yieldHint e (declared[i]?.join.isSome)
 
 private def finishArms : Read Unit := do
   let arms := (← get).delayed.reverse
   let some first := arms.head? | return
-  let some (target@(.slots names _ join _ inferred)) := (← get).blockValue? | return
-  let width := (operandContext (← read) (← get)).shapes.commonInteger? join.types
-  let rows ← if !inferred && names.size < 2 then pure [] else arms.mapM fun a => inArm a (hintRow names.size a.operands)
+  let some (target@(.slots names places join _ inferred)) := (← get).blockValue? | return
+  let width ← (operandContext (← read) (← get)).yieldWidth? join.types fun _ =>
+    arms.mapM fun a => inArm a do (yieldOperands (← read) (← get)).yieldNetwork? a.operands[0]! true
+  let rows ← if !inferred && names.size < 2 then pure [] else
+    arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
   mark first.site first.edge
   let target ← if rows.isEmpty then pure target else (operandContext (← read) (← get)).yieldBindings target rows (temporary ·) typeOf label
   modify fun s => {s with blockValue? := some target}
