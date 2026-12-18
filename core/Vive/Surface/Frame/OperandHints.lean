@@ -357,7 +357,7 @@ private def openFields (ty : String) :=
 /-- Treat open fields as independent parameters. A peer may reorder
     them through an alias. Substitute into the original application
     to keep the typed arguments that its storage omits. -/
-private def Callables.fillPeer (s : Callables) (actual target : String) : String := Id.run do
+private def Callables.fillPeer (s : Callables) (actual target : String) (others : List String := []) : String := Id.run do
   if actual == target || !actual.contains '#' then return actual
   let head :: next :: rest := actual.splitOn openArgument | return actual
   let fields := next :: rest
@@ -366,6 +366,11 @@ private def Callables.fillPeer (s : Callables) (actual target : String) : String
   let formal : Source.Formal := {name := "", type := some raw, live := false}
   let c := { (default : Callable) with typeParams := names }
   let some (proc,args,_) := s.substitution? c #[(formal,target)] #[] (lexical := true) | return actual
+  let args := if others.isEmpty then args else
+    let rank := fun (ty : String) => if ty == "word" then 0 else if ty == "i64" then 1 else 2
+    let more := others.flatMap fun ty =>
+      ((s.substitution? c #[(formal,ty)] #[] (lexical := true)).map (·.2.1)).getD []
+    (args ++ more).mergeSort (fun a b => rank a.2 >= rank b.2)
   if args.isEmpty then return actual
   let remaining := proc.typeParams.map (·,openArgument)
   return TypeNames.substitute (args ++ remaining) raw
@@ -870,10 +875,16 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
   let candidate := fun (e peer : Expr) =>
     (e matches .call ..) && !(h.declared peer).any h.shapes.isScalar
   if candidate a b || candidate b a then
-    let x ← h.inspect none a
+    let x ← h.inspect (some openArgument) a
     unless x.spelling?.any h.shapes.isScalar do
       let first := fun (ctx : Option String) => if ctx.isNone then pure x else h.inspect ctx a
-      if let some ty := (← h.writtenChoice a b first (h.inspect · b)).spelling? then
+      let second := fun ctx => h.inspect (ctx <|> some openArgument) b
+      if let some ty := (← h.writtenChoice a b first second).spelling? then
+        let ty ← if openFields ty then do
+            if contextualOperand a then pure (h.calls.fillPeer ty (← right))
+            else if contextualOperand b then pure (h.calls.fillPeer ty (← left))
+            else pure (h.calls.fillPeer ty (← left) [← right])
+          else pure ty
         -- A scoped record needs the actual lender from an ordinary query.
         if h.aggregate ty &&
             (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return ty

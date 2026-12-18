@@ -1527,7 +1527,10 @@ choice. With `record Byte n:u8`, `if flag then .(7) else Byte(0)`
 selects a `Byte`. When the arms share a record family, each can supply
 typed fields before either defaults its literals. With `x:Tag<u8>`
 and `y:Tag<u16>`, `if flag then .(0,y) else Row(x,0)` selects
-`Row<Tag<u8>,Tag<u16>>`. Only the selected arm runs. An empty case
+`Row<Tag<u8>,Tag<u16>>`. For a record `Pair<A,B>` with fields of types
+`A` and `B`, let `x:u8`. Then `if flag then Pair(255 +% 1,3) else Pair(x,4)`
+selects `Pair<u8,word>`. The first sum wraps to zero while the second
+field defaults to a word. Only the selected arm runs. An empty case
 can take its arguments from the receiving variant.
 In `[Row(x,0),Label(0,y)]` with
 `type Label<B,A> = Row<Tag<A>,Tag<B>>`, the second element receives

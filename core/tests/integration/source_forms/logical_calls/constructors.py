@@ -652,6 +652,17 @@ pub fn caller():word => Tag<Key<u8>>.max.bits
             self.source.write_text(source.replace("Key<u8>", invalid))
             self.assert_rejected([VIVE, "check", self.source], invalid)
 
+    def test_choice_defaults_the_remaining_field(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+pub fn caller(x:u8, on:bool) -> left right back:word
+  a := if on then Pair(255 +% 1, 3) else Pair(x, 4)
+  b := if !on then Pair(x, 4) else Pair(255 +% 1, 3)
+  return a.front, b.front, a.back
+""", [c.c_uint8, c.c_bool])
+        assert observe(fn, 7, True) == (0, 0, 3)
+        assert observe(fn, 7, False) == (7, 7, 4)
+        self.check_framed("sourceProgram")
+
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool
 type Key<P,T> = T
