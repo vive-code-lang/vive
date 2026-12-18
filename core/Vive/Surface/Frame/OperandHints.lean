@@ -999,8 +999,9 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
         if !choice && h.shapes.isWord scalar && ((← h.width e).kind matches .signed) then
           return (ty,hint)
         return (some scalar,some scalar)
-      if h.shapes.isWord target && (choice || (arithmeticInput e && (← h.contextualOperand e))) then
-        return (some "word",some "word")
+      if h.shapes.isWord target then
+        if ← (if arithmeticInput e then h.contextualOperand e else pure choice) then
+          return (some "word",some "word")
   return (ty,hint)
 
 /-- Whole procedure results need exact slots. Lexical operands can lend
