@@ -226,6 +226,8 @@ one, including in `static` calculations. When `n:u8` is 255,
 `n +% "A".len` gives 256. To wrap at
 eight bits, write `n +% u8("A".len)`. If an earlier call used the word
 worker on that wrapped sum, write `bill<word>(word(n +% u8("A".len)))`.
+If the checked conversion removes a required `withoutRefusal` promise,
+declare `static length := u8("A".len)` and pass `word(n +% length)`.
 Check the worker’s grant as well as its result. Use `i8("A".len)` for
 a signed byte operand. These conversions refuse an out-of-range value.
 
