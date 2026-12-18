@@ -57,14 +57,34 @@ private structure Joined [BEq α] (old added out : List (α × β)) : Prop where
 
 private theorem joined [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β] {old added : List (α × β)}
     (ran : mergeTargets n old added = .ok out) : Joined old added out := by
+  unfold mergeTargets at ran
+  by_cases fast : added.tail.isEmpty && old.isEmpty
+  · rw [if_pos fast] at ran
+    obtain ⟨one,empty⟩ := Bool.and_eq_true_iff.mp fast
+    cases List.isEmpty_iff.mp empty
+    have eq : added = out := Except.ok.inj ran
+    subst out
+    cases added with
+    | nil => constructor <;> simp
+    | cons row xs =>
+      have last : xs = [] := List.isEmpty_iff.mp one
+      subst xs
+      obtain ⟨key,value⟩ := row
+      constructor
+      · simp
+      · intro k v
+        by_cases e : k = key
+        · simp [e,eq_comm]
+        · simp [List.lookup_cons,beq_eq_false_iff_ne.mpr e,e]
+  simp only [if_neg fast,pure_bind] at ran
   obtain ⟨_,loop,done⟩ := Result.bind_ok ran
   cases done
-  refine ProcedureScope.scan_prefix (prior := []) (fun pending state => Joined old pending state) ?_ ?_ loop
+  refine ProcedureScope.scan_prefix (prior := []) (fun pending (state : TargetRows α β) => Joined old pending state.rows) ?_ ?_ loop
   · intro prior pair state ack h step
     obtain ⟨key,target⟩ := pair
-    cases read : state.lookup key with
+    cases read : state.rows.lookup key with
     | some other =>
-      simp only [read] at step
+      simp only [(state.get key).property,read] at step
       split at step
       · rename_i eq
         cases eq_of_beq eq
@@ -80,9 +100,9 @@ private theorem joined [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq
           exact ⟨.inl,fun x => x.elim id fun ⟨r,s⟩ => by subst k; subst v; exact read⟩
       · contradiction
     | none =>
-      simp only [read] at step
+      simp only [(state.get key).property,read] at step
       cases step
-      refine ⟨_,rfl,?_,?_⟩
+      refine ⟨_,rfl,?_,?_⟩ <;> dsimp only [TargetRows.prepend]
       · intro k v
         rw [List.mem_append,←or_assoc,←h.values]
         simp [or_comm]

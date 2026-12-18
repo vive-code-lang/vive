@@ -9,70 +9,42 @@ import Vive.Analysis.Membership
 namespace Vive.Compiler.Package
 open Core
 
-@[inline] def foldTargets [BEq β] (name : String)
-    (find : σ → α → Option β) (put : σ → α → β → σ)
-    (old : σ) (incoming : List (α × β)) : Result σ := do
-  let mut targets := old
+/-- The lookup follows the ordered targets. A batch indexes those rows
+    once and extends the index only when it adds a new key. -/
+structure TargetRows (κ α : Type) [BEq κ] [Hashable κ] where
+  rows : List (κ × α)
+  index? : Option {m : Std.HashMap κ α // ∀ k, m[k]? = rows.lookup k}
+
+section
+variable {κ α : Type} [BEq κ] [Hashable κ] [LawfulBEq κ]
+
+@[inline] def TargetRows.get (r : TargetRows κ α) (k : κ) : {x // x = r.rows.lookup k} :=
+  match r.index? with
+  | none => ⟨r.rows.lookup k,rfl⟩
+  | some m => ⟨m.val[k]?,m.property k⟩
+
+@[inline] def TargetRows.prepend (r : TargetRows κ α) (k : κ) (v : α) : TargetRows κ α :=
+  ⟨(k,v)::r.rows,r.index?.map fun m => ⟨m.val.insert k v,by
+    intro j
+    simp only [Std.HashMap.getElem?_insert,m.property,List.lookup_cons]
+    rw [Bool.beq_comm (a := k)]
+    cases j == k <;> simp⟩⟩
+
+@[inline] def mergeTargets [BEq α] (name : String) (old incoming : List (κ × α)) : Result (List (κ × α)) := do
+  if incoming.tail.isEmpty && old.isEmpty then return incoming
+  -- Scan short contributions. When a batch outgrows the default table,
+  -- reserve space for the larger list before inserting its keys.
+  let size := incoming.length
+  let mut targets : TargetRows κ α := ⟨old, if size ≤ 12 then none else
+    some ⟨Analysis.Associations.extend (.emptyWithCapacity (max size old.length)) old,
+      by simp [Analysis.Associations.lookup_extend]⟩⟩
   for (key, target) in incoming do
-    if let some existing := find targets key then
+    if let some existing := (targets.get key).val then
       unless existing == target do throw s!"conflicting providers for '{name}'"
-    else targets := put targets key target
-  return targets
+    else targets := targets.prepend key target
+  return targets.rows
 
-def mergeTargets {α β : Type} [BEq α] [Hashable α] [LawfulBEq α] [BEq β] (name : String)
-    (old incoming : List (α × β)) : Result (List (α × β)) :=
-  foldTargets name (fun table key => table.lookup key) (fun table key target => (key,target) :: table) old incoming
-
-private abbrev TargetIndex (κ α : Type) [BEq κ] [Hashable κ] := List (κ × α) × Std.HashMap κ α
-
-/-- A batch shares one index. An empty or singleton contribution needs
-    at most one lookup in the existing rows. -/
-private def indexedTargets {α β : Type} [BEq α] [Hashable α] [LawfulBEq α] [BEq β] (name : String)
-    (old incoming : List (α × β)) : Result (List (α × β)) :=
-  if incoming.tail.isEmpty then
-    if old.isEmpty then .ok incoming else mergeTargets name old incoming
-  else
-    let next := foldTargets name (fun (s : TargetIndex α β) key => s.2[key]?)
-      (fun s key target => ((key,target) :: s.1,s.2.insert key target))
-    (next (old,Analysis.Associations.extend {} old) incoming).map Prod.fst
-
-@[csimp] private theorem targets_eq : @mergeTargets = @indexedTargets := by
-  funext α β _ _ _ _ name old incoming
-  unfold indexedTargets
-  split
-  · rename_i short
-    cases old <;> try rfl
-    cases incoming with
-    | nil => rfl
-    | cons row tail => cases tail <;> first | rfl | contradiction
-  rename_i several
-  clear several
-  dsimp only
-  generalize hit : Analysis.Associations.extend {} old = slots
-  have ok : ∀ n, slots[n]? = old.lookup n := by simp [←hit, Analysis.Associations.lookup_extend]
-  clear hit
-  unfold mergeTargets foldTargets
-  simp only [bind_pure]
-  induction incoming generalizing slots old with
-  | nil => rfl
-  | cons pair rest ih =>
-    obtain ⟨key,target⟩ := pair
-    rw [List.forIn_cons,List.forIn_cons]
-    simp only [ok]
-    cases old.lookup key with
-    | some v =>
-      by_cases same : v == target
-      · simp only [same,if_true,pure_bind]
-        exact ih _ _ ok
-      · simp only [same,Bool.false_eq_true,if_false]
-        rfl
-    | none =>
-      simp only [pure_bind]
-      apply ih
-      intro n
-      simp only [Std.HashMap.getElem?_insert,ok,List.lookup_cons]
-      rw [Bool.beq_comm (a := key)]
-      cases n == key <;> simp
+end
 
 /-- Repeated declarations must agree on the default and on each shared key. -/
 def mergeMethods (units : List Unit) : Result MethodTable := do

@@ -42,15 +42,26 @@ private theorem yields {xs : List α} {step : α → β → Result (ForInStep β
 
 private def Offers (P : α → β → Prop) (xs : List (α × β)) := ∀ k v, (k,v) ∈ xs → P k v
 
+private theorem finish {run : Result α} (read : α → β) (P : β → Prop)
+    (h : ∃ t, run = .ok t ∧ P (read t)) :
+    ∃ out, (run >>= fun r => pure (read r)) = .ok out ∧ P out := by
+  obtain ⟨t,done,valid⟩ := h
+  rw [done]
+  exact ⟨_,rfl,valid⟩
+
 private theorem records [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β] {P : α → β → Prop}
     (unique : Functional P) (a : Offers P old) (b : Offers P added) (n : String) :
     ∃ next, mergeTargets n old added = .ok next ∧ Offers P next := by
-  unfold mergeTargets foldTargets
-  simp only [bind_pure]
-  refine yields a ?_
+  unfold mergeTargets
+  by_cases fast : added.tail.isEmpty && old.isEmpty
+  · rw [if_pos fast]
+    exact ⟨_,rfl,b⟩
+  simp only [if_neg fast,pure_bind]
+  refine finish TargetRows.rows (Offers P) (yields a ?_)
   rintro ⟨key,val⟩ mem prev ok
   dsimp only
-  cases hit : prev.lookup key with
+  rw [(prev.get key).property]
+  cases hit : prev.rows.lookup key with
   | some v =>
     cases unique _ _ _ (ok key v (lookup_mem hit)) (b key val mem)
     simp only [beq_self_eq_true,if_true,pure_bind]
@@ -92,13 +103,8 @@ private theorem nested {P : α → Prop} {act : Result α} (done : ∃ t, act = 
 
 private theorem accepted {units : Images} (ok : Compatible (submitted units)) :
     ∃ out, mergeMethods units = .ok out ∧ Uses (submitted units) out := by
-  have finish {run : Result Methods.Rows} (h : ∃ t, run = .ok t ∧ Uses (submitted units) t.table) :
-      ∃ out, (run >>= fun r => pure r.table) = .ok out ∧ Uses (submitted units) out := by
-    obtain ⟨t,done,valid⟩ := h
-    rw [done]
-    exact ⟨_,rfl,valid⟩
   unfold mergeMethods
-  refine finish (yields (by intro n r m; cases m) ?_)
+  refine finish Methods.Rows.table (Uses (submitted units)) (yields (by intro n r m; cases m) ?_)
   intro u inside before inv
   refine nested (yields inv ?_)
   rintro ⟨n,row⟩ issued prev inv
