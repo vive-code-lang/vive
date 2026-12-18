@@ -405,6 +405,38 @@ pub fn caller(n:word):word
         assert observe(fn, 300)[0] == 302
         self.check_framed("sourceProgram")
 
+    def test_fresh_match_width_cannot_depend_on_the_first_arm(self):
+        source = """type Level = range<1,31,u8>
+fn quote<T:integer>(v:T,edit n:word) -> amount fee:T
+  n += T.bit_width
+  return v,v
+pub fn caller(k:word) -> result paid:word
+  level := Level(19)
+  n := 0
+  price _ := match k == 0
+{arms}
+  return word(price),n
+"""
+        buy = "    true => quote(11,edit n)"
+        peer = "    false => 17,(if k == 1 then true else &level)"
+        for arms in ((buy, peer), (peer, buy)):
+            body = source.format(arms="\n".join(arms))
+            self.source.write_text(body)
+            self.assert_rejected([VIVE, "check", self.source], "bool", "range<1,31,u8>", "Specify a result type")
+            for code, fee in ((body.replace("quote(11", "quote<word>(11"), 64),
+                              (body.replace("price _ :=", "let price:u16\n  price _ ="), 16)):
+                fn = self.export(code, [WORD], outputs=2)
+                assert observe(fn, 0) == (11, fee)
+                assert observe(fn, 2) == (17, 0)
+                self.check_framed("sourceProgram")
+
+        flat = source.format(arms="    0 => quote(11,edit n)\n    1 => level,17\n    _ => true,17")
+        flat = flat.replace("price _ := match k == 0", "let price:u16\n  price _ = match k")
+        fn = self.export(flat, [WORD], outputs=2)
+        assert observe(fn, 0) == (11, 16)
+        assert observe(fn, 2) == (1, 0)
+        self.check_framed("sourceProgram")
+
     def test_discarded_loan_choice_shares_the_worker_width(self):
         fn = self.export("""type Low = range<0,31,u8>
 type High = range<16,99,u16>

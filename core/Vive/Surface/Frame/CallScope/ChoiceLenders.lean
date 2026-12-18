@@ -159,6 +159,8 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
     let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
+    if inferred.isNone && (column matches _ :: _ :: _) && column.all (·.node?.isSome) then
+      liftM (Except.error "Cannot determine a common result type. Specify a result type or a worker type argument." : Except String Unit)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
     if Callables.choiceView t then
@@ -304,8 +306,13 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
       let width := h.columnWidth? join indices rows
       let mut slot := width
       if slot.isNone && (inferred || indices.any (fun i => places[i]?.join.isNone)) then
-        let column := indices.flatMap fun i => rows.filterMap (·[i]?)
-        slot ← h.yieldColumn? column
+        if !inferred then
+          let dests ← indices.mapM fun i => do return (← places[i]?.join.mapM typeOf).join
+          if let dst :: others := dests.filterMap id then
+            if h.shapes.isInteger dst && others.all (h.calls.inlineResult dst) then slot := some dst
+        if slot.isNone then
+          let column := indices.flatMap fun i => rows.filterMap (·[i]?)
+          slot ← h.yieldColumn? column
       for i in indices do linked := linked.insert i (width,slot)
   let supplied := fun (i : Nat) =>
     match linked[i]? with

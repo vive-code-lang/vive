@@ -219,7 +219,7 @@ private def fits (src dst : Ty) : Bool :=
   !(scalarFit src dst false matches .checked)
 
 private inductive Need where
-  | evidence | numericType
+  | evidence | numericType | incompatible (x y : Ty)
 
 private def evidence (x : Except String α) : Except Need α := Except.mapError (fun _ => .evidence) x
 
@@ -232,8 +232,9 @@ private def choose (n : Node) : Except Need (Option Application) := do
   if (n.computed && (n.integer || n.integerBound) || n.numericRequest) && candidates.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
   let app := n.ty.getD {head := vs.foldl prefer v}
-  unless app.args.isEmpty && candidates.all (fits · app.head) do
-    throw Need.evidence
+  unless app.args.isEmpty do throw Need.evidence
+  for t in candidates do
+    unless fits t app.head do throw (.incompatible t app.head)
   return some app
 
 private def Request.inputs (req : Request) : List Key :=
@@ -402,10 +403,14 @@ private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
 
 /-- Unknown syntax needs the ordinary checker. A digit-only default
     cannot supply the target of an anonymous numeric conversion. -/
-def infer (inputs : Build (List Key)) : Except String (Option (List Ty)) :=
+def infer (inputs : Build (List Key)) (choice? : Option (Ty → String) := none) : Except String (Option (List Ty)) :=
   match selectArgs inputs with
   | .ok types => .ok (some types)
   | .error .evidence => .ok none
+  | .error (.incompatible a b) =>
+    if let some name := choice? then
+      .error s!"No common width for {name a} and {name b}. Specify a result type or a worker type argument."
+    else .ok none
   | .error .numericType => .error ".(...) needs an expected type or a typed peer. Name the numeric type to convert."
 
 /-- Freeze each independently known input before linking the partially

@@ -275,6 +275,16 @@ to keep a word result or use `u8(3)` to supply an eight-bit width.
 If an open call occupies the first arm, write `issue<word>(edit fee, .(n))`
 to keep the word worker and its conversion bounds.
 
+The same ambiguity can occur in a fresh pair. Suppose one arm gives
+`3,(if p then true else &level)` and a call in the other returns
+two values of the same open type. To keep a word worker, name its
+`<word>` specialization. When discarding the second result, you
+can also declare `let price:word` and assign to `price _`.
+
+Suppose `pick<T>` mentions `T` only in its result. If a match has
+no other way to determine `T`, write `pick<word>(edit fee)` to
+keep the draft's word worker and price.
+
 Check the units, read type and write access of a [byte view choice](../surface/spec/SPEC.md#lending-bytes-to-a-call).
 For `a b:bytes` and `row := if flag then a else b.u16le[..]`,
 keep the expression and declare `row:bytes` for raw byte reads or

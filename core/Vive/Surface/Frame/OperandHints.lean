@@ -849,7 +849,8 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
     let mut i ← read a
     for b in rest do i ← TypeNet.alternative false i (← read b)
     return [i]
-  let some [ty] ← TypeNet.infer group | return none
+  let name := fun t => calls.nominals.visible (calls.spelling t)
+  let some [ty] ← TypeNet.infer group (some name) | return none
   return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
