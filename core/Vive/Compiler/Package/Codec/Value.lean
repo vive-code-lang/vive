@@ -32,12 +32,8 @@ def writeShape : Core.ObjectShape → Json
   | .scalar ty => object "scalar" [("ty",toJson ty)]
   | .array count elem => object "array" [("count",toJson count),("element",writeShape elem)]
   | .product alignment fields =>
-    let values := fields.attach.toArray.map fun f => writeShape f.val
+    let values := fields.foldl (fun xs t => xs.push (writeShape t)) #[]
     object "product" [("alignment",toJson alignment),("fields",.arr values)]
-decreasing_by
-  · simp; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp; omega
 
 instance : ToJson Core.ObjectShape := ⟨writeShape⟩
 
