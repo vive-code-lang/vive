@@ -36,12 +36,17 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
     (records : List Core.Record) (spell : String → String) (public? : String → Option String) : (String → String) × List Node := Id.run do
   let select? := StorageProvider.required? records
   let choices := (methods.index edges.length).read
-  let typed := fun n => (site? n).any fun s =>
-    select?.isSome && s.storageTypes?.isSome || s.methodSites?.isSome || s.worker.nativeLeaf.isSome && !s.worker.params.isEmpty ||
-      s.children.any (fun k => (choices.lookup k).isSome || (public? k).isSome)
-  unless edges.any (typed ·.1) do
+  -- Keep arguments only on paths with both a typed operation (1) and
+  -- a possible provider (2). Dispatch and resident selection can add both.
+  let demand := fun (n,cs) =>
+    if !methods.isEmpty && cs.any (fun k => (choices.lookup k).isSome) then 3 else
+    (site? n).elim 0 fun s =>
+      let native := s.worker.nativeLeaf.isSome
+      if select?.isSome && s.storageTypes?.isSome || s.methodSites?.isSome || native && !s.worker.params.isEmpty then 3 else
+      (if native || !s.storage.isEmpty then 2 else 0) + (if cs.any (fun k => (public? k).isSome) then 1 else 0)
+  unless edges.any (fun e => (demand e).testBit 0) do
     return (id,edges.map fun (n,cs) => ⟨n,⟨n,[]⟩,cs,[],[]⟩)
-  let needed := Package.Dependencies.flags.analyze edges fun (n,cs) => ⟨n,cs,if typed n then 1 else 0⟩
+  let needed := Package.Dependencies.flags.analyze edges fun e => ⟨e.1,e.2,demand e⟩
   let calls := Std.HashMap.ofList edges
   let inspect := fun (i : ProcInstance) =>
     let s := site? i.name
@@ -63,10 +68,11 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
       let previous := replaced[j]?
       let method := previous.isSome || (choices.lookup key).isSome
       let label? := s.bind fun _ => public? (previous.elim key Prod.fst)
-      if !method && label?.isNone && needed.getD key 0 == 0 then (ProcInstance.mk key [],none) else
+      let need := needed.getD key 0
+      if !method && (need < 2 || need == 2 && label?.isNone) then (ProcInstance.mk key [],none) else
         let call := ProcInstance.ofCall key (args[j]?.getD []) bindings
         let target := ((choices.choice call ProcedureBindings.receiverTarget?).resolve call).toOption.getD call
-        let target := if needed.getD target.name 0 == 0 then {target with types := []} else target
+        let target := if needed.getD target.name 0 == 3 then target else {target with types := []}
         let selection := previous.elim call fun (k,ts) => ProcInstance.ofCall k ts bindings
         let role? := label?.map fun label =>
           let types := selection.types.map fun t => Declarations.asJson toJson (Declarations.typeJsonAs spell t)
