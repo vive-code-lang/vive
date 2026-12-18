@@ -29,6 +29,8 @@ structure Family where
   sites : FamilySites names := .common none none
   /-- Sites refer to this bound list when a whole argument supplied the rows. -/
   argument? : Option String := none
+  /-- The selector can supply names in addition to row data. -/
+  catalogSupplied : Bool := false
 
 /-- The original row indexes field names before nested binders shadow them. -/
 def Family.origins (f : Family) (i : Nat) (bound : Std.HashMap String String := {}) : RowSites :=
@@ -271,22 +273,38 @@ def loopHead (joined splice : Bool) : Parse Binders := do
 
 end Family
 
-/-- Names selected from a catalog have the scope of its selector.
-    There is no separate source token for each field. -/
+/-- A named catalog supplies its labels. Only a catalog written in this
+    caller's file can also name the caller's operands. -/
+def Family.Scope.suppliesLabels (s : Family.Scope) (start stop : Cursor) : Bool :=
+  if !s.tracksSites then false else
+    let first := start.tokenAt
+    let key := if stop.pos == start.pos + 1 then first.text else
+      String.join ((start.tokens.extract start.pos stop.pos).toList.map Token.text)
+    let key := Source.labelPath (s.collection key)
+    let codes := s.codes.atSite first.toSite
+    let file := if s.bindings?.isNone then start.path else
+      ((s.codes.owner? first.toSite).map (·.file) <|> s.codes.caller?).getD start.path
+    match codes.namedRows? key with
+    | some (.table t) => t.site.file == some file
+    | _ => (codes.group? key).all (·.site.file == some file)
+
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
-    (first : Token) (rows : Array (Array String)) : Family :=
+    (start stop : Cursor) (rows : Array (Array String)) : Family :=
+  let first := start.tokenAt
+  let catalogSupplied := scope.any (·.suppliesLabels start stop)
   let sites : FamilySites b.names :=
-    if scope.any (·.tracksSites) && Family.namedSource first.text then
+    if (scope.any (·.bindings?.isSome) || catalogSupplied) && Family.namedSource first.text then
       -- A placeholder may occupy both the position and a field.
       .common (some {toSite := first.toSite}) (b.index?.filter (!b.fields.contains ·))
     else .common none none
-  {b.family rows with sites}
+  {b.family rows with sites,catalogSupplied}
 
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
-  let first ← peek
-  if scope.any (·.tracksSites) && first.text == "[" then
+  let start ← get
+  if scope.any (·.tracksSites) && start.tokenAt.text == "[" then
     return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
-  return b.catalog scope first (← Family.selection scope b.tuple b.fields.size)
+  let rows ← Family.selection scope b.tuple b.fields.size
+  return b.catalog scope start (← get) rows
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
   let b ← Family.loopHead scope.isSome splice

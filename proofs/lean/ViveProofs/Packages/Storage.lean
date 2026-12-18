@@ -39,23 +39,37 @@ private theorem present (m : a ∈ ofRecord r) : has r := by
   cases h : r.allocator <;> cases d : r.disposer <;> simp_all [ofRecord, has]
 
 private def includes (ts : List Ty) (r : Record) :=
-  ((ofRecord r).filter (fun a => (Std.HashSet.ofList (ts.filterMap site)).contains (key r.name a))).map (r, ·)
+  (ofRecord r).filterMap fun a =>
+    if (Std.HashSet.ofList (ts.filterMap site)).contains (key r.name a) then some (r,a) else none
 
 private theorem includes_iff : (r,a) ∈ includes ts q ↔
     q = r ∧ a ∈ ofRecord q ∧ ∃ t ∈ ts, site t = some (key q.name a) := by
   simp [includes, and_comm, and_left_comm, and_assoc]
 
+private theorem filter_hooks {rs : List Record} {keep : Record → Bool}
+    (kept : ∀ r, ∀ x ∈ includes ts r, keep r) :
+    (rs.filter keep).flatMap (includes ts) = rs.flatMap (includes ts) := by
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    by_cases h : keep r
+    · simp [h,ih]
+    · have none : includes ts r = [] := List.eq_nil_iff_forall_not_mem.mpr fun x m => h (kept r x m)
+      simp [h,ih,none]
+
 private theorem select_eq : StorageProvider.select rs ts = rs.flatMap (includes ts) := by
-  unfold StorageProvider.select
-  split
-  · rename_i h
-    have none : ∀ r ∈ rs, has r = false := by simpa using h
-    symm
-    apply List.eq_nil_iff_forall_not_mem.mpr
-    rintro ⟨r,a⟩ m
-    obtain ⟨q,hq,owns⟩ := List.mem_flatMap.mp m
-    exact Bool.eq_false_iff.mp (none _ hq) (present (includes_iff.mp owns).2.1)
-  · rfl
+  have kept : ∀ r, ∀ x ∈ includes ts r, has r := by
+    rintro _ ⟨_,_⟩ hit
+    exact present (includes_iff.mp hit).2.1
+  rw [←filter_hooks kept]
+  unfold StorageProvider.select StorageProvider.selector?
+  dsimp only
+  cases h : (rs.filter has).isEmpty
+  · dsimp [guard,bind,Option.bind,pure]
+    simp only [List.filterMap_flatMap,List.filterMap_map]
+    rfl
+  · rw [List.isEmpty_iff.mp h]
+    rfl
 
 theorem select_iff (rs : List Record) (ts : List Ty) :
     (r,a) ∈ StorageProvider.select rs ts ↔
@@ -66,40 +80,35 @@ theorem select_filter {allow : String → Bool}
     (covered : ∀ t ∈ ts, ∀ n k, site t = some (n, k) → allow n = true) :
     StorageProvider.select (rs.filter (allow ·.name)) ts = StorageProvider.select rs ts := by
   rw [select_eq, select_eq]
-  induction rs with
-  | nil => rfl
-  | cons r rs ih =>
-    cases a : allow r.name
-    · have empty : includes ts r = [] := by
-        apply List.eq_nil_iff_forall_not_mem.mpr
-        rintro ⟨q,p⟩ m
-        obtain ⟨_,_,t,ht,used⟩ := includes_iff.mp m
-        exact Bool.eq_false_iff.mp a (covered _ ht _ _ used)
-      simp [a, ih, empty]
-    · simp [a, ih]
+  apply filter_hooks
+  rintro r ⟨_,_⟩ hit
+  obtain ⟨_,_,t,m,found⟩ := includes_iff.mp hit
+  exact covered t m _ _ found
 
 def required (rs : List Record) (roots : List Ty) : Result Providers :=
   (StorageProvider.required? rs).elim (.ok []) (· roots)
 
+private theorem definition (rs : List Record) (roots : List Ty) :
+    required rs roots = if (rs.filter has).isEmpty then .ok []
+      else do return StorageProvider.select rs (← Ty.storedTypes (Record.byName rs) roots) := by
+  unfold required StorageProvider.required? StorageProvider.select StorageProvider.selector?
+  dsimp only
+  cases (rs.filter has).isEmpty <;> rfl
+
 theorem required_iff (ran : required rs roots = .ok xs) : (r,a) ∈ xs ↔ Owns rs roots r a := by
-  unfold required StorageProvider.required? at ran
-  let providers := rs.filter StorageProvider.has
-  cases empty : providers.isEmpty <;>
-    simp only [providers] at empty <;> simp [empty,guard,bind,Option.bind,pure] at ran
+  rw [definition] at ran
+  split at ran
+  · rename_i empty
+    have none : ∀ q ∈ rs, has q = false := by simpa using empty
+    cases ran
+    constructor
+    · intro m; cases m
+    · rintro ⟨m,h,_⟩; exact (Bool.eq_false_iff.mp (none _ m) (present h)).elim
   · obtain ⟨ts,search,done⟩ := Result.bind_ok ran
     cases done
     rw [select_iff]
     have iff_ (t) : t ∈ ts ↔ Stored rs roots t := stored_iff search
-    unfold Owns
-    simp only [List.mem_filter,iff_]
-    constructor
-    · exact fun ⟨⟨member,_⟩,rest⟩ => ⟨member,rest⟩
-    · exact fun ⟨member,eq,rest⟩ => ⟨⟨member,present eq⟩,eq,rest⟩
-  · have : ∀ q ∈ rs, has q = false := by simpa using empty
-    subst xs
-    constructor
-    · intro m; cases m
-    · rintro ⟨m,h,_⟩; exact (Bool.eq_false_iff.mp (this _ m) (present h)).elim
+    simp only [Owns,iff_]
 
 theorem Stored.mono (sub : small ⊆ large) (m : Stored rs small t) : Stored rs large t := by
   unfold Stored at m ⊢
@@ -113,18 +122,10 @@ theorem Owns.mono (sub : small ⊆ large) (m : Owns rs small r a) : Owns rs larg
 
 def slots (q : CheckedProc) := q.decl.slots.map (·.ty)
 
-private theorem definition (rs : List Record) (roots : List Ty) :
-    let providers := rs.filter StorageProvider.has
-    required rs roots = if providers.isEmpty then .ok []
-      else do return StorageProvider.select providers (← Ty.storedTypes (Record.byName rs) roots) := by
-  unfold required StorageProvider.required?
-  dsimp only
-  cases (rs.filter StorageProvider.has).isEmpty <;> rfl
-
 private theorem smaller (sub : small ⊆ large) (h : required rs large = .ok xs) :
     ∃ ys, required rs small = .ok ys := by
   rw [definition] at h ⊢
-  cases e : (rs.filter StorageProvider.has).isEmpty <;>
+  cases e : (rs.filter has).isEmpty <;>
     simp only [e,Bool.false_eq_true,↓reduceIte] at h ⊢
   · obtain ⟨ts,hit,_⟩ := Result.bind_ok h
     rw [stored_eq] at hit

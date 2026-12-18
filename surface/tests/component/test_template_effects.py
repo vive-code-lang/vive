@@ -136,6 +136,26 @@ end
                 self.assertEqual([s["label"] for s in definition(code, "Edge")["effects"]], targets.split())
         with self.assertRaisesRegex(Diagnostic, "pass the caller label 'left'"):
             result(source % ("eq 1 1", "left second"))
+        partial = (source % ("eq 1 1", "{first}t second")).replace(",left,right", ",lef,right")
+        with self.assertRaisesRegex(Diagnostic, "pass the caller label 'left'"):
+            result(partial)
+
+    def test_the_caller_assembles_a_label_before_passing_it(self):
+        source = """fragment Jump(syntax label)
+  goto label
+fragment Relay(syntax p)
+  expand Jump(p)
+pub fn probe():word
+  static for name in [ready]
+    expand Relay({name}_next)
+  return 0
+  ready_next:
+  return 7
+"""
+        self.assertEqual(result(source), 7)
+        partial = source.replace("Jump(p)", "Jump({p}_next)").replace("Relay({name}_next)", "Relay(name)")
+        with self.assertRaisesRegex(Diagnostic, "pass the caller label 'ready_next'"):
+            result(partial)
 
     def test_an_inline_exit_after_a_selected_condition(self):
         code = """pub fragment Edge(syntax ready)
@@ -238,6 +258,40 @@ pub fn probe():word
 """
         for a, b, expected in (("Red", "Blue", 3), ("Blue", "Red", 13)):
             self.assertEqual(result(source % (a, b)), expected)
+
+    def test_imported_collection_labels_leave_caller_places_private(self):
+        seller = """pub static table Fields
+  balance
+pub family Issue(K,V)
+  pub codes K = balance
+  pub variant V = balance derive copy forget
+pub fragment Put(place dst,syntax items=Fields)
+  static for key in items
+    key = 7
+  dst = 5
+"""
+        app = """import seller as s (Put,Fields as Keys,Issue)
+instantiate Issue(Book,Tags)
+static table s
+  balance
+record Slots balance:word derive copy forget
+variant Choices = balance derive copy forget
+pub fn probe():word
+  balance := 1
+  out := 0
+  expand Put(out%s)
+  return balance
+"""
+        def run(extra):
+            return request("run", path="app.vive", source=app % extra,
+                           files={"seller.vive": seller}, entry="probe")["observation"]["result"]
+
+        for extra in ("", ",Keys", ",s.Fields", ",Book", ",Tags"):
+            with self.subTest(extra=extra), self.assertRaisesRegex(Diagnostic, "balance"):
+                run(extra)
+        for extra in (",[balance]", ",s", ",Slots(..)", ",Choices"):
+            with self.subTest(extra=extra):
+                self.assertEqual(run(extra), 7)
 
     def test_indexed_place_binding_precedes_fragment_edits(self):
         source = """pub fragment Put(%s dst,place i)

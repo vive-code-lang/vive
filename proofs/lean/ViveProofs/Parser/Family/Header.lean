@@ -117,7 +117,7 @@ def Delivered (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cursor)
     (rows : Array (Array String)) (f : Frame.Family) :=
   if capture scope s then
     ∃ cells, ItemLiteral LocatedValue b.fields.size s cells t ∧ rows = cells.map (·.map Prod.fst) ∧ f = b.located cells
-  else f = b.catalog scope (token s) rows
+  else f = b.catalog scope s t rows
 
 theorem Delivered.value (h : Delivered scope b s t rows f) :
     f.names = b.names ∧ f.rows = (b.family rows).rows := by
@@ -154,14 +154,14 @@ theorem literal_site (b : Binders) (rows : Array (Array (String × Frame.CellSit
     (({} : Std.HashMap String Frame.CellSite).insertMany (b.fields.toList.zip (row.toList.map Prod.snd)))[k]?
   simpa [at_] using go b.fields.toList 0 (by simp [complete]) {} {} (by simp)
 
-/-- Only fields of a tracked catalog have its selector's lexical site. -/
-theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : Token) (rows : Array (Array String))
-    (key : String) (i : Nat) :
-    ((b.catalog scope first rows).origins i).get? key =
-      if scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty) && Frame.Family.namedSource first.text && b.fields.contains key
-      then some {toSite := first.toSite} else none := by
-  unfold Frame.Family.Binders.catalog Frame.Family.Scope.tracksSites Frame.Family.origins
-  cases scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty) && Frame.Family.namedSource first.text
+/-- Only a lexical selection can lend the caller's site to its fields. -/
+theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cursor)
+    (rows : Array (Array String)) (key : String) (i : Nat) :
+    ((b.catalog scope s t rows).origins i).get? key =
+      if (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text && b.fields.contains key
+      then some {toSite := s.tokenAt.toSite} else none := by
+  simp only [Frame.Family.Binders.catalog, Frame.Family.origins]
+  cases (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text
   · simp [Frame.RowSites.get?]
   · cases pos : b.index? <;> by_cases mem : key ∈ b.fields <;>
       simp [Frame.RowSites.get?,Frame.Family.Binders.family,Frame.Family.Binders.names,pos,mem]
@@ -170,7 +170,8 @@ theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : 
 theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔
     ∃ rows, HeaderRows scope b.tuple b.fields.size s rows t ∧ Delivered scope b s t rows f := by
   unfold Binders.select Frame.Family.Scope.tracksSites HeaderRows Delivered
-  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  have t0 : s.tokenAt = token s := rfl
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left',t0]
   by_cases yes : capture scope s
   · simp only [capture] at yes
     simp only [capture,yes,↓reduceIte,reads_bind,readLiteral_iff locatedValue_iff,reads_pure]
@@ -181,6 +182,9 @@ theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔
       exact ⟨cells,t,items,rfl,rfl⟩
   · simp only [capture] at yes
     simp [capture,yes,selectRows_iff,eq_comm,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨rows,u,h,rfl,k⟩; exact ⟨rows,h,k⟩
+    · rintro ⟨rows,h,k⟩; exact ⟨rows,t,h,rfl,k⟩
 
 def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧

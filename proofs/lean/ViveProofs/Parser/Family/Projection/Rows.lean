@@ -14,13 +14,16 @@ theorem index_eq (raw : Nat → α) (first stop) : (RowIndex.of raw first stop).
   funext i
   unfold RowIndex.read RowIndex.of
   dsimp only
-  by_cases lower : i < first
-  · simp [lower]
-  have at_ : i-first+first = i := by omega
-  by_cases live : i-first < stop-first <;> simp [lower,Array.getElem?_ofFn,live,at_]
+  split
+  · rename_i live
+    rw [Array.getElem_ofFn]
+    have : i-first+first = i := by omega
+    simp [this]
+  · rfl
 
-theorem headers_eq (path lines first stop) : (headers path lines first stop).read = readHeader path lines :=
-  index_eq _ _ _
+theorem memo_eq (raw : Nat → α) (first stop) : RowIndex.value (RowIndex.memo raw first stop) = raw := by
+  funext i
+  simp only [RowIndex.memo,RowIndex.value,Vive.Core.deferredIndex,Thunk.get,index_eq]
 
 /-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (ts : Array Token)
@@ -57,11 +60,9 @@ theorem staged_action (outside : ¬ (keyword? lines i == some "for"))
     (key : FamilyDirective.staged (keyword? lines i)) :
     action codes path lines i env prev = (do
       let (stop,ts) := selectorInput path 1 lines i
-      let d ← Staged.directive path ts env (Thunk.pure (.ok codes)) prev codes.fragmentSites
+      let d ← Staged.directive path ts.get env (Thunk.pure (.ok codes)) prev codes.fragmentSites
       return some (stop,d)) := by
-  simp only [action,readHeader,Thunk.get,if_neg outside,if_pos key,Staged.directive]
-  cases selectorInput path 1 lines i with
-  | mk stop input => cases input <;> rfl
+  simp only [action,readHeader,Thunk.get,if_neg outside,if_pos key,selectorInput,Staged.directive,bind_assoc]
 
 private theorem choice (h : action codes path lines i env prev = .ok d) (live : i < lines.size) :
     Choice codes path lines i env prev d := by
@@ -96,7 +97,7 @@ theorem choice_iff (live : i < lines.size) :
       intro h
       rw [beq_iff_eq.mp h] at key
       contradiction
-    simp only [staged_action outside key,selectorInput,Staged.read_iff.mpr use_,
+    simp only [staged_action outside key,selectorInput,Thunk.get,Staged.read_iff.mpr use_,
       bind,Except.bind,pure,Except.pure]
 
 attribute [local irreducible] Substitution.instantiate

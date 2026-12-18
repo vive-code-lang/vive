@@ -102,7 +102,9 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
   else pure {}
   let sites := i.checked.procs.map fun q =>
     let hooks := storage.getD q.decl.name ([],[])
-    Compiler.ProviderContract.Site.mk q.decl (Compiler.Package.calls q ++ hooks.1) hooks.2
+    let worker := if q.decl.callback.isNone then q.decl else
+      i.requirements.get.2.procedures.getD q.decl.name q.decl
+    Compiler.ProviderContract.Site.mk worker (Compiler.Package.calls q ++ hooks.1) hooks.2
       (Compiler.Package.callTypes? q) (Compiler.Package.methodSites? q i.checked.methods)
       (Compiler.Package.storageTypes? q.decl)
   let routes := Compiler.Package.StorageUses.routes storage routes

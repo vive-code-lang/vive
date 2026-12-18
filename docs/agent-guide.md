@@ -214,17 +214,17 @@ pub fn from_wire(bits:word): word
   return y.bits
 ```
 
-`./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
+`./vive run float.vive affine 1.5 2 1` returns 1082130432 (4.0 as bits). Encode 1.5 as `bits:0x3fc00000`.
 
-`F(n)` rounds to `F:float` and sets the precision of untyped floating expressions. `I(x)` refuses nonfinite floats, truncates toward zero, then checks the integer range. `F.from_bits(raw)` takes a word, at most `0xffffffff` for f32. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
+`F(n)` sets untyped float precision and rounds to `F:float`. `I(x)` requires a finite float and checks that its truncation fits. `F.from_bits(raw)` takes a word fitting F’s width. In an `f32` result, `.(min(7,7)/2)` gives 3. `min(7,7)/.(2)` and `static(7/2)` give 3.5. `a*b+c` rounds twice, `fma(a,b,c)` once.
 
-`x:F` sets literal precision through inferred calls. `G(min(x,0.1))` converts the result to G. Use `F.inf` and `F.nan`. Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` keep the first operand’s bits.
+`x:F` sets literal precision through inferred calls. `G(min(x,0.1))` converts the minimum to G. Use `F.inf` and `F.nan`. Signed zeros compare equal. With NaNs only `!=` holds. On ties or NaNs, `min` and `max` return the first operand.
 
-Arithmetic and `sqrt(x)` default to nearest-even rounding. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
+Arithmetic and `sqrt(x)` default to nearest-even. Division accepts zero. Arithmetic can return any quiet NaN. Reference canonicalizes it. Copies preserve bits.
 
-`fixed(raw, scale)` reads two’s-complement words and rounds raw × 2^scale once, ties to even. It returns bits, with signed infinity on overflow and signed zero for subnormals **after rounding**.
+`fixed(raw, scale)` reads signed words and rounds raw × 2^scale once to nearest-even bits. Overflow yields signed infinity. Subnormals **after rounding** become signed zero.
 
-To use the host thread’s environment for supported operators, grant the file authority in `[native].trust`. Use `with ambient` for a block, `[checked ambient]` for a procedure or `[checked]` for ordinary arithmetic. Calls use the callee’s policy.
+For the host thread’s environment, grant the file in `[native].trust`. Select `with ambient` per block, `[checked ambient]` per procedure or `[checked]` for ordinary arithmetic. Callees keep their policy.
 
 ## 4. Compose calls, branches and loops
 
@@ -1327,7 +1327,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables resolve `Rate::At` where supplied and store labels such as `p.x` literally. Inline lists see outer bindings. `[be"AB"]` supplies one packed `u16` cell.
+Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables resolve `Rate::At` where supplied and store labels such as `p.x` literally. Pass an inline list or a collection you wrote in this file to supply caller names. `[be"AB"]` supplies one packed `u16` cell.
 
 `static for field in Color(..)` visits fields. `Color` selects table or code rows. Use either in `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
 
@@ -1367,15 +1367,15 @@ instantiate Caps(Limits)
 pub fn both(n:word) -> low high:word => cap_small(n), cap_large(n)
 ```
 
-`both(40)` returns 15 and 40. Loops and namespaces can derive tables or `static codes`. Use one name per parameter or column. `rows` and `` `rows` `` name the same binding. Escape reserved or hyphenated names. For template inputs, private locals and static bindings named after commands, `val`, integer types or intrinsics, escape every use. After ``static `guard` := 1``, ``guard `guard` == 1`` succeeds. `cap_{size}` builds a name.
+`both(40)` returns 15 and 40. Loops and namespaces can derive tables or `static codes`. Bind each input or column once. Quoting `rows` keeps its binding. Quote each use of a hyphenated or reserved name, including a command, `val`, integer type or intrinsic used as a binding. After ``static `guard` := 1``, ``guard `guard` == 1`` succeeds.
 
 - `x`, `x:T` evaluate once in order. `place dst` takes a path, `static n` a constant and `syntax term` a name, group, `%State` or expression per use. Group as `(base:word,delta:u8)`. Defaults see earlier inputs. Bare defaults, constructors, built-ins and methods resolve where written. Pass places, functions and fragment targets whole. `[data[Slot::Last]]` and `Mark<Arg>.max` can mix scopes.
-- `expand` follows the caller’s refusal path. `..body` retains caller scope. Columns and `syntax key` name groups `..{key}:S`, inputs `{key}:&T` and lenders `@{key}`. Worker names shadow per supplier. Labels and locals stay private. `syntax out` shares its declarations. Use `local high` for `mulhi high a b`.
-- At the splice, `break` and `continue` target the innermost runtime loop. Neither crosses a worker or indexed edit. `yield` finishes the nearest value match arm or indexed edit. `return` and `fail` leave the nearest function (including a fragment’s `fn`) or spawned body.
+- `expand` follows the caller’s refusal path. `..body` retains caller scope. Columns and `syntax key` name groups `..{key}:S`, inputs `{key}:&T` and lenders `@{key}`. Worker names shadow per supplier. Pass caller labels whole. Other labels and locals stay private. `syntax out` shares its declarations. Use `local high` for `mulhi high a b`.
+- At a splice, `break` and `continue` target the nearest runtime loop. Neither crosses a worker or indexed edit. `yield` ends the nearest value match arm or indexed edit. `return` and `fail` leave the nearest function or spawned body.
 - `expand Foo(..)` and `instantiate Bar(..)` prefer exact keys, preserving defaults and index scope. Pass syntax explicitly unless bound at expansion. Locals and worker roles shadow inputs. Instances prefer siblings for `impl` and `dynamic` and inherit arithmetic, place types and header roles. Indent open bodies. Pass signature names and expressions like `(x + y)`. `fn n<T:ord>:Sig:word` adds a word result.
 - `a:word[4] := [static for i in ..4 => base + i]` runs nested rows once in order until refusal. `v{i}` forms one name. Keep separators (`{root}.{field}`). `0..{hi}` excludes the end, `..=` includes it. Try `..Color::*.len`, `..(2 * n)`, `{(4 * i)}`. Bind shifts outside braces.
 - In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Write `static mask :=` literally with a fresh local name. A `static` parameter can supply the expression. In `static for item in [row.value]`, `bump(..)` forwards `row.value`. `static expand` shares a scope. Pair `static if` with `static else`.
-- Cells retain widths. With `static top := u8.max`, `mask{top}` spells `mask255` and `top +% 1` gives 0. `book::Key` and `book::*.len` select a member and count. `book.len` reads a place.
+- Cells retain widths. With `static top := u8.max`, `mask{top}` spells `mask255` and `top +% 1` gives 0. `book::*.len` counts members. `book.len` reads a place.
 - In `namespace wire`, siblings call `pub fn read` as `read`. Exact imports and `Reader.read` keep their meaning. Local functions shadow their spelling. Unnamed namespaces keep prefixes. Set `places:` and `arithmetic` once per scope. Static branches and iterations may shadow place types. Dedenting restores settings.
 
 ## 12. Write a native command and join work

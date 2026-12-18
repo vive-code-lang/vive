@@ -173,8 +173,8 @@ private def resultOperands (site : Token) (first : Expr) (names : List String) :
   let mut es := #[first]
   while ← accept "," do es := es.push (← syntaxP resultOperand)
   expect ";"
-  let some gap := resultRange? es names.length | return es
-  return (← expandRange site es.toList names rangeArgument fun _ => gap.supply).toArray
+  let some supply := resultRange? es names.length | return es
+  return (← expandRange site es.toList names rangeArgument fun _ => supply).toArray
 
 /-- Close the lexical owners before clearing the scalar slots consumed on this exit. -/
 def closeExit (site : Site) (exits : LogicalExits) (failing := false) : Compile Unit := do

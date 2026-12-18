@@ -10,13 +10,14 @@ if not __package__:
     __package__ = "tools.packages"
 
 from . import distribution
+from .images import supplier_order
 from .manifest import closure, resolve
 
 
 def describe(package):
     request = dict(package.source_request(), imports=[])
     archive = distribution.read(package.path)[1] if package.binary else None
-    return dict(request=request, dependencies=[p.identity for p in closure(package)],
+    return dict(request=request, dependencies=[p.identity for p in supplier_order(closure(package))],
                 archive=archive)
 
 

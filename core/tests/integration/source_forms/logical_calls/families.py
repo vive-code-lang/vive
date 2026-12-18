@@ -156,15 +156,17 @@ static table Hidden
   expand left 1
 """)
         (self.work / 'metric.vive').write_text("""pub import rows (Measures)
-fragment AddMeasures place score syntax collection
+pub record Pair left right:word derive copy forget
+fragment AddMeasures place score place pair syntax collection
   static for _ value scale in collection
-    score +%= value *% scale
+    score +%= pair.{value} *% scale
 pub family Metric name collection
   fn name(left right:word) -> score:word
     score = 0
-    expand AddMeasures score collection
+    pair := Pair(left,right)
+    expand AddMeasures score pair collection
 """)
-        source = """import metric (Metric, Measures)
+        source = """import metric (Metric, Measures, Pair)
 places: word
 static codes Sample lookup sample_id
   static for i, _ _ _ in Measures
@@ -173,10 +175,10 @@ instantiate Metric measure Measures
 pub fn caller(n) -> forward reverse last
   chosen := sample_id("slot_2_at_2")
   forward = measure(n, 3)
-  left, right := 3, n
+  pair := Pair(3,n)
   reverse = 0
   static for _ item weight in Measures
-    reverse +%= item *% weight
+    reverse +%= pair.{item} *% weight
   return forward reverse chosen
 """
         fn = self.export(source, [WORD])

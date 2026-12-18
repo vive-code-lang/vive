@@ -37,7 +37,7 @@ structure TemplateFormal where
 
 def selectorInput (file : String) (first : Nat) (body : Array String) (i : Nat) :=
   let (stop,text) := FamilyBody.group body i true
-  (stop,lex file text (first+i))
+  (stop,Thunk.mk fun _ => rowTemplate <$> lex file text (first+i))
 
 structure AssemblyHead where
   text : Substring
@@ -48,7 +48,7 @@ structure AssemblyHead where
 def AssemblyHead.read (line : String) : AssemblyHead :=
   let row := line.toSubstring
   let text := row.trimLeft
-  ⟨text,FamilyDirective.invokes row,Source.AssemblyText.header row,Source.RowHead.begins text ["static"]⟩
+  ⟨text,FamilyDirective.invokes row,Source.AssemblyText.header row,FamilyDirective.starts text "static"⟩
 
 def AssemblyHead.padding (h : AssemblyHead) := h.text.startPos.byteIdx
 
@@ -57,7 +57,7 @@ def AssemblyHead.padding (h : AssemblyHead) := h.text.startPos.byteIdx
 def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bool) :=
   if !asm then Thunk.pure #[] else Thunk.mk fun _ => body.mapIdx fun i line =>
     let head := AssemblyHead.read line
-    (head,if FamilyDirective.starts head.text "static" then some (selectorInput file first body i) else none)
+    (head,if head.selects then some (selectorInput file first body i) else none)
 
 inductive CapturedSignature where
   | inputs (group : PublishedInputs) (binders : Array Token)
@@ -245,7 +245,7 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
   cases d.assembly <;> simp [Thunk.get,Thunk.pure,Array.getElem?_mapIdx]
   cases d.body[i]? with
   | none => rfl
-  | some row => by_cases ok : FamilyDirective.starts (AssemblyHead.read row).text "static" <;> simp [ok]
+  | some row => by_cases ok : (AssemblyHead.read row).selects <;> simp [ok]
 
 def DeclarationFamily.inputs? (s : DeclarationFamily) :=
   match s.signature? with
@@ -270,8 +270,6 @@ abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 structure TemplateScope where
   direct : DeclarationFamilies := {}
   definitions : Std.HashMap String DeclarationFamilies := {}
-  /-- Resolve a local alias in the supplying file or the current module. -/
-  target : Option String → String → String := fun _ name => name
 
 instance : Inhabited TemplateScope := ⟨{}⟩
 

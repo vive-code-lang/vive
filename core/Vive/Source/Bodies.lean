@@ -261,7 +261,7 @@ private def Context.requirePlace (ctx : Context) (bound : String → Bool)
     pos := pos + part.length + 1
 
 private def Context.label (ctx : Context) (t : Surface.Token) : Except String Unit := do
-  if (ctx.calls.fragment? t.toSite).isSome then
+  if (ctx.calls.freeInput? t).isSome then
     Surface.failAt ctx.path t.toSite "S_NAME" s!"pass the caller label '{t.text}' as a syntax input"
 
 private def Context.typedOperands (ctx : Context) (idx : SlotIndex) (row : Rows.Row) (current : Option Declaration)

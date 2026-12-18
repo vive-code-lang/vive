@@ -278,6 +278,7 @@ instantiate Sizes(`Widths`)
 instantiate PairSize(mixed, Width)
 instantiate PairSize(qualified, Width, r.Client)
 instantiate PairSize(short, Width, Client)
+instantiate PairSize(explicit, Width, [Width Width])
 pub fn widths():word => wide(200) - narrow(200)
 static codes Ordinal
   static for rows in Groups
@@ -301,9 +302,9 @@ pub fn position():word
 
     def widths():
         return [invoke(app, cache, 'run', '--entry', entry)['result']
-                for entry in ('widths', 'sizes', 'mixed', 'qualified', 'short')]
+                for entry in ('widths', 'sizes', 'mixed', 'qualified', 'short', 'explicit')]
 
-    assert widths() == [7, 81, 81, 11, 11]
+    assert widths() == [7, 81, 81, 88, 88, 11]
     assert position() == 23
     table.write_text(table.read_text().replace('left 7, right 0', 'right 0, left 7'))
     assert position() == 13
@@ -314,7 +315,7 @@ pub fn position():word
     assert score() == 49
     invoke(api, cache, 'pack', '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
-    assert widths() == [7, 81, 81, 11, 11]
+    assert widths() == [7, 81, 81, 88, 88, 11]
     assert score() == 49 and position() == 13
     maximum = (1 << 64) - 1
     assert int(invoke(app, cache, 'run', '--entry', 'score', '--inputs', str(maximum))['result']) == maximum

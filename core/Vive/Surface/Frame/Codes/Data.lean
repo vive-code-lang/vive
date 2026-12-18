@@ -53,6 +53,7 @@ def CodeGroup.schema (attrs : Option CodeGroup.Attributes) : Thunk (CodeGroup.Sc
 
 structure CodeGroup where
   family : String
+  site : Source.Line := default
   byName : Std.HashMap String Nat
   members : Array (String × Nat)
   attributes : Option CodeGroup.Attributes := none
@@ -110,6 +111,8 @@ def NamedRows.merge (a b : NamedRows) : NamedRows :=
 structure Codes where
   rendered : Std.TreeMap String (Thunk (Option CodeGroup × Option NamedRows)) := {}
   issued : Thunk Source.Issued := .pure {}
+  /-- The caller supplies operands with no foreign module site. -/
+  caller? : Option String := none
   owner? : Site → Option ModuleSite := fun _ => none
   products : Thunk Source.Headers.ProductIndex := .pure {}
   enclosingProducts? : Option (Thunk Source.Headers.ProductIndex) := none
@@ -138,6 +141,7 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
     | .table t => NamedRows.table {t with site := (locate {header := t.site}).header}
     | .invalid e => .invalid e
   {codes with staticTables, direct := codes.direct.map fun _ group =>
+    let group := {group with site := (locate {header := group.site}).header}
     match group.attributes with
     | some (.source d names pending) => group.withAttributes (.source (d.map locate) names pending)
     | _ => group}
@@ -166,16 +170,16 @@ def Codes.sibling (codes : Codes) (site : Option ModuleSite) (kind : Source.Issu
 /-- A literal belongs to its provider unless this invocation has
     already emitted the declaration it selects. -/
 @[inline] def Codes.inDefinition (codes : Codes) (scope : Source.FileExports)
-    (owner : Option ModuleSite := none) : Codes :=
+    (owner : Option ModuleSite := none) (before? : Option Nat := none) : Codes :=
   let {provider?,providerRows?,..} := codes
-  let select := fun n => if codes.sibling owner (·.codes) n then codes.group? n else scope.codes[n]?.bind provider?
-  let rows := fun n => if codes.sibling owner (·.tables) n then codes.namedRows? n else scope.tables[n]?.bind providerRows?
+  let select := fun n => if codes.sibling owner (·.codes) n before? then codes.group? n else scope.codes[n]?.bind provider?
+  let rows := fun n => if codes.sibling owner (·.tables) n before? then codes.namedRows? n else scope.tables[n]?.bind providerRows?
   {codes with direct := {},staticTables := {},rendered := {},indirect := some select,inheritedRows? := rows}
 
-def Codes.atSite (codes : Codes) (site : Site) :=
+def Codes.atSite (codes : Codes) (site : Site) (before? : Option Nat := none) :=
   match codes.definition? site with
   | none => codes
-  | some exports => codes.inDefinition exports (codes.owner? site)
+  | some exports => codes.inDefinition exports (codes.owner? site) before?
 
 /-- A column keeps the provider of its label or byte splice. Arguments
     and earlier outputs read from the instantiating file. -/

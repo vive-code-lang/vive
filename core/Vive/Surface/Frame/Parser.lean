@@ -67,7 +67,7 @@ def controlLabel (t : Token) : Compile Token := do
     let key ← freshLabel
     modify fun st => {st with privateLabels := st.privateLabels.insert t.text key}
     return {t with text := key}
-  if (s.calls.fragment? t.toSite).isSome then
+  if (s.calls.freeInput? t).isSome then
     syntaxP <| Surface.parseError t "S_NAME" s!"pass the caller label '{t.text}' as a syntax input"
   return t
 

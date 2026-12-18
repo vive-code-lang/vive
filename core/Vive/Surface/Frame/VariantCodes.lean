@@ -33,6 +33,6 @@ def Codes.includeVariant (codes : Codes) (line : Source.Line) (qualified : Strin
   if codes.direct.contains name then return codes
   let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers fields).fields
   let some group := CodeGroup.variant? name arms | return codes
-  return {codes with direct := codes.direct.insert name group}
+  return {codes with direct := codes.direct.insert name {group with site := line}}
 
 end Vive.Surface.Frame

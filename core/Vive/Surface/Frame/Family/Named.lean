@@ -138,8 +138,7 @@ def Use.fragmentKeys (u : Use) (fs : TemplateScope) (root : String) : Except Str
       continue
     unless (fs.at? root (some file) name.text).any (·.statements) do
       throw s!"unknown fragment '{name.text}' for '{key}'"
-    let id := fs.target (some file) name.text
-    keys := keys.insert key {marks with target? := some ⟨file,name.text,id⟩}
+    keys := keys.insert key {marks with target? := some ⟨file,name.text⟩}
   return keys
 
 def Use.checkedKeys (u : Use) (fs : TemplateScope) (path : String) : Except String LocalKeys := do

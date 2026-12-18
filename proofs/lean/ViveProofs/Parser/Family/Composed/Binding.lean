@@ -48,7 +48,7 @@ def extend (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat
 theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) (key value : String) :
     (extend b parent row).values[key]? = some value ↔ Scope.Search (fun item v => item = (key,v)) (fields b row.1)
       (parent.values[key]? = some ·) value := by
-  rw [extend,  row_values]
+  rw [extend,row_values]
   change (parent.values.insertMany (fields b row.1))[key]? = some value ↔ _
   rw [Vive.Analysis.insertMany_foldl]
   apply Scope.fold (lookup:=fun h : ScopeMap => fun v => h[key]? = some v)
@@ -61,10 +61,13 @@ theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String ×
 theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)
     (source : p.source? = some (file,lines)) (shared : b.family.sites = .common sites index)
     (width : b.family.names.size = row.1.size) :
-    (extend b p row).keys = rowKeys p file lines none (b.family.origins row.2).get? (fields b row.1) := by
+    (extend b p row).keys = (fields b row.1).foldl (fun keys (k,v) =>
+      Vive.Surface.Frame.FamilyOutput.bindKey keys k
+        (((b.family.origins row.2).get? k).bind fun cell =>
+          if b.family.catalogSupplied then p.input? file lines none v cell.toSite else file.key? cell.toSite)) p.keys := by
   have complete : b.family.names.toList.length ≤ row.1.toList.length := by simpa using Nat.le_of_eq width
   simp only [extend,InstanceScope.plan,RowSelection.select,source,shared,
-    InstanceScope.catalogKeys,rowKeys,fields,←Array.foldl_toList]
+    InstanceScope.catalogKeys,fields,←Array.foldl_toList]
   conv =>
     lhs
     rw [←List.map_fst_zip complete,List.foldl_map]
@@ -75,11 +78,8 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String �
   funext acc x
   obtain ⟨⟨k,v⟩,mem⟩ := x
   have hit := Array.mem_toList_iff.mp (List.of_mem_zip mem).1
-  have used (field : k ≠ "_") (slot : index ≠ some k) :
-      b.family.names.any (fun n => n != "_" && index != some n) := by
-    exact Array.any_eq_true'.mpr ⟨k,hit,by simp [field,slot]⟩
   cases sites <;> by_cases skip : k = "_" <;> by_cases pos : index = some k <;>
-    simp [Vive.Surface.Frame.Family.origins,RowSites.get?,shared,hit,InstanceScope.input?,skip,pos,used]
+    simp [Vive.Surface.Frame.Family.origins,RowSites.get?,shared,hit,InstanceScope.input?,skip,pos]
 
 /-- A list keeps the source and lexical slice of each individual cell. -/
 theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)

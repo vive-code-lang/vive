@@ -1201,6 +1201,52 @@ pub fn grouped() -> result:word
     assert "shorter" not in values[13] and "shorter" not in values[inline]
     assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)"
 
+    # An archived caller carries the old table. An unsaved edit to the
+    # source supplier still changes the buyer's pinned table.
+    rates = project / "rates"
+    rates.mkdir()
+    spec = '[package]\nlanguage="1"\nversion="1"\n'
+    (rates / "vive.toml").write_text(spec + 'name="rates"\n')
+    supplier = "pub fn fee():word => base[0]\npub table prices u16\n  3\ntable base u8\n  4\n"
+    (rates / "lib.vive").write_text(supplier)
+    (leaf / "vive.toml").write_text(spec + 'name="leaf"\n[dependencies]\nrates="../rates"\n')
+    (leaf / "lib.vive").write_text("import rates (prices,fee)\npub fn prior():word\n"
+                                   "  i:word := 0\n  invoke prices i ?\n  return i +% fee()\n")
+    subprocess.run([HERE.parents[3] / "vive", "package", "pack", leaf, "--cache", leaf / "cache",
+                    "-o", project / "leaf.vpkg"], check=True, stdout=subprocess.DEVNULL)
+    manifest.write_text(spec + 'name="buyer"\ncontract="pin.json"\n[dependencies]\nleaf="leaf.vpkg"\nrates="rates"\n')
+    call = "pub fn quote():word => fee() +% prior()"
+    (project / "lib.vive").write_text("pub import rates (prices,fee)\nimport leaf (prior)\n" + call + "\n")
+    (project / "pin.json").write_text('{"prices":{"table":{"name":"rates@1::prices","type":"u16","length":1,"cells":["3"]}}}')
+    values = session([
+        message("initialize", {"capabilities": {}}, 1), open_file("lib"),
+        ask(2, "definition", "lib", 2, call.index("fee")), message("shutdown", id=3), message("exit"),
+    ], "--project", project)
+    assert values[2] == location("rates/lib", 0, supplier, "fee"), values[2]
+
+    def table_reports(*edits):
+        stream = [message("initialize", {"capabilities": {}}, 1), open_file("lib"), *edits,
+                  message("shutdown", id=2), message("exit")]
+        proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
+        return [m["params"]["diagnostics"] for m in replies(BytesIO(proc.stdout))
+                if m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == doc("lib")["uri"]]
+
+    reports = table_reports(open_file("rates/lib", supplier.replace("  3", "  7")))
+    assert reports[0] == [] and any("prices.table changed" in d["message"] for d in reports[-1]), reports
+
+    # The two opaque lookups can have the same native code but disagree on width.
+    command = [HERE.parents[3] / "vive", "package"]
+    manifest.write_text(spec + 'name="buyer"\n[dependencies]\nleaf="leaf.vpkg"\nrates="rates.vpkg"\n')
+    for width, label in (("u16", "rates@1/lib.vive::prices"), ("u8", "private table in 'rates@1/lib.vive'")):
+        (rates / "lib.vive").write_text(supplier.replace(width, "u64"))
+        subprocess.run([*command, "pack", rates, "--cache", leaf / "cache", "-o", project / "rates.vpkg"],
+                       check=True, stdout=subprocess.DEVNULL)
+        output = project / "buyer.vpkg"
+        cli = subprocess.run([*command, "pack", project, "--cache", leaf / "cache", "-o", output],
+                             capture_output=True, text=True)
+        assert cli.returncode == 1 and label in cli.stderr and not output.exists(), cli.stderr
+        assert any("rates@1/lib.vive" in d["message"] for d in table_reports()[-1])
+
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 
 

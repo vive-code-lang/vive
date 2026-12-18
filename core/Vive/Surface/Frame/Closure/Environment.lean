@@ -28,8 +28,6 @@ structure Environment where
   method : String
   arguments : List String
   call : Callable
-  /-- Interface as declared, before substituting this worker's generated receiver. -/
-  signature : Source.Signature
 
 /-- Private generated types share the defining module's symbol namespace. -/
 def nominalName (calls : Callables) (stem role : String) :=
@@ -62,7 +60,7 @@ def resolve (calls : Callables) (site : Source.Line) (spec : Token) (stem : Stri
   let ctor := nominalName calls stem "env"
   let arguments := Interface.applied ctor params :: args.map TypeNames.expandNotation
   let call ← method.specialize arguments
-  return ⟨ctor,params,target,arguments,call,method.frame⟩
+  return ⟨ctor,params,target,arguments,call⟩
 
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.self.name

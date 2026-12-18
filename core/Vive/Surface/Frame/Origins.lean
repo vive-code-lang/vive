@@ -82,7 +82,6 @@ def SuppliedInput.supplier? (arg : StatementInput) :=
 structure FragmentBinding where
   file : String
   name : String
-  key : String
 
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/

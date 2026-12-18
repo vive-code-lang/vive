@@ -40,9 +40,12 @@ pub fn inferred(i:word):word
   expand Pair(n, (make(i)))
   return n
 """
+        defaulted = expand.replace("Pair(n, (make(i)))", "Pair(n)")
         for declaration, caller in (("pub type Pair = Measures", "fn get(i:word):Pair" + read),
                                     ("pub signature Pair(i:word):Measures", "fn get:Pair" + read),
-                                    (fragment, expand)):
+                                    (fragment, expand),
+                                    (fragment.replace("p:Measures", "p=make<Measures>(1)"), defaulted),
+                                    (fragment.replace("p:Measures", "syntax T=Measures, p=make<{T}>(1)"), defaulted)):
             self.source.write_text('import "supplier.vive" (cost, make, Pair)\n'
                                    'pub import "supplier.vive" (explicit)\n' + caller)
             approvals = []

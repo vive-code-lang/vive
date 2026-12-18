@@ -97,25 +97,43 @@ def fixed_defaults(work):
     body = """import left (Up as Step), left (Fees as Price)
 codes Extra = Charge=3 Credit=255
 type FeeWord = u16
-pub fragment Add(place x, syntax action=Step, syntax book=Price, static fee=FeeWord(Extra::Charge), bonus:u8=(Extra::Credit +% 1))
+type Coin = u8
+pub fragment Add(place x, syntax action=Step, syntax book=Price, static fee=FeeWord(Extra::Charge), syntax C=Coin, bonus:word=word(C(Extra::Credit) +% 1))
   expand action(x)
   x += book::Base
   x += word(fee)
-  x += word(bonus)
+  x += bonus
+type Label = u8
+type Scale = u8
+bytefields Cell 4 tag:u8@2
+record Row bit_width:word derive copy forget
+pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows=[(Label.bit_width,3)])
+  out = src.{path}
+  static for (key,price) in rows
+    out += src.{key} +% price
+pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:word=(R.bit_width +% Scale.`bit_width` +% Cell.ex{suffix}))
+  out = n
 """
     lib = package(work, "defaults", body)
     for name in ("left", "right"):
         (lib / f"{name}.vive").write_text("pub fragment Up(place x)\n  x += 1\npub codes Fees = Base=2\n")
-    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "Add")))
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     source = lib / "lib.vive"
     source.write_text(body.replace("Step", "Raise").replace("Price", "Cost").replace("Extra", "Tip"))
     invoke(lib)
+    # Both the supplied row and the literal paths are independent of the scalar Label.
+    source.write_text(body.replace("Label = u8", "Label = u16"))
+    invoke(lib)
+    for old, new in (("Scale = u8", "Scale = u16"), ("Cell 4", "Cell 5")):
+        source.write_text(body.replace(old, new))
+        invoke(lib, error="Width.template changed")
     for key in ("Up", "Fees"):
         source.write_text(body.replace("left (" + key, "right (" + key))
         invoke(lib, error="Add.template changed")
-    for old, new in (("Charge=3", "Charge=4"), ("u16", "u8"), ("Credit=255", "Credit=7"), ("+% 1", "+ 1")):
+    for old, new in (("Charge=3", "Charge=4"), ("u16", "u8"), ("Credit=255", "Credit=7"),
+                     ("Coin = u8", "Coin = u16"), ("+% 1", "+ 1")):
         source.write_text(body.replace(old, new))
         invoke(lib, error="Add.template changed")
 
@@ -918,6 +936,17 @@ instantiate Late
     assert invoke(app, "run", "--entry", "test")["result"] == 20
     pack_dependency(lib, app)
     assert invoke(app, "run", "--entry", "test", cache="cold")["result"] == 20
+
+    # An older supplier could leave a catalog selector in a stored table.
+    archive = work / "measure.vpkg"
+    payload = archive_files(archive)
+    api = json.loads(payload["interface.json"])
+    row, = (row for h in api["headers"] for d in h["declarations"]
+            if d["header"]["words"][:2] == ["static", "table"]
+            for row in d["body"] if row["words"] == ["offered", "0"])
+    row["words"][1] = "Labels::refused"
+    replace_interface(archive, payload, api)
+    invoke(app, "run", "--entry", "test", cache="cold", error="Repack")
 
 
 def generated_dimensions(work):

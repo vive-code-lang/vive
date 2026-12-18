@@ -56,7 +56,7 @@ Choose the source context before starting a session. In VS Code, set `vive.langu
 | Standalone file with an explicit Core provider | `["lsp", "--core-library", "/path/to/provider.vive"]` | `["--core-library", "/path/to/provider.vive"]` |
 | Package with a `vive.toml` manifest | `["lsp", "--project", "/path/to/project"]` | `["--project", "/path/to/project"]` |
 
-Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. Source dependencies allow navigation into implementations. Object-only dependencies supply signatures.
+Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. You can navigate to functions in source dependencies even when a packed caller includes their signatures. Object-only dependencies supply signatures.
 
 **Other LSP clients** can run `vive lsp` from the wheel or `./vive lsp` from a checkout over standard input and output. For a mixed-language example, launch `vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 

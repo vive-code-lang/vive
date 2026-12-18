@@ -94,7 +94,7 @@ def books (u : Use) (env : InstanceScope) :=
 def request (block : Bool) (u : Use) (env : InstanceScope) (i : Nat) (previous : Option Bool) :
     Except String FamilyDirective.Action := do
   if block then return .rows (FamilyDirective.whenEnabled true) none
-  let ts := rowTemplate (← (u.family.selector i).2)
+  let ts ← (u.family.selector i).2.get
   FamilyDirective.readTokens u.family.file ts env.values (books u env) previous #[]
 
 def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)

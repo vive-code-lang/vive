@@ -1337,6 +1337,44 @@ pub fn price(row:&word,flag:word):word
     verify(body.format(grain="alloc_two", flour="alloc_one"), "price.providers changed")
 
 
+def callback_bindings(work):
+    body = """extern c threadsafe fn red() -> n:word = cap_red effect pure
+extern c threadsafe fn blue() -> n:word = cap_blue effect pure
+fn a(row:&word):word => red()
+fn b(row:&word):word => blue()
+pub method pick<T>(read row:&word out?:word) ok = out err =
+bind pick<u8> {left}
+bind pick<u16> {right}
+"""
+    client = """extern c noescape fn first(row:&word) -> n:word = visit_first via pick<u8>
+extern c noescape fn last(row:&word) -> n:word = visit_last via pick<u16>
+pub fn price(row:&word,flag:word):word
+  if flag == 0 return first(row)
+  return last(row)
+"""
+    original = body.format(left="a", right="b")
+    seller = package(work, "picker", original)
+    app = package(work, "caller", "import picker (pick)\n" + client, "picker")
+    offer = invoke(app, "contract", "--entry", "price")
+    sample = work / "callbacks.vive"
+    sample.write_text(original + client)
+    api = json.loads(subprocess.check_output([ROOT / "vive", "api", sample, "--entry", "price"]))
+
+    def operands(rows):
+        return {r["leaf"]["external"]["symbol"]: r["callback"]["types"] for r in rows if "callback" in r}
+
+    assert operands(api["functions"][0]["providers"]) == operands(offer["price"]["providers"])
+    (seller / "lib.vive").write_text(body.format(left="b", right="a"))
+    swapped = invoke(app, "contract", "--entry", "price")
+    assert swapped["price"]["providers"] != offer["price"]["providers"]
+    (app / "api.json").write_text(json.dumps(swapped))
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(app)
+    (seller / "lib.vive").write_text(original)
+    invoke(app, error="price.providers changed")
+
+
 def routed_callback_disposal(work):
     body = """record Choice derive copy forget
 opaque record Item dispose via finish n:word
@@ -3260,6 +3298,6 @@ if __name__ == "__main__":
         issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
-        callback_authorities, callback_storage, routed_callback_disposal,
+        callback_authorities, callback_storage, routed_callback_disposal, callback_bindings,
         receiver_promises, table_promises, catalog_promises, catalog_issuers,
         projected_guard_issuer, callback_layout_promises, selected_domain_bound, template_promises, saved_template_dependencies)

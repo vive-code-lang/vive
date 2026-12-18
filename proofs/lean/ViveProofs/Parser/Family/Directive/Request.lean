@@ -115,12 +115,12 @@ def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource)
   ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d sources
 
 def directive (path) (input : Except String (Array Token)) (env books previous sources) :=
-  input >>= fun ts => readTokens path (Frame.rowTemplate ts) env books previous sources
+  input >>= fun ts => readTokens path ts env books previous sources
 
 theorem read_iff {d : Action} :
-    directive path (Vive.Surface.lex path line n) env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
+    directive path (Frame.rowTemplate <$> lex path line n) env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
   unfold directive Request
-  rw [Layout.bind_result]
+  rw [bind_map_left,Layout.bind_result]
   simp only [scanned_iff]
   apply exists_congr
   intro ts

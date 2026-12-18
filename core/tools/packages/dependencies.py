@@ -12,8 +12,13 @@ def visible_entries(package, index):
         # Two embedded providers can compile to identical objects even when
         # their declared widths differ. Source may replace an opaque lookup.
         for row in index["vocabulary"]:
-            if isinstance(row, list) and row[1][0] == "table":
-                yield "table/" + row[1][1], row
+            if not isinstance(row, list):
+                continue
+            file, words, _ = row
+            if words[0] == "table":
+                yield "table/" + words[1], row
+            elif words[:2] == ["private", "table"]:
+                yield "table/" + encode([file, words[2]]), row
 
 
 class Scope:

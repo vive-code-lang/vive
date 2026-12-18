@@ -27,12 +27,7 @@ theorem close_flow (s : State) (group n) : Flow s.rows (closing group n) (endBlo
 /-- Reuse preserves both readers, including failures while reading
     a header or validating a child block. -/
 theorem bodyView_eq (w body repeated) : bodyView w body repeated = bodyView w body := by
-  cases repeated
-  · rfl
-  · simp only [bodyView,Bool.false_eq_true,if_false,if_true]
-    congr 1 <;> funext i
-    · simp only [Vive.Surface.Frame.CodeProjection.RowIndex.deferred,Thunk.get,Projection.headers_eq]
-    · simp only [Vive.Surface.Frame.CodeProjection.RowIndex.value,Thunk.get,Projection.index_eq]
+  cases repeated <;> simp [bodyView,Projection.memo_eq]
 
 theorem view_child (w : Writer) (body first f) : (bodyView w body).nested first f = do
     let sub ← nested w.path body (relativeRows body) first f

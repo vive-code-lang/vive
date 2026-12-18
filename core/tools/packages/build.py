@@ -235,7 +235,9 @@ def declaration_query(packages, images, entry, *, contract):
             reached = selected_workers(paths, needed.intersection(paths))
             needed.update(reached)
             nominals = nominals or bool(reached)
-            if reached:
+            # A generic storage frame can be reachable without a host grant.
+            if reached and any(m["abi"]["grants"] and m["signature"]["name"] in reached
+                               for pkg in reversed(packages) for m in images.header(pkg)["members"]):
                 # Public frames can expose a provider's operand type even
                 # when the requested entry never calls those workers.
                 for module in logical.values():
@@ -361,6 +363,7 @@ def declaration_query(packages, images, entry, *, contract):
         if rows:
             output.append(dict(file, declarations=rows) if contract else (file["frameNames"], rows))
     if contract:
+        request["publicSlots"] = list({repr(ty): ty for ty in request["publicSlots"]}.values())
         # A receiver binding can consume a type argument. Keep the original
         # dispatch table for typed calls, including extensions from other images.
         dispatch.update(n for unit in request["units"] for m in unit["members"] if m.get("callTypes")

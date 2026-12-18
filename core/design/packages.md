@@ -676,8 +676,33 @@ If an earlier `syntax Extra` selects a catalog, a default such as
 `.(Fee::At +% Extra::Step)` reads `.(2 +% Extra::Step)`. The caller
 supplies `Extra`. The addition still uses the receiver's width.
 
-For a fixed column selection such as `Fee::At.amount`, the default
-shows the checked cell. An unsigned column supplies a word, so
+A runtime mask keeps its word context. The approval shows
+`maskof(Fee,At)` as `maskof(4)` and `maskof(Fee,At:enabled)` as
+`maskof(4:enabled)`. Both numeric spellings describe the bits **only
+in approval reports**. Write the catalog and member names in source.
+With this catalog, `nameof(Fee,2)` supplies `"At"`. An open selector
+keeps its input name and the catalog’s issuer. If the catalog itself
+is an input, a default for it also keeps its issuer.
+
+A type selected in a default also belongs to the approval. With
+`type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
+Making `Coin` a `u16` would change that to 256. The approval
+records the type even when an earlier `syntax C=Coin` supplies
+it to `word(C(255) +% 1)`.
+
+A bare syntax path and a syntax list keep their labels. For example,
+`syntax path=Cell.extent` can select a nested field on a caller's record.
+Use `n:word=Cell.extent` to include the layout of a declared `Cell`
+in the approval. The caller can supply all or part of a member name
+with `n:word=Cell.{prop}` or `n:word=Cell.ex{suffix}`. If `Cell`
+is an earlier place input, the field belongs to that place.
+
+For a fixed column selection such as `Fee::At.amount`, a value
+default shows the checked cell. If `At` is row zero, `Fee::amount[0]`
+and `Fee::amount[Fee::At]` supply the same value. For
+`Fee::amount[i]`, the approval identifies the original catalog
+supplying the column and leaves the index open. Review the public
+catalog separately to pin its prices. An unsigned column supplies a word, so
 `n:u8=.(Fee::At.amount +% 1)` with a cell of 255 shows
 `.(word(255) +% 1)`. It refuses when 256 narrows to u8.
 Byte columns use escaped byte literals.
@@ -2510,8 +2535,10 @@ as `decode(x)` can select `decode<Score>` or `decode<Rating>` from
 their public opaque result types. The approval distinguishes those applications.
 A public alias, a readable field or a public frame can also expose the
 type. The same applies to the inputs and results of a published worker
-or signature and the typed inputs of a published fragment. Opaque
-storage stays private.
+or signature and the types named by a published fragment’s inputs and
+their defaults. For example, `p=make<Measures>(1)` exposes `Measures`
+just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,
+the earlier default supplies the type. Opaque storage stays private.
 `package contract --entry` uses the same public names as a full review.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
@@ -4706,9 +4733,14 @@ the parameter `static fee=Extra::Charge` reports `"default":"3"`.
 Changing the private charge changes the declaration. Renaming the
 private catalog preserves it. A default that refers to an earlier
 input stays open until the caller supplies that input.
+With `syntax field`, the default `(Rate::Now.{field} + Extra::Charge)`
+reports `(Rate::Now.{field} + 3)`. Array lengths also keep the whole
+selector until the column is known. An imported `Rate` reports the
+catalog’s original issuer and name. A caller-supplied catalog stays
+an input. Save the catalog to pin its cells.
 A value default such as `n:u8=(Extra::Charge +% 1)` keeps the
 expression `(3 +% 1)`. Its arithmetic uses the argument’s width.
-A runtime column lookup stays an expression.
+A lookup with a runtime index stays an expression.
 
 A fragment’s parameter types and their defaults also bind array
 lengths. With `x:word[N+Extra::Charge]` and `syntax N=2`, the
@@ -4780,7 +4812,8 @@ check whether the fragment defines it or jumps to it.
 
 Write Core opcodes, continuation markers and exit keywords directly.
 A fragment can accept `syntax done` and write `jump done`. Pass the
-target at the expansion. A Core `case value Tag -> hit miss` requires
+whole target at the expansion, as in `expand Jump({name}_next)`.
+A Core `case value Tag -> hit miss` requires
 both labels. In Core, `return err` takes the error exit. In a logical
 worker with a place named `err`, it returns that value on success.
 
@@ -5175,12 +5208,12 @@ the checked packet name. Pin `referencedTypes` to keep the packet
 layout too.
 
 Pin a record or variant’s `type` to preserve the supplier of each
-readable field. `fieldTypes` distinguishes a public `Row = u8[5]`
-from an equal-width array and records which fields use `Row`. A
-private alias forwarding to `Row` leaves the same field binding.
-Public alias declarations show `target` when they use such a type.
-Pin `referencedTypes` too if your code depends on the suppliers’
-definitions.
+readable field. With `pub type Row = u8[5]`, `type.fieldTypes` shows
+which fields use `Row`. Moving it to another field of the same width
+changes the approval. A private alias forwarding to `Row` preserves
+the supplier. A public alias can similarly show its supplier in
+`type.target`. These declarations include any `referencedTypes`
+inside `type`, so pinning `type` also preserves those definitions.
 
 For a public `frame State`, use `vive package contract . --entry State`
 and pin `type`. Its `slots` show types in storage order. Its `exposed`
@@ -5304,7 +5337,9 @@ Each host row gives the issuer, target, positional slots and exits,
 calling convention and effect. A call to a generic native worker
 shows the applied slot types. Forwarding `u8` through a private generic
 helper still selects an eight-bit C operand. For a `via` driver, `callbackProviders`
-lists the native authorities delegated to its callback. A region loan
+lists the native authorities delegated to its callback. If the driver selects
+a public method, `callback` keeps the method’s definition, type arguments
+and slots. Changing its binding updates the delegated set. A region loan
 names the readable address and extent fields in `leaf.region`. Hidden
 field names are omitted. Storage hooks include C disposers and pool
 allocation and release symbols, even in archives without worker bodies.
@@ -5500,8 +5535,10 @@ expanding the layout. If a compiled package cannot be decoded, the
 diagnostic includes the decoder error. For a damaged ZIP archive the
 driver also names the affected file. Replace a truncated download with
 a complete copy. If an older archive lacks a declaration, slot modes
-or template headers, use the consumer’s compiler to repack the library
-from reviewed source at the path its clients reference. Then refresh
+or template headers, or contains an unresolved table value such as
+`Order::First`, use the consumer’s compiler to repack the library
+from reviewed source at the path its clients reference. Review the
+resolved rows before updating a saved table approval. Then refresh
 the client lock and build.
 
 ```sh
@@ -5706,11 +5743,13 @@ values, length and cell width while keeping its checked signature.
 If the link includes a source supplier and a packed reader with an earlier
 copy of that supplier, the public table offer and a new archive use the
 source supplier's data. A saved table promise still pins the exact
-declaring name, element type, length and ordered cells. The replacement
+declaring name, element type, length and ordered cells. The project editor
+checks this promise against unsaved edits to the source supplier. The replacement
 supplies the lookup even when the only C export is the packed reader.
 Use the name of the `pub table` or its reexport in `[exports]` to
-publish the lookup itself. Two archives supplying the same table MUST
-agree on its declaration, even if their native objects are identical.
+publish the lookup itself. In the editor and at the command line,
+two archives supplying the same public or private table MUST agree on
+its declaration, even if their native objects are identical.
 See the [replacement example](../tests/integration/packages/native_objects.py).
 
 When a live supplier and an archive share a worker, the native plan

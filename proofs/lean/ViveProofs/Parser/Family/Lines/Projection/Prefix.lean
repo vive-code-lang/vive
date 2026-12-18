@@ -87,7 +87,8 @@ theorem Books.variant (old : Books env) (row : Line) (qualify : String → Strin
   split <;> try exact old
   rename_i g found
   obtain ⟨_,plain,keys,_⟩ := Codes.caseOrdinals found
-  exact overlay old ⟨fun _ m => name (keys _ m),by simp [plain]⟩ _
+  apply overlay old
+  exact ⟨fun _ m => name (keys _ m),by simp [plain]⟩
 
 theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem

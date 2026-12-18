@@ -253,6 +253,36 @@ pub fragment Read(place dst, x:word[K::Count], syntax Book={alias}, syntax K=Boo
         self.assertEqual(view("left", "Capacity"), first)
         self.assertNotEqual(view("right", "Width"), first)
 
+    def test_catalog_defaults_keep_spelling_bits_and_issuer(self):
+        provider = """import left (Flags as Book)
+codes Fee = At=6 Extra=2 Spare=1
+pub fragment Read(place dst, syntax K=Book, syntax yes=true, syntax n=(maskof(Fee,At)),
+                  extra:word=(maskof(K,Low) | maskof(Fee,Extra:yes)), tag:bytes=nameof(Fee,1))
+  part:u8 := .(n +% 128)
+  dst = word(part) +% extra +% tag.len
+"""
+        caller = """pub import wire (Read)
+codes Fee = At=8 Extra=9
+pub fn probe() -> dst:word
+  expand Read(dst)
+"""
+        files = {name + ".vive": "pub codes Flags = Low=0" for name in ("left", "right")}
+
+        def view(source, expected):
+            case = dict(path="app.vive", source=caller, files={**files, "wire.vive": source})
+            result = request("run", entry="probe", **case)["observation"]
+            self.assertEqual(result.get("result") if result["status"] == "ok" else result["status"], expected)
+            return request("api", **case)["fingerprint"]
+
+        first = view(provider, 202)
+        self.assertEqual(view(provider.replace("Book", "Ledger").replace("Fee", "Price"), 202), first)
+        self.assertNotEqual(view(provider.replace("left", "right"), 202), first)
+        self.assertNotEqual(view(provider.replace("Extra=2", "Extra=3"), 206), first)
+        self.assertNotEqual(view(provider.replace("Spare", "Free"), 201), first)
+        wider = view(provider.replace("At=6", "At=7"), "err")
+        self.assertNotEqual(wider, first)
+        self.assertNotEqual(view(provider.replace("maskof(Fee,At)", "128"), 10), wider)
+
     def test_a_published_type_default_keeps_its_width_and_conversion(self):
         issuer = """pub fragment Read(place out, syntax T=u8)
   out = sizeof<T>() +% T.bit_width +% word(T.from_bits(257)) +% word(T(3))
@@ -1177,6 +1207,43 @@ pub fragment Quote(place dst,price:{ty}=(Fee::At.amount))
                 offers.append(request("api", **src)["templates"]["Quote"]["parameters"][1]["default"])
             self.assertEqual(offers[0], offers[1])
             self.assertNotEqual(offers[1], offers[2])
+
+    def test_an_open_column_default_keeps_its_original_catalog(self):
+        app = "pub import seller (Quote)\npub fn probe(i:u8) -> dst:word\n  expand Quote(dst,i)\n"
+        offers = []
+        for issuer, label, price in (("left", "Book", 7), ("left", "Data", 8), ("right", "Book", 7)):
+            seller = f"""import {issuer} (Rates as {label})
+pub fragment Quote(place dst,i:u8,n:word={label}::amount[i])
+  dst = n
+"""
+            rates = f"pub codes Rates columns amount:u8\n  A {price}\n  B 9\n"
+            q = dict(path="app.vive", source=app, files={"seller.vive": seller, issuer + ".vive": rates})
+            for i, expected in enumerate((price, 9)):
+                self.assertEqual(request("run", entry="probe", inputs=[i], **q)["observation"]["result"], expected)
+            offers.append(request("api", **q)["templates"]["Quote"])
+        self.assertEqual(offers[0], offers[1])
+        self.assertNotEqual(offers[0], offers[2])
+
+    def test_an_indexed_default_binds_the_literal_row_in_the_sellers_catalog(self):
+        app = """pub import book (Quote)
+codes Fee columns amount:u8
+  At 5
+codes Extra columns amount:u8
+  At 11
+pub fn probe() -> dst:word
+  expand Quote(dst,Extra)
+"""
+        for term in ("Fee::amount[(0x0)]", "Fee::amount[Fee::At]"):
+            book = f"""codes Fee columns amount:u8
+  At 7
+pub fragment Quote(place dst,syntax Extra,n:word=({term} +% Extra::amount[0]))
+  dst = n
+"""
+            q = dict(path="app.vive", files={"book.vive": book})
+            params = request("api", source=app, **q)["templates"]["Quote"]["parameters"]
+            explicit = params[-1]["default"]
+            for src in (app, app.replace("dst,Extra)", f"dst,Extra,{explicit})")):
+                self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 18)
 
     def test_a_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
         seller = """codes Fee = At=255
@@ -2855,6 +2922,29 @@ pub fn run() -> dst:word
         self.assertEqual(request("api", **call)["tables"]["Fields"]["rows"], [["row.cells[0][1].size"]])
         self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 17)
 
+    def test_generated_tables_read_siblings_at_their_declaration(self):
+        issuer = """codes Rate = At=3
+pub family Make name
+  pub static table Before
+    Rate::At
+  pub codes Rate = At=13
+  pub static table After
+    Rate::At
+  static for n in Before
+    pub type First = u8[n]
+  static for n in After
+    pub type {name} = u8[n]
+"""
+        source = """import issuer (Make)
+instantiate Make(Last)
+pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
+"""
+        call = dict(path="buyer.vive", source=source, files={"issuer.vive": issuer})
+        tables = request("api", **call)["tables"]
+        self.assertEqual(tables["Before"]["rows"], [["3"]])
+        self.assertEqual(tables["After"]["rows"], [["13"]])
+        self.assertEqual(request("run", entry="read", **call)["observation"]["result"], 313)
+
     def test_named_table_cannot_read_a_later_local_catalog(self):
         table = "pub static table Keys\n  Offer::First\n"
         codes = "codes Offer = First=7\n"
@@ -4273,6 +4363,21 @@ pub family Build name
         files["data.vive"] = source.replace("First=1", "First=2")
         with self.assertRaises(Diagnostic):
             request("run", **call)
+
+    def test_column_input_keeps_the_member_in_counts_and_defaults(self):
+        book = "pub codes Charges columns fee:u8 fee2:u8\n  Now 1 2\n"
+        source = """import retail (Charges as Rate)
+codes Tax = Base=10
+pub fragment Add(place dst,syntax field,static n,xs:word[Rate::Now.fee{(n+1)}],static due=(Rate::Now.{field} + Tax::Base))
+  dst = xs[0] +% due
+pub fn run() -> out:word
+  expand Add(out,fee,1,[20,30])
+"""
+        query = dict(path="price.vive", source=source, files={"retail.vive": book})
+        params = request("api", **query)["templates"]["Add"]["parameters"]
+        self.assertEqual(params[3]["type"], "array<word,retail.vive#Charges::Now.fee{({n}+1)}>")
+        self.assertEqual(params[4]["default"], "(retail.vive#Charges::Now.{field} + 10)")
+        self.assertEqual(request("run", entry="run", **query)["observation"]["result"], 31)
 
     def test_an_explicit_label_and_field_can_replace_private_catalog_defaults(self):
         source = """codes Shape columns cells mask:u8

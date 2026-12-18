@@ -52,7 +52,7 @@ def CodeGroup.read (d : Source.Declaration) (columns := (CodeColumns.schema? d).
   let name := d.sourceName?.getD family
   let b ← d.body.foldlM (CodeGroup.Builder.row name columns) (.start d.body columns) (start := columns.toNat)
   if b.members.isEmpty then invalidCodeRow d.header s!"empty code family '{name}'"
-  return {family,byName := b.byName,members := b.members}
+  return {family,site := d.header,byName := b.byName,members := b.members}
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -86,14 +86,21 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
 
 /-- Named rows contain labels or materialized values. A copied reference
     could resolve against a different catalog in every importing module. -/
+private def unresolvedCell? (row : Source.Line) :=
+  row.words.find? fun cell =>
+    !Core.ByteLiterals.quoted cell && !Core.ByteLiterals.packed cell && Text.hasPair cell ':'
+
 def checkNamedRow (row : Source.Line) : Except String Unit := do
-  for cell in row.words do
-    if !Core.ByteLiterals.quoted cell && !Core.ByteLiterals.packed cell && Text.hasPair cell ':' then
-      invalidCodeRow row s!"resolve '{cell}' before storing it in a named table. Use 'static value := ...' in a derived table for integers or a typed column for bytes"
+  if let some cell := unresolvedCell? row then
+    invalidCodeRow row s!"unresolved catalog value '{cell}' in named table"
 
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
-  if d.words matches ["static","table",_] then d.body.forM checkNamedRow
+  if d.words matches ["static","table",_] then
+    for row in d.body do
+      if let some cell := unresolvedCell? row then
+        let file := row.file.getD "<source>"
+        throw s!"unresolved table value '{cell}' in {file}, line {row.number}. Repack the library from source"
   return codes.includeTable d
 
 namespace CodeColumns
@@ -237,7 +244,7 @@ def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
 
 /-- Bind each selected catalog at its lexical site. -/
 def Codes.bindReferences (codes : Codes) (tokens : Array Token)
-    (readCell : Option ColumnReader) : SyntaxResult (Array Token) :=
+    (readCell : Option ColumnReader) (before? : Option Nat := none) : SyntaxResult (Array Token) :=
   if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[] 0
   else .ok tokens
 where
@@ -257,7 +264,7 @@ where
         go (i+1) none (result.push token) rest
       else
         let source := subset.elim token Prod.snd
-        let context := codes.atSite source.toSite
+        let context := codes.atSite source.toSite before?
         let label := match subset with
           | none => Codes.codeAt? name tokens i context
           | some (family,_) =>
@@ -270,8 +277,8 @@ where
   termination_by tokens.size - i
 
 def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
-    (readCell : Option ColumnReader) :=
-  SyntaxResult.inFile path (codes.bindReferences tokens readCell)
+    (readCell : Option ColumnReader) (before? : Option Nat := none) :=
+  SyntaxResult.inFile path (codes.bindReferences tokens readCell before?)
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) :=
   codes.resolveWith path tokens none

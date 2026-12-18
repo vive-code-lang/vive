@@ -3511,8 +3511,8 @@ as <code>Red | Blue</code> in that family. An unknown member is an error. Numeri
 literals, qualified codes and the final <code>_</code> retain their meaning. The
 subject and arm bodies use their enclosing scopes. Each nested match
 chooses its own scope. The subject can still hold any word.</p>
-<p><code>maskof(Color, Red, Blue)</code> is a word literal with the bits at those
-assigned code values set. With just the family name, <code>maskof(Color)</code>
+<p><code>maskof(Color, Red, Blue)</code> sets the bits at the assigned code values
+of <code>Red</code> and <code>Blue</code>. With just the family name, <code>maskof(Color)</code>
 includes every member. In <code>maskof(Color, Red, Blue: enabled)</code>, the
 <code>Red</code> bit is set unconditionally. The <code>Blue</code> bit is set if <code>enabled</code>
 is true. Member names resolve in the selected family. The expression
@@ -3521,11 +3521,23 @@ after each colon uses the ordinary value scope.</p>
 If a mask selects rows in a published <code>static codes</code> declaration,
 its <code>codes</code> promise preserves the resulting members and cells.
 <a href="../../core/design/packages.md#follow-a-selected-catalog-member">Review a selected catalog member</a></p>
-<p>In a logical body, a code member's <code>.mask</code> projection is its one-bit word mask.
-For example,
-<code>Color::Blue.mask</code> is <code>maskof(Color, Blue)</code>. The code is checked against the same 64-bit bound
-before expansion. <code>Color::Blue</code> still denotes the assigned code, including
-when it indexes a column named <code>mask</code> as in <code>Color::mask[Color::Blue]</code>.</p>
+<p>In a logical body, <code>Color::Blue.mask</code> and <code>maskof(Color, Blue)</code>
+set the same bit. Both require a code below 64. The projection is an
+integer literal whose width comes from context. In arithmetic inside
+a final <code>.(...)</code> conversion, the call can give the calculation
+the width of a <code>word</code>.</p>
+<!-- vive:check -->
+
+<pre><code class="language-vive">codes Color = Blue=2
+pub fn by_member():u8 =&gt; .(Color::Blue.mask +% 252)
+pub fn by_call():u8 =&gt; .(maskof(Color, Blue) +% 252)
+</code></pre>
+<p>Both masks have value 4. In <code>by_member</code> the addition wraps at eight
+bits and returns 0. In <code>by_call</code> it produces the word 256, so
+conversion to <code>u8</code> refuses. A package approval can show a numeric
+mask. In source, <code>maskof</code> requires a catalog.</p>
+<p><code>Color::Blue</code> still denotes the assigned code, including when
+it indexes a column named <code>mask</code> as in <code>Color::mask[Color::Blue]</code>.</p>
 <p>A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
 set the bit. Refusal stops evaluation at that condition and follows
@@ -3609,7 +3621,7 @@ fn boundary tag:word -&gt; yes:word = tag in Event::[Start, Stop]
 </code></pre>
 <p><code>known</code> accepts 32, 33, 34 and 255. <code>boundary</code> accepts only 32 and 255. <code>VIVE_CODES_EVENT(ITEM)</code> supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked <a href="../../proofs/lean/ViveProofs/Imports/Visibility.lean">family resolver</a> looks up the provider selected by each lexical binding. An alias preserves the provider’s assigned tags. <a href="../../proofs/lean/ViveProofs/Codes/Header.lean">Admission and assignment</a> · <a href="../../proofs/lean/ViveProofs/Codes/Membership.lean">Membership</a> · <a href="../../proofs/lean/ViveProofs/Codes/Archive.lean">Archive round trip</a></p>
 <p>A static row inside a logical procedure supplies whole names and parts of names. With <code>name</code> bound to <code>Red</code>, <code>Color::{name}</code> selects <code>Color::Red</code> and <code>shade_{name}(x)</code> calls <code>shade_Red(x)</code>. Nested rows can use qualified names from an outer row. Protect each path component as you would in an expression. For example, <code>[Rate::`unit-cost`, Rate::`unit-cost`.mask]</code> supplies the ordinal and then the mask. A row containing <code>values[Rate::`unit-cost`]</code> selects the indexed place when the row is used. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static calls</a></p>
-<p>A <code>static table</code> names literal rows for reuse in <code>static for</code>, <code>static expand</code> and <code>static codes</code>. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use <code>_</code> for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. A column selection MUST name a member, as in <code>Rate::At.cost</code>. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list uses the lexical scope of its operands.</p>
+<p>A <code>static table</code> names literal rows for reuse in <code>static for</code>, <code>static expand</code> and <code>static codes</code>. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use <code>_</code> for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. In an imported template, a sibling catalog issued by the same instance takes precedence over the provider’s catalog only after its declaration. A column selection MUST name a member, as in <code>Rate::At.cost</code>. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list uses the lexical scope of its operands.</p>
 <p>A literal or generated table follows the naming rules for templates.
 Quote a hyphenated name wherever you declare, import or select it.
 The quotes preserve its spelling. <code>Rows</code> and <code>`Rows`</code> name the same table.
@@ -3849,14 +3861,17 @@ namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding a name or selecting it from a literal list preserves its origin
 in fragments and declaration families, including nested loops. Type names
-keep their origin in local functions and the inputs and results of indexed edits. A name
-selected from a record, code family or static table has the scope of the
-selector, including a protected name such as <code>`Widths`</code>. For
-example, <code>expand AcquireEmpty(Selection(..))</code> supplies the fields of
-<code>Selection</code> as caller places. If a family parameter defaults to a private
-table name, a type selected with that default resolves in the defining file.
-If the client passes a table name, the selected type resolves in the client's
-file. A family parameter can also supply the entire list.
+keep their origin in local functions and the inputs and results of indexed edits. An explicit
+record opening such as <code>expand AcquireEmpty(Selection(..))</code> supplies the
+fields of <code>Selection</code> as caller places, even for an imported record.
+A table, code family or variant authored in the caller’s file can also
+supply names in the caller’s scope. For example, in <code>instantiate Make(Keys)</code>,
+the author of <code>Keys</code> is the file that declares it inside <code>Make</code>.
+Collections from another file cannot grant access to caller names.
+Their labels used as types or workers resolve in the template’s scope.
+This applies to protected names such as <code>`Widths`</code> and to re-exports. To select a field on caller
+storage, pass its receiver and write <code>receiver.{field}</code>. To supply a
+complete place directly, pass an inline list such as <code>[data[index]]</code>.
 In a default list, a literal name belongs to the provider and a
 reference to an earlier argument keeps that argument’s origin.
 For example, in <code>static for task in [read callback]</code> each iteration
@@ -3949,8 +3964,12 @@ the name selected for that row in the scope where it was supplied.</p>
 <p>A label declared by the fragment belongs to that invocation, including
 each copy in a static loop. Jumps, refusal handlers and explicit call
 edges to it use the same label.
-To share a label across an expansion boundary, supply its name as a
-<code>syntax</code> input. For example, <a href="../../core/std/utf8.vive"><code>ScanUtf8</code></a>
+To share a label across an expansion boundary, the caller MUST
+supply its complete name as a <code>syntax</code> input. A fragment that receives
+<code>ready</code> as <code>p</code> MUST NOT jump to or define the caller's <code>ready_next</code>
+with <code>{p}_next</code>. The caller can assemble the name before passing it.
+In a logical body a private label can have a literal prefix, as in
+<code>next_{p}:</code>. <a href="../../core/std/utf8.vive"><code>ScanUtf8</code></a>
 uses <code>{truncated}:</code> to define the supplied label so a failure in the
 caller's block can jump to it. The fragment owns <code>scan</code> and <code>invalid</code>.</p>
 <p>For example, <a href="../../core/std/slice_unstable_by.vive"><code>expand IndexedQuick child ..</code></a>

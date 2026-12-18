@@ -79,12 +79,12 @@ def bodyView (w : Writer) (body : FamilyBody) (repeated := false) : BodyView :=
     let part ← readBody w.path body lines i
     w.check part
     return part
+  let header := CodeProjection.readHeader w.path body.rows
   if repeated then
-    let headers := Thunk.mk fun _ => CodeProjection.headers w.path body.rows 0 body.rows.size
-    let children := Thunk.mk fun _ =>
-      CodeProjection.RowIndex.of (fun i => Thunk.mk fun _ => child i) 0 body.rows.size
-    ⟨CodeProjection.RowIndex.deferred headers,CodeProjection.RowIndex.value children⟩
-  else ⟨CodeProjection.readHeader w.path body.rows,child⟩
+    let headers := CodeProjection.RowIndex.memo header 0 body.rows.size
+    let children := CodeProjection.RowIndex.memo child 0 body.rows.size
+    ⟨CodeProjection.RowIndex.value headers,CodeProjection.RowIndex.value children⟩
+  else ⟨header,child⟩
 
 def BodyView.nested (v : BodyView) (first : Nat) (f : Family) : Except String StaticBlock := do
   return ⟨f,← v.child first⟩
@@ -168,7 +168,7 @@ def State.start (codes : Codes) : State :=
 
 @[inline] def State.push (s : State) (r : ExpandedRow) := s.boundary (·.push r)
 
-def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat)
+@[inline] def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat)
     (catalog := catalogDirective head) :=
   if s.books.stop < s.rows.size && (catalog || FamilyDirective.control head && (view.header i).readsBooks ||
       FamilyDirective.applies head || Source.RowHead.begins head ["asm"]) then

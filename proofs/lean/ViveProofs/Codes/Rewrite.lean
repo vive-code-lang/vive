@@ -245,7 +245,7 @@ private theorem passed (valid : Skipped ts skip)
 private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option (String × Token))
     (acc : Array Token) (skip : Nat) (valid : Skipped ts skip) :
     RewriteCells reader codes path subset acc.toList (ts.toList.drop i)
-      ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader i subset acc skip)).map Array.toList) := by
+      ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader none i subset acc skip)).map Array.toList) := by
   rw [Codes.bindReferences.go]
   by_cases inside : i < ts.size
   · rw [dif_pos inside, List.drop_eq_getElem_cons (l := ts.toList) inside]

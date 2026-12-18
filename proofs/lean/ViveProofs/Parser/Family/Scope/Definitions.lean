@@ -11,16 +11,6 @@ open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies)
 def providerNames (files : Files) (provider : String) : Option Symbols :=
   (files.names[provider]?.map (·.templates)) <|> (files.templateBindings[provider]?.map (·.templates))
 
-/-- A supplied fragment keeps the key of its provider's alias, even if
-    distinct archived declarations have the same physical location. -/
-theorem supplied_key {files : Files} {table : Vive.Source.FamilyMap} {packed : DeclarationFamilies}
-    {supplier? : Option String} {path name key : String}
-    (indexed : ¬(table.isEmpty && packed.isEmpty))
-    (grant : ((providerNames files (supplier?.getD path)).bind (·[name]?)) = some key) :
-    ((files.templateScopes table packed).get path).target supplier? name = key := by
-  unfold providerNames at grant
-  simp only [Files.templateScopes,if_neg indexed,grant,Option.getD_some]
-
 def Definition (files : Files) (provider name : String) (d : DeclarationFamily) :=
   ∃ src original, (d.file,src) ∈ files.texts ∧
     ((providerNames files provider).bind (·[name]?)) = some (issuedKey files d.file original) ∧

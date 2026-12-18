@@ -160,18 +160,13 @@ def selectedPath (symbols : Option ValueNames) (path : String) : String :=
 def tupleRole (name : Token) : String :=
   if let some (_,key) := Identifier.qualified name.text then key else name.operandName.unquoted.text
 
-structure ResultSpread where
-  position : Nat
-  fill : Bool
-  supply : String → Expr
-
 /-- At the declared width, each typed zero already occupies one place. -/
-def resultRange? (es : Array Expr) (width : Nat) : Option ResultSpread := Id.run do
+def resultRange? (es : Array Expr) (width : Nat) : Option (String → Expr) := Id.run do
   if es.size == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then return none
-  for e in es, i in [:es.size] do
+  for e in es do
     match operandRange? e with
-    | some (.fill value) => return some ⟨i,true,fun _ => value⟩
-    | some (.fields source) => return some ⟨i,false,fun key => .field source (e.site.token key)⟩
+    | some (.fill value) => return some fun _ => value
+    | some (.fields source) => return some fun key => .field source (e.site.token key)
     | _ => continue
   return none
 

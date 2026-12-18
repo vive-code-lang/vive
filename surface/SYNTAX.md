@@ -2914,9 +2914,11 @@ The same rule applies to catalogs and static tables. With
 or iterate its rows with `static for name width in Channel`.
 A second module can export its own `Field` without changing this selection.
 A column keeps the labels and values of the module that defined it.
-Names selected by a template use the selector's scope. In a family,
-`` static for T in `Widths` `` uses the provider's types. Passing
-`` `Widths` `` as the collection argument selects the caller's types.
+In a family, `` static for T in `Widths` `` uses the provider’s types.
+Passing a table, code family or variant from another file keeps that
+scope for its labels. To select your own types, pass a list such as `[Width]` or a
+collection you wrote in the calling file. For a field label, pass the receiver
+explicitly and write `receiver.{field}`.
 If you pass `Channel` for `Arg`, the unsigned cell `Arg::*.len`
 and the default in `columns size:u8=Arg::*.len` both use the
 number of members in your `Channel`.
@@ -2954,7 +2956,9 @@ code members or table rows. An alias such as `type Layout = Identity<Color>`
 can use an imported `type Identity<K> = K`. It exposes the fields of
 `Color` visible in this file. A generic record has the same labels for
 all its arguments. A family can use a record, table or code family
-it emitted earlier in the same call. Write the keyword and visibility
+it emitted earlier in the same call. If an imported family emits a
+new `Rate`, tables it wrote before that point still use the provider’s
+`Rate`. Later tables use the new one. Write the keyword and visibility
 in the family body. For example, `pub type Name = u8` inside
 `family Make(Name)` declares `Lane` at `instantiate Make(Lane)`.
 Other workers in the family can use `x:Name`. Use a static condition

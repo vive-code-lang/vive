@@ -165,7 +165,8 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
     next := {next with region}
     if !header then continue
     if Source.staticTable row.toSubstring then
-      let d ← (LiteralTable.capture path lines i (fragmentScope next.groups expanded)).mapError (expanded.locateError (some path))
+      let scope := fragmentScope {next.groups with issued} expanded
+      let d ← (LiteralTable.capture path lines i scope offset).mapError (expanded.locateError (some path))
       let groups := next.groups.includeTable {d with header := expanded.locate d.header}
       next := {next with groups := retain next.groups groups d.header.words[2]!}
       continue
@@ -337,8 +338,8 @@ def readHeader (path : String) (lines : Array String) (i : Nat) : Header :=
     let (ts,stop) ← StaticBlock.header path lines i
     return (← FamilyDirective.loopInput path (rowTemplate ts),stop))
   else if FamilyDirective.staged key then .staged (Thunk.mk fun _ =>
-    let (stop,ts) := selectorInput path 1 lines i
-    (stop,rowTemplate <$> ts))
+    let (stop,text) := FamilyBody.group lines i true
+    (stop,rowTemplate <$> lex path text (1+i)))
   else .plain
 
 structure RowIndex (α : Type) where
@@ -350,20 +351,16 @@ structure RowIndex (α : Type) where
   let slots := Array.ofFn fun i : Fin (stop-first) => raw (i+first)
   ⟨first,raw,slots⟩
 
-def RowIndex.read (h : RowIndex α) (i : Nat) :=
-  match (if i < h.first then none else h.slots[i-h.first]?) with
-  | some input => input
-  | none => h.raw i
-
-/-- Pass a stored index to the reader so copies share its first evaluation. -/
-def RowIndex.deferred (h : Thunk (RowIndex α)) (i : Nat) := h.get.read i
+@[inline] def RowIndex.read (h : RowIndex α) (i : Nat) :=
+  let slot := i-h.first
+  if live : h.first ≤ i ∧ slot < h.slots.size then h.slots[slot] else h.raw i
 
 def RowIndex.value (h : Thunk (RowIndex (Thunk α))) (i : Nat) := (h.get.read i).get
 
-/-- Classify each row once. On first use, normalize the header and read
-    its loop binders. Each visit resolves the selector in its own scope. -/
-def headers (path : String) (lines : Array String) (first stop : Nat) :=
-  RowIndex.of (readHeader path lines) first stop
+/-- Copies share an index. Classify each header or read each child block
+    on first use, then resolve the selector in each visit's scope. -/
+def RowIndex.memo (raw : Nat → α) (first stop : Nat) :=
+  Core.deferredIndex fun _ => RowIndex.of (fun i => Thunk.mk fun _ => raw i) first stop
 
 def action (codes : Codes) (path : String) (lines : Array String) (i : Nat)
     (env : Substitution.Bindings) (previous : Option Bool) (read := readHeader path lines) :
@@ -568,7 +565,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
     let grouped := raw.head? != some "table"
     let entries := if sorted then body.drop 1 else body
-    let read := (headers path lines (pos+1) stop).read
+    let read := (RowIndex.of (readHeader path lines) (pos+1) stop).read
     let sites := continuations entries
     let out ← (emit grouped index.codes path lines sites scope (indent schema) entries #[] none read).mapError (locate path move)
     let expanded ← materialize grouped path index.codes move out

@@ -51,21 +51,6 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
   | _ => throw s!"'{t.spelling}' has no supported inline layout"
 partial_fixpoint
 
-/-- Expose a measured size or alignment when the selected storage is
-    inline. A variable's representative is never a concrete answer. -/
-def observed? (records : List Record) (selected : String → Bool) (ty : Ty)
-    (query : Source.LayoutQuery) : Option Nat := do
-  guard (query matches .size | .align)
-  let (layout,used) ← (geometry records ty {}).toOption
-  let mut found := false
-  for (item,_) in used do
-    match item with
-    | .var _ => failure
-    | .named name _ => found := found || selected name
-    | _ => pure ()
-  guard found
-  return if query == .size then layout.size else layout.alignment
-
 /-- A layout query sees only the parameters stored inline. A buffer or
     reference contributes its descriptor without visiting the referent. -/
 def parameters? (records : List Record) (r : Record) : Option (List String) := do

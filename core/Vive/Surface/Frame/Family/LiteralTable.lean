@@ -15,7 +15,7 @@ private def column (codes : Codes) (group : CodeGroup) (name : String) (i : Nat)
 /-- Read an indented table directly from its module or an isolated
     header. The first ungrouped dedent ends the capture. -/
 def readLines (file : Option String) (lines : Array String) (first start : Nat)
-    (qualify : String → String) (codes : Codes) :
+    (qualify : String → String) (codes : Codes) (offset := 0) :
     Except String Source.Declaration := do
   let path := file.getD "<source>"
   let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[start]! (first+start)
@@ -28,7 +28,7 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
     next := stop
     let tokens ← lex path raw (first+i)
     let tokens ← if tokens.any (·.text == "::") then do
-      let values ← codes.resolveWith path tokens (some (column codes))
+      let values ← codes.resolveWith path tokens (some (column codes)) (some (offset+first+start))
       if let some t := values.find? (·.isColumn) then
         failAt path t.toSite "S_SYNTAX" "select a column by member in a named table, as in Book::Member.column"
       pure values
@@ -47,7 +47,7 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
 def read (file : Option String) (text : String) (first : Nat) (qualify : String → String) (codes : Codes) :=
   readLines file (Source.Comments.templateRows text) first 0 qualify codes
 
-def capture (path : String) (lines : Array String) (i : Nat) (codes : Codes) : Except String Source.Declaration :=
-  readLines path lines 1 i id codes
+def capture (path : String) (lines : Array String) (i : Nat) (codes : Codes) (offset : Nat) :=
+  readLines path lines 1 i id codes offset
 
 end Vive.Surface.Frame.LiteralTable

@@ -38,12 +38,19 @@ def selected_workers(edges, seeds):
 def selection_inputs(image):
     """Index actual host grants, including those reached through opaque workers."""
     storage = bool(image["records"]) or any(not d["procedure"] for h in image["headers"] for d in h["declarations"])
-    workers = [m["signature"]["name"] for m in image["members"]
-               if m["abi"]["grants"] or "storageTypes" in m]
     calls = {m["signature"]["name"]: m["calls"] for m in image["members"] if m["calls"]}
     # A concrete application retains its authored body and its actual callees.
     for name, (body, children) in image.get("routes", ()):
         calls[name] = children if name == body else [body, *children]
+    workers = []
+    for m in image["members"]:
+        frame = m["signature"]
+        name = frame["name"]
+        if m["abi"]["grants"] or "storageTypes" in m:
+            workers.append(name)
+        # Keep the declared callback frame even after redirecting its calls.
+        if (cb := frame["callback"]) and cb[0] not in calls[name]:
+            calls[name] = [*calls[name], cb[0]]
     # Body calls select physical adapters. Their authored frame belongs
     # to the slice source. Keep the group together in either direction.
     for s in image["slices"]:
@@ -123,6 +130,8 @@ def declaration_label(image, key, value):
         return f"procedure '{worker_label(value[0])}'"
     elif kind in ("template", "table"):
         file = value["file"] if kind == "template" else value[0]
+        if kind == "table" and value[1][0] == "private":
+            return f"private table in '{file}'"
         for label, symbol in public_names(file.partition("/")[0], image.get("logical", {}), kind + "s"):
             if symbol == name:
                 return f"{kind} '{file}::{label}'"

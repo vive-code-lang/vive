@@ -11,11 +11,11 @@ open Vive.Source (labelName)
 open Vive.Surface (Token ColumnName Cursor Site)
 
 /-- A literal uses the defining file unless this invocation has
-    issued the same kind of declaration. -/
+    issued the same kind of declaration before the supplied position. -/
 theorem defining_scope (cs : Codes) (site : Site) (name : String)
     (scope : cs.definition? site = some owner) :
-    (cs.atSite site).group? name = (if cs.sibling (cs.owner? site) (·.codes) name then cs.group? name else owner.codes[name]?.bind cs.provider?) ∧
-    (cs.atSite site).namedRows? name = (if cs.sibling (cs.owner? site) (·.tables) name then cs.namedRows? name else owner.tables[name]?.bind cs.providerRows?) := by
+    (cs.atSite site before?).group? name = (if cs.sibling (cs.owner? site) (·.codes) name before? then cs.group? name else owner.codes[name]?.bind cs.provider?) ∧
+    (cs.atSite site before?).namedRows? name = (if cs.sibling (cs.owner? site) (·.tables) name before? then cs.namedRows? name else owner.tables[name]?.bind cs.providerRows?) := by
   simp [Codes.atSite,scope,Codes.inDefinition,Vive.Surface.Frame.Codes.group?,Codes.namedRows?,NamedRows.merge?]
 
 /-- A cell leaves a known provider only for an earlier catalog

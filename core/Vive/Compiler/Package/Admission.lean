@@ -49,7 +49,10 @@ private def reads (p : Checked) (members : List Member) :
       else (methods.selectMethod a).toOption
   let roots := members.map fun m => ProcInstance.mk m.signature.name []
   let seen ← Analysis.Reachable.foldFromRoots roots visit follow (fun xs row => row :: xs) []
-  let mut applications : Std.HashSet (String × List Ty) := {}
+  -- A closed host callback may already call the selected private worker.
+  -- Its signature retains the method and operands read from the supplier.
+  let mut applications := Std.HashSet.ofList <| members.filterMap fun m =>
+    m.signature.callback.filter (!·.2.isEmpty)
   let mut overrides : Std.HashSet (String × Option Ty) := {}
   for (_,symbolic,sites,keys) in seen.value do
     for a in keys ++ (← sites) do

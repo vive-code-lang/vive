@@ -50,6 +50,12 @@ fragment forwards it to another. Check nested static rows with distinct
 values for each column. A type, a field and a worker can have the same
 spelling and different meanings.
 
+For a jump to a caller label, assemble the name at the call.
+Change `expand Jump(ready)` and `goto {prefix}_next` to
+`expand Jump(ready_next)` and `goto target` with `syntax target`.
+In a logical body, give a generated private label a literal prefix.
+For example, use `next_{key}` at both the jump and the definition.
+
 If a draft uses `expand` to insert rows in `static codes` or
 `static table Name =`, write the rows directly or loop over the
 collection with `static for`. Put the declaration in a family to

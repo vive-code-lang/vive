@@ -265,8 +265,8 @@ private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
 
 private def results (names : List String) : Parse (List Expr) := do
   let es ← commaList Frame.resultOperand
-  let some gap := Frame.resultRange? es.toArray names.length | return es
-  liftM (forwarded es (names.map gap.supply) (fun x => if Frame.rangeArgument x then ".." else ""))
+  let some supply := Frame.resultRange? es.toArray names.length | return es
+  liftM (forwarded es (names.map supply) (fun x => if Frame.rangeArgument x then ".." else ""))
 
 def tupleOperands (keys : List Surface.Token) : Parse (List Expr) := do
   if let some es ← Frame.eachOperands? keys.length then return es.toList

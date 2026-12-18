@@ -57,19 +57,24 @@ def site : Ty → Option (String × Bool)
   | .named n _ => some (n, false)
   | _ => none
 
+/-- Reuse the ordered hooks when many workers need the same record policies. -/
+def selector? (records : List Record) : Option (List Ty → List (Record × StorageProvider)) := do
+  let providers := records.filter has
+  guard !providers.isEmpty
+  let hooks := providers.flatMap fun r => (ofRecord r).map fun a => (key r.name a,r,a)
+  return fun types =>
+    let used := Std.HashSet.ofList (types.filterMap site)
+    hooks.filterMap fun (k,hook) => if used.contains k then some hook else none
+
 def select (records : List Record) (types : List Ty) : List (Record × StorageProvider) :=
-  if !records.any has then [] else
-  let used := Std.HashSet.ofList (types.filterMap site)
-  records.flatMap fun r =>
-    ((ofRecord r).filter (fun a => used.contains (key r.name a))).map (r, ·)
+  (selector? records).elim [] (· types)
 
 /-- Follow instantiated fields, including hidden and recursive storage.
     A phantom argument contributes no storage of its own. -/
 def required? (records : List Record) : Option (List Ty → Result (List (Record × StorageProvider))) := do
-  let providers := records.filter has
-  guard (!providers.isEmpty)
+  let pick ← selector? records
   let byName := Record.byName records
-  return fun roots => return select providers (← Ty.storedTypes byName roots)
+  return fun roots => return pick (← Ty.storedTypes byName roots)
 
 end StorageProvider
 end Vive.Core

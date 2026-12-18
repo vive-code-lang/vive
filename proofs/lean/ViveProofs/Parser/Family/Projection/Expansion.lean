@@ -177,7 +177,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books scope 
       r.origin.number-1 < lines.size := by
     obtain ⟨i,hi,rfl⟩ := member (collected.candidate h)
     simpa [original] using hi
-  rw [headers_eq] at made
+  rw [index_eq] at made
   obtain ⟨ys,each,eq⟩ := emitted (of_mapError made) inBounds
   have rows : bound.toList = ys := eq
   rw [← rows] at each

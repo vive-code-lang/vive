@@ -57,10 +57,20 @@ theorem Publication.built (p : Publication spec img) (src : img.admitted = some 
   | archive _ _ none_ _ => cases none_.symm.trans src
   | source built => cases Option.some.inj (built.source.symm.trans src); exact ⟨built⟩
 
+private theorem accepted {p : Prop} [Decidable p] {check : Except String α} {next : IO β}
+    (ok : Returned (if p then discard (IO.ofExcept check) >>= fun _ => next else next) u img v) :
+    (p → check.isOk) ∧ Returned next u img v := by
+  split at ok
+  · cases check with
+    | ok _ => exact ⟨fun _ => rfl,ok⟩
+    | error _ => contradiction
+  · exact ⟨fun h => by contradiction,ok⟩
+
 theorem published (known : Saved old) (ok : Returned (Project.check spec deps old texts) u img v) : Publication spec img := by
   unfold Project.check at ok
   cases ar : spec.archive <;> rw [ar] at ok
   · simp only [proceed] at ok
+    obtain ⟨_,ok⟩ := accepted ok
     obtain ⟨loaded,step,readFiles,ok⟩ := then_.mp ok
     obtain ⟨a,mid,checked,ok⟩ := then_.mp ok
     have run : Returned (admit spec deps old texts) u a mid :=

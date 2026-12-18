@@ -175,6 +175,13 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
                               templateBindings := some (deps.flatMap (·.templateBindings)),
                               templateImports := some (deps.flatMap (·.templates))}
   let previous := ((old.bind (·.admitted)).map (·.product.cache)).getD []
+  -- A live worker may replace an opaque table. Two packed suppliers
+  -- of the same worker must agree on its original width and cells.
+  let archives := deps.filter (·.admitted.isNone)
+  if archives.length > 1 then
+    discard <| IO.ofExcept <| Compiler.Package.unionBy (archives.flatMap (·.unit.headers))
+      (fun h => h.file.getD "") fun h => h.declarations.filterMap fun d =>
+        if d.words.head? == some "table" then some (d.words, d.body.map (·.words)) else none
   let units := deps.map (·.unit)
   let loaded ← Compiler.Package.loadSources r units (some texts)
   let a ← loaded.admit r units previous
@@ -275,7 +282,8 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let scope := img.fileScopes[file]?
   let calls := (a.sources.lexical[file]?.map (·.calls) <|> scope.map (·.calls)).getD {}
   let all := deps ++ [img]
-  let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
+  -- Preserve the first supplier's definition site over embedded copies.
+  let names := (img :: deps).foldr (init := ({} : SymbolCatalog)) fun dep acc =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
   let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names documents

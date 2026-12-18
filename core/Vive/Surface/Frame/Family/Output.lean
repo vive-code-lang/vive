@@ -55,6 +55,9 @@ private def selectorLine (file : RowAuthor) (lines : Array String) (rows : Array
   let ⟨text,cache⟩ ← line
   if h : text = src then h ▸ cache else none
 
+def RowAuthor.key? (owner : RowAuthor) (site : Site) : Option LocalKey :=
+  (owner.at? site).map fun src => {modules := [(site.ordinal,src)]}
+
 private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (site : Site) (line : SelectorLine := none) : Option LocalKey := Id.run do
   unless s.values.isEmpty do
@@ -62,7 +65,7 @@ private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lin
     let start := ((line.positions src).suffix (site.sourceColumn-1)).startPos
     let part := Substitution.step src s.values start .bare
     if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
-  return (owner.at? site).map fun src => {modules := [(site.ordinal,src)]}
+  return owner.key? site
 
 def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (argument? : Option String) (value : String) (site : Site) (line : SelectorLine := none) : Option LocalKey :=
@@ -91,11 +94,12 @@ def InstanceScope.cellRow (s : InstanceScope) (family : Family) (file : RowAutho
     let role := (sites.get? k).bind fun cell => s.input? file lines family.argument? v cell.toSite line
     (env.insert k v,bindKey keys k role)
 
-/-- Resolve the shared selector once. An ordinal has no site. -/
-def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
+/-- Catalogs supply labels in the lexical scope of the loop. An inline
+    list can instead name an operand in the caller's scope. -/
+def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String) (supplied : Bool)
     (selector? : Option CellSite) (index : Option String) (names : Array String) : LocalKeys :=
   let role := selector?.bind fun cell =>
-    if names.any (fun k => k != "_" && index != some k) then s.authored? file lines cell.toSite else none
+    if supplied then s.authored? file lines cell.toSite else file.key? cell.toSite
   names.foldl (init := s.keys) fun keys k =>
     if k == "_" then keys else bindKey keys k (if index == some k then none else role)
 
@@ -110,7 +114,7 @@ structure RowSelection where
   let bind (keys : LocalKeys) (values : Array String) (_ : Nat) : InstanceScope :=
     ⟨Substitution.addColumns s.values family.names values,keys,source⟩
   ⟨family, match s.source?, family.sites with
-    | some (file,lines), .common site index => bind (s.catalogKeys file lines site index family.names)
+    | some (file,lines), .common site index => bind (s.catalogKeys file lines family.catalogSupplied site index family.names)
     | some (file,lines), .cells _ cells _ =>
       let line := selectorLine file lines cells
       fun values i =>
