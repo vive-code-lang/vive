@@ -46,6 +46,8 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
     | none => r
     | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),openType? := none}
 
+private def productType (t : Core.Ty) := t.referent matches .named .. | .array ..
+
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
 def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) (roles : List YieldRole)
@@ -56,8 +58,9 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) 
   let some (.slots names places join _ inferred) := block | return none
   let actual := fun (i : Nat) => !inferred && names[i]?.any (·.text != "_")
   let roles ← h.fixedResults roles fun i => do
-    if actual i then return (← places[i]?.join.mapM typeOf).join
-    return none
+    let ty := (← places[i]?.join.mapM typeOf).join
+    if actual i then return ty
+    return ty.filter fun t => (h.calls.storageType? t).any productType
   let mut targets := places
   let mut snapshots := #[]
   for i in [:places.size], role in roles do
@@ -300,10 +303,81 @@ def OperandContext.outsidePeer? (h : OperandContext m) (join : YieldJoin) (arity
       unless d.contains (.ofNat n) do return some (t,s!"'{n}' is outside {h.calls.nominals.visible ty}")
   return none
 
+/-- A product fixes its type arguments even when its place is inferred.
+    Resolve the shared fields before grouping open scalar positions. -/
+private def OperandContext.structuredRows (h : OperandContext m)
+    (arity : Nat) (rows : List (Array YieldHint)) (places : Array (Option String)) (inferred : Bool) : Except String (List (Array YieldHint)) := do
+  let product := fun (r : YieldHint) => r.openType?.any productType
+  unless rows.any (·.any product) do return rows
+  let indices := (List.range arity).filter fun i => rows.any fun row => row[i]?.any product
+  let slot := fun (i : Nat) => do
+    let column : List YieldHint := rows.filterMap (·[i]?)
+    if let some t := (column.findSome? (·.ty?)).bind h.calls.storageType? then return ← TypeNet.known t
+    TypeNet.retain do
+      let k ← TypeNet.fresh
+      for node in column.filterMap (·.node?) do TypeNet.link k (← node)
+      return k
+  let mut shapes := Array.replicate arity none
+  let mut positions := []
+  for i in indices do
+    if !inferred && places[i]?.join.isSome then continue
+    if !inferred || indices.length == 1 then
+      if let some [ty] := (TypeNet.infer (do return [← slot i]) none false).toOption.join then
+        shapes := shapes.set! i (some ty)
+      -- With only open workers, each can supply its own discarded type.
+      else if !inferred && rows.all (fun row => row[i]?.any (·.openType?.isSome)) then continue
+    positions := i :: positions
+  let group : TypeNet.Build (List TypeNet.Key) := do
+    let slots ← positions.mapM slot
+    let mut peers := []
+    for row in rows do
+      let mut args : TypeNet.Bindings := {}
+      for formal in row.toList.filterMap (·.openType?) do
+        for (name,_) in Core.TypeGrowth.variables formal do
+          unless args.contains name do args := args.insert name (← TypeNet.fresh)
+      for i in positions, key in slots do
+        if let some formal := row[i]?.bind (·.openType?) then
+          TypeNet.link key (← TypeNet.term args formal)
+      for hint in row, i in [:arity] do
+        if let some k := hint.parameter?.bind (args[·]?) then peers := (i,k) :: peers
+    -- A fixed field can widen separately at each scalar position.
+    -- Unsettled fields still share a key when these positions join.
+    let promoted ← peers.mapM fun (i,k) => do return (i,← TypeNet.retain (pure k))
+    let mut supplied : Std.HashMap Nat TypeNet.Key := {}
+    for (i,k) in promoted do
+      let mut key := k
+      if let some other := supplied[i]? then key ← TypeNet.alternative (!inferred) key other
+      else
+        for hint in rows.filterMap (·[i]?) do
+          let ty := hint.ty?.bind h.calls.storageType?
+          let peer := ty.map (fun t => TypeNet.scalar t.referent) <|> hint.node?.map TypeNet.scalarValue
+          if let some p := peer then key ← TypeNet.alternative (!inferred) key (← p)
+      supplied := supplied.insert i key
+    return slots
+  if positions.any (fun i => shapes[i]!.isNone) then
+    if let some types ← TypeNet.infer group then
+      for i in positions, t in types do shapes := shapes.set! i (some t)
+    else if inferred then
+      throw "Cannot determine common result fields. Specify a result type or a worker type argument."
+  rows.mapM fun (row : Array YieldHint) => do
+    let mut fields := []
+    for r in row, shape in shapes do
+      if let (some formal, some ty) := (r.openType?,shape) then
+        fields ← Core.Check.inferCallBinding "match" fields formal ty
+    if fields.isEmpty then return row
+    return row.map fun (hint : YieldHint) => Id.run do
+      let some formal := hint.openType? | return hint
+      let ty := formal.subst fields
+      if !Core.TypeGrowth.isGround ty then return hint
+      return {ty? := some (h.calls.spelling ty),loan := hint.loan}
+
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
+  let rows ← if inferred || places.any Option.isNone then
+      liftM (h.structuredRows names.size rows places inferred)
+    else pure rows
   let repeated := rows.any fun row => !Vive.allDistinct (row.toList.filterMap (·.parameter?))
   let mut linked : Std.HashMap Nat (Option String × Option String) := {}
   if repeated then

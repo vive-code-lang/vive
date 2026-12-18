@@ -455,6 +455,32 @@ pub fn caller(k:word):word
         assert observe(fn, 1)[0] == 0
         self.check_framed("sourceProgram")
 
+    def test_match_resolves_shared_fields_before_scalar_promotion(self):
+        source = """record Cell<T> data:T derive copy forget
+fn rate<T:integer>(edit paid:word):T
+  paid = T.bit_width
+  return T(5)
+fn bundle<T:integer>(edit paid:word) -> x y:T leaf:Cell<T> items:T[1]
+  v := rate<T>(edit paid)
+  return v,v,Cell(v),[v]
+pub fn caller(k:word) -> fee total:word
+  paid := 0
+  a b c d := match k
+    0 => word(70000),rate(edit paid),Cell(u8(6)),[7]
+    _ => bundle(edit paid)
+  return paid,word(a) +% word(b)
+"""
+        digits = source.replace("rate(edit paid),Cell(u8(6))", "rate<u8>(edit paid),Cell(6)")
+        discard = source.replace("a b c d :=", "let a b:word\n  a b _ _ =")
+        for code, fee in ((source, 8), (digits, 64), (discard, 8)):
+            fn = self.export(code, [WORD], outputs=2)
+            assert observe(fn, 0) == (8, 70005)
+            assert observe(fn, 1) == (fee, 10)
+            self.check_framed("sourceProgram")
+        for code in (source, discard):
+            self.source.write_text(code.replace("[7]", "[u16(7)]"))
+            self.assert_rejected([VIVE, "check", self.source])
+
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>

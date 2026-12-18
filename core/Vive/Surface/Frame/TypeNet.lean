@@ -417,7 +417,7 @@ def infer (inputs : Build (List Key)) (choice? : Option (Ty → String) := none)
 
 /-- Freeze each independently known input before linking the partially
     determined result to a consumer. Keep a request for missing fields. -/
-private def retain (value : Producer) : Producer := do
+def retain (value : Producer) : Producer := do
   let k ← value
   drain
   let i ← root k

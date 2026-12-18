@@ -332,7 +332,7 @@ pub fn ticks(k:word):word
 - Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
 - Write `return` even on the last line. `return f(x)` drops partial results on refusal.
 - Statement matches run the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `-2 | -1` groups literals. `(1 | 4)` matches 5. Quoted byte strings match exactly, including zeroes.
-- Value matches are exhaustive. Integers and bytes need `_`. `a b := match tag` infers both types. Updates also infer discarded `_` results. `a b:word := match tag` copies one word. Typed arms set arithmetic width before storage. `rows[i] = match tag` evaluates `i` first. Supply values inline or `yield value` in blocks. `yield fail` refuses. `return` exits.
+- Value matches are exhaustive. Integers and bytes need `_`. `a b := match tag` infers types. Updates infer `_`. Record fields can fix worker widths. `a b:word := match tag` copies one word. Typed arms set arithmetic width. `rows[i] = match tag` evaluates `i` first. Use inline values or `yield value` in blocks. `yield fail` refuses. `return` exits.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - Exit `while true` with `break`.

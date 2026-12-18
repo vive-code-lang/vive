@@ -1123,9 +1123,13 @@ worker independently. A declared record or array destination can fix
 a parameter left open by the inputs. For `paired<T>(n:T) -> next:T row:Cell<T>`,
 a destination `row:Cell<u16>` fixes `T` to `u16` for both results,
 even if another arm supplies a byte for `next`. A destination `&u8`
-receiving a loan `&T` likewise fixes `T` to `u8`. When inferring a new row,
-supply the type argument if the scalar width would change the required
-record or array type. A named place also written on refusal fixes the
+receiving a loan `&T` likewise fixes `T` to `u8`. In `x y := match k`, an arm
+yielding `word(70000), Cell(u8(3))` selects the byte worker for
+`paired(5)` in another arm. Its first result widens to a word.
+With `u8(3), Cell(5)`, the byte instead gives the field its width.
+These typed peers also work when assigning to `x _` with `x:word`.
+If two records or arrays would fix the same parameter to different
+types, specify the worker’s type argument. A named place also written on refusal fixes the
 parameter's width. A forwarded result on either exit can go to `_`.
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.

@@ -207,6 +207,17 @@ supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type
 argument on each affected call and rebuild with the saved approval.
 
+In a new tuple, `word(70000), Cell(u8(3))` can select a byte worker
+returning `T, Cell<T>` even though the first result widens to a word.
+Write `pair<word>(edit fee)` if both the fee and the cell should use
+word width. A stored `Cell<u8>` keeps its type.
+
+With `x:word` and `x _ = match tag`, an arm yielding
+`rate(edit fee, .(n)), Cell(1)` opposite a worker returning
+`T, Cell<T>` can now require a type for the conversion.
+Write `rate(edit fee, word(n)), Cell(1)` to keep the word fees
+on both arms. Removing the conversion can select narrower workers.
+
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
 `(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.
