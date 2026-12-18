@@ -3094,6 +3094,12 @@ conversion. With `a:range<0,31,u8>` and `b:range<16,99,u8>`,
 `v:u8 := if p then &a else &b` copies the chosen value. A Boolean arm
 requires a domain that admits both 0 and 1. A nested choice with a
 common operand type keeps that type before widening.
+A match yielding `if p then a else b` accounts for both ranges when
+choosing a width for another arm. Given `fn issue<T>(edit fee:word,x:T):T`,
+suppose the other arm yields `issue(edit fee, .(n))` and the match
+result is declared `u16`. The call uses `u16` in either order of the
+nested arms. To select a narrower worker and its checked input, write
+the type argument on the call.
 [Conditional snapshots](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 An extremum evaluates both operands once, in source order.

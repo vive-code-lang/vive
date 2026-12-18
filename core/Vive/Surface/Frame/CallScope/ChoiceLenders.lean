@@ -217,11 +217,11 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
     takes its width from the destination when no integer peer supplies it. -/
 def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext m)
     (values : Array String) (pending : Unit → n (List (Option TypeNet.Producer))) : n (Option String) := do
-  if !values.isEmpty && values.all h.shapes.boolean then
-    let peer := some (TypeNet.scalar .boolean)
-    let result := h.calls.yieldType? (peer :: (← pending ()))
-    return result.toOption.join.filter h.shapes.boolean
-  return h.shapes.commonInteger? values
+  let width := if !values.isEmpty && values.all h.shapes.boolean then some "bool"
+    else h.shapes.commonInteger? values
+  let some t := width.bind h.shapes.scalar? | return width
+  let result := h.calls.yieldType? (some (TypeNet.scalar t) :: (← pending ()))
+  return width.filter fun _ => result.toOption.join.bind h.shapes.scalar? == some t
 
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
     (i : Nat) (rows : List (Array YieldHint)) : Option String :=

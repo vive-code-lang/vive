@@ -457,6 +457,12 @@ private def OperandContext.writtenChoice (a b : Expr)
     let missing := if l.spelling?.isNone then l.kind else r.kind
     if ty.any h.readsBoolean then return ⟨none,missing⟩
     return ⟨ty,kind⟩
+  if x != y then
+    let carrier := fun t => h.shapes.scalar? ((h.scalarLoan? t).getD t)
+    if let (some u,some v) := (carrier x,carrier y) then
+      if !(u matches .fp _) && !(v matches .fp _) &&
+          (scalarFit u v false matches .checked) && (scalarFit v u false matches .checked) then
+        return ⟨none,kind⟩
   let (x,y) := h.choiceArms x y
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
@@ -819,7 +825,7 @@ decreasing_by
   all_goals first | decreasing_tactic | exact first.property | exact q.property | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := false) :=
-  h.network (if scalar then .value else .hold) e
+  h.network (if scalar then .selected else .hold) e
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
@@ -923,13 +929,14 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
-private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Formal × Expr)) :
+private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
     m (Option (TypeNet.Build TypeNet.Bindings)) := do
   let mut row := []
   for (f,e) in inputs do
     unless f.type.any (needsTypeArgument c.typeParams) do continue
     let some (formal,mode) ← h.netFormal? c f e | return none
-    let build ← if let some ty := (← h.inputValue? c f formal e) then pure (some (TypeNet.scalar ty)) else h.network mode e
+    let build ← if let some ty := (← h.inputValue? c f formal e) then pure (some (TypeNet.scalar ty))
+      else h.network (if selected && (mode matches .value) then .selected else mode) e
     let some build := build | return none
     row := (formal,build) :: row
   return some (bindInputs c row)
@@ -939,7 +946,7 @@ private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Form
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
     m (Option (Core.Ty → TypeNet.Producer)) := do
   let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
-  let some graph ← h.inputGraph c (slots.map fun (f,e,_) => (f,e)) | return none
+  let some graph ← h.inputGraph c (slots.map fun (f,e,_) => (f,e)) true | return none
   return some fun ty => do TypeNet.term (← graph) ty
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))

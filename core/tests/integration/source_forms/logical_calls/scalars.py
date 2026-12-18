@@ -2105,20 +2105,30 @@ type High = range<16,99,u8>
 fn takeValue<T:integer>(edit n:word,v:u16):T
   n += 1
   return T(v)
-pub fn caller(k:word) -> pair selected reads:word
+fn wideValue(edit n:word,v:u16):u16
+  n += 3
+  return v
+bind takeValue<u16> wideValue
+pub fn caller(k:word) -> pair selected mixed opposite fee:word
   a := Low(19)
   b := High(91)
   p := true
   n := 0
   x:u8 := if k == 0 then &a else &b
   y:u16 := if k == 0 then &b else (if k == 1 then &p else takeValue(edit n, .(k)))
+  z:u16 := match k
+    0 => &b
+    _ => if k == 1 then &p else takeValue(edit n, .(k))
+  w:u16 := match k
+    0 => takeValue(edit n, .(25))
+    _ => if k == 1 then &a else &b
   a = Low(3)
   b = High(18)
-  return x.bits, y.bits, n
+  return x.bits, y.bits, z.bits, w.bits, n
 """, [WORD])
-        assert observe(fn, 0) == (19, 91, 0)
-        assert observe(fn, 1) == (91, 1, 0)
-        assert observe(fn, 300) == (91, 300, 1)
+        assert observe(fn, 0) == (19, 91, 91, 25, 3)
+        assert observe(fn, 1) == (91, 1, 1, 19, 0)
+        assert observe(fn, 300) == (91, 300, 300, 91, 6)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_static_choice_keeps_the_refined_domain(self):
