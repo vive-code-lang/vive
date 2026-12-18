@@ -552,6 +552,8 @@ an immediate. `%[width]` still names the output operand. The example
 sets bit 2 of the value 8 and returns 12 on that path.
 
 To vary the clobber list, pass a fragment name as a family argument.
+The name keeps its binding in the file that supplied it, even when
+a private helper forwards it and binds a `static` operand.
 The [lane example](../tests/integration/native_assembly/lanes.vive) uses
 `expand registers()` after the target. A fragment containing `clobber`
 adds no registers. A line such as `clobber k1 xmm15` adds both.

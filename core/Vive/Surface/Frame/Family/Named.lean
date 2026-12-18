@@ -160,7 +160,7 @@ def Use.bindConstant (u : Use) (key : String) (books : BookSource) (path : Strin
 
 /-- Each default sees the values of the preceding formals. A repeated
     use copies a value without expanding its initializer again. -/
-def Use.fillConstants (u : Use) (fs : TemplateScope) (books : BookSource) (path : String) (line : Nat) : Except String Use := do
+def Use.fillConstants (u : Use) (fs : TemplateScope) (books : BookSource) (root path : String) (line : Nat) : Except String Use := do
   let mut current := u
   let mut visible := {}
   let mut pending := u.omitted
@@ -174,13 +174,13 @@ def Use.fillConstants (u : Use) (fs : TemplateScope) (books : BookSource) (path 
       current ← current.bindConstant p.key books path line
     visible := visible.insert p.key current.bindings[p.key]!
   let complete := if u.family.statements then current else current.selectedInputs
-  match complete.checkedKeys fs path with
+  match complete.checkedKeys fs root with
   | .error reason => failAt path (Site.atPosition line 1) "S_SYNTAX" reason
   | .ok keys => return {u with bindings := complete.bindings,keys}
 
-def Use.resolveInputs (u : Use) (fs : TemplateScope) (books : BookSource) (path : String) (line : Nat) :
+def Use.resolveInputs (u : Use) (fs : TemplateScope) (books : BookSource) (root : String) (line : Nat) (source := root) :
     Except String Use :=
-  if immediate u.family then u.fillConstants fs books path line else .ok u
+  if immediate u.family then u.fillConstants fs books root source line else .ok u
 
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do

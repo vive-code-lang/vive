@@ -90,7 +90,7 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
   let issued := use.scoped n active
   let ready := if DeclarationFamily.immediate use.family then issued else issued.completed
   let u := {ready with books := fs.books}
-  u.resolveInputs fs.families fs.books f n
+  u.resolveInputs fs.families fs.books path n (source := f)
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/

@@ -49,7 +49,7 @@ private theorem fillOne {u : Use} {d : DeclarationFamily.DefaultInput} (h : Envi
   · exact h.insert _ clean
   · exact h
 
-private theorem fillConstants {u v : Use} (selected : u.fillConstants fs books path line = .ok v)
+private theorem fillConstants {u v : Use} (selected : u.fillConstants fs books root path line = .ok v)
     (available : Projection.Available books) (env : Environment u.bindings) (defs : Omitted u) :
     Environment v.bindings := by
   unfold Use.fillConstants at selected
@@ -94,7 +94,7 @@ private theorem fillConstants {u v : Use} (selected : u.fillConstants fs books p
   all_goals simp only [stm, Bool.false_eq_true, ↓reduceIte] at done
   all_goals split at done <;> cases done <;> exact valid.1
 
-theorem resolveInputs {u v : Use} (hit : u.resolveInputs fs books path line = .ok v)
+theorem resolveInputs {u v : Use} (hit : u.resolveInputs fs books root line path = .ok v)
     (available : Projection.Available books) (env : Environment u.bindings) (defs : Omitted u) :
     Environment v.bindings := by
   unfold Use.resolveInputs at hit

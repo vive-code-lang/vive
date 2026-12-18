@@ -49,7 +49,7 @@ def scopedIn (ctx : Context) (raw : Use) (n : Nat) (active : Active) : Use :=
   split <;> exact scoped_family raw
 
 def selectedIn (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (raw : Use) :=
-  (scopedIn fs raw r.origin.number active).resolveInputs fs.families fs.books (file path r) r.origin.number
+  (scopedIn fs raw r.origin.number active).resolveInputs fs.families fs.books path r.origin.number (file path r)
 
 theorem selected_family (h : selectedIn path fs r active raw = .ok u) : u.family = raw.family := by
   rw [Declared.resolved_inputs h]

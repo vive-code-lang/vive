@@ -114,7 +114,7 @@ theorem bound_parts (name : String) (family : DeclarationFamily) (args : List Op
   simp [initial] <;> rfl
 
 /-- Input resolution preserves the selected template and its runtime captures. -/
-theorem resolved_inputs {u v : Use} (h : u.resolveInputs fs books path line = .ok v) :
+theorem resolved_inputs {u v : Use} (h : u.resolveInputs fs books root line path = .ok v) :
     v = {u with bindings := v.bindings,keys := v.keys} := by
   unfold Use.resolveInputs at h
   split at h
