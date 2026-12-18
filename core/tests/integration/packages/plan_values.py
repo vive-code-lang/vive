@@ -130,14 +130,12 @@ pub fn split(n) -> lo hi
   return n & 127, n >> 7
 pub fn first(n) -> x
   valid(n)
-  x x = split(n)
+  _ x = split(n)
 pub fn other(n) -> x
   valid(n)
   lo hi := split(n)
   return lo ^ hi
 """
-    # Distinct destinations can receive the results in place. A repeated
-    # destination must publish in order, even after an import changes.
     for i, (guard, limit) in enumerate((("", 300), ("guard n != 0", 300),
                                         ("guard n != 0", 400), ("", 300))):
         (work / "lib.vive").write_text(body.format(guard=guard, limit=limit))
