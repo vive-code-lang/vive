@@ -235,17 +235,30 @@ class Images:
                 out.write("," + encode(member)[1:])
             out.write("]," + encode(header)[1:])
 
-    def admission_path(self, pkg, full=False):
+    def admission_paths(self, packages, full=False):
+        # A repack can carry two copies of a worker no current entry calls.
+        # Supply their checked bodies for Core's normalized comparison.
+        shared, seen = set(), set()
+        if not full and len(packages) > 1 and any(p.binary for p in packages):
+            for pkg in packages:
+                bodies = {m["signature"]["name"] for m in self.header(pkg)["members"] if m["hasBody"]}
+                shared.update(bodies & seen)
+                seen.update(bodies)
+        shared = frozenset(shared)
+        return [self.admission_path(p, full, shared) for p in packages]
+
+    def admission_path(self, pkg, full=False, shared=frozenset()):
         with self.lock:
             paths = self.paths.setdefault(pkg.key, {})
-            if full not in paths:
+            selection = full, shared
+            if selection not in paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
                 image = self.header(pkg)
-                required = None if full else set(admission_bodies(image))
+                required = None if full else shared.union(admission_bodies(image))
                 self.write_unit(path, declarations([image]), self.members(pkg, required=required))
-                paths[full] = str(path)
-            return paths[full]
+                paths[selection] = str(path)
+            return paths[selection]
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)

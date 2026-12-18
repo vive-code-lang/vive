@@ -485,5 +485,22 @@ pub fn observed() -> out:word => through<{ty}>()
     invoke(app, cache, "emit", "-o", work/"selected")
 
 
+def shared_checked_body(work):
+    from scoped_imports import package
+
+    # Neither entry calls price. The bundle still carries its checked body.
+    cache = work/"rates-cache"
+    bank = package(work, "rates", "pub fn price(x:word):word => x +% 3\n")
+    idle = package(work, "idle", "pub fn mark():word => 7\n", "rates")
+    invoke(idle, cache, "pack", "-o", work/"idle.vpkg")
+    buyer = package(work, "bundle", "pub import idle (mark)\n", "rates")
+    with (buyer/"vive.toml").open("a") as f:
+        f.write('idle="../idle.vpkg"\n')
+    bundle = work/"bundle.vpkg"
+    invoke(buyer, cache, "pack", "-o", bundle)
+    (bank/"lib.vive").write_text("pub fn price(x:word):word => x +% 11\n")
+    invoke(buyer, cache, "pack", "-o", bundle, error="conflicting checked definitions")
+
+
 if __name__ == "__main__":
-    run(loop_helpers, literal_objects, transpose_providers, helper_objects, emit_selected_supplier)
+    run(loop_helpers, literal_objects, transpose_providers, helper_objects, emit_selected_supplier, shared_checked_body)

@@ -194,7 +194,9 @@ def static_bytes(work):
     app, cache = work / "ramp", work / "ramp-cache"
     shutil.copytree(HERE / "data", app)
     source = app / "lib.vive"
-    body = source.read_text().removesuffix("  return x + 1\n")
+    # Give adjust its own native object and prevent inlining.
+    # A retained body would conflict before the table bytes are compared.
+    body = source.read_text().replace("fn adjust(", "pub fn adjust cold(").removesuffix("  return x + 1\n")
     reader = package(work, "reader", "pub import ramp (lookup)\n")
     with (reader / "vive.toml").open("a") as manifest:
         manifest.write('ramp={artifact="../ramp.vpkg"}\n')

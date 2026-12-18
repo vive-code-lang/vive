@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Names
 
-/-! Each retained worker agrees with every copy of its normalized signature and issued call summary. -/
+/-! Shared workers have one signature and summary. Their supplied bodies agree after normalization. -/
 namespace ViveProofs.Packages.Registrations
 open Vive Vive.Core Vive.Compiler.Package
 
@@ -48,21 +48,38 @@ theorem coalesced_policy (done : coalesce units = .ok combined)
   rw [←key,←flag]
   exact shared_flag (unique.headers.symm ▸ unique.distinct) mem
 
+private theorem shared_worker (done : coalesce units = .ok combined)
+    (left : a ∈ units.flatMap (·.members)) (right : b ∈ units.flatMap (·.members))
+    (same : a.signature.name = b.signature.name) :
+    ∃ v : Member, v.Retains a ∧ v.Retains b := by
+  have names := coalesce_names done
+  obtain ⟨u,hu,pu⟩ := names.copies _ left
+  obtain ⟨v,hv,pv⟩ := names.copies _ right
+  have first := congrArg Proc.name (Prod.mk.inj pu.shared).1
+  have last := congrArg Proc.name (Prod.mk.inj pv.shared).1
+  change u.signature.name = a.signature.name at first
+  change v.signature.name = b.signature.name at last
+  have eq := equal_member (names.headers.symm ▸ names.distinct)
+    hu hv (first.trans (same.trans last.symm))
+  subst v
+  exact ⟨u,pu,pv⟩
+
 theorem coalesced_facts (done : coalesce units = .ok combined)
     (left : a ∈ units.flatMap (·.members)) (right : b ∈ units.flatMap (·.members))
     (same : a.signature.name = b.signature.name) :
     Normalized.procedure a.signature = Normalized.procedure b.signature ∧ a.effects = b.effects := by
-  obtain ⟨u,hu,pu⟩ := (coalesce_names done).shared _ left
-  obtain ⟨v,hv,pv⟩ := (coalesce_names done).shared _ right
-  have first := congrArg Proc.name (Prod.mk.inj pu).1
-  have last := congrArg Proc.name (Prod.mk.inj pv).1
-  change u.signature.name = a.signature.name at first
-  change v.signature.name = b.signature.name at last
-  have unique := coalesce_names done
-  have eq := equal_member (unique.headers.symm ▸ unique.distinct)
-    hu hv (first.trans (same.trans last.symm))
-  subst v
-  exact Prod.mk.inj (pu.symm.trans pv)
+  obtain ⟨_,pu,pv⟩ := shared_worker done left right same
+  exact Prod.mk.inj (pu.shared.symm.trans pv.shared)
+
+/-- Includes bodies contributed on different paths through an opaque worker. -/
+theorem coalesced_bodies (done : coalesce units = .ok combined)
+    (left : a ∈ units.flatMap (·.members)) (right : b ∈ units.flatMap (·.members))
+    (same : a.signature.name = b.signature.name) (x : a.body = some p) (y : b.body = some q) :
+    Normalized.body p = Normalized.body q := by
+  obtain ⟨_,pu,pv⟩ := shared_worker done left right same
+  have first := pu.defined (Normalized.body p) (by rw [x]; rfl)
+  have last := pv.defined (Normalized.body q) (by rw [y]; rfl)
+  exact Option.some.inj (first.symm.trans last)
 
 theorem coalesced_copies (done : coalesce units = .ok combined)
     (left : a ∈ units.flatMap (·.members)) (right : b ∈ units.flatMap (·.members))

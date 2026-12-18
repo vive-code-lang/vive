@@ -75,31 +75,16 @@ def shared_methods(rows):
     return list(ordered.values())
 
 
-def share_imports(unit, body_keys, encoded_body):
-    """Compact shared declarations and remap the ZIP body indices."""
+def share_imports(unit):
+    """Compact shared declarations before assigning archive body indices."""
     for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
+                         ("members", lambda m: m["signature"]["name"]),
                          ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
                          ("choices", lambda row: json.dumps(row[0], sort_keys=True)),
                          ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
         if unit.get(field):
             unit[field] = list(shared_rows(unit[field], label))
     unit["methods"] = shared_methods(unit["methods"])
-
-    positions, bodies = {}, {}
-    members = []
-    for i, member in enumerate(unit["members"]):
-        name = member["signature"]["name"]
-        j = positions.get(name)
-        key, old = body_keys.get(i), bodies.get(j)
-        # Either path can supply the checked body for a shared worker.
-        if (j is None or members[j] != member or
-                (key and old and key != old and encoded_body(key) != encoded_body(old))):
-            j = positions[name] = len(members)
-            members.append(member)
-        if key:
-            bodies[j] = key
-    unit["members"] = members
-    return bodies
 
 
 def assemble(project, objects, requested, *, target, sources, data, source_members):
@@ -125,14 +110,14 @@ def assemble(project, objects, requested, *, target, sources, data, source_membe
     missing = requested.keys() - {"*"}
     body_keys = {}
     members = (row for p in project.packages for row in project.images.members(p))
-    for i, (member, key) in enumerate(members):
+    for member, key in members:
         symbol = member["abi"]["symbol"]
         # Generic definitions and initializers can be requested at new types
         # or during compile-time execution in a downstream package.
         d = member["signature"]
         required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
         if key and (required or "*" in body_names or d["name"] in body_names):
-            body_keys[i] = key
+            body_keys[d["name"]] = key
             missing.discard(d["name"])
         unit["members"].append(member)
     if missing:
@@ -146,7 +131,7 @@ def assemble(project, objects, requested, *, target, sources, data, source_membe
         source = {h["file"]: h for p, image in zip(project.packages, images)
                   if not p.binary for h in image["headers"]}
         unit["headers"] = [source.get(h["file"], h) for h in unit["headers"]]
-        body_keys = share_imports(unit, body_keys, project.images.encoded_body)
+        share_imports(unit)
     info = dict(format=FORMAT, name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
@@ -158,8 +143,9 @@ def assemble(project, objects, requested, *, target, sources, data, source_membe
         put("interface.json", unit)
         # Admission stores checked bodies as JSON. Read only the selected
         # definitions and transfer their encoding without another parse.
-        for i, key in body_keys.items():
-            archive.writestr(f"bodies/{i}.json", project.images.encoded_body(key))
+        for i, member in enumerate(unit["members"]):
+            if key := body_keys.get(member["signature"]["name"]):
+                archive.writestr(f"bodies/{i}.json", project.images.encoded_body(key))
         for i, (symbol, (payload, spec)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
             record = dict(path=path, calls=spec["calls"], runtime=spec["runtime"])

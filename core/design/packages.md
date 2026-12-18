@@ -6024,9 +6024,11 @@ When a live supplier and an archive share a worker, the native plan
 tracks edits to the live body. A library or executable follows the selected
 calls from its entries, including imports made by prebuilt objects. A host grant
 needed only by an unselected binding stays out of that build. Repacking also
-keeps workers for later buyers. If both paths supply checked bodies,
-they must agree. A packed reader can already contain code inlined from
-the old body. Repack the reader to update that code.
+keeps workers for later buyers. Supplied checked bodies for the same
+worker must agree even if the current package only reexports the worker
+under two names. A conflicting pair prevents the repack. A packed
+reader can already contain code inlined from the old body. Repack
+the reader to update that code.
 
 Even without `--body`, a relay can retain a checked body for a worker
 it never compiled. Suppose a new provider ships only a native object

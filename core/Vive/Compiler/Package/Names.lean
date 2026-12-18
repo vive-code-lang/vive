@@ -79,10 +79,29 @@ private theorem merge_agrees (ok : Member.merge a b = .ok c) :
     exact Prod.ext (eq_of_beq good.1.1.1) same
   next => contradiction
 
+/-- The installed row carries every supplied definition for its key. -/
+structure Member.Retains (kept copy : Member) : Prop where
+  shared : (Normalized.procedure kept.signature,kept.effects) = (Normalized.procedure copy.signature,copy.effects)
+  defined : ∀ b, copy.body.map Normalized.body = some b → kept.body.map Normalized.body = some b
+
+private theorem merge_retains (ok : Member.merge a b = .ok c) : c.Retains a ∧ c.Retains b := by
+  have checked {x y : Body} (l : a.body = some x) (r : b.body = some y) :
+      Normalized.body x = Normalized.body y := by
+    apply eq_of_beq
+    unfold Member.merge at ok
+    simp only [l,r] at ok
+    repeat' first | assumption | contradiction | split at ok
+  have agree := merge_agrees ok
+  rw [merged ok]
+  refine ⟨⟨rfl,?_⟩,⟨agree,?_⟩⟩
+  · cases l : a.body <;> simp [supplement,Option.orElse,l]
+  · cases l : a.body <;> cases r : b.body <;> simp [supplement,Option.orElse,l,r]
+    exact checked l r
+
 private structure Seen (prior : List Member) (s : State) : Prop where
   unique : (keys s.snd).Nodup
   order : keys s.snd = (prior.map (·.signature.name)).eraseDups
-  agreed : ∀ x ∈ prior, facts x ∈ s.snd.toList.map facts
+  agreed : ∀ x ∈ prior, ∃ i, ∃ h : i < s.snd.size, s.snd[i].Retains x
   lookup : ∀ n, match s.fst[n]? with
     | none => n ∉ keys s.snd ∧ retainedMember? prior n = none
     | some i => ∃ h : i < s.snd.size, Keyed s.snd[i] n ∧ retainedMember? prior n = some s.snd[i]
@@ -106,8 +125,13 @@ private theorem Seen.push (old : Seen prior s) (aligned : Keyed m m.signature.na
     exact fresh.1 (same ▸ mem)
   · rw [old.snoc,names,if_neg fresh.1]
   · intro x mem
-    simpa using (List.mem_append.mp mem).imp (old.agreed x)
-      (fun h => congrArg facts (List.mem_singleton.mp h))
+    rcases List.mem_append.mp mem with h | h
+    · obtain ⟨i,lt,copy⟩ := old.agreed x h
+      exact ⟨i,by simp; omega,by simpa [Array.getElem_push,lt] using copy⟩
+    · rw [List.mem_singleton.mp h]
+      refine ⟨s.snd.size,by simp,?_⟩
+      simp [Array.getElem_push]
+      exact ⟨rfl,fun _ h => h⟩
   · intro n
     simp only [Std.HashMap.getElem?_insert,retained_snoc,names]
     by_cases same : m.signature.name = n
@@ -142,11 +166,17 @@ private theorem Seen.update (old : Seen prior s) (aligned : Keyed m m.signature.
   · simpa [names] using old.unique
   · rw [old.snoc,names,if_pos present]
   · intro x mem
-    rw [unchanged facts (by rw [merged add]; rfl)]
+    obtain ⟨kept,next⟩ := merge_retains add
     rcases List.mem_append.mp mem with h | h
-    · exact old.agreed x h
+    · obtain ⟨j,bound,copy⟩ := old.agreed x h
+      refine ⟨j,by simpa,?_⟩
+      by_cases same : i = j
+      · subst j
+        simp only [Array.getElem_set,↓reduceIte]
+        exact ⟨kept.shared.trans copy.shared,fun b h => kept.defined b (copy.defined b h)⟩
+      · simpa [Array.getElem_set,same] using copy
     · rw [List.mem_singleton.mp h]
-      exact List.mem_map.mpr ⟨s.snd[i],by simp,merge_agrees add⟩
+      exact ⟨i,by simpa,by simpa using next⟩
   · intro n
     simp only [retained_snoc,names]
     by_cases same : m.signature.name = n
@@ -180,9 +210,13 @@ private theorem Seen.kept (old : Seen prior s) (here : m ∈ s.snd.toList) :
 structure Names (units : List Unit) (combined : Unit) : Prop where
   headers : combined.members.map (·.signature.name) = procedureNames units
   distinct : (procedureNames units).Nodup
-  shared : ∀ m ∈ units.flatMap (·.members), ∃ v ∈ combined.members,
-    (Normalized.procedure v.signature,v.effects) = (Normalized.procedure m.signature,m.effects)
+  copies : ∀ m ∈ units.flatMap (·.members), ∃ v ∈ combined.members, v.Retains m
   aligned : ∀ m ∈ combined.members, m.workerName = m.signature.name
+
+theorem Names.shared (h : Names units combined) (m : Member) (mem : m ∈ units.flatMap (·.members)) :
+    ∃ v ∈ combined.members, (Normalized.procedure v.signature,v.effects) = (Normalized.procedure m.signature,m.effects) := by
+  obtain ⟨v,hm,c⟩ := h.copies m mem
+  exact ⟨v,hm,c.shared⟩
 
 theorem Names.agreed (h : Names units combined) (m : Member) (mem : m ∈ units.flatMap (·.members)) :
     ∃ v ∈ combined.members, Normalized.procedure v.signature = Normalized.procedure m.signature := by
@@ -233,8 +267,10 @@ theorem coalesce_exact (done : coalesce units = .ok combined) :
   repeat' obtain ⟨_,_,finish⟩ := Result.bind_ok finish
   cases Except.ok.inj finish
   have order : keys out = procedureNames units := good.order
-  refine ⟨⟨order,order ▸ good.unique,fun m h => List.mem_map.mp (good.agreed m h),
-    fun _ m => (good.kept m).1⟩,?_⟩
+  refine ⟨⟨order,order ▸ good.unique,?_,fun _ m => (good.kept m).1⟩,?_⟩
+  · intro m h
+    obtain ⟨i,lt,copy⟩ := good.agreed m h
+    exact ⟨out[i],by simp,copy⟩
   rw [← order]
   exact selected (fun _ m => (good.kept m).2)
 
