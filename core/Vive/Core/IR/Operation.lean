@@ -27,7 +27,7 @@ def OpenArg.reg? : OpenArg S → Option S
 def OpenArg.reads (args : List (OpenArg S)) : List S :=
   args.filterMap OpenArg.reg?
 
-@[specialize inst] def OpenArg.traverse [inst : Monad m] (f : S → m T) : OpenArg S → m (OpenArg T)
+@[inline] def OpenArg.traverse [inst : Monad m] (f : S → m T) : OpenArg S → m (OpenArg T)
   | .reg i => return .reg (← f i)
   | .value n => pure (.value n)
   | .endpoint upper => pure (.endpoint upper)
@@ -145,6 +145,8 @@ def Ty.tagAccess? (t : Ty) (lookup : String → Option Record) (origin : String)
   guard (!r.isHostOwned && !r.cases.isEmpty && (r.canOpenFrom (some origin) || r.openCases))
   return t matches .ref _
 
+open scoped Vive.Operand in
+with_operand_fields ScalarInstr
 /-- A typed register expression fixes its operand kinds and arity. -/
 inductive ScalarOp (Slot Word : Type) where
   | integer (op : IntOp) (a b : Word)
@@ -169,20 +171,10 @@ inductive ScalarOp (Slot Word : Type) where
 
 abbrev ScalarInstr := ScalarOp Nat Arg
 
-namespace ScalarInstr
-export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofInt toInt convert neg sqrt binary fma)
-end ScalarInstr
+local macro_rules
+| `(scalarReads ($op:term)) => Operand.inputs ScalarOp.fieldRoles op
 
-def ScalarOp.inputs : ScalarInstr → List Nat
-  | .integer _ a b => [a,b].filterMap fun | .reg i => some i | _ => none
-  | .copy i | .project i _ | .tag i _ | .wordOfBool i => [i]
-  | .boolSet _ => []
-  | .boolXor a b => [a,b]
-  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofInt _ _ (.reg i) => [i]
-  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofInt _ _ (.lit _) => []
-  | .wordOfOctet i | .bits _ i | .toInt _ _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
-  | .binary _ _ a b => [a,b]
-  | .fma _ a b c => [a,b,c]
+def ScalarOp.inputs (op : ScalarInstr) : List Nat := scalarReads (op)
 
 /-- Precision of the result when evaluation can change IEEE status. -/
 @[inline] def ScalarOp.arithmeticPrecision? : ScalarOp S W → Option IEEE.Precision
@@ -197,62 +189,49 @@ def ScalarOp.floating : ScalarOp S W → Bool
   | .fromBits .. | .bits .. | .neg .. => true
   | op => op.arithmetic
 
+open scoped Vive.Operand in
+with_operand_fields ObjectOp
 /-- A byte-backed typed view never exposes a typed pointer into its region. -/
 inductive ObjectOp (Slot Word : Type) where
-  | fill (dst elem : Slot) (count : Nat)
-  | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Opening)
-  | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)
-  | read (dst src : Slot) (index : Word) (shape : ObjectShape)
-  | write (dst : Slot) (index : Word) (src : Slot) (shape : ObjectShape)
-  | openPrefix (dst src : Slot) (count : Nat)
-  | closePrefix (dst src : Slot) (count : Nat)
-  | pushPrefix (home item : Slot) (count : Nat)
-  | popPrefix (home item : Slot)
-  | beginPrefix (dst : Slot) (count : Nat)
-  | reborrow (dst src : Slot)
+  | fill (write.dst elem : Slot) (count : Nat)
+  | view (write.dst address.src : Slot) (first count : Word) (layout : ObjectShape.Opening)
+  | project (write.dst address.src : Slot) (index : Word) (projection : ObjectShape.Projection)
+  | read (write.dst src : Slot) (index : Word) (shape : ObjectShape)
+  | write (update.dst : Slot) (index : Word) (src : Slot) (shape : ObjectShape)
+  | openPrefix (write.dst take.src : Slot) (count : Nat)
+  | closePrefix (write.dst take.src : Slot) (count : Nat)
+  | pushPrefix (update.home take.item : Slot) (count : Nat)
+  | popPrefix (update.home write.item : Slot)
+  | beginPrefix (write.dst : Slot) (count : Nat)
+  | reborrow (write.dst address.src : Slot)
   deriving Repr, Inhabited
 
-def ObjectOp.destination : ObjectOp S W → S
-  | .reborrow dst _
-  | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst ..
-  | .beginPrefix dst .. | .openPrefix dst .. | .closePrefix dst .. | .pushPrefix dst .. | .popPrefix dst .. => dst
+local macro_rules
+| `(objectDestination ($op:term)) => Operand.onFields ObjectOp.fieldRoles op fun _ fields => do
+  let some (_,dst) := fields.find? (fun (role,_) => role == `write || role == `update) | Lean.Macro.throwUnsupported
+  return dst
+| `(objectWrites ($op:term)) => Operand.onFields ObjectOp.fieldRoles op fun name fields =>
+  if name == `write then `([]) else Operand.slotList true fields
+
+def ObjectOp.destination (op : ObjectOp S W) : S := objectDestination (op)
 
 /-- A typed store updates its backing region and retains the descriptor slot. -/
-def ObjectOp.slotWrites : ObjectOp S W → List S
-  | .write .. => []
-  | .openPrefix dst src _ | .closePrefix dst src _
-  | .pushPrefix dst src _ | .popPrefix dst src => [dst,src]
-  | op => [op.destination]
+def ObjectOp.slotWrites (op : ObjectOp S W) : List S := objectWrites (op)
 
+open scoped Vive.Operand in
+with_operand_fields DestinationOp
 /-- A reservation is an affine index bound to an exact view of an immovable arena. -/
 inductive DestinationOp (Slot Word : Type) where
-  | prepare (pool : Slot) (capacity : Word)
-  | claim (ticket view : Slot) (index : Word)
-  | fill (view ticket item : Slot)
-  | cancel (view ticket : Slot)
-  | finish (output pool : Slot)
+  | prepare (write.pool : Slot) (capacity : Word)
+  | claim (write.ticket address.view : Slot) (index : Word)
+  -- The ticket identifies the receiver by its declared slot name.
+  | fill (address.view take.ticket take.item : Slot)
+  | cancel (address.view take.ticket : Slot)
+  | finish (write.output take.pool : Slot)
   deriving Repr, Inhabited, DecidableEq
 
--- Capture the constructor names and field counts for the equality proof.
--- Keep the constructor table out of executable startup.
-local syntax "with_operation_constructors " command : command
-set_option compiler.extract_closed false in
-macro_rules
-| `(with_operation_constructors $d:command) => do
-  let `(inductive $name:ident $_params:bracketedBinder* where
-      $[$[$_doc:docComment]? | $ids:ident $[($xs:ident* : $_ty)]*]*
-      deriving $_classes:ident,*) := d
-    | Lean.Macro.throwErrorAt d "expected explicit field binders"
-  let names := ids.zipWith (fun id fields =>
-    (id.getId.toString, fields.foldl (fun n group => n + group.size) 0)) xs
-  `(
-    $d:command
-    namespace $name
-    set_option compiler.extract_closed false in
-    scoped macro "operation_cases%" : term => return Lean.quote $(Lean.quote names)
-    end $name)
-
-with_operation_constructors
+open scoped Vive.Operand in
+with_operand_fields Op
 inductive Operation (Slot Word : Type) where
   | destination (op : DestinationOp Slot Word)
   | object (access : ObjectOp Slot Word)
@@ -262,87 +241,85 @@ inductive Operation (Slot Word : Type) where
   | host (op : HostView.Operation Slot Word)
   | protocol (op : Vive.Std.ProtocolOp Slot)
   | bank (op : IR.BankOp Slot Word)
-  | clear (slot : Slot)
-  | lend (view root : Slot) (count : LoanExtent) (elem : Ty)
-  | restore (root view : Slot) (count : LoanExtent) (elem : Ty) (edit : Bool)
-  | endLoans (loans : List Slot)
+  | clear (clear.slot : Slot)
+  | lend (write.view address.root : Slot) (count : LoanExtent) (elem : Ty)
+  | restore (conditional.root view : Slot) (count : LoanExtent) (elem : Ty) (edit : Bool)
+  | endLoans (clear.loans : List Slot)
   | choice
-  | scalar (dst : Slot) (instr : ScalarOp Slot Word)
-  | set (dst : Slot) (a : Word)
-  | countZeros (side : BitEnd) (dst : Slot) (value : Word)
-  | bin (fn : Bin) (dst : Slot) (a b : Word)
+  | scalar (write.dst : Slot) (instr : ScalarOp Slot Word)
+  | set (write.dst : Slot) (a : Word)
+  | countZeros (side : BitEnd) (write.dst : Slot) (value : Word)
+  | bin (fn : Bin) (write.dst : Slot) (a b : Word)
   /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
-  | divmod (quotient remainder : Slot) (dividend divisor : Word)
+  | divmod (write.quotient write.remainder : Slot) (dividend divisor : Word)
   | cmp (fn : Cmp) (a b : Word)
-  | select (fn : Cmp) (dst : Slot) (a b yes no : Word)
-  | lookup (index : Slot) (table : WordTable)
-  | move (src dst : Slot)
-  | drop (i : Slot)
-  | pack (dst : Slot) (fields : List Slot)
-  | unpack (src : Slot) (fields : List Slot)
-  | inject (dst : Slot) (tag : Nat) (fields : List Slot)
-  | caseOf (src : Slot) (tag : Nat) (fields : List Slot) (borrowed : Bool)
-  | alloc (dst : Slot) (size : Word)
-  | fromWords (dst : Slot) (values : List Word)
-  | store (owner : Slot) (index val : Word)
-  | load (dst owner : Slot) (index : Word)
-  | byteLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
+  | select (fn : Cmp) (write.dst : Slot) (a b yes no : Word)
+  | lookup (update.index : Slot) (table : WordTable)
+  | move (take.src write.dst : Slot)
+  | drop (take.i : Slot)
+  | pack (write.dst : Slot) (take.fields : List Slot)
+  | unpack (take.src : Slot) (write.fields : List Slot)
+  | inject (write.dst : Slot) (tag : Nat) (take.fields : List Slot)
+  | caseOf (conditional.src : Slot) (tag : Nat) (write.fields : List Slot) (borrowed : Bool)
+  | alloc (write.dst : Slot) (size : Word)
+  | fromWords (write.dst : Slot) (values : List Word)
+  | store (update.owner : Slot) (index val : Word)
+  | load (write.dst owner : Slot) (index : Word)
+  | byteLoad (write.dst view : Slot) (index : Word) (layout : ByteLayout)
   /-- Read a field of an owned, shared octet slice without reinterpreting its allocation. -/
-  | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
-  | octetFind (dst view needle : Slot) (reverse : Bool)
-  | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
+  | octetLoad (write.dst view : Slot) (index : Word) (layout : ByteLayout)
+  | octetFind (write.dst view needle : Slot) (reverse : Bool)
+  | byteStore (update.view : Slot) (index value : Word) (layout : ByteLayout)
   | openWindow (_ : WindowBorrow Slot Word)
-  | openSpan (dst source : Slot) (start count : Word)
-  | openSlice (dst source : Slot) (start count : Word)
-  | equalViews (dst left right : Slot)
-  | borrow (dst source : Slot) (path : PlacePath)
-  | borrowCell (dst store : Slot) (index : Word)
-  | relateRefs (relation : RefRelation) (dst a b : Slot)
-  | cellNew (dst item : Slot)
-  | cellTake (src item : Slot)
+  | openSpan (write.dst address.source : Slot) (start count : Word)
+  | openSlice (write.dst address.source : Slot) (start count : Word)
+  | equalViews (write.dst left right : Slot)
+  | borrow (write.dst address.source : Slot) (path : PlacePath)
+  | borrowCell (write.dst address.store : Slot) (index : Word)
+  | relateRefs (relation : RefRelation) (write.dst a b : Slot)
+  | cellNew (write.dst take.item : Slot)
+  | cellTake (take.src write.item : Slot)
   /-- Transfer the allocation between an initialized cell and a singleton buffer. -/
-  | cellStorage (dst src : Slot) (narrow : Bool)
-  | exchangeField (table : Slot) (index : Word) (field : Nat) (item : Slot)
-  | init (dst : Slot) (capacity : Word)
-  | reserve (buf : Slot) (capacity : Word)
-  | shrinkTo (buf : Slot) (floor : Word)
-  | len (dst buf : Slot) | capacity (dst buf : Slot)
-  | put (buf elem : Slot) | take (buf elem : Slot)
-  | exchange (buf : Slot) (index : Word) (elem : Slot)
-  | swap (buf : Slot) (left right : Word)
-  | copyWithin (buf : Slot) (first stop dest : Word)
-  | extendWithin (buf : Slot) (first stop : Word)
-  | reverseRange (buf : Slot) (first count : Word)
-  | copyFromSlice (buf : Slot) (first stop : Word) (source : Slot)
+  | cellStorage (write.dst take.src : Slot) (narrow : Bool)
+  | exchangeField (update.table : Slot) (index : Word) (field : Nat) (update.item : Slot)
+  | init (write.dst : Slot) (capacity : Word)
+  | reserve (update.buf : Slot) (capacity : Word)
+  | shrinkTo (update.buf : Slot) (floor : Word)
+  | len (write.dst buf : Slot) | capacity (write.dst buf : Slot)
+  | put (update.buf take.elem : Slot) | take (update.buf write.elem : Slot)
+  | exchange (update.buf : Slot) (index : Word) (update.elem : Slot)
+  | swap (update.buf : Slot) (left right : Word)
+  | copyWithin (update.buf : Slot) (first stop dest : Word)
+  | extendWithin (update.buf : Slot) (first stop : Word)
+  | reverseRange (update.buf : Slot) (first count : Word)
+  | copyFromSlice (update.buf : Slot) (first stop : Word) (source : Slot)
   /-- An explicit first index may replace residents. Without one, only
       the vacant suffix up to the requested end is initialized. -/
-  | fillRange (buf : Slot) (first : Option Word) (stop : Word) (seed : Slot)
-  | appendSlice (buf source : Slot)
-  | compactOpen (dst buf : Slot) (start : Word) | compactClose (dst cursor : Slot)
-  | compactNext (cursor dst : Slot) | compactNextBack (cursor dst : Slot) | compactKeep (cursor elem : Slot) | compactLast (dst cursor : Slot)
-  | releaseEmpty (store : Slot)
-  | sinit (dst : Slot) (capacity : Word)
-  | slen (dst table : Slot) | scap (dst table : Slot)
-  | smask (dst table : Slot) (start : Word)
-  | sfind (dst table : Slot) (start limit : Word)
+  | fillRange (update.buf : Slot) (first : Option Word) (stop : Word) (seed : Slot)
+  | appendSlice (update.buf source : Slot)
+  | compactOpen (write.dst take.buf : Slot) (start : Word) | compactClose (write.dst take.cursor : Slot)
+  | compactNext (update.cursor write.dst : Slot) | compactNextBack (update.cursor write.dst : Slot) | compactKeep (update.cursor take.elem : Slot) | compactLast (write.dst address.cursor : Slot)
+  | releaseEmpty (take.store : Slot)
+  | sinit (write.dst : Slot) (capacity : Word)
+  | slen (write.dst table : Slot) | scap (write.dst table : Slot)
+  | smask (write.dst table : Slot) (start : Word)
+  | sfind (write.dst table : Slot) (start limit : Word)
   | shas (table : Slot) (index : Word)
-  | sput (table : Slot) (index : Word) (elem : Slot)
-  | stake (table : Slot) (index : Word) (elem : Slot)
-  | smove (source : Slot) (fromIndex : Word) (target : Slot) (toIndex : Word)
-  | smoveWithin (table : Slot) (first stop dest : Word)
-  | srotate (table : Slot) (first cut stop : Word)
-  | hash (dst key : Slot) | hashRef (dst key : Slot) | equal (a b : Slot) | compareKeys (dst a b : Slot)
-  | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
+  | sput (update.table : Slot) (index : Word) (take.elem : Slot)
+  | stake (update.table : Slot) (index : Word) (write.elem : Slot)
+  | smove (update.source : Slot) (fromIndex : Word) (update.target : Slot) (toIndex : Word)
+  | smoveWithin (update.table : Slot) (first stop dest : Word)
+  | srotate (update.table : Slot) (first cut stop : Word)
+  -- Structural keys become call actuals. The helper requires the original
+  -- available home, and reflexive equality depends on its identity.
+  | hash (write.dst address.key : Slot) | hashRef (write.dst key : Slot) | equal (address.a address.b : Slot) | compareKeys (write.dst address.a address.b : Slot)
+  | call (name : String) (types : List Ty) (actual.args : List Slot) (windows : List (CallRange Word))
   /-- Reads, refusal edge and literal requirements of a polymorphic scalar
       operation. Specialization resolves it in the selected representation. -/
-  | openScalar (dst : Slot) (fn : OpenFn) (args : List (OpenArg Slot))
+  | openScalar (write.dst : Slot) (fn : OpenFn) (args : List (OpenArg Slot))
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Arg
-
-namespace Op
-export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs cellNew cellTake cellStorage exchangeField init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice fillRange appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
-end Op
 
 /-- Read a value from its typed place. A direct word keeps its SSA assignment. -/
 def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=

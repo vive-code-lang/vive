@@ -46,12 +46,13 @@ private theorem Builder.SiteEffects.bind_effects (op : Op) (word : Arg → Word)
     let info := footprint deferred pc (.step op yes no) ret disposal calls kept
     op.mapOperands (info.bindHome fixed row live permit) word =
     op.mapOperands (fun role i => (info.bindSlot fixed row live i).atHome permit role) word := by
-  cases op <;> try rfl
-  case destination x | object x | host x | protocol x | bank x | restore _ _ _ _ x | caseOf _ _ _ x => cases x <;> rfl
+  cases op
+  case restore _ _ _ _ x | caseOf _ _ _ x => cases x <;> rfl
   case clear i => exact congrArg Operation.clear (bind_clear (op:=.clear i) (.inl rfl))
   case endLoans xs =>
     simp only [Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
     exact congrArg Operation.endLoans (List.map_congr_left fun i mem => bind_clear (.inr ⟨xs,rfl,mem⟩))
+  all_goals rfl
 
 private theorem Builder.SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live i).home = i := by
   cases live <;> rfl

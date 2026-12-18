@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.OperandCases
 import Vive.Core.IR.Word
 
 namespace Vive.HostView
@@ -21,30 +22,27 @@ def Kind.spelling : Kind → String
   | .text => "str" | .record n => n
   | .slice .text => "slice<str>" | .slice (.record n) => "slice<" ++ n ++ ">"
 
+open scoped Vive.Operand in
+with_operand_fields Op
 inductive Operation (Slot Word : Type) where
-  | field (dst source : Slot) (record member : String) (index : Nat)
-  | get (dst source : Slot) (index : Word)
+  | field (write.dst source : Slot) (record member : String) (index : Nat)
+  | get (write.dst address.source : Slot) (index : Word)
   /-- The home names frame storage for the fixed list of borrowed byte descriptors. -/
-  | table (dst home : Slot) (rows : List Slot)
+  | table (write.dst address.home : Slot) (address.rows : List Slot)
   | textEq (a b : Slot)
-  | shareBytes (dst source : Slot)
+  | shareBytes (write.dst address.source : Slot)
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Vive.Core.IR.Arg
-
-namespace Op
-export Operation (field get table textEq shareBytes)
-end Op
 
 def Operation.destination : Op → Option Nat
   | .field d .. | .get d .. | .table d .. | .shareBytes d _ => some d
   | .textEq .. => none
 
-def Operation.reads : Op → List Nat
-  | .shareBytes _ s | .field _ s .. | .get _ s (.lit _) => [s]
-  | .get _ s (.reg i) => [s,i]
-  | .table _ home rows => home :: rows
-  | .textEq a b => [a,b]
+local macro_rules
+| `(hostReads ($op:term)) => Operand.inputs Operation.fieldRoles op
+
+def Operation.reads (op : Op) : List Nat := hostReads (op)
 
 def Operation.mayFail : Op → Bool
   | .get .. | .textEq .. => true

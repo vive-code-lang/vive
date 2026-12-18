@@ -23,30 +23,23 @@ deriving instance DecidableEq for CallRange, WindowSeries, WindowBorrow
   | some equality => equality
   | none => isFalse (by intro h; subst right; rw [seen] at covered; contradiction)
 
-local syntax "derive_operation_eq" : command
-
-open Lean in
-open scoped Operation in
-set_option compiler.extract_closed false in
-macro_rules
-| `(derive_operation_eq) => do
-  let rhs := mkIdent `rhs
-  let mut ops := #[]
-  let mut decisions := #[]
-  for (name,arity) in operation_cases% do
-    let id := mkIdent (.mkSimple name)
-    let op ← `(.$id:ident ..)
+section
+open Lean
+set_option compiler.extract_closed false
+local macro_rules
+| `(compareFields $left:ident $right:ident) => do
+  let motive ← `(fun x => Decidable (x = $right))
+  Operand.onFields (motive := some motive) Operation.fieldRoles left fun name fields => do
+    let op ← `(.$(mkIdent name):ident ..)
     -- For a matching constructor, injectivity reduces the decision to its fields.
-    let injection := mkIdent <| ((``Operation).str name).str "injEq"
-    let check ← if arity == 0 then `(isTrue rfl)
+    let injection := mkIdent <| (``Operation ++ name).str "injEq"
+    let check ← if fields.isEmpty then `(isTrue rfl)
       else `(decidable_of_iff _ (iff_of_eq ($injection:ident ..)).symm)
-    ops := ops.push op
-    decisions := decisions.push (← `(compareCase $rhs:ident
-      (fun | $op:term => some $check:term | _ => none) rfl))
-  `(instance : DecidableEq Op := fun left $rhs:ident =>
-      match left with $[| $ops:term => $decisions:term]*)
+    `(compareCase $right:ident (fun | $op:term => some $check:term | _ => none) rfl)
+set_option compiler.extract_closed true
 
-derive_operation_eq
+instance : DecidableEq Op := fun left right => compareFields left right
+end
 
 deriving instance DecidableEq for IR.Instruction
 deriving instance DecidableEq for ByteLiteral, ByteSource, IR.Grants, IR.CapabilityFrame
