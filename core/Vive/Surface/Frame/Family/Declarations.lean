@@ -269,7 +269,8 @@ abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 /-- A literal nested invocation uses its defining file's lexical bindings. -/
 structure TemplateScope where
   direct : DeclarationFamilies := {}
-  definitions : Std.HashMap String DeclarationFamilies := {}
+  registry : DeclarationFamilies := {}
+  origin? : String → Option Source.FileExports := fun _ => none
 
 instance : Inhabited TemplateScope := ⟨{}⟩
 
@@ -277,6 +278,9 @@ instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
 
 def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
   {s with direct := s.direct.union defs}
+
+def TemplateScope.defined? (s : TemplateScope) (file name : String) :=
+  ((s.origin? file).bind (·.templates[name]?)).bind (s.registry[·]?)
 
 def TemplateScope.lookup? (s : TemplateScope) (name : String) : Option DeclarationFamily :=
   s.direct[name]?
@@ -288,7 +292,7 @@ def TemplateScope.supplier? (origin : Option RowOrigin) (column : Nat) :=
 
 @[inline] def TemplateScope.at? (s : TemplateScope) (root : String) (supplier : Option String) (name : String) :=
   let file := supplier.getD root
-  if file == root then s.lookup? name else s.definitions[file]?.bind (·[name]?)
+  if file == root then s.lookup? name else s.defined? file name
 
 namespace DeclarationFamily
 

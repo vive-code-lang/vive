@@ -9,9 +9,6 @@ namespace Vive.Source
 
 abbrev HeaderScopes := String → HeaderBindings
 
-private def templateKey (files : Files) (file name : String) :=
-  (files.names.getD file {}).templates.getD name name
-
 /-- Bind names once, then fill the original visibility index with the resolved
     inputs. Provider identity survives re-export along two public paths. -/
 def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
@@ -19,12 +16,10 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     Except String HeaderScopes := do
   let archived := files.templateBindings
   let scopes := files.names
-  let names : String → Surface.Frame.TypeNames := fun file =>
-    ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
   let books := fun file => (archived[file]?).elim (codes file) (codes file).inDefinition
   let base : HeaderScopes := fun file =>
     {types := types file,catalogNames := (scopes.getD file {}).toFileExports,
-     providers := names,books,issued := issued.getD file {}}
+     providers := fun path => ((files.definitionScope? path).getD {}).nominals,books,issued := issued.getD file {}}
   let roles := Thunk.mk fun _ => Id.run do
     let mut roles : FamilyRoles := {}
     for group in templates :: files.families.values do
@@ -53,14 +48,19 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     available := available.insert file p.names
   if providers.isEmpty && templates.isEmpty then return base
   let select := (files.templateScopes available templates).get
-  let key := templateKey files
   let mut plans : Array InputGroups.Plan := #[]
   for p in providers do plans ← (p.plan (select p.path) plans key).mapError p.locate
   let results ← InputGroups.resolve plans
   let rows : FamilyMap := available.map fun file defs =>
     defs.map fun name row => {row with signature? := results[(file,key file name)]?}
-  let imports := (files.templateScopes rows templates).get
-  return fun file => {base file with inputs? := some ⟨rows.getD file {},imports file⟩}
+  -- Pass the resolved index once. Constructing it inside the file lookup
+  -- repeats the entire registry fold for each file.
+  return withInputs base rows (files.templateScopes rows templates).get
+where
+  withInputs (base : HeaderScopes) (rows : FamilyMap)
+      (imports : String → Surface.Frame.TemplateScope) : HeaderScopes := fun file =>
+    {base file with inputs? := some ⟨rows.getD file {},imports file⟩}
+  key (file name : String) := (files.names.getD file {}).templates.getD name name
 
 def Files.headerTypes (files : Files)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
@@ -73,7 +73,6 @@ def Files.headerTypes (files : Files)
 structure HeaderPlan where
   files : Files
   templates : String → Surface.Frame.TemplateScope
-  codes : String → Surface.Frame.Codes
   sources : List ExpandedSource
   dimensions : Std.HashMap String Surface.Frame.TypeNames
   scopes : List (String × ImportPaths)
@@ -95,8 +94,7 @@ def Files.planHeaders (files : Files) (callers : List String)
   let dimensions := expanded.dimensions books
   let nominalTypes := files.headerTypes types dimensions
   let bindings ← files.headerScopes sources nominalTypes templates expanded.issued books
-  return {files,templates := families,codes := books,sources,
-          dimensions,scopes,bindings}
+  return {files,templates := families,sources,dimensions,scopes,bindings}
 
 def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
   expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion input.codes
@@ -105,7 +103,6 @@ def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindi
     lexical fields and origins needed by each importer. -/
 structure HeaderProviders where
   calls : Surface.Frame.Callables
-  headers : Std.HashMap String FrameInterface := {}
   preparedFrames : Std.HashMap String FrameSource := {}
   own : ExportIndex := {}
   public_ : ExportIndex := {}
@@ -124,10 +121,8 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     (sources : List ExpandedSource) (plans : HeaderScopes) : Except String HeaderProviders := do
   sources.foldlM (init := {calls := seed}) fun out input => do
     let file := input.file
-    let names := plans file
-    let frame ← input.headers false names
+    let frame ← input.headers false (plans file)
     let provider := frame.scope
-    let preparedFrames := out.preparedFrames.insert file frame
     let ns := files.names.getD file {}
     let key := (symbols.get file).get
     let mut own := ns.own
@@ -143,7 +138,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       numeric.fold (init := out.tables) fun ts n kind =>
         ts.insert ((ns.tableTarget? n).getD n) (kind.mapOffsets fun k => own.tables.getD k k)
     let calls := out.calls.publish provider.calls (fun n => own.procedures.getD n n)
-    return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
+    return {calls,tables,preparedFrames := out.preparedFrames.insert file frame,
             own := out.own.insert file own,public_ := out.public_.insert file public_,
             codes := (out.codes.includeDirect provider.codes).includeDirect frame.privateCases,
             shapes := out.shapes.includeDirect provider.shapes}
@@ -152,12 +147,13 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     Count identities, so re-exporting the same worker cannot create ambiguity. -/
 def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
   let mut names := files.names
-  for (file,env) in p.headers do
+  for (file,frame) in p.preparedFrames do
+    let localCalls := frame.scope.calls
     let api := names.getD file {}
-    api.checkConstructors p.calls file "" api.nominals env.calls.own
-    if env.calls.bindings.isEmpty then continue
+    api.checkConstructors p.calls file "" api.nominals localCalls.own
+    if localCalls.bindings.isEmpty then continue
     let mut scope := api
-    for (n,line) in env.calls.bindings do
+    for (n,line) in localCalls.bindings do
       let problem := fun (reason : String) => s!"{importSite (line.file.getD file) line.number}: 'import proc {n}' {reason}"
       let collect := fun (keys : Std.HashSet String) _ (exports : FileExports) =>
         exports.procedures[n]?.elim keys keys.insert
@@ -185,21 +181,21 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   let mut privateCalls := seed.privateCalls
   let mut privateOrigins := seed.tables.privateOrigins
   let mut implementations := #[]
-  for (file,env) in p.headers do
+  for (file,frame) in p.preparedFrames do
+    let localCalls := frame.scope.calls
     let templates := !(files.families.getD file {}).isEmpty
-    let entries := env.calls.implementations
+    let entries := localCalls.implementations
     if !templates && entries.isEmpty then continue
     let mut ns := files.names.getD file {}
     if templates || entries.any (fun i => i.types.bound && ns.privateInterface i.protocol) then
       let mut own := ns.own
-      for (n,c) in env.calls.own do
+      for (n,c) in localCalls.own do
         if c.origin.words.head? != some "private" || (!templates && c.frame.member.isNone) then continue
         let id := ns.declarationSymbol n ++ "@" ++ file
         privateCalls := privateCalls.insert id c
         own := {own with procedures := own.procedures.insert n id}
       ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
     if templates then
-      let frame := p.preparedFrames.getD file {}
       for (n,_) in frame.privateTables do
         privateOrigins := privateOrigins.insert ((ns.tableTarget? n).getD n) file
       -- Numeric columns emit private workers under their schema names.
@@ -208,8 +204,8 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
         let .ok fields := group.columns.get.val | continue
         for c in fields do
           if c.width.isSome then privateOrigins := privateOrigins.insert c.name file
-      defs := defs.insert file (ns.definition env.calls.methods)
-    if !entries.isEmpty then implementations := implementations.push (ns,env.calls)
+      defs := defs.insert file (ns.definition localCalls.methods)
+    if !entries.isEmpty then implementations := implementations.push (ns,localCalls)
   -- A generated implementation can use another file's private interface.
   -- Finish all template scopes before indexing the receiver bindings.
   let calls := {calls with privateCalls,definitions := defs}
@@ -223,12 +219,12 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
     (seed : Surface.Frame.Callables) (symbols : FileSymbols) (packed : Surface.Frame.RecordShapes := {}) :
     Std.HashMap String FrameInterface :=
-  let headers := providers.headers
-  let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
-    provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
+  let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := providers.preparedFrames.fold (fun layouts file frame =>
+    frame.scope.shapes.peerLayouts.foldl (fun views (peer,decl) =>
       let target := peerPath file peer
       views.insert target ((views.getD target {}).declare decl)) layouts) {}
-  let frames := headers.fold (fun all _ provider => all.insertMany provider.calls.frames) ({} : Std.HashMap String FrameSyntax.Frame)
+  let frames : Std.HashMap String FrameSyntax.Frame := providers.preparedFrames.fold
+    (fun all _ frame => all.insertMany frame.scope.calls.frames) {}
   let frames := FileExports.overlay frames seed.frames
   let shapes := providers.calls.layouts providers.shapes
   let layouts := {packed with indirect := some (fun id => shapes.direct[id]?),

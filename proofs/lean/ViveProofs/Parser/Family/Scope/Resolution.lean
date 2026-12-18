@@ -15,8 +15,7 @@ def Resolved (files : Files) (file text name : String) (member : DeclarationFami
 
 structure Imports (files : Files) (path : String) (deps : Vive.Surface.Frame.TemplateScope) : Prop where
   direct : ∀ n d, deps.lookup? n = some d ↔ Visible files path n d
-  definitions : ∀ {provider env name d}, deps.definitions[provider]? = some env →
-    env[name]? = some d → Definition files provider name d
+  definitions : ∀ {provider name d}, deps.defined? provider name = some d → Definition files provider name d
 
 theorem imports (h : files.availableFamilies = .ok table) :
     Imports files path ((files.templateScopes table {}).get path) :=
@@ -50,9 +49,9 @@ def Invoked (files : Files) (file text name : String) (d : DeclarationFamily) :=
 
 theorem invoked (names : Imports files path deps) (h : Layers path text deps fs)
     (hit : Declared.Present fs name d) : Invoked files path text name d := by
-  rcases hit with direct | ⟨provider,env,visible,member⟩
+  rcases hit with direct | ⟨provider,member⟩
   · exact .inl ((resolved_iff names (layers_iff.mpr h)).mp direct)
-  · cases h <;> exact .inr ⟨provider,names.definitions visible member⟩
+  · cases h <;> exact .inr ⟨provider,names.definitions member⟩
 
 theorem Invoked.authored (h : Invoked files path text name d) (stored : (path,text) ∈ files.texts) :
     ∃ src, (d.file,src) ∈ files.texts ∧ ∃ original, Origin d.file src original d := by

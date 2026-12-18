@@ -122,10 +122,8 @@ def Files.importOrder (files : Files) (pending := files.declarationSources) :=
     an imported template uses its provider's source or packed bindings. -/
 def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (file : String) (importsOnly := true) :=
   let codes := (files.names.getD file {}).catalog index importsOnly
-  let names := files.names
-  let packed := files.templateBindings
-  {codes with caller? := some file, declaration? := fun owner => if owner == file then none else
-    names[owner]?.map FileNames.toFileExports <|> packed[owner]?}
+  {codes with caller? := some file, declaration? := fun owner =>
+    if owner == file then none else files.definitionScope? owner}
 
 private def Files.standalone (files : Files) := files.owners.isEmpty && files.moduleExports.isEmpty
 

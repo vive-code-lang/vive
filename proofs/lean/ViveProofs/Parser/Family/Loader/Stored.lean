@@ -42,7 +42,10 @@ private theorem selected (backed : SourceBacked files)
     exact known
   have env : plan.templates i.file = table.imports files i.file := by
     rw [(scopes built).2]
-    simp only [Snapshot.imports,Snapshot.lexical,Files.templateScopes,table,defs]
+    have origins : linked.definitionScope? = (table.lexical files).definitionScope? := by
+      funext owner
+      simp only [Files.definitionScope?,Snapshot.lexical,table,defs]
+    simp only [Snapshot.imports,Files.templateScopes,origins,Snapshot.lexical,table]
   rw [headers_eq source_,env] at parsed
   exact ⟨raw,prepare_iff.mp parsed,edit⟩
 

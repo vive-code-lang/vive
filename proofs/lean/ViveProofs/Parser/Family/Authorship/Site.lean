@@ -77,15 +77,15 @@ theorem layers (h : Parser.Family.Scope.Layers file src deps fs) (home : (file,s
     · exact imports _ _ (.inl other)
   · cases h <;> exact imports _ _ (.inr inherited)
 
-theorem empty : Scope texts {} := by intro k d hit; simp [Declared.Present] at hit
+theorem empty : Scope texts {} := by intro k d hit; simp [Declared.Present,TemplateScope.defined?] at hit
 
 theorem imported {files : Files} (load : files.availableFamilies = .ok inventory) (path : String) :
     Scope files.texts ((files.templateScopes inventory {}).get path) := by
   intro k d hit
-  rcases hit with direct_ | ⟨_,_,provider,entry⟩
+  rcases hit with direct_ | ⟨_,entry⟩
   · obtain ⟨src,name,stored,_,where_⟩ := ((Parser.Family.Scope.imported_iff load).mp direct_).source
     exact ⟨src,stored,name,where_⟩
-  · obtain ⟨src,name,stored,_,where_⟩ := Parser.Family.Scope.defined load provider entry
+  · obtain ⟨src,name,stored,_,where_⟩ := Parser.Family.Scope.defined load entry
     exact ⟨src,stored,name,where_⟩
 
 theorem changes (h : Generated path src r) : r.origin.changes = [] := by

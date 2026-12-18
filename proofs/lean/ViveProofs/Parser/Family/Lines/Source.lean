@@ -14,10 +14,10 @@ namespace Lines
 
 theorem imported {files : Vive.Source.Files} (table : files.availableFamilies = .ok env) (path : String) :
     Providers ((files.templateScopes env {}).get path) := by
-  rintro n d (found|⟨_,_,owner,found⟩)
+  rintro n d (found|⟨_,found⟩)
   · obtain ⟨_,_,_,_,origin⟩ := ((Scope.imported_iff table).mp found).source
     exact definition origin
-  · obtain ⟨_,_,_,_,origin⟩ := Scope.defined table owner found
+  · obtain ⟨_,_,_,_,origin⟩ := Scope.defined table found
     exact definition origin
 
 end Lines

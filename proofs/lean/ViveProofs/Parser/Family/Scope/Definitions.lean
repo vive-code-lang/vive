@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Scope.Published
     Each selected key still leads back to an authored template. -/
 namespace ViveProofs.Parser.Family.Scope
 open Vive.Source (Files Symbols)
-open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies)
+open Vive.Surface.Frame (DeclarationFamily)
 
 def providerNames (files : Files) (provider : String) : Option Symbols :=
   (files.names[provider]?.map (·.templates)) <|> (files.templateBindings[provider]?.map (·.templates))
@@ -17,21 +17,19 @@ def Definition (files : Files) (provider name : String) (d : DeclarationFamily) 
     Collection.Origin d.file src original d
 
 theorem defined (loaded : files.availableFamilies = .ok table)
-    (owner : ((files.templateScopes table {}).get path).definitions[provider]? = some env)
-    (found : env[name]? = some d) : Definition files provider name d := by
-  unfold Files.templateScopes at owner
-  split at owner
-  · simp at owner
-  · let bind := fun (names : Symbols) => names.filterMap fun _ key => (registry files table)[key]?
-    have scope : (providerNames files provider).map bind = some env := by
-      simp only [HashMaps.lookup_insertMany,Vive.Analysis.Associations.lookup_map] at owner
-      unfold providerNames
-      rw [Option.map_orElse,Option.map_map,Option.map_map]
-      exact owner
-    obtain ⟨names,hit,rfl⟩ := Option.map_eq_some'.mp scope
-    simp only [bind,Optimization.Parameters.Overrides.filterMap,Option.bind_eq_some,registry_iff] at found
+    (found : ((files.templateScopes table {}).get path).defined? provider name = some d) :
+    Definition files provider name d := by
+  unfold Files.templateScopes at found
+  split at found
+  · simp [Vive.Surface.Frame.TemplateScope.defined?] at found
+  · change (((files.definitionScope? provider).bind (·.templates[name]?)).bind ((registry files table)[·]?)) = some d at found
+    rw [Option.bind_eq_some] at found
+    simp only [registry_iff] at found
     obtain ⟨key,granted,reg⟩ := found
     obtain ⟨src,original,retained,same,origin⟩ := reg.source loaded
-    exact ⟨src,original,retained,by simp [hit,granted,same],origin⟩
+    refine ⟨src,original,retained,?_,origin⟩
+    unfold Files.definitionScope? at granted
+    unfold providerNames
+    cases live : files.names[provider]? <;> cases saved : files.templateBindings[provider]? <;> simp_all
 
 end ViveProofs.Parser.Family.Scope

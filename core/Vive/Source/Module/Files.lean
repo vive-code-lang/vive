@@ -357,22 +357,24 @@ def Files.dependencyBatches (files : Files) (reads : String → Bool) : List (Li
     if batch.any sibling && batch.any reads then files.layers batch.toArray (fun file => [file]) id true
     else [batch]
 
-/-- Resolve template IDs once. Local declarations take effect in the reader,
-    while a nested invocation retains its defining file's complete scope. -/
+/-- The source file's complete scope takes precedence over a packed definition. -/
+def Files.definitionScope? (files : Files) (file : String) : Option FileExports :=
+  files.names[file]?.map FileNames.toFileExports <|> files.templateBindings[file]?
+
+/-- Index each declaration by its issued ID. The reader brings local
+    declarations into scope in source order. A nested call uses the
+    original provider's name table. -/
 def Files.templateScopes (files : Files) (available : FamilyMap)
     (external : Surface.Frame.DeclarationFamilies := {}) : Analysis.NameIndex Surface.Frame.TemplateScope :=
   if available.isEmpty && external.isEmpty then ⟨fun _ => {}⟩ else
   let registry := available.fold (fun index file defs =>
     let own := (files.names.getD file {}).own.templates
     defs.fold (fun acc name row => acc.insert (own.getD name name) row) index) external
-  let bind := fun (names : Symbols) => names.filterMap fun _ target => registry[target]?
-  let definitions := files.templateBindings.map fun _ names => bind names.templates
-  let scopes := files.names.map fun _ names => bind names.templates
-  let definitions := definitions.insertMany scopes
   ⟨fun file =>
     let own := available.getD file {}
-    let direct := (scopes.getD file {}).filter fun name _ => !own.contains name
-    {direct,definitions}⟩
+    let direct := (files.names.getD file {}).templates.filterMap fun n id =>
+      if own.contains n then none else registry[id]?
+    {direct,registry,origin? := files.definitionScope?}⟩
 
 /-- Keep the original order of re-exports inside each dependency batch. -/
 def ImportPlan.byBatch (p : ImportPlan) (groups : List (List String)) : Std.HashMap String ImportPlan :=

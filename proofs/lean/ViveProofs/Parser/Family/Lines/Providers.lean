@@ -46,7 +46,7 @@ theorem definition (found : Collection.Origin path src key d) : Written d.body.t
 
 def Providers (fs : TemplateScope) := ∀ (name : String) (d : DeclarationFamily), Declared.Present fs name d → Written d.body.toList
 
-theorem empty : Providers {} := by intro n d h; simp [Declared.Present] at h
+theorem empty : Providers {} := by intro n d h; simp [Declared.Present,TemplateScope.defined?] at h
 
 theorem layers (h : Scope.Layers file src deps fs) (imports : Providers deps) : Providers fs := by
   intro n d found

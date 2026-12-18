@@ -112,7 +112,7 @@ open Vive.Surface.Frame (RowOrigin)
 
 theorem earlier_signature (s : InputTemplates) (origin : String × Nat) (name : String) :
     s.before origin name = some site ↔
-      s.imports.definitions[origin.1]?.bind (·[Vive.Surface.Frame.Logical.publicKey name]?) = some site ∧
+      s.imports.defined? origin.1 (Vive.Surface.Frame.Logical.publicKey name) = some site ∧
       (site.file = origin.1 → site.firstLine < origin.2) := by
   simp [InputTemplates.before,Option.bind_eq_some,guard,failure,← and_assoc,exists_and_right]
 

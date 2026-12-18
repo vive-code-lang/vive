@@ -28,8 +28,7 @@ theorem Document.distinct (h : Document (Signature statements assembly) path row
 /-- A provider is either in the directly bound scope or in a
     declaring module's lexical table. -/
 def Present (fs : Frame.TemplateScope) (name : String) (d : Frame.DeclarationFamily) :=
-  fs.lookup? name = some d ∨
-    ∃ (file : String) (bindings : Frame.DeclarationFamilies), fs.definitions[file]? = some bindings ∧ bindings[name]? = some d
+  fs.lookup? name = some d ∨ ∃ file, fs.defined? file name = some d
 
 private theorem selected {fs : Frame.TemplateScope} (hit : fs.at? path origin target = some d) :
     Present fs target d := by
@@ -37,8 +36,7 @@ private theorem selected {fs : Frame.TemplateScope} (hit : fs.at? path origin ta
   dsimp only at hit
   split at hit
   · exact .inl hit
-  obtain ⟨_,found,used⟩ := Option.bind_eq_some.mp hit
-  exact .inr ⟨_,_,found,used⟩
+  exact .inr ⟨_,hit⟩
 
 theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
     Present fs out.name out.family ∧ out.family.statements = statements := by

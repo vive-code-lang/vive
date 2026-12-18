@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Fragment.Refusal
     copy of the parent's path. Every pending stack has a finite
     expansion forest or a finite refusal derivation. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
+open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Surface.Frame.FamilyFragment
 open Vive.Core.Result (bind_ok)
@@ -14,15 +14,14 @@ open Vive.Core.Result (bind_ok)
 namespace Fragment
 
 def candidateKeys (s : Vive.Surface.Frame.TemplateScope) :=
-  (s.direct.toList ++ s.definitions.toList.flatMap (·.2.toList)).map (·.2.definitionId)
+  (s.direct.toList ++ s.registry.toList).map (·.2.definitionId)
 
 private theorem mem_keys (h : Declared.Present s n d) : d.definitionId ∈ candidateKeys s := by
-  refine List.mem_map.mpr ⟨(n,d),?_,rfl⟩
-  rcases h with local_ | ⟨f,m,found,hit⟩
-  · exact List.mem_append_left _ (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr local_)
-  · apply List.mem_append_right
-    exact List.mem_flatMap.mpr ⟨(f,m),Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr found,
-      Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr hit⟩
+  apply List.mem_map.mpr
+  rcases h with hit | ⟨file,hit⟩
+  · exact ⟨(n,d),List.mem_append_left _ (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr hit),rfl⟩
+  · obtain ⟨key,_,selected⟩ := Option.bind_eq_some.mp hit
+    exact ⟨(key,d),List.mem_append_right _ (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr selected),rfl⟩
 
 def available (fs : Context) (active : Active) :=
   (candidateKeys fs.families).filter fun name => !(active.parents.map Prod.fst).contains name

@@ -15,8 +15,7 @@ structure InputTemplates where
 
 def InputTemplates.before (s : InputTemplates) (origin : String × Nat) (name : String) :
     Option Surface.Frame.DeclarationFamily := do
-  let entries ← s.imports.definitions[origin.1]?
-  let row ← entries[Surface.Frame.Logical.publicKey name]?
+  let row ← s.imports.defined? origin.1 (Surface.Frame.Logical.publicKey name)
   guard (row.file != origin.1 || row.firstLine < origin.2)
   return row
 
