@@ -929,6 +929,40 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("a: 9,", "a: 65536,"))
         self.assert_rejected([VIVE, "check", bad], "outside u16")
 
+    def test_a_float_bound_leaves_the_precision_open(self):
+        source = """type Echo<T> = T
+fn same<F:float>(v:F):Echo<F> => v
+pub fn caller() -> wide narrow:word
+  a := [same(16777217.0), same(1)]
+  b := [same(16777217), f32(1)]
+  return a[0].bits, b[0].bits
+"""
+        fn = self.export(source, [], outputs=2)
+        assert observe(fn) == (0x4170000010000000, 0x4b800000)
+        self.check_framed("sourceProgram")
+        for ty in ("F", "Echo<F>"):
+            self.source.write_text(source.replace("16777217.0", "16777217").replace(":Echo<F>", ":" + ty))
+            self.assert_rejected([VIVE, "check", self.source])
+
+    def test_unrelated_fields_leave_the_result_precision_open(self):
+        fn = self.export("""record Tag<A,B> amount:A side:B derive copy forget
+type Amount<T> = T
+fn sample<F:float,B>(row:Tag<F,B>):Amount<F> => row.amount
+fn raw<A,B>(row:Tag<A,B>):A => row.amount
+fn integral(row:Tag<word,f64>):word => 7
+bind raw<word,f64> integral
+fn echo<T>(x:T):T => x
+pub fn caller() -> whole sum held bill:word
+  wide:Tag<f64,bool> := Tag(18014399583223809.0,true)
+  a := f32(echo(sample(Tag(18014399583223809,true))))
+  b := f32(raw(.(18014399583223809.0,true)) + 0.0)
+  c := f32(sample(wide))
+  d := f32(raw(Tag(9,37.5)))
+  return a.bits, b.bits, c.bits, d.bits
+""", [], outputs=4)
+        assert observe(fn) == (0x5a800001, 0x5a800001, 0x5a800000, 0x40e00000)
+        self.check_framed("sourceProgram")
+
     def test_nested_call_uses_the_callers_float_precision(self):
         fn = self.export("""type Sample<T> = T
 fn second<A:float>(x y:A):A => y
@@ -1063,6 +1097,29 @@ pub fn caller(n:word) -> picked cell fraction:word
         assert observe(fn, 0) == (2**64 - 1, 2**64 - 2, 0xc008000000000000)
         assert observe(fn, 1) == (2**64 - 1, 3, 0xc008000000000000)
         self.check_framed()
+
+    def test_formal_supplies_the_family_of_a_single_constructor(self):
+        fn = self.export("""record Pair<A,B> left:A right:B derive copy forget
+method fee<A,B>(row:Pair<A,B> out?:word) ok = out err =
+fn amount(p:Pair<u8,u16>):word => word(p.left +% 1) +% word(p.right +% 1)
+bind fee<u8,u16> amount
+fn first<T>(row:T[1]):T => row[0]
+fn pass<T>(v:T):T => v
+variant Payment<T> = Cash | Card key:T derive copy forget
+fn kind<T>(p:Payment<T>):word => p.tag
+fn cents<T>(p:Pair<u8,T>):word => p.left
+pub fn caller(x:u8 y:u16):word
+  n := first(.(x))
+  price := fee(pass(.(n,y)))
+  tag := kind(Card(y))
+  extra := cents(Pair(255 +% 1,y))
+  return price +% tag +% extra
+""", [c.c_uint8, c.c_uint16], outputs=1)
+        assert observe(fn, 255, 255) == (257,)
+        self.check_framed("sourceProgram")
+
+        self.source.write_text(self.source.read_text() + "fn Card<T>(id:T):Payment<T> => .Cash()\n")
+        self.assert_rejected([VIVE, "check", self.source], "ambiguous 'Card'")
 
     def test_computed_constructor_context(self):
         fn = self.export("""record Cell repr C value:u16 derive copy forget

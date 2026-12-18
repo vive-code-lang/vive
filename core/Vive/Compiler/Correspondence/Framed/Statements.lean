@@ -35,10 +35,8 @@ private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read
 def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.Token) : Read Unit := do
   for n in rest do discard <| initialValue n ty (.name (key.toSite.token slot))
 
-def initialHint (e : Expr) (projecting := false) : Read String := do
-  if (← (operandContext (← read) (← get)).unresolved? [e]).isSome then
-    throw "anonymous constructor needs an expected type"
-  (term e).toInput.typeHint projecting
+def initialHint (e : Expr) (projecting := false) : Read String :=
+  (term e).toInput.initialHint projecting
 
 private def bindInitial (key : Surface.Token) (ty : Option String) (input : Expr) (rest : List Surface.Token := []) :
     Read String := do

@@ -19,11 +19,13 @@ structure Callee where
   caller : SyntaxContext
   indexedMode : String := ""
 
-def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  ⟨{scope.operandContext ctx with valueType? := some typeFor},Input.term,(·.typeHint true)⟩
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) (args : List Input) :
+    Surface.Frame.OperandHints Read Input :=
+  let hint e := (args.findSome? (·.hintAt? e)).getD (typeFor e)
+  ⟨{scope.operandContext ctx with valueType? := some hint},Input.term,(·.typeHint true)⟩
 
-def operandHints (ctx : Context) (s : Environment) :=
-  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+def operandHints (ctx : Context) (s : Environment) (args : List Input) :=
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx args
 
 private def resolved (caller : SyntaxContext) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
@@ -235,12 +237,20 @@ def holdBefore (e : Expr) (src : String × Bool) (rhs : Expr) : Read Surface.Fra
   holdBeforeWith ((← read).indexEffects (← get) false) e src rhs
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
-    (shifted := false) (ready : Option String := none) : Read (String × String) := do
+    (shifted := false) (ready expected : Option String := none) : Read (String × String) := do
   let first := fun value => do
     let slot ← match ready with
       | some x => pure (x,false)
       | none => inputSlot value (mayWrite b.term)
     holdBefore a.term slot b.term
+  let source := ready.elim a.term fun name => Expr.name (a.term.site.token name)
+  let peer := if shifted then none else some b.term
+  let target := do return (← dst.mapM typeOf).join <|> expected
+  if let some ty ← (operandHints (← read) (← get) [a,b]).toOperandContext.contextualScalar? source peer target then
+    let held ← first (a.atWidth ty)
+    let y ← if shifted then b.numberInput else b.atWidth ty
+    consumes [held]
+    return (held.saved, y)
   if shifted then
     let held ← first (a.number a dst)
     let count ← b.numberInput
@@ -694,7 +704,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let prepare := do
       let hints ← if c.signature.typeParams.isEmpty then pure {} else do
-        (scope.operandHints ctx).nestedHints c.signature args (← results)
+        (scope.operandHints ctx args).nestedHints c.signature args (← results)
       let st ← get
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)

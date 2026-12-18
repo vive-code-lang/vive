@@ -93,10 +93,15 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
     booleanError e dest name
   return some (name,domain)
 
+private def Evaluator.atWidth (eval : Evaluator) (e : Expr) (ty : String) : Compile String := do
+  if resultCall e || (e matches .literal ..) then return ← eval.numberInput e false (some ty)
+  return ← eval.value e (some (← freshSlot ty))
+
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other (saved.map placeType) then
     return toString n
+  let target := Option.join <$> dest.mapM placeType
   if let some n ← wordPeer? resolve e other (numberType other) then
     return toString n
   -- Keep a direct array field in place when both operands are reads.
@@ -109,9 +114,8 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other
   if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
-  if let some ty ← (operandContext (← get)).peerType? e other peer (Option.join <$> dest.mapM placeType) then
-    if resultCall e then return ← eval.numberInput e false (some ty)
-    return ← eval.value e (some (← freshSlot ty))
+  if let some ty ← (operandContext (← get)).peerType? e other peer target then
+    return ← eval.atWidth e ty
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
         (!integerAtom other && (← isFixedInteger (← peer))) then
@@ -122,12 +126,21 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     promoteInteger e.site src ty domain
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
-    (shifted := false) (ready : Option String := none) : Compile (String × String) := Observe.group do
+    (shifted := false) (ready expected : Option String := none) : Compile (String × String) := Observe.group do
   let first := fun value => do
     let slot ← match ready with
       | some x => pure (x,false)
       | none => inputSlot value (mayEdit rhs)
     holdBefore lhs slot rhs
+  let source := ready.elim lhs fun name => Expr.name (lhs.site.token name)
+  let peer := if shifted then none else some rhs
+  let target := do return (← dest.mapM placeType).join <|> expected
+  let solved ←
+    letI := operandLift (lhs.site.token "")
+    (operandHints (← get) (bindingHint true)).toOperandContext.contextualScalar? source peer target
+  if let some ty := solved then
+    let l ← first (eval.atWidth lhs ty)
+    return (l, ← if shifted then eval.numberInput rhs else eval.atWidth rhs ty)
   if shifted then
     let l ← first (eval.intOperand lhs lhs dest)
     return (l, ← eval.numberInput rhs)

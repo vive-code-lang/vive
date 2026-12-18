@@ -1317,6 +1317,8 @@ the same storage and permissions.</p>
 <p>An inferred constructor uses typed fields first. Match remaining
 parameters in declaration order, then apply literal defaults.
 A computed field or element supplies its type just as a named place does.
+A selected record keeps the types that its producer assigned to
+literal fields. Those types can fix the fields of another input.
 A method’s receiver is its first input. Looking up a type does not
 evaluate the producer or the index. The nested result and its worker
 use the same integer widening. An unrelated parameter can stay open
@@ -1328,8 +1330,20 @@ wraps the sum to zero. The destination supplies the first width.
 The typed second field keeps its own width. A destination alias
 supplies the arguments of its expansion. For a result <code>Frame&lt;T&gt;</code>, a
 <code>Frame&lt;Pair&lt;u8,u16&gt;&gt;</code> destination can fill missing arguments of <code>T</code>.
-For a shared input <code>&amp;T</code>, a fresh record or fixed array follows the
-same rules as a value input <code>T</code>. The call borrows the completed value.</p>
+For a shared input <code>&amp;T</code>, a stored value supplies its type as a peer.
+A fresh record or fixed array follows the rules for <code>T</code>. The call
+borrows the completed value.
+For example, suppose <code>lent&lt;A,B&gt;</code> takes <code>&amp;Trio&lt;A,A,B&gt;</code> and returns
+the third field. In <code>[lent(.(x,x,.(x))), lent(.(x,x,u8(249)))]</code>,
+the shared input supplies the record family and the second result
+fixes the first conversion at <code>u8</code>. Passing each record through a
+generic identity function preserves that inference.
+When a slice or view borrows a returned array, it can supply a missing
+element type. The producer fixes the array length.
+With <code>fn size&lt;I:integer&gt;(xs:view&lt;I&gt;,hint:I):word =&gt; xs.len</code>,
+<code>size(if p then [1] else [2,3],u8(0))</code> borrows bytes in either arm.
+It returns <code>1</code> when <code>p</code> is true and <code>2</code> otherwise.
+With <code>u16(0)</code> as the peer, each list keeps its length and supplies 16-bit elements.</p>
 <p>Each nested call selects its worker from its own inputs. Its
 receiving type can supply a constructor name and fill missing type
 arguments. Given <code>fn gate&lt;T&gt;(x:T):T =&gt; x</code> and <code>n:u8</code>,
@@ -1338,6 +1352,17 @@ A <code>Pair&lt;u16,u16&gt;</code> destination would conflict with that result.
 To select the wider worker, write <code>gate&lt;Pair&lt;u16,u16&gt;&gt;(.(n,1))</code>.
 The same rule holds for <code>gate(Pair(n,1))</code> in an array, a choice or
 an argument to another call.</p>
+<p>For <code>fn first&lt;A,B&gt;(row:Row&lt;A,B&gt;):A =&gt; row.amount</code>,
+<code>amount:word := if flag then first(Row(.(x),2)) else 0</code> supplies
+the missing <code>A</code> through the selected result. If <code>x:i8</code> is negative,
+the conversion to <code>word</code> fails only when <code>flag</code> is true.</p>
+<p>A literal supplies a default only for the parameter it initializes.
+Given <code>fn emit&lt;U,I:integer&gt;(flag:U):I =&gt; 1</code>, the argument in
+<code>emit(7)</code> supplies <code>U</code>. The array <code>[emit(7),u8(255)]</code> has <code>u8</code>
+elements and <code>[emit(7),255]</code> has <code>word</code> elements. For
+<code>[emit(7),emit(7)]</code>, declare the element type or supply the type
+arguments of a call. In <code>[emit(false) +% 0,u8(255)]</code>, the Boolean
+sets <code>U</code> and the second element supplies <code>u8</code> for <code>I</code> and the sum.</p>
 <p>The receiving type identifies a variant case such as <code>.Some(...)</code> or
 a record written as <code>.(...)</code>, even through a generic call. Match
 its fields as for the qualified case or named record. When a
@@ -1345,8 +1370,9 @@ parameter is shared by two aggregates, a known peer gives earlier
 literal fields their types. For example, <code>keep(Row(0,x),id(b))</code>
 with <code>x:u8</code> and <code>b:Row&lt;u32,u8&gt;</code> infers
 <code>Row&lt;u32,u8&gt;</code> for <code>keep&lt;T&gt;(a b:T):T</code>.
-A named constructor of literals can supply the family while typed
-fields of a contextual peer supply the arguments. For example,
+A named constructor can supply the family while typed fields of a
+contextual peer supply the arguments. Match both fresh inputs even
+when every field of the named input already has a type. For example,
 <code>keep(Box(255),.(u8(1)))</code> selects <code>Box&lt;u8&gt;</code>. Use
 <code>keep&lt;Box&lt;word&gt;&gt;(Box(255),.(u8(1)))</code> to select word storage.
 With <code>type Echo&lt;A&gt; = A</code>, <code>a:T</code> and <code>b:Echo&lt;T&gt;</code> share the same
@@ -1388,7 +1414,12 @@ the fresh first field and <code>n</code> supply types for <code>I</code> in eith
 A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.
 For <code>Pair([x +% 1],[y])</code>, <code>I</code> is <code>word[1]</code> and the byte sum still
 wraps before widening. If <code>n:I</code> is already stored as <code>word[1]</code>,
-<code>Pair([x],1)</code> can supply <code>r:Pair&lt;I,J&gt;</code> with a fresh <code>word[1]</code> field.</p>
+<code>Pair([x],1)</code> can supply <code>r:Pair&lt;I,J&gt;</code> with a fresh <code>word[1]</code> field.
+With inputs <code>r:Pair&lt;I,J&gt;, n:I[1]</code>, passing <code>Pair(flag,1)</code> and
+<code>[word(1)]</code> selects <code>I = word</code>. The fresh field stores the Boolean
+as zero or one. A caller that consumes a result of type <code>I</code> sees a
+word even if it uses the result directly in another generic call.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Boolean input examples</a></p>
 <p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
 the elements of <code>[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]</code>
 share <code>Cell&lt;Pair&lt;u16,word&gt;&gt;</code>. The first two elements identify the
@@ -2573,7 +2604,15 @@ be a computed value whose precision comes from the caller's floating
 type parameter. A nested generic result inferred from literals can take
 the same precision. With no other context, a decimal with a point or
 exponent supplies the <code>f64</code> default for whole decimal literals of the
-same type. Inference preserves evaluation order.</p>
+same type. A <code>:float</code> bound and whole numbers alone leave the precision
+open, even when an alias names the result or several calls share a
+parameter. Inference preserves evaluation order.</p>
+<p>Given <code>fn first&lt;A,B&gt;(r:Pair&lt;A,B&gt;):A</code>, the second field cannot choose
+the numeric family or precision of an independent first field. In
+<code>f32(first(Pair(9.5,true)))</code>, <code>A</code> is <code>f32</code>. In
+<code>f32(first(Pair(9,37.5)))</code>, the unconstrained <code>A</code> is <code>word</code>.
+For a stored <code>r:Pair&lt;f64,bool&gt;</code>, <code>f32(first(r))</code> converts the result
+of the <code>f64</code> call.</p>
 <p><code>T.from_bits(raw)</code> imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. <code>T(x)</code> converts an integer or float
 to the selected precision. Under strict arithmetic, the type of <code>x</code>
@@ -2609,7 +2648,11 @@ For <code>x:u8</code>, <code>min(255 +% 1, 2, x)</code> evaluates the sum at eig
 and selects 0. A call to <code>`min`(a,b)</code> keeps the declared result type.
 The selected value can widen afterward. For <code>x:u8</code>, <code>max(x, 255) +% 1</code>
 always yields 0. A conditional evaluates only the selected arm.
-An extremum evaluates both operands once, in source order.</p>
+An extremum evaluates both operands once, in source order.
+A later operand can give a type to an anonymous conversion inside a generic
+result. If <code>first</code> returns the first field of <code>Row&lt;A,B&gt;</code>, then
+<code>max(first(Row(.(x), u8(1))), 16777217.0, f32(1.0))</code> converts <code>x</code> to
+<code>f32</code> and rounds the decimal to 16777216. The tag field keeps its <code>u8</code> type.</p>
 <p>Floating comparisons require operands of the same precision. Under ordinary
 arithmetic, signed zeros compare equal. If either operand is a quiet or
 signaling NaN, only <code>!=</code> is true. Thus <code>!(a &lt; b)</code> and <code>a &gt;= b</code> differ
@@ -2820,7 +2863,8 @@ captures and private results follow the same rule. A choice between
 two references to the same type keeps both possible lenders and
 evaluates only the selected arm. With a scalar value on one arm and
 a reference to that scalar on the other, the choice supplies the
-scalar in either order. For a nominal value and a loan, explicitly
+scalar in either order. The referent can supply a conversion target
+to the other arm. For a nominal value and a loan, explicitly
 lend the value with <code>&amp;</code> or copy the referent if its type permits copying.</p>
 <p>When a destination has scalar type <code>T</code> and the source has type <code>&amp;T</code>,
 the assignment reads the referent. With <code>src:&amp;i16</code>, <code>saved:i16 := src</code>
@@ -3177,6 +3221,15 @@ scalar. With <code>src:&amp;u8</code>, <code>Pair(src, u16(1))</code> infers <co
 and <code>[src, u16(1)]</code> infers <code>u16[2]</code>. Each read happens in operand
 order, so a later edit cannot change an earlier field.
 A contextual constructor <code>.(value)</code> uses the resulting field type.
+A formal input of type <code>Pair&lt;A,B&gt;</code> supplies the family even when both
+parameters are open. With <code>x:u8</code> and <code>y:u16</code>, <code>price := fee(.(x,y))</code>
+constructs a <code>Pair&lt;u8,u16&gt;</code> without annotating <code>price</code>. Similarly,
+<code>first(.(x))</code> with a formal <code>T[1]</code> constructs a one-element array.
+A formal <code>Pair&lt;u8,T&gt;</code> fixes the first field in <code>fee(Pair(255 +% 1,y))</code>,
+so the sum wraps to zero. A variant input <code>Payment&lt;T&gt;</code> supplies the
+family for <code>.Card(y)</code> or an unambiguous <code>Card(y)</code>. A bare parameter
+<code>T</code> alone supplies no constructor family.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Constructor inputs</a>
 Numeric literals and bracket lists of literals take that type or
 supply their ordinary types if the parameter is still unknown. <code>Pair(7, 8)</code>
 infers <code>Pair&lt;word&gt;</code>, and <code>Pair(7, u16(8))</code> infers <code>Pair&lt;u16&gt;</code>.
@@ -3244,9 +3297,29 @@ numeric type that the caller cannot name. Both forms perform the
 conversion at the operand’s source site under the caller’s arithmetic
 policy. Without an expected type, name the constructor. For a floating
 type, use <code>T.from_bits(raw)</code> to interpret a bit pattern.</p>
+<p>A shared numeric input with a known referent supplies that type. With
+<code>fn read&lt;T&gt;(x:&amp;T):T =&gt; x</code>, <code>read&lt;word&gt;(.(v))</code> converts <code>v</code> to
+<code>word</code> before lending the result. A failed conversion skips <code>read</code>.
+For <code>y:u8</code>, both <code>read&lt;u16&gt;(y +% 1)</code> and <code>read&lt;word&gt;(y +% 1)</code>
+wrap at eight bits before widening and lending the result.</p>
 <p>In <code>.(x) &lt; f32(y)</code>, the right operand supplies <code>f32</code>. Name an
 operand type in <code>.(x) &lt; .(y)</code> or <code>.(x) &lt; 0</code> because neither
 comparison supplies a conversion target.</p>
+<p>An anonymous numeric conversion MUST have a destination or a peer
+that determines the same operand type. A literal with a decimal point
+or exponent selects floating point. Its precision defaults to <code>f64</code>
+only if no peer or destination supplies one. Integer literals of
+either sign or any radix cannot select a conversion target. This
+rule applies through choices, arrays, fresh constructors and generic
+calls. Repeating the conversion does not give it a type. An independent
+type argument, a shift count and the Boolean result of a comparison
+cannot select its target. A numeric selector such as <code>.bits</code> requires
+the type of the value it reads. A field or index selection fixes
+the type of its producer before the read, even for a fresh record or
+array. The selected value can supply a type to a peer, including
+the arms of a conditional operand.
+Other literals keep their usual defaults.
+<a href="../../core/tests/integration/source_forms/logical_calls/constructors.py">Executable cases</a></p>
 <p>Write an explicit conversion for each field that needs narrowing.
 For <code>variant Token = End | Letter byte:u8</code>, <code>.Letter(.(n))</code> converts
 <code>n</code> to the case's byte when the destination is a <code>Token</code>.</p>

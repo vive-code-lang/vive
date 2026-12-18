@@ -41,6 +41,10 @@ private def booleanPeer (other : Input) (dst : Option String) (peer : Read Strin
   let some domain := (Surface.Frame.scalarFit .boolean t false).promotion? | throw "incompatible Boolean peer"
   return some (name,domain)
 
+def Input.atWidth (x : Input) (ty : String) : Read String := do
+  if Surface.Frame.resultCall x.term || (x.term matches .literal ..) then return ← x.numberInput false (some ty)
+  return ← x.eval (some (← temporary ty))
+
 def Input.number (x other : Input) (dst : Option String) (saved : Option String := none) : Read String := do
   let ctx ← read
   let resolve := fun t : Token => do return ctx.numericConstructor? {t with text := ← liftM (ctx.targetAt t)}
@@ -57,8 +61,7 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
   if Surface.Frame.booleanSyntax x.term then
     return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst peer).map Prod.fst))
   if let some ty ← (operandContext ctx (← get)).peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
-    if Surface.Frame.resultCall x.term then return ← x.numberInput false (some ty)
-    return ← x.eval (some (← temporary ty))
+    return ← x.atWidth ty
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||
         (!Surface.Frame.integerAtom other.term && (← fixed (← peer))) then

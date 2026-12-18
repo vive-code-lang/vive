@@ -133,18 +133,20 @@ pub fn caller(i:word):word
 fn choose(a b:&u8, on:bool) => if on then a else lend(b)
 fn relay(x y:&u8, on:bool) => choose(y,x,on)
 fn read(n:&u8):u8 => n
-pub fn caller(on:bool) -> old left right:word
+pub fn caller(on:bool, n:i16) -> old left right copied:word
   x:u8 := 7
   y:u8 := 42
   selected := relay(x,y,on)
   saved := read(selected)
+  mixed := if on then .(n) +% 1 else lend(x)
   x += 1
   y += 2
-  return saved, x, y
+  return saved, x, y, mixed
 """
-        fn = self.export(source, [c.c_bool])
-        assert observe(fn, True) == (42, 8, 44)
-        assert observe(fn, False) == (7, 8, 44)
+        fn = self.export(source, [c.c_bool, c.c_int16], outputs=4)
+        assert observe(fn, True, 255) == (42, 8, 44, 0)
+        assert observe(fn, False, 256) == (7, 8, 44, 7)
+        assert not fn(True, 256, *(c.byref(WORD()) for _ in range(4)))
         assert self.signature("relay")["success"][0]["type"] == "&u8@y|x"
         self.check_framed("sourceProgram", "sourceEvaluation")
 

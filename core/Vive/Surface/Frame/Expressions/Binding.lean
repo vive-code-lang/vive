@@ -160,6 +160,8 @@ def residentSource (read : ResidentRead) (t : Token) (args : Array Expr) : Compi
 
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if booleanSyntax e then return "bool"
+  if arithmeticInput e then
+    if let some ty ← (operandHints (← get) (bindingHint true)).toOperandContext.contextualScalar? e then return ty
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
   match e with
@@ -223,12 +225,14 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some ty := (producerType? (← get) t args).bind (·.known.spelling?) then return ty
     let save (ty : String) (fields : Option (List (Expr × String))) : Compile String := do
       if projecting then modify fun s : State =>
-        {s with producers := s.producers.insert (t.line,t.column,.ordinary) ⟨t,args,⟨some ty,.typed⟩,fields⟩}
+        {s with producers := s.producers.insert (t.line,t.column,.ordinary) ⟨t,args,⟨some ty,.typed⟩,fields,none⟩}
       return ty
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
       let h : OperandContext Compile := {operandContext (← get) with valueType? := some (bindingHint true)}
-      let ty ← h.choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)
+      let ty ←
+        letI := operandLift t
+        h.choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)
       if (h.calls.storageType? ty).any (fun u => u.referent matches .named .. | .array ..) then
         if (← h.sharedChoice? e).isNone then
           syntaxP <| parseError t "S_TYPE" mixedAggregateChoice
@@ -291,5 +295,10 @@ def numberType (e : Expr) : Compile String := do
 end Expressions
 
 def bindingType := bindingHint false
+
+def initialHint (e : Expr) (projecting := false) : Compile String := do
+  if (← (Expressions.operandContext (← get)).unresolved? [e]).isSome then
+    problem (e.site.token ".") ".(...) needs an expected type. Name the type of this value"
+  Expressions.bindingHint projecting e
 
 end Vive.Surface.Frame

@@ -124,7 +124,8 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       | _ => pure x
     Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
   let target := (← dest.mapM placeType).join <|> expected
-  if let some ty ← (operandContext s).selection? a b (numberType a) (numberType b) target readyType then
+  let selected ← (operandContext s).selection? a b (numberType a) (numberType b) target readyType
+  if let some ty := selected.filter (· != "word") then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands (.binary t a b) ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
@@ -191,7 +192,7 @@ where
       if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected left
       let kind := IntegerOp.parse? op.text
       let shifted := kind.any IntegerOp.shifts
-      let (x,y) ← eval.pair lhs rhs dest (shifted := shifted) (ready := left)
+      let (x,y) ← eval.pair lhs rhs dest (shifted := shifted) (ready := left) (expected := expected)
       let (y,x) ← if kind.isSome && !shifted then
           (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
         else pure (y,x)
@@ -262,7 +263,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           if ← direct result then return
         choose t.toSite (eval.branch test) (receive yes result) (receive no result)
       if context.any shapes.isInteger && !contextualInteger e then
-        if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
+        let h := (operandHints (← get) (bindingHint true)).toOperandContext
+        if let some ty ← h.selection? yes no (numberType yes) (numberType no) context then
           return ← scalarResult t.toSite ty dest expected select
       if let some ty := choiceHome? shapes (← get).calls context dest e then
         let home ← freshSlot ty

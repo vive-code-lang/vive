@@ -61,7 +61,7 @@ private def payload (arg : Input) (ty : String) : Read String := do
   retainField arg.term.site ty out
 
 def arrayType (args : List Input) : Read String := do
-  (operandHints (← read) (← get)).arrayType args
+  (operandHints (← read) (← get) args).arrayType args
 
 def recordItems (site : Site) (args : List Input) (ty : String) (record : Surface.Frame.NamedConstructor) :
     Read (String × List (Input × String)) := do
@@ -75,7 +75,7 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
       let field := Input.inferred (← syntaxContext) args gap target
       liftM (forwarded (Input.positional args) (fields.map fun f => field.get f.1 (fun _ => "") true) Input.spelling)
     else pure args
-  record.prepare ty (operandHints ctx s) expand
+  record.prepare ty (operandHints ctx s args) expand
 
 private def byteTableRow (t : Term) : Read String := do
   let ty ← declaredType? t.term

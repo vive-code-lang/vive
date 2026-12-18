@@ -1120,6 +1120,18 @@ In `x y:u32 := .(read(n))` the call runs once. With checked
 arithmetic the conversion refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
+If both fields of `Pair<T>` have type `T`, `Pair(.(n), u8(0))`
+converts `n` to `u8`. A literal with a decimal point or exponent, such
+as `0.0`, selects floating point. Its precision defaults to `f64`.
+In `Pair(.(n), 0)`, neither field chooses the conversion target.
+Use `Pair(word(n), 0)` for words. Write `Pair(7, 0)` for two
+integer literals. In `(if keep then .(n) else 0) + [1][0]`,
+the array takes its default element type first. The element supplies
+`word` to both arms.
+To read the bits of an eight-bit wrapping sum, use
+`(u8(n) +% 1).bits`. In `(.(n) +% 1).bits` the operand width is missing.
+[Constructor examples](../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 Built-in numeric type names are reserved for conversions in calls. For
 example, a function, closure or physical procedure cannot take the
 bare name `u32`, even in a file containing only physical rows. A place
@@ -1306,11 +1318,20 @@ can also supply the wider type of a fresh field. A local already typed
 With `Pair([x +% 1],[y])`, both arrays use `word[1]`.
 If `peer:T` is a stored `word[1]` array, a fresh `Pair([x],1)`
 can fill a `Pair<T,U>` input.
+With inputs `r:Pair<T,U>, peer:T[1]`, passing `Pair(true,1)` and
+`[word(1)]` makes `T` a word. The first field stores 1.
 For nested records, different inputs can identify the outer and inner
-records and supply the wider integer field. In an array, the element
-with the wider value can come before either record name. In a choice,
+records and supply the wider integer field. Given two `Frame<T>`
+inputs and `p:bool`, `Frame(.(word(7), 255 +% 1))` and
+`Frame(Pair(p, u8(9)))` select `Pair<word,u8>` for `T`.
+The first input supplies `word`. The second supplies `u8`, so the
+sum wraps to zero. In an array, the element with the wider value
+can come before either record name. In a choice,
 either arm can supply the wider field even if the arms alternate
 between naming a record and using `.(...)` at each level.
+With `x:u8`, `[Pair(x,1),.(255 +% 1,-1)][1]` has type
+`Pair<u8,i64>`. If two inputs share that type, passing this
+element and `Pair(x,2)` makes `2` an `i64`.
 
 A nested call selects its worker from its own inputs. Given
 `fn keep<T>(a:T):T => a` and `x:u8`, `keep(Box(x))` returns
@@ -1338,6 +1359,8 @@ pub fn main() -> narrow wide:word
 ```
 
 Expect 0 and 256. The record stores a byte in either case.
+In `Mark(7)`, the literal initializes `id`. To supply `I`, use a typed
+peer, a destination such as `Mark<u8>`, or explicit type arguments.
 `items[0].value` has type `Mark<u8>`, so the first addition wraps
 at eight bits. `Mark<word>(tag.id)` gives the same byte a different
 type. `pick<word>(tag, 255)` fails because it requires a `Mark<word>`.
@@ -4618,8 +4641,12 @@ fn scale<T:float>(value factor:T):T => value * factor
 pub fn reduce<F:float>(x:F):F => scale(x, 0.98)
 ```
 
-Whole and fractional decimal literals take that precision. For a computed
-constant such as `static(7 / 2)`, the compiler rounds each step and passes
+Whole and fractional decimal literals take that precision. On its own,
+`scale(1,2)` has no floating precision. Use `scale(1.0,2)` for `f64`
+or `scale<f32>(1,2)` for `f32`. To keep the `f64` call and convert
+its result, write `f32(scale<f64>(1,2))`.
+
+For a computed constant such as `static(7 / 2)`, the compiler rounds each step and passes
 the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
 to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
@@ -4932,6 +4959,9 @@ infers `&i16@src`. To return a copy, write `fn read(src:&i16):i16 => src`.
 A scalar destination also reads a loan produced by the selected arm of
 an expression. In `v:i16 := if row.bit then &row.n else 0`, the `i8`
 field `row.n` is read and widened only when `row.bit` is true.
+With `src:&u8`, `v := if inc then .(n) +% 1 else src` stores a byte.
+If `inc` is true, it converts `n` to `u8` and wraps 255 to zero.
+Otherwise it copies the byte from `src`.
 For a writable scalar `x`, `x = if keep then &x else &y` reads the
 chosen value before replacing `x`. A separate live loan of `x` still prevents the write.
 An ordinary input can lend its value to `read`.

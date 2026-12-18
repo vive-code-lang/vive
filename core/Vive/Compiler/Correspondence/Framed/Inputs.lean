@@ -153,9 +153,19 @@ structure Input where
   borrowed? : Option Input := none
   /-- A forwarded range reads each index in the scope that supplied it. -/
   readPath? : Option (Surface.Frame.Callables → Expr → Input) := none
+  /-- Look up an inner operand in the same fold that captured its type reader. -/
+  nestedHint? : Expr → Option (Read String) := fun _ => none
 
 def Input.typeHint (x : Input) (producer := false) : Read String :=
   x.hint?.elim (typeFor x.term) (· producer)
+
+def Input.initialHint (x : Input) (projecting := false) : Read String := do
+  if (← (operandContext (← read) (← get)).unresolved? [x.term]).isSome then
+    throw "anonymous constructor needs an expected type"
+  x.typeHint projecting
+
+def Input.hintAt? (x : Input) (e : Expr) : Option (Read String) :=
+  if x.term == e then some (x.typeHint true) else x.nestedHint? e
 
 def Input.prepare? (x : Input) : Read (Option Input) :=
   x.resultPath?.bindM fun p => p.prepare?

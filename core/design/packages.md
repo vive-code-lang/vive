@@ -4953,6 +4953,13 @@ inputs. [Review the caller’s native authorities](#review-native-authorities)
 before updating a saved approval. If the call is in a compiled supplier,
 repack that supplier to change its selection.
 
+With `x:i64`, `row := if on then Box(.(x)) else Box(7)` fails because
+`7` gives the [anonymous conversion](../../surface/spec/SPEC.md#contextual-construction)
+no target type. To select `paid<Box<u16>>` in `paid(row)`, use
+`Box(u16(x))` in the first arm or `Box<u16>(7)` in the second.
+If `on` is true and `x` is negative, the conversion refuses before
+`paid` runs. If `on` is false, `paid` receives a box containing 7.
+
 A receiver binding selects its worker's body once. With
 `bind compare_by<Ascending,_> rank_by_value`, use
 `bind compare_by<Ascending,word> rank` to specialize the method for

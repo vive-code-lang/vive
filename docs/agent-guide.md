@@ -141,13 +141,13 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 | Need | Expression or rule |
 | --- | --- |
-| Numeric conversion | `T(x)` and `.(x)` use the same arithmetic policy. Without an expected type, name `T`. Give callables and types distinct names. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f())` assigns only on success. |
+| Numeric conversion | `.(x)` converts like `T(x)` given a destination or typed peer. Floating literals qualify. Integer literals alone never suffice. Name types and callables distinctly. Same-sign widening can be implicit. Convert `word` ↔ `u64` explicitly. `x = T(f())` writes only on success. |
 | Wide arithmetic | For `x:u8` and `b:bool`, `word(x + b)` adds at byte width. Widen first. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Integer counts wrap modulo the data width. |
 | Bit patterns | `x.bits` gives a word. `i8.from_bits(0b1_11111111)` keeps the low byte (−1). Both accept shared scalars. |
 | Limits | `T.min` and `T.max` have type `T`. `u8.max +% 1` is 0. Layout queries give words. |
 | Extract bits | Integer start, literal, static or layout width, e.g. `x.bits[F.fraction_bits,F.exponent_bits]`. `x.msb`, `x.high`, `x.low` return the top bit or halves as words. |
-| Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zeroes in a word, 64 for zero. `std.bit_count` gives `bits_count_ones(x)`. |
+| Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zero bits, 64 for zero. `std.bit_count` gives `bits_count_ones(x)`. |
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 

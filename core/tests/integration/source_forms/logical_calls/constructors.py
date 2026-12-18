@@ -117,17 +117,66 @@ pub fn caller [{mode}] (n:word):word
 
     def test_numeric_constructors_need_a_destination_or_peer(self):
         caller = """record Pair<T> a:T b:T derive copy forget
+fn id<T>(v:T):T => v
 pub fn caller():word
   x := 0.25
   y := 0.5
 """
-        fn = self.export(caller + "  return if .(x) < y then 1 else 0\n", [], outputs=1)
+        fn = self.export(caller + """  row := Pair(.(x), 0.0)
+  rows := [Pair(id(.(x)), 16777217.0), .(0, f32(0))]
+  n := id<word>(if x < y then .(x) else 5)
+  return if .(x) < y && row.a.bits == x.bits && rows[0].b == 16777216.0 && n == 0 then 1 else 0
+""", [], outputs=1)
         assert observe(fn) == (1,)
         for body in ("return if .(x) < .(y) then 1 else 0",
                      "a := [.(x), .(y)]\n  return word(a[0])",
-                     "return word(Pair(.(x), 0).a)"):
+                     "return (.(x) +% 1).bits",
+                     "return (if x < y then .(x) else 1).bits",
+                     "return word(Pair(.(x), 0).a)",
+                     "return word(Pair(id(.(x)), 0).a)",
+                     "v := id(if x < y then .(x) else .(y))\n  return word(v)",
+                     "v := id(if x < y then .(x) + 0 else 0)\n  return word(v)",
+                     "rows := [Pair(.(x), 0), Pair(.(x), 0)]\n  return word(rows[0].a)",
+                     "rows := [.(.(x), 0), Pair(-1, 0)]\n  return word(rows[0].a)"):
             self.source.write_text(caller + "  " + body + "\n")
+            self.assert_rejected([VIVE, "check", self.source], "needs an expected",
+                                 f"caller.vive:{len(caller.splitlines()) + 1}:")
+
+    def test_anonymous_conversion_needs_the_matching_field(self):
+        bill = ".(.(debit(edit n,x)),255 +% 1)"
+        peer = "Charge(word(7),u8(9))"
+        for choice, skipped in [(f"if p then {bill} else {peer}", 17),
+                                (f"[{peer},{bill}][if p then 1 else 0]", 106)]:
+            source = f"""record Fee<A,B> amount:A extra:B derive copy forget
+type Charge<X,Y> = Fee<Y,X>
+fn debit(edit n:word,x:i64):i64
+  n +%= 5
+  return x
+pub fn caller(x:i64,p:bool):word
+  n := 1
+  on fail return 100 +% n
+  row := {choice}
+  return n +% row.amount +% row.extra.bits
+"""
+            fn = self.export(source, [c.c_int64, c.c_bool], outputs=1)
+            assert observe(fn, 3, True) == (9,)
+            assert observe(fn, -1, True) == (106,)
+            assert observe(fn, -1, False) == (skipped,)
+            self.check_framed("sourceProgram")
+            self.source.write_text(source.replace("word(7)", "7"))
             self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
+    def test_issued_amount_uses_the_peer_width_before_addition(self):
+        fn = self.export("""record Fee<A,B> amount:A tag:B derive copy forget
+fn issue<A,B>(x:A,k:B):Fee<A,B> => Fee<A,B>(x,k)
+pub fn caller(x:u8) -> peer wider chosen:word
+  rows := [issue(.(x) +% 1,u8(0)),.(u8(1),u8(9))]
+  wide := [issue(.(x) +% 1,u8(0)),.(word(1),u8(9))]
+  named := [issue(word(x) +% 1,u8(0)),.(u8(1),u8(9))]
+  return rows[0].amount.bits, wide[0].amount.bits, named[0].amount.bits
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 256, 256)
+        self.check_framed("sourceProgram")
 
     def test_defaults_after_input_groups(self):
         fn = self.export("""places: word
@@ -220,6 +269,15 @@ pub fn caller(n:word):word
             assert observe(fn, 1) == (5,)
             assert observe(fn, 2) == (later,)
             self.check_framed()
+
+        # The fee fixes J. Neither anonymous conversion can determine I.
+        self.source.write_text("""variant Fare<I,J> = Full item:I fee:J | Just item:I derive copy forget
+fn issue<I,J>(v:I,f:J):Fare<I,J> => Fare.Full<I,J>(v,f)
+pub fn caller(x:f64):word
+  fares := [issue(.(x),u8(7)),Fare.Just(.(x))]
+  return fares.len
+""")
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
 
     def test_nested_cases_take_the_family_from_a_peer(self):
         source = """record Box<T> item:T derive copy forget
@@ -441,6 +499,26 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
+    def test_a_literal_defaults_only_its_parameter(self):
+        source = """record Tag<I> marker:word derive copy forget
+fn one<I:integer>(tag:Tag<I>):I => 1
+type Same<T> = T
+fn emit<U,I:integer>(flag:U):Same<I> => 1
+pub fn caller() -> narrow wide added:word
+  a := [one(Tag(7)), u8(255)]
+  b := [emit(7), 255]
+  c := [emit(false) +% 0, u8(255)]
+  return (a[0] +% a[1]).bits, (b[0] +% b[1]).bits, (c[0] +% c[1]).bits
+"""
+        fn = self.export(source, [])
+        assert observe(fn) == (0, 256, 0)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("0, u8(255)", "0, .(255)"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+        for v in ("one(Tag(7))", "emit(7)"):
+            self.source.write_text(source.replace("one(Tag(7)), u8(255)", f"{v}, {v}"))
+            self.assert_rejected([VIVE, "check", self.source], "cannot infer")
+
     def test_sibling_width_does_not_change_the_nominal_argument(self):
         source = """record Tag<I> amount:word derive copy forget
 record Both<A,B> front:A back:B derive copy forget
@@ -544,12 +622,14 @@ fn inside<T>(b:Box<T>):T => b.v
 fn keep<T>(a b:T):T => a
 fn size<A,B>(r:Row<A,B>, n:B):word => sizeof<B>()
 fn read<B,A>(n:B, r:Row<A,B>):B => r.tag
+fn item<T>(n:&T, b:Box<T>):T => b.v
 pub fn caller() -> storage wrapped width:word
   whole := keep<Row<u8,word>>(inside(Box(Row(u8(3),0))), .(0,u16(5)))
   fresh := keep(Row(255,u16(2)), .(u8(5),0))
   fixed := size([.(0,u8(1)), fresh][0], 255)
   next := read(fixed, Row(u16(2),fresh.value +% 1))
-  return size(whole,255), next, fixed
+  last := item(fresh.value, Box(255 +% 1))
+  return size(whole,255), next +% word(last), fixed
 """, [])
         assert observe(fn) == (8, 0, 2)
         self.check_framed("sourceProgram", "selectedExecution")
@@ -662,6 +742,23 @@ pub fn caller(x:u8,on:bool) -> first second price:word
         assert observe(fn, 255, False) == (256, 0, 0)
         self.check_framed("sourceProgram")
 
+    def test_anonymous_case_fills_a_nested_worker_input(self):
+        source = """record Row<A,B> cost:A fee:B derive copy forget
+fn front<A,B>(row:Row<A,B>):A => row.cost
+variant Fare<A,B> = Full cost:A fee:B | Just cost:A derive copy forget
+pub fn caller(x:i16):word
+  fares := [.Full(u8(1),u8(7)),Fare.Just(front(Row(.(x),u8(7))))]
+  match fares[1]
+    Full(v,n) => return 99
+    Just(v) => return word(v +% 1)
+"""
+        fn = self.export(source, [c.c_int16], outputs=1)
+        assert observe(fn, 255) == (0,)
+        assert observe(fn, 7) == (8,)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("u8(1)", "1"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
     def test_variant_elements_share_field_widths(self):
         fn = self.export("""variant Sample<A,B> = Low first:A second:B | High first:A second:B derive copy forget
 pub fn caller(x:u8,which:word) -> left right:word
@@ -699,6 +796,19 @@ pub fn caller(x:u8, phase:word) -> front back:word
         assert observe(fn, 7, 2) == (3, 4)
         self.check_framed("sourceProgram")
 
+    def test_selected_element_supplies_completed_field_types(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+record Box<T> item:T derive copy forget
+fn read<A,B>(a:Pair<A,B>,b:Pair<A,B>):A => a.front
+fn last<T>(a:T,b:T):T => b
+pub fn caller(x:u8) -> wrapped bits:word
+  a := read([Pair(x,1),.(255 +% 1,-1)][1], Pair(x,i16(2)))
+  b := last(Box(Pair(x,2)), Box([Pair(x,1),.(0,1.25)][1]))
+  return a,b.item.back.bits
+""", [c.c_uint8], outputs=2)
+        assert observe(fn, 7) == (0, 0x3FF4000000000000)
+        self.check_framed("sourceProgram")
+
     def test_computed_field_supplies_nominal_arguments(self):
         value = "key"
         for _ in range(12):
@@ -714,6 +824,35 @@ pub fn caller(n:word) -> wrapped bits original:word
 """, [c.c_uint64])
         assert observe(fn, 0) == (1, 0x4B800000, 0)
         assert observe(fn, (1 << 64) - 1) == (0, 0x4B800000, (1 << 64) - 1)
+        self.check_framed("sourceProgram")
+
+    def test_selection_fixes_the_width_of_its_producer(self):
+        source = """record Row<A,B> first:A tag:B derive copy forget
+fn front<A,B>(row:Row<A,B>):A => row.first
+pub fn caller(n:u8) -> field indexed called:word
+  a := front(Row(.(n) +% Row(255 +% 1, n).first, n))
+  b := ((if n == 0 then 1 else .(n)) +% [255 +% 1][0]).bits
+  c := n +% front(Row(255 +% 1, n))
+  return a, b, c
+"""
+        fn = self.export(source, [c.c_uint8])
+        assert observe(fn, 7) == (263, 263, 7)
+        assert observe(fn, 0) == (256, 257, 0)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("n +% front(", ".(n) +% front("))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
+    def test_arithmetic_for_a_bound_worker_reads_the_selected_width(self):
+        fn = self.export("""record Row<A,B> first:A tag:B derive copy forget
+fn fee<T>(x:T):word => 0
+fn wide(x:word):word => x
+fn narrow(x:u8):word => 17
+bind fee<word> wide
+bind fee<u8> narrow
+pub fn caller(n:u8) -> a b:word
+  return fee(Row(1,n).first +% n), fee(n +% [1][0])
+""", [c.c_uint8])
+        assert observe(fn, 255) == (256, 256)
         self.check_framed("sourceProgram")
 
     def test_identical_open_records_take_an_enclosing_peers_width(self):
@@ -811,7 +950,9 @@ fn keep<T>(x y:T):T => x
 fn id<T>(x:T):T => x
 fn next<I:integer>(n:I, tag:&Same<I>):I => n +% 1
 fn step<I:integer>(box:Box<I>, n:Same<I>):I => n +% 1
-fn delta<I:integer,W>(n:I, box:Box<I>, check:W[]):word => (n -% box.value).bits +% check.len
+fn part<W>(xs:W[]):W[]@xs => xs[..]
+fn delta<I:integer,W>(n:I, box:Box<I>, cut whole:view<W>):word
+  return (n -% box.value).bits +% whole.len -% cut.len
 pub fn caller() -> nested cell item fresh:word
   k:word := 1
   n := u16(65535)
@@ -819,7 +960,7 @@ pub fn caller() -> nested cell item fresh:word
   x := keep(next(u16(65535), k), 0)
   y := [next(n, id(k)), u16(1)]
   z := step(id(box), n)
-  guard delta(n, Box(u8(1)), y[..1]) == 65535
+  guard delta(n, Box(u8(1)), part(y[..1]), y) == 65535
   return x, y[0], z, step(Box(u8(1)), u16(255))
 """, [], outputs=4)
         assert observe(fn) == (65536, 65536, 65536, 256)
@@ -1077,12 +1218,14 @@ pub fn caller(first second) -> seen left right
 
     def test_array_elements_share_a_family_and_field_width(self):
         fn = self.export("""record Pair<Pair,B> front:Pair back:B derive copy forget
-pub fn caller(x:u8) -> first second input:word
+fn last<T>(a b:T):T => b
+pub fn caller(x:u8) -> first second input chosen:word
   a := [Pair(255 +% 1,3), .(x,4)]
   b := [.(x,4), Pair(255 +% 1,3)]
-  return a[0].front, b[1].front, b[0].front
-""", [c.c_uint8])
-        assert observe(fn, 7) == (0, 0, 7)
+  picked := last(Pair(x,4),Pair(255 +% 1,3))
+  return a[0].front, b[1].front, b[0].front, picked.front
+""", [c.c_uint8], outputs=4)
+        assert observe(fn, 7) == (0, 0, 7, 0)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
         self.source.write_text("pub fn caller():word => [.(7)][0].bits\n")
@@ -1169,20 +1312,29 @@ pub fn caller(index value probe:word) -> ok total count:word
 fn sum<I:integer>(r:Row<I,I>):I => r.price +% r.peer
 fn crossed<A:integer,B:integer>(s:Row<A,B>, t:Row<B,A>):word => word(s.price +% t.peer)
 fn bill<I:integer,U>(s:Row<I,U>, v:I):word => word(s.price +% v)
-pub fn caller(p:u8) -> first second third fourth:word
+fn lend<I:integer,U>(s:Row<I,U>,v:&I):&I@v => &v
+fn hold<T>(x:&T):&T@x => &x
+pub fn caller(p:u8) -> first second third fourth held fresh:word
   q := u16(512)
   a := sum(Row(p +% 1,q))
   b := crossed(Row(p,q),Row(q,q))
   c := sum(.(true,q))
   d := bill(Row(p +% 1,true),u16(512))
-  return word(a), b, word(c), d
+  loan := hold(&p)
+  wide := lend(Row(hold(&p),true),&q)
+  e := bill(Row(wide,true),loan)
+  f := bill(.(.(255),true),hold(&p))
+  return word(a), b, word(c), d, e, f
 """
-        fn = self.export(source, [c.c_uint8], outputs=4)
-        assert observe(fn, 255) == (512, 767, 513, 512)
+        fn = self.export(source, [c.c_uint8], outputs=6)
+        assert observe(fn, 255) == (512, 767, 513, 512, 767, 254)
         self.check_framed("sourceProgram")
         fixed = self.work / "fixed.vive"
         fixed.write_text(source.replace("a := sum(Row(p +% 1,q))", "r := Row(p,q)\n  a := sum(r)"))
         self.assert_rejected([VIVE, "check", fixed], "matches both 'u8' and 'u16'")
+        live = self.work / "live.vive"
+        live.write_text(source.replace("  e := bill", "  q = 0\n  e := bill"))
+        self.assert_rejected([VIVE, "check", live], "live read")
 
     def test_each_occurrence_of_a_shared_type_supplies_fields(self):
         for left, right in [("x.bits", "1"), ("1", "-1")]:
@@ -1198,6 +1350,19 @@ pub fn caller(x:u8) -> same split mark:word
             assert observe(fn, 7) == (0, 0, 7)
             assert observe(fn, 0) == (3, 0, 0)
             self.check_framed("sourceProgram")
+
+    def test_extrema_use_late_peers_in_nested_fields(self):
+        fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
+fn first<A,B>(row:Row<A,B>):A => row.amount
+pub fn caller(x:i8 p:u8) -> early late rounded:word
+  a := max(first(Row(.(x),u8(1))), 255 +% 1, p)
+  b := max(p, 255 +% 1, first(Row(.(x),u8(1))))
+  c := max(first(Row(.(x),u8(1))), 16777217.0, f32(1.0))
+  return a.bits, b.bits, word(c)
+""", [c.c_int8, c.c_uint8], outputs=3)
+        self.assertEqual(observe(fn, 6, 1), (6, 6, 16777216))
+        self.assertEqual(observe(fn, 1, 3), (3, 3, 16777216))
+        self.check_framed("sourceProgram")
 
     def test_choice_widens_each_occurrence_of_a_nested_field(self):
         fn = self.export("""record Trio<A,B,C> l:A r:B spare:C derive copy forget
@@ -1216,13 +1381,31 @@ record Bill<A,B> row:Trio<A,A,B> derive copy forget
 record Slot<T> value:T derive copy forget
 record Split<A,B> row:Trio<A,B,word> peer:Slot<A> derive copy forget
 fn cost<A,B>(row:Trio<A,A,B>):B => row.spare
-pub fn caller(x:u8) -> repeated narrow wide offered:word
+fn lent<A,B>(row:&Trio<A,A,B>):B => row.spare
+fn id<T>(value:T):T => value
+pub fn caller(x:u8) -> repeated narrow wide offered inferred wrapped joined:word
   a := Bill(Trio(255 +% 1, x, 1))
   b := Split(Trio(255 +% 1, 255 +% 1, x.bits), Slot(x))
   c:u8 := cost(Trio(x, x, 255 +% 1))
-  return a.row.l.bits, b.row.l.bits, b.row.r.bits, c.bits
-""", [c.c_uint8], outputs=4)
-        self.assertEqual(observe(fn, 7), (0, 0, 256, 0))
+  peers := [cost(Trio(x, x, 255 +% 1)), x]
+  delta := if x != 0 then cost(Trio(x, x, -128)) else i8(1)
+  picked := [lent(id(.(x,x,.(x)))), lent(id(.(x,x,u8(249))))]
+  return a.row.l.bits, b.row.l.bits, b.row.r.bits, c.bits, peers[0].bits, (delta -% 1).bits, (picked[0] +% picked[1]).bits
+""", [c.c_uint8], outputs=7)
+        self.assertEqual(observe(fn, 7), (0, 0, 256, 0, 0, 127, 0))
+        self.check_framed("sourceProgram")
+
+    def test_selected_field_uses_the_word_destination(self):
+        fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
+fn first<A,B>(row:Row<A,B>):A => row.amount
+pub fn caller(x:i8, flag:word):word
+  on fail return 91
+  amount:word := if flag != 0 then first(Row(.(x), 2)) else 0
+  return amount
+""", [c.c_int8, WORD], outputs=1)
+        assert observe(fn, 7, 1) == (7,)
+        assert observe(fn, -1, 0) == (0,)
+        assert observe(fn, -1, 1) == (91,)
         self.check_framed("sourceProgram")
 
     def test_result_supplies_only_missing_field_arguments(self):
@@ -1231,12 +1414,13 @@ record Frame<T> value:T derive copy forget
 fn first<T>(a b:Frame<T>):T => a.value
 type Same<T> = T
 fn echo<T>(x:T):Frame<Same<T>> => Frame(x)
-pub fn caller(p:bool) -> tag count exact:word
+pub fn caller(p:bool) -> tag count exact widened wrapped:word
   z:Pair<word,u8> := first(Frame(Pair(p, 255 +% 1)), Frame(Pair(word(1), 2)))
   t:Frame<Pair<bool,u8>> := echo(Pair(p, 255 +% 1))
-  return z.tag, z.count, t.value.count
-""", [c.c_bool], outputs=3)
-        assert observe(fn, True) == (1, 0, 0)
+  w:Pair<word,u8> := first(Frame(.(word(7), 255 +% 1)), Frame(Pair(p, u8(9))))
+  return z.tag, z.count, t.value.count, w.tag, w.count
+""", [c.c_bool], outputs=5)
+        assert observe(fn, True) == (1, 0, 0, 7, 0)
         self.check_framed("sourceProgram")
         original = self.source.read_text()
         conflict = original.replace("word(1)", "1")
@@ -1273,6 +1457,41 @@ pub fn caller(x:u8) -> narrow wide rate:word
         ):
             self.source.write_text(conflict)
             self.assert_rejected([VIVE, "check", self.source], "Pair<u8,u16>")
+
+    def test_view_of_a_returned_array_keeps_the_worker_width(self):
+        source = """type One<I> = I[1]
+fn issue<I>(x:I):One<I> => [x]
+fn convert<I:integer,J:integer>(x:I):One<J> => [J(x)]
+fn relay<T>(x:T):T => x
+fn gate<T>(x:T):T => x
+fn paid(x:One<u16>):One<u16> => [42]
+bind gate<One<u16>> paid
+fn read(xs:view<u16>):word => word(xs[0])
+fn byte(xs:bytes):word => word(xs[0])
+pub fn caller(x:u8) -> paid open octet mixed converted:word
+  choice := read(gate(if x == 3 then relay([1]) else [1]))
+  widened := read(convert(x))
+  return read(gate([u16(x)])), read(issue(65535 +% 1)), byte(issue(255 +% 1)), choice, widened
+"""
+        fn = self.export(source, [c.c_uint8], outputs=5)
+        self.assertEqual(observe(fn, 3), (42, 0, 0, 42, 3))
+        self.check_framed("sourceProgram")
+        conflict = source.replace("gate([u16(x)])", "gate([x])")
+        for view in ("view<u16>", "u16[]"):
+            self.source.write_text(conflict.replace("view<u16>", view))
+            self.assert_rejected([VIVE, "check", self.source], "u8")
+
+    def test_view_of_a_choice_receives_elements_at_each_array_length(self):
+        fn = self.export("""fn issue<I:integer,J:integer>(x:I):J[1] => [J(x)]
+fn first(xs:view<u16>):word => word(xs[0])
+fn size<I:integer>(xs:view<I>,hint:I):word => xs.len
+pub fn caller(x:u8,p:bool) -> value count:word
+  head := first(if p then issue(x) else issue(u8(9)))
+  return head, size(if p then [1] else [256,3],u16(0))
+""", [c.c_uint8, c.c_bool], outputs=2)
+        self.assertEqual(observe(fn, 7, True), (7, 1))
+        self.assertEqual(observe(fn, 7, False), (9, 2))
+        self.check_framed("sourceProgram")
 
     def test_choice_checks_overflow_in_an_unread_field(self):
         fn = self.export("""record Item<A,B> cost:A delta:B derive copy forget

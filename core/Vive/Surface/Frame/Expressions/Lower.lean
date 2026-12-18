@@ -52,11 +52,6 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
   if scalarPrefix && call.callee.successResults.length == 1 then return none
   some <$> evaluator.callResults call (some targets)
 
-def initialHint (e : Expr) (projecting := false) : Compile String := do
-  if (← (Expressions.operandContext (← get)).unresolved? [e]).isSome then
-    problem (e.site.token ".") ".(...) needs an expected type. Name the type of this binding"
-  Expressions.bindingHint projecting e
-
 def afterYield (site : Site) (dst : String) : Compile Unit := do
   if ((← placeType dst).bind (← get).shapes.scalarLoan?).isSome then
     modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.afterYield s.lines.size site dst)}

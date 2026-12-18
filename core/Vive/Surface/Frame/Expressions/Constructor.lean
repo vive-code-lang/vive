@@ -81,11 +81,19 @@ private def writtenCall (t : Token) (args : Array Expr) (key : WrittenQuery)
   let ty ← query
   -- A conversion or explicit constructor already spells out its result.
   if ty.spelling? == some t.text then return ty
-  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty,none⟩}
+  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty,none,none⟩}
   return ty
 
+private def workerCall (t : Token) (args : Array Expr) (read : Bool)
+    (build : Compile (Option TypeNet.Producer)) : Compile (Option TypeNet.Producer) := do
+  let query := ProducerQuery.worker read
+  if let some old := producerType? (← get) t args query then return old.worker?
+  let plan ← build
+  modify fun s => {s with producers := s.producers.insert (t.line,t.column,query) ⟨t,args,⟨none,.typed⟩,none,plan⟩}
+  return plan
+
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall,none⟩
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall,workerCall,none⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨{operandContext ctx with valueType? := some hint},id,hint⟩
@@ -131,7 +139,7 @@ def construct? (evalField : Expr → Option String → Compile String) (row hint
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← match cached with
-        | some ⟨_,_,⟨some name,_⟩,some fields⟩ => pure (name,fields)
+        | some ⟨_,_,⟨some name,_⟩,some fields,_⟩ => pure (name,fields)
         | _ => recordItems hint t args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>

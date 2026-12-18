@@ -133,6 +133,18 @@ constructor if the destination type is unknown. Test the last value
 the field can hold and the first value it refuses.
 [Field conversion example](../surface/spec/SPEC.md#contextual-construction)
 
+For `record Box<T> item:T derive copy forget` and `x:f64`,
+`[Box(.(x)), Box(1)]` fails because the integer literal leaves the
+conversion target open. To select a word, write `[Box(word(x)), Box(1)]`
+or `[Box(.(x)), Box(word(1))]`. Without another type hint,
+`[Box(.(x)), Box(1.0)]` holds `Box<f64>` values and can select
+a different worker. For a plain literal, write `7` in place of `.(7)`.
+
+A client expands a public fragment when it uses it, even from a `.vpkg`.
+If the conversion is in the fragment body, edit the provider's source
+and [repack it](#rebuild-packages-and-proofs). Build the client with
+its saved approval to check that the worker still requests the same grants.
+
 ## Keep the intended arithmetic width
 
 A typed field in either arm of a [choice](../surface/spec/SPEC.md#resolved-frame-calls)
@@ -140,6 +152,10 @@ can set the width of a literal expression in the other arm.
 Given `record Pair<A,B> first:A second:B derive copy forget` and `x:u8`,
 `if on then Pair(255 +% 1,3) else Pair(x,4)` wraps the sum to 0 when `on` is true.
 To keep a 64-bit sum of 256, write `Pair(word(x),4)` in the second arm.
+
+For `x:u8` and `fn gate<T>(v:T):T => v`, `gate([x])` selects
+`gate<u8[1]>`. If `read` takes a `u16[]`, `read(gate([x]))` fails.
+Write `read(gate([u16(x)]))` to select the wider worker.
 
 Given `fn first<T>(a b:T):T => a` and `ready()` returning `bool`,
 `first(ready(), 1)` fails even when the destination is a `word`.

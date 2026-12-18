@@ -13,7 +13,7 @@ open Surface (Expr Token Site Comparison)
 open Surface.Frame (clipped)
 
 private def floatInputType (args : List Input) : Read String := do
-  (operandHints (← read) (← get)).floatInputType args
+  (operandHints (← read) (← get) args).floatInputType args
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -179,7 +179,7 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
   return "word"
 
 private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
-  if Surface.Frame.Callables.projectsWindow e then
+  if Surface.Frame.Callables.projectsWindow e || ((e matches .field ..) && Surface.Frame.arithmeticInput base.term) then
     let acquire := fun edit => do
       if edit then
         let base := (← base.path?.bindM (·.prepare? true)).getD base
@@ -198,7 +198,8 @@ private def extendPath (ordinary base : Term) (append : Term → Term)
   | none => ordinary
   | some p =>
     let numeric := match ordinary.term with
-      | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
+      | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome &&
+          ((invocation base.term).isSome || Surface.Frame.arithmeticInput base.term)
       | _ => false
     let parentType := base.toInput.typeHint true
     let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
@@ -217,14 +218,14 @@ private def extendPath (ordinary base : Term) (append : Term → Term)
     let hint := fun (_ : Bool) => do
       if let some ty ← direct then return ty
       selectionHint ordinary.term (← parentType)
-    {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
-                   resultPath? := some input, path? := some path}
+    {ordinary with hint? := some hint, nestedHint? := base.toInput.hintAt?, eval,
+                   selectWord := read.selectWord, inspect := read.inspect, resultPath? := some input, path? := some path}
 
 private def markedTerm (t : Token) (arg : Expr) (parent : Term) : Term :=
   let shared := if t.text == "&" then some parent.toInput else none
   let value := unaryTerm (.unary t arg) t arg parent
   let reads := if t.text == "&" then parent.coordinates.map Input.coordinateInput else value.indexReads
-  let ordinary := {value with borrowed? := shared, indexReads := reads}
+  let ordinary := {value with borrowed? := shared, indexReads := reads, nestedHint? := parent.toInput.hintAt?}
   let edit := t.text == "edit" && (clipped arg || (Surface.Frame.Expressions.indexedWindow? arg).isSome)
   let base := if t.text == "&" || edit then parent else ordinary
   extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
@@ -431,7 +432,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
     typeFor e
   unless producing do return ← fallback
   let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
-  let hints := operandHints (← read) (← get)
+  let hints := operandHints (← read) (← get) args
   let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
   let captured? := Surface.Frame.LocalCall.lender? (← read).localCalls callee.target.text
   let some ty ← hints.producedType? (← get).scope.names.place captured? callee.signature operands | return ← typeFor e
@@ -471,6 +472,7 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
 private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token)
     (args : List Term) : Term :=
   let inputs := args.map Term.toInput
+  let nested e := inputs.findSome? (·.hintAt? e)
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
@@ -483,7 +485,8 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
       let context := (← dst.mapM typeOf).join <|> expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
-        if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
+        let h := (operandHints (← read) (← get) [yes.toInput,no.toInput]).toOperandContext
+        if let some ty ← h.selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       if let some ty := Surface.Frame.choiceHome? shapes (← read).calls context dst e then
@@ -496,7 +499,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
       selectValue lenderType e t.toSite test yes.toInput no.toInput out kind
     let path := ResultPath.mk (fun _ => some <$> receive none none)
       (fun slot => named (e.site.token slot)) hint
-    {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
+    {contextualScalar e receive with hint? := some (fun _ => hint), nestedHint? := nested, path? := some path}
   else
     let receive := application t args
     let acquire := do
@@ -508,7 +511,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
     let hint := callHint e t inputs
     let bind := fun slot => named (e.site.token slot)
     let path := ResultPath.mk (fun _ => acquire) bind (hint true)
-    {contextualScalar e receive with path? := some path, hint? := some hint}
+    {contextualScalar e receive with path? := some path, hint? := some hint, nestedHint? := nested}
 
 private def selectNumber (token : Token) (a b : Input) (expected dst ready : Option String) : Read String := do
   let ctx ← read
@@ -523,7 +526,8 @@ private def selectNumber (token : Token) (a b : Input) (expected dst ready : Opt
     consumes reads
     return reads.map (·.saved)
   let receiver := (← dst.mapM typeOf).join <|> expected
-  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver readyType then
+  let selected ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver readyType
+  if let some ty := selected.filter (· != "word") then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands (.binary token a.term b.term) ⟨.lt,target == "min",false⟩ x y
@@ -549,8 +553,9 @@ private structure InfixOp where
   right : Input
 
 private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
+  let h := (operandHints (← read) (← get) [s.left,s.right]).toOperandContext
+  if let some ty ← h.contextualScalar? (.binary s.op s.left.term s.right.term) then return ty
   if s.right.term matches .binary .. then
-    let h := operandContext (← read) (← get)
     if (h.scalarTail? s.left.term s.right.term none Expr.name Expr.literal).isSome then
       return ← s.left.numberType
   let stages := (s :: prev).reverse
@@ -567,7 +572,7 @@ private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (
   match target with
   | .number dst expected =>
     if Surface.Frame.extremum s.op.text then return ← selectNumber s.op s.left s.right expected dst ready
-    let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready
+    let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready expected
     calculate s.op x y dst expected
   | .xor out =>
     let source ← match ready with
@@ -624,7 +629,8 @@ where
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=
   let stage : InfixOp := ⟨op,x.1.toInput,y.1.toInput⟩
   let value := contextualScalar (.binary op a b) (stage.receive x.2)
-  ({value with hint? := some fun _ => stage.hint x.2},stage :: x.2)
+  let nested e := stage.left.hintAt? e <|> stage.right.hintAt? e
+  ({value with hint? := some fun _ => stage.hint x.2, nestedHint? := nested},stage :: x.2)
 
 /-- Keep the original syntax for each stage while constructing its reader. -/
 @[specialize] private def rightSteps {top : Expr} (read_ : (e : Expr) → sizeOf e < sizeOf top → Term)
@@ -956,7 +962,8 @@ private theorem plain_selections {e : Expr} (hit : PlacePath.parse e = some path
     rw [←authored,Forwarded.fold.eq_def]
     simp only [fieldStep,fieldSteps_eq]
     simp only [authored]
-    cases e <;> first | contradiction | simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,selected,plain]
+    cases e <;> first | contradiction |
+      simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,selected,plain,term_written,Surface.Frame.arithmeticInput]
   · intro at_ i
     rw [←authored,Forwarded.fold.eq_def]
     simp only [authored]

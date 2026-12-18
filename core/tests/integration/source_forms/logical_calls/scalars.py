@@ -37,6 +37,19 @@ pub fn caller(key:word):word
         self.source.write_text("pub fn caller():word => u8(..256).bits\n")
         self.assert_rejected([VIVE, "check", self.source], "outside u8")
 
+    def test_shared_word_input_receives_a_checked_conversion(self):
+        fn = self.export("""type Shared<T> = &T
+fn read<T>(x:Shared<T>):T => x
+fn next<T:integer>(v:T):T => v +% 1
+pub fn caller(v:i8, y:u8) -> checked wrapped:word
+  on fail return 97,0
+  return read<word>(.(v)), read<word>(next(y))
+""", [c.c_int8, c.c_uint8], outputs=2)
+        assert observe(fn, 13, 255) == (13, 0)
+        assert observe(fn, 127, 16) == (127, 17)
+        assert observe(fn, -1, 16) == (97, 0)
+        self.check_framed("sourceProgram")
+
     def test_conversion_only_publishes_a_successful_call(self):
         fn = self.export("""fn sample(edit visits:word, ok:bool) -> value:word ! value
   visits +%= 1
@@ -592,13 +605,16 @@ pub fn caller(k p:bool, index:word):word
         self.check_framed("sourceOwnership", "selectedExecution")
 
     def test_negated_generic_result_keeps_its_width(self):
-        fn = self.export("""fn id<T>(x:T):T => x
-pub fn caller(n:i8):word
+        fn = self.export("""record Step<I,T> delta:I tag:T derive copy forget
+fn id<T>(x:T):T => x
+pub fn caller(n:i8) -> value offset:word
   v := -id(n)
-  return v.bits
-""", [c.c_int8])
-        assert observe(fn, -3)[0] == 3
-        assert not fn(-128, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+  w := id(-(.(n) + [Step(i16(1), 0)][0].delta))
+  return v.bits, w.bits
+""", [c.c_int8], outputs=2)
+        assert observe(fn, -3) == (3, 2)
+        assert observe(fn, 127)[1] == WORD(-128).value
+        assert not fn(-128, c.byref(WORD()), c.byref(WORD()))
         self.check_framed("selectedExecution")
 
     def test_rendered_choice_of_local_record_fields(self):
@@ -687,6 +703,25 @@ pub fn caller(n:word):word
         assert observe(fn, 1)[0] == 13
         assert observe(fn, 41)[0] == 41
         self.check_framed("sourceOwnership", "selectedExecution")
+
+    def test_explicit_word_loan_keeps_both_lenders(self):
+        source = """fn hold<T>(v:&T):&T@v => &v
+pub fn caller(first:bool):word
+  x := 5
+  y := 13
+  loan := hold<word>(if first then &x else &y)
+  saved:word := loan
+  x = 7
+  return saved +% hold<word>(if first then .(first) else 2)
+"""
+        fn = self.export(source, [c.c_bool], outputs=1)
+        assert observe(fn, True) == (6,)
+        assert observe(fn, False) == (15,)
+        self.check_framed("sourceProgram")
+        late = source.replace("return saved", "return loan")
+        for lender in ("x", "y"):
+            self.source.write_text(late.replace("x = 7", f"{lender} = 7"))
+            self.assert_rejected([VIVE, "check", self.source], "live read")
 
     def test_selected_record_loan_keeps_both_lenders(self):
         source = """record Row cell:word derive copy forget
@@ -964,13 +999,15 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         self.check_framed()
 
     def test_selection_keeps_operand_width(self):
-        fn = self.export("""pub fn caller(x:u8, cap:u16, keep:bool) -> small large chosen:word
+        fn = self.export("""fn read<T>(v:&T):T => v
+pub fn caller(x:u8, cap:u16, keep:bool) -> small large chosen converted:word
+  converted = read<u16>(max(.(cap) +% 255, x))
   small = max(x, 255) +% 1
   large = min(x, cap) +% 255
   chosen = if keep then x else 255 +% 1
-""", [c.c_uint8, c.c_uint16, c.c_bool])
-        assert observe(fn, 1, 2, True) == (0, 256, 1)
-        assert observe(fn, 1, 0, False) == (0, 255, 0)
+""", [c.c_uint8, c.c_uint16, c.c_bool], outputs=4)
+        assert observe(fn, 1, 2, True) == (0, 256, 1, 1)
+        assert observe(fn, 1, 0, False) == (0, 255, 0, 255)
         self.check_framed()
 
     def test_bounds_and_layout_keep_their_widths(self):
@@ -984,6 +1021,25 @@ pub fn caller(x:u8) -> row wide sign:word
         self.check_framed()
         self.source.write_text("pub fn caller():u8 => word.min +% u8.bit_width\n")
         self.assert_rejected([VIVE, "check", self.source], "requires word")
+
+    def test_anonymous_conversion_needs_a_peer_for_the_same_parameter(self):
+        source = """record Pair<A,B> low:A high:B derive copy forget
+fn twice<T>(x:T):Pair<T,T> => Pair(x,x)
+fn apart<T,U>(x:T,y:U):Pair<T,U> => Pair(x,y)
+fn pick<T>(a b:T):T => a
+pub fn caller(n:i64,p:bool):word
+  a := if p then twice(.(n) +% 0) else Pair(1,u8(1))
+  b := if p then apart(word(n) >> u16(0),1) else Pair(1,u8(1))
+  c := pick((if p then .(n) else 0), word(1))
+  return (a.low +% 255).bits +% (b.low +% 255).bits +% c
+"""
+        fn = self.export(source, [c.c_int64, c.c_bool], outputs=1)
+        assert observe(fn, 2, True) == (260,)
+        assert observe(fn, -1, False) == (256,)
+        assert not fn(256, True, c.byref(WORD()))
+        self.check_framed()
+        self.source.write_text(source.replace("word(n)", ".(n)"))
+        self.assert_rejected([VIVE, "check", self.source], "expected type")
 
     def test_boolean_input_selects_a_worker_before_result_conversion(self):
         fn = self.export("""fn fee<T>(x:T):T => x
@@ -1003,6 +1059,22 @@ pub fn caller(p:bool) -> a b c d:word
         self.assert_rejected([VIVE, "check", self.source], "bool")
         self.source.write_text(self.source.read_text().replace("first(same(p), 1)", "first<bool>(same(p), 0x1)"))
         self.assert_rejected([VIVE, "check", self.source], "true or false")
+
+    def test_a_fresh_predicate_uses_integer_storage_from_the_same_call(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+fn pick<T,U>(a:Pair<T,U>, other:T[1]):T => a.front
+fn lend<T,U>(a:Pair<T,U>, peer:&T[1]):&T@peer => &peer[0]
+fn first<T>(a:Pair<T,T>):T => a.front
+fn fee<T>(v:T):word => 0
+fn priced(x:word):word => x +% 37
+bind fee<word> priced
+pub fn caller(p:bool) -> across within lent:word
+  peer := [word(1)]
+  return fee(pick(Pair(p,1),[word(1)])), fee(first(Pair(p,word(1)))), fee(lend(Pair(p,p),peer))
+""", [c.c_bool], outputs=3)
+        assert observe(fn, False) == (37, 37, 38)
+        assert observe(fn, True) == (38, 38, 38)
+        self.check_framed("sourceProgram")
 
     def test_borrowing_a_predicate_keeps_the_boolean_worker(self):
         fn = self.export("""fn fee<T>(x:&T):T => x
@@ -1280,10 +1352,11 @@ pub fn caller(flag:word) -> wide small ok:word
   x := first(if flag != 0 then 255 else 7, zero)
   on fail return mask.bits, x.bits, 0
   y:u8 := if flag != 0 then x else x / zero
-  return mask.bits, y.bits, 1
+  return mask.bits, y.bits, first(if flag != 2 then 1 else .(i16(-1)), flag)
 """, [WORD])
         assert observe(fn, 1) == (0xffffffff, 255, 1)
         assert observe(fn, 0) == (0, 7, 0)
+        assert observe(fn, 2) == (0xffffffff, 255, 0)
         self.check_framed()
 
     def test_static_choice_keeps_the_refined_domain(self):

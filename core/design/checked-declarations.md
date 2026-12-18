@@ -1630,6 +1630,11 @@ the provider honoring its contract.
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader
 tracks that copy and keeps edits tied to the original place.
+For [nested constructor inputs](../tests/integration/source_forms/logical_calls/constructors.py),
+`sourceFramed` uses the field types of a selected element even
+when it appears inside another argument. With `x:u8`,
+`Box([Pair(x,1),.(0,1.25)][1])` supplies a `Pair<u8,f64>`
+inside the box. Looking up that type does not evaluate the index.
 In [`deque_run`](../bench/owned-collections/deque.vive), either arm of
 an `if` expression pops a `Value`. The reader infers that result type
 from the type of `edit queue` in each arm.

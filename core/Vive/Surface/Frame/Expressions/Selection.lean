@@ -243,7 +243,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   | .ok none => pure ()
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some part := EncodingPart.ofName? field.text then
-    let inferred ← bindingType base
+    let inferred ← initialHint base
     if let some hint ← encodingType? field inferred then
       let x ← eval.numberInput base false
       -- A call can resolve a more precise type from its live inputs.

@@ -168,6 +168,8 @@ def choiceHome? (shapes : RecordShapes) (calls : Callables) (context dest : Opti
   if let (.elements none elem, some count) := (layout,n) then
     return calls.spelling (.array count elem)
   guard dest.isNone
+  if let some (.view false elem) := calls.storageType? ty then
+    if elem != .octet then return calls.spelling (.slice elem)
   return ty
 where
   rows : Expr → Option (Token × Option Nat)

@@ -274,7 +274,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
           if Surface.Frame.Callables.byteStorage ty then return ← extent key root ty endpoint dst
     if let some part ← encodingPart? e then
-      let inferred ← typeFor base.term
+      let inferred ← base.toInput.initialHint
       if (← encodingType? inferred).isSome then
         let value ← base.toInput.numberInput false
         let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"

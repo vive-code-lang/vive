@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Codes.Data
+import Vive.Surface.Frame.TypeNet
 import Vive.Surface.Frame.Closure.Edit
 import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Observations
@@ -143,6 +144,7 @@ structure State.Control where
 inductive ProducerQuery where
   | ordinary
   | written (query : WrittenQuery)
+  | worker (read : Bool)
   deriving BEq, Hashable
 
 structure ProducerType where
@@ -150,6 +152,7 @@ structure ProducerType where
   operands : Array Expr
   known : OperandType
   fields? : Option (List (Expr × String)) := none
+  worker? : Option TypeNet.Producer := none
 
 /-- Restored together on leaving a lexical block. -/
 structure State.Scope where
