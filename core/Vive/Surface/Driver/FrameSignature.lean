@@ -378,18 +378,20 @@ private def openOperands? (codes : Codes) (terms : Array Token)
     let some ref := Codes.codeAt? token.operandName.text ts i codes | out := out.push terms[i]!; continue
     let stop := i+1+ref.extra
     next := stop
+    -- A supplied receiver cannot borrow column names from a hidden namesake.
+    if !(token.role matches .rowPlace _) && inputs.contains (slotName token.text) then
+      out := out ++ terms.extract i stop
+      continue
     -- A column hole or a computed suffix can extend a recognized prefix.
     let field := ref.read == .ordinal && ts[stop]?.any (·.text == ".")
     let last := if field then stop+1 else stop-1
     let pending := (Logical.CodeScope.Formula.head? ts last).isSome ||
       field && ts[last]?.any (·.text.contains '{') && !ts[last+1]?.any (·.text == "(")
-    let supplied := !(token.role matches .rowPlace _) && inputs.contains (slotName token.text)
-    if supplied || pending || ts.any (·.text.contains '{') i stop then
+    if pending || ts.any (·.text.contains '{') i stop then
       let mut selector := ts.extract i stop
-      if !supplied then
-        if let some catalog := codes.group? ref.family then
-          if let some j := selector.findIdx? (·.text == "::") then
-            selector := #[{token with text := spell catalog.family}] ++ selector.extract j selector.size
+      if let some catalog := codes.group? ref.family then
+        if let some j := selector.findIdx? (·.text == "::") then
+          selector := #[{token with text := spell catalog.family}] ++ selector.extract j selector.size
       out := out ++ selector
     else if ref.member == "[" then
       let close ← elementEnd? ts stop ["]"]
@@ -768,10 +770,53 @@ private def catalogArgs? (ts : Array Token) (i : Nat) : Option (Nat × Array (Ar
   let (args,_) ← (Pass.finish (Parser.arguments span) {path := "", tokens, pos := 2}).toOption
   return (stop,args)
 
+/-- A byte view's length and a conditional mask produce words. A written
+    byte literal's length and an unconditional mask produce integer literals. -/
+private def catalogNumbers (scope : StaticWord.Scope) (chars : Array Char) : Expr → Expr
+  | .field owner key =>
+    if let .ok (some n) := byteLiteralProperty? owner key.text then
+      let i := owner.site.column-1
+      let quoted := chars[i]? == some '"' || (chars[i]? == some 'b' && chars[i+1]? == some '"')
+      if quoted then .literal key n else word key n
+    else .field (catalogNumbers scope chars owner) key
+  | .unary op x => .unary op (catalogNumbers scope chars x)
+  | .binary op x y =>
+    Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => catalogNumbers scope chars arg)
+      (fun t _ _ => Expr.binary t)
+  | .call t xs => Id.run do
+    let args := xs.attach.map fun a => catalogNumbers scope chars a.val
+    if t.intrinsic "maskof" then
+      let test := fun (i : Fin args.size) => StaticWord.setMember scope "" (StaticWord.callOperand t args[i.val])
+      if let .ok (.ofNat bits) := StaticWord.applyMask scope "" t args test then
+        if args.any (fun x => (namedArgument? x).isSome) then return word t bits
+        return .literal t bits
+    return .call t args
+  | e => e
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+where
+  word (t : Token) (n : Nat) := ({t with role := .integer "word"} : Token).integerValue (.literal t n)
+
+/-- A fixed catalog index selects the same row in checked and wrapping
+    callers. A supplied operand or a possible refusal keeps the index open. -/
+private def fixedIndex? (scope : StaticWord.Scope) (input : String → Bool)
+    (chars : Array Char) (terms : Array Token) (site : Site) : Option Nat := do
+  guard (!terms.any (fun t => input (slotName t.text)))
+  let (e,_) ← (StaticWord.parseExpr scope "" (selectOperands terms) site).toOption
+  if let .literal _ n := e then return n
+  let catalog := terms.any fun t => t.text == "maskof" || Core.ByteLiterals.quoted t.text
+  let evaluate := fun mode =>
+    let s := {scope with wrapping := mode}
+    let e := if catalog then catalogNumbers s chars (StaticWord.selections e) else e
+    (StaticWord.setMember s "" e).toOption
+  let .ofNat n ← evaluate false | none
+  guard ((← evaluate true) == .ofNat n)
+  return n
+
 /-- Read fixed selections with the catalog's own spelling and mask readers.
     A mask supplies word context. Keep the operation and each condition. -/
 private def defaultQuery? (spell : String → String) (scope : StaticWord.Scope) (earlier : Substitution.Bindings)
-    (chars : Array Char) (ts : Array Token) (i : Nat) : Option CatalogDefault := do
+    (index? : Array Token → Site → Option Nat) (chars : Array Char) (ts : Array Token) (i : Nat) : Option CatalogDefault := do
   let (stop,args) ← catalogArgs? ts i
   let op := ts[i]!
   guard (op.text == "maskof" || args.size == 2)
@@ -792,7 +837,7 @@ private def defaultQuery? (spell : String → String) (scope : StaticWord.Scope)
     let text := op.text ++ "(" ++ (if generic then spell group.family ++ "," else "")
     ({next := if ts[j]!.text == "," then j+1 else j, text, bits} : CatalogDefault)
   if op.text == "nameof" then
-    if let some (.literal _ n) := parse args[1]! then
+    if let some n := index? args[1]! op.toSite then
       if let some name := group.spelling? (toString n) then
         return {next := stop+1, text := "\"" ++ name ++ "\""}
     return keep true #[]
@@ -820,8 +865,39 @@ private def defaultQuery? (spell : String → String) (scope : StaticWord.Scope)
   if !dynamic && !generic then return {next := stop+1, text := "maskof(" ++ toString fixed ++ ")"}
   return keep generic bits
 
-/-- Bind a default in the supplier's vocabulary. Only a static
-    input evaluates its arithmetic here. A value uses its receiver's width. -/
+/-- A spelling or column value can itself supply an index. Resolve
+    fixed catalog selections from the innermost operand outwards. -/
+private def fixedSelections (scope : StaticWord.Scope) (read : Codes → ColumnReader)
+    (index? : Array Token → Site → Option Nat) (query? : Array Token → Nat → Option CatalogDefault)
+    (terms : Array Token) : Array Token := Id.run do
+  unless terms.any (fun t => t.text == "nameof" || (t.role matches .column _)) do return terms
+  let mut out := Array.mkEmpty terms.size
+  let mut starts := []
+  for t in terms do
+    if t.text == "[" || t.text == "(" then starts := out.size :: starts
+    out := out.push t
+    if t.text == "]" || t.text == ")" then
+      if let i :: rest := starts then
+        starts := rest
+        if let some cell := cell? out i then
+          out := (out.shrink (i-1)).push cell
+  return out
+where
+  cell? (ts : Array Token) (i : Nat) : Option Token := do
+    let t ← ts[i-1]?
+    if t.text == "nameof" then
+      let m ← query? ts (i-1)
+      guard (m.next == ts.size)
+      return {t with text := m.text}
+    let .column col := t.role | none
+    let index ← index? (ts.extract (i+1) (ts.size-1)) t.toSite
+    let codes ← scope.codes.get.toOption
+    let g ← (codes.atSite t.toSite).group? col.family
+    let text ← (read codes g (ColumnName.mk g.family col.field).qualified index).toOption
+    return {t with text,role := .ordinary}
+
+/-- Bind a default in the supplier's vocabulary. An index has its own
+    width. A value expression outside the index uses its receiver's width. -/
 private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display spell : String → String)
     (scope? : Option StaticWord.Scope) (preceding : Substitution.Bindings) (places : Std.HashSet String)
     (p : TemplateFormal) : Option (String × List String × List String) := do
@@ -865,6 +941,10 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
       unbrace ts fun i key => places.contains key && !preceding.contains key &&
         ((Codes.codeAt? key ts i codes).isSome || (i >= 3 && ts[i-3]!.text == "::" && ts[i-1]!.text == "."))
     openOperands? codes words (read codes) spell preceding places labels
+  let index? := fixedIndex? scope (bound 0) chars
+  let query? := defaultQuery? spell scope preceding index? chars
+  let fixed? := fun xs => query? (catalogLabels xs labels)
+  let terms := if catalog || queries then fixedSelections scope read index? fixed? terms else terms
   let named := named && (!formulas || p.input.captured || terms.any (·.text == "("))
   let operands := if holes && (named || queries) then unbrace terms bound else terms
   -- A composed type argument is one word for angle lookahead.
@@ -886,7 +966,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
     if token.column > 1 && chars[token.column-2]!.isWhitespace then text := text.push ' '
     if queries then
       if query token then
-        if let some m := defaultQuery? spell scope preceding chars selectors i then
+        if let some m := query? selectors i then
           next := m.next
           text := text ++ m.text
           if let some key := m.supplier? then books := key :: books
@@ -898,13 +978,6 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
     if let .column col := token.role then
       let codes ← scope.codes.get.toOption
       let group? := (codes.atSite token.toSite).group? col.family
-      let parsed := Pass.finish (expression <* expect "]") {path := "", tokens := terms, pos := i+2}
-      if let .ok (.literal _ index,rest) := parsed then
-        if let some g := group? then
-          if let .ok value := read codes g (ColumnName.mk g.family col.field).qualified index then
-            text := text ++ value
-            next := rest.pos
-            continue
       let name := group?.elim col.family fun g => spell g.family
       text := text ++ name ++ "::" ++ col.field
       continue

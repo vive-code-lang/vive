@@ -276,6 +276,7 @@ pub fn probe() -> dst:word
             return request("api", **case)["fingerprint"]
 
         first = view(provider, 202)
+        self.assertEqual(view(provider.replace("nameof(Fee,1)", "nameof(Fee,u8(2) - 1)"), 202), first)
         self.assertEqual(view(provider.replace("Book", "Ledger").replace("Fee", "Price"), 202), first)
         self.assertNotEqual(view(provider.replace("left", "right"), 202), first)
         self.assertNotEqual(view(provider.replace("Extra=2", "Extra=3"), 206), first)
@@ -328,6 +329,23 @@ pub fn probe() -> dst:word
         self.assertIn("maskof(4)", params[4]["default"])
         self.assertNotEqual(before["fingerprint"], report(source.replace("At=3", "At=4"), 0)["fingerprint"])
         self.assertNotEqual(before["fingerprint"], report(source.replace("u8", "u16"), 267)["fingerprint"])
+
+    def test_a_supplied_catalog_keeps_its_own_columns(self):
+        source = """codes Data columns cost2:u8
+  Tier2 8
+codes Buyer columns cost2:u8
+  Tier2 5
+pub fragment Read(place dst,syntax Data,n:word=Data::Tier{(1+1)}.cost{(1+1)})
+  dst = n
+pub fn probe() -> dst:word
+  expand Read(dst,Buyer)
+"""
+        def view(code):
+            case = dict(source=code, path="app.vive")
+            self.assertEqual(request("run", entry="probe", **case)["observation"]["result"], 5)
+            return request("api", **case)["templates"]["Read"]
+
+        self.assertEqual(view(source), view(source.replace("codes Data", "codes Unused")))
 
     def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
         source = """import alpha
@@ -1312,7 +1330,7 @@ pub fragment Quote(place dst,i:u8,n:word={label}::amount[i])
         self.assertEqual(offers[0], offers[1])
         self.assertNotEqual(offers[0], offers[2])
 
-    def test_an_indexed_default_binds_the_literal_row_in_the_sellers_catalog(self):
+    def test_an_indexed_default_binds_the_fixed_row_in_the_sellers_catalog(self):
         app = """pub import book (Quote)
 codes Fee columns amount:u8
   At 5
@@ -1321,10 +1339,11 @@ codes Extra columns amount:u8
 pub fn probe() -> dst:word
   expand Quote(dst,Extra)
 """
-        for term in ("Fee::amount[(0x0)]", "Fee::amount[Fee::At]"):
+        for index in ("(0x0)", "Fee::At", "u8(255) +% 1", "Fee::At.amount -% 7",
+                      "Fee::amount[0] -% 7"):
             book = f"""codes Fee columns amount:u8
   At 7
-pub fragment Quote(place dst,syntax Extra,n:word=({term} +% Extra::amount[0]))
+pub fragment Quote(place dst,syntax Extra,n:word=(Fee::amount[{index}] +% Extra::amount[0]))
   dst = n
 """
             q = dict(path="app.vive", files={"book.vive": book})
@@ -1332,6 +1351,38 @@ pub fragment Quote(place dst,syntax Extra,n:word=({term} +% Extra::amount[0]))
             explicit = params[-1]["default"]
             for src in (app, app.replace("dst,Extra)", f"dst,Extra,{explicit})")):
                 self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 18)
+
+    def test_a_catalog_index_keeps_the_width_of_each_operand(self):
+        app = "pub import book (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
+        for operand, value in (('"A".len', 7), ("nameof(Fee,0).len", 9),
+                               ("maskof(Fee,A)", 7), ("maskof(Fee,A:true)", 9)):
+            book = f"""codes Fee columns amount:u8
+  A 7
+  B 9
+pub fragment Quote(place dst,n:word=Fee::amount[(u8(255) +% {operand}) % 255])
+  dst = n
+"""
+            q = dict(path="app.vive", source=app, files={"book.vive": book})
+            default = request("api", **q)["templates"]["Quote"]["parameters"][-1]["default"]
+            self.assertEqual(default, f"word({value})")
+            self.assertEqual(request("run", entry="probe", **q)["observation"]["result"], value)
+
+    def test_a_column_default_can_refuse_in_the_callers_arithmetic_mode(self):
+        book = """codes Fee columns amount:u8
+  At 7
+  Next 9
+fn narrow():u8 => 0
+pub fragment Quote(place dst,n:word=Fee::amount[INDEX])
+  dst = n
+"""
+        for mode, status, value in (("checked", "err", None), ("wrapping", "ok", 7)):
+            app = f"pub import book (Quote)\npub fn probe [{mode}]() -> dst:word\n  expand Quote(dst)\n"
+            for index in ("u8(255) + 1", "if true then (255 + 1) % 255 else narrow()"):
+                q = dict(path="app.vive", source=app, files={"book.vive": book.replace("INDEX", index)})
+                default = request("api", **q)["templates"]["Quote"]["parameters"][-1]["default"]
+                self.assertIn(f"[{index}]", default)
+                result = request("run", entry="probe", **q)["observation"]
+                self.assertEqual((result["status"], result["result"]), (status, value))
 
     def test_a_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
         seller = """import rates

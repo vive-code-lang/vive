@@ -684,12 +684,15 @@ earlier input is also called `Fee`. A place or value named `Fee`
 cannot supply the catalog in `Fee::At` or `{Fee}::At`. With `syntax book=Fee`,
 the approval names the issuing catalog as the default for `book`.
 The expression `book::At` stays open for the caller to select another catalog.
+A column such as `book::Tier{(1+1)}.cost{(1+1)}` also stays open.
+A local catalog called `book` has no effect on that input.
 
 A runtime mask keeps its word context. The approval shows
 `maskof(Fee,At)` as `maskof(4)` and `maskof(Fee,At:enabled)` as
 `maskof(4:enabled)`. Both numeric spellings describe the bits **only
 in approval reports**. Write the catalog and member names in source.
-With this catalog, `nameof(Fee,2)` supplies `"At"`. In a mask with
+With this catalog, `nameof(Fee,2)` and `nameof(Fee,u8(3) - 1)`
+both supply `"At"`. Renaming that row changes the default. In a mask with
 both `At` and `Tier{level}`, the report still resolves `At` to 4.
 The open selector keeps its input name and the catalog’s issuer.
 With `import rates (Tariff as Low)`, `syntax book=Low` and
@@ -741,11 +744,20 @@ For `syntax field=I.{T}.tag`, the approval covers the layout when
 earlier defaults supply both the module `I` and the layout name `T`.
 
 For a fixed column selection such as `Fee::At.amount`, a value
-default shows the checked cell. If `At` is row zero, `Fee::amount[0]`
-and `Fee::amount[Fee::At]` supply the same value. For
-`Fee::amount[i]`, the approval identifies the original catalog
-supplying the column and leaves the index open. Review the public
-catalog separately to pin its prices. An unsigned column supplies a word, so
+default shows the checked cell. If `At` is row zero, `Fee::amount[0]`,
+`Fee::amount[Fee::At]` and `Fee::amount[u8(255) +% 1]` all pin the same
+value. Editing that cell requires a new template approval.
+
+The index stays open if it depends on an input or the caller’s arithmetic
+mode. For example, `Fee::amount[u8(255) + 1]` refuses in checked mode
+and selects row zero in wrapping mode. As with `Fee::amount[i]`, the
+approval identifies the original catalog and retains the index.
+Review the public catalog separately to pin its prices.
+
+Inside an index, `u8(255) +% "A".len` wraps to zero. If row zero is
+named `A`, `u8(255) +% nameof(Fee,0).len` gives 256 because the
+length of the selected byte view supplies a word. An unsigned column
+also supplies a word, so
 `n:u8=.(Fee::At.amount +% 1)` with a cell of 255 shows
 `.(word(255) +% 1)`. It refuses when 256 narrows to u8.
 In a `static` default, use `Fee::At.amount` to select the cell.
