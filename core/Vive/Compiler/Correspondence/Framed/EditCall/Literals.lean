@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.EditCall.Stable
+import Vive.Compiler.Correspondence.Iteration.Cells.Parents
 import Vive.Compiler.Correspondence.Checkpoints
 
 /-! A hoisted literal is available after its defining instruction
@@ -17,16 +17,14 @@ private def before (mark : Nat) : Instr → Bool
   | .jump j => decide (j ≤ mark)
   | _ => true
 
-private def fits (fs : List ScalarInputs.Formal) (i : Nat) (v : UInt64) (mark : Nat) (e : Instr × Nat) :=
-  writes i v e.1 || (if e.2 ≤ mark then before mark e.1 else permits fs i e.1)
+private def fits (g : Checked) (i : Nat) (v : UInt64) (mark : Nat) (e : Instr × Nat) :=
+  writes i v e.1 || (if e.2 ≤ mark then before mark e.1 else (Iteration.instructionOp e.1).all (Iteration.Cells.retains g i))
 
 def hoisted (g : Checked) (q : CheckedProc) (pc i : Nat) (v : UInt64) : Bool :=
-  let key := (q.decl.name,i)
-  let fs := (ScalarInputs.forwardingPlan g key).erase key
   match q.code.toList.findIdx? (writes i v) with
   | none => false
-  | some mark => decide (mark < pc ∧ i < q.decl.slots.length) && Closed g fs &&
-      q.code.toList.zipIdx.all (fits fs i v mark)
+  | some mark => decide (mark < pc ∧ i < q.decl.slots.length) &&
+      q.code.toList.zipIdx.all (fits g i v mark)
 
 private theorem site {q : CheckedProc} {pc : Nat} (ok : q.code.toList.zipIdx.all pred)
     (hit : q.code[pc]? = some ins) : pred (ins,pc) := by
@@ -48,7 +46,7 @@ private theorem value (h : writes i v (.step op y n)) (bound : i < s.size) (done
   | denied no => contradiction
   | scheduled no => cases no
 
-private theorem holds (ok : q.code.toList.zipIdx.all (fits fs i v mark)) (closed : Closed g fs)
+private theorem holds (ok : q.code.toList.zipIdx.all (fits g i v mark))
     (width : i < initial.size) (past : Actual g q policy initial pc s log) (after : mark < pc) :
     s[i]? = some (some (.word v)) := by
   induction past with
@@ -69,17 +67,16 @@ private theorem holds (ok : q.code.toList.zipIdx.all (fits fs i v mark)) (closed
       split at keep
       · have h := of_decide_eq_true keep
         split at after <;> omega
-      · exact (kept closed keep effect).trans (ih (by omega))
+      · exact (Iteration.Cells.retained keep effect (by rwa [past.size])).trans (ih (by omega))
   | localTransfer _ no => contradiction
 
 theorem hoisted_value (ok : hoisted g q pc i v) (width : initial.size = q.decl.slots.length)
     (past : Actual g q policy initial pc s log) : s[i]! = some (.word v) := by
   unfold hoisted at ok
-  dsimp only at ok
   split at ok <;> try contradiction
   simp only [Bool.and_eq_true,decide_eq_true_eq] at ok
-  obtain ⟨⟨⟨after,bound⟩,closed⟩,all⟩ := ok
-  have hit := holds all closed (width.symm ▸ bound) past after
+  obtain ⟨⟨after,bound⟩,all⟩ := ok
+  have hit := holds all (width.symm ▸ bound) past after
   simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,hit,Option.getD_some]
 
 end Vive.Compiler.Correspondence.Framed.EditCall.Literals

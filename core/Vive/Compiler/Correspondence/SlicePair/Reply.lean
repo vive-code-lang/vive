@@ -1,20 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.SlicePair.Preflight
-import Vive.Compiler.Correspondence.Framed.EditCall.Stable
+import Vive.Compiler.Correspondence.Iteration.Cells.Parents
 
 /-! Child positions are preserved across ordinary callback returns.
     Check a closed set of forwarded scalar formals to prove this
     even through recursive and nested grants. -/
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference Library
-open Framed.EditCall.Literals (Closed permits unchanged)
+open Iteration.Cells (keepsInput keptInput)
 variable {k : Kind} {n : Nat}
 
-def keeps (p : Checked) (q : CheckedProc) (i : Nat) :=
-  let fs := ScalarInputs.forwardingPlan p (q.decl.name,i)
-  Closed p fs && q.code.all (permits fs i)
-
-def Worker.preserves (w : Worker k n p q) := (List.range k.send.length).all fun i => keeps p w.handler (i+1)
+def Worker.preserves (w : Worker k n p q) := (List.range k.send.length).all fun i => keepsInput p w.name (i+1)
 
 theorem Input.count (x : Input) : (x.coordinates k).length = k.send.length := by cases k <;> rfl
 
@@ -57,8 +53,7 @@ theorem Worker.reply (w : Worker k n p q) (h : w.preserves) (x : Input)
   · intro i index
     have inside : i+1 < (x.invoke k n).size := by simp only [Input.invoke,size]; omega
     have all := List.all_eq_true.mp h i (List.mem_range.mpr (x.count ▸ index))
-    obtain ⟨valid,closed⟩ := Bool.and_eq_true_iff.mp all
-    rw [unchanged valid past _ closed,entrySlots_arg inside]
+    rw [keptInput w.found all past,entrySlots_arg inside]
     exact coordinate _ _ index
 
 end Vive.Compiler.Correspondence.SlicePair

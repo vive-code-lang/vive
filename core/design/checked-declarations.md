@@ -1589,7 +1589,11 @@ For `combine(n, peek(n, depth))`, the
 [reader](../Vive/Compiler/Correspondence/Iteration/Cells/Parents.lean)
 can follow `n` in place through local workers, including recursive
 calls. It checks their instructions and the argument slots receiving
-`n` on each call. A C provider returns an opaque frame. In an ordinary
+`n` on each call. The same check follows hoisted word literals and the
+callback coordinates in `sourceSlicePair`. A worker can edit a mutable
+window’s bytes while preserving its parent descriptor.
+
+A C provider returns an opaque frame. In an ordinary
 result call without a scoped callback, a retained input with copy and
 forget permission crosses that boundary in its own slot. This keeps the
 original value available even when `peek` forwards it to the provider.
