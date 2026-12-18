@@ -777,8 +777,11 @@ pub fn caller(p:bool):word
         assert observe(fn, True) == (0x5a800001,)
         assert observe(fn, False) == (0x80000000,)
         self.check_framed()
-        self.source.write_text(source.replace('else h', 'else &h'))
+        loans = source.replace("else h", "else &h")
+        self.source.write_text(loans)
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Borrowing arms must keep")
+        self.source.write_text(loans.replace("issue(", "issue<f64>("))
+        self.assert_rejected([VIVE, "check", self.source], "ref<f64>", "ref<f32>")
 
     def test_match_retains_the_owner_of_each_surviving_loan(self):
         source = """record Ticket<T> amount:T seal:owner

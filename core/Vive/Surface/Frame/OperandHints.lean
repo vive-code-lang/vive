@@ -1251,7 +1251,8 @@ private def OperandHints.addPeer (p : Peers β) (x : α) (v : β) : m (Peers β)
 
 variable [MonadLiftT (Except String) m]
 
-private def OperandHints.typedPeer? (x : α) : m (Option String) := do
+/-- A declared or independently typed operand, before defaulting literals. -/
+def OperandHints.typedPeer? (x : α) : m (Option String) := do
   let e := h.term x
   if let some t := h.declared e then return some t
   let item ← h.toOperandContext.inspect none e

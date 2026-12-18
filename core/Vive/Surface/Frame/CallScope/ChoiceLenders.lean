@@ -131,6 +131,21 @@ private def projectedCall? : Expr → Option Expr
     if src matches .call .. then some src else projectedCall? src
   | _ => none
 
+private def lendingArms : Expr → List Expr → List Expr
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => lendingArms a (lendingArms b rest)
+  | e, rest => e :: rest
+
+/-- A result conflict can also prevent its owners from sharing a slot.
+    Prefer the incompatible referent when an arm fixes its own type. -/
+private def rejectOwners (h : OperandHints m Expr) (e : Expr) (result : String) : m Unit := do
+  if let some x := (h.calls.storageType? result).filter Core.Check.mayLendScalar then
+    for arm in lendingArms e [] do
+      let some y := (← h.typedPeer? arm).bind h.calls.storageType? | continue
+      if x != y && Core.Check.mayLendScalar y then
+        let error := Core.Check.typeMismatch {name := "selected loan", ty := y} x
+        liftM (Except.error error : Except String Unit)
+  liftM (Except.error unevenOwners : Except String Unit)
+
 private abbrev OwnerUses := List (List (OwnerInput × String))
 
 /-- Collect the fresh owners on which the borrowed result depends. -/
@@ -141,7 +156,7 @@ private partial def loanInputs (h : OperandHints m Expr)
   if let .call {text := "if word", ..} ⟨[_,a,b]⟩ := term then
     let left ← loanInputs h resolve a result []
     let right ← loanInputs h resolve b result []
-    unless left.length == right.length do liftM (Except.error unevenOwners : Except String Unit)
+    unless left.length == right.length do liftM (rejectOwners h term result)
     modify (term.site :: ·)
     return left.zipWith (· ++ ·) right ++ acc
   let slices : Callables.InputViews := {calls := h.calls}
@@ -210,7 +225,7 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     let kind := ps.head?.map Prod.fst |>.getD uses.head!.2
     let same := uses.all (·.2 == kind)
     unless same || uses.all (fun (_,t) => h.calls.inlineResult t kind) do
-      if homes.isEmpty then liftM (Except.error unevenOwners : Except String Unit)
+      if homes.isEmpty then rejectOwners h e ty
       return none
     let slot ← ps.head?.elim (fresh kind) (fun p => pure p.2)
     ps := ps.drop 1
