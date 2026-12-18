@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.TypeNet
 
@@ -370,7 +371,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
     else input
   let unknown := fun (k : Evidence) => (⟨none,k⟩ : OperandType)
   if membership t.text then return fixedType "bool"
-  if t.intrinsic "maskof" && args.any (fun x => (namedArgument? x).isSome) then return fixedType "word"
+  if CodeMask.conditional t args then return fixedType "word"
   if t.intrinsic "static" then return unknown .floating
   if t.floatIntrinsic?.isSome then return ← h.floatOperands args.attach (input none)
   if contextualConstructor t.text then

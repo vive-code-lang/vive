@@ -4284,7 +4284,8 @@ includes every member. In `maskof(Color, Red, Blue: enabled)`, the
 is true. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.
 
-A mask with a conditional member supplies a word to integer arithmetic.
+A mask with a conditional member supplies a word to integer arithmetic,
+including in a `static` initializer and through a stored `static` mask.
 For `codes Flags = Low=0`, `u8(255) +% maskof(Flags, Low:on)`
 is 256 when `on` is true. Converting the mask to `u8` before
 addition makes the sum wrap to 0.

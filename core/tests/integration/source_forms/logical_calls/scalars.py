@@ -1874,11 +1874,15 @@ pub fn caller() -> mask:word size:word lower:word
     def test_conditional_mask_width_in_worker_arguments(self):
         fn = self.export("""codes Flags = Low=0
 fn amount<T:integer>(x:T):word => word(x)
-pub fn caller(on:bool) -> wide narrow:word
-  return amount(u8(255) +% maskof(Flags,Low:on)), amount(u8(255) +% u8(maskof(Flags,Low:on)))
-""", [c.c_bool], outputs=2)
-        assert observe(fn, True) == (256, 0)
-        assert observe(fn, False) == (255, 255)
+pub fn caller(on:bool) -> wide narrow folded saved:word
+  static sum := u8(255) +% maskof(Flags,Low:true)
+  static bits := maskof(Flags,Low:true)
+  x := amount(u8(255) +% maskof(Flags,Low:on))
+  y := amount(u8(255) +% u8(maskof(Flags,Low:on)))
+  return x,y,amount(sum),amount(u8(255) +% bits)
+""", [c.c_bool], outputs=4)
+        assert observe(fn, True) == (256, 0, 256, 256)
+        assert observe(fn, False) == (255, 255, 256, 256)
         self.check_framed()
 
     def test_binary_layout_parameters(self):

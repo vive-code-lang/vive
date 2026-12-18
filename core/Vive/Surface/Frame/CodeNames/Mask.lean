@@ -18,4 +18,9 @@ def member? (arg : Expr) : Option (Token × Option Expr) :=
   | some (key,test) => some (key,some test)
   | none => arg.bareName?.map (·,none)
 
+/-- A conditional selector produces a word mask in both static and
+    runtime calculations. -/
+def conditional (op : Token) (args : List Expr) :=
+  op.intrinsic "maskof" && args.any fun item => (namedArgument? item).isSome
+
 end Vive.Surface.Frame.CodeMask

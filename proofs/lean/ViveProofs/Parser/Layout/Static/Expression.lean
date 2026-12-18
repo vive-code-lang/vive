@@ -243,7 +243,7 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
   | .call op args =>
     match books.conversion? op with
     | some c => .fixed c.target
-    | none => callHint op args.size (fun i => hint books (callOperand op args[i.val]))
+    | none => callHint op args (fun i => hint books (callOperand op args[i.val]))
   | .field _ key => if (EncodingPart.ofName? key.text).isSome then .fixed (.default false) else .literal false
   | _ => .literal false
 termination_by e => sizeOf e

@@ -140,6 +140,11 @@ or `[Box(.(x)), Box(word(1))]`. Without another type hint,
 `[Box(.(x)), Box(1.0)]` holds `Box<f64>` values and can select
 a different worker. For a plain literal, write `7` in place of `.(7)`.
 
+A conditional mask supplies a word in a `static` calculation. For
+`codes Flag = Low=0`, `u8(255) +% maskof(Flag,Low:true)` gives 256.
+Use `u8(maskof(Flag,Low:true))` as the second operand to keep byte
+wrapping and pass a byte to a worker.
+
 For `id(.(n)) in 0..=7`, give the conversion a type. Write
 `id(word(n))` to keep the previous word worker. A typed interval
 bound can set the width, as in `id(.(n)) in 0..=u8(7)`. With

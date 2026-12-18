@@ -167,9 +167,10 @@ def dataHint (kind : Option IntegerOp) (a b : Hint) :=
   let h := if kind.any IntegerOp.shifts then a else Hint.join a b
   if h matches .boolean then .literal false true else h
 
-def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
-  if h : op.text = "if word" ∧ n = 3 then Hint.join (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
+def callHint (op : Token) (args : Array Expr) (arg : Fin args.size → Hint) : Hint :=
+  if h : op.text = "if word" ∧ args.size = 3 then Hint.join (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
   else if membership op.text then .boolean
+  else if CodeMask.conditional op args.toList then .fixed (.default false)
   else .literal false
 
 def Hint.resolve (path : String) (op : Token) (context : Option Integer) (h : Hint) : Except String Integer :=
@@ -406,7 +407,7 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
   | none =>
     let inputs := Vector.ofFn children
     let hints := fun i => (inputs.get i).hint
-    let h := callHint op args.size hints
+    let h := callHint op args hints
     Plan.value h (applyInputs scope path op args inputs h)
 
 def Hint.stored? : Hint → Option Core.Ty

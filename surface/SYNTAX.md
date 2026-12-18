@@ -2683,7 +2683,8 @@ Use the same masks during expansion. With the `Event` declaration
 above, `static bits := maskof(Event Resume Stop)` binds 132.
 Conditions must be static too. After `static stopped := true`,
 `maskof(Event, Stop: stopped)` selects the `Stop` member when
-`stopped` is true.
+`stopped` is true. This conditional mask has type `word`, which
+a `static` binding keeps when you use it later.
 
 Use a conditional mask when a flag comes from a narrow field.
 
