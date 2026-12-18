@@ -148,34 +148,48 @@ private def countSpelling (expression : String) : String := Id.run do
 /-- Keep a length in the array argument namespace, separate from type paths. -/
 def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
-@[specialize] private def mapAtoms (env : TypeNames) (rename : String → String → String) (ty : String) : String := Id.run do
-  let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
-  let mut i := Text.scan ty inName
-  if i == ty.utf8ByteSize then return rename ty.trim ty
-  let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
-  let mut first := 0
-  let mut arrays := []
-  let mut carrier := ""
-  let mut result := ""
-  while i < ty.utf8ByteSize do
-    let c := Text.scalarAt ty i
-    if c == '@' then break
-    let raw := ty.extract ⟨first⟩ ⟨i⟩
-    let name := raw.trim
-    let dimension := c == '>' && arrays.head? == some true
-    let value := if c == '>' && (Core.TypeExpr.packed? carrier [.app name []]).isSome then raw
-      else if dimension then env.getD (dimensionKey name) raw
-      else if !qualified || !name.contains ':' then rename name raw else raw
-    if qualified then
-      if c == '<' then arrays := (name == "array") :: arrays
-      if c == '>' then arrays := arrays.drop 1
-    carrier := if c == '<' then name else ""
-    result := (result ++ value).push c
-    -- Each separator occupies one byte.
-    first := i + 1
-    i := Text.scan ty inName first
-  let raw := ty.extract ⟨first⟩ ⟨i⟩
-  return result ++ rename raw.trim raw ++ ty.extract ⟨i⟩ ty.endPos
+@[inline] private def atomChar (c : Char) := Core.TypeExpr.plain c && c != '@'
+
+/-- Visit type terms and dimension slots up to the loan origin.
+    A built-in encoding under a byte constructor is already bound. -/
+@[specialize] private def visitAtoms (ty : String)
+    (visit : α → Nat → String → String → Bool → ForInStep α)
+    (out : α) (start := 0) (arrays : List Bool := []) (carrier := "") : α :=
+  let i := Text.scan ty atomChar start
+  let last := i == ty.utf8ByteSize
+  let raw := if last && start == 0 then ty else ty.extract ⟨start⟩ ⟨i⟩
+  let name := raw.trim
+  let c := if last then '@' else Text.scalarAt ty i
+  let dim := c == '>' && arrays.head? == some true
+  let encoded := c == '>' && (Core.TypeExpr.packed? carrier [.app name []]).isSome
+  let step : ForInStep α := if raw.isEmpty || encoded || (c != '@' && !dim && name.contains ':') then .yield out
+    else visit out start name raw dim
+  match step with
+  | .done result => result
+  | .yield result =>
+    if _more : i + 1 < ty.utf8ByteSize then
+      if c == '@' then result else
+      let array := name == "array"
+      let arrays := if c == '<' && (array || !arrays.isEmpty) then array :: arrays
+        else if c == '>' then arrays.drop 1 else arrays
+      visitAtoms ty visit result (i + 1) arrays (if c == '<' then name else "")
+    else result
+termination_by ty.utf8ByteSize - start
+decreasing_by
+  have le : start ≤ Text.scan ty atomChar start := Text.skip_ge ty ty.endPos atomChar ⟨start⟩
+  omega
+
+def mentions (params : List String) (ty : String) :=
+  if params.isEmpty then false else if ty.back != '>' then params.contains ty else
+  visitAtoms ty (fun _ _ name _ dim => if !dim && params.contains name then .done true else .yield false) false
+
+@[specialize] private def mapAtoms (env : TypeNames) (rename : String → String → String) (ty : String) : String :=
+  let replace := fun (state : Nat × String) (start : Nat) (name raw : String) (dim : Bool) =>
+    let value := if dim then env.getD (dimensionKey name) raw else rename name raw
+    if value == raw then ForInStep.yield state else
+    .yield (start + raw.utf8ByteSize,state.2 ++ ty.extract ⟨state.1⟩ ⟨start⟩ ++ value)
+  let (end_,result) := visitAtoms ty replace (0,"")
+  if end_ == 0 then ty else result ++ ty.extract ⟨end_⟩ ty.endPos
 
 /-- Rename constructors without touching dimensions or place names. -/
 @[inline] def mapConstructors (rename : String → String → String) (ty : String) :=
@@ -185,6 +199,7 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
     formats and loan origins retain their written meaning. -/
 def substitute (bindings : List (String × String)) (ty : String) : String :=
   if bindings.isEmpty then ty else
+  if let some arg := bindings.lookup ty then arg else
   mapConstructors (fun n raw => (bindings.lookup n).getD raw) ty
 
 /-- Keep bound parameters distinct from same-named declarations. -/

@@ -20,8 +20,7 @@ def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option 
   if c.typeParams.contains ty then some (.var ty) else
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
 
-def needsTypeArgument (params : List String) (ty : String) : Bool :=
-  !params.isEmpty && (params.contains ty || (ty.back == '>' && (typeRoots [ty]).any params.contains))
+abbrev needsTypeArgument := TypeNames.mentions
 
 /-- A parameter from the enclosing call can constrain a produced value
     only when its type is known in the caller's scope. -/
