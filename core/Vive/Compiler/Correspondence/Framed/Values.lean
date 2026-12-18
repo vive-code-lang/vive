@@ -488,7 +488,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
         let h := (operandHints (← read) (← get) [yes.toInput,no.toInput]).toOperandContext
-        if let some ty ← h.selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
+        if let some ty ← h.selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context (choice := true) then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       if let some ty := Surface.Frame.choiceHome? shapes (← read).calls context dst e then

@@ -1162,20 +1162,34 @@ fn waiting<T>():T
 fn yes():bool => true
 bind waiting<bool> yes
 fn first<T>(a b:T):T => fee<T>(a)
-pub fn caller(p:bool) -> a b c d e f g h:word
+pub fn caller(p:bool) -> a b c d e f g h i:word
   both:word := first(!p, same(p))
   supplied := word(if p then same(p) else waiting())
   checked := word(if p then same(p) else -1 + 3)
   chosen := fee(if p then same(p) else 255 +% 1)
-  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1]), chosen, supplied, checked, both
-""", [c.c_bool], outputs=8)
-        assert observe(fn, False) == (1, 37, 37, 1, 293, 1, 2, 0)
-        assert observe(fn, True) == (0, 38, 38, 0, 38, 1, 1, 1)
+  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1]), chosen, supplied, checked, both, fee(max(p, false))
+""", [c.c_bool], outputs=9)
+        assert observe(fn, False) == (1, 37, 37, 1, 293, 1, 2, 0, 37)
+        assert observe(fn, True) == (0, 38, 38, 0, 38, 1, 1, 1, 38)
         self.check_framed()
         self.source.write_text(self.source.read_text().replace("word(1)", "1"))
         self.assert_rejected([VIVE, "check", self.source], "bool")
         self.source.write_text(self.source.read_text().replace("first(same(p), 1)", "first<bool>(same(p), 0x1)"))
         self.assert_rejected([VIVE, "check", self.source], "true or false")
+
+    def test_numeric_expression_supplies_a_worker_width_beside_a_predicate(self):
+        source = """fn bill<T>(v cue:T):word => 99
+fn charge(v cue:word):word => v + 7
+bind bill<word> charge
+pub fn caller(p:bool) -> sum mixed selected:word
+  return bill(255 +% 1, p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p)
+"""
+        fn = self.export(source, [c.c_bool])
+        assert observe(fn, True) == (263, 9, 263)
+        assert observe(fn, False) == (263, 8, 7)
+        self.check_framed()
+        self.source.write_text(source.replace("bill(p +% 1, p)", "bill(p +% 1, .(7))"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
 
     def test_a_fresh_predicate_uses_integer_storage_from_the_same_call(self):
         fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
@@ -1538,7 +1552,7 @@ pub fn caller(x:i8) -> total high bits:word
             self.assertEqual(json.loads(output), {"status": "ok", "result": expected})
 
     def test_wide_mixed_extremum(self):
-        body = "min(" * 4096 + "(true <<% 0) +% x" + ", 4294967296) +% n" * 4096
+        body = "min(" * 4096 + "word((true <<% 0) +% x)" + ", 4294967296) +% n" * 4096
         self.source.write_text(f"pub fn caller(x:u32, n:word):word => {body}\n")
         output = subprocess.check_output([VIVE, "run", self.source, "caller", "4294967295", "1"])
         self.assertEqual(json.loads(output), {"status": "ok", "result": 4096})
@@ -1964,6 +1978,21 @@ pub fn caller(word:word) -> ok wide shifted:word
                      source.replace("  return", "  Lane := fn(n:word) => 91\n  return")):
             self.source.write_text(text)
             self.assert_rejected([VIVE, "check", self.source], "'Lane' conflicts with a type")
+
+    def test_integer_peer_sets_the_width_of_predicate_arithmetic(self):
+        source = """fn price<T>(x:T):word => 99
+fn small(x:u8):word => word(x)
+bind price<u8> small
+pub fn caller(on:bool, n:i16):word
+  amount := (255 +% on) +% u8(n)
+  return price(amount)
+"""
+        fn = self.export(source, [c.c_bool, c.c_int16], outputs=1)
+        assert observe(fn, True, 1) == (1,)
+        assert observe(fn, False, 1) == (0,)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("255 +% on", "on +% !on").replace("u8(n)", ".(n)"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 
     def test_shifted_conversion_gets_width_from_its_numeric_peer(self):
         source = """record Row<A,B> value:A tag:B derive copy forget

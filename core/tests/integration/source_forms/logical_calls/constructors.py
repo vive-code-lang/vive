@@ -1356,21 +1356,42 @@ pub fn caller(x:u8) -> same split mark:word
     def test_predicates_leave_the_integer_width_open_in_extrema(self):
         body = """record Row<A,B> amount:A tag:B derive copy forget
 fn first<A,B>(row:Row<A,B>):A => row.amount
-pub fn caller(x:i16) -> lesser wrapped:word
-  on fail return 99,0
+fn id<T>(v:T):T => v
+pub fn caller(x:i16) -> lesser wrapped selected:word
+  on fail return 99,0,0
   p := x > 0
   a := min(first(Row(.(x),f64(1.0))), [Row(1,p)][0].tag, u8(7))
   b := max(max([Row(1,p)][0].tag, !p), 7, u8(x))
-  return a.bits, (b +% 255).bits
+  c := min(first(id(.(255 +% 1, u8(1)))), p, u8(2))
+  return a.bits, (b +% 255).bits, c.bits
 """
-        fn = self.export(body, [c.c_int16], outputs=2)
-        self.assertEqual(observe(fn, 0), (0, 6))
-        self.assertEqual(observe(fn, 12), (1, 11))
-        self.assertEqual(observe(fn, 300), (99, 0))
+        fn = self.export(body, [c.c_int16], outputs=3)
+        self.assertEqual(observe(fn, 0), (0, 6, 0))
+        self.assertEqual(observe(fn, 12), (1, 11, 0))
+        self.assertEqual(observe(fn, 300), (99, 0, 0))
         self.check_framed("sourceProgram")
         for typed, untyped in [("u8(7)", "7"), ("u8(x)", ".(x)")]:
             self.source.write_text(body.replace(typed, untyped))
             self.assert_rejected([VIVE, "check", self.source], ".(...)")
+
+    def test_shifted_predicates_leave_the_width_open(self):
+        body = """record Row<T,V> amount:T tag:V derive copy forget
+fn first<T,V>(row:Row<T,V>):T => row.amount
+fn id<T>(v:T):T => v
+fn count(x:u8):u8 => x
+pub fn caller(k:word) -> selected plain:word
+  on fail return 99,0
+  p := k > 0
+  a := max(first(Row(.(k),true)), p <<% 8, u8(9))
+  b := id(first(Row(p << count(.(k)),true)))
+  return a.bits,b.bits
+"""
+        fn = self.export(body, [WORD], outputs=2)
+        self.assertEqual(observe(fn, 12), (12, 4096))
+        self.assertEqual(observe(fn, 300), (99, 0))
+        self.check_framed("sourceProgram")
+        self.source.write_text(body.replace("u8(9)", "9"))
+        self.assert_rejected([VIVE, "check", self.source], ".(...)")
 
     def test_extrema_use_late_peers_in_nested_fields(self):
         fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget

@@ -1487,6 +1487,10 @@ The typed integer supplies the width. <code>first(true, 7)</code> is invalid bec
 <code>7</code> cannot initialize a <code>bool</code>. Write <code>first&lt;word&gt;(true, 7)</code> to select <code>word</code>.
 With <code>p q:bool</code>, <code>v:word := first(!p, !q)</code> selects <code>first&lt;bool&gt;</code>
 and converts its result to a word.
+With <code>p:bool</code>, <code>first(p +% 1, p)</code> and <code>first(255 +% 1, p)</code>
+select <code>word</code>. The calculation needs an integer width. Without a typed
+integer peer, it uses the ordinary literal default. This default cannot
+supply the type of an anonymous conversion in <code>first(p +% 1, .(7))</code>.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.</p>
 <p>For <code>fn sum&lt;T:integer&gt;(a b:T):T =&gt; a +% b</code>,
@@ -2669,7 +2673,13 @@ operand, including a field or array element, leaves the integer width
 open. It supplies 0 or 1 when the domain admits both. Replacing <code>u8(x)</code>
 with <code>.(x)</code> requires an integer destination or a typed integer operand.
 A separately bound <code>q := max(p, 7)</code> has already defaulted to <code>word</code>,
-so <code>max(q, .(x))</code> has a typed peer.</p>
+so <code>max(q, .(x))</code> has a typed peer.
+In <code>max(.(x), p &lt;&lt;% 8, u8(9))</code> the last operand selects eight bits,
+so the wrapping count of 8 reduces to zero. Even a typed shift count
+cannot fix the width of the shifted value.
+The selected width also reaches a literal field through nested generic calls.
+For an identity function <code>id</code>, <code>min(first(id(.(255 +% 1, u8(1)))), p, u8(2))</code>
+wraps the sum at eight bits and selects 0.</p>
 <p>Floating comparisons require operands of the same precision. Under ordinary
 arithmetic, signed zeros compare equal. If either operand is a quiet or
 signaling NaN, only <code>!=</code> is true. Thus <code>!(a &lt; b)</code> and <code>a &gt;= b</code> differ
@@ -6332,11 +6342,16 @@ admits both 0 and 1. With only literal integer data and a Boolean,
 the declared integer destination supplies the width. For a <code>u8</code> result
 and <code>on:bool</code>, both <code>(255 +% 1) +% on</code> and <code>on +% (255 +% 1)</code>
 wrap the inner sum to zero. A typed integer peer supplies its own width.
+With <code>on</code> true, <code>(255 +% on) +% u8(1)</code> yields 1. Storing
+<code>n := 255 +% on</code> first fixes <code>n</code> at <code>word</code>, so <code>n +% u8(1)</code> yields 257.
 For <code>x:u8</code> equal to 255 and <code>on:bool</code> true,
 <code>x +% on</code> yields 0 and <code>x +% word(on)</code> yields 256. A literal, a
 comparison, a call result and a shared Boolean supply the same value.
 With <code>n:u8</code> and <code>x:word</code>, <code>sum := 255 +% (n == .(x))</code> converts <code>x</code>
 to a byte for the comparison. The sum is a word equal to 255 or 256.
+Given <code>p:bool</code>, <code>p ^ false</code> has type <code>bool</code>. With no other numeric
+context, <code>max(p, false)</code> has type <code>word</code>, even as an argument to a
+generic function.
 <a href="../../core/tests/integration/source_forms/logical_calls/native_values.py">A Boolean field or indexed element</a>
 also takes its peer’s width on either side of the operator.
 Use <code>T(on)</code> for a nominal domain, a generic integer parameter or a

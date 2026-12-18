@@ -1643,6 +1643,10 @@ The typed integer supplies the width. `first(true, 7)` is invalid because
 `7` cannot initialize a `bool`. Write `first<word>(true, 7)` to select `word`.
 With `p q:bool`, `v:word := first(!p, !q)` selects `first<bool>`
 and converts its result to a word.
+With `p:bool`, `first(p +% 1, p)` and `first(255 +% 1, p)`
+select `word`. The calculation needs an integer width. Without a typed
+integer peer, it uses the ordinary literal default. This default cannot
+supply the type of an anonymous conversion in `first(p +% 1, .(7))`.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.
 
@@ -3016,6 +3020,12 @@ open. It supplies 0 or 1 when the domain admits both. Replacing `u8(x)`
 with `.(x)` requires an integer destination or a typed integer operand.
 A separately bound `q := max(p, 7)` has already defaulted to `word`,
 so `max(q, .(x))` has a typed peer.
+In `max(.(x), p <<% 8, u8(9))` the last operand selects eight bits,
+so the wrapping count of 8 reduces to zero. Even a typed shift count
+cannot fix the width of the shifted value.
+The selected width also reaches a literal field through nested generic calls.
+For an identity function `id`, `min(first(id(.(255 +% 1, u8(1)))), p, u8(2))`
+wraps the sum at eight bits and selects 0.
 
 Floating comparisons require operands of the same precision. Under ordinary
 arithmetic, signed zeros compare equal. If either operand is a quiet or
@@ -6938,11 +6948,16 @@ admits both 0 and 1. With only literal integer data and a Boolean,
 the declared integer destination supplies the width. For a `u8` result
 and `on:bool`, both `(255 +% 1) +% on` and `on +% (255 +% 1)`
 wrap the inner sum to zero. A typed integer peer supplies its own width.
+With `on` true, `(255 +% on) +% u8(1)` yields 1. Storing
+`n := 255 +% on` first fixes `n` at `word`, so `n +% u8(1)` yields 257.
 For `x:u8` equal to 255 and `on:bool` true,
 `x +% on` yields 0 and `x +% word(on)` yields 256. A literal, a
 comparison, a call result and a shared Boolean supply the same value.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
 to a byte for the comparison. The sum is a word equal to 255 or 256.
+Given `p:bool`, `p ^ false` has type `bool`. With no other numeric
+context, `max(p, false)` has type `word`, even as an argument to a
+generic function.
 [A Boolean field or indexed element](../../core/tests/integration/source_forms/logical_calls/native_values.py)
 also takes its peer’s width on either side of the operator.
 Use `T(on)` for a nominal domain, a generic integer parameter or a

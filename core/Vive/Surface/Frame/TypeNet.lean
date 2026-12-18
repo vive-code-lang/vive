@@ -47,6 +47,7 @@ structure Node where
   origin : Option Key := none
   receipt : Option Key := none
   integer : Bool := false
+  computed : Bool := false
   negative : Bool := false
   fractional : Bool := false
   floatBound : Bool := false
@@ -196,6 +197,7 @@ private def merge (i j : Key) (a b : Node) : Build Unit := do
     origin := a.origin <|> b.origin
     receipt := a.receipt <|> b.receipt
     integer := a.integer || b.integer
+    computed := a.computed || b.computed
     negative := a.negative || b.negative
     fractional := a.fractional || b.fractional
     floatBound := a.floatBound || b.floatBound
@@ -227,6 +229,7 @@ private def evidence (x : Except String α) : Except Need α := Except.mapError 
 private def choose (n : Node) (values : List Ty) : Except Need (Option Application) := do
   let candidates := values ++ n.typed
   let v :: vs := candidates | return n.ty
+  if n.computed && n.integer && candidates.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
   let app := n.ty.getD {head := vs.foldl prefer v}
   unless app.args.isEmpty && candidates.all (fits · app.head) do
@@ -242,19 +245,38 @@ private def Node.predicate (n : Node) :=
 
 private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.numericRequest)
 
+def calculation (negative : Bool) : Build Key := create {integer := true,computed := true,negative}
+
+/-- An integer calculation can receive another numeric width. A Boolean
+    argument alone leaves that calculation at its default width. -/
+private def numericResult (key : Key) : Build Key := do
+  let i ← root key
+  let v ← node i
+  if v.untyped && !v.computed then write i {v with computed := true}
+  return i
+
+/-- A numeric operator using a predicate still needs an integer width. -/
+def numericOperand (i : Key) : Build Key := do
+  if (← node i).predicate then calculation false else numericResult i
+
+inductive GroupRole where
+  | choice | numeric | xor
+  deriving BEq
+
 /-- An integer alternative can receive a predicate without narrowing
     the literal domain. Other peers still determine missing arguments. -/
-def alternative (x y : Key) (arithmetic := false) : Build Key := do
-  if arithmetic then
-    -- A predicate contributes a value but cannot supply a numeric width.
-    if (← node x).predicate then return y
-    if (← node y).predicate then return x
+def alternative (x y : Key) (role := GroupRole.choice) : Build Key := do
+  if role != .choice then
+    -- Two predicates keep a Boolean XOR. Other arithmetic still needs a width.
+    if (← node x).predicate then
+      return ← if role == .xor then numericResult y else numericOperand y
+    if (← node y).predicate then return ← numericResult x
   else if (← node x).untyped || (← node y).untyped then
     drain
     let a ← node (← root x)
     let b ← node (← root y)
-    if b.openNumber && a.predicate then return y
-    if a.openNumber && b.predicate then return x
+    if b.openNumber && a.predicate then return ← numericResult y
+    if a.openNumber && b.predicate then return ← numericResult x
   link x y
   return x
 
@@ -298,7 +320,7 @@ def summarize (value : Build Key) : Option (Build Key) := do
   else
     if n.fractional then return floating
     guard n.integer
-    return create {integer := true, negative := n.negative, floatBound := n.floatBound}
+    return create {integer := true, computed := n.computed, negative := n.negative, floatBound := n.floatBound}
   let (_,net) ← (flatten net).toOption
   let order ← (dependencies net.nodes [i]).toOption
   let mut rows : Array Node := #[]
@@ -309,7 +331,7 @@ def summarize (value : Build Key) : Option (Build Key) := do
     let ty ← (choose v []).toOption
     let ty := ty.map fun t => {t with args := t.args.map fun id => ids[net.nodes[id]!.parent]!}
     ids := ids.insert j rows.size
-    rows := rows.push {ty, integer := v.integer, negative := v.negative, fractional := v.fractional, floatBound := v.floatBound}
+    rows := rows.push {ty, computed := v.computed, integer := v.integer, negative := v.negative, fractional := v.fractional, floatBound := v.floatBound}
   let last := ids[i]!
   let plan : Build Key := do
     let first := (← get).nodes.size
@@ -434,6 +456,7 @@ private def resolve (nodes : Array Node) (edges : List Edge) (defaults : Bool) :
         n := {n with
           needs := if n.needs.isEmpty then pred.needs else n.needs
           integer := n.integer || pred.integer
+          computed := n.computed || pred.computed
           negative := n.negative || pred.negative
           fractional := n.fractional || pred.fractional
           floatBound := n.floatBound || pred.floatBound}

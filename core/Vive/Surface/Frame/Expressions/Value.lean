@@ -285,7 +285,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         choose t.toSite (eval.branch test) (receive yes result) (receive no result)
       if context.any shapes.isInteger && !contextualInteger e then
         let h := computedOperands (← get)
-        if let some ty ← h.selection? yes no (numberType yes) (numberType no) context then
+        if let some ty ← h.selection? yes no (numberType yes) (numberType no) context (choice := true) then
           return ← scalarResult t.toSite ty dest expected select
       if let some ty := choiceHome? shapes (← get).calls context dest e then
         let home ← freshSlot ty

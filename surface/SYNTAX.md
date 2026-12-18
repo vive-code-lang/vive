@@ -799,6 +799,8 @@ With `fn first<T>(a b:T):T => a`, write
 of the first. Likewise, `first(1.5, f32(2))` uses `f32` for both.
 With `p q:bool`, `v:word := first(!p, !q)` calls `first<bool>`
 before converting the result to a word.
+`first(p +% 1, p)` calls `first<word>` and gives 1 or 2.
+To pass a bare 1 with `p`, specify `first<word>(1, p)`.
 This works through a nested call. With `fn pick<U,T>(key:U value:T):T => value`,
 `first(pick(n, 1), f32(2))` gives `1` the type `f32` even if `n` is a word.
 If input groups `keys` and `items` supply `key` and `value`,
@@ -4077,8 +4079,12 @@ representation. Convert explicitly between `u64` and `word`. Wrapping and bitwis
 operations still require an unrestricted result.
 A Boolean field or array element contributes 0 or 1. With `bit:bool`,
 `-1 + row.bit` gives an `i64` equal to −1 or 0.
+With `on:bool` true, `(255 +% on) +% u8(1)` takes its width from
+`u8(1)` and yields 1. Storing `n := 255 +% on` first gives the word 256.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 `x` fits in a byte. Equal bytes give the word 256.
+For `p:bool`, `p ^ false` gives a Boolean. The numeric maximum
+`max(p, false)` defaults to a word.
 
 If `result` is an `i16`, write `result = floor +% 1`. The addition
 wraps at eight bits before the result widens. Use `i16(floor) + 1`
