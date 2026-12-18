@@ -22,9 +22,8 @@ from .. import input_parser
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import (declaration_name, defining_types, procedure_key, public_interface,
-                        review_workers, selection_index, selection_paths, signature_key, signatures)
-from .images import bounded_worker, method_targets, supplier_order
+from .contracts import declaration_name, defining_types, procedure_key, public_interface, signature_key, signatures
+from .images import UNIT_FIELDS, bounded_worker, supplier_order
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
 
@@ -45,6 +44,22 @@ class Session:
         dest = self.work / (action + ".json")
         self.compiler(action, write(self.work / (action + "-request"), value), dest)
         return json.loads(dest.read_bytes())
+
+    def contract(self, packages, images, entry):
+        store, key = self.store, packages[-1].key
+        inputs = store.expected("admission-graph", key)
+        saved = store.json("public-contract", key)
+        if saved and saved[0] == inputs:
+            report = saved[1]
+        else:
+            report = self.query("contract", contract_query(packages, images))
+            # Preserve the issuer's field order in the CLI output.
+            store.save("public-contract", key, json.dumps([inputs, report], separators=(",", ":"), ensure_ascii=False))
+        if entry is None:
+            return report
+        if entry not in report:
+            raise ValueError(f"no public contract for {entry}")
+        return {entry: report[entry]}
 
     def admit(self, packages, *, located):
         return admit(packages, self.compiler, self.identity, self.store, self.work, self.stats,
@@ -77,9 +92,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             entry = next((bounded_worker(s) for s in slices if s["source"]["name"] == entry), entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
-    if args.action in ("contract", "signature"):
-        request = declaration_query(packages, images, args.entry, contract=args.action == "contract")
-        return session.query(args.action, request), None
+    if args.action == "contract":
+        return session.contract(packages, images, entry), None
+    if args.action == "signature":
+        return session.query("signature", signature_query(packages, images, entry)), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "interface":
         return public_interface(project), None
@@ -201,195 +217,70 @@ def case_slots(packages, images, local, label):
                     yield from names
 
 
-def public_operands(owners, public, logical, images):
-    """Collect checked slot types and representative headers for erased operands."""
-    exposed = {n for m in logical.values() for n in m["nominals"].values()}
-    seen = set()
-    selected = []
-    for file, _ in owners.values():
-        for d in file["declarations"]:
-            proc = d["procedure"]
-            if not proc or declaration_name(proc["name"]) not in public:
-                continue
-            annotations = {t for t in frame_annotations(proc["frame"]) if t and "#" in t}
-            if any(n not in exposed for t in annotations - seen for n in LINKED_TYPE.findall(t)):
-                selected.append(proc["name"])
-                seen.update(annotations)
-    slots = {repr(ty): ty for image in images for m in image["members"]
-             if m["signature"]["name"] in public for a in m["signature"]["args"]
-             if isinstance(ty := a["ty"], dict)}
-    return selected, list(slots.values())
+def contract_query(packages, images):
+    """Use the same complete declaration units as the approval reader."""
+    headers = [images.header(pkg) for pkg in supplier_order(reversed(packages))]
+    return dict(identity=packages[-1].identity, logical=images.logical_interfaces(packages),
+                units=[{field: image[field] for field in UNIT_FIELDS} for image in headers],
+                templates=[row for image in headers for row in image.get("templates", ())],
+                templateBindings=[row for image in headers for row in image.get("templateBindings", ())],
+                publicSlots=[], entry=None)
 
 
-def declaration_query(packages, images, entry, *, contract):
-    """Read each defining header once even if several exports select it."""
+def signature_query(packages, images, entry):
+    """Read the selected templates and defining headers in supplier order."""
     root = packages[-1]
     logical = images.logical_interfaces(packages)
-    request = dict(identity=root.identity, logical=logical, entry=entry)
+    request = dict(identity=root.identity, logical=logical, entry=entry, headers=[],
+                   loanRoots=[], templates=[], templateBindings=[])
 
-    def symbols(field, key=entry):
-        return {s for n, s in public_names(root.identity, logical, field) if key is None or key == n}
+    def symbols(field):
+        return {s for n, s in public_names(root.identity, logical, field) if entry is None or n == entry}
 
     needed = symbols("core")
-    selected_types = symbols("nominals") if contract else set()
-    table = entry.partition("::")[0] if entry is not None else None
-    nominals = contract and bool(selected_types or symbols("tables", table) or symbols("codes"))
-    if selected_types:
-        needed.update(worker for m in logical.values() if m["package"] == root.identity
-                      for key, methods in m["inherent"].items() if key in selected_types
-                      for worker in methods.values())
-    targets = set()
     templates = symbols("templates")
-    requested_templates = templates.copy()
-    request.update(templates=[], templateBindings=[])
-    if contract:
-        request.update(units=[], publicSlots=[])
-        public = set()
-        # Definition headers can refer to imported storage without calling a worker.
-        nominals = nominals or bool(templates)
-        if needed:
-            # Load the workers and storage that carry host grants.
-            paths = images.store.derive("authority-paths", root.key, "admission-graph",
-                                        lambda: selection_paths([selection_index(images, pkg) for pkg in packages]))
-            reached = review_workers(paths, needed)
-            needed.update(reached)
-            nominals = nominals or bool(reached)
-            if reached:
-                # Public frames can expose a provider's operand type even
-                # when the requested entry never calls those workers.
-                for module in logical.values():
-                    public.update(module["core"].values())
-                    public.update(w for methods in module["inherent"].values() for w in methods.values())
-                    templates.update(module["templates"].values())
-        # Receiver targets can themselves select a bound provider.
-        dispatch = needed.copy()
-        visible = {s for _, s in public_names(root.identity, logical, "nominals")}
-    else:
-        request.update(headers=[], loanRoots=[])
-        if entry and "#" in entry:
-            path, _, label = entry.rpartition("#")
-            file = root.identity + "/" + path
-            image = images.header(root)
-            local = [s for s in signatures(image) if (s.get("issuedIn") or s["origin"]) == file
-                     and s["sourceName"].rsplit(".", 1)[-1] == label]
-            request["caseSlots"] = list(case_slots(packages, images, local, label))
-            request["loanRoots"].extend(loan_roots(local, "sourceName"))
-            for h in image["headers"]:
-                if h["file"] != file:
-                    continue
-                request["issuer"] = h["file"]
-                for d in h["declarations"]:
-                    if p := d["procedure"]:
-                        name = d.get("sourceName") or declaration_name(p["name"])
-                        if name.rsplit(".", 1)[-1] == label:
-                            request["headers"].append(([], [d]))
+    if entry and "#" in entry:
+        path, _, label = entry.rpartition("#")
+        file = root.identity + "/" + path
+        image = images.header(root)
+        local = [s for s in signatures(image) if (s.get("issuedIn") or s["origin"]) == file
+                 and s["sourceName"].rsplit(".", 1)[-1] == label]
+        request["caseSlots"] = list(case_slots(packages, images, local, label))
+        request["loanRoots"].extend(loan_roots(local, "sourceName"))
+        for h in image["headers"]:
+            if h["file"] != file:
+                continue
+            request["issuer"] = h["file"]
+            for d in h["declarations"]:
+                if p := d["procedure"]:
+                    name = d.get("sourceName") or declaration_name(p["name"])
+                    if name.rsplit(".", 1)[-1] == label:
+                        request["headers"].append(([], [d]))
     owners = {}
-    wanted_headers = set()
+    wanted = set()
     for pkg in supplier_order(reversed(packages)):
-        if not needed and not templates and not targets and not nominals:
+        if not needed and not templates:
             break
         image = images.header(pkg)
-        if contract:
-            unit = dict(headers=[], slices=[], members=[], methods=image["methods"], residents=[], records=[])
-            request["units"].append(unit)
-            # A dependency can extend the selected method. Its associated
-            # types need not appear in any slot of the generic frame.
-            for n, row in unit["methods"]:
-                if n not in dispatch:
-                    continue
-                needed.update(method_targets(row))
-                nominals = nominals or bool(row["families"] or row.get("receivers")) or any(
-                    isinstance(t, dict) for ts, _ in row["targets"] for t in ts)
         if templates:
-            # Keep every definition of a selected key in this image. The
-            # compiler applies the same collision rule on import and query.
-            # Unselected callable headers contribute public operand types.
-            # Only a requested definition needs its statement rows.
-            rows = [(key, form if key in requested_templates else dict(form, body=[]))
-                    for key, form in image.get("templates", ()) if key in templates
-                    and (key in requested_templates or form["statements"] or form.get("signature"))]
+            rows = [(k, form) for k, form in image.get("templates", ()) if k in templates]
             request["templates"].extend(rows)
-            files = {row["file"] for _, row in rows if contract or row["statements"]}
-            request["templateBindings"].extend(s for s in image.get("templateBindings", ()) if s[0] in files)
-            templates.difference_update(key for key, _ in rows)
-        if not needed and not targets and not nominals:
+            files = {form["file"] for _, form in rows if form["statements"]}
+            request["templateBindings"].extend(row for row in image.get("templateBindings", ()) if row[0] in files)
+            templates.difference_update(k for k, _ in rows)
+        if not needed:
             continue
         checked = [s for s in signatures(image) if s["name"] in needed]
-        names = {s["name"] for s in checked}
-        headers = {signature_key(s) for s in checked}
-        if contract:
-            slices = [s for s in image["slices"] if s["source"]["name"] in names]
-            # An exclusive worker has hidden coordinate slots. The compiler
-            # projects its grants and effects onto the public slice arguments.
-            workers = names | {bounded_worker(s) for s in slices}
-            selected = [m for m in image["members"] if m["signature"]["name"] in workers]
-            # A grant or a default condition uses the callee's frame, which
-            # can belong to a private helper or a different package.
-            for m in selected:
-                for use in m["requirements"]:
-                    targets.update(app["name"] for app in use["selectedBodies"])
-                    targets.update(row["call"]["name"] for row in use["goal"].values() if "call" in row)
-            targets.difference_update(workers)
-            if targets:
-                slices.extend(s for s in image["slices"] if s["source"]["name"] not in names
-                              and any(worker in targets for _, worker in s["entries"]))
-                adapters = {worker for s in slices for _, worker in s["entries"]}
-                for m in image["members"]:
-                    d = m["signature"]
-                    if d["name"] in targets:
-                        targets.remove(d["name"])
-                        if d["childWindows"] or d["name"] in adapters:
-                            selected.append(m)
-            unit.update(members=selected, slices=slices)
-            if names and not nominals:
-                declarations = [m["signature"] for m in selected] + [s["source"] for s in slices]
-                slots = [a["ty"] for d in declarations for a in d["args"]]
-                physical = set(LINKED_TYPE.findall(json.dumps(slots)))
-                written = (p for file in image["headers"] for d in file["declarations"]
-                           if (p := d["procedure"]) and procedure_key(file, d) in headers)
-                # An integer domain retains its name in the checked slots.
-                # Like an expanded alias, it still needs its defining header.
-                direct = physical.intersection(r["name"] for r in image["records"])
-                nominals = not physical <= visible or not annotated_names(written) <= direct
-            if nominals:
-                unit["records"] = image["records"]
-        else:
-            request["loanRoots"].extend(loan_roots(checked, "name"))
-        wanted_headers.update(headers)
-        output = unit["headers"] if contract else request["headers"]
+        request["loanRoots"].extend(loan_roots(checked, "name"))
+        wanted.update(signature_key(s) for s in checked)
         for file in image["headers"]:
-            owners.setdefault(file["file"], (file, output))
-        needed.difference_update(names)
-    operands = set()
-    if contract and public:
-        extra, request["publicSlots"] = images.store.derive(
-            "public-operands", root.key, "admission-graph",
-            lambda: public_operands(owners, public, logical, map(images.header, reversed(packages))))
-        operands.update(extra)
-    # Source and archive imports can share a supplier. Read each file once.
-    for file, output in owners.values():
-        # An implementation can replace the call while the method
-        # still supplies the checked interface.
-        rows = []
-        for d in file["declarations"]:
-            proc = d["procedure"]
-            if proc:
-                if procedure_key(file, d) not in wanted_headers and proc["name"] not in operands:
-                    continue
-            elif not nominals:
-                continue
-            rows.append(d)
+            owners.setdefault(file["file"], file)
+        needed.difference_update(s["name"] for s in checked)
+    for file in owners.values():
+        rows = [d for d in file["declarations"] if d["procedure"] and procedure_key(file, d) in wanted]
         if rows:
-            output.append(dict(file, declarations=rows) if contract else (file["frameNames"], rows))
-    if contract:
-        # A receiver binding can consume a type argument. Keep the original
-        # dispatch table for typed calls, including extensions from other images.
-        dispatch.update(n for unit in request["units"] for m in unit["members"] if m.get("callTypes")
-                        for n, args in zip(m["calls"], m["callTypes"]) if args)
-        for unit in request["units"]:
-            unit["methods"] = [(n, row) for n, row in unit["methods"] if n in dispatch]
-    else:
-        request["hiddenTypes"] = list(hidden_type_names(packages, images, request))
+            request["headers"].append((file["frameNames"], rows))
+    request["hiddenTypes"] = list(hidden_type_names(packages, images, request))
     return request
 
 

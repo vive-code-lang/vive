@@ -2605,7 +2605,9 @@ The caller can pass `Measures` and a value such as `(make<Measures>(1))`.
 A separate fragment can construct that value in its body. Publish
 and pin the type if its provider roles matter to the buyer. Opaque
 storage stays private.
-`package contract --entry` uses the same public names as a full review.
+The first `package contract` query reads the whole public interface
+from the admitted package and its suppliers. `--entry` selects one row
+of that report. Later queries can reuse the report from the package cache.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
 Each host call lists its slots in order. A function pointer and the view
@@ -4987,6 +4989,12 @@ To keep the earlier body for receiver calls, give it a separate name
 and bind the receiver to that worker. Repack suppliers and check the
 values and edits on both exits, even if all saved approvals still pass.
 A specialization can change what a call returns or charges.
+
+If the client reexports `rank_by_value` as `rank`, inspect
+`bindings.targets` with `vive package contract CLIENT --entry rank`.
+The client can still see an override from a compiled dependency after
+the live supplier removes it. To remove that override, rebuild each
+dependency that carries it and review the client’s contract again.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that

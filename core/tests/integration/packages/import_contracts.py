@@ -1495,6 +1495,18 @@ pub fn price(n:word):word
         assert local["routed"]["readOnly"] == local["direct"]["readOnly"] == []
         assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 44
 
+    # Only the packed reader still binds keep<u8,u8,u8> to charge.
+    body.write_text(source)
+    (buyer / "lib.vive").write_text("""pub import supplier (keep as bid)
+pub fn price(edit n:word):word => bid<u8,u8,u8>(edit n)
+""")
+    grant = invoke(buyer, "contract", "--entry", "bid")
+    assert grant["bid"] == invoke(buyer, "contract")["bid"]
+    (buyer / "bid.json").write_text(json.dumps(grant))
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="bid.json"'))
+    assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["edits"] == {"n": 37}
+
 
 def callback_storage(work):
     body = """opaque record Grain align 64 allocator c {grain} pool_free n:word
