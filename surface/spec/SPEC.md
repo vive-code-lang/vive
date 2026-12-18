@@ -2946,7 +2946,8 @@ For a position with a declared integer destination, Boolean arms can determine a
 When a match assigns or returns multiple results, determine the integer widths from corresponding positions across arms. Where that position receives a value, use the referent of a scalar loan when resolving the arms, including a loan from a forwarded call. A forwarded call contributes the result types fixed by its own inputs. Its open type arguments can take their widths from the corresponding positions in other arms. Positions with the same open parameter of one call share a width. If these sets overlap across calls, use the common supplied width of their union before defaulting literals or resolving conversions. A declared destination that requires the exact structure of a forwarded result can fix a type parameter. For example, a destination of type `Cell<u16>` for `Cell<T>` fixes an open `T` to `u16` in the other result positions of that worker. A destination of type `&u8` receiving a loan `&T` similarly fixes `T` to `u8`. A parameter fixed this way, by inputs, by explicit type arguments or by a named place on refusal contributes its result types without linking positions. Compute each selected operand at its width before widening it to the declared result type. The order of edits, reads and publication is the same as for an ordinary tuple. A forward that also writes a named place on refusal keeps that place and its declared width. An explicit `return` or `fail` inside an arm takes its own exit and supplies no type information to the match.
 
 A field or indexed element contributes its stored type even when the arm
-constructs the record or array.
+constructs the record or array. This also applies inside a conditional
+in a tuple, in either arm order.
 For `record Cell<T> amount:T` and an identity function `id<T>`,
 yielding `Cell(id(255 +% 1)).amount` or `[id(255 +% 1)][0]` opposite
 `u8(7)` produces the word 256. A generic accessor

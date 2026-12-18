@@ -181,6 +181,12 @@ worker in `j, pick()` even if `_` discards that result. Write
 `pick<word>()` on the call that must keep the word worker. Check
 the fee even if the client's saved approval still matches.
 
+Given `record Cell<T> amount:T` and `x:u8`, a tuple arm yielding
+`x, (if p then x else Cell(17).amount)` supplies a word in its second
+position. A call returning `a b:T` in another arm can now select the
+word worker in either order. Write `bill<u8>(4, edit paid)` to keep
+the byte worker and its fee.
+
 If two forwarded calls share an open result position, one call can
 supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type

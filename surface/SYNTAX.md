@@ -1107,7 +1107,8 @@ and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,
 even when both places are words. This also applies to `return match`
 and `fail match`. If a call returns `a:T b:T`, an arm that gives
 `u8(7), .(9)` sets the byte width for both results of the call.
-This works for new locals and existing word places. If one call shares
+This works for new locals and existing word places. A field or array
+element keeps its stored type inside an `if` in a tuple. If one call shares
 a parameter across the first two positions and another shares its own
 across the last two, all three agree on one width. For example, given
 `left<T>() -> x y:T z:u8` and `right<U>() -> x:u16 y z:U`,

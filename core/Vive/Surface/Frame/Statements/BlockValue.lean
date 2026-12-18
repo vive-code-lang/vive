@@ -104,7 +104,7 @@ def yieldValue (t : Token) : Compile Unit := do
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
     else if !inferred && (← get).delayed.isEmpty then
-      if let some next ← (Expressions.operandContext (← get)).readyRow? target es placeType (hintRow names.size es) then
+      if let some next ← (Expressions.computedOperands (← get)).readyRow? target es placeType (hintRow names.size es) then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es
     let edge ← freshLabel

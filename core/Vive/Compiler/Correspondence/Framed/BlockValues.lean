@@ -108,7 +108,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         modify fun s => {s with blockValue? := some next}
         return ← deliver site es hint
     else if !inferred && (← get).delayed.isEmpty then
-      if let some next ← (operandContext (← read) (← get)).readyRow? target es typeOf (hintRow names.size es) then
+      if let some next ← (yieldOperands (← read) (← get)).readyRow? target es typeOf (hintRow names.size es) then
         modify fun s => {s with blockValue? := some next}
         return ← deliver site es
     let edge ← label

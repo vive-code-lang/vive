@@ -1376,6 +1376,24 @@ pub fn caller(x:u8) -> same split mark:word
             assert observe(fn, 0) == (3, 0, 0)
             self.check_framed("sourceProgram")
 
+    def test_projected_field_selects_the_forwarded_worker(self):
+        fn = self.export("""record Cell<T> amount:T derive copy forget
+fn bill<T:integer>(v:T,edit paid:word) -> a b:T
+  paid = T.bit_width
+  return v,v
+pub fn caller(k q:bool):word
+  paid := 0
+  x := u8(1)
+  let a b:word
+  a b = match k
+    false => x,(if q then x else Cell(17).amount)
+    true => bill(4,edit paid)
+  return paid *% 100 +% a +% b
+""", [c.c_bool, c.c_bool], outputs=1)
+        assert observe(fn, True, False)[0] == 6408
+        assert observe(fn, False, False)[0] == 18
+        self.check_framed("sourceProgram")
+
     def test_choices_keep_the_calculation_width_for_projected_predicates(self):
         fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
 pub fn caller(p q:bool) -> total reversed inside:word
