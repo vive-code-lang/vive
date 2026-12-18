@@ -47,7 +47,11 @@ theorem Boundary.name (b : Boundary s) : Rejects identifier s := by
 
 theorem Boundary.primary (b : Boundary s) : Rejects (Vive.Surface.Parser.primary (token s) "<eof>") s := by
   rw [Vive.Surface.Parser.primary] <;> try decide
-  simp only [Token.isDecimal,Token.isBase10,b.marker,nonnumeric,unquoted,Bool.false_and,Bool.and_false,Bool.false_eq_true,
+  have notNegative : (token s).negativeCell = false := by
+    rw [Token.negativeCell, b.marker]
+    decide +kernel
+  simp only [notNegative,Token.isDecimal,Token.isBase10,b.marker,nonnumeric,unquoted,
+    Bool.false_and,Bool.and_false,Bool.false_eq_true,
     ↓reduceIte,pure_bind,bind_assoc]
   apply b.name.bind
 
