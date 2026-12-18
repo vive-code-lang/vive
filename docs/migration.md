@@ -154,6 +154,12 @@ For an indexed update, [name the place](../surface/SYNTAX.md#name-a-place-and-ch
 with `place cell = flags[next(edit i)]` and write `cell = cell != mixed`.
 Each index runs once in written order.
 
+A Boolean destination could also select the workers for the operands.
+For `pick<T>(n:u8):T`, rewrite `bit:bool := pick(x) ^ pick(y)` as
+`bit := pick<bool>(x) != pick<bool>(y)`. In a parity test, give each
+such call `<bool>`. Comparing the XOR with `0` can select `word`
+workers and change both the fee and the answer.
+
 `flag := p ^ q` stores a word. If `p` and `q` differ,
 `u8(255) +% flag` gives the word 256. With `flag := p != q`,
 it gives the byte 0. A generic call can select a different worker
