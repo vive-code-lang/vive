@@ -54,7 +54,9 @@ abbrev Keeps (xs : Phases) (i j : Nat) :=
   xs.start < j → j ≤ xs.stop → xs.start ≤ i ∧ i < j ∧
     (j ≤ i+1 ∨ ∀ x ∈ xs.list, (x.first < j → x.first ≤ i) ∧ (x.ready < j → x.ready ≤ i))
 
-instance : Decidable (xs.Keeps i j) := by unfold Keeps; infer_instance
+instance : Decidable (xs.Keeps i j) := by
+  if outsideOrNext : xs.stop < j ∨ j = i + 1 then exact .isTrue (by intro lo hi; omega)
+  else unfold Keeps; infer_instance
 
 def covers (xs : Phases) (i : Nat) : Instr → Prop
   | .jump j => xs.Keeps i j
