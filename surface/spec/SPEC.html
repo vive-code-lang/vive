@@ -1286,6 +1286,11 @@ If these are its only uses among the inputs, typed integer arguments
 select a supplied type that can receive every typed argument by identity
 or lossless widening. The selection respects nominal identity and
 signedness. It constrains literal expressions before the destination.
+For <code>fn first&lt;T&gt;(a b:T):T =&gt; a</code> and <code>p:bool</code>, the destination in
+<code>v:u8 := first(.(x),p)</code> supplies the numeric type requested by <code>.(x)</code>.
+The call uses <code>first&lt;u8&gt;</code> and promotes <code>p</code> to 0 or 1. Without that
+destination, write <code>first(u8(x),p)</code>. Two Boolean inputs still select
+<code>first&lt;bool&gt;</code> when their result goes to a byte.
 If types conflict, the diagnostic uses names visible in the caller,
 as in <a href="../tests/inference/package-numeric-schemes/controls/mixed-nominals.vive"><code>Count</code> and <code>Other</code></a>.
 An explicit type argument fixes the specialization.

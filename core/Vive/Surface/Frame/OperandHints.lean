@@ -776,11 +776,6 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
         TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
-  -- A worker can leave an anonymous conversion waiting for an integer
-  -- destination. Its result can otherwise take the Boolean peer.
-  if choice && valueChoice && t == .boolean && target.any h.shapes.isInteger then
-    for b in builds, e in peers.reverse do
-      if contextualOperand e && TypeNet.needsNumber b then return target
   let ty := h.calls.spelling t
   let scalar := if shared then scalarRead t.referent else t.isScalar
   if (h.aggregate ty || (numeric && scalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
