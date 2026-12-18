@@ -851,7 +851,7 @@ bind fee<word> wide
 bind fee<u8> narrow
 pub fn caller(n:u8) -> a b:word
   return fee(Row(1,n).first +% n), fee(n +% [1][0])
-""", [c.c_uint8])
+""", [c.c_uint8], outputs=2)
         assert observe(fn, 255) == (256, 256)
         self.check_framed("sourceProgram")
 
