@@ -280,7 +280,7 @@ def calculation (negative : Bool) : Build Key := create {integer := true,compute
 
 /-- An integer calculation can receive another numeric width. A Boolean
     argument alone leaves that calculation at its default width. -/
-private def numericResult (key : Key) : Build Key := do
+def numericResult (key : Key) : Build Key := do
   let i ← root key
   let v ← node i
   if v.untyped && !v.computed then write i {v with integer := true, computed := true}

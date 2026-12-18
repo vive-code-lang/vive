@@ -1517,7 +1517,8 @@ result type in a calculation. Given `fn pick<T>(x:u8):T`,
 checks the same conversion to `u8` and keeps the same worker.
 An integer calculation supplies its ordinary default width when no
 other width is given. For `p:bool`, both `p ^ pick(u8(n))` and
-`pick(.(n)) ^ p` select `pick<word>`. The default cannot supply a
+`pick(.(n)) ^ p` select `pick<word>`. The same default applies to
+the complement in `(~pick(u8(n))) in 0..=7`. It cannot supply a
 missing numeric conversion target. Comparing two open workers still
 requires an operand type.
 

@@ -1715,11 +1715,13 @@ pub fn caller(n:word) -> hit price:word
   paid := word(0)
   on fail return 2,paid
   found := ask(edit paid,u8(n)) in 0..=word(7)
+  reversed := (~ask(edit paid,.(n))) in ~word(7)..=~word(0)
+  guard found == reversed
   return found,paid
 """
         fn = self.export(text, [WORD], outputs=2)
-        assert observe(fn, 3) == (1, 1)
-        assert observe(fn, 8) == (0, 1)
+        assert observe(fn, 3) == (1, 2)
+        assert observe(fn, 8) == (0, 2)
         assert observe(fn, 300) == (2, 0)
         self.check_framed()
         self.source.write_text(text.replace("u8(n)", ".(n)").replace("word(7)", "7"))
