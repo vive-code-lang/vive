@@ -121,7 +121,10 @@ private def OperandContext.matchPeer? (h : OperandContext m) (e : Expr) : m (Opt
     unless h.acceptsWidth t [← h.yieldNetwork? e true] do return none
   return some ty
 
-def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false) : m YieldHint := do
+def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) : m YieldHint := do
+  -- Independently typed single results have already streamed.
+  if declared == 1 then return {ty? := none,loan := none,node? := ← h.yieldNetwork? e true}
+  let scalar := declared != 0
   -- A fresh product contributes its fields even when one arm alone
   -- could determine all of its parameters.
   if let .call t _ := e then
@@ -221,25 +224,24 @@ def OperandContext.exitSlots? (h : OperandContext m) (ok : Bool) (exits : Logica
 
 /-- An independently typed operand can go directly into the destination.
     Its type may resolve contextual operands elsewhere in the match. -/
-def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue)
-    (current : Option String) (value : Expr) : m (Option (BlockValue × Option String)) := do
+def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es : Array Expr)
+    (typeOf : String → m (Option String)) (forward : m (Array YieldHint)) :
+    m (Option (BlockValue × Option String)) := do
   let .slots names places join keep inferred := target | return none
-  if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
-  unless current.any h.shapes.isInteger do return some (target,none)
-  let some t ← h.matchPeer? value | return none
-  let t := (h.shapes.scalarLoan? t).getD t
-  let types := if join.types.back? == some t then join.types else join.types.push t
-  return some (.slots names places {join with types} keep inferred,none)
-
-/-- Complete rows keep their own types. A row that already supplies
-    every destination type rules out a narrower peer in every position. -/
-def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array Expr)
-    (typeOf : String → m (Option String)) (forward : m (Array YieldHint)) : m (Option BlockValue) := do
-  let .slots names places join keep false := b | return none
-  if !join.widths.isEmpty then return some b
+  if names.size < 2 then
+    let value := es[0]!
+    let current := (← places[0]?.join.mapM typeOf).join
+    if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
+    unless current.any h.shapes.isInteger do return some (target,none)
+    let some t ← h.matchPeer? value | return none
+    let t := (h.shapes.scalarLoan? t).getD t
+    let peers := if join.peers.head?.bind (·[0]?.join) == some t then join.peers else #[some t] :: join.peers
+    return some (.slots names places {join with peers} keep inferred,none)
+  if inferred then return none
+  if !join.widths.isEmpty then return some (target,none)
   if places.any (·.isNone) then return none
   let slots ← places.mapM fun place => return (← place.mapM typeOf).join
-  unless slots.any (·.any h.shapes.isInteger) do return some b
+  unless slots.any (·.any h.shapes.isInteger) do return some (target,none)
   let row ← if es.size > 1 then es.mapM h.matchPeer? else do pure ((← forward).map (·.ty?))
   let mut literals := join.literals
   for i in [:row.size] do
@@ -248,12 +250,19 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
       unless slots[i]?.join.any h.shapes.isInteger do return none
       literals := (i,t,n) :: literals
   let peers := if join.peers.head? == some row then join.peers else row :: join.peers
+  -- A row supplying every destination excludes narrower peers.
   let join := if row == slots then {join with widths := Array.replicate places.size none, peers := [], literals := []}
     else {join with peers,literals}
-  return some (.slots names places join keep false)
+  return some (.slots names places join keep false,none)
 
-/-- A unary intrinsic can supply its own width even if its input is open. -/
-def Delayed.singleInput (a : Delayed α) := single a.operands[0]!
+-- Chains of single-input workers cannot supply a competing width. Predicates
+-- still need all numeric constraints before selecting a Boolean worker.
+def OperandContext.unaryYield (h : OperandContext m) (target : BlockValue) (arms : List (Delayed α)) : Bool :=
+  match target with
+  | .slots names _ join _ false => names.size < 2 &&
+      (join.peers.isEmpty || join.peers.any fun row => !(row[0]?.join.any h.shapes.boolean)) &&
+      arms.all fun a => single a.operands[0]!
+  | _ => false
 where
   single : Expr → Bool
     | .name .. | .literal .. => true
@@ -261,33 +270,24 @@ where
     | .call t ⟨[x]⟩ => !t.isIntrinsic && single x
     | _ => false
 
-/-- Boolean peers may select an open worker. A numeric operand still
-    takes its width from the destination when no integer peer supplies it. -/
-def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext m)
-    (values : Array String) (pending : Bool → n (List (Option TypeNet.Producer))) : n (Option String) := do
-  -- Even if no whole arm supplies a type, a nested choice can fix
-  -- the worker to bool. A numeric default cannot supply a width.
-  if values.isEmpty then
-    return (h.calls.yieldType? (← pending false)).toOption.join.filter h.shapes.boolean
-  let width := if values.all h.shapes.boolean then some "bool"
-    else h.shapes.commonInteger? values
-  let some t := width.bind h.shapes.scalar? | return width
-  let arms ← pending (t == .boolean)
-  if arms.all Option.isNone then return width
-  return width.filter fun _ => h.acceptsWidth t arms
-
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
     (positions : List Nat) (rows : List (Array YieldHint)) : Option String := do
   let early := positions.flatMap fun i => join.peers.reverse.filterMap (·[i]?)
   let late := positions.flatMap fun i => rows.filterMap (·[i]?)
   -- A streamed numeral still needs a peer width. Fully typed columns can publish directly.
   let numeral := early.contains none
-  guard (numeral || late.any (·.ty?.isNone))
+  guard (numeral || rows.isEmpty || late.any (·.ty?.isNone))
   let known := early.filterMap id ++ late.filterMap (·.ty?)
   let values := known.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
-  Id.run <| h.yieldWidth? values fun _ =>
-    let nodes := late.map (·.node?)
-    if numeral then pure (some (TypeNet.number false) :: nodes) else pure nodes
+  let nodes := late.map YieldHint.node?
+  let nodes := if numeral then some (TypeNet.number false) :: nodes else nodes
+  -- Nested choices can supply bool. Never use a numeric default as a peer.
+  if values.isEmpty then return ← (h.calls.yieldType? nodes).toOption.join.filter h.shapes.boolean
+  let width ← if values.all h.shapes.boolean then some "bool" else h.shapes.commonInteger? values
+  if nodes.all Option.isNone then return width
+  let some t := h.shapes.scalar? width | return width
+  guard (h.acceptsWidth t nodes)
+  return width
 
 /-- A numeral is unchanged by widening. Check its original site
     against the selected width even if all the arms were streamed. -/
