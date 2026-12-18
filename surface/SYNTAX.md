@@ -1083,8 +1083,10 @@ For `item count := match kind`, supply both results together with
 gets its type from all the arms. Use
 `item count = match kind` to update two existing places.
 With `_ count = match kind`, the first position still takes its type
-from the arms. Its calls run and can refuse. Write `debit<u8>(...)`
-to keep a byte charge when another arm supplies a word.
+from the arms. Its calls run and can refuse. If no arm supplies a
+width for `debit(.(n), edit fee)`, write `debit<word>(.(n), edit fee)`
+to charge at word width. Use `debit<u8>` to keep a byte charge beside
+a word peer.
 Each integer column can set the width of a calculation or a generic
 call before widening into its place. If one arm gives `u8(7), u16(9)`
 and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,
