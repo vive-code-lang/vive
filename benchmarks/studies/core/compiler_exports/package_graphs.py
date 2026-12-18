@@ -31,7 +31,7 @@ def graph(work, family, size, diamond):
             name = f'm{i}.f'
             manifest += f'[[module]]\nname="m{i}"\nsources=["lib.vive"]\n'
             src = ''.join(f'import p{d}.m{d} as a{d}\n' for d in deps)
-            expr = ' == '.join(f'a{d}.f(x)?' for d in deps) or 'x'
+            expr = ' == '.join(f'a{d}.f(x)' for d in deps) or 'x'
             src += f'pub fn f(x:bool):bool => {expr}\n'
         elif family == 'policy':
             src = f'pub import p{deps[0]} (pick, apply)\n' if i else """pub method pick<T> in r:ref<T> x:word out?:word ok = out err =
@@ -59,7 +59,7 @@ pub proc {name} in x:word out?:word ok = out err =
             src += '  set out y\n  return ok\nrefused:\n  drop r\n  drop p\n  return err\nend\n'
         else:
             src = ''.join(f'import p{d} (g{d})\n' for d in deps)
-            expr = ' +% '.join(f'g{d}(x)?' for d in deps) or 'x'
+            expr = ' +% '.join(f'g{d}(x)' for d in deps) or 'x'
             src += f'pub fn {name}(val x:word) -> out:word => {expr}\n'
         if i == size - 1:
             manifest += f'[exports]\n"{name}"="vive_graph"\n'
@@ -115,17 +115,17 @@ def measure(command, env):
 def forwarded(width, checked):
     inputs = " ".join(f"x{i}" for i in range(width))
     readings = " ".join(f"w{i}" for i in range(width))
-    steps = ", ".join(["tick(edit count)?"] * width)
+    steps = ", ".join(["tick(edit count)"] * width)
     args = ", ".join(["n"] * width)
     return f"""fn tick(edit count:word) -> next:word
   count {'+=' if checked else '+%='} 7
   return count
 fn first<T>({inputs}:T, {readings}:word) -> result:T => x0
 fn advance<T>({inputs}:T, edit count:word) -> result:T
-  return first(.., {steps})?
+  return first(.., {steps})
 pub fn entry0(n:word) -> result:word
   count := n
-  saved := advance<word>({args}, edit count)?
+  saved := advance<word>({args}, edit count)
   return saved +% count
 """
 
@@ -135,7 +135,7 @@ def native_source(shape, size):
         src = ['record Row0 repr C tag:u8 derive copy forget']
         src.extend(f'record Row{i} repr C left right:Row{i-1} derive copy forget' for i in range(1, size + 1))
         src += ['fn footprint<T>() -> n:word => sizeof<T>() + 7',
-                f'pub fn entry0() -> n:word => footprint<Row{size}>()?']
+                f'pub fn entry0() -> n:word => footprint<Row{size}>()']
         return ['entry0'], '\n'.join(src) + '\n'
     if shape in ('wrapping', 'checked'):
         return ['entry0'], forwarded(size, shape == 'checked')
@@ -143,7 +143,7 @@ def native_source(shape, size):
         names = [f'x{i}' for i in range(size)]
         if shape == 'values':
             header = f"signature Inputs val {' '.join(names)}\nfn add_inputs ..Inputs"
-            call = "pub fn entry0 ..Inputs -> result => add_inputs(..)?\n"
+            call = "pub fn entry0 ..Inputs -> result => add_inputs(..)\n"
         else:
             header, call = f"pub fn entry0 {' '.join(names)}", ""
         body = ''.join(f'  result += {name}\n' for name in names)
