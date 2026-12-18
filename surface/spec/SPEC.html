@@ -2952,9 +2952,11 @@ protects both lenders until the last use. The same rule protects an
 array when a call returns <code>&amp;xs[i]</code> or <code>xs[i..]</code> through <code>xs:T[]</code>. A temporary
 shared reference or slice can end without changing which storage the result borrows.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Lending through a field</a> · <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Lending through a slice</a></p>
-<p>If both arms of an <code>if</code> argument lend scalars to a reference input,
-their stored types MUST agree. For <code>a:u8</code> and <code>b:u16</code>,
-<code>hold(if flag then &amp;a else &amp;b)</code> fails and reports both loan types.
+<p>When both arms of an <code>if</code> lend scalars, an inferred binding or a
+reference input keeps the loan. The stored types MUST agree. For
+<code>a:u8</code> and <code>b:u16</code>, both <code>v := if flag then &amp;a else &amp;b</code> and
+<code>hold(if flag then &amp;a else &amp;b)</code> fail and report both loan types.
+Write <code>v:u16 := if flag then &amp;a else &amp;b</code> to read a value.
 To lend a copy, write <code>hold(if flag then u16(a) else b)</code>.
 Editing either local later leaves the copy unchanged.</p>
 <p>With local words <code>x</code> and <code>y</code>,

@@ -501,14 +501,17 @@ fn pick<T:integer>(p:bool,x y:T):word
   return r.bits
 pub fn caller(p:bool,x y:i16):word
   small := i8(x)
-  chosen := if p then hold(&small) else hold(&y)
+  chosen:i16 := if p then hold(&small) else hold(&y)
   small = 0
   return pick(p,chosen,y)
 """, [c.c_bool, c.c_int16, c.c_int16])
         assert observe(fn, True, -1, 32767)[0] == WORD(-1).value
         assert observe(fn, False, -1, 32767)[0] == WORD(-32768).value
         self.check_framed("sourceProgram")
-        self.source.write_text(self.source.read_text().replace(
+        source = self.source.read_text()
+        self.source.write_text(source.replace("chosen:i16 :=", "chosen :="))
+        self.assert_rejected([VIVE, "check", self.source], "i8", "i16")
+        self.source.write_text(source.replace(
             "if p then hold(&small) else hold(&y)", "hold(if p then &small else &y)"))
         self.assert_rejected([VIVE, "check", self.source], "expected ref", "lend a copy")
 

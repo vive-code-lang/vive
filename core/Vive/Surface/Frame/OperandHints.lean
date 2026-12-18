@@ -100,14 +100,14 @@ def Callables.InputViews.valuePlace? (v : Callables.InputViews) (c : Callable) (
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
 
-/-- A reference choice keeps the first arm's type spelling. A value
-    choice reads each scalar referent at its own type. -/
-private def OperandContext.valueArms? (x y : String) : Option (String × String) := do
-  let left := h.scalarLoan? x
-  let right := h.scalarLoan? y
-  if let (some l, some r) := (left, right) then
-    guard (!h.calls.inlineResult l r)
-  return (left.getD x,right.getD y)
+/-- Keep the loan role for two loan arms. Their common integer width
+    can still serve a receiver that asks to read the values. -/
+private def OperandContext.choiceArms (x y : String) : String × String :=
+  match h.scalarLoan? x, h.scalarLoan? y with
+  | some l, some r =>
+    let t := if (h.shapes.integerFit (some l) (some r)).promotion?.isSome then y else x
+    (t,t)
+  | l, r => (l.getD x,r.getD y)
 
 /-- Choose the common scalar storage. A pair of loans may need a fresh descriptor. -/
 private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := Id.run do
@@ -458,7 +458,7 @@ private def OperandContext.writtenChoice (a b : Expr)
     let missing := if l.spelling?.isNone then l.kind else r.kind
     if (missing matches .contextual) && ty.any h.readsBoolean then return ⟨none,missing⟩
     return ⟨ty,kind⟩
-  let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
+  let (x,y) := h.choiceArms x y
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
 private def OperandContext.declaredStorage? (e : Expr) :=
@@ -1174,7 +1174,7 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   let x ← left
   let y ← right
   if x == y then return x
-  let some (x,y) := h.valueArms? x y | return x
+  let (x,y) := h.choiceArms x y
   if x != y then
     if let some ty ← h.integerContext? a b x y then return ty
   return h.scalarChoice a b x y
