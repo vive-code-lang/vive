@@ -3138,10 +3138,18 @@ value, select a member, as in `Rate::At.cost`. An unsigned column
 supplies a `word` in tables, lists and static expressions. If `cost:u8`
 holds 255 and you bind it to `n`, then `n +% u8(1)` gives 256.
 Write `u8(n) +% u8(1)` to wrap at eight bits.
-Inline lists
-keep each operand’s scope. In `[(Name,u8[n][m])]`, supplying `n` leaves
-a catalog default for `m` in the provider’s scope. If an outer row selects a table named `sizes`,
-`static for width in sizes` visits that table’s rows.
+
+Inline lists keep each operand’s scope. Suppose the body of a public
+family `Make(base)` uses `[(Item,base[Rate::Second.amount])]`.
+In `instantiate Make(u8[Rate::First.amount])`, the caller supplies
+the first extent. The family reads the second extent in its defining
+file. If the caller’s `First.amount` is 7 and the family’s
+`Second.amount` is 5, `Item` holds 35 bytes even when both catalogs
+are named `Rate`. Pass a selection such as `Rate::First.amount` as
+one operand without internal spaces.
+
+If an outer row selects a table named `sizes`, `static for width in sizes`
+visits that table’s rows.
 
 **Pass a selection.** A loop variable belongs to the scope that declares
 it. A caller cannot choose the name of a helper’s loop variable. Pass
