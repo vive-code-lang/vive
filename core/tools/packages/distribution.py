@@ -12,7 +12,7 @@ import zlib
 from .contracts import worker_label
 from .images import declarations, shared_rows
 
-FORMAT = "vive-core-package-3"
+FORMAT = "vive-core-package-4"
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +81,7 @@ def share_imports(unit, body_keys, encoded_body):
     """Compact shared declarations and remap the ZIP body indices."""
     for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
                          ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
+                         ("choices", lambda row: json.dumps(row[0], sort_keys=True)),
                          ("routes", itemgetter(0)), ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
         if unit.get(field):
             unit[field] = list(shared_rows(unit[field], label))

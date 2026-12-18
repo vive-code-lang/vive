@@ -7,6 +7,7 @@ import Vive.Core.Check.Admission
 import Vive.Core.Check.Declarations
 import Vive.Core.ByteLiterals
 import Vive.Compiler.Package.Methods
+import Vive.Surface.Driver.SelectionNames
 
 /-! Merge dependency images, validate the shared record catalog and open its
     workers against the combined signature table. -/
@@ -62,16 +63,42 @@ def mergeRoutes (units : List Unit) : Result (List (String × String × List Str
       if redirected.contains n && !own.contains n then throw (callConflict m.signature)
   return routes
 
+/-- An additional binding may specialize new applications. Existing
+    workers can occur both inlined and as links, so their compiled
+    selections must agree with the combined table. -/
+def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option ProcInstance)) :
+    Result _root_.Unit := do
+  if methods.isEmpty then return ()
+  let reader := (methods.index choices.length).read
+  for (call,target) in choices do
+    let chosen ← (reader.choice call ProcedureBindings.receiverTarget?).resolve call
+    unless chosen == target.getD call do
+      let label := Surface.Driver.SelectionNames.spell {} call.spelling
+      throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."
+
+def checkedMethods (units : List Unit) : Result MethodTable := do
+  let methods ← mergeMethods units
+  checkChoices methods (units.flatMap (·.choices?.getD []))
+  return methods
+
+theorem checkedMethods_ok (ok : checkedMethods units = .ok methods) : mergeMethods units = .ok methods := by
+  obtain ⟨_,read,step⟩ := Result.bind_ok ok
+  obtain ⟨_,_,done⟩ := Result.bind_ok step
+  cases done
+  exact read
+
 def coalesce (units : List Unit) : Result Unit := do
   let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
   let routes ← mergeRoutes units
+  let choices := units.flatMap (·.choices?.getD [])
   return {
+    choices? := if choices.isEmpty then none else some choices
     routes? := if routes.isEmpty then none else some routes
     headers := ← unionHeaders (units.flatMap (·.headers))
     records := ← unionBy (units.flatMap (·.records)) (·.name) id
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice
     residents := ← unionBy (units.flatMap (·.residents)) Prod.fst id
-    methods := ← mergeMethods units
+    methods := ← checkedMethods units
     members }
 
 def imported (units : List Unit) : Result Admission.Imports := do

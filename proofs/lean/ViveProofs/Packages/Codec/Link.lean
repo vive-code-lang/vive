@@ -59,7 +59,7 @@ private theorem index (ok : reopen us = .ok vs) : Declarations.owner vs = Declar
 theorem layers (ok : reopen us = .ok vs) : Declarations.Layered vs ↔ Declarations.Layered us := by
   simp only [Declarations.Layered,Declarations.OrderedBy,index ok,supplied ok]
 
-private def table (methods : MethodTable) : Image := ⟨[],[],[],methods,[],[],none⟩
+private def table (methods : MethodTable) : Image := ⟨[],[],[],methods,[],[],none,none⟩
 
 private theorem methods (same : vs.map (·.methods) = us.map (·.methods)) : mergeMethods vs = mergeMethods us := by
   have strip (xs : List Image) : mergeMethods xs = mergeMethods ((xs.map (·.methods)).map table) := by

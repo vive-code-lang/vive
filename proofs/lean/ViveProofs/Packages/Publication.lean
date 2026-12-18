@@ -83,7 +83,7 @@ structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Pro
   calls : ∃ storage, storageUses p (callbackGraph g) = .ok storage ∧
     m.calls = calls q ++ (storage.getD source.name ([],[])).1 ∧ m.storage = (storage.getD source.name ([],[])).2 ∧
     m.storageTypes? = storageTypes? q.decl ∧
-    m.callTypes? = (if m.abi.grants.isEmpty && source.params.isEmpty then none else callTypes? q) ∧
+    m.callTypes? = callTypes? q ∧
     m.methodSites? = if m.abi.grants.isEmpty then none else methodSites? q p.methods
   retained : m.retained = m.abi.retained
   fault : m.mayFault = m.abi.mayFault

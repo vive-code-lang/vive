@@ -17,8 +17,9 @@ def declarations(images):
     """Collect physical declarations in package order. Select workers separately."""
     unit = {field: [] if field == "members" else [row for image in images for row in image[field]]
             for field in UNIT_FIELDS}
-    if routes := [row for image in images for row in image.get("routes", ())]:
-        unit["routes"] = routes
+    for key in ("routes", "choices"):
+        if rows := [row for image in images for row in image.get(key, ())]:
+            unit[key] = rows
     return unit
 
 

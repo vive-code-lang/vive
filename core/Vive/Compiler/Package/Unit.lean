@@ -34,7 +34,7 @@ structure Member where
   retained : List Nat
   requirements : List Requirements.Use
   calls : List String
-  /-- Type arguments on checked calls with host grants or open parameters. -/
+  /-- Type arguments in reachable checked calls, including closed defaults. -/
   callTypes? : Option (List (List Ty)) := none
   /-- Public method applications already replaced at their checked call sites. -/
   methodSites? : Option (List (Nat × String × List Ty)) := none
@@ -63,6 +63,8 @@ structure Unit where
   records : List Record
   /-- Concrete worker, authored body and its ordered calls when dispatch redirects it. -/
   routes? : Option (List (String × String × List String)) := none
+  /-- Applied defaults and forwarded implementations in compiled workers. -/
+  choices? : Option (List (ProcInstance × Option ProcInstance)) := none
 
 /-- Complete normalized declarations belonging to the persisted frames. -/
 abbrev RecordTerms := List (String × String)

@@ -5771,6 +5771,21 @@ tracks edits to the live body. If both paths supply checked bodies,
 they must agree. A packed reader can already contain code inlined from
 the old body. Repack the reader to update that code.
 
+The combined bindings must preserve the implementation a checked worker
+selected for a call with known type arguments. This includes private
+workers outside the selected entry. For example, a reader that uses
+the default for `price<word>` can share a supplier with an added
+`price<u8>` binding if their declarations agree. Adding a binding
+for `price<word>` conflicts with the reader's selection. A generic
+can also forward known arguments to a call. New callers can still
+instantiate open calls at new types.
+
+Both opaque and retained bodies follow this rule. An archived binding
+can also conflict with a worker checked against a live supplier. If you
+see `conflicting compiled application`, use matching suppliers and
+repack the affected dependencies. Rebuild older archives that lack
+these selections with `vive package pack DIR -o NAME.vpkg`.
+
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.
 Matching [release wheel installations](../../python/README.md#generate-c-for-an-existing-build)

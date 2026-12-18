@@ -85,7 +85,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
       let wanted := (tableImports source.program dep).toOption.getD []
       let dep ← if wanted.isEmpty then pure dep else do
         let more ← supply wanted
-        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[],dep.routes?⟩]))
+        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[],dep.routes?,none⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
   let mut prepared := prepared
   if let some contract := r.contract then

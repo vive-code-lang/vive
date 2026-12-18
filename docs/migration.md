@@ -165,13 +165,21 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Update dependencies first. An older `.vpkg` can omit the selected type
-arguments of an alias or the native storage providers a worker needs.
+Update dependencies first. An older `.vpkg` can omit an alias’s type
+arguments, a worker’s method selections or its native storage providers.
 Even a library that exports only declarations needs a new archive.
 Run `vive package pack DIR -o NAME.vpkg` from the provider's source
 with the same `--body` selections, or obtain a new build from the provider.
 Review exports, grants and any minimum compiler version using
 the [package guide](../core/design/packages.md#choose-a-language-and-compiler-release).
+
+On [`conflicting compiled application`](../core/design/packages.md#what-the-compiler-reuses),
+repack the affected dependencies with matching method bindings. For
+example, a library used the default for `Rate<word>`. If you add
+`bind Rate<word> flat`, rebuild that library against the new binding,
+even if the call is in a private worker your program never uses.
+Refreshing the lock or changing an approval leaves the archived selection intact.
+
 When refreshing a [public promise](../core/design/packages.md#pin-a-public-promise),
 check the input and result types in `frame.logical.slotTypes`. If a slot
 names an alias, check its definition in `referencedTypes` too.

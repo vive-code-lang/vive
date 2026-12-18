@@ -166,7 +166,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     { signature, withoutRefusal, body := some (frame.body q), abi, requirements
       calls := calls q ++ hooks.1, storage := hooks.2
       storageTypes? := storageTypes? q.decl
-      callTypes? := if abi.grants.isEmpty && source.params.isEmpty then none else callTypes? q
+      callTypes? := callTypes? q
       methodSites? := if abi.grants.isEmpty then none else methodSites? q p.methods
       effects := if summaries then some (effects.published n abi.symbol) else none
       retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe })
@@ -245,6 +245,30 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
     (origins : Std.HashMap String String) :=
   admissionProgram (bindData (bindDisposers p dep.records) symbols) origins
 
+/-- A fixed operand may resolve a call even inside an open template.
+    Follow each selected worker once and keep only fully applied choices. -/
+private def closedChoices (p : Checked) (members : List Member) :
+    Result (Option (List (ProcInstance × Option ProcInstance))) := do
+  let roots := members.flatMap fun m =>
+    (m.calls.zip (m.callTypes?.getD [])).filterMap fun (n,ts) =>
+      if ts.all (· matches .var _) then none else some (ProcInstance.mk n ts)
+  if roots.isEmpty then return none
+  let methods := (p.methods.index roots.length).read
+  let byName := p.proceduresByName
+  let inspect := fun call => (call,methods.choice call ProcedureBindings.receiverTarget?)
+  let next := fun (call,choice) => do
+    if choice matches MethodChoice.missing then return []
+    let target ← MethodChoice.resolve call choice
+    if target.types.isEmpty then return []
+    return (← byName[target.name]!.calleesAt target.types).filter (!·.types.isEmpty)
+  let keep := fun ((call,choice) : ProcInstance × MethodChoice) =>
+    if !call.types.all TypeGrowth.isGround then [] else match choice with
+    | MethodChoice.original => [(call,none)]
+    | .forward target => [(call,some target)]
+    | _ => []
+  let choices ← Analysis.Reachable.collectFromRoots roots inspect next keep
+  return if choices.isEmpty then none else some choices
+
 def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
     (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module)
@@ -262,11 +286,13 @@ def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins
   let own := Std.HashSet.ofList (headers.filterMap (·.file))
   let methods := publishMethods p.methods deps.methods
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
-  let ((reads,applications,overrides),routes?) ← (do
+  let ((reads,applications,overrides),routes?,choices?) ← (do
+    unless methods.isEmpty do checkChoices p.methods (dep.choices?.getD [])
+    let choices ← closedChoices p members
     let observations ← reads p members
     let routes ← snap.selection.routes p (members.map (·.signature.name))
-    return (observations,if routes.isEmpty then none else some (storage.routes routes)))
-  let image := {headers, slices := snap.slices, members, methods, residents, routes?, records := p.records.filter (own.contains ·.origin)}
+    return (observations,if routes.isEmpty then none else some (storage.routes routes),choices))
+  let image := {headers, slices := snap.slices, members, methods, residents, routes?, choices?, records := p.records.filter (own.contains ·.origin)}
   let cache := published.2
   let dependencies := rows.map fun row =>
     (row.member.checked.decl.name, {

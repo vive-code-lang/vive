@@ -6,6 +6,8 @@ namespace ViveProofs.Packages.Codec
 open Vive.Core Lean
 abbrev Image := Vive.Compiler.Package.Unit
 
+instance : Roundtrip ProcInstance := ⟨fun x => by restore_fields⟩
+instance : Payload ProcInstance := ⟨fun _ h => by cases h⟩
 instance : Roundtrip ResidentCall := ⟨fun x => by restore_fields⟩
 instance : Roundtrip InterfaceImpl := ⟨fun x => by restore_fields⟩
 attribute [local simp] lookup_optional optional_default List.lookup_append

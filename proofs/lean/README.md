@@ -90,6 +90,8 @@ Given a record table and slot scope, [`Resolver.resolve_iff`](ViveProofs/CoreSyn
 
 `ViveProofs.Typing.Producer.Images.files` proves that every worker retained by `specializeRoots` after a successful `Compiler.fromFiles` has a valid typing signature and an empty type parameter list. This holds for any configuration. For linked package members, `Images.specialized_monomorphic` also establishes concrete headers. `Cost.Materialization.build` proves that a successful request plan for the discovered instances produces an image. Each derived worker has a concrete header and no explicit fault row. [Signature proof](ViveProofs/Typing/Producer/Images.lean) · [Materialization proof](ViveProofs/Cost/Materialization/Images.lean) · [Worker origin](ViveProofs/Diagnostics/KeySources/Origin.lean) · [Executable check](checks/StructuralKeys.lean)
 
+After [coalescing package units](ViveProofs/Packages/Declarations/Catalog.lean), `Catalog.applications` proves that a nonempty merged method table selects the recorded target of every closed application supplied by those units. An application recorded with no override keeps its worker name and type arguments. This theorem assumes the supplied list of applications. It does not prove that an archive records every relevant call.
+
 For a package link request, [`Acceptance.criterion`](ViveProofs/Packages/Acceptance.lean) characterizes successful planning by the placement and recipe checks. Given certified archives, [`Planned.authority`](ViveProofs/Packages/Codec/Text/Pipeline.lean) proves that resolving explicit roots preserves the request’s list of trusted native origins and yields the same plan.
 
 ## Prove a property of an entry

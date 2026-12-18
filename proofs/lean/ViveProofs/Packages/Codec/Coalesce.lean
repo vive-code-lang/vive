@@ -57,7 +57,7 @@ theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce u
       (value := header ∘ headerContract) (fun _ => rfl) contract_stable xs
   have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name)
       (value := slice) (fun _ => rfl) slice_stable xs
-  simp only [coalesce,table,routes,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
+  simp only [coalesce,Vive.Compiler.Package.checkedMethods,table,routes,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
   rfl
 
 private theorem joinedHeaders (h : coalesce us = .ok d) :

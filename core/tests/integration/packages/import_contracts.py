@@ -1311,6 +1311,38 @@ pub fn total():word => Direct(0) +% Shared::Charge
         invoke(buyer, error="conflicting checked calls")
 
 
+def shared_dispatch(work):
+    original = """pub fn price<T>(x:word):word => x +% 2
+pub fn via<T,U>(x:word):word => price<T>(x)
+extern c threadsafe fn fee() -> n:word = read_fee effect pure
+fn billed(x:word):word => x +% fee()
+bind price<u16> billed
+"""
+    supplier = package(work, "supplier", original)
+    body = "import supplier (via)\npub fn quote(x:word):word => via<word,u8>(x)\n"
+    reader = package(work, "reader", body, "supplier")
+    package(work, "sibling", "import supplier (via)\npub fn quote<U>(x:word):word => via<word,U>(x)\n", "supplier")
+    buyer = package(work, "buyer", "pub import reader (quote)\npub import sibling (quote as live)\n",
+                    "reader", "sibling")
+    with (reader / "vive.toml").open("a") as f:
+        f.write('[native]\ntrust=["supplier@1/lib.vive"]\n')
+    archive = work / "reader.vpkg"
+    invoke(reader, "pack", "--body", "quote", "-o", archive)
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../reader"', '{artifact="../reader.vpkg"}'))
+
+    source = supplier / "lib.vive"
+    source.write_text(original + "bind price<u8> billed\n")
+    assert not invoke(buyer, "contract", "--entry", "quote")["quote"]["providers"]
+    source.write_text(original + "bind price<word> billed\n")
+    invoke(buyer, error="conflicting compiled application")
+    invoke(reader, "pack", "-o", archive)
+    assert invoke(buyer, "contract", "--entry", "quote")["quote"]["providers"]
+    # Now the archive would redirect the sibling's freshly checked default.
+    source.write_text(original)
+    invoke(buyer, error="conflicting compiled application")
+
+
 def callback_storage(work):
     body = """opaque record Grain align 64 allocator c {grain} pool_free n:word
 opaque record Flour align 64 allocator c {flour} pool_free n:word
@@ -3303,7 +3335,7 @@ if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
+        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
         callback_authorities, callback_storage, routed_callback_disposal, callback_bindings,

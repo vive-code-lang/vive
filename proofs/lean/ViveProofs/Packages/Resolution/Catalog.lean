@@ -219,7 +219,7 @@ theorem coalesced {units : Images} (ok : coalesce units = .ok u) : mergeMethods 
   obtain ⟨_,_,step⟩ := Result.bind_ok step
   obtain ⟨_,methods,done⟩ := Result.bind_ok step
   cases done
-  exact methods
+  exact checkedMethods_ok methods
 
 theorem imported_catalog (first : coalesce units = .ok u) (read : imported [u] = .ok lib) :
     Catalog (submitted units) lib.methods := by

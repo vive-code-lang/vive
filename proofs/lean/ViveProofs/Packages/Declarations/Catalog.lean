@@ -66,12 +66,32 @@ theorem Batch.saved [LawfulBEq β] (s : Batch units rows key value out) (u : Ima
   · exact ⟨x,rfl,rfl⟩
   · exact ⟨_,rfl,eq_of_beq (valid.comparison prior)⟩
 
+private theorem selected_choices {methods : MethodTable} (enabled : ¬methods.isEmpty)
+    (ok : checkChoices methods choices = .ok ()) :
+    ∀ c ∈ choices, methods.select c.1 = .ok (c.2.getD c.1) := by
+  unfold checkChoices at ok
+  rw [if_neg enabled] at ok
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+  obtain ⟨_,loop,_⟩ := Result.bind_ok ok
+  refine Result.each (p := fun c => methods.select c.1 = .ok (c.2.getD c.1)) loop ?_
+  rintro ⟨call,target⟩ prev ack done
+  obtain ⟨selected,run,accept⟩ := Result.bind_ok done
+  dsimp only at accept
+  split at accept
+  next same =>
+    cases accept
+    exact ⟨⟨_,rfl⟩,by rw [eq_of_beq same] at run; exact run⟩
+  next => cases accept
+
 structure Catalog (units : List Image) (out : Image) : Prop where
   headers : Batch units (·.headers) (fun h => h.file.getD "") (Normalized.header ∘ headerContract) out.headers
   records : Batch units (·.records) Record.name id out.records
   slices : Batch units (·.slices) (fun s => s.source.name) Normalized.slice out.slices
   residents : Batch units (·.residents) Prod.fst id out.residents
   methods : mergeMethods units = .ok out.methods
+  /-- A nonempty merged policy preserves each recorded closed application. -/
+  applications : ¬out.methods.isEmpty → ∀ u ∈ units, ∀ c ∈ u.choices?.getD [],
+    out.methods.select c.1 = .ok (c.2.getD c.1)
 
 theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
@@ -82,7 +102,12 @@ theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,residents,ok⟩ := Result.bind_ok ok
   obtain ⟨_,methods,finish⟩ := Result.bind_ok ok
   cases finish
-  exact ⟨batch headers,batch records,batch slices,batch residents,methods⟩
+  obtain ⟨_,merged,step⟩ := Result.bind_ok methods
+  obtain ⟨_,choices,finish⟩ := Result.bind_ok step
+  cases finish
+  refine ⟨batch headers,batch records,batch slices,batch residents,merged,?_⟩
+  intro enabled unit inside choice recorded
+  exact selected_choices enabled choices choice (List.mem_flatMap.mpr ⟨unit,inside,recorded⟩)
 
 theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name id g.records := by
   obtain ⟨combined,join,more⟩ := Result.bind_ok ok
