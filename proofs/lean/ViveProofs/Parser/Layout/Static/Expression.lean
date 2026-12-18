@@ -302,7 +302,7 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
       ∃ one : args.size = 1,
         let e := callOperand op (args[0]'(by omega))
         c.widthless? (hint books e) = none ∧
-        ∃ n, EvaluatesIn books path (if c.raw then none else some c.target) e n ∧ Converted c n v
+        ∃ n, EvaluatesIn books path (c.context (hint books e)) e n ∧ Converted c n v
     | none =>
       let widths := fun (i : Fin args.size) => hint books (callOperand op args[i.val])
       ∃ r, (inputHint books op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
@@ -439,7 +439,8 @@ private theorem binaryResult (r : Integer) (kind path op x y) : Result path (r.a
   repeat' first | exact outputResult .. | exact Result.syntaxError _ _ | trivial | split
 
 private theorem resolveResult (h : Frame.StaticWord.Hint) (path op ctx) : Result path (h.resolve path op ctx) := by
-  cases h <;> first | trivial | exact Result.syntaxError _ _
+  simp only [Frame.StaticWord.Hint.resolve]
+  repeat' first | trivial | exact Result.syntaxError _ _ | split
 
 private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, Result path (read i)) :
     Result path (applyWord path t n read) := by

@@ -160,11 +160,11 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
       return
     let (yes,edge) ← targets hit no false
     let types ← #[subject,low,high].mapM Input.numberType
-    let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
+    let (peer?,receives) ← (operandContext (← read) (← get)).interval #[subject.term,low.term,high.term] types
     let vs ← inputValues [subject,low,high] fun i arg => do
       let some peer := peer? | memberWord arg
       if i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number subject none
-      if Surface.Frame.contextualInteger arg.term || types[i]! == "bool" then
+      if receives[i]! then
         return ← arg.readAs (some (← temporary peer))
       arg.numberInput
     let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)

@@ -147,6 +147,12 @@ its saved approval to check that the worker still requests the same grants.
 
 ## Keep the intended arithmetic width
 
+Check static calculations involving a predicate and a typed integer.
+`static key := min(true +% 255, u8(7))` gives a byte of value zero.
+To keep the word sum of 256 and a word result of 7, write
+`min(word(true) +% 255, u8(7))`. The result type can select a different
+generic worker even when the value stays the same.
+
 A typed field in either arm of a [choice](../surface/spec/SPEC.md#resolved-frame-calls)
 can set the width of a literal expression in the other arm.
 Given `record Pair<A,B> first:A second:B derive copy forget` and `x:u8`,

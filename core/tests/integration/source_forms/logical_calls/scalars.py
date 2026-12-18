@@ -1266,7 +1266,7 @@ pub fn caller(n:word) -> equal member cast:word
         fn = self.export("""type Flag = bool
 fn next(x:&Flag):i8 => i8(127) +% x
 pub fn caller(on:Flag) -> narrow delta first total:word
-  static offset := i8(3) *% (-128 + true)
+  static offset := i64(3) *% (-128 + true)
   n := u8(255) +% (on == true)
   d := next(&on) - offset
   let small:u8
@@ -1277,6 +1277,30 @@ pub fn caller(on:Flag) -> narrow delta first total:word
 """, [c.c_bool], outputs=4)
         assert observe(fn, False) == (255, 508, 0, 255)
         assert observe(fn, True) == (0, 253, 1, 256)
+        self.check_framed()
+
+    def test_a_static_predicate_uses_the_integer_peer_width(self):
+        fn = self.export("""fn fee<T>(value cue:T):word => 99
+fn small(value cue:u8):word => 11 + word(value)
+fn large(value cue:word):word => 33 + value
+bind fee<u8> small
+bind fee<word> large
+pub fn caller(on:bool) -> expanded current stored:word
+  static key := min(true +% 255, u8(7))
+  static prior := true + 1
+  return fee(key,1), fee(min(on +% 255,u8(7)),1), fee(prior,u8(1))
+""", [c.c_bool], outputs=3)
+        assert observe(fn, True) == (11, 11, 35)
+        assert observe(fn, False) == (11, 18, 35)
+        self.check_framed()
+
+    def test_choices_and_interval_operands_keep_a_predicate_width_open(self):
+        fn = self.export("""pub fn caller(on:bool) -> chosen inverse matched expanded:word
+  static key := (true <<% 8) in u8(1)..=u8(1)
+  return (if on then true else 255 +% 1) +% u8(1), (~(on +% 255)) +% u8(1), (on <<% 8) in u8(1)..=u8(1), key
+""", [c.c_bool], outputs=4)
+        assert observe(fn, True) == (2, 0, 1, 1)
+        assert observe(fn, False) == (1, 1, 0, 1)
         self.check_framed()
 
     def test_interval_values_have_their_own_width(self):

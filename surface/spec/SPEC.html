@@ -4848,8 +4848,16 @@ In <code>min(255 +% 1, 2, u8(1), word(7))</code> the first sum wraps at
 eight bits. Only the last pair widens to <code>word</code>, and the result is 0.
 Each numeric result must fit its resolved integer type. A binding
 with a fixed integer type keeps that type in later static and runtime
-expressions. A literal without a fixed type takes the width of its use.
-After <code>static top := u8(255)</code>, <code>top +% 1</code> yields 0. Inside a name,
+expressions. A literal without a fixed type takes the width of its use.</p>
+<p>A predicate contributes zero or one to integer arithmetic. Its numeric peer
+sets the width through a choice, a shift or a computed interval bound.
+For example, both <code>static n := min(true +% 255, u8(7))</code> and
+<code>n := min(true +% 255, u8(7))</code> give a byte of value zero. The byte
+also sets the width in <code>(true &lt;&lt;% 8) in u8(1)..=u8(1)</code>, which is true.
+With no integer peer, <code>static n := true + 1</code> computes a word and
+keeps that type when used in a call.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Compiled examples</a></p>
+<p>After <code>static top := u8(255)</code>, <code>top +% 1</code> yields 0. Inside a name,
 <code>wrap{top}</code> spells <code>wrap255</code>. A whole operand <code>{top}</code> retains its type.
 A signed result can be negative. Static range bounds must be nonnegative.
 Inside a logical procedure, static arithmetic follows the procedure’s

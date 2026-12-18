@@ -848,14 +848,16 @@ private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence
 
 private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    if fixedPlace a || fixedPlace b then return .typed
     let left ← h.evidence a
-    if left matches .typed then return left
-    return left.join (← h.evidence b)
+    let x ← h.numericKind a left
+    if x matches .typed then return x
+    let right ← h.evidence b
+    if (left matches .typed) && (right matches .typed) then return left
+    return x.join (← h.numericKind b right)
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.evidence x
   | e@(.unary _ x) => do
     if negativeAtom e then return .signed
-    if arithmeticInput e then return ← h.evidence x
+    if arithmeticInput e then return ← h.numericKind x (← h.evidence x)
     return .typed
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text && !predicateSyntax e do return .typed
@@ -911,10 +913,6 @@ def OperandContext.booleanXor (dst : Option String) (x y : Expr)
     if ← isBoolean other then return false
   isBoolean b
 
-private def fixedHead : Expr → Bool
-  | .binary _ a _ | .unary _ a => fixedHead a
-  | e => fixedPlace e || (e matches .boolean ..)
-
 structure OperandWidth where
   kind : Evidence
   literalData : Bool
@@ -923,7 +921,7 @@ private def OperandContext.width (e : Expr) : m OperandWidth := do
   if let .binary op _ y := e then
     if fixedPlace y && (IntegerOp.shift? op.text).isNone && (h.declared y).any h.shapes.isInteger then
       return ⟨.typed,false⟩
-  else if fixedHead e then return ⟨.typed,false⟩
+  else if fixedPlace e || (e matches .boolean ..) then return ⟨.typed,false⟩
   if let some signed := literalSign? e then return ⟨if signed then .signed else .digits,true⟩
   return ⟨← h.evidence e,false⟩
 
@@ -1009,6 +1007,11 @@ private def OperandContext.defaultInteger (ty : String) :=
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
   return (← h.width e).kind.integer
+
+/-- A computed subject or bound can still take the width of a typed peer. -/
+def OperandContext.interval (args : Array Expr) (types : Array String) : m (Option String × Array Bool) := do
+  let receives ← args.mapIdxM fun i e => do return types[i]! == "bool" || (← h.untypedInteger e)
+  return (h.shapes.intervalPeer? args types receives, receives)
 
 /-- A checked conversion evaluates typed operands at their own width.
     Predicates and literal arithmetic can use the receiving slot. -/

@@ -5484,6 +5484,16 @@ eight bits. Only the last pair widens to `word`, and the result is 0.
 Each numeric result must fit its resolved integer type. A binding
 with a fixed integer type keeps that type in later static and runtime
 expressions. A literal without a fixed type takes the width of its use.
+
+A predicate contributes zero or one to integer arithmetic. Its numeric peer
+sets the width through a choice, a shift or a computed interval bound.
+For example, both `static n := min(true +% 255, u8(7))` and
+`n := min(true +% 255, u8(7))` give a byte of value zero. The byte
+also sets the width in `(true <<% 8) in u8(1)..=u8(1)`, which is true.
+With no integer peer, `static n := true + 1` computes a word and
+keeps that type when used in a call.
+[Compiled examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 After `static top := u8(255)`, `top +% 1` yields 0. Inside a name,
 `wrap{top}` spells `wrap255`. A whole operand `{top}` retains its type.
 A signed result can be negative. Static range bounds must be nonnegative.

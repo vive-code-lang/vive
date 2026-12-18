@@ -2734,6 +2734,9 @@ A procedure call cannot supply a constant member, even if the
 procedure is named `min` or `max`.
 Static conditions use the same lists, intervals and quoted byte sets.
 For example, `static eol := 10 in b"\r\n"` binds `true`.
+A typed interval supplies its width to a calculation on a predicate.
+In `static fits := (true <<% 8) in u8(1)..=u8(1)`, the shift count
+wraps to zero at eight bits, so `fits` is true.
 
 <a id="share-column-types-across-tables"></a>
 

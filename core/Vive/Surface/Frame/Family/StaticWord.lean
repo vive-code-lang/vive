@@ -131,10 +131,10 @@ def Integer.default (signed : Bool) : Integer :=
 
 def Integer.rep (t : Integer) := t.domain.rep
 
-/-- A literal expression can still receive its type from an enclosing
-    operation. A conversion fixes the type at its own boundary. -/
+/-- A predicate can supply an integer value without choosing its width.
+    A completed binding keeps the chosen width after a promotion. -/
 inductive Hint where
-  | literal (negative : Bool)
+  | literal (negative : Bool) (promoted : Bool := false)
   | boolean
   | fixed (t : Integer)
   | invalid (reason : String)
@@ -143,9 +143,9 @@ def Hint.conflict (x y : String) : Hint :=
   .invalid s!"convert {x} and {y} to a common integer type"
 
 def Hint.join : Hint → Hint → Hint
-  | .literal p, .literal q => .literal (p || q)
-  | .literal signed, .boolean | .boolean, .literal signed => .fixed (.default signed)
-  | .literal _, h | h, .literal _ => h
+  | .literal p a, .literal q b => .literal (p || q) (a || b)
+  | .literal signed _, .boolean | .boolean, .literal signed _ => .literal signed true
+  | .literal .., h | h, .literal .. => h
   | .boolean, .boolean => .boolean
   | .boolean, .fixed t | .fixed t, .boolean =>
     if scalarFit .boolean t.ty false matches .wider .. then .fixed t else .conflict "bool" t.name
@@ -160,13 +160,13 @@ def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
   else if op.text == "!" then .boolean
   else if h matches .boolean then
     if op.text == "~" then .invalid "bitwise complement requires an integer"
-    else .fixed (.default false)
+    else .literal false true
   else h
 
 def dataHint (kind : Option IntegerOp) (a b : Hint) :=
   let h := if kind.any IntegerOp.shifts then a else Hint.join a b
   if h matches .boolean then
-    if kind == some .xor then h else .fixed (.default false)
+    if kind == some .xor then h else .literal false true
   else h
 
 def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
@@ -174,15 +174,19 @@ def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   else if membership op.text then .boolean
   else .literal false
 
-def Hint.resolve (path : String) (op : Token) (context : Option Integer) : Hint → Except String Integer
-  | .literal signed => pure (context.getD (.default signed))
+def Hint.resolve (path : String) (op : Token) (context : Option Integer) (h : Hint) : Except String Integer :=
+  let selected := match h, context with
+    | .literal _ true, some t => Hint.join .boolean (.fixed t)
+    | _, _ => h
+  match selected with
+  | .literal signed _ => pure (context.getD (.default signed))
   | .boolean => pure (.default false)
   | .fixed t => pure t
   | .invalid msg => failAt path op.toSite "S_SYNTAX" msg
 
 def Hint.rep : Hint → Core.IntRep
   | .fixed t => t.rep
-  | .literal signed => ⟨signed,.u64⟩
+  | .literal signed _ => ⟨signed,.u64⟩
   | .boolean | .invalid .. => ⟨false,.u64⟩
 
 def Hint.type : Hint → String
@@ -198,14 +202,15 @@ def inputHint (scope : Scope) (op : Token)
     return .fixed (.full (if r.signed then r else ⟨false,.u64⟩))
   if (inclusiveRange? op.text).isSome then
     let hints : Array Hint := Array.ofFn arg
-    let some name := scope.shapes.intervalPeer? args (hints.map Hint.type)
+    let receives := hints.map fun h => h matches .boolean | .literal ..
+    let some name := scope.shapes.intervalPeer? args (hints.map Hint.type) receives
       | return .fixed (.full ⟨false,.u64⟩)
     let peer := (hints.find? (·.type == name)).getD (.literal false)
     -- Resolve the subject inside the predicate, before the enclosing
     -- operation can constrain the Boolean result.
     let subject : Hint := match (hints[0]? : Option Hint), peer with
       | some (.fixed t), _ => .fixed t
-      | _, .literal signed => .fixed (.default signed)
+      | _, .literal signed _ => .fixed (.default signed)
       | _, other => other
     if let (.fixed t, some n) := (subject, args[0]?.bind integerAtom?) then
       if !t.domain.contains n then return .invalid s!"static value is outside {t.name}"
@@ -384,6 +389,11 @@ def applyInputs (scope : Scope) (path : String) (op : Token) (args : Array Expr)
   applyCall scope path op args fun i =>
     argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))
 
+/-- A checked conversion to an unsigned type receives the completed
+    signed calculation when a predicate shares a negative literal. -/
+def Conversion.context (c : Conversion) (h : Hint) : Option Integer :=
+  if c.raw || ((h matches .literal true true) && !c.target.rep.signed) then none else some c.target
+
 def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
   match scope.conversion? op with
@@ -393,7 +403,7 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
       Plan.value (.fixed c.target) fun _ =>
         match c.widthless? x.hint with
         | some ty => failAt path op.toSite "S_SYNTAX" (Core.Requirements.noWidth ty)
-        | none => x.run (if c.raw then none else some c.target) >>= fun n => c.apply path op n
+        | none => x.run (c.context x.hint) >>= fun n => c.apply path op n
     else Plan.value (.fixed c.target) fun _ => failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
   | none =>
     let inputs := Vector.ofFn children
@@ -403,7 +413,7 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
 
 def Hint.stored? : Hint → Option Core.Ty
   | .fixed t => some t.ty
-  | .literal signed => some (Integer.default signed).ty
+  | .literal signed _ => some (Integer.default signed).ty
   | _ => none
 
 def floating? (e : Expr) : Option (Core.Ty × Int) := do
@@ -459,6 +469,7 @@ def Constant.spelling (v : Constant) (scope : Scope) : String :=
   if v.boolean then toString (v.number != 0)
   else
     let ty := match v.hint with
+      | .literal signed true => some (Integer.default signed).name
       | .fixed t => some (if scope.lexical?.isSome then t.name
           else if t.ty == .word then "word" else t.domain.spelling)
       | _ => none

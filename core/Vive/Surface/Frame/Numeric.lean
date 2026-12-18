@@ -423,11 +423,14 @@ def MatchKey.literal? (key : MatchKey) (e : Expr) : Except String (Option Nat) :
 
 /-- A pair of unsigned literal bounds can compare a single encoded
     subject. Dynamic bounds preserve distinct types and operand widths. -/
-def RecordShapes.intervalPeer? (shapes : RecordShapes) (args : Array Expr) (types : Array String) : Option String :=
+def RecordShapes.intervalPeer? (shapes : RecordShapes) (args : Array Expr) (types : Array String)
+    (receives : Array Bool) : Option String :=
   if (args[1]! matches .literal ..) && (args[2]! matches .literal ..) && !shapes.canBeNegative types[0]! then none
   else
-    let expression := args.any fun e => !integerAtom e && contextualInteger e
-    types.find? fun ty => shapes.fixedInteger ty && (expression || (shapes.widening? ty "word").isNone)
+    let expression := (args.zip receives).any fun (e,b) => b && !integerAtom e
+    let eligible := fun ty => shapes.fixedInteger ty && (expression || (shapes.widening? ty "word").isNone)
+    let fixed := (types.zip receives).find? fun (ty,b) => !b && eligible ty
+    fixed.map Prod.fst <|> types.find? eligible
 
 /-- The receiver supplies precision to decimal literals. Integer
     selections keep the common operand width unless both arms are untyped. -/

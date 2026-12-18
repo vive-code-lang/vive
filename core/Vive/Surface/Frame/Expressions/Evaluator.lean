@@ -217,11 +217,11 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     else between false x (toString lo) (toString hi)
     return true
   let types ← args.mapM numberType
-  let peer? := shapes.intervalPeer? args types
+  let (peer?,receives) ← (operandContext (← get)).interval args types
   let vs ← eval.operands args fun i arg => do
     let some peer := peer? | eval.memberWord arg
     if i > 0 && integerAtom arg then return ← eval.intOperand arg subject
-    if contextualInteger arg || types[i]! == "bool" then
+    if receives[i]! then
       return ← eval.value arg (some (← freshSlot peer))
     eval.numberInput arg
   between peer?.isSome vs[0]! vs[1]! vs[2]!
