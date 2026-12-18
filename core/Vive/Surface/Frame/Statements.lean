@@ -202,6 +202,7 @@ mutual
   private partial def statement : Compile Unit := do
     refreshSelections
     let t ← peek
+    if t.text == "<indent>" then return ← block
     let nextToken ← peekAt 1
     let next := nextToken.text
     let cursor := (← get).cursor
@@ -260,7 +261,6 @@ mutual
     else if t.text == "scope" && next == "<indent>" then Tasks.scope t statement block
     else if t.text == "retry" then retryBlock t block
     else if t.text == "with" then withBlock contents block
-    else if t.text == "<indent>" then block
     else if t.text == "{" || t.text == "}" then
       problem t "use indentation for blocks. Indent a standalone block under 'scope'."
     else if ← structured? t block itemBody then pure ()

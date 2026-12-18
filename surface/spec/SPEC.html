@@ -2563,6 +2563,8 @@ duplicate tag at its label and a missing tag at the start of the match.
 <p>In a statement match, a complete statement after <code>=&gt;</code> has the same meaning as that statement on an indented line. This includes space-separated operands, as in <code>Left(item) =&gt; unpack item n</code>. For example, <code>Tag =&gt; save(edit item)</code> propagates refusal and continues after the match on success. Write <code>Tag =&gt; return save(edit item)</code> to exit on success. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean">Arm layout</a></p>
 <p><a id="match-values"></a></p>
 <p>A <strong>value match</strong> supplies a new local (<code>x := match tag</code>), a typed local (<code>x:T := match tag</code>), an existing place (<code>x = match tag</code>, <code>rows[i].rate = match tag</code>) or an exit (<code>return match tag</code>, <code>fail match tag</code>). Its selector and matching rules are the same as for a statement. An indexed assignment evaluates its coordinates once, before the selector. If an arm yields, the store updates the selected place, retaining changes the arm made to other fields. A transfer out of the match skips that store. An integer or byte match must end with <code>_</code>. A Boolean match covers <code>true</code> and <code>false</code>, with <code>_</code> allowed for the remainder. Cover every variant case or call exit.</p>
+<p>A <code>static for</code> body can start with <code>return match tag</code>. Each arm can use
+the current row.</p>
 <p>Use <code>a b := match tag</code> to bind two results or <code>a b = match tag</code> to
 update two known places. Each yielding arm supplies both values in order
 or forwards a single call with both results. For example, an arm can

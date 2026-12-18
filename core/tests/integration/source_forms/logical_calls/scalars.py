@@ -2023,9 +2023,10 @@ pub fn caller(k:i8):word
         fn = self.export("""fn choose(k:&bool):word
   n := 6
   if k then n += 1
-  return match k
-    true => n
-    false => 9
+  static for base in [9]
+    return match k
+      true => n
+      false => base
 pub fn caller(k:bool):word => choose(&k)
 """, [c.c_bool])
         assert [observe(fn, k)[0] for k in (True, False)] == [7, 9]

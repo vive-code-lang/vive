@@ -2882,6 +2882,9 @@ In a statement match, a complete statement after `=>` has the same meaning as th
 
 A **value match** supplies a new local (`x := match tag`), a typed local (`x:T := match tag`), an existing place (`x = match tag`, `rows[i].rate = match tag`) or an exit (`return match tag`, `fail match tag`). Its selector and matching rules are the same as for a statement. An indexed assignment evaluates its coordinates once, before the selector. If an arm yields, the store updates the selected place, retaining changes the arm made to other fields. A transfer out of the match skips that store. An integer or byte match must end with `_`. A Boolean match covers `true` and `false`, with `_` allowed for the remainder. Cover every variant case or call exit.
 
+A `static for` body can start with `return match tag`. Each arm can use
+the current row.
+
 Use `a b := match tag` to bind two results or `a b = match tag` to
 update two known places. Each yielding arm supplies both values in order
 or forwards a single call with both results. For example, an arm can
