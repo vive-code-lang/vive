@@ -28,9 +28,9 @@ def aligned (p : C.Resources.Aligned.Profile) (r : Registry) (l : Native.Lowerin
 
 def direct (r : Registry) (l : Native.Lowering) : Reader ordinary r l := Native.Resources.check r l.graph.records l.layout
 
-def threaded (r : Registry) (l : Native.Lowering) : Reader recursive r l :=
-  let image := Native.Resources.Threaded.read r l.graph.records l.layout
-  fun t => image.bind fun im => Native.Resources.Threaded.check im t
+@[macro_inline] def threaded (r : Registry) (l : Native.Lowering) : Reader recursive r l :=
+  let image := deferredIndex fun _ => Native.Resources.Threaded.read r l.graph.records l.layout
+  fun t => image.get.bind fun im => Native.Resources.Threaded.check im t
 
 structure Destructor (r : Registry) (l : Native.Lowering) (ty : Ty) (law : Law := ordinary) where
   selected : ty ∈ l.layout.types

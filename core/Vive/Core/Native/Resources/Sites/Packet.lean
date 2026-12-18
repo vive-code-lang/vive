@@ -52,7 +52,7 @@ theorem Located.origin (ok : Located e s types profile defs) :
   obtain ⟨tokens,lookup,parsed⟩ := Option.bind_eq_some.mp ok.found.actual
   exact ⟨raw,member,tokens,active,lookup,parsed⟩
 
-def query (types : Types) (e : Emitter) (fn : Function) : (s : Site) → Result (Found e s types fn) :=
+@[macro_inline] def query (types : Types) (e : Emitter) (fn : Function) : (s : Site) → Result (Found e s types fn) :=
   let vars := variables (signature e) fn
   fun s =>
     match hit : parsed fn s with

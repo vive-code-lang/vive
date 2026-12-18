@@ -31,9 +31,9 @@ def Body.issued (d : Body r l t) : ∃ fn loc, r.find? (l.layout.dropName t) = s
 
 abbrev Reader (r : Registry) (l : Native.Lowering) := (ty : Ty) → Result (Method r l ty)
 
-def resolve (r : Registry) (l : Native.Lowering) : Reader r l :=
-  let walker := Thunk.mk fun _ => Resources.threaded r l
-  let objects := Thunk.mk fun _ => C.Resources.Aligned.profiles r
+@[macro_inline] def resolve (r : Registry) (l : Native.Lowering) : Reader r l :=
+  let walker := Resources.threaded r l
+  let objects := deferredIndex fun _ => C.Resources.Aligned.profiles r
   fun ty => do
     if h : ty = .owner then
       if ok : l.layout.ctype .owner = "vv_owner" then return h.symm ▸ .owner ok
@@ -42,7 +42,7 @@ def resolve (r : Registry) (l : Native.Lowering) : Reader r l :=
       match Resources.inspect r l ty with
       | .ok x => return .named h (.plain x)
       | .error reason =>
-        if let .ok d := Resources.inspectWith walker.get ty then return .named h (.walker d)
+        if let .ok d := Resources.inspectWith walker ty then return .named h (.walker d)
         if let .ok d := Resources.inspectWith (Resources.sparse r l) ty then return .named h (.mask d)
         for p in objects.get do
           if let .ok d := Resources.inspectWith (Resources.aligned p r l) ty then return .named h (.object p d)

@@ -51,14 +51,8 @@ private def capture (u : TranslationUnit) (get : Reader r l) (f : Frame) : Certi
       obtain ⟨pkt⟩ := found.down s used required p
       exact ⟨⟨reached,helper,pkt⟩⟩⟩
 
-private def table (r : Registry) (l : Lowering) : Reader r l :=
-  let infer := resolve r l
-  (Resources.selection l).foldl (fun prior t =>
-    let entry := Thunk.mk fun _ => infer t
-    fun ty => if h : t = ty then h ▸ entry.get else prior ty) infer
-
 def validateWith (r : Registry) (l : Lowering) (u : TranslationUnit) : Certification.Result (PLift (Covers l u r)) :=
-  Certification.all (capture u (table r l)) l.workerFrames
+  Certification.all (capture u (resolve r l)) l.workerFrames
 
 def validate (l : Lowering) (u : TranslationUnit) : Certification.Result (PLift (Covers l u)) :=
   validateWith (C.Resources.read u.declarations) l u
