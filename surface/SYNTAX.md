@@ -3857,8 +3857,9 @@ reads the chosen byte and wraps at eight bits.
 With local bytes `x` and `y`, `r := if pick then hold(x) else &y`
 keeps a reference. To pass the loan directly, write
 `r := hold(if pick then hold(&x) else &y)`.
-A bare byte lends its value at call entry. If
-another argument edits the byte, the call sees the earlier value.
+Passing a bare byte, record or array to a shared reference input lends
+the value read at that argument. If a later argument edits the same
+place, the caller saves the earlier value. Its type must permit copying.
 An explicit `&x` opens the loan immediately and prevents that edit.
 If `larger(a b:&u8):&u8@a|b` lends either input,
 `r := if pick then larger(&x,&y) else &y` does too. Finish reading
@@ -3869,8 +3870,6 @@ If each can lend a byte from `x` or a field of `row`, write
 The selected call evaluates its arguments from left to right.
 Write `r:u8 := …` to copy the chosen byte instead.
 
-Passing `row` to a shared input lends it at call entry, so the callee
-sees an edit by a later argument. A named array works the same way.
 Both arms can lend fresh owned values if they supply those lenders
 in matching type order.
 See [`choose_lent`](../core/tests/integration/place_values/values.vive).
