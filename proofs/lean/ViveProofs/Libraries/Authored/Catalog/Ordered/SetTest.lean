@@ -29,7 +29,7 @@ def info (op : Relations.Test) : Description :=
     | .superset => "every right key has an equal left key"
     | .disjoint => "no left key has an equal right key"
   ⟨"BTree.Relations.Test.correct","Two valid degree-five trees with the same structural key order",
-    "Returns one iff " ++ meaning,alloc,"Preserves both sets and retires each granted path in reverse acquisition order"⟩
+    "Returns true iff " ++ meaning,alloc,"Preserves both sets and retires each granted path in reverse acquisition order"⟩
 
 def rule (op : Relations.Test) (rs : List Record) (key : Ty) :=
   keyed rs key (info op) (model op) (fun p q k => op.inspect p q k) (applies op)

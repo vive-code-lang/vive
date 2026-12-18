@@ -31,7 +31,7 @@ namespace IsEmpty
 
 def code (name : String) : List Instr :=
   [.step (.call name [] [0, 2] []) 1 1,
-   .step (.select .eq 1 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) 2 2,
+   .step (.scalar 1 (.integer ⟨.eq,IntDomain.word.rep,.word⟩ (.reg 2) (.lit 0))) 2 2,
    .ret true]
 
 def body (set : Bool) (p : Checked) (q : CheckedProc) :=
@@ -59,15 +59,16 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) :
   refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
   refine At.call g.target (g.body.site 0) (·.set 2 (reg v.n)) len rfl (restore_set rfl) ?_
   refine At.write (g.body.site 1) 1 val ?_ ?_
-  · have slot : readArg (packed 3 b) (.reg 2) = .ok v.n.toUInt64 := rfl
-    have eq : v.n.toUInt64 = 0 ↔ v.n = 0 := by
-      constructor
-      · intro e; have ht := congrArg UInt64.toNat e; simpa [UInt64.toNat_ofNat_of_lt' v.toStore.fit] using ht
-      · intro z; simp [z]
-    have lit (k) : readArg (packed 3 b) (.lit k) = .ok k := rfl
-    change runOp pol (packed 3 b) m (.select .eq 1 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) = .ok ⟨true,packed 3 (b.put 1 val),m⟩
-    by_cases h : v.n = 0 <;>
-      simp [runOp,slot,lit,IR.Cmp.eval,eq,val,h,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
+  · have test : (IntOp.mk .eq IntDomain.word.rep .word).eval v.n.toUInt64 0 = some val := by
+      have same : (v.n : Int) = 0 ↔ v.n = 0 := by omega
+      by_cases h : v.n = 0 <;>
+        simp +decide [IntOp.eval,IntDomain.decode_word,UInt64.toNat_ofNat_of_lt' v.toStore.fit,val,same,h]
+    change runOp pol (packed 3 b) m (.scalar 1 (.integer ⟨.eq,IntDomain.word.rep,.word⟩ (.reg 2) (.lit 0))) =
+      .ok ⟨true,packed 3 (b.put 1 val),m⟩
+    rw [runOp,scalarResult,show readInteger (packed 3 b) (.reg 2) = .ok v.n.toUInt64 from rfl,
+      show readInteger (packed 3 b) (.lit 0) = .ok 0 from rfl]
+    simp only [bind,Except.bind,pure,Except.pure,test,Option.map]
+    rfl
   · exact At.finish (g.body.site 2) #[obj,word val] rfl ⟨rfl,rfl,rfl⟩
 
 end IsEmpty

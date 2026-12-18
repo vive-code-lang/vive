@@ -38,7 +38,7 @@ places<K> key:&K@set
 namespace btree
   pub fn set_len<K>(&set) -> n => btree_len(&set.map)
 
-  pub fn set_is_empty<K>(&set) -> empty => set_len(set) == 0
+  pub fn set_is_empty<K>(&set) -> empty:bool => set_len(set) == 0
 
   pub fn set_try_insert<K> edit set take key:K ! key
     btree_try_insert(edit set.map, move key, 0)
@@ -54,7 +54,7 @@ namespace btree
     invoke btree_vacant_insert vacant 0 set.map ?
     return None()
 
-  pub fn set_contains<K> ..Reader query:&K -> found => btree_contains(&set.map, query)
+  pub fn set_contains<K> ..Reader query:&K -> found:bool => btree_contains(&set.map, query)
 
   pub fn set_take<K> edit set, query:&K -> stored:K
     pair := btree_remove_entry(edit set.map, query)
@@ -194,11 +194,11 @@ namespace set
     return relation_merge(a, b, want)
 
 namespace btree_set_is
-  pub fn subset<K> ..Reader other -> yes => set_relation(set, other, 1)
+  pub fn subset<K> ..Reader other -> yes:bool => set_relation(set, other, 1) == 1
 
-  pub fn superset<K> ..Reader other -> yes => subset(other, set)
+  pub fn superset<K> ..Reader other -> yes:bool => subset(other, set)
 
-  pub fn disjoint<K> ..Reader other -> yes => set_relation(set, other, 0)
+  pub fn disjoint<K> ..Reader other -> yes:bool => set_relation(set, other, 0) == 1
 
 pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 

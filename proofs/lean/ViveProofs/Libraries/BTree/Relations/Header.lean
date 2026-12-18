@@ -13,14 +13,14 @@ structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Test) 
   schema : Schema rs
   setTy : Ty
   receiver : schema.Receiver true setTy
-  params : q.decl.args.map (·.ty) = [.ref setTy,.ref setTy,.word]
+  params : q.decl.args.map (·.ty) = [.ref setTy,.ref setTy,.boolean]
   worker : op.Impl p q schema.projection
 
 def header? (rs : List Record) (p : Checked) (q : CheckedProc) (op : Test) : Option (Header rs p q op) := do
   let ts : List Ty := q.decl.args.map (·.ty)
   let some (.ref setTy) := ts.head? | none
   let s ← Schema.receiver? rs p true setTy
-  if eq : ts = [.ref setTy,.ref setTy,.word] then
+  if eq : ts = [.ref setTy,.ref setTy,.boolean] then
     return ⟨s.val,setTy,s.property,eq,← op.inspect p q s.val.projection⟩
   else none
 

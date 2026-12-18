@@ -10,9 +10,9 @@ namespace Entry.Has
 
 def code (lookup : String) : List Instr :=
   [.step (.call lookup [] [0,1,3] []) 1 3,
-   .step (.set 2 (.lit 1)) 2 2,
+   .step (.scalar 2 (.boolSet true)) 2 2,
    .ret true,
-   .step (.set 2 (.lit 0)) 4 4,
+   .step (.scalar 2 (.boolSet false)) 4 4,
    .ret true]
 
 abbrev Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
@@ -33,10 +33,10 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
     (restore_set rfl) ?_
   cases x.rank with
   | none =>
-    refine At.set (g.body.site 3) 0 rfl ?_
+    refine At.write (g.body.site 3) 2 0 rfl ?_
     exact At.finish (g.body.site 4) (args x (word 0)) rfl ⟨rfl,rfl,rfl⟩
   | some i =>
-    refine At.set (g.body.site 1) 1 rfl ?_
+    refine At.write (g.body.site 1) 2 1 rfl ?_
     exact At.finish (g.body.site 2) (args x (word 1)) rfl ⟨rfl,rfl,rfl⟩
 
 namespace Set

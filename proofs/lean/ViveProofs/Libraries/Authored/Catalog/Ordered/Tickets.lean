@@ -86,7 +86,7 @@ def info (op : Method) : Description :=
   match op with
   | .contains | .containsSet =>
     ⟨if op = .contains then "BTree.Entry.Has.worker" else "BTree.Entry.Has.Set.worker",needle,
-     "Returns one iff a resident has the same order key","Always returns",keep⟩
+     "Returns true iff a resident has the same order key","Always returns",keep⟩
   | .entry => ⟨claim ++ "Ordinary.worker",needle,"Returns the resident value and disposes of the candidate",vacant,holding⟩
   | .recover => ⟨claim ++ "recover",needle,"Returns the resident value and the original candidate",vacant,holding⟩
   | .exchange => ⟨claim ++ "Exchange.worker",needle,

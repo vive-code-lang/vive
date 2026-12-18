@@ -13,27 +13,28 @@ open Traversal Relations
 namespace Skew
 
 def code (take has : String) : List Instr :=
-  [.step (.cmp .eq (.reg 4) (.lit 0)) 8 1,
-   .step (.call take [] [0, 2, 4, 5] []) 2 8,
+  [.step (.cmp .eq (.reg 4) (.lit 0)) 9 1,
+   .step (.call take [] [0, 2, 4, 5] []) 2 9,
    .step (.clear 6) 3 3,
-   .step (.call has [] [1, 5, 6] []) 4 8,
-   .step (.cmp .eq (.reg 6) (.reg 3)) 5 6,
+   .step (.call has [] [1, 5, 6] []) 4 9,
+   .step (.scalar 7 (.wordOfBool 6)) 5 5,
+   .step (.cmp .eq (.reg 7) (.reg 3)) 6 7,
    .ret true,
-   .step (.drop 5) 7 7,
+   .step (.drop 5) 8 8,
    .jump 0,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   take : Target p
   has : Target p
-  body : Body q (code take.name has.name) 1
+  body : Body q (code take.name has.name) 2
   takeJob : Side.Take.Layout p take.proc
   hasJob : Entry.Has.Set.Layout p has.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let take ← target p q 1
   let has ← target p q 3
-  let body ← body? q (code take.name has.name) 1
+  let body ← body? q (code take.name has.name) 2
   return ⟨take,has,body.down,
     ← Side.Take.inspect p take.proc,
     ← Entry.Has.Set.inspect p has.proc key⟩

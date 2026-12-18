@@ -49,7 +49,7 @@ pub fn members()
   guard btree_set_insert_if_absent(edit queue, Priority(9, 2)) == 0
   query := Priority(9, 3)
   item := btree_set_get(&queue, &query)
-  guard btree_set_contains(&queue, &query) == 1
+  guard btree_set_contains(&queue, &query)
   guard item.serial == 1
 
 pub fn main()
@@ -64,6 +64,6 @@ pub fn main()
   before := btree_copy(&tree, &query)
   btree_put(edit tree, Priority(9, 3), Amount(55))
   pair := btree_get_key_value(&tree, &query)
-  guard btree_contains(&tree, &query) == 1
+  guard btree_contains(&tree, &query)
   guard before.n == 9, pair.key.serial == 1, pair.value.n == 55
   guard btree_len(&tree) == 14

@@ -84,7 +84,7 @@ def description : Into.Projection.Method → Description
   | .clearSet => ⟨"BTree.Into.Projection.ClearSet.clear",fit,clearing,total,"Installs an unallocated empty set"⟩
   | .reuseSet => ⟨"BTree.Into.Projection.ClearSet.reuse",fit,clearing,total,reusing⟩
   | .lenSet => ⟨"BTree.Into.Projection.Size.count",fit,lengthInfo,total,keep⟩
-  | .empty_ _ => ⟨"BTree.Into.Projection.IsEmpty.worker",fit,"Returns one exactly for an empty collection",total,keep⟩
+  | .empty_ _ => ⟨"BTree.Into.Projection.IsEmpty.worker",fit,"Returns true exactly for an empty collection",total,keep⟩
 
 def rule (rs : List Record) (op : Into.Projection.Method) :=
   Ordered.reader (description op) (model op) (fun p q => Into.Projection.header? rs p q op) (fun w => applies op w.worker)

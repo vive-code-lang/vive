@@ -21,7 +21,7 @@ A word, word owner, or structurally ordered record can be a key. Mark fields wit
 
 `btree_get_key_value` lends a resident pair, `btree_get` lends its value and `btree_set_get` lends a key. Each takes a shared tree view and a separate shared query of the key type. The returned reference is tied to the tree view. Release the query immediately, keep the tree view until the result’s last use, and end both loans before editing the tree. Lookup allocates no storage and leaves the binding in its slot. A miss leaves the output vacant. [Owned queries and resource values](../bench/ordered/custody.vive)
 
-For a membership flag, call `btree_contains(&tree, &query)` or `btree_set_contains(&set, &query)`. Both work while you hold a view of a resident. Use `btree_copy(&tree, &query)` for a copyable value that must outlive a tree edit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. The [bounded lookup client](../bench/btree-bounds/bounds.vive) keeps the first pair live while seeking its neighbor by the resident key. Its [fixtures](../bench/btree-bounds/fixtures.vive) include gaps and the maximum word key.
+For a Boolean membership test, call `btree_contains(&tree, &query)` or `btree_set_contains(&set, &query)`. Both work while you hold a view of a resident. Use `btree_copy(&tree, &query)` for a copyable value that must outlive a tree edit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. The [bounded lookup client](../bench/btree-bounds/bounds.vive) keeps the first pair live while seeking its neighbor by the resident key. Its [fixtures](../bench/btree-bounds/fixtures.vive) include gaps and the maximum word key.
 
 ## Shared iteration
 
@@ -39,11 +39,12 @@ Opening a range reserves two traversal stacks and can refuse allocation. The cal
 
 ## Shared extrema and set relations
 
-`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_len` or `btree_set_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for an emptiness flag.
+`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_len` or `btree_set_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for a Boolean emptiness test.
 
 `btree_set_is_subset`, `btree_set_is_superset` and `btree_set_is_disjoint`
-borrow both sets and return 1 when the relation holds or 0 otherwise.
-Pass two shared views directly, as in `btree_set_is_subset(a, b)`.
+borrow both sets and return `bool`. With shared views `a` and `b`, write
+`if btree_set_is_subset(a, b)` to test the relation. Pass
+`word(btree_set_is_subset(a, b))` to select a generic call's `word` specialization.
 A [resident key](tests/collections/tree_lengths.vive) can stay on loan
 throughout the call. Allocation refusal leaves both views intact for retry.
 

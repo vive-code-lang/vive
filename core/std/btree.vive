@@ -40,7 +40,7 @@ places<K,V> entries:slots<KeyValue<K,V>>
 namespace btree
   pub fn len<K,V>(&tree) -> size => tree.entries.len
 
-  pub fn is_empty<K,V>(&tree) -> empty => len(tree) == 0
+  pub fn is_empty<K,V>(&tree) -> empty:bool => len(tree) == 0
 
 pub fn btree_drop<K,V>(take tree)
   drop(tree)
@@ -96,9 +96,9 @@ namespace btree
   fn lookup<K,V> ..Reader query -> slot
     invoke tree_find(&tree.nodes, &tree.entries, query, tree.root, ..)?
 
-  pub fn contains<K,V> ..Reader query -> found
-    if try invoke lookup(..) return 1
-    return 0
+  pub fn contains<K,V> ..Reader query -> found:bool
+    if try invoke lookup(..) return true
+    return false
 
 namespace tree
   fn grow<K,V> edit nodes links entries, cap

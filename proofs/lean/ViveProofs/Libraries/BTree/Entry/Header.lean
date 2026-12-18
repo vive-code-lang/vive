@@ -63,7 +63,7 @@ def hasShape (op : Method) (rs : List Record) (s : Schema rs) (map : Ty) (args :
   let held := fun t => match layout rs t with | .product [m,.word,k] => m==s.mapTy && k==s.keyTy | _ => false
   let absent := fun t => match layout rs t with | .product [m,.word,.word,k] => m==s.mapTy && k==s.keyTy | _ => false
   match op,args with
-  | .contains,[.ref m,.ref k,.word] | .containsSet,[.ref m,.ref k,.word] => m==map && k==s.keyTy
+  | .contains,[.ref m,.ref k,.boolean] | .containsSet,[.ref m,.ref k,.boolean] => m==map && k==s.keyTy
   | .occupiedKey,[.ref t,.ref k] => held t && k==s.keyTy
   | .vacantKey,[.ref t,.ref k] => absent t && k==s.keyTy
   | .exchange,[m,k,d,b] => m==map && k==s.keyTy && d==s.keyTy && absent b

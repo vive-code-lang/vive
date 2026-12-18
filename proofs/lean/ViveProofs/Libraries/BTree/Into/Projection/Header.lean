@@ -40,8 +40,8 @@ def signature (rs : List Record) : Method → List Ty → Option Ty
     guard (item == if mode.values_ then v else k)
     return whole
   | .makeSet,[set,.word] | .clearSet,[set] | .reuseSet,[set] => pair rs set true
-  | .lenSet,[.ref set,.word] | .empty_ true,[.ref set,.word] => pair rs set true
-  | .empty_ false,[.ref map,.word] => element rs map true
+  | .lenSet,[.ref set,.word] | .empty_ true,[.ref set,.boolean] => pair rs set true
+  | .empty_ false,[.ref map,.boolean] => element rs map true
   | _,_ => none
 
 structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method) where

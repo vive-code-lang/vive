@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.btree (
-  BTreeMap, BTreeIter, btree_init, btree_insert_if_absent, btree_iter, btree_iter_len,
+  BTreeMap, BTreeIter, btree_init, btree_is_empty, btree_insert_if_absent, btree_iter, btree_iter_len,
   btree_iter_next, btree_keys, btree_keys_next_back, btree_projection_len
 )
 import std.btree_set (
-  BTreeSet, BTreeSetIter, btree_set_init, btree_set_insert_if_absent, btree_set_iter,
+  BTreeSet, BTreeSetIter, btree_set_init, btree_set_is_empty, btree_set_insert_if_absent, btree_set_iter,
   btree_set_iter_len, btree_set_iter_next_back, btree_set_is_subset, btree_set_is_disjoint
 )
 
@@ -17,6 +17,7 @@ fn left(set:&BTreeSet<word>, it:BTreeSetIter<word>@set):word
 pub fn main()
   using map := btree_init<word,word>(4)
   using set := btree_set_init<word>(4)
+  guard btree_is_empty(&map), btree_set_is_empty(&set)
   for i in ..3
     guard btree_insert_if_absent(edit map, 2 - i, i + 4) == 1
     guard btree_set_insert_if_absent(edit set, 2 - i) == 1
@@ -31,6 +32,6 @@ pub fn main()
   using members := btree_set_iter(source)
   guard left(source, members) == 3
   using last := btree_set_iter_next_back(source, edit members)
-  guard btree_set_is_subset(source, source) == 1
-  guard btree_set_is_disjoint(source, source) == 0
+  guard btree_set_is_subset(source, source)
+  guard !btree_set_is_disjoint(source, source)
   guard word(last) == 2, left(source, members) == 2
