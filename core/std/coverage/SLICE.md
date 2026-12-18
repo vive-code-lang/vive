@@ -62,7 +62,9 @@ Mutable split cursors own the buffer and predicate. Each step lends one piece an
 
 For binary search, compare the probed element or its projected key with the target in the caller. For a partition point, answer each probe with the predicate result. The checks compare the sequence of probes and the final position with Rust 1.88. [Search implementation](../slice_search_by.vive) · [Comparison cases](../../bench/slice-search-by/check.py)
 
-For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable` use the element type's declared order. A key can exclude fields whose ownership still moves with the whole element. The `_by` forms accept a policy whose comparison borrows two elements and returns `Ordering`. The policy can also check sortedness on a shared slice. End any shared view of a child before writing to it. [Declared order](../slice_natural_order.vive) · [Shared sortedness](../slice_order_by.vive) · [Ordering checks](../../bench/slice-bound-sort/README.md)
+For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable` use the element type's declared order. A key can exclude fields whose ownership still moves with the whole element. The `_by` forms accept a policy whose comparison borrows two elements and returns `Ordering`. End any shared view of a child before writing to it. [Declared order](../slice_natural_order.vive) · [Shared sortedness](../slice_order_by.vive) · [Ordering checks](../../bench/slice-bound-sort/README.md)
+
+`slice_is_sorted_by(&policy, data)` returns a `bool` you can use in a condition. An empty slice is sorted without a call to the policy. If a comparison refuses, the test refuses too. To select a word worker, pass `word(slice_is_sorted_by(&policy, data))`. The [key search example](../tests/collections/slice_keys.vive) tests both ascending and descending order.
 
 For a borrowed `mutview<T>`, import [view_sort.vive](../view_sort.vive)
 and call `view_sort_unstable(rows)`. It compares the declared order

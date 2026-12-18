@@ -1,8 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.ordering (Ordering, order_refs)
 import std.slice (slice_is_empty)
 import std.slice_match (slice_is_sorted, slice_contains, slice_find, slice_strip_prefix)
+import std.slice_order_by (compare_by, slice_is_sorted_by)
 import std.slice_search (slice_binary_search, slice_upper_bound)
 record Key group id:word derive copy forget
+
+record Descending
+fn reverse(policy:&Descending, left right:&Key):Ordering => order_refs(right, left)
+bind compare_by<Descending,Key> reverse
 
 pub fn main()
   rows := [Key(2, 4), Key(3, 8), Key(3, 8), Key(3, 9)]
@@ -11,6 +17,9 @@ pub fn main()
   using rest := slice_strip_prefix(values, values[0,1])
   guard slice_is_empty(values[0,0]), !slice_is_empty(rest)
   guard slice_is_sorted(values), slice_contains(rest, key)
+  using policy := Descending()
+  guard !slice_is_sorted_by(&policy, values)
+  guard slice_is_sorted_by(&policy, values[1..3])
   pos found := slice_binary_search(values, key)
   guard pos == 1, found == 1, slice_upper_bound(rest, key) == 2
 
