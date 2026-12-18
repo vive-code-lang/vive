@@ -1,6 +1,7 @@
 import Vive.Analysis.ResultOrder
 import Vive.Core.Result.Location
 import Vive.Core.TypeSyntax
+import Vive.Core.IR.TypeTraversal
 
 namespace Vive.Core
 
@@ -129,7 +130,10 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
     return .host (.record n)
   if let some id := scope.packetInput? n ts then return .packedBytes (n == "mutbytes") (.packet id)
   if let some t := TypeExpr.builtinAtom n then
-    arity n 0 ts.length
+    (arity n 0 ts.length).mapError fun why =>
+      match n,ts with
+      | "bytes",[layout] | "mutbytes",[layout] => s!"unknown byte layout '{layout.spelling}'"
+      | _,_ => why
     return t
   if n == "array" then
     let [.array count elem] := ts | throw "expected a fixed array for a prefix"
@@ -203,7 +207,7 @@ def parseTy (params : List String) (source : String) : Result Ty :=
 open scoped Vive.Analysis.ResultOrder
 
 /-- Resolve definitions depth first, retaining completed symbolic bodies.
-    Argument expressions are validated even for unused formals. -/
+    Transparent applications retain every parameter in the expanded type. -/
 def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result TypeScope := do
   let mut declarations : Std.HashMap String Alias := {}
   for a in aliases do
@@ -223,6 +227,8 @@ where
       | .expression rhs =>
         let bound := a.params.map fun n => (n,Ty.var n)
         bodyAt decls (active.insert a.name) bound rhs scope
+    if let some p := a.params.find? (fun p => !body.anyTerm (· == .var p)) then
+      throw s!"type alias '{a.name}' erases parameter '{p}'. Supply the type at the operation or use a nominal type for a distinct tag."
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
   partial_fixpoint
   bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))

@@ -320,14 +320,14 @@ pub fn report():word => readA("two") + 10 * flagB("HotB") + 100 * TagB::Two.fee
 """
         self.assertEqual(report(source, [], files={"firm.vive": provider}), 771)
 
-    def test_later_aliases_keep_field_order_through_erased_parameters(self):
+    def test_later_aliases_keep_field_order_through_generated_parameters(self):
         source = """static for key x y in [A left right, B right left]
   record Row{key}<T> {x}:T {y}:word derive copy forget
   type Base{key}<T> = Row{key}<T>
-  type Keep{key}<U,V> = V
+  type Keep{key}<V> = V
 static for key in [A B]
   type Pair{key} = Base{key}<word>
-  type Via{key} = Keep{key}<u8,Pair{key}>
+  type Via{key} = Keep{key}<Pair{key}>
   static for field i in Pair{key}(..)
     fn rank{key}_{field}():word => i
   static for field i in Via{key}(..)
@@ -353,7 +353,7 @@ pub fn report(n:u16):word
                 self.assertEqual(report(source.replace('Both(x,n)', constructor + '(x,n)'), [65535]), 7)
         with self.assertRaises(Diagnostic) as caught:
             report(source.replace('Pair<Fixed,T>', 'Pair<Fixed,u16>'), [65535])
-        self.assertIn("cannot infer 'T' for 'Both'", caught.exception.message)
+        self.assertIn("alias 'Both' erases parameter 'T'", caught.exception.message)
 
     def test_imported_shared_alias_can_lend_one_indexed_field_and_edit_its_sibling(self):
         files = {'fields.vive': """pub record Pair first:word second:word derive copy forget

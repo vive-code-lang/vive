@@ -24,6 +24,9 @@ def checkFrameNames (frames : Std.HashMap String FrameSyntax.Frame)
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit := do
   let own := prepared.scope.calls
+  -- A failed alias scope cannot supply layout and operand types to logical bodies.
+  unless prepared.headers.isEmpty do
+    if let some aliases := imports.calls.aliasScope then discard aliases.get
   checkFrameNames prepared.scope.calls.frames fun key =>
     (own.typeOrigins.getD key []).head? <|> (imports.calls.typeOrigins.getD key []).head?
   for (_,target,site) in own.methods do

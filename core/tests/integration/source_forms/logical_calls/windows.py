@@ -454,12 +454,11 @@ pub fn caller(src data:bytes, first:bool):word
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
     def test_writable_first_arm_lends_to_a_computed_cut(self):
-        fn = self.export("""type Key<F,T> = T
-fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
-pub fn caller(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -> direct bound:word
-  u := width(if n == 0 then a else (if n == 1 then b else c)[..],1)
+        fn = self.export("""fn width<F>(row:bytes, n:F):word => sizeof<F>()
+pub fn caller(edit a:mutbytes, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -> direct bound:word
+  u := width<u16>(if n == 0 then a else (if n == 1 then b else c)[..],1)
   value := if n == 0 then a else (if n == 1 then b else c)[..]
-  v := width(value,1)
+  v := width<u16>(value,1)
   value[0] = 9
   return u, v
 """, [BYTE, c.c_size_t] * 3 + [WORD], outputs=2)
@@ -487,9 +486,8 @@ fn packed(a:bytes, b:view<u8>, c:bytes, n:word):word
 fn sliced(a:bytes, b:u8[], c:bytes<u16le>, n:word):word
   value := if n < 2 then (if n == 0 then b[..][..] else c[..]) else a
   return word(value[0])
-type Key<F,T> = T
-fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
-fn choose(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
+fn width<F>(row:bytes, n:F):word => sizeof<F>()
+fn choose(edit a:mutbytes, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
   k := width(if n == 0 then a else b,1)
   value := if n < 2 then (if n == 0 then b else c) else a
   value[0] = k
@@ -676,16 +674,16 @@ pub fn caller(index:word) -> a b c:word
         self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
 
     def test_borrowing_through_an_alias_keeps_the_type_argument(self):
-        fn = self.export("""type Mark<T> = u8
-type Held<T> = &T
+        fn = self.export("""type Held<T> = &T
 type Same<T> = T
 fn hold<T>(x:&T):&T@x => &x
-fn step<I:integer>(x:&Mark<I>):I => I(x) +% 1
-fn read(x:Same<Held<Mark<u8>>>):word
+fn step<I:integer>(x:&I):I => I(x) +% 1
+fn read(x:Same<Held<u8>>):word
   v := hold(x)
   return word(step(v))
 pub fn caller(n:u8) -> value inferred wide:word
-  return n, read(&n), step<word>(&n)
+  large := word(n)
+  return n, read(&n), step(&large)
 """, [c.c_uint8])
         assert observe(fn, 255) == (255, 0, 256)
         self.check_framed("sourceProgram")

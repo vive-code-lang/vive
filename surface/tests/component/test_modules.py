@@ -2945,15 +2945,15 @@ pub fn probe() -> dst:word
                 self.assertEqual(error.exception.code, "S_SYNTAX")
 
     def test_a_static_boolean_cannot_supply_a_public_type_constructor(self):
-        for alias, header, arg in [
-            ("true<A>", "static range=(1 == 1), x:range<u8> = 0", ""),
-            ("true", "syntax array, static T=(1 == 1), x:array<u8,T> = 0", ",Pick"),
-        ]:
-            for ty, expected in (("u8", 0), ("u16", 256)):
-                source = f"""type {alias} = {ty}
-type Pick<A,B> = B
+        for ty, expected in (("u8", 0), ("u16", 256)):
+            for alias, header, arg in [
+                (f"true<A> = Pick<A,{ty}>", "static range=(1 == 1), x:range<u8> = ..0", ""),
+                (f"true = {ty}", "syntax array, static T=(1 == 1), x:array<u8,T> = ..0", ",Pick"),
+            ]:
+                source = f"""record Pick<A,B> n:B derive copy forget
+type {alias}
 pub fragment Read(place dst, {header})
-  dst = word(x +% 255 +% 1)
+  dst = word(x.n +% 255 +% 1)
 pub fn probe() -> dst:word
   expand Read(dst{arg})
 """
@@ -3372,7 +3372,11 @@ end
 
     def test_template_scope_keeps_physical_lender_names(self):
         source = """pub record `Box-A` item:word
+opaque record Position anchored `Box-A` n:word
 pub proc choose in value-row:ref<`Box-A`> gate:word found?:ref<word>@value-row ok = found err =
+  locals held:Position@value-row
+  pack held gate
+  unpack held gate
   eq gate 0 ?
   ref.field found value-row item
   return ok
@@ -6796,12 +6800,23 @@ pub fn total(i:word):word => Rate::base[i] +% Rate::fee[i]
         got = request("run", path="caller.vive", source=caller, files={"out.vive": core["core"]})
         self.assertEqual(got["observation"]["result"], 10)
 
+    def test_unused_imported_alias_cannot_count_a_byte_format_as_its_parameter(self):
+        files = {"codec.vive": "type Hidden<u16le> = bytes<u16le>\npub fn answer():word => 7"}
+        source = """pub import codec (answer)
+type Cell = bytes<u16le>
+pub fn read(p:bytes):word => p.Cell[0]
+"""
+        with self.assertRaisesRegex(Diagnostic, "erases parameter 'u16le'") as caught:
+            request("api", path="app.vive", source=source, files=files)
+        self.assertEqual(Path(caught.exception.record()["source"]).name, "codec.vive")
+
     def test_emitted_generics_keep_shadowed_imports(self):
         files = {"hue.vive": "pub type Item = u8"}
         source = """pub import hue (Item as T)
-type Small<T> = hue.Item
-pub fn add<T>(x:Small<T>, y:hue.Item):word => word(x +% 1) +% word(y +% 1)
-pub fn run():word => add<u16>(255,255)
+record Box<A,B> tag:A amount:B derive copy forget
+type Small<T> = Box<T,hue.Item>
+pub fn add<T>(x:Small<T>, y:hue.Item):word => word(x.amount +% 1) +% word(y +% 1)
+pub fn run():word => add<u16>(.(256,255),255)
 """
         view = dict(path="app.vive", source=source, files=files, entry="run")
         core = request("emit-core-export", **view)

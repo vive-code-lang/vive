@@ -173,7 +173,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | _ => pure ()
   if e matches .field .. | .index .. then
     if let some path ← hostPath? e then
-      return (operandContext (← get)).hostBinding e path.type
+      return (← get).calls.hostStorage path.type
   match e with
   | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
@@ -227,7 +227,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return ty
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ← save (← (operandContext (← get)).choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)) none
+      return ← save (← ({operandContext (← get) with valueType? := some (bindingHint true)} : OperandContext Compile).choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)) none
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}

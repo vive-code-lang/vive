@@ -199,10 +199,10 @@ pub fn caller():word
         value = subprocess.check_output([VIVE, "run", self.source, "caller", "0", "true", "--fuel", "524288"])
         self.assertEqual(json.loads(value)["result"], 131073)
         value = "x" + " -% 1" * 131072
-        self.source.write_text(f"""type Label<P> = word
-fn factor<P:float>(ratio:P,n:Label<P>):P => if n == 0 then ratio else 0.0
-pub fn caller(x:Label<f32>) -> result:word
-  y := factor(2.0, {value}) + 1.0
+        self.source.write_text(f"""type Label<I> = I
+fn factor<P:float,I:integer>(ratio:P,n:Label<I>):P => if n == 0 then ratio else 0.0
+pub fn caller(x:Label<word>) -> result:word
+  y := factor(f32(2.0), {value}) + 1.0
   return y.bits
 """)
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "131072", "--fuel", "262144"])

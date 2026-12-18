@@ -16,15 +16,6 @@ def Step.type : Step → Ty
   | .field _ _ _ ty | .index _ _ ty => ty
   | .length _ => .word
 
-/-- A temporary accessor result can carry type arguments omitted by the host layout. -/
-def Step.spelling (step : Step) (calls : Frame.Callables) (shapes : Frame.RecordShapes)
-    (parent : Option String) : String :=
-  let written := if !calls.erasesArguments then none else match step with
-    | .field _ record member _ => shapes.hostField? record member
-    | .index .. => (parent.bind shapes.indexed?).map Prod.snd
-    | .length _ => none
-  written.getD (calls.hostStorage step.type)
-
 structure Path where
   root : Token
   steps : Array Step

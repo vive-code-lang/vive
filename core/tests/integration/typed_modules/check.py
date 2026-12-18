@@ -199,9 +199,9 @@ pub fn fixed_row(seed:word):word => read<word>(middle(), seed)
 def typed_linked_names(work):
     (work / "firm.vive").write_text("""type Secret = u16
 domain PrivateByte = u8
-pub type Mark<I> = PrivateByte
-pub fn mark():Mark<f32> => PrivateByte(3)
-pub fn size<I:float>(v:Mark<I>):word => sizeof<I>()
+pub type Mark = PrivateByte
+pub fn mark():Mark => PrivateByte(3)
+pub fn size<I:float>(v:Mark):word => sizeof<I>()
 record Inner raw:word derive copy forget
 pub fn issue(x:word):Inner => Inner(x)
 pub fragment Measure(place dst)
@@ -249,7 +249,7 @@ pub fn measured(x:word):word
     client.write_text("""import firm
 pub fn selected(x:word):word
   a := firm.mark()
-  return x +% firm.size(a +% a)
+  return x +% firm.size<f32>(a +% a)
 """)
     roundtrip("selected", 261, standalone=True)
     secret = "module_12_firm_2e_vive_Secret"
@@ -514,9 +514,9 @@ pub fn mix(x:word):word
 def typed_alias_layout(work):
     client = work / "alias.vive"
     client.write_text("""record T value:word derive copy forget
-record Row<X> child:X derive copy forget
-type Fixed = Row<T>
-type Alias<T> = Fixed
+record Row<X,Tag> child:X derive copy forget
+type Fixed<U> = Row<T,U>
+type Alias<T> = Fixed<T>
 pub fn read(n:word):word
   x := T(n)
   row := Alias<word>(x)

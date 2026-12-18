@@ -46,6 +46,18 @@ pub fn caller(ok:bool) -> converted direct calls:word
         assert observe(fn, True) == (19, 37, 2)
         self.check_framed()
 
+    def test_float_inputs_fix_precision_before_integer_conversion(self):
+        fn = self.export("""fn keep<T>(x:T):T => x
+fn sum<F:float>(a b:F):F => a + b
+pub fn caller(n:u8, pick:bool) -> selected rounded:word
+  x := f32(n)
+  return u8(keep(if pick then x else x + 1.0)), u32(sum(16777216.0, x + 0.0))
+""", [c.c_uint8, c.c_bool], outputs=2)
+        assert observe(fn, 1, True) == (1, 16777216)
+        assert observe(fn, 3, False) == (4, 16777220)
+        assert not fn(255, False, c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceProgram")
+
     def test_aggregate_requires_explicit_float_conversion(self):
         source = """record Sample value:u8 derive copy forget
 fn sample<F:float>(x:F):Sample => Sample(u8(x))
@@ -70,23 +82,22 @@ pub fn caller(n:word):word => word(Byte(n))
 
     def test_alias_inputs_determine_precision_before_the_result(self):
         fn = self.export("""type Same<U> = U
-type Mark<U> = u8
 record Pair<A,B> repr C left:A right:B derive copy forget
 fn step<I:integer>(x:Same<I>):I => x +% 1
-fn bump<I:integer,J:integer>(p:Pair<Mark<I>,Same<J>>):I => I(p.left) +% 1
+fn bump<I:integer,J:integer>(p:Pair<I,Same<J>>):I => I(p.left) +% 1
 pub fn caller(n:u8) -> next inferred explicit:word
-  p:Pair<Mark<u8>,u16> := Pair(n, 300)
-  return step(n), bump(p), bump<word,u16>(p)
+  p:Pair<u8,u16> := Pair(n, 300)
+  return step(n), bump(p), bump<word,u16>(Pair(word(p.left),p.right))
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
     def test_alias_result_uses_the_workers_slot_type(self):
-        fn = self.export("""type Mark<I> = u8
-fn next<I>(x:Mark<I>,v:I):Mark<I> => u8(sizeof<I>())
-fn pair<I:integer>(edit c:u8,x:Mark<I>) -> value:I,peer:Mark<I>
+        fn = self.export("""type Mark<I> = I
+fn next<I:integer>(x:u8,v:I):Mark<I> => I(sizeof<I>())
+fn pair<I:integer>(edit c:u8,x:u8) -> value:I,peer:Mark<I>
   c = x
-  return I(x),x
+  return I(x),I(x)
 fn bump<I:integer>(x:Mark<I>):I => I(255) +% 1
 pub fn caller(n:u8) -> ordinary complete retained:word
   x:Mark<u8> := n
@@ -97,7 +108,7 @@ pub fn caller(n:u8) -> ordinary complete retained:word
   let z t:u16
   invoke pair(edit cell,x,z,q)?
   invoke pair(edit rows[0],x,t,h)?
-  r:Mark<u8> := next<u16>(x,y)
+  r:Mark<u8> := u8(next<u16>(x,y))
   w:u16 := bump(r)
   return word(p) +% word(bump(p)), word(bump(q)) +% word(bump(h)), word(w)
 """, [c.c_uint8])
@@ -105,33 +116,29 @@ pub fn caller(n:u8) -> ordinary complete retained:word
         self.check_framed("sourceProgram", "sourceResidentEdit")
 
     def test_literal_slot_uses_the_callers_bound(self):
-        fn = self.export("""type Mark<I> = u8
-record Label repr C code:u8 derive copy forget
-fn width<I>(x:Mark<I>, n:I):word => sizeof<I>()
-fn open_width<P>(x:Mark<P>):word => width(x,0)
-fn int_width<P:integer>(x:Mark<P>):word => width(x,0)
+        fn = self.export("""record Label repr C code:u8 derive copy forget
+fn width<I>(n:I):word => sizeof<I>()
+fn open_width<P>(x:P):word => width(0)
+fn int_width<P:integer>(x:P):word => width<P>(0)
 pub fn caller(n:u8) -> unbounded bounded label:word
-  short:Mark<u16> := n
-  other:Mark<Label> := n
+  short := u16(n)
+  other := Label(n)
   return open_width(short), int_width(short), open_width(other)
 """, [c.c_uint8])
         assert observe(fn, 7) == (8, 2, 8)
         self.check_framed("sourceProgram")
 
-    def test_matching_alias_arguments_survive_slot_erasure(self):
-        fn = self.export("""type Mark<I> = u8
-fn step<I:integer>(x:Mark<I>):word => word(I(x) +% 1)
+    def test_parallel_calls_select_independent_widths_for_the_same_input(self):
+        fn = self.export("""fn step<I:integer>(x:u8):word => word(I(x) +% 1)
 pub fn caller(n:u8) -> direct narrow wide:word !{spawn}
-  p:Mark<u8> := n
-  q:Mark<word> := n
-  invoke parallel step(p,a) | step(q,b)?
-  return step(p), a, b
+  invoke parallel step<u8>(n,a) | step<word>(n,b)?
+  return step<u8>(n), a, b
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram", "sourceSchedule", "sourceInterleaving")
 
     def test_integer_widths_in_complete_frames(self):
-        fn = self.export("""type Mark<I> = u8
+        fn = self.export("""type Mark<I> = I
 fn size<I:integer>(tag:Mark<I>, n:I):word => sizeof<I>()
 fn value<I:integer>(n:I):I => n
 pub fn caller(n:u8) -> bytes widened total:word !{spawn}
@@ -169,20 +176,20 @@ pub fn caller(n:word) -> computed bound wide:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
-    def test_endpoints_keep_their_type_arguments(self):
-        fn = self.export("""type Mark<I,V> = V
-fn extent<I,V>(x:Mark<I,V>):word => sizeof<I>()
+    def test_alias_endpoints_accept_explicit_type_arguments(self):
+        fn = self.export("""type Mark<V> = V
+fn extent<I,V>(x:Mark<V>):word => sizeof<I>()
 fn lower<T:integer>(n:T):word
-  peer:Mark<u32,T> := n
-  return extent(Mark<u8,T>.min +% peer)
+  peer:Mark<T> := n
+  return extent<u8,T>(Mark<T>.min +% peer)
 pub fn caller(n:u16) -> direct ordered reversed item special generic:word
-  b:Mark<u32,u16> := n
-  static top := Mark<u8,u16>.max
-  bound := extent(Mark<u8,word>.max)
-  first := extent(top +% b)
-  second := extent(b +% top)
-  element := extent([Mark<u8,u16>.max,b][1])
-  floating := extent(Mark<u8,f32>.nan)
+  b:Mark<u16> := n
+  static top := Mark<u16>.max
+  bound := extent<u8,word>(Mark<word>.max)
+  first := extent<u8,u16>(top +% b)
+  second := extent<u32,u16>(b +% top)
+  element := extent<u8,u16>([Mark<u16>.max,b][1])
+  floating := extent<u8,f32>(Mark<f32>.nan)
   return bound, first, second, element, floating, lower(n)
 """, [c.c_uint16], outputs=6)
         assert observe(fn, 1) == (1, 1, 4, 1, 1, 1)
@@ -394,16 +401,16 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         self.check_framed()
 
     def test_returned_type_arguments_fix_integer_and_float_precision(self):
-        fn = self.export("""type Mark<I> = u8
+        fn = self.export("""record Mark<I> tag:u8 derive copy forget
 record Box<T> item:T derive copy forget
 fn unwrap<T>(x:Box<T>):T => x.item
 fn id<T>(x:T):T => x
 fn choose<T>(flag:bool, a b:T):T => if flag then a else b
-fn produce<I>(v:I):Mark<I> => 0
+fn produce<I>(v:I):Mark<I> => Mark<I>(0)
 fn pick<I>(tag:Mark<I>, y:I):I => y
 fn sum<F:float>(a b:F):F => a + b
 pub fn caller(n:u8) -> total signed bits:word
-  neg:Mark<i64> := n
+  neg := Mark<i64>(n)
   w := pick(produce(word(n)), 255) +% n
   s := pick(choose(n == 0, id(x:neg), neg), -128) -% i8(1)
   box := Box(produce(f32(1)))
@@ -415,12 +422,11 @@ pub fn caller(n:u8) -> total signed bits:word
         self.check_framed("sourceProgram")
 
     def test_a_reborrow_keeps_the_referents_type_arguments(self):
-        fn = self.export("""type Mark<I> = u8
-type Held<I> = &Mark<I>
+        fn = self.export("""type Held<I> = &I
 type Same<T> = T
 fn loan<T>(x:&T):&T@x => &x
-fn next<I:integer>(x:&Mark<I>):I => I(x) +% 1
-fn value<I:integer>(x:Mark<I>):I => I(x) +% 1
+fn next<I:integer>(x:&I):I => I(x) +% 1
+fn value<I:integer>(x:I):I => I(x) +% 1
 fn read(x:Same<Held<u8>>) -> bare direct returned:word
   return value(x), next(x), value(loan(x))
 pub fn caller(n:u8) -> bare direct returned:word => read(&n)
@@ -429,15 +435,12 @@ pub fn caller(n:u8) -> bare direct returned:word => read(&n)
         assert observe(fn, 23) == (24, 24, 24)
         self.check_framed("sourceProgram")
 
-    def test_alias_fixes_integer_precision_inside_arithmetic(self):
-        fn = self.export("""type Mark<T> = u8
-fn add<I:integer>(x:Mark<I>, y:I):I => I(x) +% y
+    def test_explicit_call_type_fixes_precision_inside_arithmetic(self):
+        fn = self.export("""fn add<I:integer>(x:u8, y:I):I => I(x) +% y
 pub fn caller(n:u8) -> direct compound other:word
-  a:Mark<u8> := n
-  wide:Mark<i64> := n
   raw:u16 := add(n, 65535) +% 1
-  keep := add(wide, 0) +% 1 == 256
-  return add(a, 0) +% 1, (255 +% 1) +% add(a, 14), if keep then raw else 0
+  keep := add<i64>(n, 0) +% 1 == 256
+  return add<u8>(n, 0) +% 1, (255 +% 1) +% add<u8>(n, 14), if keep then raw else 0
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 13, 255)
         assert observe(fn, 1) == (2, 15, 0)
@@ -478,8 +481,7 @@ pub fn caller(p:bool,x y:i16):word => pick(p,x,y)
         self.check_framed("sourceProgram")
 
     def test_returned_reference_choices_keep_the_reached_lenders(self):
-        source = """type Tag<K> = word
-fn hold<K:integer>(x:&Tag<K>, width:word):&Tag<K>@x
+        source = """fn hold<K:integer>(x:&word, width:word):&word@x
   guard sizeof<K>() == width
   return &x
 methods hold
@@ -492,9 +494,9 @@ fn choose(x y:&word, pick:bool):&word@x|y
   r := if pick then &x else larger(&x,&y)
   return &r
 pub fn caller(pick:bool, index:word):word
-  n:Tag<u8> := 11
-  rows:Tag<u16>[2] := [19,31]
-  a := through(if pick then hold(hold(&n,1),1) else rows[index].hold(width: 2))
+  n:word := 11
+  rows:word[2] := [19,31]
+  a := through(if pick then hold<u8>(hold<u8>(&n,1),1) else rows[index].hold<u16>(width: 2))
   b := choose(&n,&rows[1],pick)
   return word(a) + word(b)
 """
@@ -510,30 +512,28 @@ pub fn caller(pick:bool, index:word):word
             self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
     def test_window_choice_keeps_the_first_element_type(self):
-        fn = self.export("""type Tag<F> = word
-type Row<F> = Tag<F>[]
-fn bits<F:float>(tag:Tag<F>, n:F):word => tag +% n.bits
-fn read<F:float>(row:Row<F>, n:F):word => bits(row[0], n)
+        fn = self.export("""type Row<T> = T[]
+fn bits<F:float>(tag:word, n:F):word => tag +% n.bits
+fn read<F:float>(row:Row<word>, n:F):word => bits(row[0], n)
 pub fn caller(first:bool) -> bound direct:word
-  left:Tag<f32>[2] := [11,13]
-  right:Tag<f32>[2] := [29,31]
+  left:word[2] := [11,13]
+  right:word[2] := [29,31]
   a := if first then left[..] else right[..]
-  return bits(a[0],1.25), read(if first then left[..] else right[..],1.25)
+  return bits<f32>(a[0],1.25), read<f32>(if first then left[..] else right[..],1.25)
 """, [c.c_bool], outputs=2)
         assert observe(fn, True) == (11 + 0x3fa00000,) * 2
         assert observe(fn, False) == (29 + 0x3fa00000,) * 2
         self.check_framed("sourceProgram")
 
-    def test_choice_keeps_a_named_descriptor_type(self):
-        fn = self.export("""type Tag<F> = bytes
-fn bits<F:float>(tag:Tag<F>, n:F):word => tag[0] +% n.bits
+    def test_byte_descriptor_choices_support_explicit_float_precision(self):
+        fn = self.export("""fn bits<F:float>(tag:bytes, n:F):word => tag[0] +% n.bits
 pub fn caller(first:bool) -> whole cut field mixed:word
-  a:Tag<f32> := "A"
-  b:Tag<f64> := "B"
+  a:bytes := "A"
+  b:bytes := "B"
   octets:u8[1] := [66]
   chosen := if first then a else b
   raw := bits(if first then octets[..] else a,1.25)
-  return bits(chosen,1.25), bits(if first then b[..] else a,1.25), bits(if first then b.u8.bytes else a,1.25), raw
+  return bits<f32>(chosen,1.25), bits(if first then b[..] else a,1.25), bits(if first then b.u8.bytes else a,1.25), raw
 """, [c.c_bool], outputs=4)
         for flag, left, right in [(True, 65, 66), (False, 66, 65)]:
             fresh = right + 0x3ff4000000000000
@@ -541,19 +541,18 @@ pub fn caller(first:bool) -> whole cut field mixed:word
         self.check_framed("sourceProgram")
 
     def test_byte_choice_uses_the_shared_descriptor(self):
-        fn = self.export("""type Raw<F> = view<u8>
-fn keep<F>(x:Raw<F>) -> v:Raw<F>@x
+        fn = self.export("""fn keep(x:bytes) -> v:bytes@x
   return x
-fn score<F:integer>(x:Raw<F>, n:F):word => F.bit_width +% x[0]
+fn score<F:integer>(x:bytes, n:F):word => F.bit_width +% x[0]
 pub fn caller(first:bool) -> held inline exact total:word
-  a:Raw<u32> := "A"
+  a:bytes := "A"
   b:bytes := "B"
   v := if first then a else b
   nested := if first then (if first then a else a) else b
   x := nested[0]
   sum := x + x + x + x
   direct := score(if first then a else b,0)
-  return score(v,0), direct, score(if first then keep(a) else b,0), word(sum)
+  return score(v,0), direct, score<u32>(if first then keep(a) else b,0), word(sum)
 """, [c.c_bool], outputs=4)
         for first, byte in [(True, 65), (False, 66)]:
             assert observe(fn, first) == (byte + 64, byte + 64, byte + 32, byte * 4)
@@ -733,17 +732,16 @@ pub fn caller(x:word, pick:bool):word
         self.check_framed("sourceProgram", "selectedLink")
 
     def test_shared_value_retains_alias_arguments_through_a_choice(self):
-        fn = self.export("""type Mark<T> = u8
-type Held<T> = &T
+        fn = self.export("""type Held<T> = &T
 fn hold<T>(x:&T):&T@x => &x
 fn id<T>(x:T):T => x
-fn step<I:integer>(x:Mark<I>, by:I):I => I(x) +% by
-fn advance(x:Held<Mark<u8>>) => step(hold(x), 1)
-fn inspect(x:Held<Mark<u8>>, y:Held<Mark<word>>, flag:bool) -> direct matched wide:word
+fn step<I:integer>(x:I, by:I):I => I(x) +% by
+fn advance(x:Held<u8>) => step(hold(x), 1)
+fn inspect(x:Held<u8>, y:Held<u8>, flag:bool) -> direct matched wide:word
   v := match y
     255 => x
     _ => 0
-  return advance(x) +% 1, step(id(if flag then hold(x) else v), 1), step(y, 1)
+  return advance(x) +% 1, step(id(if flag then hold(x) else v), 1), step<word>(y, 1)
 pub fn caller(n:u8, flag:bool) -> direct matched wide:word => inspect(&n, &n, flag)
 """, [c.c_uint8, c.c_bool])
         assert observe(fn, 255, True) == (1, 0, 256)
@@ -884,6 +882,23 @@ pub fn caller(x:u8) -> row wide sign:word
         self.check_framed()
         self.source.write_text("pub fn caller():u8 => word.min +% u8.bit_width\n")
         self.assert_rejected([VIVE, "check", self.source], "requires word")
+
+    def test_boolean_input_selects_a_worker_before_result_conversion(self):
+        fn = self.export("""fn fee<T>(x:T):T => x
+fn flip(x:bool):bool => !x
+fn adjust(x:word):word => x +% 37
+bind fee<bool> flip
+bind fee<word> adjust
+fn same(x:bool):bool => x
+fn first<T>(a b:T):T => fee<T>(a)
+pub fn caller(p:bool) -> a b c:word
+  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1))
+""", [c.c_bool], outputs=3)
+        assert observe(fn, False) == (1, 37, 37)
+        assert observe(fn, True) == (0, 38, 38)
+        self.check_framed()
+        self.source.write_text(self.source.read_text().replace("word(1)", "1"))
+        self.assert_rejected([VIVE, "check", self.source], "bool")
 
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool

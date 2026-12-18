@@ -176,7 +176,8 @@ available to importers. <a href="../../core/design/packages.md#mix-surface-and-c
 <strong>S-FRAME-001 - Physical frames.</strong> Use <code>proc</code> to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An <code>invoke</code> passes the complete frame in physical order. The <a href="../../core/spec/SPEC.html#file-authored-procedures">Core file procedure reference</a> defines the entry and exit rules.</p>
 <p>In <code>frame</code>, <code>expose</code> and <code>state</code>, write frame, slot and state names
 without backticks. Use the same spelling in an explicit Core worker’s
-masks, instructions and loan roots after <code>@</code>.
+masks, instructions and loan roots after <code>@</code>, as in
+<code>locals pos:Position@source-row</code>.
 In Surface headers, calls and expressions, <a href="#s-lex-001">quote each hyphenated
 component</a>. Quote hyphenated type names in either form.
 For example, write <code>field out obj `Host-A`.id</code> in a Core worker.
@@ -510,12 +511,10 @@ can change with the private storage. Each query result must fit in a word.</p>
 When a readable field uses a parameterized alias, directly or through
 another alias, <code>fieldTypes</code> maps that field or <code>Case.field</code> to its written type.
 An alias that refers to such an application also has a <code>target</code>.
-For <code>type Tag&lt;I&gt; = word</code>, <code>type Small = Tag&lt;u8&gt;</code> and <code>pub host H key:Small</code>,
-<code>fieldTypes.key</code> is <code>Small</code> and <code>aliases.Small.target</code> is <code>Tag&lt;u8&gt;</code>.
-Changing that target to <code>Tag&lt;u16&gt;</code> changes the API fingerprint because
-a caller can infer a different integer width from <code>h.key</code>.
-For <code>type Id&lt;I&gt; = I</code>, changing <code>word</code> to <code>Id&lt;word&gt;</code> can also change
-which operand first supplies a type application in arithmetic.</p>
+With <code>pub type Id&lt;I&gt; = I</code>, <code>pub type Small = Id&lt;u8&gt;</code> and
+<code>pub record H key:Small derive copy forget</code>, <code>fieldTypes.key</code> is <code>Small</code>
+and <code>aliases.Small.target</code> is <code>Id&lt;u8&gt;</code>. Changing the target to
+<code>Id&lt;u16&gt;</code> changes the field's width and the API fingerprint.</p>
 <p>A named packed view exposes its projections in <code>packets</code>, even through
 an alias. Each field gives its <code>layout</code>. A scalar at a fixed location
 also gives <code>offsetBytes</code>. The <code>byteLayouts</code> array describes public
@@ -1271,9 +1270,7 @@ For a nested call, only inputs whose types share an open parameter
 with the result can constrain that parameter. Resolve transparent aliases,
 expand input groups and apply named overrides before identifying those
 inputs. A replaced group member contributes no type information.
-This includes type arguments carried only by the written type of a
-forwarded field or group member. Multiple fields supplied by one
-range contribute separately.</p>
+Multiple fields supplied by one range contribute separately.</p>
 <p>An integer constructor, including one with an inferred target, supplies the width of
 arithmetic involving generic calls on literals when neither a typed
 operand nor a matched type argument fixes it. With
@@ -1290,107 +1287,55 @@ signedness. It constrains literal expressions before the destination.
 If types conflict, the diagnostic uses names visible in the caller,
 as in <a href="../tests/inference/package-numeric-schemes/controls/mixed-nominals.vive"><code>Count</code> and <code>Other</code></a>.
 An explicit type argument fixes the specialization.
-Matching constructors supply type arguments even when alias expansion
-erases them. Keep the first matched spelling in declaration order.
-Resolve remaining parameters in each input before moving to the next
-input or result. If an expanded slot fixes a different Core type for
-an erased argument, use that type for the worker and its results.
-This applies to typed inputs and typed vacant slots of a complete
-call. Widening an expression result preserves the worker's type.</p>
+Match the resolved types of inputs and results in declaration order,
+including typed vacant slots of a complete call. Widening a result
+preserves the worker's type.</p>
 <p>A byte-view operand resolves its packet in the declaring scope.
-For <code>type Tag&lt;I,Format&gt; = word</code> and <code>packed P value:u16le</code>,
-matching <code>Tag&lt;I,bytes&lt;P&gt;&gt;</code> against <code>Tag&lt;u8,bytes&lt;P&gt;&gt;</code> infers
-<code>I = u8</code>. A private alias for the view preserves this match.
 Specialization leaves a built-in byte format unchanged. For example,
 in <code>fn lend&lt;u16le&gt;(x:u16le, data:bytes&lt;u16le&gt;) -&gt; part:bytes&lt;u16le&gt;@data</code>,
 <code>lend&lt;u8&gt;</code> gives <code>x</code> type <code>u8</code>. Both views still read two-byte
 little-endian elements.</p>
-<p>Given <code>type Mark&lt;U&gt; = u8</code>, define
-<code>fn width&lt;I&gt;(x:Mark&lt;I&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>.
-In <code>fn open_width&lt;P&gt;(x:Mark&lt;P&gt;):word =&gt; width(x, 0)</code>,
-<code>P</code> could be a record, so <code>0</code> defaults to <code>word</code>. The slot for <code>n</code>
-fixes <code>I = word</code>, and the call returns 8 even for <code>Mark&lt;u16&gt;</code>.
-With <code>P:integer</code>, <code>0</code> can take type <code>P</code>, so the same input yields 2.</p>
-<p>Given <code>type Same&lt;U&gt; = U</code>,
-matching <code>Pair&lt;Mark&lt;I&gt;,Same&lt;J&gt;&gt;</code> against <code>Pair&lt;Mark&lt;u8&gt;,u16&gt;</code>
-infers <code>I = u8</code> and <code>J = u16</code>, even though <code>Mark</code> omits <code>U</code>.</p>
-<p>A numeric conversion supplies the type arguments of its selected alias.
-For <code>type Key&lt;I,V&gt; = V</code> and
-<code>fn extent&lt;I,V&gt;(key:Key&lt;I,V&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>,
-both <code>extent(Key&lt;u8,word&gt;(1), 0)</code> and
-<code>extent(Key&lt;u8,f32&gt;(1.0), 0)</code> yield 1. To choose the eight-byte
-argument, write <code>extent&lt;word,f32&gt;(Key&lt;u8,f32&gt;(1.0), 0)</code>.</p>
-<p>The operands and result of <code>sqrt</code> or <code>fma</code> share one precision.
-An inferred result keeps the first written application at that
-precision. Given <code>type Sample&lt;I&gt; = f32</code>, <code>x:Sample&lt;u8&gt;</code>,
-<code>y:Sample&lt;u16&gt;</code> and <code>z:f32</code>, the results of <code>sqrt(x)</code> and
-<code>fma(z,x,y)</code> supply <code>Sample&lt;u8&gt;</code>. Reversing the last two operands
-to <code>fma(z,y,x)</code> supplies <code>Sample&lt;u16&gt;</code>.</p>
-<p>At each corresponding field, element or loan, match written
-applications before using the fully expanded storage. Follow
-transparent aliases to the nearest application they share. For
-<code>type Tag&lt;P,Q&gt; = Mark&lt;P&gt;</code>, <code>type Flip&lt;A,B&gt; = Tag&lt;B,A&gt;</code> and
-<code>type Byte = Flip&lt;u8,u16&gt;</code>, matching <code>Byte</code> with <code>Tag&lt;P,Q&gt;</code> supplies
-<code>P = u16</code> and <code>Q = u8</code>. Matching <code>Byte</code> with <code>Mark&lt;P&gt;</code> supplies
-only <code>P = u16</code>. With <code>type Held&lt;I&gt; = &amp;Mark&lt;I&gt;</code>, an
-<code>&amp;T</code> input can infer <code>T = Mark&lt;u8&gt;</code> from a <code>Held&lt;u8&gt;</code>.
-Returning that loan preserves the referent's arguments. A shared
-or editable window supplies its parent's element arguments before
-the result destination can constrain a literal input. Two different
-scalar aliases with identical storage supply no matching arguments
-on that basis alone.</p>
+<p>Expand transparent aliases before matching a field, element or loan.
+For example, <code>type Flip&lt;A,B&gt; = Row&lt;B,A&gt;</code> makes a <code>Row&lt;u16,u8&gt;</code>
+supply <code>A = u8</code> and <code>B = u16</code> to a <code>Flip&lt;A,B&gt;</code> input.
+A nominal type supplies its arguments even if they occupy no storage.</p>
+<pre><code class="language-vive">record Ticket&lt;I&gt; amount:word derive copy forget
+type Price&lt;I&gt; = Ticket&lt;I&gt;
+fn step&lt;I:integer&gt;(ticket:Price&lt;I&gt;, n:I):word =&gt; word(n +% 1)
+pub fn example():word =&gt; step(Ticket&lt;u8&gt;(1),255)
+</code></pre>
+<p>Here <code>Ticket&lt;u8&gt;</code> supplies <code>I = u8</code>, so the addition wraps to zero.
+If only the operation needs a type, give it an explicit type argument
+and keep the input untagged.
+<a href="#transparent-type-aliases">Transparent aliases</a></p>
 <p>A fresh copy keeps the type arguments of its source or referent.
 A take, a loan, an edit and a cut keep the arguments of the stored
 element. Opening a compaction cursor or reserving a destination
 slot also preserves them. A scalar input can read the loan from
 <code>compact.last(cur)</code> just as it reads a named loan. Core checks
 the same storage and permissions.</p>
-<p>With <code>type Tag&lt;I&gt; = word</code> and
-<code>fn bump&lt;I:integer&gt;(x:Tag&lt;I&gt;, n:I):I =&gt; n +% 1</code>,
-<code>bump(buffer.take(rows), 255)</code> returns zero if <code>rows</code> contains a
-<code>Tag&lt;u8&gt;</code>. Binding the item to a fresh place before the call gives
-the same result. Use <code>bump&lt;word&gt;(...)</code> to select word arithmetic.</p>
-<p>An inferred constructor uses typed field storage first. Match
-remaining parameters in field declaration order, then apply numeric
-literal defaults. Retain a matched spelling that resolves to the
-selected storage, including inside a structured field. A type argument
-supplied by a matching input fixes the result even if that type is
-also the literal default. This rule applies to computed inputs,
-including a field or element selected directly from a returned
-aggregate. Match a scalar constructor by its established result
-type. A method's receiver is its first input. Looking up a type
-does not evaluate the producer or the index. Use the same
-integer widening and first matched spelling for a nested result
-as for its worker. An unrelated parameter can stay open while
-identifying the selected field's written arguments.
-If a field alias expands to a bare parameter, take that parameter
-from the matching argument. Given <code>type Key&lt;P,T&gt; = T</code>,
-a field <code>value:Key&lt;P,T&gt;</code> initialized with <code>x:Key&lt;f32,word&gt;</code>
-supplies <code>P = f32</code> and <code>T = word</code>. A choice between the projected
-field and <code>x</code> keeps <code>Key&lt;f32,word&gt;</code>.</p>
-<p>With <code>type Tag&lt;I&gt; = word</code>, let <code>a:Box&lt;Tag&lt;u8&gt;&gt;</code> and
-<code>b:Box&lt;Tag&lt;u16&gt;&gt;</code> be inputs to a worker
-<code>step&lt;I:integer&gt;(x y:Box&lt;Tag&lt;I&gt;&gt;, n:I)</code>. If <code>id</code> returns its input,
-<code>step(id(a), b, 255)</code> chooses <code>u8</code> for <code>I</code>. Binding the first
-input to a local gives the same result. Passing <code>u16(255)</code> fixes
-the storage of <code>n</code> and selects <code>u16</code>.</p>
+<p>An inferred constructor uses typed fields first. Match remaining
+parameters in declaration order, then apply literal defaults.
+A computed field or element supplies its type just as a named place does.
+A method’s receiver is its first input. Looking up a type does not
+evaluate the producer or the index. The nested result and its worker
+use the same integer widening. An unrelated parameter can stay open
+while the selected field supplies a type.</p>
 <p>The receiving type identifies a variant case such as <code>.Some(...)</code> or
 a record written as <code>.(...)</code>, even through a generic call. Match
 its fields as for the qualified case or named record. When a
 parameter is shared by two aggregates, a known peer gives earlier
 literal fields their types. For example, <code>keep(Row(0,x),id(b))</code>
-with <code>x:Tag&lt;u8&gt;</code> and <code>b:Row&lt;u32,Tag&lt;u16&gt;&gt;</code> infers
-<code>Row&lt;u32,Tag&lt;u8&gt;&gt;</code> for <code>keep&lt;T&gt;(a b:T):T</code>.
+with <code>x:u8</code> and <code>b:Row&lt;u32,u8&gt;</code> infers
+<code>Row&lt;u32,u8&gt;</code> for <code>keep&lt;T&gt;(a b:T):T</code>.
 A named constructor of literals can supply the family while typed
 fields of a contextual peer supply the arguments. For example,
 <code>keep(Box(255),.(u8(1)))</code> selects <code>Box&lt;u8&gt;</code>. Use
 <code>keep&lt;Box&lt;word&gt;&gt;(Box(255),.(u8(1)))</code> to select word storage.
 With <code>type Echo&lt;A&gt; = A</code>, <code>a:T</code> and <code>b:Echo&lt;T&gt;</code> share the same
 parameter. A shared reference to an aggregate can supply the
-referent’s arguments. If a field alias names another parameter
-that its storage omits, match that argument independently.
-When one parameter stands for a whole aggregate, its first matching
-application must describe the complete storage after alias expansion.
+referent’s arguments. A parameter for a whole aggregate needs its
+complete type after alias expansion.
 A field or cell selection reads the storage of its producer. To give
 a list a specific element type before indexing it, declare the array
 first or supply the type on a named constructor such as <code>Box&lt;word&gt;(1)</code>.
@@ -1400,96 +1345,65 @@ A named constructor in either arm can identify the family of a fresh
 choice. With <code>record Byte n:u8</code>, <code>if flag then .(7) else Byte(0)</code>
 selects a <code>Byte</code>. When the arms share a record or variant family, each can
 supply typed fields before either defaults its literals. This applies
-inside array elements too. With <code>x:Tag&lt;u8&gt;</code>
-and <code>y:Tag&lt;u16&gt;</code>, <code>if flag then .(0,y) else Row(x,0)</code> selects
-<code>Row&lt;Tag&lt;u8&gt;,Tag&lt;u16&gt;&gt;</code>. For a record <code>Pair&lt;A,B&gt;</code> with fields of types
+inside nested field choices and array elements too. With <code>x:u8</code>
+and <code>y:u16</code>, <code>if flag then .(0,y) else Row(x,0)</code> selects
+<code>Row&lt;u8,u16&gt;</code>. For a record <code>Pair&lt;A,B&gt;</code> with fields of types
 <code>A</code> and <code>B</code>, let <code>x:u8</code>. Then <code>if flag then Pair(255 +% 1,3) else Pair(x,4)</code>
 selects <code>Pair&lt;u8,word&gt;</code>. The first sum wraps to zero while the second
-field defaults to a word. Only the selected arm runs. An empty case
-can take its arguments from the receiving variant.
-In <code>[Row(x,0),Label(0,y)]</code> with
-<code>type Label&lt;B,A&gt; = Row&lt;Tag&lt;A&gt;,Tag&lt;B&gt;&gt;</code>, the second element receives
-<code>Label&lt;u16,u8&gt;</code> while the array keeps the first element’s spelling.
+field defaults to a word. <code>[Pair(255 +% 1,3), .(x,4)]</code> selects the
+same element type in either order. An array like <code>[.(7)]</code> needs an
+expected element type. When both constructors supply an integer type
+for a field, the narrower one can widen as in a scalar choice.
+An unsigned catalog column supplies a <code>word</code>. With <code>y:word</code>,
+<code>if flag then Pair(x +% 1,3) else Pair(y,4)</code> selects
+<code>Pair&lt;word,word&gt;</code>. At <code>x = 255</code>, the byte addition wraps to zero
+before widening. Only the selected arm runs. If a case has no field
+for a parameter, the other arm or the receiving type can supply it.</p>
+<p>The same field matching applies to fresh variant cases, array elements
+and inputs sharing a generic parameter. With
+<code>variant Sample&lt;T&gt; = Low item:T | High item:T derive copy forget</code>, the array
+<code>[Sample.Low(x +% 1), .High(y)]</code> has type <code>Sample&lt;word&gt;[2]</code>.
+If a worker expects <code>Pair&lt;I,I&gt;</code>, both fields of <code>Pair(x +% 1,y)</code>
+supply types for <code>I</code>. The byte sum wraps before it widens to a word.
+The same rule applies when <code>I</code> occurs in fields of separate inputs.
+A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.</p>
+<p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
+<code>(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value</code>
+is a byte. The first arm names the outer record, the second names the
+inner record, and <code>x</code> sets the width of the sum.
 <a href="../../core/tests/integration/source_forms/logical_calls/constructors.py">Computed aggregate inputs</a></p>
-<p>If two or more scalar inputs share the selected storage, keep the
-first supplied type application for that storage. This applies to a
-bare call parameter, repeated fields, array elements and the scalar
-result of a choice. A typed scalar expression keeps its arguments
-when used inline. Each arm computes with its own input types. When
-the choice retains a reference, the first arm supplies the referent's
-type spelling. A generic value input that reads this reference keeps
-the referent's arguments.</p>
-<p>A choice between named windows keeps the first arm’s written type
-when it matches the selected storage. A cut constructs a fresh
-window with the parent’s element arguments. A byte selector supplies
-its own layout, so <code>data.u16be.bytes</code> yields a fresh raw <code>bytes</code>
-view even if the source has a generic alias. Given
-<code>type Tag&lt;F&gt; = word</code>, <code>left:Tag&lt;f32&gt;[2]</code> and <code>right:Tag&lt;f32&gt;[2]</code>,
-<code>if first then left[..] else right[..]</code> borrows the selected array
-with element type <code>Tag&lt;f32&gt;</code>. A generic input <code>row:Tag&lt;F&gt;[]</code> infers
-<code>F = f32</code> whether you pass the choice directly or bind it first.
-<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Window choice example</a></p>
-<p>For <code>a:Key&lt;P,T&gt;</code> and <code>b:T</code>, compare the two arguments for <code>T</code>.
-Given <code>type Flag&lt;I&gt; = bool</code>, inputs <code>Key&lt;f64,bool&gt;</code> and <code>Flag&lt;f32&gt;</code>
-supply <code>P = f64</code> and <code>T = Flag&lt;f32&gt;</code>. A match for <code>P</code> survives
-different spellings of <code>T</code>.
-An implicit loan matches the written referent just as an explicit loan
-does. Given <code>type Check&lt;P&gt; = Key&lt;P,bool&gt;</code> and <code>key:Check&lt;f64&gt;</code>,
-either <code>key</code> or <code>&amp;key</code> supplies <code>P = f64</code> to an <code>&amp;Key&lt;P,T&gt;</code> input.</p>
-<p>The same rule applies within and across aggregates. With
-<code>record Pair&lt;A,B&gt; a:A b:B derive copy forget</code>, a parameter
-<code>Pair&lt;Key&lt;P,T&gt;,Key&lt;Q,T&gt;&gt;</code> can match
-<code>Pair&lt;Key&lt;f64,bool&gt;,Key&lt;f32,Flag&lt;f32&gt;&gt;&gt;</code>. It supplies <code>P = f64</code>,
-<code>Q = f32</code> and <code>T = Flag&lt;f32&gt;</code>. An open decimal passed as <code>Q</code>
-uses f32 precision. An input already typed <code>f64</code> fixes <code>Q = f64</code>
-because expansion of <code>Key&lt;Q,T&gt;</code> leaves only <code>T</code>. If the two fields
-have different storage for <code>T</code>, the pair does not match.</p>
-<p>Given <code>type Label&lt;P&gt; = word</code>, <code>a:word</code>, <code>b:Label&lt;f32&gt;</code> and
-<code>c:Label&lt;f64&gt;</code>, <code>[a,b,c][2]</code> carries <code>Label&lt;f32&gt;</code>. The value comes
-from <code>c</code>. A later <code>Label&lt;P&gt;</code> input infers <code>P = f32</code>.
-With <code>[c,b,a][2]</code> it infers <code>P = f64</code>. If <code>c</code> instead has type
-<code>Other&lt;f32&gt;</code> from <code>type Other&lt;I&gt; = word</code>, <code>[c,b,a][2]</code> keeps
-<code>Other&lt;f32&gt;</code>. That spelling supplies no argument to <code>Label&lt;P&gt;</code>.</p>
-<p>Arithmetic keeps the first written application whose storage matches
-the result. With <code>b:Label&lt;f32&gt;</code> and <code>c:Label&lt;f64&gt;</code>, both <code>a +% b</code>
-and <code>b +% c</code> carry <code>Label&lt;f32&gt;</code>. Reversing the operands to <code>c +% b</code>
-selects <code>Label&lt;f64&gt;</code>. The same rule applies inside generic procedures and
-when a call borrows the result. Static integer arithmetic and choices
-follow the same rule. Both <code>static k := word(1) +% Label&lt;f32&gt;(2)</code>
-and <code>static n := if true then word(1) else Label&lt;f32&gt;(2)</code> carry
-<code>Label&lt;f32&gt;</code>. Their values are 3 and 1.
-Only the data operand of a shift contributes. Predicates produce <code>bool</code>.</p>
-<p>Specializing one input can fix the storage of another. Given
-<code>type Byte&lt;K&gt; = u8</code> and <code>fn read&lt;K&gt;(k:K, v:&amp;Byte&lt;K&gt;):&amp;Byte&lt;K&gt;@v =&gt; &amp;v</code>,
-a <code>word</code> argument for <code>k</code> fixes <code>K</code>. With <code>fn id&lt;T&gt;(x:T):T =&gt; x</code>,
+<p>Each arm of a scalar choice computes with its own input types.
+The operands and result of <code>sqrt</code> or <code>fma</code> share one precision.
+Only the data operand of a shift determines the result type.
+Predicates produce <code>bool</code>. When all typed inputs for an inferred type
+parameter are Boolean, they select <code>bool</code> before any result conversion.
+For <code>fn fee&lt;T&gt;(x:T):T</code> and a call <code>ready()</code> returning <code>bool</code>,
+<code>word(fee(ready()))</code> selects <code>fee&lt;bool&gt;</code> and converts its result.
+<code>fee(word(ready()))</code> selects <code>fee&lt;word&gt;</code>. Convert the input this way
+if the parameter has an <code>integer</code> bound.</p>
+<p>A fresh window borrows its parent’s element type. A byte selector
+supplies its own layout, so <code>data.u16be.bytes</code> yields a raw <code>bytes</code>
+view. A choice between two shared windows on <code>u16</code> arrays supplies
+<code>T = u16</code> to a <code>row:T[]</code> input whether passed inline or bound first.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Window choices</a></p>
+<p>An implicit borrow supplies the same referent type as an explicit
+borrow. With <code>fn id&lt;T&gt;(x:T):T =&gt; x</code> and
+<code>fn read(k:word, v:&amp;u8):&amp;u8@v =&gt; &amp;v</code>,
 <code>read(k, if p then 255 else id(255) +% 1)</code> lends a temporary
-holding 255 or 0. The open call and the addition use byte precision.
-Choosing between <code>read(k, 255)</code> and <code>read(k, id(255) +% 1)</code>
-keeps the selected reference. An existing loan keeps its referent
-type. A Boolean choice can initialize a fresh word with 0 or 1.
-A value input with fixed integer storage can widen a typed argument.</p>
-<p>An implicit borrow also keeps the referent’s written type when the
-parameter is an alias for a loan. Given <code>type Mark&lt;I,V&gt; = V</code>,
-<code>type Loan&lt;I,V&gt; = &amp;Mark&lt;I,V&gt;</code> and
-<code>fn extent&lt;I,V&gt;(tag:Loan&lt;I,V&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>,
-bind <code>pair:Mark&lt;u8,word[2]&gt; := [1,2]</code>. Both <code>extent(pair, 0)</code>
-and <code>extent(&amp;pair, 0)</code> yield 1. A typed <code>u16(0)</code> supplies the
-storage of <code>I</code>, so <code>extent(pair, u16(0))</code> yields 2.</p>
+holding 255 or 0. The open call and addition use byte precision.
+Choosing between <code>read(k, 255)</code> and <code>read(k, id(255) +% 1)</code> keeps
+the selected reference. A Boolean choice can initialize a fresh word
+with 0 or 1.</p>
 <p>A field, element or loan can fix the storage of an integer parameter.
 A narrower value input can widen to that type in either declaration
 order. For <code>fn next&lt;I:integer&gt;(n:I, tag:&amp;I):I =&gt; n +% 1</code>,
 bind <code>k:word := 1</code> and <code>n:u16 := 65535</code>. Both <code>next(n, k)</code> and
-<code>[next(n, id(k)), u16(1)][0]</code> yield 65536. If <code>k</code> has type
-<code>Tag&lt;u8&gt;</code> and <code>type Tag&lt;A&gt; = word</code>, the result retains <code>Tag&lt;u8&gt;</code>.
-The same rule applies through transparent aliases on either input.
-For <code>type Label&lt;A,I&gt; = I</code>, widening a <code>Label&lt;u8,u16&gt;</code> argument
-to satisfy <code>n:Label&lt;A,I&gt;</code> with <code>I = word</code> keeps <code>A = u8</code>.</p>
-<p>Lending a computed scalar keeps the same type arguments as lending
-a local of its type. Given <code>type Tag&lt;I&gt; = word</code> and
-<code>fn bump&lt;I:integer&gt;(tag:&amp;Tag&lt;I&gt;, n:I):I =&gt; n +% 1</code>,
-bind <code>x:Tag&lt;u8&gt; := 1</code>. Then <code>[bump(id(x), 255), u16(1)][0]</code>
-yields 0. The addition wraps at eight bits before the array element
-widens. Use <code>bump&lt;u16&gt;(id(x), 255)</code> to compute 256.</p>
+<code>[next(n, id(k)), u16(1)][0]</code> yield 65536.</p>
+<p>Lending a computed scalar supplies the same type as lending
+a local. Given <code>type Loan&lt;T&gt; = &amp;T</code> and
+<code>fn bump&lt;I:integer&gt;(tag:Loan&lt;I&gt;, n:I):I =&gt; n +% 1</code>,
+bind <code>x:u8 := 1</code>. Then <code>[bump(id(x), 255), u16(1)][0]</code>
+yields zero. The addition wraps at eight bits before the result widens.</p>
 <p>An open numeric call can take the fixed integer width or floating
 precision of the temporary lent to the next call. With
 <code>fn sample&lt;I:integer&gt;(v:&amp;I):I =&gt; v</code>,
@@ -1500,7 +1414,8 @@ convert to a word. <a href="../../core/tests/integration/source_forms/logical_ca
 structural integer that admits both 0 and 1. The same rule applies
 to inferred fields and array elements. Given
 <code>fn first&lt;T&gt;(a b:T):T =&gt; a</code>, <code>first(true, u8(7))</code> yields <code>u8(1)</code>.
-The integer supplies the width and any matching type arguments.
+The typed integer supplies the width. <code>first(true, 7)</code> is invalid because
+<code>7</code> cannot initialize a <code>bool</code>. Write <code>first&lt;word&gt;(true, 7)</code> to select <code>word</code>.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.</p>
 <p>For <code>fn sum&lt;T:integer&gt;(a b:T):T =&gt; a +% b</code>,
@@ -2434,11 +2349,12 @@ checks the conversion once. On refusal neither local is initialized.
 <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Typed call example</a></p>
 <p>In <code>invoke</code> and the trailing arguments of <code>edit.call</code>, <code>split.call</code>
 and <code>ranges.call</code>, a read-only or <code>val</code> integer can widen at its
-declared position. When those inputs alone determine a generic
-integer parameter, they select a supplied type by the same rules as an
-expression call. A vacant result uses the specialization selected
-after widening. In a complete call or storage handler, typed places
-and type arguments carried by aliases constrain a read-only literal
+declared position. When the supplied inputs determine a generic integer
+parameter, they select its type as in an expression call. In a full
+<code>invoke</code>, an <code>edit</code> input of type <code>u16</code> can set the width of a read-only
+<code>u8</code> input. A vacant result uses the specialization selected
+after widening. In a complete call or storage handler, resolved place types
+constrain a read-only literal
 before it defaults to <code>word</code> or <code>i64</code>. The literal must fit the
 selected type. A decimal literal rounds once to the selected floating
 precision and defaults to <code>f64</code> if none is supplied. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Width examples</a>
@@ -2692,7 +2608,9 @@ both <code>id(0.1) + x</code> and <code>fma(id(0.1), x, 1)</code> round the lite
 directly to binary32. In <code>id(id(0.1) * 2) + x</code>, the nested
 argument and its product also use binary32. An explicit argument for the result’s type
 parameter fixes the call’s precision. A typed input also fixes it when
-the input and result share that parameter. <a href="../../core/tests/integration/ieee_bits/literals.py">Inferred precision</a></p>
+the input and result share that parameter. For example, <code>u8(id(x + 0.5))</code>
+adds at binary32, calls <code>id&lt;f32&gt;</code>, then converts its result to <code>u8</code>.
+<a href="../../core/tests/integration/ieee_bits/literals.py">Inferred precision</a></p>
 <p>Use <code>static(expr)</code> in a logical procedure to evaluate a floating
 expression at compile time. Use whole or fractional decimal literals,
 parentheses, unary minus, binary <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code>, <code>sqrt(x)</code> and
@@ -2774,6 +2692,16 @@ or transitively. The two headers must originate in the named files.
 An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
 call is ambiguous.</p>
+<p><a id="transparent-type-aliases"></a></p>
+<p>Every parameter of a transparent <code>type</code> alias <strong>MUST</strong> occur in its
+target after recursively expanding transparent aliases. A nominal type
+retains its name and arguments. Its stored fields do not determine
+whether an alias parameter occurs. This rule applies at declaration,
+including to unused, private and imported aliases.
+For example, <code>type Tag&lt;I&gt; = word</code> is invalid. An operation can take
+<code>word</code> and request a type argument explicitly. For a distinct tag,
+declare a record or variant such as <code>record Tag&lt;I&gt; value:word derive copy forget</code>.
+<a href="../../core/spec/SPEC.html#vc-007">Core storage</a> · <a href="../../docs/migration.md">Update a draft</a></p>
 <p>With <code>type Fixed = T</code> and <code>type Both&lt;T&gt; = Pair&lt;Fixed,T&gt;</code>, the first
 argument of <code>Pair</code> stays the type named by <code>Fixed</code>. Only the second
 takes the argument supplied to <code>Both</code>. A <a href="../tests/component/test_module_lexical.py">reference alias</a>
@@ -2791,7 +2719,7 @@ scalar member as its default.
 The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic declaration
 must resolve every defaulted field to a known integer domain at the
-declaration. Given <code>type Narrow&lt;T&gt; = i8</code>, <code>delta:Narrow&lt;T&gt; = -1</code> has
+declaration. Given <code>type Narrow = i8</code>, <code>delta:Narrow = -1</code> has
 the signed eight-bit domain. A field of unconstrained type <code>T</code> needs a
 caller-supplied value. For example, with
 <code>record Span repr C first:word stride:word=1 count:word derive copy forget</code>, write
@@ -3156,9 +3084,8 @@ The family uses the same
 visible type names and aliases as an annotation. For example, after
 <code>import remote as r</code>, write <code>r.Pick.Fresh(n)</code>. An unknown qualifier
 is an error at the call. <a href="../../core/tests/integration/packages/interop_calls.py">Imported variants</a>
-A matching destination supplies any required borrow origin. When the qualifier names the
-destination's alias, the written type arguments also supply parameters
-that the alias body omits. Callable names and
+A matching destination supplies any required borrow origin and
+type arguments through the expanded qualifier. Callable names and
 record constructors keep their ordinary precedence. A qualifier grants
 no access to private or sealed constructors. <code>Offset::Shift</code> reads
 the case's ordinal. Explicit type arguments follow the case name, as
@@ -3178,6 +3105,21 @@ widening, as in a generic call. With <code>x:u8</code>, <code>Pair(x, u16(1))</c
 <code>Pair&lt;u16&gt;</code>. Use <code>Pair&lt;u8&gt;(x, .(n))</code> to check that <code>n</code> also fits in
 a byte. For other parameters, declared places supply structural type
 information first. Computed fields supply the remaining types.
+When a parameter occurs more than once, match every occurrence through
+the declared field shapes before defaulting literal expressions. This
+also applies to procedure inputs. For example, let <code>Twice&lt;T&gt;</code> have one
+field of type <code>Item&lt;T,T&gt;</code>. With <code>x:u8</code>, <code>Twice(Item(255 +% 1,x))</code>
+selects <code>Twice&lt;u8&gt;</code>. If <code>first&lt;T&gt;(head:T, tail:T[1]):T</code> returns <code>head</code>,
+then <code>first(Item(255 +% 1,x.bits), [.(x,1)])</code> returns an
+<code>Item&lt;u8,word&gt;</code>. Both sums wrap to zero. If known arguments fix only the
+first field of <code>Item</code>, its second field can still take a signed or
+floating literal default from either occurrence. An independent parameter
+can also take its own default. For example, if <code>Bill&lt;A,B&gt;</code> has one
+field of type <code>Trio&lt;A,A,B&gt;</code>, then <code>Bill(Trio(255 +% 1,x,1))</code>
+selects <code>Bill&lt;u8,word&gt;</code>. The sum wraps to zero.
+A peer can also determine <code>A</code> while leaving <code>B</code> open. In a
+<code>Trio&lt;A,B,word&gt;</code> paired with <code>Slot&lt;A&gt;</code>, <code>Trio(255 +% 1,255 +% 1,x.bits)</code>
+and <code>Slot(x)</code> give the first sum type <code>u8</code> and the second <code>word</code>.
 A bare generic field or inferred array element can read a shared
 scalar. With <code>src:&amp;u8</code>, <code>Pair(src, u16(1))</code> infers <code>Pair&lt;u16&gt;</code>
 and <code>[src, u16(1)]</code> infers <code>u16[2]</code>. Each read happens in operand
@@ -3190,14 +3132,11 @@ Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field. The
 resulting field types determine the conversions.</p>
-<p>An inferred element or bare parameter field keeps the selected type's
-written arguments. A projected field or element of an aggregate alias
-keeps the arguments in its declaration. For example, with
-<code>type Mark&lt;I&gt; = u8</code> and <code>type Row&lt;I&gt; = Box&lt;Mark&lt;I&gt;&gt;</code>, the value field
-of a <code>Row&lt;u16&gt;</code> keeps <code>Mark&lt;u16&gt;</code> even though it stores a byte. A call
-matching <code>x:Mark&lt;I&gt;</code> can infer <code>I</code> from that argument. When this fixes
-an integer result, surrounding literal arithmetic uses that width before
-a wider destination receives the completed value.
+<p>A projected field or element supplies its resolved type. Given
+<code>type Row&lt;I&gt; = Box&lt;I&gt;</code>, the value field of a <code>Row&lt;u16&gt;</code> supplies
+<code>u16</code> to a generic call. When this fixes an integer result,
+surrounding literal arithmetic uses that width before a wider
+destination receives the completed value.
 <a href="../../core/tests/integration/source_forms/logical_calls/constructors.py">Examples and refusals</a></p>
 <p>For a destination of type <code>T[n]</code>, <code>[v0, v1, ...]</code> and <code>.(v0, v1, ...)</code>
 take exactly <code>n</code> positional expressions, in increasing index order. A
@@ -5933,11 +5872,8 @@ precedence at that path. If a local named <code>T</code> is introduced after
 a read of <code>T.max</code>, that read still uses the type's upper bound.
 Later reads select the local's <code>max</code> field.
 <a href="../tests/component/test_integer_domains.py">Endpoint and shadowing cases</a></p>
-<p>With <code>type Mark&lt;P&gt; = u16</code>, the endpoint <code>Mark&lt;u8&gt;.max</code> carries
-<code>P = u8</code> through an inferred call or a static binding. Given
-<code>b:Mark&lt;u32&gt;</code>, <code>Mark&lt;u8&gt;.max +% b</code> keeps <code>P = u8</code> because the first
-application has the result's storage. Reversing the operands keeps
-<code>P = u32</code>. Reading <code>.bits</code> yields a word.
+<p>With <code>type Same&lt;I&gt; = I</code>, the endpoint <code>Same&lt;u16&gt;.max</code> supplies
+<code>u16</code> to a generic call or a static binding. Reading <code>.bits</code> yields a word.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Applied endpoint examples</a></p>
 <h4 id="checking-arithmetic-and-intermediate-results">Checking arithmetic and intermediate results</h4>
 <p>A stored value, argument or result MUST fit its type. A literal used directly
@@ -7256,14 +7192,11 @@ byte view, the choice uses the byte view’s layout in either order.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.
-For <code>type Data&lt;F&gt; = bytes</code>, <code>a:u8[4]</code> and <code>b:Data&lt;f32&gt;</code>,
-<code>if first then a[..] else b</code> has type <code>bytes</code>. Reversing the
-arms keeps <code>Data&lt;f32&gt;</code>. Binding the choice before a generic
-call gives the same type as passing it directly. This also holds
-for an editable window or layout. For example, <code>edit packet.bytes</code>
-and <code>edit packet.bytes[..]</code> both supply a raw <code>mutbytes</code> arm.
-For <code>type Raw&lt;F&gt; = view&lt;u8&gt;</code>, a choice between the places
-<code>left:Raw&lt;u32&gt;</code> and <code>right:bytes</code> also has type <code>bytes</code>.
+With <code>a:u8[4]</code> and <code>b:bytes</code>, <code>if first then a[..] else b</code>
+has type <code>bytes</code> in either order, inline or bound first.
+An editable window can also select a layout. Both <code>edit packet.bytes</code>
+and <code>edit packet.bytes[..]</code> supply a raw <code>mutbytes</code> arm.
+A choice between <code>left:view&lt;u8&gt;</code> and <code>right:bytes</code> has type <code>bytes</code>.
 A nested <code>if first then left else left</code> still supplies a typed
 octet view. The inner choice can also pair a typed view with
 an octet sequence, or read a shared cut of an editable view.
@@ -8086,9 +8019,9 @@ must grant any reached foreign provider. <a href="../design/owning-module-contra
 <a href="#vc-013">Export rules</a></p>
 <h4 id="preserving-a-package-promise">Preserving a package promise</h4>
 <p>Set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A pinned <code>signature</code> MUST preserve the reviewed input group and its defaults. A pinned <code>template</code> MUST preserve the reviewed public fragment or declaration family, including its ordered parameters and their binding modes, defaults, declared control effects and referenced layouts. A pinned <code>type</code> MUST preserve the exported type, including each public alias’s declaring name and resolved target, visible field names and order, constructor defaults, case payloads, reachable layouts and the <code>permissions</code> of types the caller cannot construct. Pinned <code>referencedTypes</code> MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input <code>x</code> and fresh word output <code>y</code>, the exits <code>ok(x,y) err(x)</code> and <code>ok(=,y) err(=)</code> both retain <code>x</code>. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. <a href="../../core/design/packages.md#pin-a-public-promise">Package contracts</a></p>
-<p>A reviewed type includes parameterized alias applications in readable
-fields and reachable aliases. Inference can depend on the application
-even when it expands to the same storage type.
+<p>A reviewed type includes public parameterized alias applications in readable
+fields and reachable aliases. The declared supplier and the resolved type
+are both part of the public interface.
 A pinned <code>bindings</code> MUST preserve the selected generic’s default,
 exact tuples, receivers, families, associated types and reachable layouts.
 It includes public target identities and declared bounds. It excludes
@@ -8658,8 +8591,7 @@ pub fn read_amount(view group:Group, index:word):word
 <p>In a logical procedure, <code>view row := group.rows[index]</code> and
 <code>view rows:Row[] := group.rows</code> each bind one host descriptor. The
 optional <code>view</code> marker requires a host record or a host slice. A field
-or element supplies its written type arguments to a call, even when
-the host layout omits them. An unannotated binding keeps those arguments.
+or element supplies its resolved host type to a call or local binding.
 A declaration reads its initializer at that point in the procedure.
 If <code>view</code> names the first of two destinations, write a comma as in
 <code>view, size := pair()</code>. To initialize both names from one typed value,

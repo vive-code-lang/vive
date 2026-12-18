@@ -190,7 +190,7 @@ def Scope.atSite (s : Scope) (site : Site) :=
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?, aliasScope := s.aliases},
-   lexical? := some s.typeAt?, wrapping := s.wrapping, aliases := s.aliases}
+   lexical? := some s.typeAt?, wrapping := s.wrapping}
 
 /-- A caller may supply the whole field selector as one syntax argument. -/
 def openedName? (value : String) : Option String := do

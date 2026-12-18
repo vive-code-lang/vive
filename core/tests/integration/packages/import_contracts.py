@@ -16,12 +16,14 @@ pub type Credit = u16
 signature Defaults(fee:word=7)
 pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
-type Tag<I> = word
+record Tag<I> value:word derive copy forget
 type Small = Tag<u8>
 type Narrow = Small
 pub signature Tagged(key:Narrow)
 pub fn extent<I>(key:Tag<I>):word => sizeof<I>()
-pub host Ticket code:Tag<u8>
+pub type Ticket8 = word
+pub type Ticket16 = word
+pub host Ticket code:Ticket8
 type Id<I> = I
 pub variant Choice = Empty | Item row:Price derive copy forget
 pub opaque record Receipt secret:word=1 derive copy forget
@@ -45,7 +47,7 @@ pub fn main():word
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
     body.write_text(source.replace("Narrow = Small", "Narrow = Tag<u8>"))
-    assert invoke(client, "run", "--entry", "width", "--inputs", "0")["result"] == 1
+    assert invoke(client, "run", "--entry", "width", "--inputs", '{"value":0}')["result"] == 1
     body.write_text(source.replace("Small = Tag<u8>", "Small = Tag<u64>"))
     invoke(client, error="Tagged.signature changed")
     body.write_text(source.replace("Coins = u16", "Coins = Id<u16>"))
@@ -59,7 +61,7 @@ pub fn main():word
     invoke(client, error="Units.signature changed")
     for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
                                ("amount:word=35", "amount:word=34", "Row"),
-                               ("code:Tag<u8>", "code:Tag<u16>", "Ticket"),
+                               ("code:Ticket8", "code:Ticket16", "Ticket"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
                                ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
         body.write_text(source.replace(before, after))
@@ -1767,8 +1769,8 @@ pub fn price():word
     pin(invoke(work / "watcher", "contract", "--entry", "price")["price"])
     verify(visible)
 
-    # The caller sees Hidden as a type argument even when the slot stores a word.
-    phantom = source + "type Label<T> = word\npub fn sample(n:Label<Hidden>):word => n\n"
+    # The caller sees Hidden as a type argument even though the record stores only a word.
+    phantom = source + "record Label<T> value:word derive copy forget\npub fn sample(n:Label<Hidden>):word => n.value\n"
     (rates / "lib.vive").write_text(phantom)
     assert invoke(rates, "contract", "--entry", "price")["price"] == full
     verify(phantom)
@@ -1957,12 +1959,12 @@ pub table Rows u8 offsets starts u16
 
 
 def receiver_promises(work):
-    source = """pub type Key<I> = word
+    source = """pub record Key<I> value:word derive copy forget
 pub codes Fee = Active=1
 fragment One place out
   out = Fee::Active
 pub record Box n:word derive copy forget
-pub fn Box_read(self:Box):Key<u8> => self.n + 1
+pub fn Box_read(self:Box):Key<u8> => .(self.n + 1)
 """
     verify, pin = loan_clients(work, "sizes", "Box", "pub import sizes (Box)\n")
     verify(source)
@@ -1972,14 +1974,14 @@ pub fn Box_read(self:Box):Key<u8> => self.n + 1
     verify(changed, "Box.methods.read.frame changed")
     verify(source.replace("pub fn", "fn"), "Box.methods.read is unknown")
     verify(source.replace("+ 1", "+% 1") + "pub fn Box_extra(self:Box):word => self.n\n")
-    first = source.replace(" => self.n + 1", "\n  let fee:word\n  expand One fee\n  return self.n + fee")
+    first = source.replace(" => .(self.n + 1)", "\n  let fee:word\n  expand One fee\n  return .(self.n + fee)")
     verify(first)
     pin({"type": offer["type"]})
     verify(changed)
 
 
 def applied_workers(work):
-    header = "pub type Key<I> = word\ntype Small = Key<u8>\n"
+    header = "pub record Key<I> value:word derive copy forget\ntype Small = Key<u8>\n"
     client = """import sizes as m
 fn extent<I>(x:m.Key<I>,n:I):word => sizeof<I>()
 pub fn main():word => extent(m.pick(),0)
@@ -1987,7 +1989,8 @@ pub fn main():word => extent(m.pick(),0)
     verify, pin = loan_clients(work, "sizes", "pick", client)
     lib = work / "sizes"
     for result in ("Key<u8>", "Small", "word"):
-        source = header + f"pub fn pick():{result} => 1\n"
+        value = "1" if result == "word" else ".(1)"
+        source = header + f"pub fn pick():{result} => {value}\n"
         (lib / "lib.vive").write_text(source)
         if result == "Key<u8>":
             assert invoke(work / "watcher", "run", "--entry", "main")["result"] == 1
@@ -1996,7 +1999,7 @@ pub fn main():word => extent(m.pick(),0)
         if result == "Small":
             verify(source.replace("():Small", "():Key<u8>"))
         verify(source)
-        changed = source.replace("():word", "():Key<u8>").replace("u8", "u16")
+        changed = source.replace("():word => 1", "():Key<u8> => .(1)").replace("u8", "u16")
         verify(changed, "pick.frame changed")
 
     # Equal storage can still assign a public alias to different slots.
@@ -2007,8 +2010,8 @@ pub fn main():word => extent(m.pick(),0)
     verify(pick.replace("left:&Row, right:&u8[5]", "left:&u8[5], right:&Row"), "pick.frame changed")
 
     # A shared declaration can get the applied alias from a different package.
-    keys = package(work, "keys", "pub type Key<I> = word\n")
-    lib = package(work, "sizes", "implements pick() => 1\n", keys.name, module="api")
+    keys = package(work, "keys", "pub record Key<I> value:word derive copy forget\n")
+    lib = package(work, "sizes", "implements pick() => .(1)\n", keys.name, module="api")
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("sources=", 'interface="api.vive"\nsources='))
     app = package(work, "useSizes", client.replace("import sizes as", "import sizes.api as"), "sizes")
@@ -2580,20 +2583,19 @@ pub fn bill():word
 
     assert hosts("price_a", "price_b") != hosts("price_b", "price_a")
 
-    # Equal field storage keeps the first written tag when selecting the host call.
-    def tagged(first, second):
-        return capture(f"""type Tag<I> = word
-record Box<I,T> value:Tag<I> units:T derive copy forget
+    # The typed field fixes the worker before the other arm defaults to word.
+    def billed(width):
+        return capture(f"""record Box<I,T> value:I units:T derive copy forget
 extern c fn pay() -> n:word = charge
 fn bill<I,T>(p:Box<I,T>):word => pay()
 fn free(p:Box<u8,word>):word => 7
 bind bill<u8,word> free
-pub fn total(x:Tag<u8>, y:Tag<u16>, flag:bool):word
-  return bill(if flag then Box({first},1) else Box({second},2))
+pub fn total(x:{width}, flag:bool):word
+  return bill(if flag then Box(255 +% 1,1) else Box(x,2))
 """)["procedures"]["total"].get("providers", [])
 
-    assert not tagged("x", "y")
-    provider, = tagged("y", "x")
+    assert not billed("u8")
+    provider, = billed("u16")
     assert provider["leaf"]["external"]["symbol"] == "charge"
 
     old = capture(source)
@@ -2681,16 +2683,16 @@ pub fn hold<T>(weights:word[], n:word)
         assert old == capture(typed.replace("n data", "data n"))
         assert old["referencedTypes"] != capture(typed.replace("u8", "u16"))["referencedTypes"]
 
-    typed = """type Key<I> = word
+    typed = """record Key<I> value:word derive copy forget
 type Small = Key<u8>
-pub fn size():Small => 1
+pub fn size():Small => .(1)
 pub record Row key:Small derive copy forget
 """
     old, new = capture(typed), capture(typed.replace("u8", "u16"))
     assert old == capture(typed.replace("Small", "ByteKey"))
-    before, after = (r["procedures"]["size"]["frame"]["logical"] for r in (old, new))
-    assert before["slotTypes"] != after["slotTypes"]
-    assert old["types"]["Row"]["fieldTypes"] != new["types"]["Row"]["fieldTypes"]
+    before, after = (r["procedures"]["size"]["frame"] for r in (old, new))
+    assert before["slots"] != after["slots"]
+    assert old["types"]["Row"]["fields"] != new["types"]["Row"]["fields"]
 
     labels = """pub family Labels name
   pub table name u8 offsets starts u8

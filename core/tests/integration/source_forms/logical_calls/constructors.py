@@ -154,9 +154,9 @@ pub fn caller ..left:X ..right:Y fee -> a b c
         fn = self.export("""import "width.vive" (Width)
 places: word
 arithmetic wrapping
-type Narrow<T> = i8
+type Narrow = i8
 record Packet<T>
-  delta:Narrow<T> = -0x2_f
+  delta:Narrow = -0x2_f
   count:T
   x y = 0x10
   derive copy forget
@@ -204,6 +204,36 @@ pub fn caller(high low:word) -> a b c:word
         bad.write_text(source.replace("box := make(..)", "box := .(.(..), 7)"))
         self.assert_rejected([VIVE, "check", bad], "needs an expected type")
 
+    def test_variant_choice_infers_parameters_across_cases(self):
+        for cost, later in [("7", 7), ("if n == 0 then 7 else Rate::At.cost", 249)]:
+            source = f"""codes Rate columns cost:u8
+  At 249
+variant Fare<I,J> = Full item:I fee:J | Just item:I derive copy forget
+pub fn caller(n:word):word
+  fare := if n != 1 then Fare.Full(255 +% 1,{cost}) else Fare.Just(u8(5))
+  match fare
+    Full(item,fee) => return word(item) +% fee
+    Just(item) => return word(item)
+"""
+            fn = self.export(source, [WORD], outputs=1)
+            assert observe(fn, 0) == (7,)
+            assert observe(fn, 1) == (5,)
+            assert observe(fn, 2) == (later,)
+            self.check_framed()
+
+    def test_nested_cases_take_the_family_from_a_peer(self):
+        source = """record Box<T> item:T derive copy forget
+variant Fare<I> = Paid n:I derive copy forget
+fn keep<T>(v:T):T => v
+pub fn caller(n:word):word
+  row := if n > 0 then Box(if n == 1 then keep(.Paid(u8(7))) else .Paid(u8(5))) else Box(Fare.Paid(u8(3)))
+  match row.item
+    Paid(fee) => return fee.bits
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert [observe(fn, n)[0] for n in range(3)] == [3, 7, 5]
+        self.check_framed()
+
     def test_qualified_variant(self):
         source = """variant Count = Some n:word | Empty derive copy forget
 type Tiny = Maybe<u8>
@@ -236,8 +266,8 @@ variant Maybe<T> = Empty | Some value:T derive copy forget
         source = """variant Maybe<T> = Empty | Some value:T derive copy forget
 record Receiver base:word derive copy forget
 sealed variant Held anchored Receiver = Present field:ref<word>
-type View<T> = Held
-fn hold(p:&Receiver) -> item:View<word>@p
+type View = Held
+fn hold(p:&Receiver) -> item:View@p
   if p.base != 0 return View.Present(&p.base)
   return Held.Present(&p.base)
 fn Receiver_Empty(self:&Receiver) -> n:word
@@ -385,7 +415,7 @@ pub fn caller(n:u16) -> wrapped signed typed:word
         self.check_framed("sourceProgram")
 
     def test_temporary_fields_and_elements_keep_type_arguments(self):
-        fn = self.export("""type Mark<T> = u8
+        fn = self.export("""record Mark<T> code:u8 derive copy forget
 type Byte = Mark<u8>
 record Box<T> item:T derive copy forget
 record Pair<A,B> low:A high:B derive copy forget
@@ -400,8 +430,8 @@ fn first<A,B>(pair:Pair<A,B>):A => pair.low
 fn pick<T>(tag:Mark<T>, y:T):T => y
 fn sum<F:float>(a b:F):F => a + b
 pub fn caller(n:u8) -> projected nested count:word
-  tag:Mark<f32> := n
-  byte:Byte := n
+  tag:Mark<f32> := .(n)
+  byte:Byte := .(n)
   calls := 0
   a := pick(box(edit calls, tag).item, 16777216.0)
   b := sum(1.0, pick(first(Pair(low:tag, high:1)), 16777216.0))
@@ -411,55 +441,44 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
-    def test_scalar_peers_keep_the_first_matching_application(self):
-        fn = self.export("""type Base = bool
-type Plain = Base
-type Flag<P> = bool
-type Key<P> = word
-type Same<T> = T
-fn id<T>(x:T):T => x
-fn right<T>(a:Same<T>, b:T):T => b
-fn sum<F:float>(a b:F):F => a + b
-fn flag<P:float>(tag:Flag<P>, x:P):P => if tag then x else -x
-fn pick<P:float>(tag:Key<P>, x:P):P => x
-pub fn caller(n:word) -> selected ordered choices:word
-  yes:Plain := n != 0
-  narrow:Flag<f32> := yes
-  wide:Flag<f64> := true
-  first := right(yes, narrow)
-  second := [id(wide), narrow][1]
-  key:Key<f32> := n
-  flipped := id(~key)
-  third := id(if yes then &flipped else &key)
-  a := flag(first, 16777217.0)
-  b := flag(second, 16777217.0)
-  c := sum(1.0, pick(right(u16(1), (if yes then 1 else third)), 16777216.0))
-  d := sum(f32(1.0), pick((if yes then &n else &key), 16777216.0))
-  return a.bits, b.bits, c.bits + d.bits
-""", [c.c_uint64])
-        assert observe(fn, 0) == (0xCB800000, 0xC170000010000000, 0x97000000)
-        assert observe(fn, 1) == (0x4B800000, 0x4170000010000000, 0x97000000)
-        self.check_framed("sourceProgram")
+    def test_sibling_width_does_not_change_the_nominal_argument(self):
+        source = """record Tag<I> amount:word derive copy forget
+record Both<A,B> front:A back:B derive copy forget
+fn price<I:integer,U>(r:Both<Tag<I>,U>, k:I):word => word(k +% 1) +% r.front.amount
+pub fn caller(n:word, on:bool) -> same promoted retyped:word
+  x:Tag<u8> := .(n)
+  y:Tag<u16> := .(3)
+  a := price((if on then .(Tag<u16>(x.amount), u16(0)) else Both(y, u16(0))), 255)
+  b := price((if on then .(Tag<u16>(x.amount), u8(0)) else Both(y, u16(0))), 255)
+  c := price((if on then .(x, u8(0)) else Both(Tag<u8>(y.amount), u16(0))), 255)
+  return a, b, c
+"""
+        fn = self.export(source, [WORD, c.c_bool])
+        assert observe(fn, 5, True) == (261, 261, 5)
+        assert observe(fn, 5, False) == (259, 259, 3)
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_boolean_peers_use_the_integer_type_and_its_arguments(self):
-        source = """type Flag<I> = bool
-type Label<I> = u8
+        self.source.write_text(source.replace("Tag<u16>(x.amount)", "x"))
+        self.assert_rejected([VIVE, "check", self.source], "Tag<u8>", "Tag<u16>")
+
+    def test_boolean_peers_use_the_integer_width(self):
+        source = """type Label = u8
 record Pair<T> a b:T derive copy forget
 fn id<T>(x:T):T => x
 fn left<T>(a b:T):T => a
 fn sum<T:integer>(a b:T):T => a +% b
-fn flip(edit v:Flag<f32>):Label<f64>
+fn flip(edit v:bool):Label
   v = !v
   return 7
-fn size<I:float>(tag:Label<I>):word => sizeof<I>()
+fn width<I:integer>(tag:I):word => I.bit_width
 pub fn caller(on:bool) -> before width after:word
-  b:Flag<f32> := on
-  n:Label<f64> := 7
+  b:bool := on
+  n:Label := 7
   t := left(id(b), id(n))
   xs := [b,n]
   row := Pair(b, flip(edit b))
   k := sum(true, u8(255))
-  return word(t) +% word(xs[0]) +% word(row.a), size(row.a), word(b) +% word(k)
+  return word(t) +% word(xs[0]) +% word(row.a), width(row.a), word(b) +% word(k)
 """
         fn = self.export(source, [c.c_bool])
         assert observe(fn, False) == (0, 8, 1)
@@ -468,59 +487,31 @@ pub fn caller(on:bool) -> before width after:word
 
         bad = self.work / "positive.vive"
         bad.write_text(source.replace("= u8", "= range<1,7,u8>"))
-        self.assert_rejected([VIVE, "check", bad], "Convert the operands")
+        self.assert_rejected([VIVE, "check", bad], "bool", "Label")
 
-    def test_arithmetic_retains_the_first_matching_type_arguments(self):
-        fn = self.export("""type Mark<T,I> = T
-fn read<T,I>(v:&Mark<T,I>):&Mark<T,I>@v => &v
-fn width<T,I>(v:Mark<T,I>, x:I):I => x
-fn joined<T:float,I:float,J:float>(a:Mark<T,I>, b:Mark<T,J>):word
-  value := width(a + b, 16777217.0)
-  return value.bits
-pub fn caller(n:word) -> first reversed wider:word
-  a:Mark<f32,f32> := f32(n)
-  b:Mark<f32,f64> := 1.0
-  byte:Mark<u8,f64> := 255
-  count:Mark<word,f32> := n
-  x := joined(a, b)
-  y := joined(b, a)
-  loan := read(byte +% count)
-  z := width(loan, 16777217.0)
-  return x, y, z.bits
-""", [WORD])
-        assert observe(fn, 2) == (0x4B800000, 0x4170000010000000, 0x4B800000)
-        self.check_framed("sourceProgram")
-
-    def test_a_borrowed_float_keeps_the_first_matching_argument(self):
-        fn = self.export("""type Key<T,P> = T
-type Mark<P> = Key<f32,P>
-fn read<T,P>(v:&Key<T,P>):&Key<T,P>@v
+    def test_selected_float_loan_uses_its_own_nominal_argument(self):
+        fn = self.export("""record FloatKey<P> value:f32 derive copy forget
+type Key<P> = FloatKey<P>
+fn read<P>(v:&Key<P>):&f32@v
   guard sizeof<P>() == 4
-  return &v
-fn id<T>(x:T):T => x
-fn hold<T>(x:&T):&T@x => &x
-fn last<F:float>(a b c:F):F => c
-fn pick<P:float>(m:Mark<P>, x:P):P => x
-pub fn caller(n:word) -> value first second:word
-  a:Mark<f32> := 1.0
-  b:Mark<f64> := f32(n)
-  tag := last(id(1.0), id(a), hold(b))
-  copied := id(if n != 0 then read(tag) else read(&b))
-  result := pick(copied, 16777217.0)
-  other := pick(last(id(1.0), id(b), hold(a)), 16777217.0)
-  return tag.bits, result.bits, other.bits
-""", [c.c_uint64])
-        assert observe(fn, 77) == (0x429A0000, 0x4B800000, 0x4170000010000000)
-        assert not fn(0, *(c.byref(WORD()) for _ in range(3)))
+  return &v.value
+pub fn caller(n:word):word
+  a:Key<f32> := .(f32(n))
+  b:Key<f64> := .(1.0)
+  x:f32 := if n != 0 then read(a) else read(b)
+  return x.bits
+""", [WORD], outputs=1)
+        assert observe(fn, 77) == (0x429A0000,)
+        assert not fn(0, c.byref(WORD()))
         self.check_framed("sourceProgram")
 
-    def test_applied_input_uses_its_storage_after_a_peer_fixes_the_parameter(self):
-        fn = self.export("""type Byte<K> = u8
-type Count<K> = u16
+    def test_borrowed_inputs_use_their_numeric_width(self):
+        fn = self.export("""type Byte = u8
+type Count = u16
 fn id<T>(x:T):T => x
-fn read<K>(k:K, v:&Byte<K>):&Byte<K>@v => &v
+fn read<K>(k:K, v:&Byte):&Byte@v => &v
 fn bit(v:&word):&word@v => &v
-fn save<K>(k:K, v:Count<K>):Count<K> => v
+fn save<K>(k:K, v:Count):Count => v
 fn hold<K>(k:K, v:&K):&K@v => &v
 pub fn caller(p:bool, n:word) -> count bits flag:word
   r := if p then read(n, 255) else read(n, id(255) +% 1)
@@ -539,115 +530,62 @@ pub fn caller(p:bool, n:word) -> count bits flag:word
         assert observe(fn, False, 1) == (0, 0x4B800000, 1)
         self.check_framed("sourceProgram")
 
-    def test_computed_arguments_precede_later_spellings_of_the_same_storage(self):
-        fn = self.export("""type Tag<I> = word
-record Row<X,T> value:X tag:T derive copy forget
-type Label<I,X> = Row<Tag<X>,Tag<I>>
-type Key<X,I> = Label<I,X>
-type Echo<A> = A
-record Pair<X,I> a b:Key<X,I> n:I derive copy forget
-variant Maybe<T> = Empty | Some item:T derive copy forget
+    def test_computed_records_take_widths_from_separate_inputs(self):
+        fn = self.export("""record Row<A,B> value:A tag:B derive copy forget
 record Box<T> v:T derive copy forget
-fn id<T>(x:T):T => x
 fn inside<T>(b:Box<T>):T => b.v
-fn loan<T>(x:&T):&T@x => &x
-fn with_view<T>(item:T, peer:&T):T => item
-fn keep<T>(a:T, b:Echo<T>):T => a
-fn width<X:integer>(x:Tag<X>, n:X):word => sizeof<X>()
-fn measure<X,I>(a b:Key<X,I>, n:X, m:I):word => sizeof<X>() *% 16 +% sizeof<I>()
+fn keep<T>(a b:T):T => a
 fn size<A,B>(r:Row<A,B>, n:B):word => sizeof<B>()
-fn extent<I,B>(r:Row<Tag<I>,B>, n:I):word => sizeof<I>()
-fn relay<T>(item:Row<u32,T>):T => item.tag
-fn step<X,I:integer>(a b:Key<X,I>, n:I):word => word(n +% 1)
-fn finish<I:integer>(a b:Maybe<Tag<I>>, n:I):word
-  branch := a
-  match branch
-    Empty => return word(n +% 1)
-    Some(v) => return word(n +% 1) +% v
-pub fn caller(c:word) -> value stored optional:word
-  x:Tag<u8> := 1
-  y:Tag<u16> := 2
-  guard width(with_view(id(x), y), 255) == 1
-  guard width(with_view(if c == 0 then y else x, x), 255) == 2
-  a:Key<u32,u8> := Row(0, x)
-  if c >= 3
-    pair := if c == 3 then .(0,y) else Label(x,0)
-    both := measure(keep(.(0,y),Row(x,0)),a,255,255)
-    from_view := with_view(Key(x,0),loan(a))
-    selected := measure(pair,from_view,255,255)
-    return both selected pair.tag
-  if c == 2
-    whole := keep<Row<u8,word>>(inside(Box(Row(u8(3),0))), .(0,u16(5)))
-    anchor:Row<Tag<u16>,word> := Row(y,7)
-    retained := extent(keep(Box(Row(x,0)).v,anchor),255)
-    wrapped := step([Row(x,0),Label(0,y)][0],a,65535)
-    storage := size(whole,255)
-    return storage retained wrapped
-  b:Key<u32,u16> := Row(0, y)
-  earlier := keep(Row(value:0, tag:x), id(b))
-  rows := [id(earlier), b]
-  n := if c == 0 then step(id(rows[0]), b, 255) else step(id(a), b, u16(255))
-  first := if c == 0 then Box(0) else Box(x)
-  p := Pair(id(.(value:0, tag:first.v)), b, 255)
+pub fn caller() -> storage wrapped width:word
+  whole := keep<Row<u8,word>>(inside(Box(Row(u8(3),0))), .(0,u16(5)))
   fresh := keep(Row(255,u16(2)), .(u8(5),0))
   fixed := size([.(0,u8(1)), fresh][0], 255)
-  held := word(p.n +% 1) +% width(earlier.value, 255) +% word(fresh.value +% 1) +% fixed
-  last:Maybe<Tag<u16>> := Maybe.Some(y)
-  choice := finish(relay(.(0, if c == 0 then .Some(x) else id(Maybe.Empty()))), last, 255)
-  return n held choice
-""", [WORD])
-        assert observe(fn, 0) == (0, 6, 1)
-        assert observe(fn, 1) == (256, 6, 0)
-        assert observe(fn, 2) == (8, 1, 0)
-        assert observe(fn, 3) == (18, 18, 2)
-        assert observe(fn, 4) == (18, 18, 0)
+  return size(whole,255), word(fresh.value +% 1), fixed
+""", [])
+        assert observe(fn) == (8, 0, 2)
         self.check_framed("sourceProgram", "selectedExecution")
 
-    def test_a_local_byte_format_preserves_applied_types(self):
-        fn = self.export("""packed P value:u16le
-type Tag<I,F> = word
-fn id<T>(x:T):T => x
-fn shared<T>(x y:T):T => x
-fn next<I:integer>(tag:Tag<I,bytes<P>>, n:I):word => word(n +% 1)
-pub fn caller(n:word) -> inline array_ sliced:word
-  left:Tag<u8,bytes<P>> := n
-  right:Tag<u16,bytes<P>> := n
-  static if Tag<u8,bytes<P>>.bit_width != 64
-    refuse
-  row := [left]
-  cut := row[..]
-  return next(shared(id(left), right), 255), next(row[0], 255), next(cut[0], 255)
-""", [WORD])
-        assert observe(fn, 17) == (0, 0, 0)
+    def test_a_local_byte_format_survives_a_generic_alias(self):
+        source = """packed P value:u16le
+type Same<F> = F
+type Packet = Same<bytes<P>>
+fn first(data:Packet):word => data.value[0]
+pub fn caller():word
+  data:bytes := "ab"
+  return first(data.P)
+"""
+        fn = self.export(source, [], outputs=1)
+        assert observe(fn) == (0x6261,)
         self.check_framed("sourceProgram")
-
-        self.source.write_text("""type Tag<I,F> = word
-pub fn caller():word => Tag<u8,bytes<Missing>>.max.bits
-""")
-        self.assert_rejected([VIVE, "check", self.source], "Missing")
+        for view in ("bytes", "mutbytes"):
+            self.source.write_text(source.replace("bytes<P>", f"{view}<Missing>"))
+            self.assert_rejected([VIVE, "check", self.source], "byte layout", "Missing")
 
     def test_specialization_preserves_format_and_prefix_names(self):
-        fn = self.export("""type Tag<I,F> = u8
-fn mark<prefix>(x:prefix):Tag<prefix,array<array<u8,1>,prefix>> => u8(0)
-fn next<I:integer>(t:Tag<I,array<array<u8,1>,prefix>>, x:I):word => word(x +% 1)
+        fn = self.export("""fn last<prefix:integer>(x:prefix) -> value:prefix
+  let cur:array<array<prefix,2>,prefix>
+  xs:prefix[2] := [x, 255]
+  array.open cur xs
+  using cur
+  prefix.take cur value ?
 fn lend<u16le>(x:u16le,data:bytes<u16le>) -> part:bytes<u16le>@data => data[..]
 pub fn caller(n:u8) -> first second wrapped:word
   data:bytes := "ab"
   a := lend(n,data.u16le)
   b := lend<u8>(n,data.u16le)
-  return a[0], b[0], next(mark(n),255)
+  return a[0], b[0], word(last(n) +% 1)
 """, [c.c_uint8])
         assert observe(fn, 3) == (0x6261, 0x6261, 0)
         self.check_framed("sourceProgram", "selectedExecution")
 
-    def test_folded_member_checks_the_arguments_of_an_opaque_type(self):
+    def test_folded_size_checks_the_arguments_of_an_opaque_type(self):
         (self.work / "keys.vive").write_text("pub opaque record Key<T> item:T derive copy forget\n")
         source = """import keys (Key)
-type Tag<K> = u8
-pub fn caller():word => Tag<Key<u8>>.max.bits
+type Same<K> = K
+pub fn caller():word => sizeof<Same<Key<u8>>>()
 """
         fn = self.export(source, [], outputs=1)
-        assert observe(fn) == (255,)
+        assert observe(fn) == (1,)
         for invalid in ("Key", "Missing"):
             self.source.write_text(source.replace("Key<u8>", invalid))
             self.assert_rejected([VIVE, "check", self.source], invalid)
@@ -661,6 +599,19 @@ pub fn caller(x:u8, on:bool) -> left right back:word
 """, [c.c_uint8, c.c_bool])
         assert observe(fn, 7, True) == (0, 0, 3)
         assert observe(fn, 7, False) == (7, 7, 4)
+        self.check_framed("sourceProgram")
+
+    def test_nested_choice_can_name_variant_families_on_opposite_arms(self):
+        fn = self.export("""variant Cell<A> = Wrap value:A derive copy forget
+fn item<I>(val x:Cell<I>):I
+  match x
+    Wrap(v) => return v
+pub fn caller(x:u8, on:bool):word
+  z := if on then Cell.Wrap(Wrap(Cell.Wrap(Wrap(x)))) else Wrap(Cell.Wrap(Wrap(Cell.Wrap(255 +% 1))))
+  return item(item(item(item(z)))).bits
+""", [c.c_uint8, c.c_bool], outputs=1)
+        assert observe(fn, 7, True) == (7,)
+        assert observe(fn, 7, False) == (0,)
         self.check_framed("sourceProgram")
 
     def test_choice_defaults_each_variant_field_inside_an_array(self):
@@ -679,89 +630,70 @@ pub fn caller(x:u8, phase:word):word
             assert observe(fn, 7, 2) == (expected,)
             self.check_framed("sourceProgram")
 
-    def test_aggregate_peers_retain_independent_type_arguments(self):
-        source = """type Flag<I> = bool
-type Key<P,T> = T
-type Check<P> = Key<P,bool>
-record Pair<A,B> a:A b:B derive copy forget
-type Row<P,Q,T> = Pair<Key<P,T>,Key<Q,T>>
-record Box<P,Q,T> row:Row<P,Q,T> derive copy forget
-fn read<P,T>(v:&Key<P,T>):&Key<P,T>@v => &v
-fn first<P,Q,T>(box:Box<P,Q,T>):T => box.row.a
-fn follow<T>(a b:Pair<T,T>):T => a.a
-fn extent<T,P>(a:T, b:Key<P,T>, n:P):word => sizeof<P>()
-fn high<P,Q,T>(row:Row<P,Q,T>, x:Q):Q => x
-fn pick<I:float>(tag:Flag<I>, x:I):I => if tag then x else -x
-pub fn caller(n:word) -> stored inline typed:word
-  named:Key<u16,Pair<bool,bool>> := Pair(true,false)
-  guard extent(Pair(false,true), named, 255) == 2
-  key:Check<f64> := n != 0
-  a := read(key)
-  b:Key<f32,Flag<f32>> := true
-  tag := first(Box(Pair(a,b)))
-  value := follow(Pair(n != 0, true), Pair(tag,tag))
-  x := pick(value, 16777217.0)
-  y := high(Pair(a,b), 16777217.0)
-  z := high(Pair(a,b), f64(16777217.0))
-  return x.bits, y.bits, z.bits
-"""
-        fn = self.export(source, [c.c_uint64])
-        for n, bits in [(0, 0xCB800000), (1, 0x4B800000)]:
-            assert observe(fn, n) == (bits, 0x4B800000, 0x4170000010000000)
+    def test_each_choice_arm_can_supply_the_wider_field(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+codes Price columns amount:u8
+  At 255
+pub fn caller(x:u8,on:bool) -> first second price:word
+  row := if on then Pair(x +% 1,word(301)) else Pair(Price::At.amount +% 1,x +% 1)
+  quote := if on then .(Price::At.amount,1) else Pair(x +% 1,1)
+  return row.front,row.back,quote.front
+""", [c.c_uint8, c.c_bool], outputs=3)
+        assert observe(fn, 255, True) == (0, 301, 255)
+        assert observe(fn, 255, False) == (256, 0, 0)
         self.check_framed("sourceProgram")
 
-    def test_scalar_arguments_can_come_from_different_inputs(self):
-        fn = self.export("""type Flag<I> = bool
-type Key<P,T> = T
-record Box<P,T> a:Key<P,T> b:T derive copy forget
-fn id<T>(x:T):T => x
-fn left<T,P>(a:T, b:Key<P,T>):T => a
-fn right<T,P>(a:Key<P,T>, b:T):T => b
-fn flag<I:float>(tag:Flag<I>, x:I):I => if tag then x else -x
-pub fn caller(n:word) -> first stored projected:word
-  raw:Key<f64,bool> := false
-  other:Key<f64,Flag<f64>> := true
-  narrow:Flag<f32> := n != 0
-  held := right(raw, id(narrow))
-  a := flag(left(id(narrow), other), 16777217.0)
-  b := flag(held, 16777217.0)
-  c := flag(Box(raw, narrow).b, 16777217.0)
-  return a.bits, b.bits, c.bits
-""", [c.c_uint64])
-        for n, bits in [(0, 0xCB800000), (1, 0x4B800000)]:
-            assert observe(fn, n) == (bits,) * 3
+    def test_variant_elements_share_field_widths(self):
+        fn = self.export("""variant Sample<A,B> = Low first:A second:B | High first:A second:B derive copy forget
+pub fn caller(x:u8,which:word) -> left right:word
+  rows := [Sample.Low(x +% 1,word(301)), .High(word(256),x +% 1)]
+  match rows[which]
+    Low(a,b) => return a,b
+    High(a,b) => return a,b
+""", [c.c_uint8, WORD], outputs=2)
+        assert observe(fn, 255, 0) == (0, 301)
+        assert observe(fn, 255, 1) == (256, 0)
         self.check_framed("sourceProgram")
 
-    def test_computed_field_supplies_stored_and_erased_arguments(self):
+    def test_contextual_choice_supplies_a_signed_field_default(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+pub fn caller(x:u8, phase:word) -> front back:word
+  a := if phase == 0 then .(255 +% 1, -1) else if phase == 1 then Pair(x, 2) else .(3, 4)
+  return a.front, a.back.bits
+""", [c.c_uint8, WORD], outputs=2)
+        assert observe(fn, 7, 0) == (0, 2**64 - 1)
+        assert observe(fn, 7, 1) == (7, 2)
+        assert observe(fn, 7, 2) == (3, 4)
+        self.check_framed("sourceProgram")
+
+    def test_computed_field_supplies_nominal_arguments(self):
         value = "key"
         for _ in range(12):
             value = f"[Box({value})][0].value"
-        fn = self.export(f"""type Key<P,T> = T
+        fn = self.export(f"""record Key<P,T> item:T derive copy forget
 record Box<P,T> value:Key<P,T> derive copy forget
 fn pick<P:float>(tag:Key<P,word>, x:P):P => x
 pub fn caller(n:word) -> wrapped bits original:word
-  key:Key<f32,word> := n
+  key:Key<f32,word> := .(n)
   tag := if n != 0 then {value} else key
   f := pick(tag, 16777217.0)
-  return word(tag +% 1), f.bits, tag
+  return word(tag.item +% 1), f.bits, tag.item
 """, [c.c_uint64])
         assert observe(fn, 0) == (1, 0x4B800000, 0)
         assert observe(fn, (1 << 64) - 1) == (0, 0x4B800000, (1 << 64) - 1)
         self.check_framed("sourceProgram")
 
     def test_identical_open_records_take_an_enclosing_peers_width(self):
-        fn = self.export("""type Stamp<I> = u8
-record Box<T> item:T derive copy forget
+        fn = self.export("""record Box<T> item:T derive copy forget
 fn step<T:integer>(x y:T):T => x +% y
 fn keep<T>(x y:T):T => x
-fn marker<I>(x:Box<Stamp<I>>,v:I):word => sizeof<I>()
-pub fn caller() -> wide narrow marked:word
-  seed:Stamp<u16> := 1
+pub fn caller() -> wide narrow:word
+  seed:u8 := 1
   a := keep(Box(step(255,1)),Box(0))
   b := keep(keep(Box(step(255,1)),Box(0)),.(seed))
-  return a.item, word(b.item), marker(b,0)
-""", [])
-        assert observe(fn) == (256, 0, 2)
+  return a.item, word(b.item)
+""", [], outputs=2)
+        assert observe(fn) == (256, 0)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_nested_aliases_leave_literal_widths_open(self):
@@ -785,76 +717,39 @@ pub fn caller(n:u8) -> first narrow last:word
         assert observe(fn, 250) == (0, 12, 7)
         self.check_framed("sourceProgram")
 
-    def test_nested_result_uses_the_workers_spelling_after_promotion(self):
-        fn = self.export("""type Mark<F> = bool
-type Key<T> = word
-record Row<T> key:Key<T> data:T derive copy forget
-fn id<T>(x:T):T => x
-fn carry<T>(key:Key<T>, x:T):T => x
-fn pick<F:float>(tag:Mark<F>, y:F):F => y
-fn sum<F:float>(a b:F):F => a + b
-fn step<T:integer>(key:Key<T>, a b:T):T => a +% b
-fn plus<I:integer>(a b:I):I => a +% b
-pub fn caller(n:u8) -> forwarded projected wide:word
-  marked:Key<Mark<f32>> := 0
-  narrow:Key<u8> := 0
-  flag := n != 0
-  tag:Mark<f32> := flag
-  a := sum(1.0, pick(carry(marked, flag), 16777216.0))
-  b := sum(1.0, pick(Row(narrow, id([flag, tag])[0]).data, 16777216.0))
-  c := plus(step(narrow, n, u16(1)), 1)
-  return a.bits, b.bits, c
-""", [c.c_uint8])
-        for n in (0, 255):
-            assert observe(fn, n) == (0x4B800000, 0x4B800000, n + 2)
+    def test_an_alias_matches_each_occurrence_of_a_shared_parameter(self):
+        fn = self.export("""record Pair<A,B> left:A right:B derive copy forget
+type Reverse<A,B> = Pair<B,A>
+record Row<T> peers:Pair<T[1],T> derive copy forget
+pub fn caller(x:u8) -> left right:word
+  row := Row(Reverse([Pair(255 +% 1,x)],Pair(x,255 +% 1)))
+  return row.peers.left[0].left.bits,row.peers.right.right.bits
+""", [c.c_uint8], outputs=2)
+        assert observe(fn, 17) == (0, 0)
         self.check_framed("sourceProgram")
 
-    def test_nested_aliases_keep_the_closest_matching_application(self):
-        fn = self.export("""type Mark<P> = u8
-type Tag<P,Q> = Mark<P>
+    def test_nested_aliases_keep_the_nominal_argument_order(self):
+        fn = self.export("""record Tag<P,Q> code:u8 derive copy forget
 type Flip<Q,P> = Tag<P,Q>
 type Byte = Flip<u8,u16>
-type Other<P,Q> = u8
 type Row = Byte[1]
 record Box<T> item:T derive copy forget
 record Inner<I> box:Box<I> derive copy forget
 type Line<P,Q> = Box<Tag<P,Q>[1]>
 fn step<P:integer,Q:integer>(x:Tag<P,Q>, a:P, b:Q):word
-  return word(a +% 1) +% word(b +% 1) +% x
+  return word(a +% 1) +% word(b +% 1) +% x.code
 fn nested<P:integer,Q:integer>(r:Box<Line<P,Q>>, a:P, b:Q):word
   return step(r.item.item[0], a, b)
 fn at<P:integer,Q:integer>(xs:Tag<P,Q>[], a:P, b:Q):word => step(xs[0], a, b)
 pub fn caller(n:u8) -> items boxed other:word
-  xs:Row := [n]
+  xs:Row := [.(n)]
   row := Inner(Box(xs))
   deep := Box(row.box)
-  different:Other<u16,u8> := n
+  different:Tag<word,word> := .(n)
   return at(xs[..], 65535, 255), nested(deep, 65535, 255), step(different, 65535, 255)
 """, [c.c_uint8])
         for n in (7, 255):
             assert observe(fn, n) == (n, n, 65536 + 256 + n)
-        self.check_framed("sourceProgram")
-
-    def test_field_storage_precedes_matching_arguments_and_literals(self):
-        fn = self.export("""type Tag<I> = bool
-record Cell<I> tag other:Tag<I> derive copy forget
-record Box<T> item:T derive copy forget
-type Boxed<I> = Box<Tag<I>>
-record Row<I> box:Box<Tag<I>> value:I derive copy forget
-fn id<T>(x:T):T => x
-fn step<I:integer>(x:Tag<I>, y:I):I => if x then y +% 1 else y
-pub fn caller(flag:bool, n:u16) -> marked narrow wide:word
-  tag:Tag<u8> := flag
-  other:Tag<u16> := false
-  x := &tag
-  cell := Cell(id(x), other)
-  box:Boxed<u8> := Box(tag)
-  row := Row(id(box), 255)
-  next := Row(box, n)
-  return step(cell.tag, 255), row.value +% 1, next.value +% 1
-""", [c.c_bool, c.c_uint16])
-        assert observe(fn, True, 255) == (0, 0, 256)
-        assert observe(fn, False, 65535) == (255, 0, 0)
         self.check_framed("sourceProgram")
 
     def test_an_exclusive_subrange_fixes_the_worker_input_width(self):
@@ -877,92 +772,63 @@ pub fn caller() -> answer first second:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_a_field_or_loan_fixes_the_width_of_a_narrower_input(self):
-        fn = self.export("""type Tag<A> = word
-type Same<I> = I
-type Label<A,I> = I
+        fn = self.export("""type Same<I> = I
 record Box<T> value:T derive copy forget
 fn keep<T>(x y:T):T => x
 fn id<T>(x:T):T => x
 fn next<I:integer>(n:I, tag:&Same<I>):I => n +% 1
 fn step<I:integer>(box:Box<I>, n:Same<I>):I => n +% 1
-fn delta<I:integer,A>(n:Label<A,I>, k:&I):word => word(n +% 1) +% sizeof<A>()
-fn extent<A>(k:Tag<A>, n:A):word => sizeof<A>()
-pub fn caller() -> nested cell item fresh mark:word
-  k:Tag<u8> := 1
+pub fn caller() -> nested cell item fresh:word
+  k:word := 1
   n := u16(65535)
-  a:Label<u8,u16> := n
-  guard delta(id(a), k) == 65537
   box:Box<word> := Box(1)
   x := keep(next(u16(65535), k), 0)
   y := [next(n, id(k)), u16(1)]
   z := step(id(box), n)
-  return x, y[0], z, step(Box(u8(1)), u16(255)), extent(y[0], 0)
-""", [], outputs=5)
-        assert observe(fn) == (65536, 65536, 65536, 256, 1)
+  return x, y[0], z, step(Box(u8(1)), u16(255))
+""", [], outputs=4)
+        assert observe(fn) == (65536, 65536, 65536, 256)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_implicit_borrow_keeps_the_application_inside_a_loan_alias(self):
-        fn = self.export("""type Mark<I,V> = V
-type Loan<I,V> = &Mark<I,V>
-fn extent<I,V>(tag:Loan<I,V>, n:I):word => sizeof<I>()
-pub fn caller() -> scalar row fixed:word
-  k:Mark<u8,word> := 1
-  pair:Mark<u8,word[2]> := [1,2]
-  guard extent(k, 0) == extent(&k, 0)
-  return extent(k, 0), extent(pair, 0), extent(pair, u16(0))
+    def test_implicit_borrow_keeps_the_type_inside_a_loan_alias(self):
+        fn = self.export("""type Loan<V> = &V
+fn extent<V>(tag:Loan<V>):word => sizeof<V>()
+pub fn caller() -> scalar item pair:word
+  k:u8 := 1
+  xs:u8[2] := [1,2]
+  guard extent(k) == extent(&k)
+  return extent(k), extent(&xs[0]), extent(xs)
 """, [])
         assert observe(fn) == (1, 1, 2)
         self.check_framed("sourceProgram")
 
-    def test_float_intrinsics_keep_the_first_application_at_their_precision(self):
-        fn = self.export("""type Tag<I> = f32
-fn extent<I>(x:Tag<I>):word => sizeof<I>()
-pub fn caller(bits:word) -> root first second square fused:word
-  x:Tag<u8> := f32.from_bits(bits)
-  y:Tag<u16> := 4
-  z:f32 := 2
-  r := sqrt(x)
-  f := fma(z,y,x)
-  return extent(sqrt(x)), extent(fma(z,x,y)), extent(f), r.bits, f.bits
-""", [WORD], outputs=5)
-        assert observe(fn, 0x41100000) == (1, 1, 2, 0x40400000, 0x41880000)
-        assert observe(fn, 0x80000000) == (1, 1, 2, 0x80000000, 0x41000000)
-        self.check_framed("sourceProgram", "sourceEvaluation")
-
-    def test_numeric_conversions_supply_the_selected_type_arguments(self):
-        fn = self.export("""type Mark<I,V> = V
-type Key = Mark<u8,word>
-type Sample<F> = Mark<u8,F>
-fn extent<I,V>(key:Mark<I,V>, n:I):word => sizeof<I>()
-fn step<I:integer,F:float>(x:&Mark<I,F>, n:I):I => n +% 1
-fn wrap<F:float>(x:F):word
-  row := [step(Sample<F>(x), 255), u16(1)]
-  return row[0]
-pub fn caller(bits:word) -> size wrapped raw:word
-  key := Key(bits)
-  sample := Sample<f32>(f32.from_bits(bits))
-  return extent(key, 0), wrap(sample), sample.bits
+    def test_float_intrinsics_preserve_the_argument_precision(self):
+        fn = self.export("""type Sample<F> = F
+fn fused<F:float>(x:Sample<F>):F => fma(2, 4, x)
+pub fn caller(bits:word) -> root fused_bits raw:word
+  x := Sample<f32>(f32.from_bits(bits))
+  return sqrt(x).bits, fused(x).bits, x.bits
 """, [WORD])
-        for bits in (0x80000000, 0x7fa12345):
-            assert observe(fn, bits) == (1, 0, bits)
+        assert observe(fn, 0x41100000) == (0x40400000, 0x41880000, 0x41100000)
+        assert observe(fn, 0x80000000) == (0x80000000, 0x41000000, 0x80000000)
+        assert observe(fn, 0x7FA12345)[2] == 0x7FA12345
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_resident_reads_keep_the_element_arguments(self):
-        fn = self.export("""type Tag<I> = word
-type Rows<I> = buffer<Tag<I>>
-type Ticket<I> = destination<Tag<I>>
-fn fill<I>(out:&destinations<word>, take dst:Ticket<I>@out, n:I)
-  tag := sizeof<I>()
+        fn = self.export("""type Rows<I> = buffer<I>
+type Ticket<I> = destination<I>
+fn fill<I>(out:&destinations<I>, take dst:Ticket<I>@out, n:I)
+  tag := n
   slots.fill(out, dst, tag)
-fn bump<I:integer>(x:Tag<I>, n:I):I => if x == 1 then n +% 1 else n
-fn peek<I:integer>(x:&Tag<I>, n:I):I => bump(x, n)
-fn cut(edit rows:mutslice<Tag<u8>>):word
+fn bump<I:integer>(x:I, n:I):I => if x == 1 then n +% 1 else n
+fn peek<I:integer>(x:&I, n:I):I => bump(x, n)
+fn cut(edit rows:mutslice<u8>):word
   row := rows[..][0]
   guard peek(&rows[0,1][0], 255) == 0
   return bump(row, 255)
 pub fn caller() -> loan value taken:word
-  x:Tag<u8> := 1
-  rows:Rows<u8> := buffer.init<Tag<u8>>(1)
+  x:u8 := 1
+  rows:Rows<u8> := buffer.init<u8>(1)
   using on fail rows
     buffer.put(rows, x)?
     guard cut(edit rows[..]) == 0
@@ -971,7 +837,7 @@ pub fn caller() -> loan value taken:word
   compact.keep(cur, compact.next(cur))?
   a := [peek(compact.last(cur), 255), u16(1)]
   n := bump(compact.last(cur), 255)
-  let pool:destinations<Tag<u8>>
+  let pool:destinations<u8>
   slots.prepare(pool, 1)?
   out := &pool
   if try slots.claim(ticket, out, 0)
@@ -984,13 +850,12 @@ pub fn caller() -> loan value taken:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_copies_and_edits_keep_the_element_arguments_of_a_cut(self):
-        fn = self.export("""type Tag<I> = word
-fn bump<I:integer>(x:Tag<I>, n:I):I => if x == 7 then n +% 1 else n
-fn write<I:integer>(edit x:Tag<I>, n:I):I
+        fn = self.export("""fn bump<I:integer>(x:&I, n:I):I => if x == 7 then n +% 1 else n
+fn write<I:integer>(edit x:I, n:I):I
   x = 3
   return n +% 1
 pub fn caller() -> copied cut edited:word
-  xs:Tag<u8>[2] := [3,7]
+  xs:u8[2] := [3,7]
   row := xs[1..][0]
   slice.open(view, xs, 1, 1)?
   borrowed := &view[0]
@@ -1005,32 +870,31 @@ pub fn caller() -> copied cut edited:word
         assert observe(fn) == (0, 0, 0)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_static_integer_peers_keep_the_first_applied_type(self):
-        fn = self.export("""type Tag<I> = u8
+    def test_static_integer_peers_use_the_promoted_width(self):
+        fn = self.export("""type Value<I> = I
 type Plain = u8
-type Half = Tag<u16>
-fn extent<I>(x:Tag<I>, n:I):word => sizeof<I>()
+type Half = Value<u16>
+fn extent<I>(x:Value<I>):word => sizeof<I>()
 pub fn caller() -> direct frozen branch first value:word
-  static sum := Plain(250) +% Half(7)
+  static sum := Plain(2) +% Half(65535)
   static selected := if true then Plain(2) else Half(4)
-  static prior := Tag<u8>(1) +% Half(2)
-  n := extent(Plain(250) +% Half(7), 0)
-  return n, extent(sum,0), extent(selected,0), extent(prior,0), sum
+  static prior := Value<u8>(1) +% Plain(2)
+  n := extent(Plain(2) +% Half(65535))
+  return n, extent(sum), extent(selected), extent(prior), sum
 """, [], outputs=5)
         assert observe(fn) == (2, 2, 2, 1, 1)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_borrowed_computed_input_fixes_the_result_before_promotion(self):
-        fn = self.export("""type Tag<I> = word
-fn id<T>(x:T):T => x
+        fn = self.export("""fn id<T>(x:T):T => x
 fn keep<T>(a b:T):T => a
-fn narrow<I:integer>(tag:&Tag<I>, n:I):I => if tag == 0 then n else n +% 1
+fn narrow<I:integer>(tag:&I, n:I):I => if tag == 0 then n else n +% 1
 pub fn caller(p:bool) -> item arm fixed:word
-  x:Tag<u8> := 1
-  y:Tag<u16> := 0
+  x:u8 := 1
+  y:u8 := 0
   vals := [narrow(id(x), 255), u16(7)]
   chosen := keep(narrow(if p then x else y, 255), u16(1))
-  wide := narrow(id(x), u16(255))
+  wide := narrow(u16(x), u16(255))
   return vals[0], chosen, wide
 """, [c.c_bool])
         assert observe(fn, True) == (0, 0, 256)
@@ -1038,14 +902,13 @@ pub fn caller(p:bool) -> item arm fixed:word
         self.check_framed("sourceProgram")
 
     def test_aggregate_arguments_fix_the_width_before_a_wider_destination(self):
-        fn = self.export("""type Mark<I> = u8
-type Items<I> = Mark<I>[2]
-type Range<I> = Mark<I>[]
+        fn = self.export("""type Items<I> = I[2]
+type Range<I> = I[]
 record Box<T> item:T derive copy forget
-type Row<I> = Box<Mark<I>>
+type Row<I> = Box<I>
 fn at<I:integer>(xs:Range<I>, y:I):I => I(xs[0]) +% y
-fn step<I:integer>(x:Box<Mark<I>>):I => I(x.item) +% 1
-fn replace<I:integer>(edit xs:mutview<Mark<I>>, y:I):I
+fn step<I:integer>(x:Box<I>):I => I(x.item) +% 1
+fn replace<I:integer>(edit xs:mutview<I>, y:I):I
   xs[0] = 7
   return y +% 1
 pub fn caller(n:u8) -> prefix changed boxed:word
@@ -1059,15 +922,15 @@ pub fn caller(n:u8) -> prefix changed boxed:word
         self.check_framed("sourceProgram")
 
     def test_projected_alias_arguments_survive_nested_construction(self):
-        fn = self.export("""type Tag<I> = bool
+        fn = self.export("""record Tag<I> on:bool derive copy forget
 record Box<T> value:T derive copy forget
 type Row<I> = Box<Tag<I>>
 type Rows<I> = Row<I>[1]
 fn id<T>(x:T):T => x
-fn next<I:integer>(tag:Tag<I>, n:I):I => if tag then n +% 1 else n
+fn next<I:integer>(tag:Tag<I>, n:I):I => if tag.on then n +% 1 else n
 pub fn caller(flag:bool) -> direct nested projected:word
-  tag:Tag<u8> := flag
-  pair := [true, id(tag)]
+  tag:Tag<u8> := .(flag)
+  pair := [.(true), id(tag)]
   box := Box([tag])
   rows:Rows<u8> := [Box(tag)]
   return next(pair[1], 255), next(box.value[0], 255), next(rows[0].value, 255)
@@ -1174,6 +1037,19 @@ pub fn caller(first second) -> seen left right
             bad.write_text(source.replace("[7 9]", initializer))
             self.assert_rejected([VIVE, "check", bad], "requires 2 positional elements")
 
+    def test_array_elements_share_a_family_and_field_width(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+pub fn caller(x:u8) -> first second input:word
+  a := [Pair(255 +% 1,3), .(x,4)]
+  b := [.(x,4), Pair(255 +% 1,3)]
+  return a[0].front, b[1].front, b[0].front
+""", [c.c_uint8])
+        assert observe(fn, 7) == (0, 0, 7)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+        self.source.write_text("pub fn caller():word => [.(7)][0].bits\n")
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
     def test_inferred_array(self):
         source = """pub fn caller(i:word) -> x y n:word
   value := u16(42)
@@ -1223,6 +1099,67 @@ pub fn caller(index value probe:word) -> ok total count:word
                 expected = (int(index < 3 and value % 2), 7 + value * edited, edited)
                 assert observe(fn, index, value, probe) == expected
         self.check_framed()
+
+    def test_corresponding_integer_fields_widen_before_fresh_storage(self):
+        source = """record Row<A,B> price:A peer:B derive copy forget
+fn sum<I:integer>(r:Row<I,I>):I => r.price +% r.peer
+fn crossed<A:integer,B:integer>(s:Row<A,B>, t:Row<B,A>):word => word(s.price +% t.peer)
+pub fn caller(p:u8) -> first second third:word
+  q := u16(512)
+  a := sum(Row(p +% 1,q))
+  b := crossed(Row(p,q),Row(q,q))
+  c := sum(.(true,q))
+  return word(a), b, word(c)
+"""
+        fn = self.export(source, [c.c_uint8])
+        assert observe(fn, 255) == (512, 767, 513)
+        self.check_framed("sourceProgram")
+        fixed = self.work / "fixed.vive"
+        fixed.write_text(source.replace("a := sum(Row(p +% 1,q))", "r := Row(p,q)\n  a := sum(r)"))
+        self.assert_rejected([VIVE, "check", fixed], "matches both 'u8' and 'u16'")
+
+    def test_each_occurrence_of_a_shared_type_supplies_fields(self):
+        for left, right in [("x.bits", "1"), ("1", "-1")]:
+            fn = self.export(f"""record Item<A,B> front:A back:B derive copy forget
+record Pair<T> items:Item<T,T> derive copy forget
+fn first<T>(head:T, tail:T[1]):T => head
+pub fn caller(x:u8) -> same split mark:word
+  row := if x != 0 then Pair(Item(Item(255 +% 1, {left}), Item(x, {right}))) else (
+    Pair(Item(Item(3, 1), Item(0, 1))))
+  part := first(Item(255 +% 1, x.bits), [.(x, 1)])
+  return row.items.front.front.bits, part.front.bits, part.back
+""", [c.c_uint8])
+            assert observe(fn, 7) == (0, 0, 7)
+            assert observe(fn, 0) == (3, 0, 0)
+            self.check_framed("sourceProgram")
+
+    def test_numeric_fields_keep_their_width_when_a_spare_defaults(self):
+        fn = self.export("""record Trio<A,B,C> l:A r:B spare:C derive copy forget
+record Bill<A,B> row:Trio<A,A,B> derive copy forget
+record Slot<T> value:T derive copy forget
+record Split<A,B> row:Trio<A,B,word> peer:Slot<A> derive copy forget
+fn cost<A,B>(row:Trio<A,A,B>):B => row.spare
+pub fn caller(x:u8) -> repeated narrow wide offered:word
+  a := Bill(Trio(255 +% 1, x, 1))
+  b := Split(Trio(255 +% 1, 255 +% 1, x.bits), Slot(x))
+  c:u8 := cost(Trio(x, x, 255 +% 1))
+  return a.row.l.bits, b.row.l.bits, b.row.r.bits, c.bits
+""", [c.c_uint8], outputs=4)
+        self.assertEqual(observe(fn, 7), (0, 0, 256, 0))
+        self.check_framed("sourceProgram")
+
+    def test_choice_checks_overflow_in_an_unread_field(self):
+        fn = self.export("""record Item<A,B> cost:A delta:B derive copy forget
+record Pair<T> left:T right:T derive copy forget
+pub fn caller(edit log:mutbytes, x:u8)
+  log[0] = 7
+  row := if x != 0 then Pair(Item(255 + 1, -1), Item(2, 1)) else Pair(Item(x, 1), Item(2, 1))
+  log[1] = row.right.cost
+""", [BYTE, c.c_size_t, c.c_uint8], outputs=0)
+        log = (c.c_uint8 * 2)()
+        assert not fn(log, 2, 1) and list(log) == [7, 0]
+        assert fn(log, 2, 0) and list(log) == [7, 2]
+        self.check_framed("sourceProgram")
 
     def test_checked_constructor(self):
         fn = self.export("""places: word

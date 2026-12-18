@@ -811,6 +811,11 @@ can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
 type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
 
+Given `record Pair<A,B> front:A back:B derive copy forget` and
+`x:u8`, `[Pair(255 +% 1,3), .(x,4)]` has type `Pair<u8,word>[2]`.
+`Pair` identifies the record and `x` sets the width of `front`, so
+the sum wraps to zero. The elements can appear in either order.
+
 When only integer literals determine the type, a negative literal
 selects `i64`. Both `first(1, -2)` and `[-2, 1]` use `i64` for
 their two values. With no negative literal, the default is `word`.
@@ -917,16 +922,15 @@ typed results can determine the rest. For example, in the
 map supplies both `K` and `V`. With no typed destination for a new
 map, `map_init<word,word>(n)` supplies both types.
 
-Given `type Held<T> = &T` and `type Mark<I> = u8`, passing
-`item:Held<Mark<u8>>` to `hold<T>(x:&T)` infers `T = Mark<u8>`.
-If `hold` returns `&T@x`, passing its result to a parameter of type
-`&Mark<I>` infers `I = u8`. [Loan example](../core/tests/integration/source_forms/logical_calls/windows.py)
+Given `type Held<T> = &T`, passing `item:Held<u8>` to
+`hold<T>(x:&T)` infers `T = u8`. If `hold` lends `&T@x` onward,
+its result supplies `u8` to a parameter of type `&I`.
+[Loan example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
-A `Mark<u8>` input also supplies `I` in `step<I:integer>(x:Mark<I>):word`.
-The result type need not mention `I`. For a plain byte `n:u8`, write
-`step<u8>(n)` to select the width. If `next<I>(x:Mark<I>,y:I):Mark<I>`
-receives `x:Mark<u8>` and `y:u16`, the worker uses `u16` and the
-result is `Mark<u16>`. [Generic workers](../core/tests/integration/source_forms/logical_calls/scalars.py)
+If only the operation needs a type, supply it at the call. For
+`fn step<I:integer>(x:u8):word => word(I(x) +% 1)`,
+`step<u8>(255)` wraps to 0 and `step<word>(255)` returns 256.
+[Generic workers](../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
@@ -1284,32 +1288,44 @@ computed field can supply it. For example, `Sample(17, 0, u16(n), 2)`
 uses `u16` for both `low` and `high`. Give the type arguments when
 the inferred types conflict or a parameter has no field.
 
+When fresh constructors share a generic record or variant type,
+matching integer fields can widen. This applies across the arms of an
+`if`, array elements and inputs sharing a type parameter. In
+`if ready then Box(x +% 1) else Box(y)` with `x:u8` and `y:word`,
+the addition uses eight bits. Either arm produces a `Box<word>`.
+For an input `Pair<T,T>`, pass `Pair(x +% 1,y)` to widen the
+byte result to a word as the pair is built. A local already typed
+`Pair<u8,word>` cannot satisfy that input.
+
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.
+For `type Reverse<A,B> = Pair<B,A>`, a field of type `Pair<T[1],T>`
+takes `Reverse([x],y)` in the same field order as `Pair([x],y)`.
+Both `x` and `y` supply the type of `T` before literals default.
 
+<!-- vive:check -->
 ```vive
-pub type Mark<I> = u8
+record Mark<I> id:u8 derive copy forget
 record Box<T> value:T derive copy forget
 fn pick<I>(tag:Mark<I>, value:I):I => value
 
-pub fn wrap(tag:Mark<u8>):word
+pub fn main() -> narrow wide:word
+  tag := Mark<u8>(7)
   items := [Box(tag)]
-  return pick(items[0].value, 255) +% 1
+  wider := Mark<word>(tag.id)
+  return pick(items[0].value, 255) +% 1, pick(wider, 255) +% 1
 ```
 
-`items[0].value` supplies `I = u8`. The addition wraps to zero
-before the result widens to `word`. Use `pick<word>` for 256.
-You can also select directly from a result. With the same tag,
-`pick(Box(tag).value, 255) +% 1` wraps to zero. Indexing a
-returned array also keeps the element's type arguments. A
-successful selection runs the producer and the index once each.
+Expect 0 and 256. The record stores a byte in either case.
+`items[0].value` has type `Mark<u8>`, so the first addition wraps
+at eight bits. `Mark<word>(tag.id)` gives the same byte a different
+type. `pick<word>(tag, 255)` fails because it requires a `Mark<word>`.
 
-After `methods pick`, `tag.pick(255)` uses the same inputs as
-`pick(tag, 255)`. A type argument on the receiver fixes the
-width only if it matches the parameter of the selected method.
-`pick(Mark<u8>(0), 255)` also supplies `I = u8`.
-Forwarding `pick(.., 255)` selects the same `tag`. A named
-override replaces the forwarded value and its type arguments.
+`pick(Box(tag).value, 255)` also infers `u8`. Indexing a returned
+array keeps the element’s type. A successful selection runs the
+producer and index once each. After `methods pick`, `tag.pick(255)`
+uses the same inputs as `pick(tag, 255)`. `pick(.., 255)` forwards
+`tag` by name.
 
 For `fn id<T>(x:T):T => x`, both `Box<u8>(id(255) +% 1)`
 and `u8(id(255) +% 1)` wrap the sum to zero. With `n:u16`,
@@ -1323,26 +1339,10 @@ With `type Row<I> = Box<Mark<I>>`, passing a `Row<u8>` to a
 same element argument. A function that lends a shared reference
 onward keeps the arguments in its referent.
 
-These matches follow explicit aliases inside nested fields and
-elements. For example, `type Byte = Mark<u8>` supplies `u8` even
-in a `Box<Byte>`. A separate `type Other<I> = u8` supplies no
-argument for `Mark<I>`.
-
-With `type Label<P> = word` and `count:Label<f32>`, the expression
-`count -% 1 -% 1` subtracts twice at word width. Passing this result
-to a `Label<P>` input still supplies `f32` for `P`.
-
-A record constructor can infer a parameter from a matching field.
 Given `record Tagged<I> tag:Mark<I> value:I derive copy forget`,
-`Tagged(tag, 255)` with `tag:Mark<u8>` constructs a `Tagged<u8>`.
-With `n:u16`, `Tagged(tag, n)` constructs a `Tagged<u16>` because
-the typed value fixes the field's storage. Use `Tagged<word>` to
-select a wider type explicitly.
-
-With `wide:Mark<word>`, `pick(wide, 255) +% u8(1)` returns 256.
-The type argument fixes `word` even though 255 on its own defaults
-to the same type. A computed input can likewise fix a signed
-width or floating-point precision.
+`Tagged(tag, 255)` constructs a `Tagged<u8>`. To store a word,
+use `Tagged(wider, 255)`. Changing the value alone cannot change
+the type of `tag`.
 
 Convert each field that needs a narrower type. If a module exports
 `Tiny` with one field of private type `Small`, write `Tiny(.(n))`.
@@ -1503,6 +1503,13 @@ For `variant Maybe<T> = Empty | Some value:T`, `m := Maybe.Some(n)`
 infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
 or `m := Maybe.Empty<u16>()`. A declared destination also supplies
 unused type arguments when the qualifier names the same alias.
+
+With `variant Fare<I,J> = Full item:I fee:J | Just item:I`,
+`if ready then Fare.Full(255 +% 1,7) else Fare.Just(u8(5))`
+has type `Fare<u8,word>`. The `u8(5)` sets `I`, so the sum wraps to zero.
+The only value for `J` is the literal `7`, which defaults to `word`.
+When a field in one arm supplies the variant, a choice inside the matching
+field can use case names such as `.Just(...)` without repeating `Fare`.
 
 <!-- vive:check -->
 ```vive
@@ -2370,7 +2377,9 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 You can use a record, variant or transparent alias before its declaration. An alias shares its target’s constructor and field permissions. It can supply type arguments to a constructor or a generic call. Those types keep their identities even if your procedure uses the same names as parameters.
 
-Declare each alias parameter once. For example, `type Pair<T> = T[2]` names an array of two values of the same type. If a constructor call reports a repeated parameter or an alias cycle, fix the indicated type declaration first.
+Declare each alias parameter once and use it in the expanded type. `type Pair<T> = T[2]` is valid. `type Mark<I> = u8` fails at declaration even in a private, unused or imported alias. Follow transparent aliases until you reach the underlying type. A record or variant keeps its type arguments even when they occupy no storage. Resolve duplicate parameters or cycles at the indicated declaration.
+
+For a tag that distinguishes otherwise identical values, use `record Mark<I> id:u8 derive copy forget`. If only a call needs the type, keep the byte and specify the type at the call. [Migrate an erased parameter](../docs/migration.md#replace-erased-type-parameters)
 
 Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case. To allow transfer to another worker, write `pub opaque mobile variant` or `pub sealed mobile variant`. The checker follows every payload in every alternative.
 

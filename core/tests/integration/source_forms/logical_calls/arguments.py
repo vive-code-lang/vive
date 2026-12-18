@@ -669,6 +669,23 @@ pub fn caller(n:word) -> accepted sum current:word
         assert observe(fn, 2**64 - 1) == (0, 0, 0)
         self.check_framed()
 
+    def test_edit_width_constrains_a_read_only_frame_input(self):
+        source = """fn add<T:integer>(edit total:T, amount:T):T
+  total = total +% amount
+  return total
+pub fn caller(n:u8) -> updated copied:word
+  total:u16 := 250
+  let result:u16
+  invoke add(edit total, n, result)?
+  return total, result
+"""
+        fn = self.export(source, [c.c_uint8], outputs=2)
+        assert observe(fn, 255) == (505, 505)
+        self.check_framed("sourceProgram")
+
+        self.source.write_text(source.replace("total:u16", "total:u8").replace("n:u8", "n:u16"))
+        self.assert_rejected([VIVE, "check", self.source], "u8", "u16")
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 record Row repr C tag:u8 derive copy forget
@@ -736,11 +753,11 @@ pub fn caller n -> price i branch
 
     def test_default_inputs(self):
         fn = self.export("""places: word
-type Second<A,B> = B
-type Byte = Second<i16,u8>
+type Scalar<T> = T
+type Byte = Scalar<u8>
 record Values repr C detail:word derive copy forget
 
-fn sample(flag:Second<u8,bool>, x:Second<u8,f32>):word
+fn sample(flag:Scalar<bool>, x:Scalar<f32>):word
   guard flag
   return x.bits
 
@@ -961,10 +978,23 @@ pub fn caller() -> item cell fill:word
         assert observe(fn) == (0x3f800001, 32767, 0x3f800000)
         self.check_framed()
 
+    def test_physical_and_taken_inputs_fix_the_call_width(self):
+        fn = self.export("""method fee<T>(x:T y:T out?:T) ok = out err =
+fn small(x y:u16):u16 => 7
+fn large(x y:word):word => 37
+bind fee<u16> small
+bind fee<word> large
+fn next<T:integer>(take x:T):T => x +% 1
+fn same(x:u8):u8 => x
+pub fn caller(p:u8) -> price result:word
+  return word(fee(same(p), u16(p))), word(next(same(p)))
+""", [c.c_uint8], outputs=2)
+        assert observe(fn, 255) == (7, 0)
+
     def test_forwarded_type_arguments_follow_the_selected_fields(self):
-        fn = self.export("""type Mark<T> = u8
-type Other<T> = u8
-signature Input(key:Other<word>)
+        fn = self.export("""type Mark<T> = T
+type Other<T> = Mark<T>
+signature Input(key:Other<u8>)
 record Keys<A,B> key:A spare:B derive copy forget
 fn pick<T>(key:Mark<T>, x:T):T => x
 fn both<T>(flag:bool, key spare:Mark<T>, x:T):T => x
@@ -999,8 +1029,8 @@ pub fn caller(..clock:Clock, ..cell:Byte) -> read wrapped fraction:word
         self.check_framed()
 
     def test_nested_input_width_is_independent_of_order(self):
-        source = """type Choice<K,V> = V
-fn pick<K,V>(tag:K value:V):Choice<K,V> => value
+        source = """type Choice<V> = V
+fn pick<K,V>(tag:K value:V):Choice<V> => value
 fn first<T>(a b:T):T => a
 pub fn caller(high:u16) -> inferred explicit fraction:word
   row := [first(u8(255), high), 0]

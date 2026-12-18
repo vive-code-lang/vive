@@ -98,7 +98,7 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
 
 def hostStorage? (e : Expr) : Read (Option String) := do
   let some path ← hostPath? e | return none
-  return some ((operandContext (← read) (← get)).hostBinding e path.type)
+  return some ((← read).calls.hostStorage path.type)
 
 def numberHint (hint : Read String) : Read String := do
   let ty ← hint

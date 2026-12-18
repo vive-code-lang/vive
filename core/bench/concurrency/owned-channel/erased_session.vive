@@ -1,54 +1,54 @@
-# Matched measurement control. These aliases deliberately forget the protocol phase and tag.
+# Matched measurement control. Endpoints and messages carry no protocol phase or tag.
 import std.owned_channel (BufferReceiver, BufferSender, buffer_channel, buffer_receive, buffer_receiver_close, buffer_send, buffer_sender_close)
 pub record SessionEnd
 pub record SessionNext<Tag,Element,Tail>
-pub type SessionSender<P> = BufferSender<word>
-pub type SessionReceiver<P> = BufferReceiver<word>
-pub type SessionMessage<Tag,Element> = buffer<word>
+pub type SessionSender = BufferSender<word>
+pub type SessionReceiver = BufferReceiver<word>
+pub type SessionMessage = buffer<word>
 
-pub proc session_open<P>(tx?:SessionSender<P>, rx?:SessionReceiver<P>) ok tx rx err -
+pub proc session_open<P>(tx?:SessionSender, rx?:SessionReceiver) ok tx rx err -
   call buffer_channel<word> tx rx ?
   return ok
 end
 
-pub proc session_message<Tag,Element>(data:buffer<word>, message?:SessionMessage<Tag,Element>) ok message err data
+pub proc session_message<Tag,Element>(data:buffer<word>, message?:SessionMessage) ok message err data
   move data message
   return ok
 end
 
-pub proc session_payload<Tag,Element>(message:SessionMessage<Tag,Element>, data?:buffer<word>) ok data err message
+pub proc session_payload<Tag,Element>(message:SessionMessage, data?:buffer<word>) ok data err message
   move message data
   return ok
 end
 
-pub proc session_send<Tag,Element,Tail>(tx:SessionSender<SessionNext<Tag,Element,Tail>>, message:SessionMessage<Tag,Element>, wait:word, next?:SessionSender<Tail>) ok wait next err =
+pub proc session_send<Tag,Element,Tail>(tx:SessionSender, message:SessionMessage, wait:word, next?:SessionSender) ok wait next err =
   call buffer_send<word> tx message wait ?
   move tx next
   return ok
 end
 
-pub proc session_receive<Tag,Element,Tail>(rx:SessionReceiver<SessionNext<Tag,Element,Tail>>, wait:word, next?:SessionReceiver<Tail>, message?:SessionMessage<Tag,Element>) ok wait next message err =
+pub proc session_receive<Tag,Element,Tail>(rx:SessionReceiver, wait:word, next?:SessionReceiver, message?:SessionMessage) ok wait next message err =
   call buffer_receive<word> rx message wait ?
   move rx next
   return ok
 end
 
-pub proc session_abort_sender<P>(tx:SessionSender<P>) ok - err tx
+pub proc session_abort_sender<P>(tx:SessionSender) ok - err tx
   call buffer_sender_close<word> tx ?
   return ok
 end
 
-pub proc session_abort_receiver<P>(rx:SessionReceiver<P>) ok - err rx
+pub proc session_abort_receiver<P>(rx:SessionReceiver) ok - err rx
   call buffer_receiver_close<word> rx ?
   return ok
 end
 
-pub proc session_finish_sender(tx:SessionSender<SessionEnd>) ok - err tx
+pub proc session_finish_sender(tx:SessionSender) ok - err tx
   call session_abort_sender<SessionEnd> tx ?
   return ok
 end
 
-pub proc session_finish_receiver(rx:SessionReceiver<SessionEnd>) ok - err rx
+pub proc session_finish_receiver(rx:SessionReceiver) ok - err rx
   call session_abort_receiver<SessionEnd> rx ?
   return ok
 end

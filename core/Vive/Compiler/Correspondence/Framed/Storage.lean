@@ -16,7 +16,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   let ctx ← read
   let directly := (← target.mapM typeOf).join.bind ctx.calls.hostType? == some path.type
   let dst ← if directly then pure target.get! else
-    temporary (step.spelling ctx.calls ctx.source.environment.shapes (← get).types[from_]?)
+    temporary (ctx.calls.hostStorage step.type)
   match step with
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]
   | .index site _ _ =>

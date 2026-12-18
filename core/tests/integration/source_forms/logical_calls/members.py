@@ -44,13 +44,13 @@ pub fn inferred(i:word):word
             "p:Measures", "syntax A, p:T, syntax T=A")
         escaped = named.replace("p:T, syntax T=", "p:`word`, syntax `word`=")
         supplied = 'import "supplier.vive" (Named)\n' + expand.replace("Pair(n,", "Pair(n, Named,")
-        opened = "type Couple<X,Y> = Y\n" + fragment.replace(
-            "p:Measures", "syntax Rate, p:Couple<Rate,Measures>, static Measures=2")
+        opened = "type Wrap<T> = T\n" + fragment.replace(
+            "p:Measures", "syntax Rate, p:Wrap<Rate<Measures>>, static Measures=2")
         for declaration, caller in (("pub type Pair = Measures", "fn get(i:word):Pair" + read),
                                     ("pub signature Pair(i:word):Measures", "fn get:Pair" + read),
                                     (fragment, expand), (named, supplied), (escaped, supplied),
                                     (fragment.replace("p:Measures", "seed:Measures, p=seed"), expand),
-                                    (opened, expand.replace("Pair(n,", "Pair(n, word,"))):
+                                    (opened, "type Identity<T> = T\n" + expand.replace("Pair(n,", "Pair(n, Identity,"))):
             self.source.write_text('import "supplier.vive" (cost, make, Pair)\n'
                                    'pub import "supplier.vive" (explicit)\n' + caller)
             approvals = []
@@ -124,21 +124,21 @@ pub fn caller(i j:word):word
             self.assertNotIn("read_one", json.dumps(row))
 
     def test_method_receivers_supply_the_same_evidence_as_written_inputs(self):
-        fn = self.export("""type Mark<T> = u8
-type Other<T> = u8
+        fn = self.export("""record Mark<T> value:u8 derive copy forget
+type Other<T> = Mark<T>
 record Box<T> item:T derive copy forget
 fn Box_read<T>(self:&Box<T>):T => self.item
 fn pick<T>(tag:Mark<T>, y:T):T => y
 fn sum<F:float>(a b:F):F => a + b
 methods pick
 pub fn caller(n:u8) -> bits wide narrow:word
-  tag:Mark<f32> := n
+  tag := Mark<f32>(n)
   rows := [Box(tag)]
-  full:Mark<word> := n
-  plain:Other<word> := n
+  full := Mark<word>(n)
+  small := Other<u8>(n)
   a := sum(1.0, pick(rows[0].read(), 16777216.0))
   b := sum(1.0, pick(Mark<f32>(n), 16777216.0))
-  return if a.bits == b.bits then a.bits else 0, full.pick(y:255) +% n, plain.pick(y:255) +% n
+  return if a.bits == b.bits then a.bits else 0, full.pick(y:255) +% n, small.pick(y:255) +% n
 """, [c.c_uint8])
         assert observe(fn, 7) == (0x4B800000, 262, 6)
         assert observe(fn, 255) == (0x4B800000, 510, 254)

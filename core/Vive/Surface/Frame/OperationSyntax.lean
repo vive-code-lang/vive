@@ -124,7 +124,7 @@ def Callables.inferPlaces [Monad m] (s : Callables) (c : Callable) (store : Opti
       else words := words.push (f,"word")
     else if let some ty := immediateType? n then
       evidence := evidence.push (f,ty)
-  return s.inferStorage c evidence true (floats ++ signed ++ words) allTypes
+  return s.inferStorage c evidence (floats ++ signed ++ words) allTypes
 
 /-- Keep word immediates. Other literals need a slot at the selected width or precision. -/
 def Callable.handlerNumerals [Monad m] (c : Callable) (store : Option (HandlerKind × String))
@@ -332,10 +332,7 @@ def ResultShape.operands? (op : String) (args : List α) (text : α → String) 
 def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)
     (parent : Option String) (place : String → String) : Option (List String) := do
   let spelling ← parent
-  let ty ← calls.projectionType? (match shape with
-    | .newCell => fun _ _ value => value
-    | .copy => AliasScope.asLoan
-    | _ => AliasScope.parent) spelling
+  let ty ← calls.storageType? spelling
   match shape with
   | .range =>
     guard (ty matches .view ..)

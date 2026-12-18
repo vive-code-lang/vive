@@ -162,8 +162,7 @@ def knowsType (s : Callables) (name : String) : Bool :=
 def visibleType? (s : Callables) (name : String) :=
   s.nominals.lookup? name <|> if s.knowsType name then some name else none
 
-/-- All callers share this scope. An ordinary structural match needs no
-    alias table and keeps the author's spelling in the inferred place. -/
+/-- Share the resolved type scope across callers. -/
 def bindAliases (s : Callables) : Callables :=
   if s.aliases.isEmpty && s.hostNames.isEmpty then s else
   let definitions := s.aliases

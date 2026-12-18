@@ -209,7 +209,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let some source := calls.storageType? from_ | invalidWindow site from_
   let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested
     | invalidWindow site from_
-  let ty := calls.windowSpelling from_ window target
+  let ty := calls.spelling window
   let receive := dest.elim (freshSlot ty) pure
   let projection ← byteProjection? parent
   let input := (projection.map Prod.fst).getD parent

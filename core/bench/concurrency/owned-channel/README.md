@@ -67,6 +67,8 @@ Replacing the session library with phase-erasing aliases makes premature finish 
 
 At `-O3`, the root occupied 490 bytes in both objects. The producer occupied 483 bytes with typed phases and 355 bytes with erased aliases. In two generated send wrappers, passing the message field directly to the checked call removed all 128 excess bytes. Projecting only the sender field removed zero. At `-Oz`, projecting both fields removed 95 bytes and left 31 bytes over the erased object. All four generated-C variants passed the same 114 native cases. These interventions locate a compiler opportunity. Elapsed performance and cross-language binary comparisons are separate measurements. [Raw size rows](results/footprint.tsv) · [Field interventions](results/field-projections.tsv) · [Control library](erased_session.vive)
 
+For the erased measurement, the script drops the type arguments on `SessionSender`, `SessionReceiver` and `SessionMessage` in a copy of the client. Those three plain aliases name the queue endpoints and the word buffer. Both clients retain the same explicit type arguments on every call.
+
 Run the current clients from `core/` with `vive` and `nativeC` built in `.lake/build/bin`. Set `CLANG` to a C compiler with its address and undefined-behavior sanitizer runtimes.
 
 ```sh

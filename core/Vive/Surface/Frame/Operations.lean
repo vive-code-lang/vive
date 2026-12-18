@@ -43,7 +43,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     let ty := (typeOf f).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
   let st ← get
-  unless needed || c.erasedPrefix st.calls.aliasScope != 0 || (store.isSome && actuals.any numeral) do return (c,formals)
+  unless needed || (store.isSome && actuals.any numeral) do return (c,formals)
   let c ← liftM (← st.calls.inferPlaces c store args nameType st.resultHint?)
   return (c,c.frame.formals.drop (store.elim 0 (·.1.roles)))
 

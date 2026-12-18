@@ -13,7 +13,7 @@ export Core.TypeLayout (encodingWidth?)
 def specialBits (p : IEEE.Precision) (nan : Bool) : Nat :=
   (if nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
 
-/-- The storage gives the value. The scoped type keeps arguments erased by that storage. -/
+/-- Resolve a numeric property in the declaring type's scope. -/
 def scalarMember? (resolve : String → Option Core.Ty)
     (ty : String) (member : NumericMember) (scope : String → Option String := some) :
     Option ScalarEndpoint := do

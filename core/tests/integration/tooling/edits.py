@@ -71,11 +71,11 @@ def scalar(directory):
 
 def applied_result(directory):
     root = directory/'sizes.vive'
-    root.write_text('type Key<I> = word\npub fn pick():Key<u8> => 1\n'
+    root.write_text('record Key<I> value:word derive copy forget\npub fn pick():Key<u8> => .(1)\n'
                     'fn measure<I>(x:Key<I>,n:I):word => sizeof<I>()\n'
                     'pub fn main():word => measure(pick(),0)\n')
     plan = batch.inspect(root, ['pick'])
-    plan['edits']['sizes.vive::pick']['declaration'] = 'pub fn pick():Key<u16> => 1'
+    plan['edits']['sizes.vive::pick']['declaration'] = 'pub fn pick():Key<u16> => .(1)'
     plan['checks'] = [case('main', [], 2)]
     result = batch.apply(root, plan, preview=True, coverage=False)
     assert 'logical' in result['changed_contracts']['sizes.vive::pick']

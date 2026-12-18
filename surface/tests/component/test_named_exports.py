@@ -433,14 +433,14 @@ pub fn client(n:word):word => run(n) +% 2
         opts = dict(path=relay, entry='due', inputs=[7, 3], outputDir=self.base)
         with self.assertRaisesRegex(Diagnostic, "public name for the domain of 'q'"):
             request('emit-core', **opts)
-        owner.write_text(source + 'pub type Units<Tag> = Weight\n')
+        owner.write_text(source + 'pub type Units = Weight\n')
         unit = request('emit-core', **opts)
         self.assertEqual(self.replay(unit)['result'], 10)
 
     def test_scalar_launcher_uses_an_imported_alias_in_a_copied_module(self):
-        (self.base / 'units.vive').write_text('domain Weight = 1..=15\npub type Units<Tag> = Weight\n')
+        (self.base / 'units.vive').write_text('domain Weight = 1..=15\npub type Units = Weight\n')
         price = self.base / 'price.vive'
-        price.write_text('import "units.vive" (Units as Cost)\npub fn due(q:Cost<u8>):word => word(q)\n')
+        price.write_text('import "units.vive" (Units as Cost)\npub fn due(q:Cost):word => word(q)\n')
         unit = request('emit-core', path=price, entry='due', inputs=[7], outputDir=self.base)
         price.unlink()
         self.assertEqual(self.replay(unit)['result'], 7)
@@ -581,10 +581,10 @@ end
 
     def test_saved_frames_share_nominals_and_written_alias_arguments(self):
         provider = self.base / 'ops.vive'
-        provider.write_text("""pub record Box n:word derive copy forget
-pub type Key<I> = word
-pub fn make(n:word):Box => Box(n)
-pub fn key(n:word):Key<u8> => n
+        provider.write_text("""pub record Box<I> n:word derive copy forget
+pub type Key<I> = Box<I>
+pub fn make(n:word):Box<word> => .(n)
+pub fn key(n:word):Key<u8> => .(n)
 pub fn extent<T>(k:Key<T>, fallback:T):word => sizeof<T>()
 """)
         unit = request('emit-core-export', path=provider, entry='make',
@@ -600,8 +600,8 @@ import box (build)
 import key (key)
 import extent (extent)
 fn rank<T>(x:T):word => 13
-fn price(x:Box):word => x.n +% 19
-bind rank<Box> price
+fn price(x:Box<word>):word => x.n +% 19
+bind rank<Box<word>> price
 pub fn cost(n:word):word => rank(build(n))
 pub fn width(n:word):word => extent(key(n), 0)
 """

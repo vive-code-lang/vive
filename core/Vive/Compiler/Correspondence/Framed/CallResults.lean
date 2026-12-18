@@ -36,7 +36,7 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .binding key false => writablePlace key
 
 private def instanceFor (sig : Callable) (actual : Analysis.Associations String String) (dest : List Destination)
-    (expected : Option String) (hints : Bindings) (physical : Bool) : Read Callable := do
+    (expected : Option String) (hints : Bindings) : Read Callable := do
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
     let place := (actual.lookup f.name).get!
@@ -44,7 +44,7 @@ private def instanceFor (sig : Callable) (actual : Analysis.Associations String 
     return ty.map (f, ·)
   let results ← (sig.successResults.zip dest).filterMapM fun (f, d) => do
     return (← d.type?).map (f, ·)
-  liftM ((← read).calls.inferExpression sig (inputs ++ results).toArray expected physical)
+  liftM ((← read).calls.inferExpression sig (inputs ++ results).toArray expected)
 
 structure CallFrame where
   signature : Callable
@@ -118,7 +118,7 @@ def CallFrame.physical (site : Site) (worker : Callee) (inputs outputs : Binding
 def CallFrame.prepare (site : Site) (worker : Callee) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let inputs := Analysis.Associations.ofList inputs
-  let callee ← instanceFor worker.signature inputs (outs.getD []) expected hints physical
+  let callee ← instanceFor worker.signature inputs (outs.getD []) expected hints
   let calls := (← read).calls
   let typeOf := callee.frame.withTypes id
   let captures := (← read).localCalls
@@ -448,7 +448,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let prepare := fun hints => do
     let some outputs := outputs?
       | CallFrame.prepare site callee args.row dest expected declared hints edge.isSome
-    let sig ← instanceFor callee.signature (.ofList args.row) (dest.getD []) expected hints true
+    let sig ← instanceFor callee.signature (.ofList args.row) (dest.getD []) expected hints
     let frame ← CallFrame.physical site {callee with signature := sig} args.row outputs
     -- The generated worker declares the whole protocol, even with inferred grants.
     return {frame with signature := sig}

@@ -468,7 +468,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
   else if t.text == "if word" then
     let hint := do
       let [_,a,b] := inputs | throw "expected a ternary conditional"
-      let ty ← (operandContext (← read) (← get)).choiceType a.term b.term (a.typeHint true) (b.typeHint true) (← heldDescriptor? e)
+      let ty ← ({operandContext (← read) (← get) with valueType? := some lenderType} : Surface.Frame.OperandContext Read).choiceType a.term b.term (a.typeHint true) (b.typeHint true) (← heldDescriptor? e)
       rememberLender e ty
     let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"

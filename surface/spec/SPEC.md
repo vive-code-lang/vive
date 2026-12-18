@@ -180,7 +180,8 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 
 In `frame`, `expose` and `state`, write frame, slot and state names
 without backticks. Use the same spelling in an explicit Core worker’s
-masks, instructions and loan roots after `@`.
+masks, instructions and loan roots after `@`, as in
+`locals pos:Position@source-row`.
 In Surface headers, calls and expressions, [quote each hyphenated
 component](#s-lex-001). Quote hyphenated type names in either form.
 For example, write ``field out obj `Host-A`.id`` in a Core worker.
@@ -533,12 +534,10 @@ The `aliases` object gives the type parameters (`params`) and the
 When a readable field uses a parameterized alias, directly or through
 another alias, `fieldTypes` maps that field or `Case.field` to its written type.
 An alias that refers to such an application also has a `target`.
-For `type Tag<I> = word`, `type Small = Tag<u8>` and `pub host H key:Small`,
-`fieldTypes.key` is `Small` and `aliases.Small.target` is `Tag<u8>`.
-Changing that target to `Tag<u16>` changes the API fingerprint because
-a caller can infer a different integer width from `h.key`.
-For `type Id<I> = I`, changing `word` to `Id<word>` can also change
-which operand first supplies a type application in arithmetic.
+With `pub type Id<I> = I`, `pub type Small = Id<u8>` and
+`pub record H key:Small derive copy forget`, `fieldTypes.key` is `Small`
+and `aliases.Small.target` is `Id<u8>`. Changing the target to
+`Id<u16>` changes the field's width and the API fingerprint.
 
 A named packed view exposes its projections in `packets`, even through
 an alias. Each field gives its `layout`. A scalar at a fixed location
@@ -1405,9 +1404,7 @@ For a nested call, only inputs whose types share an open parameter
 with the result can constrain that parameter. Resolve transparent aliases,
 expand input groups and apply named overrides before identifying those
 inputs. A replaced group member contributes no type information.
-This includes type arguments carried only by the written type of a
-forwarded field or group member. Multiple fields supplied by one
-range contribute separately.
+Multiple fields supplied by one range contribute separately.
 
 An integer constructor, including one with an inferred target, supplies the width of
 arithmetic involving generic calls on literals when neither a typed
@@ -1426,61 +1423,32 @@ signedness. It constrains literal expressions before the destination.
 If types conflict, the diagnostic uses names visible in the caller,
 as in [`Count` and `Other`](../tests/inference/package-numeric-schemes/controls/mixed-nominals.vive).
 An explicit type argument fixes the specialization.
-Matching constructors supply type arguments even when alias expansion
-erases them. Keep the first matched spelling in declaration order.
-Resolve remaining parameters in each input before moving to the next
-input or result. If an expanded slot fixes a different Core type for
-an erased argument, use that type for the worker and its results.
-This applies to typed inputs and typed vacant slots of a complete
-call. Widening an expression result preserves the worker's type.
+Match the resolved types of inputs and results in declaration order,
+including typed vacant slots of a complete call. Widening a result
+preserves the worker's type.
 
 A byte-view operand resolves its packet in the declaring scope.
-For `type Tag<I,Format> = word` and `packed P value:u16le`,
-matching `Tag<I,bytes<P>>` against `Tag<u8,bytes<P>>` infers
-`I = u8`. A private alias for the view preserves this match.
 Specialization leaves a built-in byte format unchanged. For example,
 in `fn lend<u16le>(x:u16le, data:bytes<u16le>) -> part:bytes<u16le>@data`,
 `lend<u8>` gives `x` type `u8`. Both views still read two-byte
 little-endian elements.
 
-Given `type Mark<U> = u8`, define
-`fn width<I>(x:Mark<I>, n:I):word => sizeof<I>()`.
-In `fn open_width<P>(x:Mark<P>):word => width(x, 0)`,
-`P` could be a record, so `0` defaults to `word`. The slot for `n`
-fixes `I = word`, and the call returns 8 even for `Mark<u16>`.
-With `P:integer`, `0` can take type `P`, so the same input yields 2.
+Expand transparent aliases before matching a field, element or loan.
+For example, `type Flip<A,B> = Row<B,A>` makes a `Row<u16,u8>`
+supply `A = u8` and `B = u16` to a `Flip<A,B>` input.
+A nominal type supplies its arguments even if they occupy no storage.
 
-Given `type Same<U> = U`,
-matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
-infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
+```vive
+record Ticket<I> amount:word derive copy forget
+type Price<I> = Ticket<I>
+fn step<I:integer>(ticket:Price<I>, n:I):word => word(n +% 1)
+pub fn example():word => step(Ticket<u8>(1),255)
+```
 
-A numeric conversion supplies the type arguments of its selected alias.
-For `type Key<I,V> = V` and
-`fn extent<I,V>(key:Key<I,V>, n:I):word => sizeof<I>()`,
-both `extent(Key<u8,word>(1), 0)` and
-`extent(Key<u8,f32>(1.0), 0)` yield 1. To choose the eight-byte
-argument, write `extent<word,f32>(Key<u8,f32>(1.0), 0)`.
-
-The operands and result of `sqrt` or `fma` share one precision.
-An inferred result keeps the first written application at that
-precision. Given `type Sample<I> = f32`, `x:Sample<u8>`,
-`y:Sample<u16>` and `z:f32`, the results of `sqrt(x)` and
-`fma(z,x,y)` supply `Sample<u8>`. Reversing the last two operands
-to `fma(z,y,x)` supplies `Sample<u16>`.
-
-At each corresponding field, element or loan, match written
-applications before using the fully expanded storage. Follow
-transparent aliases to the nearest application they share. For
-`type Tag<P,Q> = Mark<P>`, `type Flip<A,B> = Tag<B,A>` and
-`type Byte = Flip<u8,u16>`, matching `Byte` with `Tag<P,Q>` supplies
-`P = u16` and `Q = u8`. Matching `Byte` with `Mark<P>` supplies
-only `P = u16`. With `type Held<I> = &Mark<I>`, an
-`&T` input can infer `T = Mark<u8>` from a `Held<u8>`.
-Returning that loan preserves the referent's arguments. A shared
-or editable window supplies its parent's element arguments before
-the result destination can constrain a literal input. Two different
-scalar aliases with identical storage supply no matching arguments
-on that basis alone.
+Here `Ticket<u8>` supplies `I = u8`, so the addition wraps to zero.
+If only the operation needs a type, give it an explicit type argument
+and keep the input untagged.
+[Transparent aliases](#transparent-type-aliases)
 
 A fresh copy keeps the type arguments of its source or referent.
 A take, a loan, an edit and a cut keep the arguments of the stored
@@ -1489,55 +1457,29 @@ slot also preserves them. A scalar input can read the loan from
 `compact.last(cur)` just as it reads a named loan. Core checks
 the same storage and permissions.
 
-With `type Tag<I> = word` and
-`fn bump<I:integer>(x:Tag<I>, n:I):I => n +% 1`,
-`bump(buffer.take(rows), 255)` returns zero if `rows` contains a
-`Tag<u8>`. Binding the item to a fresh place before the call gives
-the same result. Use `bump<word>(...)` to select word arithmetic.
-
-An inferred constructor uses typed field storage first. Match
-remaining parameters in field declaration order, then apply numeric
-literal defaults. Retain a matched spelling that resolves to the
-selected storage, including inside a structured field. A type argument
-supplied by a matching input fixes the result even if that type is
-also the literal default. This rule applies to computed inputs,
-including a field or element selected directly from a returned
-aggregate. Match a scalar constructor by its established result
-type. A method's receiver is its first input. Looking up a type
-does not evaluate the producer or the index. Use the same
-integer widening and first matched spelling for a nested result
-as for its worker. An unrelated parameter can stay open while
-identifying the selected field's written arguments.
-If a field alias expands to a bare parameter, take that parameter
-from the matching argument. Given `type Key<P,T> = T`,
-a field `value:Key<P,T>` initialized with `x:Key<f32,word>`
-supplies `P = f32` and `T = word`. A choice between the projected
-field and `x` keeps `Key<f32,word>`.
-
-With `type Tag<I> = word`, let `a:Box<Tag<u8>>` and
-`b:Box<Tag<u16>>` be inputs to a worker
-`step<I:integer>(x y:Box<Tag<I>>, n:I)`. If `id` returns its input,
-`step(id(a), b, 255)` chooses `u8` for `I`. Binding the first
-input to a local gives the same result. Passing `u16(255)` fixes
-the storage of `n` and selects `u16`.
+An inferred constructor uses typed fields first. Match remaining
+parameters in declaration order, then apply literal defaults.
+A computed field or element supplies its type just as a named place does.
+A method’s receiver is its first input. Looking up a type does not
+evaluate the producer or the index. The nested result and its worker
+use the same integer widening. An unrelated parameter can stay open
+while the selected field supplies a type.
 
 The receiving type identifies a variant case such as `.Some(...)` or
 a record written as `.(...)`, even through a generic call. Match
 its fields as for the qualified case or named record. When a
 parameter is shared by two aggregates, a known peer gives earlier
 literal fields their types. For example, `keep(Row(0,x),id(b))`
-with `x:Tag<u8>` and `b:Row<u32,Tag<u16>>` infers
-`Row<u32,Tag<u8>>` for `keep<T>(a b:T):T`.
+with `x:u8` and `b:Row<u32,u8>` infers
+`Row<u32,u8>` for `keep<T>(a b:T):T`.
 A named constructor of literals can supply the family while typed
 fields of a contextual peer supply the arguments. For example,
 `keep(Box(255),.(u8(1)))` selects `Box<u8>`. Use
 `keep<Box<word>>(Box(255),.(u8(1)))` to select word storage.
 With `type Echo<A> = A`, `a:T` and `b:Echo<T>` share the same
 parameter. A shared reference to an aggregate can supply the
-referent’s arguments. If a field alias names another parameter
-that its storage omits, match that argument independently.
-When one parameter stands for a whole aggregate, its first matching
-application must describe the complete storage after alias expansion.
+referent’s arguments. A parameter for a whole aggregate needs its
+complete type after alias expansion.
 A field or cell selection reads the storage of its producer. To give
 a list a specific element type before indexing it, declare the array
 first or supply the type on a named constructor such as `Box<word>(1)`.
@@ -1547,106 +1489,72 @@ A named constructor in either arm can identify the family of a fresh
 choice. With `record Byte n:u8`, `if flag then .(7) else Byte(0)`
 selects a `Byte`. When the arms share a record or variant family, each can
 supply typed fields before either defaults its literals. This applies
-inside array elements too. With `x:Tag<u8>`
-and `y:Tag<u16>`, `if flag then .(0,y) else Row(x,0)` selects
-`Row<Tag<u8>,Tag<u16>>`. For a record `Pair<A,B>` with fields of types
+inside nested field choices and array elements too. With `x:u8`
+and `y:u16`, `if flag then .(0,y) else Row(x,0)` selects
+`Row<u8,u16>`. For a record `Pair<A,B>` with fields of types
 `A` and `B`, let `x:u8`. Then `if flag then Pair(255 +% 1,3) else Pair(x,4)`
 selects `Pair<u8,word>`. The first sum wraps to zero while the second
-field defaults to a word. Only the selected arm runs. An empty case
-can take its arguments from the receiving variant.
-In `[Row(x,0),Label(0,y)]` with
-`type Label<B,A> = Row<Tag<A>,Tag<B>>`, the second element receives
-`Label<u16,u8>` while the array keeps the first element’s spelling.
+field defaults to a word. `[Pair(255 +% 1,3), .(x,4)]` selects the
+same element type in either order. An array like `[.(7)]` needs an
+expected element type. When both constructors supply an integer type
+for a field, the narrower one can widen as in a scalar choice.
+An unsigned catalog column supplies a `word`. With `y:word`,
+`if flag then Pair(x +% 1,3) else Pair(y,4)` selects
+`Pair<word,word>`. At `x = 255`, the byte addition wraps to zero
+before widening. Only the selected arm runs. If a case has no field
+for a parameter, the other arm or the receiving type can supply it.
+
+The same field matching applies to fresh variant cases, array elements
+and inputs sharing a generic parameter. With
+`variant Sample<T> = Low item:T | High item:T derive copy forget`, the array
+`[Sample.Low(x +% 1), .High(y)]` has type `Sample<word>[2]`.
+If a worker expects `Pair<I,I>`, both fields of `Pair(x +% 1,y)`
+supply types for `I`. The byte sum wraps before it widens to a word.
+The same rule applies when `I` occurs in fields of separate inputs.
+A stored `Pair<u8,word>` cannot satisfy `Pair<I,I>`.
+
+For `record Cell<A> value:A derive copy forget` and `x:u8`,
+`(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value`
+is a byte. The first arm names the outer record, the second names the
+inner record, and `x` sets the width of the sum.
 [Computed aggregate inputs](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
-If two or more scalar inputs share the selected storage, keep the
-first supplied type application for that storage. This applies to a
-bare call parameter, repeated fields, array elements and the scalar
-result of a choice. A typed scalar expression keeps its arguments
-when used inline. Each arm computes with its own input types. When
-the choice retains a reference, the first arm supplies the referent's
-type spelling. A generic value input that reads this reference keeps
-the referent's arguments.
+Each arm of a scalar choice computes with its own input types.
+The operands and result of `sqrt` or `fma` share one precision.
+Only the data operand of a shift determines the result type.
+Predicates produce `bool`. When all typed inputs for an inferred type
+parameter are Boolean, they select `bool` before any result conversion.
+For `fn fee<T>(x:T):T` and a call `ready()` returning `bool`,
+`word(fee(ready()))` selects `fee<bool>` and converts its result.
+`fee(word(ready()))` selects `fee<word>`. Convert the input this way
+if the parameter has an `integer` bound.
 
-A choice between named windows keeps the first arm’s written type
-when it matches the selected storage. A cut constructs a fresh
-window with the parent’s element arguments. A byte selector supplies
-its own layout, so `data.u16be.bytes` yields a fresh raw `bytes`
-view even if the source has a generic alias. Given
-`type Tag<F> = word`, `left:Tag<f32>[2]` and `right:Tag<f32>[2]`,
-`if first then left[..] else right[..]` borrows the selected array
-with element type `Tag<f32>`. A generic input `row:Tag<F>[]` infers
-`F = f32` whether you pass the choice directly or bind it first.
-[Window choice example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+A fresh window borrows its parent’s element type. A byte selector
+supplies its own layout, so `data.u16be.bytes` yields a raw `bytes`
+view. A choice between two shared windows on `u16` arrays supplies
+`T = u16` to a `row:T[]` input whether passed inline or bound first.
+[Window choices](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
-For `a:Key<P,T>` and `b:T`, compare the two arguments for `T`.
-Given `type Flag<I> = bool`, inputs `Key<f64,bool>` and `Flag<f32>`
-supply `P = f64` and `T = Flag<f32>`. A match for `P` survives
-different spellings of `T`.
-An implicit loan matches the written referent just as an explicit loan
-does. Given `type Check<P> = Key<P,bool>` and `key:Check<f64>`,
-either `key` or `&key` supplies `P = f64` to an `&Key<P,T>` input.
-
-The same rule applies within and across aggregates. With
-`record Pair<A,B> a:A b:B derive copy forget`, a parameter
-`Pair<Key<P,T>,Key<Q,T>>` can match
-`Pair<Key<f64,bool>,Key<f32,Flag<f32>>>`. It supplies `P = f64`,
-`Q = f32` and `T = Flag<f32>`. An open decimal passed as `Q`
-uses f32 precision. An input already typed `f64` fixes `Q = f64`
-because expansion of `Key<Q,T>` leaves only `T`. If the two fields
-have different storage for `T`, the pair does not match.
-
-Given `type Label<P> = word`, `a:word`, `b:Label<f32>` and
-`c:Label<f64>`, `[a,b,c][2]` carries `Label<f32>`. The value comes
-from `c`. A later `Label<P>` input infers `P = f32`.
-With `[c,b,a][2]` it infers `P = f64`. If `c` instead has type
-`Other<f32>` from `type Other<I> = word`, `[c,b,a][2]` keeps
-`Other<f32>`. That spelling supplies no argument to `Label<P>`.
-
-Arithmetic keeps the first written application whose storage matches
-the result. With `b:Label<f32>` and `c:Label<f64>`, both `a +% b`
-and `b +% c` carry `Label<f32>`. Reversing the operands to `c +% b`
-selects `Label<f64>`. The same rule applies inside generic procedures and
-when a call borrows the result. Static integer arithmetic and choices
-follow the same rule. Both `static k := word(1) +% Label<f32>(2)`
-and `static n := if true then word(1) else Label<f32>(2)` carry
-`Label<f32>`. Their values are 3 and 1.
-Only the data operand of a shift contributes. Predicates produce `bool`.
-
-Specializing one input can fix the storage of another. Given
-`type Byte<K> = u8` and `fn read<K>(k:K, v:&Byte<K>):&Byte<K>@v => &v`,
-a `word` argument for `k` fixes `K`. With `fn id<T>(x:T):T => x`,
+An implicit borrow supplies the same referent type as an explicit
+borrow. With `fn id<T>(x:T):T => x` and
+`fn read(k:word, v:&u8):&u8@v => &v`,
 `read(k, if p then 255 else id(255) +% 1)` lends a temporary
-holding 255 or 0. The open call and the addition use byte precision.
-Choosing between `read(k, 255)` and `read(k, id(255) +% 1)`
-keeps the selected reference. An existing loan keeps its referent
-type. A Boolean choice can initialize a fresh word with 0 or 1.
-A value input with fixed integer storage can widen a typed argument.
-
-An implicit borrow also keeps the referent’s written type when the
-parameter is an alias for a loan. Given `type Mark<I,V> = V`,
-`type Loan<I,V> = &Mark<I,V>` and
-`fn extent<I,V>(tag:Loan<I,V>, n:I):word => sizeof<I>()`,
-bind `pair:Mark<u8,word[2]> := [1,2]`. Both `extent(pair, 0)`
-and `extent(&pair, 0)` yield 1. A typed `u16(0)` supplies the
-storage of `I`, so `extent(pair, u16(0))` yields 2.
+holding 255 or 0. The open call and addition use byte precision.
+Choosing between `read(k, 255)` and `read(k, id(255) +% 1)` keeps
+the selected reference. A Boolean choice can initialize a fresh word
+with 0 or 1.
 
 A field, element or loan can fix the storage of an integer parameter.
 A narrower value input can widen to that type in either declaration
 order. For `fn next<I:integer>(n:I, tag:&I):I => n +% 1`,
 bind `k:word := 1` and `n:u16 := 65535`. Both `next(n, k)` and
-`[next(n, id(k)), u16(1)][0]` yield 65536. If `k` has type
-`Tag<u8>` and `type Tag<A> = word`, the result retains `Tag<u8>`.
-The same rule applies through transparent aliases on either input.
-For `type Label<A,I> = I`, widening a `Label<u8,u16>` argument
-to satisfy `n:Label<A,I>` with `I = word` keeps `A = u8`.
+`[next(n, id(k)), u16(1)][0]` yield 65536.
 
-Lending a computed scalar keeps the same type arguments as lending
-a local of its type. Given `type Tag<I> = word` and
-`fn bump<I:integer>(tag:&Tag<I>, n:I):I => n +% 1`,
-bind `x:Tag<u8> := 1`. Then `[bump(id(x), 255), u16(1)][0]`
-yields 0. The addition wraps at eight bits before the array element
-widens. Use `bump<u16>(id(x), 255)` to compute 256.
+Lending a computed scalar supplies the same type as lending
+a local. Given `type Loan<T> = &T` and
+`fn bump<I:integer>(tag:Loan<I>, n:I):I => n +% 1`,
+bind `x:u8 := 1`. Then `[bump(id(x), 255), u16(1)][0]`
+yields zero. The addition wraps at eight bits before the result widens.
 
 An open numeric call can take the fixed integer width or floating
 precision of the temporary lent to the next call. With
@@ -1659,7 +1567,8 @@ A Boolean can share a bare generic read or value parameter with a
 structural integer that admits both 0 and 1. The same rule applies
 to inferred fields and array elements. Given
 `fn first<T>(a b:T):T => a`, `first(true, u8(7))` yields `u8(1)`.
-The integer supplies the width and any matching type arguments.
+The typed integer supplies the width. `first(true, 7)` is invalid because
+`7` cannot initialize a `bool`. Write `first<word>(true, 7)` to select `word`.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.
 
@@ -2734,11 +2643,12 @@ checks the conversion once. On refusal neither local is initialized.
 
 In `invoke` and the trailing arguments of `edit.call`, `split.call`
 and `ranges.call`, a read-only or `val` integer can widen at its
-declared position. When those inputs alone determine a generic
-integer parameter, they select a supplied type by the same rules as an
-expression call. A vacant result uses the specialization selected
-after widening. In a complete call or storage handler, typed places
-and type arguments carried by aliases constrain a read-only literal
+declared position. When the supplied inputs determine a generic integer
+parameter, they select its type as in an expression call. In a full
+`invoke`, an `edit` input of type `u16` can set the width of a read-only
+`u8` input. A vacant result uses the specialization selected
+after widening. In a complete call or storage handler, resolved place types
+constrain a read-only literal
 before it defaults to `word` or `i64`. The literal must fit the
 selected type. A decimal literal rounds once to the selected floating
 precision and defaults to `f64` if none is supplied. [Width examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
@@ -3044,7 +2954,9 @@ both `id(0.1) + x` and `fma(id(0.1), x, 1)` round the literal
 directly to binary32. In `id(id(0.1) * 2) + x`, the nested
 argument and its product also use binary32. An explicit argument for the result’s type
 parameter fixes the call’s precision. A typed input also fixes it when
-the input and result share that parameter. [Inferred precision](../../core/tests/integration/ieee_bits/literals.py)
+the input and result share that parameter. For example, `u8(id(x + 0.5))`
+adds at binary32, calls `id<f32>`, then converts its result to `u8`.
+[Inferred precision](../../core/tests/integration/ieee_bits/literals.py)
 
 Use `static(expr)` in a logical procedure to evaluate a floating
 expression at compile time. Use whole or fractional decimal literals,
@@ -3140,6 +3052,18 @@ An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
 call is ambiguous.
 
+<a id="transparent-type-aliases"></a>
+
+Every parameter of a transparent `type` alias **MUST** occur in its
+target after recursively expanding transparent aliases. A nominal type
+retains its name and arguments. Its stored fields do not determine
+whether an alias parameter occurs. This rule applies at declaration,
+including to unused, private and imported aliases.
+For example, `type Tag<I> = word` is invalid. An operation can take
+`word` and request a type argument explicitly. For a distinct tag,
+declare a record or variant such as `record Tag<I> value:word derive copy forget`.
+[Core storage](../../core/spec/SPEC.md#vc-007) · [Update a draft](../../docs/migration.md)
+
 With `type Fixed = T` and `type Both<T> = Pair<Fixed,T>`, the first
 argument of `Pair` stays the type named by `Fixed`. Only the second
 takes the argument supplied to `Both`. A [reference alias](../tests/component/test_module_lexical.py)
@@ -3161,7 +3085,7 @@ scalar member as its default.
 The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic declaration
 must resolve every defaulted field to a known integer domain at the
-declaration. Given `type Narrow<T> = i8`, `delta:Narrow<T> = -1` has
+declaration. Given `type Narrow = i8`, `delta:Narrow = -1` has
 the signed eight-bit domain. A field of unconstrained type `T` needs a
 caller-supplied value. For example, with
 `record Span repr C first:word stride:word=1 count:word derive copy forget`, write
@@ -3568,9 +3492,8 @@ The family uses the same
 visible type names and aliases as an annotation. For example, after
 `import remote as r`, write `r.Pick.Fresh(n)`. An unknown qualifier
 is an error at the call. [Imported variants](../../core/tests/integration/packages/interop_calls.py)
-A matching destination supplies any required borrow origin. When the qualifier names the
-destination's alias, the written type arguments also supply parameters
-that the alias body omits. Callable names and
+A matching destination supplies any required borrow origin and
+type arguments through the expanded qualifier. Callable names and
 record constructors keep their ordinary precedence. A qualifier grants
 no access to private or sealed constructors. `Offset::Shift` reads
 the case's ordinal. Explicit type arguments follow the case name, as
@@ -3591,6 +3514,21 @@ widening, as in a generic call. With `x:u8`, `Pair(x, u16(1))` infers
 `Pair<u16>`. Use `Pair<u8>(x, .(n))` to check that `n` also fits in
 a byte. For other parameters, declared places supply structural type
 information first. Computed fields supply the remaining types.
+When a parameter occurs more than once, match every occurrence through
+the declared field shapes before defaulting literal expressions. This
+also applies to procedure inputs. For example, let `Twice<T>` have one
+field of type `Item<T,T>`. With `x:u8`, `Twice(Item(255 +% 1,x))`
+selects `Twice<u8>`. If `first<T>(head:T, tail:T[1]):T` returns `head`,
+then `first(Item(255 +% 1,x.bits), [.(x,1)])` returns an
+`Item<u8,word>`. Both sums wrap to zero. If known arguments fix only the
+first field of `Item`, its second field can still take a signed or
+floating literal default from either occurrence. An independent parameter
+can also take its own default. For example, if `Bill<A,B>` has one
+field of type `Trio<A,A,B>`, then `Bill(Trio(255 +% 1,x,1))`
+selects `Bill<u8,word>`. The sum wraps to zero.
+A peer can also determine `A` while leaving `B` open. In a
+`Trio<A,B,word>` paired with `Slot<A>`, `Trio(255 +% 1,255 +% 1,x.bits)`
+and `Slot(x)` give the first sum type `u8` and the second `word`.
 A bare generic field or inferred array element can read a shared
 scalar. With `src:&u8`, `Pair(src, u16(1))` infers `Pair<u16>`
 and `[src, u16(1)]` infers `u16[2]`. Each read happens in operand
@@ -3604,14 +3542,11 @@ from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field. The
 resulting field types determine the conversions.
 
-An inferred element or bare parameter field keeps the selected type's
-written arguments. A projected field or element of an aggregate alias
-keeps the arguments in its declaration. For example, with
-`type Mark<I> = u8` and `type Row<I> = Box<Mark<I>>`, the value field
-of a `Row<u16>` keeps `Mark<u16>` even though it stores a byte. A call
-matching `x:Mark<I>` can infer `I` from that argument. When this fixes
-an integer result, surrounding literal arithmetic uses that width before
-a wider destination receives the completed value.
+A projected field or element supplies its resolved type. Given
+`type Row<I> = Box<I>`, the value field of a `Row<u16>` supplies
+`u16` to a generic call. When this fixes an integer result,
+surrounding literal arithmetic uses that width before a wider
+destination receives the completed value.
 [Examples and refusals](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
 For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`
@@ -6552,11 +6487,8 @@ a read of `T.max`, that read still uses the type's upper bound.
 Later reads select the local's `max` field.
 [Endpoint and shadowing cases](../tests/component/test_integer_domains.py)
 
-With `type Mark<P> = u16`, the endpoint `Mark<u8>.max` carries
-`P = u8` through an inferred call or a static binding. Given
-`b:Mark<u32>`, `Mark<u8>.max +% b` keeps `P = u8` because the first
-application has the result's storage. Reversing the operands keeps
-`P = u32`. Reading `.bits` yields a word.
+With `type Same<I> = I`, the endpoint `Same<u16>.max` supplies
+`u16` to a generic call or a static binding. Reading `.bits` yields a word.
 [Applied endpoint examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 #### Checking arithmetic and intermediate results
@@ -7942,14 +7874,11 @@ byte view, the choice uses the byte view’s layout in either order.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.
-For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,
-`if first then a[..] else b` has type `bytes`. Reversing the
-arms keeps `Data<f32>`. Binding the choice before a generic
-call gives the same type as passing it directly. This also holds
-for an editable window or layout. For example, `edit packet.bytes`
-and `edit packet.bytes[..]` both supply a raw `mutbytes` arm.
-For `type Raw<F> = view<u8>`, a choice between the places
-`left:Raw<u32>` and `right:bytes` also has type `bytes`.
+With `a:u8[4]` and `b:bytes`, `if first then a[..] else b`
+has type `bytes` in either order, inline or bound first.
+An editable window can also select a layout. Both `edit packet.bytes`
+and `edit packet.bytes[..]` supply a raw `mutbytes` arm.
+A choice between `left:view<u8>` and `right:bytes` has type `bytes`.
 A nested `if first then left else left` still supplies a typed
 octet view. The inner choice can also pair a typed view with
 an octet sequence, or read a shared cut of an editable view.
@@ -8774,9 +8703,9 @@ must grant any reached foreign provider. [Box library and native disposal](../de
 
 Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its ordered parameters and their binding modes, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including each public alias’s declaring name and resolved target, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
-A reviewed type includes parameterized alias applications in readable
-fields and reachable aliases. Inference can depend on the application
-even when it expands to the same storage type.
+A reviewed type includes public parameterized alias applications in readable
+fields and reachable aliases. The declared supplier and the resolved type
+are both part of the public interface.
 A pinned `bindings` MUST preserve the selected generic’s default,
 exact tuples, receivers, families, associated types and reachable layouts.
 It includes public target identities and declared bounds. It excludes
@@ -9391,8 +9320,7 @@ pub fn read_amount(view group:Group, index:word):word
 In a logical procedure, `view row := group.rows[index]` and
 `view rows:Row[] := group.rows` each bind one host descriptor. The
 optional `view` marker requires a host record or a host slice. A field
-or element supplies its written type arguments to a call, even when
-the host layout omits them. An unannotated binding keeps those arguments.
+or element supplies its resolved host type to a call or local binding.
 A declaration reads its initializer at that point in the procedure.
 If `view` names the first of two destinations, write a comma as in
 `view, size := pair()`. To initialize both names from one typed value,

@@ -103,7 +103,6 @@ def NamedConstructor.needsInference (c : NamedConstructor) :=
     supplies arguments only for a complete match of the underlying type. -/
 private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : RecordShapes)
     (calls : Callables) (ty expected : String) : Option (List String) := do
-  -- Unfolding an alias can erase a parameter unused in its body.
   if c.needsInference then
     if let .ok (name,args) := shapes.application (unanchored expected) then
       if name == c.family then return args
@@ -116,17 +115,7 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
   let infer := fun (formal actual : Core.Ty) => do
     let bindings ← formal.receiverBindings? actual
     params.mapM fun p => (bindings.lookup p).map calls.spelling
-  if let some aliases := calls.aliasScope then
-    if !aliases.erasing.get.isEmpty then
-      let written := do
-        let peer ← calls.writtenType? (unanchored expected)
-        let (x,y) ← aliases.inputs? calls.typeScope target (.named c.family args) peer
-        infer x y
-      if let some selected := written then return selected
   infer (← (calls.typeScope.resolveApp [] c.family args).toOption) target
-
-def Callables.erasesArguments (s : Callables) :=
-  s.aliasScope.any (fun scope => !scope.erasing.get.isEmpty)
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 

@@ -9,7 +9,7 @@ import Vive.Surface.Driver.CallJson
 namespace Vive.Compiler
 open Lean
 
-/-- Reachable type applications that influence argument inference. -/
+/-- Public alias applications and their reachable type declarations. -/
 structure WrittenTypes where
   edges : Source.Reachable.Imports
   facts : Std.HashMap String (String × Json) := {}
@@ -34,14 +34,8 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
   let mut edges := Core.Declarations.typeEdges declared
   if calls.aliases.isEmpty then return {edges}
   let scope := calls.typeScope
-  let visible := Std.HashSet.ofList (exports.get.flatMap (·.nominals.values))
-  -- A constructor that erases a type parameter can still drive caller
-  -- inference. A private relay that passes the parameter on can be opened.
-  let relevant := scope.foldAliases (fun (ns : Std.HashSet String) key (ps,body) =>
-    if visible.contains key then ns.insert key else if ps.isEmpty then ns else
-      let projection? := calls.aliasScope.bind fun s => s.projected.get[key]?
-      let rhs := projection?.elim body (·.direct)
-      if ps.any (fun p => !rhs.anyTerm (· == .var p)) then ns.insert key else ns) {}
+  let relevant := Std.HashSet.ofList (exports.get.flatMap fun e =>
+    e.nominals.values.filter fun key => (scope.alias? key).isSome)
   if relevant.isEmpty then return {edges}
   let effective := Surface.Frame.AliasScope.publicTy calls.aliasScope relevant.contains
   let raw := fun params text => (Surface.Frame.writtenType (.pure (.ok scope)) params text).toOption

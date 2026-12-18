@@ -1260,16 +1260,16 @@ pub fn caller(n:word) -> result:word
 signature Blue(n:word=5)
 type Lane = u16
 type Narrow = u8
-type Second<A,T> = T
-fn asword<T:integer>(v:T):word => word(v)
+record Second<A,T> value:T derive copy forget
+fn pass<T>(v:T):T => v
 pub fragment Read(place literal, place cell)
   static for (Selected,Width,size) in [(Blue,Narrow,4)]
     f := fn(..Params):word => n
     g := fn(..Selected):word => n
-    v:Second<u8[(2+3)],Lane> := 257
-    h := fn(x:Lane):word => asword<Second<u8[(2+3)],Lane>>(x)
+    v:Second<u8[(2+3)],Lane> := .(257)
+    h := fn(x:Lane):word => pass<Second<u8[(2+3)],Lane>>(.(x)).value.bits
     xs:array<Width,size> := [1,2,3,4]
-    literal = f() +% h(v)
+    literal = f() +% h(v.value)
     cell = g() +% xs.len
 """)
         fn = self.export("""import provider (Read)
@@ -1923,7 +1923,8 @@ pub fn caller(n:word):word => read<u8>(n)
 
     def test_family_uses_a_client_record_and_forward_alias(self):
         (self.work / "provider.vive").write_text("""pub family Receive(Entry, Item, Width)
-  pub type Narrow<Index> = Width
+  record Sized<I,T> value:T derive copy forget
+  pub type Narrow<Index> = Sized<Index,Width>
   pub fn {Entry}<Tag:integer>(row:&Item):word
     batch:Item[1] := [Item(row.value)]
     return word(batch[0].value +% 1)
@@ -1953,7 +1954,7 @@ pub fragment Read(place x, place y, place z, syntax Shape)
 """)
         fn = self.export("""import provider (Read)
 type Tag = u32
-type Lane<T> = u16
+type Lane<T> = T[1]
 pub fn caller() -> a b c:word
   expand Read(a, b, c, Tag)
 """, [])
@@ -2331,7 +2332,7 @@ pub fragment Compute(place x, place y, place z)
   z = adjust
 """)
         fn = self.export("""import provider (Compute)
-type Lane<T> = u16
+type Lane<T> = T[1]
 fn adjust(n:word):word => n
 pub fn caller() -> a b c:word
   expand Compute(a,b,c)

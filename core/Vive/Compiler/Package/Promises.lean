@@ -114,7 +114,7 @@ def slotIndex (written : WrittenTypes) (frames : List Source.Declaration)
     guard (!slots.isEmpty)
     return (Source.Targets.name p.name,slots))
 
-/-- Inference can expose nominal operands erased by a transparent slot alias. -/
+/-- Include public slot aliases and their operands in the worker's type dependencies. -/
 def operands (slots : SlotTypes) (workers : Std.HashSet String) : List String :=
   slots.toList.flatMap fun (name,types) => if workers.contains name then types.flatMap (·.2.names) else []
 

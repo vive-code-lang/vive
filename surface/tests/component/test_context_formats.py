@@ -213,14 +213,14 @@ class ContextFormats(unittest.TestCase):
             (path.parent / 'units.vive').write_text(files['units.vive'].replace('token:Secret', 'other:word'))
             self.assertEqual(api, request('api', path=path, entry='read'))
 
-    def test_erased_field_arguments_change_the_importers_arithmetic_width(self):
-        provider = """packed P value:u16le
-type Tag<I,Format> = word
-type Pass<T> = Tag<T,bytes<P>>
+    def test_nominal_field_arguments_change_the_importers_arithmetic_width(self):
+        provider = """record Layout
+record Tag<I,Format> raw:word derive copy forget
+type Pass<T> = Tag<T,Layout>
 type Width = Pass<u8>
 pub record Row value:Width derive copy forget
-pub fn row():Row => Row(7)
-pub fn next<I:integer>(tag:Tag<I,bytes<P>>, n:I):I => n +% 1
+pub fn row():Row => Row(Width(7))
+pub fn next<I:integer>(tag:Tag<I,Layout>, n:I):I => n +% 1
 """
         client = """pub import widths (row, next)
 pub fn caller():word

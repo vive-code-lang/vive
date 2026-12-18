@@ -276,7 +276,7 @@ def Callables.memberScope (calls : Callables) (shapes : RecordShapes) (local_ : 
     (wrapping : Bool) : StaticWord.Scope :=
   let callable := fun n => local_ n || calls.contains n
   let parameter? := fun site n => if calls.parameters.contains n then calls.typeAt? site n else none
-  {shapes, wrapping, aliases := calls.aliasScope, lexical? := some (StaticWord.resolve calls.nominals calls.scopeAt? callable parameter?)}
+  {shapes, wrapping, lexical? := some (StaticWord.resolve calls.nominals calls.scopeAt? callable parameter?)}
 
 def name : Compile Token := syntaxP parseName
 

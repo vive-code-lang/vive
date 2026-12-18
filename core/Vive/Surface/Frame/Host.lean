@@ -22,9 +22,7 @@ def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option
   for h : i in [:path.steps.size] do
     let step := path.steps[i]
     let out ← if i+1 == path.steps.size && target == some step.type then pure dest.get!
-      else do
-        let st ← get
-        freshSlot (step.spelling calls st.shapes st.types[source]?)
+      else freshSlot (calls.hostStorage step.type)
     match step with
     | .field site record member _ => emit site ["field",out,source,record ++ "." ++ member]
     | .index site pos _ => emit site ["get",out,source,← index pos,"?"]

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Types
-import Vive.Surface.Frame.AliasScope
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.Conditions
@@ -32,7 +31,6 @@ structure Scope where
   shapes : RecordShapes := {}
   lexical? : Option TypeAt := none
   wrapping : Bool := false
-  aliases : Option AliasScope := none
 
 def Scope.operator? (scope : Scope) (op : Token) : Option IntegerOp :=
   let parsed := IntegerOp.parse? op.text
@@ -96,7 +94,6 @@ structure Integer where
   name : String
   ty : Core.Ty
   domain : Core.IntDomain
-  applied : Bool := false
 
 structure Conversion where
   target : Integer
@@ -105,15 +102,15 @@ structure Conversion where
 def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
   let selected := op.role matches .integer _
   if selected then
-    if op.text == "word" then return ⟨⟨"word",.word,.word,false⟩,false⟩
+    if op.text == "word" then return ⟨⟨"word",.word,.word⟩,false⟩
   else if let some (name,ty) := scope.shapes.bitConstructor? op then
-    return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,true⟩
+    return ⟨⟨name,ty,← ty.intDomain?⟩,true⟩
   let name ← match op.role with
     | .constructor (some key) => some key
     | .integer _ => some op.text
     | _ => scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
-  return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,false⟩
+  return ⟨⟨name,ty,← ty.intDomain?⟩,false⟩
 
 /-- Both arms of a static choice can supply the integer width. Bind the
     declared conversion when the expression parser selects the target. -/
@@ -126,7 +123,7 @@ def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.sp
 
 def Integer.full (r : Core.IntRep) : Integer :=
   let d := Core.IntDomain.full r
-  ⟨typeName r, if d == .word then .word else .ofIntDomain d,d,false⟩
+  ⟨typeName r, if d == .word then .word else .ofIntDomain d,d⟩
 
 /-- Keep the full bounds of the two literal carriers as constants. -/
 def Integer.default (signed : Bool) : Integer :=
@@ -154,8 +151,7 @@ def Hint.join : Hint → Hint → Hint
     if scalarFit .boolean t.ty false matches .wider .. then .fixed t else .conflict "bool" t.name
   | left@(.fixed a), right@(.fixed b) =>
     match scalarFit b.ty a.ty false with
-    | .identity => if b.applied && !a.applied then right else left
-    | .wider _ => left
+    | .identity | .wider _ => left
     | .checked => if scalarFit a.ty b.ty false matches .wider .. then right else .conflict a.name b.name
   | h@(.invalid ..), _ | _, h@(.invalid ..) => h
 

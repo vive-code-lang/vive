@@ -625,10 +625,11 @@ exits of a whole `fn` or `proc` header. To splice `..Name` into a header,
 use a nonempty input group. In a package contract, a linked type such as
 `wire@1::Lane` has the same name in the signature’s parameters, results
 and frame as in its `referencedTypes`. A re-export keeps that name.
-Suppose `type Tag<I> = word` and `type Narrow = Tag<u8>` are private.
-In `pub signature Tagged(key:Narrow)`, the entry for `Narrow` also
-gives the `target` application. Changing it to `Tag<u64>` changes
-what a caller can infer from `key`, so the signature pin refuses it.
+Suppose `record Tag<I> value:word derive copy forget` and
+`type Narrow = Tag<u8>` are private. For `pub signature Tagged(key:Narrow)`,
+look up `Narrow` in `Tagged.signature.referencedTypes`. Its `resolved`
+type names `Tag` with the argument `u8`. Changing it to `Tag<u16>`
+changes what a caller can infer from `key`, so the signature pin refuses it.
 
 In `rows:K[2], static K`, the later static input cannot replace the
 supplier’s element type `K`. The template approval retains that type.
@@ -2581,9 +2582,9 @@ For a public method, check each provider’s `operations`. Calls written
 as `decode(x)` can select `decode<Score>` or `decode<Rating>` from
 their public opaque result types. The approval distinguishes those applications.
 A public alias, a readable field or a public frame can also expose the
-type. With `type Label<T> = word`, a public input `x:Label<Score>`
-exposes `Score` even though the slot stores a word. You can see
-the application in `frame.logical.slotTypes`.
+type. With `record Label<T> value:word derive copy forget`, a public
+input `x:Label<Score>` exposes `Score` even though the only field holds
+a word. The nominal type in `frame.slots` carries the argument.
 The same applies to the inputs and results of a published worker,
 signature or fragment. For example, `p:Measures` exposes that type
 and its provider roles. To let the caller choose, take `syntax T, p:T`.
@@ -5168,6 +5169,17 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. Pin [`ownerReads`](#compare-standard-library-releases) to keep storage permissions at every previously allowed substitution. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
+A transparent alias must retain every parameter after expansion.
+For example, replace an older `pub type Span<T> = bytes<P>` with
+`pub type Span = bytes<P>`. Give `travel<T>` the input `item:Span` and
+call `travel<u8>(item)` to choose the operation’s type argument.
+Review the supplier’s changed declarations and repack. A private alias
+in an opaque archive follows the same rule. If a caller published
+`item:Span<u8>`, changing it to `item:Span` also changes its `frame`
+and `referencedTypes`. Pin `referencedTypes` to keep the layout of `P`.
+Check the intended operation, type arguments and C target in `providers`
+before renewing a native approval.
+
 A public procedure’s `definition` names its declaring package,
 source file and worker, such as `prices@1/lib.vive::quote`.
 Saving it for `pub import prices (quote as get)` permits a relay to
@@ -5248,17 +5260,17 @@ writing `left:&Relay` keeps that promise. Moving `Row` to `right`
 breaks it even though both slots borrow five bytes. Pin
 `pick.referencedTypes` to retain the selected type declarations too.
 
-With `pub type Key<I> = word`, changing `pub fn pick():Key<u8> => 1`
-to return `Key<u16>` can change an inferred type argument at a call
-even though both results occupy a word. Pin `frame` to preserve
-the application in `frame.logical.slotTypes`. This map records
-input and result types under their slot names. For a private
-`type Small = Key<u8>`, the slot shows `Key<u8>`. A constructor
-that drops an argument from storage can still determine a caller’s
-inferred type, so the application stays visible. For a slot of type
-`Tag<u8,bytes<P>>`, the frame keeps both the integer width and
-the checked packet name. Pin `referencedTypes` to keep the packet
-layout too.
+A nominal type can carry a tag independent of its fields. With
+`pub record Key<I> value:word derive copy forget`, changing a result
+from `Key<u8>` to `Key<u16>` changes `frame.slots` even though both
+records contain a word. Pin `frame` to preserve the application.
+The `frame.logical.slotTypes` map identifies slots using public aliases.
+
+To keep a scalar interface, the supplier can declare `pub type Key = word`,
+`pub type KeyWidth = u8` and `pub fn issue(x:word):Key => x`. A buyer
+can re-export all three, define `fn extent<I>(item:Key):word => sizeof<I>() +% item`
+and call `extent<KeyWidth>(issue(x))`. Pin `KeyWidth.type` to preserve
+the supplier’s choice of `u8`. Pinning `issue.frame` alone leaves it open.
 
 Pin a record or variant’s `type` to preserve the supplier of each
 readable field. With `pub type Row = u8[5]`, `type.fieldTypes` shows
@@ -6005,10 +6017,10 @@ it remembers which procedures the entire graph calls. An
 can restore the worker's ordinary entry.
 
 A caller may infer a type argument from an imported worker's result or
-a field of an imported value. For example, with `type Tag<I> = word`,
-changing a result from `Tag<u8>` to `Tag<u16>` can change what a caller
-gets from `sizeof<I>()`. A [warm package check](../tests/integration/packages/import_types.py)
-uses the revised declaration even though both types occupy one word.
+a field of an imported value. With `pub record Tag<I> value:word derive copy forget`,
+a caller can infer `I` from `Tag<I>`. Changing the result from `Tag<u8>`
+to `Tag<u16>` then changes `sizeof<I>()` from one byte to two. A [warm package check](../tests/integration/packages/import_types.py)
+uses the revised declaration even though both records contain one word.
 
 An [input check](../tests/integration/packages/import_contracts.py) can
 depend on a private implementation selected at an unreachable call. If

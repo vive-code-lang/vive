@@ -141,21 +141,40 @@ Given `record Pair<A,B> first:A second:B derive copy forget` and `x:u8`,
 `if on then Pair(255 +% 1,3) else Pair(x,4)` wraps the sum to 0 when `on` is true.
 To keep a 64-bit sum of 256, write `Pair(word(x),4)` in the second arm.
 
-An alias can supply a type argument even if every value occupies a
-`word`. Check generic calls after a static expression, conversion,
-field read or buffer operation. Here `extent` returns the size of `I` in
-bytes. Expect 2 and 8. The first call infers `u16` from `k`. Use `<word>`
-as in the second call if an older draft relied on 64-bit arithmetic.
+Given `fn first<T>(a b:T):T => a` and `ready()` returning `bool`,
+`first(ready(), 1)` fails even when the destination is a `word`.
+Write `first(ready(), true)` to select `bool` or
+`first(ready(), word(1))` to select `word`.
+
+## Replace erased type parameters
+
+Each type parameter of a `type` alias must occur in its expansion.
+`type Count<I> = word` fails at declaration, even if it is private or
+unused. Follow any aliases on the right. A record or variant keeps
+all its type arguments, even if its fields do not use them.
+
+If the count itself should identify the element type, use a record.
+If only the operation needs that type, pass the count as a `word` and
+give the type at the call. Here `storage(n)` infers `u16` from
+`Count<u16>` and `size<word>(n.items)` uses the same count with
+word-sized elements. Expect 2 and 8 bytes.
 
 <!-- vive:check -->
 ```vive
-type Tag<I> = word
-fn extent<I>(x:Tag<I>, n:I):word => sizeof<I>()
+record Count<I> items:word derive copy forget
+fn size<I>(items:word):word => items * sizeof<I>()
+fn storage<I>(n:Count<I>):word => size<I>(n.items)
 
-pub fn main() -> inferred explicit:word
-  static k := word(1) +% Tag<u16>(1)
-  return extent(k,0), extent<word>(k,0)
+pub fn main() -> narrow wide:word
+  n := Count<u16>(1)
+  return storage(n), size<word>(n.items)
 ```
+
+For a borrowed view or an external scalar input, keep the underlying
+input type and specify the type argument at the operation.
+[Rebuild the package](#rebuild-packages-and-proofs) even if the erased
+alias was private. If the public interface changes, check its generated
+header and [review saved approvals](../core/design/packages.md#pin-a-public-promise).
 
 ## Distinguish refusal from a trap
 

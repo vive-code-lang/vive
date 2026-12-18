@@ -74,9 +74,9 @@ def producerType? (s : State) (t : Token) (args : Array Expr)
 
 /-- Written arguments can leave a field open. Keep this answer
     separate from an ordinary query, which can default that field. -/
-private def writtenCall (t : Token) (args : Array Expr) (expected : Option String)
+private def writtenCall (t : Token) (args : Array Expr) (key : WrittenQuery)
     (query : Compile OperandType) : Compile OperandType := do
-  let written := ProducerQuery.written expected
+  let written := ProducerQuery.written key
   if let some old := producerType? (← get) t args written then return old.known
   let ty ← query
   -- A conversion or explicit constructor already spells out its result.
@@ -85,10 +85,10 @@ private def writtenCall (t : Token) (args : Array Expr) (expected : Option Strin
   return ty
 
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall⟩
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall,none⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
-  ⟨operandContext ctx,id,hint⟩
+  ⟨{operandContext ctx with valueType? := some hint},id,hint⟩
 
 def operandLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩

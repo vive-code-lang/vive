@@ -409,10 +409,11 @@ such as `Rate::fee[i]` keeps this import if the column comes from
 another file or `Rate.fee` already names a different worker.
 
 A signature that uses a local type, alias or named frame also keeps its
-defining file. For example, given `type Key<I> = word`, an exported
-`make():Key<u8>` and `width<T>(x:Key<T>):word` still share the same
-`Key`. Calling `width(make())` infers `T = u8` even though the stored
-value is a word. [Executable examples](tests/component/test_named_exports.py)
+defining file. Suppose you declare `record Box<I> n:word derive copy forget`
+and `type Key<I> = Box<I>`. Then separately exported `key(n:word):Key<u8>`
+and `extent<T>(k:Key<T>, fallback:T):word` share the same `Box`. Calling
+`extent(key(n), 0)` infers `T = u8` from the returned `Box<u8>`.
+[Executable examples](tests/component/test_named_exports.py)
 
 Keep the defining file for callable exports and launchers if it declares
 local types and a dependency imports that file or supplies a public method
@@ -696,9 +697,9 @@ A nonempty list means any of those arguments can supply the effect.
 The key is absent if no disposal declares such an effect. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
-affect the fingerprint. If a field named `key` has type `Tag<u8>`
-for `type Tag<I> = word`, look in `fieldTypes.key` for `Tag<u8>`.
-Changing the argument can change a caller's arithmetic width.
+affect the fingerprint. For `pub type Pair<I> = I[2]` and
+`pub record Job key:Pair<u8>`, look in `fieldTypes.key` for `Pair<u8>`.
+The argument sets the element width of the stored pair.
 Omit `--entry` to see the whole file, including
 its exported types and public `bytefields` in `byteLayouts`. After
 `pub import firm (Item as T)`, `typeOrigins.T` names the original

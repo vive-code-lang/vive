@@ -818,48 +818,34 @@ An edit, transfer, loan or interface receiver retains its declared type.
 Inferred integer arrays and bare generic fields select a common supplied
 type the same way. A Boolean can join these inputs at a supplied
 structural integer type that admits 0 and 1. Surface converts the
-Boolean at its operand position. The integer supplies the width
-and any matching arguments. When a field alias expands to a parameter, the
-matching argument supplies its spelling. The Core `pack` or `inject`
-receives each field at its final type. Among call inputs, fields,
-elements or choice arms with the selected scalar storage, Surface keeps
-the first written application. Later calls match that spelling against
-their input types.
+Boolean at its operand position. The integer supplies the width.
+Core `pack` or `inject` receives each field at its final type.
 
-A procedure body keeps a formal's applied spelling even when it
-denotes a numeric type parameter. A numeric conversion keeps the
-arguments of its selected alias. Arithmetic, including `sqrt` and
-`fma`, keeps the first application with the result's storage. Static
-integer arithmetic and choices retain the same spelling. A call
-can borrow a temporary with that type. When Surface lends a computed
-scalar, its matching type arguments specialize the call before the
-receiver widens the result.
-An implicit borrow retains the applied referent of a loan alias,
-including an aggregate argument. A narrower integer value can widen
-to storage set by a field, element or loan of another input. A widened
-input keeps the other type arguments of its declared alias. A shift
-uses its data operand alone. Predicates produce `bool`.
+Match parameterized inputs after expanding transparent aliases in
+the declaring scope. An implicit borrow supplies the same referent
+type as an explicit borrow. A narrower integer value can widen to
+a type determined by a field, element or loan of another input.
+When Surface lends a computed scalar, its type specializes the
+call before the receiver widens the result. A shift uses its data
+operand alone. Predicates produce `bool`.
 
-A fresh copy, element, edit input or loan carries the source type
-arguments through the corresponding selection. A change of container
-preserves the element arguments. The worker matches the selected
-spelling while Core checks the same storage and permissions.
+A fresh copy, element, edit input or loan preserves the corresponding
+resolved type. A change of container preserves the element type.
+Core checks the storage and permissions.
 
 A single aggregate can supply several independent type arguments.
 Match computed aggregates and named inputs in declaration order.
 A typed slot still fixes the parameter’s storage.
+When a parameter repeats within or across fresh aggregate arguments,
+Surface can widen their integer fields before storing them.
+A stored aggregate keeps its declared field types.
 A source constructor and a worker use the same matching order.
 A receiving aggregate identifies contextual constructors through a
 generic result. The typed fields supply their arguments before
 literal defaults in calls, array elements and choices. Each arm of a
 choice can supply different arguments. Only the selected arm runs.
-A different spelling of a repeated scalar leaves the other matches
-intact. Checked slots must agree after alias expansion. An open
-literal defaults only after the typed operands and their written
-arguments have supplied the parameters they determine. When a choice retains
-a scalar loan, a generic value input that reads it keeps the first
-arm's referent type. Either arm can supply the value. An implicit shared
-loan matches the written referent before expanding its aliases.
+Checked slots must agree after alias expansion. When a choice retains
+a scalar loan, a value input reads the selected referent at its own type.
 
 After a peer fixes an open parameter, a computed numeric
 argument can initialize storage of the formal's referent type.
@@ -1779,6 +1765,15 @@ An ordinary `call` inside the callback can forward one live child to a one-child
 ### VC-007 - Values compose their duties
 
 Core storage declarations support nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>`, the scoped views in VC-005 and joined workers with whole mobile captures. Protocol instructions require their file-local library imports and declared grants. General escaping references and user-defined implicit destructors remain outside this profile.
+
+Every declared type parameter of a transparent alias **MUST** occur
+in its resolved target. Recursively expand aliases and retain nominal
+types with all their arguments, including arguments absent from the
+stored fields. Reject a declaration with a missing parameter even
+when the alias is private, imported or unused. An operation can take
+an explicit type argument. A record or variant can carry a distinct
+type argument without adding a stored field.
+[Surface alias examples](../../surface/spec/SPEC.md#transparent-type-aliases)
 
 Substitution changes an alias's parameters while preserving nominal
 types bound in earlier declarations. A transparent alias of `ref<R>`
@@ -3266,9 +3261,9 @@ the same physical file.
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its ordered parameters and their binding modes, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
-A reviewed type includes parameterized alias applications in readable
-fields and reachable aliases. Inference can depend on the application
-even when it expands to the same storage type.
+A reviewed type includes public parameterized alias applications in readable
+fields and reachable aliases. The declared supplier and the resolved type
+are both part of the public interface.
 A saved `type` MUST preserve the `derive zero` grant and its readable
 overrides in `emptyValue`. An empty list still grants typed `..0`.
 Overrides of unreadable fields are private.

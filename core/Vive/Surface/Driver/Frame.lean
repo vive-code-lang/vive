@@ -436,8 +436,7 @@ private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do
   while physical.occupied n || scope.contains n do n := n.push '_'
   return n
 
-/-- A copied nominal or alias acquires a fresh identity. Sibling products
-    must agree even on written type arguments erased by storage expansion. -/
+/-- Sibling products share the defining file's type and signature names. -/
 private def Input.sharesTypes (i : Input) : Source.Declaration → Bool :=
   let own := (i.files.names.getD i.root.file.get! {}).own.nominals
   -- Shared signatures can already carry the issuing frame's internal key.

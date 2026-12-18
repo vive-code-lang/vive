@@ -190,10 +190,10 @@ pub fn value(x:&Outer):word => x.item.code
 
 
 def inferred_type_edits(work):
-    source = """pub type Tag<I> = word
+    source = """pub record Tag<I> value:word derive copy forget
 pub record Box item:Tag<u8> derive copy forget
-pub fn make():Box => Box(1)
-pub fn tag():Tag<u8> => 1
+pub fn make():Box => Box(.(1))
+pub fn tag():Tag<u8> => .(1)
 """
     lib = package(work, "marks", source)
     app = package(work, "reader", """import marks (Tag, make, tag)

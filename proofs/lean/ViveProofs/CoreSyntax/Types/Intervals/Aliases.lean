@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Intervals.Construction
 
-/-! Mutual fixed-point induction over the actual memoizing alias resolver. Each successful visit stores a template whose intervals fit, and each argument list retains that property through expansion. -/
+/-! Mutual fixed-point induction over the actual memoizing alias resolver. Each stored template retains its parameters. Intervals fit before and after substitution. -/
 namespace ViveProofs.CoreSyntax.Types.Intervals
 open Vive.Core Result
 open Arithmetic (Representable)
@@ -50,21 +50,20 @@ theorem visited (defs : Definitions ds) (read : TypeScope.bindAliases.visit ds u
     · cases done; exact old
     split at done <;> try contradiction
     cases rhs : alias.rhs <;> simp only [rhs,Target] at parsed done
-    case concrete =>
+    case' concrete t => skip
+    case' expression =>
+      obtain ⟨⟨t,after⟩,read,done⟩ := bind_ok done
+      obtain ⟨parsed,old⟩ := ih _ _ _ _ _ read (Bound.vars _) parsed old
+    all_goals
+      cases missing : alias.params.find? (fun p => !t.anyTerm (· == .var p)) <;>
+        simp only [missing] at done <;> try contradiction
       cases done
       intro name ps ty hit
       simp only [TypeScope.alias?,Std.HashMap.getElem?_insert] at hit
       split at hit
-      · cases hit; exact parsed
+      · cases hit
+        exact ⟨parsed, fun p mem => by simpa using List.find?_eq_none.mp missing p mem⟩
       exact old _ _ _ hit
-    obtain ⟨⟨t,after⟩,read,eq⟩ := bind_ok done
-    cases eq
-    obtain ⟨ok,valid⟩ := ih _ _ _ _ _ read (Bound.vars _) parsed old
-    intro name ps ty hit
-    simp only [TypeScope.alias?,Std.HashMap.getElem?_insert] at hit
-    split at hit
-    · cases hit; exact ok
-    exact valid _ _ _ hit
   intro choose produce picked made active xs e scope out done bound syntax_ aliases
   cases syntax_
   case integer valid => cases done; exact ⟨.ofIntDomain valid,aliases⟩

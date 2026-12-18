@@ -983,9 +983,9 @@ pub fn caller(src:bytes):word
         self.check_framed("renderedViews")
 
     def test_edit_layout_supplies_the_generic_window_type(self):
-        fn = self.export("""type Byte<I> = u8
-fn bits<I:integer>(x:view<Byte<I>>, n:I):word => I.bit_width +% word(x[0])
-pub fn caller(edit a:mutbytes<u16le>, edit b:mutview<Byte<u16>>, pick:bool) -> plain cut:word
+        fn = self.export("""type Window<T> = view<T>
+fn bits<T:integer,I:integer>(x:Window<T>, n:I):word => I.bit_width +% word(x[0])
+pub fn caller(edit a:mutbytes<u16le>, edit b:mutview<u8>, pick:bool) -> plain cut:word
   x := bits(if pick then edit a.bytes else b,0)
   return x, bits(if pick then edit a.bytes[..] else b,0)
 """, [BYTE, c.c_size_t, BYTE, c.c_size_t, c.c_bool], outputs=2)
@@ -996,10 +996,10 @@ pub fn caller(edit a:mutbytes<u16le>, edit b:mutview<Byte<u16>>, pick:bool) -> p
 
     def test_long_layout_choice_as_generic_input(self):
         chain = ".u16be.bytes" * 32768
-        self.source.write_text(f"""type Data<F> = bytes
-fn read<F>(x:Data<F>, n:F):word => x[0]
-pub fn caller(a b:Data<u32>, pick:bool):word
-  return read((if pick then a{chain}[..] else b),0)
+        self.source.write_text(f"""type Data<T> = view<T>
+fn read<T:integer>(x:Data<T>):word => word(x[0])
+pub fn caller(a b:Data<u8>, pick:bool):word
+  return read(if pick then a{chain}[..] else b)
 """)
         run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:13", "hex:21", "true"])
         assert json.loads(run)["result"] == 19

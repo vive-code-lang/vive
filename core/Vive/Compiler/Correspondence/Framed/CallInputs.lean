@@ -20,7 +20,7 @@ structure Callee where
   indexedMode : String := ""
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  ⟨scope.operandContext ctx,Input.term,(·.typeHint true)⟩
+  ⟨{scope.operandContext ctx with valueType? := some typeFor},Input.term,(·.typeHint true)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
@@ -693,7 +693,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let prepare := do
       let hints ← if c.signature.typeParams.isEmpty then pure {} else do
-        (scope.operandHints ctx).nestedHints c.signature args (← results) complete
+        (scope.operandHints ctx).nestedHints c.signature args (← results)
       let st ← get
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)

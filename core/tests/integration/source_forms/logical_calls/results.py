@@ -814,7 +814,7 @@ pub fn caller seed -> first second third
     def test_result_selection(self):
         source = """places: word
 record Cell<T> low:T derive copy forget
-type Selected<A,B> = B
+type Selected<B> = B
 record Packet cell:Cell<u8> derive copy forget
 
 fn advance edit clock -> c:Cell<u8>
@@ -823,7 +823,7 @@ fn advance edit clock -> c:Cell<u8>
   return .(u8(clock))
 
 fn digits a b c -> total => 100 * a + 10 * b + c
-fn saved<T>(value:T) -> c:Selected<word,Cell<T>> => .(value)
+fn saved<T>(value:T) -> c:Selected<Cell<T>> => .(value)
 fn lend data:bytes -> part:bytes@data => data[..]
 fn borrow p:&Packet -> row:&Packet@p => &p
 fn octet c:&Cell<u8> -> value:u8 => c.low

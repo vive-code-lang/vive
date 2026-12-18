@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Intervals.Types
+import ViveProofs.CoreSyntax.Types.AliasArguments
 
 /-! A type constructor preserves representable intervals in its children, including when selecting a bound argument or instantiating a prepared alias. -/
 namespace ViveProofs.CoreSyntax.Types.Intervals
 open Vive.Core Result
 open Arithmetic (Representable)
 
-def Templates (scope : TypeScope) := ∀ n ps t, scope.alias? n = some (ps,t) → Ranged t
+def Templates (scope : TypeScope) :=
+  ∀ n ps t, scope.alias? n = some (ps,t) → Ranged t ∧ AliasArguments.Retains ps t
 def Children (ts : List Ty) := ∀ t ∈ ts, Ranged t
 
 private theorem Children.bind (h : Children ts) (ps : List String) : Bound (ps.zip ts) :=
@@ -61,7 +63,7 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
   split at read
   · rename_i ps ty found
     obtain ⟨_,_,eq⟩ := bind_ok read
-    have ok := aliases key ps ty found
+    have ok := (aliases key ps ty found).1
     split at eq <;> cases eq
     · exact ok
     exact ok.instantiate (children.bind ps)

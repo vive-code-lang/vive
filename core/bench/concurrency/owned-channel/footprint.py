@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 HERE = Path(__file__).resolve().parent
@@ -42,6 +43,8 @@ def main():
         arm = args.work / flavor
         arm.mkdir(exist_ok=True)
         body = original.replace(token, f'"{os.path.relpath(lib, arm)}"')
+        if flavor == 'erased':
+            body = re.sub(r'\b(SessionSender|SessionReceiver|SessionMessage)<[^<>]+>', r'\1', body)
         (arm / 'client.vive').write_text(body)
         unit = run([args.bin / 'nativeC', 'export', 'client.vive', 'protocol', 'vive_protocol',
                     '--trust-foreign-module', CORE / 'std/owned_channel.vive'], arm)

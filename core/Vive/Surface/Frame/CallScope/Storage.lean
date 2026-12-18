@@ -220,21 +220,11 @@ def residentResult? (calls : Callables) (read : ResidentRead) (ty : Core.Ty) : O
     | _ => none
   return calls.spelling (if loan then .ref elem else elem)
 
-/-- Expose the part of an operand selected by an operation. Aliases
-    inside that part can carry arguments absent from its storage. -/
-def projectionType? (calls : Callables) (select : AliasScope → Core.TypeScope → Core.Ty → Core.Ty)
-    (store : String) : Option Core.Ty := do
-  if let some scope := calls.aliasScope then
-    unless scope.erasing.get.isEmpty do
-      if let some raw := calls.writtenType? (unanchored store) then
-        return select scope calls.typeScope raw
-  calls.storageType? store
-
 def itemType? (calls : Callables) (read : ResidentRead) (store : Option String) : Option String :=
-  (store.bind (calls.projectionType? AliasScope.parent)).bind (calls.residentResult? read)
+  (store.bind calls.storageType?).bind (calls.residentResult? read)
 
 def residentType? (calls : Callables) (ty : String) : Option String := do
-  match ← calls.projectionType? AliasScope.parent ty with
+  match ← calls.storageType? ty with
   | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
     return calls.spelling elem
   | _ => none

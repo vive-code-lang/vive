@@ -206,7 +206,7 @@ pub fn lookup(i:word):word
   return rows[0].cells[i].tag
 """)
     prove(probe, 'lookup', 'renderedWorker', 'renderedExport')
-    probe.write_text("""type Mark<I> = u8
+    probe.write_text("""type Mark<I> = I
 fn pick<I>(xs:Mark<I>[], n:I):I => n
 pub fn next(n:u8):word
   items:Mark<u8>[2] := [n,n]

@@ -296,17 +296,17 @@ def allocationResult? (s : Callables) (t : Token) (expected : Option String) : O
   return ((expected.bind s.storageType?).map (·.referent.spelling)).getD ty
 
 def inferStorage (s : Callables) (c : Callable) (evidence : TypeEvidence)
-    (complete := false) (defaults : TypeEvidence := #[]) (allTypes := false) : Except String Callable :=
-  c.inferStorage evidence defaults s.associated s.captured s.parameters s.aliasScope complete allTypes
+    (defaults : TypeEvidence := #[]) (allTypes := false) : Except String Callable :=
+  c.inferStorage evidence defaults s.associated s.captured s.parameters s.aliasScope allTypes
 
 def inferExpression (s : Callables) (c : Callable) (evidence : TypeEvidence)
-    (expected : Option String) (complete := false) (defaults : TypeEvidence := #[]) : Except String Callable := do
+    (expected : Option String) (defaults : TypeEvidence := #[]) : Except String Callable := do
   -- A nested call has no destination yet. Supply the consuming parameter's
   -- type as the last piece of evidence without creating a temporary.
   let mut evidence := evidence
   if let some ty := expected then
     if let [f] := c.successResults then evidence := evidence.push (f,ty)
-  let resolved ← s.inferStorage c evidence complete defaults
+  let resolved ← s.inferStorage c evidence defaults
   unless resolved.typeParams.isEmpty do
     for f in resolved.frame.formals do
       let ty := (f.type <|> resolved.frame.resultType f.name).getD "word"

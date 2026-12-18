@@ -91,7 +91,7 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let some source := calls.storageType? from_ | throw "expected a contiguous sequence"
   let requested := target.bind calls.storageType?
   let some (op,kind) := Surface.Frame.Callables.typedWindow? source edit requested | throw "expected a contiguous sequence"
-  let ty := calls.windowSpelling from_ kind target
+  let ty := calls.spelling kind
   let w ← match ← byteProjection? window.parent with
     | some (root,_) => do
       let (name,fields) ← address root

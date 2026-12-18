@@ -234,8 +234,10 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (target : B
     else if target then (Targets.name w).length
     else w.length
   if offset >= w.length then return t
-  let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
-  return {t with text := w.take offset ++ ty}
+  let slot := w.drop offset
+  let ty := if op == "locals" then Surface.Frame.unanchored slot else slot
+  let bound ← Headers.memberType route path ty t.line (t.column+offset)
+  return if bound == ty then t else {t with text := w.take offset ++ bound ++ slot.drop ty.length}
 
 /-- The base and each coordinate of a window can have different suppliers. -/
 private def Context.requirePlace (ctx : Context) (bound : String → Bool)

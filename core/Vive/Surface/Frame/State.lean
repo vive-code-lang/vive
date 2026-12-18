@@ -106,7 +106,7 @@ structure State.Control where
 
 inductive ProducerQuery where
   | ordinary
-  | written (expected : Option String)
+  | written (query : WrittenQuery)
   deriving BEq, Hashable
 
 structure ProducerType where

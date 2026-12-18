@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-asm proc lookup in entries:slice<bytes> idx:word value?:word present?:word ok = value present err =
+type Batch<T> = slice<T>
+
+asm proc lookup in entries:Batch<bytes> idx:word value?:word present?:word ok = value present err =
   target x86_64 __LP64__
   clobber rax
   instructions
@@ -33,7 +35,7 @@ fn read_word(entries:bytes[], idx:word) -> value:word
 
 pub record Span repr C start stop:word derive copy forget
 
-asm proc tail in entries:slice<Span> value?:word ok = value err =
+asm proc tail in entries:Batch<Span> value?:word ok = value err =
   target x86_64 __LP64__
   | movq %[entries_len], %[value]
   | shlq $4, %[value]

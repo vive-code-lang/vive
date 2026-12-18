@@ -17,7 +17,8 @@ structure OperandContext (m : Type → Type) where
   groups : Source.InputGroups
   declared : Expr → Option String
   target : Token → m String
-  writtenCall : Token → Array Expr → Option String → m OperandType → m OperandType
+  writtenCall : Token → Array Expr → WrittenQuery → m OperandType → m OperandType
+  valueType? : Option (Expr → m String) := none
 
 /-- An operand can supply its ordinary type when no place fixes the context. -/
 structure OperandHints (m : Type → Type) (α : Type) extends OperandContext m where
@@ -79,14 +80,6 @@ private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Forma
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
 
-private abbrev Callables.hasArguments (s : Callables) :=
-  AliasScope.hasArguments s.aliasScope
-
-/-- A named host selection keeps the same type arguments as the inline operand. -/
-@[inline] def OperandContext.hostBinding (e : Expr) (storage : Core.Ty) : String :=
-  let written := if h.calls.erasesArguments then h.declared e else none
-  written.getD (h.calls.hostStorage storage)
-
 private def bindingArm (a b : Expr) := if a matches .name _ then a else b
 
 /-- A reference choice keeps the first arm's type spelling. A value
@@ -98,7 +91,7 @@ private def OperandContext.valueArms? (a b : Expr) (x y : String) : Option (Stri
     guard ((bindingArm a b matches .name _) || !h.calls.inlineResult l r)
   return (left.getD x,right.getD y)
 
-/-- An arm with the selected storage can supply written type arguments. -/
+/-- Choose the common scalar storage. A pair of loans may need a fresh descriptor. -/
 private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := Id.run do
   if x == y then return x
   let sx := h.shapes.scalar? x
@@ -106,48 +99,23 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   if sx.isNone && sy.isNone then
     if h.calls.storageType? x == some (.slice .octet) then
       if let some ty := (h.calls.storageType? y).filter Core.Ty.readsOctets then
-        return h.calls.windowSpelling x ty none
+        return h.calls.spelling ty
     if h.calls.parameters.contains x && h.calls.storageType? y == some (.var x) then return y
     return x
-  let application := fun storage =>
-    if sx == storage && h.calls.hasArguments x then some x
-    else if sy == storage && h.calls.hasArguments y then some y
-    else none
-  if sx == sy && !h.calls.aliases.isEmpty then
-    if let some t := application sx then return t
   let left := h.shapes.resolvedNumberType h.calls.storageType? x sx
   let right := h.shapes.resolvedNumberType h.calls.storageType? y sy
-  let ty := if left == "bool" && right == "bool" then "bool"
-    else (h.shapes.selectionType? a b left right).getD "word"
-  if sx == sy || h.calls.aliases.isEmpty then return ty
-  return (application (h.shapes.scalar? ty)).getD ty
-
-/-- Choose the first written application whose storage is the result type. -/
-private def OperandContext.typedNumber (result x y : String) : String := Id.run do
-  if !h.calls.erasesArguments || (x == result && y == result) then return result
-  let fits := fun t => h.calls.hasArguments t &&
-    (t == result || (h.shapes.scalar? t).any fun k => some k == h.shapes.scalar? result)
-  if fits x then return x
-  return if fits y then y else result
+  if left == "bool" && right == "bool" then return "bool"
+  return (h.shapes.selectionType? a b left right).getD "word"
 
 @[inline] private def OperandContext.binaryScalar (op : String) (a b : Expr) (x y : String)
     (mixed := true) : String :=
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then "bool"
-  else if h.calls.erasesArguments && (x == y || (b matches .literal ..) || (decimalAtom? b).isSome) &&
-      h.calls.hasArguments x && (h.shapes.bitType? x).isSome then x
-  else h.typedNumber (h.shapes.operandType a b x y (mixed && commonArithmetic op)) x y
-
-private def Callables.prefers (s : Callables) (old next : String) : IntegerFit → Bool
-  | .identity => s.hasArguments next && !s.hasArguments old
-  | .wider _ => true
-  | .checked => false
+  else h.shapes.operandType a b x y (mixed && commonArithmetic op)
 
 private def Callables.peerParameter? (s : Callables) (c : Callable) (raw : String) : Option String := do
   if c.typeParams.contains raw then return raw
   guard (!s.aliases.isEmpty && raw.back == '>')
   let .var p ← s.formalType? c raw | none
-  -- An alias can also bind an argument invisible in its storage.
-  guard (!needsTypeArgument (c.typeParams.erase p) raw)
   return p
 
 /-- A parameter used inside a structured input needs structural inference.
@@ -175,16 +143,13 @@ private def Callables.peerGroups (s : Callables) (c : Callable)
 private structure PeerWidth (α : Type) where
   ty : String
   promoted : List α
-  observed : List (α × String) := []
 
-/-- Select storage and its first written application before contextualizing
-    literals. Check each input against the final integer type,
-    since two restricted ranges may share a wider third peer. -/
+/-- Keep a known floating precision or a Boolean group. Integer
+    ranges may share a wider third peer. -/
 @[specialize] private def Callables.scalarPeers [MonadLiftT (Except String) m]
     (s : Callables) (shapes : RecordShapes) (param : String) (peers : List β)
     (typeOf : β → m (Option String)) (floating := false) : m (Option (PeerWidth β)) := do
   let mut selected : Option (String × Core.Ty) := none
-  let mut integer := !floating
   let mut shared := true
   let mut types := []
   let mut hints := []
@@ -194,17 +159,15 @@ private structure PeerWidth (α : Type) where
     if selected.any (·.1 == ty) then continue
     let some carrier := shapes.scalar? ty | return none
     -- A Boolean can join an integer group without choosing a width.
-    unless shapes.integerCarrier carrier || (carrier matches .boolean) do
-      unless s.erasesArguments do return none
-      integer := false
-    let some (a,old) := selected | selected := some (ty,carrier); continue
+    unless shapes.integerCarrier carrier || (carrier matches .boolean | .fp _) do return none
+    if floating && !(carrier matches .fp _) then return none
+    let some (_,old) := selected | selected := some (ty,carrier); continue
+    if old != carrier && ((old matches .fp _) || (carrier matches .fp _)) then return none
     let fit := scalarFit old carrier false
     shared := shared && (fit matches .identity)
-    unless integer || shared do return none
-    if s.prefers a ty fit then selected := some (ty,carrier)
+    if fit matches .wider _ then selected := some (ty,carrier)
   let some (t,kind) := selected | return none
-  unless (integer && !(kind matches .boolean)) || s.hasArguments t do return none
-  if shared then return some ⟨t,hints,types⟩
+  if shared then return some ⟨t,if kind matches .boolean then [] else hints⟩
   for (peer,ty) in types do
     if ty == t then continue
     match shapes.integerFit (some ty) (some t) with
@@ -213,10 +176,10 @@ private structure PeerWidth (α : Type) where
     | .checked =>
       let name := s.nominals.visible
       liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
-  return some ⟨t,hints,types⟩
+  return some ⟨t,hints⟩
 
 /-- A scalar can fix an open field or widen to storage already supplied
-    by a field, element or loan. Erased arguments contribute no width. -/
+    by a field, element or loan. -/
 private def OperandContext.storedPeers (c : Callable) (inputs : TypeEvidence) :
     TypeEvidence × List String := Id.run do
   let scalars := inputs.filterMap fun (f,ty) => do
@@ -237,7 +200,7 @@ private def OperandContext.storedPeers (c : Callable) (inputs : TypeEvidence) :
   let mut wider := []
   for (f,p,ty,t) in scalars do
     let u := (widths.lookup p).getD t
-    let spell := if t == u && !h.calls.erasesArguments then ty else h.calls.spelling u
+    let spell := if t == u then ty else h.calls.spelling u
     first := first.push (f,spell)
     if (c.mode f matches .read | .value) && (scalarFit t u false).promotion?.isSome then
       wider := f.name :: wider
@@ -299,13 +262,13 @@ private def Callable.onlyResult? (c : Callable) : Option String := do
   out.type <|> c.frame.resultType out.name
 
 private abbrev Callables.substitution? (s : Callables) (c : Callable)
-    (inputs defaults : TypeEvidence) (complete := false) (lexical := false) :=
+    (inputs defaults : TypeEvidence) (lexical := false) :=
   let params := if lexical then openArgument :: s.parameters else s.parameters
-  (c.inferArguments inputs defaults s.associated s.captured params s.aliasScope complete).toOption
+  (c.inferArguments inputs defaults s.associated s.captured params s.aliasScope).toOption
 
 private def Callables.inferredResult? (s : Callables) (c : Callable)
     (inputs defaults : TypeEvidence) (lexical := false) : Option String := do
-  let (resolved,args,_) ← s.substitution? c inputs defaults (lexical := lexical)
+  let (resolved,args) ← s.substitution? c inputs defaults (lexical := lexical)
   let ty ← resolved.onlyResult?
   if lexical then guard (resolved.typeParams.isEmpty || !args.isEmpty)
   else guard (!needsTypeArgument resolved.typeParams (unanchored ty))
@@ -313,7 +276,7 @@ private def Callables.inferredResult? (s : Callables) (c : Callable)
   return TypeNames.substitute (args ++ missing) ty
 
 private def OperandContext.writtenSource? (t : Token) (args : List Expr)
-    (expected : Option String) : m (Option (OperandType ⊕ (Callable × Option Expr))) := do
+    (expected : Option String) (defaults : Bool) : m (Option (OperandType ⊕ (Callable × Option Expr))) := do
   if let .fromBits ty := t.role then return some (.inl (fixedType ty))
   if t.isIntrinsic then
     if let some kind := ResidentRead.ofName? t.text then
@@ -324,7 +287,7 @@ private def OperandContext.writtenSource? (t : Token) (args : List Expr)
     else contextualCase? h.shapes t expected
   let construct : String → NamedConstructor → Option (OperandType ⊕ (Callable × Option Expr)) := fun name ctor => do
     unless ctor.needsInference do return .inl (fixedType name)
-    if args.all (· matches .literal ..) then
+    if !defaults && args.all (· matches .literal ..) then
       let family := if expected == some openArgument then
         some (h.calls.spelling (.named ctor.family (ctor.shape.parameters.map fun _ => .var openArgument)))
         else none
@@ -341,6 +304,9 @@ private def OperandContext.writtenSource? (t : Token) (args : List Expr)
   let some (name,.named ctor) := constructorType? h.shapes h.calls t none | return none
   return construct name ctor
 
+private def openFields (ty : String) :=
+  ty.contains '#' && (ty.splitOn openArgument).length > 1
+
 private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.Formal)
     (e : Expr) (expected : Option String) : Option String := do
   guard !(e matches .name .. | .literal ..)
@@ -348,37 +314,95 @@ private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.
   let some target := expected | return decl
   if f.type == out.type || (target == openArgument && c.typeParams.contains decl) then return target
   if expected == out.type then return decl
-  if target == openArgument then
-    return TypeNames.substitute (c.typeParams.map (·,openArgument)) decl
-  let some (_,args,_) := s.substitution? c #[(out,target)] #[] (lexical := true) | return decl
-  return TypeNames.substitute args decl
+  let args := if target == openArgument then [] else
+    ((s.substitution? c #[(out,target)] #[] (lexical := true)).map (·.2)).getD []
+  let missing := if openFields target then c.typeParams.map (·,openArgument) else []
+  return TypeNames.substitute (args ++ missing) decl
 
-private def openFields (ty : String) :=
-  ty.contains '#' && (ty.splitOn openArgument).length > 1
-
-/-- Treat open fields as independent parameters. A peer may reorder
-    them through an alias. Substitute into the original application
-    to keep the typed arguments that its storage omits. -/
+/-- Match each open field independently, even when an alias reorders
+    the fields. Apply the bindings to the original declaration. -/
 private def Callables.fillPeer (s : Callables) (actual target : String) (others : List String := []) : String := Id.run do
-  if actual == target || !actual.contains '#' then return actual
+  if !actual.contains '#' || (actual == target && others.isEmpty) then return actual
   let head :: next :: rest := actual.splitOn openArgument | return actual
   let fields := next :: rest
   let names := fields.mapIdx fun i _ => openArgument ++ toString i
   let raw := head ++ String.join (names.zipWith (· ++ ·) fields)
   let formal : Source.Formal := {name := "", type := some raw, live := false}
   let c := { (default : Callable) with typeParams := names }
-  let some (proc,args,_) := s.substitution? c #[(formal,target)] #[] (lexical := true) | return actual
-  let args := if others.isEmpty then args else
+  let bindings := fun ty =>
+    ((s.substitution? c #[(formal,ty)] #[] (lexical := true)).map (·.2)).getD []
+  let args := if others.isEmpty then bindings target else
     let rank := fun (ty : String) => if ty == "word" then 0 else if ty == "i64" then 1 else 2
-    let more := others.flatMap fun ty =>
-      ((s.substitution? c #[(formal,ty)] #[] (lexical := true)).map (·.2.1)).getD []
-    (args ++ more).mergeSort (fun a b => rank a.2 >= rank b.2)
+    ((target :: others).flatMap bindings).mergeSort (fun a b => rank a.2 >= rank b.2)
   if args.isEmpty then return actual
-  let remaining := proc.typeParams.map (·,openArgument)
+  let remaining := names.map (·,openArgument)
   return TypeNames.substitute (args ++ remaining) raw
+
+private def Callables.occurrences (s : Callables) (c : Callable) (f : Source.Formal)
+    (actual : String) : List (String × String) := Id.run do
+  let some formal := f.type.bind (s.formalType? c) | return []
+  let source := {s with parameters := openArgument :: s.parameters}
+  let some item := source.storageType? actual | return []
+  let args := Core.TypeBindings.gather (m := Id) (fun bs p t => (p,t) :: bs) [] formal item
+  return args.reverse.map fun (p,t) => (p,s.spelling t)
+
+private def parameterEvidence (p ty : String) : Source.Formal × String :=
+  ({name := "", type := some p, live := false},ty)
+
+private def repeatedInput (ty : Core.Ty) : Bool :=
+  !decide ((Core.TypeGrowth.variables ty).map Prod.fst).Nodup
+
+private def Callables.collectShapes (s : Callables) (c : Callable) (shapes : Std.HashMap String String)
+    (f : Source.Formal) (ty : String) : Std.HashMap String String :=
+  (s.occurrences c f ty).foldl (fun bs (p,u) =>
+    if u == openArgument then bs else bs.insert p (s.fillPeer (bs[p]?.getD u) u)) shapes
 
 private def OperandContext.aggregate (ty : String) :=
   !openFields ty && !h.shapes.isScalar ty && h.calls.aggregateInput ty
+
+/-- Match fields on expanded types. Nominal arguments that supply
+    no field storage keep their identity. -/
+private def RecordShapes.commonFields (s : RecordShapes) (calls : Callables)
+    (x y : Core.Ty) : Option (Core.Ty × Bool) := do
+  if x == y || y == .var openArgument then return (x,false)
+  if x == .var openArgument then return (y,false)
+  match x,y with
+  | .array i a,.array j b =>
+    guard (i == j)
+    let (ty,wide) ← s.commonFields calls a b
+    return (.array i ty,wide)
+  | .named n xs,.named k ys =>
+    guard (n == k && xs.length == ys.length)
+    let shape ← s.lookup? n
+    let fields ← match shape.layout with
+      | .variant cases => some (cases.toList.flatMap Prod.snd)
+      | _ => shape.product.map (·.ordered)
+    let c := {(default : Callable) with typeParams := shape.parameters}
+    guard (xs.length == shape.parameters.length)
+    let rows := shape.parameters.zip (xs.attach.zip ys)
+    let args ← rows.mapM fun (p,a,b) => do
+      let (ty,wide) ← s.commonFields calls a.val b
+      if wide then
+        let stored := fun (f : String × String) => f.2 == p ||
+          (calls.formalType? c f.2).any (fun t => t.anyTerm (· == .var p))
+        unless fields.any stored do return (a.val,false)
+      return (ty,wide)
+    return (.named n (args.map Prod.fst),args.any Prod.snd)
+  | _,_ =>
+    if (scalarFit x y false).promotion?.isSome then return (y,true)
+    if (scalarFit y x false).promotion?.isSome then return (x,true)
+    none
+termination_by sizeOf x
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+private def OperandContext.widePeer? (x y : String) : Option String := do
+  guard (x != y && x.back == '>' && y.back == '>')
+  let read := h.calls.typeScope.resolve (openArgument :: h.calls.parameters)
+  let a ← (read x).toOption
+  let b ← (read y).toOption
+  let (ty,true) ← h.shapes.commonFields h.calls a b | none
+  return h.calls.spelling ty
 
 /-- A shared parameter identifies contextual constructors. Match
     the typed fields of its operands before applying defaults. -/
@@ -392,7 +416,7 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
     kind := kind.join item.kind
     rows := (x,item.spelling?) :: rows
   rows := rows.reverse
-  let mut targets : Std.HashMap String String := {}
+  let mut targets : Std.HashMap String (String × Bool) := {}
   let some (x,first) := rows.head? | return ([],kind)
   if rows.any (·.2 != first) then
     let some initial := group? rows | return ([],kind)
@@ -406,40 +430,44 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
   for (x,raw) in rows do
     if raw.any (!openFields ·) then continue
     let some p := parameter x | continue
-    let some target := targets[p]? | continue
-    unless openFields target && raw != some target do continue
+    let some (target,wide) := targets[p]? | continue
+    if raw == some target then continue
     if let some t := (← query (some target) x).spelling? then
-      targets := targets.insert p (h.calls.fillPeer target t)
+      if let some ty := h.widePeer? target t then
+        targets := targets.insert p (ty,true)
+      else if openFields target then
+        targets := targets.insert p (h.calls.fillPeer target t,wide)
   let typed ← rows.filterMapM fun (x,raw) => do
-    if let some target := (parameter x).bind (fun p => targets[p]?) then
+    if let some (target,wide) := (parameter x).bind (fun p => targets[p]?) then
+      if wide then return some (x,target)
       if raw != some target && raw.all openFields then
         let item ← query (some target) x
         let some t := item.spelling? <|> raw | return none
         let supplied := h.calls.fillPeer t target
-        -- Keep erased arguments, but widen narrow fields to a complete peer.
+        -- Widen a narrow field when a complete peer supplies the target.
         let fits := supplied == target || openFields target || h.calls.inlineResult supplied target
         return some (x,if fits then supplied else target)
     return raw.map (x,·)
   return (typed,kind)
 where
-  group? (rows : List (β × Option String)) : Option (Std.HashMap String String) := do
+  group? (rows : List (β × Option String)) : Option (Std.HashMap String (String × Bool)) := do
     let mut targets := {}
     for (x,raw) in rows do
       let some t := raw | continue
       let some p := parameter x | continue
-      if let some prior := targets[p]? then
+      if let some (prior,wide) := targets[p]? then
         if t == prior then continue
-        if openFields prior then
-          targets := targets.insert p (if openFields t then h.calls.fillPeer prior t else t)
+        if let some ty := h.widePeer? prior t then
+          targets := targets.insert p (ty,true)
+        else if openFields prior then
+          targets := targets.insert p ((if openFields t then h.calls.fillPeer prior t else t),wide)
         else
           guard (!h.aggregate t || h.calls.inlineResult t prior)
-      else if openFields t || h.aggregate t then targets := targets.insert p t
+      else if openFields t || h.aggregate t then targets := targets.insert p (t,false)
     return targets
 
-/-- The first typed input fixes the precision. An application with that
-    precision supplies arguments that the storage can omit. -/
+/-- The first typed floating-point input fixes the precision. -/
 private def OperandContext.floatOperands (args : List β) (query : β → m OperandType) : m OperandType := do
-  let mut selected : Option String := none
   let mut kind := Evidence.floating
   for x in args do
     let item ← query x
@@ -448,31 +476,50 @@ private def OperandContext.floatOperands (args : List β) (query : β → m Oper
     let some t := item.spelling? | return ⟨none,kind⟩
     let ty := h.shapes.numberType h.calls.storageType? t
     let some fp := h.shapes.floatName? ty | continue
-    unless h.calls.erasesArguments do return fixedType fp
-    if selected.isNone then selected := some fp
-    if selected == some fp && h.calls.hasArguments ty then return fixedType ty
-  return ⟨selected,kind⟩
+    return fixedType fp
+  return ⟨none,kind⟩
 
-private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expected : Option String)
+private def OperandContext.storedType (e : Expr) (v : OperandType) : m OperandType := do
+  if v.spelling?.isSome then return v
+  unless v.kind matches .typed do return v
+  let some lookup := h.valueType? | return v
+  if let .call t args := e then
+    unless t.isIntrinsic || t.text == "if word" || (← h.lexicalCallee? t args.toList).isSome do return v
+    let ty ← lookup e
+    unless h.shapes.isScalar ty do return v
+    return fixedType ty
+  return fixedType (← lookup e)
+
+private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expected : Option String) (defaults : Bool)
     (input : Option String → {x // x ∈ args} → m OperandType) : m OperandType := do
+  let input := if expected.any openFields then fun ctx x => do
+      let v ← input ctx x
+      h.storedType x.val v
+    else input
   let unknown := fun (k : Evidence) => (⟨none,k⟩ : OperandType)
   if t.intrinsic "static" then return unknown .floating
   if t.floatIntrinsic?.isSome then return ← h.floatOperands args.attach (input none)
   if contextualConstructor t.text then
     let elem := expected.bind fun ty => (h.calls.indexedElement? h.shapes ty).map Prod.snd
     if t.text == "[]" || elem.isSome then
+      if defaults then
+        if let some target := elem.filter openFields then
+          if let first :: more ← args.attach.filterMapM fun x => OperandType.spelling? <$> input elem x then
+            if let some item := h.calls.writtenType? (h.calls.fillPeer target first more) then
+              return fixedType (h.calls.spelling (.array args.length item))
       let openElem := expected.filter (· == openArgument)
       let (rows,k) ← h.writtenTypes args.attach (fun _ => some "") fun p x => input (p <|> elem <|> openElem) x
       let mut selected := none
       for (_,raw) in rows do
         let ty := (h.scalarLoan? raw).getD raw
         if let some u := selected then
-          unless h.calls.prefers u ty (h.shapes.integerFit (some u) (some ty)) do continue
+          unless h.shapes.integerFit (some u) (some ty) matches .wider _ do continue
         selected := some ty
       let some ty := selected <|> openElem | return unknown k
       let some item := h.calls.writtenType? ty | return unknown k
       return ⟨some (h.calls.spelling (.array args.length item)),k⟩
-  let some source ← h.writtenSource? t args expected | return unknown (if t.text == "." then .contextual else .typed)
+  let some source ← h.writtenSource? t args expected defaults |
+    return unknown (if t.isIntrinsic then .typed else .contextual)
   if let .inl item := source then return item
   let .inr (c,receiver) := source | return unknown .typed
   let [out] := c.successResults | return unknown .typed
@@ -492,7 +539,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       return ⟨t.spelling?.map (fun u => (h.scalarLoan? u).getD u),t.kind.join bound⟩
   let relevant := slots.filter fun (f,_,_) => f.type.any (needsTypeArgument c.typeParams)
   let params := (result.map fun u => (Core.TypeGrowth.variables u).map Prod.fst).getD []
-  let (rows,kind) ← h.writtenTypes relevant (fun (f,_,_) => f.type.bind (h.calls.peerParameter? c))
+  let (rows,kind) ← h.writtenTypes relevant (fun (f,_,_) => if defaults then none else f.type.bind (h.calls.peerParameter? c))
     fun peer (f,e,source) => do
       let context := peer <|> h.calls.receiving? c f out e expected
       let item ← if let some x := source then input context x
@@ -511,6 +558,25 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       | some t => if (h.calls.readType? c f).any scalarRead then t else actual
       | none => actual
     provided := provided.push (f,actual)
+  if defaults then
+    if let some target := expected.filter openFields then
+      let inputs := provided.toList.flatMap fun row =>
+        if (row.1.type.bind (h.calls.formalType? c)).any repeatedInput then
+          (h.calls.occurrences c row.1 row.2).map fun (p,u) => #[parameterEvidence p u,row]
+        else [#[row]]
+      if inputs matches _ :: _ :: _ then
+        let types := inputs.filterMap fun evidence => h.calls.inferredResult? c evidence #[] true
+        if let first :: more := types then
+          let chosen := h.calls.fillPeer target first more
+          if !openFields chosen then return fixedType chosen
+  -- A surrounding choice or call sees this shape before the
+  -- individual fields receive their final storage.
+  if provided.any (fun (_,t) => openFields t) &&
+      provided.any (fun (f,_) => f.type.any (appliedParameter c.typeParams)) then
+    let shapes := provided.foldl (fun bs (f,u) => h.calls.collectShapes c bs f u) {}
+    let bs := c.typeParams.map fun p => (p,shapes[p]?.getD openArgument)
+    provided := provided.map fun (f,u) =>
+      if openFields u then (f,h.calls.fillPeer u (TypeNames.substitute bs (f.type.getD ""))) else (f,u)
   let some (_,first) := provided[0]? | return unknown kind
   let ty := if c.frame.member.isNone && c.typeParams.contains ty && provided.all
       (fun (f,t) => f.type == out.type && t == first) then some first
@@ -522,6 +588,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
 private def OperandContext.projectedType? (expected t : Option String) : Option String := do
   let ty ← t
   unless openFields ty do return ty
+  if expected.all openFields && ty != openArgument then return ty
   let peer ← expected.filter h.aggregate
   let supplied := h.calls.fillPeer ty peer
   guard (supplied != peer && h.calls.inlineResult supplied peer)
@@ -529,7 +596,7 @@ private def OperandContext.projectedType? (expected t : Option String) : Option 
 
 private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.Ty) :=
   -- A mixed writable choice constructs a fresh raw descriptor.
-  if ty != .mutbytes && calls.storageType? x == some ty then unanchored x else calls.windowSpelling x ty none
+  if ty != .mutbytes && calls.storageType? x == some ty then unanchored x else calls.spelling ty
 
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/
@@ -545,67 +612,84 @@ private def OperandContext.declaredStorage? (e : Expr) :=
 
 /-- A producer supplies its written arguments and the kind of any
     untyped operands before a receiving slot supplies their defaults. -/
-private def OperandContext.inspect (h : OperandContext m) (expected : Option String) : Expr → m OperandType
-  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
-  | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
-    h.writtenCall t xs expected <| do
-      let item ← h.writtenChoice x y (fun ctx => h.inspect (ctx <|> expected) x)
-        (fun ctx => h.inspect (ctx <|> expected) y)
-      let some first := item.spelling? | return item
-      unless (h.calls.storageType? first).any Callables.byteStorage do return item
-      let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
-      return {item with spelling? := some (h.calls.heldSpelling first ty)}
-  | .literal .. => pure ⟨none,.digits⟩
-  | .boolean .. => pure (fixedType "bool")
-  | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
-  | e@(.window parent ..) | e@(.unary {text := "edit", ..} (.window parent ..)) => do
-    if let some ty := h.declared e then return fixedType ty
-    let src ← h.inspect none parent
-    return ⟨src.spelling?.bind (fun t => (h.calls.window? t (e matches .unary ..)).map Prod.snd),.typed⟩
-  | e@(.field parent field) | e@(.unary {text := "edit", ..} (.field parent field)) => do
-    let edit := e matches .unary ..
-    if let .endpoint ty := field.role then
-      unless edit do return fixedType ty
-    if let some ty := h.declared e then return fixedType ty
-    if let some (_,role) := h.calls.byteField? (m := Id) h.declaredStorage? parent field then
-      if edit then return ⟨(role.view? true).map Core.Ty.spelling,.typed⟩
-      return fixedType role.spelling
-    if edit then return ⟨none,.typed⟩
-    let v ← h.inspect none parent
-    let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
-    return ⟨h.projectedType? expected ty,.typed⟩
-  | e@(.unary op x) => do
-    if negativeAtom e then return ⟨none,.signed⟩
-    if op.text == "!" then return fixedType "bool"
-    unless arithmeticInput e do
-      let place := if op.text == "&" then .unary op (Expressions.storedReceiver x) else e
-      return ⟨h.declared place,.typed⟩
-    let item ← h.inspect none x
-    let t := item.spelling?.map (h.shapes.numberType h.calls.storageType?)
-    return {item with spelling? := if op.text == "-" then t.map arithmeticType else t}
-  | e@(.binary op x y) => do
-    if predicateSyntax e then return fixedType "bool"
-    unless arithmeticOperator op.text do return ⟨none,.typed⟩
-    let number := h.shapes.numberType h.calls.storageType?
-    Expr.foldInfix arithmeticOperator op x y (fun arg _ => h.inspect none arg) fun op x y left right => do
-      let a := left.spelling?.map number
-      if (IntegerOp.shift? op.text).isSome then return ⟨a.map arithmeticType,left.kind⟩
-      let right ← right
-      let b := right.spelling?.map number
-      let ty := (a <|> b).map fun t => h.binaryScalar op.text x y (a.getD t) (b.getD t)
-      return ⟨ty,left.kind.join right.kind⟩
-  | e@(.index parent ..) => do
-    if let some ty := h.declared e then return fixedType ty
-    let v ← h.inspect none parent
-    let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
-    return ⟨h.projectedType? expected ty,.typed⟩
-  | .call t xs@⟨args⟩ =>
-    if t.text == "." && expected.isNone then pure ⟨none,.contextual⟩
-    else h.writtenCall t xs expected <| h.writtenInput? t args expected fun context x => h.inspect context x.val
-  | e => pure ⟨h.declared e,.typed⟩
-termination_by e => sizeOf e
-decreasing_by
-  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+private def OperandContext.inspect (h : OperandContext m) (expected : Option String) (e : Expr)
+    (defaults := false) : m OperandType :=
+  go defaults expected e
+where
+  key (defaults : Bool) (ty : Option String) : WrittenQuery := ⟨ty,defaults,h.valueType?.isSome⟩
+  go (defaults : Bool) (expected : Option String) : Expr → m OperandType
+    | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => go defaults expected x
+    | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
+      h.writtenCall t xs (key defaults expected) <| do
+        if defaults then
+          if let some ty := expected.filter (fun t => t != openArgument && openFields t) then
+            let some l := (← go defaults expected x).spelling? | return ← go defaults expected y
+            let some r := (← go defaults expected y).spelling? | return fixedType l
+            return fixedType (h.calls.fillPeer ty l [r])
+        let item ← h.writtenChoice x y (fun ctx => go defaults (ctx <|> expected) x)
+          (fun ctx => go defaults (ctx <|> expected) y)
+        let some first := item.spelling? | return item
+        unless (h.calls.storageType? first).any Callables.byteStorage do return item
+        let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
+        return {item with spelling? := some (h.calls.heldSpelling first ty)}
+    | .literal .. => pure ⟨none,.digits⟩
+    | .boolean .. => pure (fixedType "bool")
+    | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
+    | e@(.window parent ..) | e@(.unary {text := "edit", ..} (.window parent ..)) => do
+      if let some ty := h.declared e then return fixedType ty
+      let src ← go false (some openArgument) parent
+      return ⟨src.spelling?.bind (fun t => (h.calls.window? t (e matches .unary ..)).map Prod.snd),.typed⟩
+    | e@(.field parent field) | e@(.unary {text := "edit", ..} (.field parent field)) => do
+      let edit := e matches .unary ..
+      if let .endpoint ty := field.role then
+        unless edit do return fixedType ty
+      if let some ty := h.declared e then return fixedType ty
+      if let some (_,role) := h.calls.byteField? (m := Id) h.declaredStorage? parent field then
+        if edit then return ⟨(role.view? true).map Core.Ty.spelling,.typed⟩
+        return fixedType role.spelling
+      if edit then return ⟨none,.typed⟩
+      let v ← go false (some openArgument) parent
+      let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
+      return ⟨h.projectedType? expected ty,.typed⟩
+    | e@(.unary op x) => do
+      if negativeAtom e then return ⟨none,.signed⟩
+      if op.text == "!" then return fixedType "bool"
+      unless arithmeticInput e do
+        let place := if op.text == "&" then .unary op (Expressions.storedReceiver x) else e
+        return ⟨h.declared place,.typed⟩
+      let item ← go false none x
+      let t := item.spelling?.map (h.shapes.numberType h.calls.storageType?)
+      return {item with spelling? := if op.text == "-" then t.map arithmeticType else t}
+    | e@(.binary op x y) => do
+      if predicateSyntax e then return fixedType "bool"
+      unless arithmeticOperator op.text do return ⟨none,.typed⟩
+      let number := h.shapes.numberType h.calls.storageType?
+      Expr.foldInfix arithmeticOperator op x y (fun arg _ => go false none arg) fun op x y left right => do
+        let a := left.spelling?.map number
+        if (IntegerOp.shift? op.text).isSome then return ⟨a.map arithmeticType,left.kind⟩
+        let right ← right
+        let b := right.spelling?.map number
+        let ty := (a <|> b).map fun t => h.binaryScalar op.text x y (a.getD t) (b.getD t)
+        return ⟨ty,left.kind.join right.kind⟩
+    | e@(.index parent ..) => do
+      if let some ty := h.declared e then return fixedType ty
+      let v ← go false (some openArgument) parent
+      let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
+      return ⟨h.projectedType? expected ty,.typed⟩
+    | .call t xs@⟨args⟩ =>
+      if t.text == "." && expected.isNone then pure ⟨none,.contextual⟩
+      else h.writtenCall t xs (key defaults expected) <| h.writtenInput? t args expected defaults fun context x => do
+        let v ← go defaults context x.val
+        if !defaults || v.spelling?.isSome then return v
+        return match v.kind with
+          | .signed => fixedType "i64"
+          | .digits => fixedType "word"
+          | .floating => fixedType "f64"
+          | _ => v
+    | e => pure ⟨h.declared e,.typed⟩
+  termination_by e => sizeOf e
+  decreasing_by
+    all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 private abbrev OperandContext.aliasInput? (expected : Option String) (e : Expr) :=
   OperandType.spelling? <$> h.inspect expected e
@@ -621,21 +705,50 @@ private def OperandContext.evidence (e : Expr) : m Evidence := do
     if fixedPlace a || fixedPlace b then return .typed
   return (← h.inspect none e).kind
 
-private def contextualOperand : Expr → Bool
+@[specialize] private def applicationCount (accept : Token → Bool) : Expr → Nat
   | .call t args => Id.run do
-    if t.text == "." then return true
-    for x in args do if contextualOperand x then return true
-    return false
-  | .unary _ x => contextualOperand x
-  | .binary _ x y => contextualOperand y || contextualOperand x
-  | _ => false
+    let mut n := (accept t).toNat
+    for x in args do n := n + applicationCount accept x
+    return n
+  | .unary _ x => applicationCount accept x
+  | .binary _ x y => applicationCount accept x + applicationCount accept y
+  | _ => 0
 
-/-- Integral literal defaults cannot supply a missing constructor type. -/
+private def contextualOperand (e : Expr) := applicationCount (fun t => t.text.front == '.') e != 0
+
+/-- An application can identify a family missing from one of its peers.
+    Collect the typed arguments before consulting any literal defaults. -/
+@[specialize] private def OperandContext.completeFields (h : OperandContext m)
+    (ty : String) (peers : List β) (term : β → Expr)
+    (query : Bool → String → β → m (List String)) : m String := do
+  unless openFields ty do return ty
+  let mut family := ty
+  let heads := peers.foldl (fun n peer => n + applicationCount (fun _ => true) (term peer)) 0
+  for _ in [:heads] do
+    let prior := family
+    for peer in peers do
+      for ty in ← query false family peer do
+        family := h.calls.fillPeer family ty
+    if family == prior then break
+    if !openFields family then return family
+  let first :: more := (← peers.mapM (query true family)).flatten | return family
+  return h.calls.fillPeer family first more
+
+private def OperandContext.defaults (h : OperandContext m) (ty : String) (es : List (Expr × m String)) : m String :=
+  h.completeFields ty es Prod.fst fun defaults family (e,actual) => do
+    let t := (← h.inspect (some family) e defaults).spelling?
+    if defaults && t.isNone && !contextualOperand e then return [← actual]
+    return t.toList
+
+/-- A named family supplies context even while its field types are open.
+    Integral literals alone cannot supply a missing constructor type. -/
 def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
   if xs.any fixedPlace || !xs.any contextualOperand then return none
   let mut first := none
   for e in xs do
-    match ← h.evidence e with
+    let item ← h.inspect (some openArgument) e
+    if item.spelling?.any (· != openArgument) then return none
+    match item.kind with
     | .typed | .floating => return none
     | .contextual => first := first <|> some e
     | _ => pure ()
@@ -698,7 +811,6 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
 @[inline] def OperandContext.needsInputSlot (e : Expr) (ty : String) : m Bool := do
   let some carrier := h.shapes.scalar? ty | return false
   if carrier == .boolean || h.shapes.integerCarrier carrier false then return !(e matches .name _)
-  if arithmeticInput e && h.calls.erasesArguments && h.calls.hasArguments ty then return true
   if carrier == .word || resultCall e then return false
   return (← h.width e).floatContext e
 
@@ -850,8 +962,8 @@ def OperandContext.selection?
   -- Matching hints or a plain literal need no widening, even for min and max.
   let mixed := x != y && !(b matches .literal ..) && !(a matches .literal ..)
   if mixed then
-    if let some ty ← h.integerContext? a b x y then return h.typedNumber ty x y
-    if extremum op then return h.typedNumber ((h.shapes.selectionType? a b x y).getD "word") x y
+    if let some ty ← h.integerContext? a b x y then return ty
+    if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
   return h.binaryScalar op a b x y mixed
 
 /-- A bare name supplies its scalar value in a fresh binding. -/
@@ -872,7 +984,7 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
   if let some ty := held then
     if h.calls.aliases.isEmpty then return ty.spelling
     return h.calls.heldSpelling (← left) ty
-  -- An individual arm can need an erased argument from its peer.
+  -- An individual arm can need a type argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>
     (e matches .call ..) && !(h.declared peer).any h.shapes.isScalar
@@ -882,11 +994,7 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
       let first := fun (ctx : Option String) => if ctx.isNone then pure x else h.inspect ctx a
       let second := fun ctx => h.inspect (ctx <|> some openArgument) b
       if let some ty := (← h.writtenChoice a b first second).spelling? then
-        let ty ← if openFields ty then do
-            if contextualOperand a then pure (h.calls.fillPeer ty (← right))
-            else if contextualOperand b then pure (h.calls.fillPeer ty (← left))
-            else pure (h.calls.fillPeer ty (← left) [← right])
-          else pure ty
+        let ty ← if openFields ty then h.defaults ty [(a,left),(b,right)] else pure ty
         -- A scoped record needs the actual lender from an ordinary query.
         if h.aggregate ty &&
             (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return ty
@@ -944,7 +1052,7 @@ def Callables.slotHints (s : Callables) (c : Callable) (shapes : RecordShapes) (
   let mut actuals := []
   for (field,x) in row do
     let .slot f := field | continue
-    if c.mode f matches .read | .value then actuals := (f.name,← typeOf x) :: actuals
+    if f.live then actuals := (f.name,← typeOf x) :: actuals
   let (_,first) :: rest := actuals | return {}
   unless rest.any (·.2 != first) do return {}
   let types := Std.HashMap.ofList actuals
@@ -997,30 +1105,20 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
   | _ => pure false
 
-/-- A scalar can have fixed storage even while its type arguments are
-    open. Keep a matching spelling and lend or widen at that precision. -/
-private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α) : m (Option String) := do
+/-- Lend or widen an operand at its declared precision. -/
+private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal : Core.Ty) (x : α) : m (Option String) := do
   let e := h.term x
-  let some formal := h.calls.readType? c f | return none
   if let .unary op _ := e then
     unless arithmeticInput e || (op.text == "&" && formal.isScalar) do return none
-  let arith := arithmeticInput e && h.calls.erasesArguments
   let computed := e matches .call .. | .field .. | .index ..
   if let .ref t := formal then
-    if (arith && scalarRead t) || (computed && t.isScalar && h.calls.erasesArguments) then
-      if let some ty ← h.typedPeer? x then
-        if h.calls.hasArguments ty && ((t matches .var _) || h.shapes.scalar? ty == some t) then return some ty
     unless t.isScalar && c.needsContext f e do return none
-    -- A returned loan can bind arguments that the formal's scalar
-    -- storage omits. Keep the producer's referent and its lenders.
-    if h.calls.erasesArguments && (← h.toOperandContext.lendsResult e) then return none
     return some (h.calls.spelling (if scalarInputSyntax e then t else formal))
   unless scalarRead formal do return none
   let applied := formal.isScalar && f.type.any (·.back == '>')
   let precision := if applied && c.needsContext f e then some (h.calls.spelling formal) else none
   let declared := h.declared e
   let some ty ← if declared.isSome then pure declared
-    else if arith then h.typedPeer? x
     else if (computed && applied) || (← h.toOperandContext.lendsResult e) then
       some <$> h.ordinary x
     else pure none | return precision
@@ -1030,8 +1128,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
       unless (← h.toOperandContext.evidence e) matches .typed do return some (h.calls.spelling formal)
     if let some actual := h.shapes.scalar? (loan.getD ty) then
       if (scalarFit actual formal false).promotion?.isSome then return some (h.calls.spelling formal)
-      if computed && h.calls.hasArguments ty && loan.isNone then return some ty
-  return if arith then some ty else loan <|> precision
+  return loan <|> precision
 
 /-- A place, destination or computed peer can identify the aggregate
     family. Match its arguments in input order. If there are only
@@ -1054,44 +1151,24 @@ private def OperandHints.aggregatePeer (peers : List β) (operand : β → α)
     if rows.isEmpty then return ⟨none,kind⟩
     if let some (_,ty) := rows.find? (fun (_,t) => openFields t || source.aggregate t) then
       if !openFields ty then return fixedType ty
-      -- Use the strongest literal or an operand that names its family.
-      let mut defaults := {}
-      for x in peers do defaults ← h.addPeer defaults (operand x) x
-      let some x ← if let some x := defaults.floats[0]? <|> defaults.signed[0]? then pure (some x)
-        else peers.findM? fun x => do return (← source.aliasInput? (some openArgument) (term x)).isSome
-        | return scalar
-      family := (some (h.calls.fillPeer ty (← h.ordinary (operand x)))).filter source.aggregate
+      let ty ← source.defaults ty (peers.map fun x => (term x,h.ordinary (operand x)))
+      if source.aggregate ty then family := some ty
+      else
+        let some x ← peers.findM? fun x => do return (← source.aliasInput? (some openArgument) (term x)).isSome
+          | return scalar
+        family := (some (h.calls.fillPeer ty (← h.ordinary (operand x)))).filter source.aggregate
   let some target := family | return scalar
-  if h.calls.erasesArguments then
-    for x in peers do
-      if (h.declared (term x)).isSome then break
-      let some ty ← source.aliasInput? (some target) (term x) | continue
-      let ty := h.calls.fillPeer ty target
-      if h.calls.hasArguments ty && h.calls.inlineResult ty target then return fixedType ty
   return fixedType target
 
-private def OperandHints.scalarInputs (c : Callable) (param : String) (inputs peers : List (Source.Formal × α))
+private def OperandHints.scalarInputs (c : Callable) (param : String) (peers : List (Source.Formal × α))
     (hints : Std.HashMap String String := {}) (destination : Option String := none) : m (Option (PeerWidth (Source.Formal × α))) := do
   let peer ← h.aggregatePeer peers Prod.snd destination
   if let some ty := peer.spelling? then
     unless peers.all (fun (f,_) => f.type.bind (h.calls.peerParameter? c) == some param) do return none
-    return some ⟨ty,peers,[]⟩
+    return some ⟨ty,peers⟩
   if hints.isEmpty && !(peer.kind matches .typed) then return none
-  let floating := c.declaredBounds.contains (.floating,param)
-  if floating then
-    unless h.calls.aliasScope.any (·.erasesFloat.get) do return none
-    -- Let the typed producers supply precision before decimal defaults.
-    if inputs.length == peers.length && hints.isEmpty &&
-        peers.all (fun (_,x) => (h.declared (h.term x)).isNone) then return none
-  unless peers.all (fun (f,_) => c.mode f matches .read | .value) do return none
-  h.calls.scalarPeers h.shapes param peers (floating := floating) fun (f,x) =>
+  h.calls.scalarPeers h.shapes param peers (floating := c.declaredBounds.contains (.floating,param)) fun (f,x) =>
     if let some ty := hints[f.name]? then pure (some ty) else h.typedPeer? x
-
-/-- An alias can carry arguments that later field and element
-    projections use even when its representation omits them. -/
-private def Callables.writtenValue? (s : Callables) (ty : String) (t : Core.Ty) : Option Core.Ty := do
-  guard (!s.aliases.isEmpty && s.hasArguments ty && (t.isScalar || (t matches .array .. | .named .. | .var _)))
-  s.writtenType? ty
 
 private def OperandHints.commonTypes (param : String) (values : List α) (floating := false) : m (List String) := do
   let mut typed := []
@@ -1129,42 +1206,39 @@ def OperandHints.arrayType (values : List α) : m String := do
       if ty.isByteView && ty != .bytes then throw "a byte table needs an immutable bytes view for each row"
       return if ty matches .slice .octet | .view false .octet then Core.Ty.bytes else ty
     let element ← elementType first
-    let mut written := h.calls.writtenValue? first element
     for next in rest do
       if first == next then continue
       let other ← elementType next
       unless element == other do
         let name := h.calls.nominals.visible
         throw s!"declare an array type for elements of both '{name first}' and '{name next}'"
-      if written.isNone then written := h.calls.writtenValue? next element
     if element == .bytes then return "slice<bytes>"
-    return h.calls.spelling (.array values.length (written.getD element))
+    return h.calls.spelling (.array values.length element)
   liftM resolve
 
-/-- Integer inputs fix their specialization before destinations.
+/-- Fixed scalar inputs choose their specialization before destinations.
     Other computed peers supply evidence only for open parameters. -/
 def OperandHints.nestedHints
-    (c : Callable) (args : List α) (results : List (Option String)) (complete := false) : m (Std.HashMap String String) := do
+    (c : Callable) (args : List α) (results : List (Option String)) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
-    let some elem ← h.scalarInput? c f x | continue
-    hints := hints.insert f.name elem
-  if let [(f,x)] := inputs then
-    if !hints.isEmpty || results.all Option.isNone || !c.needsContext f (h.term x) then return hints
+    let formal := h.calls.readType? c f
+    if let some ty := formal then
+      if let some elem ← h.scalarInput? c f ty x then hints := hints.insert f.name elem
+    if inputs matches [_] then
+      if !hints.isEmpty || !c.needsContext f (h.term x) then return hints
+      if results.all Option.isNone &&
+          !(formal <|> f.type.bind (h.calls.formalType? c)).any repeatedInput then return hints
   let outputs := if results.any Option.isSome then c.successResults.zip results else []
   let typed := if hints.isEmpty then h else h.valuePeers
   for (param,peers) in h.calls.peerGroups c inputs do
     let some (first,_) := peers.head? | continue
     let destination := outputs.findSome? fun (f,t) =>
       if f.type == some param then t.filter h.calls.aggregateInput else none
-    let some width ← typed.scalarInputs c param inputs peers hints destination | continue
+    let some width ← typed.scalarInputs c param peers hints destination | continue
     known := known.push (first,width.ty)
-    if h.calls.erasesArguments then
-      for ((f,x),t) in width.observed do
-        if computedInput (h.term x) && h.calls.hasArguments t then
-          hints := hints.insert f.name t
     for (f,_) in width.promoted do hints := hints.insert f.name width.ty
   if known.size == c.typeParams.length then return hints
   let contextual := inputs.any fun (f,x) => c.needsContext f (h.term x) &&
@@ -1177,12 +1251,14 @@ def OperandHints.nestedHints
   let computed := slots.any (fun (_,x) => (h.declared (h.term x)).isNone)
   -- An open field cannot widen a word or a float. Inspect it only
   -- for parameters whose storage or written application can change.
-  let pending := if computed && !h.calls.erasesArguments then
+  let pending := if computed then
     inputs.foldl (fun ps (f,x) =>
       match f.type, (h.declared (h.term x)).bind h.shapes.scalar? with
       | some p, some .word | some p, some (.fp _) => ps.erase p
       | _, _ => ps) c.typeParams
     else c.typeParams
+  let openArgs := if structured then c.typeParams.map (·,openArgument) else []
+  let mut shapes : Std.HashMap String String := {}
   for (f,x) in inputs do
     if let some ty := hints[f.name]? <|> h.declared (h.term x) then known := known.push (f,ty)
     else if (h.term x matches .window .. | .unary {text := "edit", ..} (.window ..)) &&
@@ -1196,11 +1272,29 @@ def OperandHints.nestedHints
     else if structured && (computed || !c.needsContext f (h.term x)) &&
         f.type.any (needsTypeArgument pending) then
       -- Match written inputs in declaration order before applying defaults.
-      if let some ty ← h.toOperandContext.aliasInput? f.type (h.term x) then
-        -- A whole argument needs all its fields. Expansion could
-        -- erase an open field before a complete referent supplies it.
+      let offered := f.type.map (TypeNames.substitute openArgs)
+      if let some ty ← h.toOperandContext.aliasInput? offered (h.term x) then
+        shapes := h.calls.collectShapes c shapes f ty
+        -- A whole argument needs all its fields from a complete peer.
         unless openFields ty && (f.type.bind (h.calls.peerParameter? c)).isSome do
           known := known.push (f,ty)
+  -- Match a shared argument wherever its formal contains it, including
+  -- repeated positions in one input. Use its family to read contextual peers.
+  if structured then
+    for p in c.typeParams do
+      let ty := shapes[p]?.getD openArgument
+      let mentions := fun (f : Source.Formal) => f.type.any (needsTypeArgument [p])
+      if ty == openArgument && outputs.any (fun (f,t) => t.isSome && mentions f) then continue
+      let peers := if openFields ty then inputs.filter (mentions ∘ Prod.fst) else []
+      let query := fun (defaults : Bool) (target : String) (peer : Source.Formal × α) => do
+        let (f,x) := peer
+        let bs := (p,target) :: openArgs
+        let slot := f.type.map (TypeNames.substitute bs)
+        let some t := (← h.toOperandContext.inspect slot (h.term x) defaults).spelling? | return []
+        return (h.calls.occurrences c f t).filterMap fun (q,u) => if p == q then some u else none
+      let joint ← h.toOperandContext.completeFields ty peers (h.term ∘ Prod.snd) query
+      unless openFields joint do
+        known := known.push (parameterEvidence p joint)
   let (ordered,wider) := if structured then h.toOperandContext.storedPeers c known else (known,[])
   known := ordered
   unless contextual || !wider.isEmpty do return hints
@@ -1208,9 +1302,9 @@ def OperandHints.nestedHints
     if let some ty := ty? then known := known.push (f,ty)
   -- A lone input without a destination has no peer.
   if known.isEmpty && (inputs matches [_]) then return hints
-  let mut selection := (c,[],false)
+  let mut selection := (c,[])
   unless known.isEmpty do
-    let some instance_ := h.calls.substitution? c known #[] complete | return hints
+    let some instance_ := h.calls.substitution? c known #[] | return hints
     selection := instance_
   unless selection.1.typeParams.isEmpty do
     let mut p := {}
@@ -1226,9 +1320,9 @@ def OperandHints.nestedHints
       let typed ← supplied p.typed
       let literals := if structured then p.literals.filter fun (f,_) => f.type.any c.typeParams.contains else #[]
       let defaults ← supplied (p.floats ++ p.signed ++ literals)
-      let some instance_ := h.calls.substitution? c (known ++ typed) defaults complete | return hints
+      let some instance_ := h.calls.substitution? c (known ++ typed) defaults | return hints
       selection := instance_
-  let (resolved,bindings,_) := selection
+  let (resolved,bindings) := selection
   for (f,x) in resolved.inputs.zip args do
     let promote := wider.contains f.name
     if promote || (!hints.contains f.name && resolved.needsContext f (h.term x)) then
@@ -1236,12 +1330,7 @@ def OperandHints.nestedHints
       let slot := {f with type := ty}
       let hint := if promote then ty else resolved.inputType? h.calls h.shapes (h.term x) slot (resolved.inputHint slot)
       let some target := hint | continue
-      -- A fixed field or loan supplies storage. Keep the producer's
-      -- matching application for inference in declaration order.
-      let written? ← if structured && !computed && h.calls.erasesArguments then
-          h.toOperandContext.aliasInput? f.type (h.term x) else pure none
-      let matched := written?.filter fun t => h.calls.hasArguments t && h.calls.inlineResult t target
-      hints := hints.insert f.name (matched.getD target)
+      hints := hints.insert f.name target
   return hints
 
 /-- Match a producer at the same widths and with the same written
@@ -1274,8 +1363,7 @@ private def NamedConstructor.infer (c : NamedConstructor) (h : OperandHints m α
     if (← h.toOperandContext.unresolved? (peers.map (h.term ∘ Prod.snd))).isSome then
       liftM (.error s!".(...) needs an expected type for '{p}' in '{c.spelling}'" : Except String Unit)
   let (selected,defaults) ← h.arguments proc values
-  let (bindings,_) ← liftM <| proc.inputBindings selected defaults
-    h.calls.captured h.calls.parameters h.calls.aliasScope false
+  let bindings ← liftM <| proc.inputBindings selected defaults h.calls.parameters h.calls.aliasScope
   liftM <| proc.typeParams.mapM (m := Except String) fun p => do
     let some t := bindings.lookup p
       | throw s!"cannot infer '{p}' for '{c.spelling}'. Declare the result type or supply type arguments"

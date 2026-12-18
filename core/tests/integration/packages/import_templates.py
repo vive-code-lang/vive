@@ -359,7 +359,7 @@ pub family Steps(callback, fallback=callback)
     app = package(work, "ledger", """import counter
 type Lane = u16
 type `byte-lane` = Lane
-type Id<P> = u8
+type Id<P> = P[2]
 fragment Increment(place dst)
   dst = step(dst)
 fn step(n:word) -> answer:word
