@@ -209,7 +209,7 @@ pub fn key_size(key:&PackedBytes):word => packed_len(key)
 
 pub fn key_byte(key:&PackedBytes, index):word => packed_get(key, index)
 
-pub fn starts_key(key needle:&PackedBytes):bool => packed_starts_with(key, needle)
+pub fn starts_key(key needle:&PackedBytes):word => if packed_starts_with(key, needle) then 1 else 0
 
 pub fn key_ascii(key:&PackedBytes, start limit):word => packed_ascii_end(key, start, limit)
 

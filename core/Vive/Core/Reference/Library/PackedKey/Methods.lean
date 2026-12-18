@@ -30,9 +30,9 @@ def hash := rule "Vive.Core.Reference.Library.PackedKey.BytesHash.spec"
 
 def equal := rule "Vive.Core.Reference.Library.PackedKey.BytesMatch.spec"
   (input++". The stored owner has exactly ceil(byte count / 8) words")
-  "Returns one exactly when the stored words and byte count equal those of the packed query"
+  "Returns true exactly when the stored words and byte count equal those of the packed query"
   "Always succeeds" frame unit
-  BytesMatch.spec (Forward.total? 3 (fun _ => ⟨rfl,rfl⟩) (fun _ => rfl) BytesMatch.certify?)
+  BytesMatch.spec (Forward.predicate? 2 BytesMatch.Input.same (fun _ => rfl) BytesMatch.certify?)
 
 private def allocation := "Preserves all inputs and records the exact allocation effects"
 private def constant := "constant"

@@ -75,7 +75,7 @@ def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec
   none
 def rule := Raw.rule "Vive.Core.Reference.Library.PackedKey.Starts.Input.spec"
   "Two packed keys with exactly ceil(byte count / 8) words each"
-  "Returns one exactly when the second key is a byte prefix of the first, ignoring padding"
+  "Returns true exactly when the second key is a byte prefix of the first, ignoring padding"
   "Never refuses" "Preserves both keys and memory"
-  "number of complete eight-byte packets in the second key" Input.spec (Forward.read? 3 (fun _ => ⟨rfl,rfl⟩) certify?)
+  "number of complete eight-byte packets in the second key" Input.spec (Forward.predicate? 2 Input.found (fun _ => rfl) certify?)
 end Vive.Core.Reference.Library.PackedKey.Starts

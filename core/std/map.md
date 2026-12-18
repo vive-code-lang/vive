@@ -860,7 +860,9 @@ equals the structural hash of that encoding. The
 requires a resident with exactly `ceil(byte count / 8)` words. Both
 operations accept arbitrary backed bytes, allocate nothing and preserve
 their borrowed inputs. The instruction bounds count complete eight-byte
-packets. A caller that refuses empty queries, such as `matches_nonempty`,
+packets. For `packed_eq_bytes` and `packed_starts_with`, the caller
+can return the Boolean or its numeric value. The checker follows both
+answers. A caller that refuses empty queries, such as `matches_nonempty`,
 does not receive the unconditional claim.
 
 ### Locate or remove a resident by byte query

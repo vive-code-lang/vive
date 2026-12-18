@@ -33,15 +33,15 @@ def fits (l : Forward) (c : Call) := (l.pattern c.ok).eval (world c) = c
 
 variable {I K : Type} {spec : I → Call}
 
-private def paths (p : Checked) (l : Forward) (all : List K) (covers : ∀ k, k ∈ all)
-    (pick : I → K) (exit : K → Bool)
-    (agrees : ∀ x, (l.pattern (exit (pick x))).eval (world (spec x)) = spec x) :
+private def paths (p : Checked) (all : List K) (covers : ∀ k, k ∈ all)
+    (pick : I → K) (pattern : K → Pattern Nat Empty)
+    (agrees : ∀ x, (pattern (pick x)).eval (world (spec x)) = spec x) :
     Cases spec K Nat Empty p where
   all := all
   covers := covers
   classify := pick
   world _ x := world (spec x.val)
-  pattern k := l.pattern (exit k)
+  pattern := pattern
   meaning k x := by rcases x with ⟨r,h⟩;subst k;exact agrees r
   reader _ := {}
 
@@ -49,10 +49,22 @@ def inspect? (l : Forward) (fits_ : ∀ r, l.fits (spec r))
     (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :
     Option (Implementation spec p q) :=
   if h : l.total then
-    (paths p l [()] (by intro k;cases k;decide) (fun _ => ()) (fun _ => true) (fun r => by
+    (paths p [()] (by intro k;cases k;decide) (fun _ => ()) (fun _ => l.pattern true) (fun r => by
       simpa [fits,pattern,h] using fits_ r)).forward? (read p) q
   else
-    (paths p l [false,true] (by decide) (fun r => (spec r).ok) id fits_).forward? (read p) q
+    (paths p [false,true] (by decide) (fun r => (spec r).ok) l.pattern fits_).forward? (read p) q
+
+private def predicate (inputs : Nat) (hit : Bool) : Pattern Nat Empty :=
+  let l : Forward := {width := inputs}
+  let out := (l.slots (inputs+1)).push (.word (.lit (if hit then 1 else 0)))
+  ⟨(l.slots 0).push .vacant,true,out,1⟩
+
+/-- The last slot starts vacant and receives a Boolean. Checking both
+    answers lets a caller branch on the result or widen it to a word. -/
+def predicate? (inputs : Nat) (hit : I → Bool)
+    (agrees : ∀ x, (predicate inputs (hit x)).eval (world (spec x)) = spec x)
+    (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :=
+  (paths p [false,true] (by decide) hit (predicate inputs) agrees).forward? (read p) q
 
 private theorem initial (c : Call) : (world c).slots (slots {width:=c.args.size} 0) = c.args := by
   apply Array.ext (by simp [Env.slots,slots])
