@@ -68,10 +68,12 @@ private def finishArms : Read Unit := do
   let arms := (← get).delayed.reverse
   let some first := arms.head? | return
   let some (target@(.slots names places join _ inferred)) := (← get).blockValue? | return
-  let width ← (operandContext (← read) (← get)).yieldWidth? join.types fun predicate => do
-    if !predicate && arms.all (·.singleInput) then return []
-    arms.mapM fun a => inArm a do (yieldOperands (← read) (← get)).yieldNetwork? a.operands[0]! true
-  let rows ← if !inferred && names.size < 2 then pure [] else
+  let scalar := !inferred && names.size < 2
+  let width ← if !scalar then pure none else do
+    (operandContext (← read) (← get)).yieldWidth? join.types fun predicate => do
+      if !predicate && arms.all (·.singleInput) then return []
+      arms.mapM fun a => inArm a do (yieldOperands (← read) (← get)).yieldNetwork? a.operands[0]! true
+  let rows ← if scalar then pure [] else
     arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
   mark first.site first.edge
   let target ← if rows.isEmpty then pure target else (operandContext (← read) (← get)).yieldBindings target rows (temporary ·) typeOf label

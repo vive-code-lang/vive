@@ -173,12 +173,13 @@ A byte conversion might refuse at 300 before the call makes its edit.
 [Selecting a value](../surface/SYNTAX.md#get-a-value-from-a-match)
 works this way in declarations, assignments, returns and failure results.
 
-If a match arm supplies `true`, a call in another arm can select
-`pick<bool>()` even when the destination is a word or the call
-lends its result. In a tuple, `i, (if p then hold(pick()) else true)`
-can select the Boolean worker in `j, pick()` even if `_` discards
-that result. Write `pick<word>()` on the call that must keep the
-word worker. Check the fee even if the client's saved approval still matches.
+If one match arm supplies `true`, even inside `if p then pick() else true`,
+another arm's `pick()` can select `pick<bool>()`. This also applies
+to a word destination or a call that lends its result. In a tuple,
+`i, (if p then hold(pick()) else true)` can select the Boolean
+worker in `j, pick()` even if `_` discards that result. Write
+`pick<word>()` on the call that must keep the word worker. Check
+the fee even if the client's saved approval still matches.
 
 If two forwarded calls share an open result position, one call can
 supply the width of several results in the other. This can change

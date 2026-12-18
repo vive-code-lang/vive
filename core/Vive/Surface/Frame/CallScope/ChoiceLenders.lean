@@ -236,7 +236,11 @@ where
     takes its width from the destination when no integer peer supplies it. -/
 def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext m)
     (values : Array String) (pending : Bool → n (List (Option TypeNet.Producer))) : n (Option String) := do
-  let width := if !values.isEmpty && values.all h.shapes.boolean then some "bool"
+  -- Even if no whole arm supplies a type, a nested choice can fix
+  -- the worker to bool. A numeric default cannot supply a width.
+  if values.isEmpty then
+    return (h.calls.yieldType? (← pending false)).toOption.join.filter h.shapes.boolean
+  let width := if values.all h.shapes.boolean then some "bool"
     else h.shapes.commonInteger? values
   let some t := width.bind h.shapes.scalar? | return width
   let arms ← pending (t == .boolean)
