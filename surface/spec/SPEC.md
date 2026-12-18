@@ -3410,6 +3410,8 @@ reads a loan in that position before evaluating the next operand.
 The arm releases the owners of those snapshots on exit. A loan yielded to `_` still evaluates at its
 operand. Its temporary owners are released on that arm's exit.
 Owners backing surviving loans stay live across the join.
+When a match binds `held` to `&left` or `&right`, editing either
+before the last read reports `held` and its possible binding sites.
 Only the selected arm acquires owners. Each scope releases them
 in reverse order. Bind the owners before the choice if the types
 or order differ. Creating the owners first can allocate or refuse

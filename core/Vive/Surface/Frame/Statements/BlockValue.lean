@@ -125,7 +125,7 @@ private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token)
   if fresh then
     let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
     if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"
-    for n in names, slot in slots do nameLocal n slot.get!
+    for n in names, slot in slots do nameStorage n slot.get!
 
 def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile Unit :=
   intoSlots site block #[] #[some place] false

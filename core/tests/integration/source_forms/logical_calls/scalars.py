@@ -843,6 +843,9 @@ pub fn caller(first:bool):word
         for lender in ("x", "y"):
             self.source.write_text(late.replace("x = 7", f"{lender} = 7"))
             self.assert_rejected([VIVE, "check", self.source], "live read")
+        joined = late.replace("hold<word>(if first then &x else &y)", "match word(first)\n    0 => &y\n    _ => &x")
+        self.source.write_text(joined)
+        self.assert_rejected([VIVE, "check", self.source], "Finish using 'loan'")
 
     def test_selected_record_loan_keeps_both_lenders(self):
         source = """record Row cell:word derive copy forget
