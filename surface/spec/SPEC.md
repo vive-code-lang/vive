@@ -4282,6 +4282,8 @@ A literal with a leading minus, such as `-1` or `-0.0`, is one
 `syntax` operand. A public default such as `syntax n=-1` keeps
 its written spelling in the declaration. With `syntax n=-0.0` or
 `syntax n=-0`, `f32(..n)` and `f32(n)` both give negative zero.
+Parentheses around a supplied numeral preserve its sign and radix,
+including when it occurs in a list or after `..`.
 
 Write a negative integer as one cell, as in `-1`. A primitive integer cell such as `i8(-128)`
 keeps its type through generated rows and fragment arguments. For a supplied

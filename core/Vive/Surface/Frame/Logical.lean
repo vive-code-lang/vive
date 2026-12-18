@@ -267,10 +267,10 @@ end InputGroup
   let ts ← InputGroup.bind path groups ts false available
   return markedInputs (← CodeScope.resolve path codes ts)
 
-/-- A supplied sign or repeated integer stays one literal. Inside a
+/-- A supplied numeral keeps its sign and radix. Inside a
     bracketed list, also recover whole inserted casts so parentheses
     cannot open a call or split a membership cell. -/
-def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (literal : Bool) : Option (String × Nat) := do
+private def insertedNumeral? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (literal : Bool) : Option (String × Nat) := do
   let t := ts[i]!
   unless literal do
     guard (t.text == "(" || ts[i+1]!.text == "(")
@@ -283,24 +283,32 @@ def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (lit
   guard (inside t)
   let stop := Calls.through (ts.size-1) (fun j =>
     let u := ts[j]!
-    t.line == u.line && ts[j-1]!.endColumn == u.column && inside u) (i+1)
+    let prev := ts[j-1]!
+    t.line == u.line && (prev.endColumn == u.column || prev.text == "(" || u.text == ")") && inside u) (i+1)
   guard (stop > i+1)
+  let more := stop-(i+1)
+  let pairs := Calls.through (more/2) (fun k =>
+    ts[i+k]!.text == "(" && ts[stop-1-k]!.text == ")") 0
+  let digits := ts[stop-1-pairs]!.text
+  if digits.front.isDigit then
+    if more == 2*pairs then return (digits,more)
+    if more == 2*pairs+1 && ts[i+pairs]!.text == "-" then return ("-" ++ digits,more)
   let text := String.join ((ts.extract i stop).toList.map (·.text))
-  guard ((t.text == "-" && stop == i+2 && ts[i+1]!.isDecimal) || (primitiveCell? text).isSome)
-  return (text,stop-(i+1))
+  guard (primitiveCell? text).isSome
+  return (text,more)
 
-/-- Keep the original stream until a supplied integer changes it. -/
+/-- Keep the original stream until a supplied numeral changes it. -/
 def collectIntegers (sites : Array RowOrigin) (ts : Array Token) (i depth : Nat) (out : Array Token) : Array Token :=
   if h : i+1 < ts.size then
     let t := ts[i]
     let literal := !t.lexical && (t.text == "-" || ts[i-1]!.text == "..")
-    match if depth == 0 && !literal then none else insertedInteger? sites ts i literal with
+    match if depth == 0 && !literal then none else insertedNumeral? sites ts i literal with
     | none =>
       let next := if t.text == "[" then depth+1 else if t.text == "]" then depth-1 else depth
       collectIntegers sites ts (i+1) next (if out.isEmpty then out else out.push t)
     | some (text,more) =>
       let prior := if out.isEmpty then ts.extract 0 i else out
-      collectIntegers sites ts (i+1+more) depth (prior.push {t with text, width := text.length})
+      collectIntegers sites ts (i+1+more) depth (prior.push {t with text, width := ts[i+more]!.endColumn-t.column})
   else if out.isEmpty then ts else out.push ts.back!
 termination_by ts.size-i
 
