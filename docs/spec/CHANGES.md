@@ -6,6 +6,261 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 518 / contract 530 — Choose workers, retain loans and approve declarations
+
+Template binding, issued declarations and host permissions affect VC-012, VC-013, S-FRAME-001 through S-FRAME-003 and S-MODULE-023. Transparent aliases and identifier spelling also affect C-LEX-001, S-LEX-001, S-EXPORT-001 and S-EXPORT-002. Loan retention in inferred storage affects VC-005 and VC-006. Expression refusal, arithmetic and contextual conversion affect VC-001, VC-002, VC-003, VC-007 and VC-018. For matching, stored results and worker selection, see S-RESULT-001 through S-RESULT-005 and S-INFER-001 through S-INFER-009. These instructions replace the earlier draft advice for the changed forms.
+
+### Recover from refusal
+
+Write `word(f(255))` for an ordinary call inside an expression. Remove the trailing `?` from calls, value selections and conversions. A refusal propagates to the active handler. Use `try`, `or` or an explicit control edge to recover. Keep the `?` that declares a vacant place, as in `out?:word`. Keep the choice of refusal edge on operations that require it.
+
+`buffer.fill(rows, first, stop, seed)?` and `buffer.extend_to(rows, stop, seed)?` name storage instructions. Spaced operands have the same meaning. For a procedure from an imported module named `buffer`, give the import a different name and call `ops.fill(...)`, or quote the procedure name as in `` buffer.`fill`(...) ``.
+
+### Choose the arithmetic type
+
+If a field takes a private numeric type, write `Tiny(.(n))` to convert that one expression to the field’s type. With a visible type `Small`, the equivalent explicit form is `Tiny(Small(n))`. The caller’s arithmetic policy controls the conversion. Give the type explicitly if the surrounding expression provides no destination type.
+
+In `record Twin<T> a b:T derive copy forget`, both fields have the same type. `v := Twin(.(n), 0)` leaves the conversion type open. Write `Twin(word(n), 0)` or `v:Twin<word> := Twin(.(n), 0)` for words. In `Twin(.(n), u8(0))`, the second field supplies `u8`.
+
+Review arrays such as `[Twin(.(n), 0), Twin(.(n), 0)]`. Repeating an unresolved input could previously select a `word` worker. Write `word(n)` in each element if you intended that worker. A field using a different type parameter, `.(x)`, a shift count or a Boolean cannot supply the width. Bare integers cannot choose it either, even if they are signed, hexadecimal or binary. Use `7` wherever `.(7)` was intended as an untyped literal. Decimal and exponent literals give a floating type, with `f64` as the final default.
+
+A field or index selection uses the type of its stored producer. For `record Pair<A,B> first:A second:B derive copy forget`, `Pair(1, n).first` supplies a `word`, just as `pair := Pair(1, n)` followed by `pair.first` does. To supply a byte, write `Pair(u8(1), n).first`. In `Pair(.(x), n).first` the second field cannot tell the first field how to convert `x`. Use `Pair(u8(x), n).first` if you intend a checked byte conversion. A worker that returns `Pair<u16,T>` fixes its first field at `u16` even if `T` is still open. A generic accessor can use a receiving type for its own open result. To use the result as a typed peer for another conversion, declare its type or store it first.
+
+`min(a, b, c)` compares the first two operands before comparing their result with `c`. A typed `c` can supply a missing width for an earlier anonymous conversion. If the first pair already has a width, it keeps that width for the first comparison. The same rules apply to `min(min(a, b), c)` and `max`. A Boolean can supply 0 or 1 once an integer width is known. It cannot choose the numeric type for an anonymous conversion.
+
+To request floating division, give it a floating operand. In an `f32` result, `.(min(7,7) / 2)` performs integer division and converts 3 to 3.0. Writing `min(7,7) / 2.0` performs floating division. A typed floating operand can supply the precision for its peer.
+
+A single scalar fill uses the supplied literal. `u8(..255)` gives 255, `u8(..256)` is out of range and `f32(..-0)` preserves the sign bit. Keep `..0` for the declared empty value. With `static price := u8(3)`, `cost(..price)` supplies the same typed byte as `cost(price)`. A literal such as `..3` can take its type from the receiving slot.
+
+A local function declared inside `with ambient` uses the thread’s rounding mode and flags for its floating arithmetic. If a call uses this arithmetic, give its module the ambient grant. To keep strict arithmetic, declare the local function in a strict scope.
+
+### Check the selected worker
+
+When choosing between generic records, a field with a known integer width can guide that field’s untyped arithmetic in the other arm. If `x` is `u8`, the first field in `if on then Both(255 +% 1, 1) else Both(x, 1)` wraps at eight bits. It gives 0 when `on` is true. A previously packed worker can keep its old result even when its public approval matches. Recompile the supplier to adopt the corrected inference.
+
+A fresh aggregate can widen fields that share a parameter. An aggregate that already occupies storage keeps its field types. If a nested call lacks the type for a variant, give the arguments where the variant is built, as in `Choice.Full<u8,u16>(255 +% 1,y)` for `y:u16`.
+
+A nested call gets its type arguments from its own inputs. Suppose `x:u8` and `gate<T>(x:T):T`. In `z:Pair<u8,u16> := gate(Pair(x,1))`, the receiving type supplies `u16` for the second field. Writing `gate(.(x,1))` uses the same family and field types. To use `Pair<u16,u16>`, write `gate<Pair<u16,u16>>(Pair(x,1))` and review that worker’s permissions. Changing only the first field’s width in the type of `z` cannot select that wider worker.
+
+The selected signature determines whether an expression call can convert its result at the receiving place. With one fresh result available only on success, the call selects its worker and permissions first. An eligible integer can widen, and a Boolean can become a structural integer such as `word` that admits zero and one. Refusal leaves the destination untouched and keeps earlier edits. For a returned input, a place live on both exits, multiple results or a complete `invoke`, use the exact declared storage types. To widen one result of a multi-result task, bind its tuple with `a,b := await child` and read the local in a separate expression.
+
+A computed Boolean, including a membership test, supplies `bool` to a generic input. If `keep(x)` returns a Boolean, `rate(keep(x))` selects `rate<bool>` even when the caller returns `word`. To select the integer implementation, convert the input with `rate(word(keep(x)))`. Check the selected method and its required host permissions when rebuilding.
+
+A conditional expression supplies one input. In `rate(if yes then keep(x) else 1)` the arms choose between a Boolean and an integer value. With no other width supplied, the result is a `word`. To keep a Boolean result, use `true` or `false` as the other arm.
+
+For `choose<T>(a b:T)`, replace `choose(keep(x),1)` with `choose(keep(x),true)` to use Boolean operands. To choose numbers, write `choose(keep(x),word(1))` or `choose<word>(keep(x),1)`. A numeric operation such as `count + (item == target)` can still use the Boolean directly.
+
+A complete arithmetic expression can also determine that shared parameter. `choose(keep(x) +% 1,keep(x))` and `choose(min(keep(x),1),keep(x))` use `word`. With `x` a Boolean, `choose(.(n),x)` still needs a numeric type for the conversion. Write `choose(word(n),x)` to select word arithmetic.
+
+Adding zero leaves this conversion open. In `z := (if p then p else fee(edit paid, .(n))) +% 0`, name the worker input type. With `word(n)`, `fee` can charge the word price. With `u8(n)` and checked arithmetic, 300 refuses before `fee` can edit `paid`. An inferred `word` here could have changed the amount paid.
+
+Use an explicit width when a static comparison selects a worker. For example, `static if true +% 255 == u8(0)` used to differ from the runtime comparison. With byte arithmetic the sum wraps to zero. To select that branch explicitly, write `true +% u8(255) == u8(0)`. To add at word width and select the other branch, write `true +% word(255) == u8(0)`. Recheck the selected method and its permissions before reusing an approval.
+
+### Set the width for comparisons, masks and intervals
+
+Surface `^` performs integer XOR. With Boolean inputs and no integer width supplied, it returns a `word`. For a Boolean worker or condition, use `p != q`. The operands still run once in order. If both operands leave the result type open, name the worker, as in `pick<bool>(x) != pick<bool>(y)`. For three flags use `(p ^ q ^ r) != 0`. Replace `flag ^= p` on a Boolean place with `flag = flag != p`. For an indexed flag, use `place cell = flags[next(edit i)]` then `cell = cell != p`. This evaluates the index once. A word and a Boolean with the same bits can select different workers and affect later arithmetic differently.
+
+In `p != pick(x)` and `pick(x) != p`, a known Boolean `p` selects `pick<bool>` if the inputs leave the result type open. The same rule applies to `==`, `<`, `<=`, `>` and `>=`. An ordinary numeral uses its usual numeric default. For example, `7 == pick(x)` can choose `pick<word>`. Name the worker to keep it fixed, as in `pick<word>(x)`. Check the grants for the worker you choose.
+
+For `fn pick<T>(x:u8):T`, both `v:u16 := 1 +% pick(.(n))` and `v:u16 := 1 +% pick(u8(n))` select `pick<u16>`. The checked conversion to `u8` applies to the input. To keep a word calculation on the result of `byte(x:u8):u8`, write `word(byte(u8(n))) +% 1`.
+
+If you add a conditional `maskof` to a byte, the mask contributes a word, including in a `static` calculation. Convert it to `u8` first to wrap the sum at the byte width. For an unconditional mask, `u8(maskof(Flags, Low))` and `word(maskof(Flags, Low))` set the width explicitly.
+
+In `id(.(n)) in 0..=u8(7)`, the typed bound supplies the byte width. The conversion can refuse before `id` runs. In `u8(0)..=word(7)` or `word(0)..=u8(7)`, the common width is `word`. To wrap `255 +% 1` to zero there, write `u8(255) +% 1`. For a literal set, the entries supply constant values. Name the subject’s conversion, as in `id(u8(n)) in [7]`. To preserve a word worker, use `id(word(n))`, including when a bound would otherwise make the operation narrower. For `fn ask<T>(x:u8):T`, the input leaves `T` open. In `ask(.(n)) in 0..=word(7)`, the input fits `u8` or refuses, and success selects `ask<word>`. With bare bounds, write `ask<word>(.(n)) in 0..=7`.
+
+The length and stride of any byte sequence have type `word`. This includes quoted and static bytes, catalogs and `nameof`. A record field with the same name keeps its declared type. In `u8(255) +% "A".len` the word sum is 256. For byte wrapping, write `sum := u8(255) +% u8("A".len)`. Pass `sum` to select the byte worker or `word(sum)` to keep a word worker and the wrapped zero. An explicit byte conversion can refuse when the property exceeds 255. If a checked conversion loses a required `withoutRefusal` promise, declare `static length := u8("A".len)` and compute `word(n +% length)` for a byte `n`.
+
+### Check each result of a match
+
+Review the arms of a value-producing `match`. For each integer result, corresponding positions in the arms can supply a common width even for a typed assignment, return or refusal. This requires a supplied type that can represent every other typed arm. Otherwise the declared destination can fill gaps. An arm that exits before yielding contributes no type. An arm containing `255 +% 1` can now take the `u8` width from another arm and return zero. Previously a first yield could choose `word` and return 256. A `word` destination cannot reverse that wrap. Write `word(255) +% 1` to request word arithmetic. To select a word worker in `debit(edit paid, 255)`, write `debit<word>(edit paid, 255)`. Only the selected arm evaluates. Compute each column at its width before widening to the destination. A forward that also writes a place on refusal retains that place and its declared width. Check the amount sent to an edited place or external service even if the selected worker and its permissions stay the same.
+
+When the result goes into a value slot, a scalar loan supplies the type of the value it lends. This includes a loan in a forwarded row. For two `&u8` inputs at `x:T` and `y:&T`, the worker reads `x` as a byte, borrows `y` and infers `T` as `u8`. If a forwarded call returns `left:T, right:T`, choose one type for both. A `u8` peer in one column and a `u16` peer in the other can select the `u16` worker. With independent parameters, let each column supply its own type. Name the worker’s type arguments to keep its original charges, including when a column is discarded.
+
+If `left<T>` returns `(T, T, u8)` and `right<U>` returns `(u16, U, U)`, the two open worker types share the middle position. A supplied width can reach both workers through that position. A caller input, an explicit type argument or a named place offered on refusal can fix a parameter. Its results still supply types in each position. That parameter no longer links the positions. Check both workers’ charges when adopting the new inference.
+
+A declared result can fix the worker’s other outputs. If a worker returns `next:T, row:Cell<T>` and you declare `row:Cell<u16>`, `T` must be `u16`. A fixed loan of type `&u8` likewise fixes the matching worker parameter to `u8`. Another scalar can widen its completed value.
+
+A record or array in another arm can fix a shared worker parameter even when `_` discards the field. Suppose `two<T>` returns `amount:T, row:Cell<T>`. Opposite `word(70000), Cell<u8>(1)`, `two` can select `u8` and widen its first result to a word. Check the worker’s price. Write `two<u8>` to select it explicitly. If the worker returns `amount:T, row:Cell<U>`, the cell determines `U` alone.
+
+Suppose `pay<T>` adds `T.bit_width` to `n` before checking `n > 20`. A worker `ticket<T>` calls `pay<T>` and returns `T, Box<T>`. In `x _ = match on` with `x:word`, the arm `pay(edit n, u8(1)), Box(1)` can select the byte worker in the opposite arm, `ticket(edit n, 2)`. Starting with `n = 1`, the ticket now adds 8 and refuses with `n = 9`. Previously it added 64 and succeeded with `n = 65`. The old approval can still match. Write `ticket<word>(edit n, 2)` to retain the word fee and outcome.
+
+If two linked results have different declared widths, use a worker type argument when no supplied type resolves the choice. For `x:u8`, `y:word` and `pair<T>` returning `T, T, Cell<T>`, `pair<u8>(edit fee)` keeps the byte charge and widens the value stored in `y`. Reordering `x` and `y` cannot choose the worker.
+
+In `x _ = match tag` with `x:word`, the declaration can supply the type for `rate(edit fee, .(n)), Cell(1)` opposite a worker returning `T, Cell<T>`. In a fresh pair, write `rate(edit fee, word(n)), Cell(1)` to request word prices. Using `n` in place of `.(n)` can supply the original narrower input type to both workers. A separate `u8` field still selects the byte type for a worker that uses it. An explicit conversion to that byte type refuses inputs above 255 before the call runs. Earlier edits remain visible.
+
+In `_ x y = match k`, a discarded record, array, slice or view still needs a common type across the arms. A held loan keeps its referent type. Suppose `both<T,U>` returns `Duo<T,U>, T, U` and `peer<S>` returns `Duo<S,u8>, S, word`. With `x y:word`, the `u8` field can select `both<word,u8>` and change its charge. If you need `both<word,word>` as well as `peer<word>`, drop the two different records in separate statement arms. For a Boolean condition you can write the following.
+
+```vive
+let x y:word
+if k
+  _ x y = both<word,word>(edit fee)
+else
+  _ x y = peer<word>(edit fee)
+```
+
+If the only independently typed peer in a match column is a Boolean, an open call can select `pick<bool>` even for a word destination. This applies inside `if p then pick(edit paid) else true` and to `pick(edit paid)` in another arm. A transparent result alias such as `type Value<T> = T` leaves the same choice open. Check `paid` as well as the stored 0 or 1. Write `pick<word>(edit paid)` on each call that must keep the word worker.
+
+Suppose `invoice<T:integer>` returns two values of type `T` and charges according to its width. In `x y := match k`, one arm returns `invoice(11)` and another yields `17, (if p then flag else band)`. A `bool` flag and a `range<3,31,u8>` band cannot represent each other. Write `invoice<word>(11)` or `invoice<u8>(11)` according to the charge you intend. A declared destination or a third arm supplying a suitable integer type can also resolve the choice. Changing arm order cannot supply a type.
+
+If `price<T>` mentions `T` only in its result, the pair `7, price(edit paid)` leaves its type open even when that arm is the only one that yields. Repeating the call in both arms of `x y := match k` still supplies no type in `y`. Write `price<word>(edit paid)` to keep the word worker. The call needs a type even when `_` discards that result.
+
+When `two<T>()` returns two values of type `T`, the pair `price(edit paid), 1` in another arm supplies the ordinary integer default for both positions. Change `1` to `u16(1)` to select a 16-bit worker. If `two<T,U>()` uses separate parameters, the second value cannot select a type for the first.
+
+In a word result, an arm such as `if p then band else (if q then true else 17)` can leave the receiving width in effect. A `range<1,31,u8>` cannot represent a Boolean that may be zero. To retain an earlier range check and charge, name that range on `quote<Band>(edit paid, .(input))`. Unqualified `quote` can now accept a larger input and charge for a word.
+
+An arm that yields `if p then a else b` contributes both ranges. Suppose `a` has type `range<0,31,u8>` and `b` has type `range<16,99,u8>`. Neither can represent the other. For a `u16` destination, `issue(edit fee, .(n))` in the opposite arm selects `issue<u16>` in either order of `a` and `b`. Name an earlier narrow specialization to keep its charge and checked input.
+
+For a Boolean `flag` and a `level:range<3,7,u8>`, neither type can hold both sets of values. In `v := if ready then 3 else (if p then &flag else &level)`, write `v:word` to give the selected value a word destination. Write `u8(3)` to supply the byte type. If the first arm calls an open worker, name its type to keep its conversion bounds and charge.
+
+In `_ fee = match tag`, the discarded column still helps choose workers and still runs. Pin an earlier `debit<word>` there if another arm supplies a byte. Reads and edits run from left to right before the result replaces any destination. If a later operand refuses, earlier edits remain visible and the existing destinations keep their previous values. Disposable temporary owners from the unfinished row are released in reverse order.
+
+### Keep a loan or take a snapshot
+
+If `r` is a shared reference to a byte, `saved := r` keeps the loan. To read a byte now and edit its source later, write `saved:u8 := r`. Arithmetic and typed value inputs still read the byte. An edit after the last use of a reference is allowed.
+
+`&place` borrows the place. When an ordinary expression call requests a scalar value, it reads that value at the operand. With `x:u8`, a scalar input in `fee(&x, stamp(edit x))` reads the earlier byte. An input that keeps the reference prevents the edit. The same rule covers a field, array element, named or returned loan, including a detached scalar input of a physical procedure. A statement, call test or `invoke` of a logical function reads each requested scalar the same way. An `invoke` with the complete physical frame still uses its declared slots and modes.
+
+A shared input can also borrow a computed scalar. If `read` takes `&bool` and `pick<T>()` returns `T`, `read(pick())` lends the Boolean from `pick<bool>()`. A computed scalar occupies a snapshot. To lend an existing place, write `&place`.
+
+For an input such as `&word[2]`, passing a local array by name lends the original. For a field, `row.items` lends a snapshot and `&row.items` lends the original. A slice input such as `T[]` can borrow the field directly.
+
+A choice between two loans retains both possible origins. It evaluates only the selected arm. For a copyable record, use `if flag then &owned else r` to borrow either record. To choose two values instead, make the copy explicit, for example with `saved:Row<u8> := r` before the choice. A mixed scalar choice such as `if flag then byte else refToByte` reads a value in either order. Apply the same distinction to inferred tuple elements, private results, match arms and captured fragment inputs.
+
+When both arms lend scalars, the stored types must agree to keep the loan. Apply this rule to inferred locals and results, tuple elements and arguments passed to a shared input. For `total:word` and `stock:u8`, `v := if flag then &total else &stock` now refuses. Write `v:word := if flag then &total else &stock` to read the selected value. To lend a copy to `hold`, write `hold(if flag then total else word(stock))`. A later edit to either local leaves that copy unchanged. To use the original loan, keep the use inside the arm that lends the original type.
+
+When the arms supply different byte views, declare the receiving layout. Given `a b:bytes`, use `row:bytes := if flag then a else b.u16le[..]` for raw reads. Choose `bytes<u16le>` for two-byte little-endian reads or `view<u8>` for byte arithmetic. A different read type can select another worker. To borrow raw bytes from a fresh packed view, use `b.u16le.bytes`. For an already selected little-endian cut, request big-endian interpretation with `row:bytes<u16be> := b.u16le[i..].bytes`. The cut counts complete little-endian cells and checks `i` before interpreting the remaining bytes. For two writable views, select a shared result if you need to read the parent while using the view. Given `a:view<u16>` and `b:mutview<u16>`, write `row:view<u16> := if flag then a else b` or pass the choice to a parameter of type `view<u16>`. A writable result requires writable inputs of the same layout.
+
+For fixed arrays `a b:u16[2]`, decide whether the result copies an array or borrows a slice. Write `row:u16[] := if flag then a else b[..]` to borrow, or cut both arrays. For a shared `view<u16>` input, the call can accept a choice between slices or lists of different lengths. `rows[i].cells[..]` reads through a shared view of records. With `edit rows:mutview<Row>`, use `edit rows[i].cells[..]` to select a writable array field or declare the receiving `mutview<u16>`.
+
+When a worker lends its result to a shared input, keep the lender unchanged during the call even if the result type was inferred. For `use(pick(&row), advance(edit row))`, write `saved:u8 := pick(&row)` before `use(saved, advance(edit row))` to lend an earlier byte and allow the edit.
+
+A shared reference may outlive an intermediate shared reference or immutable slice if its backing storage remains live. For example, `if yes then peek(&box) else &spare` can borrow either a field of `box` or `spare`. Keep both lenders alive and unchanged until the last read. A declared lender must still outlive its loan. An explicit `drop` of a parent with a live child is still refused.
+
+Both arms can lend from fresh owners if those owners have the same types and occur in the same order. In `&xs[i]`, the loan keeps the owner of `xs` alive. Temporary owners used only to compute `i` can differ. In a tuple, a scalar is read before the next operand, and an operand yielding a loan to `_` still runs. The selected arm releases its temporary owners on exit, except those backing the loans it returns.
+
+If one call returns several results including a loan into a fresh owner, select and bind the owner first, then call the worker on it. Only the selected arm should create an owner. Building both owners in advance might allocate or refuse on the skipped path. If the required backing owners differ, use each loan inside the arm that acquires its owner.
+
+### Quote names that contain hyphens
+
+In Surface, quote the whole identifier component at its declaration and each use. Write `` `Lane-2` `` for that type and `` expand layout.`count-rows`(row) `` for that qualified fragment. Read the suggested call with `vive signature client.vive --entry layout.count-rows`. The entry argument keeps the raw name. An expression `a-b` subtracts. `Lane_2` and `` `Lane-2` `` are different names.
+
+For a local spelling, import `` import color (`Lane-A` as Cell) `` and use `Cell`. Keep the original foreign symbol, package path and assembly text. Open interface methods and `codes` members require names without hyphens. A catalog itself can have a quoted name. Physical Core instructions, frame names and the loan root after `@` keep their raw spelling, as in `locals pos:Position@source-row`.
+
+### Pass a complete operand
+
+Write the operator and the binding or control form in the template. Supply one value, declaration, place or list for each input. A supplied negative integer is one value. In `[sample n]`, a negative `static n` stays in the second cell. To call a procedure, write `sample(n)`. A signed literal such as `-7` or `-0.0` also fits one `syntax` operand. Write `syntax n=-7` to supply a default. Group a longer expression in parentheses. To choose a price at the call site, pass `Fee::Live` as the operand. To write a worker’s generated name, bind the name explicitly at the declaration. For `root = read` and `tail = 2`, `{root}tail` names `readtail`, even inside a later loop. Use `{root}{tail}` to name `read2`.
+
+If a loop and a template input both use the same name, give the loop variable its own name. Keep an identifier quoted when the quote is part of its spelling. A caller’s argument cannot substitute a different local binding or change a statement’s operator. Rewrite a default that needs a caller’s place to take that place explicitly.
+
+To jump to a caller’s labels, give the fragment an input for each label. For `syntax yes syntax no`, write `-> {yes} {no}` on the operation and supply the complete labels in that order. Writing `done` in the fragment cannot select a caller label by that spelling alone.
+
+When a record supplies names for the caller’s places or labels, open it at the call. For `syntax rows`, pass `Selection(..)` and write `static for tag in rows` in the fragment. To select fields of an explicit receiver you can open the layout in the fragment and write `receiver.{tag}`.
+
+`std.indexed_heap.ClimbHeap` takes a static root and two places. Use `expand ClimbHeap 0 pos parent` for a zero-based heap.
+
+### Share catalog rows
+
+Write data rows inside a catalog. If several catalogs use the same rows, put those rows in a named `static table`. Use `static for` to select or interleave them. A worker can read that same table. To share the column declarations, put the catalog in a `family` and pass its rows and defaults as inputs.
+
+Remove statement `expand` from the catalog. Replace a use of `std.catalog_rows.TextRows` with a [byte cell in the row loop](../../core/design/packages.md#derive-a-lookup-from-several-code-families). You can still include byte data and expand a statement fragment in a worker.
+
+In a `static for` tuple over catalog rows, an unsigned amount keeps word arithmetic. A floating column supplies its IEEE bits as a `word`. A byte column supplies escaped bytes. Check the displayed rows even when their byte values match your old table.
+
+### Check column values and dimensions
+
+Check arithmetic that uses an unsigned catalog column in a table or a private template default. Its declared width limits the stored value. The selected amount is a `word`. In a private fragment’s static default, select the member and column by name. If `Fee::At.cost` is 255 in a `u8` column, `Fee::At.cost +% u8(1)` gives 256. In the same expression a bare `255` takes the width of `u8(1)` and gives 0. To wrap at eight bits, write `u8(Fee::At.cost) +% u8(1)`.
+
+A count such as `u8[(1 2)]` is invalid. Write `u8[12]` for twelve elements or include the intended operator. Keep a scalar type name together, as in `u8[u8(12)]`. Parentheses and template expansion preserve token boundaries.
+
+Keep the two colons of a catalog selector together. Write `word[Axis :: Last + 1]` or `word[Axis::Last + 1]`. Splitting `::` into `: :` makes the count invalid even if another declaration uses the same catalog member.
+
+A supplied array type keeps the caller’s scope for its count. In `instantiate Build(width,&u8[Shape::Width+1])`, if the caller’s `Shape::Width` is 3, the generated input borrows four octets even if `Build` declares its own `Shape` with a different width. Check the generated signature when names coincide.
+
+A typed literal in a declaration must fit its written type. For example, `u8[u8(255)+1]` is an array of 256 octets. Array dimensions use exact integer arithmetic. `u8(256)` cannot supply a dimension or a layout default. For an endpoint or input default, apply an outer minus to the checked integer. `-i8(-128)` can supply 128 to an `i16` input. `-i8(128)` fails because 128 is outside the inner literal’s range.
+
+Repack each supplier of a public table from the reviewed source. Some draft archives already report package format 4 but store a selected amount as digits only. Compare the rebuilt rows and defaults with your saved approval. If a row changes from `255` to `word(255)`, review the arithmetic in its consumers before updating the approval.
+
+### Give type arguments a lasting meaning
+
+Each parameter of a transparent alias must still occur in the type after all transparent aliases expand. This rule also applies to private and unused declarations and to imported aliases.
+
+Replace `type Tag<I> = word` with `word` if only the operation needs `I`. For `fn extent<I>(x:word, n:I):word => sizeof<I>()`, write `extent<u16>(k,0)` or `extent<word>(k,0)`.
+
+To make the tag part of the value’s identity, declare `record Tag<I> value:word derive copy forget`. Pass a `Tag<u16>` to a parameter of that type. To change the tag deliberately, construct `Tag<word>(k.value)`. The nominal tag is meaningful even if no field stores it. An alias such as `type Marked<I> = Tag<I>` can keep that parameter.
+
+If a public scalar becomes a record, update its callers and review the new interface before renewing the approval. To keep a scalar interface, use the explicit type argument inside the worker.
+
+### Keep public template defaults self-contained
+
+In a public fragment or family, a default can use literal values and earlier inputs. Supply complete names in the header. If a policy needs a catalog, type, worker or label from a particular module, make it a required input and supply the whole operand. Pass a label such as a generated handle prefix explicitly. Its spelling might also name a declaration in another scope. An ordinary parameter type can name a complete private type in the defining module.
+
+To forward a caller’s type, take `syntax Base, syntax T=Base`. A quoted callee in a default must select an earlier whole input, even when its name looks like a built-in conversion. A static Boolean flag can default to `false` if its input is declared `static`. A value or place can supply a runtime value or projection. It cannot supply a name or static expression.
+
+For a public `Charge` fragment that used `static price=Fee::At.amount`, write `static price`. Pass `expand Charge(status, Fee::At.amount)` at the call. To provide a standard price, the supplier can also issue a worker that makes that call. Publish the applicable prices as data when callers need to approve them. Build names such as `Charge{tier}` in the body or pass the whole selected name. A computed name cannot appear in a public parameter type or default, even when the parameter is required.
+
+For a private price, read the catalog in the template body. To forward `Packet.tag`, pass the complete field as an input. If the approval must cover `Packet`, use it in a declared input type or publish the layout for callers to review.
+
+Private templates and ordinary workers retain their own defaults. Update every call that omits an input which has become required.
+
+### Update standard library and CPython calls
+
+Use standard library predicates directly in conditions. For an older integer worker or 64-bit arithmetic, convert each predicate at the operand, as in `rate(word(vec.is_empty(&data)))`. A cast on the final expression comes too late. For a complete `invoke`, declare a result such as `sorted:bool`. Use `bool-word out sorted` in the success block to produce a word. Check the rebuilt result slots and selected prices even if the C header and permission grant are unchanged. [Check library predicates](../migration.md#check-library-predicates) gives a worked example and explains which suppliers to rebuild.
+
+For insertion or radix sorting, pass the cell operation as the last input. Import `RowCell` alongside `StableRadixSort` from `std.radix_sort` to move whole rows. Use `FieldCell` for individual fields. Supply the tie policy to `ViewHeapSort`. `HeapTies::KeepEqual` keeps an equal parent and `HeapTies::MoveEqual` promotes the equal child.
+
+When instantiating `OrderedBound`, pass the element parameter name before the optional storage type. For `Element=T`, the default for `Data` is `T[]`. An input that depends only on an earlier input can remain optional. For example, a search over `rows` can still default its count to `rows.len`.
+
+For `StrideFields`, supply the carrier type, such as `word`. In `UlebGroup`, supply the fault destination after the diagnostic flag. The canonical reader writes `expand UlebGroup src at acc shift 0 _`.
+
+For CPython, put the handle prefix immediately after the argument names. For example, `expand PyArguments args kw ApplyArgs arg 1 1` uses the prefix `arg`. The prefix affects the generated handles. Python keyword names stay the same.
+
+### Review published data and grants
+
+Run `vive package contract DIR --entry NAME` and save the new report separately from the current approval. For a fragment or family, the defining package’s `template` has scope `definition`. It describes the formal inputs and the parts of the interface fixed by that definition. The parameter modes are `value`, `place`, `static` and `syntax`. Earlier reports classified some `syntax` inputs by a use in the body. A syntax argument can supply a label or refer to a declaration. Even if the approval stays the same, the supplier must preserve the documented behavior for its callers. Test with the actual inputs and review each issued public declaration that your application relies on.
+
+For example, re-export the actual catalog you use with `pub import rates (Key as Price)`. Read the amount with `Price::Fee`. Review and pin the consumer’s `Price.codes` to hold the catalog’s supplier and amounts through a provider upgrade. To publish an ordered policy, expose its rows in a public static table and inspect the `table` object. A named table resolves `Rate::At` in the defining module, even inside a field index. An inline list keeps the scope of each operand. An index can combine a caller’s binding with a provider’s constant. Fields and labels such as `start` keep their spelling.
+
+A required input can restrict the values a caller supplies. For example, declare `type Allowed = range<0,3,u8>` and use `x:Allowed` in a public fragment. Its approval records the private type in `template.referencedTypes`. Changing the upper bound to 4 requires a new approval even though the declared width stays at eight bits. If a catalog supplies the bound, instantiate a private family that defines `Allowed` at that value.
+
+An ordinary or generated worker has the same frame, effect and permission rules. If you re-export an interface as `Selected`, inspect `--entry Selected_get` for its `get` method. The `definition` names the original issuer, such as `red@1/lib.vive::Current_get`. Inspect `providers` for its reached native authorities. A saved API approval cannot authorize a missing grant in the host manifest. Public declarations can stay the same while an algorithm changes. Pin an exact provider revision if you require the same implementation.
+
+For a generic worker, check `trust` for the grants its calls already need. For example, `reserve<Grain,T>` can reach Grain’s allocator while `T` is open. Inspect a concrete caller as well to see which additional grants its arguments require. A placement for an unused worker does not activate it.
+
+Check any private helper that projects a field from an imported layout. If `Row<u8>.x` is a byte, `fn next(t:Row<u8>) => t.x` now returns a byte in a package. In `word(next(row) + 1)` the byte addition can refuse at 255. To keep the old word calculation, declare `next(t:Row<u8>):word` or use `word(next(row)) + 1`. Rebuild the supplier and inspect the actual amount even when the saved approval matches.
+
+Rebuild together the packages that share an SDK module. Its private declarations now keep the same names through different import roots. A private sibling grant can name a file that is absent. When the sibling is present, the declaring module must still reach it through its imports.
+
+An implementation bound by another module supplies permissions for the concrete worker that selects it. The first such binding cannot strengthen the generic declaration’s promise. Compare each requirement’s goal and ordered dispatch path. Repack suppliers that report stronger generic promises, or that still use numbered child workers for exclusive slices. Those workers now take their names from the bound procedures.
+
+A new binding can change a call even if the receiver is fixed. If `hold<Row,T>` calls `keep<Row,T>` and a new `keep<Row,word>` edits its input, a reader can no longer pass that input as `read`. Check the reader again after updating the supplier. Keep a preserving worker or explicitly grant the edit where it is intended.
+
+Rebuild each draft `.vpkg` from source, including libraries that export only declarations. Use the interface, retained bodies and native objects from one trusted build. A compiled worker keeps the method choices it used. The caller’s compiler expands an exported fragment again. Even an unchanged `.vpkg` and matching approval can then give a different charge or refusal. To preserve a word charge, name the worker in the fragment, as in `issue<word>`, repack the supplier and test the rebuilt caller. If a new binding conflicts with one of those choices, repack the affected libraries with matching bindings. Earlier consumer `specializations` promises are refused. Compare their listed selections with the public declarations and grants before approving any replacements. See [Pin a public promise](../../core/design/packages.md#pin-a-public-promise).
+
+### Lean callers
+
+- Import `Vive.Surface.Driver.TemplateFacts` and request `definitionFacts` for a producer’s header. The public declaration contains its own checked facts. `TemplateDeclarations` and its forecasts of future uses are gone.
+- For archived `Package.Member` values, preserve `storage` and any checked `callTypes?`, `methodSites?` and `storageTypes?`. They identify reached authorities even when the caller has no copy of the body. Keep `Package.Unit.choices?` for compiled applications and their selected implementations.
+- Use `Scope.defined` for the issuing key and source of a fragment resolved in the supplier’s scope. When building a family header, retain each group’s `CodeGroup.site` and the incoming `Codes.caller?`.
+- In the object group verifier, pass the callee plan to `sent` and `provided`. Supply the return site to `regainPointers` and use slot predicates for `carries` grants.
+- For `Column.table`, use `TableType.cell` or `TableType.column` for numeric tables and match `TableType.codeColumn` for a code attribute.
+- Build object group plans by field name. Import `Vive.Core.Native.ObjectC.Group.Preserve` for `advance` and `carry`. Supply `Known` or `Held` evidence about each pointer’s possible backing slots.
+- `Forest.chain` gives `SelectedRows`. On a statement path, `SelectedRows.statements` gives the original `Chain`. `Series.chain` still gives `Chain` directly.
+- Give `Frame.Selector.indexed` the tokens and their `Frame.IndexSite` entries. If you call `Frame.Selector.origins` directly, start the pending sites with `[]`. Keep the sites of all parts of each index.
+- In `Template.Selector.next_index` and `Template.Selector.part`, use `Frame.Selector.indexPart key site` for the restored part. The source line and column come from the supplying site. The printed group ordinal stays with the selector.
+- In `Splitting.Equal.setup`, the last part now reaches PC 26. Replace uses of `whole` and `fromBack` with the direct finish paths.
+- Pass the complete `WorkerBindings` returned by `Binding.header` to `Framed.inherited` and `workerCalls`. `editorPlace` still takes just `bindings.aliases`.
+- Pass the whole `Policy.Transport.Choice` to `annotated`. A dispatched call carries the requested method’s inferred arguments and spawn authority even when its implementation has fewer parameters.
+- In Surface’s `Frame` namespace, read the checked types with `AliasScope.get`. `AliasProjection.direct` keeps the immediate supplier and `body` gives the opened aggregate. Remove lookups for erased arguments. Give `Callable.inputBindings` the typed evidence and the defaults separately, then the parameter names and alias scope.
+- Preserve the inferred type when storing a named operand. Remove `OperandContext.boundType`, which converted a named scalar loan into a value. For a call, pass the arguments to `PlaceScope.operandHints` and `operandHints` to use the type of each actual input.
+- Obtain each `OperandWidth` for `OperandContext.infixReceiver` from `infixWidths` with the expression and a computation that supplies the current operand context. Code using `infixReceiver`, `choiceType` or `selection?` needs `MonadLiftT (Except String) m` so it can report an incompatible choice. Pass `choice := true` to `selection?` for two arms of a conditional. Leave it off for numeric operands. The role determines whether a Boolean can select a worker or contributes zero or one to arithmetic.
+- Include the slot types when you call `rebaseWindow` or `retireWindows`. Pass the scheduled flag to `rebaseWindow` and `WindowOrigins.checkedSources`. It distinguishes a generated `endLoans` from an explicit drop. For a retiring shared reference or immutable slice, `WindowOrigins.checkedSources` checks the replacement lenders. `Retirable.relocatable` gives that property and `Retirable.productive` gives the earlier productivity condition. Supply a `Retirable` proof to `Links.retire`.
+- Unnamed local reference slots can now have parents that change when a descriptor retires. Use `Stationary.ready` or `Stationary.retired` when the operation ends no slots or there are no windows to rebase. For an issued operation, carry `Issued.retirable` and `Issued.retired`. Remove assumptions that `Unrooted` alone proves no change.
+- In `Vive.Surface.Frame`, `TypeNames.counts` is an optional `TypeCounts`. Use `Dimension.scope` and `Dimension.resolve` with the tokens of the actual count. Remove lookups by `TypeNames.dimensionKey`. `Dimension.integer` and `Dimension.readCount` return the value directly. Keep the original token array if you need its location. In `ViveProofs.Parser.Layout.Static`, `readCount_iff` identifies a successful count with `ComputedSize` for the same tokens. Apply `required_code_issue` directly to the failed reference binding. Remove the separate premise that count reading failed.
+- In `Vive.Compiler.Correspondence.Framed`, replace `bufferArguments` with `frameArguments`. Give it the input views, the full callable, the flag for a complete invocation and the actual expressions. This keeps logical scalar reads separate from physical slots.
+- In the source and framed readers, use `stageOperands` with `arm := true` inside a choice arm. `stagedLenders` replaces `operandLenders` and separates the retained cleanup actions from those to execute now. Reserve slots for owned storage and slices. Remove uses of `LenderSlot.held` for intermediate references.
+- Construct `FileSymbols` with its `get` field. Set `perFile` for an SDK with one module per file so selecting a different SDK root preserves private names. `FileSymbols.plain` supplies the identity mapping.
+- Replace `Evaluator.memberWord` with `Evaluator.memberInput`. For an interval, `OperandHints.interval` returns `IntervalOperands.constants` or `.values` with the typed flag, operand widths and subject. Pass those hints to the evaluator. A constant set supplies no conversion width.
+
 ## Draft 517 / contract 529 — Preserve inferred types, lexical bindings and cleanup order
 
 This revision affects VC-007, VC-018, S-FRAME-001 through S-FRAME-003, S-MODULE-023, S-INFER-001 through S-INFER-004, S-RECORD-001 through S-RECORD-005 and S-OWNER-012 through S-OWNER-016.
@@ -11918,3 +12173,5 @@ Interface review at `7ebf4e6574c52a44bea38db0bfa565e8a3985892`: Preserve inferre
 Interface review at `a887078815a7745bb3c394e8229e8de0755c1d4e`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
 
 Interface review at `145394ecc387c75301a03ee49ca2f38586924670`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
+
+Interface review at `9ffe70c0116a450364c10e4e1b168d398e4c0b7b`: Reviewed transparent alias parameters, nominal identity, hyphenated names, lexical binding, authored parameter modes, closed public template defaults and typed catalog selections in both source readers. Checked signed template inputs and literal suffixes, fixed worker inputs, fresh result conversions, expected numeric types and typed peers, inferred loans, scheduled retirement of intermediate references, scalar reads in operand order, array and loan notation on specialization bindings, repeated fields, expression refusals and ambient arithmetic against the paired grammar and source fixtures. Reviewed issued declarations, ordered data, method choices and reached host grants across live and archived suppliers, including storage hooks and rebuilds. Compared the public coverage results and the retained Core policy checks. Reconciled the proof inventory for catalog rows, native loops, declarations, authority propagation and the affected obligations. Compared the anonymous numeric conversion rule against source revision `b460b22652`. At engineering revision `bdd33607e9`, the same 2,065 of 3,692 tracked file queries and all 32 admitted package queries retained their public coverage verdicts. Previously accepted forms that changed in additional source probes include repeated arrays of `Twin(.(x), 0)` and `id(if t then .(x) else .(x))`. Writing `word(x)` for the intended word inputs preserved the selected specialization. Reviewed Boolean predicates, the physical result slots, native consumer examples, retained permissions and updated authored library proofs. A caller can select a different worker and calculate at a different width under the same permissions. The migration gives a worked example and an operand-level conversion. The Boolean `os_timed_out` still proves its rendered worker and source claims. Its two optional export reports, previously marked unsupported, no longer appear. The C export still requires foreign trust. Compared inferred worker prices with explicit specializations and earlier approvals. Reversed and reordered match arms with fresh, typed and discarded results, shared product fields, scalar loans and late refusals. Confirmed prior edits and disposal of temporary owners. Tested byte widths, packed cuts, writable views and indexed shared reads. Compared cached and fresh readers before and after adding and removing a specialized worker from a partially applied receiver. Checked that a discarded result retains its type across the arms. Compared statement branches that deliberately pay different fees. Checked caller-bound generic types in typed and borrowed results. At source revision `9ffe70c011`, 155,793 file and 10,771 package coverage verdicts, including their first unsupported sites, agree with engineering revision `163a94ed8d`. Repeated the `ticket<word>` migration in the installed Linux x86-64 compiler and checked the edit at the refusal boundary.
