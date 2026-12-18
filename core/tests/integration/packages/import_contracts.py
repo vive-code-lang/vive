@@ -658,13 +658,14 @@ pub fn bill():word => amount()
 def selected_domain_bound(work):
     source = """pub domain Charge_1 = 0..=12
 pub domain Local = 0..=13
+pub fn price(n:Charge_1):Charge_1 => n
 pub fragment Store(place dst,syntax value,syntax K=0)
   dst.u8[1] = u8(Local(word(Charge_{(K+1)}(value))))
 """
     work = work / "selected-domain"
     work.mkdir()
     rates = package(work, "rates", source)
-    client = package(work, "shop", """pub import rates (Store, Charge_1 as Limit, Local)
+    client = package(work, "shop", """pub import rates (Store, Charge_1 as Limit, Local, price)
 domain Charge_1 = 0..=99
 pub fn run(edit data:mutbytes,n:word)
   data.u8[0] = 91
@@ -701,6 +702,9 @@ pub fn run(edit data:mutbytes,n:word)
     invoke(client, *arguments, error=".type changed")
     grant.write_text(pins[source])
     assert invoke(client, *arguments) == out_of_range
+
+    grant.write_text(json.dumps(invoke(client, "contract", "--entry", "price")))
+    assert invoke(client, "run", "--entry", "price", "--inputs", "12")["result"] == 12
 
 
 def saved_template_dependencies(work):

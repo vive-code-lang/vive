@@ -5338,7 +5338,10 @@ A nominal type can carry a tag independent of its fields. With
 `pub record Key<I> value:word derive copy forget`, changing a result
 from `Key<u8>` to `Key<u16>` changes `frame.slots` even though both
 records contain a word. Pin `frame` to preserve the application.
-The `frame.logical.slotTypes` map identifies slots using public aliases.
+The `frame.logical.slotTypes` map identifies slots using public aliases
+and integer domains. For `pub domain Wide = 0..=63` and
+`pub fn price(n:Wide):Wide => n`, `package contract --entry price` keeps
+the defining name in that map and the bounds in `price.referencedTypes`.
 
 To keep a scalar interface, the supplier can declare `pub type Key = word`,
 `pub type KeyWidth = u8` and `pub fn issue(x:word):Key => x`. A buyer

@@ -347,8 +347,10 @@ def declaration_query(packages, images, entry, *, contract):
                 physical = set(LINKED_TYPE.findall(json.dumps(slots)))
                 written = (p for file in image["headers"] for d in file["declarations"]
                            if (p := d["procedure"]) and procedure_key(file, d) in headers)
-                # Storage expansion can hide even a public alias from the checked slots.
-                nominals = not physical <= visible or not annotated_names(written) <= physical
+                # An integer domain retains its name in the checked slots.
+                # Like an expanded alias, it still needs its defining header.
+                direct = physical.intersection(r["name"] for r in image["records"])
+                nominals = not physical <= visible or not annotated_names(written) <= direct
             if nominals:
                 unit["records"] = image["records"]
         else:
