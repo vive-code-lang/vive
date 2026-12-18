@@ -108,6 +108,30 @@ pub fn probe() -> dst:word
     assert invoke(app, *args)["result"] == 65535
 
 
+def partial_layout_queries(work):
+    source = """record Owner id:u8 derive copy forget
+fn pick<R>(n:R):word => 17
+fn steady(n:Owner):word => 19
+bind pick<Owner> steady
+fn measure<T:integer,R>(n:R):word => T.bit_width +% pick<R>(n)
+pub fn size<W:integer>(n:u8):word => measure<W,u8>(n)
+"""
+    app = package(work, "partialwidth", source)
+    needs = invoke(app, "contract")["size"]["requires"]
+    assert {"integerLimit": {"type": {"var": {"name": "W"}}, "limit": "width"}} in needs
+    path = app / "lib.vive"
+    path.write_text(source + "domain Rank = 1..10\npub fn total():word => size<Rank>(0)\n")
+    invoke(app, error="no bit width")
+    path.write_text(source.replace(":integer", ":float") + "pub fn total():word => size<f32>(0)\n")
+    assert not any("integerLimit" in goal for goal in invoke(app, "contract")["size"]["requires"])
+    assert invoke(app, "run", "--entry", "total")["result"] == 49
+    plain = source.replace(":integer", "").replace("T.bit_width", "all_bits_valid<T>()")
+    path.write_text(plain + "pub fn total():word => size<bool>(0)\n")
+    needs = invoke(app, "contract")["size"]["requires"]
+    assert {"property": {"type": {"var": {"name": "W"}}, "kind": "cObject"}} in needs
+    assert invoke(app, "run", "--entry", "total")["result"] == 17
+
+
 def receiver_calls(work):
     source = """pub record Counter<T> value:T derive copy forget
 pub type Count = Counter<word>
@@ -309,5 +333,6 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))
 
 
 if __name__ == "__main__":
-    run(qualified_selections, explicit_selections, packed_diamond, private_worker_width, receiver_calls,
-        qualified_receivers, template_qualifiers, template_selection, projected_inputs, conversion_input)
+    run(qualified_selections, explicit_selections, packed_diamond, private_worker_width, partial_layout_queries,
+        receiver_calls, qualified_receivers, template_qualifiers, template_selection, projected_inputs,
+        conversion_input)

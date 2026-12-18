@@ -3850,6 +3850,13 @@ A named integer has `kind` set to `domain` and a `name`. A declaration
 such as `domain Tag = u8` has `"storage":"u8"`. A declaration such as
 `domain Offset = -5..=9` has `"bounds":[-5,9]` with inclusive endpoints.
 An interval has no declared bit width.
+If a worker queries `T.bit_width` and the caller supplies `W:integer` for
+`T`, the caller's contract requires a declared width for `W`. This also
+holds when the other arguments are fixed, as in `measure<W,u8>(n)`.
+For `W:float`, the floating bound already supplies the width.
+Similarly, `all_bits_valid<T>()` requires a C object representation
+for `W`. If an earlier approval omitted this `cObject` requirement,
+review the caller's contract after rebuilding the supplier.
 
 For example, `pub bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still

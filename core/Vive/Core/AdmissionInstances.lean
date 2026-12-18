@@ -160,8 +160,16 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let d := proc.decl
   let bindings := d.params.zip inst.types
   let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
+  let params := freeParams inst.types
   let decl := {d with
-    name := symbol, params := freeParams inst.types
+    name := symbol, params
+    body := if params.isEmpty then d.body else d.body.map fun row =>
+      match row.content, row.resolvedCall with
+      | .text (op :: _), some [ty] =>
+        if (Source.LayoutQuery.fromOp? op).isSome then
+          {row with resolvedCall := some [ty.subst bindings]}
+        else row
+      | _, _ => row
     bounds := d.bounds.filterMap fun (bound,n) =>
       match bindings.lookup n with
       | some (.var v) => some (bound,v)

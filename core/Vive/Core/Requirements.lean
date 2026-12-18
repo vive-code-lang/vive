@@ -39,9 +39,10 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
     (checkArguments p.records d bindings).mapError fun e =>
       s!"{d.location}: declared bound for '{inst.name}': {e}"
     for use in layoutUses d do
-      let result := match use.goal with
-        | .property k ty => k.check p.records (ty.subst bindings)
-        | .integerLimit ty limit => limit.check (ty.subst bindings)
+      let result := match use.goal.subst bindings with
+        | .property k ty => k.check p.records ty
+        | .integerLimit (.var _) _ => pure ()
+        | .integerLimit ty limit => limit.check ty
         | _ => pure ()
       result.mapError fun e => s!"{use.location}: {use.origin.describe}: {e}"
 
