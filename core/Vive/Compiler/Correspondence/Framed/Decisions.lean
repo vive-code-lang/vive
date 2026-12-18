@@ -34,7 +34,7 @@ def Input.coordinateInput (x : Input) : Read String := do
 
 private def booleanPeer (other : Input) (dst : Option String) (peer : Read String) :
     Read (Option (String × Core.IntDomain)) := do
-  let hints := operandContext (← read) (← get)
+  let hints := (operandHints (← read) (← get) [other]).toOperandContext
   let some name ← hints.booleanType? other.term peer (Option.join <$> dst.mapM typeOf) | return none
   let some t := (← read).source.environment.shapes.scalar? name | return none
   if t.intDomain?.isNone then return none
@@ -60,7 +60,8 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
     other.numberType
   if Surface.Frame.booleanSyntax x.term then
     return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst peer).map Prod.fst))
-  if let some ty ← (operandContext ctx (← get)).peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
+  let h := (operandHints ctx (← get) [x,other]).toOperandContext
+  if let some ty ← h.peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
     return ← x.atWidth ty
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||

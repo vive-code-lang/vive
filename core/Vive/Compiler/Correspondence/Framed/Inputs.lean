@@ -167,6 +167,14 @@ def Input.initialHint (x : Input) (projecting := false) : Read String := do
 def Input.hintAt? (x : Input) (e : Expr) : Option (Read String) :=
   if x.term == e then some (x.typeHint true) else x.nestedHint? e
 
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) (args : List Input) :
+    Surface.Frame.OperandHints Read Input :=
+  let hint e := (args.findSome? (·.hintAt? e)).getD (typeFor e)
+  ⟨{scope.operandContext ctx with valueType? := some hint},Input.term,(·.typeHint true)⟩
+
+def operandHints (ctx : Context) (s : Environment) (args : List Input) :=
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx args
+
 def Input.prepare? (x : Input) : Read (Option Input) :=
   x.resultPath?.bindM fun p => p.prepare?
 
@@ -230,7 +238,7 @@ def Input.numberInput (x : Input) (promoteBool := true)
 
 def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
     (dst expected : Option String) : Read String := do
-  unless ← (operandContext (← read) (← get)).checkedPayload ty arg.term do
+  unless ← (operandHints (← read) (← get) [arg]).toOperandContext.checkedPayload ty arg.term do
     return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == ty then return ← arg.readAs dst expected

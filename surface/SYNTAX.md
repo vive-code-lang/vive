@@ -2737,6 +2737,10 @@ For example, `static eol := 10 in b"\r\n"` binds `true`.
 A typed interval supplies its width to a calculation on a predicate.
 In `static fits := (true <<% 8) in u8(1)..=u8(1)`, the shift count
 wraps to zero at eight bits, so `fits` is true.
+With a Boolean field `rows[i].tag`, the lower bound in
+`u8(0) in (if q then rows[i].tag else 255 +% 1)..=u8(7)`
+uses eight bits. When `q` is false, the sum wraps to zero.
+Changing `+%` to `+` makes that branch fail.
 
 <a id="share-column-types-across-tables"></a>
 

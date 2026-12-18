@@ -83,9 +83,12 @@ private def booleanError (e : Expr) (dest : Option String) (ty : String) : Compi
   let arg := if let .boolean _ b := e then toString b else "predicate"
   conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
 
+def computedOperands (s : State) :=
+  (operandHints s (bindingHint true)).toOperandContext
+
 private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile String) :
     Compile (Option (String × Core.IntDomain)) := do
-  let hints := operandContext (← get)
+  let hints := computedOperands (← get)
   let some name ← hints.booleanType? other peer (Option.join <$> dest.mapM placeType) | return none
   let some ty := (← get).shapes.scalar? name | return none
   if ty.intDomain?.isNone then return none
@@ -114,7 +117,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other
   if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
-  if let some ty ← (operandContext (← get)).peerType? e other peer target then
+  if let some ty ← (computedOperands (← get)).peerType? e other peer target then
     return ← eval.atWidth e ty
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
@@ -137,7 +140,7 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
   let target := do return (← dest.mapM placeType).join <|> expected
   let solved ←
     letI := operandLift (lhs.site.token "")
-    (operandHints (← get) (bindingHint true)).toOperandContext.contextualScalar? source peer target
+    (computedOperands (← get)).contextualScalar? source peer target
   if let some ty := solved then
     let l ← first (eval.atWidth lhs ty)
     return (l, ← if shifted then eval.numberInput rhs else eval.atWidth rhs ty)
@@ -217,7 +220,7 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     else between false x (toString lo) (toString hi)
     return true
   let types ← args.mapM numberType
-  let (peer?,receives) ← (operandContext (← get)).interval args types
+  let (peer?,receives) ← (computedOperands (← get)).interval args types
   let vs ← eval.operands args fun i arg => do
     let some peer := peer? | eval.memberWord arg
     if i > 0 && integerAtom arg then return ← eval.intOperand arg subject
@@ -347,7 +350,7 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
     from the conversion, but publish only after producing a value. -/
 def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
     (dest expected : Option String) : Compile String := do
-  unless ← (operandContext (← get)).checkedPayload ty e do
+  unless ← (computedOperands (← get)).checkedPayload ty e do
     return ← scalarResult site ty dest expected fun dst =>
       discard <| if booleanSyntax e then eval.booleanValue e (some dst) none true else eval.value e (some dst)
   if e matches .name .. | .field .. | .index .. then

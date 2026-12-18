@@ -67,9 +67,6 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
   if let .error why := s.shapes.project ty fields then problem last why
   return last.text
 
-private def computedOperands (s : State) :=
-  (operandHints s (bindingHint true)).toOperandContext
-
 private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     (dest expected : Option String) : Compile String := do
   if op.text == ".." then

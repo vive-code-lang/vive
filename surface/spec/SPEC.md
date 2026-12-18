@@ -7022,6 +7022,10 @@ a signed width in `word((-1 + 2) + on)` before conversion to a word.
 Interval membership resolves its subject and bounds together before
 the result takes an integer width. In `u8(255) +% (-1 in -2..=1)`,
 the interval uses signed values and the sum wraps to zero.
+With a Boolean field `rows[i].tag`, the lower bound in
+`u8(0) in (if q then rows[i].tag else 255 +% 1)..=u8(7)`
+uses eight bits. When `q` is false, the sum wraps to zero.
+Changing `+%` to `+` makes that branch fail.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
 wraps to 0 and `word(1) +% v` widens `v` and yields 256.

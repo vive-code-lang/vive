@@ -6414,6 +6414,10 @@ a signed width in <code>word((-1 + 2) + on)</code> before conversion to a word.
 Interval membership resolves its subject and bounds together before
 the result takes an integer width. In <code>u8(255) +% (-1 in -2..=1)</code>,
 the interval uses signed values and the sum wraps to zero.
+With a Boolean field <code>rows[i].tag</code>, the lower bound in
+<code>u8(0) in (if q then rows[i].tag else 255 +% 1)..=u8(7)</code>
+uses eight bits. When <code>q</code> is false, the sum wraps to zero.
+Changing <code>+%</code> to <code>+</code> makes that branch fail.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At <code>v:u8</code> equal to 255, <code>1 +% v</code>
 wraps to 0 and <code>word(1) +% v</code> widens <code>v</code> and yields 256.

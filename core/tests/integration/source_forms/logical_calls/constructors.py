@@ -1353,6 +1353,19 @@ pub fn caller(x:u8) -> same split mark:word
             assert observe(fn, 0) == (3, 0, 0)
             self.check_framed("sourceProgram")
 
+    def test_choices_keep_the_calculation_width_for_projected_predicates(self):
+        fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
+pub fn caller(p q:bool) -> total reversed inside:word
+  on fail return 9,9,9
+  n:u8 := (if p then [Row(1,p)][0].tag else 255 +% 1) +% p
+  v := u8(p +% (if p then [Row(1,p)][0].tag else 255 +% 1))
+  return n, v, u8(0) in (if q then [Row(1,p)][0].tag else 255 + 1)..=u8(7)
+""", [c.c_bool, c.c_bool])
+        self.assertEqual(observe(fn, True, True), (2, 2, 0))
+        self.assertEqual(observe(fn, False, True), (0, 0, 1))
+        self.assertEqual(observe(fn, False, False), (9, 9, 9))
+        self.check_framed("sourceProgram")
+
     def test_predicates_leave_the_integer_width_open_in_extrema(self):
         body = """record Row<A,B> amount:A tag:B derive copy forget
 fn first<A,B>(row:Row<A,B>):A => row.amount

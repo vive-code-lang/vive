@@ -159,9 +159,12 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
       if hit.isNone then mark site yes
       return
     let (yes,edge) ← targets hit no false
-    let types ← #[subject,low,high].mapM Input.numberType
-    let (peer?,receives) ← (operandContext (← read) (← get)).interval #[subject.term,low.term,high.term] types
-    let vs ← inputValues [subject,low,high] fun i arg => do
+    let args := #[subject,low,high]
+    let types ← args.mapM Input.numberType
+    let inputs := args.toList
+    let h := (operandHints (← read) (← get) inputs).toOperandContext
+    let (peer?,receives) ← h.interval (args.map Input.term) types
+    let vs ← inputValues inputs fun i arg => do
       let some peer := peer? | memberWord arg
       if i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number subject none
       if receives[i]! then

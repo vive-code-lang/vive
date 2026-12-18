@@ -19,14 +19,6 @@ structure Callee where
   caller : SyntaxContext
   indexedMode : String := ""
 
-def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) (args : List Input) :
-    Surface.Frame.OperandHints Read Input :=
-  let hint e := (args.findSome? (·.hintAt? e)).getD (typeFor e)
-  ⟨{scope.operandContext ctx with valueType? := some hint},Input.term,(·.typeHint true)⟩
-
-def operandHints (ctx : Context) (s : Environment) (args : List Input) :=
-  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx args
-
 private def resolved (caller : SyntaxContext) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
   ⟨t, {t with text := target}, c, receiver.map (caller.views.calls.receiverInput c),caller,""⟩
