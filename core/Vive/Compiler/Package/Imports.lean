@@ -63,7 +63,6 @@ def Member.key (m : Member) : Result String :=
     selections must agree with the combined table. -/
 def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option ProcInstance)) :
     Result _root_.Unit := do
-  if methods.isEmpty then return ()
   let reader := (methods.index choices.length).read
   for (call,target) in choices do
     let chosen ← (reader.step call ProcedureBindings.receiverTarget?).resolve call

@@ -113,19 +113,19 @@ theorem recorded_iff {prior : Option ProcInstance}
     rw [choice,known]
     cases prior <;> simp
 
-/-- When a supplier retains the producer's choice rows, merging a
-    nonempty method table preserves each such selection. -/
+/-- When a supplier retains the producer's choice rows, a successful
+    merge preserves each selection. -/
 theorem ImageRows.preserved {prior : Option ProcInstance}
     (issued : ImageRows s lib image) (inside : supplier ∈ units)
     (included : image.choices?.getD [] ⊆ supplier.choices?.getD [])
-    (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
+    (merged : coalesce units = .ok out)
     (path : Reach (appliedRoots image.members) (appliedChildren s.checked) call)
     (known : issuedChoice s.checked call)
     (choice : s.checked.methods.step call ProcedureBindings.receiverTarget? =
       prior.elim .original .forward) :
     fixedChoice out.methods.direct.lookup call false ∧ application out.methods call = application s.checked.methods call := by
   have hit := (recorded_iff issued.choices).mpr ⟨path,known,choice⟩
-  obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications enabled supplier inside (call,prior) (included hit)
+  obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications supplier inside (call,prior) (included hit)
   refine ⟨fixed,?_⟩
   rw [selected]
   simp only [application,choice]
@@ -250,33 +250,30 @@ theorem merged_default (merged : coalesce units = .ok out)
     (inside : supplier ∈ units) (hit : (call,none) ∈ supplier.choices?.getD []) (bs) :
     let actual := ProcInstance.ofCall call.name call.types bs
     out.methods.select actual = .ok actual := by
-  by_cases empty : out.methods.isEmpty
-  · rw [List.isEmpty_iff.mp empty]
-    rfl
-  obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications empty supplier inside (call,none) hit
+  obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications supplier inside (call,none) hit
   have step := fixed_dispatch fixed selected (.inl rfl) bs
   exact entered step step
 
 /-- For a ground receiver, a recorded route forwards precisely the
     substituted suffix even when the worker can select another body. -/
-theorem merged_invocation (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
+theorem merged_invocation (merged : coalesce units = .ok out)
     (inside : supplier ∈ units) (ground : TypeGrowth.isGround receiver)
     (hit : (⟨name,receiver :: args⟩,some ⟨target,args⟩) ∈ supplier.choices?.getD []) (bs) :
     application out.methods (ProcInstance.ofCall name (receiver :: args) bs) =
       .ok (ProcInstance.ofCall target args bs) := by
-  obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications enabled supplier inside _ hit
+  obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications supplier inside _ hit
   exact fixed_dispatch fixed sel (.inr ⟨receiver,rfl,ground⟩) bs
 
 /-- Recording the worker's default as well fixes the final body for
     every substitution of the receiver's remaining parameters. -/
-theorem merged_receiver (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
+theorem merged_receiver (merged : coalesce units = .ok out)
     (inside : supplier ∈ units) (ground : TypeGrowth.isGround receiver)
     (hit : (⟨name,receiver :: args⟩,some ⟨target,args⟩) ∈ supplier.choices?.getD [])
     (inner : (AdmissionInstances.canonical ⟨target,args⟩,none) ∈ supplier.choices?.getD []) (bs) :
     out.methods.select (ProcInstance.ofCall name (receiver :: args) bs) =
       .ok (ProcInstance.ofCall target args bs) := by
-  apply entered (merged_invocation merged enabled inside ground hit bs)
-  obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications enabled supplier inside _ inner
+  apply entered (merged_invocation merged inside ground hit bs)
+  obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications supplier inside _ inner
   let i := ProcInstance.mk target args
   let labels := (List.range (AdmissionInstances.freeParams args).length).map toString
   let env := labels.zip (TypeBindings.substTuple (AdmissionInstances.freeTypes args) bs)
