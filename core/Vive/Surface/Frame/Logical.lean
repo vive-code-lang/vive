@@ -267,12 +267,15 @@ end InputGroup
   let ts ← InputGroup.bind path groups ts false available
   return markedInputs (← CodeScope.resolve path codes ts)
 
-/-- Declaration expansion renders a typed constant as source. Recover
-    its single operand when the complete cast came from one insertion.
-    A cast written around a supplied name stays an expression. -/
+/-- Inside a bracketed operand list, recover a supplied integer
+    before its parentheses can open a call or split a membership cell.
+    Keep casts in type arguments and parentheses written by the author. -/
 def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) : Option (String × Nat) := do
   let t := ts[i]!
   guard (t.text == "(" || ts[i+1]!.text == "(")
+  let prev := ts[i-1]!.text
+  guard (prev == "[" || ((prev == ")" || prev == "]" || prev.front.isDigit || placeWord prev) &&
+    Column.separated ts i))
   let row ← sites[t.sourceLine-1]?
   let inside := fun (k : Token) => Replacement.read row.changes row.cache (k.sourceColumn-1)
     false fun _ _ offset => t.sourceColumn + offset == k.sourceColumn
@@ -286,21 +289,21 @@ def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) : Op
   return (text,stop-(i+1))
 
 /-- Keep the original stream until a supplied integer changes it. -/
-def collectIntegers (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (members : Bool) (out : Array Token) : Array Token :=
+def collectIntegers (sites : Array RowOrigin) (ts : Array Token) (i depth : Nat) (out : Array Token) : Array Token :=
   if h : i+1 < ts.size then
     let t := ts[i]
-    match if members then insertedInteger? sites ts i else none with
+    match if depth == 0 then none else insertedInteger? sites ts i with
     | none =>
-      let list := t.text == "[" || (members && !(t.text matches "(" | "]" | ","))
-      collectIntegers sites ts (i+1) list (if out.isEmpty then out else out.push t)
+      let next := if t.text == "[" then depth+1 else if t.text == "]" then depth-1 else depth
+      collectIntegers sites ts (i+1) next (if out.isEmpty then out else out.push t)
     | some (text,more) =>
       let prior := if out.isEmpty then ts.extract 0 i else out
-      collectIntegers sites ts (i+1+more) members (prior.push {t with text, width := text.length})
+      collectIntegers sites ts (i+1+more) depth (prior.push {t with text, width := text.length})
   else if out.isEmpty then ts else out.push ts.back!
 termination_by ts.size-i
 
 def suppliedIntegers (sites : Array RowOrigin) (ts : Array Token) :=
-  if sites.isEmpty then ts else collectIntegers sites ts 0 false #[]
+  if sites.isEmpty then ts else collectIntegers sites ts 0 0 #[]
 
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do

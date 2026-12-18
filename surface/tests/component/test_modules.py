@@ -3429,12 +3429,14 @@ pub fn run():word
         for cell in ("i8(-5)", "-5"):
             source = f"""fn sample(v:i8):i8 => v +% 10
 pub family Issue(static n={cell})
-  pub fn read(sample:i8):word => [sample n][0].bits + word(sample(n))
+  pub fn read(sample:i8):word
+    items := [sample n sample(n) sample n]
+    return items[0].bits + items[2].bits + items[3].bits
 instantiate Issue
 pub fn run():word => read(3)
 """
             call = dict(path="negative.vive", source=source, entry="run")
-            self.assertEqual(request("run", **call)["observation"]["result"], 8)
+            self.assertEqual(request("run", **call)["observation"]["result"], 11)
 
     def test_bare_negative_row_supplies_a_domain_and_callable_default(self):
         source = """static for low in [-3]
@@ -3456,7 +3458,7 @@ family Make name
     pub record Item value:u8=n bias:u8=-low derive copy forget
     pub fn {name}(extra:i16=-n):word
       item := Item()
-      return word(i16(item.value) - extra) +% word(item.bias) +% sizeof<range<-n,n,i16>>()
+      return word(i16(item.value) - extra) +% word(item.bias) +% [sizeof<range<-low,n,i16>>()][0]
 instantiate Make total
 pub fn run():word => total()
 """

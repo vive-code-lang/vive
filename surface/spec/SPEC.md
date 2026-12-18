@@ -4160,7 +4160,7 @@ backticks. Backticks escape an identifier such as `` `if` ``.
 
 Write a negative integer as one cell, as in `-1`. A primitive integer cell such as `i8(-128)`
 keeps its type through generated rows and fragment arguments. For a supplied
-negative integer `n`, `[sample n]` keeps two operands. Write `sample(n)` to call a procedure.
+negative integer `n`, `[sample(n) sample n]` has three operands. Only the first calls a procedure.
 A generated tuple preserves token gaps on each physical line.
 In `(i8(-128), -1)`, keep `i8(` and the bare `-1` intact.
 Whitespace after either opening parenthesis, after the typed

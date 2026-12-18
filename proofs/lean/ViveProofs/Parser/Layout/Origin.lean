@@ -319,8 +319,8 @@ private theorem selection_sites (ts : Array Token) :
   · exact ⟨.refl,rfl⟩
 
 private theorem collected_sites (sites : Array Frame.RowOrigin) (ts : Array Token)
-    (nonempty : 0 < ts.size) (i : Nat) (members : Bool) (out : Array Token) (prior : Static.Traced ts.toList out.toList) :
-    let result := Frame.Logical.collectIntegers sites ts i members out
+    (nonempty : 0 < ts.size) (i depth : Nat) (out : Array Token) (prior : Static.Traced ts.toList out.toList) :
+    let result := Frame.Logical.collectIntegers sites ts i depth out
     Static.Traced ts.toList result.toList ∧ result.back? = ts.back? := by
   rw [Frame.Logical.collectIntegers]
   split
@@ -355,7 +355,7 @@ private theorem integer_sites (sites : Array Frame.RowOrigin) (ts : Array Token)
   split
   · exact ⟨.refl,rfl⟩
   · by_cases live : 0 < ts.size
-    · exact collected_sites sites ts live 0 false #[] (by simp [Static.Traced])
+    · exact collected_sites sites ts live 0 0 #[] (by simp [Static.Traced])
     · rw [Frame.Logical.collectIntegers,dif_neg (by omega)]
       exact ⟨.refl,rfl⟩
 
