@@ -78,7 +78,8 @@ def childSlice (site : Surface.Site) (src elem : String) (dst : Option String :=
   effect site "slice.view" [whole,src] .propagate
   return whole
 
-def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
+def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String)
+    (layout : Option Core.Ty := none) : Read String := do
   let target ← dst.elim (pure none) typeOf
   let mut window := window
   if let some (p,elem) ← arrayField? window.parent then
@@ -90,9 +91,10 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let calls := (← read).calls
   let some source := calls.storageType? from_ | throw "expected a contiguous sequence"
   let requested := target.bind calls.storageType?
-  let some (op,kind) := Surface.Frame.Callables.typedWindow? source edit requested | throw "expected a contiguous sequence"
+  let some (op,kind) := Surface.Frame.Callables.typedWindow? source edit requested layout | throw "expected a contiguous sequence"
   let ty := calls.spelling kind
-  let w ← match ← byteProjection? window.parent with
+  let selected ← byteProjection? window.parent
+  let w ← match selected with
     | some (root,_) => do
       let (name,fields) ← address root
       pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
@@ -123,6 +125,12 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   consumes saved.reads.toList
   let out ← result dst ty
   let src ← child.elim (pure src) fun elem => childSlice site src elem.spelling
+  if selected.isSome || layout.isSome then
+    if let some raw := calls.rawBridge? (← nameType src) (requested.getD kind) then
+      let cut ← temporary raw.spelling
+      openRange site op cut src first.saved count.saved
+      openRange site "bytes.window" out cut "0" count.saved
+      return out
   openRange site op out src first.saved count.saved
   return out
 

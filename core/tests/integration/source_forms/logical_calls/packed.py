@@ -982,6 +982,38 @@ pub fn caller(src:bytes):word
         assert json.loads(run)["result"] == 1000 + 0x0203
         self.check_framed("renderedViews")
 
+    def test_raw_projection_can_receive_a_different_packed_order(self):
+        source = """pub fn caller(input:bytes, i:word) -> whole raw_len raw_value cell_len cell_value:word
+  src:bytes<u16be> := input
+  base:bytes<u16le> := src.bytes
+  octets:bytes<u16le> := src.bytes[i..]
+  fields:bytes<u16le> := src[i..].bytes
+  selected:bytes<u16le> := input.u16be[i..].bytes
+  lane:bytes<u8> := input
+  full:bytes<u16le> := lane[..].bytes
+  guard full[0] == base[0] && selected[0] == fields[0]
+  return base[0], octets.len, octets[0], fields.len, fields[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD], outputs=5)
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+        self.assertEqual(observe(fn, data, 5, 1), (513, 2, 770, 1, 1027))
+        self.check_framed("byteAuthority")
+        self.source.write_text(source.replace("input.u16be[i..].bytes", "input.u16be[i..]"))
+        self.assert_rejected([VIVE, "check", self.source], "Append .bytes")
+
+    def test_editing_a_reinterpreted_window_keeps_the_byte_offset(self):
+        fn = self.export("""pub fn caller(edit src:mutbytes<u16be>, i:word, accepted:bool)
+  words:mutbytes<u16le> := edit src.bytes[i..]
+  words[0] = 0x1234
+  guard accepted
+""", [BYTE, c.c_size_t, WORD, c.c_bool], outputs=0)
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+        self.assertFalse(fn(data, 5, 4, True))
+        self.assertEqual(list(data), [1, 2, 3, 4, 5])
+        self.assertFalse(fn(data, 5, 1, False))
+        self.assertEqual(list(data), [1, 0x34, 0x12, 4, 5])
+        self.check_framed("byteAuthority")
+
     def test_edit_layout_supplies_the_generic_window_type(self):
         fn = self.export("""type Window<T> = view<T>
 fn bits<T:integer,I:integer>(x:Window<T>, n:I):word => I.bit_width +% word(x[0])

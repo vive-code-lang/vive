@@ -265,7 +265,9 @@ keep the expression and declare `row:bytes` for raw byte reads or
 `row:bytes<u16le>` for two-byte little-endian reads. For eight-bit
 arithmetic, declare `row:view<u8>`. A different read type can select a different
 generic worker. To reborrow a fresh packed selector as raw bytes,
-write `b.u16le.bytes`. When selecting two writable byte views,
+write `b.u16le.bytes`. To keep a cut while changing its packed format,
+use `row:bytes<u16be> := b.u16le[..].bytes`. The cut still counts
+complete little-endian cells. When selecting two writable byte views,
 choose a shared result such as `row:bytes` if you also need to read
 the parent while using `row`.
 

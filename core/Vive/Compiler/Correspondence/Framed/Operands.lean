@@ -328,7 +328,7 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   let dst ← result target ty.spelling
   let (owner,size) ← wholeSize site src
   let mut root := owner
-  if let some raw := (← read).calls.rawBridge? (← nameType owner) ty then
+  if let some raw := (← read).calls.rawBridge? (← nameType owner) ty (← target.mapM typeOf).join then
     root ← temporary raw.spelling
     effect site "bytes.window" [root,owner,"0",size] .propagate
   openRange site "bytes.window" dst root "0" size

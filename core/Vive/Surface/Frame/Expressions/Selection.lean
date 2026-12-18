@@ -148,50 +148,8 @@ where
       else (whole,cuts)
     | _ => (whole,cuts)
 
-def Evaluator.openByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
-    (dest : Option String) : Compile String := do
-  let base ← match base with
-    | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)
-    | _ => pure ((← eval.rowReceiver? base).getD base)
-  let dst ← dest.elim (freshSlot ty.spelling) pure
-  if ← readsByteColumn indexedTable? base then return ← eval.value base (some dst)
-  -- The written range keeps its parent's units. Its destination
-  -- can carry the selected layout without a second reborrow.
-  let mut input := base
-  if let .window parent .. := base then
-    let source ← fieldType? (((← byteProjection? parent).map Prod.fst).getD parent)
-    let range := if ty.isExclusiveView then Expr.unary (e.site.token "edit") base else base
-    let some raw := (← get).calls.rawBridge? source ty
-      | return ← eval.value range (some dst)
-    let tmp ← eval.value range (some (← freshSlot raw.spelling))
-    input := .name (base.site.token tmp)
-  let direct ← fieldType? input
-  let path ← if direct.isSome then pure none else indexedPath? input
-  let storage := (direct <|> path.map (·.ty)).bind (← get).calls.storageType?
-  if let some raw := storage.filter Callables.octetSequence then
-    if let some path := path then
-      if !ty.isExclusiveView && raw.referent matches .array .. then
-        return ← eval.readPath input path (some dst)
-    return ← eval.value (wholeOctets input e.site raw ty.isExclusiveView) (some dst)
-  let count ← freshWord
-  eval.withPackedView input ty.isExclusiveView fun owner _ => do
-    emit e.site ["bytes.len",count,owner]
-    let mut src := owner
-    if let some raw := (← get).calls.rawBridge? (← placeType owner) ty then
-      src ← freshSlot raw.spelling
-      emit e.site ["bytes.window",src,owner,"0",count,"?"]
-    emit e.site ["bytes.window",dst,src,"0",count,"?"]
-  return dst
-
-def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
-    (dest expected : Option String) : Compile String := do
-  if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
-    if given.isByteView && !ty.lendsView given then
-      problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
-  eval.openByteView e base ty dest
-
 def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
-    (first count : Expr) (dest expected : Option String) : Compile String := do
+    (first count : Expr) (dest expected : Option String) (layout : Option Core.Ty := none) : Compile String := do
   let token := site.token "["
   let target ← dest.elim (pure none) placeType
   let mut parent := parent
@@ -207,8 +165,9 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
       Callables.entireWindow first count && ((fieldPath parent).1 matches .index ..) then
     if let some loan ← eval.lendCell? parent dest from_ false then return loan
   let some source := calls.storageType? from_ | invalidWindow site from_
-  let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested
-    | invalidWindow site from_
+  let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested layout
+    | if Callables.keepsCutLayout (layout.getD source) requested then invalidWindow site from_
+      else problem token "A packed cut keeps its layout. Append .bytes to the cut to select a different packed layout."
   let ty := calls.spelling window
   let receive := dest.elim (freshSlot ty) pure
   let projection ← byteProjection? parent
@@ -232,8 +191,51 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← receive
   let src ← child.elim (pure src) fun elem => childView site src elem.spelling
+  if projection.isSome || layout.isSome then
+    if let some raw := calls.rawBridge? (← placeType src) (requested.getD window) then
+      let cut ← freshSlot raw.spelling
+      emit site [op,cut,src,a,n,"?"]
+      emit site ["bytes.window",dst,cut,"0",n,"?"]
+      return dst
   emit site [op,dst,src,a,n,"?"]
   return dst
+
+def Evaluator.openByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
+    (dest : Option String) : Compile String := do
+  let base ← match base with
+    | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)
+    | _ => pure ((← eval.rowReceiver? base).getD base)
+  let dst ← dest.elim (freshSlot ty.spelling) pure
+  if ← readsByteColumn indexedTable? base then return ← eval.value base (some dst)
+  -- The cut counts in its parent's units. The final selector can
+  -- supply a different layout after the coordinates are evaluated.
+  if let .window parent _ first count := base then
+    let range := if ty.isExclusiveView then Expr.unary (e.site.token "edit") base else base
+    return ← eval.readWindow range parent e.site first count (some dst) none (some ty)
+  let direct ← fieldType? base
+  let path ← if direct.isSome then pure none else indexedPath? base
+  let storage := (direct <|> path.map (·.ty)).bind (← get).calls.storageType?
+  if let some raw := storage.filter Callables.octetSequence then
+    if let some path := path then
+      if !ty.isExclusiveView && raw.referent matches .array .. then
+        return ← eval.readPath base path (some dst)
+    return ← eval.value (wholeOctets base e.site raw ty.isExclusiveView) (some dst)
+  let count ← freshWord
+  eval.withPackedView base ty.isExclusiveView fun owner _ => do
+    emit e.site ["bytes.len",count,owner]
+    let mut src := owner
+    if let some raw := (← get).calls.rawBridge? (← placeType owner) ty (← dest.mapM placeType).join then
+      src ← freshSlot raw.spelling
+      emit e.site ["bytes.window",src,owner,"0",count,"?"]
+    emit e.site ["bytes.window",dst,src,"0",count,"?"]
+  return dst
+
+def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
+    (dest expected : Option String) : Compile String := do
+  if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
+    if given.isByteView && !ty.lendsView given then
+      problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
+  eval.openByteView e base ty dest
 
 def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
     (dest expected : Option String) : Compile String := do

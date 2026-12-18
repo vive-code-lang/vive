@@ -4936,6 +4936,8 @@ For an `if` or a value `match` that selects different byte views,
 declare how you want to read them. With `a b:bytes`, write
 `row:bytes<u16le> := if pick then a else b.u16le[..]` for
 two-byte little-endian reads. For raw byte reads, declare `row:bytes`.
+With `src:bytes<u16be>`, write `words:bytes<u16le> := src.bytes`
+to read the same octets in little-endian order.
 [View choices and write access](spec/SPEC.md#lending-bytes-to-a-call)
 
 For a word span `xs` and an owner `box`, write

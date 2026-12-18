@@ -150,11 +150,7 @@ def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option St
   let edit := ty.isExclusiveView
   let w ← w.cutSource edit
   let out ← result dst ty.spelling
-  let root := ((← byteProjection? w.parent).map Prod.fst).getD w.parent
-  let some raw := (← read).calls.rawBridge? (some (← typeFor root)) ty
-    | return ← w.open window.term.site edit (some out)
-  let src ← w.open window.term.site edit (some (← temporary raw.spelling))
-  wholeBytes site (.name (site.token src)) ty (some out)
+  w.open site edit (some out) (some ty)
 
 private def packedWindow (window : Input) : Read (String × String) := do
   let some ty := (← read).calls.storageType? (← window.typeHint) | throw "unknown packed window"

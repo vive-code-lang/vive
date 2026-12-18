@@ -182,7 +182,7 @@ def initialType [Monad m] (calls : Callables) (sig : Source.Signature) (place : 
   let some target := calls.storageType? ty | return ty
   let intermediate := (target.isWindow || target matches .slice _) && intermediateView true e false
   let stored := target.readsOctets
-  unless stored || (target matches .slice _) || intermediate do return ty
+  unless stored || (target matches .slice _ | .packedBytes true _) || intermediate do return ty
   let some sources ← (windowSources? place (producers calls place captured? resolve) e {}).run | return ty
   let mut pending := sources.roots
   let mut anchor := sources.projected || intermediate
@@ -206,7 +206,9 @@ def packet? (s : Callables) : Core.PackedFormat → Option Core.PackedFields
 
 /-- Reinterpretation first forgets the old layout through a raw byte
     reborrow. The following window has the requested layout. -/
-def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option Core.Ty := do
+def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty)
+    (receiver : Option String := none) : Option Core.Ty := do
+  let dst := if dst matches .bytes | .mutbytes then (receiver.bind s.storageType?).getD dst else dst
   guard dst.packedFormat?.isSome
   let source ← s.storageType? (← parent)
   guard (source.packedFormat?.isSome && !dst.acceptsByteWindow source)
@@ -473,10 +475,15 @@ def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
     | .array _ .octet => some ("view.open", "array.len")
     | _ => none
 
+def keepsCutLayout (parent : Core.Ty) (target : Option Core.Ty) :=
+  (target.bind Core.Ty.packedFormat?).all fun fmt => parent.packedFormat?.all (· == fmt)
+
 /-- The parent determines the element and unit of the bounds. A sequence
     lends a slice unless the destination or an edit requires a view. -/
-def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Option (String × Core.Ty) := do
+def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty)
+    (projection : Option Core.Ty := none) : Option (String × Core.Ty) := do
   guard (!edit || target.all Core.Ty.isExclusiveView)
+  guard (keepsCutLayout (projection.getD parent) target)
   let writable := edit || target.any Core.Ty.isExclusiveView
   match parent with
   | .bytes | .mutbytes | .packedBytes .. | .view _ .octet =>
@@ -592,7 +599,7 @@ def indexedLoan? (s : Callables) (target : Option String) (src : String) (view :
 /-- A complete cut in the descriptor's units needs no bound calculation. -/
 def wholeCut (parent first count : Expr) (src dst : Core.Ty) (stride : Nat) : Bool :=
   entireWindow first count && stride == 1 &&
-    (if parent matches .name _ then src.isMemoryView || wholeLoan src dst
+    (if parent matches .name _ then wholeLoan src dst
      else ((fieldPath parent).1 matches .name _) && wholeLoan (.ref src) dst)
 
 /-- A child lends from its own slice. Capture a buffer's initialized

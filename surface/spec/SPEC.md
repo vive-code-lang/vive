@@ -8295,11 +8295,17 @@ A procedure returning a view requires its exact result type. A call
 can borrow that selected result through a compatible input type.
 When the arms agree, a shared input borrows their common layout.
 A shared reborrow can weaken write permission while preserving the
-packed format. To reinterpret `src:bytes<u16be>`, bind
-`raw := src.bytes` followed by `words:bytes<u16le> := raw`.
-You can also write `words := src.bytes.u16le`. Both interpret
-the original octets in the new order. In `src[i..].bytes`, `i`
-counts complete cells. In `src.bytes[i..]`, it counts octets.
+packed format. To reinterpret `src:bytes<u16be>`, write
+`words:bytes<u16le> := src.bytes`. You can also select
+`src.bytes.u16le` directly or name `src.bytes` first.
+A cut keeps the units of its immediate parent. In `src[i..].bytes`,
+`i` counts complete cells. In `src.bytes[i..]`, it counts octets.
+A packed cut keeps its format in a packed destination. For a
+different format, select the cut’s raw extent explicitly. Given
+`input:bytes`, use `v:bytes<u16le> := input.u16be[i..].bytes`.
+A raw byte or typed octet destination can receive the cut directly.
+For editable storage, `edit src.bytes[i..]` can supply a
+`mutbytes<u16le>` destination starting at byte `i`.
 
 For `a b:bytes`, write `row:bytes := if first then a else b.u16le[..]`
 to read individual bytes as words. The second arm cuts complete
