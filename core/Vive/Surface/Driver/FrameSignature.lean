@@ -329,20 +329,22 @@ def frameBindings (params : List String) (frame : Source.Signature) (aliases? : 
     if aliases?.any (fun s => (s.alias? root).isSome) then used := root :: used
   return (names,used)
 
+/-- The parameter reader checks that role keys are unique. Positions delimit defaults. -/
+private abbrev InputIndex := Std.HashMap String (TemplateFormal × Nat)
+
 /-- Private operand names persist in syntax defaults. A protected static
     name also denotes the lexical type in an annotation. Counts are separate. -/
-private def templateRoot (f : DeclarationFamily) (p : TemplateFormal) (n : String) : String := Id.run do
+private def templateRoot (inputs : Thunk InputIndex) (p : TemplateFormal) (n : String) : String := Id.run do
   if n.front != '{' then return n
   let root := Text.before n '.'
   let key := Family.roleKey root
-  for q in f.parameters do
-    if !p.input.captured && q.key == p.key then break
-    let lexical := match q.input with
-      | .capture .constant => (Family.unbraced q.key).front == '`'
-      | .capture _ => !p.input.captured
-      | .text => false
-    if lexical && Family.roleKey q.key == key then return key ++ n.drop root.length
-  return n
+  let some (q,i) := inputs.get[key]? | return n
+  let lexical := match q.input with
+    | .capture .constant => (Family.unbraced q.key).front == '`'
+    | .capture _ => !p.input.captured
+    | .text => false
+  unless lexical && (p.input.captured || i < inputs.get[Family.roleKey p.key]!.2) do return n
+  return key ++ n.drop root.length
 
 /-- Defer a selector with an unknown supplier or member. Literal
     references on either side still belong to the defining scope. -/
@@ -459,7 +461,7 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
   let mut bound : TypeBindings := {}
   let (operands,linked) := references.partition (·.front == '{')
   let mut fixed := linked
-  let mut used := operands
+  let mut used := Std.HashSet.ofList operands
   let mut roles := roles
   let named := !(roles.fields.isEmpty && roles.fragments.isEmpty && roles.catalogs.isEmpty)
   let typed := !used.isEmpty || f.parameters.any (·.input matches .capture (.value (some _)))
@@ -470,6 +472,8 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
   let mut slots : Substitution.Bindings := .ofList (vars.map fun p => (p.key,slot p))
   let mut names := names?.getD (vars.foldl (bindDefaultName (nominalExtent defining)) {})
   let owner : TypeNames := defining
+  let inputs : Thunk InputIndex := Core.deferredIndex fun _ =>
+    .ofList (f.parameters.toList.zipIdx.map fun entry => (Family.roleKey entry.1.key,entry))
   for p in captures ++ vars.reverse do
     let raw ← match p.input with
       | .capture (.value (some ty)) => pure ty.val
@@ -490,7 +494,7 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
             let supplied := slots.contains (slotName (Text.before name '.'))
             if roles.fields.contains p.key then
               if let some (layout,field) := Identifier.qualified name then
-                if let some prior := slots[slotName layout]? then used := prior :: used
+                if let some prior := slots[slotName layout]? then used := used.insert prior
                 else if let some key := defaultPath? owner names layout then fixed := key :: fixed
                 else if !supplied then
                   if let some key := defining[Source.memberName layout]? then
@@ -508,13 +512,13 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
     let atom := Identifier.valid raw
     if atom then
       if let some input := slots[raw]? then
-        let literal := p.input.captured && defining.contains raw && vars.any fun q => q.key == raw && q.input.captured
+        let literal := p.input.captured && defining.contains raw && inputs.get[raw]!.1.input.captured
         unless literal do
-          used := input :: used
+          used := used.insert input
           continue
     let ty := if atom then raw else TypeNames.expandNotation (if slots.isEmpty then raw else Substitution.text raw slots)
     let rename := fun n token =>
-      match owner.nominal? (templateRoot f p n) with
+      match owner.nominal? (templateRoot inputs p n) with
       | none => token
       | some symbol =>
         let name := types.get.getD symbol symbol
@@ -524,10 +528,10 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
     let shown := if atom then rename ty ty else TypeNames.mapConstructors rename (array?.getD ty)
     -- Keep the issuer before selecting a shorter name for display.
     let roots := if atom then [ty] else typeRoots [ty]
-    let declared := roots.filterMap fun n => owner.nominal? (templateRoot f p n) <|> defaultPath? owner names n
+    let declared := roots.filterMap fun n => owner.nominal? (templateRoot inputs p n) <|> defaultPath? owner names n
     if array?.isSome || shown != ty || !declared.isEmpty then bound := bound.insert p.key shown
     fixed := declared ++ fixed
-    used := roots ++ used
+    used := used.insertMany roots
   return (bound,Analysis.unique fixed)
 
 structure TemplateSchema where
