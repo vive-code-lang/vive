@@ -151,31 +151,31 @@ abbrev ProvidesAfter (args : List Nat) (q : Proc) (before after_ : Typing.Frame)
   (∀ i ∈ List.range after_.size, Typing.Holds after_ i true → i ∉ args → Typing.Holds before i true) ∧
   (∀ pos ∈ args.zipIdx, Typing.Holds after_ pos.1 true → q.args[pos.2]?.any (q.liveOnExit ok))
 
-private def providedExit (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool)
-    (has : {member // member = args.contains}) (live : {get // get = q.liveOnExit ok}) :
-    Decidable (ProvidesAfter args q before after_ ok) := by
-  letI := Analysis.decideMembers has
+instance (args q before after_ ok) : Decidable (ProvidesAfter args q before after_ ok) := by
+  let passed := deferredIndex fun _ => Analysis.indexedMembers args.length args
+  let live := deferredIndex fun _ => Analysis.indexedMembers args.length (if ok then q.yes else q.no)
+  letI := Analysis.decideMembers passed.get
   let slots := Analysis.Indexed.ordinals q.args
-  unfold ProvidesAfter
-  rw [←live.property]
+  unfold ProvidesAfter Proc.liveOnExit
+  rw [← live.get.property]
   simp only [slots.property]
+  -- Scan the masks directly. Only newly occupied slots need an argument lookup.
+  refine @instDecidableAnd _ _ (@Typing.decideRange _ _ ?_) inferInstance
+  intro i
+  dsimp only
+  rw [Decidable.imp_iff_not_or,Decidable.imp_iff_or_not,Decidable.not_not]
+  letI (mask : Typing.Frame) : Decidable (Typing.Holds mask i true) := by
+    unfold Typing.Holds
+    cases mask[i]? <;> simp [Typing.Found] <;> infer_instance
   infer_instance
-
-instance (args q before after_ ok) : Decidable (ProvidesAfter args q before after_ ok) :=
-  providedExit args q before after_ ok (Analysis.indexedMembers after_.size args)
-    ⟨q.withExitMask ok args.length (fun has a => has a.name),rfl⟩
 
 abbrev Provided (b : Bridge p texts) (notes : Typing.Notes) (ok : Bool) :=
   ProvidesAfter b.args b.callee.proc.decl (b.mask notes b.pc) (b.mask notes (b.resumes ok)) ok
-
-instance (b : Bridge p texts) : Decidable (b.Provided notes ok) := by unfold Provided; infer_instance
 
 abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : Bool) :=
   returns b.callee ok → b.site.exit ok = C.label (b.resumes ok) ∧ b.resumes ok ∈ b.caller.pcs ∧
     (ok = false → Typing.refuses (Typing.env p b.caller.proc.decl notes.plan) b.pc (info notes b.caller.proc b.pc)
       (.call b.callee.key.1 types b.args [])) ∧ b.Provided notes ok
-
-instance (b : Bridge p texts) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
 
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
   b.site.symbol = b.callee.key.2 ∧
@@ -185,7 +185,7 @@ abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfer
 instance validate (b : Bridge p texts) (notes claims types)
     [DecidablePred (· ∈ b.caller.pcs)] [DecidablePred (· ∈ claims)] : Decidable (b.Valid notes claims types) := by
   letI (i j : Nat) (x y : Variable) (s : Slot) : Decidable (b.mode notes claims i j x y s) := by unfold mode; infer_instance
-  unfold Valid
+  unfold Valid Exit Provided
   infer_instance
 
 end Bridge
