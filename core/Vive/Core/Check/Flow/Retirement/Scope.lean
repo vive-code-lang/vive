@@ -9,20 +9,9 @@ namespace Vive.Core.Check.Flow.Retirement
 open Typing (Env)
 variable {g : Env} {f : Live} {i j : Nat} {op : Op}
 
-private theorem fold (xs : List Nat) (init : Live) (hi : i < init.size) (get : Nat → SlotState) :
-    (xs.foldl (fun f j => f.setIfInBounds j (get j)) init)[i]! = if i ∈ xs then get i else init[i]! := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.foldl_cons,ih _ (by simpa using hi),←Array.set!_eq_setIfInBounds,set_cell]
-    by_cases same : i = x
-    · subst x; simp [hi]
-    simp [same,Ne.symm same]
-
-theorem slot (hi : i < f.size) :
+theorem slot :
     (Typing.retire g f op)[i]! = if i ∈ Typing.returnedWindows g then Typing.promote f (Typing.endingSlots op) i else f[i]! := by
-  rw [logical]
-  exact fold _ _ hi _
+  simpa only [cell] using Typing.retired_value g f op i
 
 theorem bound (h : MergeableFrame slots f) : WindowOrigins.Bounded f := by
   intro i j hit
@@ -36,10 +25,10 @@ theorem ready (h : MergeableFrame (Typing.env p d plan).slots f) : Ready (Typing
   intro i mem _ j source
   exact h.1 ▸ (bound h).sources source
 
-theorem Ready.effects (h : Ready g b op) (fit : Typing.Fits g a b) (hi : i < g.slots.size) :
+theorem Ready.effects (h : Ready g b op) (fit : Typing.Fits g a b) :
     ((Typing.retire g a op)[i]! = a[i]! ∧ (Typing.retire g b op)[i]! = b[i]!) ∨
     Typing.States.Plain g.slots.size (Typing.retire g b op)[i]! := by
-  rw [slot (fit.1 ▸ hi),slot (fit.2.1 ▸ hi)]
+  rw [slot,slot]
   split
   · rename_i mem
     cases active : Active b (Typing.endingSlots op) i
@@ -50,9 +39,9 @@ theorem Ready.effects (h : Ready g b op) (fit : Typing.Fits g a b) (hi : i < g.s
 theorem Ready.formed (h : Ready g f op) (legal : MergeableFrame g.slots f) :
     MergeableFrame g.slots (Typing.retire g f op) := by
   refine ⟨?_,fun i hi => ?_⟩
-  · exact ((Typing.Fits.refl legal.1).retired op).1
+  · exact (Typing.retired_slots g f op).1.trans legal.1
   have old := legal.2 i hi
-  rw [slot (legal.1 ▸ hi)]
+  rw [slot]
   split <;> try exact old
   rename_i mem
   cases active : Active f (Typing.endingSlots op) i
@@ -60,8 +49,8 @@ theorem Ready.formed (h : Ready g f op) (legal : MergeableFrame g.slots f) :
   obtain ⟨bare,parents⟩ := Typing.promoted active
   refine ⟨fun j m => h _ mem active _ (parents ▸ m),?_,?_⟩
   · intro can
-    simp only [Active,WindowOrigins.active,WindowOrigins.parents,cell,(old.forget can).2] at active
-    contradiction
+    have uses := (WindowOrigins.active_iff.mp active).2.1
+    simp [WindowOrigins.parents,cell,(old.forget can).2] at uses
   intro p u eq
   rw [eq] at bare
   contradiction
@@ -85,7 +74,7 @@ theorem Ready.held (h : Ready g f op) (legal : MergeableFrame g.slots f) (input 
   have bound_ : k < g.slots.size := size ▸ hk
   have within : k < f.size := legal.1 ▸ bound_
   have held_ : f[k]! ∈ f.toList := by simp [getElem!_pos f k within]
-  rw [←getElem!_pos _ k hk,slot within] at parent
+  rw [←getElem!_pos _ k hk,slot] at parent
   split at parent <;> try exact ⟨_,held_,parent⟩
   rename_i mem
   cases active : Active f (Typing.endingSlots op) k
@@ -108,12 +97,7 @@ theorem Ready.separate (h : Ready g f op) (legal : MergeableFrame g.slots f) (ok
   exact outside old seen j held_
 
 theorem Ready.live (_h : Ready g f op) (before : f[i]! = .live) : (Typing.retire g f op)[i]! = .live := by
-  have hi : i < f.size := by
-    by_cases h : i < f.size
-    · exact h
-    rw [getElem!_neg f i h] at before
-    contradiction
-  rw [slot hi]
+  rw [slot]
   split <;> try exact before
   rw [inactive, before]
   simp [Active,WindowOrigins.active,WindowOrigins.parents,cell,before,SlotState.parents]

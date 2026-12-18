@@ -34,18 +34,19 @@ def occupied : SlotState → Bool
 
 def forgettable (s : Slot) := s.derivedForget.isSome || s.ty.isScalar || (s.ty matches .var _ | .host _)
 
-def reader : SlotState → Bool
-  | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
-  | _ => false
+abbrev reader := SlotState.isRead
+
+theorem reader_occupied (h : reader s) : occupied s := by
+  cases s <;> first | rfl | contradiction
 
 def returnedWindows (g : Env) :=
   (List.range g.slots.size).filter fun i => Check.Flow.rebases (g.slot i)
 
-private def windowSlots (g : Env) := g.windows.get.val
+private def windowSlots (g : Env) := g.windows.get.val.rows
 
 @[csimp] private theorem returnedWindows_eq : returnedWindows = windowSlots := by
   funext g
-  rw [returnedWindows,windowSlots,g.windows.get.property,Check.Flow.namedWindows_eq]
+  rw [returnedWindows,windowSlots,g.windows.get.property,WindowIndex.ofSlots,Check.Flow.namedWindows_eq]
   congr 1
   funext i
   cases h : g.slots[i]? <;> simp [Env.ty,Env.slot,getElem!_def,h]
@@ -53,10 +54,16 @@ private def windowSlots (g : Env) := g.windows.get.val
 def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
   (WindowOrigins.update f ending i).getD (f[i]?.getD .vacant)
 
+/-- For a group of ending loans, derive every changed descriptor from
+    the same input frame. Slots with no retiring parent are untouched. -/
+@[inline] def writeWindow (f : Frame) (ending : List Nat) (out : Frame) (i : Nat) :=
+  match inline (WindowOrigins.update f ending i) with
+  | some state => out.setIfInBounds i state
+  | none => out
+
 def retire (g : Env) (f : Frame) (op : Op) : Frame :=
   let ending := endingSlots op
-  if ending.isEmpty then f else
-    (returnedWindows g).foldl (fun next i => next.setIfInBounds i (promote f ending i)) f
+  if ending.isEmpty then f else (returnedWindows g).foldl (writeWindow f ending) f
 
 /-- A surviving loan keeps any named lenders. Every path from a
     shared reference through retiring descriptors must reach a surviving parent. -/
@@ -66,17 +73,34 @@ def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=
      WindowOrigins.retained? (fun i => (ValueInputs.workingNames g.caller)[i]!)
        (fun i => (g.slot i).origins) (retire g f op) (endingSlots op) (returnedWindows g) = none)
 
-instance : Decidable (Retirable g f op) := by unfold Retirable; infer_instance
+instance : Decidable (Retirable g f op) := by
+  let w := g.windows.get.val
+  have names : (fun i : Nat => (ValueInputs.workingNames g.caller)[i]!) = (fun i => w.names.get[i]!) := by
+    unfold w
+    rw [g.windows.get.property]
+    funext i
+    simp [WindowIndex.ofSlots,Thunk.get,getElem!_def]
+  have known : WindowOrigins.lenders (fun i => (g.slot i).origins) (returnedWindows g) = w.known := by
+    rw [returnedWindows_eq]
+    unfold windowSlots w
+    rw [g.windows.get.property]
+    rfl
+  unfold Retirable
+  rw [names,known]
+  infer_instance
 
 def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives .. | .unresolved
 
+/-- The explicit and principal rules can require different representations of a widened reader. -/
+def Widening (target : SlotState → Prop) (slot : Slot) (a b : SlotState) : Prop :=
+  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
+    (reader a ∧ slot.ty.isLoan ∧ target b ∧ a.parents ⊆ b.parents)
+
 /-- A join can discard an exact projection or add parents. It cannot grant
     a new field projection, revive an owner or erase an affine obligation. -/
-def Weakens (slot : Slot) (a b : SlotState) : Prop :=
-  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
-    (reader a ∧ slot.ty.isLoan ∧ unprojected b ∧ a.parents ⊆ b.parents)
+abbrev Weakens := Widening (fun s => unprojected s)
 
-instance : Decidable (Weakens slot a b) := by unfold Weakens; infer_instance
+instance : Decidable (Weakens slot a b) := by unfold Weakens Widening; infer_instance
 
 def Fits (g : Env) (a b : Frame) : Prop :=
   a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,

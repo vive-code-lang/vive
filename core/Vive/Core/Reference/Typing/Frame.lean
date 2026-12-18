@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Frame
+import Vive.Core.Typing.Retirement
 import Vive.Core.Typing.Operands
 import Vive.Core.Reference.FrameOccupancy.Facts
 
@@ -48,7 +48,7 @@ theorem Cell.weaken (cell : Cell rs slot.ty old v) (weak : Weakens slot old now)
   rcases weak with rfl | ⟨_, rfl, _⟩ | ⟨read, _, toRead, _⟩
   · exact cell
   · exact ⟨fun h => (h rfl).elim, cell.typed, fun h => by contradiction⟩
-  · have before : occupied old := by unfold reader at read; split at read <;> first | rfl | contradiction
+  · have before := reader_occupied read
     have after : occupied now := by unfold unprojected at toRead; split at toRead <;> first | rfl | contradiction
     obtain ⟨_, rfl, h⟩ := cell.get before
     exact .live after h
@@ -126,24 +126,15 @@ theorem Realizes.presence (h : Realizes g f s) (specified : Holds f i b) : s[i]!
     rfl
 
 
-private theorem Realizes.mark (h : Realizes g f s) (cell : Cell g.records (g.ty i) state s[i]!) :
-    Realizes g (f.setIfInBounds i state) s := by
-  have put := h.put cell
-  by_cases valid : i < s.size
-  · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, getElem!_pos s i valid, valid] using put
-  · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using put
-
 private theorem Realizes.promotes (h : Realizes g f s) :
     Cell g.records (g.ty i) (promote f ending i) s[i]! := by
   have cell := h.slot i
   simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, show (default : SlotState) = .vacant from rfl]
     at cell ⊢
-  unfold promote WindowOrigins.update WindowOrigins.active WindowOrigins.parents
+  unfold promote WindowOrigins.update
   split <;> try exact cell
   rename_i linked
-  have present : occupied (f[i]?.getD .vacant) := by
-    have read := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp linked).1).2
-    cases st : f[i]?.getD .vacant <;> rw [st] at read <;> first | rfl | contradiction
+  have present := reader_occupied (WindowOrigins.active_iff.mp linked).1
   obtain ⟨_, held, typed⟩ := cell.get present
   rw [held]
   cases WindowOrigins.sources f ending i <;> exact .live rfl typed
@@ -151,18 +142,11 @@ private theorem Realizes.promotes (h : Realizes g f s) :
 /-- Retiring an intermediate loan changes logical parents while
     preserving the physical descriptor. -/
 theorem Realizes.retire (h : Realizes g f s) (op : Op) : Realizes g (Typing.retire g f op) s := by
-  have each (ids : List Nat) {base : Frame}
-      (ok : Realizes g base s) :
-      Realizes g (ids.foldl (fun next i => next.setIfInBounds i (promote f (endingSlots op) i)) base) s := by
-    induction ids generalizing base with
-    | nil => exact ok
-    | cons i rest ih =>
-      exact ih (ok.mark h.promotes)
-  unfold Typing.retire
-  dsimp only
-  split
-  · exact h
-  · exact each _ h
+  have width := (retired_slots g f op).1
+  refine ⟨width.trans h.width,h.size.trans width.symm,fun i => ?_⟩
+  rcases retire_at g f op i with eq | ⟨_,hit⟩
+  · simpa only [getElem!_def,eq] using h.slot i
+  simpa only [getElem!_def,hit] using (h.promotes (i:=i) (ending:=endingSlots op))
 
 /-- The physical facts for a typed context are a projection of the
     annotation and its declaration. -/

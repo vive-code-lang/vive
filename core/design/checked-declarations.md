@@ -1705,6 +1705,12 @@ In a [tested edit](../tests/integration/source_forms/logical_calls/windows.py),
 a shared prefix can become too long after another operand edits the cut.
 The caller checks that prefix with the original bound before transferring the row.
 
+In the [indexed row update](../tests/integration/source_forms/logical_calls/windows.py),
+`Ledger<N>` derives `copy forget`. When choosing the fixed-array editor,
+an `integer` or `float` bound on `N` supplies both permissions for its fields.
+For the tested `u8` worker, `sourceFramed` follows the replacement of
+`rows[k].first` and the refusal when `k` is out of range.
+
 For a [nested edit](../tests/integration/objects/packets.vive) such as
 `exchange_image`, the [native planner](../Vive/Core/Native/WorkerPrototype.lean)
 can expose a private indexed edit at its only call site. If the caller

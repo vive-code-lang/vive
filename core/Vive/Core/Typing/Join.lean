@@ -11,18 +11,15 @@ open Analysis
 
 namespace States
 
-def collect (n : Nat) (ps : List Nat) : SlotState :=
-  match (List.range n).filter ps.contains with
-  | [] => .unresolved
-  | p :: rest => .fromOrigins p rest
-
-theorem parents_collect :
-    (collect n ps).parents = (List.range n).filter ps.contains := by
-  unfold collect
-  generalize (List.range n).filter ps.contains = xs
+theorem state_spec (xs : List Nat) :
+    unprojected (WindowOrigins.state xs) ∧ (WindowOrigins.state xs).parents = xs := by
   cases xs with
-  | nil => rfl
-  | cons x rest => cases rest <;> rfl
+  | nil => exact ⟨rfl,rfl⟩
+  | cons i rest => cases rest <;> exact ⟨rfl,rfl⟩
+
+def collect (n : Nat) (ps : List Nat) := WindowOrigins.state ((List.range n).filter ps.contains)
+
+theorem parents_collect : (collect n ps).parents = (List.range n).filter ps.contains := (state_spec _).2
 
 theorem mem_collect : i ∈ (collect n ps).parents ↔ i < n ∧ i ∈ ps := by
   simp [parents_collect]
@@ -50,13 +47,13 @@ theorem unprojected_reader (h : unprojected s) : reader s := by
   unfold unprojected at h
   split at h <;> first | rfl | contradiction
 
-theorem parents (h : Weakens slot a b) : a.parents ⊆ b.parents := by
+theorem parents (h : Widening target slot a b) : a.parents ⊆ b.parents := by
   rcases h with rfl | ⟨_,_,nil⟩ | ⟨_,_,_,sub⟩
   · simp
   · simp [nil]
   · exact sub
 
-theorem empty (h : Weakens slot a b) (none_ : b.parents = []) : a.parents = [] := by
+theorem empty (h : Widening target slot a b) (none_ : b.parents = []) : a.parents = [] := by
   cases eq : a.parents <;> try rfl
   have bad := parents h (eq ▸ List.mem_cons_self)
   rw [none_] at bad; contradiction
@@ -69,7 +66,7 @@ theorem terminal_widens (h : Weakens slot a b) (t : terminal a) : terminal b := 
   · exact ⟨rfl,by intro h; contradiction⟩
   exact (t.2 (lost r t.1)).elim
 
-theorem compose (h : Weakens slot a b) (k : Weakens slot b c) : Weakens slot a c := by
+theorem compose (h : Widening target slot a b) (k : Widening target slot b c) : Widening target slot a c := by
   rcases k with rfl | ⟨f,eq,no⟩ | ⟨r,t,p,sub⟩
   · exact h
   · exact .inr (.inl ⟨f,eq,empty h no⟩)
@@ -78,30 +75,17 @@ theorem compose (h : Weakens slot a b) (k : Weakens slot b c) : Weakens slot a c
   · contradiction
   exact .inr (.inr ⟨s,t,p,fun _ hi => sub (sub' hi)⟩)
 
-theorem reader_collect (n : Nat) (ps : List Nat) : reader (collect n ps) := by
-  unfold collect
-  generalize (List.range n).filter ps.contains = xs
-  cases xs <;> try rfl
-  rename_i i rest
-  cases rest <;> rfl
-
 def Plain (n : Nat) (s : SlotState) : Prop :=
   reader s ∧ s = collect n s.parents
 
 private instance : Decidable (Plain n s) := by unfold Plain; infer_instance
 
 theorem collected_plain (n : Nat) (ps : List Nat) : Plain n (collect n ps) :=
-  ⟨reader_collect n ps,collect_eq fun _ lt => by simp [mem_collect,lt]⟩
-
-theorem plain_collect (_h : i ∈ (collect n ps).parents) : Plain n (collect n ps) := collected_plain _ _
+  ⟨unprojected_reader (state_spec _).1,collect_eq fun _ lt => by simp [mem_collect,lt]⟩
 
 theorem Plain.bare (p : Plain n b) : unprojected b := by
   rw [p.2]
-  unfold collect
-  generalize (List.range n).filter b.parents.contains = xs
-  cases xs <;> try rfl
-  rename_i i rest
-  cases rest <;> rfl
+  exact (state_spec _).1
 
 theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
   rw [p.2] at h
@@ -109,9 +93,7 @@ theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
 
 /-- The principal order refines the explicit rule by choosing one
     representation for a widened parent set. -/
-def Below (slot : Slot) (n : Nat) (a b : SlotState) : Prop :=
-  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
-    (reader a ∧ slot.ty.isLoan ∧ Plain n b ∧ a.parents ⊆ b.parents)
+abbrev Below (slot : Slot) (n : Nat) := Widening (Plain n) slot
 
 theorem weakens (h : Below slot n a b) : Weakens slot a b := by
   rcases h with eq | forget | ⟨read,t,p,sub⟩
@@ -150,45 +132,26 @@ theorem from_normal (_valid : Bounded n b) : Weakens slot (normalize slot n b) b
   split
   · rename_i both
     obtain ⟨loan,read⟩ := Bool.and_eq_true_iff.mp both
-    exact .inr (.inr ⟨reader_collect n b.parents,loan,read,
+    exact .inr (.inr ⟨(collected_plain n b.parents).1,loan,read,
       fun _ hit => (mem_collect.mp hit).2⟩)
   · exact .inl rfl
 
-private theorem trans (h : Below slot n a b) (k : Below slot n b c) : Below slot n a c := by
-  rcases k with rfl | ⟨f,e,no⟩ | ⟨r,t,p,sub⟩
-  · exact h
-  · exact .inr (.inl ⟨f,e,empty (weakens h) no⟩)
-  rcases h with rfl | ⟨_,rfl,_⟩ | ⟨s,_,_,sub'⟩
-  · exact .inr (.inr ⟨r,t,p,sub⟩)
-  · contradiction
-  exact .inr (.inr ⟨s,t,p,fun _ hi => sub (sub' hi)⟩)
-
-def missing (xs ps : List Nat) : Nat :=
-  (xs.filter fun i => !ps.contains i).length
-
-theorem missing_growth (xs : List Nat) (h : ps ⊆ qs) :
-    (∀ i ∈ xs, i ∈ ps ↔ i ∈ qs) ∨ missing xs qs < missing xs ps := by
-  induction xs with
-  | nil => simp
-  | cons i xs ih =>
-    simp only [List.forall_mem_cons] at *
-    have agree : (∀ i ∈ xs, i ∈ ps ↔ i ∈ qs) → missing xs ps = missing xs qs := by
-      intro h
-      unfold missing
-      congr 1
-      exact List.filter_congr fun j hj => by simpa using h j hj
-    have incl : i ∈ ps → i ∈ qs := fun hit => h hit
-    have le : missing xs qs ≤ missing xs ps :=
-      ih.elim (fun ok => by simp [agree ok]) Nat.le_of_lt
-    by_cases a : i ∈ ps <;> by_cases b : i ∈ qs <;> simp_all [missing]; omega
+/-- In slot order, inclusion of parent sets is a subsequence relation. -/
+private theorem subparents (a : Plain n u) (b : Plain n v) (sub : u.parents ⊆ v.parents) :
+    u.parents.Sublist v.parents := by
+  have both (i) : (u.parents.contains i && v.parents.contains i) = u.parents.contains i := by
+    by_cases mem : i ∈ u.parents
+    · simp [mem,sub mem]
+    simp [mem]
+  have h := List.filter_sublist (p:=u.parents.contains) (l:=(List.range n).filter v.parents.contains)
+  simp only [List.filter_filter,both] at h
+  rwa [←parents_collect,←parents_collect,←a.2,←b.2] at h
 
 def rank (n : Nat) (s : SlotState) : Nat :=
-  if s = .maybeScalar then 0 else if Plain n s then 1 + missing (List.range n) s.parents else n + 2
+  if s = .maybeScalar then 0 else if Plain n s then 1 + (n - s.parents.length) else n + 2
 
 theorem rank_bound (n : Nat) (a : SlotState) : rank n a ≤ n + 2 := by
-  have le := List.length_filter_le (fun i => !a.parents.contains i) (List.range n)
-  unfold rank missing
-  simp only [List.length_range] at le
+  unfold rank
   split <;> (try split) <;> omega
 
 private theorem growth (h : Below slot n a b) : a = b ∨ rank n b < rank n a := by
@@ -202,13 +165,14 @@ private theorem growth (h : Below slot n a b) : a = b ∨ rank n b < rank n a :=
   have ra : a ≠ .maybeScalar := by rintro rfl; contradiction
   have rb : b ≠ .maybeScalar := by rintro rfl; have := p.1; contradiction
   by_cases old : Plain n a
-  · rcases missing_growth (List.range n) sub with agree | lt
-    · exact .inl (old.2.trans ((collect_eq fun i hi => agree i (List.mem_range.mpr hi)).trans p.2.symm))
-    · right; simpa [rank,ra,rb,p,old] using lt
-  right
-  have le := List.length_filter_le (fun i => !b.parents.contains i) (List.range n)
-  simp [rank,ra,rb,p,old,missing,List.length_range] at *
-  omega
+  · have seq := subparents old p sub
+    by_cases same : b.parents.length ≤ a.parents.length
+    · exact .inl (old.2.trans ((congrArg (collect n) (seq.eq_of_length_le same)).trans p.2.symm))
+    have bound : b.parents.length ≤ n := by
+      rw [p.2,parents_collect]
+      simpa using List.length_filter_le b.parents.contains (List.range n)
+    right; simp only [rank,if_neg ra,if_neg rb,if_pos old,if_pos p]; omega
+  right; simp only [rank,if_neg ra,if_neg rb,if_neg old,if_pos p]; omega
 
 def BoundedRead (n : Nat) (a : SlotState) : Prop :=
   reader a ∧ ∀ i ∈ a.parents, i < n
@@ -271,7 +235,7 @@ private def mergeDifferent (slot : Slot) (n : Nat) (a b : SlotState) (eq : a ≠
 
 /-- Look up a declaration only when the arriving states differ. -/
 @[macro_inline] def domain (slot : Slot) (n : Nat) : Domain SlotState :=
-  ⟨Below slot n,fun _ => .inl rfl,trans,rank n,growth,fun a b =>
+  ⟨Below slot n,fun _ => .inl rfl,compose,rank n,growth,fun a b =>
     if eq : a == b then .ok a (.inl rfl) (.inl (eq_of_beq eq).symm) (fun _ h _ => h)
     else mergeDifferent slot n a b (by simpa using eq)⟩
 

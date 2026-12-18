@@ -10,33 +10,26 @@ def startOrder (a : WindowActual) : Nat × Nat := match a.window with
 
 private theorem isLE_ne_gt (o : Ordering) : o.isLE = (o != .gt) := by cases o <;> rfl
 
-private theorem startsLE_order (a b : WindowActual) :
-    startsLE a b = (compare (startOrder a) (startOrder b)).isLE := by
-  have le (i j : Nat) : decide (i ≤ j) = (compare i j).isLE := by
-    apply Bool.eq_iff_iff.mpr
-    simp only [isLE_ne_gt,bne_iff_ne,Nat.compare_ne_gt,decide_eq_true_eq]
-  unfold startsLE startOrder
-  cases a.window <;> cases b.window <;> dsimp only
-  case none.none => rfl
-  case none.some y => cases y.start <;> rfl
-  case some.none x => cases x.start <;> rfl
-  case some.some x y =>
-    cases x.start <;> cases y.start <;> first | rfl | exact le _ _
-
-theorem startsLE_trans (a b c : WindowActual) (ab : startsLE a b) (bc : startsLE b c) :
-    startsLE a c := by
-  rw [startsLE_order] at ab bc ⊢
-  exact Std.TransOrd.isLE_trans ab bc
-
-theorem startsLE_total (a b : WindowActual) : startsLE a b || startsLE b a := by
-  simp only [startsLE_order]
-  rw [Std.OrientedOrd.eq_swap (a := startOrder b)]
-  cases compare (startOrder a) (startOrder b) <;> rfl
-
 private theorem startsLE_compare :
     startsLE = (fun a b => compare (startOrder a) (startOrder b) != .gt) := by
   funext a b
-  rw [startsLE_order,isLE_ne_gt]
+  have le (i j : Nat) : decide (i ≤ j) = (compare i j != .gt) :=
+    Bool.eq_iff_iff.mpr (by simp [Nat.compare_ne_gt])
+  unfold startsLE startOrder
+  cases a.window <;> cases b.window <;> dsimp only
+  case none.none => rfl
+  case none.some x | some.none x => cases x.start <;> rfl
+  case some.some x y => cases x.start <;> cases y.start <;> first | rfl | exact le _ _
+
+theorem startsLE_trans (a b c : WindowActual) (ab : startsLE a b) (bc : startsLE b c) :
+    startsLE a c := by
+  simp only [startsLE_compare,←isLE_ne_gt] at ab bc ⊢
+  exact Std.TransOrd.isLE_trans ab bc
+
+theorem startsLE_total (a b : WindowActual) : startsLE a b || startsLE b a := by
+  simp only [startsLE_compare]
+  rw [Std.OrientedOrd.eq_swap (a := startOrder b)]
+  cases compare (startOrder a) (startOrder b) <;> rfl
 
 theorem ordered_pairwise {xs : List WindowActual} (ok : ordered xs = true) :
     xs.Pairwise (fun a b => startsLE a b = true) := by
@@ -47,13 +40,11 @@ theorem ordered_pairwise {xs : List WindowActual} (ok : ordered xs = true) :
     | nil => simp
     | cons b tail =>
       rw [ordered] at ok
-      obtain ⟨ab,ok⟩ := Bool.and_eq_true_iff.mp ok
-      have next := ih ok
-      refine List.pairwise_cons.mpr ⟨?_,next⟩
-      intro c member
-      rcases List.mem_cons.mp member with rfl | inTail
-      · exact ab
-      exact startsLE_trans a b c ab (List.rel_of_pairwise_cons next inTail)
+      obtain ⟨ab,h⟩ := Bool.and_eq_true_iff.mp ok
+      have next := ih h
+      refine .cons ?_ next
+      rw [List.forall_mem_cons]
+      exact ⟨ab,fun c m => startsLE_trans a b c ab (List.rel_of_pairwise_cons next m)⟩
 
 /-- The fast path preserves the exact sweep order, including equal starts. -/
 theorem conflict_sorted (xs : List WindowActual) :
@@ -81,26 +72,20 @@ private theorem Boundary.fits_eq (b : Boundary) (w : Option CallWindow) (backwar
 
 private theorem Boundary.join_precedes (x y z : Boundary) (backward) :
     (x.join y backward).precedes z backward ↔ x.precedes z backward ∧ y.precedes z backward := by
-  cases x
-  case empty => simp [join,empty_precedes]
-  all_goals cases y
-  case unknown.empty | literal.empty | symbol.empty => simp [join,empty_precedes]
+  cases x <;> cases y <;> simp only [join,empty_precedes,true_and,and_true]
   case symbol.symbol i j =>
     by_cases h : i = j
-    · simp [join,h]
-    cases z <;> simp [join,precedes,h]
+    · simp [h]
+    cases z <;> simp [precedes,h]
     exact fun a b => h (a.trans b.symm)
   all_goals cases z
   case literal.literal.literal i j k =>
-    cases backward <;> simp [join,precedes,Nat.max_le,Nat.le_min]
-  all_goals simp only [join,precedes,Bool.false_eq_true,false_and,and_false,and_self]
+    cases backward <;> simp [precedes,Nat.max_le,Nat.le_min]
+  all_goals simp [precedes]
 
 private theorem Boundary.precedes_swap (x y : Boundary) :
     x.precedes y true = y.precedes x false := by
-  cases x <;> cases y <;> try rfl
-  apply Bool.eq_iff_iff.mpr
-  simp only [precedes,beq_iff_eq]
-  exact eq_comm
+  cases x <;> cases y <;> first | rfl | exact Bool.beq_comm
 
 private theorem Boundary.join_fits (x y : Boundary) (w : Option CallWindow) (backward) :
     (x.join y backward).fits w backward ↔ x.fits w backward ∧ y.fits w backward := by
@@ -160,12 +145,11 @@ private theorem WindowGroup.views_add_iff {all exclusive : Boundary} {a b : Wind
     (same : a.slot = b.slot) (order : sweepOrder backward a b) (view : a.formal.isView) :
     (addView all exclusive a backward).accept b backward ↔
       (views all exclusive).accept b backward ∧ a.compatible b := by
-  by_cases second : b.formal.isView
-  · simp only [addView,accept,WindowActual.compatible,same,view,second,view_not_scalar view,
-      bne_self_eq_false,Bool.false_and,Bool.false_or,Bool.true_and]
-    cases (!a.formal.isExclusiveView) <;> cases (!b.formal.isExclusiveView) <;>
-      simp [Boundary.join_fits,Boundary.fits_of order]
+  cases second : b.formal.isView
   · simp [addView,accept,second]
+  cases left : a.formal.isExclusiveView <;> cases right : b.formal.isExclusiveView <;>
+    simp [addView,accept,WindowActual.compatible,same,view,second,view_not_scalar view,
+      left,right,Boundary.join_fits,Boundary.fits_of order]
 
 /-- The group remembers compatibility with every visited operand, even after refusal. -/
 private theorem WindowGroup.accept_add_iff {g : WindowGroup} {a b : WindowActual}
@@ -174,29 +158,25 @@ private theorem WindowGroup.accept_add_iff {g : WindowGroup} {a b : WindowActual
   cases g with
   | empty =>
     by_cases view : a.formal.isView
-    · simp only [add,view_not_scalar view,view,Bool.false_eq_true,if_false,if_true,views_add_iff same order view]
+    · rw [add,if_neg (by simp [view_not_scalar view]),if_pos view,views_add_iff same order view]
       simp [accept,Boundary.fits,WindowActual.compatible,same,view,view_not_scalar view]
-    · cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
+    cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
   | scalars =>
-    by_cases view : b.formal.isView
-    · cases scalar : a.formal.isScalar <;> simp [add,accept,scalar,view_not_scalar view]
-    · cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
+    cases scalar : a.formal.isScalar <;> by_cases second : b.formal.isView <;>
+      simp [add,accept,WindowActual.compatible,same,scalar,second,view_not_scalar]
   | unique => simp [add,accept]
-  | views all exclusive =>
+  | views =>
     by_cases view : a.formal.isView
     · simp only [add,view,if_true,views_add_iff same order view]
-    by_cases second : b.formal.isView
-    · simp [add,accept,WindowActual.compatible,same,view,view_not_scalar second]
-    · simp [add,accept,view,second]
+    by_cases second : b.formal.isView <;> simp [add,accept,WindowActual.compatible,same,view,second,view_not_scalar]
 
 /-- Visiting one operand adds exactly its compatibility condition for each successor. -/
 theorem insert_accept_iff (p : WindowIndex) {a b : WindowActual} (order : sweepOrder backward a b) :
     ((p.insert a.slot ((p.getD a.slot .empty).add a backward)).getD b.slot .empty).accept b backward ↔
       (p.getD b.slot .empty).accept b backward ∧ a.compatible b := by
   by_cases same : a.slot = b.slot
-  · simp only [same,Std.HashMap.getD_insert_self]
-    exact WindowGroup.accept_add_iff same order
-  · simp [Std.HashMap.getD_insert,WindowActual.compatible,same,Ne.symm same]
+  · simp only [same,Std.HashMap.getD_insert_self,WindowGroup.accept_add_iff same order]
+  simp [Std.HashMap.getD_insert,WindowActual.compatible,same,Ne.symm same]
 
 private theorem sweepConflict_iff {p : WindowIndex} {xs : List WindowActual}
     (order : xs.Pairwise (fun a b => startsLE a b = true)) :
@@ -210,12 +190,7 @@ private theorem sweepConflict_iff {p : WindowIndex} {xs : List WindowActual}
     · have step {b} (member : b ∈ rest) :=
         insert_accept_iff p (backward := false) (List.rel_of_pairwise_cons order member)
       simp only [accepted,if_true,ih order.of_cons, true_and]
-      constructor
-      · rintro ⟨pairs,checked⟩
-        have before {b} (m : b ∈ rest) := (step m).mp (checked b m)
-        exact ⟨⟨fun b m => (before m).2,pairs⟩,fun b m => (before m).1⟩
-      · rintro ⟨⟨compatible,pairs⟩,prior⟩
-        exact ⟨pairs,fun b m => (step m).mpr ⟨prior b m,compatible b m⟩⟩
+      simp +contextual only [step,forall_and,and_assoc,and_left_comm,and_comm]
     · simp [accepted]
 
 /-- Sorting, grouping by slot and merging endpoints preserve the full pairwise test. -/

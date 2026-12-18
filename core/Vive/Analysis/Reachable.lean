@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable.Fold
-import Vive.Analysis.Reachable.Indexed
+import Vive.Analysis.Reachable.IndexedExact
 
 /-! Discovery order, closure and refusal of the reachability fold. -/
 namespace Vive.Analysis.Reachable
@@ -129,40 +128,12 @@ private theorem Scan.covered (run : Scan callees pending seen found) :
     rcases member with old | rfl | later <;> simp_all
 
 omit [Hashable α] in
-private theorem Scan.expanded (run : Scan callees pending seen found) :
-    ∀ i ∈ found, i ∈ seen ∨ ∃ cs, callees i = .ok cs ∧ ∀ j ∈ cs, j ∈ found := by
-  induction run with
-  | finish =>
-    intro i member
-    exact .inl (by simpa using member)
-  | skip _ _ ih => exact ih
-  | visit _ called tail ih =>
-    intro i member
-    rcases ih i member with prior | checked
-    · rcases List.mem_cons.mp prior with rfl | old
-      · exact .inr ⟨_,called,fun j hj => tail.covered j (.inr (List.mem_append.mpr (.inl hj)))⟩
-      · exact .inl old
-    · exact .inr checked
-
-omit [Hashable α] [LawfulBEq α] in
-private theorem Scan.origins (run : Scan callees pending seen found)
-    (scheduled : ∀ i ∈ pending, Reach roots callees i)
-    (visited : ∀ i ∈ seen, Reach roots callees i) :
-    ∀ i ∈ found, Reach roots callees i := by
-  induction run with
-  | finish => simpa using visited
-  | skip _ _ ih => exact ih (fun i member => scheduled i (List.mem_cons_of_mem _ member)) visited
-  | visit _ called _ ih =>
-    have first := scheduled _ List.mem_cons_self
-    apply ih
-    · intro i member
-      rcases List.mem_append.mp member with child | rest
-      · exact .step first called child
-      · exact scheduled i (List.mem_cons_of_mem _ rest)
-    · intro i member
-      rcases List.mem_cons.mp member with rfl | old
-      · exact first
-      · exact visited _ old
+private theorem Scan.finishFrontier (scan : Scan callees pending seen found)
+    (s : Frontier roots callees (· ∈ seen) pending) : Frontier roots callees (· ∈ found) [] := by
+  induction scan with
+  | finish => simpa only [List.mem_reverse] using s
+  | skip hit _ ih => exact ih (s.skip (List.contains_iff_mem.mp hit))
+  | visit _ edge _ ih => exact ih (s.visit edge (by simp) (by simp))
 
 omit [Hashable α] in
 private theorem Scan.no_duplicates (run : Scan callees pending seen found) (initial : seen.Nodup) :
@@ -179,20 +150,7 @@ theorem reachableFromRoots_exact (returned : reachableFromRoots roots callees = 
     found.Nodup ∧ (∀ i, i ∈ found ↔ Reach roots callees i) ∧
       ∀ i ∈ found, ∃ cs, callees i = .ok cs ∧ ∀ j ∈ cs, j ∈ found := by
   have run := reachableFromRoots_scan returned
-  have closed : ∀ i ∈ found, ∃ cs, callees i = .ok cs ∧ ∀ j ∈ cs, j ∈ found := by
-    intro i hi
-    simpa using run.expanded i hi
-  refine ⟨run.no_duplicates (by simp),?_,closed⟩
-  intro i
-  constructor
-  · apply run.origins (fun _ hi => .root hi) (by simp)
-  · intro reachable
-    induction reachable with
-    | root mem => exact run.covered _ (.inr mem)
-    | step _ called member ih =>
-      obtain ⟨cs,actual,included⟩ := closed _ ih
-      cases Except.ok.inj (called.symm.trans actual)
-      exact included _ member
+  exact ⟨run.no_duplicates (by simp),(run.finishFrontier (Frontier.start (by simp))).done⟩
 
 omit [Hashable α] in
 /-- A finite successful closed set bounds the search, including across cycles. Each
@@ -271,12 +229,14 @@ theorem extendFromRoots_closed (start : Closed callees cache)
       obtain ⟨order,scan,state⟩ := walk_scan ran (prior cache)
       have member (x : α) : x ∈ order ↔ x ∈ out.members.toList := by
         rw [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,state.1,List.contains_iff_mem]
-      refine ⟨?_, fun x h => (member x).mp (scan.covered x (.inr h))⟩
-      intro x h
-      rcases scan.expanded x ((member x).mpr h) with old | ⟨cs,read,all⟩
-      · obtain ⟨cs,read,all⟩ := start x old
-        exact ⟨cs,read,fun c hc => (member c).mp (scan.covered c (.inl (all c hc)))⟩
-      · exact ⟨cs,read,fun c hc => (member c).mp (all c hc)⟩
+      have front : Frontier (cache.toList ++ roots) callees (· ∈ cache.toList) roots :=
+        ⟨by simp,fun _ h => .root (List.mem_append.mpr h),
+          fun x h => by
+            obtain ⟨cs,read,all⟩ := start x h
+            exact ⟨cs,read,fun y hit => .inl (all y hit)⟩⟩
+      have finished := scan.finishFrontier front
+      refine ⟨?_,fun x h => (member x).mp (scan.covered x (.inr h))⟩
+      simpa only [Closed,← member] using finished.done.2
 
 /-- Starting with a closed set preserves exactly the successful traversals. -/
 theorem extendFromRoots_iff (start : Closed callees cache) :
@@ -428,38 +388,5 @@ theorem sinks_reach (path : Reach roots (withSinks callees) x) : Reach roots cal
     · cases Except.ok.inj called; contradiction
     cases Except.ok.inj called
     exact .step ih h member
-
-variable {γ : Type} [Adjacency γ α]
-
-/-- A finite adjacency index realizes the general fold. -/
-private theorem walk_index (deps : γ) (seen : Std.HashSet α) (todo : List α) :
-    Fold.walk id (fun v => .ok (Adjacency.next deps v).reverse) (fun _ _ => ()) todo seen () =
-      some (.ok ⟨visit deps seen todo,()⟩) := by
-  induction seen,todo using visit.induct deps with
-  | case1 => rw [Fold.walk,visit]
-  | case2 seen v todo known ih => rw [Fold.walk,visit,if_pos known,if_pos known]; exact ih
-  | case3 seen v todo fresh ih =>
-    rw [Fold.walk,visit,if_neg fresh,if_neg fresh]
-    simpa only [List.reverseAux_eq] using ih
-
-/-- A path starts at any key satisfying the seed predicate. -/
-inductive Path (deps : γ) (seed : α → Prop) : α → Prop
-  | start : seed x → Path deps seed x
-  | follow : Path deps seed x → y ∈ Adjacency.next deps x → Path deps seed y
-
-/-- With no prior visits, the resulting set is exactly the graph closure. -/
-theorem visit_exact (deps : γ) (roots : List α) (v : α) :
-    (visit deps {} roots).contains v ↔ Path deps (· ∈ roots) v := by
-  have ran : foldFromRoots roots id (fun k => .ok (Adjacency.next deps k).reverse) (fun _ _ => ()) () =
-      .ok ⟨visit deps {} roots,()⟩ := by rw [foldFromRoots,walk_index]; rfl
-  obtain ⟨order,ok,state⟩ := foldFromRoots_order ran
-  rw [state.1 v,List.contains_iff_mem,(reachableFromRoots_exact ok).2.1 v]
-  constructor <;> intro h
-  · induction h with
-    | root mem => exact .start mem
-    | step _ called link ih => exact .follow ih (List.mem_reverse.mp ((Except.ok.inj called).symm ▸ link))
-  · induction h with
-    | start mem => exact .root mem
-    | follow _ link ih => exact .step ih rfl (List.mem_reverse.mpr link)
 
 end Vive.Analysis.Reachable

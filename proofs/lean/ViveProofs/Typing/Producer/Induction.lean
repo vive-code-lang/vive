@@ -33,7 +33,7 @@ theorem FormedBody.inspectedAt (ok : FormedBody p q plan) (made : Issued q c t) 
   have ready := ok.ready formed fetch
   have observed := Check.Flow.Retirement.observed visit located
   have promoted := made.retired (p:=p) (plan:=plan) (r:=r) observed
-  have checked := visit.inspection cfg located
+  have checked := visit.inspection located
   rw [promoted] at checked
   refine ⟨source,r,located,rfl,ready,checked,?_⟩
   obtain ⟨⟨a,b⟩,ran⟩ := checked.accepted

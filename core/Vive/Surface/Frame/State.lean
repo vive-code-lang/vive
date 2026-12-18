@@ -27,7 +27,6 @@ structure YieldJoin where
   peers : List (Array (Option String)) := []
   literals : List (Nat × Token × Nat) := []
   target : YieldTarget
-  types : Array String := #[]
   homes : List (String × OwnerSlots) := []
   yields : Nat := 0
   retained : List String := []

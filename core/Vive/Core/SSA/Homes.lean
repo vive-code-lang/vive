@@ -20,23 +20,11 @@ def Graph.key (g : Graph) (pc : Nat) := keyAt g.fixedInputs g.values[pc]!
     the original operand positions, before storage selection. -/
 def scopedReads (layout : Array Slot) := layout.any fun s => s.placeHome.isSome || s.ty.isExclusiveView
 
-def explicitRead (op : Core.Op) (i : Nat) :=
-  op.foldOperands false (fun seen role j => seen || ((role matches .read) && i == j)) (fun seen _ => seen)
-
-/-- A read may keep its own home or select a permitted home of the
-    same type. Word reads and slot reads share this rule. -/
-@[inline] def selectHome (slots : Array Slot) (homes : List (Value × Nat)) (allow : Nat → Bool) : Naming :=
-  fun i v => match homes.lookup v with
-    | none => false
-    | some j => i == j || (Slot.typeAt? slots i == Slot.typeAt? slots j && allow j)
-
-def selectWords (active : Bool) (slots : Array Slot) (homes : List (Value × Nat)) : Naming :=
-  fun i v => active && selectHome slots homes (fun _ => true) i v
-
-/-- Within a physical or mutable scope, choose a new value home
-    only among the reads the source permission check already covers. -/
-def selectSlot (scope : Bool) (slots : Array Slot) (homes : List (Value × Nat)) (op : Core.Op) : Naming :=
-  selectHome slots homes fun j => !scope || explicitRead op j
+/-- An operand can keep its position or use a home of the same type.
+    A locked read must use its original position even for a shared key. -/
+@[inline] def selectHome (locked : Bool) (slots : Array Slot) (homes : List (Value × Nat)) : Naming :=
+  fun i v => (homes.lookup v).any fun j =>
+    i == j || (!locked && Slot.typeAt? slots i == Slot.typeAt? slots j)
 
 def Binding.atHome (perm : Naming) (role : IR.Role) (b : Binding) : Binding :=
   match role,b with

@@ -24,11 +24,7 @@ theorem Issued.outgoing (made : Issued q c t) : c.returnedWindows = returnedWind
   rw [Check.Flow.namedWindows_eq,List.size_toArray]
   exact congrArg (fun test => (List.range d.slots.length).filter test) (funext same)
 
-def ending : Op → Bool
-  | .drop .. | .endLoans .. => true
-  | _ => false
-
-def Stationary (d : Proc) (op : Op) := ending op = false ∨ returnedWindows (env default d {}) = []
+def Stationary (d : Proc) (op : Op) := endingSlots op = [] ∨ returnedWindows (env default d {}) = []
 
 instance : Decidable (Stationary d op) := by unfold Stationary; infer_instance
 
@@ -41,11 +37,8 @@ theorem endingSlots_map (r : ReadMap) (op : Op) : endingSlots (r.operation op) =
   exact List.map_id _
 
 theorem Stationary.ready (h : Stationary d op) : Ready (env p d plan) f op := by
-  rcases h with notEnding | noWindows
-  · have none_ : endingSlots op = [] := by
-      unfold ending at notEnding
-      split at notEnding <;> first | contradiction | simp [endingSlots, *]
-    intro i _ active
+  rcases h with none_ | noWindows
+  · intro i _ active
     simp [Check.Flow.Retirement.Active,WindowOrigins.active,none_] at active
   change returnedWindows (env p d plan) = [] at noWindows
   simp [Ready,noWindows]
@@ -106,23 +99,13 @@ theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
   exact Check.Flow.Retirement.anchors observed
 
 theorem Stationary.retired (h : Stationary d op) : retire (env p d plan) f op = f := by
-  rcases h with no | none_
-  · unfold ending at no
-    split at no <;> first | contradiction | simp [retire,endingSlots, *]
-  change returnedWindows (env p d plan) = [] at none_
-  simp [retire,none_]
-
-theorem ending_map (r : ReadMap) (op : Op) : ending (r.operation op) = ending op := by
-  cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+  change endingSlots op = [] ∨ returnedWindows (env p d plan) = [] at h
+  rcases h with no | none_ <;> simp [retire, *]
 
 theorem Stationary.promoted {r : ReadMap} (h : Stationary q.decl (r.operation op)) (made : Issued q c t) :
     Check.Flow.promote c (.step op y n) row = row := by
-  rcases h with no | none_
-  · rw [ending_map] at no
-    unfold ending at no
-    split at no <;> first | contradiction | simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run, *]
-  have absent : c.returnedWindows = [] := (made.outgoing (p:=default) (plan:={})).trans none_
-  simp [Check.Flow.promote,Check.Flow.retireWindows,absent,Id.run,pure]
+  unfold Stationary at h
+  rw [endingSlots_map,←made.outgoing] at h
+  rcases h with no | none_ <;> simp [Check.Flow.promote,Check.Flow.retireWindows, *]
 
 end ViveProofs.Typing.Producer
