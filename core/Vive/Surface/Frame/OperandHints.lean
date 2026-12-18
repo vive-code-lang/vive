@@ -854,13 +854,19 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
   return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
-    (read := Access.hold) (choice := false) : m (Option String) := do
+    (read := Access.hold) (choice := false) (compared := false) : m (Option String) := do
+  let choice := choice || compared
   let shared := choice && (read matches .hold)
   let valueChoice := read matches .value
   let mut builds := []
   for peer in peers do
     let some b ← h.network (if choice && valueChoice && target.isSome then .selected else read) peer | return none
     builds := b :: builds
+  if compared then
+    match builds.map (fun b => TypeNet.infer (do return [← b])) with
+    | [.ok none,.ok (some [ty])] | [.ok (some [ty]),.ok none] =>
+      if scalarRead ty then return some (h.calls.spelling ty)
+    | _ => pure ()
   let group : TypeNet.Build (List TypeNet.Key) := do
     let i ← match valueChoice, builds with
       | true, [a] => if target.isSome then a else a >>= TypeNet.numericResult
@@ -874,6 +880,7 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
       else TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
+  if compared && t == .boolean then return none
   let ty := h.calls.spelling t
   let scalar := scalarRead (if shared then t.referent else t)
   if (h.aggregate ty || (numeric && scalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
@@ -900,17 +907,6 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
-/-- A comparison can determine an open result from the opposite operand.
-    Inputs that determine the worker or require a numeric width take priority. -/
-private def OperandContext.comparisonType? (value peer : Expr) : m (Option String) := do
-  unless resultCall value || (value matches .call {text := "if word", ..} _) do return none
-  if (← h.inspect none value).spelling?.isSome then return none
-  let some output ← h.network .value value | return none
-  unless TypeNet.infer (do return [← output]) matches .ok none do return none
-  let some other ← h.network .value peer | return none
-  let .ok (some [ty]) := TypeNet.infer (do return [← other]) | return none
-  return (some (h.calls.spelling ty)).filter h.shapes.isScalar
-
 private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
   | .binary op x y => do
     unless arithmeticOperator op.text do return false
@@ -932,15 +928,11 @@ termination_by e => sizeOf e
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none)
     (compared := false) : m (Option String) := do
-  if compared then
-    if let some b := other then
-      if let some ty ← h.comparisonType? e b then return some ty
-      if let some ty ← h.comparisonType? b e then return some ty
   unless ← h.openScalar e do
     let some peer := other | return none
     unless ← h.openScalar peer do return none
-  return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
-    (h.shapes.scalar? ty).any (· != .boolean)
+  return (← h.solvePeers (e :: other.toList) true (← target) .value (compared := compared)).filter fun ty =>
+    (h.shapes.scalar? ty).any fun t => compared || t != .boolean
 
 private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
     m (Option (List (Core.Ty × TypeNet.Producer))) := do

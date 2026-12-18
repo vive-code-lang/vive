@@ -1434,6 +1434,9 @@ pub fn caller(flag:bool) -> selected matched cost:word
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("a:u8 :=", "a :="))
         self.assert_rejected([VIVE, "check", self.source])
+        for test in ("pick(edit fee) == flag", "flag == pick(edit fee)"):
+            self.source.write_text(source.replace("if flag then true else pick(edit fee)", test))
+            self.assert_rejected([VIVE, "check", self.source])
 
     def test_numeric_peer_selects_a_worker_with_independent_inputs(self):
         fn = self.export("""fn ask<T:integer>(edit fee:word,x:u8):T
