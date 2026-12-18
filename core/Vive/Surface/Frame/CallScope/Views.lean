@@ -581,6 +581,7 @@ private def wholeLoan (src dst : Core.Ty) :=
 /-- Borrow a descriptor or the whole initialized range of a named sequence. -/
 def wholeRead (s : Callables) (ty target : String) : Bool :=
   ty != "word" && (s.storageType? ty).any fun src =>
+    ((src matches .ref _) && s.storageType? target == some src) ||
     src.isMemoryView || (src matches .slice _) ||
       ((src.isTypedView || src.sliceElement?.isSome) && (s.storageType? target).any (wholeLoan src))
 

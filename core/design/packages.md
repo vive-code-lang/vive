@@ -4901,6 +4901,18 @@ identify transfers, ordered results and defaults. Follow
 `referencedTypes` and `referencedFrames` when the public declaration
 includes other layouts.
 
+For `pub fn hold(x:&u8):&u8@x => &x`, the result slot in the
+supplier’s `hold.frame` lists `x` in `from`. For a result with
+alternative lenders `@x|y`, the slot lists both inputs in `any`.
+
+After `tmp := hold(&m)`, `v := tmp` keeps the shared loan of `m`
+through the last use of `v`. A choice between two shared references
+keeps both possible lenders. To save the byte and then edit `m`,
+use `v:u8 := tmp` or `dup v tmp` and finish using `tmp` before the
+edit. A local copy can leave the caller’s exported frame and provider
+grants unchanged. [Review the body](#review-nested-calls) when the
+timing of the read matters.
+
 If receivers rely on a particular wire format, expose and pin it.
 For example, `pub bytefields Payload 4 stamp:u16be@1` declares a
 two-byte big-endian field at offset 1. Saving `Payload.type` detects

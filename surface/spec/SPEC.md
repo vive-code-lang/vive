@@ -3186,12 +3186,21 @@ The offset is in bytes within the stored window. The window keeps its
 original backing even if the record is nested inside another position.
 See [positions tied to views](../../core/spec/SPEC.md#positions-tied-to-one-or-two-views).
 
-When a destination has scalar type `T` and the source has type
-`&T`, an assignment copies the value of the referent and retains
-the reference. A bare shared scalar name supplies this value type to
-a new local, a tuple element, the first yield of a value match or
-an inferred private result. With `src:&i16`, `saved := src` copies
-an `i16` and `r := &src` lends the place. A scalar read preserves
+An inferred local keeps a shared reference. With `src:&i16`,
+`held := src` lends the same place. Naming a returned reference
+preserves its lender. Inferred tuple elements, value matches, fragment
+captures and private results follow the same rule. A choice between
+two references to the same type keeps both possible lenders and
+evaluates only the selected arm. With a scalar value on one arm and
+a reference to that scalar on the other, the choice supplies the
+scalar in either order. For a nominal value and a loan, explicitly
+lend the value with `&` or copy the referent if its type permits copying.
+
+When a destination has scalar type `T` and the source has type `&T`,
+the assignment reads the referent. With `src:&i16`, `saved:i16 := src`
+takes a snapshot. After the last use of the loan, an edit to the
+original place leaves `saved` unchanged. `fn snapshot<T>(r:&T):T => r`
+requests the copy through its result type. A scalar read preserves
 the referent’s written type arguments for later generic calls.
 An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.

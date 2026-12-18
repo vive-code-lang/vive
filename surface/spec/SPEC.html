@@ -2807,12 +2807,20 @@ with inputs <code>src:bytes, row:Row@src</code> can read <code>row.data.u16be[@r
 The offset is in bytes within the stored window. The window keeps its
 original backing even if the record is nested inside another position.
 See <a href="../../core/spec/SPEC.html#positions-tied-to-one-or-two-views">positions tied to views</a>.</p>
-<p>When a destination has scalar type <code>T</code> and the source has type
-<code>&amp;T</code>, an assignment copies the value of the referent and retains
-the reference. A bare shared scalar name supplies this value type to
-a new local, a tuple element, the first yield of a value match or
-an inferred private result. With <code>src:&amp;i16</code>, <code>saved := src</code> copies
-an <code>i16</code> and <code>r := &amp;src</code> lends the place. A scalar read preserves
+<p>An inferred local keeps a shared reference. With <code>src:&amp;i16</code>,
+<code>held := src</code> lends the same place. Naming a returned reference
+preserves its lender. Inferred tuple elements, value matches, fragment
+captures and private results follow the same rule. A choice between
+two references to the same type keeps both possible lenders and
+evaluates only the selected arm. With a scalar value on one arm and
+a reference to that scalar on the other, the choice supplies the
+scalar in either order. For a nominal value and a loan, explicitly
+lend the value with <code>&amp;</code> or copy the referent if its type permits copying.</p>
+<p>When a destination has scalar type <code>T</code> and the source has type <code>&amp;T</code>,
+the assignment reads the referent. With <code>src:&amp;i16</code>, <code>saved:i16 := src</code>
+takes a snapshot. After the last use of the loan, an edit to the
+original place leaves <code>saved</code> unchanged. <code>fn snapshot&lt;T&gt;(r:&amp;T):T =&gt; r</code>
+requests the copy through its result type. A scalar read preserves
 the referent’s written type arguments for later generic calls.
 An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of <code>T</code>.

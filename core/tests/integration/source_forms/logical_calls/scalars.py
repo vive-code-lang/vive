@@ -468,7 +468,7 @@ fn step<I:integer>(x:I):I => x +% 1
 pub fn caller(a b:u8, flag:bool) -> prior named computed:word
   n := a
   x := &n
-  saved := x
+  saved:u8 := x
   n = n +% 1
   left := &saved
   right := &b
@@ -681,6 +681,31 @@ pub fn caller(n:word):word
         assert observe(fn, 0)[0] == 7
         assert observe(fn, 41)[0] == 41
         self.check_framed("sourceOwnership", "selectedExecution")
+
+    def test_selected_record_loan_keeps_both_lenders(self):
+        source = """record Row cell:word derive copy forget
+fn keep<T>(v:&T):&T@v => &v
+pub fn caller(first:bool):word
+  x := Row(5)
+  y := Row(13)
+  a := &x
+  b := &y
+  held := keep<Row>(if first then a else b)
+  dup saved held
+  x.cell = 7
+  return saved.cell
+"""
+        fn = self.export(source, [c.c_bool])
+        assert observe(fn, True)[0] == 5
+        assert observe(fn, False)[0] == 13
+        self.check_framed("sourceOwnership", "selectedExecution")
+        late = source.replace("return saved.cell", "return held.cell")
+        for place in ("x", "y"):
+            self.source.write_text(late.replace("x.cell = 7", f"{place}.cell = 7"))
+            self.assert_rejected([VIVE, "check", self.source], "live loan")
+        for arms in ("a else y", "y else a"):
+            self.source.write_text(source.replace("a else b", arms))
+            self.assert_rejected([VIVE, "check", self.source])
 
     def test_selected_aggregate_values_lend_their_earlier_contents(self):
         source = """record Row cell:word derive copy forget

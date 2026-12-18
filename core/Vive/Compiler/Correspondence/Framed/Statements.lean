@@ -35,8 +35,7 @@ def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.T
 def initialHint (e : Expr) (projecting := false) : Read String := do
   if (← (operandContext (← read) (← get)).unresolved? [e]).isSome then
     throw "anonymous constructor needs an expected type"
-  let ty ← (term e).toInput.typeHint projecting
-  return (operandContext (← read) (← get)).boundType e ty
+  (term e).toInput.typeHint projecting
 
 private def bindInitial (key : Surface.Token) (ty : Option String) (input : Expr) (rest : List Surface.Token := []) :
     Read String := do

@@ -33,6 +33,22 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 23
         self.check_framed()
 
+    def test_tuple_keeps_a_named_loan_until_its_last_use(self):
+        source = """fn bump(edit x:word):word
+  x +%= 1
+  return x
+pub fn caller(n:word) -> before after current:word
+  x := n
+  loan := &x
+  a b := word(loan), bump(edit x)
+  return word(a), b, x
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 3) == (3, 4, 4)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("word(loan)", "loan"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_converting_a_shared_result_preserves_the_destination_on_refusal(self):
         source = """fn read_flag(on:bool) -> flag:bool ! flag
   if on return true

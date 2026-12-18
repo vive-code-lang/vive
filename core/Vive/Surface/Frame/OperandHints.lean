@@ -80,15 +80,13 @@ private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Forma
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
 
-private def bindingArm (a b : Expr) := if a matches .name _ then a else b
-
 /-- A reference choice keeps the first arm's type spelling. A value
     choice reads each scalar referent at its own type. -/
-private def OperandContext.valueArms? (a b : Expr) (x y : String) : Option (String × String) := do
+private def OperandContext.valueArms? (x y : String) : Option (String × String) := do
   let left := h.scalarLoan? x
   let right := h.scalarLoan? y
   if let (some l, some r) := (left, right) then
-    guard ((bindingArm a b matches .name _) || !h.calls.inlineResult l r)
+    guard (!h.calls.inlineResult l r)
   return (left.getD x,right.getD y)
 
 /-- Choose the common scalar storage. A pair of loans may need a fresh descriptor. -/
@@ -601,8 +599,15 @@ private def OperandContext.writtenChoice (a b : Expr)
     (left right : Option String → m OperandType) : m OperandType := do
   let (rows,kind) ← h.writtenTypes [left,right] (fun _ => some "") fun t query => query t
   let [(_,x),(_,y)] := rows | return ⟨rows.head?.map Prod.snd,kind⟩
-  let some (x,y) := h.valueArms? a b x y | return ⟨some x,kind⟩
+  let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
+
+/-- A selected aggregate loan needs reference storage, even if its
+    other alternative supplies a value. Nested choices retain the loan. -/
+private def OperandContext.aggregateLoan? (h : OperandContext m) : Expr → Option String
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => h.aggregateLoan? a <|> h.aggregateLoan? b
+  | e => (h.declared e).filter fun ty =>
+    h.calls.storageType? ty matches some (.ref (.named ..)) | some (.ref (.array ..))
 
 private def OperandContext.declaredStorage? (e : Expr) :=
   (h.declared e).bind h.calls.storageType?
@@ -804,12 +809,14 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     let some (c,_) ← h.lexicalCallee? t args | return false
     let [out] := c.successResults | return false
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
-  | e => pure ((h.declaredStorage? e).any fun t => t.referent matches .named .. | .array ..)
+  | e => pure ((h.declaredStorage? e).any fun t =>
+      (t.referent matches .named .. | .array ..) || ((t matches .ref _) && t.referent.isScalar))
 
 /-- A value producer constructs its own storage before a shared input borrows it. -/
 private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Option String) := do
   let .ref t := formal | return none
   unless (e matches .call ..) && (t matches .named .. | .array .. | .var _) do return none
+  if (h.aggregateLoan? e).isSome then return none
   if ← h.lendsResult e then return none
   return some (h.calls.spelling t)
 
@@ -992,24 +999,20 @@ def OperandContext.selection?
     if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
   return h.binaryScalar op a b x y mixed
 
-/-- A bare name supplies its scalar value in a fresh binding. -/
-def OperandContext.boundType (e : Expr) (ty : String) :=
-  if e matches .name _ then (h.scalarLoan? ty).getD ty else ty
-
 private def OperandContext.scalarValue (e : Expr) (ty : String) :=
   if e matches .unary .. then ty else (h.scalarLoan? ty).getD ty
 
-/-- A named arm already supplies its scalar value. Explicit loans
-    and choices that can keep a loan need a numeric receiver. -/
+/-- Explicit loans and choices can require a numeric receiving slot. -/
 def needsNumberSlot : Expr → Bool
   | .unary {text := "&", ..} (.name _) => true
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => !(bindingArm a b matches .name _)
+  | .call {text := "if word", ..} _ => true
   | _ => false
 
 def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Option Core.Ty) : m String := do
   if let some ty := held then
     if h.calls.aliases.isEmpty then return ty.spelling
     return h.calls.heldSpelling (← left) ty
+  if let some ty := h.aggregateLoan? a <|> h.aggregateLoan? b then return ty
   -- An individual arm can need a type argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>
@@ -1026,8 +1029,8 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
             (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return ty
   let x ← left
   let y ← right
-  if x == y then return h.boundType (bindingArm a b) x
-  let some (x,y) := h.valueArms? a b x y | return x
+  if x == y then return x
+  let some (x,y) := h.valueArms? x y | return x
   if x != y then
     if let some ty ← h.integerContext? a b x y then return ty
   return h.scalarChoice a b x y

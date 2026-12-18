@@ -75,7 +75,7 @@ A **place** is live or vacant typed storage. `->` orders logical results. Physic
 | `val x:word` | `x` | Writable private copy. |
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
-| `x:&T` | `&item` or a reference | Shared loans keep owners live. Operators read at the declared width. `sum(&n, n)` allows a scalar read or `val`. |
+| `x:&T` | `&item` or a reference | Keeps the owner live. `sum(&n,n)` reads or copies n at its width. |
 | `out?:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
@@ -364,7 +364,7 @@ pub fn measure(dx dy:word): word
   return area(&r) + r.origin.x
 ```
 
-`origin(*):Point` exposes both fields, `origin(x):Point` only x. If y overflows, `translate` preserves x and y. Sequential `set` can change x first.
+`origin(*):Point` exposes both fields, `origin(x):Point` only x. On overflow `translate` preserves both. Sequential `set` can change x first.
 
 | Need | Spelling |
 | --- | --- |
@@ -375,11 +375,11 @@ pub fn measure(dx dy:word): word
 | Field places | `place p(..)`, `place p(x y)`, `place horizontal = p.x` |
 | Open header fields | `p(..):&Point`, `edit p(x):Point` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
-| Transfer by visible name or position | `pack pair ..`, `unpack pair left right`. Live sources, vacant destinations. |
+| Transfer | `pack pair ..`, `unpack pair left right`. Live sources, vacant destinations. |
 
 Parameters, results and selections outrank wildcards. With `edit p(..):Point, q(x):Point`, `y = x` means `p.y = q.x`.
 
-`with edit item as ..` opens fields. Edits survive refusal. Faults dispose live owners. `place cell = rows[i]` tracks that index without borrowing. Copies are snapshots.
+`with edit item as ..` opens fields. Edits survive refusal. Faults dispose live owners. `place cell = rows[i]` tracks that index without borrowing.
 
 ### Borrow a field of an unknown type
 
@@ -392,12 +392,18 @@ fn right_of<A,B>(pair:&Pair<A,B>) -> out:&B@pair => &pair.right
 
 pub fn second(x y:word): word
   using p := Pair(x, y)
-  return right_of(&p)
+  r := right_of(&p)
+  s := r
+  saved:word := s
+  p.right = x
+  return saved
 ```
 
-`&T` shares access. Borrow stored `destinations<T>` with `edit` even in generic helpers to claim and fill slots. `&B@pair` borrows from the caller’s pair even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `saved := r` copies scalars. Generic value inputs, fields and array elements infer T. `dup value r` requires copyable T.
+`&B@pair` lends the field even if B owns storage. Results cannot borrow temporaries. **`s := r` keeps the loan.** `return &s` lends again. A scalar annotation takes a snapshot. Generic value inputs read B. `dup value s` copies into vacant `value` if B is copyable.
 
-End loans before moving, dropping, reallocating or editing the parent. `fill(edit rows[i].x[..], edit rows[j].y[..])` checks both rows. Disjoint edits and packed cuts share rows. With byte loans alone, uncut packed siblings read their own index and keep trailing bytes. `edit r:&T` retains its lender.
+Choosing between loans retains both origins. A scalar and its loan yield a value. For nominal types, lend the place with `&` or copy the referent.
+
+End loans before parent edits, moves, drops or reallocations. `edit r:&T` retains its lender. Claim and fill `destinations<T>` with `edit`. `fill(edit rows[i].x[..], edit rows[j].y[..])` checks both rows. Disjoint edits and packed cuts share rows. Byte loans preserve uncut siblings’ indices and trailing bytes.
 
 ### Sum types
 
@@ -479,7 +485,7 @@ pub fn lengths(src:bytes cut:word) -> left right:word
 
 `./vive signature halves.vive --entry split` shows two `bytes@src` results. `edit src:mutbytes` can lend two `mutbytes`. Implicit refusal drops earlier success-only loans from that return. Explicit handlers clean up. After assignment use `on fail drop(front)`.
 
-`fn` infers a unique lender across field types. Use `@src` or `@left|right`. Name lenders for unanchored edits of potentially owning records. Forward positions with the same view. Bind `v := &item` once.
+`fn` infers a unique lender across field types. Use `@src` or `@left|right`. Name lenders for unanchored edits of potentially owning records. Forward positions with the same view.
 
 `fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):view<u8> => rows[0]` lends a row. Inference tries windows, references or `u8[]`, byte tables, then stored rows.
 

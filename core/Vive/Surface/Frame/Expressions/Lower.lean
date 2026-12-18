@@ -55,8 +55,7 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
 def initialHint (e : Expr) (projecting := false) : Compile String := do
   if (← (Expressions.operandContext (← get)).unresolved? [e]).isSome then
     problem (e.site.token ".") ".(...) needs an expected type. Name the type of this binding"
-  let ty ← Expressions.bindingHint projecting e
-  return (Expressions.operandContext (← get)).boundType e ty
+  Expressions.bindingHint projecting e
 
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
