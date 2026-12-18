@@ -3010,8 +3010,9 @@ A later operand can give a type to an anonymous conversion inside a generic
 result. If `first` returns the first field of `Row<A,B>`, then
 `max(first(Row(.(x), u8(1))), 16777217.0, f32(1.0))` converts `x` to
 `f32` and rounds the decimal to 16777216. The tag field keeps its `u8` type.
-For `p:bool`, `max(max(p, !p), 7, u8(x))` selects at `u8`. Each predicate
-supplies 0 or 1 without choosing an integer width. Replacing `u8(x)`
+For `p:bool`, `max(max(p, !p), 7, u8(x))` selects at `u8`. A Boolean
+operand, including a field or array element, leaves the integer width
+open. It supplies 0 or 1 when the domain admits both. Replacing `u8(x)`
 with `.(x)` requires an integer destination or a typed integer operand.
 A separately bound `q := max(p, 7)` has already defaulted to `word`,
 so `max(q, .(x))` has a typed peer.

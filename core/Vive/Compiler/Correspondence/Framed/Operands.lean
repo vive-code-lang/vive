@@ -105,12 +105,13 @@ def numberHint (hint : Read String) : Read String := do
   let ctx ← read
   return ctx.source.environment.shapes.numberType ctx.calls.storageType? ty
 
-def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
+def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String)
+    (context : Read (Surface.Frame.OperandContext Read) := do return operandContext (← read) (← get)) : Read String := do
   if Surface.Frame.predicateSyntax (.binary op a b) then return "bool"
   if (Surface.IntegerOp.shift? op.text).isSome then return Surface.Frame.arithmeticType (← numberHint lhs)
   let left ← numberHint lhs
   let right ← numberHint rhs
-  (operandContext (← read) (← get)).binaryType op.text a b left right
+  (← context).binaryType op.text a b left right
 
 def arrayField? (parent : Expr) : Read (Option (Selected × Core.Ty)) := do
   let some p ← selected? parent | return none

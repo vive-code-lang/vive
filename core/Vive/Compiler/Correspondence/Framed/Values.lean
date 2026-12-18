@@ -554,8 +554,11 @@ private structure InfixOp where
   left : Input
   right : Input
 
+private def InfixOp.context (s : InfixOp) : Read (Surface.Frame.OperandContext Read) := do
+  return (operandHints (← read) (← get) [s.left,s.right]).toOperandContext
+
 private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
-  let h := (operandHints (← read) (← get) [s.left,s.right]).toOperandContext
+  let h ← s.context
   if let some ty ← h.contextualScalar? (.binary s.op s.left.term s.right.term) then return ty
   if s.right.term matches .binary .. then
     if (h.scalarTail? s.left.term s.right.term none Expr.name Expr.literal).isSome then
@@ -563,7 +566,7 @@ private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
   let stages := (s :: prev).reverse
   let first := stages.head?.getD s
   stages.foldlM (fun ty k =>
-    binaryType k.op k.left.term k.right.term (pure ty) (k.right.typeHint true)) (← first.left.typeHint true)
+    binaryType k.op k.left.term k.right.term (pure ty) (k.right.typeHint true) k.context) (← first.left.typeHint true)
 
 private def InfixOp.isXor (s : InfixOp) (dst : Option String) (peer : Option Input := none) : Read Bool := do
   if s.op.text != "^" then return false
@@ -607,7 +610,7 @@ private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : 
     receiveNumber s.op.toSite "bool" dst expected fun out =>
       discard <| descend s prev [] (.xor out) []
   else
-    let widths ← Surface.Frame.infixWidths s.left.term (do return operandContext (← read) (← get))
+    let widths ← Surface.Frame.infixWidths s.left.term s.context
     descend s prev widths (.number dst expected) []
 where
   descend (s : InfixOp) (prev : List InfixOp) (widths : List Surface.Frame.OperandWidth)
@@ -623,7 +626,7 @@ where
     | .number dst expected =>
       if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
       let ty ← widths.head?.bindM fun w => do
-        (operandHints (← read) (← get) [s.left,s.right]).toOperandContext.infixReceiver w s.op s.left.term s.right.term
+        (← s.context).infixReceiver w s.op s.left.term s.right.term
           s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
       descend child tail widths.tail (.number (← ty.mapM (temporary ·)) none) later
 

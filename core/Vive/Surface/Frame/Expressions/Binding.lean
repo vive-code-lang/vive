@@ -219,7 +219,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       let left ← numberHint (pure first)
       if (IntegerOp.shift? op.text).isSome then return arithmeticType left
       let right ← numberHint second
-      (operandContext (← get)).binaryType op.text x y left right
+      (operandHints (← get) (bindingHint true)).toOperandContext.binaryType op.text x y left right
   | .call t args =>
     if projecting then
       if let some ty := (producerType? (← get) t args).bind (·.known.spelling?) then return ty

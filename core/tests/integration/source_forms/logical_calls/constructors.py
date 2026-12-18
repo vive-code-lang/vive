@@ -1359,8 +1359,8 @@ fn first<A,B>(row:Row<A,B>):A => row.amount
 pub fn caller(x:i16) -> lesser wrapped:word
   on fail return 99,0
   p := x > 0
-  a := min(first(Row(.(x),f64(1.0))), p, u8(7))
-  b := max(max(p,!p), 7, u8(x))
+  a := min(first(Row(.(x),f64(1.0))), [Row(1,p)][0].tag, u8(7))
+  b := max(max([Row(1,p)][0].tag, !p), 7, u8(x))
   return a.bits, (b +% 255).bits
 """
         fn = self.export(body, [c.c_int16], outputs=2)

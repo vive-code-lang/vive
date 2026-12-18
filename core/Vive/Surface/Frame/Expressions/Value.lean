@@ -113,6 +113,9 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
 
+private def computedOperands (s : State) :=
+  (operandHints s (bindingHint true)).toOperandContext
+
 private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
     (dest expected ready : Option String) : Compile String := do
   let s ← get
@@ -124,7 +127,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       | _ => pure x
     Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
   let target := (← dest.mapM placeType).join <|> expected
-  let h := (operandHints s (bindingHint true)).toOperandContext
+  let h := computedOperands s
   let selected ← h.selection? a b (numberType a) (numberType b) target readyType
   if let some ty := selected.filter (· != "word") then
     let pick := fun x y out => do
@@ -176,7 +179,7 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     scalarResult op.toSite "bool" dest expected fun out =>
       discard <| walk [] [] op lhs rhs (.xor out)
   else
-    let widths ← infixWidths lhs (operandContext <$> get)
+    let widths ← infixWidths lhs (computedOperands <$> get)
     walk widths [] op lhs rhs (.number dest expected)
 where
   step (op : Token) (lhs rhs : Expr) (target : InfixReceiver) (left : Option String) : Compile String := do
@@ -216,7 +219,7 @@ where
         if !arithmeticOperator child.text || (← booleanXor child a b none peer) then start
         else
           let ty ← widths.head?.bindM fun w => do
-            (operandHints (← get) (bindingHint true)).toOperandContext.infixReceiver w op lhs rhs
+            (computedOperands (← get)).infixReceiver w op lhs rhs
               (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
           walk widths.tail (next::rest) child a b (.number (← ty.mapM freshSlot) none)
     | _ => start
@@ -281,7 +284,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           if ← direct result then return
         choose t.toSite (eval.branch test) (receive yes result) (receive no result)
       if context.any shapes.isInteger && !contextualInteger e then
-        let h := (operandHints (← get) (bindingHint true)).toOperandContext
+        let h := computedOperands (← get)
         if let some ty ← h.selection? yes no (numberType yes) (numberType no) context then
           return ← scalarResult t.toSite ty dest expected select
       if let some ty := choiceHome? shapes (← get).calls context dest e then

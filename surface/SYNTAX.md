@@ -4001,6 +4001,8 @@ to get 256. In `if keep then x else 255 +% 1`, the alternative
 wraps at eight bits, even if the receiver is a word.
 In `min(255 +% 1, 2, x)`, the first two operands also take the
 width of `x`. The sum wraps to zero and the minimum is zero.
+A Boolean field or array element contributes 0 or 1 when the integer
+domain admits both. It leaves the width open.
 If an imported fragment uses the built-in `min`, defining your own
 `min` leaves that operation intact. Pass `min` as a syntax argument
 to let the fragment call your procedure. A visible constructor also
