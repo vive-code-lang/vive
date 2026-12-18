@@ -71,7 +71,7 @@ pub fn PyKeywords_bind(edit keys:PyKeywords, kw duplicate, name:bytes):PyRef
   return move matched
 
 # Finish matching before the caller converts any of the bound values.
-pub fragment PyArguments args kw syntax Names required:word=Names::*.len positional:word=Names::*.len unnamed:word=0 syntax prefix=arg local n keys pin
+pub fragment PyArguments args kw syntax Names syntax prefix required:word=Names::*.len positional:word=Names::*.len unnamed:word=0 local n keys pin
   n := py_args_count(args)
   guard n <= positional && (kw != 0 || n >= required)
   using keys := py_keywords(kw)
@@ -86,7 +86,7 @@ pub fragment PyArguments args kw syntax Names required:word=Names::*.len positio
 pub family PyFunction entry target Names
   pub fn entry(module args kw:word):word
     on fail py_signature_error()
-    expand PyArguments args kw Names
+    expand PyArguments args kw Names arg
     on fail fail
     result := target(static for name in Names => py_read(arg_{name}))
     return py_detach(py_box(result))

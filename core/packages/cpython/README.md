@@ -327,25 +327,24 @@ The [extension](../../../python/examples/cpython/extension.vive) imports
 ```vive
 codes ApplyArgs = callback argument
 pub fn apply(edit box, self args kw):word
-  expand PyArguments args kw ApplyArgs 1 1 0 bound
+  expand PyArguments args kw ApplyArgs bound 1 1
   using replacement := py_call(bound_callback, if bound_argument != 0 then bound_argument else self)
   edit box[0] as item?
     swap(edit item replacement)
   return fetch(..)
 ```
 
-`PyArguments args kw Names` requires every parameter and accepts each by
-position or name. Three optional counts give the number of required
+`PyArguments args kw Names arg` requires every parameter and accepts each
+by position or name. Three optional counts give the number of required
 leading names, the number accepting positional arguments, and the number
 of positional-only names. The matcher reads these word inputs once in
 argument order. They default to `Names::*.len`, `Names::*.len` and zero.
 Omitted optional values get handle zero. An explicit `None` has a nonzero
 handle.
 
-Each match binds a handle named `arg_` followed by the Python name.
-The fourth optional argument changes the prefix. Above, `bound`
-gives the handles `bound_callback` and `bound_argument`. The Python
-keyword names stay `callback` and `argument`.
+Supply the handle prefix immediately after the names. `PyFunction` uses
+`arg`. Above, `bound` gives the handles `bound_callback` and
+`bound_argument`. The Python keyword names stay `callback` and `argument`.
 
 Matching finishes before you evaluate defaults or convert values.
 Duplicate, missing and unexpected arguments refuse. An exception from a

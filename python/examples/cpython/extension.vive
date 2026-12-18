@@ -70,7 +70,7 @@ pub fn capsule(module args kw):word
 
 pub codes LookupArgs = source key cleanup
 pub fn lookup(module args kw):word
-  expand PyArguments args kw LookupArgs
+  expand PyArguments args kw LookupArgs arg
   on fail
     using pending := py_preserve_error()
     using reply := py_call(arg_cleanup arg_key)
@@ -90,7 +90,7 @@ pub fn fetch(edit box, self args kw):word
 
 pub codes ApplyArgs = callback argument
 pub fn apply(edit box, self args kw):word
-  expand PyArguments args kw ApplyArgs 1 1 0 bound
+  expand PyArguments args kw ApplyArgs bound 1 1
   using replacement := py_call(bound_callback, if bound_argument != 0 then bound_argument else self)
   edit box[0] as item?
     swap(edit item replacement)
@@ -106,7 +106,7 @@ pub fn reader(&box, self):word
 
 pub codes ReaderArgs = key
 pub fn read_item(item args kw):word
-  expand PyArguments args kw ReaderArgs
+  expand PyArguments args kw ReaderArgs arg
   return py_detach(py_item(item arg_key))
 
 pub fn text &box, self => py_detach(py_retain(box[0].handle))
