@@ -4923,6 +4923,24 @@ Removing a binding can break a caller even if the generic’s parameters
 and requirements stay the same. If the method has its own body,
 `fallback` records its obligations for calls without an exact binding.
 
+An enclosing call can supply type information that a worker’s inputs
+leave open. Suppose `Box<T>` has a field `value:T` and the imported
+function `paid<T>(x:T):T` has bindings for `Box<u8>` and `Box<u16>`.
+With `n:u8`, a caller expecting `Box<u16>` supplies the family `Box`
+to `paid(.(n))`. The typed field selects the `Box<u8>` binding,
+just as in `paid(Box(n))`. The resulting `Box<u8>` cannot initialize
+a `Box<u16>`. Choose when to widen the field.
+
+| To produce `Box<u16>` | Selected binding |
+| --- | --- |
+| `paid(Box<u16>(n))` or `paid<Box<u16>>(.(n))` | `paid<Box<u16>>` |
+| `Box<u16>(paid(Box(n)).value)` | `paid<Box<u8>>` |
+
+These forms can call different foreign functions or refuse on different
+inputs. [Review the caller’s native authorities](#review-native-authorities)
+before updating a saved approval. If the call is in a compiled supplier,
+repack that supplier to change its selection.
+
 A receiver binding selects its worker's body once. With
 `bind compare_by<Ascending,_> rank_by_value`, use
 `bind compare_by<Ascending,word> rank` to specialize the method for

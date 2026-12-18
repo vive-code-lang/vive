@@ -1190,7 +1190,7 @@ Pack with `./vive package pack data -o data.vpkg`. Run `./vive run cache --entry
 
 ### Specialize an algorithm by type
 
-`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs, numeric peers or destinations. `first<u8>(rows)` overrides. Integers widen losslessly. T shadows types and, if numeric, procedures. Pass T or `Pair<A,B>` as one `syntax` input. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Alias expansion must retain each parameter. Use records for tags. Space before `<` selects comparison. With `<T:integer>`, `x + 2` refuses outside `T.min..=T.max`. Widen first. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers allow `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
+`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs before the destination. `first<u8>(rows)` overrides. Integers widen losslessly. T shadows types and, if numeric, procedures. Pass T or `Pair<A,B>` as one `syntax` input. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Alias expansion must retain each parameter. Use records for tags. Space before `<` selects comparison. With `<T:integer>`, `x + 2` refuses outside `T.min..=T.max`. Widen first. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers allow `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
 
 `weight.vive`
 

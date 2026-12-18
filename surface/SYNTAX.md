@@ -1299,8 +1299,17 @@ byte result to a word as the pair is built. A separate `n:T` input
 can also supply the wider type of a fresh field. A local already typed
 `Pair<u8,word>` cannot satisfy that input.
 With `Pair([x +% 1],[y])`, both arrays use `word[1]`.
-For nested records, one input can name the outer record, another the
-inner record, and a third can supply the wider integer field.
+If `peer:T` is a stored `word[1]` array, a fresh `Pair([x],1)`
+can fill a `Pair<T,U>` input.
+For nested records, different inputs can identify the outer and inner
+records and supply the wider integer field. In an array, the element
+with the wider value can come before either record name.
+
+A nested call selects its worker from its own inputs. Given
+`fn keep<T>(a:T):T => a` and `x:u8`, `keep(Box(x))` returns
+`Box<u8>`. A peer requiring `Box<word>` cannot accept that result.
+Write `keep<Box<word>>(.(x))` to select the word worker. To widen
+after the byte worker returns, build a new box from the returned field.
 
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.

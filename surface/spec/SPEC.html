@@ -1325,7 +1325,19 @@ result can fill arguments still open after matching its typed inputs.
 For example, given <code>fn unwrap&lt;T&gt;(x:Frame&lt;T&gt;):T =&gt; x.value</code> and
 <code>n:u16</code>, <code>z:Pair&lt;u8,u16&gt; := unwrap(Frame(Pair(255 +% 1,n)))</code>
 wraps the sum to zero. The destination supplies the first width.
-The typed second field keeps its own width.</p>
+The typed second field keeps its own width. A destination alias
+supplies the arguments of its expansion. For a result <code>Frame&lt;T&gt;</code>, a
+<code>Frame&lt;Pair&lt;u8,u16&gt;&gt;</code> destination can fill missing arguments of <code>T</code>.
+For a shared input <code>&amp;T</code>, a fresh record or fixed array follows the
+same rules as a value input <code>T</code>. The call borrows the completed value.</p>
+<p>Each nested call selects its worker from its own inputs. Its
+receiving type can supply a constructor name and fill missing type
+arguments. Given <code>fn gate&lt;T&gt;(x:T):T =&gt; x</code> and <code>n:u8</code>,
+<code>z:Pair&lt;u8,u16&gt; := gate(.(n,1))</code> selects <code>gate&lt;Pair&lt;u8,u16&gt;&gt;</code>.
+A <code>Pair&lt;u16,u16&gt;</code> destination would conflict with that result.
+To select the wider worker, write <code>gate&lt;Pair&lt;u16,u16&gt;&gt;(.(n,1))</code>.
+The same rule holds for <code>gate(Pair(n,1))</code> in an array, a choice or
+an argument to another call.</p>
 <p>The receiving type identifies a variant case such as <code>.Some(...)</code> or
 a record written as <code>.(...)</code>, even through a generic call. Match
 its fields as for the qualified case or named record. When a
@@ -1368,18 +1380,21 @@ for a parameter, the other arm or the receiving type can supply it.</p>
 and inputs sharing a generic parameter. With
 <code>variant Sample&lt;T&gt; = Low item:T | High item:T derive copy forget</code>, the array
 <code>[Sample.Low(x +% 1), .High(y)]</code> has type <code>Sample&lt;word&gt;[2]</code>.
-If a worker expects <code>Pair&lt;I,I&gt;</code>, both fields of <code>Pair(x +% 1,y)</code>
-supply types for <code>I</code>. The byte sum wraps before it widens to a word.
-The same rule applies across separate inputs. For <code>r:Pair&lt;I,J&gt;, n:I</code>,
+If a worker or a record field expects <code>Pair&lt;I,I&gt;</code>, both fields of
+<code>Pair(x +% 1,y)</code> supply types for <code>I</code>. The byte sum wraps before it
+widens to a word. The same rule applies across separate inputs and
+inside each arm of a choice. For <code>r:Pair&lt;I,J&gt;, n:I</code>,
 the fresh first field and <code>n</code> supply types for <code>I</code> in either input order.
 A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.
 For <code>Pair([x +% 1],[y])</code>, <code>I</code> is <code>word[1]</code> and the byte sum still
-wraps before widening.</p>
+wraps before widening. If <code>n:I</code> is already stored as <code>word[1]</code>,
+<code>Pair([x],1)</code> can supply <code>r:Pair&lt;I,J&gt;</code> with a fresh <code>word[1]</code> field.</p>
 <p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
 the elements of <code>[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]</code>
 share <code>Cell&lt;Pair&lt;u16,word&gt;&gt;</code>. The first two elements identify the
 record families. The third supplies the wider field, so the sum wraps
-at 16 bits. In a choice,
+at 16 bits. Reordering these elements preserves their field types.
+In a choice,
 <code>(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value</code>
 is a byte. The first arm names the outer record, the second names the
 inner record, and <code>x</code> sets the width of the sum.

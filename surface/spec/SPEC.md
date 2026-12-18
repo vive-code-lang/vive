@@ -1468,7 +1468,20 @@ result can fill arguments still open after matching its typed inputs.
 For example, given `fn unwrap<T>(x:Frame<T>):T => x.value` and
 `n:u16`, `z:Pair<u8,u16> := unwrap(Frame(Pair(255 +% 1,n)))`
 wraps the sum to zero. The destination supplies the first width.
-The typed second field keeps its own width.
+The typed second field keeps its own width. A destination alias
+supplies the arguments of its expansion. For a result `Frame<T>`, a
+`Frame<Pair<u8,u16>>` destination can fill missing arguments of `T`.
+For a shared input `&T`, a fresh record or fixed array follows the
+same rules as a value input `T`. The call borrows the completed value.
+
+Each nested call selects its worker from its own inputs. Its
+receiving type can supply a constructor name and fill missing type
+arguments. Given `fn gate<T>(x:T):T => x` and `n:u8`,
+`z:Pair<u8,u16> := gate(.(n,1))` selects `gate<Pair<u8,u16>>`.
+A `Pair<u16,u16>` destination would conflict with that result.
+To select the wider worker, write `gate<Pair<u16,u16>>(.(n,1))`.
+The same rule holds for `gate(Pair(n,1))` in an array, a choice or
+an argument to another call.
 
 The receiving type identifies a variant case such as `.Some(...)` or
 a record written as `.(...)`, even through a generic call. Match
@@ -1513,19 +1526,22 @@ The same field matching applies to fresh variant cases, array elements
 and inputs sharing a generic parameter. With
 `variant Sample<T> = Low item:T | High item:T derive copy forget`, the array
 `[Sample.Low(x +% 1), .High(y)]` has type `Sample<word>[2]`.
-If a worker expects `Pair<I,I>`, both fields of `Pair(x +% 1,y)`
-supply types for `I`. The byte sum wraps before it widens to a word.
-The same rule applies across separate inputs. For `r:Pair<I,J>, n:I`,
+If a worker or a record field expects `Pair<I,I>`, both fields of
+`Pair(x +% 1,y)` supply types for `I`. The byte sum wraps before it
+widens to a word. The same rule applies across separate inputs and
+inside each arm of a choice. For `r:Pair<I,J>, n:I`,
 the fresh first field and `n` supply types for `I` in either input order.
 A stored `Pair<u8,word>` cannot satisfy `Pair<I,I>`.
 For `Pair([x +% 1],[y])`, `I` is `word[1]` and the byte sum still
-wraps before widening.
+wraps before widening. If `n:I` is already stored as `word[1]`,
+`Pair([x],1)` can supply `r:Pair<I,J>` with a fresh `word[1]` field.
 
 For `record Cell<A> value:A derive copy forget` and `x:u8`,
 the elements of `[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]`
 share `Cell<Pair<u16,word>>`. The first two elements identify the
 record families. The third supplies the wider field, so the sum wraps
-at 16 bits. In a choice,
+at 16 bits. Reordering these elements preserves their field types.
+In a choice,
 `(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value`
 is a byte. The first arm names the outer record, the second names the
 inner record, and `x` sets the width of the sum.

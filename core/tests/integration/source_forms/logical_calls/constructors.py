@@ -667,12 +667,15 @@ pub fn caller(x:u8,which:word) -> left right:word
     def test_repeated_field_shares_nested_widths(self):
         fn = self.export("""record Both<A,B> front:A back:B derive copy forget
 record Ticket<T> cells:Both<T,T> derive copy forget
-pub fn caller(x:u8,y:word) -> a b c d:word
+fn align<T,U>(pair:Both<T,U>,peer:T):T => pair.front
+pub fn caller(x:u8,y:word) -> a b c d e:word
   p := Ticket(Both(Both(x +% 1,1),Both(y,2)))
   q := Ticket(Both([x +% 1],[y]))
-  return p.cells.front.front,p.cells.back.front,q.cells.front[0],q.cells.back[0]
-""", [c.c_uint8, WORD], outputs=4)
-        assert observe(fn, 255, 301) == (0, 301, 0, 301)
+  held := q.cells.back
+  aligned := align(Both([x],1),held)
+  return p.cells.front.front,p.cells.back.front,q.cells.front[0],held[0],aligned[0]
+""", [c.c_uint8, WORD], outputs=5)
+        assert observe(fn, 255, 301) == (0, 301, 0, 301, 255)
         self.check_framed("sourceProgram")
 
     def test_contextual_choice_supplies_a_signed_field_default(self):
@@ -798,6 +801,7 @@ fn keep<T>(x y:T):T => x
 fn id<T>(x:T):T => x
 fn next<I:integer>(n:I, tag:&Same<I>):I => n +% 1
 fn step<I:integer>(box:Box<I>, n:Same<I>):I => n +% 1
+fn delta<I:integer,W>(n:I, box:Box<I>, check:W[]):word => (n -% box.value).bits +% check.len
 pub fn caller() -> nested cell item fresh:word
   k:word := 1
   n := u16(65535)
@@ -805,6 +809,7 @@ pub fn caller() -> nested cell item fresh:word
   x := keep(next(u16(65535), k), 0)
   y := [next(n, id(k)), u16(1)]
   z := step(id(box), n)
+  guard delta(n, Box(u8(1)), y[..1]) == 65535
   return x, y[0], z, step(Box(u8(1)), u16(255))
 """, [], outputs=4)
         assert observe(fn) == (65536, 65536, 65536, 256)
@@ -813,9 +818,12 @@ pub fn caller() -> nested cell item fresh:word
     def test_implicit_borrow_keeps_the_type_inside_a_loan_alias(self):
         fn = self.export("""type Loan<V> = &V
 fn extent<V>(tag:Loan<V>):word => sizeof<V>()
+fn read<I:integer>(v:Loan<I>):I => v
 pub fn caller() -> scalar item pair:word
   k:u8 := 1
   xs:u8[2] := [1,2]
+  r:u8 := read(read(255 +% 1))
+  guard r == 0
   guard extent(k) == extent(&k)
   return extent(k), extent(&xs[0]), extent(xs)
 """, [])
@@ -1074,24 +1082,26 @@ pub fn caller(x:u8) -> first second input:word
         fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
 record Cell<A> value:A derive copy forget
 pub fn caller(x:u8,i:word):word
-  rows := [Cell(.(x +% 1,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]
+  rows := [Cell(.(x +% 1,1)), .(.(u16(511),1)), .(Pair(65535 +% 1,1))]
   return rows[i].value.front.bits
 """, [c.c_uint8, WORD], outputs=1)
         assert observe(fn, 255, 0) == (0,)
-        assert observe(fn, 255, 1) == (0,)
-        assert observe(fn, 255, 2) == (511,)
+        assert observe(fn, 255, 1) == (511,)
+        assert observe(fn, 255, 2) == (0,)
         self.check_framed("sourceProgram")
 
     def test_contextual_record_ranges_use_declared_fields(self):
         fn = self.export("""record Pair<A,B> fee:word=19 first:A last:B derive copy forget
-pub fn caller(first:u8,last:word,on:bool) -> indexed updated total:word
+pub fn caller(first:u8,last:word,on:bool) -> indexed updated total rolled:word
   seed := Pair(first:first,last:last)
   rows := [Pair(first:255 +% 1,last:last), .(..)]
   item := if on then .(..seed,first:255 +% 1) else Pair(..)
-  return rows[0].first, item.first, rows[1].fee +% item.last
-""", [c.c_uint8, WORD, c.c_bool])
-        assert observe(fn, 7, 21, True) == (0, 0, 40)
-        assert observe(fn, 7, 21, False) == (0, 7, 40)
+  truth := if on then .(..true) else Pair(first:on,last:last)
+  fill := if truth.first then .(..1) else Pair(..)
+  return rows[0].first, item.first, rows[1].fee +% item.last, (fill.first +% 255).bits
+""", [c.c_uint8, WORD, c.c_bool], outputs=4)
+        assert observe(fn, 7, 21, True) == (0, 0, 40, 0)
+        assert observe(fn, 7, 21, False) == (0, 7, 40, 6)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_inferred_array(self):
@@ -1154,7 +1164,7 @@ pub fn caller(p:u8) -> first second third fourth:word
   a := sum(Row(p +% 1,q))
   b := crossed(Row(p,q),Row(q,q))
   c := sum(.(true,q))
-  d := bill(Row(p +% 1,true),q)
+  d := bill(Row(p +% 1,true),u16(512))
   return word(a), b, word(c), d
 """
         fn = self.export(source, [c.c_uint8], outputs=4)
@@ -1179,6 +1189,17 @@ pub fn caller(x:u8) -> same split mark:word
             assert observe(fn, 0) == (3, 0, 0)
             self.check_framed("sourceProgram")
 
+    def test_choice_widens_each_occurrence_of_a_nested_field(self):
+        fn = self.export("""record Trio<A,B,C> l:A r:B spare:C derive copy forget
+record Bill<A,B> row:Trio<A,A,B> derive copy forget
+pub fn caller(x:u8):word
+  z := if x != 0 then Bill(.(x +% 1, word(512), 1)) else Bill(.(x, word(257), 1))
+  return z.row.l +% z.row.r
+""", [c.c_uint8], outputs=1)
+        assert observe(fn, 255) == (512,)
+        assert observe(fn, 0) == (257,)
+        self.check_framed("sourceProgram")
+
     def test_numeric_fields_keep_their_width_when_a_spare_defaults(self):
         fn = self.export("""record Trio<A,B,C> l:A r:B spare:C derive copy forget
 record Bill<A,B> row:Trio<A,A,B> derive copy forget
@@ -1198,14 +1219,50 @@ pub fn caller(x:u8) -> repeated narrow wide offered:word
         fn = self.export("""record Pair<A,B> tag:A count:B derive copy forget
 record Frame<T> value:T derive copy forget
 fn first<T>(a b:Frame<T>):T => a.value
-pub fn caller(p:bool) -> tag count:word
+type Same<T> = T
+fn echo<T>(x:T):Frame<Same<T>> => Frame(x)
+pub fn caller(p:bool) -> tag count exact:word
   z:Pair<word,u8> := first(Frame(Pair(p, 255 +% 1)), Frame(Pair(word(1), 2)))
-  return z.tag, z.count
-""", [c.c_bool], outputs=2)
-        assert observe(fn, True) == (1, 0)
+  t:Frame<Pair<bool,u8>> := echo(Pair(p, 255 +% 1))
+  return z.tag, z.count, t.value.count
+""", [c.c_bool], outputs=3)
+        assert observe(fn, True) == (1, 0, 0)
         self.check_framed("sourceProgram")
-        self.source.write_text(self.source.read_text().replace("word(1)", "1"))
-        self.assert_rejected([VIVE, "check", self.source], "bool")
+        original = self.source.read_text()
+        conflict = original.replace("word(1)", "1")
+        wider = original.replace("t:Frame<Pair<bool,", "t:Frame<Pair<word,")
+        for source in (conflict, conflict.replace("Frame(Pair(", "Frame(.("), wider):
+            self.source.write_text(source)
+            self.assert_rejected([VIVE, "check", self.source], "bool")
+
+    def test_aggregate_result_cannot_reselect_a_bound_worker(self):
+        source = """record Pair<A,B> qty:A rate:B derive copy forget
+type Wide = Pair<u16,u16>
+fn gate<T>(x:T):T => x
+fn low(x:Pair<u8,u16>):Pair<u8,u16> => .(13, x.rate)
+fn high(x:Pair<u16,u16>):Pair<u16,u16> => .(31, x.rate)
+bind gate<Pair<u8,u16>> low
+bind gate<Pair<u16,u16>> high
+proc held<T>(v:&T,out?:T) ok(=,out) err(=)
+  out = v
+pub fn caller(x:u8) -> narrow wide rate:word
+  a:Pair<u8,u16> := gate(.(x,1))
+  b := gate<Pair<u16,u16>>(Pair(x,1))
+  rows:Pair<u8,u16>[1] := held([.(x,65535 +% 1)])
+  one:Pair<u8,u16> := held(Pair(x,65535 +% 1))
+  return a.qty, b.qty, word(rows[0].rate) + word(one.rate)
+"""
+        fn = self.export(source, [c.c_uint8], outputs=3)
+        self.assertEqual(observe(fn, 3), (13, 31, 0))
+        self.check_framed("sourceProgram")
+        wider = source.replace("a:Pair<u8,u16>", "a:Wide")
+        for conflict in (
+            wider, wider.replace("gate(.(", "gate(Pair("),
+            source.replace("rows:Pair<u8,u16>", "rows:Wide"),
+            source.replace("one:Pair<u8,u16>", "one:Wide"),
+        ):
+            self.source.write_text(conflict)
+            self.assert_rejected([VIVE, "check", self.source], "Pair<u8,u16>")
 
     def test_choice_checks_overflow_in_an_unread_field(self):
         fn = self.export("""record Item<A,B> cost:A delta:B derive copy forget

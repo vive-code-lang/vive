@@ -781,7 +781,9 @@ When a parameter repeats within or across fresh aggregate arguments,
 Surface can widen their integer fields before storing them. A scalar
 input sharing that parameter also contributes its type.
 A stored aggregate keeps its declared field types.
-A source constructor and a worker use the same matching order.
+A nested call matches its own inputs first. The receiving type can
+fill missing arguments before specialization. A wider outer peer
+cannot change the selected worker or its aggregate result type.
 A receiving aggregate identifies contextual constructors through a
 generic result. The typed fields supply their arguments before
 literal defaults in calls, array elements and choices. Each arm of a

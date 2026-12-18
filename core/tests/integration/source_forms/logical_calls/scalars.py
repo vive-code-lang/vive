@@ -902,6 +902,17 @@ pub fn caller(p:bool) -> a b c d:word
         self.source.write_text(self.source.read_text().replace("first(same(p), 1)", "first<bool>(same(p), 0x1)"))
         self.assert_rejected([VIVE, "check", self.source], "true or false")
 
+    def test_borrowing_a_predicate_keeps_the_boolean_worker(self):
+        fn = self.export("""fn fee<T>(x:&T):T => x
+fn paid(x:&word):word => 37
+bind fee<word> paid
+pub fn caller(n:word) -> equal member cast:word
+  return fee(n == 0), fee(n in [1]), fee(word(n == 0))
+""", [WORD])
+        assert observe(fn, 0) == (1, 0, 37)
+        assert observe(fn, 1) == (0, 1, 37)
+        self.check_framed("sourceProgram")
+
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool
 fn next(x:&Flag):i8 => i8(127) +% x
