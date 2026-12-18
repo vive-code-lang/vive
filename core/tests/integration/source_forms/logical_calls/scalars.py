@@ -1503,6 +1503,21 @@ pub fn caller(x:u8):word => shared(2, x)
         assert observe(fn, 255)[0] == 1
         self.check_framed("sourceEvaluation", "nativeBounds")
 
+    def test_declared_field_keeps_its_width_in_a_generic_result(self):
+        source = """record Pair<K,V> value:K extra:V derive copy forget
+fn make<T>(x:T):Pair<u16,T> => Pair(u16(7),x)
+fn read<K,V>(r:Pair<K,V>):K => r.value
+fn lend<K,V>(r:&Pair<K,V>):&K@r => &r.value
+fn price<T>(x:T):word => 99
+fn wide(x:u16):word => 1000 +% word(x)
+bind price<u16> wide
+pub fn caller(x:u8) -> value loan:word
+  return price(read(make(1)) +% x), price(x +% lend(make(1)))
+"""
+        fn = self.export(source, [c.c_uint8], outputs=2)
+        assert observe(fn, 255) == (1262, 1262)
+        self.check_framed("sourceProgram")
+
     def test_integer_call_uses_typed_inputs_before_the_destination(self):
         source = """type Number<T> = T
 fn sum<T:integer>(a:Number<T>, b:T):T => a +% b

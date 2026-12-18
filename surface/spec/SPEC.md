@@ -1114,6 +1114,8 @@ A module can declare common parameter and result types with `places src:bytes, a
 
 For a generic call with one success result used as an argument, a known parameter type of the enclosing call can fill in missing type arguments. For example, if `visit` expects a `view<Row>`, `visit(byte_view(data))` infers `Row`. An unbound parameter of the enclosing call supplies no type. If the result type remains undetermined, give the inner call an explicit type argument or bind it to a typed place.
 
+A generic result keeps the type arguments fixed by its declaration. If `make<T>(x:T)` returns `Pair<u16,T>` and `read` returns the first field, `read(make(1))` supplies a `u16` operand even while the other field needs a type. The first field supplies the same width through a shared loan. [Call example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A result such as `rows:view<T>@data` ties the returned view to the actual input. An expression call can bind it directly, even when a type alias names the view. A caller that returns the view must still declare a compatible origin. [Typed view example](../../core/tests/integration/object_views/README.md)
 
 Ordinary concrete scalar inputs of a logical `fn` MUST satisfy the checked
