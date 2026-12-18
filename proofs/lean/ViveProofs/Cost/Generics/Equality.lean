@@ -34,43 +34,35 @@ mutual
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
     | .ref f, .ref a | .slice f, .slice a => parent (compareTypes f a)
-    | _, _ => (Ty.beq p t,1)
+    | _, _ => ((p == t),1)
 
   def compareArgs : List Ty → List Ty → Bool × Nat
     | [], [] => (true,0)
     | p :: ps, t :: ts =>
-      let head := compareTypes p t
-      if head.1 then
+      let (same,cost) := compareTypes p t
+      if same then
         let tail := compareArgs ps ts
-        (tail.1,1+head.2+tail.2)
-      else (false,1+head.2)
-    | _, _ => (false,0)
+        (tail.1,1+cost+tail.2)
+      else (false,1+cost)
+    | [], _::_ | _::_, [] => (false,0)
 end
 
-theorem equality (p t : Ty) : (compareTypes p t).1 = (p == t) ∧ (compareTypes p t).2 ≤ volume t := by
-  change (compareTypes p t).1 = Ty.beq p t ∧ _
-  induction t using Ty.rec (motive_2 := fun ts => ∀ ps,
-    (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts) generalizing p
-  case nil ps => cases ps <;> exact ⟨rfl, Nat.zero_le _⟩
-  case cons t ts ht hs ps =>
-    cases ps with
-    | nil => exact ⟨rfl, Nat.zero_le _⟩
-    | cons p ps =>
-      specialize ht p
-      specialize hs ps
-      dsimp only [compareArgs, Ty.beqArgs]
-      split <;> simp_all [volumes] <;> omega
-  all_goals cases p <;> first
-    | exact ⟨rfl, positive _⟩
-    | dsimp only [compareTypes, Ty.beq]
-      simp_all [parent, volume] <;> split <;> simp_all <;> omega
+private theorem agrees (p t : Ty) :
+    ((compareTypes p t).1 = true ↔ p = t) ∧ (compareTypes p t).2 ≤ volume t := by
+  induction p,t using compareTypes.induct (motive_2 := fun ps ts =>
+    ((compareArgs ps ts).1 = true ↔ ps = ts) ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts)
+  all_goals simp_all [compareTypes,compareArgs,parent,volume,volumes] <;> first | exact positive _ | omega
+
+theorem equality (p t : Ty) :
+    (compareTypes p t).1 = (p == t) ∧ (compareTypes p t).2 ≤ volume t := by
+  obtain ⟨yes,n⟩ := agrees p t
+  exact ⟨Bool.eq_iff_iff.mpr (yes.trans beq_iff_eq.symm),n⟩
 
 theorem equality_many (ps ts : List Ty) :
-    (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts := by
-  -- A matching nominal constructor adds one visit to the argument comparison.
-  have h := equality (.named "" ps) (.named "" ts)
-  change (compareTypes _ _).1 = Ty.beq _ _ ∧ _ at h
-  dsimp only [compareTypes, Ty.beq] at h
-  simpa [volume, parent] using h
+    (compareArgs ps ts).1 = (ps == ts) ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts := by
+  have h := agrees (.named "" ps) (.named "" ts)
+  dsimp only [compareTypes] at h
+  simp [volume, parent] at h
+  exact ⟨Bool.eq_iff_iff.mpr (h.1.trans beq_iff_eq.symm),h.2⟩
 
 end ViveProofs.Cost.Generics

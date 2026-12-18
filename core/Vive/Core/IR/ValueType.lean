@@ -16,7 +16,7 @@ inductive IntType where
   | structural (domain : IntDomain)
   | fixed (name : String) (rep : IntRep)
   | interval (name : String) (lo hi : Int)
-  deriving Inhabited, Repr, DecidableEq
+  deriving Inhabited, Repr, DecidableEq, Hashable
 
 namespace IntType
 
@@ -54,63 +54,50 @@ inductive Ty where
   | ref (elem : Ty) | slice (elem : Ty)
   | destinations (elem : Ty) | destination (elem : Ty)
   | arrayPrefix (count : Nat) (elem : Ty)
+with
+  /-- Cache the complete structural hash at construction, including nominal
+      arguments shared between instances. Equality still compares the fields. -/
+  @[computed_field] hashCode : Ty → UInt64
+    | .integer d => mixHash 0 (hash d)
+    | .array n e => mixHash (mixHash 1 (hash n)) e.hashCode
+    | .view w e => mixHash (mixHash 2 (hash w)) e.hashCode
+    | .packedBytes w f => mixHash (mixHash 3 (hash w)) (hash f)
+    | .host h => mixHash 4 (hash h)
+    | .boolean => 5 | .word => 6 | .octet => 7
+    | .fp p => if p == .binary32 then 8 else 9
+    | .owner => 10 | .span => 11 | .bytes => 12 | .mutbytes => 13
+    | .var n => mixHash 14 (hash n)
+    | .named n args => args.foldl (fun h a => mixHash h a.hashCode) (mixHash 15 (hash n))
+    | .cell e => mixHash 16 e.hashCode | .buf e => mixHash 17 e.hashCode
+    | .slots e => mixHash 18 e.hashCode | .compact e => mixHash 19 e.hashCode
+    | .ref e => mixHash 20 e.hashCode | .slice e => mixHash 21 e.hashCode
+    | .destinations e => mixHash 22 e.hashCode | .destination e => mixHash 23 e.hashCode
+    | .arrayPrefix n e => mixHash (mixHash 24 (hash n)) e.hashCode
   deriving Repr, Inhabited
 
 namespace Ty
 
-private def leafEq : Ty → Ty → Bool
-  | .packedBytes w f, .packedBytes v g => w == v && decide (f = g)
-  | .boolean, .boolean | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
-  | .host x, .host y => decide (x = y)
-  | .integer x, .integer y => decide (x = y)
-  | .fp x, .fp y => decide (x = y)
-  | .var x, .var y => x == y
-  | _, _ => false
+-- Reduce constructor equality to equality of each field. Deciding the
+-- simplified proposition via an iff keeps the result reducible by the kernel.
+local macro "decideFields" a:ident b:ident elem:ident args:ident : tactic =>
+  `(tactic|
+    cases $a:ident <;> cases $b:ident <;>
+      refine @decidable_of_iff _ _ (by conv => rhs; simp; rfl) ?_ <;>
+      repeat' first
+        | infer_instance
+        | refine @instDecidableAnd _ _ ?_ ?_
+        | exact $elem:ident _ _
+        | exact $args:ident _ _)
 
 mutual
-  /-- Nominal arguments participate in equality even when absent from the record fields. -/
-  def beq : Ty → Ty → Bool
-    | .named x xs, .named y ys => x == y && beqArgs xs ys
-    | .view u x, .view v y => u == v && beq x y
-    | .array m x, .array n y | .arrayPrefix m x, .arrayPrefix n y => m == n && beq x y
-    | .destination x, .destination y | .destinations x, .destinations y
-    | .cell x, .cell y | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
-    | x, y => leafEq x y
-  def beqArgs : List Ty → List Ty → Bool
-    | [], [] => true
-    | x :: xs, y :: ys => beq x y && beqArgs xs ys
-    | _, _ => false
+  private def decideEq (a b : Ty) : Decidable (a = b) :=
+    withPtrEqDecEq a b fun _ => by decideFields a b decideEq decideArgs
+
+  private def decideArgs (xs ys : List Ty) : Decidable (xs = ys) :=
+    withPtrEqDecEq xs ys fun _ => by decideFields xs ys decideEq decideArgs
 end
 
-theorem beq_iff (a b : Ty) : beq a b = true ↔ a = b := by
-  induction a using Ty.rec (motive_2 := fun xs => ∀ ys, beqArgs xs ys = true ↔ xs = ys) generalizing b
-  -- Reduce each constructor pair directly to avoid generating large matcher lemmas.
-  case nil ys => cases ys <;> dsimp only [beqArgs] <;> simp
-  case cons _ _ _ _ ys => cases ys <;> dsimp only [beqArgs] <;> simp_all
-  all_goals cases b <;> dsimp only [beq, leafEq] <;> simp_all
-
-instance : BEq Ty := ⟨beq⟩
-instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (beq_iff a b)
-
-instance : LawfulBEq Ty where
-  eq_of_beq h := (beq_iff _ _).mp h
-  rfl := (beq_iff _ _).mpr rfl
-
-/-- Only the outer constructor and immediate names enter a lookup key. Exact
-    equality still distinguishes nested type arguments. -/
-def headHash : Ty → UInt64
-  | .packedBytes w f => mixHash 23 (mixHash (hash w) (hash f))
-  | .view w _ => mixHash 19 (hash w)
-  | .array n _ => mixHash 18 (hash n)
-  | .arrayPrefix n _ => mixHash 24 (hash n)
-  | .integer (.structural d) => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
-  | .integer (.fixed n _) | .integer (.interval n ..) => mixHash 17 (hash n)
-  | .host h => mixHash 0 (hash h.spelling)
-  | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
-  | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
-  | .var n => mixHash 10 (hash n) | .named n _ => mixHash 11 (hash n)
-  | .destinations _ => 21 | .destination _ => 22
-  | .cell _ => 20 | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
+instance : DecidableEq Ty := decideEq
 
 /-- The type inside a unary constructor. Nominal arguments are handled separately. -/
 @[inline,simp] def inner? : Ty → Option Ty
@@ -138,12 +125,11 @@ theorem inner_lt (h : inner? t = some u) : sizeOf u < sizeOf t := by
   cases t <;> simp [inner?] at h
   all_goals subst u; simp <;> omega
 
-instance : Hashable Ty where
-  hash t := match t with
-    | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
-    | other => match other.inner? with
-      | some e => mixHash t.headHash e.headHash
-      | none => t.headHash
+instance : Hashable Ty := ⟨Ty.hashCode⟩
+
+/-- Substituting arguments preserves this outer shape of a receiver. -/
+def headHash (t : Ty) : UInt64 :=
+  hash (match t with | .named n _ => Ty.named n [] | e => e.withInner .word)
 
 def intDomain? : Ty → Option IntDomain
   | .word => some .word | .octet => some .octet | .integer i => some i.storage
