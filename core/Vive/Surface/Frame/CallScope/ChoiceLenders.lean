@@ -12,7 +12,11 @@ structure YieldRole where
   loan : Bool
   onRefusal : Bool := false
   ty? : Option String
-  parameter? : Option String := none
+  openType? : Option Core.Ty := none
+
+def YieldRole.parameter? (r : YieldRole) : Option String := do
+  let .var name := (← r.openType?).referent | none
+  return name
 
 def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
   let c ← h.yieldCall c args.toList
@@ -20,23 +24,27 @@ def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Arra
   return c.successResults.map fun f =>
     let ty := f.type.bind (h.calls.formalType? c)
     let hint := c.inputHint f
-    let parameter? := match hint,ty.map Core.Ty.referent with
-      | none, some (.var n) => some n
-      | _, _ => none
-    ⟨ty matches some (.ref _),refused.contains f.name,hint,parameter?⟩
+    ⟨ty matches some (.ref _),refused.contains f.name,hint,if hint.isNone then ty else none⟩
 
-private def OperandContext.fixedRefusals (h : OperandContext m) (roles : List YieldRole)
+/-- A destination shared with refusal and the fields of a structured
+    result keep their declared types on publication. They can fix an
+    open parameter before its other scalar occurrences widen. -/
+private def OperandContext.fixedResults (h : OperandContext m) (roles : List YieldRole)
     (actual : Nat → m (Option String)) : m (List YieldRole) := do
   let mut fixed : Std.HashMap String String := {}
   for role in roles, i in [:roles.length] do
-    if role.onRefusal then
-      if let some name := role.parameter? then
-        if let some t ← actual i then fixed := fixed.insert name ((h.shapes.scalarLoan? t).getD t)
+    let some formal := role.openType? | continue
+    if !role.onRefusal && (formal matches .var _) then continue
+    let some target := (← actual i).bind h.calls.storageType? | continue
+    let args := if role.onRefusal then formal.referent.receiverBindings? target.referent
+      else formal.receiverBindings? target
+    let some args := args | continue
+    for (name,t) in args do fixed := fixed.insert name (h.calls.spelling t)
   if fixed.isEmpty then return roles
   return roles.map fun r =>
     match r.parameter?.bind (fixed[·]?) with
     | none => r
-    | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),parameter? := none}
+    | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),openType? := none}
 
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
@@ -47,7 +55,7 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) 
     m (Option (Array String)) := do
   let some (.slots names places join _ inferred) := block | return none
   let actual := fun (i : Nat) => !inferred && names[i]?.any (·.text != "_")
-  let roles ← h.fixedRefusals roles fun i => do
+  let roles ← h.fixedResults roles fun i => do
     if actual i then return (← places[i]?.join.mapM typeOf).join
     return none
   let mut targets := places
@@ -126,7 +134,7 @@ def YieldRole.hint (r : YieldRole) : YieldHint :=
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
-  let roles ← h.fixedRefusals (← h.yieldRoles c args) actual
+  let roles ← h.fixedResults (← h.yieldRoles c args) actual
   let hints := roles.toArray.map YieldRole.hint
   unless hints.any (·.ty?.isNone) do return hints
   let some graph ← h.yieldGraph? c args | return hints

@@ -1164,6 +1164,42 @@ pub fn caller(n:word):word
         assert observe(fn, 300)[0] == 602
         self.check_framed("sourceProgram")
 
+    def test_declared_record_result_sets_the_scalar_worker_width(self):
+        fn = self.export("""record Cell<T> item:T derive copy forget
+fn paired<T:integer>(n:T) -> next:T row:Cell<T>
+  return n +% 1, Cell(n)
+fn choose(n:word) -> next:u16 row:Cell<u16>
+  return match n
+    0 => u8(1), Cell<u16>(2)
+    _ => paired(.(n))
+pub fn caller(n:word):word
+  x y := choose(n)
+  return word(x) + word(y.item)
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 3
+        assert observe(fn, 255)[0] == 511
+        assert observe(fn, 300)[0] == 601
+        self.check_framed("sourceProgram")
+
+    def test_declared_loan_result_keeps_the_scalar_worker_width(self):
+        fn = self.export("""fn issue<T>(src:&u8) -> amount:T row:&T@src
+  fail
+fn small(src:&u8) -> amount:u8 row:&u8@src
+  return 1, src
+bind issue<u8> small
+fn choose(n:word,src:&u8) -> amount:word row:&u8@src
+  return match n
+    0 => word(9), src
+    _ => issue(src)
+pub fn caller(n:word):word
+  byte := u8(7)
+  x y := choose(n, &byte)
+  return x + word(y)
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 16
+        assert observe(fn, 1)[0] == 8
+        self.check_framed("sourceProgram")
+
     def test_forwarded_result_shares_its_inferred_width(self):
         fn = self.export("""fn next<T:integer>(n:T) -> first second:T
   return n,n +% 1
