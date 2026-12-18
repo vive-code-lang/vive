@@ -1115,17 +1115,18 @@ pub fn caller(n:word) -> equal member cast:word
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool
 fn next(x:&Flag):i8 => i8(127) +% x
-pub fn caller(on:Flag) -> narrow delta first:word
+pub fn caller(on:Flag) -> narrow delta first total:word
   static offset := i8(3) *% (-128 + true)
   n := u8(255) +% (on == true)
   d := next(&on) - offset
   let small:u8
   small = min(on, 2)
-  return n, word(d), small
+  sum := 255 +% (n == .(word(!on)))
+  return n, word(d), small, sum
 
-""", [c.c_bool])
-        assert observe(fn, False) == (255, 508, 0)
-        assert observe(fn, True) == (0, 253, 1)
+""", [c.c_bool], outputs=4)
+        assert observe(fn, False) == (255, 508, 0, 255)
+        assert observe(fn, True) == (0, 253, 1, 256)
         self.check_framed()
 
     def test_interval_values_have_their_own_width(self):

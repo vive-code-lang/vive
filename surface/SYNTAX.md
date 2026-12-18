@@ -4064,6 +4064,8 @@ representation. Convert explicitly between `u64` and `word`. Wrapping and bitwis
 operations still require an unrestricted result.
 A Boolean field or array element contributes 0 or 1. With `bit:bool`,
 `-1 + row.bit` gives an `i64` equal to −1 or 0.
+With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
+`x` fits in a byte. Equal bytes give the word 256.
 
 If `result` is an `i16`, write `result = floor +% 1`. The addition
 wraps at eight bits before the result widens. Use `i16(floor) + 1`

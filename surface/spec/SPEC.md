@@ -6894,6 +6894,8 @@ wrap the inner sum to zero. A typed integer peer supplies its own width.
 For `x:u8` equal to 255 and `on:bool` true,
 `x +% on` yields 0 and `x +% word(on)` yields 256. A literal, a
 comparison, a call result and a shared Boolean supply the same value.
+With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
+to a byte for the comparison. The sum is a word equal to 255 or 256.
 [A Boolean field or indexed element](../../core/tests/integration/source_forms/logical_calls/native_values.py)
 also takes its peer’s width on either side of the operator.
 Use `T(on)` for a nominal domain, a generic integer parameter or a

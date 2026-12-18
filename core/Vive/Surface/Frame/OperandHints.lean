@@ -766,12 +766,13 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
-/-- Resolve the operand group before any individual expression acquires a
-    default. In a shift the count is a separate group. -/
+/-- Resolve a numeric width before defaulting any operand. Predicates
+    take their peer's width. A shift count has its own width. -/
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none) : m (Option String) := do
   unless contextualOperand e || other.any contextualOperand do return none
-  return (← h.solvePeers (e :: other.toList) true (← target)).filter h.shapes.isScalar
+  return (← h.solvePeers (e :: other.toList) true (← target)).filter fun ty =>
+    (h.shapes.scalar? ty).any (· != .boolean)
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :
