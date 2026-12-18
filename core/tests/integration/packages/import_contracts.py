@@ -1456,18 +1456,20 @@ fn charge(edit n:word):word
 pub fn direct<T>(edit n:word):word => keep<u8,T,T>(edit n)
 pub fn routed<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
 bind levy<Local,_,_,_> keep
-bind keep<u8,u16,u8> charge
 """
     supplier = package(work, "supplier", source)
     reader = package(work, "reader", """import supplier (levy,Local)
-pub fn quote<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
+pub proc quote<T>(stamp:T n:word out?:word) ok = out err =
+  call levy<Local,u8,T,T> n out ?
+  return ok
+end
 """, "supplier")
-    assert invoke(reader, "contract")["quote"]["readOnly"] == [0]
+    assert invoke(reader, "contract")["quote"]["readOnly"] == [1]
     (supplier / "lib.vive").write_text(source + "bind keep<u8,u16,u16> charge\n")
     # The receiver enters keep directly. Only a call to keep selects charge.
     after = invoke(reader, "contract")
     assert after == invoke(reader, "contract", cache="fresh")
-    assert after["quote"]["readOnly"] == [0]
+    assert after["quote"]["readOnly"] == [1]
     local = invoke(supplier, "contract")
     assert local["routed"]["readOnly"] == [0] and local["direct"]["readOnly"] == []
 

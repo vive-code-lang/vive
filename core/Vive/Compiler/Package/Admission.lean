@@ -89,7 +89,9 @@ private def reads (p : Checked) (members : List Member) :
       if a.types.all TypeGrowth.isGround then continue
       let some row := methods.lookup a.name | continue
       if row.hasDefault then overrides := overrides.insert (a.name,none)
-      else if (row.receiverTarget? a.types).isSome then overrides := overrides.insert (a.name,a.types.head?)
+      else if let .forward target := row.choose a.types ProcedureBindings.receiverTarget? none then
+        -- The worker's specializations can change a caller's disposal obligations.
+        overrides := (overrides.insert (a.name,a.types.head?)).insert (target.name,none)
   return (Analysis.unique (seen.value.map Prod.fst),applications.toList,overrides.toList)
 
 /-- The instance roots and their exact checked projection. -/

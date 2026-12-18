@@ -4977,7 +4977,10 @@ A receiver binding selects its worker's body once. With
 `bind compare_by<Ascending,_> rank_by_value`, use
 `bind compare_by<Ascending,word> rank` to specialize the method for
 `word`. A binding for `rank_by_value<word>` applies to calls made
-directly to `rank_by_value`.
+directly to `rank_by_value`. If a generic caller holds a value across
+the call, adding a specialization of a policy worker can still add a
+`disposeOnFault` obligation to the caller’s `requires`, even when the
+selected body stays the same.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
