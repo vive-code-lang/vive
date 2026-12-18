@@ -6134,10 +6134,11 @@ preserve effects completed before refusal.</p>
 <p>When an expression calls a logical or physical procedure, its consumer
 can widen an integer result if the resolved signature returns exactly
 one result on success. That result must be fresh and absent on refusal.
-Under the same conditions, a boolean result can supply a word, including
-through aliases. False yields zero and true yields one. The call resolves
-its type arguments and bindings, then finishes before the consumer
-converts the result. On refusal, the consumer leaves its destination
+Under the same conditions, a Boolean can supply any structural integer
+that admits zero and one, including <code>word</code> and its aliases. False yields
+zero and true yields one. The call resolves its type arguments and
+bindings, then finishes before the consumer converts the result.
+On refusal, the consumer leaves its destination
 untouched and prior edits remain visible. Returned inputs, results shared
 by both exits, multiple success results and complete <code>invoke</code> calls keep
 their declared storage types.
@@ -7815,7 +7816,7 @@ pub fn norm3(a b c:word):word !{spawn}
 </tr>
 </tbody>
 </table></div>
-<p><strong>Results.</strong> Use <code>await name</code> as an expression for one result. Bind several with <code>x,y := await name</code>, or write <code>return await name</code> when the whole tuple matches the return. To read a child’s result twice, bind it to a local once and use that local. Keep backticks around a quoted keyword or hyphenated child name. A standalone <code>await name</code> consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write <code>foreground f(inputs)</code>. The <a href="../tests/concurrency/scopes/records.vive">record example</a> matches ordinary worker errors separately from launch refusal.</p>
+<p><strong>Results.</strong> Use <code>await name</code> as an expression for one result. Bind several with <code>x,y := await name</code>, or write <code>return await name</code> when each result type matches its return slot. To widen a value, bind the tuple first and read the local. To read a child’s result twice, bind it to a local once and use that local. Keep backticks around a quoted keyword or hyphenated child name. A standalone <code>await name</code> consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write <code>foreground f(inputs)</code>. The <a href="../tests/concurrency/scopes/records.vive">record example</a> matches ordinary worker errors separately from launch refusal.</p>
 <p><strong>Lifetime.</strong> Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.</p>
 <p><strong>Worker contract.</strong> The same worker safety, sharing and mobility rules apply as for <a href="#join-two-procedures">two procedures</a>. Workers must retain their inputs and have no refusal payload. A lone child without a foreground can return a <a href="../tests/component/test_scoped_tasks.py">mandatory resource</a>. Bind it with <code>await</code> and consume or transfer it. With peers, successful results must permit disposal if a peer refuses or a later launch is denied. Use <code>match parallel</code> to transfer inputs, receive mandatory results from peers or bind independent refusal payloads.</p>
 <p><a id="s-task-002"></a></p>

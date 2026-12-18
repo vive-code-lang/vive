@@ -91,7 +91,7 @@ def publishResult (site : Site) (dst src : String) : Compile Unit := do
   if dst == src then return
   let ty ← placeType src
   let shapes := (← get).shapes
-  if ty.any shapes.isWord || (ty.any shapes.boolean && (← placeType dst).any shapes.isWord) then
+  if ty.any shapes.isWord then
     discard <| assignSlot site (some dst) src
   else emit site ["move",src,dst]
 

@@ -504,7 +504,7 @@ def publishValue (site : Site) (src dst : String) : Read Unit := do
   if src = dst then return
   let ty ← typeOf src
   let shapes := (← read).source.environment.shapes
-  if ty.any shapes.isWord || (ty.any shapes.boolean && (← typeOf dst).any shapes.isWord) then
+  if ty.any shapes.isWord then
     discard <| put site (some dst) src
   else effect site "move" [src, dst]
 

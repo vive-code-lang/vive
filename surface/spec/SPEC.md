@@ -6726,10 +6726,11 @@ preserve effects completed before refusal.
 When an expression calls a logical or physical procedure, its consumer
 can widen an integer result if the resolved signature returns exactly
 one result on success. That result must be fresh and absent on refusal.
-Under the same conditions, a boolean result can supply a word, including
-through aliases. False yields zero and true yields one. The call resolves
-its type arguments and bindings, then finishes before the consumer
-converts the result. On refusal, the consumer leaves its destination
+Under the same conditions, a Boolean can supply any structural integer
+that admits zero and one, including `word` and its aliases. False yields
+zero and true yields one. The call resolves its type arguments and
+bindings, then finishes before the consumer converts the result.
+On refusal, the consumer leaves its destination
 untouched and prior edits remain visible. Returned inputs, results shared
 by both exits, multiple success results and complete `invoke` calls keep
 their declared storage types.
@@ -8481,7 +8482,7 @@ pub fn norm3(a b c:word):word !{spawn}
 | Join | Wait for every started worker. Any worker refusal propagates to the caller, even when a later launch was denied. Otherwise a denial enters the optional `else` block following the scope or propagates if there is no handler. Earlier workers may have written to their inputs. |
 | Continue | On complete success, expose the foreground results and the child observations. Returning a variant that represents an application error counts as worker success. [Example](../tests/concurrency/scopes/source.vive) |
 
-**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`, or write `return await name` when the whole tuple matches the return. To read a child’s result twice, bind it to a local once and use that local. Keep backticks around a quoted keyword or hyphenated child name. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)`. The [record example](../tests/concurrency/scopes/records.vive) matches ordinary worker errors separately from launch refusal.
+**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`, or write `return await name` when each result type matches its return slot. To widen a value, bind the tuple first and read the local. To read a child’s result twice, bind it to a local once and use that local. Keep backticks around a quoted keyword or hyphenated child name. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)`. The [record example](../tests/concurrency/scopes/records.vive) matches ordinary worker errors separately from launch refusal.
 
 **Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
 

@@ -33,6 +33,21 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 23
         self.check_framed()
 
+    def test_converting_a_shared_result_preserves_the_destination_on_refusal(self):
+        source = """fn read_flag(on:bool) -> flag:bool ! flag
+  if on return true
+  fail false
+pub fn caller(on:bool edit current:word)
+  current = word(read_flag(on))
+"""
+        fn = self.export(source, [c.c_bool, c.POINTER(WORD)], outputs=0)
+        current = WORD(19)
+        assert not fn(False, c.byref(current)) and current.value == 19
+        assert fn(True, c.byref(current)) and current.value == 1
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("word(read_flag(on))", "read_flag(on)"))
+        self.assert_rejected([VIVE, "check", self.source], "expected bool, found word")
+
     def test_grouped_refusal_keeps_the_success_place_and_fresh_types(self):
         fn = self.export("""signature Read() -> stamp:u16 ! stamp code bit:u8
 places code:word
