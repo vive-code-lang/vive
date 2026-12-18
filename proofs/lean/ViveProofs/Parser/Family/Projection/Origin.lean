@@ -11,35 +11,10 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.Substitution (instantiate)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
-open Vive.Surface.Frame.CodeProjection (indent members memberLine bindMore memberStart? orderedInputs)
+open Vive.Surface.Frame.CodeProjection (indent members memberLine bindMore)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 open Vive.Surface.Frame.FamilyOutput (InstanceScope RowSelection)
-
-/-- Each character in a surviving operand maps to its original offset. -/
-theorem memberStart_exact (h : memberStart? width pos edits = some moved) (inside : offset < width) :
-    edits.reverse.foldl (fun p e => e.original p) (moved+offset) = pos+offset := by
-  induction edits generalizing pos with
-  | nil => cases Option.some.inj h; rfl
-  | cons e rest ih =>
-    simp only [List.reverse_cons,List.foldl_append,List.foldl_cons,List.foldl_nil]
-    rw [memberStart?] at h
-    split at h <;> (try split at h) <;> try cases h
-    all_goals
-      rw [ih h]
-      unfold Vive.Surface.Frame.Replacement.original
-      split <;> (try split) <;> omega
-
-/-- After ordered inputs, only the projection can move this operand. -/
-theorem memberStart_ordered (order : orderedInputs (arg :: rest))
-    (fit : pos + width ≤ arg.start + arg.inserted) :
-    memberStart? width pos (rest ++ edits) = memberStart? width pos edits := by
-  induction rest generalizing arg with
-  | nil => rfl
-  | cons e rest ih =>
-    simp only [orderedInputs,Bool.and_eq_true,decide_eq_true_eq] at order
-    rw [List.cons_append,memberStart?,if_pos (Nat.le_trans fit order.1)]
-    exact ih order.2 (by omega)
 
 def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyDirective.Action → Prop
   | .binding key value => P (env.insert key value)

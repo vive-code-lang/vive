@@ -242,58 +242,9 @@ def tupleParts : List ExpandedRow → List String
     | .error _ => [text]
     | .ok ts => text.take (FamilyFragment.Invocation.endColumn ts.pop - 1) :: tupleParts rest
 
-@[inline] private def memberInputs? (row : ExpandedRow) : Option (List Replacement) := do
-  let prior ← row.origin.fragment
-  guard (!prior.inputs.isEmpty && row.text.contains '(')
-  return prior.inputs
-
-/-- Carry an inserted operand past later replacements. If one edits
-    the operand itself, it no longer supplies a whole cell. -/
-def memberStart? (width pos : Nat) : List Replacement → Option Nat
-  | [] => some pos
-  | edit :: rest =>
-    if pos + width ≤ edit.start then memberStart? width pos rest
-    else if edit.start + edit.removed ≤ pos then memberStart? width (pos-edit.removed+edit.inserted) rest
-    else none
-
-/-- Ordered insertions leave each preceding operand where it was written. -/
-def orderedInputs : List Replacement → Bool
-  | a :: b :: rest => a.start + a.inserted ≤ b.start && orderedInputs (b :: rest)
-  | _ => true
-
-/-- A catalog consumes digits at the supplied operand's final position. -/
-def memberText (row : ExpandedRow) : String := Id.run do
-  let some inputs := memberInputs? row | return row.text
-  let text := row.text.toSubstring
-  let args := inputs.reverse
-  let ordered := orderedInputs args
-  let changes := row.origin.changes.reverse
-  let mut edits := if ordered then changes else args ++ changes
-  let mut out := ""
-  -- Replacements count characters. Keep the byte cursor moving even
-  -- across unchanged cells so Unicode prefixes are scanned once.
-  let mut first := 0
-  let mut byte := text.startPos
-  let mut copied := byte
-  for arg in args do
-    if !ordered then edits := edits.drop 1
-    let some start := memberStart? arg.inserted arg.start edits | continue
-    let rest := if start < first then text.drop start else
-      ({text with startPos := byte} : Substring).drop (start-first)
-    if rest.startPos < copied then continue
-    let raw := rest.take arg.inserted
-    first := start + arg.inserted
-    byte := raw.stopPos
-    unless integerCandidate row.text raw.startPos.byteIdx raw.stopPos.byteIdx do continue
-    let some n := primitiveCell? raw.toString | continue
-    out := out ++ row.text.extract copied raw.startPos ++ toString n
-    copied := byte
-  if copied == text.startPos then return row.text
-  return out ++ row.text.extract copied text.stopPos
-
 def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Source.Line :=
   if grouped then
-    let words := (row::more).flatMap fun r => Source.tokens (memberText r)
+    let words := (row::more).flatMap fun r => Source.tokens r.text
     Source.Headers.memberRow ⟨row.origin.number,words,none,1⟩
   else ⟨row.origin.number,tupleParts (row::more),none,1⟩
 
@@ -309,7 +260,7 @@ def cellSites (scope : InstanceScope) (sites : Array RowOrigin) (rows : List Exp
     A literal table retains its tuple. Both use the first row's site. -/
 @[inline] def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow)
     (scope : InstanceScope) (sites : Array RowOrigin) : List ExpandedRow :=
-  if more.isEmpty && (!grouped || (row.text.toSubstring.trimLeft.front != '(' && (memberInputs? row).isNone)) then [row] else
+  if more.isEmpty && (!grouped || row.text.toSubstring.trimLeft.front != '(') then [row] else
     let line := memberLine grouped row more
     let entries := if grouped then CodeColumns.groupedRow line else [line]
     let role := if grouped then cellSites scope sites (row::more) else .source

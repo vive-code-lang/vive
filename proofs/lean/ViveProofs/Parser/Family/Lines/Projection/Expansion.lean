@@ -99,27 +99,6 @@ private theorem tupleParts (h : OutputRows rows) :
       rw [take_eq]
       exact fun m => src (List.mem_of_mem_take m)
 
-open Vive.Surface.Frame.CodeProjection (memberText) in
-private theorem memberText_single (r : ExpandedRow) (h : Single r.text) :
-    Single (memberText r) := by
-  simp only [memberText,List.forIn_eq_foldlM,Id.run,pure_bind]
-  split <;> try exact h
-  simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM]
-  have both {c : Prop} [Decidable c] {s : String} (clean : Single s) :
-      Single (if c then r.text else s) := by split <;> assumption
-  apply both
-  refine Single.append ?_ (Single.extract h _ _)
-  apply List.foldlRecOn (motive := fun v : ForInStep (MProd _ (MProd _ (MProd _ (MProd _ String)))) =>
-    Single v.value.snd.snd.snd.snd)
-  · exact (by decide : Single "")
-  intro x hx a _
-  cases x with
-  | done => exact hx
-  | yield =>
-    dsimp only
-    repeat' first | exact hx | split
-    all_goals exact Single.append (Single.append hx (Single.extract h _ _)) (integer _)
-
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
     (entry : Parser.Family.Projection.Entry src grouped {text,origin} k env r)
     (others : ∀ a, src a → Single a.text) : Single r.text := by
@@ -144,7 +123,7 @@ private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment 
       · apply assigned_row
         intro w hit
         obtain ⟨a,mem,word⟩ := List.mem_flatMap.mp hit
-        exact words (memberText_single a (rows a mem)) w word
+        exact words (rows a mem) w word
       · exact tupleParts rows
     have kept : Written cells := fun w mem => ws w (sub mem)
     exact Single.append (by decide) (kept.join (by decide))
