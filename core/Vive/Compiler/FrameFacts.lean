@@ -44,21 +44,33 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
       if ps.any (fun p => !rhs.anyTerm (· == .var p)) then ns.insert key else ns) {}
   if relevant.isEmpty then return {edges}
   let effective := Surface.Frame.AliasScope.publicTy calls.aliasScope relevant.contains
-  let read := fun params text =>
-    (Surface.Frame.writtenType (.pure (.ok scope)) params text).toOption.map effective
+  let raw := fun params text => (Surface.Frame.writtenType (.pure (.ok scope)) params text).toOption
+  let read := fun params text => (raw params text).map effective
   let exposed := fun (refs : List String) =>
     refs ++ Core.Declarations.typeReferences (refs.filterMap fun n => (scope.alias? n).map Prod.snd)
   let spell := fun t : Core.Ty => name t.spelling
   let mut facts := {}
+  let mut relays : Source.Reachable.Imports := {}
   for line in calls.aliases do
     let ["type",lhs,"=",rhs] := line.words | continue
     let key := Source.Targets.name lhs
     let some (params,_) := scope.alias? key | continue
-    let some ty := read params rhs | continue
+    let some ty := raw params rhs | continue
+    if let .named n [] := ty then
+      unless relevant.contains n do
+        relays := relays.alter n fun names => some (key :: names.getD [])
+        continue
+    let ty := effective ty
     let refs := Core.Declarations.typeReferences [ty]
     if refs.any relevant.contains then
       edges := edges.insert key (exposed refs)
       facts := facts.insert key ("target",toJson (spell ty))
+  -- A private relay inherits the same target and dependencies as its source.
+  for (key,fact) in facts do
+    let some names := relays[key]? | continue
+    for n in Source.Reachable.visit relays {} names do
+      edges := edges.insert n edges[key]!
+      facts := facts.insert n fact
   for r in declared do
     let some shape := shapes.get.lookup? r.name | continue
     let mut fields := []

@@ -17,7 +17,8 @@ signature Defaults(fee:word=7)
 pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
 type Tag<I> = word
-type Narrow = Tag<u8>
+type Small = Tag<u8>
+type Narrow = Small
 pub signature Tagged(key:Narrow)
 pub fn extent<I>(key:Tag<I>):word => sizeof<I>()
 pub host Ticket code:Tag<u8>
@@ -43,8 +44,9 @@ pub fn main():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
+    body.write_text(source.replace("Narrow = Small", "Narrow = Tag<u8>"))
     assert invoke(client, "run", "--entry", "width", "--inputs", "0")["result"] == 1
-    body.write_text(source.replace("Narrow = Tag<u8>", "Narrow = Tag<u64>"))
+    body.write_text(source.replace("Small = Tag<u8>", "Small = Tag<u64>"))
     invoke(client, error="Tagged.signature changed")
     body.write_text(source.replace("Coins = u16", "Coins = Id<u16>"))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
