@@ -190,15 +190,17 @@ where
   -- Select the left operand's width before descending. A completed
   -- arithmetic result occupies its own slot before the right operand runs.
   walk (widths : List OperandWidth) (rest : List (String → Compile String)) (op : Token) (lhs rhs : Expr)
-      (dest expected : Option String) : Compile String := do
+      (dest expected : Option String) : Compile String :=
     let start := do rest.foldlM (fun x advance => advance x) (← step op lhs rhs dest expected none)
-    let .binary child a b := lhs | start
-    unless arithmeticOperator child.text do return ← start
-    let next := fun x => step op lhs rhs dest expected (some x)
-    let ty ← widths.head?.bindM fun w => do
-      (computedOperands (← get)).infixReceiver w op lhs rhs
-        (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
-    walk widths.tail (next::rest) child a b (← ty.mapM freshSlot) none
+    match lhs with
+    | .binary child a b =>
+      if !arithmeticOperator child.text then start else do
+        let rest := (fun x => step op lhs rhs dest expected (some x)) :: rest
+        let w :: tail := widths | walk [] rest child a b none none
+        let ty ← (computedOperands (← get)).infixReceiver w op lhs rhs
+          (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
+        walk tail rest child a b (← ty.mapM freshSlot) none
+    | _ => start
 
 private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out : String) : Compile Bool := do
   let arm := fun
