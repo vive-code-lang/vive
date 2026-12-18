@@ -559,7 +559,7 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
   let mut known := #[]
   for (f,e,_) in row do
     if let some ty ← h.yieldType? e then known := known.push (f,h.readInputType c f ty)
-  return (h.calls.inferStorage c known).toOption.getD c
+  return (h.calls.inferStorage c (h.writtenPeers c known)).toOption.getD c
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 

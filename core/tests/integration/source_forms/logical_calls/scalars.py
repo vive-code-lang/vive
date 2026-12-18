@@ -1252,6 +1252,10 @@ pub fn caller(which:word, start:u8):word
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("  y = 2", "  z = 2"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+        wider = source.replace("u8(17)", "u16(273)").replace("u8(19)", "u16(19)")
+        fn = self.export(wider, [WORD, c.c_uint8], outputs=1)
+        assert observe(fn, 3, 7) == (7 + 256 * 273 + 19,)
+        self.check_framed("sourceProgram")
 
     def test_shared_value_retains_alias_arguments_through_a_choice(self):
         fn = self.export("""type Held<T> = &T
