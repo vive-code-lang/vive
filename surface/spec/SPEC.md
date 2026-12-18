@@ -3080,6 +3080,15 @@ For `x:u8`, `min(255 +% 1, 2, x)` evaluates the sum at eight bits
 and selects 0. A call to `` `min`(a,b) `` keeps the declared result type.
 The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
 always yields 0. A conditional evaluates only the selected arm.
+
+When no integer arm supplies a common type, an `if` can use a declared
+integer destination that admits the full domain of every arm by implicit
+conversion. With `a:range<0,31,u8>` and `b:range<16,99,u8>`,
+`v:u8 := if p then &a else &b` copies the chosen value. A Boolean arm
+requires a domain that admits both 0 and 1. A nested choice with a
+common operand type keeps that type before widening.
+[Conditional snapshots](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 An extremum evaluates both operands once, in source order.
 A later operand can give a type to an anonymous conversion inside a generic
 result. If `first` returns the first field of `Row<A,B>`, then

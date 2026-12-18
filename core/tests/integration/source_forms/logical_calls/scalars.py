@@ -2035,6 +2035,28 @@ pub fn caller(flag:word) -> wide small ok:word
         assert not fn(256, WORD(), WORD(), WORD())
         self.check_framed()
 
+    def test_integer_choice_reads_incomparable_ranges_into_a_declared_slot(self):
+        fn = self.export("""type Low = range<0,31,u8>
+type High = range<16,99,u8>
+fn takeValue<T:integer>(edit n:word,v:u16):T
+  n += 1
+  return T(v)
+pub fn caller(k:word) -> pair selected reads:word
+  a := Low(19)
+  b := High(91)
+  p := true
+  n := 0
+  x:u8 := if k == 0 then &a else &b
+  y:u16 := if k == 0 then &b else (if k == 1 then &p else takeValue(edit n, .(k)))
+  a = Low(3)
+  b = High(18)
+  return x.bits, y.bits, n
+""", [WORD])
+        assert observe(fn, 0) == (19, 91, 0)
+        assert observe(fn, 1) == (91, 1, 0)
+        assert observe(fn, 300) == (91, 300, 1)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_static_choice_keeps_the_refined_domain(self):
         source = """type Band = range<20,40,u8>
 pub fn caller():word

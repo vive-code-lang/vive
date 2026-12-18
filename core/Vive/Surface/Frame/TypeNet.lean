@@ -223,7 +223,7 @@ private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _
 private def choose (n : Node) : Except Need (Option Application) := do
   let candidates := n.typed
   let v :: vs := candidates | return n.ty
-  if (n.computed && n.integer || n.numericRequest) && candidates.all (· == .boolean) then return n.ty
+  if (n.computed && (n.integer || n.integerBound) || n.numericRequest) && candidates.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
   let app := n.ty.getD {head := vs.foldl prefer v}
   unless app.args.isEmpty && candidates.all (fits · app.head) do
@@ -274,7 +274,7 @@ private def Node.predicate (n : Node) :=
 
 @[inline] private def Node.untyped (n : Node) := n.ty.isNone && n.typed.isEmpty
 
-private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.numericRequest)
+private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.integerBound || n.numericRequest)
 
 def calculation (negative : Bool) : Build Key := create {integer := true,computed := true,negative}
 
@@ -297,25 +297,37 @@ def arithmetic (x y : Key) : Build Key := do
 
 /-- An integer alternative can receive a predicate without narrowing
     the literal domain. Other peers still determine missing arguments. -/
-def alternative (x y : Key) : Build Key := do
+def alternative (declared : Bool) (x y : Key) : Build Key := do
   if (← node x).untyped || (← node y).untyped then
     drain
     let a ← node (← root x)
     let b ← node (← root y)
-    if b.openNumber && a.predicate then return ← numericResult y
-    if a.openNumber && b.predicate then return ← numericResult x
-    if a.predicate && b.untyped && b.integerBound then return y
-    if b.predicate && a.untyped && a.integerBound then return x
+    if (b.openNumber && a.predicate) || (a.openNumber && b.predicate) then
+      let n := if a.openNumber then a else b
+      -- An integer bound excludes Boolean without supplying a default width.
+      if n.integerBound then
+        if declared then write n.parent {n with computed := true}
+      else discard <| numericResult n.parent
+      -- A declared choice checks every predicate against the eventual width.
+      unless declared do return n.parent
   unify x y
   root x
 
-def integerBeforeConversion (key : Key) (dst : Ty) : Build Bool := do
+def numericDestination (key : Key) (dst : Ty) (choice : Bool) : Build Unit := do
   drain
-  let n ← node (← root key)
-  unless n.untyped do return false
-  if dst matches .fp _ then
-    return n.computed && n.integer && !(n.fractional || n.floatBound || n.numericRequest)
-  return n.negative && dst.intDomain?.any (·.lo ≥ 0)
+  let i ← root key
+  let n ← node i
+  if choice then
+    -- The completed group either supplies a common type or must fit the receiver.
+    match choose n with
+    | .ok (some t) => return ← write i {n with ty := some t, typed := []}
+    | .error _ => return ← link i (← known dst)
+    | .ok none => pure ()
+  -- Choose the arithmetic domain before converting its result.
+  if choice || n.untyped then
+    if (dst matches .fp _) && n.computed && n.integer && !(n.fractional || n.floatBound || n.numericRequest) then return
+    if n.negative && dst.intDomain?.any (·.lo ≥ 0) then return
+  destination key dst
 
 private def close (n : Node) : Except Need Application := do
   if let some t ← choose n then return t

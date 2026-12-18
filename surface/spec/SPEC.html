@@ -2725,8 +2725,15 @@ This includes nested selections whose values are all literal expressions.
 For <code>x:u8</code>, <code>min(255 +% 1, 2, x)</code> evaluates the sum at eight bits
 and selects 0. A call to <code>`min`(a,b)</code> keeps the declared result type.
 The selected value can widen afterward. For <code>x:u8</code>, <code>max(x, 255) +% 1</code>
-always yields 0. A conditional evaluates only the selected arm.
-An extremum evaluates both operands once, in source order.
+always yields 0. A conditional evaluates only the selected arm.</p>
+<p>When no integer arm supplies a common type, an <code>if</code> can use a declared
+integer destination that admits the full domain of every arm by implicit
+conversion. With <code>a:range&lt;0,31,u8&gt;</code> and <code>b:range&lt;16,99,u8&gt;</code>,
+<code>v:u8 := if p then &amp;a else &amp;b</code> copies the chosen value. A Boolean arm
+requires a domain that admits both 0 and 1. A nested choice with a
+common operand type keeps that type before widening.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Conditional snapshots</a></p>
+<p>An extremum evaluates both operands once, in source order.
 A later operand can give a type to an anonymous conversion inside a generic
 result. If <code>first</code> returns the first field of <code>Row&lt;A,B&gt;</code>, then
 <code>max(first(Row(.(x), u8(1))), 16777217.0, f32(1.0))</code> converts <code>x</code> to

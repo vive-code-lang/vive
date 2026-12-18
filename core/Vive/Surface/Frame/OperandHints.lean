@@ -594,10 +594,10 @@ private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
   return bindings
 
 private inductive Access where
-  | hold | value | borrow | window
+  | hold | value | borrow | window | selected
 
 private def Access.peels (mode : Access) (elem : Core.Ty) :=
-  (mode matches .borrow | .window) || ((mode matches .value) && (elem.isScalar || (elem matches .var _)))
+  (mode matches .borrow | .window) || ((mode matches .value | .selected) && (elem.isScalar || (elem matches .var _)))
 
 private def suppliedType (read : Access) (ty : Core.Ty) : Producer :=
   let t := match ty with
@@ -775,7 +775,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       let i ← a
       let j ← b
       if read matches .window then return ← TypeNet.joinWindows i j
-      TypeNet.alternative i j
+      TypeNet.alternative (read matches .selected) i j
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
@@ -819,7 +819,7 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
   let a :: rest := arms.filterMap id | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
     let mut i ← a
-    for b in rest do i ← TypeNet.alternative i (← b)
+    for b in rest do i ← TypeNet.alternative false i (← b)
     return [i]
   let some [ty] ← TypeNet.infer group | return none
   return some (calls.spelling ty)
@@ -830,20 +830,19 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
   let valueChoice := read matches .value
   let mut builds := []
   for peer in peers do
-    let some b ← h.network read peer | return none
+    let some b ← h.network (if choice && valueChoice && target.isSome then .selected else read) peer | return none
     builds := b :: builds
   let group : TypeNet.Build (List TypeNet.Key) := do
     let i ← match valueChoice, builds with
       | true, [a] => do TypeNet.numericResult (← a)
-      | true, [a,b] => do (if choice then TypeNet.alternative else TypeNet.arithmetic) (← a) (← b)
+      | true, [a,b] => do (if choice then TypeNet.alternative target.isSome else TypeNet.arithmetic) (← a) (← b)
       | _, _ => do
         let i ← TypeNet.fresh
         for b in builds do TypeNet.link i (← b)
         pure i
     if let some actual := target.bind h.calls.storageType? then
-      -- Choose the arithmetic domain before converting its result.
-      unless valueChoice && (← TypeNet.integerBeforeConversion i actual) do
-        TypeNet.destination i actual
+      if valueChoice then TypeNet.numericDestination i actual choice
+      else TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
   let ty := h.calls.spelling t
@@ -1241,6 +1240,9 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     | none => pure (a, ← left)
   let y ← right
   if let some ty ← h.integerContext? a b x y target then return (some ty).filter h.shapes.fixedInteger
+  -- If neither peer can receive the other, try the declared destination.
+  if choice && x != y && (h.shapes.commonInteger? #[x,y]).isNone then
+    if let some ty := target.bind (fun t => h.shapes.commonInteger? #[x,y,t]) then return some ty
   return h.shapes.selectionType? a b x y target
 
 @[inline] def OperandContext.infixReceiver [MonadLiftT (Except String) m] (width : OperandWidth) (op : Token) (lhs rhs : Expr)
