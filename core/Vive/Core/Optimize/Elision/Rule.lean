@@ -90,6 +90,11 @@ def factors (r : Rule) (g : Form) (hints : List Nat) : List Nat :=
   let transfer := match g.terms,r.before.terms with
     | [(_,a)],[(_,b)] => r.after.terms.isEmpty && a == b && a > 0 &&
         g.offset < 0 && r.before.offset ≤ g.offset
+    -- A comparison can supply the length for a unit access before
+    -- an earlier assignment discharges the index.
+    | [(.word _,i),(.size _,s)],words =>
+        r.after.terms.isEmpty && cancel.isEmpty && g.offset == -1 && i == -1 && s == 1 &&
+          words.any (fun term => (term.1 matches .word _) && term.2 == 1)
     | _,_ => false
   (cancel ++ (if transfer then 1 :: hints else hints)).eraseDups
 
