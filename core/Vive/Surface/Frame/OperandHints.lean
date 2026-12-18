@@ -824,13 +824,15 @@ def OperandContext.sharedChoice? (h : OperandContext m) : Expr → m (Option Boo
   | e => do return some (← h.lendsResult e false)
 
 /-- A value producer constructs its own storage before a shared input borrows it. -/
-private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Option String) := do
+private def OperandContext.borrowedValue? (target : String) (e : Expr) : m (Option String) := do
+  unless e matches .call .. do return none
+  let some formal := h.calls.storageType? target | return none
   if let some elem := TypeNet.windowElement? formal then
-    if elem == .bytes || !(e matches .call ..) then return none
+    if elem == .bytes then return none
     let some producer ← h.network .hold e | return none
     return (TypeNet.windowParent? producer elem).map h.calls.spelling
   let .ref t := formal | return none
-  unless (e matches .call ..) && (t matches .named .. | .array .. | .buf _ | .var _) do return none
+  unless t matches .named .. | .array .. | .buf _ | .var _ do return none
   if ← h.lendsResult e then return none
   if e matches .call {text := "if word", ..} _ then
     if (← h.sharedChoice? e).isNone then return none
@@ -992,8 +994,7 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
   let choice := e matches .call {text := "if word", ..} _
   if arithmeticInput e || (e matches .call ..) then
     if let some target := ty <|> hint then
-      if let some formal := h.calls.storageType? target then
-        if let some t ← h.borrowedValue? formal e then return (some t,some t)
+      if let some t ← h.borrowedValue? target e then return (some t,some t)
       if let some scalar := h.scalarLoan? target then
         if ← h.lendsResult e false then return (some target,hint)
         if !choice && h.shapes.isWord scalar && ((← h.width e).kind matches .signed) then
@@ -1447,7 +1448,7 @@ def OperandHints.arrayType (values : List α) : m String := do
 
 /-- Fixed scalar inputs choose their specialization before destinations.
     Other computed peers supply evidence only for open parameters. -/
-def OperandHints.nestedHints
+@[specialize] def OperandHints.nestedHints
     (c : Callable) (args : List α) (results : List (Option String)) (complete := false) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
   let mut known := #[]
@@ -1472,7 +1473,7 @@ def OperandHints.nestedHints
           let ty := TypeNames.substitute types ty
           let slot := {f with type := some ty}
           let target := resolved.inputType? h.calls h.shapes e slot (some ty)
-          let value ← (h.calls.storageType? ty).elim (pure none) (h.toOperandContext.borrowedValue? · e)
+          let value ← h.toOperandContext.borrowedValue? ty e
           hints := hints.insert f.name ((value <|> target).getD ty)
       return hints
   let typed := if hints.isEmpty then h else h.valuePeers
