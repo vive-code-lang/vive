@@ -5503,9 +5503,13 @@ With `dispose via finish`, each host reached by a public `finish`
 names that worker in `operations`. This holds for fixed residents
 such as `Grain` in `reserve<Grain,T>` even while `T` is open.
 
-This set describes available authority. The order and number of calls
-at run time depend on the program. You must still grant native trust
-and review the supplied headers and implementation.
+An approval lists available authority. Suppose an entry calls a public
+`charge<T>(x:T):T` at both `u8` and `word`, and each binding calls a C
+function. Changing a third call from `charge(word(x))` to `charge(u8(x))`
+can leave the approval unchanged. With `x:word` equal to 300, `u8(x)`
+refuses before that call. The program determines which calls run and
+in what order. You must still grant native trust and review the supplied
+headers and implementation.
 
 To pin a resource’s native cleanup, save `providers` on the worker
 that disposes of it. A type pin alone can still match after the
