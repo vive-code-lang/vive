@@ -2851,10 +2851,10 @@ previously passed `-` or `(i8(-))` to get zero, pass `0`.
 
 Enclose an expression in parentheses to supply it as a static
 initializer or guard. Suppose a file with `Sizes::W` equal to 3 declares
-`pub family Measure(part, width=(part + Sizes::W))`. In its body,
-`static count := width` adds the supplied part to 3. If a client imports
-`Measure`, sets `Sizes::W` to 4 and calls `instantiate Measure(Sizes::W)`,
-the count is 7. Each occurrence uses the file that supplied it.
+`pub family Measure(part)`. Its body uses `static count := part + Sizes::W`.
+A client with its own `Sizes::W` equal to 4 calls
+`instantiate Measure(Sizes::W)`. The count is 7. Each occurrence uses
+the file that supplied it.
 
 A namespace or declaration loop can also contain `static codes` or
 `static table Name =`. Each reads the collections visible when the
@@ -2957,6 +2957,28 @@ Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each
 generated declaration has its own visibility. Use a qualified binding
 as in `instantiate layout.Rows` or `expand layout.Count(row)`.
+
+Public template defaults can use literal values and earlier inputs.
+For example, `syntax rows, syntax count=rows.len` lets a caller
+supply the rows and override the count. In `Entry Fresh=(Entry(..0))`,
+the caller supplies the constructor. Use `static padded=false` for a
+Boolean flag. To choose a label, worker or catalog, require the whole
+name as an input. For a fixed policy, put the selection in the body.
+You can publish both forms.
+
+A default can read a single length. A static or explicitly typed
+value can also read a numeric property such as `T.bit_width` or
+a column of a member selected from a supplied catalog. For example,
+use `syntax book, syntax member=book::Base, n:word=member.cost`.
+For a longer path such as `data.Packet.tag.stride`, pass the complete
+operand or do the lookup in the body.
+
+In a public parameter type, use a complete name or a whole type input.
+Pass an array count or interval endpoint directly. Build identifiers in
+the body or at the call. For example, pass `Cell2` to `syntax T` and
+write `x:T`. A private helper can still calculate `Cell{n}`.
+[Publish the policy data](../core/design/packages.md#pin-a-public-promise)
+when callers need to approve it.
 
 ### Visit and copy record fields
 

@@ -397,7 +397,7 @@ pub family Pair(name, step, minimum)
   pub fn {name}_pair(x:word) -> first second:word
     first = x
     second = x + max(step, minimum)
-pub family Series(prefix, offsets=[(first, 7)], minimum=1, delta=4)
+pub family Series(prefix, offsets, minimum=1, delta=4)
   static for pos amount in offsets
     pub fn {prefix}_{pos}(x:word):word => x + max(amount, minimum)
   pub fn {prefix}_base(x:word):word => x + delta
@@ -411,7 +411,7 @@ namespace lane
     static for pos step in Offsets
       instantiate Pair({side}_{pos}, step, delta)
     instantiate Series(side, Offsets, delta)
-  instantiate Series(fixed)
+  instantiate Series(fixed, [(first, 7)])
 """)
     user = project/'user.vive'
     user.write_text("""import math as m (lane_next_left_pair as left_pair, lane_next_left as left)

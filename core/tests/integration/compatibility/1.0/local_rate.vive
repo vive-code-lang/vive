@@ -1,5 +1,5 @@
 pub codes Fee = Base=2
 pub codes Fares = East=7
-pub family LocalRate name zone=East
+pub family LocalRate name zone
   static cents := Fee::Base + Fares::{zone}
   pub fn {name}(rate:word=cents) -> amount:word => rate

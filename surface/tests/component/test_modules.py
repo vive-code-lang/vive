@@ -29,12 +29,12 @@ pub fn run() -> dst:word
             request("run", path="app.vive", source=source, entry="run",
                     files={"wire.vive": "pub asm fragment Set()\n  dst = 7\n"})
 
-    def test_reexported_assembly_default_can_name_a_public_price(self):
+    def test_reexported_assembly_caller_can_select_a_public_price(self):
         wire = """codes Fee = Live=3 Idle=9
 family Select(static x=Fee::Live)
   pub codes Current = Effective=x
 instantiate Select()
-pub asm fragment Add(static n,static live=Current::Effective)
+pub asm fragment Add(static n,static live)
   static if n == live
     |> addq $1, %[total]
 """
@@ -42,8 +42,8 @@ pub asm fragment Add(static n,static live=Current::Effective)
 asm fn leaf -> total:word
   target x86_64
   | movq $0, %[total]
-  expand Add(3)
-  expand Add(9)
+  expand Add(3,Current::Effective)
+  expand Add(9,Current::Effective)
 end
 pub fn run():word => leaf()
 """
@@ -52,35 +52,33 @@ pub fn run():word => leaf()
             return report["templates"]["Add"], report["codes"]["Current"]
 
         template, current = offer(wire)
-        self.assertEqual(template["parameters"][1]["default"], "3")
         self.assertEqual(current["members"], [{"name": "Effective", "value": 3}])
         self.assertEqual(offer(wire.replace("Idle=9", "Idle=8")), (template, current))
         revised, price = offer(wire.replace("Live=3", "Live=7"))
-        self.assertEqual(revised["parameters"][1]["default"], "7")
+        self.assertEqual(revised, template)
         self.assertEqual(price["members"], [{"name": "Effective", "value": 7}])
 
     def test_constructor_overrides_keep_the_selected_field(self):
         provider = """record Pair left:word=3 right:word=9 derive copy forget
-pub fragment Make(place dst, syntax field=left)
+pub fragment Make(place dst, syntax field)
   base := Pair(19,20)
   item := Pair(..base,{field}:7)
   plain := Pair({field}:7)
   dst = item.left +% item.right +% plain.left +% plain.right
 """
-        caller = """import wire (Make)
+        caller = """pub import wire (Make)
 pub fn probe() -> dst:word
-  expand Make(dst)
+  expand Make(dst,left)
 """
         reviews = []
         for name, expected in [('left', 43), ('right', 36)]:
-            text = provider.replace('field=left', 'field=' + name)
-            case = dict(path='app.vive', source='pub ' + caller, files={'wire.vive': text})
+            case = dict(path='app.vive', source=caller.replace('left', name), files={'wire.vive': provider})
             self.assertEqual(request('run', entry='probe', **case)['observation']['result'], expected)
             api = request('api', **case)
-            renamed = dict(case, files={'wire.vive': text.replace('Pair', 'Row')})
+            renamed = dict(case, files={'wire.vive': provider.replace('Pair', 'Row')})
             self.assertEqual(request('api', **renamed), api)
             reviews.append(api['templates']['Make'])
-        self.assertNotEqual(*reviews)
+        self.assertEqual(*reviews)
 
     def test_target_probe_records_bound_architecture_and_joined_feature(self):
         provider = """pub asm fragment Host(arch,isa)
@@ -124,24 +122,27 @@ pub asm fragment Bits(mask,op)
     def test_reexported_assembly_rows_keep_the_spelling_of_immediates(self):
         wire = """asm fragment Send(op,mask)
   |> {op} ${mask}, %[width]
-pub asm fragment Bits(ops=[dd 010,nd 15])
+pub static table Steps
+  dd 010
+  nd 15
+pub asm fragment Bits(ops)
   static for part mask in ops
     expand Send(a{part}q,mask)
 """
-        source = """pub import wire (Bits)
+        source = """pub import wire (Bits,Steps)
 asm fn digits -> width:word
   target x86_64
   | movq $16, %[width]
-  expand Bits()
+  expand Bits(Steps)
 end
 pub fn run():word => digits()
 """
-        def default(text):
+        def rows(text):
             report = request("api", path="app.vive", source=source, files={"wire.vive": text})
-            return report["templates"]["Bits"]["parameters"][0]["default"]
+            return report["tables"]["Steps"]["rows"]
 
-        self.assertEqual(default(wire), "[dd 010,nd 15]")
-        self.assertEqual(default(wire.replace("010", "10")), "[dd 10,nd 15]")
+        self.assertEqual(rows(wire), [["dd", "010"], ["nd", "15"]])
+        self.assertEqual(rows(wire.replace("010", "10")), [["dd", "10"], ["nd", "15"]])
 
     def test_public_fee_distinguishes_equal_private_constructor_defaults(self):
         issuer = """pub codes Fee = Base=2
@@ -217,13 +218,13 @@ pub fn probe():word
         provider = """pub type Digit = u16
 pub type Grid = bytes<u16be>
 codes Fee = Low=1 High=2
-pub fragment Quote(place dst, place src, syntax T=Digit)
+pub fragment Quote(place dst, place src, syntax T)
   dst = """
         caller = """pub import wire (Digit, Grid)
 import wire (Quote)
 pub fn probe(data:bytes):word
   price := 0
-  expand Quote(price,data)
+  expand Quote(price,data,Digit)
   return price
 """
         terms = ['word(src.Grid[0])', 'maskof(Fee,High)', 'T.bit_width', 'sizeof<T>()', 'word(T(13))']
@@ -239,30 +240,39 @@ pub fn probe(data:bytes):word
         self.assertNotEqual(approval, quote(provider.replace('Digit = u16', 'Digit = u8'), terms, 539))
         self.assertNotEqual(approval, quote(provider.replace('u16be', 'u16le'), terms, 293))
 
-    def test_array_annotation_binds_the_default_catalog_issuer(self):
+    def test_array_input_uses_the_supplied_type(self):
         files = {name + ".vive": "pub codes Sizes = Count=3" for name in ("left", "right")}
 
         def view(owner, alias):
-            source = f"""import {owner} (Sizes as {alias})
-pub fragment Read(place dst, x:word[K::Count], syntax Book={alias}, syntax K=Book)
+            source = f"""pub import {owner} (Sizes)
+import {owner} (Sizes as {alias})
+type Batch = word[{alias}::Count]
+pub fragment Read(place dst, x:K, syntax T, syntax K=T)
   dst = x.len
+pub fn probe() -> dst:word
+  expand Read(dst,[7,8,9],Batch)
 """
-            return request("api", path="app.vive", source=source, files=files)["fingerprint"]
+            case = dict(path="app.vive", source=source, files=files)
+            self.assertEqual(request("run", entry="probe", **case)["observation"]["result"], 3)
+            return request("api", **case)["fingerprint"]
 
         first = view("left", "Width")
         self.assertEqual(view("left", "Capacity"), first)
         self.assertNotEqual(view("right", "Width"), first)
 
-    def test_catalog_defaults_keep_spelling_bits_and_issuer(self):
-        provider = """import left (Flags as Book)
-codes Fee = At=6 Extra=2 Spare=1
-pub fragment Read(place dst, syntax `word`=Book, syntax suffix=ow, syntax n=(maskof(Fee,At)),
+    def test_published_catalogs_keep_spelling_bits_and_issuer(self):
+        provider = """pub import left (Flags)
+import left (Flags as Book)
+pub codes Fee = At=6 Extra=2 Spare=1
+fragment Quote(place dst, syntax `word`=Book, syntax suffix=ow, syntax n=(maskof(Fee,At)),
                   extra:word=(maskof(`word`,Low) | maskof(Fee,Extra:(maskof(Book,L{suffix}) == 1))),
                   tag:bytes=nameof(Fee,1))
   part:u8 := .(n +% 128)
   dst = word(part) +% extra +% tag.len
+pub fragment Read(place dst)
+  expand Quote(dst)
 """
-        caller = """pub import wire (Read)
+        caller = """pub import wire (Read,Flags,Fee as Price)
 codes Fee = At=8 Extra=9
 pub fn probe() -> dst:word
   expand Read(dst)
@@ -277,7 +287,7 @@ pub fn probe() -> dst:word
 
         first = view(provider, 202)
         self.assertEqual(view(provider.replace("nameof(Fee,1)", "nameof(Fee,u8(2) - 1)"), 202), first)
-        self.assertEqual(view(provider.replace("Book", "Ledger").replace("Fee", "Price"), 202), first)
+        self.assertEqual(view(provider.replace("Book", "Ledger"), 202), first)
         self.assertNotEqual(view(provider.replace("left", "right"), 202), first)
         self.assertNotEqual(view(provider.replace("Extra=2", "Extra=3"), 206), first)
         self.assertNotEqual(view(provider.replace("Spare", "Free"), 201), first)
@@ -286,8 +296,8 @@ pub fn probe() -> dst:word
         self.assertNotEqual(view(provider.replace("maskof(Fee,At)", "128"), 10), wider)
 
     def test_a_subset_default_keeps_fixed_members_beside_an_input(self):
-        source = """import left (Keys as Book)
-pub fragment Read(place dst, Idle:word=42, syntax A=At, yes:bool=(5 in Book::[A,{Idle}]))
+        source = """pub import left (Keys as Book)
+fragment Read(place dst, Idle:word=42, syntax A=At, yes:bool=(5 in Book::[A,{Idle}]))
   dst = if yes then 7 else 9
 pub fn probe() -> dst:word
   expand Read(dst)
@@ -309,12 +319,15 @@ pub fn probe() -> dst:word
             self.assertNotEqual(view(body), view(body, 6))
 
     def test_catalog_name_formulas_bind_each_fixed_price(self):
-        source = """codes Book = At=3 Tier2=2
-type Tier2 = u8
-pub fragment Read(place dst, xs:word[Book::Tier{(1+1)}], syntax Tier2=At, static base=1,
+        source = """pub codes Book = At=3 Tier2=2
+pub type Tier2 = u8
+fragment Price(place dst, xs:word[Book::Tier{(1+1)}], syntax Tier2, static base,
                   bits:word=(maskof(Book,Tier{(1+1)}) +% word(Tier{(1+1)}(255) +% 1)),
                   syntax choices=Book::[Tier{(base+1)},At])
   dst = if 3 in choices then bits +% xs[0] else 0
+pub type Basket = word[Book::Tier2]
+pub fragment Read(place dst, xs:Basket, static base=1)
+  expand Price(dst,xs,At,base)
 pub fn probe() -> dst:word
   expand Read(dst,[7,9])
 """
@@ -324,9 +337,7 @@ pub fn probe() -> dst:word
             return request("api", **case)
 
         before = report(source, 11)
-        params = before["templates"]["Read"]["parameters"]
-        self.assertEqual(params[1]["type"], "array<word,2>")
-        self.assertIn("maskof(4)", params[4]["default"])
+        self.assertEqual(before["aliases"]["Basket"]["resolved"]["count"], 2)
         self.assertNotEqual(before["fingerprint"], report(source.replace("At=3", "At=4"), 0)["fingerprint"])
         self.assertNotEqual(before["fingerprint"], report(source.replace("u8", "u16"), 267)["fingerprint"])
 
@@ -335,8 +346,8 @@ pub fn probe() -> dst:word
   Tier2 8
 codes Buyer columns cost2:u8
   Tier2 5
-pub fragment Read(place dst,syntax Data,n:word=Data::Tier{(1+1)}.cost{(1+1)})
-  dst = n
+pub fragment Read(place dst,syntax Data)
+  dst = Data::Tier{(1+1)}.cost{(1+1)}
 pub fn probe() -> dst:word
   expand Read(dst,Buyer)
 """
@@ -350,11 +361,11 @@ pub fn probe() -> dst:word
     def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
         source = """import alpha
 import beta
-pub fragment Read(place dst, syntax alpha=beta, syntax Book=Fee,
-                  n:word=maskof(alpha.Fee,At), name:bytes=nameof(beta.{Book},1))
-  dst = n +% name.len
+pub fragment Read(place dst, syntax alpha, syntax Book)
+  name := nameof(beta.{Book},1)
+  dst = maskof(alpha.Fee,At) +% name.len
 pub fn probe() -> dst:word
-  expand Read(dst)
+  expand Read(dst,beta,Fee)
 pub fn mine() -> dst:word
   expand Read(dst,alpha,Book)
 """
@@ -368,17 +379,18 @@ pub fn mine() -> dst:word
             grants.append(request("api", **case)["fingerprint"])
         self.assertEqual(*grants)
 
-    def test_a_published_type_default_keeps_its_width_and_conversion(self):
-        issuer = """pub fragment Read(place out, syntax T=u8)
+    def test_a_published_type_keeps_its_width_and_conversion(self):
+        issuer = """pub type Digit = u8
+pub fragment Read(place out, syntax T)
   out = sizeof<T>() +% T.bit_width +% word(T.from_bits(257)) +% word(T(3))
 """
-        caller = """pub import wire (Read)
+        caller = """pub import wire (Read,Digit)
 pub fn probe() -> dst:word
-  expand Read(dst)
+  expand Read(dst,Digit)
 """
         grants = []
         for ty, expected in [('u8', 13), ('u16', 278)]:
-            files = {'wire.vive': issuer.replace('T=u8', 'T=' + ty)}
+            files = {'wire.vive': issuer.replace('u8', ty)}
             case = dict(path='app.vive', source=caller, files=files)
             self.assertEqual(request('run', entry='probe', **case)['observation']['result'], expected)
             grants.append(request('api', **case)['fingerprint'])
@@ -445,42 +457,43 @@ pub fn mine() -> dst:word
             grants.append(request('api', **case)['fingerprint'])
         self.assertNotEqual(*grants)
 
-    def test_fragment_endpoints_distinguish_a_default_from_a_type_parameter(self):
+    def test_fragment_endpoints_distinguish_an_alias_from_a_type_parameter(self):
         source = """codes Rate = Base=2
 family Make key
   static if Rate::Base % 3 == 2
-    type {key} = u16
+    pub type {key} = u16
 instantiate Make(Digit)
-pub fragment Read(place dst, syntax T=Digit, x:T=3)
+type Selected = Digit
+pub fragment Read(place dst, syntax T, x:T=3)
   dst = T.bit_width +% word(T.from_bits(word(x)))
 fn measure<Digit:integer>(value:Digit):word
   dst := 0
-  expand Read(dst)
+  expand Read(dst,Selected)
   return dst
 pub fn probe():word => measure(7)
 """
         grants = []
-        for ty, default in [('u16', 19), ('u32', 35)]:
+        for ty, expected in [('u16', 19), ('u32', 35)]:
             case = dict(path='app.vive', source=source.replace('u16', ty))
-            self.assertEqual(request('run', entry='probe', **case)['observation']['result'], default)
+            self.assertEqual(request('run', entry='probe', **case)['observation']['result'], expected)
             grants.append(request('api', **case)['fingerprint'])
-            case['source'] = case['source'].replace('Read(dst)', 'Read(dst,Digit)')
+            case['source'] = case['source'].replace('Read(dst,Selected)', 'Read(dst,Digit)')
             self.assertEqual(request('run', entry='probe', **case)['observation']['result'], 67)
         self.assertNotEqual(*grants)
 
     def test_repeated_properties_use_the_supplied_types_and_layouts(self):
         provider = """pub type Digit = u16
 pub bytefields Header 3 item:u8@0
-pub fragment Quote(place out, syntax T=Digit, syntax H=Header)
+pub fragment Quote(place out, syntax T, syntax H)
   out = T.bit_width +% H.extent +% T.bit_width +% word(T.from_bits(T.max.bits))
 """
-        caller = """pub import seller (Quote,Digit as Other)
+        caller = """pub import seller (Quote,Digit as Other,Header as Wire)
 pub type Digit = u8
 pub bytefields Header 5 item:u8@0
 pub fn probe():word
   a := 0
   b := 0
-  expand Quote(a)
+  expand Quote(a,Other,Wire)
   expand Quote(b,Digit,Header)
   return a +% b
 """
@@ -493,7 +506,8 @@ pub fn probe():word
         once = provider.replace('T.bit_width +% H.extent +% T.bit_width', 'T.bit_width *% 2 +% H.extent')
         self.assertEqual(grant(once, caller), base)
         self.assertNotEqual(grant(provider.replace('u16', 'u8'), caller.replace('Digit = u8', 'Digit = u16')), base)
-        self.assertNotEqual(grant(provider.replace('Header', 'Packet'), caller), base)
+        self.assertNotEqual(grant(provider.replace('Header', 'Packet'),
+                                  caller.replace('Header as Wire', 'Packet as Wire')), base)
 
     def test_a_fragment_local_type_keeps_its_declaration_inside_a_generic(self):
         source = """pub family Alias Name
@@ -661,7 +675,7 @@ pub fn probe():word
         provider = """record Pair left right:word derive copy forget
 fn bump(edit n:word)
   n += 1
-pub fragment Read(place dst, syntax column=left)
+pub fragment Read(place dst, syntax column)
   pick := fn(row:&Pair):word => row.{column}
   rows:Pair[1] := [Pair(3,8)]
   bump(edit rows[0].{column})
@@ -669,15 +683,15 @@ pub fragment Read(place dst, syntax column=left)
 """
         caller = """pub import lib (Read)
 pub fn run() -> dst:word
-  expand Read(dst)
+  expand Read(dst,left)
 """
         approvals = []
         for field, expected in [('left', 4), ('right', 9)]:
-            lib = provider.replace('column=left', 'column=' + field)
-            args = dict(path='app.vive', source=caller, files={'lib.vive': lib})
+            app = caller.replace('dst,left', 'dst,' + field)
+            args = dict(path='app.vive', source=app, files={'lib.vive': provider})
             self.assertEqual(request('run', entry='run', **args)['observation']['result'], expected)
             approvals.append(request('api', **args)['templates']['Read'])
-        self.assertNotEqual(*approvals)
+        self.assertEqual(*approvals)
 
     def test_ordinary_and_generated_records_have_the_same_field_access(self):
         source = """pub family Options Name
@@ -745,10 +759,9 @@ pub fragment Build(place dst) local step
   dst = word(step(255))
 """
         app = "import lib (Build)\npub fn run() -> dst:word\n  expand Build(dst)\n"
-        default = lib.replace("pub signature", "signature").replace("pub type", "type")
-        default = default.replace("place dst)", "place dst, syntax contract=Add)").replace("fn:Add", "fn:contract")
+        hidden = lib.replace("pub signature", "signature").replace("pub type", "type")
         published = "pub import lib (Add)\n" + app
-        for source, buyer, private in ((lib, published, "step"), (default, app, "Add")):
+        for source, buyer, private in ((lib, published, "step"), (hidden, app, "Add")):
             files = {"lib.vive": source}
             call = dict(path="app.vive", source=buyer, files=files)
             self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 0)
@@ -757,8 +770,7 @@ pub fragment Build(place dst) local step
             self.assertEqual(request("api", **call)["fingerprint"], grant)
             files["lib.vive"] = source.replace("u8", "u16")
             self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 256)
-            if buyer == published:
-                self.assertNotEqual(request("api", **call)["fingerprint"], grant)
+            self.assertEqual(request("api", **call)["fingerprint"] != grant, buyer == published)
 
     def test_a_family_places_a_selected_input_group(self):
         source = """pub signature Args(x:word)
@@ -784,7 +796,7 @@ signature edit: part.right.value:Pair
 signature edit: spare.left.value:Pair
 fragment Relay(place dst, syntax apply, syntax role)
   expand apply(dst,role)
-pub fragment Give(place dst, syntax apply, syntax roles=[part])
+pub fragment Give(place dst, syntax apply, syntax roles)
   static for slot in roles
     expand Relay(dst,apply,slot)
 """
@@ -799,7 +811,7 @@ fragment Use(place dst,syntax heading)
   done := worker(edit pair)
   dst = pair.left.value *% 10 +% pair.right.value +% done
 pub fn run() -> result:word
-  expand Give(result,Use)
+  expand Give(result,Use,[part])
 """
         files = {"lib.vive": provider}
         call = dict(path="app.vive", source=client, files=files, entry="run")
@@ -831,7 +843,7 @@ pub fragment Read(place dst)
 pub record Holder aa:Cell bb:Cell derive copy forget
 signature edit: pre_lane.bb.work:Holder
 signature edit: pre_spare.aa.work:Holder
-pub fragment Give(place dst, syntax names=[lane])
+pub fragment Give(place dst, syntax names)
   static for slot in names
     f := fn(pre_{slot}):word
       work = 9
@@ -844,7 +856,7 @@ pub fragment Give(place dst, syntax names=[lane])
 signature edit: pre_lane.aa.work:Holder
 pub fn run() -> dst:word
   dst = 0
-  expand Give(dst)
+  expand Give(dst,[lane])
 """
         def read(body, app=client):
             call = dict(path="app.vive", source=app, files={"lib.vive": body}, entry="run")
@@ -853,7 +865,7 @@ pub fn run() -> dst:word
         self.assertEqual(read(provider), 709)
         self.assertEqual(read(provider.replace("lane.bb", "lane.aa")), 917)
         self.assertEqual(read(provider.replace("spare.aa", "spare.bb")), 709)
-        both = client.replace("Give(dst)", "Give(dst,[spare,lane])")
+        both = client.replace("[lane]", "[spare,lane]")
         self.assertEqual(read(provider, both), 1626)
         with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
             read(provider.replace("edit: pre_lane", ": pre_lane"))
@@ -1191,7 +1203,7 @@ pub fn run(n:u.N):u.N
                 self.assertEqual(result['observation'], expected)
 
     def test_float_inputs_keep_rounded_literals_distinct_from_runtime_operands(self):
-        seller = """pub fragment Read(place out,n:f32=.(16777217))
+        seller = """pub fragment Read(place out,n:f32=16777217.0)
   out = n.bits
 """
         app = """import model (Read)
@@ -1233,124 +1245,106 @@ pub fn read(src:bytes):word
   return value
 """
         for formal in ("text:bytes", "syntax text"):
-            model = f'pub fragment Add(place dst,{formal}=("é"))\n  dst += word(text[0]) *% 256 +% word(text[1])\n'
+            model = f'pub fragment Add(place dst,{formal}="é")\n  dst += word(text[0]) *% 256 +% word(text[1])\n'
             fields = dict(path="app.vive", source=app, files={"model.vive": model}, entry="read")
             got = request("run", **fields, inputs=["hex:0708"])["observation"]["result"]
             self.assertEqual(got, 2 * 0xc3a9 + 0x0708)
 
-    def test_a_fixed_unsigned_column_uses_word_arithmetic_in_a_default(self):
-        app = "pub import book (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
-        result = []
-        for term, ty, expected in (("Fee::At.cost", "u8", None), ("word(255)", "u8", None),
-                                   ("255", "u8", 0), ("Fee::At.cost", "u16", 256)):
-            book = f"""codes Fee columns cost:u8
+    def test_a_supplied_column_keeps_word_width_in_a_default(self):
+        for mode, ty, wide in (("syntax", "u8", None), ("syntax", "u16", 256), ("static", "word", 256)):
+            book = f"""pub codes Fee columns cost:u8
   At 255
-pub fragment Quote(place dst,n:{ty}=.({term} +% 1))
-  dst = word(n)
+pub fragment Quote(place dst,syntax first,syntax bonus=u8(1),{mode} n=(first +% bonus))
+  amount:{ty} := .(n)
+  dst = word(amount)
 """
-            src = dict(path="app.vive", source=app, files={"book.vive": book})
-            actual = request("run", entry="probe", **src)["observation"]
-            self.assertEqual(actual["status"], "err" if expected is None else "ok")
-            self.assertEqual(actual["result"], expected)
-            result.append(request("api", **src)["templates"]["Quote"]["parameters"][1])
-        self.assertEqual(result[0], result[1])
-        self.assertNotEqual(result[0], result[2])
-
-    def test_a_supplier_column_keeps_word_width_in_a_static_default(self):
-        app = """pub import book (Quote)
-codes Fee columns cost:u8
-  At 3
+            for term, expected in (("Prices::At.cost", wide), ("word(255)", wide), ("255", 0)):
+                app = f"""pub import book (Quote,Fee as Prices)
 pub fn probe() -> dst:word
-  expand Quote(dst)
-"""
-        for form in ("static n=({} +% bonus)", "syntax first={},static n=(first +% bonus)"):
-            offers = []
-            for term, expected in (("Fee::At.cost", 256), ("word(255)", 256), ("255", 0)):
-                book = f"""codes Fee columns cost:u8
-  At 255
-pub fragment Quote(place dst,syntax bonus=u8(1),{form.format(term)})
-  dst = n
+  expand Quote(dst,{term})
 """
                 src = dict(path="app.vive", source=app, files={"book.vive": book})
-                self.assertEqual(request("run", entry="probe", **src)["observation"]["result"], expected)
-                offers.append(request("api", **src)["templates"]["Quote"])
-            self.assertEqual(offers[0], offers[1])
-            self.assertNotEqual(offers[0], offers[2])
+                actual = request("run", entry="probe", **src)["observation"]
+                self.assertEqual(actual["status"], "err" if expected is None else "ok")
+                self.assertEqual(actual["result"], expected)
 
     def test_an_unsigned_column_stays_typed_when_it_also_supplies_a_length(self):
         source = """codes Fee columns cost:u8
   At 255
-pub fragment Read(place dst,x:word[N],syntax N=Fee::At.cost)
+pub fragment Read(place dst,x:word[N],syntax N)
   q:u8 := .(N +% 1)
   dst = word(q) +% x[0]
 pub fn probe() -> dst:word
   row:word[255] := ..0
-  expand Read(dst,row)
+  expand Read(dst,row,Fee::At.cost)
 """
-        offers = []
         for operand, status in [("Fee::At.cost", "err"), ("word(255)", "err"), ("255", "ok")]:
             case = dict(path="app.vive", source=source.replace("Fee::At.cost", operand))
             self.assertEqual(request("run", entry="probe", **case)["observation"]["status"], status)
-            offers.append(request("api", **case)["templates"]["Read"])
-        self.assertEqual(offers[0], offers[1])
-        self.assertNotEqual(offers[0], offers[2])
 
-    def test_a_column_default_reports_the_effective_bytes_or_float(self):
-        app = "pub import book (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
+    def test_a_required_catalog_supplies_the_rounded_float_or_byte_default(self):
+        app = "pub import book (Quote,Fee as Prices)\npub fn probe() -> dst:word\n  expand Quote(dst,Prices)\n"
         for ty, read, cells in (
             ("bytes", "word(price[0])", [('"a"', 97), (r'b"\x61"', 97), ('"b"', 98)]),
             ("f32", "price.bits & 255", [("1/3", 171), ("2/6", 171), ("1/2", 0)]),
         ):
             offers = []
             for value, expected in cells:
-                book = f"""codes Fee columns amount:{ty}
+                book = f"""pub codes Fee columns amount:{ty}
   At {value}
-pub fragment Quote(place dst,price:{ty}=(Fee::At.amount))
+pub fragment Quote(place dst,syntax book,price:{ty}=book::At.amount)
   dst = {read}
 """
                 src = dict(path="app.vive", source=app, files={"book.vive": book})
                 self.assertEqual(request("run", entry="probe", **src)["observation"]["result"], expected)
-                offers.append(request("api", **src)["templates"]["Quote"]["parameters"][1]["default"])
+                offers.append(request("api", **src)["codes"]["Prices"])
             self.assertEqual(offers[0], offers[1])
             self.assertNotEqual(offers[1], offers[2])
 
-    def test_an_open_column_default_keeps_its_original_catalog(self):
-        app = "pub import seller (Quote)\npub fn probe(i:u8) -> dst:word\n  expand Quote(dst,i)\n"
-        offers = []
-        for issuer, label, price in (("left", "Book", 7), ("left", "Data", 8), ("right", "Book", 7)):
-            seller = f"""import {issuer} (Rates as {label})
-pub fragment Quote(place dst,i:u8,n:word={label}::amount[i])
+    def test_a_supplied_catalog_keeps_its_issuer_and_allows_price_overrides(self):
+        book = """pub fragment Quote(place dst,syntax book,syntax member=book::A,n:word=member.amount)
   dst = n
 """
+        offers = []
+        for issuer, price in (("left", 7), ("left", 8), ("right", 7)):
             rates = f"pub codes Rates columns amount:u8\n  A {price}\n  B 9\n"
-            q = dict(path="app.vive", source=app, files={"seller.vive": seller, issuer + ".vive": rates})
-            for i, expected in enumerate((price, 9)):
-                self.assertEqual(request("run", entry="probe", inputs=[i], **q)["observation"]["result"], expected)
-            offers.append(request("api", **q)["templates"]["Quote"])
+            app = f"""pub import {issuer} (Rates as Prices)
+pub import seller (Quote)
+pub fn probe() -> dst:word
+  expand Quote(dst,Prices)
+pub fn other() -> dst:word
+  expand Quote(dst,Prices,Prices::B)
+pub fn mine(n:word) -> dst:word
+  expand Quote(dst,Prices,Prices::B,n)
+"""
+            q = dict(path="app.vive", source=app, files={"seller.vive": book, issuer + ".vive": rates})
+            for entry, args, expected in (("probe", [], price), ("other", [], 9), ("mine", [11], 11)):
+                self.assertEqual(request("run", entry=entry, inputs=args, **q)["observation"]["result"], expected)
+            api = request("api", **q)
+            offers.append((api["templates"]["Quote"], api["codes"]["Prices"]))
+        for template, prices in offers[1:]:
+            self.assertEqual(template, offers[0][0])
+            self.assertNotEqual(prices, offers[0][1])
+
+    def test_a_generated_price_default_can_be_overridden_at_runtime(self):
+        app = """pub import book (Quote)
+pub fn probe():word => Quote()
+pub fn mine(n:word):word => Quote(n)
+"""
+        offers = []
+        for price, markup in ((7, 1), (6, 2), (8, 1)):
+            book = f"""codes Fee columns amount:u8
+  At {price}
+family Supply(static fee)
+  pub fn Quote(n:word=fee):word => n
+instantiate Supply((Fee::At.amount +% {markup}))
+"""
+            q = dict(path="app.vive", source=app, files={"book.vive": book})
+            self.assertEqual(request("run", entry="probe", **q)["observation"]["result"], price + markup)
+            self.assertEqual(request("run", entry="mine", inputs=[91], **q)["observation"]["result"], 91)
+            offers.append(request("api", **q)["fingerprint"])
         self.assertEqual(offers[0], offers[1])
         self.assertNotEqual(offers[0], offers[2])
-
-    def test_an_indexed_default_binds_the_fixed_row_in_the_sellers_catalog(self):
-        app = """pub import book (Quote)
-codes Fee columns amount:u8
-  At 5
-codes Extra columns amount:u8
-  At 11
-pub fn probe() -> dst:word
-  expand Quote(dst,Extra)
-"""
-        for index in ("(0x0)", "Fee::At", "u8(255) +% 1", "Fee::At.amount -% 7",
-                      "Fee::amount[0] -% 7"):
-            book = f"""codes Fee columns amount:u8
-  At 7
-pub fragment Quote(place dst,syntax Extra,n:word=(Fee::amount[{index}] +% Extra::amount[0]))
-  dst = n
-"""
-            q = dict(path="app.vive", files={"book.vive": book})
-            params = request("api", source=app, **q)["templates"]["Quote"]["parameters"]
-            explicit = params[-1]["default"]
-            for src in (app, app.replace("dst,Extra)", f"dst,Extra,{explicit})")):
-                self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 18)
 
     def test_a_catalog_index_keeps_the_width_of_each_operand(self):
         app = "pub import book (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
@@ -1359,38 +1353,40 @@ pub fragment Quote(place dst,syntax Extra,n:word=(Fee::amount[{index}] +% Extra:
             book = f"""codes Fee columns amount:u8
   A 7
   B 9
-pub fragment Quote(place dst,n:word=Fee::amount[(u8(255) +% {operand}) % 255])
-  dst = n
+pub fragment Quote(place dst)
+  dst = Fee::amount[(u8(255) +% {operand}) % 255]
 """
             q = dict(path="app.vive", source=app, files={"book.vive": book})
-            default = request("api", **q)["templates"]["Quote"]["parameters"][-1]["default"]
-            self.assertEqual(default, f"word({value})")
             self.assertEqual(request("run", entry="probe", **q)["observation"]["result"], value)
 
-    def test_a_column_default_can_refuse_in_the_callers_arithmetic_mode(self):
+    def test_a_row_default_can_refuse_in_the_callers_arithmetic_mode(self):
         book = """codes Fee columns amount:u8
   At 7
   Next 9
-fn narrow():u8 => 0
-pub fragment Quote(place dst,n:word=Fee::amount[INDEX])
-  dst = n
+pub fragment Quote(place dst,i:u8=(255 + 1))
+  dst = Fee::amount[i]
 """
         for mode, status, value in (("checked", "err", None), ("wrapping", "ok", 7)):
-            app = f"pub import book (Quote)\npub fn probe [{mode}]() -> dst:word\n  expand Quote(dst)\n"
-            for index in ("u8(255) + 1", "if true then (255 + 1) % 255 else narrow()"):
-                q = dict(path="app.vive", source=app, files={"book.vive": book.replace("INDEX", index)})
-                default = request("api", **q)["templates"]["Quote"]["parameters"][-1]["default"]
-                self.assertIn(f"[{index}]", default)
-                result = request("run", entry="probe", **q)["observation"]
-                self.assertEqual((result["status"], result["result"]), (status, value))
+            app = f"""pub import book (Quote)
+pub fn probe [{mode}]() -> dst:word
+  expand Quote(dst)
+pub fn other [{mode}]() -> dst:word
+  expand Quote(dst,1)
+"""
+            q = dict(path="app.vive", source=app, files={"book.vive": book})
+            result = request("run", entry="probe", **q)["observation"]
+            self.assertEqual((result["status"], result["result"]), (status, value))
+            self.assertEqual(request("run", entry="other", **q)["observation"]["result"], 9)
 
-    def test_a_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
+    def test_a_private_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
         seller = """import rates
 type Fee = u8
 codes Fee = At=254
 codes Extra = Step=8
-pub fragment Quote(place dst,Fee:u8,syntax Extra,n:u8=.({Fee}::At +% rates.Extra::At +% `Extra`::Step),static width=Fee.bit_width)
+fragment Bill(place dst,Fee:u8,syntax Extra,n:u8=.({Fee}::At +% rates.Extra::At +% `Extra`::Step),static width=Fee.bit_width)
   dst = word(n) +% width
+pub fragment Quote(place dst,Fee:u8,syntax Extra)
+  expand Bill(dst,Fee,Extra)
 """
         app = """pub import book (Quote)
 type Fee = u16
@@ -1402,15 +1398,11 @@ pub fn probe():word
   return out
 """
         q = dict(path="app.vive", files={"book.vive": seller, "rates.vive": "pub codes Extra = At=1\n"})
-        params = request("api", source=app, **q)["templates"]["Quote"]["parameters"]
-        defaults = ",".join(p["default"] for p in params[-2:])
-        explicit = app.replace("out,3,Extra)", f"out,3,Extra,{defaults})")
-        for src in (app, explicit):
-            self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 8)
+        self.assertEqual(request("run", source=app, entry="probe", **q)["observation"]["result"], 8)
 
     def test_integer_defaults_and_worker_arguments_resolve_in_their_own_scope(self):
         seller = """type Digit = u8
-pub fragment Append(place out,n:Digit=Digit(2))
+pub fragment Append(place out,n:Digit=2)
   out = out *% 10 +% word(n)
 """
         app = """import model (Append)
@@ -1441,20 +1433,20 @@ pub fn read():word
             self.assertEqual(int(request("run", **q)["observation"]["result"]), bits)
 
     def test_grouped_syntax_resolves_workers_types_and_shadowed_fields(self):
-        seller = """fn weight(n:word):word => n +% 1
-pub fragment Append(place out,syntax value=(weight(2)))
+        seller = """pub fn weight(n:word):word => n +% 1
+pub fragment Append(place out,syntax worker,syntax value=(worker(2)))
   out = out *% 10 +% word(value)
 """
-        app = """import model (Append)
+        app = """import model (Append,weight as compute)
 type weight = u8
 record Limits min:word derive copy forget
 pub fn read():word
   n := 0
-  expand Append(n)
-  expand Append(n,(weight(4)))
-  expand Append(n,(u8 ((true))))
+  expand Append(n,compute)
+  expand Append(n,compute,(weight(4)))
+  expand Append(n,compute,(u8 ((true))))
   u8 := Limits(5)
-  expand Append(n,u8.min)
+  expand Append(n,compute,u8.min)
   return n
 """
         q = dict(path="app.vive", source=app, files={"model.vive": seller}, entry="read")
@@ -1462,9 +1454,9 @@ pub fn read():word
 
     def test_explicit_place_overrides_leave_the_declared_alias_intact(self):
         for formal, supplied, digit in (("static n=2", 2, "n"),
-                                        ("n:word=.(u8(2))", 2, "n"),
+                                        ("n:word=word(u8(2))", 2, "n"),
                                         ("n:word=word(true)", 1, "n +% 1"),
-                                        ("n:i8=i8.min", -128, "n -% i8.min +% 2")):
+                                        ("n:i8=-128", -128, "n -% i8.min +% 2")):
             app = f"""pub import digits (Digit)
 pub fn read() -> dst:word
   sum := 0
@@ -1642,6 +1634,31 @@ pub fn copy(x:word) -> y:word => x
         self.assertEqual(set(rows), {'run', 'h.maybe', 'p.inc', 'copy'})
         self.assertEqual(rows['h.maybe']['effects'], ['spawn'])
         self.assertEqual(request('signature', **fields, entry='h.maybe')['signatures'], [rows['h.maybe']])
+
+    def test_public_defaults_cannot_capture_same_named_supplier_declarations(self):
+        provider = """import rates (read as bool)
+type Coin = u8
+pub fragment Bill(place dst,place Coin,syntax fee,width:word=Coin.bit_width,charge:word=fee(1))
+  dst = width +% charge
+"""
+        buyer = """import wire (Bill)
+record Row bit_width:word derive copy forget
+fn cost(n:word):word => n +% 10
+pub fn probe() -> dst:word
+  row := Row(9)
+  expand Bill(dst,row,cost)
+"""
+        files = {'wire.vive': provider, 'rates.vive': 'pub fn read(n:word):word => n +% 2'}
+        fields = dict(path='buyer.vive', source=buyer, files=files)
+        self.assertEqual(request('run', entry='probe', **fields)['observation']['result'], 20)
+        # A static width would read the supplier's type. Here bool(1)
+        # would call the supplier's imported procedure.
+        for original, changed in [('width:word', 'static width'), ('fee(1)', 'bool(1)')]:
+            files['wire.vive'] = provider.replace(original, changed)
+            with self.subTest(changed=changed):
+                with self.assertRaises(Diagnostic) as error:
+                    request('api', **fields)
+                self.assertEqual(error.exception.code, 'S_SYNTAX')
 
     def test_context_and_run_read_the_same_unsaved_entry_and_import(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1829,6 +1846,16 @@ pub fn pair(x y:word) -> out:word !{spawn}
         row, = request('signature', path='root.vive', files=files, source=source, entry='a.make')['signatures']
         self.assertEqual(row['success'][0]['type'], 'a.model.Item')
 
+    def test_imported_float_defaults_preserve_the_sign_of_zero(self):
+        source = "pub import quote (Sample)\npub fn probe() -> dst:word\n  expand Sample(dst)\n"
+        offers = []
+        for literal, sign in (("0.0", 0), ("-0.0", 1)):
+            quote = f"pub fragment Sample(place out, x:f32={literal}, gain:f64=f64(x))\n  out = gain.bits >> 63\n"
+            case = dict(path="app.vive", source=source, files={"quote.vive": quote})
+            self.assertEqual(request("run", entry="probe", **case)["observation"]["result"], sign)
+            offers.append(request("api", **case)["templates"]["Sample"])
+        self.assertNotEqual(offers[0], offers[1])
+
     def test_public_table_shapes_follow_checked_cells_and_hidden_offsets(self):
         files = {'data.vive': """pub static table Keys
   mode 5, code 7
@@ -1897,7 +1924,7 @@ end
         files = {'model.vive': """pub type Width = u16
 pub fragment Narrow(place dst, input:Width)
   dst = word(input)
-pub fragment Default(place dst, input:T, syntax T=Width)
+pub fragment Default(place dst, syntax U, input:T, syntax T=U)
   dst = word(input)
 pub signature Row n:Width
 """}
@@ -1907,10 +1934,10 @@ pub signature Row n:Width
         self.assertEqual(forms['Narrow']['parameters'], signature['parameters'])
         self.assertEqual(signature['parameters'][1]['type'], 'Size')
         self.assertEqual(forms['..Row']['parameters'][0]['type'], 'Size')
-        self.assertEqual(forms['Default']['parameters'][1]['type'], 'T')
-        self.assertEqual(forms['Default']['parameters'][2]['default'], 'Size')
+        self.assertEqual(forms['Default']['parameters'][2]['type'], 'T')
+        self.assertEqual(forms['Default']['parameters'][3]['default'], 'U')
 
-        fields['source'] = 'pub import model (Default)'
+        fields['source'] = 'pub import model (Narrow, Default)'
         files['model.vive'] = files['model.vive'].replace('pub type', 'type')
         before = request('api', **fields)
         files['model.vive'] = files['model.vive'].replace('u16', 'u32')
@@ -1922,17 +1949,16 @@ pub signature Row n:Width
         self.assertEqual(after['aliases'], request('api', **fields)['aliases'])
 
     def test_a_syntax_parameter_shadows_an_import_in_a_capture_type(self):
-        provider = """import first as Keys
-import second as Ink
+        provider = """import first (Item as Keys)
 type Box<T> = T
-pub fragment Wrapped(place dst, syntax Keys=Ink, syntax T=Box<Keys.Item>, n:T=255)
+pub fragment Wrapped(place dst, syntax Keys, n:Box<Keys> = 255)
   dst = word(n +% 1)
 """
         files = {"first.vive": "pub type Item = u8", "second.vive": "pub type Item = u16",
                  "other.vive": "pub type Item = u16", "color.vive": provider}
-        call = dict(path="app.vive", files=files, entry="run", source="""import color (Wrapped)
+        call = dict(path="app.vive", files=files, entry="run", source="""import color (Wrapped), second as Ink
 pub fn run() -> dst:word
-  expand Wrapped(dst)
+  expand Wrapped(dst, Ink.Item)
 """)
         self.assertEqual(request("run", **call)["observation"]["result"], 256)
         files["color.vive"] = provider.replace("import first", "import other")
@@ -1942,18 +1968,18 @@ pub fn run() -> dst:word
 
     def test_signature_roundtrip_keeps_array_count_and_element_bindings(self):
         source = """type Lane = u8
-pub fragment Build(place dst, static count, syntax Buf=Lane[count], v:Buf=[255,4])
+pub fragment Build(place dst, static count, v:Lane[count])
   dst = word(v[0] +% 1)
 """
         row, = request("signature", path="app.vive", source=source, entry="Build")["templates"]
-        shown = row["parameters"][2]["default"]
-        client = source.replace("Lane[count]", shown) + "pub fn run() -> dst:word\n  expand Build(dst,2)"
+        shown = row["parameters"][2]["type"]
+        client = source.replace("Lane[count]", shown) + "pub fn run() -> dst:word\n  expand Build(dst,2,[255,4])"
         call = dict(path="app.vive", entry="run")
         self.assertEqual(request("run", source=client, **call)["observation"]["result"], 0)
         wider = client.replace("Lane = u8", "Lane = u16")
         self.assertEqual(request("run", source=wider, **call)["observation"]["result"], 256)
         with self.assertRaises(Diagnostic):
-            request("run", source=client.replace("Build(dst,2)", "Build(dst,3)"), **call)
+            request("run", source=client.replace("Build(dst,2,", "Build(dst,3,"), **call)
 
     def test_layout_amount_uses_the_supplied_catalog(self):
         calc = """codes A = N=2
@@ -2058,7 +2084,8 @@ pub fn run() -> dst:word
             run(provider)
         self.assertEqual(run(provider.replace("put(..)", "put(dst,Key)")), 1)
         self.assertEqual(run(provider, app.replace("syntax Key)", "syntax Key=u16)")), 2)
-        self.assertEqual(run(provider.replace("syntax put)", "syntax put,syntax Key=u32)")), 4)
+        self.assertEqual(run(provider.replace("syntax put)", "syntax put,syntax Key)"),
+                             app.replace("Give(dst,Size)", "Give(dst,Size,u32)")), 4)
 
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8
@@ -2160,10 +2187,9 @@ instantiate Make(entry,Read)
         self.assertEqual(words["rows"], [["for", "entry"], ["static", "entry"]])
 
     def test_catalog_selections_have_written_separators(self):
-        app = "import fees (Read)\npub fn main() -> n:word\n  expand Read(n)\n"
-
-        def read(default, expression):
-            lib = (f"codes Fee = Low=2\npub fragment Read(place dst,syntax tag={default})\n"
+        def read(tag, expression):
+            app = f"import fees (Read, Fee)\npub fn main() -> n:word\n  expand Read(n,{tag})\n"
+            lib = ("pub codes Fee = Low=2\npub fragment Read(place dst,syntax tag)\n"
                    f"  dst = word({expression})\n")
             result = request("run", path="main.vive", source=app, files={"fees.vive": lib}, entry="main")
             return result["observation"]["result"]
@@ -2172,9 +2198,9 @@ instantiate Make(entry,Read)
         self.assertEqual(read("Fee::Low.mask", "{tag}"), 4)
         with self.assertRaisesRegex(Diagnostic, "one name"):
             read("Low.mask", "Fee::{tag}")
-        for default, expression in [("::Low", "Fee {tag}"), (":Low", "Fee:{tag}"), ("Fee:", "{tag}:Low")]:
+        for tag, expression in [("::Low", "Fee {tag}"), (":Low", "Fee:{tag}"), ("Fee:", "{tag}:Low")]:
             with self.assertRaisesRegex(Diagnostic, "complete selection"):
-                read(default, expression)
+                read(tag, expression)
 
     def test_nested_place_bindings_preserve_the_write_target(self):
         source = """fragment Sum(syntax dst,syntax a,syntax b)
@@ -2197,12 +2223,12 @@ pub fn run(left:bytes, edit middle:mutbytes, right:bytes)
 
     def test_a_private_layout_cell_keeps_its_own_source_span(self):
         lib = """import "wire.vive" as N
-pub family Read name next=unused
+pub family Read name next
   pub fn name() -> dst:word
     static for (WidthOfEachField,j) in [(N.Cell,{next})]
       type.size dst WidthOfEachField
 """
-        app = "import lib (Read)\ninstantiate Read main\n"
+        app = "import lib (Read)\ninstantiate Read main unused\n"
         pins = []
         for size in (7, 8):
             wire = {"wire.vive": f"pub type Cell = u8[{size}]\n"}
@@ -2214,7 +2240,7 @@ pub family Read name next=unused
     def test_a_quoted_instruction_type_and_a_value_arm_use_their_own_bindings(self):
         files = {"metrics.vive": "pub fn size(x:word,y:word) -> z:word => x +% y\n"}
         call = dict(path="app.vive", files=files, entry="main",
-                    source="import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst)\n")
+                    source="import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst,A)\n")
         for head, cell, use, result in (
             ("match dst", "Lane_{key}", "type.size(dst,T)", 3),
             ("match dst", "Lane_{key}", "type.size(dst,`item`)", 7),
@@ -2224,7 +2250,7 @@ pub family Read name next=unused
             files["lib.vive"] = f"""import metrics as metrics
 type T = u8[3]
 type Lane_A = u8[7]
-pub fragment Read(place dst,syntax key=A)
+pub fragment Read(place dst,syntax key)
   dst = 0
   {head}
     static for item in [{cell}]
@@ -2311,7 +2337,7 @@ pub fn run() -> dst:word
     def test_each_catalog_in_an_arithmetic_argument_keeps_its_scope(self):
         files = {"quote.vive": """import reader as helper
 pub codes Fee = Base=2 Spare=3
-pub fragment Quote(place dst, syntax selected=Base)
+pub fragment Quote(place dst, syntax selected)
   expand helper.Read(dst,Fee,selected)
 """, "reader.vive": """pub codes Fee = Base=6 Spare=7
 pub fragment Read(place dst, syntax book, syntax key)
@@ -2321,7 +2347,7 @@ pub fragment Read(place dst, syntax book, syntax key)
         app = """import quote (Quote)
 pub import quote (Fee as Price)
 pub fn probe() -> dst:word
-  expand Quote(dst)
+  expand Quote(dst,Base)
 """
         fields = dict(path="app.vive", source=app, files=files)
         for price in (2, 4):
@@ -2334,16 +2360,16 @@ pub fn probe() -> dst:word
         lib = """codes Fee columns cost:u8 tax:u8
   Small 2 3
   Large 3 2
-pub fragment Pair(place dst,syntax selected,static cost=Fee::{selected}.cost,static tax=Fee::{selected}.tax)
+fragment Pair(place dst,syntax selected,static cost=Fee::{selected}.cost,static tax=Fee::{selected}.tax)
   dst = word(cost) *% 10 +% word(tax)
-pub fragment Quote(place dst,syntax selected=Small)
+pub fragment Quote(place dst,syntax selected)
   expand Pair(dst,selected)
 """
         app = """import quote (Quote)
 pub fn probe():word
   left := 0
   right := 0
-  expand Quote(left)
+  expand Quote(left,Small)
   expand Quote(right,Large)
   return left *% 100 +% right
 """
@@ -2380,12 +2406,12 @@ pub fn probe() -> dst:word
     def test_a_static_binding_can_read_an_input_and_a_selected_column(self):
         provider = """pub codes Pair_First_Left = Fee=8 Size=1
 pub codes Pair_First_Right = Fee=4 Size=1
-pub family Read name side=First
+pub family Read name side
   static for tag in [Left Right]
     static charge := Pair_{side}_{tag}::Fee
     pub fn {name}{tag}(v:word[Pair_{side}_{tag}::Size], fee:word=charge):word => fee +% v[0]
 """
-        call = dict(path="app.vive", source="import lib (Read)\ninstantiate Read calc\n"
+        call = dict(path="app.vive", source="import lib (Read)\ninstantiate Read calc First\n"
                     "pub fn run():word => calcLeft([3])\n", entry="run")
         def read(lib):
             files = {"lib.vive": lib}
@@ -2490,17 +2516,19 @@ pub fn run() -> dst:word
     def test_a_fragment_needs_the_whole_caller_place(self):
         lib = """fragment Store(place slot)
   slot = 99
-pub fragment Offer(syntax stem,syntax key={stem}2)
+pub fragment Offer(syntax key)
   static for where in [key]
     expand Store(where)
+pub fragment ByStem(syntax stem)
+  expand Offer({stem}2)
 """
-        app = """import lib (Offer)
+        app = """import lib (Offer,ByStem)
 record Pair left left2:word derive copy forget
 pub fn main():word
   right2 := 23
   row := Pair(11,29)
   static for part in [right]
-    expand Offer(%s)
+    expand %s
   return right2 +% row.left2
 """
         def result(actual):
@@ -2510,11 +2538,11 @@ pub fn main():word
 
         for actual, root in [('right', 'right2'), ('part', 'right2')]:
             with self.subTest(actual=actual), self.assertRaisesRegex(Diagnostic, f"needs an input for '{root}'"):
-                result(actual)
+                result(f'ByStem({actual})')
         with self.assertRaisesRegex(Diagnostic, 'must form one name'):
-            result('row.left')
-        self.assertEqual(result('part,{part}2'), 128)
-        self.assertEqual(result('row.left,row.left2'), 122)
+            result('ByStem(row.left)')
+        self.assertEqual(result('Offer({part}2)'), 128)
+        self.assertEqual(result('Offer(row.left2)'), 122)
 
     def test_joined_field_uses_a_written_operator_and_a_bound_place(self):
         source = """fragment Read(place dst, syntax prior, syntax thing, syntax stem, syntax tail,
@@ -2547,40 +2575,41 @@ pub fn main() -> r:word
 
     def test_a_generated_heading_checks_the_enabled_arm(self):
         provider = """pub codes Fee = Slot_A=7
-pub family Make name part=Missing enabled=0
+pub family Make name part enabled=0
   pub fn name():word
     static if enabled == 1
       return word(Fee::Slot_{part})
     static else
       return 42
 """
-        client = "import lib (Make)\ninstantiate Make Out\npub fn main():word => Out()\n"
+        client = "import lib (Make)\ninstantiate Make Out Missing\npub fn main():word => Out()\n"
         files = {"lib.vive": provider}
         call = dict(path="app.vive", source=client, files=files, entry="main")
         self.assertEqual(request("run", **call)["observation"]["result"], 42)
         files["lib.vive"] = provider.replace("enabled=0", "enabled=1")
         with self.assertRaises(Diagnostic):
             request("run", **call)
-        call["source"] = client.replace("Make Out", "Make Out A")
+        call["source"] = client.replace("Missing", "A")
         self.assertEqual(request("run", **call)["observation"]["result"], 7)
 
     def test_a_range_keeps_the_supplier_of_its_endpoint(self):
         provider = """pub codes Bound = N=3
-fragment Add(place dst,static end)
+pub fragment CountTo(place dst,static end)
+  dst = 0
   static for i in 0..end
     dst +%= 1
-pub fragment Count(place dst,static limit=Bound::N)
-  dst = 0
-  expand Add(dst,limit)
+pub fragment Count(place dst)
+  expand CountTo(dst,Bound::N)
 """
-        base = "import lib (Count)\npub codes Bound = N=5\npub fn run() -> r:word\n  expand Count(r%s)\n"
-        for arg, value in [("", 3), (",Bound::N", 5)]:
-            call = dict(path="app.vive", source=base % arg, files={"lib.vive": provider}, entry="run")
+        base = "import lib (Count,CountTo)\npub codes Bound = N=5\npub fn run() -> r:word\n  expand %s\n"
+        for invocation, value in [("Count(r)", 3), ("CountTo(r,Bound::N)", 5)]:
+            call = dict(path="app.vive", source=base % invocation, files={"lib.vive": provider}, entry="run")
             self.assertEqual(request("run", **call)["observation"]["result"], value)
 
     def test_a_partial_place_keeps_nominal_scope_and_worker_bindings(self):
         lib = """bytefields right2 7 tag:u8@0
-pub fragment Read(place dst,syntax name,n:word={name}2.extent)
+pub fragment Read(place dst,syntax name)
+  n:word := {name}2.extent
   static for key in [{name}2]
     task := fn({key}:word) -> result:word
       return key
@@ -2598,61 +2627,69 @@ pub fn main() -> answer:word
 
     def test_forwarding_checks_the_name_and_index_of_a_place(self):
         lib = """fn read(key:word):word => key
-pub fragment Select(place dst,place items,syntax stem,syntax key=%s)
+pub fragment ByKey(place dst,syntax key)
   dst = read(..)
+pub fragment Select(place dst,place items,syntax stem)
+  expand ByKey(dst,%s)
 """
-        app = """import lib (Select)
+        app = """import lib (Select,ByKey)
 pub fn main() -> answer:word
   right2 := 1
   data:word[2] := [7,11]
   static for prefix in [right]
-    expand Select(answer,data,prefix%s)
+    expand %s
 """
-        for default, actual, want, why in [
+        for partial, actual, want, why in [
             ('{stem}2', 'right2', 1, "no visible place 'key'"),
             ('items[{stem}2]', 'data[right2]', 11, "needs an input for 'right2'"),
         ]:
-            args = dict(path='app.vive', files={'lib.vive': lib % default}, entry='main')
+            args = dict(path='app.vive', files={'lib.vive': lib % partial}, entry='main')
             with self.assertRaisesRegex(Diagnostic, why):
-                request('run', source=app % '', **args)
-            run = request('run', source=app % (',' + actual), **args)
+                request('run', source=app % 'Select(answer,data,prefix)', **args)
+            run = request('run', source=app % f'ByKey(answer,{actual})', **args)
             self.assertEqual(run['observation']['result'], want)
 
     def test_a_static_copy_can_use_the_new_place_its_helper_declares(self):
         lib = """fragment Issue(syntax name)
   using name := owner.new(1)
   name[0] = 3
-pub fragment Make(syntax stem, syntax other, syntax target={other}{(0)})
+fragment Apply(syntax stem,syntax other,syntax target={other}{(0)})
   expand Issue({stem}{(0)})
   target[0] = target[0] +% 1
+pub fragment ByStem(syntax stem,syntax other)
+  expand Apply(stem,other)
+pub fragment Make(syntax stem,syntax target)
+  expand Apply(stem,stem,target)
 """
-        app = """import lib (Make)
+        app = """import lib (Make,ByStem)
 pub fn main() -> answer:word
   static expand key in [root next]
-    expand Make({key},ARG)
+    expand ARG
   return root0[0] *% 10 +% next0[0]
 """
         def run(arg):
             return request('run', source=app.replace('ARG', arg), path='app.vive',
                            files={'lib.vive': lib}, entry='main')['observation']['result']
 
-        self.assertEqual(run('{key}'), 44)
-        self.assertEqual(run('root,root0'), 53)
+        self.assertEqual(run('ByStem({key},{key})'), 44)
+        self.assertEqual(run('Make({key},root0)'), 53)
         with self.assertRaisesRegex(Diagnostic, "needs an input for 'root0'"):
-            run('root')
+            run('ByStem({key},root)')
 
     def test_a_fragment_needs_the_whole_name_of_a_lexical_worker(self):
-        lib = """pub fragment Run(place dst,syntax stem,syntax call={stem}_read)
+        lib = """pub fragment Run(place dst,syntax call)
   dst = call(0)
+pub fragment ByStem(place dst,syntax stem)
+  expand Run(dst,{stem}_read)
 """
-        app = """import lib (Run)
+        app = """import lib (Run,ByStem)
 %s
 pub fn main() -> answer:word
   held := 23
   row_read := fn(x:word) -> value:word
     return held
   static for name in [row]
-    expand Run(answer,name%s)
+    expand %s
 """
         def result(top, arg):
             run = request('run', source=app % (top, arg), path='app.vive',
@@ -2660,19 +2697,19 @@ pub fn main() -> answer:word
             return run['observation']['result']
 
         top = 'fn row_read(x:word):word => 7'
-        self.assertEqual(result(top, ''), 7)
-        self.assertEqual(result(top, ',{name}_read'), 23)
+        self.assertEqual(result(top, 'ByStem(answer,name)'), 7)
+        self.assertEqual(result(top, 'Run(answer,{name}_read)'), 23)
         with self.assertRaisesRegex(Diagnostic, "pass the whole name 'row_read'"):
-            result('', '')
+            result('', 'ByStem(answer,name)')
 
     def test_an_imported_write_respects_the_selected_field_loan(self):
         writer = """pub fragment Put(syntax dst)
   dst[0] = 7
 fragment CopyByte(syntax src, syntax dst)
   dst[0] = src[0]
-pub fragment Transfer(place row, syntax key, syntax prior=row.{key})
+pub fragment Transfer(place row, syntax key)
   static for target in [second]
-    expand CopyByte(prior,row.{target})
+    expand CopyByte(row.{key},row.{target})
 """
         app = """import lib (Put, Transfer)
 record Pair first second:u8[2] derive copy forget
@@ -2711,6 +2748,59 @@ pub fn run(edit Place_A:mutbytes, edit target:mutbytes)
         with self.assertRaisesRegex(Diagnostic, "expected mutbytes"):
             request("run", source=source.replace("edit target:mutbytes", "target:bytes"), **call)
 
+    def test_public_headers_take_whole_names_and_preserve_literal_braces(self):
+        source = """type Lane2 = u8
+pub fragment Read(place dst, syntax T, width:word=T.bit_width, tag:bytes=b"x{n}")
+  dst = width +% tag.len
+pub fn probe() -> dst:word
+  expand Read(dst,Lane2)
+"""
+        def run(code):
+            return request("run", path="app.vive", source=code, entry="probe")["observation"]["result"]
+
+        self.assertEqual(run(source), 12)
+        joined = source.replace("syntax T,", "syntax n, syntax T=Lane{n},").replace("dst,Lane2", "dst,2")
+        with self.assertRaisesRegex(Diagnostic, "whole name input"):
+            run(joined)
+        self.assertEqual(run(joined.replace("pub fragment", "fragment")), 12)
+
+    def test_public_defaults_cannot_select_a_private_byte_layout(self):
+        for operand, body, expected in [
+            ("amount:word=(x.max.price.stride)", "amount", 2),
+            ("amount=x.max", "word(amount.price[0])", 258),
+        ]:
+            source = f"""packed max price:u16be
+pub fragment Read(place dst,syntax x,{operand})
+  dst = {body}
+pub fn probe() -> dst:word
+  data:u8[2] := [1,2]
+  expand Read(dst,data)
+"""
+            with self.assertRaisesRegex(Diagnostic, "Public default amount"):
+                request("api", path="app.vive", source=source)
+            private = source.replace("pub fragment", "fragment")
+            result = request("run", path="app.vive", source=private, entry="probe")
+            self.assertEqual(result["observation"]["result"], expected)
+
+    def test_a_static_boolean_cannot_supply_a_public_type_constructor(self):
+        for alias, header, arg in [
+            ("true<A>", "static range=(1 == 1), x:range<u8> = 0", ""),
+            ("true", "syntax array, static T=(1 == 1), x:array<u8,T> = 0", ",Pick"),
+        ]:
+            for ty, expected in (("u8", 0), ("u16", 256)):
+                source = f"""type {alias} = {ty}
+type Pick<A,B> = B
+pub fragment Read(place dst, {header})
+  dst = word(x +% 255 +% 1)
+pub fn probe() -> dst:word
+  expand Read(dst{arg})
+"""
+                with self.assertRaisesRegex(Diagnostic, "distinct name"):
+                    request("api", path="app.vive", source=source)
+                private = source.replace("pub fragment", "fragment")
+                result = request("run", path="app.vive", source=private, entry="probe")
+                self.assertEqual(result["observation"]["result"], expected)
+
     def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
         view = 'pub import hue (Item as T, Build)'
         client = view + '\npub fn run() -> dst:word\n  expand Build(dst,u16)'
@@ -2730,13 +2820,13 @@ pub fragment Build(place dst, syntax T, n:{ty}=255)
     def test_a_loop_does_not_rebind_an_enclosing_place_type(self):
         source = """type Lane = u16
 type Other = u8
-pub family Build name=Use
+pub family Build name
   places: Lane
   places name:Other
   static for Lane in [Other]
     pub fn name(x):word => word(x +% 1)
 """
-        app = "import lib (Build)\ninstantiate Build"
+        app = "import lib (Build)\ninstantiate Build Use"
         args = dict(path="app.vive", files={"lib.vive": source}, source=app, entry="Use")
         worker = request("run", **args, inputs=[255])
         self.assertEqual(worker["observation"]["result"], 256)
@@ -2749,11 +2839,13 @@ pub family Typed name
   pub fn name(x):word => word(x)
 """
         literal = role.replace("places: Width\n", "").replace("name(x)", "name(x:Width)")
-        default = literal.replace("Typed name", "Typed name T=Width").replace("x:Width", "x:T")
+        default = "pub " + literal.replace("Typed name", "Typed name U T=U").replace("x:Width", "x:T")
         files = {}
         app = "import data (Typed as Copy)\ninstantiate Copy(value_of)"
         call = dict(path="root.vive", files=files, source=app, entry="value_of")
-        for source in (role, literal, default):
+        supplied = app.replace("value_of)", "value_of,data.Width)")
+        for source, caller in ((role, app), (literal, app), (default, supplied)):
+            call["source"] = caller
             files["data.vive"] = source
             old = request("api", **call)
             with self.assertRaisesRegex(Diagnostic, "outside u16"):
@@ -2765,7 +2857,7 @@ pub family Typed name
         # A template default binds before the worker introduces its type parameter.
         captured = default.replace("fn name(", "fn name<Width:integer>(")
         generic = captured.replace("x:T", "x:Width")
-        use = dict(call, source=app + "\npub fn read(x:u16):word => value_of<u8>(x)", entry="read")
+        use = dict(call, source=supplied + "\npub fn read(x:u16):word => value_of<u8>(x)", entry="read")
         files["data.vive"] = captured
         self.assertEqual(request("run", **use, inputs=[257])["observation"]["result"], 257)
         files["data.vive"] = generic
@@ -2773,13 +2865,13 @@ pub family Typed name
             request("api", **use)
 
     def test_template_input_can_count_a_private_catalog(self):
-        source = """codes Book = West=8 East=1
-pub family Make name catalog=Book
-  pub fn name(v:u8[{catalog}::*.len]):word => v[0]
+        source = """codes Book_Regions = West=8 East=1
+pub family Make name catalog
+  pub fn name(v:u8[Book_{catalog}::*.len]):word => v[0]
 """
         files = {"lib.vive": source}
         call = dict(path="app.vive", files=files, source="""import lib (Make)
-instantiate Make read
+instantiate Make read Regions
 pub fn main():word
   xs:u8[2] := [7,9]
   return read(xs)
@@ -2797,7 +2889,7 @@ table Prices
   columns extra alt:u8
   3 5
 pub codes Fee = Base=1
-pub family Make name key field=extra
+pub family Make name key field
   pub fn name():word
     return Names::{key}.label[0] +% Prices::{field}[0] +% Fee::Base
 """
@@ -2810,7 +2902,6 @@ pub fn main():word => read()
             return request("run", **dict(call, source=source))["observation"]["result"]
 
         self.assertEqual(result(), 101)
-        self.assertEqual(result(call["source"].replace(",extra", "")), 101)
         self.assertEqual(result(call["source"].replace("First", "Other")), 102)
         self.assertEqual(result(call["source"].replace("extra", "alt")), 103)
         for changed in (decl.replace("First", "Last"), decl.replace("extra", "price")):
@@ -2875,8 +2966,8 @@ pub fragment Read(place out, syntax item)
         quote = """import reader (Read)
 codes Rates columns fee:u8
   fee 7
-pub fragment Quote(place out, syntax cell=Rates::fee)
-  expand Read(out,cell)
+pub fragment Quote(place out)
+  expand Read(out,Rates::fee)
 """
         files = {"reader.vive": reader, "lib.vive": quote}
         app = "import lib (Quote)\npub fn main() -> n:word\n  expand Quote(n)"
@@ -2891,7 +2982,7 @@ pub fragment Quote(place out, syntax cell=Rates::fee)
 
     def test_membership_and_masks_price_the_selected_catalog(self):
         provider = """codes Ink_Blue = Start=5 Stop=2
-pub fragment Check(place dst, syntax kind=Blue, syntax key=Start)
+pub fragment Check(place dst, syntax kind, syntax key)
   static if %s
     dst = 1
   static else
@@ -2900,7 +2991,7 @@ pub fragment Check(place dst, syntax kind=Blue, syntax key=Start)
         client = """import lib (Check)
 codes Ink_Blue = Start=9
 pub fn probe() -> dst:word
-  expand Check(dst)
+  expand Check(dst,Blue,Start)
 """
         for test in ["5 in Ink_{kind}::[{key}]", "5 in Ink_{kind}::*",
                      "maskof(Ink_Blue {key}) == 32", "(maskof(Ink_{kind}) & 32) != 0"]:
@@ -2989,8 +3080,8 @@ pub fragment Charge(place dst, syntax rows)
   expand Step(dst,rows)
 """
         provider = """import pay (Charge)
-codes Tag = A1=3 A2=7 B1=5 B2=11 Index=1
-pub fragment Offer(place dst, static k=Tag::Index)
+codes Tag = A1=3 A2=7 B1=5 B2=11
+pub fragment Offer(place dst, static k)
   static for i in [k]
     expand Charge(dst,[(Tag::A{i},Tag::B{i})])
 """
@@ -3006,7 +3097,7 @@ pub fragment Offer(place dst, static k=Tag::Index)
     def test_computed_selector_uses_the_callers_rate_and_the_receivers_price(self):
         pay = """pub codes Tag = Rate=3
 pub codes Fee = low1=11 low3=31
-pub fragment Charge(place dst, syntax stem, static amount=Tag::Rate)
+pub fragment Charge(place dst, syntax stem, static amount)
   dst = word(amount) + word(Fee::{stem}{(amount / 2)})
 """
         lib = """import pay (Charge)
@@ -3020,7 +3111,7 @@ pub fragment Offer(place dst)
         self.assertEqual(request("run", **call)["observation"]["result"], 38)
         files["pay.vive"] = pay.replace("Rate=3", "Rate=2").replace("low1=11", "low1=12")
         self.assertEqual(request("run", **call)["observation"]["result"], 38)
-        files["lib.vive"] = lib.replace(",Tag::Rate)", ")")
+        files["lib.vive"] = lib.replace("Tag::Rate)", "pay.Tag::Rate)")
         self.assertEqual(request("run", **call)["observation"]["result"], 14)
 
     def test_an_indexed_table_argument_keeps_the_precision_of_its_supplier(self):
@@ -3046,20 +3137,21 @@ pub fragment Read(place dst)
         issuer = """codes Rate columns amount:u8
   First 3
   Second 5
-pub family Make(base=u8[Rate::First.amount], count=Rate::Second.amount)
-  static for tag shape in [(Item,base[count])]
+pub type Small = u8[Rate::First.amount]
+pub family Make(base)
+  static for tag shape in [(Item,base[Rate::Second.amount])]
     pub type tag = shape
 """
-        buyer = """import issuer (Make)
+        buyer = """import issuer (Make,Small)
 codes Rate columns amount:u8
   First 7
   Second 11
-instantiate Make
+instantiate Make Small
 pub fn run():word => sizeof<Item>()
 """
         call = dict(path="buyer.vive", files={"issuer.vive": issuer}, entry="run")
         self.assertEqual(request("run", source=buyer, **call)["observation"]["result"], 15)
-        supplied = buyer.replace("instantiate Make", "instantiate Make(u8[Rate::First.amount])")
+        supplied = buyer.replace("instantiate Make Small", "instantiate Make(u8[Rate::First.amount])")
         self.assertEqual(request("run", source=supplied, **call)["observation"]["result"], 35)
         call["files"]["issuer.vive"] = issuer.replace("  Second 5\n", "")
         with self.assertRaises(Diagnostic):
@@ -3162,12 +3254,12 @@ pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
         files = {"left.vive": "pub codes Rate columns amount:u8\n  At 3\n",
                  "right.vive": "pub codes Rate columns amount:u8\n  At 7\n",
                  "issuer.vive": """import left as Q
-pub family Make(k=Q.Rate, m=Q.Rate::At)
+pub family Make(k,m=k::At)
   static for ty in [u8[k::At.amount][Q.Rate::At.amount][m.amount]]
     pub type Item = ty
 """}
-        for arg, sizes in (("", (3, 3, 3)), ("(Q.Rate)", (7, 3, 3)), ("(Q.Rate,Q.Rate::At)", (7, 3, 7))):
-            source = f"import issuer (Make)\nimport right as Q\ninstantiate Make{arg}\n"
+        for arg, sizes in (("P.Rate", (3, 3, 3)), ("Q.Rate", (7, 3, 7)), ("Q.Rate,P.Rate::At", (7, 3, 3))):
+            source = f"import issuer (Make)\nimport left as P\nimport right as Q\ninstantiate Make({arg})\n"
             with self.subTest(arg=arg):
                 api = request("api", path="buyer.vive", source=source, files=files)
                 item = api["aliases"]["Item"]["resolved"]
@@ -3284,16 +3376,16 @@ pub fragment Read(place dst)
             self.assertNotEqual(issued, slots("5", "Fee::Base"))
 
     def test_catalog_selector_uses_a_column_and_a_static_index(self):
-        source = """codes Rates columns fee:u8
+        source = """pub codes Rates columns fee:u8
   Day 3
   Night 9
-pub fragment Quote(place out, syntax book=Rates, syntax column=fee, static key=1)
+pub fragment Quote(place out, syntax book, syntax column, static key=1)
   out = {book}::{column}[key]
 """
         files = {"lib.vive": source}
-        call = dict(path="app.vive", files=files, entry="main", source="""import lib (Quote)
+        call = dict(path="app.vive", files=files, entry="main", source="""import lib (Quote,Rates)
 pub fn main() -> n:word
-  expand Quote(n)
+  expand Quote(n,Rates,fee)
 """)
         self.assertEqual(request("run", **call)["observation"]["result"], 9)
         files["lib.vive"] = source.replace("fee:u8", "fee:f32")
@@ -3304,13 +3396,15 @@ pub fn main() -> n:word
         source = """import "rates.vive" as T
 table T u8 offsets End u8
   4 8
-pub fragment Quote(place out, syntax list=T.rows)
+fragment Iterate(place out, syntax list)
   n := 0
   for i in (list)[0]..13
     n +%= i
   for v in ((list)[0])
     n +%= v
   out = n
+pub fragment Quote(place out)
+  expand Iterate(out,T.rows)
 """
         rates = "pub table rows u16\n  11\n"
         files = {"lib.vive": source, "rates.vive": rates}
@@ -3326,14 +3420,14 @@ pub fn main() -> n:word
                 request("run", **call)
 
     def test_delegated_count_keeps_the_two_catalog_scopes(self):
-        price = """import ink (Read)
+        price = """import ink (Read, Ink_B as Other)
 codes Ink_B = Tag
 pub fragment Price(place out, v, syntax shade)
-  expand Read(out, v, shade, Ink_{shade}::*.len)
+  expand Read(out, v, Ink_{shade}::*.len, Other::*.len)
 """
-        a, b = "2*size+Ink_{shade}::*.len", "2*Ink_{shade}::*.len+size"
-        helper = """codes Ink_B = Black White Gold
-pub fragment Read(place out, v:word[%s], syntax shade, syntax size, n:word=%s)
+        a, b = "2*size+extra", "2*extra+size"
+        helper = """pub codes Ink_B = Black White Gold
+pub fragment Read(place out, v:word[%s], syntax size, syntax extra, n:word=(%s))
   out = n
 """
         files = {"price.vive": price, "ink.vive": helper % (a, a)}
@@ -3349,7 +3443,7 @@ pub fn answer():word
             files["ink.vive"] = files["ink.vive"].replace("n:word=", "static n=")
             self.assertEqual(request("run", **call)["observation"]["result"], expected)
             template = request("api", path="ink.vive", source=files["ink.vive"])["templates"]["Read"]
-            self.assertEqual(template["parameters"][-1]["default"], expr)
+            self.assertEqual(template["parameters"][-1]["default"], f"({expr})")
         files["ink.vive"] = helper % (b, a)
         with self.assertRaises(Diagnostic):
             request("run", **call)
@@ -3514,15 +3608,15 @@ pub fn answer():word
                 request("run", entry="answer", **call)
 
     def test_stored_worker_keeps_the_supplier_of_each_type_argument(self):
-        owner = """type Lane = u8
+        owner = """pub type Lane = u8
 interface Pick<T>
   fn get(self:&Self,x:T):T
-pub fragment Build(place dst,syntax items=[Lane]) local f
+pub fragment Build(place dst,syntax items) local f
   static for key in items
     using f:Pick<{key}> := fn => x -% 1
     dst = word(f.get(0))
 """
-        client = """import owner (Build)
+        client = """import owner (Build, Lane as Byte)
 pub type Lane = u16
 pub fn run() -> dst:word
   expand Build(dst,[Lane])
@@ -3533,7 +3627,7 @@ pub fn run() -> dst:word
             return call["observation"]["result"]
 
         self.assertEqual(run(client), 65535)
-        self.assertEqual(run(client.replace(",[Lane]", "")), 255)
+        self.assertEqual(run(client.replace("[Lane]", "[Byte]")), 255)
         call = dict(path="main.vive", files={"owner.vive": owner})
         wide = request("api", source=client, **call)
         narrow = request("api", source=client.replace("u16", "u8"), **call)
@@ -3698,9 +3792,9 @@ pub fn probe():word
   return n
 """
                 worker = f"""import layout (Cell)
-pub family Make name value={picked}
+pub family Make name value
   pub proc name(%Cell,x:word,y:word){body}
-instantiate Make(bump)
+instantiate Make(bump,{picked})
 """
                 reply = request("run", path="layout.vive", source=owner, entry="probe",
                                 files={"worker.vive": worker})
@@ -3919,17 +4013,17 @@ pub fn read() -> dst:word
 
     def test_a_static_choice_uses_the_bound_conversion_in_either_arm(self):
         lib = """pub codes Fee = Low=1 High=2
-type Cost = u8
-pub fragment Add(place dst, syntax T=Cost)
+pub type Cost = u8
+pub fragment Add(place dst, syntax T)
   static n := (if true then Fee::Low else T(Fee::High)) +% 255
   dst = word(n)
 """
-        app = """import lib (Add)
+        app = """import lib (Add, Cost as Small)
 type Cost = u16
 pub fn read():word
   a := 0
   b := 0
-  expand Add(a)
+  expand Add(a,Small)
   expand Add(b,Cost)
   return a *% 1000 +% b
 """
@@ -4118,11 +4212,11 @@ pub fn read(a:bytes<u16le>, b:bytes<u24le>) -> out:word
     def test_byte_selection_keeps_the_receiver_and_layout_inputs(self):
         app = """import wire (Read)
 pub fn read(a b:bytes) -> out:word
-  expand Read(a,b,out)
+  expand Read(a,b,out,u16le,u16be)
 """
         for tag, values in (("u16(0)", (513, 2312)), ("{layout}", (513, 2312)), ("{other}", (258, 2057))):
             for source, value in zip(("left", "right"), values):
-                wire = f"""pub fragment Read(place left,place right,place dst,syntax layout=u16le,syntax other=u16be)
+                wire = f"""pub fragment Read(place left,place right,place dst,syntax layout,syntax other)
   dst = {source}[..].{tag}[0]
 """
                 args = dict(path="app.vive", source=app, files={"wire.vive": wire})
@@ -4132,10 +4226,10 @@ pub fn read(a b:bytes) -> out:word
     def test_named_places_write_through_the_selected_receiver(self):
         app = """import wire (Choose)
 pub fn put(edit a:mutbytes, edit b:mutbytes):word
-  expand Choose(a,b)
+  expand Choose(a,b,u16le)
   return 0
 """
-        header = "pub fragment Choose(place left,place side,syntax layout=u16le,static start=0)\n"
+        header = "pub fragment Choose(place left,place side,syntax layout,static start=0)\n"
         for owner, expected in (("left", [[1, 2], [0, 0]]), ("side", [[0, 0], [1, 2]])):
             tag = ".{layout}[@start]"
             alias = f"  place raw = {owner}\n  place slot = raw{tag}\n  slot"
@@ -4148,10 +4242,10 @@ pub fn put(edit a:mutbytes, edit b:mutbytes):word
     def test_packed_accesses_keep_their_selected_coordinates_in_order(self):
         app = """import wire (Write)
 pub fn send(edit data:mutbytes):word
-  expand Write(data,0,2)
+  expand Write(data,0,2,u16le)
   return 0
 """
-        header = "pub fragment Write(place dst,static first,static last,syntax format=u16le)\n"
+        header = "pub fragment Write(place dst,static first,static last,syntax format)\n"
         first = "  dst.{format}[@first] = 258\n"
         for last in ("  dst.{format}[@last] = 772\n", "  x := dst.{format}[@last]\n"):
             for body, partial in ((first + last, [2, 1, 0]), (last + first, [0, 0, 0])):
@@ -4259,8 +4353,8 @@ pub fn size() -> n:word
 """
         for name, count in (("Head", 2), ("Prefix", 2), ("Prefix", 3)):
             wire = f"""bytefields {name} {count} tag:u16le@0
-pub fragment Measure(place out,syntax layout={name})
-  out = layout.extent
+pub fragment Measure(place out)
+  out = {name}.extent
 """
             args = dict(path="app.vive", source=app, files={"wire.vive": wire})
             self.assertEqual(request("run", entry="size", **args)["observation"]["result"], count)
@@ -4497,13 +4591,12 @@ pub fn quote():word => width<u8[First::Width]>() +% width<u8[Last::Width]>()
         self.assertEqual(catalogs[0]["Last"], catalogs[1]["First"])
 
     def test_an_exported_alias_uses_the_instantiated_integer_width(self):
-        provider = """pub family Digit name T=u8
+        provider = """pub family Digit name T
   type name = T
 """
-        for issue, use, kind, value in (("Local", "Local", "u8", 0), ("Local", "Via", "u8", 0),
-                                        ("Local u16", "Via", "u16", 256)):
+        for use, kind, value in (("Local", "u8", 0), ("Via", "u8", 0), ("Via", "u16", 256)):
             source = f"""import lib (Digit)
-instantiate Digit {issue}
+instantiate Digit Local {kind}
 pub type Via = Local
 pub fn probe() -> out:word
   static sum := {use}(1) +% 255
@@ -4531,40 +4624,58 @@ pub fn quote():word => width<Current>()
         self.assertEqual(grants[0], grants[1])
         self.assertNotEqual(grants[0], grants[2])
 
+    def test_later_static_keeps_the_earlier_element_type_visible(self):
+        header = "pub import book (Quote)\n"
+        call = "pub fn test() -> dst:word\n  expand Quote(dst,[255,0],2)\n"
+        fingerprints = []
+        for ty, value in (("u8", 0), ("u16", 256)):
+            book = f"""type K = {ty}
+pub fragment Quote(place dst,rows:K[2],static K)
+  dst = word(rows[0] +% 1)
+"""
+            q = dict(path="app.vive", files={"book.vive": book})
+            fingerprints.append(request("api", source=header, **q)["fingerprint"])
+            row = request("run", source=header + call, entry="test", **q)
+            self.assertEqual(row["observation"]["result"], value)
+        self.assertNotEqual(*fingerprints)
+
     def test_capture_type_reports_lexical_range_endpoints(self):
-        header = "pub import book (Quote)\ncodes Bound = Top=9\n"
+        header = "pub import book (Quote)\ntype Bound = range<0,9,u8>\n"
         use = "pub fn probe() -> dst:word\n  expand Quote(dst,[0,4])\n"
+        fingerprints = []
         for limit in (3, 4):
-            book = f"""codes Bound = Top={limit}
-pub fragment Quote(place dst,x:array<range<0,`Bound`::`Top`,u8>,2>)
+            book = f"""type Bound = range<0,{limit},u8>
+pub fragment Quote(place dst,x:array<Bound,2>)
   dst = word(x[1])
 """
             q = dict(path="app.vive", files={"book.vive": book})
-            slot = request("api", source=header, **q)["templates"]["Quote"]["parameters"][1]
-            self.assertEqual(slot["type"], f"array<range<0,{limit},u8>,2>")
+            fingerprints.append(request("api", source=header, **q)["fingerprint"])
             if limit == 3:
                 with self.assertRaises(Diagnostic):
                     request("run", source=header + use, entry="probe", **q)
             else:
                 self.assertEqual(request("run", source=header + use, entry="probe", **q)["observation"]["result"], 4)
 
+        self.assertNotEqual(*fingerprints)
+
     def test_template_types_keep_their_commas_and_lexical_counts(self):
         seller = """codes Fee = Width=2
-pub fragment First(place dst,x:array<u8, Fee::Width + 1>)
+fragment First(place dst,x:array<u8, Fee::Width + 1>)
   dst = word(x[0])
-pub fragment Size(place dst,p:bool,q:bool,syntax enabled=true,syntax T=array<u8,Fee::Width+1>)
+pub fn initial() -> dst:word
+  expand First(dst,[u8(1),u8(0),u8(0)])
+pub fragment Size(place dst,p:bool,q:bool,syntax Base,enabled:bool=true,syntax T=Base)
   if p && q && enabled
     dst = sizeof<T>()
 """
-        source = """import model (First, Size)
+        source = """import model (initial, Size)
 codes Fee = Width=3
 record Pair<L,R> left:L right:R derive copy forget
 pub fn quote():word
   n := 0
-  dst := 0
-  expand First(dst,[u8(1),u8(0),u8(0)])
-  expand Size(n,n<dst,dst>[0][0],..)
-  expand Size(..,true,dst<n,(n > dst),Pair<u8[2],array<u8, (Fee::Width + 3)>>)
+  dst := initial()
+  expand Size(n,n<dst,dst>[0][0],array<u8,Fee::Width>,..)
+  expand Size(..,true,dst<n,u8,(n > dst),Pair<u8[2],array<u8, (Fee::Width + 3)>>)
   return n *% 10 +% dst
 """
         query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
@@ -4662,8 +4773,8 @@ end
         self.assertNotEqual(approvals[1], approvals[2])
 
     def test_generated_code_rows_keep_the_price_when_a_loop_reads_them(self):
-        provider = """codes Index = A=2
-pub family Make(name, book=Index)
+        provider = """pub codes Index = A=2
+pub family Make(name, book)
   codes Cell columns n:u8
     First {book}::A
   static for (_,v) in Cell
@@ -4671,8 +4782,9 @@ pub family Make(name, book=Index)
       dst.u8[@v] = 71
       return Cell::n[i]
 """
-        for args, offset in [('editBytes, Index', 1), ('editBytes', 2)]:
-            caller = f'import writer (Make)\ncodes Index = A=1\ninstantiate Make({args})\n'
+        for book, offset in [('Index', 1), ('Issued', 2)]:
+            caller = ('import writer (Make, Index as Issued)\ncodes Index = A=1\n'
+                      f'instantiate Make(editBytes, {book})\n')
             obs = request('run', path='root.vive', source=caller, files={'writer.vive': provider},
                           entry='editBytes', inputs=['hex:aabbcc', 0])['observation']
             expected = [170, 187, 204]
@@ -4780,26 +4892,30 @@ pub family Build name
         with self.assertRaises(Diagnostic):
             request("run", **call)
 
-    def test_column_input_keeps_the_member_in_counts_and_defaults(self):
-        book = "pub codes Charges columns fee:u8 fee2:u8\n  Now 1 2\n"
+    def test_supplied_columns_set_the_capture_count_and_default(self):
+        book = "pub codes Charges columns fee:u8 fee2:u8\n  Now 1 2\n  Next 4 2\n"
         source = """import retail (Charges as Rate)
 codes Tax = Base=10
-pub fragment Add(place dst,syntax field,static n,xs:word[Rate::Now.fee{(n+1)}],static due=(Rate::Now.{field} + Tax::Base))
+pub fragment Add(place dst,syntax book,static n,static tax,xs:word[n],syntax member=book::Now,static due=(member.fee + tax))
   dst = xs[0] +% due
 pub fn run() -> out:word
-  expand Add(out,fee,1,[20,30])
+  expand Add(out,Rate,Rate::Now.fee2,Tax::Base,[20,30])
 """
         query = dict(path="price.vive", source=source, files={"retail.vive": book})
         params = request("api", **query)["templates"]["Add"]["parameters"]
-        self.assertEqual(params[3]["type"], "array<word,retail.vive#Charges::Now.fee{({n}+1)}>")
-        self.assertEqual(params[4]["default"], "(retail.vive#Charges::Now.{field} + 10)")
+        self.assertEqual(params[-1]["default"], "(member.fee + tax)")
         self.assertEqual(request("run", entry="run", **query)["observation"]["result"], 31)
+        other = dict(query, source=source.replace("[20,30])", "[20,30],Rate::Next)"))
+        self.assertEqual(request("run", entry="run", **other)["observation"]["result"], 34)
+        query["files"]["retail.vive"] = book.replace("Now 1 2", "Now 1 3")
+        with self.assertRaisesRegex(Diagnostic, "requires 3 positional elements"):
+            request("run", entry="run", **query)
 
-    def test_an_explicit_label_and_field_can_replace_private_catalog_defaults(self):
+    def test_explicit_labels_select_a_private_catalog_dimension(self):
         source = """codes Shape columns cells mask:u8
   First 2 1
   Second 3 2
-pub family Build name key=Second col=cells
+pub family Build name key col
   pub fn name(v:word[Shape::{key}.{col}]):word => v[0]
 """
         app = """import data (Build)
@@ -4863,16 +4979,16 @@ pub fn answer():word => word(calc_read_A(300)) + wide(65536)
     def test_a_fragment_input_retains_its_supplier_through_an_import_alias(self):
         seller = """pub fragment Digit(place x)
   x = x *% 10 +% 3
-pub fragment Send(place dst,syntax action=Digit)
+pub fragment Send(place dst,syntax action)
   expand action(dst)
 """
-        buyer = """import seller (Send as Emit)
+        buyer = """import seller (Send as Emit, Digit as Three)
 pub fragment Digit(place x)
   x = x *% 10 +% 2
 pub fn run():word
   x := 0
   expand Emit(x,Digit)
-  expand Emit(x)
+  expand Emit(x,Three)
   expand Emit(x,Digit)
   return x
 """
@@ -4884,9 +5000,11 @@ pub fn run():word
   x += 3
 fragment Call(place x,syntax action)
   expand action(x)
-pub fragment Send(place x,syntax key=L,syntax action=Write_{key})
+fragment Twice(place x,syntax key=L,syntax action=Write_{key})
   expand action(x)
   expand Call(x,Write_{key})
+pub fragment Send(place x)
+  expand Twice(x)
 """
         buyer = "import seller (Send)\npub fn run():word\n  x := 0\n  expand Send(x)\n  return x\n"
         files = {"seller.vive": src}
@@ -4976,19 +5094,19 @@ codes Tokens columns label:bytes
 record Leaf row:word derive copy forget
 fn Leaf_read(c:Leaf, step:word=0):word => c.row +% step
 fn pick(n:word=0):word => n
-pub fragment Get(place dst,syntax format=u16le)
+pub fragment Get(place dst,syntax format)
   rows:Leaf[2] := [Leaf(0), Leaf(1)]
   dst = word(Tokens::label[rows[pick() +% Fee::Extra].read()].{format}[0])
 """
-        source = "pub import lib (Get)\npub fn probe() -> dst:word\n  expand Get(dst)\n"
+        source = "pub import lib (Get)\npub fn probe() -> dst:word\n  expand Get(dst,u16le)\n"
         call = dict(path="app.vive", source=source, files={"lib.vive": provider})
         self.assertEqual(request("run", entry="probe", **call)["observation"]["result"], 0x3062)
         original = request("api", **call)["templates"]["Get"]
         call["files"]["lib.vive"] = provider.replace("pick", "select")
         self.assertEqual(original, request("api", **call)["templates"]["Get"])
-        call["files"]["lib.vive"] = provider.replace("u16le", "u16be")
+        call["source"] = source.replace("u16le", "u16be")
         self.assertEqual(request("run", entry="probe", **call)["observation"]["result"], 0x6230)
-        self.assertNotEqual(original, request("api", **call)["templates"]["Get"])
+        self.assertEqual(original, request("api", **call)["templates"]["Get"])
 
     def test_generated_arms_bind_supplied_and_private_destinations(self):
         provider = """fn put(edit dst:word, key:word):word
@@ -5048,7 +5166,7 @@ fn pick(edit count:word,n:word=3):word
   count +%= 1
   guard count == n
   return 0
-pub fragment Get(place forest,place count,syntax key=x)
+pub fragment Get(place forest,place count,syntax key)
   delta := Leaf(1,2)
   forest.rows[pick(edit count,1)].leaves[pick(edit count,2)].{key} +%= total(..delta) +% pick(edit count) +% Fee::Extra
 """
@@ -5056,17 +5174,17 @@ pub fragment Get(place forest,place count,syntax key=x)
 pub fn probe() -> calls dst:word
   forest := Forest([Tree([Leaf(2,0)])])
   count := 0
-  expand Get(forest,count)
+  expand Get(forest,count,{key})
   return count, forest.rows[0].leaves[0].x
 """
-        def selected(text, value):
-            call = dict(path="app.vive", source=source, files={"lib.vive": text})
+        def selected(text, key, value):
+            call = dict(path="app.vive", source=source.format(key=key), files={"lib.vive": text})
             self.assertEqual(request("run", entry="probe", **call)["observation"]["result"], [3, value])
             return request("api", **call)["templates"]["Get"]
 
-        original = selected(library, 6)
-        self.assertEqual(selected(library.replace("pick", "locate"), 6), original)
-        self.assertNotEqual(selected(library.replace("key=x", "key=y"), 2), original)
+        original = selected(library, "x", 6)
+        self.assertEqual(selected(library.replace("pick", "locate"), "x", 6), original)
+        self.assertEqual(selected(library, "y", 2), original)
 
     def test_selected_call_binds_named_and_positional_inputs(self):
         source = """import book (Quote)
@@ -5215,10 +5333,13 @@ pub fragment Choose(place dst)
         prices = default.replace(
             "expand Step(dst,bit,ctrl)", "static if ctrl == 1\n      dst = dst *% 10 +% word(Rate::D{bit})")
         qualified = prices.replace("word(Rate::D{bit})", "word(bit)")
-        public = prices.replace("pub fragment Choose(place dst)", "pub fragment Choose(place dst,syntax pairs=`for`)")
+        public = prices.replace("pub fragment Choose(place dst)", "pub fragment Choose(place dst,syntax pairs)")
         public = public.replace("expand Many(dst)", "expand Many(dst,pairs)")
         for form, digit in ((lib, 3), (inline, 3), (typed, 2), (default, 3), (prices, 3),
                             (qualified, 3), (public, 3)):
+            caller = app
+            if form == public:
+                caller = app.replace("(Choose)", "(Choose,`for` as Rows)").replace("Choose(out)", "Choose(out,Rows)")
             pins = []
             for left, right, on, other, value in ((2, 0, 1, 9, 101 + 10 * digit),
                                                   (0, 2, 1, 9, 110 + digit),
@@ -5236,7 +5357,7 @@ pub fragment Choose(place dst)
                 if form in (prices, qualified, public):
                     body = "codes Rate = D0=1 D2=3\n" + body
                 pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
-                run = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="main")
+                run = request("run", path="app.vive", source=caller, files={"lib.vive": body}, entry="main")
                 self.assertEqual(run["observation"]["result"], value)
             self.assertEqual(len(set(pins)), 4 if form == public else 1)
             if form == public:
@@ -5453,20 +5574,20 @@ pub fragment Take(place dst, syntax values)
   static for (price,_) in values
     dst = dst *% 10 +% word(price)
 """,
-            "issuer.vive": """import data as d
+            "issuer.vive": """pub import data (Items)
 import reader (Take)
 pub codes Rate = A=1 B=3
-pub fragment Offer(place dst, syntax rows=d.Items)
+pub fragment Offer(place dst, syntax rows)
   dst = 0
   expand Take(dst,rows)
 """,
         }
-        app = """import issuer (Offer)
+        app = """import issuer (Offer,Items)
 codes Rate = A=2 B=4
 pub fn probe()->dst:word
-  expand Offer(dst)
+  expand Offer(dst,Items)
 """
-        override = app.replace("Offer(dst)", "Offer(dst,[(Rate::B,8),(Rate::A,7)])")
+        override = app.replace("Offer(dst,Items)", "Offer(dst,[(Rate::B,8),(Rate::A,7)])")
 
         def use(source, expected):
             src = dict(source=source, path="buyer.vive", files=files)
@@ -5730,14 +5851,14 @@ pub family Both
 pub type Y = Small
 fragment Assign(place dst, syntax key, n:key, bound:word=word({key}.max))
   dst = bound +% word(n)
-pub fragment Inner(place dst, place arg, syntax T=Y)
+pub fragment Inner(place dst, place arg, syntax base, syntax T=base)
   static for kind in [T]
     expand Assign(dst,kind,arg)
 """
         client = """import lib (Inner,Y)
 domain Local = 1..=31
 pub fn run(x:%s) -> dst:word
-  expand Inner(dst,x%s)
+  expand Inner(dst,x,Y%s)
 """
         fields = dict(path="app.vive", files={"lib.vive": provider}, entry="run", inputs=[7])
         for kind, actual in [("Y", ""), ("Local", ",Local")]:
@@ -5876,10 +5997,10 @@ pub fragment Store(place src, syntax key, syntax saved=key)
     expand Write(src,localWidth,saved)
 """
         last = """type Cell = bytes<u16le>
-pub fragment Write(place src, syntax first, syntax second, syntax third=Cell)
+pub fragment Write(place src, syntax first, syntax second)
   src.{first}[@0] = 513
   src.{second}[@8] = 513
-  src.{third}[@16] = 513
+  src.Cell[@16] = 513
 """
         run = request("run", path="app.vive", source=app, files={"mid.vive": mid, "last.vive": last},
                       entry="editCell", inputs=["hex:" + "aa" * 24])
@@ -5945,23 +6066,23 @@ pub fn run() -> dst:word
 
     def test_named_byte_fields_bind_the_default_and_each_checked_use(self):
         wire = "pub bytefields A 4 tag:u16le@0\npub bytefields B 4 tag:u16be@2\n"
-        writer = """import wire (A as Packet)
-pub fragment Stamp(place dst, syntax slot=Packet.tag)
+        writer = """pub import wire (A as Packet)
+pub fragment Stamp(place dst, syntax first, syntax slot=first)
   bytes.write(dst,slot,513)?
 """
         buyer = """pub import wire (B as Packet)
-import writer (Stamp)
+import writer as W (Stamp)
 pub fn put(edit dst:mutbytes):word
-  expand Stamp(dst)
-  expand Stamp(dst,Packet.tag)
-  expand Stamp(dst)
+  expand Stamp(dst,W.Packet.tag)
+  expand Stamp(dst,W.Packet.tag,Packet.tag)
+  expand Stamp(dst,W.Packet.tag)
   return 1
 """
         def review(layouts):
             return request("api", path="writer.vive", source=writer, files={"wire.vive": layouts})
 
         definition = review(wire)
-        slot = definition["templates"]["Stamp"]["parameters"][1]
+        slot = definition["templates"]["Stamp"]["parameters"][2]
         self.assertEqual(slot["mode"], "field")
         self.assertNotEqual(definition["fingerprint"], review(wire.replace("u16le", "u16be"))["fingerprint"])
         self.assertEqual(definition["fingerprint"], review(wire.replace("u16be", "u16le"))["fingerprint"])

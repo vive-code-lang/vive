@@ -219,13 +219,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       return some ((methodBindings target b).mergeObj (Json.mkObj (refs (Declarations.typeReferences types) none)))
     let scopes := Core.deferredIndex fun _ => Std.HashMap.ofList bindings
     let exposed := modules.map (·.exports)
-    let catalog := Core.deferredIndex fun _ => frames.foldlM Surface.Frame.CodeColumns.addHeader {}
-    let defaultTypes := shapes.map calls.aliasShapes
-    let defaults : Source.FileExports → Surface.Frame.StaticWord.Scope := fun scope =>
-      {codes := catalog.map (·.map (·.inOwner scope.codes)), aliases := calls.aliasScope
-       shapes := {indirect := some fun n => defaultTypes.get.declared? n}}
     let headerTypes := Thunk.mk fun _ =>
-      Surface.Driver.publicFrameRoots storage exposed templates (scopes.get.getD · {}) (fun _ => defaults)
+      Surface.Driver.publicFrameRoots storage exposed templates fun file => (scopes.get.getD file {}).nominals
     let hosts ← providers units records members exposed policies slots headerTypes
       (fun names => Declarations.typeClosure edges.get scope.get (names ++ Declarations.typeReferences publicSlots))
     let params := fun (w : Published) (claim? : Option Json) =>
@@ -268,7 +263,7 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       let scope := scopes.get.getD f.file {}
       let labels : Surface.Driver.SignatureNames :=
         {owner? := (_root_.System.FilePath.mk f.file).fileStem, visible := scope.nominals}
-      let (row,roots) ← Surface.Driver.definitionFact f key labels scope (defaults := defaults scope)
+      let (row,roots) ← Surface.Driver.definitionFact f key labels
       reports := (name,kind,close row roots) :: reports
     return reports)
 

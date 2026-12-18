@@ -1,7 +1,7 @@
 import rates (Receipt as Sale, WithFee)
 
 signature Charge(fee:word=7)
-instantiate WithFee item
+instantiate WithFee item rates.Charge
 instantiate WithFee shipment Charge
 
 fn buy:Sale => count

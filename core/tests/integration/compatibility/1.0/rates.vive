@@ -1,5 +1,5 @@
 pub signature Receipt(count:word) -> units:word, price:word=5
-signature Charge(fee:word=3)
+pub signature Charge(fee:word=3)
 
-pub family WithFee name Fees=Charge
+pub family WithFee name Fees
   fn name(price:word, ..Fees):word => price + fee

@@ -6,7 +6,7 @@ fragment Pass(place dst, digit:word)
 
 pub fn imported_digits(left:word):word
   dst := 0
-  expand Read(dst, left)
+  expand Read(dst, left, left)
   expand Read(dst, left, right)
   expand Pass(dst, left)
   return dst

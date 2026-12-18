@@ -191,39 +191,39 @@ pub fn price():Price => Price(35)
 
     shared = """type Width = u16
 record Limit amount cost extent:word derive copy forget
-pub family Estimate name fee=first.amount size=second.extent
+pub family Estimate name amount cost near far fee=amount size=far
   pub proc name(first second:Limit result?:word) ok = result err =
     add result fee size
     return ok
   end
-instantiate Estimate charge
-pub family North name value=x
+instantiate Estimate(charge,first.amount,first.cost,first.extent,second.extent)
+pub family North name x y value=x
   pub fn name(x y:Width):word => word(value -% 1)
-pub family South name value=x
+pub family South name x y value=x
   pub fn name(x y:Width):word => word(value +% 1)
-instantiate North one_less
-instantiate South(one_more,x)
+instantiate North one_less x y
+instantiate South(one_more,x,y,x)
 record Pair a:word b:word derive copy forget
 host Item amount:word
-pub family Select name a=x b=y item=left
+pub family Select name x y left right a=x b=y item=left
   pub fn name(take x y:word, left right:Item) -> result:word
     let row:Pair
     pack row .. b
     field(result,item,Item.amount)
     result +%= row.a
-instantiate Select selected
+instantiate Select selected x y left right
 fn bump(edit n:word, delta:word) -> answer:word
   n +%= delta
   return n
-pub family Edit name delta=first.a
+pub family Edit name original neighbor other delta=original
   pub fn name(edit cells:word[2], first second:Pair) -> answer:word
     edit.call(bump,cells,0,..)?
-instantiate Edit increased
+instantiate Edit(increased,first.a,second.a,first.b)
 bytefields Header 2 price:u8@1
-pub family Store name payload=x
+pub family Store name x y payload=x
   pub fn name(edit dst:mutbytes, x y:word)
     bytes.write(dst,Header.price,payload)?
-instantiate Store write_price
+instantiate Store write_price x y
 """
     lib = package(work, "neighbors", shared)
     offers = invoke(lib, "contract")
@@ -234,7 +234,7 @@ instantiate Store write_price
         (lib / "api.json").write_text(json.dumps({name: offers[name] for name in names}))
 
     pin("charge", "Estimate")
-    for old, new in [("first.amount", "first.cost"), ("second.extent", "first.extent")]:
+    for old, new in [("fee=amount", "fee=cost"), ("size=far", "size=near")]:
         (lib / "lib.vive").write_text(shared.replace(old, new))
         invoke(lib, error="Estimate.template changed")
 
@@ -260,8 +260,8 @@ instantiate Store write_price
     pin("increased", "Edit")
     (lib / "lib.vive").write_text(shared.replace("cells,0,..", "cells,0,delta,answer"))
     invoke(lib)
-    for source in ("second.a", "first.b"):
-        (lib / "lib.vive").write_text(shared.replace("delta=first.a", "delta=" + source))
+    for source in ("neighbor", "other"):
+        (lib / "lib.vive").write_text(shared.replace("delta=original", "delta=" + source))
         invoke(lib, error="Edit.template changed")
 
     pin("write_price", "Store")
@@ -278,20 +278,19 @@ pub fragment Taxed(place dst, static rate, n:word=rate)
 table Charges
   columns extra:u8
   0
-pub fragment SetFee(place dst, syntax tag=Local, syntax field=extra)
+pub fragment SetFee(place dst, syntax field, syntax local, syntax other, syntax tag=local)
   fee := Charges::{field}[0]
   expand Taxed(dst, Tax::{tag})
   dst = dst +% fee
 pub codes Shipping = LocalFee=0
 fn Handling(handling:word=0):word => handling
-type Item<T> = T
 pub fn Rate<T>(units:word=0):word => units *% sizeof<T>()
 fragment Local(place dst, charge:word=word(Shipping::LocalFee))
   dst = charge
 fragment Relay(place dst, syntax deliver, syntax quote, syntax price)
   expand deliver(dst,quote,Handling,price)
-pub fragment Send(place dst, syntax deliver, syntax quote=Local, syntax price=Rate<Item<u16>>)
-  expand Relay(dst,deliver,quote,price)
+pub fragment Send(place dst, syntax deliver, syntax price)
+  expand Relay(dst,deliver,Local,price)
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -310,22 +309,22 @@ pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
 pub type Little = bytes<u16le>
 pub type Big = bytes<u16be>
-pub fragment Read(place dst, place src, syntax T=Little, syntax other=src.Big[0])
-  dst = src.{T}[0] ^ other
+pub fragment Read(place dst, place src)
+  dst = src.Little[0] ^ src.Big[0]
 host H_A item:word
 host H_B item:word
 type Lane_A = u8
 type Lane_B = u16
 type Hint = word
-pub family Inspect(Name,tag=A,items=[(H_{tag},Lane_{tag}[2],Hint)])
-  static for (T,U,unused) in items
+pub family Inspect(Name,tag)
+  static for (T,U,unused) in [(H_{tag},Lane_{tag}[2],Hint)]
     pub fn Name(h:T, lanes:U):word => h.item +% word(lanes[0])
 """
     provider = package(work, "fees", source)
     lib = package(work, "invoice", """pub import fees (SetFee as Set, Make, Bind, Layout, Work, Send, Inspect, Read)
 pub import fees (Tax, Shipping, Taxed, Rate, Little, Big)
 """, "fees")
-    app = package(work, "client_fees", """import invoice (Set, Make, Layout, Send, Inspect, Read)
+    app = package(work, "client_fees", """import invoice (Set, Make, Layout, Send, Inspect, Read, Rate)
 instantiate Inspect(read,B)
 pub fn decode(data:bytes):word
   x := 0
@@ -340,9 +339,9 @@ instantiate Make base
 instantiate Layout lease
 pub fn main() -> value:word
   x := base(0)
-  expand Set value
+  expand Set(value,extra,Local,Other)
   shipping := 1
-  expand Send(shipping,Deliver)
+  expand Send(shipping,Deliver,Rate<u16>)
   return x +% value +% shipping
 """, "invoice")
     promise = invoke(lib, "contract")
@@ -363,7 +362,7 @@ pub fn main() -> value:word
     invoke(app, error="Bind.signature changed")
     for old, new, error in [
         ("Local=7", "Local=8", "Tax.codes changed"),
-        ("tag=Local", "tag=Other", "Set.template changed"),
+        ("tag=local", "tag=other", "Set.template changed"),
         ("extra:u8", "adjustment:u8", "unknown column 'Charges::extra'"),
         ("LocalFee=0", "LocalFee=1", "Shipping.codes changed"),
         ("handling:word=0", "handling:word", "Handling expects 1 input"),
@@ -387,10 +386,10 @@ pub fn main() -> value:word
     for name in ("Set", "Send", "Inspect", "Read"):
         assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
-    # An explicit caller worker replaces the default Rate.
+    # The caller can supply a private worker instead of the published Rate.
     caller = app / "lib.vive"
     caller.write_text("fn flat():word => 99\n" + caller.read_text().replace(
-        "Send(shipping,Deliver)", "Send(shipping,Deliver,..,flat)"))
+        "Send(shipping,Deliver,Rate<u16>)", "Send(shipping,Deliver,flat)"))
     assert invoke(app, "run", "--entry", "main")["result"] == 141
     # The invoice's published rate still promises its original default.
     body.write_text(body.read_text().replace("units:word=0", "units:word=3"))
@@ -441,7 +440,7 @@ def projected_guard_issuer(work):
     chooser = """codes Fee columns rank:u8
   Item 3
 """
-    offer = chooser + """pub family Make(name,which=Fee)
+    offer = "pub " + chooser + """pub family Make(name,which)
   pub static codes Choices columns cost:u8
     static if which::Item.rank == 5
       Pick 7
@@ -450,9 +449,9 @@ def projected_guard_issuer(work):
   pub fn {name}(i:word):word
     return Choices::cost[i]
 """
-    client = "pub import fees (Make)\n" + chooser.replace("Item 3", "Item 5")
+    client = "pub import fees as seller (Make)\n" + chooser.replace("Item 3", "Item 5")
     lib = package(work, "fees", offer)
-    source = client + "instantiate Make(probe)\n"
+    source = client + "instantiate Make(probe,seller.Fee)\n"
     app = package(work, "review", source, "fees")
     manifest, approval = app / "vive.toml", app / "api.json"
     check = ("run", "--entry", "probe", "--inputs", "0")
@@ -476,7 +475,7 @@ def projected_guard_issuer(work):
         assert invoke(app, *check)["result"] == 7
         publish(offer.replace("Item 3", "Item 5"))
         assert invoke(app, *check)["result"] == 7
-        # Both private inputs now produce the same public choice.
+        # Both suppliers now produce the same public choice.
         (app / "lib.vive").write_text(source)
         assert invoke(app, *check)["result"] == 7
         publish(offer)
@@ -499,14 +498,16 @@ pub fn run(edit data:mutbytes)
   expand Store(data)
 """
     whole = source.replace("dst,Three)", "dst,Three_Book)")
-    default = source.replace("syntax writer)", "syntax writer,syntax item=Three_Book)").replace(
+    explicit = source.replace("syntax writer)", "syntax writer,syntax item)").replace(
         "dst,Three)", "dst,item)")
     receive = consumer.replace("{name}_Book", "{name}")
-    known = source.replace("syntax writer", "syntax writer=Write") + """fragment Write(place dst,syntax name)
+    known = source.replace(",syntax writer", "").replace("expand writer", "expand Write")
+    known += """fragment Write(place dst,syntax name)
   dst.u8[{name}_Book.extent] = 71
 """
     cases = {"known": (known, consumer.replace("Give(dst,Write)", "Give(dst)")),
-             "prefix": (source, consumer), "whole": (whole, receive), "default": (default, receive)}
+             "prefix": (source, consumer), "whole": (whole, receive),
+             "explicit": (explicit, receive.replace("dst,Write)", "dst,Write,Index)"))}
     for case, (provider, client) in cases.items():
         folder = work / f"callback-layout-{case}"
         folder.mkdir()
@@ -581,8 +582,8 @@ def issued_fragment_cells(work):
     for name, digit in (("left", 1), ("right", 2)):
         package(work, name, f"pub fragment Job(place dst)\n  dst = 10 *% dst +% {digit}\n")
     template = """import right as share
-pub family Make item apps=[(probe,share.Job,item)]
-  static for name fixed actor in apps
+pub family Make item
+  static for name fixed actor in [(probe,share.Job,item)]
     pub fn name(edit data:mutbytes) -> dst:word
       data.u8[0] = 77
       dst = 7
@@ -606,21 +607,21 @@ pub family Make item apps=[(probe,share.Job,item)]
 
 
 def static_amount_inputs(work):
-    # The two members have the same ordinal. Only one supplies the approved row.
+    # The two prices agree even on the amount. Only one catalog is approved.
     case = work / "member-price"
     case.mkdir()
-    for name, amount in (("west", 2), ("east", 17)):
-        package(case, name, f"pub codes Rate columns amount:u8\n  At {amount}\n")
-    source = """pub import west as Q (Rate as Prices)
-pub family Build(name,k=Q.Rate::At,width=k.amount)
+    for name in ("west", "east"):
+        package(case, name, "pub codes Rate columns amount:u8\n  At 2\n")
+    source = """pub import west (Rate as Prices)
+pub family Build(name,book,k=book::At,static width=k.amount)
   pub type name = u8[width]
 """
-    client = "pub import rates (Build)\ninstantiate Build(Item)\n"
-    verify, pin = loan_clients(case, "rates", "Build", client, "west", "east")
+    client = "pub import rates (Build,Prices)\ninstantiate Build(Item,Prices)\n"
+    verify, pin = loan_clients(case, "rates", "Prices", client, "west", "east")
     verify(source)
-    pin(invoke(case / "watcher", "contract", "--entry", "Build")["Build"], client)
-    verify(source.replace("Q.Rate::At", "Prices::At"))
-    verify(source.replace("west", "east"), "Build.template changed")
+    pin(invoke(case / "watcher", "contract", "--entry", "Prices")["Prices"], client)
+    verify(source.replace("import west", "import west as Q"))
+    verify(source.replace("west", "east"), "Prices.codes changed")
 
     # Approve the issued price. A private arithmetic change that leaves
     # this default unchanged keeps the same offer.
@@ -702,11 +703,11 @@ def saved_template_dependencies(work):
     source = fixture.with_suffix(".vive").read_text()
     full = fixture.with_suffix(".json").read_text()
     partial = {"standard": json.loads(full)["standard"]}
-    local = source + "instantiate LocalRate standard\npub fn total():word => standard()\n"
+    local = source + "instantiate LocalRate standard East\npub fn total():word => standard()\n"
     provider = package(work, "rates", local)
     assert invoke(provider, "run", "--entry", "total")["result"] == 9
     client = package(work, "depot", """pub import rates (LocalRate, Fee, Fares)
-instantiate LocalRate standard
+instantiate LocalRate standard East
 pub fn result():word => standard()
 """, "rates")
     manifest = client / "vive.toml"
@@ -732,7 +733,7 @@ pub fn result():word => standard()
   pub table {name} u8 offsets Ends u8
     2 3
 instantiate Prices Price_A
-pub fragment Rate(place out, syntax quote, syntax book=Price_A)
+pub fragment Rate(place out, syntax quote, syntax book)
   expand quote(out,book)
 """
     prices = package(work, "prices", base)
@@ -743,7 +744,7 @@ fragment Sum(place out, syntax t)
     sum +%= v
   out = sum
 pub fn fee() -> n:word
-  expand Rate(n,Sum)
+  expand Rate(n,Sum,Price_A)
 """, "prices")
     selected = invoke(payer, "contract")
     (payer / "api.json").write_text(json.dumps(selected))
@@ -860,8 +861,8 @@ def reexport_scope(work):
 
 def private_call_defaults(work):
     source = """fn amount(n:word=7):word => n
-pub fragment Give(place dst, syntax price=amount)
-  dst = price()
+pub fragment Give(place dst)
+  dst = amount()
 """
     worker = package(work, "price", source) / "lib.vive"
     client = package(work, "client", """import price (Give)
@@ -1781,8 +1782,8 @@ pub table Kind
   11
 pub bytefields Header 4 tag:u8@0
 pub bytefields Payload 4 stamp:u16be@1
-pub fragment Send(place dst, syntax next, syntax field=Payload.stamp)
-  expand next(dst,field)
+pub fragment Send(place dst, syntax next)
+  expand next(dst,Payload.stamp)
 packed P key:u16le
 pub type Words = bytes<P>
 """
@@ -1843,13 +1844,13 @@ fragment Bonus(place dst,syntax options)
   static for (book,row,key,enabled) in options
     static if enabled != 0
       expand Add(dst,book,row,key)
-pub fragment Quote(place dst,syntax boost=Book,syntax pick=high)
+pub fragment Quote(place dst,syntax boost,syntax pick)
   expand Choose(dst,[(0,Book::Spare,pick),(1,Book::Rate,pick)])
   expand Bonus(dst,[(Hidden,Boost,pick,0),(boost,Boost,pick,1)])
 """
     app = """pub import rates (Quote, Book, Price)
 pub fn run() -> dst:word
-  expand Quote(dst,..,low)
+  expand Quote(dst,Book,low)
 """
     body = package(work, "rates", source) / "lib.vive"
     client = package(work, "shop", app, "rates")
@@ -1880,11 +1881,11 @@ pub fn run() -> dst:word
 def folded_price_inputs(work):
     work = work / "folded-prices"
     work.mkdir()
-    source = """pub fragment Quote(place dst,syntax book,syntax left=low,syntax right=high)
+    source = """pub fragment Quote(place dst,syntax book,syntax left,syntax right)
   expand Charge(dst,book,left,right)
 fragment Charge(place dst,syntax book,syntax left,syntax right)
   dst = {(10 * book::Ticket.{left} + book::Ticket.{right})}
-pub family Issue name book left=low right=high
+pub family Issue name book left right
   static charge := 10 * book::Ticket.{left} + book::Ticket.{right}
   pub fn {name}():word => word(charge)
 """
@@ -1892,10 +1893,10 @@ pub family Issue name book left=low right=high
     client = package(work, "shop", """pub import rates (Quote, Issue)
 pub codes Price columns low:u8 high:u8
   Ticket 4 4
-instantiate Issue ask Price
+instantiate Issue ask Price low high
 pub fn offered():word => ask()
 pub fn total() -> amount:word
-  expand Quote(amount,Price)
+  expand Quote(amount,Price,low,high)
 """, "rates")
     grant = invoke(client, "contract")
     manifest = client / "vive.toml"
@@ -1903,7 +1904,8 @@ pub fn total() -> amount:word
     packed = direct.replace('rates="../rates"', 'rates={artifact="../rates.vpkg"}')
     commute = source.replace("10 * book::Ticket.{left} + book::Ticket.{right}",
                              "book::Ticket.{right} + 10 * book::Ticket.{left}")
-    switched = commute.replace("left=low", "left=high").replace("right=high", "right=low")
+    switched = commute.replace("syntax left,syntax right", "syntax right,syntax left", 1).replace(
+        "book left right", "book right left")
     for body in (commute, switched):
         (provider / "lib.vive").write_text(body)
         invoke(provider, "pack", "-o", work / "rates.vpkg")
@@ -2833,8 +2835,8 @@ pub fn size() -> out:word
     widths = """type dst = array<u8,3>
 type Peer = array<u8,7>
 type Spare = array<u8,5>
-pub fragment Charge(place out,syntax kind,v:word=sizeof<kind>())
-  out = out *% 10 +% v
+pub fragment Charge(place out,syntax kind)
+  out = out *% 10 +% sizeof<kind>()
 fragment Decide(place dst)
   dst = 0
   static for k in [dst Peer]
@@ -2879,9 +2881,11 @@ pub fragment Inner(place dst,syntax key)
 
     provider = """codes First = Width=1
 codes Second = Width=1
-pub fragment ReadFirst(place dst,x:word[First::Width])
+type FirstFrame = word[First::Width]
+pub fragment ReadFirst(place dst,x:FirstFrame)
   dst = x[0]
-pub fragment ReadSecond(place dst,x:word[Second::Width])
+type SecondFrame = word[Second::Width]
+pub fragment ReadSecond(place dst,x:SecondFrame)
   dst = x[0]
 pub family Choose name reader
   pub fn name(x:word[1]):word

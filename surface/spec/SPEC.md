@@ -569,11 +569,33 @@ An assembly fragment has `assembly` set to true. A register
 arrangement such as `v18.{lanes}{cell}` MUST NOT select a byte layout.
 
 A fragment or family has `"scope":"definition"`. Its header describes
-the interface, captured types and effects required of callers. For
-example, with `syntax T=Item, x:&T`, the default for `T` belongs to
-the definition. A supplied `T` belongs to the caller. A default
-can use earlier parameters. A header MUST NOT predict the arguments
+the interface, captured types and effects required of callers. A named
+type in `x:&Item` belongs to the declaring file. In `syntax T, x:&T`,
+the caller supplies the type. The header MUST NOT predict the arguments
 or the declarations chosen by a future caller.
+
+In a public family or fragment, a parameter type or default MUST NOT
+assemble a name. Each type constructor MUST be a complete lexical
+name or a whole required syntax input. Forwarding that input also
+preserves its type. Pass counts and range bounds as integers or inputs.
+Use a distinct name for a static input if it would substitute for a
+type constructor. These rules apply to required and optional parameters.
+
+A public template default MUST use only literal values, built-in
+numeric conversions and earlier inputs. A caller-supplied catalog can
+supply a literal member, a column or its length. A supplied type can
+open a layout or construct a value. A runtime value or place may
+supply a value in a runtime default. It cannot supply a name or
+static expression. A default may read a single length such as
+`rows.len`. A static or explicitly typed value may also read a
+numeric property or a column of a member selected from a supplied
+catalog. A default MUST NOT compose a path such as
+`data.Packet.tag.stride`, which can select a private byte layout.
+Pass the complete selection or perform it in the body.
+A bare syntax name MUST come from
+an earlier syntax input. To select a policy or label, supply the
+complete operand at the call. Private templates, template bodies and
+explicit arguments retain their ordinary lexical scope.
 
 **Review the public declaration.** An ordinary declaration and one
 issued by a family have the same contract. Renaming an import or
@@ -1782,7 +1804,7 @@ Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
 Counts in `T[n]` and `array<T,n>` use the same arithmetic in calls, aliases
-and fields. If `Lane` names a catalog in the fragment’s module, the
+and fields. In a private fragment, if `Lane` names a module catalog, the
 capture `x:array<u8,Lane::First + 1>` uses that catalog.
 A parenthesized count in a type argument can span lines in
 an indented or `=>` body. A typed integer literal can supply the whole
@@ -4477,7 +4499,9 @@ when a layout instruction’s type operand contains spaces. Pass a complete
 type as one template input to use the client’s names. For example,
 `expand Size(out, Pair<u8, array<u8, (Lane::First + 1)>>)` supplies two
 inputs. Commas inside the type stay within the second input. The same
-rule applies in `instantiate` and in a declared type default.
+rule applies in `instantiate` and in a private type default.
+A public template can forward a complete earlier type input with
+`syntax Base, syntax T=Base`.
 A specialized call such as `width<u8,array<u8,(Lane::First + 1)>>()`
 likewise supplies one captured value. Its count uses the names visible
 where the call was written. Write `x < y` with a space before `<`
@@ -5167,9 +5191,10 @@ In a declaration family or an assembly fragment, `static` binds a
 compile-time value. The reader MUST evaluate each such operand once,
 in parameter order, before expanding the body. A later default can
 use the resulting value. Explicit arguments keep the caller's bindings.
-Names written in a default keep the declaration's bindings. A
-closed integer or Boolean `static` default exposes its evaluated
-value. A default that depends on an earlier input keeps that input.
+A private template may also use names from its defining scope.
+A public template reports the default expression with its earlier
+input names and numeric widths. The caller’s arithmetic mode still
+applies when evaluating an omitted static operand.
 A supplied name cannot introduce an operator or a control keyword.
 
 Families and fragments can give trailing parameters defaults with `=`.

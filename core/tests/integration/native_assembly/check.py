@@ -204,16 +204,19 @@ pub fn main():word => value() *% 10 +% ink()
 def check_immediates(tmp):
     (tmp / "bits.vive").write_text("""asm fragment Send(op,mask)
   |> {op} ${mask}, %[width]
-pub asm fragment Bits(ops=[dd 010,nd 15],static start=010)
+pub static table Steps
+  dd 010
+  nd 15
+pub asm fragment Bits(ops,static start=010)
   |> movq ${start}, %[width]
   static for part mask in ops
     expand Send(a{part}q,mask)
 """)
     source = tmp / "digits.vive"
-    source.write_text("""import bits (Bits)
+    source.write_text("""import bits (Bits,Steps)
 asm fn digits -> width:word
   target x86_64
-  expand Bits()
+  expand Bits(Steps)
 end
 pub fn main():word => digits()
 """)

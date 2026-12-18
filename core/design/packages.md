@@ -616,11 +616,25 @@ In `pub signature Tagged(key:Narrow)`, the entry for `Narrow` also
 gives the `target` application. Changing it to `Tag<u64>` changes
 what a caller can infer from `key`, so the signature pin refuses it.
 
-A fragment’s typed inputs include their effective interval bounds. With
-private `codes Bound = Top=3`, `x:range<0,Bound::Top,u8>` appears as
-`range<0,3,u8>`. Changing `Top` to 4 requires a new template approval,
-even though the representation remains `u8`. This also applies inside
-an array or another type argument.
+In `rows:K[2], static K`, the later static input cannot replace the
+supplier’s element type `K`. The template approval retains that type.
+
+For a private interval bound, declare a type and use it as the
+input type. A family can compute the bound.
+
+<!-- vive:check -->
+```vive
+codes Bound = Top=3
+family Limit static n
+  type Count = range<0,n,u8>
+instantiate Limit(Bound::Top)
+pub fragment Pair(place dst,x:Count)
+  dst = word(x)
+```
+
+`Pair.template.referencedTypes` gives the resolved type
+`range<0,3,u8>` for `Count`. Changing `Top` to 4 requires review
+even though the storage remains `u8`.
 
 Create `schema/vive.toml` with one source file.
 
@@ -666,118 +680,55 @@ reviewed archive if you rely on which arguments `pair` supplies.
 
 #### Review a default and its price
 
-The template records a default on the declared parameter. For
-`n:f32=.(16777217)`, the default is `.(16777217)`. Its value rounds to
-16777216.0. Changing the declaration to `n:f32=.(16777216)` requires a
-new template approval even if every caller supplies `n`.
+A public family or fragment can give a default using literals and
+earlier inputs. Require an input for a name such as a type, worker
+or field label. Write complete names in the header. Build names in
+the body or at the call. For example,
+[`LowerBoundBy`](../std/partition_point.vive) offers
+`syntax count=rows.len` and [`SlotPool`](../std/slot_pool.vive)
+offers `Fresh=(Entry(..0))`. The caller supplies `rows` or `Entry`.
 
-Suppose a library charges a fee by default.
+To offer a fixed price of 2, write `n:u8=2`. If the price comes from a
+catalog, let the caller supply the catalog or the selected value.
 
 <!-- vive:check -->
 ```vive
 pub codes Fee = At=2
-pub fragment Quote(place dst,n:u8=.(Fee::At))
+pub fragment Quote(place dst,syntax book,n:u8=book::At)
   dst = word(n)
 ```
 
-The declared default is `.(2)`, even if the supplier keeps `Fee`
-private. Changing `At` to 3 requires a new template approval.
-If an earlier `syntax Extra` selects a catalog, a default such as
-`.(Fee::At +% Extra::Step)` reads `.(2 +% Extra::Step)`. The caller
-supplies `Extra`. The addition still uses the receiver's width.
-In `rates.Fee::At`, the name `Fee` belongs to `rates` even when an
-earlier input is also called `Fee`. A place or value named `Fee`
-cannot supply the catalog in `Fee::At` or `{Fee}::At`. With `syntax book=Fee`,
-the approval names the issuing catalog as the default for `book`.
-The expression `book::At` stays open for the caller to select another catalog.
-A column such as `book::Tier{(1+1)}.cost{(1+1)}` also stays open.
-A local catalog called `book` has no effect on that input.
+`expand Quote(out,Fee)` selects 2. `expand Quote(out,Fee,7)`
+supplies 7. The approval for `Quote` shows `book::At` as the
+default for `n`. The buyer chooses the catalog. Save `Fee.codes`
+to keep the price in that catalog.
 
-A runtime mask keeps its word context. The approval shows
-`maskof(Fee,At)` as `maskof(4)` and `maskof(Fee,At:enabled)` as
-`maskof(4:enabled)`. Both numeric spellings describe the bits **only
-in approval reports**. Write the catalog and member names in source.
-With this catalog, `nameof(Fee,2)` and `nameof(Fee,u8(3) - 1)`
-both supply `"At"`. Renaming that row changes the default. In a mask with
-both `At` and `Tier{level}`, the report still resolves `At` to 4.
-The open selector keeps its input name and the catalog’s issuer.
-With `import rates (Tariff as Low)`, `syntax book=Low` and
-`n:word=(book::Base +% maskof(Bands,{book}))`, the name `Low` selects
-a bit in `Bands`. The linked `default` identifies `Tariff`, so the
-approval also records `Low` as the input’s `spelling`. The same
-applies when a declared name includes the input, such as `Band{book}`.
-An input can also select the module in `R.Fee` or the catalog in
-`rates.{label}`. These paths stay open. With a literal import of
-`rates`, use `syntax K=rates.Fee` and `maskof(K,At)` to record
-the default catalog’s issuer.
+Here the caller supplies one amount.
 
-The same rule applies to a subset. With a `syntax member` input,
-`tag in Fee::[{member},At]` retains the open selection from `Fee`
-and records the fixed ordinal 2 for `At`.
-With `codes Book = At=3 Tier2=2`, `Book::Tier{(1+1)}` selects 2,
-including in an array length. In `Book::[Tier{(base+1)},At]` the
-input `base` stays open and `At` supplies 3.
-`syntax choices=Fee::[At]` records `[2]` even when
-the membership test is in the body. `Fee::*` supplies the whole set.
+<!-- vive:check -->
+```vive
+pub codes Rates columns amount:u8
+  At 255
+pub fragment Sum(place dst,static price,static bonus=u8(1),static total=(price +% bonus))
+  dst = word(total)
+```
 
-A type selected in a default also belongs to the approval. With
-`type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
-Making `Coin` a `u16` would change that to 256. The approval
-records the type even when an earlier `syntax C=Coin` supplies
-it to `word(C(255) +% 1)`. With `syntax I=rates, syntax T=Price, n=I.{T}.max`,
-the approval includes `rates.Price`. With `static level=2` before
-`syntax T=Price{level}`, the same default selects `rates.Price2`.
-With `static base=u8(255), static level=(base +% 3)`, the byte sum
-wraps to 2. The approval records `rates.Price2` and keeps
-`(base +% 3)` as the default for `level`. Supplying `u8(0)` for
-`base` selects `rates.Price3`. The caller can also override either
-name or the level.
-If the module or type name is required, the caller chooses the type.
+`expand Sum(out,Rates::At.amount)` gives 256 because an unsigned
+column supplies a word. `expand Sum(out,u8(255))` gives 0.
+The approval shows `u8(1)` and `(price +% bonus)`. Either default
+can be overridden.
 
-A bare syntax path and a syntax list keep their labels. For example,
-`syntax path=Cell.extent` can select a nested field on a caller's record.
-Use `n:word=Cell.extent` to include the layout of a declared `Cell`
-in the approval. The caller can supply all or part of a member name
-with `n:word=Cell.{prop}` or `n:word=Cell.ex{suffix}`. If `Cell`
-is an earlier place input, a runtime field belongs to that place.
-A static input cannot read a runtime place. With `type T = u8`,
-`static n=T.bit_width` supplies 8 even if an earlier value is named `T`.
+To look up bytes by index, take a required `n:bytes`. Pass
+`Book::label[i]` at the call. To use a fixed member from the
+caller’s catalog, take `syntax book, n:bytes=book::At.label`.
 
-For `bytes.read(out,src,field)?`, the defaults
-`syntax R=Cell, syntax field=R.tag` let the caller choose the layout.
-A complete template approval also covers `Cell`, including the offset of `tag`.
-For `syntax field=I.{T}.tag`, the approval covers the layout when
-earlier defaults supply both the module `I` and the layout name `T`.
+For a type-dependent default, offer `syntax T, n:T=T.max` and pass
+`rates.Price2` for `T`. For a fixed operand type, write it in the
+annotation, as in `n:Price2`. Private templates and bodies can still
+call a factory or select a price. Save an issued worker’s frame to
+pin a calculated default.
 
-For a fixed column selection such as `Fee::At.amount`, a value
-default shows the checked cell. If `At` is row zero, `Fee::amount[0]`,
-`Fee::amount[Fee::At]` and `Fee::amount[u8(255) +% 1]` all pin the same
-value. Editing that cell requires a new template approval.
-
-The index stays open if it depends on an input or the caller’s arithmetic
-mode. For example, `Fee::amount[u8(255) + 1]` refuses in checked mode
-and selects row zero in wrapping mode. As with `Fee::amount[i]`, the
-approval identifies the original catalog and retains the index.
-Review the public catalog separately to pin its prices.
-
-Inside an index, `u8(255) +% "A".len` wraps to zero. If row zero is
-named `A`, `u8(255) +% nameof(Fee,0).len` gives 256 because the
-length of the selected byte view supplies a word. An unsigned column
-also supplies a word, so
-`n:u8=.(Fee::At.amount +% 1)` with a cell of 255 shows
-`.(word(255) +% 1)`. It refuses when 256 narrows to u8.
-In a `static` default, use `Fee::At.amount` to select the cell.
-The static evaluator cannot fold the indexed spellings above.
-The cell keeps its word width. With
-`syntax bonus=u8(1),static n=(Fee::At.amount +% bonus)`, the default
-shows `(word(255) +% bonus)` and `n` is 256. Use `u8(Fee::At.amount)`
-to wrap the addition at eight bits.
-Byte columns use escaped byte literals.
-Floating columns use `f32.from_bits(n)` or `f64.from_bits(n)`, so
-equal rounded values give the same default. A caller-selected member
-such as `Fee::{key}.amount` remains an expression.
-
-To pin the public catalog as well, re-export both declarations with
+To pin the first example’s catalog, re-export both declarations with
 `pub import book (Quote, Fee)`. Review the two entries of
 `./vive package contract app`. Save `Quote.template` and `Fee.codes`
 in the buyer's approval.
@@ -887,10 +838,9 @@ For example, after
 `pub import rows (StoreCell as Inventory, Update)`, the signature of
 `Update` shows `Inventory` as the type of a `StoreCell` input.
 In a fragment with `syntax T, input:T`, the query keeps the spelling
-`T` because the caller supplies that type. With `input:T, syntax T=StoreCell`,
-the query shows `Inventory` as the default for `T`. With an array
-default such as `StoreCell[N]`, it shows `Inventory[N]` and leaves
-the length parameter `N` for the caller.
+`T` because the caller supplies that type. For a fixed type,
+write `input:StoreCell`. Write `input:StoreCell[N]` with a separate
+input `N` to let the caller choose the array length.
 The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A `.vpkg` stores
@@ -920,24 +870,24 @@ defining scope. The
 [worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 traces a renamed helper to its admitted declaration by file and name.
 
-A caller can supply a different fragment explicitly. In this example
-the default names a private fragment in the provider's file.
-A default can also forward an earlier input. For example,
-`syntax first=Increment, syntax operation=first` leaves `operation`
-overridable and records the original issuer of `Increment` in
-`first`. Catalog and byte field defaults follow the same rule.
+To offer a private helper and a caller-selected operation, publish
+two fragments.
 
+<!-- vive:check -->
 ```vive
-pub fragment Update(place dst, syntax operation=Increment)
+pub fragment Update(place dst)
+  expand Increment dst
+pub fragment UpdateWith(place dst, syntax operation)
   expand operation dst
 fragment Increment(place dst)
   dst +%= 1
 ```
 
 After `import counter`, `expand counter.Update(total)` uses the
-provider’s increment. `expand counter.Update(total,Increment)`
-selects the caller’s `Increment`. Forwarding the call through
-another fragment preserves that choice.
+provider’s increment. `expand counter.UpdateWith(total,Increment)`
+selects the caller’s `Increment`. To use the same operation for
+two inputs by default, write `syntax first, syntax operation=first`.
+The caller supplies `first` and can override `operation`.
 
 **Keep the supplier with the name.** A fragment can use its own
 private helpers, catalogs, interfaces and tables. In
@@ -1314,22 +1264,21 @@ For example, a shop can publish the prices it offers for one ticket.
 codes Price columns low:u8 high:u8
   Ticket 3 5
   Spare 7 9
-pub family Offer name left=low right=high
+pub family Offer name left right
   static x := Price::Ticket.{left}
   static y := Price::Ticket.{right}
   pub fn {name}(first:word=x,second:word=y):word => 10 *% first +% second
-instantiate Offer quote
+instantiate Offer quote low high
 pub fn total():word => quote()
 ```
 
 `total` returns 35. A buyer can write `pub import shop (Offer,quote)`
 and save `Offer.template` and `quote.frame` from
-`./vive package contract DIR`. The template pins the offered labels.
-The frame pins the defaults 3 and 5. Editing the spare row or
-renaming the private catalog leaves both promises unchanged.
-Swapping `low` and `high` in the header changes the template even when both
-prices happen to be 4. A different multiplier in the function body
-can change the result without changing either declaration.
+`./vive package contract DIR`. The template requires two labels.
+The frame pins the resulting defaults 3 and 5. Swapping `low` and
+`high` at the call changes those defaults. Editing the spare row or
+renaming the private catalog keeps both approvals. A different
+multiplier in the body can change the result with the same approvals.
 
 With `pub codes Fee = Low=1 High=2`, `Fee::High` is 2 and
 `Fee::High.mask` is 4. `tag in Fee::[Low, High]` tests both
@@ -2621,18 +2570,13 @@ A public alias, a readable field or a public frame can also expose the
 type. With `type Label<T> = word`, a public input `x:Label<Score>`
 exposes `Score` even though the slot stores a word. You can see
 the application in `frame.logical.slotTypes`.
-The same applies to the inputs and results of a published worker
-or signature and the types named by a published fragment’s inputs and
-their defaults. For example, `p=make<Measures>(1)` exposes `Measures`
-just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,
-the earlier default supplies the type. A quoted input also works, as in
-``syntax `word`=Measures, p=make<`word`>(1)``. If `Tier::Base` is 2,
-`static n=Tier::Base, p=make<Measures{n}>(1)` exposes `Measures2`
-and its provider roles. Writing `p=make<Measures{(Tier::Base)}>(1)`
-exposes the same type. A calculation can use earlier input defaults.
-If `n` is required, a name computed from `n`
-stays open. Other literal type arguments still count. Opaque storage
-stays private.
+The same applies to the inputs and results of a published worker,
+signature or fragment. For example, `p:Measures` exposes that type
+and its provider roles. To let the caller choose, take `syntax T, p:T`.
+The caller can pass `Measures` and a value such as `(make<Measures>(1))`.
+A separate fragment can construct that value in its body. Publish
+and pin the type if its provider roles matter to the buyer. Opaque
+storage stays private.
 `package contract --entry` uses the same public names as a full review.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
@@ -4811,16 +4755,15 @@ the ordered members. A member’s number can be a row index while its
 charge is a cell. Publish a separate catalog when a buyer needs to
 approve a single rate independently of the other rows.
 
-A whole member of a catalog with columns can supply a row or its number.
-Suppose you write `pub import west as Q (Rate as Prices)` and
-`pub family Build(name,k=Q.Rate::At,width=k.amount)`. If `At`
-is member 0 in `west@1`, `k` reports `"default":"0"` and
-`"member":"west@1::Rate::At"`. The width stays `k.amount`.
-Save `Prices.codes` to preserve the amounts. For just the ordinal,
-use `static k=Q.Rate::At`. For a fixed default width, write
-`pub family Build(name,width=Q.Rate::At.amount)`.
-Override it with `instantiate Build(Alt,Prices::Other.amount)`. Passing
-`Prices::Other` alone would supply its row number.
+Suppose you write `pub import west (Rate as Prices)`. A buyer can
+supply a whole row with `instantiate Build(Item,Prices::At)`. In
+`pub family Build(name,k)`, write `pub type name = u8[k.amount]`
+to use the selected amount as the array width. Save `Prices.codes`
+to hold those amounts or `Item.type` to hold the generated type.
+
+If you only need a width, write `pub family Build(name,width)`
+and pass `Prices::At.amount`. Passing `Prices::At` alone supplies
+the row number.
 
 #### Review the index separately
 
@@ -4832,39 +4775,20 @@ different field in that layout.
 
 ### Review static inputs and generated declarations
 
-For a fixed integer or Boolean `static` default, `api` and
-`package contract` report its value. With `codes Extra = Charge=3`,
-`static fee=Extra::Charge` reports `"default":"3"`.
-Changing the private charge changes the declaration. Renaming the
-private catalog preserves it.
+Use `signature` to see the written defaults. In `api` and
+`package contract`, inspect each parameter’s mode, type and default.
+A public calculation over earlier inputs stays an expression.
 
-A fragment uses the caller’s arithmetic mode. The default
-`static fee=(u8(255) + Extra::Charge)` reports `(u8(255) + 3)`.
-A checked caller cannot take this default. A wrapping caller gets 2.
-If the next default is `n=rates.Price{fee}.max`, the template records
-`Price2` in `referencedTypes`. Write `+%` for 2 in either mode.
-The fee then reports `u8(2)`.
+A fragment uses the caller’s arithmetic mode. With `static fee`,
+`static base=u8(255)` and `static total=(base + fee)`, supplying
+3 for `fee` gives 2 in a wrapping caller. A checked caller cannot
+take that total. Write `(base +% fee)` to wrap in either mode.
 
-A default that refers to an earlier input stays open until use.
-With `syntax field`, the default `(Rate::Now.{field} + Extra::Charge)`
-reports `(Rate::Now.{field} + 3)`. Array lengths also keep the whole
-selector until the column is known. An imported `Rate` reports the
-catalog’s original issuer and name. A caller-supplied catalog stays
-an input. Save the catalog to pin its cells.
-A value default such as `n:u8=(Extra::Charge +% 1)` keeps the
-expression `(3 +% 1)`. Its arithmetic uses the argument’s width.
-A lookup with a runtime index stays an expression.
-
-A fragment’s parameter types and their defaults also bind array
-lengths. With `x:word[N+Extra::Charge]` and `syntax N=2`, the
-declaration keeps `N` as an input and binds the charge to `3`.
-A caller supplying `N=4` must pass seven elements. When an unsigned
-column supplies the default for `N`, the report keeps its word type.
-The same input can supply an array length and a typed arithmetic operand.
-
-Use `signature` to see the written defaults. For `x:word[K::Count]`,
-the package contract identifies the catalog supplied by default for `K`.
-To protect its values, re-export the catalog and save its `codes`.
+Give an array width its own input. With `x:word[N+fee]`,
+`syntax N=2` and `syntax fee=3`, a caller supplying 4 for
+`N` must pass seven elements. For `x:word[width], syntax width`,
+a caller can pass `Prices::At.amount` as the width. A required
+catalog `syntax K` can supply `syntax count=K::*.len`.
 
 Inspect a template with `signature` and an issued worker with `api`.
 The [bit counter](../std/bit_count.vive) has a syntax input for the
@@ -4882,12 +4806,12 @@ while that frame stays the same. To supply a specific public frame or
 signature, expose the chosen declaration with `pub import` and save
 the contract under its exported name.
 
-Suppose `pub family Build(rows=Prices)` uses a public static table to
-generate `pub type Item`. Saving `Build.template` preserves the syntax
-default `Prices`. Save `Prices.table` to pin the table’s original issuer
-and ordered rows. Save `Item.type` to pin the generated type. A different
-supplier or row order can produce the same type. The private loop can
-change as long as the declarations you saved still match.
+Suppose a buyer writes `instantiate Build(Prices)` to generate
+`pub type Item`. Save `Build.template` to pin the family’s inputs,
+`Prices.table` to pin the table’s original issuer and ordered rows,
+and `Item.type` to pin the generated type. A different supplier or
+row order can produce the same type. The private loop can change as
+long as the declarations you saved still match.
 
 ### Review fragment exits and blocks
 
@@ -5570,7 +5494,7 @@ allows changes in an editable checkout.
 
 For a table of field names, supply the layout separately. A row
 can supply `tag` as `field` in `bytes.write(dst,layout.{field},11)?`.
-If `Offer` defaults to `syntax rows=Labels,syntax layout=Schema`,
+If callers pass `Labels` and `Schema` to `Offer`,
 save the ordered `Labels.table` and field formats and offsets in
 `Schema.type` alongside `Offer.template`. Re-export the declarations
 to include them in the buyer's saved promises.
@@ -5598,7 +5522,7 @@ match, including its parameters and defaults.
 
 The [LocalRate family](../tests/integration/compatibility/1.0/local_rate.vive)
 adds a base fee to a fare. A buyer writes `pub import rates (LocalRate, Fee, Fares)`
-and `instantiate LocalRate standard`. The
+and `instantiate LocalRate standard East`. The
 [saved approval](../tests/integration/compatibility/1.0/local_rate.json)
 pins 2 and 7 in the public catalogs and the computed default of 9
 in `standard.frame`. Changing the prices to 3 and 6 requires

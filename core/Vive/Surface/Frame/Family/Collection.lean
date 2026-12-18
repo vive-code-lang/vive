@@ -227,9 +227,141 @@ def validate (path : String) (body : FamilyBody) (asm := false) : Except String 
   if let some j := misplacedAt? body asm then
     failAt path (Site.atPosition (body.first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
 
+/-- Public defaults can forward a whole name or project a member.
+    Both source and archive readers reject synthesized names in the header. -/
+def inputNames (src : TemplateSource) (line : Nat) : Except String Unit := do
+  unless src.exported && src.headerText.contains '{' do return
+  let ts ← lex src.file src.headerText line
+  let joined := fun (t : Token) => t.text.contains '{' && !Core.ByteLiterals.quoted t.text &&
+    (!Family.inBraces t.text || (Family.unbraced t.text).contains '{')
+  if let some t := (rowTemplate ts).find? joined then
+    failAt src.file t.toSite "S_SYNTAX"
+      "Public inputs need a literal name or a whole name input. Compute a name in the body."
+
+private inductive PublicRoot where
+  | argument | value | constant | member | localDefault
+  deriving BEq
+
+/-- A run-time place cannot supply a static value or a declaration.
+    Only textual operands can select a catalog or constructor. -/
+private def refers (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal) (name : String)
+    (projection := false) : Bool :=
+  match inputs[slotName name]? with
+  | none => false
+  | some .value => (p.input matches .capture (.value _) | .capture .place)
+  | some .constant => p.input.captured && !projection
+  | some .localDefault => !projection
+  | some _ => true
+
+/-- A free selector could name a private byte layout. Keep a length,
+    a numeric property, or a column from a supplied catalog member. -/
+private def inputProjection (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal)
+    (root member : String) : Bool :=
+  refers inputs p root true && (member == "len" ||
+    (p.input matches .capture .constant | .capture (.value (some _))) &&
+      ((NumericMember.named? member).isSome || inputs[slotName root]? == some .member))
+
+/-- Expressions use only inputs from this header and literal values. -/
+private def inputExpression (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal) : Expr → Bool
+  | .literal .. | .boolean .. => true
+  | .name t => t.isDecimal || refers inputs p t.text
+  | .field (.name t) member => inputProjection inputs p t.text member.text
+  | .index (.name t) _ index => refers inputs p t.text true && inputExpression inputs p index
+  | .unary _ x => inputExpression inputs p x
+  | .binary _ x y => inputExpression inputs p x && inputExpression inputs p y
+  | .call t args =>
+    (Core.primitiveConversion t.text || inputs[slotName t.text]? == some .argument) &&
+      args.attach.all (fun a => inputExpression inputs p a.val)
+  | _ => false
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+/-- Only inputs and builtins supply the names in a public default. -/
+private def publicValue (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal) (s : String) : Bool := Id.run do
+  if s == "..0" then return p.input matches .capture (.value (some _))
+  if p.input.captured && (s matches "true" | "false") then return true
+  if s == "[]" || (number.value? s).isSome || (primitiveCell? s).isSome then return true
+  if Core.ByteLiterals.quoted s then return ((lex "" s 1).toOption.map Array.size) == some 2
+  let supplied := fun name => inputs[slotName name]? == some .argument
+  let atom := fun name => Identifier.valid (Source.memberName name) true || name == "_"
+  if Family.inBraces s then return refers inputs p s
+  if s.contains '(' || s.front.isDigit || s.front == '-' then
+    let .ok ts := lex "" s 1 | return false
+    let tokens := ts.pop.map Token.text
+    let terms := if tokens[0]? == some "(" && tokens.back? == some ")" then
+      tokens.extract 1 (tokens.size-1) else tokens
+    match terms.toList with
+    | [name,"(",")"] | [name,"(","..",")"] | [name,"(","..","0",")"] => return supplied name
+    | _ => pure ()
+    let .ok (e,_) := Pass.finish (expression <* expect "<eof>") {path := "",tokens := ts} | return false
+    return inputExpression inputs p e
+  if s.endsWith "[]" then return supplied (s.dropRight 2)
+  match s.splitOn "::" with
+  | [book,key] =>
+    if !supplied book then return false
+    if key == "*.len" then return true
+    let parts := key.splitOn "."
+    return parts.length ≤ 2 && parts.all atom
+  | [key] =>
+    if atom key then return refers inputs p key
+    let [root,member] := key.splitOn "." | return false
+    return atom member && inputProjection inputs p root member
+  | _ => return false
+
+/-- A type may refer to an entire input later in the same header. -/
+private def publicType (names : Thunk Substitution.Bindings) (ty : String) : Bool := Id.run do
+  if ty.contains ':' then return false
+  unless ty.contains '.' do return true
+  let .ok tokens := lex "" ty 1 | return false
+  let ts := rowTemplate tokens
+  let input := fun (t : Token) => names.get.contains (slotName t.text)
+  for t in ts, i in [:ts.size] do
+    if t.text == "." && (ts[i-1]?.any input || ts[i+1]?.any input) then return false
+  return true
+
+def publicInputIssue? (exported : Bool) (args : Array TemplateFormal) : Option String := Id.run do
+  unless exported do return none
+  let slot := fun key => "{" ++ Family.unbraced key ++ "}"
+  let names : Thunk Substitution.Bindings := Core.deferredIndex fun _ =>
+    .ofList (args.toList.filterMap fun q => if q.input.captured then none else some (q.key,slot q.key))
+  let constructors := Core.deferredIndex fun _ => Std.HashSet.ofList (args.toList.flatMap fun p =>
+    match p.input with
+    | .capture (.value (some ty)) => (typeRoots [TypeNames.expandNotation (Substitution.text ty.val names.get)]).map Family.roleKey
+    | _ => [])
+  let mut inputs : Std.HashMap String PublicRoot := {}
+  let mut statics : Substitution.Bindings := {}
+  for p in args do
+    if let .capture (.value (some ty)) := p.input then
+      unless publicType names ty.val do
+        return some s!"Name the complete type of {p.key} or supply its width as an input."
+      if !statics.isEmpty && !Identifier.valid ty.val then
+        let static := fun (n : String) =>
+          (n.splitOn ".").any (fun part => inputs[slotName part]? == some .constant)
+        if (typeRoots [TypeNames.expandNotation (Substitution.text ty.val statics)]).any static then
+          return some s!"Use a distinct name for a static operand and the type of {p.key}."
+    if let some raw := p.default? then
+      unless publicValue inputs p raw do
+        return some s!"Public default {p.key} must use literals, builtins or earlier inputs. Supply a named policy as an argument."
+    let root : PublicRoot := match p.input with
+      | .capture .constant => .constant
+      | .capture _ => .value
+      | .text => match p.default? with
+        | none => .argument
+        | some raw =>
+          if let some prior := inputs[slotName raw]? then prior else
+          if (Codes.parts? raw).isSome then .member else .localDefault
+    if !p.input.captured && root != .argument && constructors.get.contains (Family.roleKey p.key) then
+      return some s!"Supply the complete type {p.key} as an argument."
+    if root == .constant then
+      statics := (if statics.isEmpty then names.get else statics).insert p.key (slot p.key)
+    inputs := inputs.insert p.key root
+  return none
+
 /-- Derive the same bindings and effects in source and in a package. -/
 def prepare (src : TemplateSource) (args : Array TemplateFormal) (written : Option (Array String))
     (site : Site) : Except String DeclarationFamily := do
+  inputNames src site.line
+  if let some problem := publicInputIssue? src.exported args then failAt src.file site "S_SYNTAX" problem
   let first := src.firstLine-1
   validate src.file (FamilyBody.make first (first+src.body.size) src.indent src.body) src.assembly
   if src.statements && (src.body.filter bodyMarker).size > 1 then

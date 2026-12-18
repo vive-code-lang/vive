@@ -237,8 +237,11 @@ places: word
 type Width = word
 static table Widths
   Width
-pub family Measure(name, rows=Widths)
+pub family MeasureRows(name, rows)
   static for T in rows
+    fn name(value:T):word => word(value) + sizeof<T>()
+pub family Measure(name)
+  static for T in Widths
     fn name(value:T):word => word(value) + sizeof<T>()
 pub family Sizes(rows)
   static for T in `Widths`
@@ -247,8 +250,11 @@ pub family Sizes(rows)
       return 10 * sizeof<T>() + widths[0]
 pub static table Client
   Width Width
-pub family PairSize(name, Client, rows=[Width Client])
+pub family PairSize(name, rows)
   static for L R in rows
+    pub fn name():word => 10 * sizeof<L>() + sizeof<R>()
+pub family MixedSize(name, Client)
+  static for L R in [Width Client]
     pub fn name():word => 10 * sizeof<L>() + sizeof<R>()
 pub family Scorer(name, collection, ordinal)
   pub fn name(left) -> result
@@ -268,17 +274,17 @@ rules={path="../rules"}
 score="vive_score"
 position="vive_position"
 ''')
-    (app / 'lib.vive').write_text('''import rules as r (Scorer, `row-shape`, Groups, Main, Extra, Single, `field-factors`, Measure, Sizes, PairSize, Client)
+    (app / 'lib.vive').write_text('''import rules as r (Scorer, `row-shape`, Groups, Main, Extra, Single, `field-factors`, Measure, MeasureRows, Sizes, PairSize, MixedSize, Client)
 type Width = u8
 static table Widths
   Width
 instantiate Measure(wide)
-instantiate Measure(narrow, Widths)
+instantiate MeasureRows(narrow, Widths)
 instantiate Sizes(`Widths`)
-instantiate PairSize(mixed, Width)
-instantiate PairSize(qualified, Width, r.Client)
-instantiate PairSize(short, Width, Client)
-instantiate PairSize(explicit, Width, [Width Width])
+instantiate MixedSize(mixed, Width)
+instantiate PairSize(qualified, r.Client)
+instantiate PairSize(short, Client)
+instantiate PairSize(explicit, [Width Width])
 pub fn widths():word => wide(200) - narrow(200)
 static codes Ordinal
   static for rows in Groups

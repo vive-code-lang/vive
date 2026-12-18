@@ -626,24 +626,30 @@ pub fn caller():word
   Pick 1
 fn bump(edit item:word)
   item +%= 10
-pub fragment Update(place data, syntax index=(Slot::*.len - 1), place item=data[index][Slot::Pick])
+fragment Update(place data, syntax index=(Slot::*.len - 1), place item=data[index][Slot::Pick])
   bump(..)
+pub fragment At(place data, syntax index)
+  expand Update(data,index)
+pub fragment Direct(place data, place item)
+  expand Update(data,0,item)
+pub fragment Last(place data)
+  expand Update(data)
 fn chosen(i:word):word => i
 pub fragment Select(place data)
   bits:word[2] := [0,1]
   static for i in [bits[Slot::Pick]]
     expand Update(data, 0, data[i][chosen(..) -% i])
 """)
-        fn = self.export("""import provider (Update, Select)
+        fn = self.export("""import provider (At, Direct, Last, Select)
 codes Slot columns rank:word
   Pick 0
 fn position(i:word, offset:bytes):word => i +% (offset.len -% 1)
 fn nth(key:word):word => key
 fragment Wrap(place first, place second, place third, i:word)
   data:word[2][2] := [[3,17],[41,83]]
-  expand Update(data, Slot::Pick)
-  expand Update(data, 0, data[Slot::rank[position(.. offset:b"[")]][Slot::*.len -% 1])
-  expand Update(data)
+  expand At(data, Slot::Pick)
+  expand Direct(data, data[Slot::rank[position(.. offset:b"[")]][Slot::*.len -% 1])
+  expand Last(data)
   expand Select(data)
   first = data[0][1]
   second = data[0][0]
@@ -1340,19 +1346,19 @@ pub fn caller() -> out:word
         (self.work / "provider.vive").write_text("""type left = u8
 record Triple left right alternate:word derive copy forget
 signature Fields(row(left right):Triple)
-pub fragment Read(place dst, syntax T, fallback:word, syntax field=right)
+pub fragment Read(place dst, syntax T, fallback:word, syntax field)
   worker := fn(..Fields):word => left * 100 + row.{field} * 10 + sizeof<T>()
   dst = worker(Triple(7,5,fallback))
 """)
         fn = self.export("""import provider (Read)
 type left = u16
 fragment Relay(place selected,place separate,syntax T,value:word)
-  expand Read(selected,T,value)
+  expand Read(selected,T,value,right)
   expand Read(separate,T,value,alternate)
 pub fn caller() -> inherited independent selected separate:word
   left := 6
   let a b c d:word
-  expand Read(a,left,left)
+  expand Read(a,left,left,right)
   expand Read(b,left,left,alternate)
   static for TypeName in [left]
     expand Relay(c,d,TypeName,left)
@@ -1573,18 +1579,18 @@ pub fn caller() -> a b c:word
 
     def test_protected_family_catalog_keeps_its_suppliers_site(self):
         (self.work / "provider.vive").write_text("""codes Slot = Pick=1
-static table Rows
+pub static table Rows
   Slot::Pick
-pub family Build(name, `source-key`=Rows)
+pub family Build(name, `source-key`)
   static for x in `source-key`
     static for y in {`source-key`}
       pub fn {name}():word => x *% 10 +% y
 """)
-        fn = self.export("""import provider (Build)
+        fn = self.export("""import provider (Build, Rows as Issued)
 codes Slot = Pick=7
 static table Rows
   Slot::Pick
-instantiate Build(first)
+instantiate Build(first, Issued)
 instantiate Build(second, Rows)
 pub fn caller():word => first() +% second()
 """, [])
@@ -1960,7 +1966,7 @@ type y = u32
 type z = u16
 fragment Charge(place dst, n:word)
   dst = n
-pub fragment Choose(place dst, place same, syntax T=x)
+pub fragment Choose(place dst, place same, syntax T)
   static for z in [y]
     expand Charge(dst,sizeof<T>())
     same = T.bit_width
@@ -2014,9 +2020,11 @@ pub fn caller() -> out other:word
         (self.work / "provider.vive").write_text("""fn get_AC_C_A():word => 7
 fn get_BD_D_B():word => 13
 fn CA_get():word => 17
-pub fragment Make(place o, place p, syntax key=A, syntax item=C)
+fragment Pick(place o, place p, syntax key=A, syntax item=C)
   o = get_{key}{item}_{item}_{key}()
   p = {item}{key}_get()
+pub fragment Make(place o, place p)
+  expand Pick(o,p)
 """)
         fn = self.export("""import provider (Make)
 fn get_AC_C_A():word => 17
@@ -2846,8 +2854,8 @@ pub fn caller(n:word) -> result untouched:word
 
     def test_selected_array_and_index_keep_their_own_scopes(self):
         provider = self.work / "provider.vive"
-        declaration = """codes Slot = Last=1
-pub fragment Select(place dst, syntax other, syntax family=Slot, syntax idx=1)
+        declaration = """pub codes Slot = Last=1
+pub fragment Select(place dst, syntax other, syntax family, syntax idx=1)
   data:word[2] := [3,17]
   dst = 0
   static for item in [data[family::Last] other[family::Last] data[idx]]
@@ -2855,13 +2863,13 @@ pub fragment Select(place dst, syntax other, syntax family=Slot, syntax idx=1)
       dst +%= cell
 """
         provider.write_text(declaration)
-        fn = self.export("""import provider (Select)
+        fn = self.export("""import provider (Select, Slot as Issued)
 codes Slot = Last=0
 pub fn caller() -> defaults supplied:word
   let a b:word
   provided:word[2] := [2,7]
   choose := 0
-  expand Select(a, provided)
+  expand Select(a, provided, Issued)
   expand Select(b, provided, Slot, choose)
   return a, b
 """, [])
@@ -2973,16 +2981,16 @@ pub fn caller() -> direct forwarded bits:word
         self.check_framed("sourceProgram")
 
     def test_declaration_catalog_origins(self):
-        (self.work / "book.vive").write_text("""static table Rows
+        (self.work / "book.vive").write_text("""pub static table Rows
   A 9, B 3
 codes Signal = A=11 B=5
-pub family Build(name, entries, incoming, defaults=Rows)
+pub family Build(name, entries, incoming, defaults)
   static for i, names in [Rows entries defaults]
     static for key n in names
       static extra := Signal::{key} + incoming::{key}
       fn {name}_{i}_{key}():word => n + extra
 codes Strides = Stride=100
-pub family Derive(entries,incoming,defaults=Rows)
+pub family Derive(entries,incoming,defaults)
   static codes Derived
     static for i, names in [defaults entries]
       static for key n in names
@@ -2994,12 +3002,12 @@ pub family Limit(cap,plain)
     static next := cap +% 1
     (Full Alias) b"π(" cap next plain Signal::A
 """)
-        fn = self.export("""import book (Build, Derive, Limit)
+        fn = self.export("""import book (Build, Derive, Limit, Rows as Issued)
 static table Rows
   A 4, B 7
 codes Signal = A=1 B=2 C=3
-instantiate Build(weight, Rows, Signal)
-instantiate Derive(Rows, Signal)
+instantiate Build(weight, Rows, Signal, Issued)
+instantiate Derive(Rows, Signal, Issued)
 instantiate Limit(u8(255), (0xff))
 pub fn caller() -> literal supplied defaulted:word
   guard Bounds::Full.capacity == 255 && Bounds::Alias.plain == 255
@@ -3016,7 +3024,8 @@ pub fn caller() -> literal supplied defaulted:word
 
     def test_static_arithmetic_combines_both_catalogs(self):
         (self.work / "book.vive").write_text("""codes Sizes = W=3
-pub family Measure(part, delta=Sizes::W)
+pub family Measure(part)
+  static delta := Sizes::W
   static count := part + delta
   static if count > part
     fn measured():word => count
@@ -3472,11 +3481,11 @@ pub fn caller(i:word) -> widths lengths flags:word
         assert observe(fn, 1) == (26, 11, 3)
 
     def test_family_projected_collections(self):
-        (self.work / "palette.vive").write_text("""static table Rows
+        (self.work / "palette.vive").write_text("""pub static table Rows
   Blue 19, Red 31
-static table Seed
+pub static table Seed
   Start 4
-pub family Paint(name, T, input=Rows, seed=Seed)
+pub family Paint(name, T, input, seed)
   pub static codes name lookup find_{name}
     columns width:T marker:u16=be"::"
     static for key value in seed
@@ -3487,14 +3496,14 @@ pub family Paint(name, T, input=Rows, seed=Seed)
     static for key value in input
       (key, value)
 """)
-        fn = self.export("""import palette (Paint)
+        fn = self.export("""import palette (Paint, Rows as Issued, Seed as First)
 static table Rows
   Red 3, Blue 7
 static table Seed
   Start 11
 static for name in [Small]
   instantiate Paint(name, u8, Rows, Seed)
-instantiate Paint(Large, u16)
+instantiate Paint(Large, u16, Issued, First)
 namespace
   static codes Order
     static for key value in Entries_Large
@@ -3725,35 +3734,38 @@ pub fn caller(value:word) -> total nested outside:word
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_helper_defaults_keep_their_scope_in_a_callers_loop(self):
-        (self.work / "provider.vive").write_text("""codes Left = Width=1
+        (self.work / "provider.vive").write_text("""pub codes Left = Width=1
+type Window = word[Left::Width]
 fn pick(slot:word):word => slot
-pub fragment Read(place dst, place items, syntax book=Left, n:u8=book::Width, place slot=items[book::Width])
+fragment ReadAt(place dst, place items, syntax book, n:u8=book::Width, place slot=items[book::Width])
   dst +%= word(n) +% pick(..)
-pub fragment Count(place dst, xs:word[Left::Width])
+pub fragment Read(place dst, place items, syntax book)
+  expand ReadAt(dst,items,book)
+pub fragment Count(place dst, xs:Window)
   dst +%= Left::Width +% xs[0]
-pub fragment Head(place dst, syntax book=Left, n:u8=book::Width)
+pub fragment Head(place dst, syntax book, n:u8=book::Width)
   dst +%= word(n)
 pub fragment Plain(place dst, place slot)
   dst +%= pick(..)
 """)
-        fn = self.export("""import provider (Read, Count, Head, Plain)
+        fn = self.export("""import provider (Read, Count, Head, Plain, Left as Issued)
 codes Right = Width=2
 fragment Select(place dst, place other, place values)
   static for key in [Right]
-    expand Read(dst, values)
+    expand Read(dst, values, Issued)
     expand Read(other, values, key)
     expand Count(dst, [4])
-    expand Head(dst)
+    expand Head(dst, Issued)
     expand Head(other, key)
   static for key in [values[0]]
     expand Plain(other, key)
-  expand Read(dst, values)
+  expand Read(dst, values, Issued)
 family Worker name
   fn name():word
     xs := [2,5,9]
     acc := 0
     static for Left in [Right]
-      expand Read(acc, xs)
+      expand Read(acc, xs, Issued)
       expand Read(acc, xs, Left)
     return acc
 instantiate Worker test
@@ -3773,16 +3785,20 @@ pub fn caller() -> lexical selected worker:word
         (self.work / "provider.vive").write_text("""codes Rates = A_One=13 A_Two=19
 fragment Pick(place dst,syntax key,n:word=word(Rates::{key}))
   dst = n
-pub fragment Read(place dst,syntax x,syntax T=Two)
+fragment Pair(place dst,syntax x,syntax T=Two)
   expand Pick(dst,{x}_{T})
+pub fragment Read(place dst,syntax x)
+  expand Pair(dst,x)
+pub fragment ReadAs(place dst,syntax x,syntax T)
+  expand Pair(dst,x,T)
 """)
-        source = """import provider (Read)
+        source = """import provider (Read, ReadAs)
 pub fn caller() -> dst:word
   static for (x,T) in [(A,One)]
     expand Read(..)
 """
-        for args, price in (("..", 19), ("dst,x", 19), ("dst,x,T", 13)):
-            program = source.replace("Read(..)", f"Read({args})")
+        for call, price in (("Read(..)", 19), ("Read(dst,x)", 19), ("ReadAs(dst,x,T)", 13)):
+            program = source.replace("Read(..)", call)
             self.assertEqual(observe(self.export(program, [], outputs=1)), (price,))
 
     def test_forwarded_role_follows_the_lexical_column(self):
@@ -4214,10 +4230,10 @@ type Wide = u16
 type Other_Other = u8
 fragment Assign(place out,syntax key,value:word=word(key.max))
   out = value
-pub fragment Outer(place dst,syntax selected=Wide)
-  expand Assign(dst,selected)
-pub fragment Inner(place dst,syntax selected=T)
-  expand Assign(dst,selected)
+pub fragment Outer(place dst)
+  expand Assign(dst,Wide)
+pub fragment Inner(place dst)
+  expand Assign(dst,T)
 pub fragment Pick(place dst,static value=5)
   dst +%= value
 pub fragment Suffix(place dst,syntax S)

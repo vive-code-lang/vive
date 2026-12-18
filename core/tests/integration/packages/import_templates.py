@@ -114,45 +114,56 @@ def pack_dependency(lib, app):
 
 
 def fixed_defaults(work):
-    body = """import left (Up as Step), left (Fees as Price), left (Levy as Low), rates
-codes Extra = Charge=3 Credit=255
+    body = """pub import left (Up as Step), left (Fees as Price), rates (Header,Amount2)
+import left (Levy as Low)
+pub codes Extra = Charge=3 Credit=255
 type FeeWord = u16
 type Coin = u8
-pub fragment Add(place x, syntax action=Step, Price:word=3, syntax book=Price, static fee=FeeWord(Extra::Charge), syntax C=Coin, bonus:word=word(C(Extra::Credit) +% 1))
+pub fragment Add(place x, syntax action, syntax book, syntax extra, Price:word=3,
+                 fee:FeeWord=extra::Charge, credit:Coin=extra::Credit, bonus:Coin=(credit +% 1))
   expand action(x)
   x += book::Base +% Price
   x += word(fee)
-  x += bonus
+  x += word(bonus)
+pub fn sum():word
+  x := 0
+  expand Add(x,Step,Price,Extra)
+  return x
 type Label = u8
-type Scale = u8
-bytefields Cell 4 tag:u8@2
+pub type Scale = u8
+pub bytefields Cell 4 tag:u8@2
 record Row bit_width:word derive copy forget
-bytefields Packet 4 tag:u8@1
-pub family ReadTag(name,R=Packet,field={R}.tag)
+pub bytefields Packet 4 tag:u8@1
+pub family ReadTag(name,T)
   pub fn name(src:bytes)->out:word
-    bytes.read(out,src,field)?
-pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows=[(Label.bit_width,3)])
+    bytes.read(out,src,T.tag)?
+instantiate ReadTag(readCell,Cell)
+pub fragment Pick(place out, place src, syntax path)
   out = src.{path}
-  static for (key,price) in rows
+  static for (key,price) in [(Label.bit_width,3)]
     out += src.{key} +% price
 codes Bands = Low=1 High=2
-pub fragment Charge(place out, syntax book=Low, syntax member=book, n:word=(book::Base +% maskof(Bands,(member))))
-  out = n
+pub fragment Charge(place out, syntax book, syntax member)
+  out = book::Base +% maskof(Bands,{member})
 pub fn due() -> out:word
-  expand Charge(out)
-pub fragment ReadPrice(place out, place src, syntax I=rates, syntax T=Header, syntax field=I.{T}.tag)
+  expand Charge(out,Low,Low)
+pub fragment ReadPrice(place out, place src, syntax field)
   bytes.read(out,src,field)?
-pub fragment Maximum(place out, syntax I=rates, static base=u8(255), static level=(base +% 3), syntax T=Amount{level}, n=I.{T}.max)
+pub fn readPrice(src:bytes):word
+  price := 0
+  expand ReadPrice(price,src,Header.tag)
+  return price * 10 + readCell(src)
+pub fragment Maximum(place out, syntax T, n:T=T.max)
   out = word(n)
-codes Fee = Rate=3
-pub fragment Total(place out, static charge=(u8(255) + Fee::Rate))
+pub codes Fee = Rate=3
+pub fragment Total(place out, syntax prices, static base=u8(255), static fee=prices::Rate, static charge=(base + fee))
   out = word(charge)
 pub fn bill [wrapping]() -> out:word
-  expand Total(out)
+  expand Total(out,Fee)
 pub fn quote() -> out:word
-  expand Maximum(out)
-pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:word=(R.bit_width +% Scale.`bit_width` +% Cell.ex{suffix}))
-  out = n
+  expand Maximum(out,rates.Amount2)
+pub fragment Width(place out, Label:Row, syntax T, syntax L)
+  out = Label.bit_width +% T.`bit_width` +% L.extent
 """
     lib = package(work, "defaults", body)
     rates = lib / "rates.vive"
@@ -165,41 +176,39 @@ pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:w
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     source = lib / "lib.vive"
     assert invoke(lib, "run", "--entry", "quote")["result"] == 255
-    rates.write_text(offers.replace("@1", "@2"))
-    invoke(lib, error="ReadPrice.template changed")
-    rates.write_text(offers.replace("Amount2 = u8", "Amount2 = u16"))
-    invoke(lib, error="Maximum.template changed")
-    rates.write_text(offers)
     assert invoke(lib, "run", "--entry", "bill")["result"] == 2
-    source.write_text(body.replace("Rate=3", "Rate=4"))
-    invoke(lib, error="Total.template changed")
-    renamed = body.replace("as Price", "as Cost").replace("book=Price", "book=Cost")
-    source.write_text(renamed.replace("Step", "Raise").replace("Extra", "Tip"))
-    invoke(lib)
-    assert invoke(lib, "run", "--entry", "due")["result"] == 3
-    source.write_text(body.replace("as Low", "as High").replace("book=Low", "book=High"))
-    invoke(lib, error="Charge.template changed")
-    # Both the supplied row and the literal paths are independent of the scalar Label.
+    assert invoke(lib, "run", "--entry", "sum")["result"] == 9
+    assert invoke(lib, "run", "--entry", "readPrice", "--inputs", "hex:00030200")["result"] == 32
+    for old, new, entry in (("@1", "@2", "Header.type"), ("Amount2 = u8", "Amount2 = u16", "Amount2.type")):
+        rates.write_text(offers.replace(old, new))
+        invoke(lib, error=entry + " changed")
+    rates.write_text(offers)
+    for old, new, entry in (
+        ("Rate=3", "Rate=4", "Fee.codes"),
+        ("Charge=3", "Charge=4", "Extra.codes"),
+        ("Credit=255", "Credit=7", "Extra.codes"),
+        ("FeeWord = u16", "FeeWord = u8", "Add.template"),
+        ("Coin = u8", "Coin = u16", "Add.template"),
+        ("+% 1", "+ 1", "Add.template"),
+        ("Scale = u8", "Scale = u16", "Scale.type"),
+        ("Cell 4", "Cell 5", "Cell.type"),
+        ("tag:u8@1", "tag:u8@3", "Packet.type"),
+        ("left (Up", "right (Up", "Step.template"),
+        ("left (Fees", "right (Fees", "Price.codes"),
+    ):
+        source.write_text(body.replace(old, new))
+        invoke(lib, error=entry + " changed")
     source.write_text(body.replace("Label = u8", "Label = u16"))
-    invoke(lib)
-    for old, new in (("Scale = u8", "Scale = u16"), ("Cell 4", "Cell 5")):
-        source.write_text(body.replace(old, new))
-        invoke(lib, error="Width.template changed")
-    source.write_text(body.replace("tag:u8@1", "tag:u8@3"))
-    invoke(lib, error="ReadTag.template changed")
-    for key in ("Up", "Fees"):
-        source.write_text(body.replace("left (" + key, "right (" + key))
-        invoke(lib, error="Add.template changed")
-    for old, new in (("Charge=3", "Charge=4"), ("u16", "u8"), ("Credit=255", "Credit=7"),
-                     ("Coin = u8", "Coin = u16"), ("+% 1", "+ 1")):
-        source.write_text(body.replace(old, new))
-        invoke(lib, error="Add.template changed")
+    assert invoke(lib, "run", "--entry", "due")["result"] == 3
+    source.write_text(body.replace("Charge(out,Low,Low)", "Charge(out,Low,High)"))
+    assert invoke(lib, "run", "--entry", "due")["result"] == 5
 
 
 def dimension_defaults(work):
     body = """codes Secret = A=1 B=2
-pub fragment Read(place dst, x:T, syntax K, syntax bias=0,
-                  syntax N=(Secret::A + bias), syntax T=word[N+Secret::B+K::*.len])
+pub fragment Read(place dst, x:word[N+margin+count], syntax K, syntax bias=0,
+                  syntax base=1, syntax N=(base + bias),
+                  syntax margin=2, syntax count=K::*.len)
   dst = x.len
 pub fn size() -> n:word
   expand Read(n,[3,4,5,6,7],Secret)
@@ -209,13 +218,13 @@ pub fn size() -> n:word
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     source = lib / "lib.vive"
-    literal = body.replace("Secret::A", "1").replace("Secret::B", "2")
-    for equivalent in (body.replace("Secret", "Prices"), literal):
+    for equivalent in (body.replace("Secret", "Prices"), body.replace("A=1 B=2", "A=6 B=7")):
         source.write_text(equivalent)
         assert invoke(lib, "run", "--entry", "size")["result"] == 5
     # Even a swap that preserves the default length changes the type when N is supplied.
     for a, b in ((2, 1), (3, 2), (1, 3)):
-        source.write_text(body.replace("A=1 B=2", f"A={a} B={b}").replace("[3,4,5,6,7]", str([0] * (a + b + 2))))
+        changed = body.replace("base=1", f"base={a}").replace("margin=2", f"margin={b}")
+        source.write_text(changed.replace("[3,4,5,6,7]", str([0] * (a + b + 2))))
         invoke(lib, error="Read.template changed")
 
 
@@ -289,7 +298,9 @@ pub fn main():word
 
 
 def archive_fragments(work):
-    lib = package(work, "counter", """pub fragment Update(place dst, syntax operation=Increment)
+    lib = package(work, "counter", """pub fragment Update(place dst)
+  expand Increment dst
+pub fragment UpdateWith(place dst, syntax operation)
   expand operation dst
 fragment Increment(place dst)
   dst = step(dst)
@@ -305,8 +316,8 @@ pub fragment Pair(place dst, syntax callback)
       static part := u8(index)
       expand Add(dst, {op}_{part})
 codes pick = Low=5
-codes Fees = Low=6
-pub fragment Cost(place dst, syntax use, syntax pick=Fees)
+pub codes Fees = Low=6
+pub fragment Cost(place dst, syntax use, syntax pick)
   dst = pick::Low
   static for i in [1]
     static price := pick::Low + 5
@@ -317,7 +328,7 @@ pub fragment Cost(place dst, syntax use, syntax pick=Fees)
     bonus := 10
     dst +%= bonus
   expand use(dst, pick)
-pub fragment AddCost(place dst, syntax use, syntax catalog=Fees)
+pub fragment AddCost(place dst, syntax use, syntax catalog)
   if dst != 0
     bonus := 2
     dst +%= bonus
@@ -337,8 +348,8 @@ pub fragment UpdateRow(place rows, place dst)
     n +%= 2
     yield 255 +% 1
   dst = word(Lane +% 1) +% word(bonus)
-pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
-  static for label operation in jobs
+pub family Steps(callback, fallback=callback)
+  static for label operation in [literal Increment, supplied callback, forwarded fallback]
     static for kind apply in [selected operation, own Increment]
       fn step_{label}_{kind}():word
         n := 0
@@ -359,17 +370,17 @@ instantiate counter.Steps(Increment)
 fn read_0():word => 31
 fn read_1():word => 32
 pub fn main() -> result:word
-  guard step_literal_selected() == 1, step_omitted_selected() == 1
+  guard step_literal_selected() == 1, step_forwarded_selected() == 10
   guard step_supplied_selected() == 10, step_supplied_own() == 1
   total := 0
   expand counter.Update(total)
-  expand counter.Update(total, Increment)
+  expand counter.UpdateWith(total, Increment)
   sum := 0
   expand counter.Pair(sum, read)
   guard sum == 86
-  expand counter.Cost(sum, Charge)
+  expand counter.Cost(sum, Charge, counter.Fees)
   guard sum == 35
-  expand counter.AddCost(sum, Charge)
+  expand counter.AddCost(sum, Charge, counter.Fees)
   guard sum == 43
   left:u8[1] := ..0
   right:Lane[1] := ..0
@@ -391,15 +402,15 @@ pub fn main() -> result:word
 
 
 def archive_placements(work):
-    header = """type Cell = bytes<u16be>
-pub fragment Pair(place data, static first, static last, syntax format=Cell)
+    header = """pub type Cell = bytes<u16be>
+pub fragment Pair(place data, static first, static last, syntax format)
 """
     first = "  data.{format}[@first] = 513\n"
     last = "  data.{format}[@last] = 513\n"
     lib = package(work, "writer", header + first + last)
-    app = package(work, "reader", """pub import writer (Pair)
+    app = package(work, "reader", """pub import writer (Pair,Cell)
 pub fn stamp(edit data:mutbytes):word
-  expand Pair(data, 0, 2)
+  expand Pair(data, 0, 2, Cell)
   return 0
 """, lib.name)
     (app / "api.json").write_text(json.dumps(invoke(app, "contract")))

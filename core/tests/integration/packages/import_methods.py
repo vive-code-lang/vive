@@ -232,9 +232,11 @@ def template_selection(work):
 fn Box_size(box:&Box):word => box.x
 fn own(x:word):word => x +% 1
 methods own as bump
-pub fragment Via(place dst, place items, syntax pick=bump)
+pub fragment Via(place dst, place items)
+  expand Use(dst, items)
+pub fragment ViaWith(place dst, place items, syntax pick)
   expand Use(dst, items, pick)
-fragment Use(place dst, place items, syntax op)
+fragment Use(place dst, place items, syntax op=bump)
   dst.x = dst.x . bump()
   dst.x = dst.size() +% items[0].{op}()
 """
@@ -248,7 +250,7 @@ pub fn sample():word
   rows:word[1] := ..0
   rows[0] = 4
   expand library.Via(count,rows)
-  expand library.Via(count,rows,bump)
+  expand library.ViaWith(count,rows,bump)
   return count.x
 """, "library")
     # The two literals and one default add 1. Only the supplied

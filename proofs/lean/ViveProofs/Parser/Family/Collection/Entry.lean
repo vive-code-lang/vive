@@ -116,12 +116,24 @@ theorem validate_iff : Vive.Surface.Frame.Collection.validate path b asm = .ok (
   unfold Vive.Surface.Frame.Collection.validate
   cases misplacedAt? b asm <;> simp [Vive.Surface.failAt,pure,Except.pure]
 
+def pasted (t : Token) : Bool :=
+  t.text.contains '{' && !Vive.Core.ByteLiterals.quoted t.text &&
+    (!Vive.Surface.Frame.Family.inBraces t.text || (Vive.Surface.Frame.Family.unbraced t.text).contains '{')
+
+/-- Every public input names a whole operand. -/
+def DirectNames (src : Vive.Surface.Frame.TemplateSource) (line : Nat) : Prop :=
+  src.exported && src.headerText.contains '{' →
+    ∃ ts, Vive.Surface.lex src.file src.headerText line = .ok ts ∧
+      ∀ t ∈ Vive.Surface.Frame.rowTemplate ts, ¬pasted t
+
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
   staged : e.assembly ↔ Directive.Assembly lines[e.index]!.toList []
   exported : e.exported ↔ Directive.Starts lines[e.index]!.toList "pub"
   header : Document (Declared.Definition e.statements e.assembly e.exported) path (FamilyBody.group lines e.index).2 (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (FamilyBody.group lines e.index).1 e.body (Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring)
+  direct : DirectNames (e.family path).toTemplateSource e.name.line
+  defaults : Vive.Surface.Frame.Collection.publicInputIssue? e.exported e.params = none
   allowed : Clean e.body e.assembly
   lexical : (Vive.Surface.Frame.directiveRows (logicalRows e.body.rows)).findSome?
     (Vive.Surface.Frame.FragmentLocals.invalidHead? (e.params.map (Vive.Surface.Frame.Family.roleKey ·.key))) = none

@@ -255,17 +255,19 @@ pub fragment Use(place dst,syntax jobs)
 fn step():word => 5
 pub static table Jobs
   step
-pub fragment Relay(place dst,syntax tasks=Jobs)
+pub fragment Relay(place dst,syntax tasks)
   expand Use(dst,tasks)
+pub fragment RelayJobs(place dst)
+  expand Relay(dst,Jobs)
 """}
-        source = """import relay (Relay,Jobs)
+        source = """import relay (Relay,RelayJobs,Jobs)
 fn step():word => 7
 pub fn probe():word
   out := 0
-  expand Relay(out%s)
+  expand %s
   return out
 """
-        for supplied, expected in (("", 5), (",Jobs", 3), (",[step]", 7)):
+        for supplied, expected in (("RelayJobs(out)", 5), ("Relay(out,Jobs)", 3), ("Relay(out,[step])", 7)):
             call = dict(path="app.vive", files=files, source=source % supplied, entry="probe")
             self.assertEqual(request("run", **call)["observation"]["result"], expected)
 
@@ -314,12 +316,14 @@ pub record Remote balance:word derive copy forget
 pub family Issue(K,V)
   pub codes K = balance
   pub variant V = balance derive copy forget
-pub fragment Put(place dst,syntax items=Fields)
+pub fragment PutFields(place dst)
+  expand Put(dst,Fields)
+pub fragment Put(place dst,syntax items)
   static for key in items
     key = 7
   dst = 5
 """
-        app = """import seller as s (Put,Fields as Keys,Issue,Remote)
+        app = """import seller as s (Put,PutFields,Fields as Keys,Issue,Remote)
 instantiate Issue(Book,Tags)
 static table s
   balance
@@ -328,11 +332,12 @@ variant Choices = balance derive copy forget
 pub fn probe():word
   balance := 1
   out := 0
-  expand Put(out%s)
+  expand %s
   return balance
 """
         def run(extra, source=seller):
-            return request("run", path="app.vive", source=app % extra,
+            call = f"Put(out{extra})" if extra else "PutFields(out)"
+            return request("run", path="app.vive", source=app % call,
                            files={"seller.vive": source}, entry="probe")["observation"]["result"]
 
         for extra in ("", ",Keys", ",s.Fields", ",Book", ",Tags"):

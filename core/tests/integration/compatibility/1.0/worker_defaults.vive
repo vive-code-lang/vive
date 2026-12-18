@@ -1,7 +1,7 @@
 pub record Pair left right:word derive copy forget
 signature: row:Pair
 
-pub fragment Read(place dst, digit:word, syntax column=left)
+pub fragment Read(place dst, digit:word, syntax column)
   get := fn(&row):word => digit * 10 + row.{column}
   pair := Pair(9, digit)
   dst = dst * 100 + get(&pair)

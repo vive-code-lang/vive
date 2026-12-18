@@ -14,21 +14,26 @@ entries other files need with `pub`. Select imports explicitly when
 names overlap. Check which file supplies each procedure, signature and
 catalog member.
 
-A fragment can take a worker as a syntax input. Here the first call
-selects the file’s `amount`. The second selects the local worker.
+If a public fragment used `syntax worker=amount`, make the worker a
+required input to `AddWith`. Keep the supplier’s choice in the body of
+`Add`. The first call below selects the file’s `amount` and the second
+selects the caller’s local worker.
 
 <!-- vive:check -->
 ```vive
 fn amount():word => 77
 
-fragment Add syntax dst syntax worker
+pub fragment AddWith place dst syntax worker
   dst +%= worker()
 
+pub fragment Add place dst
+  expand AddWith dst amount
+
 pub fn main():word
-  total := 1
-  expand Add total amount
   amount := fn():word => 7
-  expand Add total amount
+  total := 1
+  expand Add total
+  expand AddWith total amount
   return total
 ```
 
@@ -72,6 +77,13 @@ share the generator. Replace `std.catalog_rows.TextRows` with
 [a byte cell in the loop](../core/design/packages.md#derive-a-lookup-from-several-code-families).
 
 ## Choose which inputs can be omitted
+
+In a public family or fragment, an omitted argument can use a literal
+value or an earlier input. For example, keep `syntax rows syntax count=rows.len`.
+Pass a worker, type or label explicitly, as with `AddWith` above.
+If a draft used `x:T` and `syntax T=word`, write `x:word` for a fixed
+type or require `syntax T` to let the caller choose. Replace a constructed
+name like `x:Lane_{kind}` with `x:T` and pass the whole name `Lane_Blue` for `T`.
 
 If a draft used `fn price(base fee:word=1)`, decide whether `base` is
 required. Write `base:word fee:word=1` to require it, or

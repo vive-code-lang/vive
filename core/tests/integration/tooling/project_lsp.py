@@ -888,12 +888,14 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
 
     # Two calls share the worker header. Only the default binds its bare read.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
-    maker = ["pub fragment Make(place item, syntax name, syntax arg=item)",
+    maker = ["fragment Worker(place item, syntax name, syntax arg=item)",
              "  name := fn({arg}:word):word", "    chosen := item",
              "    worker := fn(x:word):word => chosen +% x", "    return worker(0)",
-             "pub fn before():word => first(item:5)", "fn first(item:word):word => item"]
-    rank = ['import "maker.vive" (Make, before)', "pub fn main():word", "  saved := before()",
-            "  expand Make(saved, first)", "  expand Make(saved, second, item)",
+             "pub fn before():word => first(item:5)", "fn first(item:word):word => item",
+             "pub fragment Fixed(place source, syntax name)", "  expand Worker(source,name)",
+             "pub fragment Make(place source, syntax name, syntax label)", "  expand Worker(source,name,label)"]
+    rank = ['import "maker.vive" (Fixed, Make, before)', "pub fn main():word", "  saved := before()",
+            "  expand Fixed(saved, first)", "  expand Make(saved, second, item)",
             "  a := first(item:13)", "  return a +% second(item:17)"]
     (project / "maker.vive").write_text("\n".join(maker) + "\n")
     (project / "rank.vive").write_text("\n".join(rank) + "\n")

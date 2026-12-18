@@ -755,19 +755,23 @@ pub fn caller() -> same other kept:word
 signature Data(value:word)
 fn digits(..item:Data, ..label:Data, ..term:Data):word
   return item.value *% 10000 +% label.value *% 100 +% term.value
-pub fragment Read(place dst, place item, syntax term, syntax labels=[item])
+fragment Bind(place dst, place item, syntax term, syntax labels=[item])
   static for label in labels
     work := fn(..{label}:Data):word => digits(item.value,..,term.value)
     dst = work(3)
+pub fragment Read(place dst, place item, syntax term, syntax labels)
+  expand Bind(dst,item,term,labels)
+pub fragment Own(place dst, place item, syntax term)
+  expand Bind(dst,item,term)
 """)
-        fn = self.export("""import provider (Item,Read)
+        fn = self.export("""import provider (Item,Read,Own)
 fragment Client(place dst, place item)
   expand Read(dst,item,item,[item])
 pub fn caller() -> direct indirect own:word
   item := Item(11)
   expand Read(direct,item,item,[item])
   expand Client(indirect,item)
-  expand Read(own,item,item)
+  expand Own(own,item,item)
 """, [])
         self.assertEqual(observe(fn), (110311, 110311, 30311))
         self.check_framed("sourceEvaluation")

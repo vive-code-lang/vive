@@ -182,9 +182,9 @@ outer worker's `left` is 2 and the inner worker's is 9.
 
 The [importing caller](../../core/tests/integration/compatibility/1.0/worker_client.vive)
 declares `row:u8`. The [provider](../../core/tests/integration/compatibility/1.0/worker_defaults.vive)
-declares `row:Pair`, so its worker borrows a `Pair`. Given 5, the
-default field `left`, explicit `right` and forwarded `left` produce
-59, 55 and 59. The result is 595559.
+declares `row:Pair`, so its worker borrows a `Pair`. Given 5, selecting
+`left`, selecting `right` and forwarding `left` produce 59, 55 and 59.
+The result is 595559.
 
 The [status reader](../../core/tests/integration/compatibility/1.0/status.vive) imports two renamed declarations. It relies on the private layout’s byte order and the table’s row boundaries, including an empty row.
 

@@ -61,22 +61,23 @@ pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
 
     def test_case_name_belongs_to_the_author_of_a_fragment_argument(self):
         files = {"provider.vive": """pub variant Report = Empty | Value n:word derive copy forget
-pub fragment Fill(place dst, syntax F=Value)
+pub fragment Fill(place dst, syntax F)
   dst = {F}(7)
+pub fragment FillValue(place dst)
+  expand Fill(dst, Value)
 """}
-        source = """import provider (Report, Fill)
+        source = """import provider (Report, Fill, FillValue)
 fn Value(n:word):Report => Report.Empty()
 pub fn probe():word
   let item:Report
-  expand Fill(item)
+  expand %s
   return word(item.tag)
 """
-        for arg, tag in (("item", 1), ("item, `Value`", 0)):
-            got = request("run", path="app.vive", files=files, source=source.replace("Fill(item)", f"Fill({arg})"),
-                          entry="probe")
+        for call, tag in (("FillValue(item)", 1), ("Fill(item, `Value`)", 0)):
+            got = request("run", path="app.vive", files=files, source=source % call, entry="probe")
             self.assertEqual(got["observation"]["result"], tag)
         with self.assertRaises(Diagnostic) as caught:
-            request("check", path="app.vive", files=files, source=source.replace("Fill(item)", "Fill(item, Value)"))
+            request("check", path="app.vive", files=files, source=source % "Fill(item, Value)")
         self.assertIn("ambiguous 'Value'", caught.exception.message)
 
     def test_private_receiver_and_variant_qualifier(self):

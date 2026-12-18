@@ -40,24 +40,17 @@ pub fn inferred(i:word):word
   expand Pair(n, (make(i)))
   return n
 """
-        defaulted = expand.replace("Pair(n, (make(i)))", "Pair(n)")
-        indexed = "codes Tier = Base=2\ntype Measures2 = Measures\n" + fragment
-        selected = indexed.replace("p:Measures", "static level=Tier::Base, p=make<Measures{level}>(1)")
-        calculated = indexed.replace(
-            "p:Measures", "syntax book=Tier, syntax base=book::Base, syntax level=(base + 0), p=make<Measures{(level)}>(1)")
-        opened = "type Rate2 = word\ntype Couple<X,Y> = Y\n" + fragment.replace(
-            "p:Measures", "static level, p=(make<Couple<Rate{level},Measures>>(1))")
+        named = "pub type Named = Measures\n" + fragment.replace(
+            "p:Measures", "syntax A, p:T, syntax T=A")
+        escaped = named.replace("p:T, syntax T=", "p:`word`, syntax `word`=")
+        supplied = 'import "supplier.vive" (Named)\n' + expand.replace("Pair(n,", "Pair(n, Named,")
+        opened = "type Couple<X,Y> = Y\n" + fragment.replace(
+            "p:Measures", "syntax Rate, p:Couple<Rate,Measures>, static Measures=2")
         for declaration, caller in (("pub type Pair = Measures", "fn get(i:word):Pair" + read),
                                     ("pub signature Pair(i:word):Measures", "fn get:Pair" + read),
-                                    (fragment, expand), (selected, defaulted), (calculated, defaulted),
-                                    (selected.replace("Tier::Base", "(u8(255) + 3)"),
-                                     defaulted.replace("fn inferred(", "fn inferred [wrapping](")),
-                                    ("type Small = range<0,7,u8>\n" + selected.replace("Tier::Base", "(Small(1) + 1)"),
-                                     defaulted),
-                                    (opened, defaulted.replace("Pair(n)", "Pair(n, 2)")),
-                                    (fragment.replace("p:Measures", "p=make<Measures>(1)"), defaulted),
-                                    (fragment.replace("p:Measures", "syntax T=Measures, p=make<{T}>(1)"), defaulted),
-                                    (fragment.replace("p:Measures", "syntax `word`=Measures, p=make<`word`>(1)"), defaulted)):
+                                    (fragment, expand), (named, supplied), (escaped, supplied),
+                                    (fragment.replace("p:Measures", "seed:Measures, p=seed"), expand),
+                                    (opened, expand.replace("Pair(n,", "Pair(n, word,"))):
             self.source.write_text('import "supplier.vive" (cost, make, Pair)\n'
                                    'pub import "supplier.vive" (explicit)\n' + caller)
             approvals = []

@@ -395,7 +395,9 @@ def typed_template_paths(work):
     (work / "inputs.vive").write_text("""pub signature Read(n:word)
 pub family Read name
   pub record name value:word derive copy forget
-pub fragment Add(place item, syntax operation=Default)
+pub fragment AddDefault(place item)
+  expand Add(item, Default)
+pub fragment Add(place item, syntax operation)
   expand Send(operation, item)
 fragment Send(syntax apply, place item)
   expand apply item
@@ -410,7 +412,7 @@ fragment Send(place item)
   item +%= 8
 pub fn read(..Params) -> result:Box
   count := n
-  expand inputs.Add(count)
+  expand inputs.AddDefault(count)
   expand inputs.Add(count, Send)
   return Box(count)
 """)
@@ -438,7 +440,9 @@ def typed_helper_paths(work):
     provider = work / "provider.vive"
     provider.write_text("""fn step(n:word) -> result:word
   return n +% 2
-pub fragment Add(place item, syntax worker=step)
+pub fragment AddDefault(place item)
+  expand Add(item, step)
+pub fragment Add(place item, syntax worker)
   expand Both(item, worker)
 pub record Mark n:word derive copy forget
 fragment Both(place dst, syntax f) local cell
@@ -448,9 +452,9 @@ pub family Snap
   fn keep(x:word):word => x
   pub fn read(x:word):word => keep(x)
 """)
-    (work / "bridge.vive").write_text("pub import provider (Add as Go, Snap)\n")
+    (work / "bridge.vive").write_text("pub import provider (Add as Go, AddDefault as GoDefault, Snap)\n")
     client = work / "client.vive"
-    client.write_text("""import bridge (Go)
+    client.write_text("""import bridge (Go, GoDefault)
 record Mark other:word derive copy forget
 namespace snap
   instantiate bridge.Snap
@@ -458,7 +462,7 @@ fn step(n:word) -> result:word
   return n +% 8
 pub fn score(n:word) -> answer:word
   x := snap_read(n)
-  expand Go(x)
+  expand GoDefault(x)
   expand Go(x, step)
   return x
 """)

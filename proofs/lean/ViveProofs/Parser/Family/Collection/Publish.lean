@@ -34,16 +34,50 @@ private def targets (f : TemplateSource) (args : Array TemplateFormal) :=
 
 private def multiple (f : TemplateSource) := f.statements && (f.body.filter bodyMarker).size > 1
 
+open Vive.Surface.Frame.Collection (inputNames publicInputIssue?)
+
+private theorem names_iff (f : TemplateSource) (line) :
+    inputNames f line = .ok () ↔ DirectNames f line := by
+  unfold inputNames DirectNames
+  by_cases read : (f.exported && f.headerText.contains '{') = true
+  · simp only [read,true_implies,←pasted.eq_def]
+    cases Vive.Surface.lex f.file f.headerText line with
+    | error e => simp [pure,Except.pure,bind,Except.bind]
+    | ok ts =>
+      simp only [Except.ok.injEq,exists_eq_left',← Array.find?_eq_none]
+      cases h : (Vive.Surface.Frame.rowTemplate ts).find? pasted <;>
+        simp [bind,Except.bind,pure,Except.pure,failAt,h]
+  · simp [read,pure,Except.pure]
+
+private theorem names_checked (f : TemplateSource) (line) : Result f.file (inputNames f line) := by
+  unfold inputNames
+  split
+  · refine (Result.lex ..).bind fun ts _ => ?_
+    dsimp only
+    split
+    · exact Result.syntaxError _ _
+    · trivial
+  · trivial
+
 private theorem prepare_iff (f : TemplateSource) (args written) : prepare f args written site = .ok result ↔
+    DirectNames f site.line ∧ publicInputIssue? f.exported args = none ∧
     validate f.file (part f) f.assembly = .ok () ∧ ¬multiple f ∧ lexical f args = none ∧
     targets f args = none ∧ compiled f args written = result := by
   simp only [prepare,←part.eq_def,←compiled.eq_def,←lexical.eq_def,←targets.eq_def,←multiple.eq_def]
+  rw [←names_iff]
+  cases inputNames f site.line <;> simp only [bind,Except.bind,reduceCtorEq,false_and,true_and]
+  cases publicInputIssue? f.exported args <;>
+    simp only [failAt,pure,Except.pure,reduceCtorEq,false_and,true_and]
   cases validate f.file (part f) f.assembly <;> cases multiple f <;>
     cases h : lexical f args <;> cases t : targets f args <;>
     simp [h,t,bind,Except.bind,pure,Except.pure,failAt]
 
 private theorem prepare_checked (f : TemplateSource) (args written) : Result f.file (prepare f args written site) := by
   simp only [prepare,←part.eq_def,←compiled.eq_def,←lexical.eq_def,←targets.eq_def,←multiple.eq_def]
+  refine (names_checked ..).bind fun _ _ => ?_
+  split
+  · exact Result.syntaxError _ _
+  simp only [pure_bind]
   have ok : Result f.file (validate f.file (part f) f.assembly) := by
     unfold validate
     split
@@ -65,7 +99,7 @@ private theorem Publishes.ready (h : Publishes path lines statements s e) :
     prepare (e.family path).toTemplateSource e.params e.locals? e.name.toSite = .ok (e.family path) := by
   apply (prepare_iff ..).mpr
   have once : ¬(e.statements && (e.body.rows.filter bodyMarker).size > 1) := h.context ▸ h.once
-  exact ⟨(validate_iff (path:=path)).mpr h.allowed,once,h.lexical,h.targets,rfl⟩
+  exact ⟨h.direct,h.defaults,(validate_iff (path:=path)).mpr h.allowed,once,h.lexical,h.targets,rfl⟩
 
 /-- Reconstructing a publication from its header, rows and scope preserves every derived field. -/
 theorem Publishes.restore (h : Publishes path lines statements s e) :
@@ -106,12 +140,12 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     simp only [if_neg seen,pure_bind] at read
     obtain ⟨part,parsed,done⟩ := Vive.Core.Result.bind_ok read
     obtain ⟨family,prepared,inserted⟩ := Vive.Core.Result.bind_ok done
-    obtain ⟨nested,once,lexical_,targets_,equal⟩ := (prepare_iff ..).mp prepared
+    obtain ⟨direct_,defaults_,nested,once,lexical_,targets_,equal⟩ := (prepare_iff ..).mp prepared
     let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys,
       Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring,
       Vive.Surface.Frame.FamilyDirective.starts lines[s.pos]!.toSubstring "pub",s.roles,(FamilyBody.group lines s.pos).2⟩
     have ok : Definition path lines entry :=
-      ⟨live,Directive.assembly_row _,Directive.starts_row _,Declared.definition_read.mp head,Body.read_iff.mp parsed,validate_iff.mp nested,lexical_,targets_,rfl⟩
+      ⟨live,Directive.assembly_row _,Directive.starts_row _,Declared.definition_read.mp head,Body.read_iff.mp parsed,direct_,defaults_,validate_iff.mp nested,lexical_,targets_,rfl⟩
     refine ⟨entry,⟨ok,rfl,rfl,rfl,rfl,fresh_iff.mp seen,once⟩,?_⟩
     rw [←equal] at inserted
     exact Except.ok.inj inserted
