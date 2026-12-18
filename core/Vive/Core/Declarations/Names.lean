@@ -35,13 +35,19 @@ def typeReferences (ts : List Ty) : List String :=
     | .packedBytes _ (.packet n) => some n.val
     | _ => none
 
+/-- Some requirements apply to one value, others to a selected call.
+    Disposal on fault depends on both. -/
+@[inline] def foldOperands (reported : Sum Requirements.Predicate ProcInstance)
+    (call : ProcInstance → α) (value : Ty → α → α) (base : α) : α :=
+  match reported with
+  | .inr a => call a
+  | .inl goal => match goal with
+    | .property _ t | .integerLimit t _ | .bytePlain t => value t base
+    | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ => call a
+    | .disposeOnFault a t => value t (call a)
+
 def requirementTypes (u : Requirements.Use) : List Ty :=
-  match u.reported with
-  | .inr app => app.types
-  | .inl (.property _ t) | .inl (.integerLimit t _) | .inl (.bytePlain t) => [t]
-  | .inl (.binding a) | .inl (.workerSafe a) | .inl (.isolated a)
-  | .inl (.restricted a _) | .inl (.sharedBank a _) => a.types
-  | .inl (.disposeOnFault a t) => t :: a.types
+  foldOperands u.reported ProcInstance.types List.cons []
 
 private def Procedure.references (p : Procedure) :=
   typeReferences <| p.formals.map (·.ty) ++ p.requirements.flatMap requirementTypes ++

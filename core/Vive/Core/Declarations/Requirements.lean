@@ -106,12 +106,7 @@ decreasing_by
   simpa only [List.contains_cons, BEq.comm] using Analysis.discover_lt path.contains key _fresh
 
 private def RequirementView.publish (v : RequirementView) (root : ProcInstance) (u : Use) : Use :=
-  let accessible := match u.selectedBody with
-    | some app => v.visible app
-    | none => match u.goal with
-      | .property _ ty | .integerLimit ty _ | .bytePlain ty => v.visibleType ty
-      | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
-      | .disposeOnFault app ty => v.visible app && v.visibleType ty
+  let accessible := foldOperands (inline u.reported) v.visible (fun t ok => ok && v.visibleType t) true
   if !accessible then {u with selectedBodies := [root]} else
     ExclusiveSlices.frameUse (fun n => v.frames[n]?) u
 
@@ -537,11 +532,7 @@ def RequirementView.applications (v : RequirementView) (name : String)
     -- The default owns its guarded selections. Attributing them here
     -- would hide a new unconditional call to the same inner method.
     if u.selectedBody.any selected.contains then [] else
-    let chosen := u.selectedBodies
-    match u.goal with
-    | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
-      a :: chosen
-    | _ => chosen
+    foldOperands (.inl u.goal) (· :: u.selectedBodies) (fun _ => id) u.selectedBodies
 
 /-- A public generic or a nominal receiver can bring implementations into
     scope without re-exporting the method. Follow the original duties since
