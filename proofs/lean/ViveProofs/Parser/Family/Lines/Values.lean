@@ -78,6 +78,9 @@ private theorem key (q : IndexValue s v t) (h : Stream s) : Single v := by
     exact integer _
   simp only [IndexKey] at q
   split at q
+  · obtain ⟨_,fields,rfl⟩ := q
+    exact dotted fields h.advance h.here
+  split at q
   · obtain ⟨_,_,_,fields,_,member⟩ := q
     exact memberWord member (dotted fields h.advance h.here) (h.advance.span fields.span).advance
   · rw [←q.2.1]; exact h.place

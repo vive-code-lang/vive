@@ -3750,8 +3750,9 @@ Parentheses around an untyped numeral preserve its value.</p>
 <p>An index in a static row can use one nonnegative primitive integer literal.
 The value MUST fit its declared type. For example, <code>items[u8(3)]</code> supplies
 <code>items[3]</code>. If a typed binding supplies the index, the same rule applies.
-In <code>items[k::At]</code>, <code>k</code> can name an imported catalog such as <code>Q.Rate</code>.
-The alias resolves in the file that supplied <code>k</code>.</p>
+For <code>k=Q.Rate</code> and <code>m=Q.Rate::At</code>, <code>items[k::At.amount]</code> and
+<code>items[m.amount]</code> read the named column. Each selector uses the catalog
+in the file that supplied its input.</p>
 <p>A family, namespace or declaration loop can emit either projection. The
 header and column schema take the enclosing bindings. Member selectors
 read the collections visible at the outermost expansion site. A selector

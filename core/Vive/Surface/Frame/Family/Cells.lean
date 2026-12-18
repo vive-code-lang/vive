@@ -46,6 +46,8 @@ def memberKey (symbol : String) : Parse String := do
 def indexKey : Parse String := do
   let i ← take
   let next ← peek
+  if next.text == "." && Text.hasPair i.text ':' && pathCell i.text true then
+    return ← cellFields i.text
   if next.text == "." || next.text == "::" then
     unless placeCell i.text do syntaxError i "expected a code family"
     let family ← cellFields i.text

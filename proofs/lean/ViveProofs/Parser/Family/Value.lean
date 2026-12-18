@@ -49,7 +49,9 @@ theorem MemberKey.span (q : MemberKey name s v t) : Span s t := by
 def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
-  if (token next).text = "." ∨ (token next).text = "::" then
+  if (token next).text = "." ∧ Vive.Text.hasPair key ':' ∧ Frame.Family.pathCell key true then
+    ∃ xs, CellFields next xs t ∧ cellPath key xs = v
+  else if (token next).text = "." ∨ (token next).text = "::" then
     Frame.Family.placeCell key ∧ ∃ xs u, CellFields next xs u ∧
       (token u).text = "::" ∧
       MemberKey (cellPath key xs) (advance u) v t
@@ -57,14 +59,17 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
 
 theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t := by
   simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take,reads_peek]
+  by_cases supplied : (token (advance s)).text = "." ∧ Vive.Text.hasPair (token s).text ':' ∧ Frame.Family.pathCell (token s).text true
+  · simp [supplied,and_assoc,exists_and_left,cellFields_iff]
+  simp [supplied,and_assoc,exists_and_left]
   by_cases colon : (token (advance s)).text = "." ∨ (token (advance s)).text = "::"
   · simp [colon,reads_ite,memberKey_iff,cellFields_iff,and_assoc,exists_and_left]
+    intro _
     constructor
-    · rintro (⟨valid,_,u,⟨xs,fs,rfl⟩,a,b⟩ | ⟨no,no',_⟩)
-      · exact ⟨valid,xs,u,fs,a,b⟩
-      · exact (colon.elim no no').elim
-    · rintro ⟨valid,xs,u,fs,a,b⟩
-      exact .inl ⟨valid,_,u,⟨xs,fs,rfl⟩,a,b⟩
+    · rintro ⟨_,u,⟨xs,fs,rfl⟩,a,b⟩
+      exact ⟨xs,u,fs,a,b⟩
+    · rintro ⟨xs,u,fs,a,b⟩
+      exact ⟨_,u,⟨xs,fs,rfl⟩,a,b⟩
   · have nd : (token (advance s)).text ≠ "." := fun h => colon (.inl h)
     have nc : (token (advance s)).text ≠ "::" := fun h => colon (.inr h)
     by_cases named : Frame.Family.placeCell (token s).text <;>
@@ -73,6 +78,9 @@ theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t :=
 
 theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
   simp only [IndexKey] at h
+  split at h
+  · obtain ⟨_,fields,_⟩ := h
+    exact Span.advance.trans fields.span
   split at h
   · obtain ⟨_,_,_,fields,_,member⟩ := h
     exact ((Span.advance.trans fields.span).trans .advance).trans member.span

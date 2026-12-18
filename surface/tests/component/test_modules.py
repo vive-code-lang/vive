@@ -3108,18 +3108,20 @@ pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
         self.assertEqual(request("run", entry="read", **call)["observation"]["result"], 313)
 
     def test_qualified_catalog_row_index(self):
-        files = {"left.vive": "pub codes Rate = At=3\n", "right.vive": "pub codes Rate = At=7\n",
+        files = {"left.vive": "pub codes Rate columns amount:u8\n  At 3\n",
+                 "right.vive": "pub codes Rate columns amount:u8\n  At 7\n",
                  "issuer.vive": """import left as Q
-pub family Make(k=Q.Rate)
-  static for ty in [u8[k::At][Q.Rate::At]]
+pub family Make(k=Q.Rate, m=Q.Rate::At)
+  static for ty in [u8[k::At.amount][Q.Rate::At.amount][m.amount]]
     pub type Item = ty
 """}
-        for arg, width in (("", 3), ("(Q.Rate)", 7)):
+        for arg, sizes in (("", (3, 3, 3)), ("(Q.Rate)", (7, 3, 3)), ("(Q.Rate,Q.Rate::At)", (7, 3, 7))):
             source = f"import issuer (Make)\nimport right as Q\ninstantiate Make{arg}\n"
             with self.subTest(arg=arg):
                 api = request("api", path="buyer.vive", source=source, files=files)
                 item = api["aliases"]["Item"]["resolved"]
-                self.assertEqual((item["element"]["count"], item["count"]), (width, 3))
+                inner = item["element"]
+                self.assertEqual((inner["element"]["count"], inner["count"], item["count"]), sizes)
 
     def test_typed_row_indices_keep_both_issuers(self):
         issuer = """codes Rate columns amount:u8

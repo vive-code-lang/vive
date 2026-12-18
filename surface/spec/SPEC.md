@@ -4283,8 +4283,9 @@ Parentheses around an untyped numeral preserve its value.
 An index in a static row can use one nonnegative primitive integer literal.
 The value MUST fit its declared type. For example, `items[u8(3)]` supplies
 `items[3]`. If a typed binding supplies the index, the same rule applies.
-In `items[k::At]`, `k` can name an imported catalog such as `Q.Rate`.
-The alias resolves in the file that supplied `k`.
+For `k=Q.Rate` and `m=Q.Rate::At`, `items[k::At.amount]` and
+`items[m.amount]` read the named column. Each selector uses the catalog
+in the file that supplied its input.
 
 A family, namespace or declaration loop can emit either projection. The
 header and column schema take the enclosing bindings. Member selectors

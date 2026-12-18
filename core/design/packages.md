@@ -754,11 +754,8 @@ The cell keeps its word width. With
 `syntax bonus=u8(1),static n=(Fee::At.amount +% bonus)`, the default
 shows `(word(255) +% bonus)` and `n` is 256. Use `u8(Fee::At.amount)`
 to wrap the addition at eight bits.
-Byte columns use escaped byte literals. Selecting a byte column by name
-or through a `static for` tuple gives a public table the same bytes and
-spelling. For example, a cell authored as `"X"` appears as `b"\x58"`.
-In a tuple, a floating column yields `word(n)` with its IEEE bits.
-Fixed floating defaults use `f32.from_bits(n)` or `f64.from_bits(n)`, so
+Byte columns use escaped byte literals.
+Floating columns use `f32.from_bits(n)` or `f64.from_bits(n)`, so
 equal rounded values give the same default. A caller-selected member
 such as `Fee::{key}.amount` remains an expression.
 
@@ -1626,7 +1623,9 @@ A tuple binds the name and columns in order. Each `_` skips one binding.
 `static for member in Action` still binds just the name. Unsigned
 values keep word width. If `price` is 255, `price +% u8(1)` is 256.
 Write `u8(price) +% u8(1)` for an eight-bit sum. Floating values bind
-as their IEEE bit words and byte values as quoted literals.
+as IEEE bit words. For an f32 column, use `f32.from_bits(bits)` to
+recover the float. Byte values bind as escaped byte literals. Both
+a tuple and a named selection turn a byte cell `"X"` into `b"\x58"`.
 The same bindings work through an imported package header or in a
 [derived table](#derive-a-lookup-from-several-code-families).
 
@@ -1635,15 +1634,10 @@ the two cells in the first row stay together. A loop reading the
 selected member from each catalog uses `Left::Bid` then `Right::Ask`.
 A repeated row is a separate visit.
 
-[Review the procedure that uses the rows](#pin-a-public-promise).
-A `rows` step gives the bound cells in order. A `branch` step tells
-you which arm was taken. Check each `amount` step against `constants`.
-Two suppliers can give the same member the same price. Switching
-suppliers still changes the selection.
-
-For example, if a loop visits `Low` and `High` but tests the index
-before reading a price, only the price on the chosen iteration
-matters. Reading both prices before the test makes both relevant.
+[Pin the public catalog](#pin-a-public-promise) to hold its supplier
+and every declared cell. If you publish a static table built from
+these tuples, inspect its `table.rows` for the values in order.
+Pin both declarations when the table and its input catalog matter.
 See the [approval examples](../tests/integration/packages/import_contracts.py).
 
 Use `lookup action by label` to search a `bytes` column. Each key must

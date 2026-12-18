@@ -36,6 +36,9 @@ private theorem memberSyntax (valid : Schema g) (src : Input s) (mark : (token s
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
+  · rename_i supplied
+    exact ((src.at_ rfl).separate supplied.2.2).elim
+  split at h
   · obtain ⟨family,_,next,fields,mark,member⟩ := h
     have suffix := memberSyntax valid (src.advance.span fields.span) mark member
     have head : Syntax g coreName s (advance s) := Syntax.lexical ((src.at_ rfl).name family)
