@@ -58,7 +58,7 @@ private def hintRow (arity : Nat) (es : Array Surface.Expr) (declared : Array (O
     if let .awaitTask _ arg := es[0]! then
       return ← (← observation arg).results.toArray.mapM fun slot => do
         let ty? ← typeOf slot
-        return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
+        return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some (token,args) := invocation es[0]! then
       if let some c ← callee? token args[0]? then
         return ← h.yieldHints c.signature args

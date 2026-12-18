@@ -1094,7 +1094,10 @@ Each integer column can set the width of a calculation or a generic
 call before widening into its place. If one arm gives `u8(7), u16(9)`
 and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,
 even when both places are words. This also applies to `return match`
-and `fail match`.
+and `fail match`. If a call returns `a:T b:T`, an arm that gives
+`u8(7), .(9)` sets the byte width for both results of the call.
+This works for new locals and existing word places.
+A result place also written on refusal fixes the width of its parameter.
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.
 With a shared type, `a b:word := match kind` selects one word for

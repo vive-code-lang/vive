@@ -1136,8 +1136,23 @@ pub fn caller(select:word):word
         assert observe(fn, 1)[0] == 71001
         self.check_framed("sourceProgram")
 
+    def test_forwarded_result_shares_its_inferred_width(self):
+        fn = self.export("""fn next<T:integer>(n:T) -> first second:T
+  return n,n +% 1
+pub fn caller(n:word):word
+  on fail return 999
+  x y := match n
+    0 => .(3),u8(7)
+    _ => next(.(n))
+  return word(x)*100 + word(y)
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 307
+        assert observe(fn, 255)[0] == 25500
+        assert observe(fn, 300)[0] == 999
+        self.check_framed("sourceProgram")
+
     def test_typed_match_forwards_at_the_peer_width_before_editing(self):
-        fn = self.export("""fn issue<T:integer>(n:T,edit fee:word) -> price:T,count:u8
+        fn = self.export("""fn issue<T:integer>(n:T,edit fee:word) -> price:T,count:T
   fee += 1
   return n +% 1, 13
 fn quote(n:word,edit fee:word) -> price:word,count:word=700

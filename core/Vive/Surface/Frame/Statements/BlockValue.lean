@@ -51,7 +51,7 @@ private def hintRow (arity : Nat) (es : Array Expr) (declared : Array (Option St
     if let .awaitTask t arg := es[0]! then
       return ← (← Expressions.observation t arg).results.toArray.mapM fun slot => do
         let ty? ← placeType slot
-        return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
+        return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some call ← expressionCall? es[0]! false then
       return ← h.yieldHints call.callee call.args
   es.mapIdxM fun i e => h.yieldHint e (declared[i]?.join.isSome)
