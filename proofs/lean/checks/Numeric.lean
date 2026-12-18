@@ -211,7 +211,7 @@ run_cmd do
     "pub fn compare(x y:f32, invert:bool):word => word(below(x,y,invert))\n"
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("order.vive",src)]} "compare")
   let unit := c.issued.artifact.unit
-  let altered := {unit with definitions := unit.definitions.map (·.replace ")) < ((" ")) <= ((")}
+  let altered := {unit with definitions := unit.definitions.map (·.replace "UINT64_C(1), UINT64_C(0)" "UINT64_C(0), UINT64_C(1)")}
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target "compare" (c.lowering.toModule.symbol "compare") altered).isOk then
     throwError "accepted an altered Boolean comparison result"
   IO.println "Certified a strict comparison with a Boolean operand, private call and word result."
