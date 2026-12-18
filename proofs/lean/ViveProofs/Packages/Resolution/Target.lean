@@ -59,10 +59,7 @@ theorem fits {names : Thunk (RecordIndex records)}
   case isTrue => cases hit
   rename_i family
   split at hit
-  case isFalse =>
-    split at hit
-    case isTrue => cases hit
-    split at hit <;> cases hit
+  case isFalse => cases hit
   rename_i shape
   split at hit
   case isTrue => cases hit

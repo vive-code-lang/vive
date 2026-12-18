@@ -69,6 +69,11 @@ def implementations(work):
         assert proof["status"] == "proved", proof
     reject(work, promises.read_text().replace("  invoke release(id) either\n", ""),
            "deadlock_free 'locked': worker returns while holding a lock")
+    reject(work, promises.read_text() + """
+record Outer
+method version<O,A>(self:&A id:word out?:word) ok = out err =
+bind version<Outer,_> Read.version
+""", "'Read.version' is a method")
     generic = HERE / "generic.vive"
     reject(work, generic.read_text().replace("Once.take_value(move callback)", "callback.take_value()"),
            "pass the receiver first with 'move'")

@@ -74,9 +74,10 @@ def checkTarget (names : Thunk (RecordIndex records)) (b : MethodBinding) (m des
   if family && (m.interfaceMember.isNone || b.openArity != 0) then
     throw "parameterized implementations require an interface method"
   unless dest.params.length == b.openArity + b.params.length && !dest.isMethod && permittedLeaf m dest do
-    if family then throw "implementation parameters must match those of its target"
-    if b.openArity == 0 then throw "a binding must select an ordinary concrete procedure"
-    throw "a receiver binding needs one implementation parameter per open argument"
+    throw <| if dest.isMethod then s!"'{methodName dest}' is a method. Bind an ordinary worker that calls it"
+      else if family then "implementation parameters must match those of its target"
+      else if b.openArity == 0 then "a binding must select an ordinary concrete procedure"
+      else "a receiver binding needs one implementation parameter per open argument"
   if b.openArity != 0 && (dest.byteMap.isSome || dest.tabulate.isSome) then
     throw "a receiver binding must select an ordinary generic procedure"
   let bindings := assignments b m dest
