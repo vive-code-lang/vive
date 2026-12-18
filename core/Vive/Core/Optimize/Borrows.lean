@@ -22,32 +22,13 @@ private def writes? (kept : InputPlan) : Op → Option (List Nat)
     | .write | .update | .take | .clear => i :: xs
     | _ => xs) (fun xs _ => xs)
 
-private def retained (writes : List Nat) (facts : Facts) :=
-  facts.filter fun (i,loc) => !writes.contains i && !writes.contains loc.base
-
 /-- A single write compares both homes directly. Repeated membership
     queries for wider writes share an index. -/
-private def indexed (writes : List Nat) (facts : Facts) : Facts := match writes with
+private def retained (writes : List Nat) (facts : Facts) : Facts := match writes with
   | [] => facts
   | [slot] => facts.filter fun (i,loc) => i != slot && loc.base != slot
   | _ => Vive.Analysis.withMembers (2*facts.length) writes fun changed =>
     facts.filter fun (i,loc) => !changed i && !changed loc.base
-
-@[csimp] private theorem retained_eq : retained = indexed := by
-  funext writes facts
-  unfold indexed retained
-  split
-  · simp
-  · congr 1
-    funext ⟨i,loc⟩
-    apply Bool.eq_iff_iff.mpr
-    simp
-  · rfl
-
-/-- Calls can replace actuals on either exit. Failed preflight made no call. -/
-private def send (before after : Facts) (call : Bool) (edges : List (Nat × SSA.Exit)) : List (Nat × Facts) :=
-  edges.map fun (dst,exit) =>
-    (dst,if exit == .success || (call && exit == .refusal) then after else before)
 
 private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option Facts)) := do
   guard <| p.code.any fun i => i matches .step (.borrow ..) ..
@@ -70,7 +51,11 @@ private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option
         let place := parent.elim ⟨src,path⟩ (·.extend path.fieldsRev)
         (dst,place) :: retained [dst] before
       | _ => changes[pc]!.elim [] (retained · before)
-    send before after (ins matches .step (.call ..) ..) (SSA.successors ins)
+    -- A called worker can replace actuals on either exit. Preflight makes no call.
+    let edges := inline <| ins.edges after fun op ok => if ok || (op matches .call ..) then after else before
+    match SSA.preflight? ins with
+    | some no => edges ++ [(no,before)]
+    | none => edges
 
 private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   let loc ← facts.lookup loan
