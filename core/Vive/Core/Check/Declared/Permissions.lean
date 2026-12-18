@@ -87,7 +87,7 @@ theorem Admission.Origin.Produces.declaration_permits {o : Admission.Origin} (ok
   · rename_i flag t type_
     cases List.mem_singleton.mp rest
     obtain ⟨shape,has⟩ := ok.views mem s slot flag t type_
-    simp [Requirements.Valid,Duty.property,Requirements.Property.parameters,has,Except.toOption]
+    simp [Requirements.Valid,Requirements.Property.parameters,has,Except.toOption]
   have w : Requirements.hasWorkers p = false := by simpa [Requirements.needsInference] using (Bool.or_eq_false_iff.mp (Bool.or_eq_false_iff.mp disabled).1).2
   have region := List.any_eq_false.mp w q mem
   split at rest <;> simp_all

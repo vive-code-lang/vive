@@ -9,15 +9,15 @@ namespace ViveProofs.Cost.KeyRequests
 
 open Vive.Core KeyLower KeyLower.Requests Result
 
-open Typing (Duty Formed Representation Nominal)
+open Typing (Formed Representation Nominal)
 open Requirements (Valid)
 
-def Uses (kind : Keys.Kind) (d : Duty) := d = .key ∨ (d = .order ∧ kind = .compareRef)
+def Uses (kind : Keys.Kind) (d : Requirements.Property) := d = .key ∨ (d = .order ∧ kind = .compareRef)
 
 def Permitted (rs : List Record) (k : Key) :=
   Representation rs [] k.2 ∧ ∃ d, Uses k.1 d ∧ Valid rs d k.2
 
-private theorem value (type : Representation rs [] ty) (kind : d = Duty.key ∨ d = .order) (permit : Valid rs d ty) :
+private theorem value (type : Representation rs [] ty) (kind : d = Requirements.Property.key ∨ d = .order) (permit : Valid rs d ty) :
     Concrete rs ty := by
   obtain ⟨xs,read,_⟩ := permit.children
   cases ty
@@ -44,18 +44,12 @@ private theorem uses (r : Uses k d) (hit : k.borrowed? t = some b) : Uses b d :=
 
 private theorem projected {r : Record} (chosen : Uses k d) (row : findDecl? rs Record.name n = some r)
     (read : d.children rs (.named n ts) = some xs) (m : f ∈ fields k r ts) : f.ty ∈ xs := by
-  change (findDecl? rs Record.name n >>= _) = some xs at read
-  rw [row] at read
-  rcases chosen with rfl|⟨rfl,rfl⟩
-  all_goals
-    cases projection : r.hasOrderProjection <;> simp [projection,guard,failure] at read
-  all_goals
-    -- A successful projection has already passed its record guards.
-    repeat'
-      rw [Option.bind_eq_some] at read
-      obtain ⟨_,_,read⟩ := read
-    rw [←Option.some.inj read]
-    first | exact List.mem_map_of_mem (contained m) | exact List.mem_map_of_mem (show f ∈ r.orderFieldsAt ts from m)
+  rcases chosen with rfl | ⟨rfl,rfl⟩ <;>
+    simp only [Requirements.Property.children_eq,ParamStep.children,Requirements.Property.step,Requirements.keyStep,
+      row,bind,Option.bind,guard] at read
+  all_goals repeat' first | contradiction | split at read
+  all_goals cases Option.some.inj read
+  all_goals first | exact List.mem_map_of_mem (contained m) | exact List.mem_map_of_mem (show f ∈ r.orderFieldsAt ts from m)
 
 def Typed (rs : List Record) := ∀ r ∈ rs, Nominal rs r
 

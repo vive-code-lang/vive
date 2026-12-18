@@ -51,7 +51,7 @@ private theorem inspect_type {ids : List Nat} (payload : g.payload (g.ty src) ta
 /-- If a destination needs a declared origin, the operation is a
     constructor, extraction, ticket claim or move. -/
 theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op)
-    (pos : needsOrigin g.records op (g.ty i)) (copy : ∀ dst e, op = .scalar dst e → (.copy,g.ty i) ∉ usedBy g op)
+    (pos : needsOrigin g.records op (g.ty i)) (copy : ∀ dst e, op = .scalar dst e → (.duplicate,g.ty i) ∉ usedBy g op)
     (port : (.write,i) ∈ (operands op).1) : PositionWrite op i := by
   have m := write_edit port
   cases op

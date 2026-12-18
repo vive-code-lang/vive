@@ -15,7 +15,7 @@ inductive Use where
   | ordering
   deriving DecidableEq, Repr
 
-def Use.duty : Use → Typing.Duty
+def Use.duty : Use → Requirements.Property
   | .structural => .key
   | .ordering => .order
 

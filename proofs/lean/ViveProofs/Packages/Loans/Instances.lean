@@ -14,7 +14,7 @@ private theorem scalar {t : Ty} (value : Typing.Formed (findDecl? rs Record.name
       (Requirements.Property.floating.parameters rs t).isSome) : t.isScalar := by
   cases t <;> try rfl
   case var => cases value; contradiction
-  all_goals simp [Requirements.Property.parameters,Ty.collectParams,Ty.intDomain?] at checked
+  all_goals simp [Requirements.Property.parameters,Requirements.Property.step,Ty.collectParams,Ty.intDomain?] at checked
 
 /-- Source instance authorization establishes the arity and scalar storage
     of every supplied numeric argument. -/

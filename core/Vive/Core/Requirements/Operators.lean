@@ -8,7 +8,7 @@ import Vive.Core.Typing.PermissionCases
     validated by its source use or by a forwarded declared bound. -/
 namespace Vive.Core.Requirements
 
-open Typing (Duty Permit)
+open Typing (Permit)
 
 theorem operand (p : Checked) (q : CheckedProc) (plan) (i) :
     (Typing.env p q.decl plan).ty i = q.decl.slots[i]!.ty := by
@@ -44,13 +44,13 @@ theorem site (proc : q ∈ p.procs) (seen : q.LocalBody) (live : ProcFlow.Visite
 end Inference
 
 def Emits (ctx : Context) (q : CheckedProc) (pc : Nat) (ins : Instr) (duty : Permit) :=
-  ∃ s u, at_ ctx ins pc = some s ∧ u ∈ s.uses q ctx.program ∧ u.goal = .property duty.1.property duty.2
+  ∃ s u, at_ ctx ins pc = some s ∧ u ∈ s.uses q ctx.program ∧ u.goal = .property duty.1 duty.2
 
 private theorem bulk {ctx : Context} {q : CheckedProc} {op : Op}
-    (copies : bulkUses op = some (i,ks)) (buf : q.decl.slots[i]!.ty = .buf t) (has : k.property ∈ ks)
+    (copies : bulkUses op = some (i,ks)) (buf : q.decl.slots[i]!.ty = .buf t) (has : k ∈ ks)
     (read_ : at_ ctx (.step op yes no) pc = some ⟨pc,.step op yes no,none,none,none⟩) :
     Emits ctx q pc (.step op yes no) (k,t) := by
-  refine ⟨_,Use.direct (.property k.property t) q.decl.body[pc]!.location "buffer element copy",read_,?_,rfl⟩
+  refine ⟨_,Use.direct (.property k t) q.decl.body[pc]!.location "buffer element copy",read_,?_,rfl⟩
   unfold Site.uses
   apply List.mem_append_left
   apply List.mem_append_left
@@ -74,7 +74,7 @@ theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typ
   all_goals simp only [List.mem_cons,List.not_mem_nil,or_false] at use_
   all_goals first | subst d | rcases use_ with rfl | rfl
   all_goals try exact equalSlice buf
-  all_goals apply bulk (buf := buf) (read_ := rfl) rfl <;> simp [Duty.property]
+  all_goals apply bulk (buf := buf) (read_ := rfl) rfl <;> simp
 
 theorem Property.parameter (k : Property) (rs : List Record) (x : String) :
     k.parameters rs (.var x) = some [x] := by
@@ -110,7 +110,7 @@ theorem Inference.edge (r : Inference p instances seeds table) (proc : q ∈ p.p
 
 theorem Inference.bound (r : Inference p instances seeds table) (proc : q ∈ p.procs) (seen : q.LocalBody)
     (live : ProcFlow.Visited q.code pc) (read_ : q.code[pc]? = some (.step (.call name ts args w) yes no))
-    (callee : p.findProc? name = some target) (bound : (k.property,n) ∈ bounds target.decl) :
+    (callee : p.findProc? name = some target) (bound : (k,n) ∈ bounds target.decl) :
     Valid p.records k ((Ty.var n).subst (target.decl.params.zip ts)) := by
   rw [Ty.subst]
   cases hit : (target.decl.params.zip ts).lookup n with
@@ -125,7 +125,7 @@ theorem Inference.bound (r : Inference p instances seeds table) (proc : q ∈ p.
     have id_ : f.procedure = name := label.trans (beq_iff_eq.mp found)
     obtain ⟨_,forwarded,all⟩ := r.least.2.1.call b hb f hf _ (id_ ▸ edge)
     obtain ⟨_,valid,_⟩ := forwarded_property goal member forwarded all
-    change (k.property.parameters r.ctx.program.records t).isSome = true
+    change (k.parameters r.ctx.program.records t).isSome = true
     rw [valid]; rfl
 
 /-- The actual call graph covers all operator duties at feasible sites,

@@ -72,7 +72,7 @@ theorem Rights.selected (src : Rights p names) (map_ : Selection p g) (targets :
     have op_ := uses (map_.context (plan:=plan) targets mem impl same) visit hit
     unfold NoScopedCopies
     rw [op_]
-    change ∀ t, (.copy,t) ∈ usedBy (env p a.decl plan) op → t.scopedRoots? g.records = none
+    change ∀ t, (.duplicate,t) ∈ usedBy (env p a.decl plan) op → t.scopedRoots? g.records = none
     rwa [map_.records]
   intro n subset b mem impl pc ins active visit hit pt loc v needed
   obtain ⟨a,read_,same⟩ := map_.worker b mem

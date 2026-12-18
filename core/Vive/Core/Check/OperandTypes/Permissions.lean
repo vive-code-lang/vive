@@ -29,7 +29,7 @@ private theorem typedFloat_ (m : Matched d g) : Ensures (Immediate g) (typedFloa
   intro fn i _
   scalarCases
   all_goals sources
-  change Requirements.Valid g.records .copy (g.ty i)
+  change Requirements.Valid g.records .duplicate (g.ty i)
   rw [←m.ty,show (d.slot i).ty = .fp _ by assumption]
   rfl
 
@@ -38,29 +38,26 @@ private theorem sparse_ : Ensures (Immediate g) (resolveSparseOp rs d words) := 
   case fallback => exact ensures_throw _
   all_goals sources
 
-private theorem transfer_use (source : Requirements.Valid rs k t) (lookup : SameLookup rs ts) (direct : k ≠ .object) :
+private theorem transfer_use (source : Requirements.Valid rs k t) (lookup : SameLookup rs ts) (direct : k ≠ .cObject) :
     Requirements.Valid ts k t := by
   apply source.extend direct
   intro u fields found
-  have same (n : String) : rs.find? (·.name == n) = ts.find? (·.name == n) := by
-    simpa only [findDecl?_eq] using congrFun lookup n
-  cases u
-  case named n args =>
-    change (findDecl? rs Record.name n >>= _) = _ at found
-    change (findDecl? ts Record.name n >>= _) = _
-    cases k <;> simp only [ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,same] at found ⊢ <;> exact found
-  all_goals exact found
+  unfold SameLookup at lookup
+  have same : k.step rs u = k.step ts u := by
+    cases k <;> simp only [Requirements.Property.step,ThreadAccess.step,Ty.dropStep,lookup] <;>
+      cases u <;> simp [Requirements.keyStep,Requirements.objectStep,lookup]
+  simpa only [Requirements.Property.children_eq,ParamStep.children,same] using found
 
-private theorem allowed (lookup : SameLookup rs ts) (k : Typing.Duty) (kind : k ≠ .object) :
-    Ensures (fun _ => Requirements.Valid ts k t) (k.property.check rs t) := by
+private theorem allowed (lookup : SameLookup rs ts) (k : Requirements.Property) (kind : k ≠ .cObject) :
+    Ensures (fun _ => Requirements.Valid ts k t) (k.check rs t) := by
   unfold Requirements.Property.check
   split
   · apply (ensures_pure _).mpr
     exact transfer_use (by assumption) lookup kind
   exact ensures_throw _
 
-private theorem tested (lookup : SameLookup rs ts) (k : Typing.Duty) (kind : k ≠ .object) {props : List Requirements.Property}
-    (check_ : props.forM (fun prop => prop.check rs t) = .ok ()) (mem : k.property ∈ props) : Requirements.Valid ts k t := by
+private theorem tested (lookup : SameLookup rs ts) (k : Requirements.Property) (kind : k ≠ .cObject) {props : List Requirements.Property}
+    (check_ : props.forM (fun prop => prop.check rs t) = .ok ()) (mem : k ∈ props) : Requirements.Valid ts k t := by
   have got := forM_ok check_ mem
   have copy := allowed (t:=t) lookup k kind
   unfold Ensures at copy
@@ -86,7 +83,7 @@ private theorem storage_ (m : Matched d g) (lookup : SameLookup rs g.records) : 
     apply ensures_bind.mpr
     rintro ⟨⟩ pass
     apply (ensures_pure _).mpr
-    exact bulk yes ty (tested lookup .copy (by decide) pass) (tested lookup .forget (by decide) pass)
+    exact bulk yes ty (tested lookup .duplicate (by decide) pass) (tested lookup .forget (by decide) pass)
   apply (ensures_pure _).mpr
   apply plain
   rename_i missing
@@ -113,7 +110,7 @@ private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records)
         | (apply through (allowed lookup .order (by decide)); intro _ _))
       (Check.refElem => apply through m.refElem; intro _ _)
     all_goals repeat' readStep
-    all_goals first | exact True.intro | (dsimp only [Immediate]; simp_all [m.ty,Ty.referent,Requirements.Valid,Typing.Duty.property])
+    all_goals first | exact True.intro | (dsimp only [Immediate]; simp_all [m.ty,Ty.referent,Requirements.Valid])
 
 private theorem storage_measure (kind : StorageMeasure) : Immediate g (kind.op d s) := by
   cases kind <;> exact True.intro
@@ -133,14 +130,14 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
   case dup | borrow_place | read_place | ref_u8 | ref_word | array_fill =>
     readSteps
       (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
-      (Requirements.Property.check => apply through (allowed lookup .copy (by decide)); intro _ _)
+      (Requirements.Property.check => apply through (allowed lookup .duplicate (by decide)); intro _ _)
     all_goals repeat' readStep (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
     all_goals try simp only [m.ty] at *
     all_goals first
       | exact True.intro
       | exact storage_measure _
       | (apply immediate_place; first | assumption | (simp_all <;> rfl))
-      | (dsimp only [Immediate]; simp_all [Requirements.Valid,Typing.Duty.property])
+      | (dsimp only [Immediate]; simp_all [Requirements.Valid])
   all_goals sources
 
 theorem Matched.immediate (m : Matched d g) (lookup : SameLookup p.records g.records) :

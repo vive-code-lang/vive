@@ -10,11 +10,11 @@ namespace ViveProofs.Cost.KeyRequests
 
 open Vive.Core KeyLower KeyLower.Requests Result
 
-open Vive.Core.Typing (Signature Representation Duty Env env)
+open Vive.Core.Typing (Signature Representation Env env)
 open ViveProofs.Typing.Producer (Qualified)
 open Packages.Instances (procedure_iff)
 
-def duty (k : Keys.Kind) := if k == .compareRef then Duty.order else Duty.key
+def duty (k : Keys.Kind) := if k == .compareRef then Requirements.Property.order else Requirements.Property.key
 
 theorem uses_duty (k : Keys.Kind) : Uses k (duty k) := by
   unfold duty

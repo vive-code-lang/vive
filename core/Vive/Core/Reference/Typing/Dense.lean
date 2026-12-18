@@ -93,7 +93,7 @@ theorem Realizes.dense_step (st : Realizes g f s) (shape : Shape g op) (reads : 
 theorem copy_source (shape : Shape g op) (reads : Reads g f op)
     (site : FrameOccupancy.Composition.copyTarget op = some (d,src)) :
     ∃ t, (row g f)[d]! = .data (.buffer t) ∧
-      ((src.input? t).all fun (i,ty) => decide ((row g f)[i]!.fits (layout g.records ty))) ∧ (.copy,t) ∈ usedBy g op := by
+      ((src.input? t).all fun (i,ty) => decide ((row g f)[i]!.fits (layout g.records ty))) ∧ (.duplicate,t) ∈ usedBy g op := by
   have refs := sources reads
   cases op
   case' fillRange _ first _ _ => cases first

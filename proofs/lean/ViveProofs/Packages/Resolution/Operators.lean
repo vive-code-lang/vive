@@ -32,7 +32,7 @@ private theorem slice (sig : Signature g) (read : g.ty i = .slice t) : Represent
   cases t <;> first | exact .inl rfl | exact .inr ⟨false,h⟩
 
 private theorem formed (sig : Signature g) (op_ : Noncall op) (claim : d ∈ usedBy g op) :
-    d.1 ≠ Duty.object ∧ Representation g.records g.caller.params d.2 := by
+    d.1 ≠ Requirements.Property.cObject ∧ Representation g.records g.caller.params d.2 := by
   dutyCases op at claim
   case call => exact (op_ _ _ _ _ rfl).elim
   all_goals (try split at claim) <;> try contradiction

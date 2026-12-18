@@ -9,7 +9,7 @@ import Vive.Core.Check.Signatures
 namespace ViveProofs.Packages.Resolution
 
 open Vive.Core Instances
-open Vive.Core.Typing (Formed Representation BindsTypes Duty)
+open Vive.Core.Typing (Formed Representation BindsTypes)
 open Requirements (Inference SuppliedArgs Valid Reduced)
 
 def Discharged (r : Inference p observedInstances seed table) (i : ProcInstance) :=
@@ -49,7 +49,7 @@ theorem direct_choice {p : Checked} (skip : p.methods.preparesInstances = false)
 variable {r : Inference p observedInstances seed table}
 
 theorem Discharged.valid (ready : Discharged r i) (ok : check raw = .ok p) (hit : p.findProc? i.name = some q)
-    (formed : Representation p.records q.decl.params t) (kind : k ≠ Duty.object)
+    (formed : Representation p.records q.decl.params t) (kind : k ≠ Requirements.Property.cObject)
     (duty : Reduced p.records r.facts q.decl.name k t) : Valid p.records k (t.subst (q.decl.params.zip i.types)) :=
   (ready _ hit).valid (check_nominals ok) (check_nominal_types ok) formed kind duty
 
@@ -88,7 +88,7 @@ theorem discharged (r : Inference p observedInstances seed table) (ok : check ra
 
 theorem Discharged.bound (ready : Discharged r i) (ok : check raw = .ok p) (hit : p.findProc? i.name = some q)
     (claim : (k,n) ∈ Requirements.bounds q.decl) :
-    Valid p.records k.duty ((Ty.var n).subst (q.decl.params.zip i.types)) := by
+    Valid p.records k ((Ty.var n).subst (q.decl.params.zip i.types)) := by
   have valid := (check_signatures ok q (findDecl?_member hit).1 {}).2.2.2.1
   have fact := r.declared (findDecl?_member hit).1 claim
   obtain ⟨⟨kind,x⟩,member,eq⟩ := List.mem_map.mp claim
@@ -102,7 +102,7 @@ theorem Discharged.declared (ready : Discharged r i) (ok : check raw = .ok p) (h
   apply Result.forM_ok_iff.mpr
   rintro ⟨k,n⟩ bound
   have h := ready.bound ok hit bound
-  simp only [Valid,Requirements.Property.duty_property] at h
+  simp only [Valid] at h
   simp [Requirements.Property.check,h,pure,Except.pure]
 
 end ViveProofs.Packages.Resolution

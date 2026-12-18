@@ -6,7 +6,7 @@ import Vive.Core.Result.Lists
 /-! Structural permissions for the declarations and feasible instructions
     of the graph that passed the compiler's requirement checker. -/
 namespace Vive.Core.Requirements
-open Typing (Duty Permit)
+open Typing (Permit)
 
 private def local_ (g : Typing.Env) (q : CheckedProc) (pc : Nat) : Instr → List Permit
   | .step .joinStart .. => Typing.captures g q pc
@@ -35,7 +35,7 @@ theorem Inference.needs (r : Inference p instances seeds table) (proc : q ∈ p.
   exact r.release proc seen live read_ ok e owns (by simpa using absent)
 
 theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.procs)
-    (local_ : s ∈ q.decl.slots) (typed : s.ty = .view w elem) : Valid p.records .object elem := by
+    (local_ : s ∈ q.decl.slots) (typed : s.ty = .view w elem) : Valid p.records .cObject elem := by
   obtain ⟨_,_,b⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨sites,_,b⟩ := Result.bind_ok b
   obtain ⟨_,_,b⟩ := Result.bind_ok b
@@ -55,7 +55,7 @@ theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.p
     apply List.mem_append_left
     exact List.mem_filterMap.mpr ⟨s,local_,by rw [typed]⟩
   obtain ⟨_,ok,_⟩ := Result.flatMapM_keeps rows (List.mem_append_right _ mem)
-  exact checked_duty (a := (.object,elem)) ok rfl
+  exact checked_duty (a := (.cObject,elem)) ok rfl
 
 structure Header (rs : List Record) (q : CheckedProc) : Prop where
   forget : ∀ s ∈ q.decl.slots, s.derivedForget.isSome → Valid rs .forget s.ty

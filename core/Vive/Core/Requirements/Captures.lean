@@ -4,14 +4,14 @@ import Vive.Core.Requirements.Operators
 /-! The production worker pass submits every captured duty required by
     declarative typing, including shared readers and destination payloads. -/
 namespace Vive.Core.Requirements
-open Typing (Duty Permit)
+open Typing (Permit)
 
 private theorem slot (q : CheckedProc) (p : Checked) (plan) (i) :
     (Typing.env p q.decl plan).slot i = q.decl.slots[i]! := by
   simp only [Typing.env,Typing.Env.slot,List.getElem?_toArray,List.getElem!_eq_getElem?_getD]
 
 private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.env p q.decl plan) i formal = some d) :
-    ∃ u, Parallel.capture loc (i < q.decl.args.length) q.decl.slots[i]! formal = some u ∧ u.goal = .property d.1.property d.2 := by
+    ∃ u, Parallel.capture loc (i < q.decl.args.length) q.decl.slots[i]! formal = some u ∧ u.goal = .property d.1 d.2 := by
   unfold Typing.captureDuty at need
   simp only [slot] at need
   unfold Parallel.capture
@@ -21,7 +21,7 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   simp only [transported,Bool.false_eq_true,↓reduceIte]
   split at need
   · cases Option.some.inj need
-    simp_all [Duty.property,Use.direct]
+    simp_all [Use.direct]
   rename_i noDest
   split at need <;> try contradiction
   rename_i allowed
@@ -33,7 +33,7 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   refine ⟨_,rfl,?_⟩
   dsimp only
   split at need <;> (try split at need) <;> cases Option.some.inj need
-  all_goals first | rfl | (split <;> simp_all [Duty.property,Use.direct])
+  all_goals first | rfl | (split <;> simp_all [Use.direct])
 
 private theorem gate (seen : q.code[pc]? = some (.step .joinStart y n)) : Parallel.hasGate q ∧ pc ∈ Parallel.gates q := by
   obtain ⟨hi,hit⟩ := Array.getElem?_eq_some_iff.mp seen
@@ -57,7 +57,7 @@ theorem Inference.workers_enabled (r : Inference p instances seeds table) (proc 
 theorem Inference.parallel (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) :
     ∃ uses, Parallel.requirements p q = .ok uses ∧
-      ∀ u ∈ uses, ∀ k t, u.goal = .property k.property t → Valid p.records k t := by
+      ∀ u ∈ uses, ∀ k t, u.goal = .property k t → Valid p.records k t := by
   obtain ⟨w,yes⟩ := Option.isSome_iff_exists.mp (r.workers_enabled proc need)
   obtain ⟨b,_,sites,ok,read_⟩ := r.sites proc
   obtain ⟨uses,h,all,_⟩ := prepared_inputs ok read_
@@ -111,7 +111,7 @@ private abbrev duties (g : Typing.Env) (arm : Parallel.Arm) :=
   (arm.slots.zip (((g.callee arm.name).map Proc.args).getD [])).filterMap (fun (i,s) => Typing.captureDuty g i s)
 
 private def Submits (uses : List Use) (needs : List Permit) :=
-  ∀ d ∈ needs, ∃ u ∈ uses, u.goal = .property d.1.property d.2
+  ∀ d ∈ needs, ∃ u ∈ uses, u.goal = .property d.1 d.2
 
 private theorem Submits.more (h : Submits uses needs) (inc : uses ⊆ after) : Submits after needs := by
   intro d hd

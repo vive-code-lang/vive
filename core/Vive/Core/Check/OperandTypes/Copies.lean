@@ -8,10 +8,10 @@ namespace Vive.Core.Check.OperandScope
 open Typing
 
 def Copies (g : Env) : Op → Prop
-  | .scalar i (.copy _) | .scalar i (.project ..) => Requirements.Valid g.records .copy (g.ty i)
+  | .scalar i (.copy _) | .scalar i (.project ..) => Requirements.Valid g.records .duplicate (g.ty i)
   | _ => True
 
-theorem Copies.valid (h : Copies g (.scalar i e)) (grant : (.copy,t) ∈ usedBy g (.scalar i e)) : Requirements.Valid g.records .copy t := by
+theorem Copies.valid (h : Copies g (.scalar i e)) (grant : (.duplicate,t) ∈ usedBy g (.scalar i e)) : Requirements.Valid g.records .duplicate t := by
   cases e <;> try contradiction
   all_goals cases (Prod.mk.inj (List.mem_singleton.mp grant)).2; exact h
 
@@ -21,7 +21,7 @@ theorem Copies.remap (copies : Copies g op) (r : ReadMap) : Copies g (r.operatio
   all_goals try trivial
   all_goals rename_i inner; cases inner <;> trivial
 
-theorem copies_place (valid : Requirements.Valid g.records .copy (g.ty dst)) : Copies g (Op.readPlace dst src t path) := by
+theorem copies_place (valid : Requirements.Valid g.records .duplicate (g.ty dst)) : Copies g (Op.readPlace dst src t path) := by
   unfold Op.readPlace
   split
   · exact valid

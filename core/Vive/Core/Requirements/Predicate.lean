@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
-import Vive.Core.Requirements.Types
-import Vive.Core.Requirements.Structural
+import Vive.Core.Requirements.Components
 import Vive.Core.IR.Operation
 import Vive.Core.IR.ObjectQueries
 
@@ -15,36 +14,9 @@ def bulkUses : Op → Option (Nat × List Property)
   | .extendWithin dst .. | .appendSlice dst .. | .fillRange dst none .. => some (dst,[.duplicate])
   | _ => none
 
-private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
-  ty.collectParams fun
-    | .word | .octet | .integer _ | .owner => some .done
-    | .var n => some (.parameter n)
-    | .named name args => do
-      let r ← records.find? (·.name == name)
-      guard r.cases.isEmpty
-      if r.hasOrderProjection then
-        guard ordered
-        return .fields (r.orderFieldsAt args)
-      guard (!r.isResource && !r.isHostOwned)
-      return .fields (r.fieldsAt args)
-    | _ => none
-
-def Property.parameters (records : List Record) : Property → Ty → Option (List String)
-  | .duplicate => Ty.useParams records .duplicate
-  | .forget => Ty.useParams records .forget
-  | .dispose => Ty.dropParams records
-  | .mobile => Ty.collectParams (ThreadAccess.transfer.step records)
-  | .sharedElement => Ty.useParams records .share
-  | .key => keyParams records false
-  | .order => keyParams records true
-  | .cObject => ObjectShape.parametersOf records
-  | .integer => Ty.collectParams fun
-    | .var n => some (.parameter n)
-    | t => if t.intDomain?.isSome then some .done else none
-  | .floating => Ty.collectParams fun
-    | .var n => some (.parameter n)
-    | .fp _ => some .done
-    | _ => none
+def Property.parameters (rs : List Record) : Property → Ty → Option (List String)
+  | .cObject => ObjectShape.parametersOf rs
+  | k => Ty.collectParams (k.step rs)
 
 def Property.refusal (k : Property) (t : Ty) : String :=
   let name := t.spelling
@@ -62,12 +34,6 @@ def Property.refusal (k : Property) (t : Ty) : String :=
 
 def Property.check (k : Property) (records : List Record) (t : Ty) : Result Unit :=
   unless (k.parameters records t).isSome do throw (k.refusal t)
-
-def propertyOf : TypeBound → Property
-  | .key => .key
-  | .order => .order
-  | .integer => .integer
-  | .floating => .floating
 
 def bounds (d : Proc) := d.bounds.map fun (k,n) => (propertyOf k,n)
 

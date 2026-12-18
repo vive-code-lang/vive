@@ -220,8 +220,13 @@ growing edge on a cycle in the supplied order.
 
 [`CheckedRecords.admitted`](../Vive/Core/Check/NominalGrowth.lean)
 establishes this property for the ordered catalogue. Each
-[structural duty](../Vive/Core/Typing/Duties.lean) lists the component types
-that need the same permission. The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
+[structural property](../Vive/Core/Requirements/Components.lean) specifies
+the component types that need the same permission. [Generic inference](../Vive/Core/Requirements/Predicate.lean)
+follows these components to identify required parameters. [Typing](../Vive/Core/Typing/Duties.lean)
+checks that the supplied permissions cover the components. The compiler also
+constructs a finite layout for a C object. A [standalone permission check](../Vive/Core/Typing/Contracts.lean)
+visits each distinct demand once and rejects a missing rule on that visit.
+The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
 bounds substitutions by ranking parameters and using the original field and
 operand types. The executable visits the actual [structural and alias
 obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Vive/Core/Typing/Faults.lean).

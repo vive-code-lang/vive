@@ -24,11 +24,11 @@ variable {d : Proc}
 /-- Structural transfer and disposal leave no open parameter obligations.
     Each permission also holds at every resident it inspects. -/
 theorem owner_duties (h : Foreign.admitsOwner rs t) :
-    Foreign.headerValue rs t true ∧ ∀ k : Typing.Duty, k = .mobile ∨ k = .dispose →
-      k.property.parameters rs t = some [] ∧ ∀ u, Typing.Component rs k t u → Requirements.Valid rs k u := by
+    Foreign.headerValue rs t true ∧ ∀ k : Requirements.Property, k = .mobile ∨ k = .dispose →
+      k.parameters rs t = some [] ∧ ∀ u, Typing.Component rs k t u → Requirements.Valid rs k u := by
   simp only [Foreign.admitsOwner,Bool.and_eq_true,beq_iff_eq] at h
   refine ⟨h.1.1,fun k role => ?_⟩
-  have closed : k.property.parameters rs t = some [] := by
+  have closed : k.parameters rs t = some [] := by
     rcases role with rfl | rfl
     · exact h.1.2
     · exact h.2

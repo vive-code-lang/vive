@@ -192,24 +192,35 @@ private theorem fields {r : Record} {f : Field} (ranked : Ranked rs rank) (cap :
     rw [eq]
     exact ⟨(known _ (self _)).2 name args rfl (x,a) arg,known.sub (argument arg)⟩
 
-theorem named_children {k : Duty} (hit : u ∈ (k.children rs (.named name args)).getD []) :
-    ∃ r, findDecl? rs Record.name name = some r ∧ ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = u := by
-  change u ∈ ((findDecl? rs Record.name name >>= _).getD []) at hit
-  cases h : findDecl? rs Record.name name with
-  | none => rw [h] at hit; contradiction
-  | some r =>
-    rw [h] at hit
-    refine ⟨r,rfl,?_⟩
-    have field : u ∈ (r.fieldsAt args).map (·.ty) := by
-      cases k <;> simp [guard] at hit
-      all_goals repeat' first | exact hit | contradiction | split at hit | simp at hit
-      obtain ⟨f,hf,eq⟩ := hit
-      unfold Record.orderFieldsAt at hf
-      simp_all
-      exact ⟨f,hf.1,eq⟩
-    simpa [Record.fieldsAt] using field
+open Requirements in
+/-- The selected declaration fields are independent of the nominal type arguments. -/
+theorem named_fields {k : Property} (read : k.children rs (.named name args) = some ts) :
+    ∃ (r : Record) (fs : List Field), findDecl? rs Record.name name = some r ∧ fs ⊆ r.fields ∧
+      ∀ xs, k.children rs (.named name xs) = some (fs.map fun f => f.ty.subst (r.params.zip xs)) := by
+  cases found : findDecl? rs Record.name name <;> cases k <;>
+    simp +decide only [Property.children_eq,ParamStep.children,Property.step,ValueUse.step,ParamStep.value,
+      Ty.dropStep,Ty.dropStepWith,ThreadAccess.step,ThreadAccess.stepWith,keyStep,objectStep,found,Ty.intDomain?,
+      Bool.false_eq_true,↓reduceIte,guard,bind,Option.bind] at read ⊢
+  all_goals repeat' first | contradiction | split at read
+  all_goals simp_all only [↓reduceIte]
+  all_goals first
+    | exact ⟨_,[],rfl,by simp,fun _ => rfl⟩
+    | refine ⟨_,_,rfl,List.Subset.refl _,fun xs => ?_⟩
+      simp [Record.fieldsAt,ParamStep.expand,Except.toOption,List.map_map,Function.comp_def]
+      done
+    | have select (r : Record) : r.fields.filter Field.isOrderField ⊆ r.fields := fun _ h => (List.mem_filter.mp h).1
+      refine ⟨_,_,rfl,select _,fun xs => ?_⟩
+      simp [Record.orderFieldsAt, *,Record.fieldsAt,List.filter_map,ParamStep.expand,Except.toOption,List.map_map,Function.comp_def]
 
-private theorem no_child (p : Prop) [Decidable p] : ((if p then some [] else none) : Option (List Ty)).getD [] = [] := by split <;> rfl
+theorem named_children {k : Requirements.Property} (hit : u ∈ (k.children rs (.named name args)).getD []) :
+    ∃ r, findDecl? rs Record.name name = some r ∧ ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = u := by
+  cases read : k.children rs (.named name args) with
+  | none => rw [read] at hit; contradiction
+  | some ts =>
+    obtain ⟨r,fs,found,sub,sel⟩ := named_fields read
+    rw [sel] at hit
+    obtain ⟨f,hf,rfl⟩ := List.mem_map.mp hit
+    exact ⟨r,found,f,sub hf,rfl⟩
 
 /-- A finite universe closed under type arguments, element types and
     fields instantiated with the arguments of each nominal value. -/
@@ -241,16 +252,14 @@ theorem Shapes.fieldsAt {rs : List Record} (s : Shapes rs roots types) (base : T
   apply s.fields n args base _ _ _ here
   simpa [findDecl?,List.findM?_id] using row
 
-private theorem Shapes.continues {k : Duty} (s : Shapes rs roots types)
+private theorem Shapes.continues {k : Requirements.Property} (s : Shapes rs roots types)
     (h : t ∈ types) (hit : u ∈ (k.children rs t).getD []) : u ∈ types := by
   cases t
   case named name args =>
     obtain ⟨r,seen,f,field,rfl⟩ := named_children hit
     exact s.fields _ _ h r seen f field
   all_goals apply s.components _ h
-  all_goals unfold Duty.children at hit
-  all_goals simp [no_child] at hit
-  all_goals split at hit <;> simp_all [parts]
+  all_goals cases k <;> first | contradiction | exact hit
 
 theorem finite (ranked : Ranked rs rank) (cap : ∀ v, rank v ≤ limit) (roots : List Permit) :
     ∃ allowed : List Permit, roots ⊆ allowed ∧ ∀ c ∈ allowed, ∀ u ∈ (c.1.children rs c.2).getD [],

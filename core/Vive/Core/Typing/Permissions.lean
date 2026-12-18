@@ -9,7 +9,7 @@ namespace Vive.Core.Typing
 def declaredUses (g : Env) : List Permit := g.slots.toList.flatMap fun s =>
   (if s.derivedForget.isSome then [(.forget,s.ty)] else []) ++
     (match s.ty with
-     | .view _ t => [(.object,t)]
+     | .view _ t => [(.cObject,t)]
      | .buf t => if g.caller.foreignMode == .transport then [(.mobile,t)] else []
      | _ => [])
 
@@ -22,7 +22,7 @@ def captureDuty (g : Env) (i : Nat) (formal : Slot) : Option Permit := Id.run do
   if (i < g.caller.args.length || s.captured) && s.live && s.ty.isView then return none
   if formal.live && formal.origins.isNone then
     match s.ty with
-    | .ref t | .slice t => return some (.share,t)
+    | .ref t | .slice t => return some (.sharedElement,t)
     | _ => pure ()
   return some (.mobile,s.ty)
 
@@ -32,17 +32,11 @@ def captures (g : Env) (q : CheckedProc) (pc : Nat) : List Permit := Id.run do
     let formals := (g.callee arm.name).map (·.args)
     (arm.slots.zip (formals.getD [])).filterMap fun (i,s) => captureDuty g i s
 
-def dutyOf : TypeBound → Duty
-  | .key => .key
-  | .order => .order
-  | .integer => .integer
-  | .floating => .floating
-
 def usedBy (g : Env) : Op → List Permit
-  | .scalar a (.copy _) | .scalar a (.project ..) | .object (.fill _ a _) => [(.copy,g.ty a)]
+  | .scalar a (.copy _) | .scalar a (.project ..) | .object (.fill _ a _) => [(.duplicate,g.ty a)]
   | .call name ts .. =>
     (g.callee name).toList.flatMap fun q =>
-      q.bounds.map fun (k,n) => (dutyOf k,(Ty.var n).subst (q.params.zip ts))
+      q.bounds.map fun (k,n) => (Requirements.propertyOf k,(Ty.var n).subst (q.params.zip ts))
   | .clear a => [(.forget,g.ty a)]
   | .drop a => [(.dispose,g.ty a)]
   | .hash _ a | .equal a _ | .compareKeys _ a _ => [(.key,g.ty a)]
@@ -50,9 +44,9 @@ def usedBy (g : Env) : Op → List Permit
   | .relateRefs .compare _ a _ => [(.order,(g.ty a).referent)]
   | .equalViews _ a _ => match g.ty a with | .slice t => [(.integer,t)] | _ => []
   | .copyWithin a .. | .copyFromSlice a .. | .fillRange a (some _) .. =>
-    match g.ty a with | .buf t => [(.copy,t),(.forget,t)] | _ => []
+    match g.ty a with | .buf t => [(.duplicate,t),(.forget,t)] | _ => []
   | .extendWithin a .. | .appendSlice a .. | .fillRange a none .. =>
-    match g.ty a with | .buf t => [(.copy,t)] | _ => []
+    match g.ty a with | .buf t => [(.duplicate,t)] | _ => []
   | _ => []
 
 end Vive.Core.Typing

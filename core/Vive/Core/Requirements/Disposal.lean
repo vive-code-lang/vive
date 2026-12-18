@@ -73,11 +73,12 @@ private def Stores (rs : List Record) :=
   ∀ r ∈ rs, r.isResource = false ∧ r.isHostOwned = false ∧ ∀ f ∈ r.fields, Settled rs f.ty
 
 private theorem Settled.children (hs : Settled rs t) (good : Stores rs) :
-    ∃ ts, Duty.dispose.children rs t = some ts ∧ ∀ s ∈ ts, Settled rs s := by
+    ∃ ts, Property.dispose.children rs t = some ts ∧ ∀ s ∈ ts, Settled rs s := by
   cases hs
   case named n r ts seen args =>
     obtain ⟨res,host,ok⟩ := good r (findDecl?_member seen).1
-    refine ⟨(r.fieldsAt ts).map Field.ty,by dsimp only [Duty.children]; simp [seen,res,host,guard],?_⟩
+    refine ⟨(r.fieldsAt ts).map Field.ty,?_,?_⟩
+    · simp [Property.children_eq,ParamStep.children,Property.step,Ty.dropStep,Ty.dropStepWith,seen,res,host,Except.toOption]
     simp only [Record.fieldsAt,List.forall_mem_map]
     intro f mem
     apply (ok f mem).subst

@@ -20,9 +20,9 @@ private theorem required (src : Source g) (named : g.roots i = some r) (none_ : 
     contradiction
   exact Bool.or_eq_true_iff.mpr (.inl (Option.isSome_iff_ne_none.mpr scope_))
 
-private theorem copy_value (permit : Requirements.Valid rs .copy ty) : Join.ValueType rs ty := by
+private theorem copy_value (permit : Requirements.Valid rs .duplicate ty) : Join.ValueType rs ty := by
   obtain ⟨xs,legal,_⟩ := permit.children
-  refine ⟨?_,Duty.copy_unscoped legal⟩
+  refine ⟨?_,copy_unscoped legal⟩
   cases ty <;> first | rfl | contradiction
 
 theorem unrooted (src : Source g) (one : direct op) (types : Shape g op) (copies : Copies g op)
@@ -30,7 +30,7 @@ theorem unrooted (src : Source g) (one : direct op) (types : Shape g op) (copies
     g.roots i = none := by
   cases named : g.roots i
   · rfl
-  have copy : ∀ dst e, op = .scalar dst e → (.copy,g.ty i) ∉ usedBy g op := by
+  have copy : ∀ dst e, op = .scalar dst e → (.duplicate,g.ty i) ∉ usedBy g op := by
     intro dst e eq used
     subst op
     rw [src.value (roots_bound named) (copy_value (copies.valid used))] at named

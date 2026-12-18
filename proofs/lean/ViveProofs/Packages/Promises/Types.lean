@@ -226,8 +226,8 @@ private theorem key_order {rs : List Record} {ty : Ty}
   intro x v h
   cases x <;> try exact h
   case named name args =>
-    dsimp only at h ⊢
-    cases found : rs.find? (fun r => r.name == name) with
+    dsimp only [Property.step,Requirements.keyStep] at h ⊢
+    cases found : findDecl? rs Record.name name with
     | none => simp [found] at h
     | some r =>
       by_cases projection : r.hasOrderProjection
@@ -236,7 +236,7 @@ private theorem key_order {rs : List Record} {ty : Ty}
 
 private theorem integer_key (read_ : Property.parameters rs .integer ty = some ps) :
     Property.parameters rs .key ty = some ps := by
-  cases ty <;> simp [Property.parameters, Ty.collectParams, Ty.intDomain?] at read_
+  cases ty <;> simp [Property.parameters, Property.step, Ty.collectParams, Ty.intDomain?] at read_
   all_goals subst ps; rfl
 
 /-- A stronger property leaves the same unresolved parameters at substitution. -/
@@ -248,7 +248,7 @@ theorem property_preserved (rel : Need.provides p k)
   · exact accepted
   · have numeric : Property.parameters rs .integer ty = some ps ∨ Property.parameters rs .floating ty = some ps :=
       src.elim (fun h => .inl (h ▸ accepted)) (fun h => .inr (h ▸ accepted))
-    cases ty <;> simp [Property.parameters, Ty.collectParams, Ty.intDomain?] at numeric
+    cases ty <;> simp [Property.parameters, Property.step, Ty.collectParams, Ty.intDomain?] at numeric
     all_goals subst ps; rcases dst with rfl|rfl <;> rfl
   · exact integer_key accepted
   · exact key_order (integer_key accepted)

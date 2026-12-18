@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.TypeBound
 import Vive.Core.IR.ProcInstance
 import Vive.Core.IR.ResourceEffect
 
@@ -7,7 +8,13 @@ namespace Vive.Core.Requirements
 
 inductive Property where
   | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject | integer | floating
-  deriving BEq, DecidableEq, Inhabited, Repr, Hashable
+  deriving DecidableEq, Inhabited, Repr, Hashable
+
+def propertyOf : TypeBound → Property
+  | .key => .key
+  | .order => .order
+  | .integer => .integer
+  | .floating => .floating
 
 def Property.name : Property → String
   | .duplicate => "copy"

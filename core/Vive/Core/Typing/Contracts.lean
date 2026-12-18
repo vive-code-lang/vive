@@ -136,9 +136,12 @@ private theorem replace (typed : WellTyped p root n) (all : Needed p n ps shared
     exact ⟨recorded,ins,fetch,⟨includeSite pc ins inside on fetch,may.2.1,permissions pc ins inside on fetch⟩,safe,edges⟩
   simpa [inside] using impl
 
+private theorem children_list (v : Permit) : children rs v = ((v.1.children rs v.2).getD []).map (v.1,·) := by
+  cases h : v.1.children rs v.2 <;> simp [children,checkedChildren,h,Except.toOption]
+
 private theorem children_iff (decl : v.1.children rs v.2 = some ts) :
     Contains ps (children rs v) ↔ ∀ t ∈ ts, (v.1,t) ∈ ps := by
-  simp only [Contains,children,decl,Option.getD_some,List.forall_mem_map]
+  simp only [Contains,children_list,decl,Option.getD_some,List.forall_mem_map]
 
 private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
     ∃ cp, close xs (children rs) = .ok cp ∧ Contains cp xs ∧ Closed rs cp ∧ ∀ x ∈ cp, x ∈ ps := by
@@ -158,19 +161,28 @@ private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
 def Authorizes (rs : List Record) (uses : List Permit) :=
   Nominals.Admitted rs ∧ ∃ ps, Closed rs ps ∧ ∀ u ∈ uses, u ∈ ps
 
+private theorem closed_iff : Typing.Closed rs ps ↔ Analysis.Reachable.Closed (checkedChildren rs) ps := by
+  unfold Typing.Closed Analysis.Reachable.Closed
+  apply forall_congr'; intro v
+  apply imp_congr_right; intro _
+  cases h : v.1.children rs v.2 <;> simp [checkedChildren,h,Found,List.forall_mem_map,Std.HashSet.mem_toList,-Prod.forall]
+
+/-- Check each distinct demand when reached. A missing rule rejects the
+    query before its remaining components need to be inspected. -/
 def permits (rs : List Record) (uses : List Permit) : Bool :=
-  Nominals.admits rs && (close uses (children rs)).toOption.any (fun ps => decide (Closed rs ps))
+  Nominals.admits rs && (extendFromRoots uses (checkedChildren rs) {}).toOption.isSome
 
 theorem permits_iff : permits rs xs ↔ Authorizes rs xs := by
-  simp only [permits,Bool.and_eq_true,Nominals.admits_iff,Authorizes]
+  have empty : Analysis.Reachable.Closed (checkedChildren rs) {} := by
+    simp [Analysis.Reachable.Closed,Std.HashSet.mem_toList]
+  simp only [permits,Bool.and_eq_true,Nominals.admits_iff,Authorizes,Option.isSome_iff_exists,Result.toOption_ok]
   constructor
-  · rintro ⟨growth,yes⟩
-    cases done : close xs (children rs) with
-    | error => rw [done] at yes; contradiction
-    | ok ps => exact ⟨growth,ps,by simpa [done,Except.toOption] using yes,covered done⟩
-  · rintro ⟨growth,ps,closed,uses⟩
-    obtain ⟨_,done,_,all,_⟩ := components closed uses
-    exact ⟨growth,by simp [done,Except.toOption,all]⟩
+  · rintro ⟨growth,ps,ran⟩
+    obtain ⟨ok,seeds⟩ := extendFromRoots_closed empty ran
+    exact ⟨growth,ps,closed_iff.mpr ok,fun v h => Std.HashSet.mem_toList.mp (seeds h)⟩
+  · rintro ⟨growth,ps,ok,seeds⟩
+    exact ⟨growth,(extendFromRoots_iff empty).mpr (admits_iff_finite_solution.mpr
+      ⟨ps.toList,fun v h => Std.HashSet.mem_toList.mpr (seeds v h),closed_iff.mp ok⟩)⟩
 
 instance : Decidable (Authorizes rs xs) := decidable_of_iff _ permits_iff
 
@@ -290,6 +302,7 @@ theorem terminates (ok : Nominals.Admitted p.records) (n : Notes) : ∃ more, co
   obtain ⟨allowed,seed,all⟩ := Nominals.finite ranked cap (roots p n declaredUses needs)
   obtain ⟨uses,found⟩ := finishes (next := children p.records) seed (by
     intro k hk u hu
+    rw [children_list] at hu
     obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hu
     exact all k hk v hv)
   let inputs := roots p n guarded repeatAt

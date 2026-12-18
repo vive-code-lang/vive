@@ -41,12 +41,10 @@ theorem Source.typed (src : Source g) (hi : i < g.slots.size) : SlotType g.recor
 theorem Source.forget (src : Source g) (hi : i < g.slots.size) (can : (g.slot i).canForget) :
     Requirements.Valid g.records .forget (g.ty i) := (src.normalized _ (src.slot hi)).forget can
 
-private theorem nominal_plain (legal : Duty.forget.children rs (.named name args) = some xs) :
+private theorem nominal_plain (legal : Requirements.Property.forget.children rs (.named name args) = some xs) :
     (Ty.named name params).scopedRoots? rs = none := by
-  obtain ⟨r,known,ok⟩ := Option.bind_eq_some.mp legal
-  apply nominal_unscoped known
-  simp [Option.bind_eq_some,guard] at ok
-  exact ok.1.2.2.2
+  obtain ⟨_,known,_,plain,_⟩ := derived_fields (.inr rfl) legal
+  exact nominal_unscoped known plain
 
 theorem plain (valid : Requirements.Valid rs .forget t) : t.isLoan = false ∧ t.scopedRoots? rs = none := by
   obtain ⟨xs,legal,_⟩ := valid.children

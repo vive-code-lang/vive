@@ -10,7 +10,7 @@ private theorem integer_scalar {t : Ty} (domain : t.intDomain? = some k) : t.isS
   cases t <;> first | rfl | contradiction
 
 theorem scalar_type (types : Typing.Scalar g (g.ty d) expr) :
-    (g.ty d).isScalar ∨ (.copy,g.ty d) ∈ usedBy g (.scalar d expr) := by
+    (g.ty d).isScalar ∨ (.duplicate,g.ty d) ∈ usedBy g (.scalar d expr) := by
   cases expr <;> simp only [Typing.Scalar] at types
   case copy | project => exact .inr List.mem_cons_self
   case toInt => exact .inl (integer_scalar types.1)

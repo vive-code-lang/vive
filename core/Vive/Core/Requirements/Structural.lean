@@ -49,7 +49,7 @@ inductive ThreadAccess where
   | transfer | share
   deriving BEq
 
-def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Record) : Ty → Option ParamStep
+@[inline] def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Record) : Ty → Option ParamStep
   | .boolean | .word | .octet | .integer _ | .fp _ => some .done
   | .destinations t | .destination t => if access == .transfer then some (.follow [t]) else none
   | .owner => if access == .transfer then some .done else none
@@ -93,7 +93,7 @@ def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Re
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
-def Ty.dropStepWith (record? : String → Option Record) : Ty → Option ParamStep
+@[inline] def Ty.dropStepWith (record? : String → Option Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => some .done
     | .var n => some (.parameter n)
     | .destination _ | .destinations _ => none

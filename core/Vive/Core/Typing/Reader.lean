@@ -33,8 +33,14 @@ def guarded (g : Env) : List Input :=
 
 def Scan.repeatAt (_ : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) := repeated
 
+/-- A missing structural rule fails the query. A justified leaf has no children. -/
+@[inline] def Scan.checkedChildren (rs : List Record) (v : Permit) : Result (List Permit) :=
+  match v.1.children rs v.2 with
+  | none => .error ""
+  | some ts => .ok (ts.map (v.1,·))
+
 def Scan.children (rs : List Record) (v : Permit) :=
-  ((v.1.children rs v.2).getD []).map (v.1,·)
+  (checkedChildren rs v).toOption.getD []
 
 def Scan.edges (active : Nat → Bool) (pc : Nat) : Instr → List (Nat × Input)
   | .step (.call name _ args _) .. => if active pc then args.mapIdx fun j i => (i,(name,j)) else []

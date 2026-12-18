@@ -18,7 +18,7 @@ structure Rule (g : Env) (f : Frame) (op : Op) : Prop where
   types : HasOperands g op
   reads : Reads g f op
   mandatory : ∀ i, i < g.slots.size → (g.ty i).isLoan → forgettable (g.slot i) = false
-  copy : ∀ t, (.copy,t) ∈ usedBy g op → t.isLoan = false
+  copy : ∀ t, (.duplicate,t) ∈ usedBy g op → t.isLoan = false
 
 theorem Rule.ofSite (typed : WellTyped p root n) (reach : Reached p root n q pc) (site : q.code[pc]? = some (.step op y z)) :
     let g := env p q.decl n.plan

@@ -10,7 +10,7 @@ open FrameOccupancy.Composition (layout Shaped chose source_slot)
 
 variable {r : Resources}
 
-def Duplicates (g : Env) (op : Op) := ∀ t, (.copy,t) ∈ usedBy g op → Inert g.records t
+def Duplicates (g : Env) (op : Op) := ∀ t, (.duplicate,t) ∈ usedBy g op → Inert g.records t
 
 private theorem buffer {g : Env} (ty : SlotType g.records [] (g.ty i)) (eq : g.ty i = .buf t) :
     Representation g.records [] t := by
@@ -19,10 +19,10 @@ private theorem buffer {g : Env} (ty : SlotType g.records [] (g.ty i)) (eq : g.t
   right
   exact ⟨_,by assumption⟩
 
-private theorem bound_no_copy (k : TypeBound) : dutyOf k ≠ .copy := by cases k <;> decide
+private theorem bound_no_copy (k : TypeBound) : Requirements.propertyOf k ≠ .duplicate := by cases k <;> decide
 
 theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : HasOperands g op)
-    (copy : (.copy,t) ∈ usedBy g op) : Representation g.records [] t := by
+    (copy : (.duplicate,t) ∈ usedBy g op) : Representation g.records [] t := by
   have bounds := types.2.1
   have slot (i : Nat) (hi : i < g.slots.size) : SlotType g.records [] (g.ty i) := by
     rw [← mono]

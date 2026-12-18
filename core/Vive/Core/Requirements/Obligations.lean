@@ -8,22 +8,7 @@ import Vive.Core.Result.Lists
     conditional call propagates its guard until its effect is decided. -/
 namespace Vive.Core.Requirements
 
-open Typing (Duty Permit)
-
-def Property.duty : Property → Duty
-  | .duplicate => .copy
-  | .forget => .forget
-  | .dispose => .dispose
-  | .key => .key
-  | .order => .order
-  | .cObject => .object
-  | .integer => .integer
-  | .floating => .floating
-  | .mobile => .mobile
-  | .sharedElement => .share
-
-@[simp] theorem Property.duty_property (k : Property) : k.duty.property = k := by cases k <;> rfl
-@[simp] theorem duty_round (k : Duty) : k.property.duty = k := by cases k <;> rfl
+open Typing (Permit)
 
 def settles (ctx : Context) (caller : String) (app : ProcInstance) : Bool :=
   match ctx.faults.callEffect app.name app.types with
@@ -32,13 +17,13 @@ def settles (ctx : Context) (caller : String) (app : ProcInstance) : Bool :=
   | .conditional => ctx.isConcrete caller
 
 def immediate (ctx : Context) (caller : String) : Predicate → Option Permit
-  | .property k t => some (k.duty,t)
+  | .property k t => some (k,t)
   | .disposeOnFault app t => if settles ctx caller app then some (.dispose,t) else none
   | _ => none
 
-private theorem verified (ok : reduce ctx n ⟨.property k t,loc,reason,body⟩ = .ok fs) : Valid ctx.program.records k.duty t := by
+private theorem verified (ok : reduce ctx n ⟨.property k t,loc,reason,body⟩ = .ok fs) : Valid ctx.program.records k t := by
   obtain ⟨deps,h,_⟩ := property_reduced (facts := fs) rfl ok (fun _ m => m)
-  simp only [Valid,Property.duty_property,h,Option.isSome_some]
+  simp only [Valid,h,Option.isSome_some]
 
 theorem checked_duty (ok : reduce ctx n u = .ok fs) (used : immediate ctx n u.goal = some a) :
     Valid ctx.program.records a.1 a.2 := by

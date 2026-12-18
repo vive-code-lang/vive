@@ -112,25 +112,10 @@ theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use 
 
 open Typing
 
-private theorem fields {r : Record} (duty : k = Duty.copy ∨ k = .forget)
-    (found : findDecl? rs Record.name name = some r)
-    (read : k.children rs (.named name args) = some ts) :
-    r.isHostOwned = false ∧ ts = (r.fieldsAt args).map Field.ty := by
-  rcases duty with rfl | rfl <;> dsimp only [Duty.children] at read <;>
-    simp only [found,bind,Option.bind,guard, show (Duty.copy == Duty.copy) = true from rfl,
-      show (Duty.forget == Duty.copy) = false from rfl, Bool.false_eq_true, ↓reduceIte] at read
-  all_goals
-    repeat' first | contradiction | split at read
-    rename_i valid
-    simp only [Bool.and_eq_true,Bool.not_eq_true'] at valid
-    split at valid <;> try contradiction
-    rename_i ok
-    exact ⟨ok.1.2,(Option.some.inj read).symm⟩
-
 /-- A closed declarative permission justifies every physical payload
     duplicated or forgotten by a concrete activation. -/
 theorem inert_declared (nominals : ∀ r ∈ rs, Nominal rs r) (closed_ : Typing.Closed rs permits)
-    (duty : k = Duty.copy ∨ k = .forget) (allow : (k,t) ∈ permits) (form : Representation rs [] t) :
+    (duty : k = Requirements.Property.duplicate ∨ k = .forget) (allow : (k,t) ∈ permits) (form : Representation rs [] t) :
     Inert rs t := by
   let permitted := fun u => (k,u) ∈ permits ∧ Representation rs [] u
   have next (ty) (p : permitted ty) : Outer permitted (layout rs ty) := by
@@ -141,7 +126,8 @@ theorem inert_declared (nominals : ∀ r ∈ rs, Nominal rs r) (closed_ : Typing
     cases typed
     case var unknown => contradiction
     case named found count _ _ _ args =>
-      obtain ⟨plain_,rfl⟩ := fields duty found read
+      obtain ⟨_,hit,plain_,_,rfl⟩ := derived_fields duty read
+      cases Option.some.inj (hit.symm.trans found)
       have original := nominals _ (List.mem_of_find?_eq_some ((findDecl?_eq ..).symm.trans found))
       exact nominal found plain_ (fun v h => ⟨valid v h, original.field count (by assumption) h⟩)
     case array elem =>

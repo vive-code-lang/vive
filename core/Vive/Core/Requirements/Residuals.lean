@@ -6,10 +6,10 @@ import Vive.Core.Requirements.Substitution
     and substitutions along ordinary calls and callback edges. -/
 namespace Vive.Core.Requirements
 
-open Typing (Duty Permit Representation)
+open Typing (Permit Representation)
 
-def Reduced (rs : List Record) (facts : List Fact) (source : String) (k : Duty) (t : Ty) :=
-  ∃ ns, k.property.parameters rs t = some ns ∧ ∀ n ∈ ns, Has facts source (.property k.property (.var n))
+def Reduced (rs : List Record) (facts : List Fact) (source : String) (k : Property) (t : Ty) :=
+  ∃ ns, k.parameters rs t = some ns ∧ ∀ n ∈ ns, Has facts source (.property k (.var n))
 
 namespace Inference
 variable (r : Inference p instances seeds table)
@@ -37,7 +37,7 @@ private theorem invokes (proc : q ∈ p.procs) (call : q.Invokes name ts) (looku
   cases ts <;> simp [callbackCalls,cb,getElem!_def,known] at *
 
 theorem transfers (proc : q ∈ p.procs) (call : q.Invokes name ts) (lookup : p.findProc? name = some target)
-    (arg : (n,u) ∈ target.decl.params.zip ts) (req : Has r.facts name (.property k.property (.var n))) :
+    (arg : (n,u) ∈ target.decl.params.zip ts) (req : Has r.facts name (.property k (.var n))) :
     Reduced p.records r.facts q.decl.name k u := by
   obtain ⟨b,hb,loc,edge⟩ := r.invokes proc call lookup (List.ne_nil_of_mem arg)
   obtain ⟨f,m,key,goal⟩ := req
@@ -47,14 +47,14 @@ theorem transfers (proc : q ∈ p.procs) (call : q.Invokes name ts) (lookup : p.
 end Inference
 
 def SuppliedArgs (rs : List Record) (facts : List Fact) (d : Proc) (binds : List (String × Ty)) :=
-  ∀ (k : Duty), k ≠ .object → ∀ n ∈ d.params, Has facts d.name (.property k.property (.var n)) →
+  ∀ (k : Property), k ≠ .cObject → ∀ n ∈ d.params, Has facts d.name (.property k (.var n)) →
     Valid rs k ((Ty.var n).subst binds)
 
 theorem SuppliedArgs.closed (h : d.params = []) : SuppliedArgs rs facts d bs := by simp [SuppliedArgs,h]
 
 theorem SuppliedArgs.valid (h : SuppliedArgs rs facts d binds) (growth : Typing.Nominals.Admitted rs)
     (records : ∀ r ∈ rs, Typing.Nominal rs r) (formed : Representation rs d.params t)
-    (kind : k ≠ Duty.object) (read : Reduced rs facts d.name k t) : Valid rs k (t.subst binds) := by
+    (kind : k ≠ Property.cObject) (read : Reduced rs facts d.name k t) : Valid rs k (t.subst binds) := by
   obtain ⟨_,use_,residual⟩ := read
   exact specialize growth records formed kind use_ (fun n slot mem => h k kind n slot (residual n mem))
 
