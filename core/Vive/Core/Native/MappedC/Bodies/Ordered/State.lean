@@ -17,7 +17,6 @@ abbrev Mode := Option Scope
 def initial (r : Region) : Updates := r.iteration.elim [] Iteration.initial
 def advances (r : Region) : Updates := r.iteration.elim [] Iteration.advance
 def clock (r : Region) : List Nat := r.iteration.elim [] fun it => [it.lap,it.laps]
-def protectedSlots (r : Region) := r.gate.limit :: (r.gate.views ++ clock r)
 def seed (vs : Vars) (r : Region) := written vs [(r.gate.counter,.coordinate)] (initial r)
 
 def fastTest (r : Region) :=
@@ -35,7 +34,7 @@ instance : Decidable (privateCells r forms) := by unfold privateCells; infer_ins
 
 def sequence (row : Row) (slot : Nat) := row.any fun (i,ty) => i == slot && (ty matches .host (.slice _))
 def initialized (g : Gate) (row : Row) :=
-  (g.counter,.word) ∈ row ∧ (g.limit,.word) ∈ row ∧ ∀ v ∈ g.views, sequence row v
+  (g.counter,.word) ∈ row ∧ hasWord row g.limit ∧ ∀ v ∈ g.views, sequence row v
 instance : Decidable (initialized g row) := by unfold initialized; infer_instance
 
 def Legal (vs : Vars) (row : Row) (r : Region) (forms : Forms) :=
@@ -52,11 +51,11 @@ def Repeats (vs : Vars) (scope : Scope) (r : Region) (forms : Forms) :=
 instance : Decidable (Repeats vs scope r forms) := by unfold Repeats; infer_instance
 
 def Always (vs : Vars) (s : Mode) (r : Region) (fs : Forms) (entry : Bool) :=
-  if entry then r.gate.window matches .capacity _ else s.any (fun t => decide (Repeats vs t r fs))
+  if entry then !r.gate.postCount else s.any (fun t => decide (Repeats vs t r fs))
 instance : Decidable (Always vs s r fs e) := by unfold Always; infer_instance
 
 def Scope.stored (s : Scope) (dst : Nat) (f : Option Affine) : Mode :=
-  if dst ∈ protectedSlots s.region then none else
+  if s.region.gate.limit = .reg dst ∨ dst ∈ s.region.gate.views ∨ dst ∈ clock s.region then none else
     some {s with forms := f.elim (s.forms.forget dst) (s.forms.record dst)}
 
 def Mode.store (vs : Vars) (s : Mode) (dst : Nat) (e : Vive.C.Mapped.Body.Expr) :=

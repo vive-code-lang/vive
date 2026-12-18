@@ -12,7 +12,7 @@ namespace Vive.C.Mapped.Body
 def Gate.distance (start limit : UInt64) := if limit > start then limit-start else 0
 
 def Walk.params (w : Walk) : Scalar.Ordered.CountParams :=
-  ⟨w.down,w.step,w.down,w.step,w.relation,true⟩
+  ⟨w.down,w.step,w.post && w.down,if w.post then w.step else 0,w.relation,w.post⟩
 
 def Walk.span (w : Walk) (lo count len : UInt64) : Scalar.Ordered.Span.Arguments :=
   ⟨count,len,1,lo,false,1,false,0,w.down,w.step⟩
@@ -41,7 +41,7 @@ def Gate.check (g : Gate) (h : LoopHelpers) (s : Cells) (lo hi count : UInt64) (
   | .stride w => h.span (w.span lo count v.count)
 
 def Gate.select (g : Gate) (s : Cells) (h : LoopHelpers := .standard) : Option (Option UInt64) := do
-  let limit ← word s (.reg g.limit)
+  let limit ← word s g.limit
   let start ← word s (.reg g.counter)
   let some laps ← g.count h start limit | return none
   if laps < g.minimum then return none

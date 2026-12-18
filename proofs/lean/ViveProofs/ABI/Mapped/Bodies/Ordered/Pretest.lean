@@ -34,7 +34,13 @@ theorem Agreed.holds (h : Agreed row s post) (current : Holds schema space mem r
 
 private theorem Agreed.base (h : Agreed row s post) (know : initialized g row) (saved : Base g ctx s) :
     Base g ctx post := by
-  apply saved.update (h _ (List.mem_map.mpr ⟨_,know.2.1,rfl⟩))
+  have bound : Body.word post g.limit = Body.word s g.limit := by
+    cases arg : g.limit with
+    | lit => rfl
+    | reg i =>
+      have slot : (i,.word) ∈ row := by simpa [arg,hasWord] using know.2.1
+      simp [Body.word,Body.value,h _ (List.mem_map.mpr ⟨_,slot,rfl⟩)]
+  apply saved.update bound
   intro i used
   obtain ⟨_,slot⟩ := slice (know.2.2 i used)
   exact h _ (List.mem_map.mpr ⟨_,slot,rfl⟩)
@@ -67,16 +73,17 @@ private theorem probe (current : Holds schema space mem row s slots) (read : ini
     g.select s = some none ∨ ∃ ctx, g.select s = some (some ctx.laps) ∧
       s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance g ctx ∧ ¬ctx.laps < g.minimum := by
   obtain ⟨lo,left,_⟩ := current.word (arg := .reg g.counter) read.1
-  obtain ⟨hi,right,_⟩ := current.word (arg := .reg g.limit) read.2.1
+  obtain ⟨hi,right,_⟩ := current.word (arg := g.limit) read.2.1
+  have bound : Body.word s g.limit = some hi := by simp [Body.word,right]
   rcases count_visits g lo hi with reject | ⟨count,accepted,visits⟩
-  · left; simp [Gate.select,ofCell left,ofCell right,reject]
+  · left; simp [Gate.select,ofCell left,bound,reject]
   by_cases short : count < g.minimum
-  · left; simp [Gate.select,ofCell left,ofCell right,accepted,short]
+  · left; simp [Gate.select,ofCell left,bound,accepted,short]
   rcases capacity current read.2.2 visits with miss | ⟨fit,covered⟩
-  · left; simp [guard,Gate.select,ofCell left,ofCell right,accepted,short,scale,miss]
+  · left; simp [guard,Gate.select,ofCell left,bound,accepted,short,scale,miss]
   right
-  refine ⟨⟨lo,hi,0,count,lo⟩,?_,left,rfl,⟨right,covered⟩,⟨visits,by simp,by simp⟩,short⟩
-  simp [guard,Gate.select,ofCell left,ofCell right,accepted,short,scale,fit]
+  refine ⟨⟨lo,hi,0,count,lo⟩,?_,left,rfl,⟨bound,covered⟩,⟨visits,by simp,by simp⟩,short⟩
+  simp [guard,Gate.select,ofCell left,bound,accepted,short,scale,fit]
 
 /-- A positive minimum makes the first post-test lap eligible to read
     every preflighted view, before executing the first comparison. -/
@@ -132,17 +139,17 @@ private theorem choice (bit pass : Bool) (test : bit = pass ↔ lap < laps) :
   cases bit <;> cases pass <;> simp_all
 
 private theorem decision (same : Gate.compares g pass test_)
-    (counter : s g.counter = some (.word ctx.i)) (limit : s g.limit = some (.word ctx.limit))
+    (counter : s g.counter = some (.word ctx.i)) (limit : Body.word s g.limit = some ctx.limit)
     (visit : g.relation.holds ctx.i.toNat ctx.limit.toNat ↔ ctx.lap < ctx.laps) :
     test_.eval space s = some (decide (ctx.lap < ctx.laps) == pass) := by
   cases test_ <;> try contradiction
   rename_i cmp x y
   rcases same with ⟨rfl,rfl,rel⟩ | ⟨rfl,rfl,rel⟩
   · rw [←rel,IR.Cmp.edge_iff] at visit
-    simp [Body.Test.eval,ofCell counter,ofCell limit]
+    simp [Body.Test.eval,ofCell counter,limit]
     exact choice _ _ visit
   · rw [←rel,IR.WordRelation.flip_iff,IR.Cmp.edge_iff] at visit
-    simp [Body.Test.eval,ofCell counter,ofCell limit]
+    simp [Body.Test.eval,ofCell counter,limit]
     exact choice _ _ visit
 
 theorem tests (legal : Legal vs row r forms) (ready : Ready r forms ctx s)

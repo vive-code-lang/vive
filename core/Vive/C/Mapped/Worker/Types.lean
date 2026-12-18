@@ -46,7 +46,7 @@ def Test.compatible (vs : Vars) : Test → Bool
 
 def Region.compatible (vs : Vars) (r : Region) :=
   let g := r.gate
-  vs.word (.reg g.counter) && vs.word (.reg g.limit) && g.views.all (fun v => vs.type? v == some .sequence) &&
+  vs.word (.reg g.counter) && vs.word g.limit && g.views.all (fun v => vs.type? v == some .sequence) &&
     r.slow.test.compatible vs && r.fast.test.compatible vs
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool

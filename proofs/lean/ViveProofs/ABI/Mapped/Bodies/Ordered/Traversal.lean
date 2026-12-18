@@ -45,7 +45,7 @@ theorem cursor_next : cursorAt g lo (k+1) = cursorAt g lo k + g.delta := by
   rw [UInt64.toNat_add]
   omega
 
-def Tested (g : Gate) (k : Nat) := k > 0 ∨ g.window matches .capacity _
+def Tested (g : Gate) (k : Nat) := k > 0 ∨ !g.postCount
 def Visited (g : Gate) (lo hi count : UInt64) :=
   ∀ k ≤ count.toNat, Tested g k → (g.relation.holds (cursorAt g lo k).toNat hi.toNat ↔ k < count.toNat)
 
@@ -72,7 +72,7 @@ private theorem direct (h : g.window = .capacity scale) : Visited g lo hi (Gate.
 
 private def trip (w : Walk) : Loops.Trip :=
   let step := Trips.stride w.params
-  ⟨0,0,step,step,.lit 0,w.relation,0,0,true,.exact⟩
+  ⟨0,0,step,if w.post then step else 0,.lit 0,w.relation,0,0,w.post,.exact⟩
 
 private theorem active (r : IR.WordRelation) (i j : Nat) :
     r.holds i j ↔ Loops.Counting.active r (i:Int) j := by
@@ -96,16 +96,19 @@ private theorem measured (win : g.window = .stride w)
     (got : (trip w).count? lo.toNat hi.toNat = some count.toNat) : Visited g lo hi count := by
   obtain ⟨j,total,holds,stop⟩ := (trip w).count_visits got
   have last := (trip w).last_in_word got total
-  change count.toNat = j + 1 at total
-  have same (n : Nat) : ordinal g lo (n+1) = (lo.toNat:Int)+(trip w).phase+(n:Int)*(trip w).step := by
-    simp [ordinal,stride,win,trip,Int.add_mul,Int.add_assoc,Int.add_comm]
+  let skip := if w.post then 1 else 0
+  change count.toNat = j + skip at total
+  have same (n : Nat) : ordinal g lo (n+skip) = (lo.toNat:Int)+(trip w).phase+(n:Int)*(trip w).step := by
+    cases post : w.post <;> simp [ordinal,stride,win,trip,skip,post,Int.add_mul,Int.add_assoc,Int.add_comm]
   intro k le tested
-  have live : k > 0 := by simpa [Tested,win] using tested
+  have first : skip ≤ k := by
+    cases post : w.post <;> simp [skip,Tested,Gate.postCount,win,post] at * <;> omega
   have range : 0 ≤ ordinal g lo count.toNat ∧ ordinal g lo count.toNat < 2^64 := by
     rw [total,same]; exact last
   have read := value (bounded range le)
-  obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0)
-  rw [active,read,same]
+  let n := k-skip
+  have eq : k = n+skip := by omega
+  rw [active,read,eq,same]
   simp only [Gate.relation,win]
   change (trip w).testHolds _ _ n ↔ _
   by_cases lt : n < j
@@ -126,7 +129,9 @@ theorem count_visits (g : Gate) (lo hi : UInt64) :
     have supplied := Trips.result_initialized lo hi w.params
     change out.admitted = false ∨ ∃ k, out.value = some k at supplied
     obtain ⟨k,value_⟩ := supplied.resolve_left (by simp [ok])
-    have shape : Trips.Describes w.params (trip w) := ⟨rfl,rfl,rfl,rfl⟩
+    have shape : Trips.Describes w.params (trip w) := by
+      refine ⟨?_,rfl,rfl,rfl⟩
+      cases post : w.post <;> simp [trip,Trips.stride,Walk.params,post,Runtime.signed]
     have hit : C.Scalar.Ordered.Trips.admitted out = some k.toNat := by
       simp [C.Scalar.Ordered.Trips.admitted,ok,value_]
     exact .inr ⟨k,by simp [Gate.count,win,invoke_,ok,value_],measured win ((Trips.result_iff shape w.nonzero).mp hit)⟩
@@ -159,7 +164,7 @@ theorem check_covers (visits : Visited g lo hi count) (slot : s i = some (.seque
     by_cases ok : hi ≤ desc.count / scale
     · refine .inr ⟨by simp [Gate.check,win,slot,ok],?_⟩
       intro k lt
-      have below := (visits k (Nat.le_of_lt lt) (by simp [Tested,win])).mpr lt
+      have below := (visits k (Nat.le_of_lt lt) (by simp [Tested,Gate.postCount,win])).mpr lt
       simp only [Gate.relation,win,IR.WordRelation.holds] at below
       simp only [Gate.scale,win,UInt64.lt_iff_toNat_lt]
       exact Nat.lt_of_lt_of_le below ok

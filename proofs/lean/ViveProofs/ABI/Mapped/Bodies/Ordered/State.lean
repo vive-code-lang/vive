@@ -45,7 +45,7 @@ def Covered (s : Cells) (g : Gate) (lo count : UInt64) (views : List Nat) :=
   ∀ i ∈ views, ∃ v, s i = some (.sequence v) ∧ Fits g lo count v.count
 
 def Base (g : Gate) (c : Cursor) (s : Cells) :=
-  s g.limit = some (.word c.limit) ∧ Covered s g c.start c.laps g.views
+  Body.word s g.limit = some c.limit ∧ Covered s g c.start c.laps g.views
 
 def Clock (it : Option Iteration) (c : Cursor) (s : Cells) :=
   ∀ x, it = some x → s x.lap = some (.word c.lap) ∧ s x.laps = some (.word c.laps)
@@ -85,7 +85,7 @@ theorem Base.inside {g : Gate} (h : Base g ctx s) (balance : Balance g ctx) (act
   simp only [UInt64.lt_iff_toNat_lt,eval,UInt64.toNat_add,UInt64.toNat_mul]
   omega
 
-theorem Base.update {g : Gate} (h : Base g ctx s) (limit : s' g.limit = s g.limit)
+theorem Base.update {g : Gate} (h : Base g ctx s) (limit : Body.word s' g.limit = Body.word s g.limit)
     (view : ∀ i ∈ g.views, s' i = s i) : Base g ctx s' :=
   ⟨limit.trans h.1,fun i in_ => by rw [view i in_]; exact h.2 i in_⟩
 
@@ -125,8 +125,14 @@ theorem Sound.store (h : Sound x s) (hit : e.eval space s vs = some val) :
     split
     · exact .outside
     rename_i write_
-    simp only [protectedSlots,List.mem_cons,List.mem_append,not_or] at write_
-    have base := ready.base.update (s' := Body.put s dst val) (same (Ne.symm write_.1))
+    simp only [not_or] at write_
+    have bound : Body.word (Body.put s dst val) t.region.gate.limit = Body.word s t.region.gate.limit := by
+      cases arg : t.region.gate.limit with
+      | lit => rfl
+      | reg i =>
+        have keep_ : i ≠ dst := fun eq => write_.1 (eq ▸ arg)
+        simp [Body.word,Body.value,same keep_]
+    have base := ready.base.update bound
       (fun i mem => same (fun eq => write_.2.1 (eq ▸ mem)))
     have tick : Clock t.region.iteration c (Body.put s dst val) := by
       intro it at_

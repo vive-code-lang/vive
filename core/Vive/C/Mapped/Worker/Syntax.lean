@@ -113,6 +113,7 @@ structure Walk where
   step : UInt64
   nonzero : step ≠ 0
   relation : Core.IR.WordRelation
+  post : Bool
   deriving Repr, DecidableEq
 
 inductive Window where
@@ -122,11 +123,15 @@ inductive Window where
 
 structure Gate where
   counter : Nat
-  limit : Nat
+  limit : Core.IR.Arg
   minimum : UInt64
   views : List Nat
   window : Window
   deriving Repr, DecidableEq
+
+def Gate.postCount (g : Gate) := match g.window with
+  | .capacity _ => false
+  | .stride w => w.post
 
 def Gate.scale (g : Gate) := match g.window with
   | .capacity n => n
@@ -142,8 +147,8 @@ def Gate.relation (g : Gate) := match g.window with
 
 def Gate.compares (g : Gate) (pass : Bool) : Test → Prop
   | .cmp cmp a b =>
-    (a = .reg g.counter ∧ b = .reg g.limit ∧ cmp.edge pass = g.relation) ∨
-    (b = .reg g.counter ∧ a = .reg g.limit ∧ (cmp.edge pass).flip = g.relation)
+    (a = .reg g.counter ∧ b = g.limit ∧ cmp.edge pass = g.relation) ∨
+    (b = .reg g.counter ∧ a = g.limit ∧ (cmp.edge pass).flip = g.relation)
   | _ => False
 instance : Decidable (Gate.compares g pass test) := by cases test <;> unfold Gate.compares <;> infer_instance
 

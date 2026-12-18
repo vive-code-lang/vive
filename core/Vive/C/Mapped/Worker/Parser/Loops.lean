@@ -21,7 +21,7 @@ private def label (vs : Vars) (ts : Tokens) : Option ((String × Block) × Token
 
 private def fit (vs : Vars) (counter : Nat) (minimum : UInt64) (hi : Scalar.Expr) (checks : List Scalar.Expr) :
     Option Gate := do
-  let .reg limit ← operand vs hi | none
+  let limit ← operand vs hi
   let .binary .le _ (.binary .div _ width) :: _ := checks | none
   let .lit scale ← operand vs width | none
   let views ← checks.mapM fun test => do
@@ -41,9 +41,9 @@ private def gate (vs : Vars) (local_ : String) (g : Views.Preheader.Guard) : Opt
     fit vs counter minimum hi tests
   | .runtime lo hi p =>
     let .reg counter ← operand vs lo | none
-    let .reg limit ← operand vs hi | none
+    let limit ← operand vs hi
     if nz : p.step ≠ 0 then
-      let w : Walk := ⟨p.down,p.step,nz,p.relation⟩
+      let w : Walk := ⟨p.down,p.step,nz,p.relation,p.post⟩
       guard (decide (p = w.params))
       let views ← checks.mapM fun c => do
         let .window s := c | none
@@ -67,8 +67,9 @@ private def simple (vs : Vars) (entry : String) (ts : Tokens) (accept : Test →
   let chosen : Option (String × Region × Block) := do
     if let (.branch test yes no,.branch t y n) := (hot,cold) then
       if let some g := accept test then
-        if (g.window matches .capacity _) && decide (g.compares true test) then
-          let r : Region := ⟨g,none,⟨t,y,n⟩,⟨test,yes,no⟩,true⟩
+        let pass := decide (g.compares true test)
+        if !g.postCount && (pass || decide (g.compares false test)) then
+          let r : Region := ⟨g,none,⟨t,y,n⟩,⟨test,yes,no⟩,pass⟩
           return (first,r,Block.ordered r true)
     let (key,fast,g,pass) ← body.findSome? fun (key,b) => do
       let .branch test yes no := b | none
@@ -88,11 +89,16 @@ private def simple (vs : Vars) (entry : String) (ts : Tokens) (accept : Test →
     Its threshold is zero even when the cursor starts past the limit. -/
 private def direct (vs : Vars) (entry : String) (ts : Tokens) : Option (Labels × Tokens) := do
   let .symbol "{" :: .name "if" :: .symbol "(" :: ts := ts | none
-  let (check@(.binary .le hi _),.symbol ")" :: .symbol "{" :: body) ←
-    Scalar.Parser.expression {} ts | none
+  let (parts,.symbol "{" :: body) ← Scalar.Ordered.Guard.parts ts | none
+  let checks ← parts.mapM fun part => do
+    let (test,[]) ← Scalar.Parser.expression {} part | none
+    return test
+  let .binary .le hi _ :: _ := checks | none
+  let limit ← operand vs hi
   simple vs entry body fun test => do
-    let .cmp .lt (.reg counter) _ := test | none
-    fit vs counter 0 hi [check]
+    let .cmp _ a b := test | none
+    let .reg counter := if a == limit then b else a | none
+    fit vs counter 0 hi checks
 
 private def automatic (vs : Vars) (first : Nat) (xs : List Scalar.Variable) : Option Vars :=
   xs.zipIdx.mapM fun (v,i) => do

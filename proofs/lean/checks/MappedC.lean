@@ -515,6 +515,8 @@ short:
 end"
   let seek := (source.replace "add i i 1" "sub i i 2").replace "lt i stop -> loop done" "eq stop i -> done loop"
   let seek := seek.replace "loop:\n" "loop:\n  eq first 127 -> done read\nread:\n"
+  let bounded := seek.replace "eq first 127" "eq i 1"
+  let cap := source.replace "loop:\n" "loop:\n  lt i 5 -> read done\nread:\n"
   let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
   let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   let some loops := Host.readLoops header | throwError "missing count and span helpers"
@@ -526,6 +528,10 @@ end"
       (source,[(5,5,1,5,some 5),(5,3,1,5,none),(1,5,1,0,none),(5,5,1,0,some 2)],
         [("s11.len /","s10.len /"),("laps >= UINT64_C(4)","laps >= UINT64_C(0)"),
          ("if (!(s5 < s10.len)) goto L16; ",""),("if (s5 < a3) goto L5_ordered_0_5","if (s5 < a3) goto L5_ordered_0_6")]),
+      (bounded,[(10,10,9,0,some 1),(0,0,1,0,some 1)],
+        [("VV_LOOP_NE, false","VV_LOOP_NE, true")]),
+      (cap,[(5,5,1,6,some 5),(4,4,5,6,some 5),(4,4,1,6,none)],
+        [("UINT64_C(5) <= s11.len","UINT64_C(4) <= s11.len")]),
       (seek,[(10,10,9,1,some 1),(10,9,9,1,none),(10,10,3,0,none),(128,128,127,119,some 127)],
         [("VV_LOOP_NE, true","VV_LOOP_LT, true"),("laps, s11.len","laps, s10.len"),
          ("true, UINT64_C(2))","false, UINT64_C(2))")])] do
@@ -538,14 +544,14 @@ end"
       let cells := [Datum.sequence ⟨4096,n⟩,.sequence ⟨4096,m⟩,.word first,.word stop]
       let .returned ok result := Vive.C.Mapped.Body.run space defs 60
         (start defs hot.result.image.wrapper.call.target (cells[·]?)) (loops := loops)
-        | throwError "incomplete post-test loop"
+        | throwError "incomplete host loop"
       unless ok == expected.isSome && expected.all (fun v => result 4 == some (.word v)) do
         throwError "wrong first lap or refusal"
     for (before,after_) in edits do
       let changed := raw.unit.definitions.map (·.replace before after_)
       let bad := {raw with unit := {raw.unit with definitions := changed}}
       if (Vive.Compiler.Rendered.Host.Profile.side input "scan" req (.ok bad) true).isOk then
-        throwError "accepted changed post-test loop at {before}"
+        throwError "accepted changed host loop at {before}"
 
 open Vive.C.Mapped.Body in
 run_cmd

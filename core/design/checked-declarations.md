@@ -1017,9 +1017,9 @@ checks that the gap still holds at the increment. The
 [loop example](../../proofs/lean/checks/ViewC.lean) verifies the resulting
 unconditional C edge and rejects removing the overflow check for `i += 2`.
 
-For a host slice, `renderedHost` can check a loop selected by its
-capacity test alone. Both copies of the loop must compare the same
-cursor with the checked stop. In the [record lookup](../../proofs/lean/checks/MappedC.lean),
+For host slices, `renderedHost` can check a loop selected by their
+capacity tests alone. Both copies must compare the same cursor with
+the checked stop, which can be a word slot or a literal. In the [record lookup](../../proofs/lean/checks/MappedC.lean),
 a cursor already past the stop reads no record, even if the capacity
 test selects the loop without bounds checks.
 
@@ -1032,7 +1032,8 @@ a cursor already past the stop still attempts one lap. A short slice
 can refuse on that lap or on a later one.
 
 For a fixed positive or negative stride, a record walk can use the
-runtime count and span helpers instead. The [cursor proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Ordered/Traversal.lean)
+runtime count and span helpers instead. The first comparison can
+precede the first read or follow the first advance. The [cursor proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Ordered/Traversal.lean)
 matches the direction, stride and comparison against the C backedge.
 An equality test can continue on its false branch. If a stride skips
 the target of that test, the helper declines the fast path. The
