@@ -142,6 +142,16 @@ private def candidates (path : ActiveHeaders) (site : Nat) (resume : Progress �
           resume {step with room := some (min room (step.room.getD room))}
     prerequisites path site checked {state with rows? := some rows} needs
 
+/-- Consecutive comparisons can repeat an earlier, tighter inequality.
+    Try carrying the goal to that bound before applying its weaker copy. -/
+private def Search.tighter (c : Search) (pc : Nat) (edge : Thunk Edge) : Bool := Id.run do
+  let .step (.cmp ..) .. := c.code[pc]! | return false
+  let [(src,prior)] := c.incoming[pc]! | return false
+  let .step (.cmp ..) .. := c.code[src]! | return false
+  let [a] := prior.get.rules | return false
+  let [b] := edge.get.rules | return false
+  return a.before.subsumes b.before
+
 private def predecessors (c : Search) (path : ActiveHeaders) (goal : Form) (finish : Progress → Request) :
     Progress → List (Nat × Thunk Edge) → Request
   | ⟨some rows,latest,m,room⟩, (src,e) :: rest => Id.run do
@@ -155,7 +165,7 @@ private def predecessors (c : Search) (path : ActiveHeaders) (goal : Form) (fini
       else if rows[src]?.any (·.entails goal) then [[goal]]
       -- On a cycle, try carrying the bound across earlier accesses
       -- before deriving it from them. The unchanged goal comes last.
-      else if !path.isEmpty && (Access.atInstr c.code[src]!).isSome then
+      else if !path.isEmpty && ((Access.atInstr c.code[src]!).isSome || c.tighter src e) then
         [goal] :: options.dropLast
       else options
     -- The first edge with one prerequisite can pass its margin directly.
