@@ -121,29 +121,29 @@ def authorities (records : List Record) (sites : List Site)
   let reach := Package.Dependencies.names.analyze edges fun e =>
     let direct := sources[e.key]?
     ⟨e.key,e.children ++ direct.elim [] (·.cleanup),if direct.isSome || roles.contains e.key then [e.key] else []⟩
-  let collect := fun (rows : Std.HashMap String (List Json)) n => Id.run do
-    let reached := reach.getD n []
-    let facts := reached.flatMap (rows.getD · [])
-    if roles.isEmpty then return Package.Promises.unique facts
-    let mut labels : Std.HashMap String (List Json) := {}
-    for key in reached do
-      for (target,role) in roles.getD key [] do
-        for child in reach.getD target [] do
-          for row in rows.getD child [] do
-            labels := labels.alter row.compress fun rs => some (role :: rs.getD [])
-    return Package.Promises.unique <| facts.map fun row =>
-      (labels[row.compress]?).elim row fun rs => row.setObjVal! "operations" (Package.Promises.unique rs)
-  -- Associate the delegated set with each callback. Flat inner sets keep
-  -- recursion finite even if the callback reaches its own driver.
-  let plain := deferredIndex fun _ => sources.map fun _ s => s.host?.toList ++ s.storage
-  let enriched := sources.map fun _ s =>
-    let host := s.host?.map fun row =>
-      match s.callback? with
-      | none => row
-      | some cb => row.setObjVal! "callbackProviders" (collect plain.get cb)
-    host.toList ++ s.storage
-  -- Keep the prepared lookup boxed. Lean expands a bare function into
-  -- an extra argument and rebuilds the graph for each worker.
-  Thunk.pure (collect enriched ∘ root)
+  let collect := fun (start : String → String) (host : Direct → Option Json) => Id.run do
+    let rows := sources.map fun _ s => (host s).toList ++ s.storage
+    if roles.isEmpty then
+      return Thunk.pure fun n => Package.Promises.unique ((reach.getD (start n) []).flatMap (rows.getD · []))
+    -- Different private paths can confer the same authority. Key each row once
+    -- and share the distinct grants reached by each public operation.
+    let named := rows.map fun _ xs => xs.map fun j => (j.compress,j)
+    let facts := reach.map fun _ keys =>
+      deferredIndex fun _ => (Std.HashMap.ofList (keys.flatMap (named.getD · []))).toList
+    let grants := fun key => (facts[key]?).elim [] (·.get)
+    -- Box the lookup so Lean keeps the graph outside the per-worker query.
+    return Thunk.pure fun name => Id.run do
+      let n := start name
+      let mut labels := {}
+      for key in reach.getD n [] do
+        for (target,role) in roles.getD key [] do
+          for (authority,_) in grants target do
+            labels := Analysis.prependRow labels (authority,role)
+      return Package.Promises.unique <| (grants n).map fun (authority,row) =>
+        (labels[authority]?).elim row fun rs => row.setObjVal! "operations" (Package.Promises.unique rs)
+  -- A flat delegated set stays finite if a callback reaches its own driver.
+  let plain := deferredIndex fun _ => collect id Direct.host?
+  collect root fun s => s.host?.map fun row =>
+    s.callback?.elim row fun cb => row.setObjVal! "callbackProviders" (plain.get.get cb)
 
 end Vive.Compiler.ProviderContract
