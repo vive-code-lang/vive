@@ -174,6 +174,14 @@ For `x:u8` and `fn gate<T>(v:T):T => v`, `gate([x])` selects
 `gate<u8[1]>`. If `read` takes a `u16[]`, `read(gate([x]))` fails.
 Write `read(gate([u16(x)]))` to select the wider worker.
 
+If every arm of an `if` or value `match` lends, an inferred result
+requires compatible referents. With `a:u8` and `b:u16`,
+`x := if flag then &a else &b` fails. Write
+`x:u16 := if flag then &a else &b` to keep the draft's `u16` snapshot.
+Choosing `word` can change a later generic worker and its required
+grant. When the referents already agree, taking a snapshot can release
+a fresh owner at the arm exit, before the next call.
+
 Given `fn first<T>(a b:T):T => a` and `ready()` returning `bool`,
 `first(ready(), 1)` fails even when the destination is a `word`.
 Write `first(ready(), true)` to select `bool` or
