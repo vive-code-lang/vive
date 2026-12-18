@@ -545,18 +545,19 @@ It tests the first word, then the last, then the interior. A match in the
 first word finishes the search. An absent last word can cause refusal before
 an interior match. Both operations treat `first >= stop` as empty.
 
-`bitmap_contains(words, bit)` tests one bit. `bitmap_exchange(words, bit,
-value)` sets it for nonzero `value` or clears it for zero and returns the
-previous bit. An optional last argument `base` selects the first word of a
-bitmap within a larger view. Both calls refuse if `base + bit / 64`
+`bitmap_contains(words, bit)` returns `true` if the bit is set.
+`bitmap_exchange(words, bit, value)` sets the bit for nonzero `value`
+or clears it for zero and returns the previous bit as a `word`.
+The optional last argument `base` selects the bitmap's first word
+within a larger view. Both calls refuse if `base + bit / 64`
 overflows or that word is absent. An exchange publishes its write after
 this check. The [job scan](../examples/collect_once.vive) uses the old
 bit to charge each match once.
 
 `expand BitmapSet cells index` sets one bit in a word view. Write
 `instantiate WordBitmap Seats 2 occupied share_a_seat` to name a two-word
-array and two operations. `occupied(&row, index)` reads a bit, returning 0 or
-1. `share_a_seat(&row, wanted)` succeeds when at least one position
+array and two operations. `occupied(&row, index)` returns `true` when that bit
+is set. `share_a_seat(&row, wanted)` succeeds when at least one position
 is set in both arrays. `BitmapSet` and `occupied` refuse if the index
 exceeds the array's last bit. [Integer example](../tests/integration/integers/kernels.vive)
 
@@ -599,7 +600,8 @@ one skip the body, so handle an empty set at the call site.
 ### Sets of byte values
 
 A [`ByteSet`](byte_set.vive) uses four words. Values and offsets wrap
-modulo 256. Counts and lengths use the full unsigned word.
+modulo 256. Counts and lengths use the full unsigned word. Both
+`byte_set_contains` and `byte_set_intersects` return `bool`.
 
 <!-- vive:check -->
 ```vive
@@ -610,7 +612,7 @@ methods byte_set_contains as contains, byte_set_cover as cover, byte_set_interse
 pub fn main()
   starts := singleton(250)
   starts.cover(3, 5)
-  guard starts.contains(4) != 0, starts.intersects(254, 3) != 0
+  guard starts.contains(4), starts.intersects(254, 3)
 ```
 
 The three starts are 250, 255 and 4. The query checks 254, 255 and 0,

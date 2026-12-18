@@ -14,7 +14,7 @@ pub fn shared_seat a b:word -> value:word
   expand BitmapSet row a
   expand BitmapSet wanted b
   share_a_seat(&row, wanted)
-  value = row.occupied(b)
+  value = if row.occupied(b) then 1 else 0
 
 pub type Score = range<-40,100>
 pub type WideScore = range<-40,100,i32>

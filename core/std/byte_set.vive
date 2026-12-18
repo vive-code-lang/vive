@@ -20,7 +20,7 @@ namespace byte_set
     words[i] = before | bit
     return (before & bit) == 0
 
-  pub fn contains &mask value => words[value.bits[6,2]].bits[value & 63]
+  pub fn contains(&mask, value):bool => words[value.bits[6,2]].bits[value & 63] != 0
 
   pub fn translate(&mask, amount):ByteSet
     let a b c d:word
@@ -43,7 +43,7 @@ namespace byte_set
       for i, part in more.words
         words[i] |= part
 
-  pub fn intersects(&mask, begin length):word
+  pub fn intersects(&mask, begin length):bool
     skip := begin & 63
     if length < 64 - skip
       return (words[begin.bits[6,2]] & (((1 << length) - 1) << skip)) != 0
@@ -53,4 +53,4 @@ namespace byte_set
       word := row.words[3 - i]
       clz zeros word
       if word != 0 return 64 * i + zeros < length
-    return 0
+    return false
