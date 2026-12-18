@@ -1406,10 +1406,15 @@ bind pick<Grain> ordinary
     row = invoke(lib, "contract", "--entry", "forward")["forward"]
     assert not row["trust"] and not row["providers"]
     pin({"trust": row["trust"]})
-    for hook in ("align 64 allocator c allocate release", "dispose via close"):
+    pool, dispose = "align 64 allocator c allocate release", "dispose via close"
+    for hook in (pool, dispose):
         verify(body.format(hook=hook, result="19"), "forward.trust now needs")
         row = invoke(lib, "contract", "--entry", "forward")["forward"]
         assert row["trust"] == ["grain@1/lib.vive"] and len(row["providers"]) == 1
+
+    # Keep the disposer-only grant when a loan exposes Grain with both hooks.
+    pin({"providers": row["providers"]}, "pub import grain (view as forward)\n")
+    verify(body.format(hook=pool + " " + dispose, result="19") + "pub fn view<T>(row:&Grain):word => 19\n")
 
 
 def callback_bindings(work):

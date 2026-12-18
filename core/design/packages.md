@@ -5392,6 +5392,11 @@ remains open. If a fixed method argument selects an override, that
 call contributes the override’s grants. Review the concrete caller
 for any additional authorities selected by its type arguments.
 
+If `Grain` is an opaque word record, a `row:&Grain` formal brings
+its disposer into the review. The loan itself leaves the value live
+and needs no backing pool for `Grain`. A phantom `Grain` type
+argument contributes neither hook.
+
 Each host row gives the issuer, target, positional slots and exits,
 calling convention and effect. A call to a generic native worker
 shows the applied slot types. Forwarding `u8` through a private generic
