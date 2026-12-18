@@ -160,14 +160,14 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original)) :
     ∃ (symbol : String) (copy : CheckedProc), (nameInstances p instances).lookup (ProcInstance.ofCall callee types bindings) = some symbol ∧
       p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
-        .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
+      calls p.methods (Aliases.index (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
+        .step (.call symbol (freeTypes (TypeBindings.substTuple types bindings)) args windows) yes no ∧ safe.findProc? symbol = some copy ∧
       copy.unwind = proc.unwind ∧ safe.records = p.records ∧
       ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot → (copy.decl.slots[i]?).map (·.ty) =
         some (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := p) member typed
-  obtain ⟨selected,rewrite⟩ := default_call (named := .ofList (nameInstances p instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss alias
+  obtain ⟨selected,rewrite⟩ := default_call (named := Aliases.index (nameInstances p instances))
+    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss (Aliases.index_exact alias)
   have covered := alias_member alias
   obtain ⟨_,records⟩ := prepared_instance prepared covered source
   have actual := prepared_alias_lookup prepared covered source
@@ -187,8 +187,8 @@ theorem resolved_default_disposal {p safe : Checked} {i : Nat} {slot : Slot} (im
     (atSlot : proc.decl.slots[i]? = some slot) :
     ∃ (symbol : String) (copy : CheckedProc),
       p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
-        .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
+      calls p.methods (Aliases.index (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
+        .step (.call symbol (freeTypes (TypeBindings.substTuple types bindings)) args windows) yes no ∧ safe.findProc? symbol = some copy ∧
       ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
         safe.callRestrictions visits .noFault = .ok faulty →
         copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →

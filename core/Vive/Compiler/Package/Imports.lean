@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Union
 import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.ABI
+import Vive.Core.AdmissionInstances
 import Vive.Core.Check.Admission
 import Vive.Core.Check.Declarations
 import Vive.Core.ByteLiterals
@@ -66,7 +67,7 @@ def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option
   let reader := (methods.index choices.length).read
   for (call,target) in choices do
     let chosen ← (reader.choice call ProcedureBindings.receiverTarget?).resolve call
-    unless chosen == target.getD call do
+    unless chosen == target.getD call && AdmissionInstances.fixedChoice reader.lookup call (byReceiver := false) do
       let label := Surface.Driver.SelectionNames.spell {} call.spelling
       throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."
 

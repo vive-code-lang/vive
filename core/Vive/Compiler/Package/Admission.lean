@@ -21,12 +21,39 @@ private def bindingReads (q : CheckedProc) (methods : MethodTable) : List (Strin
       if let some key := selectedMethod? q methods pc target then keys := key :: keys
   return keys
 
+private def bindingCallers (p : Checked) (roots : List String) : Std.HashSet String :=
+  if roots.isEmpty then {} else
+    let edges := p.procs.flatMap fun q => (calls q).map (q.decl.name,·)
+    Dependents.members (edges ++ (CallPolicy.Methods.collect p.methods).2) roots
+
+/-- A consumer can extend a method or policy. Registered owner-only
+    overrides also affect selections but do not open a worker. -/
+def externalBindings (p : Checked) (owned := false) : Std.HashSet String :=
+  let imports := p.procs.filterMap fun q =>
+    if q.decl.isMethod || q.decl.policyDefault then some q.decl.name else none
+  bindingCallers p (if owned then CallPolicy.Methods.choices p.methods ++ imports else imports)
+
+/-- A saved-word bank can change in a later policy or in a registered
+    specialization even if its ordinary default uses no bank. -/
+def bankedChoices (p : Checked) (external : Std.HashSet String) (banked : String → Bool) : Std.HashSet String :=
+  let roots := p.methods.filterMap fun (n,b) =>
+    if !external.contains n && b.targets.any (banked ·.2) then some n else none
+  if roots.isEmpty then external else external.union (bindingCallers p roots)
+
+private def policySite? (methods : MethodReader) (external : Std.HashSet String)
+    (site : ProcInstance) : Option ProcInstance := do
+  guard (external.contains site.name && TypeBindings.narrows site.types)
+  let actual ← (methods.selectPattern site).toOption
+  guard !actual.types.isEmpty
+  return actual
+
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
 private def reads (p : Checked) (members : List Member) :
     Result (List String × List (String × List Ty) × List (String × Option Ty)) := do
   let reader : ScalarInputs.Reader p := {}
   let methods := p.methodReader members.length
+  let external := deferredIndex fun _ => externalBindings p true
   let growing := deferredIndex fun _ => p.unreachableGrowth
   -- An empty tuple visits the written declaration. Concrete instances
   -- also observe the selected workers, even at dormant input checks.
@@ -45,8 +72,10 @@ private def reads (p : Checked) (members : List Member) :
     -- An unused template can require a concrete read. Other dormant
     -- selections need not have a binding until their inputs are checked.
     return named ++ rows.filterMap fun a =>
-      if a.types.isEmpty || (symbolic && !reader.fixedForReads a growing) then none
-      else (methods.selectMethod a).toOption
+      if a.types.isEmpty then none
+      else if symbolic && !reader.fixedForReads a growing then
+        if TypeBindings.narrows a.types then policySite? methods external.get a else none
+      else (methods.selectMethod a).toOption.map AdmissionInstances.canonical
   let roots := members.map fun m => ProcInstance.mk m.signature.name []
   let seen ← Analysis.Reachable.foldFromRoots roots visit follow (fun xs row => row :: xs) []
   -- A closed host callback may already call the selected private worker.
@@ -85,7 +114,7 @@ private def selectReads? (p : Checked) (known roots : List ProcInstance) : Optio
 
 /-- A dormant call can preserve a public input at a concrete type.
     Visiting the worker may itself require other reads. -/
-def optionalReads? (p : Checked) : Option (ReadSelection p) := do
+private def dormantReads? (p : Checked) : Option (ReadSelection p) := do
   guard (p.procs.any fun q => !q.unreachableGenerics.isEmpty)
   guard (!p.methods.isEmpty || p.maySpecializeReads)
   let reads := Analysis.unique <| p.procs.flatMap fun q =>
@@ -121,12 +150,49 @@ def optionalReads? (p : Checked) : Option (ReadSelection p) := do
     if let some selected := selectReads? p known more then good := some selected
   good
 
+/-- For call effects, unrelated frame types can remain symbolic. Follow
+    written applications which narrow an open dispatch, leaving any
+    unselected overrides on the original declaration. -/
+private def policyInstances? (p : Checked) (external : Std.HashSet String) :
+    Option (List ProcInstance) := do
+  guard !external.isEmpty
+  let methods := p.methodReader external.size
+  let select := policySite? methods external
+  let roots := p.procs.flatMap fun q =>
+    if q.decl.params.isEmpty || !external.contains q.decl.name then [] else
+      ((q.calleesAt []).toOption.getD []).filterMap select
+  guard !roots.isEmpty
+  let byName := p.proceduresByName
+  (ProcInstance.reachableFromRoots roots fun inst => do
+    return (← byName[inst.name]!.calleesAt inst.types).filterMap select).toOption
+
+abbrev visitsOrdinary (p : Checked) :=
+  p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances
+
+private def policyReads? (p : Checked) (initial : Option (ReadSelection p)) : Option (ReadSelection p) := do
+  let requests ← policyInstances? p (externalBindings p true)
+  let earlier ← match initial with
+    | some selected => some selected.instances
+    | none => (p.methodInstances (visitsOrdinary p)).toOption
+  let accepted := Std.HashSet.ofList (earlier.map AdmissionInstances.canonical)
+  let extra := requests.filter (!accepted.contains ·)
+  guard !extra.isEmpty
+  let instances := earlier ++ extra
+  match h : AdmissionInstances.prepare p instances (p.procs.map (·.decl)) with
+  | .error _ => none
+  | .ok (graph,visits,sources) =>
+    return ⟨instances,graph,visits,sources,h⟩
+
+def optionalReads? (p : Checked) : Option (ReadSelection p) :=
+  let initial := dormantReads? p
+  policyReads? p initial <|> initial
+
 def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result Checked := do
   -- The admitted instances carry the scalar read permissions and provider
   -- grants that object-only callers cannot reconstruct from abstract bodies.
   if let some extra := optionalReads? p then return extra.graph
   if let some graph := prepared then return graph
-  let ordinary := p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances
+  let ordinary := visitsOrdinary p
   if p.methods.isEmpty && !ordinary then return p
   let instances ← p.methodInstances (visitOrdinary := ordinary)
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
@@ -139,17 +205,29 @@ def callbackGraph (p : Checked) : Checked :=
   {p with procs := p.procs.map fun q =>
     q.selectedCallback?.elim q fun cb => {q with decl.callback := some cb}}
 
-/-- A separately selected module may supply a method's first implementation.
-    Its presence cannot strengthen the owner's unspecialized promises. -/
-def externalBindings (p : Checked) (byName : Std.HashMap String CheckedProc) : Std.HashSet String := Id.run do
-  let imports := p.methods.filterMap fun (name,b) =>
-    if b.hasDefault then none else
-    let targets := b.implementations
-    if targets.isEmpty || targets.any (fun n => byName[n]!.decl.origin == byName[name]!.decl.origin)
-      then none else some name
-  if imports.isEmpty then return {}
-  let edges := p.procs.flatMap fun q => (calls q).map (q.decl.name,·)
-  return Dependents.members (edges ++ (CallPolicy.Methods.collect p.methods).2) imports
+/-- Find inputs forwarded to editable policy positions. -/
+private def policyInputs {p : Checked} (reader : ScalarInputs.Reader p) :
+    Std.HashSet ScalarInputs.Formal := Id.run do
+  let mut seeds := []
+  let mut edges := []
+  for q in p.procs do
+    let d := q.decl
+    let choices := reader.context.val.specializations d.name
+    let open_ := d.isMethod || d.policyDefault
+    let uses := if open_ then {} else CallFrame.uses q.code (fun _ => [])
+    if !open_ && choices.isEmpty && uses.isEmpty then continue
+    for slot in d.args, i in [:d.args.length] do
+      let key := (d.name,i)
+      for (_,target) in choices do edges := (key,(target,i)) :: edges
+      if d.requiredReadOnly.contains i || d.valueInputs.contains slot.name then continue
+      if open_ then seeds := key :: seeds
+      else
+        for target in uses.getD i [] do edges := (key,target) :: edges
+  return Dependents.members edges seeds
+
+/-- A grant holds independently of any future implementation. -/
+def unconditionalInput {p : Checked} (reader : ScalarInputs.Reader p) (n : String) (i : Nat) :=
+  !(policyInputs reader).contains (n,i)
 
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → SavedFrame → Member
 
@@ -163,22 +241,28 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
   let targets := callbackGraph graph
   let flags := environment targets
   let banked := fun n => (flags.getD n 0).testBit 0
-  let bankWrites ← BankEffects.byteBankWrites graph byName banked
+  let external := externalBindings targets
+  let banks := bankedChoices targets external banked
+  let bankWrites ← BankEffects.byteBankWrites graph byName fun n => banked n || banks.contains n
   let grants ← originGrants targets
   let storage ← storageUses p targets
   let policies ← targets.callPolicies []
-  let external := externalBindings targets byName
   let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
   let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
   let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
+  let forwarded := deferredIndex fun _ => policyInputs abis.reader.forwarding
   return fun source q withoutRefusal requirements frame =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
     let hooks := storage.getD n ([],[])
     let open_ := !q.decl.params.isEmpty && external.contains n
-    let abi := {abi with mayFault := abi.mayFault || open_, workerSafe := abi.workerSafe && !open_,
-                         isolated := abi.isolated && !open_}
+    let preserves := fun i => !forwarded.get.contains (n,i)
+    let abi := {abi with
+      readOnly := if open_ then abi.readOnly.filter preserves else abi.readOnly
+      ownerReads := if open_ then abi.ownerReads.filter (fun r => preserves r.position) else abi.ownerReads
+      mayFault := abi.mayFault || open_, workerSafe := abi.workerSafe && !open_,
+      isolated := abi.isolated && !open_, resourceFlow := if open_ then none else abi.resourceFlow}
     { signature, withoutRefusal, body := some (frame.body q), abi, requirements
       calls := calls q ++ hooks.1, storage := hooks.2
       storageTypes? := storageTypes? q.decl
@@ -262,12 +346,12 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
   admissionProgram (bindData (bindDisposers p dep.records) symbols) origins
 
 /-- A fixed operand may resolve a call even inside an open template.
-    Follow each selected worker once and keep only fully applied choices. -/
+    Follow each selected worker once and keep the determinate choices. -/
 def closedChoices (p : Checked) (members : List Member) :
     Result (Option (List (ProcInstance × Option ProcInstance))) := do
   let roots := members.flatMap fun m =>
     (m.calls.zip (m.callTypes?.getD [])).filterMap fun (n,ts) =>
-      if ts.all (· matches .var _) then none else some (ProcInstance.mk n ts)
+      if TypeBindings.narrows ts then some (ProcInstance.mk n ts) else none
   if roots.isEmpty then return none
   let methods := (p.methods.index roots.length).read
   let byName := p.proceduresByName
@@ -276,9 +360,10 @@ def closedChoices (p : Checked) (members : List Member) :
     if choice matches MethodChoice.missing then return []
     let target ← MethodChoice.resolve call choice
     if target.types.isEmpty then return []
-    return (← byName[target.name]!.calleesAt target.types).filter (!·.types.isEmpty)
+    return ((← byName[target.name]!.calleesAt target.types).filter (!·.types.isEmpty)).map AdmissionInstances.canonical
   let keep := fun ((call,choice) : ProcInstance × MethodChoice) =>
-    if !call.types.all TypeGrowth.isGround then [] else match choice with
+    let d := byName[call.name]!.decl
+    if !AdmissionInstances.fixedChoice methods.lookup call (d.isMethod || d.policyDefault) then [] else match choice with
     | MethodChoice.original => [(call,none)]
     | .forward target => [(call,some target)]
     | _ => []

@@ -5,6 +5,7 @@ import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
 import Vive.Core.Instantiation.MethodIndex
 import Vive.Core.TypeBindings
+import Vive.Core.TypeGrowth.Variables
 
 /-! The source checker normally propagates a generic body's resource, worker
     and scalar-input requirements to its callers. With an exact binding, an
@@ -33,9 +34,47 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
       named := (inst, name) :: named
   return named.reverse
 
-/-- An issued alias already carries the concrete types in its slots. -/
+/-- Preserve each unknown argument once, in order of first use.
+    A loan through a substituted slot still depends on these parameters. -/
+def freeParams (types : List Ty) : List String :=
+  if types.all TypeGrowth.isGround then [] else
+    (types.flatMap fun t => (TypeGrowth.variables t).map Prod.fst).eraseDups
+
+def freeTypes (types : List Ty) := (freeParams types).map Ty.var
+
+@[simp] theorem freeTypes_ground {types : List Ty} (concrete : types.all TypeGrowth.isGround) :
+    freeTypes types = [] := by simp [freeTypes,freeParams,concrete]
+
+/-- A known receiver can fix the default or a receiver
+    family even while later type arguments remain open. -/
+def fixedChoice (lookup : String → Option ProcedureBindings) (call : ProcInstance) (byReceiver := true) : Bool :=
+  call.types.all TypeGrowth.isGround ||
+    ((!byReceiver || !(call.types.head?.any (· matches .var _))) &&
+      !(lookup call.name).any (·.mayOverride call.types))
+
+/-- Permuting lexical variables leaves the same parameterized instance.
+    Pass the original operands to its alias in order of first use. -/
+def canonical (inst : ProcInstance) : ProcInstance :=
+  let vars := freeParams inst.types
+  let sorted := (List.range vars.length).map toString
+  if vars.isEmpty then inst else
+    {inst with types := TypeBindings.substTuple inst.types (vars.zip (sorted.map Ty.var))}
+
+/-- Preserve each explicitly issued worker. If an open invocation only
+    changes variable names, reuse the first alias for that pattern. -/
+def Aliases.index (xs : Names) : Aliases :=
+  let issued := Analysis.Associations.ofList xs
+  let patterns := deferredIndex fun _ =>
+    Analysis.Associations.ofList (xs.map fun (inst,n) => (canonical inst,n))
+  ⟨fun inst => (issued.lookup inst).orElse fun _ =>
+    if inst.types.all TypeGrowth.isGround then none else patterns.get.lookup (canonical inst)⟩
+
+theorem Aliases.index_exact {xs : Names} (hit : xs.lookup i = some n) : (index xs).lookup i = some n := by
+  simp [index,Analysis.Associations.ofList,hit,Option.orElse]
+
+/-- Fixed arguments are already substituted in the alias. -/
 def Aliases.rename (named : Aliases) (inst : ProcInstance) : ProcInstance :=
-  (named.lookup inst).elim inst fun name => ⟨name,[]⟩
+  (named.lookup inst).elim inst fun name => ⟨name,freeTypes inst.types⟩
 
 def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (symbolic : Bool)
     (choice := methods.choice) : ProcInstance :=
@@ -43,7 +82,13 @@ def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (
   match choice inst receiver with
   | .exact target => ⟨target,[]⟩
   | .forward target => named.rename target
-  | .original | .missing => named.rename inst
+  | .original =>
+    -- A direct call can hit an override even when a receiver enters
+    -- this exact default body through an alias.
+    let worker := named.rename inst
+    if symbolic && worker.name != inst.name && !fixedChoice methods.direct.lookup inst false
+    then inst else worker
+  | .missing => named.rename inst
 
 def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) (choice := methods.choice) : Instr := match ins with
@@ -68,7 +113,7 @@ structure Dispatch where
     if let some q := source[inst.name]? then
       let bindings := q.decl.params.zip inst.types
       sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
-  return ⟨p.methods, .ofList named, sigs, p.methods.index named.length⟩
+  return ⟨p.methods, .index named, sigs, p.methods.index named.length⟩
 
 @[inline] def Dispatch.target (d : Dispatch) (symbolic : Bool) (inst : ProcInstance) :=
   callTarget d.methods d.names inst symbolic d.index.read.choice
@@ -105,7 +150,7 @@ def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : Checke
     SSA.build p.decl code dispatch.signatures
   let callback := p.decl.callback.map fun (name,types) =>
     let actual := ProcInstance.ofCall name types bindings
-    let target := dispatch.names.rename ((dispatch.methods.select actual).toOption.getD actual)
+    let target := dispatch.target symbolic actual
     (target.name,target.types)
   {p with graph, selectedCallback? := callback}
 
@@ -116,7 +161,14 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let bindings := d.params.zip inst.types
   let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
   let decl := {d with
-    name := symbol, params := [], bounds := []
+    name := symbol, params := freeParams inst.types
+    bounds := d.bounds.filterMap fun (bound,n) =>
+      match bindings.lookup n with
+      | some (.var v) => some (bound,v)
+      | _ => none
+    -- Competing exact bindings are handled at the request. Only a
+    -- variable receiver can introduce a new implementation later.
+    policyDefault := d.policyDefault && inst.types.head?.any (· matches .var _)
     args := d.args.map concrete, locals := d.locals.map concrete}
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
   let issued := bindCalls dispatch bindings {proc with decl, implicitForgets}

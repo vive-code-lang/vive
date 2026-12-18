@@ -49,10 +49,10 @@ theorem route_iff : forwarding methods (index procs) key = .ok children ↔ Rout
     simp only [bind,Except.bind,entry,Except.mapError,pure,Except.pure]
     rfl
 
-theorem next_iff : outgoing p procs k = some xs ↔ conditional p.methods k = false ∧ Route p.methods procs k xs := by
+theorem next_iff : outgoing p procs k = some xs ↔ conditional p.methods (index procs) k = false ∧ Route p.methods procs k xs := by
   unfold outgoing next?
   rw [←route_iff]
-  cases conditional p.methods k <;> cases forwarding p.methods (index procs) k <;> simp [Except.toOption]
+  cases conditional p.methods (index procs) k <;> cases forwarding p.methods (index procs) k <;> simp [Except.toOption]
 
 def Concrete (procs : Procedures) := ∀ (name : String) q, procs[name]? = some q → q.decl.params = []
 

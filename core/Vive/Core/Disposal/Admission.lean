@@ -3,10 +3,29 @@ import Vive.Core.SSA.Build
 import Vive.Core.AdmissionInstances
 import Vive.Core.Disposal.Specialization
 import Vive.Core.Result.Lists
+import Vive.Core.TypeGrowth.Assignments
+import Vive.Analysis.EraseDups
 
 open Vive.Core.TypeBindings (substTuple)
 
 namespace Vive.Core.AdmissionInstances
+
+/-- An alias forwards enough arguments to recover the whole selected tuple
+    under every later substitution, even across repeated parameters. -/
+theorem freeTypes_determine {ts : List Ty}
+    (same : substTuple (freeTypes ts) a = substTuple (freeTypes ts) b) :
+    substTuple ts a = substTuple ts b := by
+  apply List.map_congr_left
+  intro t hit
+  by_cases concrete : ts.all TypeGrowth.isGround
+  · have h := List.all_eq_true.mp concrete t hit
+    rw [TypeGrowth.ground h, TypeGrowth.ground h]
+  apply TypeGrowth.subst_eq
+  intro n hn
+  apply List.map_inj_left.mp same
+  apply List.mem_map_of_mem
+  rw [freeParams,if_neg concrete]
+  exact (mem_eraseDups ..).mpr (List.mem_flatMap.mpr ⟨t,hit,hn⟩)
 
 /-- The safety graph follows the same selected body as concrete instantiation
     and preserves all argument places, borrow windows and both continuations. -/
@@ -25,7 +44,7 @@ theorem default_call (row : methods.lookup callee = some implementations)
     (instanceName : named.lookup ⟨callee, substTuple types bindings⟩ = some target) :
     methods.select (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
-      .step (.call target [] args windows) yes no := by
+      .step (.call target (freeTypes (substTuple types bindings)) args windows) yes no := by
   simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,ProcedureBindings.receiverTarget?,
     Aliases.rename,row,miss,defaultBody,instanceName,pure,Except.pure]
 
@@ -37,7 +56,7 @@ theorem receiver_call (row : methods.lookup callee = some implementations)
     methods.select (ProcInstance.ofCall callee types bindings) =
       .ok ⟨target, (substTuple types bindings).tail⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
-      .step (.call selected [] args windows) yes no := by
+      .step (.call selected (freeTypes (substTuple types bindings).tail) args windows) yes no := by
   simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,
     Aliases.rename,row,miss,hit,visit,pure,Except.pure]
 
@@ -133,11 +152,11 @@ theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
     (hit : implementations.targets.lookup (substTuple types bindings) = some target)
     (found : p.findProc? target = some proc) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧
-      calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
+      calls p.methods (Aliases.index (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call target [] args windows) yes no ∧
       ∃ body, safe.findProc? target = some body ∧ body.decl = proc.decl ∧
         body.unwind = proc.unwind ∧ safe.records = p.records := by
-  obtain ⟨selected,rewrite⟩ := exact_call (named := .ofList (nameInstances p instances)) (args := args)
+  obtain ⟨selected,rewrite⟩ := exact_call (named := Aliases.index (nameInstances p instances)) (args := args)
     (windows := windows) (yes := yes) (no := no) row hit
   exact ⟨checked_exact_dispatch selected,rewrite,prepared_original prepared found⟩
 
@@ -204,11 +223,11 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
-        .step (.call symbol [] args windows) yes no ∧
+      calls p.methods (Aliases.index (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
+        .step (.call symbol (freeTypes (substTuple types bindings)) args windows) yes no ∧
       ¬ OwnsResource p.records (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
-  obtain ⟨dispatch,rewrite⟩ := default_call (named := .ofList (nameInstances p instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss alias
+  obtain ⟨dispatch,rewrite⟩ := default_call (named := Aliases.index (nameInstances p instances))
+    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss (Aliases.index_exact alias)
   exact ⟨checked_default_dispatch dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
     enabled accepted restrictions copy isCopy body selected obligation⟩
 

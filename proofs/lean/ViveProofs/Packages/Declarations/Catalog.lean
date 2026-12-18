@@ -5,6 +5,7 @@ import ViveProofs.Compiler.ByteLiterals.Intern
 
 namespace ViveProofs.Packages.Declarations
 open Vive.Core Vive.Compiler.Package
+open AdmissionInstances (fixedChoice)
 abbrev Image := Vive.Compiler.Package.Unit
 variable {α : Type} {key : α → String}
 
@@ -68,19 +69,21 @@ theorem Batch.saved [LawfulBEq β] (s : Batch units rows key value out) (u : Ima
 
 private theorem selected_choices {methods : MethodTable} (enabled : ¬methods.isEmpty)
     (ok : checkChoices methods choices = .ok ()) :
-    ∀ c ∈ choices, methods.select c.1 = .ok (c.2.getD c.1) := by
+    ∀ c ∈ choices, fixedChoice methods.direct.lookup c.1 false ∧ methods.select c.1 = .ok (c.2.getD c.1) := by
   unfold checkChoices at ok
   rw [if_neg enabled] at ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,loop,_⟩ := Result.bind_ok ok
-  refine Result.each (p := fun c => methods.select c.1 = .ok (c.2.getD c.1)) loop ?_
+  refine Result.each loop ?_
   rintro ⟨call,target⟩ prev ack done
   obtain ⟨selected,run,accept⟩ := Result.bind_ok done
   dsimp only at accept
   split at accept
   next same =>
     cases accept
-    exact ⟨⟨_,rfl⟩,by rw [eq_of_beq same] at run; exact run⟩
+    simp only [Bool.and_eq_true] at same
+    rw [eq_of_beq same.1] at run
+    exact ⟨⟨_,rfl⟩,same.2,run⟩
   next => cases accept
 
 structure Catalog (units : List Image) (out : Image) : Prop where
@@ -89,9 +92,9 @@ structure Catalog (units : List Image) (out : Image) : Prop where
   slices : Batch units (·.slices) (fun s => s.source.name) Normalized.slice out.slices
   residents : Batch units (·.residents) Prod.fst id out.residents
   methods : mergeMethods units = .ok out.methods
-  /-- A nonempty merged policy preserves each recorded closed application. -/
+  /-- A nonempty merged policy preserves each recorded fixed choice. -/
   applications : ¬out.methods.isEmpty → ∀ u ∈ units, ∀ c ∈ u.choices?.getD [],
-    out.methods.select c.1 = .ok (c.2.getD c.1)
+    fixedChoice out.methods.direct.lookup c.1 false ∧ out.methods.select c.1 = .ok (c.2.getD c.1)
 
 theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok

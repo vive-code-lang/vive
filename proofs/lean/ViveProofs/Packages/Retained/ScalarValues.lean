@@ -10,8 +10,8 @@ open Inputs.Scalar (Assured)
 
 theorem Reads.assured (h : Reads g m) (ok : i ∈ m.abi.readOnly) : Assured g (m.signature.name,i) := by
   obtain ⟨q,hit,eq⟩ := h
-  rw [eq,checked_iff] at ok
-  exact Inputs.Scalar.obligations ok.2 hit
+  rw [eq,Publication.mem_policyReads,checked_iff] at ok
+  exact Inputs.Scalar.obligations ok.1.2 hit
 
 def Preserves (g : Checked) (m : Member) := ∀ i ∈ m.abi.readOnly, Assured g (m.signature.name,i)
 

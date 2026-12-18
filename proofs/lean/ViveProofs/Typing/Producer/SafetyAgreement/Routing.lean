@@ -71,8 +71,8 @@ private theorem prepared {p s : Checked} (in_ : Routes g p xs)
     apply List.mem_map.mpr
     refine ⟨i,ok m,?_⟩
     obtain ⟨q,_,rfl⟩ := List.mem_map.mp m
-    change ((AdmissionInstances.nameInstances p xs).lookup (mono q.decl.name)).elim _ _ = _
-    simp only [mono,no_name,Option.elim_none]
+    change ((AdmissionInstances.Aliases.index (AdmissionInstances.nameInstances p xs)).lookup (mono q.decl.name)).elim _ _ = _
+    simp [Option.orElse,AdmissionInstances.Aliases.index,Vive.Analysis.Associations.ofList,mono,no_name]
   rfl
 
 theorem routes {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit.checked)

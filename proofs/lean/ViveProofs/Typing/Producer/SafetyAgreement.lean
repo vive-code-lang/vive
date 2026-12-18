@@ -59,13 +59,13 @@ theorem concrete_calls (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? 
   exact ⟨reusable_call can hit,List.length_eq_zero_iff.mp arity⟩
 
 private theorem identity (valid : ConcreteCalls p q) (visit : Visited q.code pc) (hit : q.code[pc]? = some ins) :
-    calls p.methods (.ofList (nameInstances p all)) [] ins symbolic = ins := by
+    calls p.methods (Aliases.index (nameInstances p all)) [] ins symbolic = ins := by
   cases ins <;> try rfl
   rename_i op y z
   cases op <;> try rfl
   rename_i name ts args ws
   obtain ⟨method,rfl⟩ := valid visit hit
-  simp [calls,callTarget,Aliases.rename,Vive.Analysis.Associations.ofList,method,no_name,ProcInstance.ofCall_empty]
+  simp [calls,callTarget,Aliases.rename,Aliases.index,Option.orElse,Vive.Analysis.Associations.ofList,method,no_name,ProcInstance.ofCall_empty]
 
 structure Frame (q r : CheckedProc) : Prop where
   decl : q.decl = r.decl

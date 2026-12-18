@@ -28,7 +28,19 @@ def mark (hidden : Bool) (d : Proc) := if hidden then {d with isPrivate := true}
 def markBody (hidden : Bool) (q : CheckedProc) := {q with decl := mark hidden q.decl}
 
 def unbound (g : Checked) (q : CheckedProc) (n : String) : Bool :=
-  !q.decl.params.isEmpty && (externalBindings (callbackGraph g) g.proceduresByName).contains n
+  !q.decl.params.isEmpty && (externalBindings (callbackGraph g)).contains n
+
+/-- For open selections, publish only the inputs preserved independently
+    of any later implementation. Closed selections keep their full list. -/
+def policyReads (g : Checked) (n : String) (pending : Bool) (slot : α → Nat) (reads : List α) :=
+  if pending then reads.filter fun r =>
+    unconditionalInput (p := g) {} n (slot r)
+  else reads
+
+theorem mem_policyReads {slot : α → Nat} :
+    r ∈ policyReads g n pending slot reads ↔ r ∈ reads ∧
+      (pending → unconditionalInput (p := g) {} n (slot r)) := by
+  cases pending <;> simp [policyReads]
 
 structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : LinkedWorker) : Prop where
   symbol : a.symbol = workerSymbol producer.records q ⟨n,[]⟩
@@ -36,13 +48,18 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   grants : ∀ k, k ∈ a.grants ↔ Grants.Requires (callbackGraph selected) n k
   banks : a.banks ↔ Environment.Requires (callbackGraph selected) n 0
   writes : ∀ i, i ∈ a.byteBankWrites ↔ BankWrites.Required selected selected.proceduresByName
-    (fun k => ((environment (callbackGraph selected)).getD k 0).testBit 0) n i
+    (let g := callbackGraph selected
+     let banked := fun k => ((environment g).getD k 0).testBit 0
+     let choices := bankedChoices g (externalBindings g) banked
+     fun k => banked k || choices.contains k) n i
   fp : a.fp ↔ Environment.Requires (callbackGraph selected) n 1
   clobbersFP : a.clobbersFP ↔ Environment.Requires (callbackGraph selected) n 4
   parallel : a.parallel ↔ Environment.Requires (callbackGraph selected) n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
-  readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]! a.retained
-  ownerReads : a.ownerReads = StorageInputs.permissions ({} : StorageInputs.Reader selected) selected.proceduresByName[n]!
+  readOnly : a.readOnly = policyReads selected n (unbound selected q n) id
+    (scalarPermissions selected selected.proceduresByName[n]! a.retained)
+  ownerReads : a.ownerReads = policyReads selected n (unbound selected q n) (·.position)
+    (StorageInputs.permissions ({} : StorageInputs.Reader selected) selected.proceduresByName[n]!)
   withoutDestinations : a.withoutDestinations =
     StorageInputs.requirements selected.proceduresByName[n]! ({} : StorageInputs.Reader selected).loans
   conditionalReads : a.conditionalReads? = ({} : StorageInputs.Reader selected).reviews.get[n]?
@@ -58,7 +75,7 @@ def permitted (a : LinkedWorker) : CallPolicy → Bool
   | .concurrent => a.workerSafe
   | .isolated => a.isolated
 
-/-- Each positive promise holds on the original selected graph. For a
+/-- Each positive promise holds on the selected policy graph. For a
     concrete worker every permission from that graph is published. -/
 theorem ABI.permissions (abi : ABI p g n q a) (policy : CallPolicy) :
     ∃ r, (callbackGraph g).callRestrictions [] policy = .ok r ∧
@@ -81,8 +98,8 @@ theorem ABI.owner (abi : ABI p g n q a) (published : r ∈ a.ownerReads) :
     let worker := g.proceduresByName[n]!
     ∃ s, worker.decl.args[r.position]? = some s ∧ s.live ∧ s.ty.owns ∧
       !StorageInputs.exclusive worker.decl s ∧ StorageInputs.ReadPlan (.indexed g) worker r.position := by
-  rw [abi.ownerReads] at published
-  exact StorageInputs.published published
+  rw [abi.ownerReads,mem_policyReads] at published
+  exact StorageInputs.published published.1
 
 /-- Admissible substitutions satisfy the inferred storage conditions
     at the published worker's input. -/
@@ -90,8 +107,8 @@ theorem ABI.ownerConditions (abi : ABI p g n q a) (grant : r ∈ a.ownerReads)
     (args : List Ty)
     (ok : ∀ i ∈ r.withoutDestinations, ∀ t, args[i]? = some t → Storage.ArenaFree g.records t) :
     Loans.Holds g args (g.proceduresByName[n]!.decl.name,some r.position) := by
-  rw [abi.ownerReads] at grant
-  exact Loans.published_holds grant ok
+  rw [abi.ownerReads,mem_policyReads] at grant
+  exact Loans.published_holds grant.1 ok
 
 /-- A generic worker's mandatory conditions include its private reads. -/
 theorem ABI.requiredConditions (abi : ABI p g n q a) (generic : !g.proceduresByName[n]!.decl.params.isEmpty)

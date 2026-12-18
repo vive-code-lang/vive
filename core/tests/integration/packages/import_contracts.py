@@ -1061,6 +1061,45 @@ bind inspect<word,word> alternate
     borrow = "  locals r:ref<T>\n  ref.local r other\n  drop r\n"
     verify(source.replace("  return ok", borrow + "  return ok", 1))
 
+    # A later binding can edit the forwarded scalar and record.
+    inputs = "(cash:Wallet,paid:word,read amount:word,out?:word) ok = out err ="
+    relay = "(cash:Wallet,paid amount tax:word,out?:word) ok = out err ="
+    (lib / "lib.vive").write_text(f"""pub record Wallet count:word derive copy forget
+pub policy proc fee<R>{inputs}
+  set out amount
+  return ok
+end
+pub proc invoice<T>{relay}
+  call fee<T> cash paid amount out ?
+  add out out tax
+  return ok
+end
+""")
+    invoke(lib, "pack", "-o", work / "scalars.vpkg")
+    client = f"""pub import scalars (Wallet,invoice as total,fee)
+pub opaque record Local
+pub proc current{relay}
+  call total<Local> cash paid amount tax out ?
+  return ok
+end
+"""
+    override = f"""proc charge{inputs}
+  set paid amount
+  set cash.count amount
+  set out amount
+  return ok
+end
+bind fee<Local> charge
+"""
+    for buyer in (app, packed):
+        for binding in ("", override):
+            (buyer / "lib.vive").write_text(client + binding)
+            offers = invoke(buyer, "contract")
+            assert offers["fee"]["readOnly"] == [2] and not offers["fee"]["ownerReads"]
+            assert offers["total"]["readOnly"] == [2, 3] and not offers["total"]["ownerReads"]
+            assert offers["current"]["readOnly"] == ([2, 3] if binding else [1, 2, 3])
+            assert offers["current"]["ownerReads"] == ([] if binding else [{"position": 0, "withoutDestinations": []}])
+
 
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
@@ -1374,6 +1413,65 @@ bind price<u16> billed
     invoke(buyer, error="conflicting compiled application")
 
 
+def shared_partial_dispatch(work):
+    source = """pub record Local
+pub policy fn levy<R,A,B>(edit n:word):word => 7
+arithmetic trap
+pub fn ask<A,B>(edit n:word):word => levy<Local,A,B>(edit n)
+fn charge(edit n:word):word
+  n += 5
+  return 7
+bind levy<Local,u16,u8> charge
+"""
+    supplier = package(work, "supplier", source)
+    reader = package(work, "reader", """import supplier (ask)
+pub fn quote<T>(edit n:word):word => ask<T,T>(edit n)
+""", "supplier")
+    buyer = package(work, "buyer", "import supplier (Local)\npub import reader (quote)\n", "supplier")
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
+                        + 'reader={artifact="../reader.vpkg"}\n')
+    (buyer / "api.json").write_text('{"quote":{"ensures":["faultFree"]}}')
+    archive = work / "reader.vpkg"
+    invoke(reader, "pack", "-o", archive)
+    invoke(buyer)
+    # Both the ordinary call and the policy call share two type arguments.
+    body = supplier / "lib.vive"
+    body.write_text(source + "bind levy<Local,u8,u16> charge\nbind ask<u8,u16> charge\n")
+    invoke(buyer)
+    for target in ("ask<u16,u16>", "levy<Local,u16,u16>"):
+        body.write_text(source + f"bind {target} charge\n")
+        invoke(buyer, error="conflicting compiled application")
+    invoke(reader, "pack", "-o", archive)
+    invoke(buyer, error="quote.ensures")
+
+
+def receiver_worker_overrides(work):
+    source = """pub record Local
+pub method levy<R,K,A,B>(n:word out?:word) ok = out err =
+pub policy fn keep<K,A,B>(edit n:word):word => 7
+fn charge(edit n:word):word
+  n = n +% 5
+  return 7
+pub fn direct<T>(edit n:word):word => keep<u8,T,T>(edit n)
+pub fn routed<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
+bind levy<Local,_,_,_> keep
+bind keep<u8,u16,u8> charge
+"""
+    supplier = package(work, "supplier", source)
+    reader = package(work, "reader", """import supplier (levy,Local)
+pub fn quote<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
+""", "supplier")
+    assert invoke(reader, "contract")["quote"]["readOnly"] == [0]
+    (supplier / "lib.vive").write_text(source + "bind keep<u8,u16,u16> charge\n")
+    # The receiver enters keep directly. Only a call to keep selects charge.
+    after = invoke(reader, "contract")
+    assert after == invoke(reader, "contract", cache="fresh")
+    assert after["quote"]["readOnly"] == [0]
+    local = invoke(supplier, "contract")
+    assert local["routed"]["readOnly"] == [0] and local["direct"]["readOnly"] == []
+
+
 def callback_storage(work):
     body = """opaque record Grain align 64 allocator c {grain} pool_free n:word
 opaque record Flour align 64 allocator c {flour} pool_free n:word
@@ -1671,6 +1769,33 @@ end
     left = work / "Left" / "lib.vive"
     left.write_text(left.read_text().replace("bind pick<Left> increment", ""))
     invoke(joint, error="pick.bindings changed")
+
+
+def selected_policy_promises(work):
+    source = """arithmetic trap
+pub record Local
+pub policy fn step<R>(n:word):word => n +% 1
+fn pick(n:word):word => n +% 1
+"""
+    rates = package(work, "rates", source)
+    offers = """import rates (Local, step)
+pub fn price<R,T:integer>(x:T n:word):word => step<R>(n) +% T.bit_width
+fn relay<A:integer,B>(x:A n:word):word => price<B,A>(x,n)
+pub fn localPrice<T:integer>(x:T n:word):word => relay<T,Local>(x,n)
+"""
+    verify, pin = loan_clients(work, "offers", "localPrice", "pub import offers (price, localPrice)\n", "rates")
+    verify(offers)
+    receipt = invoke(work / "offers", "contract")
+    assert receipt["price"]["ensures"] == [] and "effects" not in receipt["price"]
+    pin({"ensures": ["faultFree", "workerSafe", "isolated"], "effects": []})
+    verify(offers)
+    direct = offers.replace("relay<T,Local>(x,n)", "step<Local>(n)")
+    verify(direct + "fn parked():word => step<Local>(0)\n")
+    selected = source + "bind step<Local> pick\n"
+    (rates / "lib.vive").write_text(selected)
+    verify(offers)
+    (rates / "lib.vive").write_text(selected.replace("pick(n:word):word => n +%", "pick(n:word):word => n +"))
+    verify(offers, 'localPrice.ensures no longer provides "faultFree"')
 
 
 def open_receiver(work):
@@ -2125,21 +2250,23 @@ end
 
 
 def owner_promises(work):
-    helper = """pub record Pair<A,B> left:A right:B
-proc lend<A,B>(row:Pair<A,B>) ok = err =
-  locals key:ref<A>
+    helper = """pub policy fn fee<K>():word => 7
+pub record Pair<A,B> left:A right:B
+proc lend<K,A,B>(row:Pair<A,B>) ok = err =
+  locals key:ref<A> cost:word
+  call fee<K> cost ?
   ref.local key row.left
   drop key
   return ok
 end
 """
     fixed = """pub proc hold(row:Pair<word,destinations<word>>) ok = err =
-  call lend<word,destinations<word>> row ?
+  call lend<u8,word,destinations<word>> row ?
   return ok
 end
 """
     generic = """pub proc via<U,V>(row:Pair<V,U>) ok = err =
-  call lend<V,U> row ?
+  call lend<u8,V,U> row ?
   return ok
 end
 """
@@ -2164,7 +2291,7 @@ end
     # A mandatory private read restricts V even when the caller can edit.
     pin({"requires": [{"withoutDestinations": 1}]})
     via_edit = generic.replace("(row:", "(edit row:")
-    for caller in (via_edit, via_edit.replace("<V,U>", "<V,destinations<U>>")):
+    for caller in (via_edit, via_edit.replace("V,U>", "V,destinations<U>>")):
         verify(helper.replace("(row:", "(read row:") + caller)
         verify(moved.replace("(row:", "(read row:") + caller, "via.requires now needs")
 
@@ -2424,6 +2551,38 @@ bind pick<Price> choose
     pin({"bindings": offer["bindings"]})
     verify(source)
     verify(source.replace("amount:word=31", "amount:word=17"), "pick.bindings changed")
+
+    # A policy owner or a function's own module can write a forwarded bank.
+    relay = """fn mark<R>(b:bytes)
+  return
+pub fn relay<T,K:integer>(spare data:bytes):word
+  invoke mark<T>(data)?
+  return K.bit_width
+"""
+    binding = """pub opaque record Added
+fn push(b:bytes)
+  save b 19
+bind mark<Added> push
+"""
+    probe = """pub fn fixed<X:integer>(a b:bytes):word => see<Added,X>(a,b)
+pub fn probe():word
+  a := "a"
+  b := "b"
+  save b 7
+  width := fixed<u16>(a,b)
+  let result:word
+  restore result b ?
+  return result + width
+"""
+    for supplier, client in (
+        ("pub policy " + relay, "pub import banks (mark, relay as see)\n" + binding),
+        ("pub " + relay + binding, "pub import banks (Added, relay as see)\n"),
+    ):
+        package(work, "banks", supplier)
+        borrower = package(work, "borrower", client + probe, "banks")
+        assert invoke(borrower, "run", "--entry", "probe")["result"] == 35
+        terms = invoke(borrower, "contract")
+        assert terms["see"]["bankWrites"] == terms["fixed"]["bankWrites"] == [1]
 
 
 def export_promises(work):
@@ -3486,7 +3645,7 @@ if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
+        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, shared_partial_dispatch, receiver_worker_overrides, policy_diamond, selected_policy_promises, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
         callback_authorities, callback_storage, generic_storage_authorities, routed_callback_disposal, callback_bindings,

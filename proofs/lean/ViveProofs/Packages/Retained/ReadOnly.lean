@@ -7,26 +7,35 @@ namespace ViveProofs.Packages.Retained
 open Vive.Core Vive.Compiler.Package
 open Inputs (Distinct)
 
+def pendingReads (g : Checked) (m : Member) : Bool :=
+  m.body.any (fun b => !b.decl.params.isEmpty) && (externalBindings (callbackGraph g)).contains m.signature.name
+
 def Reads (g : Checked) (m : Member) :=
-  ∃ q, g.findProc? m.signature.name = some q ∧ m.abi.readOnly = checkedPositions g q
+  ∃ q, g.findProc? m.signature.name = some q ∧
+    m.abi.readOnly = Publication.policyReads g m.signature.name (pendingReads g m) id (checkedPositions g q)
 
 theorem Reads.position (has_ : Reads g m) (read : g.findProc? m.signature.name = some q) :
-    i ∈ m.abi.readOnly ↔ Enabled q i ∧ ScalarInputs.acceptsReadOnly g q i := by
+    i ∈ m.abi.readOnly ↔ (Enabled q i ∧ ScalarInputs.acceptsReadOnly g q i) ∧
+      (pendingReads g m → unconditionalInput (p := g) {} m.signature.name i) := by
   obtain ⟨_,e,eq⟩ := has_
   cases Option.some.inj (e.symm.trans read)
-  rw [eq,checked_iff]
+  rw [eq,Publication.mem_policyReads,checked_iff]
+  rfl
 
 theorem describes (h : Publication.Describes p g deps flag src q quiet used m)
     (n : Distinct g) (read : g.findProc? src.name = some r) : Reads g m := by
   have name : m.signature.name = src.name := by rw [h.signature,Publication.mark]; split <;> rfl
   have same : g.proceduresByName[src.name]! = r := by
     rw [Std.HashMap.getElem!_eq_get!_getElem?,Typing.Contracts.indexed,read]; rfl
-  exact ⟨r,name.symm ▸ read,by rw [h.abi.readOnly,same,h.abi.retained,shortcut n read]⟩
+  have pending : pendingReads g m = Publication.unbound g q src.name := by
+    rw [pendingReads,h.body,name]
+    cases flag <;> rfl
+  exact ⟨r,name.symm ▸ read,by rw [h.abi.readOnly,name,pending,same,h.abi.retained,shortcut n read]⟩
 
 theorem Reads.fits (seen : Reads g m) (frame : Captured g m) : Fits m.signature m.abi := by
   obtain ⟨q,read,same⟩ := frame.1
   intro i hit
-  obtain ⟨⟨_,slot,_⟩,_⟩ := (seen.position read).mp hit
+  obtain ⟨⟨_,slot,_⟩,_⟩ := ((seen.position read).mp hit).1
   exact same.1 ▸ (List.getElem?_eq_some_iff.mp slot).1
 
 theorem Reads.sized (seen : Reads g m) (frame : Captured g m) (eligible : Attached m.signature) : Sized m :=

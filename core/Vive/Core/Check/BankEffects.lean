@@ -74,8 +74,11 @@ def index (procs : Std.HashMap String CheckedProc) : Index :=
 def needsSelection (p : Checked) (caller : Proc) (types : List Ty) : Bool :=
   !types.isEmpty && !caller.params.isEmpty && !p.methods.isEmpty
 
-def conditional (methods : MethodTable) (key : Formal) : Bool := Id.run do
+def conditional (methods : MethodTable) (tables : Index) (key : Formal) : Bool := Id.run do
   let (inst,_) := key
+  -- A bare receiver can select another owner, even if the default has no overrides.
+  if inst.types.head?.any (· matches .var _) &&
+      (tables[inst.name]?).any (·.1.decl.policyDefault) then return true
   let some choices := methods.lookup inst.name | return false
   return match choices.choose inst.types ProcedureBindings.receiverTarget? with
     | .exact _ => false
@@ -106,7 +109,7 @@ def demand (p : Checked) (banked : String → Bool) :=
 
 /-- A missing forwarding row requires exclusive use of its bank. -/
 def next? (methods : MethodTable) (tables : Index) (key : Formal) :=
-  if conditional methods key then none else (forwarding methods tables key).toOption
+  if conditional methods tables key then none else (forwarding methods tables key).toOption
 
 structure UsesGraph where
   edges : List (Formal × Formal) := []

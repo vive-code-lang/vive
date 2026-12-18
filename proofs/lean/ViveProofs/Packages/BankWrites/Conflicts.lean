@@ -20,7 +20,7 @@ def Resolved (p : Checked) (procs : Procedures) (key : Formal) (impl : ProcInsta
   p.methods.select key.1 = .ok impl ∧ procs[impl.name]? = some q ∧ Intact q key.2
 
 def Target (p : Checked) (procs : Procedures) (key : Formal) (impl : ProcInstance) (q : CheckedProc) :=
-  conditional p.methods key = false ∧ Resolved p procs key impl q
+  conditional p.methods (index procs) key = false ∧ Resolved p procs key impl q
 
 def Carries (ins : Instr) (i : Nat) (vs : List (String × Ty)) (child : Formal) :=
   ∃ name ts args ws yes no, ins = .step (.call name ts args ws) yes no ∧

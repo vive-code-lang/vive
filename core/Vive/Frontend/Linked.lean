@@ -50,7 +50,7 @@ def decorate (raw : RawProc) (p : Proc) : Proc :=
     callbackIssuer? := raw.header.issuers[1]?.join,
     deadlockFree, issuedIn := raw.header.issuedIn, peer? := raw.peer?.map (Source.peerPath p.origin),
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
-    cold, policyDefault := raw.header.words.head? == some "policy"}
+    cold, policyDefault := raw.header.words.head? == some "policy" && !p.params.isEmpty}
 
 def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do

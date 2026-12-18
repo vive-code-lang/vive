@@ -1,3 +1,4 @@
+import Vive.Core.AdmissionInstances
 import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
 import Vive.Core.TypeBindings
@@ -36,7 +37,7 @@ def Checked.arenaReads? (p : Checked) : Option StorageInputs.Arenas :=
   if p.procs.any (dependentLoan ·.decl) then some (.ofChecked p) else none
 
 /-- Distinct bare parameters only rename the worker's own parameters. -/
-private def narrows (types : List Ty) :=
+def TypeBindings.narrows (types : List Ty) :=
   match types with
   | [] | [.var _] => false
   | _ => !types.all (· matches .var _) || !allDistinct types
@@ -105,22 +106,23 @@ private def unresolvedRead (p : Checked) :=
   p.procs.any fun q => (readDemands q).any fun (site,i) =>
     (uses.get[site.name]?).any fun (_,worker) => !worker.get.allowed i
 
+/-- The selected worker is entered directly. Only an override of
+    the requested tuple can change this selection. -/
+def MethodReader.selectPattern (methods : MethodReader) (req : ProcInstance) : Result ProcInstance := do
+  let target ← methods.selectMethod req
+  unless AdmissionInstances.fixedChoice methods.lookup req false do throw "open override"
+  return AdmissionInstances.canonical target
+
 /-- Open type arguments may leave every slot and selection fixed.
     An optional alias must also have all its reachable implementations. -/
 def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reader p)
     (site : ProcInstance) (growing := deferredIndex fun _ => p.unreachableGrowth) : Bool := Id.run do
   if site.types.all TypeGrowth.isGround then return true
-  unless narrows site.types do return false
+  unless TypeBindings.narrows site.types do return false
   let methods := p.methodReader 1
-  let openOverride := fun (i : ProcInstance) =>
-    !i.types.all TypeGrowth.isGround && (methods.lookup i.name).any (·.mayOverride i.types)
-  let select := fun req => do
-    let target ← methods.selectMethod req
-    -- A receiver's alias is also visible to direct calls of its worker.
-    if openOverride req || (target != req && openOverride target) then throw "open override"
-    return target
+  let select := methods.selectPattern
   let .ok root := select site | return false
-  unless narrows root.types do return false
+  unless TypeBindings.narrows root.types do return false
   let closed := root.reachableFrom fun inst => do
     let some q := reader.context.val.find? inst.name | throw "unknown procedure"
     if q.decl.isMethod then throw inst.unbound

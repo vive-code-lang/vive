@@ -85,7 +85,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       s!"{use.location}: {ctx.describe use.origin}: '{ty.spelling}': {why}"
     return []
   | .sharedBank app i =>
-    let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
+    let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods ctx.banks.get
     let reached ← (BankEffects.shared program.methods ctx.banks.get (app,i) pending).mapError
       fun why => s!"{use.location}: {ctx.describe use.origin} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>

@@ -5015,7 +5015,13 @@ means the method's third argument uses the second input's stack.
 For a default or a caller with further selections, `bodyBankWrites`
 lists inputs whose stacks the body or its ordinary callees may change.
 Compare this list with the exact target's `bankWrites`. The method's aggregate
-`bankWrites` can cover more positions than a particular selection.
+`bankWrites` includes each view forwarded to an unresolved policy, even if
+the default and today's implementations leave its stack alone. An ordinary
+generic function must also account for a specialization in its own module
+that uses a bank. A partial call can list every view forwarded to that
+worker, even when one implementation changes only one stack. A view
+passed to none of those workers keeps its grant. A fixed call reports
+the positions its selection can write.
 
 A scoped callback must keep each captured loan descriptor intact.
 For `{"kind":"retained","ifCaptured":0,"position":2}`, capturing
@@ -5033,6 +5039,13 @@ needs this input preserved relies on position 2 of the selected target.
 instructions or ordinary calls may change. This includes type parameters
 that become scalars after substitution. The aggregate `readOnly` set
 can be smaller than the set for a concrete call.
+
+A policy’s default can preserve inputs that a later binding may edit. Suppose
+`fee<R>` takes an editable record, an editable word and `read amount:word`.
+A caller that forwards all three to `fee<T>` for an open `T` can rely on
+preservation of `amount`. A concrete call can also grant `ownerReads` for
+the record or `readOnly` for the editable word if its selected worker
+preserves them.
 
 At a linked worker, `retained` describes how the native call can pass an
 input. A scalar also needs a `readOnly` grant before you can pass a
@@ -5169,8 +5182,10 @@ declaration can cover a growing call. An owner grant must hold under
 the type conditions this body reports. Otherwise the unbounded chain
 leaves the input in `bodyScalarWrites` or `bodyOwnerWrites`.
 
-The `ensures` list accounts for all registered overrides. An unsafe override
-can keep `workerSafe` out of that list even if the default is safe to spawn.
+A guarantee in `ensures` covers the choices the worker can make. An
+unsafe implementation can keep `workerSafe` out of that list even if
+the default is safe to spawn. A [caller with an open policy receiver](#what-the-compiler-reuses)
+can acquire another implementation when a client instantiates it.
 For a default or a caller that selects a method, `bodyExcludes` lists the
 guarantees ruled out by the body and its ordinary calls. Removing
 `threadsafe` from a foreign function used only by the default can add
@@ -5957,9 +5972,16 @@ selected for a call with known type arguments. This includes private
 workers outside the selected entry. For example, a reader that uses
 the default for `price<word>` can share a supplier with an added
 `price<u8>` binding if their declarations agree. Adding a binding
-for `price<word>` conflicts with the reader's selection. A generic
-can also forward known arguments to a call. New callers can still
-instantiate open calls at new types.
+for `price<word>` conflicts with the reader's selection.
+
+An archive can record a choice while some type arguments remain open.
+Suppose the ordinary helper `ask<A,B>` calls `levy<Local,A,B>`, which
+has a default and one override for `levy<Local,u16,u8>`. A call from
+`quote<T>` to `ask<T,T>` always selects the helper and the default.
+The archive records both choices. Adding `levy<Local,u8,u16>`
+preserves those choices. An override for `levy<Local,u16,u16>` or
+`ask<u16,u16>` conflicts, even if this buyer calls only `quote<u8>`.
+A policy call with an open receiver can still select a new implementation.
 
 Both opaque and retained bodies follow this rule. An archived binding
 can also conflict with a worker checked against a live supplier. If you
@@ -5967,14 +5989,27 @@ see `conflicting compiled application`, use matching suppliers and
 repack the affected dependencies. Rebuild older archives that lack
 these selections with `vive package pack DIR -o NAME.vpkg`.
 
-An unspecialized worker that depends on a method with no default or
-implementation in the method’s file cannot promise fault freedom,
-concurrent use or isolation on the strength of another file’s bindings.
-For example, importing `std.map` adds a `ByteQuery` implementation and
-leaves the generic promises from `std.owned_map_core` unchanged. A
-concrete worker still publishes the permissions of its selected calls.
-If an older archive advertises stronger generic permissions, repack it
-and review any changed contract before using it with the same supplier.
+A method or policy can acquire an implementation from the module that
+defines the receiver type. In the example below, `price` calls `step<R>`
+at a type chosen by its caller. Its contract omits `faultFree`,
+`workerSafe`, `isolated` and the list of effects, even if the default
+and every current implementation are safe.
+
+```vive
+pub record Local
+pub policy fn step<R>(n:word):word => n +% 1
+pub fn price<R,T:integer>(x:T n:word):word => step<R>(n) +% T.bit_width
+pub fn localPrice<T:integer>(x:T n:word):word => price<Local,T>(x,n)
+```
+
+`localPrice` fixes the receiver to `Local`. The type `T` affects the
+result through its bit width. `vive package contract DIR --entry localPrice`
+reports all three guarantees and `effects: []`. Passing the arguments
+through more helpers preserves that selection. A change to the selected
+implementation can invalidate a saved promise, including when its body
+is private to another supplier. If an exact override remains possible
+for an open argument after the receiver, the contract must account for
+that choice too. Repack an older supplier and review any changed promises.
 
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.

@@ -68,7 +68,7 @@ theorem shares_iff : (∃ xs, shared p.methods (index ps) root hold = .ok xs) �
 open Requirements
 
 def pending (ctx : Context) (caller : String) : Hold :=
-  if ctx.isConcrete caller then fun _ => false else conditional ctx.program.methods
+  if ctx.isConcrete caller then fun _ => false else conditional ctx.program.methods ctx.banks.get
 
 def obligation (k : Formal) := Predicate.sharedBank ⟨k.1.name,k.1.types⟩ k.2
 
@@ -124,8 +124,8 @@ theorem discharged {ctx : Context} (idx : ctx.banks.get = index ctx.procs) (g : 
     reduce ctx caller u = .ok [] ↔ Finite [k] (outgoing ctx.program ctx.procs) ∧ ¬MayWrite ctx.program ctx.procs k := by
   let p := ctx.program
   let ps := ctx.procs
-  let hold := conditional p.methods
-  have hold_ : pending ctx caller = hold := by simp [pending,generic,hold,p]
+  let hold := conditional p.methods (index ps)
+  have hold_ : pending ctx caller = hold := by simp [pending,generic,hold,p,ps,idx]
   rw [reduced u g,idx,hold_,←conflict_iff]
   constructor
   · rintro ⟨xs,run,all⟩

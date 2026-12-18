@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Allocation.Instances
 import ViveProofs.Typing.Producer.Protocol.Renaming
+import ViveProofs.Typing.Producer.Protocol.InstanceKey
 import Vive.Core.Disposal.Issued
 import Vive.Core.KeyLower.Defaults
 
@@ -9,7 +10,7 @@ namespace ViveProofs.Typing.Producer.Protocol
 
 open Vive.Core
 
-open AdmissionInstances (nameInstances bindCalls dispatchFor)
+open AdmissionInstances (nameInstances bindCalls dispatchFor Aliases)
 open KeyLower
 
 def Plain (p : Checked) (name : String) := p.methods.lookup name = none ∨ p.methods.lookup name = some {hasDefault := false}
@@ -28,12 +29,7 @@ def Stable (p : Checked) (q : CheckedProc) :=
     (p.findProc? n).isSome ∧ Plain p n
 
 def namedAs (xs : List (ProcInstance × String)) (key : ProcInstance) :=
-  (xs.lookup key).elim key fun n => ⟨n,[]⟩
-
-private theorem hit {xs : List (ProcInstance × String)} (h : xs.lookup k = some n) : (k,n) ∈ xs := by
-  obtain ⟨left,right,eq,_⟩ := List.lookup_eq_some_iff.mp h
-  rw [eq]
-  simp
+  (Aliases.index xs).rename key
 
 private theorem owner {xs : List (ProcInstance × String)} (one : (i,n) ∈ xs) (two : (j,n) ∈ xs) (un : (xs.map Prod.snd).Nodup) : i = j := by
   induction xs with
@@ -50,14 +46,21 @@ private theorem owner {xs : List (ProcInstance × String)} (one : (i,n) ∈ xs) 
 theorem reflects {p : Checked} (hi : i.name ∈ p.procs.map (·.decl.name)) (hj : j.name ∈ p.procs.map (·.decl.name))
     (eq : namedAs (nameInstances p all) i = namedAs (nameInstances p all) j) : i = j := by
   obtain ⟨un,apart⟩ := Disposal.nameInstances_symbols p all
-  have fresh {k n} (ran : (nameInstances p all).lookup k = some n) := apart n (List.mem_map.mpr ⟨_,hit ran,rfl⟩)
-  unfold namedAs at eq
-  cases a : (nameInstances p all).lookup i <;> cases b : (nameInstances p all).lookup j <;> simp only [a,b,Option.elim] at eq
+  let index := Aliases.index (nameInstances p all)
+  have fresh {k n} (ran : index.lookup k = some n) : n ∉ p.procs.map (·.decl.name) := by
+    obtain ⟨u,hit,_⟩ := Aliases.index_witness ran
+    exact apart n (List.mem_map.mpr ⟨_,hit,rfl⟩)
+  change index.rename i = index.rename j at eq
+  unfold Aliases.rename at eq
+  cases a : index.lookup i <;> cases b : index.lookup j <;> simp only [a,b,Option.elim] at eq
   · exact eq
   · subst i; exact (fresh b hi).elim
   · subst j; exact (fresh a hj).elim
   · cases (ProcInstance.mk.inj eq).1
-    exact owner (hit a) (hit b) un
+    obtain ⟨u,one,left⟩ := Aliases.index_witness a
+    obtain ⟨v,two,right⟩ := Aliases.index_witness b
+    apply AdmissionInstances.canonical_reflects _ (ProcInstance.mk.inj eq).2
+    rw [←left,←right,owner one two un]
 
 private theorem whole (stable : Stable p q) (used : WholeCall q i) : i.name ∈ p.procs.map (·.decl.name) := by
   obtain ⟨pc,_,_,_,read_⟩ := used
@@ -81,15 +84,15 @@ private theorem family : (show ProcedureBindings from {hasDefault := false}).fam
 private theorem receiver : (show ProcedureBindings from {hasDefault := false}).receiverTarget? ts = none := by
   cases ts <;> rfl
 
-private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods (.ofList xs) []
+private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods (Aliases.index xs) []
     (.step (.call n ts args ws) y z) symbolic = label (namedAs xs) (.step (.call n ts args ws) y z) := by
   rcases plain with none_ | empty_ <;> cases symbolic <;>
-    simp [AdmissionInstances.calls,AdmissionInstances.callTarget,AdmissionInstances.Aliases.rename,ProcInstance.ofCall_empty,
+    simp [AdmissionInstances.calls,AdmissionInstances.callTarget,AdmissionInstances.fixedChoice,AdmissionInstances.Aliases.rename,ProcInstance.ofCall_empty,
       ProcedureBindings.choose,ProcedureBindings.fixedReceiver?,Vive.Analysis.Associations.ofList, *,family,receiver,label,namedAs]
 
 theorem Stable.bind (ok : Stable p q) (all : List ProcInstance) :
     Renamed (namedAs (nameInstances p all)) q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by
-  let f := fun ins => AdmissionInstances.calls p.methods (.ofList (nameInstances p all)) [] ins (!q.decl.params.isEmpty)
+  let f := fun ins => AdmissionInstances.calls p.methods (Aliases.index (nameInstances p all)) [] ins (!q.decl.params.isEmpty)
   let g := label (namedAs (nameInstances p all))
   have invariant {pc : Nat} {ins} (fetch : q.code[pc]? = some ins) : f ins = g ins := by
     cases ins <;> try rfl

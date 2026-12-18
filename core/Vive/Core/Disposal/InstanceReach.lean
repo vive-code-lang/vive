@@ -92,8 +92,8 @@ theorem reached_default_disposal {program : Program} {raw : Checked}
           some (proc,original) → proc.decl.slots[i]? = some slot →
         ∃ (symbol : String) (copy : CheckedProc),
           raw.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-          calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
-            .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
+          calls raw.methods (Aliases.index (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
+            .step (.call symbol (freeTypes (substTuple types bindings)) args windows) yes no ∧ safe.findProc? symbol = some copy ∧
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
             safe.callRestrictions visits .noFault = .ok faulty →
             copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
@@ -148,8 +148,8 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
       raw.selectMethod request = .ok impl ∧ raw.checkMethodBounds request impl = .ok () ∧
       raw.methodInstances = .ok instances ∧ impl ∈ instances ∧ SafetyImage raw safe visits ∧
       prepare raw instances sources = .ok (safe,visits,origins) ∧
-      calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
-        .step (.call symbol [] args windows) yes no ∧
+      calls raw.methods (Aliases.index (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
+        .step (.call symbol (freeTypes impl.types) args windows) yes no ∧
       ∀ {proc : CheckedProc} {original : Proc},
         (raw.procs.zip sources).find? (fun pair => pair.1.decl.name == target) = some (proc,original) →
         let copy := instantiate (dispatchFor raw (nameInstances raw instances)) proc impl symbol
@@ -182,8 +182,8 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     simp [request,impl,ProcInstance.ofCall,MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure,Except.pure]
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
-  obtain ⟨_,rewrite⟩ := receiver_call (named := .ofList (nameInstances raw instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
+  obtain ⟨_,rewrite⟩ := receiver_call (named := Aliases.index (nameInstances raw instances))
+    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver (Aliases.index_exact alias)
   refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
   intro proc original source
   have covered := alias_member alias
