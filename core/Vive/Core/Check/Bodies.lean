@@ -315,26 +315,17 @@ theorem propagated_quiet {ms : MethodTable} (here : d ∈ locals) (made : prepar
     (route : (localCalls p locals scope ms imports).closed.contains b.decl.name)
     (call : b.callAt pc = some (op,.propagate)) :
     quietCall (prepareBodies p locals scope ms imports).withoutErr op := by
-  let heads := locals.map (preparedBody p scope ms)
-  let proposed := forwarding ms (quietNames ms imports []) heads
-  let quiet := quietNames ms imports (locals.map (resolveBody p ⟨scope,proposed⟩ ms))
-  have in_ : .ok (.inr b) ∈ heads := List.mem_map.mpr ⟨d,here,made⟩
-  have scope_ : localCalls p locals scope ms imports =
-      ⟨scope,if (requested proposed heads).all (quietCall quiet) then proposed else {}⟩ := rfl
-  by_cases check : (requested proposed heads).all (quietCall quiet)
-  · rw [if_pos check] at scope_
-    rw [scope_] at route
-    change quietCall (quietNames ms imports (locals.map (resolveBody p (localCalls p locals scope ms imports) ms))) op
-    rw [scope_]
-    apply List.all_eq_true.mp check op
-    refine List.mem_flatMap.mpr ⟨_,in_,?_⟩
-    change proposed.contains b.decl.name at route
+  simp only [localCalls] at route
+  split at route
+  · rename_i valid
+    simp only [prepareBodies,resolveBodies,localCalls,valid,↓reduceIte]
+    apply List.all_eq_true.mp valid op
+    refine List.mem_flatMap.mpr ⟨.ok (.inr b),List.mem_map.mpr ⟨d,here,made⟩,?_⟩
     simp only [if_pos route]
     unfold Elaboration.Body.callAt at call
     split at call <;> try contradiction
     exact List.mem_filterMap.mpr ⟨_,Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr call,rfl⟩
-  · rw [if_neg check] at scope_
-    simp [scope_] at route
+  · simp at route
 
 def Bodies.plan (c : Bodies) (b : Body) := if b.needs.isEmpty then {} else c.framePlan.get
 
