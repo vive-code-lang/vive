@@ -41,6 +41,6 @@ theorem excludes_reader {frame : Array SlotState} {i root first : Nat} {windows 
 theorem protects_owner {frame : Array SlotState} {i root first : Nat}
     (held : frame[i]? = some (.child root first)) :
     SlotState.hasLoan frame root = true :=
-  Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? held, by simp [SlotState.retains]⟩
+  SlotState.hasLoan_of_parent held List.mem_cons_self
 
 end Vive.Core.ChildLoans

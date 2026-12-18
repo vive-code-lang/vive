@@ -391,10 +391,13 @@ private theorem can_pack_mutable (fit : Fits g a b) (h : ScopedRecords.canPackMu
   · left
     exact Bool.eq_false_iff.mpr (fun held => Bool.noConfusion (no.symm.trans (has_loan fit held)))
   refine .inr ⟨live, List.all_eq_true.mpr ?_⟩
-  intro i hi
-  by_cases held : a[i]!.retains root
-  · have inB : i < b.size := by simpa [fit.1, fit.2.1] using hi
-    have ok := ScopedRecords.covered_mutable_position checked inB (retained fit (List.mem_range.mp hi) held)
+  rintro ⟨v,i⟩ hi
+  have read : a[i]? = some v := by simpa using List.mem_zipIdx_iff_getElem?.mp hi
+  obtain ⟨inA,rfl⟩ := Array.getElem?_eq_some_iff.mp read
+  by_cases held : a[i].retains root
+  · have inB : i < b.size := by simpa [fit.1,fit.2.1] using inA
+    have ok := ScopedRecords.covered_mutable_position checked inB
+      (retained fit inA (by simpa [getElem!_pos, inA] using held))
     simp [ok]
   simp [held]
 

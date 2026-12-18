@@ -59,6 +59,10 @@ theorem SlotState.mem_parents (state : SlotState) :
   rename_i origin
   cases origin <;> simp [LoanOrigin.roots,or_assoc,List.contains_iff_mem]
 
+theorem SlotState.hasLoan_of_parent {slots : Array SlotState} {i : Nat} {value : SlotState}
+    (held : slots[i]? = some value) (parent : root ∈ value.parents) : hasLoan slots root :=
+  Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? held, (value.mem_parents).mp parent⟩
+
 /-- Answer a group of loan checks against one frame. -/
 structure LoanRoots where
   contains : Nat → Bool
@@ -105,17 +109,14 @@ inductive BorrowPath (slots : Array SlotState) : Nat → Nat → Prop
 theorem BorrowPath.protects_root (path : BorrowPath slots root child) :
     SlotState.hasLoan slots root = true := by
   induction path with
-  | direct edge =>
-    exact Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? edge, by simp [SlotState.retains]⟩
+  | direct edge => exact SlotState.hasLoan_of_parent edge List.mem_cons_self
   | extend _ _ ih => exact ih
 
 /-- Every possible immediate parent of a shared result stays protected while
     the result is live. A projection of that result also retains the result. -/
 theorem SlotState.alternatives_protect {slots : Array SlotState} {child : Nat}
     (held : slots[child]? = some (.alternatives first second more))
-    (parent : origin ∈ first :: second :: more) : hasLoan slots origin = true := by
-  apply Array.any_eq_true'.mpr
-  refine ⟨_, Array.mem_of_getElem? held, ?_⟩
-  simpa [SlotState.retains, List.mem_cons, or_assoc] using parent
+    (parent : origin ∈ first :: second :: more) : hasLoan slots origin = true :=
+  hasLoan_of_parent held parent
 
 end Vive.Core

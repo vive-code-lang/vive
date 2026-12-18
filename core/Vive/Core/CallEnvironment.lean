@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.ByteInputs
 import Vive.Core.CallEffects.Faults
 import Vive.Core.DropEffects
@@ -43,7 +44,7 @@ def releasesAt (slots : Array Bool) (cleanup : Cleanup) (pc : Nat) (ins : Instr)
 
 def releases (q : CheckedProc) (affected : Ty → Bool) : Bool :=
   let slots := q.decl.slots.toArray.map fun s => affected s.ty
-  slots.contains true && (List.range q.code.size).any (fun pc => releasesAt slots q.cleanup pc q.code[pc]!)
+  slots.contains true && Analysis.Indexed.anyArray q.code (releasesAt slots q.cleanup)
 
 def releaseEffect (drops : Option (Ty → Bool)) (q : CheckedProc) :=
   drops.any (releases q)

@@ -20,24 +20,16 @@ private def Allowed (rs : List Record) (bindings : List (Nat × Slot)) (s : Live
   ∀ cell ∈ s.toList.zipIdx, i ∈ cell.1.parents →
     ∃ pair ∈ bindings, pair.1 = cell.2 ∧ pair.2.live ∧ pair.2.ty.mutablePosition rs
 
-private theorem hasLoan {s : Live} {i j : Nat} {v : SlotState} (slot : s[j]? = some v) (parent : i ∈ v.parents) : SlotState.hasLoan s i := by
-  obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp slot
-  exact Array.any_eq_true.mpr ⟨_,bound,(SlotState.mem_parents _).mp parent⟩
-
 private theorem allowed (records : SameLookup c.program.records rs) (ty : formal.ty.isExclusiveView)
     (ok : mutableLoans c pc s bindings i formal = .ok ()) : Allowed rs bindings s i := by
   rintro ⟨v,j⟩ hit parent
   have slot : s[j]? = some v := by simpa using List.mem_zipIdx_iff_getElem?.mp hit
-  obtain ⟨bound,at_⟩ := Array.getElem?_eq_some_iff.mp slot
-  have retained : s[j]!.retains i := by
-    rw [getElem!_pos s j bound,at_]
-    exact (SlotState.mem_parents _).mp parent
-  have owner := hasLoan slot parent
-  unfold mutableLoans at ok
-  simp only [ty,owner,Bool.true_and,if_true] at ok
+  have owner := SlotState.hasLoan_of_parent slot parent
+  simp only [mutableLoans,ty,owner,Bool.true_and,if_true] at ok
   split at ok <;> try contradiction
   rename_i all
-  have permitted := ScopedRecords.covered_mutable_position all bound retained
+  have permitted := List.all_eq_true.mp all (v,j) hit
+  simp only [(SlotState.mem_parents _).mp parent,Bool.not_true,Bool.false_or] at permitted
   obtain ⟨⟨k,t⟩,arg,selected⟩ := List.mem_filterMap.mp (List.contains_iff_mem.mp permitted)
   split at selected <;> try contradiction
   rename_i condition

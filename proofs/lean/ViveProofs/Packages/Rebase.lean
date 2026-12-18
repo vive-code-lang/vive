@@ -238,20 +238,11 @@ private theorem releaseAt_kept (slots : Array Bool) (cu : Cleanup) (pc : Nat) (i
 open CallEnvironment in
 private theorem releases_kept (affects : Ty → Bool) :
     releases (renameWorker f sigs q) affects = releases q affects := by
-  let slots := q.decl.slots.toArray.map fun s => affects s.ty
-  have atPC : (fun pc => releasesAt slots q.cleanup pc (q.code.map (renameCall f))[pc]!) =
-      (fun pc => releasesAt slots q.cleanup pc q.code[pc]!) := by
-    funext pc
-    by_cases h : pc < q.code.size
-    · have mapped : pc < (q.code.map (renameCall f)).size := by simpa only [Array.size_map] using h
-      rw [getElem!_pos _ pc mapped, getElem!_pos _ pc h, Array.getElem_map, releaseAt_kept]
-    · have mapped : ¬pc < (q.code.map (renameCall f)).size := by simpa only [Array.size_map] using h
-      rw [getElem!_neg _ pc mapped, getElem!_neg _ pc h]
   unfold releases
-  rw [renameWorker_code, Array.size_map]
-  change (slots.contains true && (List.range q.code.size).any
-    (fun pc => releasesAt slots q.cleanup pc (q.code.map (renameCall f))[pc]!)) = _
-  rw [atPC]
+  rw [renameWorker_code]
+  simp only [Vive.Analysis.Indexed.anyArray,Array.zipIdx_map,Array.any_map,Function.comp_def,
+    Prod.map,id,releaseAt_kept]
+  rfl
 
 open CallEnvironment in
 private theorem release_kept : releaseEffect (DropEffects.index (idx.rename p).records) (body idx p q) =

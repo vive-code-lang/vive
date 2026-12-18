@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Array
 import Vive.Core.IR.Lookup
 import Vive.Core.IR.Slot
 import Vive.Core.Result
@@ -81,14 +82,14 @@ abbrev Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) :
     Calls account for the positions handed to the callee. A position provider
     can account for the windows it explicitly lends back to its caller. -/
 def ScopedRecords.coversMutableLoans (state : Array SlotState) (root : Nat) (permits : Nat → Bool) : Bool :=
-  (List.range state.size).all fun i => !state[i]!.retains root || permits i
+  Analysis.Indexed.allArray state fun i value => !value.retains root || permits i
 
 theorem ScopedRecords.covered_mutable_position {state : Array SlotState} {root i : Nat} {permits : Nat → Bool}
     (covered : coversMutableLoans state root permits = true) (valid : i < state.size)
     (held : state[i]!.retains root = true) : permits i = true := by
   unfold coversMutableLoans at covered
-  have result := List.all_eq_true.mp covered i (List.mem_range.mpr valid)
-  simpa [held] using result
+  rw [getElem!_pos _ i valid] at held
+  simpa [held] using Analysis.Indexed.allArray_at covered (getElem?_pos _ i valid)
 
 /-- A fresh position needs sole access. An incoming position can be restored
     alongside byte results declared on its exact descriptor. Such results are
@@ -153,7 +154,7 @@ def onExit (root : Nat) (present : Bool) : SlotState :=
 
 theorem live_protects {slots : Array SlotState} {i root : Nat} (live : slots[i]? = some (onExit root true)) :
     SlotState.hasLoan slots root = true :=
-  BorrowPath.protects_root (.direct (by simpa [onExit] using live) : BorrowPath slots root i)
+  SlotState.hasLoan_of_parent live List.mem_cons_self
 
 theorem cannot_switch {held : SlotState} (first : checkSource held a = .ok ())
     (second : checkSource held b = .ok ()) : a = b := by
@@ -173,8 +174,7 @@ theorem cannot_switch_pair (a : checkPair held l r = .ok ()) (b : checkPair held
 theorem pair_protects_both {slots : Array SlotState} {i left right : Nat}
     (held : slots[i]? = some (.paired left right)) :
     SlotState.hasLoan slots left = true ∧ SlotState.hasLoan slots right = true := by
-  constructor <;> apply Array.any_eq_true'.mpr <;>
-    exact ⟨_, Array.mem_of_getElem? held, by simp [SlotState.retains]⟩
+  constructor <;> apply SlotState.hasLoan_of_parent held <;> simp [SlotState.parents,LoanOrigin.roots]
 
 /-- Packing and unpacking a nested position both require a direct projection
     of the same field from the same outer view. A shared ancestor is insufficient. -/
