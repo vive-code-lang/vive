@@ -122,13 +122,15 @@ def OperandContext.hasInteger (h : OperandContext m) (places : Array (Option Str
     instead forwards the payload to its enclosing frame. -/
 def OperandContext.exitSlots? (h : OperandContext m) (ok : Bool) (exits : LogicalExits)
     (editor? : Option EditTarget) (typeOf : String → m (Option String)) (fresh : String → m String) :
-    m (Option (Array String)) := do
+    m (Option (Array String × Array (Option String))) := do
   if let some e := editor? then
     let types := (e.types ok).toArray.map fun raw => (h.calls.resultPlace raw).ty
     unless types.any h.shapes.isInteger do return none
-    return some (← types.mapM fresh)
+    let names := (if ok then e.owner.success else e.owner.failure).toArray
+    return some (names,(← types.mapM fresh).map some)
   let slots := (if ok then exits.success else exits.failure).toArray
-  return if ← h.hasInteger (slots.map some) typeOf then some slots else none
+  let places := slots.map some
+  return if ← h.hasInteger places typeOf then some (slots,places) else none
 
 /-- An independently typed operand can go directly into the destination.
     Its type may resolve contextual operands elsewhere in the match. -/

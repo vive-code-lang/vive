@@ -136,8 +136,8 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
     let ok := ts[0]!.text == "return"
     let ctx ← read
     let s ← get
-    if let some slots ← (operandContext ctx s).exitSlots? ok ctx.source.body.logical s.editor? typeOf (temporary ·) then
-      return ← intoSlots site cases (slots.map (site.token ·)) (slots.map some) false (some ok)
+    if let some (names,places) ← (operandContext ctx s).exitSlots? ok ctx.source.body.logical s.editor? typeOf (temporary ·) then
+      return ← intoSlots site cases (names.map (site.token ·)) places false (some ok)
     let previous := (← get).blockValue?
     modify fun s => {s with blockValue? := some (.exit (ts[0]!.text == "return"))}
     cases

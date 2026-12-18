@@ -1049,6 +1049,23 @@ pub fn caller(which n:word):word
         assert observe(fn, 1, 300)[0] == 0
         self.check_framed("sourceProgram")
 
+    def test_return_match_in_edit_selects_fields_by_result_name(self):
+        fn = self.export("""record Bill amount paid:word derive copy forget
+fn line(n:word) -> amount paid:word
+  rows := [Bill(31,17)]
+  edit rows[0] as row?
+    return match n
+      0 => ..row
+      _ => u8(7),2
+  return 99,99
+pub fn caller(n:word):word
+  a b := line(n)
+  return a*100 + b
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 3117
+        assert observe(fn, 1)[0] == 702
+        self.check_framed("sourceProgram")
+
     def test_typed_match_forwards_at_the_peer_width_before_editing(self):
         fn = self.export("""fn issue<T:integer>(n:T,edit fee:word) -> price:T,count:u8
   fee += 1

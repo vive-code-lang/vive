@@ -152,8 +152,8 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
       return ← readMatch (← peek) (selected block) true
     let ok := t.text == "return"
     let s ← get
-    if let some slots ← (Expressions.operandContext s).exitSlots? ok s.logical s.editor? placeType freshSlot then
-      return ← intoSlots t.toSite block (slots.map (t.toSite.token ·)) (slots.map some) false (some ok)
+    if let some (names,places) ← (Expressions.operandContext s).exitSlots? ok s.logical s.editor? placeType freshSlot then
+      return ← intoSlots t.toSite block (names.map (t.toSite.token ·)) places false (some ok)
     discard <| withTarget (.exit ok) block
   else
     let (n,rest,ty,fresh) ← syntaxP matchDestination
