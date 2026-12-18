@@ -17,7 +17,7 @@ def main():
     runtime = CORE / "runtime"
     run = subprocess.run
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
-        out = Path(tmp)
+        out = Path(tmp).resolve()
         for name, inputs, expected in [
             ("exchange", ["1", "9", "true"], '{"status":"ok","result":[9,2]}'),
             ("exchange", ["1", "9", "false"], '{"status":"err","result":null,"error":[2,9]}'),

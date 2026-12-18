@@ -421,7 +421,7 @@ def compare_passes(tmp):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
-        tmp = Path(directory)
+        tmp = Path(directory).resolve()
         surface_import_snapshot(tmp)
         reduce_observation(tmp)
         compare_passes(tmp)
