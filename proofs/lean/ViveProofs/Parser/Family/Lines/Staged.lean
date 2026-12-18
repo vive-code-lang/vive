@@ -26,6 +26,7 @@ private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single (
   · cases v.number != 0 <;> decide
   · apply integerSpelling
     cases v.hint <;> simp only [Option.isSome_none,Bool.false_eq_true,↓reduceIte]
+    case literal signed promoted => cases promoted <;> cases signed <;> decide
     case fixed t =>
       have rep : Single t.domain.rep.spelling := by
         unfold Vive.Core.IntRep.spelling
