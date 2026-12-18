@@ -191,20 +191,20 @@ namespace deque
 namespace
   arithmetic wrapping
   # Search the two physically contiguous runs in logical order.
-  fn deque_contains_run<T> cells:&slots<T> needle:&T first width -> found
+  fn deque_contains_run<T> cells:&slots<T> needle:&T first width -> found:bool
     for i in first..(first + width)
       ref.eq(same, &cells[i], needle)
-      if same == 1 return 1
-    return 0
+      if same == 1 return true
+    return false
 
-  pub fn deque_contains<T> ..Reader needle:&T -> found
+  pub fn deque_contains<T> ..Reader needle:&T -> found:bool
     let front back:DequeRun<T>@deq
     invoke deque_runs deq front back ?
     cells := &deq.cells
     unpack front first width
     unpack back start count
     invoke deque_contains_run .. seen ?
-    if seen == 1 return 1
+    if seen return true
     invoke deque_contains_run .. start count found ?
 
 namespace deque

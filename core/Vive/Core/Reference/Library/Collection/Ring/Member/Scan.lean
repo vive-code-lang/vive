@@ -41,7 +41,7 @@ private theorem done (o : Option Value) :
   simp only [Nat.lt_irrefl,decide_false] at end_
   let s := state r v v.size o
   let out := s.set! 4 (word 0)
-  have zero : runOp r.policy s r.mem (.set 4 (.lit 0)) = .ok ⟨true,out,r.mem⟩ := rfl
+  have zero : runOp r.policy s r.mem (.scalar 4 (.boolSet false)) = .ok ⟨true,out,r.mem⟩ := rfl
   exact ⟨out,(step (g.body.site 2) end_).trans ((step (g.body.site 12) zero).trans (ret (g.body.site 13))),rfl⟩
 
 private def lane (j : Nat) := (v.base+j).toUInt64
@@ -100,7 +100,7 @@ private theorem accept (h : r.hit (v.offset+j) = true) :
   let a := slots r v j (word (lane r v j)) (word 1) none
   let out := a.set! 4 (word 1)
   have yes : runOp r.policy a r.mem (.cmp .eq (.reg 9) (.lit 1)) = .ok ⟨true,a,r.mem⟩ := rfl
-  have one : runOp r.policy a r.mem (.set 4 (.lit 1)) = .ok ⟨true,out,r.mem⟩ := rfl
+  have one : runOp r.policy a r.mem (.scalar 4 (.boolSet true)) = .ok ⟨true,out,r.mem⟩ := rfl
   exact ⟨out,(step (g.body.site 7) yes).trans ((step (g.body.site 8) one).trans (ret (g.body.site 9))),rfl⟩
 
 include g in

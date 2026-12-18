@@ -22,9 +22,9 @@ pub fn pick_run(q:&Queue, part:ring.Run<owner>@q, index:word) -> x:&owner@q
 
 pub fn length(q:&Queue):word => ring.len(q)
 
-pub fn has(q:&Queue, key:&owner):word => ring.contains(q, key)
+pub fn has(q:&Queue, key:&owner):bool => ring.contains(q, key)
 
-pub fn has_word(q:&ring.Deque<word>, key:word):word => ring.contains(q, &key)
+pub fn has_word(q:&ring.Deque<word>, key:word):bool => ring.contains(q, &key)
 
 pub fn extract(take q:Queue, i:word) -> slot:ring.Entry<owner>, x:owner ! q
   slot x = ring.open(move q, i)

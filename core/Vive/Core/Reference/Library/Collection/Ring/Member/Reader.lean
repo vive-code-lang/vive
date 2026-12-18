@@ -94,11 +94,11 @@ private def contract [DecidableEq Instr] (k : Keys α)
 def select [DecidableEq Instr] (caller : Proc) : Raw.Registry
   | "deque_contains",[.word] => some (contract words word?
       "A valid ring of words with capacity at most 2^63"
-      "Returns 1 exactly when a logical resident equals the query word, and 0 otherwise"
+      "Returns true exactly when a logical resident equals the query word"
       "live length" (caller.args[1]?.any (fun x => x.ty == .word)))
   | "deque_contains",[.owner] => some (contract owners owner?
       "A valid ring of owned word arrays with capacity at most 2^63 and representable owner lengths"
-      "Returns 1 exactly when a logical resident has the same words as the query, regardless of identity. Returns 0 otherwise"
+      "Returns true exactly when a logical resident has the same words as the query, regardless of identity"
       "live length × (1 + query length)")
   | _,_ => none
 end Vive.Core.Reference.Library.Collection.Ring.Member

@@ -13,8 +13,8 @@ pub fn main()
   using view := &q
   using last := d.deque_get(view, 3)
   missing := Key(4, 3)
-  guard d.deque_contains(view, last) == 1
-  guard d.deque_contains(view, &missing) == 0
+  guard d.deque_contains(view, last)
+  guard !d.deque_contains(view, &missing)
   using key := d.deque_get(view, 2)
   pos found := deque_binary_search(view, key)
   guard pos == 1, found == 1

@@ -52,7 +52,7 @@ without exposing its ring. End all element loans before moving it.
 | Walk a range | `deque_iter`, `deque_range` | Use `deque_iter_len(view, walk)` to read the remaining length and `deque_iter_next(view, edit walk)` to advance. Both ends share one interval. [Example](../../examples/stdlib/deque.vive) For edits, import [`deque_iter_mut.vive`](deque_iter_mut.vive) and use `deque_iter_mut` or `deque_range_mut` and restore each item before advancing. [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) |
 | Rotate | `deque_rotate_left`, `deque_rotate_right` | A count through the length is valid. A larger count refuses before moving any item. A full ring changes just its head. With spare capacity the shorter side moves, in at most three contiguous pieces for a long turn. [Rotation checks](../bench/deque-rotate/README.md) |
 | Inspect the physical layout | `deque_runs`, `deque_run_get`, `deque_make_contiguous` | The two shared runs compose the logical sequence. Index each run from zero. Making the deque contiguous puts all residents in the first run and preserves capacity. [Conversion](../bench/deque-contiguous/README.md) |
-| Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. The result is 1 for a match and 0 otherwise. |
+| Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. Use the Boolean result directly in a condition. |
 | Search a sorted ring | `deque_lower_bound`, `deque_upper_bound`, `deque_binary_search` | Import the bounds from [`std.owned_deque`](owned_deque.vive) and binary search from [`std.deque_search`](deque_search.vive). Bounds are logical partition indices. Binary search reports the first equal index and a found flag, or the insertion index on a miss. [Search and comparator examples](../bench/deque-search/README.md) |
 
 For a projected key, import `deque_binary_search_by_key` from
@@ -148,11 +148,11 @@ corresponding proof. If `librarySemantics` is absent, the reader found
 no matching contract.
 
 `has` and `has_word` check [membership](../Vive/Core/Reference/Library/Collection/Ring/Member/Reader.lean).
-The scan visits both physical runs in logical order. It returns 1 on
-the first match and 0 if neither run contains the query. Owners compare
+The scan visits both physical runs in logical order. It returns `true` on
+the first match and `false` if neither run contains the query. Owners compare
 by their stored words. For a ring of $n$ live items and an owner query
-of $m$ words, `has` takes at most $37 + 32n(1 + m)$ Reference
-instructions. The bound for `has_word` is $39 + 32n$. The reader checks
+of $m$ words, `has` takes at most $38 + 32n(1 + m)$ Reference
+instructions. The bound for `has_word` is $40 + 32n$. The reader checks
 the comparator and supports `word` and `owner` residents. The [authored library proof](../../proofs/lean/ViveProofs/Libraries/Authored/DequeKeys/Member.lean)
 also covers declared structural keys.
 

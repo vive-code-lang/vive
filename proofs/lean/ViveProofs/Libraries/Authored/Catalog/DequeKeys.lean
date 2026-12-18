@@ -10,7 +10,7 @@ private def input := "A valid circular deque and a query with the declared struc
 private def frame := "Retains both shared inputs and preserves memory"
 def membership : Keyed.Model Query := fun _ r => Keyed.decides r.policy r.mem r.args (Member.found r)
 def member := Keyed.make (rs := rs) (ty := ty) "DequeKeys.Member.found" input
-  "Returns 1 exactly when the key stream of a logical resident equals the query" "total" frame membership fun p q => do
+  "Returns true exactly when the key stream of a logical resident equals the query" "total" frame membership fun p q => do
     let g ← Member.inspect rs p q ty
     return Keyed.worker g.search.witness.declared (Member.run g)
 

@@ -43,11 +43,11 @@ def code (equal : String) : List Instr :=
    .step (.set 9 (.lit 1)) 6 6,
    .step (.call equal [] [8,1,9] []) 15 15,
    .step (.cmp .eq (.reg 9) (.lit 1)) 8 10,
-   .step (.set 4 (.lit 1)) 9 9,
+   .step (.scalar 4 (.boolSet true)) 9 9,
    .ret true,
    .step (.bin .add 7 (.reg 7) (.lit 1)) 11 11,
    .jump 2,
-   .step (.set 4 (.lit 0)) 13 13,
+   .step (.scalar 4 (.boolSet false)) 13 13,
    .ret true,.ret false,.step (.endLoans [8]) 7 7]
 end Member.Scan
 end Vive.Core.Reference.Library.Collection.Ring

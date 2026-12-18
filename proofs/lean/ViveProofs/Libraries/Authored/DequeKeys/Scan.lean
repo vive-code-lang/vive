@@ -39,7 +39,7 @@ private theorem loop (i : Nat) (low : i ≤ w.size) (miss : ∀ j, j < i → ¬r
     refine At.eq (b.site 7) value rfl ?_ ?_
     · intro hit
       have present : found r w := ⟨i,inside,eq.mp hit⟩
-      refine At.set (b.site 8) 1 rfl ?_
+      refine At.write (b.site 8) 4 1 rfl ?_
       exact At.finish (b.site 9) (args r w (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [present]⟩
     · intro diff
       have missed : ∀ j, j < i+1 → ¬r.match_ (w.offset+j) := by
@@ -51,7 +51,7 @@ private theorem loop (i : Nat) (low : i ≤ w.size) (miss : ∀ j, j < i → ¬r
       exact At.rebase (loop (i+1) inside missed) rfl
   · intro done
     have absent : ¬found r w := by rintro ⟨j,hj,h⟩; exact miss j (by omega) h
-    refine At.set (b.site 12) 0 rfl ?_
+    refine At.write (b.site 12) 4 0 rfl ?_
     exact At.finish (b.site 13) (args r w (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [absent]⟩
 termination_by w.size-i
 
