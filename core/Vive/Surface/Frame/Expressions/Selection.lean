@@ -236,7 +236,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   return dst
 
 def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
-    (dest : Option String) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   match byteLiteralProperty? base field.text with
   | .error why => problem (base.site.token "") why
   | .ok (some n) => return ← assignSlot field.toSite dest (toString n)
@@ -288,7 +288,8 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   let place ← resolvePlace field e
   if place.fields.isEmpty then return ← assignSlot field.toSite dest place.root
   let st ← get
-  let nested := descriptorField field.text && place.fields.length > 1
+  let property := descriptorField field.text
+  let nested := property && place.fields.length > 1
   let source := fun (_ : Unit) =>
     st.types[place.root]?.bind (fun parent => (st.shapes.project parent place.fields).toOption)
   if let some dst := dest then
@@ -300,7 +301,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   let ty := if dest.isSome && !nested then none else source ()
   let r ← match dest with
     | some name => pure name
-    | none => freshSlot (ty.getD "word")
+    | none => freshSlot (ty.getD (if property || stride then "word" else expected.getD "word"))
   if nested && ty.isNone then
     let parent := {place with fields := place.fields.dropLast}
     let view ← freshSlot (← parent.borrowType field)
