@@ -1148,15 +1148,17 @@ pub fn caller(index value probe:word) -> ok total count:word
         source = """record Row<A,B> price:A peer:B derive copy forget
 fn sum<I:integer>(r:Row<I,I>):I => r.price +% r.peer
 fn crossed<A:integer,B:integer>(s:Row<A,B>, t:Row<B,A>):word => word(s.price +% t.peer)
-pub fn caller(p:u8) -> first second third:word
+fn bill<I:integer,U>(s:Row<I,U>, v:I):word => word(s.price +% v)
+pub fn caller(p:u8) -> first second third fourth:word
   q := u16(512)
   a := sum(Row(p +% 1,q))
   b := crossed(Row(p,q),Row(q,q))
   c := sum(.(true,q))
-  return word(a), b, word(c)
+  d := bill(Row(p +% 1,true),q)
+  return word(a), b, word(c), d
 """
-        fn = self.export(source, [c.c_uint8])
-        assert observe(fn, 255) == (512, 767, 513)
+        fn = self.export(source, [c.c_uint8], outputs=4)
+        assert observe(fn, 255) == (512, 767, 513, 512)
         self.check_framed("sourceProgram")
         fixed = self.work / "fixed.vive"
         fixed.write_text(source.replace("a := sum(Row(p +% 1,q))", "r := Row(p,q)\n  a := sum(r)"))

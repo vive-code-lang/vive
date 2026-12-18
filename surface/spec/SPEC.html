@@ -1370,7 +1370,8 @@ and inputs sharing a generic parameter. With
 <code>[Sample.Low(x +% 1), .High(y)]</code> has type <code>Sample&lt;word&gt;[2]</code>.
 If a worker expects <code>Pair&lt;I,I&gt;</code>, both fields of <code>Pair(x +% 1,y)</code>
 supply types for <code>I</code>. The byte sum wraps before it widens to a word.
-The same rule applies when <code>I</code> occurs in fields of separate inputs.
+The same rule applies across separate inputs. For <code>r:Pair&lt;I,J&gt;, n:I</code>,
+the fresh first field and <code>n</code> supply types for <code>I</code> in either input order.
 A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.
 For <code>Pair([x +% 1],[y])</code>, <code>I</code> is <code>word[1]</code> and the byte sum still
 wraps before widening.</p>

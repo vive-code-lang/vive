@@ -1294,7 +1294,8 @@ matching integer fields can widen. This applies across the arms of an
 `if ready then Box(x +% 1) else Box(y)` with `x:u8` and `y:word`,
 the addition uses eight bits. Either arm produces a `Box<word>`.
 For an input `Pair<T,T>`, pass `Pair(x +% 1,y)` to widen the
-byte result to a word as the pair is built. A local already typed
+byte result to a word as the pair is built. A separate `n:T` input
+can also supply the wider type of a fresh field. A local already typed
 `Pair<u8,word>` cannot satisfy that input.
 With `Pair([x +% 1],[y])`, both arrays use `word[1]`.
 For nested records, one input can name the outer record, another the

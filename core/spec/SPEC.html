@@ -778,7 +778,8 @@ Core checks the storage and permissions.</p>
 Match computed aggregates and named inputs in declaration order.
 A typed slot still fixes the parameter’s storage.
 When a parameter repeats within or across fresh aggregate arguments,
-Surface can widen their integer fields before storing them.
+Surface can widen their integer fields before storing them. A scalar
+input sharing that parameter also contributes its type.
 A stored aggregate keeps its declared field types.
 A source constructor and a worker use the same matching order.
 A receiving aggregate identifies contextual constructors through a

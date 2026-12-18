@@ -1307,7 +1307,9 @@ def OperandHints.nestedHints
         (h.calls.occurrences c f (← t) resolve).lookup p
       let joint ← h.toOperandContext.completeFields ty peers (h.term ∘ Prod.snd) query receiver
       unless openFields joint do
-        shared := shared.push (parameterEvidence p joint)
+        let item := parameterEvidence p joint
+        if h.shapes.isScalar joint then known := known.push item
+        else shared := shared.push item
     known := shared ++ known
   let (ordered,wider) := if structured then h.toOperandContext.storedPeers c known resolve else (known,[])
   known := ordered

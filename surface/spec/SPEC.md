@@ -1515,7 +1515,8 @@ and inputs sharing a generic parameter. With
 `[Sample.Low(x +% 1), .High(y)]` has type `Sample<word>[2]`.
 If a worker expects `Pair<I,I>`, both fields of `Pair(x +% 1,y)`
 supply types for `I`. The byte sum wraps before it widens to a word.
-The same rule applies when `I` occurs in fields of separate inputs.
+The same rule applies across separate inputs. For `r:Pair<I,J>, n:I`,
+the fresh first field and `n` supply types for `I` in either input order.
 A stored `Pair<u8,word>` cannot satisfy `Pair<I,I>`.
 For `Pair([x +% 1],[y])`, `I` is `word[1]` and the byte sum still
 wraps before widening.
