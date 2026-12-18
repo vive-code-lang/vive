@@ -1644,7 +1644,9 @@ The typed integer supplies the width. `first(true, 7)` is invalid because
 With `p q:bool`, `v:word := first(!p, !q)` selects `first<bool>`
 and converts its result to a word.
 With `p:bool`, `first(p +% 1, p)` and `first(255 +% 1, p)`
-select `word`. The calculation needs an integer width. Without a typed
+select `word`. With an identity function `id<T>`, `first(~id(1), p)`
+and `first(id(255) +% id(1), p)` also select `word`.
+The calculation needs an integer width. Without a typed
 integer peer, it uses the ordinary literal default. This default cannot
 supply the type of an anonymous conversion in `first(p +% 1, .(7))`.
 Use an explicit conversion for a nominal domain or a range that

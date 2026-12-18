@@ -278,7 +278,7 @@ def alternative (x y : Key) (role := GroupRole.choice) : Build Key := do
     if b.openNumber && a.predicate then return ← numericResult y
     if a.openNumber && b.predicate then return ← numericResult x
   link x y
-  return x
+  if role == .choice then pure x else numericResult x
 
 def needsSignedWidth (key : Key) : Build Bool := do
   drain

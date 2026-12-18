@@ -1178,15 +1178,16 @@ pub fn caller(p:bool) -> a b c d e f g h i:word
         self.assert_rejected([VIVE, "check", self.source], "true or false")
 
     def test_numeric_expression_supplies_a_worker_width_beside_a_predicate(self):
-        source = """fn bill<T>(v cue:T):word => 99
-fn charge(v cue:word):word => v + 7
+        source = """fn id<T>(v:T):T => v
+fn bill<T>(v cue:T):word => 99
+fn charge(v cue:word):word => v +% 7
 bind bill<word> charge
-pub fn caller(p:bool) -> sum mixed selected:word
-  return bill(255 +% 1, p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p)
+pub fn caller(p:bool) -> sum mixed selected inverted:word
+  return bill(id(255) +% id(1), p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p), bill(~id(1), p)
 """
-        fn = self.export(source, [c.c_bool])
-        assert observe(fn, True) == (263, 9, 263)
-        assert observe(fn, False) == (263, 8, 7)
+        fn = self.export(source, [c.c_bool], outputs=4)
+        assert observe(fn, True) == (263, 9, 263, 5)
+        assert observe(fn, False) == (263, 8, 7, 5)
         self.check_framed()
         self.source.write_text(source.replace("bill(p +% 1, p)", "bill(p +% 1, .(7))"))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected")

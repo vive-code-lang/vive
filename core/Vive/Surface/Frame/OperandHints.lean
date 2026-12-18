@@ -741,8 +741,9 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
     unless arithmeticInput e do return ← h.netOrdinary read e
     if !contextualOperand e then
       let t ← h.inspect none e
-      if t.spelling?.isSome || (literalSign? e).isSome then return h.netFixed read t
-    h.network .value x
+      if t.spelling?.isSome || integerAtom e then return h.netFixed read t
+      if let some neg := literalSign? e then return some (TypeNet.calculation neg)
+    return (← h.network .value x).map (· >>= TypeNet.numericOperand)
   | e => h.netOrdinary read e
 termination_by e => sizeOf e
 decreasing_by
