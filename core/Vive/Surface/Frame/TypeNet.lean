@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Callable
 import Vive.Analysis.Postorder
-import Vive.Analysis.ResultOrder
 
 namespace Vive.Surface.Frame.TypeNet
 open Vive.Core
-open scoped Vive.Analysis.ResultOrder
 
 abbrev Key := Nat
 
@@ -46,7 +45,8 @@ structure Graph where
   nodes : Array Node := #[]
   pending : List (Key × Key × Bool) := []
 
-abbrev Build := StateT Graph (Except String)
+/-- An unsupported shape leaves the operand to ordinary type checking. -/
+abbrev Build := StateT Graph Option
 abbrev Producer := Build Key
 
 private def node (key : Key) : Build Node := return (← get).nodes[key]!
@@ -157,23 +157,23 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
       link x y true
       slots := slots.insert y x
     let args := ty.args.map fun y => slots[y]!
-    for part in parts.attach do supply {ty with args} part.val
+    for part in parts do supply {ty with args} part
     return
   if let .element out := req then
     if ty.head matches .array .. | .slice .. | .view .. | .buf .. | .compact .. | .named "mutslice" _ then
       if let [v] := ty.args then return ← link out v
     if ty.head matches .bytes | .mutbytes | .packedBytes .. then return ← link out (← known .octet)
-    throw "expected an array or window"
-  let .fields arm values forward := req | throw "expected fields"
+    failure
+  let .fields arm values forward := req | failure
   let fields := values.filterMap id
   if let (.array count _,[elem]) := (ty.head,ty.args) then
-    unless arm.isEmpty && count == fields.length do throw "wrong array length"
+    guard (arm.isEmpty && count == fields.length)
     for item in fields do link elem item
     return
   if (ty.head.isScalar || (ty.head matches .var _)) && arm.isEmpty && fields.length == 1 then return
-  let .named name _ := ty.head | throw "expected a constructor"
-  let some (params,slots) := forward values name | throw s!"unknown constructor {name} {arm}"
-  unless params.length == ty.args.length do throw "wrong type argument count"
+  let .named name _ := ty.head | failure
+  let some (params,slots) := forward values name | failure
+  guard (params.length == ty.args.length)
   let bs := Std.HashMap.ofList (params.zip ty.args)
   for (formal,arg) in slots do
     let k ← match arg with
@@ -181,13 +181,10 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
       | .again k => do create (← node k)
       | .value t => scalar t
     link (← term bs formal) k
-termination_by sizeOf req
-decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
 
 private def merge (i j : Key) (a b : Node) : Build Unit := do
   if let (some left, some right) := (a.ty,b.ty) then
-    unless left.head == right.head && left.args.length == right.args.length do
-      throw s!"conflicting types {left.head.spelling} and {right.head.spelling}"
+    guard (left.head == right.head && left.args.length == right.args.length)
     for x in left.args, y in right.args do link x y
   let ty := a.ty <|> b.ty
   let requests := b.needs ++ a.needs
@@ -221,7 +218,7 @@ private def fits (src dst : Ty) : Bool :=
 private inductive Need where
   | evidence | numericType | incompatible (x y : Ty)
 
-private def evidence (x : Except String α) : Except Need α := Except.mapError (fun _ => .evidence) x
+private def evidence (x : Option α) : Except Need α := x.elim (.error .evidence) .ok
 
 private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
 
@@ -241,33 +238,31 @@ private def Request.inputs (req : Request) : List Key :=
   match req with
   | .fields _ values _ => values.filterMap id
   | .element k => [k]
-  | .retained _ parts => parts.attach.flatMap fun part => part.val.inputs
-termination_by sizeOf req
-decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
+  | .retained _ parts => parts.flatMap Request.inputs
 
 /-- Follow result slots, and also the supplied fields of any open
     constructor when preparing to reuse a worker's result. -/
-private def dependencies (nodes : Array Node) (roots : List Key) (requests := false) : Except String (List Key) := do
+private def dependencies (nodes : Array Node) (roots : List Key) (requests := false) : Option (List Key) := do
   let canon := leader nodes
   let children := fun j =>
     let n := nodes[j]!
     let fields := if requests then n.needs.flatMap Request.inputs else []
     Except.ok (((n.ty.elim [] Application.args) ++ fields).map canon)
-  let (order,cycle) ← Vive.Analysis.Postorder.ofRoots roots children
-  if cycle then throw "recursive type"
+  let (order,cycle) ← (Vive.Analysis.Postorder.ofRoots roots children).toOption
+  guard (!cycle)
   return order
 
 private def fixFields (key : Key) : Build Unit := do
   let order ← liftM <| dependencies (← get).nodes [← root key]
   for k in order do
     let n ← node k
-    let .ok ty := choose n | throw "incompatible worker fields"
+    let .ok ty := choose n | failure
     let needs := match n.needs with
       | [] | [.retained ..] => n.needs
       | reqs => [.retained n.numericRequest reqs]
     write k {n with ty, needs, typed := []}
 
-private def drain (g : Graph) : Except String (Unit × Graph) := do
+private def drain (g : Graph) : Option (Unit × Graph) := do
   let (x,y,locked) :: rest := g.pending | return ((),g)
   let step := do
     if locked then fixFields x
@@ -275,6 +270,8 @@ private def drain (g : Graph) : Except String (Unit × Graph) := do
   let (_,g) ← step.run {g with pending := rest}
   drain g
 partial_fixpoint
+
+@[inline] private def resolve (inputs : Build α) := (inputs <* drain).run {}
 
 private def Node.predicate (n : Node) :=
   (choose n).toOption.join.any (·.head == .boolean)
@@ -349,8 +346,7 @@ private def close (n : Node) : Except Need Application := do
 /-- Supply the window's element type while keeping the producer's
     array or buffer and any shared reference to it. -/
 def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
-  let (k,g) ← (producer.run {}).toOption
-  let (_,g) ← (drain g).toOption
+  let (k,g) ← resolve producer
   let typeAt := fun i => g.nodes[leader g.nodes i]!.ty
   let container : Ty → Option Ty
     | .array n _ => some (.array n elem)
@@ -378,10 +374,10 @@ private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (Lis
 /-- Classify just the worker's returned parameter before selecting a default.
     Other fields can have independent types or still need a receiver. -/
 def literalEvidence (worker : Producer) (fallback : Evidence) (numeric := false) : Evidence := Id.run do
-  let .ok (i,net) := worker.run {} | return fallback
+  let some (i,net) := worker.run {} | return fallback
   let mut v := net.nodes[i]!
   unless net.pending.isEmpty do
-    let .ok (_,g) := drain net | return fallback
+    let some (_,g) := drain net | return fallback
     v := g.nodes[leader g.nodes i]!
   unless v.untyped do return if numeric && v.predicate then .digits else .typed
   if v.fractional || v.floatBound then return .floating
@@ -390,8 +386,7 @@ def literalEvidence (worker : Producer) (fallback : Evidence) (numeric := false)
   return if v.needs.isEmpty then .digits else fallback
 
 private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
-  let (wanted,net) ← evidence <| inputs.run {}
-  let (_,net) ← evidence <| drain net
+  let (wanted,net) ← evidence <| resolve inputs
   assemble net.nodes wanted
 
 /-- Unknown syntax needs the ordinary checker. A digit-only default
@@ -422,16 +417,14 @@ private def Request.rename (key : Key → Key) (req : Request) : Request :=
   match req with
   | .fields arm values forward => .fields arm (values.map (Option.map key)) forward
   | .element k => .element (key k)
-  | .retained v parts => .retained v (parts.attach.map fun part => part.val.rename key)
-termination_by sizeOf req
-decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
+  | .retained v parts => .retained v (parts.map (Request.rename key))
 
 private def Node.rename (key : Key → Key) (n : Node) : Node :=
   {n with
     ty := n.ty.map fun t => {t with args := t.args.map key}
     needs := n.needs.map (Request.rename key)}
 
-private def replay (ns : Array Node) (i : Key) : Except String Producer := do
+private def replay (ns : Array Node) (i : Key) : Option Producer := do
   let n := ns[i]!
   if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
   let order ← dependencies ns [i] true
@@ -445,28 +438,20 @@ private def replay (ns : Array Node) (i : Key) : Except String Producer := do
 
 /-- A worker supplies a compact result plan, including any constructors
     that still need their nominal type. Copies share no inference variables. -/
-def summarize (value : Build Key) : Option (Build Key) := do
-  let (i,net) ← ((retain value).run {}).toOption
-  (replay net.nodes i).toOption
-
--- Keep the lazy graph shared across the array traversal.
-@[noinline] private def projectionAt (snapshot : Thunk (Except String (Array (Option Key) × Graph)))
-    (i : Nat) : Producer := fun net => do
-  let (keys,g) ← snapshot.get
-  let key := keys[i]!.get!
-  let value ← replay g.nodes (leader g.nodes key)
-  value net
+def summarize (value : Producer) : Option Producer := do
+  let (i,net) ← (retain value).run {}
+  replay net.nodes i
 
 /-- All outputs of a forwarded worker start from the same inputs.
     Copy only the constraints reachable from the requested output. -/
 def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Array (Option Producer) :=
-  let build : Build (Array (Option Key)) := do
+  let snapshot := deferredIndex fun _ => resolve do
     let args ← inputs
-    let keys ← types.mapM fun t => t.mapM (term args)
-    drain
-    return keys
-  let snapshot := Thunk.mk fun _ => build.run {}
-  types.mapIdx fun i t => t.map fun _ => projectionAt snapshot i
+    types.mapM fun t => t.mapM (term args)
+  types.mapIdx fun i t => t.map fun _ net => do
+    let (keys,g) ← snapshot.get
+    let key := keys[i]!.get!
+    (← replay g.nodes (leader g.nodes key)) net
 
 /-- Positions sharing an open parameter in one arm remain linked
     through all other arms. Parameter names are local to each arm. -/
@@ -484,7 +469,7 @@ def columnGroups (arity : Nat) (rows : List (Array (Option String))) : Except St
       let j ← root i
       groups := groups.insert j (i :: groups.getD j [])
     return groups.toList.filterMap fun (_,is) => if is.length > 1 then some is.reverse else none
-  return (← connect {}).1
+  (connect.run' {}).elim (.error "Cannot determine common result fields.") .ok
 
 end Vive.Surface.Frame.TypeNet
 
