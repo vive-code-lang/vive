@@ -2462,17 +2462,20 @@ fn bit(edit paid:word,k:u8):bool
   paid +%= 1
   return k == 7
 bind pick<bool> bit
-pub fn caller(p:bool,n:word) -> visits value:word
+fn hold<T>(x:&T):&T@x => &x
+pub fn caller(p:bool,n:word) -> visits value advanced:word
   paid := 0
   mask := ~u8(if p then pick(edit paid,.(n)) else false)
-  return paid, mask
+  next := u8(~(hold(if p then pick(edit paid,.(n)) else false) +% 1))
+  return paid, mask, next
 """
-        fn = self.export(source, [c.c_bool, WORD], outputs=2)
-        assert observe(fn, True, 7) == (1, 254)
-        assert observe(fn, False, 300) == (0, 255)
+        fn = self.export(source, [c.c_bool, WORD], outputs=3)
+        assert observe(fn, True, 7) == (2, 254, 253)
+        assert observe(fn, False, 300) == (0, 255, 254)
         self.check_framed()
-        self.source.write_text(source.replace("~u8", "~"))
-        self.assert_rejected([VIVE, "check", self.source], "complement requires an integer")
+        for prefix in ("~", "~hold"):
+            self.source.write_text(source.replace("~u8", prefix))
+            self.assert_rejected([VIVE, "check", self.source], "complement requires an integer")
 
     def test_integer_complement(self):
         fn = self.export("""places: word
