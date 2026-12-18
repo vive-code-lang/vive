@@ -320,7 +320,8 @@ private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.
     still depends on the receiving variant, even beside a lexical worker. -/
 private def OperandContext.suppliesShape (e : Expr) (formal : Core.Ty) : m Bool := do
   let ty := formal.referent
-  if ty matches .var _ then return true
+  if ty matches .var _ then
+    return !((formal matches .ref _) && (e matches .call {text := "if word", ..} _))
   let .call t xs := e | return false
   if let .named n _ := ty then
     if ((h.shapes.lookup? n).bind (·.case? t.operandName.text)).isSome then return false
@@ -930,15 +931,18 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
       if let some formal := h.calls.storageType? target then
         if let some t ← h.borrowedValue? formal e then return (some t,some t)
       let loan := h.scalarLoan? target
+      if choice then
+        if let some scalar := loan then
+          if ← h.lendsResult e false then return (some target,hint)
+          return (some scalar,some scalar)
       if h.shapes.isWord (loan.getD target) && (choice || (arithmeticInput e && contextualOperand e)) then
-        if loan.isSome && (← h.lendsResult e false) then return (some "word",hint)
         return (some "word",some "word")
       if let some scalar := loan then
         let w ← h.width e
         if h.shapes.isInteger scalar && (w.kind matches .typed | .contextual) then
           unless ← h.lendsResult e false do return (some scalar,some scalar)
         if w.needsLoanType then
-          if arithmeticInput e || choice then return (some scalar,hint)
+          if arithmeticInput e then return (some scalar,hint)
           if h.shapes.fixedInteger scalar || (h.shapes.floatName? scalar).isSome then
             return (some scalar,some scalar)
   return (ty,hint)
@@ -946,7 +950,8 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
 /-- A scalar slot preserves the width and written arguments of a
     computed operand. A call can accept the result hint directly. -/
 @[inline] def OperandContext.needsInputSlot (e : Expr) (ty : String) : m Bool := do
-  let some carrier := h.shapes.scalar? ty | return false
+  let some carrier := h.shapes.scalar? ty
+    | return (e matches .call {text := "if word", ..} _) && (h.scalarLoan? ty).isSome
   if carrier == .boolean || h.shapes.integerCarrier carrier false then return !(e matches .name _)
   if carrier == .word || resultCall e then return false
   return (← h.width e).floatContext e

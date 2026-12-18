@@ -3307,6 +3307,12 @@ protects both lenders until the last use. The same rule protects an
 array when a call returns `&xs[i]` or `xs[i..]` through `xs:T[]`. A temporary
 shared reference or slice can end without changing which storage the result borrows.
 [Lending through a field](../../core/tests/integration/source_forms/logical_calls/scalars.py) · [Lending through a slice](../../core/tests/integration/source_forms/logical_calls/windows.py)
+
+If both arms of an `if` argument lend scalars to a reference input,
+their stored types MUST agree. For `a:u8` and `b:u16`,
+`hold(if flag then &a else &b)` fails. To lend a value snapshot,
+write `hold(if flag then u16(a) else b)`.
+
 With local words `x` and `y`,
 `r := if flag then hold(&x) else hold(&y)` also keeps a reference.
 Only the reached arm runs. An explicit `&` operand or borrowed method
