@@ -54,16 +54,10 @@ private def windowSlots (g : Env) := g.windows.get.val.rows
 def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
   (WindowOrigins.update f ending i).getD (f[i]?.getD .vacant)
 
-/-- For a group of ending loans, derive every changed descriptor from
-    the same input frame. Slots with no retiring parent are untouched. -/
-@[inline] def writeWindow (f : Frame) (ending : List Nat) (out : Frame) (i : Nat) :=
-  match inline (WindowOrigins.update f ending i) with
-  | some state => out.setIfInBounds i state
-  | none => out
-
 def retire (g : Env) (f : Frame) (op : Op) : Frame :=
-  let ending := endingSlots op
-  if ending.isEmpty then f else (returnedWindows g).foldl (writeWindow f ending) f
+  let ends := endingSlots op
+  let step := WindowOrigins.rebase f ends (WindowOrigins.state ∘ WindowOrigins.sources f ends)
+  WindowOrigins.image (WindowOrigins.sweep ends (fun _ => returnedWindows g) step)
 
 /-- A surviving loan keeps any named lenders. Every path from a
     shared reference through retiring descriptors must reach a surviving parent. -/

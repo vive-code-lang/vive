@@ -59,7 +59,7 @@ private theorem retained_lender (ok : retained? name origin f ends windows = non
   have b := Std.HashSet.isEmpty_eq_false_iff_exists_contains_eq_true.mpr ⟨_,named⟩
   simp only [retained?,a,b,Bool.not_true,Bool.or_self,Bool.false_eq_true,if_false,Id.run] at ok
   have miss := List.find?_eq_none.mp ok i w
-  simp [read,kept,src,endingNames,Thunk.get,Std.HashSet.contains_ofList] at miss
+  simp [read,kept,src,deferredIndex,Thunk.get,Std.HashSet.contains_ofList] at miss
   exact miss _ anchor _ gone rfl
 
 /-- A named lender cannot expire while its window remains a reader. -/

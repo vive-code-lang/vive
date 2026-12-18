@@ -116,7 +116,7 @@ private theorem before (off : (rebasing g op).contains i = false) :
   unfold rebasing at off
   split at off
   · rename_i none_
-    simp [retire,none_]
+    simp [retire,WindowOrigins.image,WindowOrigins.sweep,none_]
   rw [Check.Flow.Retirement.slot,if_neg (by simpa using off)]
 
 theorem transfer_ok (inherited : InheritsParents prop) (width : pt.frame.size = g.slots.size) (hi : i < pt.frame.size)

@@ -66,7 +66,7 @@ theorem Issued.retired {r : ReadMap} {row : Check.Flow.Payload}
     (Check.Flow.promote c (.step op y n) row).live = retire (env p q.decl plan) row.live (r.operation op) := by
   let g := env p q.decl plan
   have eq : (Check.Flow.promote c (.step op y n) row).live =
-      Check.Flow.Retirement.image (Check.Flow.retireWindows c.slots c.returnedWindows row.live op) := by
+      WindowOrigins.image (Check.Flow.retireWindows c.slots c.returnedWindows row.live op) := by
     unfold Check.Flow.promote
     dsimp only
     split <;> rename_i hit <;> rw [hit] <;> rfl
@@ -100,12 +100,12 @@ theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
 
 theorem Stationary.retired (h : Stationary d op) : retire (env p d plan) f op = f := by
   change endingSlots op = [] ∨ returnedWindows (env p d plan) = [] at h
-  rcases h with no | none_ <;> simp [retire, *]
+  rcases h with no | none_ <;> simp [retire,WindowOrigins.image,WindowOrigins.sweep, *]
 
 theorem Stationary.promoted {r : ReadMap} (h : Stationary q.decl (r.operation op)) (made : Issued q c t) :
     Check.Flow.promote c (.step op y n) row = row := by
   unfold Stationary at h
   rw [endingSlots_map,←made.outgoing] at h
-  rcases h with no | none_ <;> simp [Check.Flow.promote,Check.Flow.retireWindows, *]
+  rcases h with no | none_ <;> simp [Check.Flow.promote,Check.Flow.retireWindows,WindowOrigins.sweep, *]
 
 end ViveProofs.Typing.Producer

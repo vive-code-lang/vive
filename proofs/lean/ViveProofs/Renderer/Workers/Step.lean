@@ -51,7 +51,7 @@ theorem drop_step (typed : Typing.WellTyped graph root notes) (ready : Ready gra
     advance graph policy ⟨q,pc,slots⟩ [] m = .ok (.next ⟨q,yes,slots.set! i none⟩ [] m) ∧
     Ready graph root notes q yes (slots.set! i none) := by
   have supplied : Supplied (Typing.retire (environment graph q notes) (point notes q pc).frame (.drop i)) slots :=
-    fun j held => ready.supplied j (Typing.active_before held)
+    fun j held => ready.supplied j (Typing.holds_retire.mp held)
   have read := ready.reads typed hit
   have need := (read.2.1 (.take,i) (.head _)).1.1
   obtain ⟨_,var⟩ := Option.isSome_iff_exists.mp bound

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Layout
+import Vive.Core.Loans.RebasePaths
 
 /-! Descriptor retirement changes outstanding parents in a
     descriptor. Both occupancy predicates describe the descriptor's
@@ -24,47 +25,21 @@ theorem Rebased.agrees (step : Rebased s t) (ok : Agrees k bits s) : Agrees k bi
   · rw [eq]; exact ok i
   rw [h.2]; exact ok i
 
-private theorem read_bit (on : SlotState.isRead v) (k : Bool) : bit k v := by
-  cases v <;> first | rfl | contradiction
-
-private def Current (s : Live) (edit : WindowEdit s) :=
-  Rebased s (edit.getD ⟨s,rfl⟩).val
-
-private theorem current_step (prior : Current s old) :
-    Current s (rebaseWindow types scheduled s ends old i) := by
-  unfold rebaseWindow
-  split <;> try exact prior
-  rename_i active
-  change Rebased s ((old.getD ⟨s,rfl⟩).val.set! i _)
-  intro j
-  rw [set_cell]
-  by_cases hit : i = j ∧ i < (old.getD ⟨s,rfl⟩).val.size
-  · rw [if_pos hit]
-    cases hit.1
-    cases WindowOrigins.checkedSources types scheduled s ends i with
-    | nil => exact .inl rfl
-    | cons x xs =>
-      refine .inr ⟨rfl,fun k => ?_⟩
-      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-      exact (read_bit (WindowOrigins.active_iff.mp active).1 k).symm
-  rw [if_neg hit]
-  exact prior j
-
-private theorem swept (xs : List Nat) (init : Current s old) :
-    Current s (xs.foldl (rebaseWindow types scheduled s ends) old) := by
-  induction xs generalizing old with
-  | nil => exact init
-  | cons x xs ih => exact ih (current_step init)
-
 private theorem retiring (types : Array Slot) (results : List Nat) (s : Live) (op : Op) :
-    Current s (retireWindows types results s op) := by
-  unfold retireWindows
-  split <;> try exact Rebased.refl
-  dsimp only
-  split <;> first | exact Rebased.refl | exact swept _ Rebased.refl
+    Rebased s (WindowOrigins.image (retireWindows types results s op)) := by
+  intro i
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,retireWindows,rebaseWindow,WindowOrigins.sweep_at]
+  split <;> try exact .inl rfl
+  rename_i active
+  cases WindowOrigins.checkedSources types (Typing.scheduled op) s (Typing.endingSlots op) i
+  · exact .inl rfl
+  refine .inr ⟨rfl,fun k => ?_⟩
+  have read := (WindowOrigins.active_iff.mp active.2).1
+  change true = bit k (s[i]?.getD .vacant)
+  cases st : s[i]?.getD .vacant <;> rw [st] at read <;> first | rfl | contradiction
 
 theorem promote_no_end (h : Typing.endingSlots op = []) : promote c (.step op y n) row = row := by
-  simp [promote,retireWindows,h]
+  simp [promote,retireWindows,WindowOrigins.sweep,h]
 
 theorem promote_rebases (c : Config) (ins : Instr) (input : Payload) :
     Rebased input.live (promote c ins input).live := by

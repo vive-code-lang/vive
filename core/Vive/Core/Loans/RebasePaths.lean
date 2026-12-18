@@ -90,4 +90,66 @@ theorem Widens.endpoint (h : Widens a b) (v : Endpoint a ends i j) : Endpoint b 
 theorem Widens.sources (h : Widens a b) : sources a ends i ⊆ sources b ends i := fun _ mem =>
   source_iff.mpr (h.endpoint (source_iff.mp mem))
 
+theorem image_size (v : Edit f) : (image v).size = f.size := (v.getD ⟨f,rfl⟩).property
+
+/-- Selection always consults the original frame. Even repeated names
+    therefore contribute the same edit. -/
+private theorem fold_at (xs : List Nat) (select : Nat → SlotState) (prior : Edit f) (i : Nat) :
+    (image (xs.foldl (rebase f ends select) prior))[i]? =
+      if i ∈ xs ∧ active f ends i then some (select i) else (image prior)[i]? := by
+  induction xs generalizing prior with
+  | nil => simp
+  | cons j xs ih =>
+    rw [List.foldl_cons,ih]
+    simp only [List.mem_cons]
+    by_cases later : i ∈ xs ∧ active f ends i
+    · simp [later.1,later.2]
+    simp only [if_neg later]
+    by_cases on : active f ends j
+    · simp only [rebase,on,↓reduceIte,image,Option.getD_some,Array.set!_eq_setIfInBounds]
+      by_cases eq : i = j
+      · subst j
+        have valid : i < f.size := by
+          by_cases bad : i < f.size
+          · exact bad
+          have rd := (active_iff.mp on).1
+          rw [getElem?_neg f i bad] at rd
+          contradiction
+        simp [on,valid,(prior.getD ⟨f,rfl⟩).property]
+      simp [eq,Ne.symm eq,later]
+    by_cases eq : i = j <;> simp [rebase,on,eq,later]
+
+theorem sweep_at (f : Frame) (ends xs : List Nat) (select : Nat → SlotState) (i : Nat) :
+    (image (sweep ends (fun _ => xs) (rebase f ends select)))[i]? =
+      if i ∈ xs ∧ active f ends i then some (select i) else f[i]? := by
+  unfold sweep
+  split
+  · rename_i nil
+    simp [List.isEmpty_iff.mp nil,active,image]
+  exact fold_at xs select none i
+
+private theorem marked (xs : List Nat) (ed : Edit f) :
+    (xs.foldl (rebase f ends select) ed).isSome = (xs.any (active f ends) || ed.isSome) := by
+  induction xs generalizing ed with
+  | nil => simp
+  | cons j xs ih =>
+    rw [List.foldl_cons,ih]
+    by_cases on : active f ends j <;> simp [rebase,on]
+
+theorem sweep_writes (member : i ∈ xs) (on : active f ends i) (select : Nat → SlotState) (value : select i = v) :
+    ∃ s, sweep ends (fun _ => xs) (rebase f ends select) = some s ∧ s.val[i]! = v := by
+  subst v
+  have present : (sweep ends (fun _ => xs) (rebase f ends select)).isSome := by
+    unfold sweep
+    split
+    · rename_i nil
+      simp [active,List.isEmpty_iff.mp nil] at on
+    rw [marked,List.any_eq_true.mpr ⟨i,member,on⟩]
+    rfl
+  obtain ⟨s,found⟩ := Option.isSome_iff_exists.mp present
+  have eq := sweep_at f ends xs select i
+  rw [found,if_pos ⟨member,on⟩] at eq
+  change s.val[i]? = some (select i) at eq
+  exact ⟨s,found,by simp [getElem!_def,eq]⟩
+
 end Vive.Core.WindowOrigins

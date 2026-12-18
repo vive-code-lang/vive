@@ -20,26 +20,17 @@ open Check
 
 namespace Check.Flow
 
-/-- When intermediate local descriptors expire, transfer the loans
-    of named windows and inferred shared references to their nearest
-    surviving parents. -/
-abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
-
 /-- An ending with no justified surviving origin leaves its old lender in place.
     The existing release check then identifies the outstanding loan. -/
-@[inline] def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
-  if WindowOrigins.active live ending i then
-    let source := match WindowOrigins.checkedSources slots scheduled live ending i with
-      | [] => live[i]!
-      | first :: rest => SlotState.fromOrigins first rest
-    let prior := updated.getD ⟨live,rfl⟩
-    some ⟨prior.val.set! i source,by simpa [Array.set!] using prior.property⟩
-  else updated
+@[inline] def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) :=
+  WindowOrigins.rebase live ending fun i =>
+    match WindowOrigins.checkedSources slots scheduled live ending i with
+    | [] => live[i]!
+    | first :: rest => SlotState.fromOrigins first rest
 
-def retireWindows (types : Array Slot) (results : List Nat) (live : Live) (op : Op) : WindowEdit live :=
-  if results.isEmpty then none else
+def retireWindows (types : Array Slot) (results : List Nat) (live : Live) (op : Op) : WindowOrigins.Edit live :=
   let ends := Typing.endingSlots op
-  if ends.isEmpty then none else results.foldl (rebaseWindow types (Typing.scheduled op) live ends) none
+  WindowOrigins.sweep ends (fun _ => results) (rebaseWindow types (Typing.scheduled op) live ends)
 
 structure Payload where
   live : Live

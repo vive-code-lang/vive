@@ -39,7 +39,7 @@ theorem Positioned.retire (known : Positioned g f) : Positioned g (Typing.retire
   unfold Holds at read
   rw [keep] at read
   obtain ⟨valid,parents⟩ := known i expected kind origin read
-  exact ⟨keep.trans valid,fun j mem => retire_active (parents j mem)⟩
+  exact ⟨keep.trans valid,fun j mem => holds_retire.mpr (parents j mem)⟩
 
 theorem issued_position (data_ : (g.ty i).isLoan = false) (name : g.roots i = some src) :
     issued g i other = .loan src := by

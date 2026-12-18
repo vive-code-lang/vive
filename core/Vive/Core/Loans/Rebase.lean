@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.Search
 import Vive.Core.IR.Slot
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.Operation
 import Vive.Analysis.Reachable.Fold
 
@@ -67,15 +68,11 @@ theorem active_iff :
     active f ends i ↔ (f[i]?.getD .vacant).isRead ∧ (parents f i).any ends.contains ∧ i ∉ ends := by
   simp [active, parents]
 
-def Productive (f : Frame) (ends xs : List Nat) :=
-  ∀ i ∈ xs, active f ends i → sources f ends i ≠ []
+abbrev Productive (f : Frame) (ends xs : List Nat) (found : Nat → List Nat := sources f ends) :=
+  ∀ i ∈ xs, active f ends i → found i ≠ []
 
-instance : Decidable (Productive f ends xs) := by unfold Productive; infer_instance
-
-def Relocatable (slots : Array Slot) (scheduled : Bool) (f : Frame) (ends xs : List Nat) :=
-  ∀ i ∈ xs, active f ends i → checkedSources slots scheduled f ends i ≠ []
-
-instance : Decidable (Relocatable slots scheduled f ends xs) := by unfold Relocatable; infer_instance
+abbrev Relocatable (slots : Array Slot) (scheduled : Bool) (f : Frame) (ends xs : List Nat) :=
+  Productive f ends xs (checkedSources slots scheduled f ends)
 
 theorem Relocatable.productive (h : Relocatable slots scheduled f ends xs) : Productive f ends xs := by
   intro i mem on
@@ -85,12 +82,24 @@ theorem Relocatable.productive (h : Relocatable slots scheduled f ends xs) : Pro
 def update (f : Frame) (ends : List Nat) (i : Nat) : Option SlotState :=
   if active f ends i then some (state (sources f ends i)) else none
 
+abbrev Edit (f : Frame) := Option {out : Frame // out.size = f.size}
+
+@[inline] def image (v : Edit f) := (v.getD ⟨f,rfl⟩).val
+
+/-- Revisit a surviving descriptor only when a parent expires. Resolve
+    each edit against the original frame, including repeated slots. -/
+@[inline] def rebase (f : Frame) (ends : List Nat) (select : Nat → SlotState) (prior : Edit f) (i : Nat) : Edit f :=
+  if active f ends i then
+    let out := prior.getD ⟨f,rfl⟩
+    some ⟨out.val.set! i (select i),by simpa [Array.set!] using out.property⟩
+  else prior
+
+/-- Read the eligible slots only when an instruction ends a loan. -/
+@[inline] def sweep (ends : List Nat) (windows : Unit → List Nat) (step : Edit f → Nat → Edit f) :=
+  if ends.isEmpty then none else (windows ()).foldl step none
+
 def lenders (origin : Nat → Option (LoanOrigin String)) (windows : List Nat) :=
   Std.HashSet.ofList (windows.flatMap fun i => ((origin i).map (·.roots)).getD [])
-
-/-- Compute the ending names only once, when an active reader survives. -/
-@[noinline] def endingNames (ends : List Nat) (name : Nat → String) :=
-  Thunk.mk fun _ => Std.HashSet.ofList (ends.map name)
 
 /-- A named lender must outlive the windows that declare it. Rebasing can
     retire intermediate projections but cannot erase that dependency. -/
@@ -98,7 +107,7 @@ def retained? (name : Nat → String) (origin : Nat → Option (LoanOrigin Strin
     (f : Frame) (ends windows : List Nat) (known := lenders origin windows) : Option Nat := Id.run do
   if known.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
   let ended := Std.HashSet.ofList ends
-  let names := endingNames ends name
+  let names := deferredIndex fun _ => Std.HashSet.ofList (ends.map name)
   return windows.find? fun i => f[i]!.isRead && !ended.contains i &&
     (origin i).any fun roots => roots.roots.any names.get.contains
 

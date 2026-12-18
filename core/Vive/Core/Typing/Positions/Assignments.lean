@@ -69,33 +69,19 @@ theorem retire_data (owns : (g.ty i).isLoan = false) : (retire g f op)[i]? = f[i
   intro inside
   exact Bool.noConfusion (owns.symm.trans (Check.Flow.rebases_loan (List.mem_filter.mp inside).2))
 
-theorem retire_active (active : Holds f i true) : Holds (retire g f op) i true := by
-  rcases retire_at g f op i with keep | ⟨_,changed⟩
-  · unfold Holds; rw [keep]; exact active
-  obtain ⟨v,at_,present⟩ := active
-  refine ⟨_,changed,?_⟩
-  unfold promote WindowOrigins.update
-  simp only [at_,Option.getD_some]
-  split
-  · cases WindowOrigins.sources f (endingSlots op) i <;> rfl
-  exact present
-
-/-- Reassigning the parents of a surviving descriptor cannot create storage. -/
-theorem active_before (held : Holds (retire g f op) i true) : Holds f i true := by
-  rcases retire_at g f op i with keep | ⟨_,changed⟩
-  · unfold Holds at held; rw [keep] at held; exact held
-  obtain ⟨_,hit,occ⟩ := held
-  cases Option.some.inj (hit.symm.trans changed)
-  unfold promote WindowOrigins.update at occ
-  split at occ
-  · rename_i active
-    have read := (WindowOrigins.active_iff.mp active).1
-    cases prev : f[i]? <;> rw [prev] at read
-    · contradiction
-    rename_i v
-    exact ⟨v,prev,by cases v <;> first | rfl | contradiction⟩
-  cases prev : f[i]? <;> simp only [prev,Option.getD] at occ
+/-- Replacing the parents of a surviving descriptor preserves its occupancy. -/
+theorem holds_retire : Holds (retire g f op) i true ↔ Holds f i true := by
+  simp only [Holds,↓reduceIte,(retired_slots g f op).2]
+  split <;> try rfl
+  rename_i hit
+  have read := (WindowOrigins.active_iff.mp hit.2).1
+  cases prev : f[i]? <;> rw [prev] at read
   · contradiction
-  exact ⟨_,prev,occ⟩
+  rename_i v
+  have old : occupied v := by cases v <;> first | rfl | contradiction
+  have next : occupied (promote f (endingSlots op) i) := by
+    simp only [promote,hit.2,↓reduceIte,WindowOrigins.update,Option.getD_some]
+    cases WindowOrigins.sources f (endingSlots op) i <;> rfl
+  exact ⟨fun _ => ⟨v,rfl,old⟩,fun _ => ⟨_,rfl,next⟩⟩
 
 end Vive.Core.Typing
