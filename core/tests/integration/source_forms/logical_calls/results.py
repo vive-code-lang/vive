@@ -615,6 +615,29 @@ pub fn caller(k:word):word => choose<u16,u8>(k)
         assert observe(fn, 1) == (816,)
         self.check_framed("sourceProgram")
 
+    def test_generic_loan_fixes_a_discarded_scalar(self):
+        fn = self.export("""record Item price:u8
+fn ticket<T:integer>(stock:&Item,edit fee:word) -> paid:T cost:&T@stock
+  fail
+fn byte(stock:&Item,edit fee:word) -> paid:u8 cost:&u8@stock
+  fee += 8
+  return 8,&stock.price
+bind ticket<u8> byte
+fn choose<S:integer>(k:word):word
+  using a := Item(7)
+  using b := Item(17)
+  fee := 0
+  let cost:&S
+  _ cost = match k
+    0 => ticket(&a,edit fee)
+    _ => ticket(&b,edit fee)
+  return fee + word(cost)
+pub fn caller(k:word):word => choose<u8>(k)
+""", [WORD], outputs=1)
+        assert observe(fn, 0) == (15,)
+        assert observe(fn, 1) == (25,)
+        self.check_framed("sourceProgram")
+
     def test_loan_receiver_fixes_a_discarded_field(self):
         fn = self.export("""record Cell<T> v:T derive copy forget
 record Item part:u8

@@ -46,7 +46,10 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
   return roles.map fun r => Id.run do
     let some formal := r.openType? | return r
     let ty := formal.subst fields
-    if !Core.TypeGrowth.isGround ty then return {r with openType? := some ty}
+    if !Core.TypeGrowth.isGround ty then
+      if (Core.TypeGrowth.variables ty).all (fun (p,_) => fixed.contains p) then
+        return {r with ty? := some (h.calls.spelling (formal.subst fixed.toList)),openType? := some ty}
+      return {r with openType? := some ty}
     return {r with ty? := some (h.calls.spelling ty),openType? := none}
 
 private def productType (t : Core.Ty) := t.referent matches .named .. | .array ..
