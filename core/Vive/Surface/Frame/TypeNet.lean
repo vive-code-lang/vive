@@ -15,28 +15,17 @@ inductive FieldValue where
   | value (ty : Ty)
   | again (key : Key)
 
+abbrev Inputs := List (Option Key)
 abbrev FieldMap := String → Option (List String × List (Ty × FieldValue))
 
 inductive Request where
-  | fields (arm : String) (values : List Key) (forward : FieldMap)
+  | fields (arm : String) (values : Inputs) (forward : Inputs → FieldMap)
   | element (out : Key)
+  | retained (numeric : Bool) (parts : List Request)
 
 structure Application where
   head : Ty
   args : List Key := []
-
-private def Application.structured (v : Application) :=
-  !v.args.isEmpty || (v.head matches .named ..)
-
-inductive Use where
-  | fresh | stored | hint
-  deriving BEq, Hashable
-
-structure Edge where
-  src : Key
-  dst : Key
-  use : Use := .fresh
-  deriving BEq, Hashable
 
 structure Node where
   parent : Key := 0
@@ -44,8 +33,7 @@ structure Node where
   ty : Option Application := none
   needs : List Request := []
   typed : List Ty := []
-  origin : Option Key := none
-  receipt : Option Key := none
+  hints : List Ty := []
   integer : Bool := false
   computed : Bool := false
   negative : Bool := false
@@ -55,10 +43,7 @@ structure Node where
 
 structure Graph where
   nodes : Array Node := #[]
-  pending : List (Key × Key) := []
-  conversions : List Edge := []
-  shapesOnly : Bool := false
-  copies : Std.HashMap (Key × Key) Key := {}
+  pending : List (Key × Key × Bool) := []
 
 abbrev Build := StateT Graph (Except String)
 abbrev Producer := Build Key
@@ -77,24 +62,26 @@ def parameter (floatBound : Bool) : Build Key := create {floatBound}
 def floating : Build Key := create {fractional := true}
 def number (negative := false) : Build Key := create {integer := true,negative}
 private def application (head : Ty) (args : List Key) : Build Key := do
-  let t := Application.mk head args
-  if (← get).shapesOnly && !t.structured then fresh else create {ty := some t}
+  create {ty := some {head,args}}
 
 abbrev Bindings := Std.HashMap String Key
 
 /-- Only the parameters of this application are flexible. A variable
     from the enclosing declaration stays rigid. -/
-def term (bindings : Bindings) (ty : Ty) : Build Key := do
+private def buildTerm (hint : Bool) (bindings : Bindings) (ty : Ty) : Build Key := do
+  if hint && ty.isScalar then return ← create {hints := [ty]}
   match ty with
   | .var name => if let some key := bindings[name]? then return key else application ty []
-  | .named name args => application (.named name []) (← args.mapM (term bindings))
+  | .named name args => application (.named name []) (← args.mapM (buildTerm hint bindings))
   | other => match _h : other.inner? with
-    | some child => application (other.withInner .word) [← term bindings child]
+    | some child => application (other.withInner .word) [← buildTerm hint bindings child]
     | none => application other []
 termination_by sizeOf ty
 decreasing_by
   · decreasing_tactic
   · exact Ty.inner_lt _h
+
+def term := buildTerm false
 
 def known (ty : Ty) := term {} ty
 
@@ -102,13 +89,12 @@ def known (ty : Ty) := term {} ty
 def scalar (ty : Ty) : Build Key :=
   if ty.isScalar then create {typed := [ty]} else known ty
 
-/-- A worker determines its result from its inputs before any conversion. -/
-def result (use : Use) (worker : Key) : Build Key := do
-  let dst ← fresh
-  modify fun g => {g with conversions := ⟨worker,dst,use⟩ :: g.conversions}
-  return dst
+/-- A held scalar reference keeps its actual referent type. -/
+def held (key : Key) : Build Key := do
+  if let [t] := (← node key).typed then return ← known t
+  return key
 
-def link (x y : Key) : Build Unit := modify fun g => {g with pending := (x,y) :: g.pending}
+def link (x y : Key) (retained := false) : Build Unit := modify fun g => {g with pending := (x,y,retained) :: g.pending}
 
 def windowElement? : Ty → Option Ty
   | .view false t | .slice t => some t
@@ -141,8 +127,7 @@ def argument (bindings : Bindings) (formal : Ty) (value : Key) : Build Unit := d
     determine the other arguments before conversion at the use site. -/
 def destination (key : Key) (hint : Ty) : Build Unit := do
   let (hint,key) ← receive hint key
-  let dst ← known hint
-  modify fun g => {g with conversions := ⟨key,dst,.hint⟩ :: g.conversions}
+  link key (← buildTerm true {} hint)
 
 
 private def root (i : Key) (g : Graph) : Except String (Key × Graph) := do
@@ -153,23 +138,34 @@ private def root (i : Key) (g : Graph) : Except String (Key × Graph) := do
   return (r,{g with nodes := g.nodes.set! i {n with parent := r}})
 partial_fixpoint
 
-def construct (arm : String) (fields : List Key) (forward : FieldMap) : Build Key :=
+def construct (arm : String) (fields : Inputs) (forward : Inputs → FieldMap) : Build Key :=
   create {needs := [.fields arm fields forward]}
 
 private def supply (ty : Application) (req : Request) : Build Unit := do
+  if let .retained _ parts := req then
+    let mut slots : Std.HashMap Key Key := {}
+    for y in ty.args do
+      if slots.contains y then continue
+      let x ← fresh
+      link x y true
+      slots := slots.insert y x
+    let args := ty.args.map fun y => slots[y]!
+    for part in parts.attach do supply {ty with args} part.val
+    return
   if let .element out := req then
     if ty.head matches .array .. | .slice .. | .view .. | .buf .. then
       if let [v] := ty.args then return ← link out v
     if ty.head matches .bytes | .mutbytes | .packedBytes .. then return ← link out (← known .octet)
     throw "expected an array or window"
-  let .fields arm fields forward := req | throw "expected fields"
+  let .fields arm values forward := req | throw "expected fields"
+  let fields := values.filterMap id
   if let (.array count _,[elem]) := (ty.head,ty.args) then
     unless arm.isEmpty && count == fields.length do throw "wrong array length"
     for item in fields do link elem item
     return
-  if ty.head.isScalar && arm.isEmpty && fields.length == 1 then return
+  if (ty.head.isScalar || (ty.head matches .var _)) && arm.isEmpty && fields.length == 1 then return
   let .named name _ := ty.head | throw "expected a constructor"
-  let some (params,slots) := forward name | throw s!"unknown constructor {name} {arm}"
+  let some (params,slots) := forward values name | throw s!"unknown constructor {name} {arm}"
   unless params.length == ty.args.length do throw "wrong type argument count"
   let bs := Std.HashMap.ofList (params.zip ty.args)
   for (formal,arg) in slots do
@@ -178,13 +174,14 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
       | .again k => do create (← node k)
       | .value t => scalar t
     link (← term bs formal) k
+termination_by sizeOf req
+decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
 
 private def merge (i j : Key) (a b : Node) : Build Unit := do
   if let (some left, some right) := (a.ty,b.ty) then
     unless left.head == right.head && left.args.length == right.args.length do
       throw s!"conflicting types {left.head.spelling} and {right.head.spelling}"
     for x in left.args, y in right.args do link x y
-  if let (some x,some y) := (a.receipt,b.receipt) then link x y
   let ty := a.ty <|> b.ty
   let requests := b.needs ++ a.needs
   if let some t := ty then for req in requests do supply t req
@@ -194,8 +191,7 @@ private def merge (i j : Key) (a b : Node) : Build Unit := do
     rank := max a.rank (b.rank + 1)
     ty := ty
     typed := b.typed ++ a.typed
-    origin := a.origin <|> b.origin
-    receipt := a.receipt <|> b.receipt
+    hints := b.hints ++ a.hints
     integer := a.integer || b.integer
     computed := a.computed || b.computed
     negative := a.negative || b.negative
@@ -211,12 +207,6 @@ private def unify (x y : Key) : Build Unit := do
     let b ← node j
     if a.rank < b.rank then merge j i b a else merge i j a b
 
-private def drain (g : Graph) : Except String (Unit × Graph) := do
-  let (x,y) :: rest := g.pending | return ((),g)
-  let (_,g) ← (unify x y).run {g with pending := rest}
-  drain g
-partial_fixpoint
-
 private def fits (src dst : Ty) : Bool :=
   !(scalarFit src dst false matches .checked)
 
@@ -226,8 +216,8 @@ private inductive Need where
 private def evidence (x : Except String α) : Except Need α := Except.mapError (fun _ => .evidence) x
 
 /-- Select a supplied type that can receive all fresh scalar operands. -/
-private def choose (n : Node) (values : List Ty) : Except Need (Option Application) := do
-  let candidates := values ++ n.typed
+private def choose (n : Node) : Except Need (Option Application) := do
+  let candidates := n.typed
   let v :: vs := candidates | return n.ty
   if n.computed && n.integer && candidates.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
@@ -236,10 +226,49 @@ private def choose (n : Node) (values : List Ty) : Except Need (Option Applicati
     throw Need.evidence
   return some app
 
-private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" [_] _ => true | _ => false)
+private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
+
+private def Request.inputs (req : Request) : List Key :=
+  match req with
+  | .fields _ values _ => values.filterMap id
+  | .element k => [k]
+  | .retained _ parts => parts.attach.flatMap fun part => part.val.inputs
+termination_by sizeOf req
+decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
+
+/-- Follow result slots, and also the supplied fields of any open
+    constructor when preparing to reuse a worker's result. -/
+private def dependencies (nodes : Array Node) (wanted : List Key) (requests := false) : Except String (List Key) := do
+  let canon := fun k => Prod.fst <$> root k {nodes}
+  let children := fun j =>
+    let n := nodes[j]!
+    let fields := if requests then n.needs.flatMap Request.inputs else []
+    ((n.ty.elim [] Application.args) ++ fields).mapM canon
+  let (order,cycle) ← Vive.Analysis.Postorder.ofRoots (← wanted.mapM canon) children
+  if cycle then throw "recursive type"
+  return order
+
+private def fixFields (key : Key) : Build Unit := do
+  let order ← liftM <| dependencies (← get).nodes [key]
+  for k in order do
+    let n ← node k
+    let .ok ty := choose n | throw "incompatible worker fields"
+    let needs := match n.needs with
+      | [] | [.retained ..] => n.needs
+      | reqs => [.retained n.numericRequest reqs]
+    write k {n with ty, needs, typed := []}
+
+private def drain (g : Graph) : Except String (Unit × Graph) := do
+  let (x,y,locked) :: rest := g.pending | return ((),g)
+  let step := do
+    if locked then fixFields x
+    unify x y
+  let (_,g) ← step.run {g with pending := rest}
+  drain g
+partial_fixpoint
 
 private def Node.predicate (n : Node) :=
-  (choose n []).toOption.join.any (·.head == .boolean)
+  (choose n).toOption.join.any (·.head == .boolean)
 
 @[inline] private def Node.untyped (n : Node) := n.ty.isNone && n.typed.isEmpty
 
@@ -286,7 +315,10 @@ def needsSignedWidth (key : Key) : Build Bool := do
   return n.untyped && n.negative
 
 private def close (n : Node) : Except Need Application := do
-  if let some t ← choose n [] then return t
+  if let some t ← choose n then return t
+  if let t :: ts := n.hints then
+    unless ts.all (· == t) do throw Need.evidence
+    return {head := t}
   if n.fractional then return {head := .fp .binary64}
   if n.numericRequest then throw Need.numericType
   unless n.integer do throw Need.evidence
@@ -295,184 +327,16 @@ private def close (n : Node) : Except Need Application := do
 private def flatten : Build Unit := do
   for i in [: (← get).nodes.size] do discard <| root i
 
-/-- Only explicit applications have children. Defaults and scalar fits
-    contribute no edges to the occurs check or to reassembly. -/
-private def dependencies (nodes : Array Node) (wanted : List Key) : Except String (List Key) := do
-  let canon := fun i => nodes[i]!.parent
-  let (order,cycle) ← Vive.Analysis.Postorder.ofRoots (wanted.map canon) fun i =>
-    .ok (nodes[i]!.ty.elim [] fun t => t.args.map canon)
-  if cycle then throw "recursive type"
-  return order
-
-/-- Keep the independently determined part of a worker result. A scalar
-    can initialize a wider slot. In a compound result each determined
-    child is fixed, and uses of an unbound parameter share one node. -/
-def summarize (value : Build Key) : Option (Build Key) := do
-  let (key,net) ← (value.run {}).toOption
-  guard net.conversions.isEmpty
-  let (_,net) ← (drain net).toOption
-  let (i,net) ← (root key net).toOption
-  let n := net.nodes[i]!
-  guard n.needs.isEmpty
-  let known ← (choose n []).toOption
-  if let some t := known then
-    if t.head.isScalar then return scalar t.head
-  else
-    if n.fractional then return floating
-    guard n.integer
-    return create {integer := true, computed := n.computed, negative := n.negative, floatBound := n.floatBound}
-  let (_,net) ← (flatten net).toOption
-  let order ← (dependencies net.nodes [i]).toOption
-  let mut rows : Array Node := #[]
-  let mut ids : Std.HashMap Key Key := {}
-  for j in order do
-    let v := net.nodes[j]!
-    guard v.needs.isEmpty
-    let ty ← (choose v []).toOption
-    let ty := ty.map fun t => {t with args := t.args.map fun id => ids[net.nodes[id]!.parent]!}
-    ids := ids.insert j rows.size
-    rows := rows.push {ty, computed := v.computed, integer := v.integer, negative := v.negative, fractional := v.fractional, floatBound := v.floatBound}
-  let last := ids[i]!
-  let plan : Build Key := do
-    let first := (← get).nodes.size
-    for v in rows do
-      let ty := v.ty.map fun t => {t with args := t.args.map (first + ·)}
-      discard (create {v with ty})
-    return first + last
-  return plan
-
-/-- Discover structure before propagating numeric evidence across results. -/
-private def shapes (g : Graph) : Except String (Array Node) := do
-  let erase := fun (n : Node) => {n with ty := n.ty.filter Application.structured, typed := []}
-  let pass : Build Unit := do
-    for e in g.conversions do link e.src e.dst
-    drain
-    flatten
-  let (_,s) ← pass.run {nodes := g.nodes.map erase, shapesOnly := true}
-  discard <| dependencies s.nodes (g.conversions.map Edge.src)
-  return s.nodes
-
 /-- Receive an array or buffer at the window's element type. -/
 def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
   let (k,g) ← (producer.run {}).toOption
   let (_,g) ← (drain g).toOption
   let (i,g) ← (root k g).toOption
-  let container ← if let some t := g.nodes[i]!.ty then pure t.head else do
-    let ns ← (shapes g).toOption
-    pure (← ns[ns[i]!.parent]!.ty).head
+  let container := (← g.nodes[i]!.ty).head
   match container with
   | .array n _ => some (.array n elem)
   | .buf _ => some (.buf elem)
   | _ => none
-
-private def reveal (k : Key) (shape : Application) : Build Application := do
-  let i ← root k
-  let n ← node i
-  if let some t := n.ty then
-    unless t.head == shape.head && t.args.length == shape.args.length do
-      throw "worker result has a different type"
-    return t
-  let origin := n.origin.getD i
-  let args ← shape.args.mapM fun slot => do
-    let id := (origin,slot)
-    if let some key := (← get).copies[id]? then return key
-    let key ← create {origin := some origin}
-    modify fun g => {g with copies := g.copies.insert id key}
-    return key
-  let t := {shape with args}
-  write i {n with ty := some t,needs := []}
-  for req in n.needs do supply t req
-  drain
-  return t
-
-private def expose (shape : Array Node) (queue : List (Key × Edge))
-    (seen : Std.HashSet Edge) (g : Graph) : Except String Graph := do
-  let (k,e) :: rest := queue | return g
-  if seen.contains e then return ← expose shape rest seen g
-  let seen := seen.insert e
-  let some t := shape[shape[k]!.parent]!.ty |
-    expose shape rest seen {g with conversions := e :: g.conversions}
-  let (a,g) ← (reveal e.src t).run g
-  let (b,g) ← (reveal e.dst t).run g
-  let mut queued := rest
-  for child in t.args, x in a.args, y in b.args do
-    queued := (child,⟨x,y,if e.use == .hint then .hint else .stored⟩) :: queued
-  expose shape queued seen g
-partial_fixpoint
-
-/-- A scalar result admits a widening conversion. The type arguments
-    of a completed aggregate must agree exactly with its receiver. -/
-private def convert (g : Graph) : Except String Graph := do
-  let structural := fun i => g.nodes[g.nodes[i]!.parent]!.ty.any Application.structured
-  unless g.conversions.any (fun e => structural e.src || structural e.dst) do return g
-  let shape ← shapes g
-  let queue := g.conversions.map fun e => (e.src,e)
-  let g ← expose shape queue {} {g with conversions := []}
-  let finish : Build Unit := do
-    for e in (← get).conversions do
-      unless e.use == .stored do continue
-      let i ← root e.src
-      let n ← node i
-      if let some j := n.receipt then link j e.dst
-      else write i {n with receipt := some e.dst}
-    drain
-    flatten
-  return (← finish.run g).2
-
-private structure Flow where
-  inputs : List Edge := []
-  outputs : List Edge := []
-  deriving Inhabited
-
-/-- Determine a worker from its own inputs first. Fill unresolved
-    parameters from destinations in reverse dependency order. -/
-private def resolve (nodes : Array Node) (edges : List Edge) (defaults : Bool) : Except Need (Array Node) := do
-  if edges.isEmpty then return nodes
-  let mut flow := Array.replicate nodes.size ({} : Flow)
-  let mut exposed := []
-  for e in edges do
-    let a := nodes[e.src]!.parent
-    let b := nodes[e.dst]!.parent
-    let e := {e with src := a, dst := b}
-    if a == b then continue
-    flow := flow.modify a fun f => {f with outputs := e :: f.outputs}
-    flow := flow.modify b fun f => {f with inputs := e :: f.inputs}
-    exposed := b :: exposed
-  let (order,cycle) ← evidence <| Vive.Analysis.Postorder.ofRoots exposed fun i => .ok (flow[i]!.inputs.map Edge.src)
-  if cycle then throw Need.evidence
-  let mut ns := nodes
-  for i in order do
-    let mut n := ns[i]!
-    let mut inputs := []
-    for e in flow[i]!.inputs do
-      if e.use == .hint then continue
-      let pred := ns[e.src]!
-      if let some ty := pred.ty then
-        if e.use == .stored then
-          if n.ty.any (·.head != ty.head) then throw Need.evidence
-          n := {n with ty := some ty}
-        else inputs := ty.head :: inputs
-      else
-        n := {n with
-          needs := if n.needs.isEmpty then pred.needs else n.needs
-          integer := n.integer || pred.integer
-          computed := n.computed || pred.computed
-          negative := n.negative || pred.negative
-          fractional := n.fractional || pred.fractional
-          floatBound := n.floatBound || pred.floatBound}
-    let ty ← choose n inputs
-    if ty.any (fun t => !t.args.isEmpty) then throw Need.evidence
-    ns := ns.set! i {n with ty, typed := []}
-  unless defaults do return ns
-  for i in order.reverse do
-    let n := ns[i]!
-    let targets := flow[i]!.outputs.filterMap fun e =>
-      if e.use == .hint && n.ty.isSome then none else ns[e.dst]!.ty.map (·,e.use == .stored)
-    let ty ← close {n with ty := n.ty <|> (targets.head?.map Prod.fst)}
-    unless targets.all (fun (dst,rigid) => if n.ty.isNone || rigid then ty.head == dst.head else fits ty.head dst.head) do
-      throw Need.evidence
-    ns := ns.set! i {n with ty := some ty}
-  return ns
 
 private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) := do
   let canon := fun i => nodes[i]!.parent
@@ -487,19 +351,18 @@ private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (Lis
     types := types.set! i result
   return wanted.map fun i => types[canon i]!
 
-private def prepare (net : Graph) (defaults : Bool) : Except Need (Array Node) := do
+private def prepare (net : Graph) : Except Need (Array Node) := do
   let (_,net) ← evidence <| drain net
   let (_,net) ← evidence <| flatten net
-  let net ← evidence <| convert net
-  resolve net.nodes net.conversions defaults
+  return net.nodes
 
 /-- Classify just the worker's returned parameter before selecting a default.
     Other fields can have independent types or still need a receiver. -/
 def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.run do
   let .ok (i,net) := worker.run {} | return fallback
   let mut v := net.nodes[i]!
-  unless net.conversions.isEmpty do
-    let .ok ns := prepare net false | return fallback
+  unless net.pending.isEmpty do
+    let .ok ns := prepare net | return fallback
     v := ns[ns[i]!.parent]!
   if v.ty.isSome || !v.typed.isEmpty then return .typed
   if v.fractional || v.floatBound then return .floating
@@ -509,7 +372,7 @@ def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.r
 
 private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
   let (wanted,net) ← evidence <| inputs.run {}
-  assemble (← prepare net true) wanted
+  assemble (← prepare net) wanted
 
 /-- Unknown syntax needs the ordinary checker. A digit-only default
     cannot supply the target of an anonymous numeric conversion. -/
@@ -521,5 +384,47 @@ def infer (inputs : Build (List Key)) : Except String (Option (List Ty)) :=
 
 def needsNumber (value : Producer) : Bool :=
   selectArgs (do return [← value]) matches .error .numericType
+
+/-- Freeze each independently known input before linking the partially
+    determined result to a consumer. Keep a request for missing fields. -/
+private def retain (value : Producer) : Producer := do
+  let k ← value
+  drain
+  let i ← root k
+  if let .ok (some ty) := choose (← node i) then
+    if ty.head.isScalar then return ← scalar ty.head
+  fixFields i
+  return i
+
+private def Request.rename (key : Key → Key) (req : Request) : Request :=
+  match req with
+  | .fields arm values forward => .fields arm (values.map (Option.map key)) forward
+  | .element k => .element (key k)
+  | .retained v parts => .retained v (parts.attach.map fun part => part.val.rename key)
+termination_by sizeOf req
+decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
+
+private def Node.rename (key : Key → Key) (n : Node) : Node :=
+  {n with
+    ty := n.ty.map fun t => {t with args := t.args.map key}
+    needs := n.needs.map (Request.rename key)}
+
+/-- A worker supplies a compact result plan, including any constructors
+    that still need their nominal type. Copies share no inference variables. -/
+def summarize (value : Build Key) : Option (Build Key) := do
+  let (i,net) ← ((retain value).run {}).toOption
+  let n := net.nodes[i]!
+  if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
+  let ((),net) ← (flatten net).toOption
+  let ns := net.nodes
+  let order ← (dependencies ns [i] true).toOption
+  let mut ids := Array.replicate ns.size 0
+  for j in order, index in [:order.length] do ids := ids.set! j index
+  let plan : Producer := do
+    let start := (← get).nodes.size
+    let key := fun k => start + ids[ns[k]!.parent]!
+    for j in order do discard (create ((ns[j]!).rename key))
+    return key i
+  return plan
 
 end Vive.Surface.Frame.TypeNet

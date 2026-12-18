@@ -672,11 +672,11 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     unless worker do return ← body
     let output ← h.workerCall t args.toArray h.valueType?.isSome <| do
       let some value ← body | return none
-      return some ((TypeNet.summarize value).getD (value >>= TypeNet.result .fresh))
+      return TypeNet.summarize value
     if !read.peels elem && (result matches .ref _) then
       let some build := output | return none
       return some <| do
-        let held ← TypeNet.result .stored (← build)
+        let held ← TypeNet.held (← build)
         TypeNet.term (Std.HashMap.ofList [("",held)]) (.ref (.var ""))
     return output
   if !fp && !array && t.text != "." && t.isIntrinsic then
@@ -697,7 +697,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
       if fp then return item
       return ← TypeNet.term (Std.HashMap.ofList [("",item)]) (.array args.length (.var ""))
     let arm := if t.text.front == '.' then t.text.drop 1 else t.operandName.text
-    TypeNet.construct arm keys (h.netFields arm (args.zip ids))
+    TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs))
 
 private def contextualOperand : Expr → Bool
   | .call t args => Id.run do
