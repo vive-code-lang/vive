@@ -65,8 +65,7 @@ def borrowType (e : Expr) : Read String := do
   return "ref<" ++ base ++ ">"
 
 def Context.numericConstructor? (ctx : Context) (t : Surface.Token) :=
-  let bound := fun name => !t.isConstructor && ctx.calls.contains name
-  if t.isReceiver then none else Id.run (ctx.source.environment.shapes.numericConstructor? ctx.calls.nominals (pure ∘ bound) t.text)
+  if t.isReceiver then none else ctx.calls.numericConstructor? ctx.source.environment.shapes t
 
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
@@ -553,7 +552,7 @@ def hold (e : Expr) (slot : String × Bool) : Read Surface.Frame.ScalarRead := d
 
 def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
-  (ctx.source.environment.shapes.editsInput ctx.calls.nominals e ctx.targetAt (pure ∘ bound)).toOption.getD true
+  (ctx.source.environment.shapes.editsInput ctx.calls.nominals e ctx.targetAt bound).toOption.getD true
 
 def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (slot : String × Bool) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   unless slot.2 do return ← hold e slot

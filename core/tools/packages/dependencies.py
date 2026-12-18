@@ -209,8 +209,7 @@ def observations(product, lookup, edges, full, tables=frozenset()):
     # A generic caller can already bind a receiver even if it has no
     # concrete instances in this package. Keep that implementation's
     # obligations and the absence of higher-priority matches.
-    probes = {"vocabulary", "overlap"} | {"proc/" + n for n in product["missingCalls"]}
-    probes.update("type/" + n for n in product["missingTypes"])
+    probes = {"vocabulary", "overlap"}
     probes.update("overrides/" + encode(pair) for pair in product["overrides"])
     for name, types in product["applications"]:
         probes.add("default/" + name)

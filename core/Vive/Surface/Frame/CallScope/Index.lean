@@ -366,23 +366,22 @@ def memberTarget? (s : Callables) (name : String) : Option String :=
 private def ambiguousSibling (name member : String) :=
   s!"ambiguous call '{spellName name}'. Write '{spellName member}' for the namespace procedure, or call '{spellName name}' outside this namespace."
 
-/-- Only the declaring namespace can abbreviate an issued name.
-    Record the alternative spelling for incremental builds. -/
-def namespaceTarget (s : Callables) (qualifier name : String) : Except String (String × Option String) := do
+/-- Only the declaring namespace can abbreviate an issued name. -/
+def namespaceTarget (s : Callables) (qualifier name : String) : Except String String := do
   let stem := Source.Targets.name name
-  if stem.startsWith qualifier || s.fileScope.any (·.selections.contains stem) then return (name,none)
+  if stem.startsWith qualifier || s.fileScope.any (·.selections.contains stem) then return name
   let qualified := qualifier ++ stem
   if (s.own[qualified]?).any (·.qualifier == qualifier) then
     if s.lexical stem || (s.visibleType? stem).isSome then throw (ambiguousSibling stem qualified)
-    return (Source.Targets.withName name stem qualified,some stem)
-  return (name,some qualified)
+    return Source.Targets.withName name stem qualified
+  return name
 
 def resolveTarget (s : Callables) (qualifier spelling : String) (localWorker := false) :
-    Except String (String × Option String) := do
-  if localWorker then return (localWorkerKey spelling,none)
+    Except String String := do
+  if localWorker then return localWorkerKey spelling
   let name := s.nominals.call spelling
-  if let some target := s.memberTarget? name then return (target,none)
-  if qualifier.isEmpty || Core.primitiveConversion name then return (name,none)
+  if let some target := s.memberTarget? name then return target
+  if qualifier.isEmpty || Core.primitiveConversion name then return name
   s.namespaceTarget qualifier name
 
 /-- Only an issued sibling or a declaration in the defining scope can
@@ -420,7 +419,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
     if t.isConstructor || ty.any (· != t.text) then return ty
   let some owner := s.owner? t.toSite | do
     if parameter && !localWorker then
-      unless s.contains (← s.resolveTarget qualifier t.text).1 do
+      unless s.contains (← s.resolveTarget qualifier t.text) do
         throw s!"No declared worker or type matches '{t.text}' here. Name the parameter in its declaring body or supply a visible worker or type."
     return none
   let some scope := s.scopeOf? owner | return none
@@ -442,13 +441,13 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
 /-- Resolve the written operand at its lexical site, including spliced
     operands and targets in a declaration header. -/
 def targetAt (s : Callables) (qualifier : String) (t : Token) (localWorker := false) :
-    Except String (String × Option String) := do
-  if t.isConstructor && t.text.contains '.' then return (t.text,none)
-  if t.isIntrinsic || t.isReceiver then return (s.nominals.call t.text,none)
-  if let some target ← s.definitionTarget? qualifier t localWorker then return (target,none)
+    Except String String := do
+  if t.isConstructor && t.text.contains '.' then return t.text
+  if t.isIntrinsic || t.isReceiver then return s.nominals.call t.text
+  if let some target ← s.definitionTarget? qualifier t localWorker then return target
   if localWorker && !s.placeVisible t then
     let target ← s.resolveTarget qualifier t.text
-    unless s.contains target.1 do
+    unless s.contains target do
       throw s!"pass the whole name '{t.text}' as a syntax input to call this local function"
     return target
   -- Standalone source has no file scope to recover a procedure's spelling.

@@ -15,7 +15,7 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
   if floating && (shapes.lookup? name).isNone then return !(← bound name)
   unless arity == 1 do return false
   if name == "." then return true
-  return (← shapes.numericConstructor? types bound name).isSome
+  return !(← bound name) && (shapes.numericName? types name).isSome
 
 /-- Visit calls and moves in operand order. A call under an index
     can be a byte selector. Infix prefixes use the expression stack. -/
@@ -44,10 +44,8 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
 def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
 
 def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (types : TypeNames) (e : Expr)
-    (resolve : Token → m String) (declared : String → m Bool) : m Bool :=
-  let bound := fun t name => do
-    if (← resolve t) != name then return true
-    declared name
+    (resolve : Token → m String) (declared : String → Bool) : m Bool :=
+  let bound := fun t name => do return (← resolve t) != name || declared name
   writes (fun t => shapes.numericBuiltin types (bound t) t.text) e
 
 def Callables.abstractInput (s : Callables) (ty : String) : Bool :=

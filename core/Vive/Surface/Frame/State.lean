@@ -152,8 +152,6 @@ abbrev Observation := Source.TaskObservation
 structure State.Procedure where
   procedure : String := ""
   shapes : RecordShapes := {}
-  /-- Absent spellings, newest first. Frame snapshots share this list. -/
-  missingCalls : List String := []
   tables : Tables := {}
   logical : LogicalExits
   placeTypes : PlaceTypes := {}

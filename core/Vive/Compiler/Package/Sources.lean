@@ -194,7 +194,7 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
   let prepared := files.texts.foldl (init := initial) fun out (path,src) =>
     let out := collectTemplates files origin path out
     if editor then captureBody out files origin path src else out
-  let prepared := {prepared with uses,templates := ← unionBy prepared.templates Prod.fst toJson}
+  let prepared := {prepared with uses := prepared.uses ++ uses,templates := ← unionBy prepared.templates Prod.fst toJson}
   let paths := (r.providers.flatMap fun (a,b) => [inputs.directory ++ a,inputs.directory ++ b]) ++ files.sourcePaths.toList
   let localFiles := !editor && r.contract.isNone && r.providers.isEmpty && (r.logicalModules.getD []).isEmpty &&
     r.sources.all (fun p => !(System.FilePath.mk p).isAbsolute) && files.localImports && files.aliases.isEmpty

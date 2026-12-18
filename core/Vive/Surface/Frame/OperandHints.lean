@@ -263,8 +263,7 @@ private def OperandContext.writtenSource? (t : Token) (args : List Expr)
     return construct c.family {c with args := []}
   if let some worker ← h.lexicalCallee? t args then return some (.inr (worker.1,worker.2,true))
   let target ← h.target t
-  let bound := fun n => pure (!t.isConstructor && h.calls.contains n)
-  if let some ty ← h.shapes.numericConstructor? h.calls.nominals bound target then return some (.inl (fixedType ty))
+  if let some ty := h.calls.numericConstructor? h.shapes t target then return some (.inl (fixedType ty))
   let some (name,.named ctor) := constructorType? h.shapes h.calls t none | return none
   return construct name ctor
 

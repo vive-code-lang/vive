@@ -410,9 +410,8 @@ def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
       return ← eval.convertNumber t args ty dest context
   let bare? := if direct then none else contextualCase? st.shapes t context
   if bare?.isSome then
-    match st.calls.checkCase st.logical.qualifier t (declaresLocal st.localCalls t.text) with
-    | .error why => problem t why
-    | .ok misses => modify fun s => {s with missingCalls := misses.reverseAux s.missingCalls}
+    if let .error why := st.calls.checkCase st.logical.qualifier t (declaresLocal st.localCalls t.text) then
+      problem t why
   else unless direct do
     if t.isConstructor && t.text.front == '.' then
       let tag := t.text.drop 1

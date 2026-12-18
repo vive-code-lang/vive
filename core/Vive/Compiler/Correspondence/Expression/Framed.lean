@@ -44,7 +44,7 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) (named : Select
   let callee? := fun (t : Surface.Token) => do
     guard (!t.isIntrinsic && !t.isConstructor && !t.isReceiver)
     let calls := s.environment.calls
-    let (name,_) ← (calls.targetAt logical.qualifier t).toOption
+    let name ← (calls.targetAt logical.qualifier t).toOption
     let target ← s.resolve name
     let symbol ← Selection.symbolOf named ⟨target,[]⟩
     let q ← input.findProc? target

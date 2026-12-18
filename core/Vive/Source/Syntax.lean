@@ -122,9 +122,6 @@ structure Declaration where
       can pin the mode at this column if it was inherited. -/
   wordArithmetic : Option ArithmeticMode := none
   arithmeticColumn : Nat := 0
-  /-- Absent declarations consulted during body elaboration. A package consumer
-      may select a different target when any of these become visible. -/
-  missingCalls? : Option (List String) := none
   /-- Private grants in operand order, indexed by body row. A binding
       uses row zero for its method and implementation. -/
   callSites : Array (Nat × Array (Option String)) := #[]

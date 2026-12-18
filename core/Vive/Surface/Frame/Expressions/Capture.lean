@@ -52,13 +52,10 @@ def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
   let captures := (s.localCalls[call.target.text]?.map (·.actuals)).getD []
   return InputEdits.targets backing? s.path call.callee inputs.toList captures
 
-/-- A scalar actual needs a snapshot only before an editing operand.
-    Looking up a conversion also records the negative call observation. -/
+/-- A scalar actual needs a snapshot only before an editing operand. -/
 private def editsInput (e : Expr) : Compile Bool := do
   let s ← get
-  let bound := fun target => do
-    if s.localCalls.contains target then return true
-    hasCall target
+  let bound := fun name => s.localCalls.contains name || s.calls.contains name
   s.shapes.editsInput s.calls.nominals e callAt bound
 
 def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do

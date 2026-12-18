@@ -1269,7 +1269,7 @@ private def Index.localCalls (idx : Index) (prefixes : Array (Nat × String)) : 
     if c.qualifier.isEmpty then continue
     let some s := idx.globals[key]? | continue
     let name := key.extract ⟨c.qualifier.utf8ByteSize⟩ key.endPos
-    let .ok (chosen,_) := idx.calls.namespaceTarget c.qualifier name | continue
+    let .ok chosen := idx.calls.namespaceTarget c.qualifier name | continue
     if chosen == key then
       let names := families.getD c.qualifier {}
       families := families.insert c.qualifier (names.insert name {s with name})

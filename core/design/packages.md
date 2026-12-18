@@ -6204,6 +6204,11 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
+The driver records the API of each imported module and the absence of any
+competing module path. It also tracks the signatures of selected methods.
+Changing a template or its defining scope can require a fresh expansion
+in a client, even when the client’s source is unchanged.
+
 With `import tree (TreeKey as Key, tree_lookup as lookup)`, the
 client uses the chosen type and procedure. Adding `OtherKey` leaves
 both selections unchanged.

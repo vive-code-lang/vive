@@ -9,7 +9,6 @@ abbrev Templates := List (String × Frame.DeclarationFamily)
 abbrev TemplateBindings := List (String × Source.FileExports)
 
 structure Prepared where
-  methods : Array String := #[]
   templates : Templates := []
   templateBindings : TemplateBindings := []
   direct : Std.HashMap String FramedText := {}
