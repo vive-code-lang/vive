@@ -445,6 +445,9 @@ private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.T
   -- A mixed writable choice constructs a fresh raw descriptor.
   if ty != .mutbytes && calls.storageType? x == some ty then unanchored x else calls.spelling ty
 
+private def OperandContext.readsBoolean (ty : String) :=
+  h.shapes.boolean ((h.scalarLoan? ty).getD ty)
+
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/
 private def OperandContext.writtenChoice (a b : Expr) (expected : Option String)
@@ -452,9 +455,11 @@ private def OperandContext.writtenChoice (a b : Expr) (expected : Option String)
   let kind := l.kind.join r.kind
   let (some x,some y) := (l.spelling?,r.spelling?) | do
     let ty := l.spelling? <|> r.spelling?
-    -- A predicate alone cannot settle the type of a fresh field.
-    if expected == some openArgument && ty.any (fun t => h.shapes.boolean ((h.scalarLoan? t).getD t)) then
-      return ⟨none,kind⟩
+    -- Keep a fresh field or conversion open when only a predicate is typed.
+    let field := expected == some openArgument
+    let missing := if l.spelling?.isNone then l.kind else r.kind
+    if (field || (missing matches .contextual)) && ty.any h.readsBoolean then
+      return ⟨none,if field then kind else missing⟩
     return ⟨ty,kind⟩
   if expected == some openArgument && x != y && h.aggregate x && h.aggregate y then return ⟨none,kind⟩
   let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
@@ -838,8 +843,9 @@ private def fixedPlace : Expr → Bool
 /-- A predicate can be promoted to an independently selected integer. -/
 private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence := do
   if kind matches .typed then
-    if let some ty := (← h.inspect none e).spelling? then
-      if h.shapes.boolean ((h.scalarLoan? ty).getD ty) then return .digits
+    let v ← h.inspect none e
+    if v.kind matches .contextual then return .contextual
+    if v.spelling?.any h.readsBoolean then return .digits
   return kind
 
 private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence

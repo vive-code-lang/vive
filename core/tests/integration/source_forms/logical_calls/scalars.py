@@ -2024,6 +2024,20 @@ pub fn caller(on:bool, n:i16):word
         self.source.write_text(source.replace("255 +% on", "on +% !on").replace("u8(n)", ".(n)"))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 
+    def test_boolean_arm_leaves_a_checked_integer_conversion_open(self):
+        fn = self.export("""fn price<T>(amount:T):T => amount
+fn small(amount:u8):u8 => amount +% 7
+bind price<u8> small
+pub fn caller(p:bool,n:word) -> toggled limited:word
+  value:u8 := (if p then true else price(.(n))) ^ p
+  cap := u8(min((if p then p else price(.(n))),255))
+  return value, cap
+""", [c.c_bool, WORD], outputs=2)
+        assert observe(fn, False, 254) == (5, 5)
+        assert not fn(False, 300, c.byref(WORD()), c.byref(WORD()))
+        assert observe(fn, True, 300) == (0, 1)
+        self.check_framed()
+
     def test_shifted_conversion_gets_width_from_its_numeric_peer(self):
         source = """record Row<A,B> value:A tag:B derive copy forget
 fn first<A,B>(r:Row<A,B>):A => r.value

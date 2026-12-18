@@ -6972,7 +6972,10 @@ For `x:u8` equal to 255 and `on:bool` true,
 comparison, a call result and a shared Boolean supply the same value.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
 to a byte for the comparison. The sum is a word equal to 255 or 256.
-Given `p:bool`, `p ^ false` has type `bool`. With no other numeric
+Given `p:bool`, `p ^ false` has type `bool`.
+In `v:u8 := (if p then true else .(n)) ^ p`, the destination gives
+the conversion and the XOR their width. A true `p` gives 0 without
+converting `n`. Otherwise `n` must fit in a byte. With no other numeric
 context, `max(p, false)` has type `word`, even as an argument to a
 generic function.
 [A Boolean field or indexed element](../../core/tests/integration/source_forms/logical_calls/native_values.py)
