@@ -780,7 +780,7 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
   let ty := h.calls.spelling t
-  let scalar := if shared then scalarRead t.referent else t.isScalar
+  let scalar := scalarRead (if shared then t.referent else t)
   if (h.aggregate ty || (numeric && scalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
   return none
 

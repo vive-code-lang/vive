@@ -2909,7 +2909,10 @@ two references to the same type keeps both possible lenders and
 evaluates only the selected arm. With a scalar value on one arm and
 a reference to that scalar on the other, the choice supplies the
 scalar in either order. The referent can supply a conversion target
-to the other arm. For a nominal value and a loan, explicitly
+to the other arm, even inside a generic function. With <code>T:integer</code>,
+<code>x:T</code>, <code>y:i64</code> and <code>hold</code> returning its input loan,
+<code>saved:T := if p then &amp;x else hold(.(y))</code> reads <code>x</code> or checks that
+<code>y</code> fits <code>T</code> and copies it. For a nominal value and a loan, explicitly
 lend the value with <code>&amp;</code> or copy the referent if its type permits copying.</p>
 <p>When a destination has scalar type <code>T</code> and the source has type <code>&amp;T</code>,
 the assignment reads the referent. With <code>src:&amp;i16</code>, <code>saved:i16 := src</code>

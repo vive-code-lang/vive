@@ -512,6 +512,20 @@ pub fn caller(p:bool,x y:i16):word
             "if p then hold(&small) else hold(&y)", "hold(if p then &small else &y)"))
         self.assert_rejected([VIVE, "check", self.source], "expected ref", "lend a copy")
 
+    def test_generic_scalar_destination_reads_the_selected_loan(self):
+        fn = self.export("""fn hold<T>(x:&T):&T@x => &x
+fn save<T:integer>(p:bool,x:T,y:i64):T
+  n := x
+  saved:T := if p then &n else hold(.(y))
+  n = T(0)
+  return saved
+pub fn caller(p:bool,y:i64):word => word(save(p,u8(7),y))
+""", [c.c_bool, c.c_int64], outputs=1)
+        assert observe(fn, True, -1)[0] == 7
+        assert observe(fn, False, 255)[0] == 255
+        assert not fn(False, 256, c.byref(WORD()))
+        self.check_framed("sourceProgram")
+
     def test_returned_reference_choices_keep_the_reached_lenders(self):
         source = """fn hold<K:integer>(x:&word, width:word):&word@x
   guard sizeof<K>() == width
