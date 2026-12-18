@@ -14,7 +14,11 @@ pub fn vector_bits(low high:word) -> narrow wide:word
   unpack sample small
   ticket := Ticket(move big)
   unpack ticket big
-  return small.bits, big.bits
+  # Equal-precision conversion preserves the sign and signaling NaN payload.
+  fp.convert small small
+  let copy:f64
+  fp.convert copy big
+  return small.bits, copy.bits
 
 pub fn import_after_write(edit dst:mutbytes, input:word) -> out:word
   dst[0] = 42

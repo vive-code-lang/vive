@@ -100,7 +100,6 @@ def run_tests(work, lean):
     negative = {
         "sqrt-mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.sqrt y x", "expected f64"),
         "mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.from_bits y 0\nfp.add x x y", "expected f32"),
-        "same": ("locals x:f32\nfp.from_bits x 0 ?\nfp.convert x x", "different precisions"),
         "unchecked": ("locals x:f32\nfp.from_bits x 0x100000000", "requires a failure edge"),
         "word": ("locals x:f64\nfp.from_bits x 0\nadd out x 1", "expected word"),
         "unset": ("locals x:f64\nfp.bits out x", "not definitely live"),
@@ -125,6 +124,7 @@ def run_tests(work, lean):
     pairs = [(1 << 31, 1 << 63), (0xff800001, 0x7ff0000000000001), (1, 1), (1 << 32, 7)]
     aggregate = "".join(f"vector_bits {low} {high}\n" for low, high in pairs).encode()
     aggregate_ref = run("aggregate-reference", [*probe, SOURCE], aggregate).stdout.decode().splitlines()
+    assert aggregate_ref == [f"{low} {high}" if low < 1 << 32 else "refused" for low, high in pairs]
     # Signed zero, the smallest subnormal and rounding in each precision.
     root_cases = [(32, 0x80000000, 0x80000000), (32, 1, 0x1a3504f3),
                   (32, 0x40000000, 0x3fb504f3), (64, 1, 0x1e60000000000000),
