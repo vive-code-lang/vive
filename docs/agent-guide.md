@@ -499,7 +499,7 @@ Cuts retain lenders. Compute scalars first. `on fail fail src` lends all. Pass f
 | `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes it. `[i]` accesses element `first+i` at its original type. |
 | `src.u32le[i]`, `src.u32le[@i]` | Byte offsets `4*i` and `i`. |
 | `dst.u16(order)[@at] += n` | Requires indexed byte storage. Zero selects little endian, otherwise big. Field and sum must fit. |
-| `s:bytes<u24be>` | Pass octet lists, views, arrays or buffers. `.len` counts whole cells of `.stride` 3. `.bytes` includes tails. |
+| `s:bytes<u24be>` | Pass octet lists, views, arrays or buffers. `.len` counts whole cells of `.stride` 3. `s.bytes` includes tails. |
 | `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells. |
 
@@ -638,7 +638,7 @@ pub fn check_quote(src expected:bytes): word
 
 Readers share overlapping spans and views. Logical calls share references. Calls, joins and tuples split arrays, buffers or views. Workers open writable `grid[i].rows` once. Tuples can mix parents. `head mid tail := data[..=a], data[a..b], edit data[b..]` requires `a < b`. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
-For `rows:bytes[]`, `[header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices infer lenders from typed cuts and call inputs.
+For `rows:bytes[]`, `[header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row first. `(if use then data[start..] else rows[i])[..n]` infers lenders. For mixed views declare a type before cutting.
 
 ### Choose what each visit does
 

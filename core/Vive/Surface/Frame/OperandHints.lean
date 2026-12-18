@@ -121,9 +121,6 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   let sx := h.shapes.scalar? x
   let sy := h.shapes.scalar? y
   if sx.isNone && sy.isNone then
-    if h.calls.storageType? x == some (.slice .octet) then
-      if let some ty := (h.calls.storageType? y).filter Core.Ty.readsOctets then
-        return h.calls.spelling ty
     if h.calls.parameters.contains x && h.calls.storageType? y == some (.var x) then return y
     return x
   let left := h.shapes.resolvedNumberType h.calls.storageType? x sx
@@ -440,10 +437,6 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
     return ⟨expected.filter (· == openArgument),kind⟩
   return ⟨ty,kind⟩
 
-private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.Ty) :=
-  -- A mixed writable choice constructs a fresh raw descriptor.
-  if ty != .mutbytes && calls.storageType? x == some ty then unanchored x else calls.spelling ty
-
 private def OperandContext.readsBoolean (ty : String) :=
   h.shapes.boolean ((h.scalarLoan? ty).getD ty)
 
@@ -479,7 +472,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       let some first := item.spelling? | return item
       unless (h.calls.storageType? first).any Callables.byteStorage do return item
       let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
-      return {item with spelling? := some (h.calls.heldSpelling first ty)}
+      return {item with spelling? := some (h.calls.spelling ty)}
   | .literal .. => pure ⟨none,.digits⟩
   | .boolean .. => pure (fixedType "bool")
   | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
@@ -629,6 +622,10 @@ def resultCall : Expr → Bool
   | .call t _ =>
     t.text != "if word" && !t.isIntrinsic && !t.isConstructor
   | _ => false
+
+def lendingArms : Expr → List Expr → List Expr
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => lendingArms a (lendingArms b rest)
+  | e, rest => e :: rest
 
 private def residentLoan (t : Token) : Bool :=
   t.isIntrinsic && (ResidentRead.ofName? t.text matches some .loan)
@@ -1071,6 +1068,24 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
         return (some "word",some "word")
   return (ty,hint)
 
+/-- Whole procedure results need exact slots. Lexical operands can lend
+    a shared view before a later operand reads their parents. -/
+def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
+    (declared : Expr → m (Option Core.Ty)) : m (Option String) := do
+  unless e matches .call {text := "if word", ..} _ do return none
+  let h ← context
+  let some dst := h.calls.storageType? ty | return none
+  unless dst.octetCarrier.isByteView || dst == .slice .octet do return none
+  let source := fun arg => do
+    if resultCall arg then return (← h.yieldType? arg).bind h.calls.storageType?
+    declared arg
+  let some v ← h.calls.heldDescriptor? source e | return some ty
+  let shared := v.isExclusiveView && !dst.isExclusiveView && !(lendingArms e []).any resultCall
+  let slot := if !shared then v else match v with
+    | .view _ elem => .view false elem
+    | _ => .bytesOf false v.packedFormat?
+  return some (h.calls.spelling slot)
+
 /-- A scalar slot preserves the width and written arguments of a
     computed operand. A call can accept the result hint directly. -/
 @[inline] def OperandContext.needsInputSlot (e : Expr) (ty : String) : m Bool := do
@@ -1308,9 +1323,7 @@ def needsNumberSlot : Expr → Bool
   | _ => false
 
 def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left right : m String) (held : Option Core.Ty) : m String := do
-  if let some ty := held then
-    if h.calls.aliases.isEmpty then return ty.spelling
-    return h.calls.heldSpelling (← left) ty
+  if let some ty := held then return h.calls.spelling ty
   -- An individual arm can need a type argument from its peer.
   -- Match the two before asking either for an ordinary type.
   if ← [a,b].anyM h.peerCandidate then
@@ -1323,6 +1336,8 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   let x ← left
   let y ← right
   if x == y then return x
+  if let some ty := (h.calls.storageType? x).filter Callables.byteStorage then
+    liftM (h.calls.checkByteLayout ty y)
   let (x,y) := h.choiceArms x y
   if x != y then
     if let some ty ← h.integerContext? a b x y then return ty

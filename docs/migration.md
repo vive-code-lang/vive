@@ -243,6 +243,16 @@ Choosing `word` can change a later generic worker and its required
 grant. When the referents already agree, taking a snapshot can release
 a fresh owner at the arm exit, before the next call.
 
+Check the units, read type and write access of a [byte view choice](../surface/spec/SPEC.md#lending-bytes-to-a-call).
+For `a b:bytes` and `row := if flag then a else b.u16le[..]`,
+keep the expression and declare `row:bytes` for raw byte reads or
+`row:bytes<u16le>` for two-byte little-endian reads. For eight-bit
+arithmetic, declare `row:view<u8>`. A different read type can select a different
+generic worker. To reborrow a fresh packed selector as raw bytes,
+write `b.u16le.bytes`. When selecting two writable byte views,
+choose a shared result such as `row:bytes` if you also need to read
+the parent while using `row`.
+
 If `pick(&row)` returns a loan and `use` takes `&u8`,
 `use(pick(&row), advance(edit row))` refuses the overlapping edit
 even when `pick` infers its result type. Write `saved:u8 := pick(&row)`

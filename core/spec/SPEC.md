@@ -1323,6 +1323,11 @@ A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can sto
 
 As live call inputs, `bytes` and `view<u8>` have the same access and count individual octets. So do `mutbytes` and `mutview<u8>`. Either exclusive descriptor can lend either read-only form without copying storage. A raw byte view supplies `u8` when inferring the element type of a generic typed view. Plain octets can take the [packed format](examples/packed-buffer-call.vive) of a live formal or a loan destination. A cut on plain octets counts bytes. Packed formats and other element types retain their declared layouts. A [whole or bounded reborrow](examples/octet-result-views.vive) can use either octet spelling while retaining its parent. The caller’s fresh result slot must have the declared type.
 
+A branch that selects a view uses one typed slot on every incoming edge.
+The slot determines the layout and access at subsequent uses.
+[Surface window choices](../../surface/spec/SPEC.md#lending-bytes-to-a-call)
+require a destination type when the supplied views differ.
+
 If several parameters receive the same whole descriptor, all must be read-only. The usual [separation and refusal rules apply across both forms](examples/octet-call-views.vive). A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
 
 Surface lowers `data[first..=last]` to a counted window. It checks

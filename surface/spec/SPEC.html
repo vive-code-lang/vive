@@ -7557,42 +7557,36 @@ A shared slice can also stay in the caller. For local word arrays and
 <code>stay(s:word[]) -&gt; part:word[]@s</code>, the choice
 <code>if first then stay(a[i..]) else stay(b[..])</code> checks <code>i</code> only on the
 first arm. Both arrays stay borrowed until the slice's last use.
-If one arm cuts a slice of octets and the other returns a shared
-byte view, the choice uses the byte view’s layout in either order.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
-from a procedure input cannot return the literal-backed window.
-With <code>a:u8[4]</code> and <code>b:bytes</code>, <code>if first then a[..] else b</code>
-has type <code>bytes</code> in either order, inline or bound first.
-An editable window can also select a layout. Both <code>edit packet.bytes</code>
-and <code>edit packet.bytes[..]</code> supply a raw <code>mutbytes</code> arm.
-A choice between <code>left:view&lt;u8&gt;</code> and <code>right:bytes</code> has type <code>bytes</code>.
-A nested <code>if first then left else left</code> still supplies a typed
-octet view. The inner choice can also pair a typed view with
-an octet sequence, or read a shared cut of an editable view.
-Combining this view with <code>right</code> reads a byte as a <code>word</code>.
-A fresh cut or layout selector can also open in the first arm’s
-typed octet view. For example, <code>if first then left[..] else right.u16le</code>
-yields a typed octet view. If an enclosing choice pairs this
-view with <code>right</code>, its result is raw <code>bytes</code>. A first arm
-that takes one or more cuts of an octet slice keeps the shared byte layout.
-Two whole writable inputs of kinds <code>mutview&lt;u8&gt;</code> and
-<code>mutbytes</code> give a fresh <code>mutbytes</code> descriptor. The typed arm
-can itself choose between writable views.
-For <code>row := if first then typed else raw</code>, <code>x := row[0]</code>
-reads a <code>word</code>. If the byte is 255, <code>row[0] = x +% x</code> refuses
-to store 510 and leaves 255 in place. Bind the same choice
-with <code>row:mutview&lt;u8&gt; :=</code> to add as <code>u8</code> and store 254.
-A writable first arm can give a fresh cut of a computed
-view its destination. For editable <code>dst:mutbytes</code> and
-<code>b c:mutview&lt;u8&gt;</code>, the choice
-<code>if first then dst else (if next then b else c)[..]</code>
-keeps the type of <code>dst</code>, including its alias arguments.
-A write through the result updates only the selected input.
-Putting that cut first opens it shared. A shared cut
-cannot supply write permission.
-If the first arm returns <code>Raw&lt;u32&gt;</code> from a procedure, that
-result requires its exact view type. The choice keeps <code>Raw&lt;u32&gt;</code>.
+from a procedure input cannot return the literal-backed window.</p>
+<p>When an <code>if</code> or a value <code>match</code> infers a byte view, all alternatives
+must supply the same descriptor type, including layout and write
+permission. This also holds for nested choices. To combine different
+views, give the result a type. A fixed view parameter can supply it
+at a call. Each arm must be able to initialize that destination.
+A procedure returning a view requires its exact result type. A call
+can borrow that selected result through a compatible input type.
+When the arms agree, a shared input borrows their common layout.
+A shared reborrow can weaken write permission while preserving the
+packed format. To reinterpret <code>src:bytes&lt;u16be&gt;</code>, bind
+<code>raw := src.bytes</code> followed by <code>words:bytes&lt;u16le&gt; := raw</code>.
+You can also write <code>words := src.bytes.u16le</code>. Both interpret
+the original octets in the new order. In <code>src[i..].bytes</code>, <code>i</code>
+counts complete cells. In <code>src.bytes[i..]</code>, it counts octets.</p>
+<p>For <code>a b:bytes</code>, write <code>row:bytes := if first then a else b.u16le[..]</code>
+to read individual bytes as words. The second arm cuts complete
+two-byte cells, so a three-byte <code>b</code> contributes two bytes. With
+<code>row:bytes&lt;u16le&gt;</code>, those two bytes form one little-endian word.
+With <code>row:view&lt;u8&gt;</code>, an indexed read has type <code>u8</code>. To include the
+trailing byte, select <code>b</code> or <code>b.u16le.bytes</code> without the packed cut.</p>
+<p>For <code>typed:mutview&lt;u8&gt;</code> and <code>raw:mutbytes</code>, use
+<code>row:mutbytes := if first then typed else raw</code> for word reads.
+If <code>x := row[0]</code> reads 255, <code>row[0] = x +% x</code> refuses to store 510.
+With <code>row:mutview&lt;u8&gt;</code>, the same addition wraps to 254. Only the
+selected input changes. Each arm must grant write access.
+For an editable packed view, <code>edit packet.bytes</code> and
+<code>edit packet.bytes[..]</code> both lend a writable raw descriptor.
 <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Window choices</a></p>
 <p>In a frame, <code>data[first..stop]</code> excludes <code>stop</code> and has length
 <code>stop - first</code>. Omitting <code>stop</code> uses the immediate receiver’s <code>.len</code>.

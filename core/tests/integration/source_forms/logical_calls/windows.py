@@ -503,11 +503,11 @@ pub fn caller(src data:bytes, first:bool):word
         self.source.write_text(source.replace("@src|data", "@data"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
-    def test_writable_first_arm_lends_to_a_computed_cut(self):
+    def test_writable_target_selects_a_computed_cut(self):
         fn = self.export("""fn width<F>(row:bytes, n:F):word => sizeof<F>()
 pub fn caller(edit a:mutbytes, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -> direct bound:word
   u := width<u16>(if n == 0 then a else (if n == 1 then b else c)[..],1)
-  value := if n == 0 then a else (if n == 1 then b else c)[..]
+  value:mutbytes := if n == 0 then a else (if n == 1 then b else c)[..]
   v := width<u16>(value,1)
   value[0] = 9
   return u, v
@@ -521,25 +521,25 @@ pub fn caller(edit a:mutbytes, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -
 
     def test_nested_octet_grants(self):
         self.source.write_text("""pub fn caller(edit a:mutview<u8>, edit b:mutview<u8>, t:bool)
-  row := if t then (if t then a else b)[..] else b
+  row:view<u8> := if t then (if t then a else b)[..] else b
   row[0] = 9
 """)
         self.assert_rejected([VIVE, "check", self.source], "requires a mutable typed view")
         fn = self.export("""fn select(a:bytes, edit b:mutview<u8>, c:u8[], n:word):word
-  value := if n < 2 then (if n == 0 then b[..] else c) else a
+  value:bytes := if n < 2 then (if n == 0 then b[..] else c) else a
   x := value[0]
   return word(x +% x)
 fn packed(a:bytes, b:view<u8>, c:bytes, n:word):word
-  value := if n < 2 then (if n == 0 then b[..] else c.u16le) else a
+  value:bytes := if n < 2 then (if n == 0 then b[..] else c.u16le.bytes) else a
   x := value[0]
   return word(x +% x)
 fn sliced(a:bytes, b:u8[], c:bytes<u16le>, n:word):word
-  value := if n < 2 then (if n == 0 then b[..][..] else c[..]) else a
+  value:bytes<u16le> := if n < 2 then (if n == 0 then b[..][..] else c[..]) else a
   return word(value[0])
 fn width<F>(row:bytes, n:F):word => sizeof<F>()
 fn choose(edit a:mutbytes, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
   k := width(if n == 0 then a else b,1)
-  value := if n < 2 then (if n == 0 then b else c) else a
+  value:mutbytes := if n < 2 then (if n == 0 then b else c) else a
   value[0] = k
   return word(value[0])
 pub fn caller(n:word) -> read_result layout_result slice_result write_result:word
@@ -569,6 +569,44 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         out = WORD(81)
         assert not fn(None, 0, c.byref(out)) and out.value == 81
 
+    def test_view_input_borrows_the_selected_result(self):
+        source = """fn pass(x:bytes):bytes@x => x
+fn read(row:view<u8>, n:word):word => word(row[0] +% row[0]) +% n
+pub fn caller(edit a b:mutbytes, p:bool) -> direct relayed:word
+  first := read(if p then a else b, a[0])
+  return first, read(if p then pass(a) else pass(b), 0)
+"""
+        fn = self.export(source, [BYTE, c.c_size_t] * 2 + [c.c_bool], outputs=2)
+        a, b = c.c_uint8(129), c.c_uint8(7)
+        self.assertEqual(observe(fn, c.byref(a), 1, None, 0, True), (131, 2))
+        self.assertEqual(observe(fn, c.byref(a), 1, c.byref(b), 1, False), (143, 14))
+        self.check_framed("byteAuthority")
+
+        self.source.write_text("""fn read(x:bytes):word => x[0]
+pub fn caller(edit a b:mutbytes<u16le>, p:bool):word => read(if p then a else b)
+""")
+        self.assert_rejected([VIVE, "check", self.source], "bytes<u16le>")
+
+    def test_nested_choices_need_a_byte_layout(self):
+        template = """fn width<T:integer>(v:T):word => T.bit_width
+pub fn caller(a b:bytes, p q:bool) -> count item size:word
+  row := match q
+    true => CHOICE
+    false => a
+  x := row[0]
+  return row.len, word(x), width(x)
+"""
+        a, b = (c.c_uint8 * 2)(128, 2), (c.c_uint8 * 3)(193, 7, 91)
+        for choice in ("if p then a else b.u16le[..]", "if !p then b.u16le[..] else a"):
+            source = template.replace("CHOICE", choice)
+            self.source.write_text(source)
+            self.assert_rejected([VIVE, "check", self.source], "bytes<u16le>", "Give the result a view type")
+            for target, expected in [("bytes", (2, 193, 64)), ("bytes<u16le>", (1, 1985, 64)),
+                                     ("view<u8>", (2, 193, 8))]:
+                fn = self.export(source.replace("row :=", f"row:{target} :="),
+                                 [BYTE, c.c_size_t] * 2 + [c.c_bool] * 2)
+                self.assertEqual(observe(fn, a, 2, b, 3, False, True), expected)
+
     def test_octet_choice_sets_the_write_width(self):
         source = """pub fn caller(edit a:mutbytes, edit b d:mutview<u8>, n:word)
   row := if n < 2 then (if n == 0 then b else d) else a
@@ -576,7 +614,9 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
   row[0] = x +% x
 """
         inputs = [BYTE, c.c_size_t] * 3 + [WORD]
-        raw = self.export(source, inputs, outputs=0)
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "mutbytes", "mutview<u8>")
+        raw = self.export(source.replace("row :=", "row:mutbytes :="), inputs, outputs=0)
         typed = self.export(source.replace("row :=", "row:mutview<u8> :="), inputs, outputs=0)
         a, b, d = (c.c_uint8(255) for _ in range(3))
         args = (c.byref(a), 1, c.byref(b), 1, c.byref(d), 1, 0)
@@ -639,7 +679,7 @@ pub fn caller(src:bytes, first:bool):word
         row = c.c_uint8 * 2
         fn = self.export("""fn tail(data:bytes) -> part:bytes@data => data[1..]
 pub fn caller(rows:u8[2][], i:word, first:bool):word
-  chosen := if first then rows[i][..] else tail(rows[0][..])
+  chosen:bytes := if first then rows[i][..] else tail(rows[0][..])
   return chosen[0]
 """, [c.POINTER(row), c.c_size_t, WORD, c.c_bool], outputs=1)
         data = (row * 2)(row(3, 5), row(7, 11))

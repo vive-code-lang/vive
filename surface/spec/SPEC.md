@@ -8266,42 +8266,39 @@ A shared slice can also stay in the caller. For local word arrays and
 `stay(s:word[]) -> part:word[]@s`, the choice
 `if first then stay(a[i..]) else stay(b[..])` checks `i` only on the
 first arm. Both arrays stay borrowed until the slice's last use.
-If one arm cuts a slice of octets and the other returns a shared
-byte view, the choice uses the byte view’s layout in either order.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.
-With `a:u8[4]` and `b:bytes`, `if first then a[..] else b`
-has type `bytes` in either order, inline or bound first.
-An editable window can also select a layout. Both `edit packet.bytes`
-and `edit packet.bytes[..]` supply a raw `mutbytes` arm.
-A choice between `left:view<u8>` and `right:bytes` has type `bytes`.
-A nested `if first then left else left` still supplies a typed
-octet view. The inner choice can also pair a typed view with
-an octet sequence, or read a shared cut of an editable view.
-Combining this view with `right` reads a byte as a `word`.
-A fresh cut or layout selector can also open in the first arm’s
-typed octet view. For example, `if first then left[..] else right.u16le`
-yields a typed octet view. If an enclosing choice pairs this
-view with `right`, its result is raw `bytes`. A first arm
-that takes one or more cuts of an octet slice keeps the shared byte layout.
-Two whole writable inputs of kinds `mutview<u8>` and
-`mutbytes` give a fresh `mutbytes` descriptor. The typed arm
-can itself choose between writable views.
-For `row := if first then typed else raw`, `x := row[0]`
-reads a `word`. If the byte is 255, `row[0] = x +% x` refuses
-to store 510 and leaves 255 in place. Bind the same choice
-with `row:mutview<u8> :=` to add as `u8` and store 254.
-A writable first arm can give a fresh cut of a computed
-view its destination. For editable `dst:mutbytes` and
-`b c:mutview<u8>`, the choice
-`if first then dst else (if next then b else c)[..]`
-keeps the type of `dst`, including its alias arguments.
-A write through the result updates only the selected input.
-Putting that cut first opens it shared. A shared cut
-cannot supply write permission.
-If the first arm returns `Raw<u32>` from a procedure, that
-result requires its exact view type. The choice keeps `Raw<u32>`.
+
+When an `if` or a value `match` infers a byte view, all alternatives
+must supply the same descriptor type, including layout and write
+permission. This also holds for nested choices. To combine different
+views, give the result a type. A fixed view parameter can supply it
+at a call. Each arm must be able to initialize that destination.
+A procedure returning a view requires its exact result type. A call
+can borrow that selected result through a compatible input type.
+When the arms agree, a shared input borrows their common layout.
+A shared reborrow can weaken write permission while preserving the
+packed format. To reinterpret `src:bytes<u16be>`, bind
+`raw := src.bytes` followed by `words:bytes<u16le> := raw`.
+You can also write `words := src.bytes.u16le`. Both interpret
+the original octets in the new order. In `src[i..].bytes`, `i`
+counts complete cells. In `src.bytes[i..]`, it counts octets.
+
+For `a b:bytes`, write `row:bytes := if first then a else b.u16le[..]`
+to read individual bytes as words. The second arm cuts complete
+two-byte cells, so a three-byte `b` contributes two bytes. With
+`row:bytes<u16le>`, those two bytes form one little-endian word.
+With `row:view<u8>`, an indexed read has type `u8`. To include the
+trailing byte, select `b` or `b.u16le.bytes` without the packed cut.
+
+For `typed:mutview<u8>` and `raw:mutbytes`, use
+`row:mutbytes := if first then typed else raw` for word reads.
+If `x := row[0]` reads 255, `row[0] = x +% x` refuses to store 510.
+With `row:mutview<u8>`, the same addition wraps to 254. Only the
+selected input changes. Each arm must grant write access.
+For an editable packed view, `edit packet.bytes` and
+`edit packet.bytes[..]` both lend a writable raw descriptor.
 [Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 In a frame, `data[first..stop]` excludes `stop` and has length

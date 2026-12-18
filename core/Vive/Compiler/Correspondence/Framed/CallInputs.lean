@@ -270,6 +270,9 @@ abbrev selection := selectionWith Context.indexEffects
 def Input.pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
+  let context := do return (operandHints (← read) (← get) [term]).toOperandContext
+  if let some view ← Surface.Frame.inputView? term.term ty context declaredType? then
+    return ← term.readAs (some (← temporary (← initialType view term.term)))
   if ← (operandContext (← read) (← get)).needsInputSlot term.term ty then
     return ← term.readAs (some (← temporary ty))
   produce

@@ -368,6 +368,8 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
   if ty == some "word" then return ← eval.word e expected
   if let some t := ty then
     if let some path ← sharedSequence? e (·.storageType? t) eval.coordinateInput then return path
+    if let some view ← inputView? e t (computedOperands <$> get) declaredByteType? then
+      return ← eval.value e (some (← freshSlot (← initialType view e)))
     if ← (operandContext (← get)).needsInputSlot e t then
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected

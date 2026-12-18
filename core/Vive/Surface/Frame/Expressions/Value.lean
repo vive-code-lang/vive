@@ -257,14 +257,6 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         if context.any shapes.isWord then
           if ← direct out then return out
       let receive := fun (arg : Expr) (out : String) => stageOperands (arm := true) do
-        -- Open a selected typed view straight into its raw reborrow.
-        -- The cut still uses its own units and the reserved lender slot.
-        if arg matches .field .. then
-          let calls := (← get).calls
-          if (← placeType out).bind calls.storageType? == some .bytes then
-            if let some (_, .view false .octet) ← calls.byteReceiver? declaredByteType? e then
-              if let some (base,ty) ← byteProjection? arg then
-                return ← eval.openByteView arg base ty (some out)
         eval.value arg (some out)
       let select := fun result => do
         if dest != some result && (← placeType result).any shapes.isWord then

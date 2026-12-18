@@ -102,6 +102,10 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false)
       if let some node ← h.yieldNetwork? e then return {ty? := none,loan := some false,node? := some node}
   if let some t ← h.yieldType? e then
     let choice := e matches .call {text := "if word", ..} _
+    if !scalar && choice && (h.calls.storageType? t).any Callables.byteStorage then
+      if let some infer := h.valueType? then
+        let actual ← infer e
+        return {ty? := some (unanchored actual),loan := some (h.calls.reborrows actual)}
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then return {ty? := none,loan := loan,node? := some node}
@@ -128,6 +132,8 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
     let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
+    if Callables.byteStorage t then
+      for other in rest do liftM (h.calls.checkByteLayout t other)
     if t.referent matches .named .. | .array .. then
       unless column.all (·.loan == some (t matches .ref _)) do
         liftM (Except.error mixedAggregateChoice : Except String Unit)
@@ -297,10 +303,6 @@ private def projectedCall? : Expr → Option Expr
   | .field src .. | .index src .. | .window src .. | .unary {text := "&", ..} src =>
     if src matches .call .. then some src else projectedCall? src
   | _ => none
-
-private def lendingArms : Expr → List Expr → List Expr
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => lendingArms a (lendingArms b rest)
-  | e, rest => e :: rest
 
 /-- A result conflict can also prevent its owners from sharing a slot.
     Prefer the incompatible referent when an arm fixes its own type. -/

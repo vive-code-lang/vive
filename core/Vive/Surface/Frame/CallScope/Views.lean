@@ -240,6 +240,11 @@ def octetSequence (ty : Core.Ty) : Bool :=
 def byteStorage (ty : Core.Ty) : Bool :=
   ty.octetCarrier.isByteView || octetSequence ty
 
+def checkByteLayout (s : Callables) (a : Core.Ty) (raw : String) : Except String Unit := do
+  if let some b := s.storageType? raw then
+    if byteStorage b && a != b then
+      throw s!"The arms supply different byte views ({a.spelling} and {b.spelling}). Give the result a view type or select matching layouts in every arm."
+
 def projectedType (elem : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Core.Ty :=
   let write := edit || target.any Core.Ty.isExclusiveView
   if elem == .octet && target.any Core.Ty.isByteView then Core.Ty.bytesOf write none else .view write elem
@@ -310,7 +315,8 @@ private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty))
       if let some src := indexedSource? place then
         if (← declared src) matches some (.view ..) then return some (.view false elem)
     return (sharedElement? ty).map Core.Ty.slice
-  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
+  | e@(.name _) | e@(.call ..) => do
+    return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
   | _ => pure none
 
 /-- Selectors preserve the extent. Each cut becomes the receiver of
@@ -327,8 +333,7 @@ where
       let some (root,ty) := r | return ← stored e
       return ((s.byteSelection? ty key).bind (ByteSelection.view? false)).map (root,·)
     return r.map fun (_,ty) =>
-      if octetSequence ty || ty == .view true .octet then (e,.view false .octet)
-      else (e,if ty == .mutbytes then .bytes else ty)
+      (e,if ty.isByteView then .bytesOf false ty.packedFormat? else .view false .octet)
   visit (e : Expr) (path : List Expr) : m (Option (Expr × Core.Ty)) :=
     let finish := fun root => path.foldlM advance root
     match e with
@@ -337,31 +342,8 @@ where
       if s.byteName key then visit parent (e :: path) else stored e >>= finish
     | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
       let some (_,a) ← visit yes [] | finish none
-      let some (base,b) ← visit no [] | finish none
-      -- A cut of a computed writable view opens in the first arm's
-      -- destination. Keep its declared type, including alias arguments.
-      if a == .mutbytes && b == .view false .octet && (no matches .window ..) then
-        let src := Expressions.wireSource no
-        if src matches .call .. then
-          if (← windowChoice? declared src) == some (.view true .octet) then
-            return ← finish none
-      let write := a.isExclusiveView && b.isExclusiveView
-      if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
-        let mixed := a.isByteView != b.isByteView
-        finish (some (e,Core.Ty.bytesOf (mixed && write) a.packedFormat?))
-      else
-        let typed := fun t : Core.Ty => t matches .view _ .octet
-        if typed a && (typed b || octetSequence b) || typed b && octetSequence a then
-          finish (some (e,.view write .octet))
-        else if b.packedFormat?.isSome && (a == .view false .octet || a == .bytes) then
-          -- A cut opens in the chosen layout. A fresh selector can also
-          -- initialize typed octets. A named packed descriptor keeps its layout.
-          let fresh := (no matches .window ..) ||
-            (a != .bytes && (base.members Token.text).2 != (no.members Token.text).2)
-          if !fresh then finish none
-          else if (← windowChoice? declared yes) == some (.slice .octet) then finish none
-          else finish (some (e,a))
-        else finish none
+      let some (_,b) ← visit no [] | finish none
+      finish (if a == b && a.octetCarrier.isByteView then some (e,a) else none)
     | _ => stored e >>= finish
 
 /-- A whole cut of a named byte view has its parent's complete field
@@ -415,7 +397,7 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
     (e : Expr) : m (Option Core.Ty) := do
   unless (indexedSource? e).isSome || (e matches .call {text := "if word", ..} _) do return none
   if let some (_,ty) ← s.byteReceiver? declared e then
-    if ty.byteCarrier == .bytes || ty == .mutbytes && (e matches .call ..) then return some ty
+    if ty.byteCarrier == .bytes || ty.isByteView && (e matches .call ..) then return some ty
   windowChoice? declared e
 
 def byteFieldType? (s : Callables) (ty : String) (key : Token) : Option String := do
