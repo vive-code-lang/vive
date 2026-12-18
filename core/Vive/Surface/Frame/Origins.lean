@@ -103,15 +103,16 @@ structure LocalKey where
   parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
   target? : Option FragmentBinding := none
 
-private def within (start width : Nat) (items : List (Nat × α)) :=
-  items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
-
 def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
   {target? := if start == 0 then key.target? else none
-   marks := within start width key.marks, holes := within start width key.holes
-   syntaxOffsets := within start width key.syntaxOffsets
-   modules := within start width key.modules, workers := within start width key.workers,
-   parameters := within start width key.parameters}
+   marks := within key.marks, holes := within key.holes
+   syntaxOffsets := within key.syntaxOffsets
+   modules := within key.modules, workers := within key.workers,
+   parameters := within key.parameters}
+where
+  within {α} (xs : List (Nat × α)) : List (Nat × α) :=
+    let stop := start+width
+    xs.filterMap fun p => if start ≤ p.1 && p.1 < stop then some (p.map (·-start) id) else none
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 
