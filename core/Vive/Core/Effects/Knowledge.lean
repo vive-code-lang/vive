@@ -156,7 +156,7 @@ private theorem erase_eq_map (slots : Slots) (ids : List Nat) :
 theorem keep_eq (slots : Slots) (op : Op) (ok : Bool) :
     keep slots op ok = slots.mapIdx (fun i n => if CallFrame.keeps {} i ok op then n else .opaque) := by
   simp only [CallFrame.keeps_empty,keep]
-  cases ScalarInputs.clobbers ok op with
+  cases ScalarInputs.written ok op with
   | none => ext <;> simp
   | some ids => simp [erase_eq_map]
 

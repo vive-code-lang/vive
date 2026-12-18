@@ -64,7 +64,11 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
   case relateRefs f d a b =>
     change [d] ⊆ [a,b,d]
     simp
-  case compactOpen d a _ | cellStorage d a _ =>
+  case hashRef d a =>
+    change [d] ⊆ [a,d]
+    simp
+  case compactOpen d a _ | cellStorage d a _ | cellNew d a | cellTake d a |
+      compactNext d a | compactNextBack d a | compactClose d a | compactKeep d a =>
     change [d,a] ⊆ [a,d]
     intro x h
     simp only [List.mem_cons,List.not_mem_nil,or_false] at h ⊢
@@ -108,21 +112,6 @@ private theorem reads (op : Op) (absent : i ∉ writes op) :
   · intro a _ _ prev
     cases a <;> exact prev
 
-private theorem unknown (op : Op) (h : written true op = none) (disjoint : SlotUse.disjoint i op) : i ∉ writes op := by
-  unfold SlotUse.disjoint at disjoint
-  split at disjoint <;> try contradiction
-  obtain ⟨_, disjoint⟩ := Bool.and_eq_true_iff.mp disjoint
-  revert disjoint
-  unfold writes
-  apply Operation.foldOperands_rel op (fun (a : Bool) (xs : List Nat) => a = true → i ∉ xs)
-  · simp
-  · intro role j a xs prev done
-    simp only [Bool.and_eq_true,bne_iff_ne] at done
-    split <;> simp [prev done.1,Ne.symm done.2]
-  · intro arg a xs prev done
-    simp only [Bool.and_eq_true] at done
-    exact prev done.1
-
 theorem scalar_keeps (noView : ty.isView = false)
     (separate : backingStore op ≠ some i)
     (h : primitiveKeeps i op) : Keeps d i ty (.step op y no) := by
@@ -133,7 +122,7 @@ theorem scalar_keeps (noView : ty.isView = false)
   apply reads op
   unfold primitiveKeeps at h
   cases eq : written true op with
-  | none => exact unknown op eq (by simpa only [eq] using h)
+  | none => simp [eq] at h
   | some slots =>
     intro mem
     have changed := footprint op (by simp [eq]) mem

@@ -33,7 +33,7 @@ def addressed? : Instr → Option Nat
       FormalPlan.forward (target name ts) projected slots args
   | .step (.bank cmd) .. =>
     slots.mapIdx fun i row => if bankKeeps d cmd i then row else none
-  | .step op .. => FormalPlan.applyWrites slots (clobbers true op)
+  | .step op .. => FormalPlan.applyWrites slots (written true op)
   | _ => slots
 
 /-- For each input, a local write or the typed positions that must preserve it. -/

@@ -1592,10 +1592,10 @@ For `combine(n, peek(n, depth))`, the
 can follow `n` in place through local workers, including recursive
 calls. It checks their instructions and the argument slots receiving
 `n` on each call. For a primitive instruction, the
-[slot rule](../Vive/Core/ScalarInputs/Forwarding.lean) checks whether
-the instruction can replace the slot. Without a known list of writes,
-the instruction must leave the slot out of its operands and have no
-implicit frame effects.
+[slot rule](../Vive/Core/ScalarInputs/Forwarding.lean) lists the
+slots the instruction may replace. It proves that a slot is retained
+when the list is known and excludes that slot. Bank operations use
+the caller’s separate bank and cleanup rules.
 
 The same rule follows copied values, hoisted literals and callback
 coordinates in `sourceSlicePair`. A worker can edit a mutable

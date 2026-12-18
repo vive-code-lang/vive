@@ -519,7 +519,7 @@ private theorem completed {find : Search p} (done : CallFrame.Action p policy gr
 /-- Lending children leaves the original pair available when their loans end. -/
 @[inline] private def clobbers (call : Publication) (ok : Bool) : Op → Option (List Nat)
   | .call .. => some call.writes
-  | op => ScalarInputs.clobbers ok op
+  | op => ScalarInputs.written ok op
 
 private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
     (site : q.code[pc]? = some (.step op y n))

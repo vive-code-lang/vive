@@ -108,11 +108,11 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     intro i used
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
-    have clean : (ScalarInputs.clobbers true op).any (!·.any (inputs.getD q.decl.name []).contains) := by
+    have clean : (ScalarInputs.written true op).any (!·.any (inputs.getD q.decl.name []).contains) := by
       cases op <;> first | exact test | cases raw
     apply ScalarInputs.primitive_keeps raw
-    rw [ScalarInputs.primitiveKeeps_eq]
-    cases h : ScalarInputs.clobbers true op <;> simp [h,List.any_eq_false] at clean ⊢
+    unfold ScalarInputs.primitiveKeeps
+    cases h : ScalarInputs.written true op <;> simp [h,List.any_eq_false] at clean ⊢
     exact fun hit => clean _ hit used
   | call _ site prepared found _ _ prev child =>
     intro i used

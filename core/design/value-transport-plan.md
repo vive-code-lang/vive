@@ -127,9 +127,9 @@ follows the callee’s instructions with the same frame solver. It tracks
 words and extents, so writing an owner’s payload can preserve an earlier
 bounds check even when the whole owner changes.
 For a primitive, [the success footprint](../Vive/Core/ScalarForwarding.lean)
-covers both ordinary exits. Without a write summary, every explicit
-operand loses eligibility. If the primitive can reach other slots, every
-formal loses eligibility. `clobbers_unlisted` proves per-slot agreement.
+covers both ordinary exits. The per-slot check and the batch plan use
+the same list of possible writes. Cell transfers and compaction include
+both operands. Unknown effects cannot establish retention.
 
 The [frame proof](../Vive/Core/CallFrameProof.lean) follows the same
 steps for unknown replies and validated callees. With no callee promises,

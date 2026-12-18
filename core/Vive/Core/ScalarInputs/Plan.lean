@@ -1,34 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs.Rules
-import Vive.Core.IR.Operands.Fold
 import Vive.Core.Check.Names
 
 /-! Relate the native scalar input plan to the per-formal rule. -/
 namespace Vive.Core.ScalarInputs
-
-/-- On either edge, the batched footprint answers the same question as
-    checking each slot separately. -/
-theorem clobbers_unlisted (unknown : written ok op = none) :
-    (clobbers ok op).any (fun ds => !ds.contains i) = SlotUse.disjoint i op := by
-  unfold SlotUse.disjoint
-  split <;> try contradiction
-  simp only [clobbers, unknown]
-  cases op.implicitFrame <;> try rfl
-  unfold SlotUse.fold
-  apply Operation.foldOperands_rel op (fun (xs : List Nat) (b : Bool) => (!xs.contains i) = b)
-  · rfl
-  · intro role j xs b h
-    apply Bool.eq_iff_iff.mpr
-    simp [← h, and_comm, eq_comm (a := j) (b := i)]
-  · intro arg xs b h
-    apply Bool.eq_iff_iff.mpr
-    cases arg <;> simp [SlotUse.argUses, ← h, and_comm]
-
-theorem primitiveKeeps_eq (i : Nat) (op : Op) (ok := true) :
-    primitiveKeeps i op ok = (clobbers ok op).any (fun ds => !ds.contains i) := by
-  cases h : written ok op with
-  | none => simp only [primitiveKeeps, h, clobbers_unlisted h]
-  | some ds => simp [primitiveKeeps, clobbers, h]
 
 open FormalPlan (Rows)
 open FormalPlan.Rows (Ready disabled)
@@ -50,7 +25,7 @@ theorem retainWords_ready (xs : Rows) (op : Instr) (has : Formal → Bool) :
     by_cases held : bankKeeps d cmd i <;> simp [permitsWith,formalKeeps,Ready,held]
   · rename_i op yes no call_ other
     rw [permitsWith.eq_2 _ _ _ _ _ _ call_]
-    simp only [formalKeeps,other,primitiveKeeps_eq]
+    simp only [formalKeeps,other,primitiveKeeps]
     exact Rows.written _ _
   · rw [permitsWith.eq_3] <;> first | assumption | simp
 

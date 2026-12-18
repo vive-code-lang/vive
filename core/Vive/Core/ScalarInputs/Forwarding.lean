@@ -3,7 +3,6 @@ import Vive.Core.CallFrame.Queue
 import Vive.Core.CallFrame.Edges
 import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.Foreign.SlotEffects
-import Vive.Core.SlotUse
 import Vive.Core.Instantiation.MethodIndex
 
 namespace Vive.Core.ScalarInputs
@@ -18,6 +17,10 @@ def written (ok : Bool) : Op → Option (List Nat)
   | .equal .. => some []
   | .compareKeys dst .. | .hash dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
+  -- Transfers and reference hashing conservatively include both places.
+  | .cellNew a b | .cellTake a b | .compactClose a b | .compactNext a b
+  | .compactNextBack a b | .compactKeep a b | .hashRef a b => some [b,a]
+  | .releaseEmpty a => some [a]
   | op => Range.writtenSlots ok op
 
 /-- The success footprint covers writes on either return edge. Unknown writes
@@ -88,16 +91,7 @@ def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
 abbrev Formal := CallFrame.Formal
 
 def primitiveKeeps (i : Nat) (op : Op) (ok := true) : Bool :=
-  match written ok op with
-  | some changed => !changed.contains i
-  | none => SlotUse.disjoint i op
-
-/-- Batch the per-slot rule. Without a write summary, discard every
-    explicit operand, or the whole frame if its effects are implicit. -/
-@[inline] def clobbers (ok : Bool) (op : Op) : Option (List Nat) :=
-  match written ok op with
-  | some changed => some changed
-  | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
+  (written ok op).any (!·.contains i)
 
 /-- Saving or popping a word changes the named bank. Cleanup skips
     the physical slot and bank backing a value input. -/

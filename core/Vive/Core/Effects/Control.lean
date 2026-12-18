@@ -38,7 +38,7 @@ def erase (slots : Slots) (indices : List Nat) : Slots :=
   indices.foldl (fun s i => s.set! i .opaque) slots
 
 def keep (slots : Slots) (op : Op) (ok : Bool) : Slots :=
-  match ScalarInputs.clobbers ok op with
+  match ScalarInputs.written ok op with
   | some changed => erase slots changed
   | none => Array.replicate slots.size .opaque
 

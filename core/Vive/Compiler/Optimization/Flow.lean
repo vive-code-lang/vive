@@ -28,7 +28,7 @@ theorem validated : CallFrame.validates p (retention p) = true := CallFrame.infe
     | some [] => fun _ => true
     | some [d] => fun i => i != d
     | some changed => fun i => !changed.contains i
-    | none => fun i => SlotUse.disjoint i op
+    | none => fun _ => false
 
 theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan op out.ok i = true) :
     out.slots[i]? = s[i]? := by
@@ -37,7 +37,7 @@ theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan 
   apply ScalarInputs.primitive_keeps_edge raw
   unfold ScalarInputs.primitiveKeeps
   cases writes : ScalarInputs.written out.ok op <;> rw [writes] at survived
-  · exact survived
+  · contradiction
   · rename_i changed
     cases changed with
     | nil => rfl

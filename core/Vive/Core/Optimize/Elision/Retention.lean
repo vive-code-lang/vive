@@ -16,7 +16,7 @@ def retains (inputs : InputPlan) (d : Proc) (selected : Nat → Bool) : Instr �
   | .step (.bank .cleanup) .. => !(Reference.Provider.cleanup d).any selected
   | .step (.bank (.save ..)) .. => true
   | .step (.protocol _) .. | .step .choice .. => true
-  | .step op .. => (ScalarInputs.clobbers true op).any (!·.any selected)
+  | .step op .. => (ScalarInputs.written true op).any (!·.any selected)
   | _ => true
 
 def retention (p : Checked) (inputs : InputPlan) :=

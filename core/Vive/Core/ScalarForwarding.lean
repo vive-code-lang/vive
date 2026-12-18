@@ -43,6 +43,12 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     split at next <;> cases next <;> cases known
     all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
   case equal | compareKeys | hash | relateRefs | protocol => cases raw
+  case cellNew | cellTake | compactClose | compactNext | compactNextBack | compactKeep | releaseEmpty | hashRef =>
+    cases known
+    intro i apart
+    apply SlotUse.unlisted_frame _ _ raw
+    · rfl
+    · simp [SlotUse.disjoint,Operation.foldOperands,Operation.traverse] at apart ⊢ <;> omega
 
 /-- The caller's saved byte descriptor replaces the narrowed child on
     either return edge, independently of the callee's final formal. -/
@@ -98,9 +104,7 @@ theorem primitive_keeps_edge (raw : runOp policy s m op = .ok out)
     (rule : primitiveKeeps i op out.ok) : out.slots[i]? = s[i]? := by
   cases summary : written out.ok op with
   | some changed => exact reference_writes raw summary i (by simpa [primitiveKeeps,summary] using rule)
-  | none =>
-    have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | rfl | contradiction
-    exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps,summary] using rule) raw
+  | none => simp [primitiveKeeps,summary] at rule
 
 theorem primitive_keeps (raw : runOp policy s m op = .ok out)
     (rule : primitiveKeeps i op) : out.slots[i]? = s[i]? :=

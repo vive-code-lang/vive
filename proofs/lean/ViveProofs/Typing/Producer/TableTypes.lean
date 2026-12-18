@@ -32,11 +32,6 @@ private theorem element_lender (h : Ty.elementLoan? t formal rs = some (n,elem))
     cases t <;> first | rfl | contradiction
   all_goals cases t <;> first | rfl | contradiction
 
-private theorem same (here : carrier (g.ty i)) (ty : ReadMap.Preserves g.slots f) (other : carrier (g.ty (f j)) = false) :
-    (j != i) = (f j != i) := by
-  obtain ⟨a,b⟩ := elsewhere here ty other
-  rw [bne_iff_ne.mpr a,bne_iff_ne.mpr b]
-
 private theorem pair {a b d : Nat} (x : a ≠ i ∧ e ≠ i) (y : b ≠ i ∧ f ≠ i) :
     (![a,b,d].contains i) = (![e,f,d].contains i) := by
   simp [Ne.symm x.1,Ne.symm x.2,Ne.symm y.1,Ne.symm y.2]
@@ -69,8 +64,9 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
   | exchangeField => rfl
   | hashRef d a =>
     have h : g.ty (r.slot a) matches .ref _ := t.1.2
-    change ((true && d != i) && a != i) = ((true && d != i) && r.slot a != i)
-    rw [same here ty.places (noncarrier h)]
+    obtain ⟨x,y⟩ := elsewhere here ty.places (noncarrier h)
+    change (![a,d].contains i) = (![r.slot a,d].contains i)
+    simp [Ne.symm x,Ne.symm y]
   | _ => contradiction
 
 theorem keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known : Qualified g (r.operation op)) :

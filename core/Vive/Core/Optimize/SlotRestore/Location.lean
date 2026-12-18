@@ -130,7 +130,7 @@ theorem keeps_overwrites (known : overwrites? op ok = some slots) (i : Nat) :
   unfold overwrites? at known
   split at known <;> try contradiction
   change ScalarInputs.written ok op = some slots at known
-  simp [CallFrame.keeps_empty,ScalarInputs.clobbers,known]
+  simp [CallFrame.keeps_empty,known]
 
 theorem holder_overwrites (known : overwrites? op ok = some slots) (h : Holder) :
     h.payload? op ok = h.after? op ok ∧

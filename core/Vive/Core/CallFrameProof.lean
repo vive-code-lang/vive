@@ -14,14 +14,14 @@ theorem keeps_call_empty : keeps {} i ok (.call name ts args ws) ↔ i ∉ args 
 /-- Without a callee preservation plan, the grouped write footprint
     agrees with the individual slot test on both exits. -/
 theorem keeps_empty (op : Op) (ok : Bool) (i : Nat) :
-    keeps {} i ok op = (ScalarInputs.clobbers ok op).any (fun xs => !xs.contains i) := by
+    keeps {} i ok op = (ScalarInputs.written ok op).any (fun xs => !xs.contains i) := by
   unfold keeps
   split
   · rename_i name ts args ws
     apply Bool.eq_iff_iff.mpr
     change keeps {} i ok (.call name ts args ws) ↔ (!args.contains i)
     simp [keeps_call_empty]
-  · exact ScalarInputs.primitiveKeeps_eq i op ok
+  · rfl
 
 theorem unpassed (kept : keeps {} i ok (.call name types args ws)) :
     (restoreArgs (moveArgs s args) args out)[i]? = s[i]? :=

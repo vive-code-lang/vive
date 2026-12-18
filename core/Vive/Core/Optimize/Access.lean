@@ -40,7 +40,7 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
     | .protocol (.recvWord _ d) => if ok then .write d else .unchanged
     | .host h => if ok then frame h.destination.toList else .unchanged
     | .cmp .. | .boolEq .. | .choice | .joinStart | .protocol _ => .unchanged
-    | _ => (ScalarInputs.clobbers ok op).elim .unknown frame
+    | _ => (ScalarInputs.written ok op).elim .unknown frame
   p.code.map fun ins => Instr.edges ins .unchanged effect
 
 /-- A declared grant already precludes host admission. Otherwise a local
