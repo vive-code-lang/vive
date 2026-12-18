@@ -333,7 +333,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   if literal || detached || capture || retained then
     let ty := if literal then "word" else actual.getD ""
     let dst ← temporary ty
-    effect arg.term.site (if scope.shapes.isWord ty then "set" else "dup") [dst,value]
+    effect arg.term.site (ctx.calls.detachOp scope.shapes ty) [dst,value]
     -- A direct field becomes a read.place instruction. Record the
     -- root and projection, then follow the resulting register.
     if let some (root,fields) := scope.path? arg.term then
@@ -769,7 +769,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let retained := saved || ((f.byValue || reader || (!complete && detached)) && !hint.any scope.shapes.isScalar &&
         !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (computed && c.signature.mode f == .take) then
-        unless (← typeOf v.actual).any (ctx.calls.canSkipDrop scope.shapes reader) do
+        unless (← typeOf v.actual).any (ctx.calls.canSkipInputDrop scope.shapes reader detached) do
           discard <| keepInput arg.term.site ["drop",v.actual] (retained && keeps f)
       let s ← get
       let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))

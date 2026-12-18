@@ -890,6 +890,8 @@ With `&f32`, a decimal such as `0.1` rounds to binary32. Pass `true`
 or a predicate such as `!flag` to an `&bool` input.
 With `x:u8`, pass `Pair(x,1)` or `.(x,1)` to an `&Pair<u8,u16>`
 input. The caller gives `1` the type `u16` and lends the pair.
+If `loan := &row`, pass `loan` directly to a procedure with this input.
+The procedure borrows `row` again. You can keep using `loan` after the call.
 A list for `bytes<u16be>` supplies octets,
 so `[1 7]` stores one big-endian value, 263.
 

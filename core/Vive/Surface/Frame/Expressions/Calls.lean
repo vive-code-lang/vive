@@ -568,7 +568,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let capture : Compile String := do
       let some ty := snap? | pure v
       let tmp ← freshSlot ty
-      emit arg.site [if (← get).shapes.isWord ty then "set" else "dup",tmp,v]
+      emit arg.site [calls.detachOp (← get).shapes ty,tmp,v]
       pure tmp
     let value ← if !mode.isEmpty then pure v
       else if snap?.isSome && observedTypes.any (fun types => v.contains '.' && !types.contains v) then do
@@ -586,7 +586,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       (before.any (!·.contains value) && (← get).types.contains value)
     if temporary || retained then
       let s ← get
-      unless (← placeType value).any (s.calls.canSkipDrop s.shapes reader) do
+      unless (← placeType value).any (s.calls.canSkipInputDrop s.shapes reader detach) do
         closeOnExit a.site ["drop",value] (retained && !transfers f)
   for ⟨_,formal,ty,op,target⟩ in reads.pending do
     let dst ← target.elim (freshSlot ty) pure

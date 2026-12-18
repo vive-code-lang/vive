@@ -1890,6 +1890,26 @@ pub proc caller(%G,out?:word) ok(=,out) err(=)
 """)
         self.check_framed("sourceProgram")
 
+    def test_physical_input_reborrows_a_stored_reference(self):
+        source = """type Loan<V> = &V
+record Row<T> n:T derive copy forget
+proc relay<T>(v:Loan<T>, out?:&T@v) ok(=,out:&T@v) err(=)
+  out = &v
+pub fn caller(n:u8):word
+  row := Row(n)
+  loan := &row
+  item := relay(loan)
+  prior := item.n.bits
+  row.n = 19
+  return prior +% row.n.bits
+"""
+        fn = self.export(source, [c.c_uint8], outputs=1)
+        assert observe(fn, 17) == (36,)
+        self.check_framed("sourceProgram")
+        early = source.replace("  prior := item.n.bits\n  row.n = 19", "  row.n = 19\n  prior := item.n.bits")
+        self.source.write_text(early)
+        self.assert_rejected([VIVE, "check", self.source], "live loan")
+
     def test_shared_method_lends_the_original_frame_member(self):
         fn = self.export("""frame G else:word right:word
   expose else right

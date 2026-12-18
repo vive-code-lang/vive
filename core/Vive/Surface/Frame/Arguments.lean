@@ -53,6 +53,15 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
   c.detachesInput f complete fun _ =>
     ((f.type.bind (calls.formalType? c)).bind (calls.snapshotParams? shapes)).any List.isEmpty
 
+/-- Detaching a shared input gives the frame a new loan of the same storage. -/
+@[inline] def Callables.detachOp (calls : Callables) (shapes : RecordShapes) (ty : String) : String :=
+  if shapes.isWord ty then "set" else if calls.reborrows ty then "borrow.place" else "dup"
+
+/-- An extra loan ends at its last use, including use through a returned lender. -/
+@[inline] def Callables.canSkipInputDrop (calls : Callables) (shapes : RecordShapes)
+    (reader detached : Bool) (ty : String) : Bool :=
+  (detached && calls.reborrows ty) || calls.canSkipDrop shapes reader ty
+
 private inductive FinalInput where
   | place | offer | value | octet
   deriving BEq
