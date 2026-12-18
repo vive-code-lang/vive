@@ -787,7 +787,7 @@ The row starts are 12 bytes apart. For input rows `(1, 2)`, `(3, 4)`,
 `(5, 6)` and `(0, 0)`, `sum_tile` writes `(9, 12)` in the first row.
 The third cell provides spacing between rows.
 
-Both fragments accept a final optional `padded` flag. Pass `true` when
+Both fragments accept a final static `padded` flag, false by default. Pass `true` when
 the caller supplies a power-of-two leaf count. This specializes the
 pair loop to a complete tree.
 

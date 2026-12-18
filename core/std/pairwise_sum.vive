@@ -33,10 +33,10 @@ pub fragment PairwiseRows syntax bits syntax data syntax leaves syntax columns s
 # Sum little-endian binary32 or binary64 cells in place. At each level
 # an unpaired cell advances intact. Set padded for power-of-two
 # leaves to specialize the loop. Cell zero receives the sum.
-pub fragment PairwiseSum syntax bits syntax data syntax leaves syntax padded=false
+pub fragment PairwiseSum syntax bits syntax data syntax leaves static padded=false
   expand PairwiseRows bits data leaves 1 1 true padded
 
 # Apply the same tree to each column. pitch_cells is the number of
 # cells between row starts. Row zero receives the sums.
-pub fragment PairwiseColumnSums syntax bits syntax data syntax leaves syntax columns syntax pitch_cells syntax padded=false
+pub fragment PairwiseColumnSums syntax bits syntax data syntax leaves syntax columns syntax pitch_cells static padded=false
   expand PairwiseRows bits data leaves columns pitch_cells false padded

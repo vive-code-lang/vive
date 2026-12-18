@@ -79,7 +79,7 @@ static for F I fraction in IEEEFormats
   pub static table IEEE_{F}
     I fraction
 
-pub family IntegralFloat name format flush=false canonical=false
+pub family IntegralFloat name format static flush=false static canonical=false
   pub fn name(bits direction:word) -> value:word
     guard direction <= IntegerRounding::Downward || direction == IntegralRounding::NearestAway
     static for I fraction in IEEE_{format}

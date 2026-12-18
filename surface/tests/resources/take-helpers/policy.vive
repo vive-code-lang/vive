@@ -3,7 +3,7 @@ import std.result (Result)
 
 pub codes Check = Ordinary Argument BeforeTerminal AfterTerminal
 
-pub family Take point prefix=false
+pub family Take point static prefix=false
   pub domain Count = 0..=17
   pub domain Item = 0..=63
   pub domain Done = 0
