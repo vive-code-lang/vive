@@ -135,13 +135,13 @@ For example, a fragment can declare <code>Metric := n</code> and call
 A worker named <code>Metric</code> at the expansion site has no effect on the conversion.
 A worker declared inside the fragment takes precedence there.</p>
 <p>A template parameter used as the name after <code>expand</code> takes a whole
-fragment declaration. For example, <code>fragment Send(place dst, syntax action=Digit)</code>
-can use <code>expand action(dst)</code>. Omitting <code>action</code> selects <code>Digit</code> where
-<code>Send</code> was declared. Passing <code>Digit</code> explicitly selects the caller’s
-declaration, even when both files define that name. The checked invocation
-records the selected declaration.</p>
-<p>An argument such as <code>expand Send(dst, Write_{key})</code> or a default such as
-<code>syntax action=Write_{key}</code> can compute a complete name. It resolves when
+fragment declaration. For example, <code>pub fragment Send(place dst, syntax action)</code>
+can use <code>expand action(dst)</code>. In <code>expand Send(dst, Digit)</code>, the caller
+supplies <code>Digit</code>, even when both files define that name. A private
+fragment can also use <code>syntax action=Digit</code>. Omitting its argument
+then selects the definition’s <code>Digit</code>.</p>
+<p>An argument such as <code>expand Send(dst, Write_{key})</code> or a private default
+such as <code>syntax action=Write_{key}</code> can compute a complete name. It resolves when
 the input binds. The target after <code>expand</code> must be a literal path or one
 declaration input. Both <code>expand Write_{key}(dst)</code> and a path with a
 supplied module prefix are invalid.</p>
@@ -1915,7 +1915,7 @@ live. On refusal <code>reason</code> is live.
 <p>In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, <code>select.eq tag mode 0 cold hot</code> has the same operands as <code>select.eq(tag, mode, 0, cold, hot)</code>. <code>select.nz tag mode hot cold</code> expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to <code>invoke send header .. written ?</code>. Explicit type arguments stay with the target. Given <code>fn stamp&lt;T&gt;(edit n:word)</code>, <code>stamp&lt;u8[(2 + 3)]&gt; edit n</code> passes <code>n</code> for editing. For a worker <code>width&lt;T&gt;()</code> returning a word, write <code>invoke width&lt;u8[(2 + 3)]&gt; n ?</code> to bind <code>n</code>. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values. If the selected word turns a compact operation into a <code>let</code>, <code>using</code> or indexed <code>edit</code> declaration, its authored punctuation is retained.</p>
 <p>In a call statement or a <code>try</code> condition without parentheses, <code>edit</code> or <code>move</code> before a place name marks that operand alone. For example, <code>advance edit dst count</code> means <code>advance(edit dst, count)</code>. Keep a label attached to the mode, as in <code>advance dst:edit total by:n</code>. Write <code>if try choose move first move second n</code> to transfer both owners. Keep a borrow attached to its place as <code>&amp;src</code>. Bindings named <code>edit</code> or <code>move</code> cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in <code>invoke pair(n, edit, saved)?</code>. Use <code>take</code> to declare a parameter and <code>move</code> to mark its operand. <a href="../../core/tests/integration/source_forms/frame_places.py">Scoped modes and ownership on both exits</a></p>
 <p>Binding a worker input MUST preserve the operand boundaries of a compact
-operation. When a fragment defaults a worker's group qualifier to
+operation. When a private fragment defaults a worker's group qualifier to
 the name of its <code>place key</code> input, <code>add n key.x {key}</code> reads the
 grouped input <code>key.x</code> and the captured place <code>{key}</code> separately.
 A worker group named <code>edit</code> or <code>move</code> MUST leave an unquoted
@@ -4740,8 +4740,9 @@ byte view. On a buffer,
 <code>bytes&lt;u16le&gt;</code> and <code>src.u16le[i]</code>, <code>u16le</code> always selects the fixed
 little-endian layout. Use a distinct alias to select a different layout.</p>
 <p>A layout supplied as a template argument keeps the supplying
-scope. In <code>src.{T}[0]</code>, <code>syntax T=Samples</code> uses the definition’s
-<code>Samples</code> unless the caller supplies <code>T</code>. A cut of a named packet
+scope. A public fragment with <code>syntax T</code> can read <code>src.{T}[0]</code>.
+A private fragment with <code>syntax T=Samples</code> can also use its own
+<code>Samples</code> when the caller omits <code>T</code>. A cut of a named packet
 keeps its declared fields, so <code>src.Packet[1..].Samples</code> still selects
 the packet's <code>Samples</code> field if it has one.
 This rule also applies when the receiver is an input of a generated worker.</p>
@@ -4812,11 +4813,11 @@ the field selector unchanged. <code>value</code> names the place visible at the 
 A grouped input called <code>Packet.kind</code> also leaves the selector unchanged.
 To use that input as a byte offset, supply a layout as in
 <code>bytes.write dst Packet.kind u16be value ?</code>.
-A template input used for the complete field in the instruction has mode <code>field</code>.
-If its default names a lexical layout, the definition MUST bind
-the default to that layout. A default rooted in an earlier input
-stays open. At each access the instruction MUST use the field’s
-encoding and byte offset in the selected layout.
+Use a <code>syntax</code> input to accept a whole field path such as <code>Packet.kind</code>.
+A public template can forward that input as a later input’s default.
+Only a private template can default to a path naming a layout in the
+defining file. That path MUST resolve there. Each access MUST use the
+field’s encoding and byte offset in the selected layout.
 An exact place named <code>Packet.extent</code>, including a record field,
 keeps its value in arithmetic and byte offsets when an import adds
 a layout of the same name. Use a different import alias for the layout.

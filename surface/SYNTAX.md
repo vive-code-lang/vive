@@ -347,6 +347,19 @@ is named `buffer`, quote the procedure name as in `` buffer.`fill`(...) ``
 or `` buffer.`extend_to`(...) ``. You can also import the module under
 a different name and write `ops.fill(...)` or `ops.extend_to(...)`.
 
+A resident in the interval can supply the seed. This returns 11.
+
+<!-- vive:check -->
+```vive
+record Pair repr C x y:word derive copy forget
+pub fn main():word
+  using rows := buffer.init<Pair>(4)
+  buffer.extend_to(rows, 3, Pair(7, 9))?
+  rows[1] = Pair(2, 11)
+  buffer.fill(rows, 1, 4, rows[1])?
+  return rows[3].y
+```
+
 Use `view.write(rows, i, Pair(7, 9))?` to write a value of the
 view's element type. The caller reads `i` before preparing the value.
 In `if try slice.find_byte(at, part, u8(n))`, an absent byte takes
@@ -2947,8 +2960,8 @@ caller places, open them in the argument, as in `Selection(..)`.
 To select a field, pass its receiver and write `receiver.{field}`.
 If `relay.vive` declares a `Jobs` table with a row `step`, a fragment in
 that file can pass `Jobs` to another fragment to select the relay’s
-private `step`. A default of `Jobs` forwarded by the relay keeps that
-scope. Passing `Jobs` from a third file supplies only the label.
+private `step`. A private fragment that forwards its default `Jobs`
+keeps that scope. Passing `Jobs` from a third file supplies only the label.
 If you pass `Channel` for `Arg`, the unsigned cell `Arg::*.len`
 and the default in `columns size:u8=Arg::*.len` both use the
 number of members in your `Channel`.
@@ -4161,7 +4174,7 @@ A row can select a private place (``[`read`]``), an element
 form still reads the private record’s field when a type is named `move`.
 
 In `[data[family::Last]]`, `data` can be private while a supplied
-`syntax family` selects the caller’s codes. If the fragment declares
+`syntax family` selects the caller’s codes. If a private fragment declares
 `syntax family=Slot` and you omit it, `Slot` belongs to the fragment.
 Passing an array gives the fragment no access to other caller names.
 

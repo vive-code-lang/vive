@@ -55,6 +55,12 @@ fragment forwards it to another. Check nested static rows with distinct
 values for each column. A type, a field and a worker can have the same
 spelling and different meanings.
 
+If a saved `template` promise lists an input as `catalog`, `field` or
+`fragment`, [review the promise again](../core/design/packages.md#pin-a-public-promise).
+The mode is now `syntax`. One argument can supply both a label and
+the name of a declaration. Test each documented use before replacing
+the saved approval.
+
 For a jump to a caller label, assemble the name at the call.
 Change `expand Jump(ready)` and `goto {prefix}_next` to
 `expand Jump(ready_next)` and `goto target` with `syntax target`.

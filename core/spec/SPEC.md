@@ -2660,7 +2660,9 @@ A failed insertion retains the original element and storage. A `buffer<T>` owns 
 <a id="buffer-fill-range"></a>
 #### Filling reserved storage
 
-Use [vector fills](../std/owned-vector.md) for a count or a computed seed.
+Use [vector fills](../std/owned-vector.md) for a count. A
+[Surface storage call](../../surface/spec/SPEC.md#calling-core-storage-procedures)
+can evaluate a seed expression at the element type.
 The spaced storage instructions take an exclusive end and a live seed of the
 buffer's element type. They retain the seed and capacity on both exits.
 An outstanding loan of the buffer excludes the edit.

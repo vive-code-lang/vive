@@ -131,14 +131,14 @@ A worker named `Metric` at the expansion site has no effect on the conversion.
 A worker declared inside the fragment takes precedence there.
 
 A template parameter used as the name after `expand` takes a whole
-fragment declaration. For example, `fragment Send(place dst, syntax action=Digit)`
-can use `expand action(dst)`. Omitting `action` selects `Digit` where
-`Send` was declared. Passing `Digit` explicitly selects the caller’s
-declaration, even when both files define that name. The checked invocation
-records the selected declaration.
+fragment declaration. For example, `pub fragment Send(place dst, syntax action)`
+can use `expand action(dst)`. In `expand Send(dst, Digit)`, the caller
+supplies `Digit`, even when both files define that name. A private
+fragment can also use `syntax action=Digit`. Omitting its argument
+then selects the definition’s `Digit`.
 
-An argument such as `expand Send(dst, Write_{key})` or a default such as
-`syntax action=Write_{key}` can compute a complete name. It resolves when
+An argument such as `expand Send(dst, Write_{key})` or a private default
+such as `syntax action=Write_{key}` can compute a complete name. It resolves when
 the input binds. The target after `expand` must be a literal path or one
 declaration input. Both `expand Write_{key}(dst)` and a path with a
 supplied module prefix are invalid.
@@ -2127,7 +2127,7 @@ In an indented logical procedure, a standalone operation can separate its places
 In a call statement or a `try` condition without parentheses, `edit` or `move` before a place name marks that operand alone. For example, `advance edit dst count` means `advance(edit dst, count)`. Keep a label attached to the mode, as in `advance dst:edit total by:n`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. Bindings named `edit` or `move` cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in `invoke pair(n, edit, saved)?`. Use `take` to declare a parameter and `move` to mark its operand. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 Binding a worker input MUST preserve the operand boundaries of a compact
-operation. When a fragment defaults a worker's group qualifier to
+operation. When a private fragment defaults a worker's group qualifier to
 the name of its `place key` input, `add n key.x {key}` reads the
 grouped input `key.x` and the captured place `{key}` separately.
 A worker group named `edit` or `move` MUST leave an unquoted
@@ -5375,8 +5375,9 @@ byte view. On a buffer,
 little-endian layout. Use a distinct alias to select a different layout.
 
 A layout supplied as a template argument keeps the supplying
-scope. In `src.{T}[0]`, `syntax T=Samples` uses the definition’s
-`Samples` unless the caller supplies `T`. A cut of a named packet
+scope. A public fragment with `syntax T` can read `src.{T}[0]`.
+A private fragment with `syntax T=Samples` can also use its own
+`Samples` when the caller omits `T`. A cut of a named packet
 keeps its declared fields, so `src.Packet[1..].Samples` still selects
 the packet's `Samples` field if it has one.
 This rule also applies when the receiver is an input of a generated worker.
@@ -5456,11 +5457,11 @@ the field selector unchanged. `value` names the place visible at the write.
 A grouped input called `Packet.kind` also leaves the selector unchanged.
 To use that input as a byte offset, supply a layout as in
 `bytes.write dst Packet.kind u16be value ?`.
-A template input used for the complete field in the instruction has mode `field`.
-If its default names a lexical layout, the definition MUST bind
-the default to that layout. A default rooted in an earlier input
-stays open. At each access the instruction MUST use the field’s
-encoding and byte offset in the selected layout.
+Use a `syntax` input to accept a whole field path such as `Packet.kind`.
+A public template can forward that input as a later input’s default.
+Only a private template can default to a path naming a layout in the
+defining file. That path MUST resolve there. Each access MUST use the
+field’s encoding and byte offset in the selected layout.
 An exact place named `Packet.extent`, including a record field,
 keeps its value in arithmetic and byte offsets when an import adds
 a layout of the same name. Use a different import alias for the layout.

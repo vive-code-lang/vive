@@ -2399,7 +2399,9 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 <p><code>buffer.repeat dst count seed ?</code> initializes a vacant <code>buffer&lt;T&gt;</code> with <code>count</code> copies of a live, copyable <code>T</code>. The seed can require explicit disposal. Success sets both length and capacity to <code>count</code>. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available. <a href="../std/owned-vector.md">Initialization</a></p>
 <p><a id="buffer-fill-range"></a></p>
 <h4 id="filling-reserved-storage">Filling reserved storage</h4>
-<p>Use <a href="../std/owned-vector.md">vector fills</a> for a count or a computed seed.
+<p>Use <a href="../std/owned-vector.md">vector fills</a> for a count. A
+<a href="../../surface/spec/SPEC.html#calling-core-storage-procedures">Surface storage call</a>
+can evaluate a seed expression at the element type.
 The spaced storage instructions take an exclusive end and a live seed of the
 buffer's element type. They retain the seed and capacity on both exits.
 An outstanding loan of the buffer excludes the edit.</p>
