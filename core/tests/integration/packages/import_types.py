@@ -191,18 +191,23 @@ pub fn value(x:&Outer):word => x.item.code
 
 def inferred_type_edits(work):
     source = """pub record Tag<I> value:word derive copy forget
+pub record Envelope<T> item:T derive copy forget
 pub record Box item:Tag<u8> derive copy forget
 pub fn make():Box => Box(.(1))
 pub fn tag():Tag<u8> => .(1)
 """
     lib = package(work, "marks", source)
-    app = package(work, "reader", """import marks (Tag, make, tag)
+    app = package(work, "reader", """import marks (Tag, Envelope, make, tag)
+fn labeled() => Envelope(tag())
+fn amount(e:Envelope<u8>) => e.item
+pub fn advance():word => word(amount(Envelope(u8(255))) +% 1)
 fn size<I>(x:Tag<I>, n:I):word => sizeof<I>()
 pub fn total():word
   box := make()
-  mark := tag()
+  mark := labeled().item
   return size(box.item, 0) *% 10 +% size(mark, 0)
 """, "marks")
+    assert invoke(app, "run", "--entry", "advance")["result"] == 0
     args = "run", "--entry", "total"
     assert invoke(app, *args)["result"] == 11
     provider = lib / "lib.vive"

@@ -221,15 +221,18 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
-    (seed : Surface.Frame.Callables) (symbols : FileSymbols) : Std.HashMap String FrameInterface :=
+    (seed : Surface.Frame.Callables) (symbols : FileSymbols) (packed : Surface.Frame.RecordShapes := {}) :
+    Std.HashMap String FrameInterface :=
   let headers := providers.headers
   let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
     provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
       let target := peerPath file peer
       views.insert target ((views.getD target {}).declare decl)) layouts) {}
   let frames := headers.fold (fun all _ provider => all.insertMany provider.calls.frames) ({} : Std.HashMap String FrameSyntax.Frame)
+  let frames := FileExports.overlay frames seed.frames
   let shapes := providers.calls.layouts providers.shapes
-  let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes.direct[id]?),selectedNames := shapes.selectedNames}
+  let layouts := {packed with indirect := some (fun id => shapes.direct[id]?),
+                              selectedNames := shapes.selectedNames.insertMany packed.selectedNames}
   let catalog := Thunk.pure providers.codes
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
@@ -249,8 +252,8 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
 def Files.bindHeaders (files : Files) (focus : Option String)
     (seed : Surface.Frame.Callables) (symbols : FileSymbols)
     (types : String → Surface.Frame.TypeNames) (codes : Surface.Frame.Codes)
-    (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) :
-    Except String Files := do
+    (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool)
+    (packed : Surface.Frame.RecordShapes := {}) : Except String Files := do
   let includeAll := !files.owners.isEmpty || files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
     if includeAll || focus == some file || needsFrameImports src then some file else none
@@ -264,7 +267,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let files ← files.bindExports providers.own providers.public_ (some bound.calls)
   let files ← providers.compose files
   let providers := {bound with calls := bound.bindCalls files seed,codes := codes.includeDirect bound.codes}
-  let imported := providers.imports files plan seed symbols
+  let imported := providers.imports files plan seed symbols packed
   let pending := providers.preparedFrames.fold (fun batch file p =>
     if p.inferred.isEmpty then batch else (file,p) :: batch) []
   let (resolved,templates) ← resolveExpressions (imported.getD · {}) pending
@@ -282,11 +285,11 @@ def Files.bindHeaders (files : Files) (focus : Option String)
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : FileSymbols := FileSymbols.plain)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
-    Except String Files := do
+    (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false)
+    (packed : Surface.Frame.RecordShapes := {}) : Except String Files := do
   let symbols := files.symbolsFor symbol
   let files ← files.bindFileNames symbols
-  files.bindHeaders focus seed symbols types codes templates retainReaderTypes
+  files.bindHeaders focus seed symbols types codes templates retainReaderTypes packed
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/

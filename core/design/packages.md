@@ -563,6 +563,19 @@ same package, use the module name directly. A file can select individual
 members with `import packets.packet as wire (valid as checked)`.
 Both `wire.valid` and `checked` address the same procedure.
 
+An import also supplies field types to [private expression
+bodies](../../surface/spec/SPEC.md#s-infer-004). Suppose you import
+`Envelope<T>` with one field `item:T` and a function `tag()`.
+
+- `fn labeled() => Envelope(tag())` uses the result type of `tag()` for `T`.
+- `fn amount(e:Envelope<u8>) => e.item` returns a byte. Declare
+  `fn amount(e:Envelope<u8>):word => e.item` if the caller needs a word.
+
+The same rules apply with a packed dependency. After changing a helper's
+result type, check the selected specialization with `./vive package
+contract DIR --entry NAME` before updating a saved approval.
+[Example with an edited dependency](../tests/integration/packages/import_types.py)
+
 An imported path must identify one module. For example, `a.b.c`
 could name module `b.c` of dependency `a` or module `c` of dependency
 `"a.b"`. If both exist, rename one dependency in `vive.toml`. The
