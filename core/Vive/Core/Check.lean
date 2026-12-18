@@ -174,10 +174,10 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program)
-    (finish : ProcedureScope → MethodTable → Checked → Std.HashMap String String → Requirements.Table → Admission.Selection → α) :
-    Result α := Admission.checkBindings p false fun unit selected table =>
+    (finish : ProcedureScope → MethodTable → Checked → Std.HashMap String String → Requirements.Table → α) :
+    Result α := Admission.checkBindings p false fun unit _ table =>
       let (workers,rows) := unit.project table
-      finish unit.sourceScope unit.sourceMethods unit.checked workers rows selected
+      finish unit.sourceScope unit.sourceMethods unit.checked workers rows
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

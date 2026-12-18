@@ -35,7 +35,6 @@ structure Input where
   entries : Thunk Source.Module
   physical : Thunk Physical
   requirements : Thunk (Source.Symbols × Core.Declarations.RequirementView)
-  selection : Core.Admission.Selection
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
 def capture (req : FileRequest) (retainReaderTypes := false) :
@@ -202,8 +201,8 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
   let declarations ← admitted files (Frontend.declarations modules)
   let program := declarations.program
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  let (checked,workers,selected,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked workers rows selected =>
-    (checked,workers,selected,Thunk.mk fun _ =>
+  let (checked,workers,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked workers rows =>
+    (checked,workers,Thunk.mk fun _ =>
       let symbols := frameNames files root.file.get!
       -- A file of physical headers alone can omit the lexical procedure index.
       let names := if !symbols.isEmpty then Source.preferredNames symbols else
@@ -223,7 +222,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.scope.calls.bindings.isEmpty
-      physicalModule files root modules program bound),requirements,selected⟩
+      physicalModule files root modules program bound),requirements⟩
 
 end FrameRequest
 end Vive.Surface.Driver

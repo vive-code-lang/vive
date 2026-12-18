@@ -12,7 +12,7 @@ import Vive.Compiler.HostCall.Typed
 import Vive.Compiler.FrameFacts
 import Vive.Compiler.LoopProfile
 import Vive.Compiler.ProviderAuthorities
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.ABI
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Driver.ScalarMain
@@ -93,10 +93,8 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
   let resident := i.checked.records.any Core.StorageProvider.has
   unless resident || i.checked.procs.any (·.decl.nativeLeaf.isSome) do return fun _ => .arr #[]
   let exposed := i.files.exports.values
-  let storage ← if resident then do
-    let selected ← Compiler.Package.publicationGraph i.checked i.selection.graph?
-    Compiler.Package.storageUses i.checked (Compiler.Package.callbackGraph selected)
-  else pure {}
+  -- Start with the written graph. The authority walk selects storage at each application.
+  let storage ← if resident then Compiler.Package.storageUses i.checked i.checked else pure {}
   let sites := i.checked.procs.map fun q =>
     let hooks := storage.getD q.decl.name ([],[])
     let worker := if q.decl.callback.isNone then q.decl else
