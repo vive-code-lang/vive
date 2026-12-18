@@ -221,7 +221,8 @@ namespace map_filter
   # can only bring an unvisited resident to the current hole.
 
   pub fn next<K,V> take scan -> visit value ! scan
-    with move scan as ..
+    let hash key
+    with edit scan as ..
       guard left != 0
       if pos > mask
         pos = mask
@@ -232,8 +233,7 @@ namespace map_filter
         pos = pos +% 1 & mask
       unpack bucket ..
       left -%= 1
-      pack scan ..
-      pack visit ..
+    pack visit ..
 
   pub fn key<K,V> &visit -> key:&K@visit => &visit.key
 

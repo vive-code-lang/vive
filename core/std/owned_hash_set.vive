@@ -237,15 +237,14 @@ namespace set
   signature<K>: visit:HashSetVisit<K>
   pub fn cursor_next<K> take cursor -> visit ! cursor
     let key, slot
-    with move cursor as ..
+    with edit cursor as ..
       with edit set as ..
         while true
           guard next < top
           slot = next
           next++
           if try slots.take(cells, slot, key) break
-      pack cursor ..
-      pack visit ..
+    pack visit ..
 
   pub fn visit_close<K> take visit -> cursor ! visit
     with move visit as cursor pos ..
@@ -268,7 +267,8 @@ namespace set
     pack scan ..
 
   pub fn filter_next<K> take scan -> probe ! scan
-    with move scan as ..
+    let slot link_cell
+    with edit scan as ..
       let link
       dirs := set.mask + 1
       using meta := &set.meta
@@ -278,10 +278,9 @@ namespace set
           if link != 0 break
           bucket++
           pred = bucket
-      slot := link - 1
-      link_cell := dirs + slot
-      pack scan ..
-      pack probe ..
+      slot = link - 1
+      link_cell = dirs + slot
+    pack probe ..
 
   pub fn filter_item<K> &probe -> item:&K@probe
     cells := &probe.scan.set.cells
