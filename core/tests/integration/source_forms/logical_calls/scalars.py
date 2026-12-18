@@ -1147,6 +1147,23 @@ pub fn caller(select:word):word
         assert observe(fn, 4)[0] == 1
         self.check_framed("sourceProgram")
 
+    def test_overlapping_worker_outputs_share_the_supplied_width(self):
+        fn = self.export("""fn left<T:integer>(n:T) -> first second:T last:u16
+  return n,n +% 1,1
+fn right<U:integer>(n:U) -> first:u8 second last:U
+  return 2,n,n
+pub fn caller(n:word):word
+  on fail return 9000
+  x y z := match n
+    0 => right(.(n))
+    _ => left(.(n))
+  return word(x) +% word(y) +% word(z)
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 2
+        assert observe(fn, 255)[0] == 512
+        assert observe(fn, 300)[0] == 602
+        self.check_framed("sourceProgram")
+
     def test_forwarded_result_shares_its_inferred_width(self):
         fn = self.export("""fn next<T:integer>(n:T) -> first second:T
   return n,n +% 1

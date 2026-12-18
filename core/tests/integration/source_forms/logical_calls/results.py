@@ -521,7 +521,8 @@ pub fn caller(n:word):word !{spawn}
         self.check_framed()
 
     def test_discarded_assignment_positions(self):
-        fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
+        fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool ! small
+  small = 7
   guard k < 9
   return 7, k, true
 fn tick(edit seen:word):word
@@ -533,7 +534,7 @@ pub fn caller(k:word) -> score:word
   _ score _ = match k
     0 =>
       score := 4
-      yield u8(8), score, false
+      yield word(8), score, false
     _ => triple(k)
   _ score = tick(edit score), score
 """, [WORD])

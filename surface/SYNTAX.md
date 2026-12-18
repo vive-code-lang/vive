@@ -1100,8 +1100,16 @@ and another gives `255 +% 1, 255 +% 1`, the latter gives 0 and 256,
 even when both places are words. This also applies to `return match`
 and `fail match`. If a call returns `a:T b:T`, an arm that gives
 `u8(7), .(9)` sets the byte width for both results of the call.
-This works for new locals and existing word places.
-A result place also written on refusal fixes the width of its parameter.
+This works for new locals and existing word places. If one call shares
+a parameter across the first two positions and another shares its own
+across the last two, all three agree on one width. For example, given
+`left<T>() -> x y:T z:u8` and `right<U>() -> x:u16 y z:U`,
+both open parameters use `u16`. Write `right<u8>()` to fix that
+worker independently. If a parameter also occurs in a record or array
+result, give the type argument explicitly when another width would
+change that record or array type. A named place also written on refusal
+fixes the parameter's width. A forwarded result on either exit can go
+to `_`.
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.
 With a shared type, `a b:word := match kind` selects one word for

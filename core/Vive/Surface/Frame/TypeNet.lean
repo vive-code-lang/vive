@@ -450,4 +450,22 @@ def summarize (value : Build Key) : Option (Build Key) := do
     return key i
   return plan
 
+/-- Positions sharing an open parameter in one arm remain linked
+    through all other arms. Parameter names are local to each arm. -/
+def columnGroups (arity : Nat) (rows : List (Array (Option String))) : Except String (List (List Nat)) := do
+  let connect : Build (List (List Nat)) := do
+    for _ in [:arity] do discard fresh
+    for row in rows do
+      let mut first : Bindings := {}
+      for arg in row, i in [:arity] do
+        if let some name := arg then
+          if let some j := first[name]? then unify i j
+          else first := first.insert name i
+    let mut groups : Std.HashMap Key (List Nat) := {}
+    for i in [:arity] do
+      let j ← root i
+      groups := groups.insert j (i :: groups.getD j [])
+    return groups.toList.filterMap fun (_,is) => if is.length > 1 then some is.reverse else none
+  return (← connect {}).1
+
 end Vive.Surface.Frame.TypeNet

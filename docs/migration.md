@@ -179,6 +179,11 @@ word worker, write `pick<word>()`. Check the client's saved approval
 if the workers use different providers. This also applies to a call
 that lends the selected value.
 
+If two forwarded calls share an open result position, one call can
+supply the width of several results in the other. This can change
+a worker's edits, refusal or required grants. Write the intended type
+argument on each affected call and rebuild with the saved approval.
+
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
 `(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.

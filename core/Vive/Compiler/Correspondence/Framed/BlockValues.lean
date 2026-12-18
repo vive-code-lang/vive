@@ -61,7 +61,7 @@ private def hintRow (arity : Nat) (es : Array Surface.Expr) (declared : Array (O
         return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some (token,args) := invocation es[0]! then
       if let some c ← callee? token args[0]? then
-        return ← h.yieldHints c.signature args
+        return ← h.yieldHints c.signature args fun i => do return (← declared[i]?.join.mapM typeOf).join
   es.mapIdxM fun i e => h.yieldHint e (declared[i]?.join.isSome)
 
 private def finishArms : Read Unit := do

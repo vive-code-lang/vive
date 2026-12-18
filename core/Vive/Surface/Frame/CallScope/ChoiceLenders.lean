@@ -25,11 +25,18 @@ def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Arra
       | _, _ => none
     ⟨ty matches some (.ref _),refused.contains f.name,hint,parameter?⟩
 
-private def parameterPositions (params : List (Option String)) : Std.HashMap String (Array Nat) := Id.run do
-  let mut positions : Std.HashMap String (Array Nat) := {}
-  for arg in params, i in [:params.length] do
-    if let some n := arg then positions := positions.insert n ((positions.getD n #[]).push i)
-  return positions
+private def OperandContext.fixedRefusals (h : OperandContext m) (roles : List YieldRole)
+    (actual : Nat → m (Option String)) : m (List YieldRole) := do
+  let mut fixed : Std.HashMap String String := {}
+  for role in roles, i in [:roles.length] do
+    if role.onRefusal then
+      if let some name := role.parameter? then
+        if let some t ← actual i then fixed := fixed.insert name ((h.shapes.scalarLoan? t).getD t)
+  if fixed.isEmpty then return roles
+  return roles.map fun r =>
+    match r.parameter?.bind (fixed[·]?) with
+    | none => r
+    | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),parameter? := none}
 
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
@@ -38,29 +45,18 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) 
     (invoke : Array (Option String) → m (Array String)) (copy : String → String → IntegerRead → m Unit)
     (publish : String → String → m Unit) :
     m (Option (Array String)) := do
-  let some (.slots _ places join _ inferred) := block | return none
-  let mut widths := join.widths
-  for (_,indices) in parameterPositions (roles.map (·.parameter?)) do
-    if indices.size < 2 then continue
-    -- Keep every supplied domain even when a column cannot choose its own width.
-    let supplied := indices.toList.flatMap fun i => join.peers.filterMap fun row => row[i]?.join
-    let peers := supplied.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
-    let mut width := h.shapes.commonInteger? peers
-    if indices.all (fun i => widths[i]?.join.any h.shapes.boolean) then width := some "bool"
-    -- A partial result must write its actual caller slot on refusal.
-    if !inferred then
-      for i in indices do
-        if roles[i]?.any (·.onRefusal) then
-          if let some t := (← places[i]?.join.mapM typeOf).join then
-            width := some ((h.shapes.scalarLoan? t).getD t)
-    for i in indices do widths := widths.setIfInBounds i width
+  let some (.slots names places join _ inferred) := block | return none
+  let actual := fun (i : Nat) => !inferred && names[i]?.any (·.text != "_")
+  let roles ← h.fixedRefusals roles fun i => do
+    if actual i then return (← places[i]?.join.mapM typeOf).join
+    return none
   let mut targets := places
   let mut snapshots := #[]
   for i in [:places.size], role in roles do
     let some dst := places[i]! | continue
-    if !inferred && role.onRefusal then continue
+    if actual i && role.onRefusal then continue
     let ty := (← typeOf dst).getD "word"
-    let peer := widths[i]?.join.getD ty
+    let peer := join.widths[i]?.join.getD ty
     let actual := (role.ty?.map unanchored).getD (if role.loan then "ref<" ++ peer ++ ">" else peer)
     let read := h.shapes.integerRead h.calls.storageType? (some actual) (some ty)
     if h.shapes.isScalar ty && read.implicit then
@@ -115,9 +111,10 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false)
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   ⟨r.ty?.map unanchored,some r.loan,none,r.parameter?⟩
 
-def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr) :
-    m (Array YieldHint) := do
-  let hints := (← h.yieldRoles c args).toArray.map YieldRole.hint
+def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
+    (actual : Nat → m (Option String)) : m (Array YieldHint) := do
+  let roles ← h.fixedRefusals (← h.yieldRoles c args) actual
+  let hints := roles.toArray.map YieldRole.hint
   unless hints.any (·.ty?.isNone) do return hints
   let some graph ← h.yieldGraph? c args | return hints
   return (hints.zip c.successResults.toArray).map fun (hint,f) =>
@@ -224,9 +221,9 @@ def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext
   return width.filter fun _ => result.toOption.join.bind h.shapes.scalar? == some t
 
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
-    (i : Nat) (rows : List (Array YieldHint)) : Option String :=
-  let early := join.peers.reverse.filterMap (·[i]?)
-  let late := rows.filterMap (·[i]?)
+    (positions : List Nat) (rows : List (Array YieldHint)) : Option String :=
+  let early := positions.flatMap fun i => join.peers.reverse.filterMap (·[i]?)
+  let late := positions.flatMap fun i => rows.filterMap (·[i]?)
   let known := early.filterMap id ++ late.filterMap (·.ty?)
   let values := known.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
   Id.run <| h.yieldWidth? values fun _ =>
@@ -237,7 +234,7 @@ private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin
     against the selected width even if all the arms were streamed. -/
 def OperandContext.outsidePeer? (h : OperandContext m) (join : YieldJoin) (arity : Nat) : Option (Token × String) := Id.run do
   let domains := (Array.range arity).map fun i =>
-    let ty? := join.widths[i]?.getD (h.columnWidth? join i [])
+    let ty? := join.widths[i]?.getD (h.columnWidth? join [i] [])
     ty?.bind fun ty => (h.shapes.integerDomain? ty).map (ty,·)
   for (i,t,n) in join.literals.reverse do
     if let some (ty,d) := domains[i]?.join then
@@ -249,26 +246,30 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
   let repeated := rows.any fun row => !Vive.allDistinct (row.toList.filterMap (·.parameter?))
-  let supplied := fun i => h.columnWidth? join i rows
-  let widths := if inferred && repeated then (Array.range names.size).map supplied else #[]
-  let peers := if repeated then rows.map (fun row => row.map (·.ty?)) ++ join.peers else join.peers
-  -- A fresh or discarded slot has no receiving type. Bind repeated
-  -- worker parameters before these columns try to default literals.
-  let hinted ← if !repeated || !(inferred || places.any (·.isNone)) then pure rows else rows.mapM fun row => do
-    let mut hints := row
-    for (_,indices) in parameterPositions (row.toList.map (·.parameter?)) do
-      if indices.size < 2 then continue
-      let column := indices.toList.flatMap fun i => rows.filterMap (·[i]?)
-      let some t ← h.yieldColumn? column | continue
-      let t := (h.shapes.scalarLoan? t).getD t
-      for i in indices do
-        if let some hint := row[i]? then
-          let ty := if hint.loan == some true then "ref<" ++ t ++ ">" else t
-          hints := hints.set! i {hint with ty? := some ty}
-    return hints
+  let mut linked : Std.HashMap Nat (Option String × Option String) := {}
+  if repeated then
+    let groups ← liftM <| TypeNet.columnGroups names.size (rows.map fun row => row.map (·.parameter?))
+    for indices in groups do
+      let width := h.columnWidth? join indices rows
+      let mut slot := width
+      if slot.isNone && (inferred || indices.any (fun i => places[i]?.join.isNone)) then
+        let column := indices.flatMap fun i => rows.filterMap (·[i]?)
+        slot ← h.yieldColumn? column
+      for i in indices do linked := linked.insert i (width,slot)
+  let supplied := fun (i : Nat) =>
+    match linked[i]? with
+    | some (width,_) => width
+    | none => h.columnWidth? join [i] rows
   let newSlot := fun (i : Nat) => do
-    let ty ← h.yieldColumn? (hinted.filterMap (·[i]?))
-    ty.mapM fresh
+    let column := rows.filterMap (·[i]?)
+    let hints := match linked[i]?.bind Prod.snd with
+      | none => column
+      | some t =>
+        let ty := (h.shapes.scalarLoan? t).getD t
+        column.map fun hint =>
+          if hint.parameter?.isNone then hint else
+            {hint with ty? := some (if hint.loan == some true then "ref<" ++ ty ++ ">" else ty)}
+    (← h.yieldColumn? hints).mapM fresh
   if !inferred then
     let mut slots := places
     let mut accepted := #[]
@@ -278,9 +279,9 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
       let dest := (← place.mapM typeOf).join
       let width? := if let some dst := dest.filter (fun t => h.shapes.isInteger t) then
         (supplied i).filter fun ty => (h.shapes.widening? ty dst).isSome
-        else if repeated then supplied i else none
+        else none
       accepted := accepted.push width?
-    return .slots names slots {join with peers,widths := accepted} keep false
+    return .slots names slots {join with widths := accepted} keep false
   if let some src := places[0]?.join then
     let some old ← typeOf src | return target
     let some new ← h.yieldColumn? ({ty? := some old,loan := some false} :: rows.filterMap (·[0]?)) | return target
@@ -289,7 +290,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     let next ← label
     return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
   let slots ← names.mapIdxM fun i _ => newSlot i
-  return .slots names slots {join with peers,widths} keep inferred
+  return .slots names slots join keep inferred
 
 /-- Follow the base of a projected loan, independently of its coordinates. -/
 private def projectedCall? : Expr → Option Expr
