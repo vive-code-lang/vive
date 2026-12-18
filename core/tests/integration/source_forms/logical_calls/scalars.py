@@ -1544,6 +1544,23 @@ pub fn caller(on:bool) -> expanded current stored:word
         assert observe(fn, False) == (11, 18, 35)
         self.check_framed()
 
+    def test_match_predicate_and_disjoint_range_need_a_common_type(self):
+        source = """type Level = range<3,7,u8>
+pub fn caller(n:word):word
+  flag := n == 1
+  level:Level := 7
+  v := match n
+    1 => flag
+    2 => level
+    _ => u8(3)
+  return word(v)
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert [observe(fn, n)[0] for n in range(3)] == [3, 1, 7]
+        self.check_framed()
+        self.source.write_text(source.replace("u8(3)", "3"))
+        self.assert_rejected([VIVE, "check", self.source], "bool")
+
     def test_choices_and_interval_operands_keep_a_predicate_width_open(self):
         fn = self.export("""pub fn caller(on:bool) -> chosen inverse matched expanded:word
   static key := (true <<% 8) in u8(1)..=u8(1)

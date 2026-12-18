@@ -4054,7 +4054,10 @@ wraps at eight bits, even if the receiver is a word.
 In `min(255 +% 1, 2, x)`, the first two operands also take the
 width of `x`. The sum wraps to zero and the minimum is zero.
 A Boolean field or array element contributes 0 or 1 when the integer
-domain admits both. It leaves the width open.
+domain admits both. It leaves the width open. If a match selects
+between a Boolean and a value of type `range<3,7,u8>`, give it
+a common type. For example, declare `v:u8 := match key` or
+write `u8(3)` in a third arm. A bare `3` supplies no width.
 If an imported fragment uses the built-in `min`, defining your own
 `min` leaves that operation intact. Pass `min` as a syntax argument
 to let the fragment call your procedure. A visible constructor also

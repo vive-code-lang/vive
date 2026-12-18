@@ -99,7 +99,8 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
   for t in rest do
     let next := value t
     if (h.shapes.widening? chosen next).isSome then chosen := next
-  if h.shapes.boolean chosen && column.any (·.node?.isSome) then
+  if h.shapes.boolean chosen && column.any (·.node?.isSome) &&
+      rest.all (fun t => h.shapes.boolean (value t)) then
     let peer := some (TypeNet.scalar .boolean)
     if let some t ← liftM (h.calls.yieldType? (peer :: column.map (·.node?))) then return some t
   return some chosen
