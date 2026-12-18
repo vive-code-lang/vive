@@ -7,7 +7,7 @@ import Vive.Core.SSA.Selection
     graph sites and source instructions, including unreachable code. -/
 namespace Vive.Core.SSA
 
-open Builder (SiteEffects Definition footprint collect assignedHomes namedWords assign preserveHome assemble)
+open Builder (SiteEffects Definition footprint collect assignedHomes keepWords assign preserveHome assemble)
 
 private theorem Builder.SiteEffects.clear_effect (f : SlotEffect → α)
     (item : op = .clear i ∨ ∃ ids, op = .endLoans ids ∧ i ∈ ids) :
@@ -110,7 +110,10 @@ private theorem assigned_from {info : Builder.SiteEffects} :
 private theorem reads_from {info : Builder.SiteEffects} (ins : Core.Instr) :
     RecordedHomes (keyAt fixed row) info.reads (assign layout fixed returns row info live snapshot ins).homes := by
   cases ins
-  case step => exact assigned_from
+  case step =>
+    cases live
+    · intro _ _ h; contradiction
+    exact assigned_from
   case ret =>
     intro v j found
     obtain ⟨i,mem,pair⟩ := List.mem_map.mp found
@@ -123,8 +126,8 @@ private theorem assign_keys (ins : Core.Instr) :
   fun _ _ member => (reads_from ins _ _ member).1
 
 private theorem Builder.SiteEffects.slot_choice (info : SiteEffects) (site : Site) (i : Nat) :
-    HomeChoice layout site.homes (fun j => !guarded || explicitRead op j) (keyAt fixed row i) i
-      (site.lowerBinding .read (info.bindHome fixed row live (selectSlot guarded layout site.homes op) .read i)) := by
+    HomeChoice layout site.homes guarded (keyAt fixed row i) i
+      (site.lowerBinding .read (info.bindHome fixed row live (selectHome guarded layout site.homes) .read i)) := by
   cases live
   · exact .identity
   simp only [SiteEffects.bindHome,SiteEffects.bindSlot,Builder.SiteEffects.withSlot,if_true]
@@ -136,26 +139,26 @@ private theorem Builder.SiteEffects.slot_choice (info : SiteEffects) (site : Sit
 
 private theorem assign_reads :
     ∃ r : ReadMap, Selection layout (keyAt fixed row) (assign layout fixed returns row info reachable snapshot ins).homes r ∧
-      Approved layout (some ins) r ∧ (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
-  cases ins <;> try exact ⟨⟨id,id⟩,Selection.identity _ _ (assign_keys _),trivial,rfl⟩
+      (scopedReads layout → r.slot = id) ∧ (snapshot → r.word = id) ∧ (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
+  cases ins <;> try exact ⟨⟨id,id⟩,Selection.identity _ _ (assign_keys _),fun _ => rfl,fun _ => rfl,rfl⟩
   rename_i op y n
   let site := assign layout fixed returns row info reachable snapshot (.step op y n)
-  let active := namedWords fixed row site.homes reachable snapshot op
-  let permit := selectWords active layout site.homes
-  let binding := info.bindHome fixed row reachable (selectSlot (scopedReads layout) layout site.homes op)
+  let guarded := scopedReads layout
+  let locked := keepWords snapshot guarded op
+  let permit := selectHome locked layout site.homes
+  let binding := info.bindHome fixed row reachable (selectHome guarded layout site.homes)
   let word := bindWord fixed row permit
   let r : ReadMap := ⟨fun i => site.lowerBinding .read (binding .read i),wordHome site fixed row permit⟩
   have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
     funext role i
     cases role <;> first | rfl | exact Builder.SiteEffects.originalHome
   have words : site.lowerWord ∘ word = r.argument := word_lower _
-  have slot (i) : HomeChoice layout site.homes (fun j => !scopedReads layout || explicitRead op j)
-      (keyAt fixed row i) i (r.slot i) := info.slot_choice site i
-  have arg (i) : HomeChoice layout site.homes (fun _ => true) (keyAt fixed row i) i (r.word i) := word_choice site i
+  have slot (i) : HomeChoice layout site.homes guarded (keyAt fixed row i) i (r.slot i) := info.slot_choice site i
+  have arg (i) : HomeChoice layout site.homes locked (keyAt fixed row i) i (r.word i) := word_choice site i
   refine ⟨r,⟨⟨fun i => (slot i).typed,fun i => (arg i).typed⟩,assign_keys _,
-    fun i => (slot i).selected,fun i => (arg i).selected⟩,?_,?_⟩
-  · intro yes i
-    simpa only [yes,Bool.not_true,Bool.false_or] using (slot i).permitted
+    fun i => (slot i).selected,fun i => (arg i).selected⟩,?_,?_,?_⟩
+  · exact fun yes => funext fun i => (slot i).kept yes
+  · exact fun yes => funext fun i => (arg i).kept (by simp [locked,keepWords,yes])
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp,slots,words]
   rfl
@@ -167,10 +170,11 @@ theorem build_assignments (d : Proc) (code : Array Core.Instr) (calls : Signatur
   intro pc
   rw [Graph.frame_eq,build_sites,Array.getElem?_map,Array.getElem?_mapIdx]
   cases code[pc]? with
-  | none => exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives]),trivial,rfl⟩
+  | none => exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives]),fun _ => rfl,rfl⟩
   | some ins =>
     simp only [Option.map_some',Option.getD_some,Option.some.injEq,Graph.key]
-    exact assign_reads
+    obtain ⟨r,sel,keep,_,same⟩ := assign_reads
+    exact ⟨r,sel,keep,same⟩
 
 theorem build_selects (d : Proc) (code : Array Core.Instr) (calls : Signatures)
     (retained : String → List Nat) : (build d code calls retained).Selects d.slots.toArray code := by
@@ -202,32 +206,13 @@ private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : St
     (returns : Core.Instr → List Nat) :
     let op : Core.Op := windowOp dst first count
     (assign layout fixed returns row info seen true (.step op y n)).lower = .step op y n := by
-  let op : Core.Op := windowOp dst first count
-  let site := assign layout fixed returns row info seen true (.step op y n)
-  let named := namedWords fixed row site.homes seen true op
-  let available := selectWords named layout site.homes
-  let home := fun i => site.homeOf (keyAt fixed row i)
-  have identity_ (i : Nat) (keep : named → home i = i) :
-      site.lowerWord (bindWord fixed row available (.reg i)) = .reg i := by
-    simp only [bindWord,available,selectWords]
-    split
-    · rename_i allowed
-      exact congrArg (fun j => (.reg j : Arg)) (keep (Bool.and_eq_true_iff.mp allowed).1)
-    · rfl
-  have both : named → home first = first ∧ home count = count := by
-    cases dst <;> change (seen && home first == first && home count == count) = true → _
-    all_goals simp only [Bool.and_eq_true,beq_iff_eq]; exact fun h => ⟨h.1.2,h.2⟩
-  let binding := info.bindHome fixed row seen (selectSlot (scopedReads layout) layout site.homes op)
-  cases dst
-  · change IR.Instruction.step (Operation.reverseRange (binding .update 0).home
-      (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
-    rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
-    cases seen <;> rfl
-  rename_i dst
-  change IR.Instruction.step (Operation.openSlice (binding .write dst).home (binding .address 0).home
-    (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
-  rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
-  cases seen <;> rfl
+  obtain ⟨r,_,_,keep,same⟩ := assign_reads (layout := layout) (fixed := fixed) (returns := returns)
+    (row := row) (info := info) (reachable := seen) (snapshot := true) (ins := .step (windowOp dst first count) y n)
+  dsimp only
+  rw [same]
+  cases r
+  cases keep rfl
+  cases dst <;> rfl
 
 /-- The register pair designating a borrowed child keeps its lexical
     identity through allocation, including aliases of by-value inputs. -/
@@ -281,17 +266,11 @@ theorem build_metadata (d : Proc) (body : Array Line)
 
 private theorem assign_congr {l r : Array Slot} (types : Slot.typeAt? l = Slot.typeAt? r) :
     @assign l = @assign r := by
-  have allowed : selectHome l = selectHome r := by
-    funext homes permit i key
-    simp only [selectHome,types]
-  have words (active) : selectWords active l = selectWords active r := by
+  have choose (locked) : selectHome locked l = selectHome locked r := by
     funext homes i key
-    simp only [selectWords,allowed]
-  have choose (flag) : selectSlot flag l = selectSlot flag r := by
-    funext homes op i key
-    simp only [selectSlot,allowed]
+    simp only [selectHome,types]
   funext fixed rets row info reachable locked ins flag
-  simp only [assign,choose,words]
+  simp only [assign,choose]
 
 private theorem preserve_congr {l r : Array Slot} (types : Slot.typeAt? l = Slot.typeAt? r) :
     preserveHome children body l = preserveHome children body r := by

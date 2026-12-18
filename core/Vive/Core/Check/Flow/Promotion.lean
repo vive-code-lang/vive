@@ -24,65 +24,56 @@ theorem Rebased.agrees (step : Rebased s t) (ok : Agrees k bits s) : Agrees k bi
   · rw [eq]; exact ok i
   rw [h.2]; exact ok i
 
-private theorem parent_bit (ok : ordinary state) (parent : state.parents.any p) (k : Bool) : bit k state := by
-  cases state <;> first | contradiction | rfl
+private theorem read_bit (on : SlotState.isRead v) (k : Bool) : bit k v := by
+  cases v <;> first | rfl | contradiction
 
-private theorem rebase (prior : Rebased s t) (ok : ordinary s[i]!) (parent : s[i]!.parents.any p) :
-    Rebased s (t.set! i (WindowOrigins.state roots)) := by
-  intro j
-  rw [set_cell]
-  split
-  · rename_i h
-    cases h.1
-    cases roots <;> exact .inr ⟨rfl,fun k => (parent_bit ok parent k).symm⟩
-  exact prior j
+private def Current (s : Live) (edit : WindowEdit s) :=
+  Rebased s (edit.getD ⟨s,rfl⟩).val
 
-private def Current (s : Live) (option : Option {v : Live // v.size = s.size}) :=
-  Rebased s (option.getD ⟨s,rfl⟩).val
-
-private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
+private theorem current_step (prior : Current s old) :
     Current s (rebaseWindow types scheduled s ends old i) := by
   unfold rebaseWindow
   split <;> try exact prior
   rename_i active
-  have parent : s[i]!.parents.any ends.contains := by
-    have active := (WindowOrigins.active_iff.mp active).2.1
-    unfold WindowOrigins.parents at active
-    cases hit : s[i]? <;> simp [getElem!_def,hit] at active ⊢ <;> assumption
-  unfold Current
-  dsimp only [Option.getD]
-  cases h : WindowOrigins.checkedSources types scheduled s ends i with
-  | cons x xs => exact rebase (roots:=x::xs) prior member parent
-  | nil =>
-    change Rebased s ((old.getD ⟨s,rfl⟩).val.set! i s[i]!)
-    intro j
-    rw [set_cell]
-    split
-    · rename_i hit; cases hit.1; exact .inl rfl
-    exact prior j
+  change Rebased s ((old.getD ⟨s,rfl⟩).val.set! i _)
+  intro j
+  rw [set_cell]
+  by_cases hit : i = j ∧ i < (old.getD ⟨s,rfl⟩).val.size
+  · rw [if_pos hit]
+    cases hit.1
+    cases WindowOrigins.checkedSources types scheduled s ends i with
+    | nil => exact .inl rfl
+    | cons x xs =>
+      refine .inr ⟨rfl,fun k => ?_⟩
+      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+      exact (read_bit (WindowOrigins.active_iff.mp active).1 k).symm
+  rw [if_neg hit]
+  exact prior j
 
-private theorem swept {results : List Nat} (plain : ∀ i ∈ results, ordinary s[i]!) (init : Current s old) :
-    Current s (results.foldl (rebaseWindow types scheduled s ends) old) := by
-  induction results generalizing old with
+private theorem swept (xs : List Nat) (init : Current s old) :
+    Current s (xs.foldl (rebaseWindow types scheduled s ends) old) := by
+  induction xs generalizing old with
   | nil => exact init
-  | cons x xs ih =>
-    simp only [List.forall_mem_cons] at plain
-    exact ih plain.2 (current_step plain.1 init)
+  | cons x xs ih => exact ih (current_step init)
 
-private theorem retiring (plain : ∀ i ∈ results, ordinary s[i]!) :
+private theorem retiring (types : Array Slot) (results : List Nat) (s : Live) (op : Op) :
     Current s (retireWindows types results s op) := by
   unfold retireWindows
   split <;> try exact Rebased.refl
-  split <;> first | exact Rebased.refl | exact swept plain Rebased.refl
+  dsimp only
+  split <;> first | exact Rebased.refl | exact swept _ Rebased.refl
 
-theorem promote_rebases (layout : Layout c) (ok : Placed c.scope input.live) :
+theorem promote_no_end (h : Typing.endingSlots op = []) : promote c (.step op y n) row = row := by
+  simp [promote,retireWindows,h]
+
+theorem promote_rebases (c : Config) (ins : Instr) (input : Payload) :
     Rebased input.live (promote c ins input).live := by
   unfold promote
   split <;> try exact Rebased.refl
   rename_i op y n
   split <;> try exact Rebased.refl
   rename_i i hit
-  have h := retiring (types:=c.slots) (op := op) (fun i h => layout.window ok h)
+  have h := retiring c.slots c.returnedWindows input.live op
   rw [hit] at h
   exact h
 

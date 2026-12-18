@@ -111,13 +111,13 @@ theorem effect_ok (inherited : InheritsParents prop) (width : f.size = g.slots.s
   simp only [Ne.symm same,false_and,if_false]
   exact mark_ok _ hi valid new_
 
-private theorem before (off : (rebasing g op).contains i = false) (hi : i < f.size) :
+private theorem before (off : (rebasing g op).contains i = false) :
     (retire g f op)[i]! = f[i]! := by
   unfold rebasing at off
   split at off
   · rename_i none_
     simp [retire,none_]
-  rw [Check.Flow.Retirement.slot hi,if_neg (by simpa using off)]
+  rw [Check.Flow.Retirement.slot,if_neg (by simpa using off)]
 
 theorem transfer_ok (inherited : InheritsParents prop) (width : pt.frame.size = g.slots.size) (hi : i < pt.frame.size)
     (valid : b = true → prop pt.frame[i]! = true) (new_ : transfer prop g i b op side) :
@@ -127,7 +127,7 @@ theorem transfer_ok (inherited : InheritsParents prop) (width : pt.frame.size = 
   apply effect_ok inherited size after_ _ new_
   intro flag
   simp only [Bool.and_eq_true,Bool.not_eq_true'] at flag
-  rw [before flag.2 hi]
+  rw [before flag.2]
   exact valid flag.1
 
 end ViveProofs.Typing.Producer.Residence

@@ -70,10 +70,6 @@ theorem Links.formal {args : List Nat} (h : Links p q c)
   cases Option.some.inj (read.symm.trans at_)
   exact len.trans (Admission.arity_eq same)
 
-private theorem arriving :
-    Check.Flow.promote c (.step (.call name ts args ws) y n) row = row := by
-  simp [Check.Flow.promote,Check.Flow.retireWindows,pure,bind,Id.run]
-
 theorem Links.invokes (h : Links p q c) (made : Issued q c tab) (names : Names q.decl)
     (r : ReadMap) (op_ : op = Op.call name ts args ws) (arity : arityMatches (env p q.decl plan) (r.operation op))
     (pt : Point) (row : Check.Flow.Payload)
@@ -82,7 +78,7 @@ theorem Links.invokes (h : Links p q c) (made : Issued q c tab) (names : Names q
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
   subst op
   rw [Allocation.map_call] at arity ⊢
-  rw [arriving] at hit
+  rw [Check.Flow.promote_no_end] at hit <;> try rfl
   have rule (candidate) (found : Check.findProc c.scope.program name = .ok candidate) :=
     h.formal arity found
   have law := (made.parents (p:=p) (plan:=plan) names h.records).produces (pc:=pc) (held:=held) (s:=row.live)

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Specialization.Inputs
+import ViveProofs.CoreSyntax.Refusal.Expansion
 
 /-! Ordinary refusal expansion can change the last token while retaining the compared word. -/
 namespace ViveProofs.Execution.Specialization
@@ -40,8 +41,11 @@ private theorem refusals (h : Grounded d) : Grounded (expandRefusals d) := by
       case inr => exact Ground.plain (by simp [Line.words,Vive.Source.Instruction.words,heads])
     all_goals
       obtain ⟨src,old,rfl⟩ := Array.mem_map.mp mem
-      split
-      · exact suffix (h _ old)
+      change Ground (Visible d) (CoreSyntax.Refusal.rewrite src).words
+      by_cases req : CoreSyntax.Refusal.Request src
+      · rw [CoreSyntax.Refusal.rewrite_asked req]
+        exact suffix (h _ old)
+      rw [CoreSyntax.Refusal.rewrite_same req]
       exact h _ old
   have signature : layout d = layout (expandRefusals d) := by
     unfold expandRefusals

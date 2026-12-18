@@ -98,9 +98,6 @@ private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Not
     return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
 
-private def Member.frame (f : Member p texts) : Workers.Frame f.proc f.worker f.pcs :=
-  .prepare f.worker.labelIndex f.pcs ⟨f.entry.2.1,f.entry.2.2.2.2⟩
-
 abbrev Member.Projection (f : Member p texts) := {c : Low.Certificate f.proc f.worker // c.pcs = f.pcs}
 
 /-- A group exposes its exact root frame. For a nested leaf only the

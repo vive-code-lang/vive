@@ -56,7 +56,7 @@ private theorem retained_lender (ok : retained? name origin f ends windows = non
     exact ⟨i,w,by simpa [src] using anchor⟩
   have a : ends.any (fun j => (lenders origin windows).contains (name j)) :=
     List.any_eq_true.mpr ⟨j,gone,named⟩
-  have b : windows.isEmpty = false := List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem w)
+  have b := Std.HashSet.isEmpty_eq_false_iff_exists_contains_eq_true.mpr ⟨_,named⟩
   simp only [retained?,a,b,Bool.not_true,Bool.or_self,Bool.false_eq_true,if_false,Id.run] at ok
   have miss := List.find?_eq_none.mp ok i w
   simp [read,kept,src,endingNames,Thunk.get,Std.HashSet.contains_ofList] at miss

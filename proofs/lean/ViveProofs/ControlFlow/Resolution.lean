@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ControlFlow.Spans
+import ViveProofs.CoreSyntax.Refusal.Expansion
 import ViveProofs.Diagnostics.Resolution
 
 /-! Numeric control positions in a resolved body. Both fields of a
@@ -60,18 +61,16 @@ theorem instruction (positions : ∀ (name : String) k, table[name]? = some k �
 
 private theorem expanded (d : Proc) (inside : Labelled d) :
     Labelled (expandRefusals d) ∧ d.body.size ≤ (expandRefusals d).body.size := by
-  unfold expandRefusals
-  simp only [pure_bind]
-  split
-  · cases h : d.body.findIdx? (·.words == ["return","err"]) with
-    | none =>
-      refine ⟨⟨?_,?_⟩,?_⟩ <;> simp [Id.run,h]
-      exact fun a b mem => Nat.lt_succ_of_lt (inside.labels (a,b) mem)
-    | some k =>
-      obtain ⟨range,_⟩ := Array.findIdx?_eq_some_iff_getElem.mp h
-      refine ⟨⟨?_,?_⟩,?_⟩ <;> simp [Id.run,h,range,inside.entry]
-      exact fun a b mem => inside.labels (a,b) mem
-  · exact ⟨inside,Nat.le_refl _⟩
+  generalize he : expandRefusals d = q
+  cases CoreSyntax.Refusal.expand_iff.mp he with
+  | idle _ => exact ⟨inside,Nat.le_refl _⟩
+  | reused _ existing =>
+    obtain ⟨range,_⟩ := existing
+    refine ⟨⟨?_,?_⟩,?_⟩ <;> simp [range,inside.entry]
+    exact fun a b mem => inside.labels (a,b) mem
+  | appended _ _ =>
+    refine ⟨⟨?_,?_⟩,?_⟩ <;> simp
+    exact fun a b mem => Nat.lt_succ_of_lt (inside.labels (a,b) mem)
 
 private theorem scopes (d : Proc) : (ValueInputs.bodyScope d).labels = d.labels := by
   unfold ValueInputs.bodyScope

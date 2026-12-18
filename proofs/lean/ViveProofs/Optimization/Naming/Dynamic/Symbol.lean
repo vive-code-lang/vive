@@ -8,12 +8,8 @@ inductive Point where
   | site (pc : Nat)
   | exit (edge : Edge)
 
-/-- Either the exit lookup selected the record or a straight-line
-    search found it in the instruction's indexed column. -/
-def Selected (cfg : CFG) (pc : Nat) (side : Exit) (i : Nat) (v : Value) :=
-  (i,Definition.value v) ∈ changes cfg.effects[pc]! side ∧
-    (cfg.effects[pc]!.definition side i = some (.value v) ∨
-      ∃ k < cfg.heads.size, cfg.previous k i = some (pc,.value v))
+abbrev Selected (cfg : CFG) (pc : Nat) (side : Exit) (i : Nat) (v : Value) :=
+  cfg.effects[pc]!.definition side i = some (.value v)
 
 inductive Symbol {cfg : CFG} (path : Routes cfg) : Point → Nat → Value → Prop where
   | fixed (has : cfg.fixedInputs[i]! = true) : Symbol path (.site pc) i (.input i)
@@ -74,7 +70,7 @@ theorem Symbol.rank {path : Routes cfg} (r : Ranked path) (src : Symbol path pos
     Lower r (level r.rank pos) key := by
   induction src with
   | fixed | entry => repeat' first | trivial | split
-  | store h => exact Lower.of_ground (r.ordinary h.1)
+  | store h => exact Lower.of_ground (r.ordinary (found h))
   | current | column => exact ⟨alive,Nat.le_refl _⟩
   | common pick _ all ih =>
     obtain ⟨_,le,low⟩ := early r alive pick all ih

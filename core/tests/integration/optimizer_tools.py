@@ -143,6 +143,40 @@ end
         assert run['native']['mutableBytes'] == written
 
 
+def descriptor_frontier(tmp):
+    source = tmp/'reads.vive'
+    source.write_text("""proc read in data:mutbytes rounds:word out?:word ok = out err =
+  locals selected:mutbytes ix:word
+  set ix 1
+  bytes.window selected data 0 8 ?
+loop:
+  bytes.read out selected ix u32le ?
+  eq rounds 0 -> done more
+more:
+  drop out
+  bytes.window selected data 1 5 ?
+  bytes.store selected 0 7 ?
+  sub rounds rounds 1
+  set ix 2
+  jump loop
+done:
+  return ok
+end
+""")
+    def rows(path, proc, site):
+        report = json.loads(opt('inspect', path, proc, '--through', 'frontier', '--at', site, '--json'))
+        return report['frontier']['edges']
+
+    # The payload write on the backedge leaves the second window in place.
+    pairs = [(r['indexBeforeJoin']['value'], r['descriptor']['source'].split()[3:5])
+             for r in rows(source, 'read', 'bytes.read')]
+    assert sorted(pairs) == [(1, ['0', '8']), (2, ['1', '5'])]
+
+    sites = rows(CORE/'bench/byte-windows/reference.vive', 'nested', 'bytes.store full 0 203')
+    edges = {r['edge']: r['descriptor'] for r in sites}
+    assert set(edges) == {'refusal', 'preflight'} and edges['preflight']['kind'] == 'input'
+
+
 def word_guards(tmp):
     source = tmp/'same.vive'
     source.write_text('pub proc same in x:word ok = err =\n  locals y:word\n  add y x 0\n  le x y ?\n  return ok\nend\n')
@@ -431,6 +465,7 @@ def main():
         window_calls(tmp)
         repeated_view_results(tmp)
         joined_accesses(tmp)
+        descriptor_frontier(tmp)
         host_probes(tmp)
         borrowed_results(tmp)
         native_faults(tmp)

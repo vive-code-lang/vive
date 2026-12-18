@@ -27,7 +27,7 @@ abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
 
 /-- An ending with no justified surviving origin leaves its old lender in place.
     The existing release check then identifies the outstanding loan. -/
-def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
+@[inline] def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
   if WindowOrigins.active live ending i then
     let source := match WindowOrigins.checkedSources slots scheduled live ending i with
       | [] => live[i]!
@@ -38,10 +38,8 @@ def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending :
 
 def retireWindows (types : Array Slot) (results : List Nat) (live : Live) (op : Op) : WindowEdit live :=
   if results.isEmpty then none else
-  match op with
-  | .endLoans slots => results.foldl (rebaseWindow types true live slots) none
-  | .drop i => results.foldl (rebaseWindow types false live [i]) none
-  | _ => none
+  let ends := Typing.endingSlots op
+  if ends.isEmpty then none else results.foldl (rebaseWindow types (Typing.scheduled op) live ends) none
 
 structure Payload where
   live : Live
@@ -138,7 +136,8 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   · rfl
 
 @[inline] def checkAnchors (c : Config) (pc : Nat) (s : Live) (op : Op) : Result Unit := do
-  if c.returnedWindows.isEmpty then return
+  -- Inferred readers can rebase without declaring a lender by name.
+  if c.lenders.val.isEmpty then return
   if let some i := WindowOrigins.retained? (fun i => (c.scope.slot i).name)
       (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val then
     c.scope.decl.atInstruction pc (throw s!"cannot end a named lender of live window '{c.scope.slotLabel i}'")

@@ -26,7 +26,7 @@ structure Agreement (c : Config) (g : Env) (code : Array Instr) (upper : Flow.At
 private theorem window_before (h : windowed op) : (Check.Flow.promote c (.step op y n) recv).live = recv.live := by
   unfold windowed at h
   split at h <;> try contradiction
-  simp [Check.Flow.promote,Check.Flow.retireWindows,pure,bind,Id.run]
+  exact congrArg Check.Flow.Payload.live (Check.Flow.promote_no_end rfl)
 
 private theorem mapped_failure (r : ReadMap) (payload : Payload)
     (merge : Check.Flow.Refusal slots op (Check.Flow.promote c (.step op y n) payload).live ordinary out) :

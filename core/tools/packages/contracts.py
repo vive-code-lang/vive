@@ -1,5 +1,5 @@
 """Project checked images into caller contracts and native revision facts."""
-from .images import admission_bodies, bounded_worker, method_targets
+from .images import admission_bodies, bounded_worker, method_targets, selected_workers
 from .manifest import encode, public_names
 
 
@@ -22,17 +22,6 @@ def procedure_key(file, decl):
 
 def signature_key(sig):
     return (sig["origin"], sig["sourceName"]) if sig["isPrivate"] else sig["name"]
-
-
-def selected_workers(edges, seeds):
-    reached = set(seeds)
-    pending = list(reached)
-    while pending:
-        for child in edges.get(pending.pop(), ()):
-            if child not in reached:
-                reached.add(child)
-                pending.append(child)
-    return reached
 
 
 def selection_inputs(image):
@@ -77,15 +66,13 @@ def selection_paths(indices):
     roots = {w for i in indices for w in i["workers"]}
     if not roots:
         return {}, [], []
-    calls = {}
+    calls, parents = {}, {}
     for i in indices:
         for name, children in i["calls"].items():
             # A second image can extend the first supplier's method.
             calls[name] = calls[name] + children if name in calls else children
-    parents = {}
-    for caller, children in calls.items():
-        for child in children:
-            parents.setdefault(child, []).append(caller)
+            for child in children:
+                parents.setdefault(child, []).append(name)
     selected = selected_workers(parents, roots)
     paths = {n: calls.get(n, []) for n in selected}
     cleanup = [n for i in indices for n in i["disposers"] if n in selected]
@@ -95,12 +82,12 @@ def selection_paths(indices):
 
 def review_workers(index, roots):
     paths, generic, cleanup = index
-    used = selected_workers(paths, roots.intersection(paths))
+    seeds = roots & paths.keys()
     # Closed applications already carry cleanup calls. A generic caller
     # can fix one stored type while another type is still open.
     if not roots.isdisjoint(generic):
-        used.update(selected_workers(paths, cleanup))
-    return used
+        seeds.update(cleanup)
+    return selected_workers(paths, seeds)
 
 
 def reviewed_imports(logical, own, imports):
@@ -193,29 +180,31 @@ def contract_index(image):
                 type_headers[declaration_name(words[1])] = words[2:]
             else:
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
+    clients = image.get("clientSignatures", {})
     for m in image["members"]:
-        if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
+        abi = m["abi"]
+        if "isolated" not in abi or "byteBankWrites" not in abi:
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
-        if "resourceFlow" not in m["abi"]:
+        if "resourceFlow" not in abi:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "clobbersFP" not in m["abi"]:
+        if "clobbersFP" not in abi:
             raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
-        if "ownerReads" not in m["abi"] or "withoutDestinations" not in m["abi"]:
+        if "ownerReads" not in abi or "withoutDestinations" not in abi:
             raise ValueError("package lacks owner read permissions. Rebuild it with the current compiler")
-        s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
-        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
+        physical = m["signature"]
+        s = caller_signature(clients.get(physical["name"], physical), frames)
+        if "requiredReadOnly" not in physical or "requiredReadOnly" not in s:
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         obligations = [[u["goal"], u["selectedBodies"] or None] for u in m["requirements"]]
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
-        index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
-                                     m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
-                                     m["abi"]["withoutDestinations"], m["abi"]["fp"], m["abi"]["clobbersFP"],
-                                     m["abi"]["parallel"], m["abi"]["retained"]]
-        if checks := m["abi"].get("conditionalReads"):
-            index[kind + s["name"]].append(checks)
+        worker = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"], abi["readOnly"], obligations,
+                  abi["isolated"], abi["byteBankWrites"], abi["resourceFlow"], abi["grants"], abi["ownerReads"],
+                  abi["withoutDestinations"], abi["fp"], abi["clobbersFP"], abi["parallel"], abi["retained"]]
+        if checks := abi.get("conditionalReads"):
+            worker.append(checks)
+        index[kind + s["name"]] = worker
     for r in image["records"]:
         name = r["name"]
         if name in type_headers:

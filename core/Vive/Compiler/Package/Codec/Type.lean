@@ -43,11 +43,8 @@ def write : Ty → Json
   | .arrayPrefix n t => object "arrayPrefix" [("count",toJson n),("elem",write t)]
   | .view w t => object "view" [("writable",toJson w),("elem",write t)]
   | .named name args =>
-    let values := args.attach.toArray.map fun t => write t.val
+    let values := args.foldl (fun xs t => xs.push (write t)) #[]
     object "named" [("name",toJson name),("args",.arr values)]
-decreasing_by
-  all_goals try have := List.sizeOf_lt_of_mem t.property
-  all_goals simp <;> omega
 
 /-- Constructor priority for inputs carrying more than one tag. -/
 private def alternatives := ["destination","fp","cell","buf","integer","host","var","ref",

@@ -2,14 +2,11 @@
 import Vive.Core.Check.Flow.Transfer
 import Vive.Core.Check.Flow
 
-/-! Only nominal slots of a frame with place projections can hold a
-    partition. A named byte window never names a partitioned slot. -/
+/-! Only nominal slots of a frame with place projections can hold a partition. -/
 
 namespace Vive.Core.Check.Flow
 
-structure Layout (c : Config) : Prop where
-  windows : ∀ i ∈ c.returnedWindows, (c.scope.slot i).ty.isLoan
-  places : ∀ i, Partitionable c.scope i → c.places.isSome
+def Layout (c : Config) := ∀ i, Partitionable c.scope i → c.places.isSome
 
 private theorem has_place (slots : Array Slot) (part : partition (slots[·]!) root fields) :
     slots.any (·.placeHome.isSome) := by
@@ -29,23 +26,11 @@ private theorem has_place (slots : Array Slot) (part : partition (slots[·]!) ro
     exact ⟨i,inside,by simp [key]⟩
 
 theorem setup_layout (d : Proc) : Layout (setup p d code d.slots.toArray quiet plan detail) := by
-  constructor
-  · intro i returned
-    change i ∈ namedWindows d.slots.toArray at returned
-    rw [namedWindows_eq] at returned
-    exact rebases_loan (List.mem_filter.mp returned).2
   intro i possible
   obtain ⟨_,fields,part⟩ := possible
   change (Places.ofSlots d.slots.toArray).isSome
   rw [Places.ofSlots_isSome]
   exact has_place _ part
-
-theorem Layout.window (cfg : Layout c) (placed : Placed c.scope s) (h : i ∈ c.returnedWindows) : ordinary s[i]! := by
-  rcases placed i with ok | ⟨⟨name,args,ty⟩,_⟩
-  · exact ok
-  have window := cfg.windows i h
-  rw [ty] at window
-  contradiction
 
 theorem plain_bit (h : ordinary v) : bit true v = bit false v := by
   cases v <;> first | rfl | contradiction
@@ -55,7 +40,7 @@ theorem Placed.cleanup (cfg : Layout c) (places : c.places.isSome = false) (ok :
   intro i
   rcases ok i with ordinary | possible
   · rw [plain_bit ordinary]; exact bits i
-  have conflict := cfg.places i possible
+  have conflict := cfg i possible
   rw [places] at conflict
   contradiction
 

@@ -20,7 +20,7 @@ mutual
         exact ⟨by simp [Std.HashMap.contains_eq_isSome_getElem?,absent],List.mem_cons_self⟩
       obtain ⟨no,inside⟩ := reasons h
       exact ⟨no,List.mem_cons_of_mem _ inside⟩
-    all_goals rw [recordDeps,Check.collectDeps,Ty.foldNamed.eq_def]; exact reason h
+    all_goals rw [recordDeps,Check.collectDeps,Ty.foldNamed,Ty.foldTerms.eq_def]; exact reason h
   termination_by sizeOf ty
 
   theorem reasons (h : arguments known ts flags = .error name) :

@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Optimization.Naming.Located
+import ViveProofs.Optimization.Naming.Inventory
+import Vive.Core.SSA.Derivation
 
 /-! Finite reaching definitions in the original per-slot data flow, before assigning SSA names. -/
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
 structure Routes (cfg : CFG) where
   enters : Nat → Edge → Prop
-  bound : ∀ {pc e}, enters pc e → pc < cfg.heads.size
   listed : ∀ {pc e}, enters pc e → e ∈ cfg.predecessors[pc]!
 
 def changes (e : SiteEffects) : Exit → List (Nat × Definition)
@@ -51,9 +51,6 @@ mutual
 end
 
 theorem Arrived.width {path : Routes cfg} (a : Arrived path v n pc i) : i < cfg.entry.size := by cases a; assumption
-
-theorem Arrived.bound {path : Routes cfg} (a : Arrived path v n pc i) : pc < cfg.heads.size := by
-  cases a with | via _ arc _ => exact path.bound arc
 
 def At {cfg : CFG} (path : Routes cfg) (pc i : Nat) (v : Value) := ∃ n, Arrived path v n pc i
 
@@ -126,5 +123,35 @@ theorem Witness.parameter (h : Witness path v n (.param pc i)) (base : Ground v)
   · cases eq; contradiction
   cases same
   exact ⟨m,le,old⟩
+
+theorem unchanged {cfg : CFG} (mark : cfg.fixedInputs[i]! = true) :
+    cfg.entry[i]! = true ∧ ∀ (pc : Nat) side, Keeps i (changes cfg.effects[pc]! side) := by
+  have yes : cfg.fixedInputs[i]? = some true := by
+    cases get : cfg.fixedInputs[i]? with
+    | none => simp [getElem!_def,get] at mark
+    | some b => simpa [getElem!_def,get] using mark
+  rw [cfg.fixed_eq,fixed_iff] at yes
+  refine ⟨by simp [getElem!_def,yes.1],?_⟩
+  intro pc side
+  have both : Unwritten i cfg.effects[pc]! := by
+    by_cases bound : pc < cfg.effects.size
+    · rw [getElem!_pos cfg.effects pc bound]
+      exact yes.2 _ (Array.getElem_mem bound)
+    rw [getElem!_neg cfg.effects pc bound]
+    exact ⟨keeps_nil,keeps_nil⟩
+  cases side <;> first | exact both.1 | exact both.2 | exact keeps_nil
+
+theorem Arrived.fixed {path : Routes cfg} (a : Arrived path v n pc i) (mark : cfg.fixedInputs[i]! = true) :
+    v = .input i := by
+  obtain ⟨on,holds⟩ := unchanged mark
+  induction n generalizing pc with
+  | zero => cases a
+  | succ n ih =>
+    cases a with
+    | via _ _ sent =>
+      cases sent with
+      | entry eq => simpa [on] using eq.symm
+      | assign w | copy w _ => exact (holds _ _ _ w.1).elim
+      | keep _ last_ => exact ih last_
 
 end ViveProofs.Optimization.Naming

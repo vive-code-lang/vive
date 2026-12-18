@@ -84,11 +84,8 @@ def readByteFiles (files : Option (List (String × String))) : IO BytePayloads :
 
 /-- An importer of an opaque worker needs the nominals in its frame. It does
     not need the local places or callees of the already checked body. -/
-private partial def typeNames (names : Std.HashSet String) : Ty → Std.HashSet String
-  | .named n ts => ts.foldl typeNames (names.insert n)
-  | .host (.record n) | .host (.slice (.record n)) => names.insert n
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t =>
-    typeNames names t
+private def typeNames := Ty.foldTerms fun (names : Std.HashSet String) ty => match ty with
+  | .named n _ | .host (.record n) | .host (.slice (.record n)) => names.insert n
   | _ => names
 
 private def interfaceTypes (u : Unit) : List String := Id.run do

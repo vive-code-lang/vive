@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow.Reachable
-import Vive.Analysis.Reachable.Fold
+import Vive.Analysis.Reachable.Frontier
 
 /-! A successful graph walk marks exactly the vertices reachable from
     its roots. Rejection identifies a refused or out-of-range vertex on
@@ -32,63 +32,12 @@ section Indexed
 variable {α : Type} {index : α → Nat} {roots pending : List α} {succ : α → List α}
   {next : α → Option (List α)} {live seen : Array Bool}
 
-private abbrev Listed (index : α → Nat) (live : Array Bool) (pending : List α) (pc : α) :=
-  live[index pc]? = some true ∨ pc ∈ pending
-
-private structure Frontier (index : α → Nat) (roots : List α) (succ : α → List α)
-    (live : Array Bool) (pending : List α) : Prop where
-  entries : ∀ n ∈ roots, Listed index live pending n
-  path : ∀ n, Listed index live pending n → PathFrom roots succ n
-  covers : ∀ n, live[index n]? = some true → ∀ dst ∈ succ n, Listed index live pending dst
-
-private theorem Frontier.start : Frontier index roots succ (Array.replicate size false) roots := by
-  have empty (x : α) : (Array.replicate size false)[index x]? ≠ some true := by
-    simp [Array.getElem?_replicate]
-  exact ⟨fun _ h => .inr h, fun x hit => .root (hit.resolve_left (empty x)),
-    fun n hit => (empty n hit).elim⟩
-
-private theorem Frontier.skip (s : Frontier index roots succ seen (n::rest)) (marked : seen[index n]? = some true) :
-    Frontier index roots succ seen rest := by
-  have same (x : α) : Listed index seen rest x ↔ Listed index seen (n::rest) x := by
-    by_cases eq : index x = index n
-    · simp [Listed,eq,marked]
-    · have diff : x ≠ n := fun h => eq (congrArg index h)
-      simp [Listed,diff]
-  exact ⟨fun x h => (same x).mpr (s.entries x h), fun x hit => s.path x ((same x).mp hit),
-    fun n hit dst target => (same dst).mpr (s.covers n hit dst target)⟩
-
 private theorem marked_set (inj : ∀ x y, index x = index y → x = y) (h : index n < seen.size) (x : α) :
     (seen.set (index n) true)[index x]? = some true ↔ x = n ∨ seen[index x]? = some true := by
   by_cases eq : index x = index n
   · simp [inj _ _ eq]
   · have diff : x ≠ n := fun same => eq (congrArg index same)
     simp [diff,Ne.symm eq]
-
-private theorem Frontier.visit (s : Frontier index roots succ seen (n::rest))
-    (inj : ∀ x y, index x = index y → x = y) (h : index n < seen.size) :
-    Frontier index roots succ (seen.set (index n) true) (succ n ++ rest) := by
-  let marked := seen.set (index n) true
-  have more (x : α) : Listed index marked (succ n ++ rest) x ↔ Listed index seen (n::rest) x ∨ x ∈ succ n := by
-    unfold Listed marked
-    rw [marked_set inj h,List.mem_cons,List.mem_append]
-    simp only [or_assoc,or_comm,or_left_comm]
-  have active := s.path n (.inr List.mem_cons_self)
-  refine ⟨fun x h => (more x).mpr (.inl (s.entries x h)), ?_, ?_⟩
-  · intro x reached
-    exact ((more _).mp reached).elim (s.path x) (.step active rfl ·)
-  · intro x hit k edge
-    rcases (marked_set inj h _).mp hit with rfl | old
-    · exact (more _).mpr (.inr edge)
-    · exact (more _).mpr (.inl (s.covers _ old k edge))
-
-private theorem Frontier.done (s : Frontier index roots succ live []) (pc : α) :
-    live[index pc]? = some true ↔ PathFrom roots succ pc := by
-  refine ⟨fun h => s.path pc (.inl h), fun path => ?_⟩
-  induction path with
-  | root top => simpa [Listed] using s.entries _ top
-  | step _ edge member ih =>
-    cases Except.ok.inj edge
-    simpa [Listed] using s.covers _ ih _ member
 
 private def Admitted (index : α → Nat) (next : α → Option (List α)) (seen : Array Bool) :=
   ∀ pc, seen[index pc]? = some true → (next pc).isSome
@@ -100,10 +49,11 @@ private def Spec (index : α → Nat) (roots : List α) (size : Nat) (next : α 
   | .error pc => PathFrom roots (children next) pc ∧ (size ≤ index pc ∨ next pc = none)
 
 private theorem frontier_spec (inj : ∀ x y, index x = index y → x = y)
-    (s : Frontier index roots (children next) live pending) (ok : Admitted index next live) :
+    (s : Frontier roots (fun x => .ok (children next x)) (fun x => live[index x]? = some true) pending)
+    (ok : Admitted index next live) :
     Spec index roots live.size next (visitIndexed index next live pending) := by
   fun_induction visitIndexed index next live pending with
-  | case1 => rw [visitIndexed]; exact ⟨rfl,s.done,ok⟩
+  | case1 => rw [visitIndexed]; exact ⟨rfl,s.done.1,ok⟩
   | case2 _ _ _ bound hit ih =>
     rw [visitIndexed,dif_pos bound,if_pos hit]
     exact ih (s.skip (by simp [bound,hit])) ok
@@ -112,14 +62,12 @@ private theorem frontier_spec (inj : ∀ x y, index x = index y → x = y)
     exact ⟨s.path _ (.inr List.mem_cons_self),.inr rejected⟩
   | case4 live pc rest bound fresh cs found ih =>
     rw [visitIndexed,dif_pos bound,if_neg fresh,found]
-    have step := s.visit inj bound
-    simp only [children,found,Option.getD_some] at step
     have allowed : Admitted index next (live.set (index pc) true) := by
       intro x hit
       rcases (marked_set inj bound _).mp hit with rfl | old
       · simp [found]
       · exact ok _ old
-    simpa using ih step allowed
+    simpa using ih (s.visit (cs:=cs) (by simp [children,found]) (marked_set inj bound) (by simp)) allowed
   | case5 _ _ _ beyond =>
     rw [visitIndexed,dif_neg beyond]
     exact ⟨s.path _ (.inr List.mem_cons_self),.inl (Nat.le_of_not_gt beyond)⟩
@@ -127,7 +75,8 @@ private theorem frontier_spec (inj : ∀ x y, index x = index y → x = y)
 private theorem spec (inj : ∀ x y, index x = index y → x = y) :
     Spec index roots size next (visitIndexed index next (Array.replicate size false) roots) := by
   simpa only [Array.size_replicate] using
-    frontier_spec inj (Frontier.start (roots:=roots) (size:=size) (succ:=children next))
+    frontier_spec (roots:=roots) (next:=next) (live:=Array.replicate size false) inj
+      (Frontier.start (by simp [Array.getElem?_replicate]))
       (by simp [Admitted,Array.getElem?_replicate])
 
 private theorem transfer {left right : α → List α}
