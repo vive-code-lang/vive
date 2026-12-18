@@ -173,6 +173,11 @@ For `pick<T>(n:u8):T`, rewrite `bit:bool := pick(x) ^ pick(y)` as
 such call `<bool>`. Comparing the XOR with `0` can select `word`
 workers and change both the fee and the answer.
 
+One known operand suffices in a comparison. For `p:bool`, both
+`p != pick(y)` and `pick(y) != p` now call `pick<bool>`. To keep
+an earlier integer worker, write `pick<word>(y)` or compare with
+`word(p)`. Check the grants for the worker you intend to call.
+
 `flag := p ^ q` stores a word. If `p` and `q` differ,
 `u8(255) +% flag` gives the word 256. With `flag := p != q`,
 it gives the byte 0. A generic call can select a different worker

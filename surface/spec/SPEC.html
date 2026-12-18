@@ -6419,6 +6419,14 @@ For <code>x:u8</code> equal to 255 and <code>on:bool</code> true,
 comparison, a call result and a shared Boolean supply the same value.
 With <code>n:u8</code> and <code>x:word</code>, <code>sum := 255 +% (n == .(x))</code> converts <code>x</code>
 to a byte for the comparison. The sum is a word equal to 255 or 256.
+In <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, an operand can supply
+the scalar type of a generic result whose inputs leave it open.
+For <code>fn pick&lt;T&gt;(x:u8):T</code> and <code>p:bool</code>, both <code>p != pick(x)</code>
+and <code>pick(x) != p</code> select <code>pick&lt;bool&gt;</code>, even through a shared
+Boolean. Ordering uses <code>false &lt; true</code>. The peer's usual numeric
+default also applies, so <code>7 == pick(x)</code> selects <code>pick&lt;word&gt;</code>.
+This default cannot supply a missing conversion width. A worker
+whose inputs fix its type keeps that type in either order.
 Bitwise <code>^</code>, <code>&amp;</code> and <code>|</code> use the same integer width rules, even for two
 Booleans. With <code>p q:bool</code>, <code>p ^ q</code> defaults to <code>word</code>. A typed integer
 peer or receiver can set another width. In <code>fee(p ^ q)</code> this selects

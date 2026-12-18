@@ -4114,6 +4114,9 @@ With `on:bool` true, `(255 +% on) +% u8(1)` takes its width from
 `u8(1)` and yields 1. Storing `n := 255 +% on` first gives the word 256.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 `x` fits in a byte. Equal bytes give the word 256.
+Given `fn pick<T>(n:u8):T`, compare `pick(n)` with a Boolean to
+select `pick<bool>` or with a byte to select `pick<u8>`. Either order
+works. A comparison preserves the type fixed by a worker's inputs.
 With `p q:bool`, `p ^ q` gives the word 0 or 1 unless an integer peer
 or receiver sets a width. A `bool` receiver needs a comparison.
 Use `p != q` for two predicates or `(p ^ q ^ r) != 0` for odd parity.

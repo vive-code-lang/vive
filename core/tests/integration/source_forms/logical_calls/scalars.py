@@ -1330,6 +1330,33 @@ pub fn caller(p:bool) -> a b c d e f g h i j k:word
         self.source.write_text(self.source.read_text().replace("first(same(p), 1)", "first<bool>(same(p), 0x1)"))
         self.assert_rejected([VIVE, "check", self.source], "true or false")
 
+    def test_comparisons_select_a_worker_from_the_other_operand(self):
+        fn = self.export("""type Flag = bool
+fn next<T>(edit n:word):T
+  fail
+fn flag(edit n:word):bool
+  n = n *% 10 +% 1
+  return true
+fn amount(edit n:word):word
+  before := n
+  n = n *% 10 +% 2
+  return before
+bind next<bool> flag
+bind next<word> amount
+pub fn caller(p:Flag):word
+  n := 0
+  ref := &p
+  guard next(edit n) >= ref
+  if p != next(edit n)
+    return n
+  if n == next(edit n)
+    return n
+  fail
+""", [c.c_bool], outputs=1)
+        assert observe(fn, False) == (11,)
+        assert observe(fn, True) == (112,)
+        self.check_framed()
+
     def test_numeric_expression_supplies_a_worker_width_beside_a_predicate(self):
         source = """record Quote<T> amount:T derive copy forget
 fn id<T>(v:T):T => v

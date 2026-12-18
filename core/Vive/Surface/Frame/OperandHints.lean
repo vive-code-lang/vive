@@ -839,10 +839,26 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
+/-- A comparison can determine an open result from the opposite operand.
+    Inputs that determine the worker or require a numeric width take priority. -/
+private def OperandContext.comparisonType? (value peer : Expr) : m (Option String) := do
+  unless resultCall value || (value matches .call {text := "if word", ..} _) do return none
+  if (← h.inspect none value).spelling?.isSome then return none
+  let some output ← h.network .value value | return none
+  unless TypeNet.infer (do return [← output]) matches .ok none do return none
+  let some other ← h.network .value peer | return none
+  let .ok (some [ty]) := TypeNet.infer (do return [← other]) | return none
+  return (some (h.calls.spelling ty)).filter h.shapes.isScalar
+
 /-- Resolve a numeric width before defaulting any operand. Predicates
     take their peer's width. A shift count has its own width. -/
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
-    (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none) : m (Option String) := do
+    (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none)
+    (compared := false) : m (Option String) := do
+  if compared then
+    if let some b := other then
+      if let some ty ← h.comparisonType? e b then return some ty
+      if let some ty ← h.comparisonType? b e then return some ty
   unless contextualOperand e || other.any contextualOperand do return none
   return (← h.solvePeers (e :: other.toList) true (← target) .value).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)

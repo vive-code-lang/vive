@@ -98,6 +98,9 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
 
 private def Evaluator.atWidth (eval : Evaluator) (e : Expr) (ty : String) : Compile String := do
   if resultCall e || (e matches .literal ..) then return ← eval.numberInput e false (some ty)
+  if e matches .name .. then
+    let h := operandContext (← get)
+    if h.shapes.isWord ty && (h.declared e).any h.shapes.isWord then return ← eval.numberInput e
   return ← eval.value e (some (← freshSlot ty))
 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
@@ -140,10 +143,13 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
   let target := do return (← dest.mapM placeType).join <|> expected
   let solved ←
     letI := operandLift (lhs.site.token "")
-    (computedOperands (← get)).contextualScalar? source peer target
+    (computedOperands (← get)).contextualScalar? source peer target compared
   if let some ty := solved then
-    let l ← first (eval.atWidth lhs ty)
-    return (l, ← if shifted then eval.numberInput rhs else eval.atWidth rhs ty)
+    let input : Expr → Compile String := fun e => do
+      let src ← eval.atWidth e ty
+      if ty == "bool" then boolWord e.site src else pure src
+    let l ← first (input lhs)
+    return (l, ← if shifted then eval.numberInput rhs else input rhs)
   if shifted then
     let l ← first (eval.intOperand lhs lhs dest)
     return (l, ← eval.numberInput rhs)

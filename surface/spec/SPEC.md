@@ -7031,6 +7031,14 @@ For `x:u8` equal to 255 and `on:bool` true,
 comparison, a call result and a shared Boolean supply the same value.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
 to a byte for the comparison. The sum is a word equal to 255 or 256.
+In `==`, `!=`, `<`, `<=`, `>` and `>=`, an operand can supply
+the scalar type of a generic result whose inputs leave it open.
+For `fn pick<T>(x:u8):T` and `p:bool`, both `p != pick(x)`
+and `pick(x) != p` select `pick<bool>`, even through a shared
+Boolean. Ordering uses `false < true`. The peer's usual numeric
+default also applies, so `7 == pick(x)` selects `pick<word>`.
+This default cannot supply a missing conversion width. A worker
+whose inputs fix its type keeps that type in either order.
 Bitwise `^`, `&` and `|` use the same integer width rules, even for two
 Booleans. With `p q:bool`, `p ^ q` defaults to `word`. A typed integer
 peer or receiver can set another width. In `fee(p ^ q)` this selects
