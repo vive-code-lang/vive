@@ -45,9 +45,8 @@ def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyDirectiv
   | .binding key value => P (env.insert key value)
   | .rows f _ => ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 
-structure Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) : Prop where
-  render : ∀ grouped env, P env → P ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env).getD env)
-  extend : ∀ lines r (env : InstanceScope) prev stop d, P env.values →
+def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
+  ∀ lines r (env : InstanceScope) prev stop d, P env.values →
     Choice (lexicalScope codes env) path lines r env.values prev (some (stop,d)) →
       Preserves P env.values d
 
@@ -55,10 +54,10 @@ structure Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : St
     shares cells only with operands from the same source and scope. -/
 def Entry (source : ExpandedRow → Prop) (grouped : Bool) (row : ExpandedRow) (margin : Nat) (env : Env)
     (x : ExpandedRow) :=
-  let bound := boundRow margin env row
+  let bound := boundRow grouped margin env row
   ∃ more : List ExpandedRow, (∀ r ∈ more, source r) ∧ indent row = margin ∧
     ¬Vive.Surface.Frame.FamilyFragment.invokes row ∧
-    ∃ scope sites, x ∈ members grouped bound (more.map (bindMore margin env)) scope sites
+    ∃ scope sites, x ∈ members grouped bound (more.map (bindMore grouped margin env)) scope sites
 
 theorem Entry.include_ (h : Entry src grouped row margin env x) (all_ : ∀ r, src r → dest r) :
     Entry dest grouped row margin env x := by
@@ -107,14 +106,13 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     · obtain ⟨raw,h,mark⟩ := placed_member h
       have fromBody (t) (mem : t ∈ body) : t ∈ r::tail :=
         .tail _ (cut.source.symm ▸ List.mem_append_left _ mem)
-      have cells : P (rowBindings grouped env.values) := ok.render grouped env.values valid
-      exact ⟨r,.head _,_,m,cells,by omega,raw,⟨body,fromBody,aligned,member,env,codes.fragmentSites,h⟩,mark⟩
+      exact ⟨r,.head _,_,m,valid,by omega,raw,⟨body,fromBody,aligned,member,env,codes.fragmentSites,h⟩,mark⟩
     · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
-    exact (rest (ok.extend _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
+    exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
   · intro r m env prev stop f test first body next expanded out tail _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
-    · have allowed := ok.extend _ _ _ _ _ _ valid sel
+    · have allowed := ok _ _ _ _ _ _ valid sel
       have rows : ∀ v ∈ f.rows.toList.zipIdx, P (env.values.insertMany (Vive.Surface.Frame.Substitution.columns f.names v.1)) := by
         rintro ⟨v,j⟩ hit
         obtain ⟨_,_,eq⟩ := List.mem_zipIdx hit
@@ -134,10 +132,10 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     · exact right more h
 
 theorem spelling (hit : Entry src grouped row m env x) :
-    let head := boundRow m env row
+    let head := boundRow grouped m env row
     x = head ∨ ∃ (cells : List String) (role : Vive.Surface.Frame.RowRole),
       (∃ rows : List ExpandedRow, (∀ r ∈ rows, src r) ∧
-        cells ⊆ (memberLine grouped head (rows.map (bindMore m env))).words) ∧
+        cells ⊆ (memberLine grouped head (rows.map (bindMore grouped m env))).words) ∧
       x = {text := "  " ++ String.intercalate " " cells, origin := {number:=head.origin.number,role}} := by
   obtain ⟨args,more,_,_,scope,sites,made⟩ := hit
   unfold members at made

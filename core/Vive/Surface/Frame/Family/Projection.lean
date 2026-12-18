@@ -389,23 +389,13 @@ def continuations (rows : List ExpandedRow) : Std.HashSet Nat := Id.run do
 @[inline] def follows (sites : Std.HashSet Nat) (block : Bool) (margin : Nat) (row : ExpandedRow) :=
   block && margin < indent row || sites.contains row.origin.number
 
-def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
-  Substitution.instantiate r.origin r.text (min margin (indent r)) env "  "
-
-/-- Codes and attributes consume an integer's digits. Tables retain its type. -/
-def cellBindings (grouped : Bool) (env : Substitution.Bindings) : Option Substitution.Bindings :=
-  if !grouped || env.isEmpty then none else
-    env.fold (fun cells key value => match primitiveCell? value with
-      | none => cells
-      | some n => some ((cells.getD env).insert key (toString n))) none
-
-abbrev NumberedCells (grouped : Bool) (env : Substitution.Bindings) :=
-  { cells : Option Substitution.Bindings // cells = cellBindings grouped env }
+/-- Codes use supplied digits. Table rows retain the operand's type. -/
+def bindMore (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
+  Substitution.instantiate r.origin r.text (min margin (indent r)) env "  " grouped
 
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : FamilyOutput.Buffer) (previous : Option Bool := none)
-    (read := readHeader path lines)
-    (digits : Option (NumberedCells grouped scope.values) := none) : Except String FamilyOutput.Buffer := do
+    (read := readHeader path lines) : Except String FamilyOutput.Buffer := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
@@ -416,13 +406,11 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
   | none =>
     if FamilyFragment.invokes row then
       failAt path site "S_SYNTAX" "write a member row or use 'static for' over a collection"
-    let digits := digits <|> some ⟨cellBindings grouped env, rfl⟩
-    let values := (digits.bind (·.val)).getD env
-    let bound := Substitution.instantiate row.origin row.text margin values "  "
+    let bound := Substitution.instantiate row.origin row.text margin env "  " grouped
     let (body,rest) := tail.span (follows sites false margin)
-    let more := body.map (bindMore margin values)
+    let more := body.map (bindMore grouped margin env)
     let entries := members grouped bound more scope codes.fragmentSites
-    emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read digits
+    emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read
   | some (stop, .binding name value) =>
     emit grouped codes path lines sites (scope.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
   | some (stop, .rows f test) =>
@@ -432,7 +420,7 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let child := indent first
     let out ← (scope.plan f lines).foldM out fun acc env =>
       emit grouped codes path lines sites env child body acc none read
-    emit grouped codes path lines sites scope margin next out test read digits
+    emit grouped codes path lines sites scope margin next out test read
 partial_fixpoint
 
 def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=

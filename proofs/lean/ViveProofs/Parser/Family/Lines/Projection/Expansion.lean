@@ -14,32 +14,7 @@ namespace Projection
 open Parser.Family.Projection (Binds intro row_origin)
 open Diagnostics.Substitution (output)
 
-private theorem projectedBindings grouped env (ok : Environment env) :
-    Environment ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env).getD env) := by
-  unfold Vive.Surface.Frame.CodeProjection.cellBindings
-  split
-  · exact ok
-  · rw [Std.HashMap.fold_eq_foldl_toList]
-    generalize env.toList = xs
-    let add (cells : Option Vive.Surface.Frame.Substitution.Bindings) (p : String × String) :=
-      match Vive.Surface.Frame.primitiveCell? p.2 with
-      | none => cells
-      | some n => some ((cells.getD env).insert p.1 (toString n))
-    have fold (cells) (valid : Environment (cells.getD env)) :
-        Environment ((xs.foldl add cells).getD env) := by
-      induction xs generalizing cells with
-      | nil => exact valid
-      | cons p xs ih =>
-        rw [List.foldl_cons]
-        apply ih
-        unfold add
-        split
-        · exact valid
-        · exact valid.insert _ (integer _)
-    exact fold none ok
-
 private theorem binds (books : Books codes) : Binds Environment codes path := by
-  refine ⟨projectedBindings, ?_⟩
   intro lines r env prev stop d ok step
   have lexical : Books (Parser.Family.Projection.lexicalScope codes env) := by
     unfold Parser.Family.Projection.lexicalScope
@@ -149,15 +124,15 @@ private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment 
     (entry : Parser.Family.Projection.Entry src grouped {text,origin} k env r)
     (others : ∀ a, src a → Single a.text) : Single r.text := by
   have one (r : ExpandedRow) (n) (src : Single r.text) :
-      Single (Vive.Surface.Frame.Substitution.instantiate r.origin r.text n env "  ").text := by
+      Single (Vive.Surface.Frame.Substitution.instantiate r.origin r.text n env "  " grouped).text := by
     unfold Single
     simp only [String.toList,output]
     exact ordinary src (by decide : Single "  ") valid
   rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,_,sub,rfl⟩
   · exact one _ k raw
   · obtain ⟨args,scope,sub⟩ := sub
-    let hd := Parser.Family.Projection.boundRow k env {text,origin}
-    let tail := args.map (Vive.Surface.Frame.CodeProjection.bindMore k env)
+    let hd := Parser.Family.Projection.boundRow grouped k env {text,origin}
+    let tail := args.map (Vive.Surface.Frame.CodeProjection.bindMore grouped k env)
     have rows : OutputRows (hd :: tail) := by
       refine List.forall_mem_cons.mpr ⟨one _ k raw,?_⟩
       intro r mem

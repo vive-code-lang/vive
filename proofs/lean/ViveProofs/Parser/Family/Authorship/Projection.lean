@@ -23,10 +23,10 @@ private theorem remap (mapped : Mapped before r) (width : raw.length = before.le
 private theorem rendered (entry : Projection.Entry src group {text,origin:={number:=n}} k env raw) :
     raw.origin.file = none ∧ raw.origin.number = n ∧ (raw.origin.changes = [] ∨ Mapped text raw) := by
   let site : RowOrigin := {number:=n}
-  have where_ := Diagnostics.Substitution.origin (digits:=false) site text k env "  "
+  have where_ := Diagnostics.Substitution.origin (digits:=group) site text k env "  "
   rcases Projection.spelling entry with rfl | ⟨_,_,_,rfl⟩
-  · let segs := Diagnostics.Substitution.plan text k env "  " site
-    let out := instantiate site text k env "  "
+  · let segs := Diagnostics.Substitution.plan text k env "  " site group
+    let out := instantiate site text k env "  " group
     have mapping : Assembly.Mapping text site out segs := by
       unfold out; rw [instantiate_eq]
       exact ⟨Assembly.fold_fragment _ _,originals ..,(fold_text segs ⟨"",site⟩).symm,fold_column segs site⟩
@@ -47,7 +47,6 @@ private theorem requested (plan : Projection.Expansion path lines pos prev books
     obtain ⟨_,at_⟩ := at_
     rw [at_]; exact ⟨fun _ => rfl,i,hi,rfl,.inl rfl⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := by
-    refine ⟨fun _ _ _ => True.intro, ?_⟩
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
   rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,s,sch,eq⟩ | ⟨i,hi,later,env,k,_,_,_,entry,mark,derived⟩

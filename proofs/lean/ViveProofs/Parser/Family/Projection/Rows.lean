@@ -102,15 +102,12 @@ theorem choice_iff (live : i < lines.size) :
 
 attribute [local irreducible] Substitution.instantiate
 
-def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
-  Substitution.instantiate r.origin r.text margin env "  "
-
-def rowBindings (grouped : Bool) (env : Substitution.Bindings) :=
-  (cellBindings grouped env).getD env
+def boundRow (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
+  Substitution.instantiate r.origin r.text margin env "  " grouped
 
 def payload (scope : InstanceScope) (codes : Codes) (grouped : Bool) (margin : Nat)
     (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
-  members grouped (boundRow margin env r) (body.map (bindMore margin env)) scope codes.fragmentSites
+  members grouped (boundRow grouped margin env r) (body.map (bindMore grouped margin env)) scope codes.fragmentSites
 
 def lexicalScope (codes : Codes) (env : InstanceScope) :=
   if env.source?.isSome then env.codes codes else codes
@@ -127,7 +124,7 @@ mutual
         (cut : CoreSyntax.Cut (follows sites false margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
-          (placed env (payload env codes grouped margin (rowBindings grouped env.values) r body) ++ out)
+          (placed env (payload env codes grouped margin env.values r body) ++ out)
     | binding (align : indent r = margin) (read : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out
@@ -167,8 +164,8 @@ private theorem copies (go : ∀ env acc out, emit grouped codes path lines site
     obtain ⟨ys,rest,b⟩ := ih more
     exact ⟨xs ++ ys,.cons bound rest,by rw [b,a,List.append_assoc]⟩
 
-theorem emitted {env : InstanceScope} {digits : Option (NumberedCells grouped env.values)}
-    (h : emit grouped codes path lines sites env m rows acc prev (digits := digits) = .ok out)
+theorem emitted {env : InstanceScope}
+    (h : emit grouped codes path lines sites env m rows acc prev = .ok out)
     (live : ∀ r ∈ rows, r.origin.number-1 < lines.size) :
     ∃ ys, Rows grouped codes path lines sites env prev m rows ys ∧ out.toList = acc.toList ++ ys := by
   cases rows with
@@ -191,12 +188,6 @@ theorem emitted {env : InstanceScope} {digits : Option (NumberedCells grouped en
         split at h
         · contradiction
         rename_i member
-        have reuse : ((digits <|> some (⟨cellBindings grouped env.values, rfl⟩ : NumberedCells grouped env.values)).bind (·.val)).getD env.values =
-            rowBindings grouped env.values := by
-          cases digits with
-          | none => rfl
-          | some n => exact congrArg (·.getD env.values) n.property
-        rw [reuse] at h
         generalize eq : tail.span (follows sites false m) = pair at h
         obtain ⟨body,next⟩ := pair
         have cut := CoreSyntax.cut_iff.mp eq
