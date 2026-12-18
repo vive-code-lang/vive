@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SlotUse
 import Vive.Analysis.Membership
 import Vive.Core.DeferredIndex
 import Vive.Core.SSA.Build
@@ -216,8 +217,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
     if op matches .endLoans .. then continue
     if let .drop i := op then
       if slots[i]!.ty.isLoan then continue
-    uses := op.foldOperands uses (fun counts _ i => counts.modify i (· + 1))
-      (fun counts arg => match arg with | .reg i => counts.modify i (· + 1) | .lit .. => counts)
+    uses := SlotUse.count op uses
   let mut found := {}
   for (src,dst,atLoan) in loans do
     -- The only two uses of the snapshot are its definition and this borrow.

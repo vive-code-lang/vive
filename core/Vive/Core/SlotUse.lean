@@ -33,23 +33,23 @@ open BitMask (bit)
     Loans and non-word lifetimes are never summarized as redundant scratch. -/
 def liveBefore (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id.run do
   let allSlots := BitMask.full p.decl.slotCount
-  let reads := p.code.map fun ins => match ins with
-    | .ret ok => p.decl.args.zipIdx.foldl (fun mask (s,i) =>
-        if p.decl.liveOnExit ok s then mask ||| bit i else mask) 0
-    | .step (.drop _) .. | .step (.clear _) .. => 0
-    | .step (.bank _) .. | .step (.protocol _) .. | .step .joinStart .. => allSlots
-    | .step op .. => op.foldOperands 0 (fun m r i => if r == .write then m else m ||| bit i)
-        (fun m a => match a with | .reg i => m ||| bit i | _ => m)
-    | _ => 0
-  let mustWrite := p.code.map fun
-    | .step op .. => op.foldOperands 0 (fun m r i => if r == .write || r == .clear || r == .take then m ||| bit i else m)
-        (fun m _ => m)
-    | _ => 0
+  let effects : Array (Nat × Nat) := p.code.map fun ins => match ins with
+    | .ret ok => (p.decl.args.zipIdx.foldl (fun m (s,i) =>
+        if p.decl.liveOnExit ok s then m ||| bit i else m) 0, 0)
+    | .step (.drop i) .. | .step (.clear i) .. => (0, bit i)
+    | .step op .. =>
+      let (reads,writes) := fold op (0,0) fun (r,w) role i =>
+        let mask := bit i
+        (if role == .write then r else r ||| mask,
+         if role matches .write | .clear | .take then w ||| mask else w)
+      (if op matches .bank _ | .protocol _ | .joinStart then allSlots else reads,writes)
+    | _ => (0,0)
   return backwardBits p.code fun pc live => Id.run do
+    let (reads,mustWrite) := effects[pc]!
     let after := (SSA.successors p.code[pc]!).foldl (fun m (dst,edge) =>
       let xs := live[dst]!
       if edge == .refusal && readFits pc && (p.code[pc]! matches .step (.byteLoad ..) ..) then m
-      else m ||| (if edge == .success then BitMask.without xs mustWrite[pc]! else xs)) 0
-    return reads[pc]! ||| after
+      else m ||| (if edge == .success then BitMask.without xs mustWrite else xs)) 0
+    return reads ||| after
 
 end Vive.Core.SlotUse

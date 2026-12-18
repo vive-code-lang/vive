@@ -24,12 +24,10 @@ private def checkUses (p : CheckedProc) (candidates : Mapping) (owner : Array (O
         continue
     | .bank _ | .protocol _ | .choice | .joinStart => return {}
     | _ => pure ()
-    let touch (plans : Mapping) (i : Nat) :=
+    keep := SlotUse.fold op keep fun plans _ i =>
       match owner[i]! with
       | some root => if i == root || p.occupiedAt pc root then plans.erase root else plans
       | none => plans
-    keep := op.foldOperands keep (fun plans _ => touch plans)
-      (fun plans arg => match arg with | .reg i => touch plans i | .lit _ => plans)
     if keep.isEmpty then return {}
   return keep.filter fun i _ => closed.contains i
 

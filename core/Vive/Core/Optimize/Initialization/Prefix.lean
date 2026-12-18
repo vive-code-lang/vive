@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SlotUse
 import Vive.Core.Optimize.Loops.Storage.Paths
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ObjectQueries
@@ -97,9 +98,8 @@ def sites (p : CheckedProc) (records : List Record) : Std.HashSet Nat := Id.run 
   let mut uses := Array.replicate slots.size []
   for h : pc in [:p.code.size] do
     let .step op .. := p.code[pc] | continue
-    let add := fun (xs : Array (List Nat)) i => if roots.contains i then xs.modify i (pc :: ·) else xs
-    uses := op.foldOperands uses (fun xs _ i => add xs i) fun xs arg =>
-      match arg with | .reg i => add xs i | .lit _ => xs
+    uses := SlotUse.fold op uses fun xs _ i =>
+      if roots.contains i then xs.modify i (pc :: ·) else xs
   let paths := Thunk.mk fun _ => Paths.index p #[]
   let mut result : Std.HashSet Nat := {}
   for root in roots do
