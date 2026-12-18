@@ -2923,8 +2923,9 @@ shared reference or slice can end without changing which storage the result borr
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Lending through a field</a> · <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Lending through a slice</a></p>
 <p>If both arms of an <code>if</code> argument lend scalars to a reference input,
 their stored types MUST agree. For <code>a:u8</code> and <code>b:u16</code>,
-<code>hold(if flag then &amp;a else &amp;b)</code> fails. To lend a value snapshot,
-write <code>hold(if flag then u16(a) else b)</code>.</p>
+<code>hold(if flag then &amp;a else &amp;b)</code> fails and reports both loan types.
+To lend a copy, write <code>hold(if flag then u16(a) else b)</code>.
+Editing either local later leaves the copy unchanged.</p>
 <p>With local words <code>x</code> and <code>y</code>,
 <code>r := if flag then hold(&amp;x) else hold(&amp;y)</code> also keeps a reference.
 Only the reached arm runs. An explicit <code>&amp;</code> operand or borrowed method

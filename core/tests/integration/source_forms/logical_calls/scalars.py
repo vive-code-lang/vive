@@ -510,7 +510,7 @@ pub fn caller(p:bool,x y:i16):word
         self.check_framed("sourceProgram")
         self.source.write_text(self.source.read_text().replace(
             "if p then hold(&small) else hold(&y)", "hold(if p then &small else &y)"))
-        self.assert_rejected([VIVE, "check", self.source], "expected ref")
+        self.assert_rejected([VIVE, "check", self.source], "expected ref", "lend a copy")
 
     def test_returned_reference_choices_keep_the_reached_lenders(self):
         source = """fn hold<K:integer>(x:&word, width:word):&word@x

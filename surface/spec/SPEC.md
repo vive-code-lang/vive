@@ -3310,8 +3310,9 @@ shared reference or slice can end without changing which storage the result borr
 
 If both arms of an `if` argument lend scalars to a reference input,
 their stored types MUST agree. For `a:u8` and `b:u16`,
-`hold(if flag then &a else &b)` fails. To lend a value snapshot,
-write `hold(if flag then u16(a) else b)`.
+`hold(if flag then &a else &b)` fails and reports both loan types.
+To lend a copy, write `hold(if flag then u16(a) else b)`.
+Editing either local later leaves the copy unchanged.
 
 With local words `x` and `y`,
 `r := if flag then hold(&x) else hold(&y)` also keeps a reference.

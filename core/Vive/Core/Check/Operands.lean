@@ -24,6 +24,8 @@ def Check.typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
   let found := showTy slot.ty
   if name == SourceSlots.anonymousResult then
     s!"The unnamed result has type {found}, but this operation requires {expected}."
+  else if (ty matches .ref _) && (slot.ty matches .ref _) && ty.referent.isScalar && slot.ty.referent.isScalar then
+    s!"A shared reference must keep its scalar type (expected {expected}, found {found}). To lend a copy, convert the value before borrowing it."
   else s!"'{name}': expected {expected}, found {found}"
 
 def Check.expectTy (slot : Slot) (ty : Ty) : Result Unit := do
