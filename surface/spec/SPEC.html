@@ -2996,6 +2996,9 @@ When <code>if</code> or <code>match</code> selects a reference into fresh owned 
 all arms supplying that result MUST acquire the same storage
 types in the same order. When an input borrows a fresh array
 or buffer as a slice, the owner keeps its array or buffer type.
+A slice parameter can supply a missing element type through a call
+that lends the whole array or buffer. Its extent and any element
+type already fixed by an input stay unchanged.
 For example, one arm can lend an element through a <code>u8[]</code> input
 and another through <code>&amp;buffer&lt;u8&gt;</code> if both acquire a <code>buffer&lt;u8&gt;</code>.
 Extra reborrows leave the acquisition order unchanged. If a shared

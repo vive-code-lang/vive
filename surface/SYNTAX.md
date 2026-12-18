@@ -3921,6 +3921,10 @@ A loan yielded to `_` still runs and releases its temporary owners
 at the arm exit.
 One arm can lend a fresh buffer through a slice and another
 through a reference to the whole buffer. Both keep the same owner type.
+A slice parameter can also supply the element type through a call
+that lends the array or buffer. If `first` accepts `Grade[]`, `pack`
+makes a one-element array and `hold` lends it, write
+`first(hold(pack(.(x))))` to check `x` against `Grade`.
 See [`choose_lent`](../core/tests/integration/place_values/values.vive)
 and the [buffer and price examples](../core/tests/integration/source_forms/logical_calls/scalars.py).
 

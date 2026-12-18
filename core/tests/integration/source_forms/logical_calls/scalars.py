@@ -728,6 +728,20 @@ pub fn caller(n:word):word
         assert not fn(999, c.byref(WORD()))
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_window_element_context_reaches_a_borrowed_array(self):
+        source = """domain Grade = 3..=19
+fn pack<I:integer>(n:I):array<I,1> => [n]
+fn hold<T>(x:&T):&T@x => &x
+fn first(xs:Grade[]):word => word(xs[0])
+pub fn caller(x:word):word => first(hold(pack(.(x))))
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert observe(fn, 7) == (7,)
+        assert not fn(20, c.byref(WORD()))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("pack(.(x))", "pack(x)"))
+        self.assert_rejected([VIVE, "check", self.source], "slice<Grade>", "slice<word>")
+
     def test_a_slice_of_a_copied_field_keeps_the_copy(self):
         source = """record Packet row:word[2] seal:owner
 fn issue(n:word):Packet => Packet([n,7],owner.from(n))

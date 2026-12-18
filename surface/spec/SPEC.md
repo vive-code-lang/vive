@@ -3384,6 +3384,9 @@ When `if` or `match` selects a reference into fresh owned values,
 all arms supplying that result MUST acquire the same storage
 types in the same order. When an input borrows a fresh array
 or buffer as a slice, the owner keeps its array or buffer type.
+A slice parameter can supply a missing element type through a call
+that lends the whole array or buffer. Its extent and any element
+type already fixed by an input stay unchanged.
 For example, one arm can lend an element through a `u8[]` input
 and another through `&buffer<u8>` if both acquire a `buffer<u8>`.
 Extra reborrows leave the acquisition order unchanged. If a shared

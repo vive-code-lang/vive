@@ -328,16 +328,21 @@ private def close (n : Node) : Except Need Application := do
 private def flatten : Build Unit := do
   for i in [: (← get).nodes.size] do discard <| root i
 
-/-- Receive an array or buffer at the window's element type. -/
+/-- Supply the window's element type while keeping the producer's
+    array or buffer and any shared reference to it. -/
 def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
   let (k,g) ← (producer.run {}).toOption
   let (_,g) ← (drain g).toOption
   let (i,g) ← (root k g).toOption
-  let container := (← g.nodes[i]!.ty).head
-  match container with
-  | .array n _ => some (.array n elem)
-  | .buf _ => some (.buf elem)
-  | _ => none
+  let container : Ty → Option Ty
+    | .array n _ => some (.array n elem)
+    | .buf _ => some (.buf elem)
+    | _ => none
+  let source ← g.nodes[i]!.ty
+  if source.head matches .ref _ then
+    let (j,g) ← (root source.args.head! g).toOption
+    return .ref (← container (← g.nodes[j]!.ty).head)
+  container source.head
 
 private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) := do
   let canon := fun i => nodes[i]!.parent
