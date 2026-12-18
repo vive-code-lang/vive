@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Aliases
 import Vive.Core.IR.Record
 import Vive.Core.Syntax.Alternatives
 import Vive.Source.Syntax
+import Vive.Surface.Frame.AliasScope
 import Vive.Surface.Frame.TypeAnnotation
 import Vive.Surface.Frame.TypeNames
 
@@ -101,7 +101,7 @@ structure RecordShapes where
   indirect : Option (String → Option RecordShape) := none
   scalarSlots : Std.HashMap String Core.Ty := {}
   /-- Applied scalar aliases need the declaring scope even when a member folds to a literal. -/
-  typeScope? : Option (Thunk (Except String Core.TypeScope)) := none
+  aliasScope : Option AliasScope := none
   deriving Inhabited
 
 def RecordShapes.declared? (scope : RecordShapes) (name : String) :=
@@ -262,7 +262,8 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   if head != "range" then
     guard (((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   let params := shapes.procedure?.elim [] (·.params)
-  let scope ← shapes.typeScope?.elim (some {}) (fun types => types.get.toOption)
+  let scope ← shapes.aliasScope.elim (some {}) fun a =>
+    a.get.toOption.map (·.withRecords a.arity?)
   (shapes.carrier? (← (scope.resolve params ty).toOption)).filter shapes.scalarCarrier
 
 /-- A local slot's applied type can recur at each enclosing call. -/

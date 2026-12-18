@@ -98,7 +98,7 @@ private def projectedBodies (scope : Core.TypeScope) (aliases : List Core.Alias)
 structure AliasScope where
   resolved : Thunk (Except String Core.TypeScope)
   projected : Thunk (Std.HashMap String AliasProjection)
-  members : Thunk (Except String Core.TypeScope)
+  arity? : String → Option Nat
   erasing : Thunk (Std.HashSet String) := Thunk.mk fun _ => resolved.get.toOption.elim {} fun scope =>
     scope.foldAliases (fun ns name (ps,ty) =>
       if ps.any (fun p => !ty.anyTerm (· == .var p)) then ns.insert name else ns) {}
@@ -136,10 +136,7 @@ def AliasScope.prepare (parsed : Thunk (Except String (List Core.Alias))) (hosts
     match resolved.get, parsed.get with
     | .ok scope, .ok aliases => projectedBodies scope aliases
     | _, _ => {}
-  -- Headers permit forward references. Type members can fold before
-  -- admission, so resolve their arguments against declared arities.
-  let members := resolved.map fun types => types.map (·.withRecords arity?)
-  {resolved,projected,members}
+  {resolved,projected,arity?}
 
 private def AliasScope.outer (s : AliasScope) (scope : Core.TypeScope) : Core.Ty → Core.Ty
   | t@(.named n args) => match scope.alias? n with
