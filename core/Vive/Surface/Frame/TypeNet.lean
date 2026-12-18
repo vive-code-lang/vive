@@ -385,13 +385,13 @@ private def prepare (net : Graph) : Except Need (Array Node) := do
 
 /-- Classify just the worker's returned parameter before selecting a default.
     Other fields can have independent types or still need a receiver. -/
-def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.run do
+def literalEvidence (worker : Producer) (fallback : Evidence) (numeric := false) : Evidence := Id.run do
   let .ok (i,net) := worker.run {} | return fallback
   let mut v := net.nodes[i]!
   unless net.pending.isEmpty do
     let .ok ns := prepare net | return fallback
     v := ns[ns[i]!.parent]!
-  if v.ty.isSome || !v.typed.isEmpty then return .typed
+  unless v.untyped do return if numeric && v.predicate then .digits else .typed
   if v.fractional || v.floatBound then return .floating
   if v.numericRequest then return .contextual
   if v.integer then return if v.negative then .signed else .digits

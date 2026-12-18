@@ -900,55 +900,6 @@ private def fixedPlace : Expr → Bool
   | .field .. | .index .. => true
   | _ => false
 
-/-- A predicate can be promoted to an independently selected integer. -/
-private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence := do
-  if kind matches .typed then
-    -- A completed arithmetic stage cannot be a Boolean operand.
-    if let .binary op .. := e then
-      if arithmeticOperator op.text then return kind
-    else if arithmeticInput e then return kind
-    let v ← h.inspect none e
-    if v.kind matches .contextual then return .contextual
-    if v.spelling?.any h.readsBoolean then return .digits
-    if (e matches .call ..) && v.spelling?.all openFields then
-      if let some result ← h.network .value e then
-        if TypeNet.infer (do return [← result]) matches .ok (some [.boolean]) then return .digits
-  return kind
-
-private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    let left ← h.evidence a
-    let x ← h.numericKind a left
-    if x matches .typed then return x
-    let right ← h.evidence b
-    if (left matches .typed) && (right matches .typed) then return left
-    return x.join (← h.numericKind b right)
-  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.evidence x
-  | e@(.unary _ x) => do
-    if negativeAtom e then return .signed
-    if arithmeticInput e then return ← h.numericKind x (← h.evidence x)
-    return .typed
-  | e@(.binary op x y) => do
-    unless arithmeticOperator op.text && !predicateSyntax e do return .typed
-    Expr.foldInfix arithmeticOperator op x y (fun arg _ => do h.numericKind arg (← h.evidence arg)) fun op _ _ left right => do
-      if (left matches .typed) || (IntegerOp.shift? op.text).isSome then return left
-      return left.join (← right)
-  | e => do
-    if fixedPlace e then return .typed
-    if let .call t ⟨args⟩ := e then
-      if t.floatIntrinsic?.isSome then
-        return ← args.attach.foldlM (fun k x => k.join <$> h.evidence x.val) Evidence.floating
-    let item ← h.inspect none e
-    if item.spelling?.any (!openFields ·) then return item.kind
-    let .call t args := e | return item.kind
-    let some (c,_) ← h.lexicalCallee? t args.toList | return item.kind
-    unless c.onlyResult?.bind (h.calls.formalType? c) matches some (.var _) | some (.ref (.var _)) do return item.kind
-    let some worker ← h.network .value e | return item.kind
-    return TypeNet.literalEvidence worker item.kind
-termination_by e => sizeOf e
-decreasing_by
-  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
-
 /-- A named family supplies context even while its field types are open.
     Integral literals alone cannot supply a missing constructor type. -/
 def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
@@ -967,14 +918,48 @@ structure OperandWidth where
   kind : Evidence
   literalData : Bool
 
-private def OperandContext.width (e : Expr) : m OperandWidth := do
-  if let .binary op _ y := e then
-    if (fixedPlace y || (y matches .call ..)) && commonArithmetic op.text then
-      let v ← if y matches .call .. then h.inspect none y else pure ⟨h.declared y,.typed⟩
-      if (v.kind matches .typed) && v.spelling?.any h.shapes.isInteger then return ⟨.typed,false⟩
-  else if fixedPlace e || (e matches .boolean ..) then return ⟨.typed,false⟩
-  if let some signed := literalSign? e then return ⟨if signed then .signed else .digits,true⟩
-  return ⟨← h.evidence e,false⟩
+@[inline] private def OperandWidth.combine (left : OperandWidth) (op : Token) (next : m OperandWidth) : m OperandWidth := do
+  if (left.kind matches .typed) || (IntegerOp.shift? op.text).isSome then return left
+  let r ← next
+  return ⟨left.kind.join r.kind,left.literalData && r.literalData⟩
+
+/-- Only the data operands determine the width. A shift has one such
+    operand, and an unfilled result can take a width from its consumer. -/
+private def OperandContext.width (h : OperandContext m) (e : Expr) (numeric := false) : m OperandWidth := do
+  match e with
+  | .literal .. => return ⟨.digits,true⟩
+  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => return ← h.width x numeric
+  | .call t@{text := "if word", ..} ⟨[_,a,b]⟩ =>
+    let w ← (← h.width a true).combine t (h.width b true)
+    -- Predicates can supply numeric operands. A Boolean choice stays typed as a value.
+    if !numeric && (w.kind matches .digits) && !w.literalData then
+      if (← h.inspect none e).spelling?.any h.readsBoolean then return ⟨.typed,false⟩
+    return w
+  | .binary op x y =>
+    if arithmeticOperator op.text then
+      if (fixedPlace y || (y matches .call ..)) && commonArithmetic op.text then
+        let v ← if y matches .call .. then h.inspect none y else pure ⟨h.declared y,.typed⟩
+        if (v.kind matches .typed) && v.spelling?.any h.shapes.isInteger then return ⟨.typed,false⟩
+      return ← Expr.foldInfix arithmeticOperator op x y (fun arg _ => h.width arg true) fun t _ _ l r => l.combine t r
+  | .unary _ x =>
+    if negativeAtom e then return ⟨.signed,true⟩
+    if arithmeticInput e then return ← h.width x true
+    if !numeric then return ⟨.typed,false⟩
+  | .call t ⟨args⟩ =>
+    if t.floatIntrinsic?.isSome then
+      let k ← args.attach.foldlM (fun k x => do return k.join (← h.width x.val false).kind) Evidence.floating
+      unless numeric && (k matches .typed) do return ⟨k,false⟩
+  | _ => pure ()
+  if !numeric && (fixedPlace e || (e matches .boolean ..)) then return ⟨.typed,false⟩
+  let v ← h.inspect none e
+  if numeric && v.spelling?.any h.readsBoolean then return ⟨.digits,false⟩
+  if let .call t args := e then
+    if v.spelling?.all openFields && (numeric || (← h.lexicalCallee? t args.toList).isSome) then
+      if let some b ← h.network .value e then return ⟨TypeNet.literalEvidence b v.kind numeric,false⟩
+  return ⟨v.kind,false⟩
+termination_by sizeOf e
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 private def Evidence.takesFloat (k : Evidence) := k matches .floating | .contextual
 private def Evidence.integer (k : Evidence) := k matches .signed | .digits | .contextual
@@ -1042,25 +1027,17 @@ def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
   if carrier == .word || resultCall e then return false
   return (← h.width e).floatContext e
 
-/-- A predicate can be promoted to an integer selected by a later peer.
-    The predicate alone does not decide the integer domain. -/
-private def OperandContext.infixWidth (e : Expr) : m OperandWidth := do
-  let w ← h.width e
-  return {w with kind := ← h.numericKind e w.kind}
-
 /-- Keep each open prefix until a fixed operand supplies its width. -/
 def infixWidths (e : Expr) (context : m (OperandContext m)) : m (List OperandWidth) := do
   let .binary op x y := e | return []
   unless arithmeticOperator op.text do return []
   let h ← context
   let seed := fun a => do
-    let w ← h.infixWidth a
+    let w ← h.width a true
     return if (w.kind matches .typed) then [] else [w]
   Expr.foldInfix arithmeticOperator op x y (fun a _ => seed a) fun t _ b prev _ => do
     let left :: _ := prev | return []
-    if (left.kind matches .typed) || (IntegerOp.shift? t.text).isSome then return left :: prev
-    let r ← h.infixWidth b
-    return ⟨left.kind.join r.kind,left.literalData && r.literalData⟩ :: prev
+    return (← left.combine t (h.width b true)) :: prev
 
 /-- A call may spell the literal default with an applied alias such as Same<word>. -/
 private def OperandContext.defaultInteger (ty : String) :=
@@ -1070,7 +1047,7 @@ private def OperandContext.defaultInteger (ty : String) :=
 /-- A float target can receive a bare decimal or floating arithmetic whose
     precision is still open. Integer subexpressions keep their own domain. -/
 @[inline] def OperandContext.untypedFloat (e : Expr) : m Bool := do
-  return (decimalAtom? e).isSome || (← h.evidence e).takesFloat
+  return (decimalAtom? e).isSome || (← h.width e).kind.takesFloat
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
   if e.isChoice then
@@ -1239,7 +1216,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     let receiver := (← target) <|> expected
     -- Two unsigned defaults can use an integer receiver without solving the prefix again.
     if pending || ((width.kind matches .digits) && receiver.any h.shapes.isInteger) then
-      let k := (← h.infixWidth rhs).kind
+      let k := (← h.width rhs true).kind
       if (k matches .digits) || (pending && k.integer) then return receiver
     if let some ty ← h.contextualScalar? (.binary op lhs rhs) none (pure receiver) then return some ty
   if extremum op.text then
@@ -1309,7 +1286,7 @@ def OperandHints.floatInputType (args : List α) : m String := do
   return item.spelling?.getD "f64"
 
 private def OperandHints.addPeer (p : Peers β) (x : α) (v : β) : m (Peers β) := do
-  match ← h.toOperandContext.evidence (h.term x) with
+  match (← h.toOperandContext.width (h.term x)).kind with
   | .typed => return {p with typed := p.typed.push v}
   | .floating => return {p with floats := p.floats.push v}
   | .signed => return {p with signed := p.signed.push v}
@@ -1375,7 +1352,7 @@ private def OperandHints.inputReferent? (x : α) (readAddress : Bool) : m (Optio
   if let some ty := h.declared e then return source.scalarLoan? ty
   unless ← source.lendsResult e do return none
   if ← source.contextualOperand e then return none
-  unless (← source.evidence e) matches .typed do return none
+  unless (← source.width e).kind matches .typed do return none
   return source.scalarLoan? (← h.ordinary x)
 
 /-- A place or destination fixes the family. Otherwise ask the
