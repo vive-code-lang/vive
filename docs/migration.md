@@ -215,7 +215,8 @@ two predicates, replace `fee(p ^ q)` with `fee(p != q)` in the provider.
 [Repack it](#rebuild-packages-and-proofs) and check the amount the caller pays.
 
 A quoted byte sequence has the same `word` length and stride as a named
-one. When `n:u8` is 255, `n +% "A".len` gives 256. To wrap at
+one, including in `static` calculations. When `n:u8` is 255,
+`n +% "A".len` gives 256. To wrap at
 eight bits, write `n +% u8("A".len)`. If an earlier call used the word
 worker on that wrapped sum, write `bill<word>(word(n +% u8("A".len)))`.
 Check the worker’s grant as well as its result. Use `i8("A".len)` for

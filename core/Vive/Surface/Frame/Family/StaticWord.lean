@@ -441,7 +441,7 @@ def plan (scope : Scope) (path : String) : Expr → Plan
   | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
   | e@(.field owner key) =>
     if let some part := EncodingPart.ofName? key.text then project path key part owner (plan scope path owner)
-    else Plan.value (.literal false) fun ctx => match property owner key with
+    else Plan.value (.fixed (.default false)) fun ctx => match property owner key with
       | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
       | .error msg => failAt path e.site "S_SYNTAX" msg
   | e => Plan.value (.literal false) fun _ => failAt path e.site "S_SYNTAX" "expected a constant word expression"

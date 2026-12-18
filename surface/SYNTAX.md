@@ -3426,6 +3426,8 @@ be negative. Use a nonnegative value for a loop limit.
   negative limit and `f32.inf.bits` for a floating encoding.
 - `static n := Color::*.len` counts the members.
 - `static marker := "A\0é"` supplies a byte literal. Its length is four.
+  In a static expression, `u8(252) +% marker.len` gives 256 because
+  `marker.len` and `marker.stride` have type `word`.
 
 With `part=one`, `static if Fee::Tag_{part}.cost > 10` reads
 `Fee::Tag_one.cost`. Write `::` and `.` where you select the

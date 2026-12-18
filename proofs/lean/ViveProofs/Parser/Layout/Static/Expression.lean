@@ -244,7 +244,7 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
     match books.conversion? op with
     | some c => .fixed c.target
     | none => callHint op args (fun i => hint books (callOperand op args[i.val]))
-  | .field _ key => if (EncodingPart.ofName? key.text).isSome then .fixed (.default false) else .literal false
+  | .field .. => .fixed (.default false)
   | _ => .literal false
 termination_by e => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
@@ -273,7 +273,7 @@ theorem plan_hint : (plan books path e).hint = hint books e := by
     cases books.conversion? op <;> simp only
     split <;> rfl
   | case6 owner key part hit _ => rw [plan,hint,hit]; rfl
-  | case7 owner key miss => rw [plan,hint,noPart miss]; rfl
+  | case7 owner key miss => rw [plan,hint,noPart miss]
   | case8 e a b c d f g => rw [Frame.StaticWord.plan.eq_7 _ _ _ a b c d f g,hint.eq_7 _ _ a b c d f g]
 
 def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)

@@ -5569,8 +5569,8 @@ Write `static name := expression` to bind a Boolean, an integer, a code member�
 
 A whole quoted initializer such as `static marker := "A\0é"` supplies the
 same byte literal at each use. The binding checks its spelling and opens
-no loan. A byte literal’s `.len` and `.stride` are constant in static
-expressions. For this marker, `static n := marker.len` binds 4 and
+no loan. A byte literal’s `.len` and `.stride` are `word` constants in
+static expressions. For this marker, `static n := marker.len` binds 4 and
 `marker.stride` is 1. A call that uses `marker` as a view follows the
 ordinary rules for a literal argument.
 

@@ -4922,8 +4922,8 @@ its snapshot back only on an ordinary exit.</p>
 <p>Write <code>static name := expression</code> to bind a Boolean, an integer, a code member’s name or a byte literal. The binding works in logical procedures, declaration families, generated tables, projected codes and assembly directives. Use <code>{name}</code> to interpolate the value in a generated name. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.</p>
 <p>A whole quoted initializer such as <code>static marker := "A\0é"</code> supplies the
 same byte literal at each use. The binding checks its spelling and opens
-no loan. A byte literal’s <code>.len</code> and <code>.stride</code> are constant in static
-expressions. For this marker, <code>static n := marker.len</code> binds 4 and
+no loan. A byte literal’s <code>.len</code> and <code>.stride</code> are <code>word</code> constants in
+static expressions. For this marker, <code>static n := marker.len</code> binds 4 and
 <code>marker.stride</code> is 1. A call that uses <code>marker</code> as a view follows the
 ordinary rules for a literal argument.</p>
 <p>In a static expression, <code>Family::*.len</code> counts the members of a visible

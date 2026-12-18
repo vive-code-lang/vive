@@ -90,6 +90,17 @@ pub fn f(p:word):word
             with self.assertRaisesRegex(Diagnostic, "requires word"):
                 outcome(source.replace("():word", "():u8"))
 
+    def test_static_byte_properties_keep_word_width(self):
+        source = """pub fn f() -> wide narrow stride bound:word
+  static marker := "é"
+  static n := marker.len
+  static w := u8(254) +% marker.len
+  static b := u8(254) +% u8(marker.len)
+  static s := u8(255) +% b"A".stride
+  return w, b, s, u8(254) +% n
+"""
+        self.assertEqual(outcome(source), ("ok", [256, 0, 256, 256]))
+
     def test_imported_bound_and_shadowing_record_path(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)
