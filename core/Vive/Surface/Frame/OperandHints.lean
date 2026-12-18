@@ -1182,7 +1182,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal
   let precision := if applied && c.needsContext f e then some (h.calls.spelling formal) else none
   let declared := h.declared e
   let some ty ← if declared.isSome then pure declared
-    else if (computed && applied) || ((← h.toOperandContext.lendsResult e) && !contextualOperand e) then
+    else if ((computed && applied) || (← h.toOperandContext.lendsResult e)) && !contextualOperand e then
       some <$> h.ordinary x
     else pure none | return precision
   let loan := h.toOperandContext.scalarLoan? ty

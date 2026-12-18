@@ -450,10 +450,10 @@ pub fn caller(n:u8) -> total signed bits:word
         fn = self.export("""type Held<I> = &I
 type Same<T> = T
 fn loan<T>(x:&T):&T@x => &x
-fn next<I:integer>(x:&I):I => I(x) +% 1
+fn next<I:integer>(x:&I,d:Same<u8>):I => I(x) +% I(d)
 fn value<I:integer>(x:I):I => I(x) +% 1
 fn read(x:Same<Held<u8>>) -> bare direct returned:word
-  return value(x), next(x), value(loan(x))
+  return value(x), next(x, loan(.(1))), value(loan(x))
 pub fn caller(n:u8) -> bare direct returned:word => read(&n)
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 0, 0)
