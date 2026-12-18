@@ -1028,6 +1028,30 @@ pub fn caller(which n:word):word
         self.source.write_text(self.source.read_text().replace("255 +% 1, y", "255 +% 1, &y"))
         self.assert_rejected([VIVE, "check", self.source], "u8", "u16", "scalar type")
 
+    def test_match_reads_the_full_width_of_nested_projected_loans(self):
+        fn = self.export("""record Cell<T> amount:T derive copy forget
+fn hold<T>(v:&T):&T@v => &v
+fn charge<T:integer>(edit count:word,x:T):T
+  count += 1
+  return x +% 1
+pub fn caller(k:word,q:bool,n:word):word
+  a := Cell(u8(17))
+  b := Cell(u16(513))
+  count := 0
+  on fail return 8888 + count
+  saved:word := match k
+    0 => &a.amount
+    1 => charge(edit count,.(n))
+    _ => if q then &hold(a).amount else &hold(b).amount
+  b.amount = 2
+  return 100000 * count + saved
+""", [WORD, c.c_bool, WORD], outputs=1)
+        assert observe(fn, 0, False, 65536) == (17,)
+        assert observe(fn, 1, False, 65535) == (100000,)
+        assert observe(fn, 1, False, 65536) == (8888,)
+        assert observe(fn, 2, False, 65536) == (513,)
+        self.check_framed("sourceProgram")
+
     def test_selected_width_precedes_publication_to_a_word(self):
         fn = self.export("""fn mark<T>(edit seen:word, x:T):T
   seen += 1

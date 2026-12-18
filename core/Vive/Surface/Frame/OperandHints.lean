@@ -496,7 +496,12 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     if op.text == "!" then return fixedType "bool"
     unless arithmeticInput e do
       let place := if op.text == "&" then .unary op (Expressions.storedReceiver x) else e
-      return ⟨h.declared place,.typed⟩
+      let declared := h.declared place
+      if declared.isNone && op.text == "&" then
+        let field ← h.inspect none x
+        if field.kind matches .typed then
+          if let some ty := field.spelling?.filter h.shapes.isScalar then return fixedType ("ref<" ++ ty ++ ">")
+      return ⟨declared,.typed⟩
     let item ← h.inspect none x
     let t := item.spelling?.map (h.shapes.numberType h.calls.storageType?)
     return {item with spelling? := if op.text == "-" then t.map arithmeticType else t}
@@ -535,11 +540,6 @@ def OperandContext.yieldType? (h : OperandContext m) (e : Expr) : m (Option Stri
   if e matches .literal .. then return none
   if e matches .boolean .. then return some "bool"
   let item ← h.inspect none e
-  if item.spelling?.isNone then
-    if let .unary {text := "&", ..} arg := e then
-      let field ← h.inspect none arg
-      if field.kind matches .typed then
-        if let some ty := field.spelling?.filter h.shapes.isScalar then return some ("ref<" ++ ty ++ ">")
   return if item.kind matches .typed then item.spelling?.filter (!openFields ·) else none
 
 /-- A forwarded row may have independently determined generic widths.
