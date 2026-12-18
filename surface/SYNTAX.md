@@ -1265,6 +1265,16 @@ To swap fields in a collection, [open an indexed edit](#update-a-stored-record)
 and assign to the resident's fields. A `set row(…)` update writes
 each field immediately, so the next expression sees the new value.
 
+A result row can write a place only once on each exit. This applies
+to tuple assignments, calls and value matches, including names supplied
+by a fragment. Aliases and parentheses still name the same place.
+Writing `row` also writes `row.low`. Sibling fields such as
+`row.low` and `row.high` are distinct.
+You may repeat `_` or reuse a place on disjoint exits. Explicit
+physical calls retain their role mappings.
+[Use a typed temporary](../docs/migration.md#separate-result-destinations)
+to preserve the worker choice and the writes on refusal.
+
 When only a few inputs vary, write the calculation once with
 `each [a b c]`. For example, read three binary32 samples at
 independent positions.

@@ -160,6 +160,7 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   if i > 2 then
     if let .ok (names,fresh) := Phrase.read parser (subject.take i) Surface.Frame.tupleHead then
       if names.size > 1 then
+        unless fresh do checkTuplePlaces names.toList
         let places ← if fresh then pure #[] else names.mapM tuplePlace
         return ← intoSlots site cases names places fresh
   if ts[i-1]!.text == "=" && (i > 2 || parser.fieldNames[ts[0]!.text]?.any (·.projected)) then

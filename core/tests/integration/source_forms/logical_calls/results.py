@@ -33,6 +33,33 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 23
         self.check_framed()
 
+    def test_tuple_assignment_distinguishes_sibling_and_overlapping_places(self):
+        source = """record Bill price due:word derive copy forget
+fn sell(k:word,edit fees:word) -> first:u8 last:word ! last
+  fees +%= 8
+  if k == 2 fail 71
+  return 17,31
+pub fn caller(k:word) -> first last paid:word
+  fees := 0
+  bill := Bill(k,4)
+  place owed = bill.due
+  on fail return bill.price,owed,fees
+  bill.price,owed = match k
+    0 => 5,7
+    _ => sell(k,edit fees)
+  return bill.price,owed,fees
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, k) for k in range(3)] == [(5, 7, 0), (17, 31, 8), (2, 71, 8)]
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("bill.price,owed =", "bill.due,owed ="))
+        self.assert_rejected([VIVE, "check", self.source], "1 ('bill.due')", "2 ('owed')", "overlap")
+        row = "bill.price,owed = match k\n    0 => 5,7\n    _ => sell(k,edit fees)"
+        self.source.write_text(source.replace(row, "bill,owed = Bill(11,12),9"))
+        self.assert_rejected([VIVE, "check", self.source], "1 ('bill')", "2 ('owed')", "overlap")
+        fn = self.export(source.replace(row, "_,_ = sell(k,edit fees)"), [WORD])
+        assert observe(fn, 2) == (2, 4, 8)
+
     def test_tuple_keeps_a_named_loan_until_its_last_use(self):
         source = """fn bump(edit x:word):word
   x +%= 1

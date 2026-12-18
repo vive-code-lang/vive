@@ -163,6 +163,44 @@ If the conversion is in the fragment body, edit the provider's source
 and [repack it](#rebuild-packages-and-proofs). Build the client with
 its saved approval to check that the worker still requests the same grants.
 
+## Separate result destinations
+
+A Surface result row can write a place once on each exit. Replace
+repeated destinations, including aliases and writes to a whole
+record and one of its fields. Keep the type of each original place
+when choosing a temporary. A discarded result (`_`) can lose the
+type that selected a worker or drop a write you need on refusal.
+
+Suppose an older caller used `paid paid = debit(edit fee, ready, 1)`.
+Here `first` is delivered on either exit and `second` only on success.
+Keep the first result in `paid`. Assign the temporary to `paid` only
+after the call succeeds.
+
+<!-- vive:check -->
+```vive
+fn debit<T:integer>(edit fee:word, ready:bool, value:T) -> first:T second:u8 ! first
+  fee = fee +% T.bit_width
+  if !ready
+    fail value
+  return value, 2
+
+pub fn settle(edit fee:word, edit paid:u8, ready:bool):word
+  let next:u8
+  paid next = debit(edit fee, ready, 1)
+  paid = next
+  return word(paid)
+```
+
+Starting with `fee = 0` and `paid = 7`, the call adds 8 to the fee
+and leaves `paid` at 2 on success or 1 on refusal. Replacing the
+original row with `_ paid` selects the word worker, adds 64 and
+leaves `paid` at 7 on refusal. Adding `<u8>` to that call restores
+the fee of 8. The first write is still lost on refusal. All three
+rewrites can satisfy the same saved approval.
+
+If different arms publish different positions on refusal, write a
+statement match and assign separately in each arm.
+
 ## Keep the intended arithmetic width
 
 A vacant `let n` uses its own `places` default, falling back to `word`.

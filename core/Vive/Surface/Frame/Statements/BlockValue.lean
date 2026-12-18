@@ -150,6 +150,8 @@ def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile U
 
 def tupleAssign (t : Token) (block : Compile Unit) : Compile Unit := do
   let (names,fresh) ← syntaxP tupleHead
+  unless fresh do
+    if let some (n,why) := tupleOverlap? names.toList (← get).path then problem n why
   let c := (← get).cursor
   unless Line.valueSource c.tokens c.pos do return ← discard (tupleValues names fresh)
   let places ← if fresh then pure #[] else names.mapM tuplePlace

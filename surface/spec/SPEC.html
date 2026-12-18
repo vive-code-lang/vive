@@ -1567,8 +1567,8 @@ owned field still requires <code>move</code>.</p>
 <p>A <a href="../SYNTAX.md#read-both-exits-of-a-procedure">call</a> can put results
 directly into distinct vacant places of the same types. These include
 the caller’s outputs at entry, a local just declared and an inferred
-binding. A consumed input returned on success, a type conversion,
-repeated destinations or a possible backedge still require staging.
+binding. A consumed input returned on success, a type conversion
+or a possible backedge still requires staging.
 Both exits keep their declared ownership obligations.</p>
 <p>Each value input is read at its position in the operand list. This holds
 for result calls, call tests and <code>invoke</code> of a logical <code>fn</code>, including
@@ -2340,6 +2340,14 @@ names. In <code>match(c, Done, n, -&gt;, selected, |, Missing, -&gt;, absent)</c
 only <code>c</code> and <code>n</code> name places, even if the block binds <code>Done</code> or <code>selected</code>.</p>
 <p>A tuple assignment, binding or exit evaluates its operands left to right before publishing the row. If a later operand refuses, earlier disposable temporaries are released in reverse order. This also applies to an arm of a value match. For example, with a disposable record and a word input, <code>r x := Receipt(1), u8(n)</code> releases the receipt if <code>n</code> exceeds 255. A resource or an unconstrained type parameter has no assumed disposer. Chained assignment, such as <code>left = right = step(x)</code>, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost destination supplies the type for the expression. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as <code>first, second = pair(x)</code> publishes a declared error output into the corresponding caller destination before propagating refusal. <code>return</code> and <code>fail</code> select the physical continuation. On a value return the named outputs receive the supplied values.</p>
 <p>Append <code>or return</code> or <code>or fail</code> with the values for the chosen exit to handle refusal from one initializer, assignment, guard or match arm. An expression body can use the same clause, as in <code>fn safe():word =&gt; score(x:5) or return 0</code>. The fallback can refer to names already in scope. On success, new bindings and any <code>using</code> cleanup remain in the enclosing block. A later refusal takes the enclosing handler. Use <code>then</code> for an inline branch such as <code>if ready then return step() or return 0</code>. The clause starts at the first <code>or return</code> or <code>or fail</code> after any destination names. An argument named <code>or</code> and grouped declarations such as <code>let or fail:word</code> still name places. As with an explicit <code>fail</code>, <code>or fail</code> bypasses enclosing refusal handlers. Scheduled block cleanup still runs.</p>
+<p>In a Surface tuple assignment, including a forwarded call or a value
+match, each named place can receive at most one result on each exit.
+Compare destinations in the caller's scope after fragment substitution
+and alias resolution. Parentheses do not change the place. A whole
+place and any of its fields overlap.
+Sibling fields are distinct, and <code>_</code> may occur more than once.
+The same place may receive results on mutually exclusive exits.
+<a href="../../core/tests/integration/source_forms/logical_calls/results.py">Sibling, alias and refusal examples</a></p>
 <p>A comma-separated assignment can mix local names and nested record fields.
 In <code>limits.low, limits.high = ..source</code>, the last field names select
 <code>source.low</code> and <code>source.high</code>. A <code>:=</code> binding introduces new names.

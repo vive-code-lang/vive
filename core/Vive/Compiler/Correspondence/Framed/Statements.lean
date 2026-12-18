@@ -191,6 +191,9 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     discard <| valueInto rhs dst
   | _ => throw "unsupported assignment target"
 
+def checkTuplePlaces (names : List Surface.Token) : Read Unit := do
+  if let some (_,why) := Surface.Frame.tupleOverlap? names (← get).scope.names.place then throw why
+
 def tuplePlace (n : Surface.Token) : Read (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n.text
 
@@ -261,7 +264,9 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
       if let some key := fieldName? (← read).calls selector field then discard <| introduce key ft
-  | .tuple names fresh es => discard <| Framed.tuple names fresh es
+  | .tuple names fresh es =>
+    unless fresh do checkTuplePlaces names
+    discard <| Framed.tuple names fresh es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
   | .openedLocal token items e =>

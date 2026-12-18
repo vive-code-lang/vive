@@ -104,6 +104,26 @@ def tupleHead : Parse (Array Token × Bool) := do
   else Surface.expect "="
   return (names,fresh)
 
+/-- Resolve each receiver before a match arm can shadow it. The same
+    place and a whole place with its field cannot receive two results. -/
+def tupleOverlap? (names : List Token) (place : String → String) : Option (Token × String) := do
+  let written := names.filter (·.text != "_")
+  guard (written matches _ :: _ :: _)
+  let paths := written.map fun n => place n.text
+  let path ← Vive.duplicate? paths <|> do
+    guard (paths.any (·.contains '.'))
+    let all := Std.HashSet.ofList paths
+    paths.find? fun p => Source.foldPrefixes p '.' false fun i found =>
+      found || all.contains (p.extract 0 i)
+  let writes := names.zipIdx.filter fun (t,_) =>
+    let p := place t.text
+    t.text != "_" && (p == path || path.startsWith (p ++ "."))
+  let (a,i) :: (b,j) :: _ := writes | none
+  let display := fun (t : Token) =>
+    let root := t.text.takeWhile (· != '.')
+    (t.privateSpelling? root).elim t.text (· ++ t.text.drop root.length)
+  return (b,s!"Tuple destinations {i+1} ('{display a}') and {j+1} ('{display b}') overlap. Use a separate local of the same type.")
+
 def resultOperand : Parse Expr := do
   let c ← get
   unless expandsAt c.tokens c.pos do return ← valueExpression

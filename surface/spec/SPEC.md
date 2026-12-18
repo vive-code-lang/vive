@@ -1731,8 +1731,8 @@ owned field still requires `move`.
 A [call](../SYNTAX.md#read-both-exits-of-a-procedure) can put results
 directly into distinct vacant places of the same types. These include
 the caller’s outputs at entry, a local just declared and an inferred
-binding. A consumed input returned on success, a type conversion,
-repeated destinations or a possible backedge still require staging.
+binding. A consumed input returned on success, a type conversion
+or a possible backedge still requires staging.
 Both exits keep their declared ownership obligations.
 
 Each value input is read at its position in the operand list. This holds
@@ -2617,6 +2617,15 @@ only `c` and `n` name places, even if the block binds `Done` or `selected`.
 A tuple assignment, binding or exit evaluates its operands left to right before publishing the row. If a later operand refuses, earlier disposable temporaries are released in reverse order. This also applies to an arm of a value match. For example, with a disposable record and a word input, `r x := Receipt(1), u8(n)` releases the receipt if `n` exceeds 255. A resource or an unconstrained type parameter has no assumed disposer. Chained assignment, such as `left = right = step(x)`, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost destination supplies the type for the expression. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values.
 
 Append `or return` or `or fail` with the values for the chosen exit to handle refusal from one initializer, assignment, guard or match arm. An expression body can use the same clause, as in `fn safe():word => score(x:5) or return 0`. The fallback can refer to names already in scope. On success, new bindings and any `using` cleanup remain in the enclosing block. A later refusal takes the enclosing handler. Use `then` for an inline branch such as `if ready then return step() or return 0`. The clause starts at the first `or return` or `or fail` after any destination names. An argument named `or` and grouped declarations such as `let or fail:word` still name places. As with an explicit `fail`, `or fail` bypasses enclosing refusal handlers. Scheduled block cleanup still runs.
+
+In a Surface tuple assignment, including a forwarded call or a value
+match, each named place can receive at most one result on each exit.
+Compare destinations in the caller's scope after fragment substitution
+and alias resolution. Parentheses do not change the place. A whole
+place and any of its fields overlap.
+Sibling fields are distinct, and `_` may occur more than once.
+The same place may receive results on mutually exclusive exits.
+[Sibling, alias and refusal examples](../../core/tests/integration/source_forms/logical_calls/results.py)
 
 A comma-separated assignment can mix local names and nested record fields.
 In `limits.low, limits.high = ..source`, the last field names select
