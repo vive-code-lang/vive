@@ -1439,7 +1439,7 @@ run_cmd
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) fills name (profile:=some false))
   let unit := a.product.unit
   let w := a.header.wrapper
-  let sub := unit.definitions.map (·.replace " + vv_ieee_f32(" " - vv_ieee_f32(")
+  let sub := unit.definitions.map (·.replace " + VV_IEEE_EVAL(vv_ieee_f32(" " - VV_IEEE_EVAL(vv_ieee_f32(")
   if (Native.ViewC.Group.readGroup a.graph name w.target {unit with definitions:=sub}).isOk then
     throwError "accepted a subtracting float accumulator"
   let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,0⟩,4⟩,.word 0,.word 1,.word 0,.word 0x3f800000],fun _ => none,false⟩
