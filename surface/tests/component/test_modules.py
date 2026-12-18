@@ -4504,7 +4504,7 @@ pub fn quote():word
   dst := 0
   array := 1
   z := 2
-  expand Count(..,array<z+1,z>(array),width<u8,array<u8,(Fee::Width + 1)>>())
+  expand Count(..,array<z+1,z>(array),width<u8,array<`array`<u8,(Fee::Width - 1)>,2>>())
   n := 0
   expand Count(n,array<z,array<z+1,dst>>(1))
   return dst +% n

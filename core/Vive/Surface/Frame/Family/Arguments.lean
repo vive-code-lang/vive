@@ -84,7 +84,7 @@ private def capturedTypes? (ts : Array Token) (open_ : Nat) : Option Nat := do
     if pending && (word == "," || separated prev t) then
       guard ((atToken ts (Logical.Direct.afterTypes ts i depth)).text matches "(" | ".")
       pending := false
-    if word == "<" && prior == "array" then arrays := next :: arrays
+    if word == "<" && Source.memberName prior == "array" then arrays := next :: arrays
     level := Parser.countAfter level (if array && word == "," then "[" else word)
     depth := next
     if depth == 0 then
