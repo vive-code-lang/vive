@@ -203,7 +203,7 @@ def inputHint (scope : Scope) (op : Token)
     let receives := hints.map fun h => h matches .boolean | .literal ..
     let some name := scope.shapes.intervalPeer? args (hints.map Hint.type) receives
       | return .fixed (.full ⟨false,.u64⟩)
-    let peer := (hints.find? (·.type == name)).getD (.literal false)
+    let peer := (hints.find? fun h => (h matches .fixed _) && h.type == name).getD (.literal (name == "i64"))
     -- Resolve the subject inside the predicate, before the enclosing
     -- operation can constrain the Boolean result.
     let subject : Hint := match (hints[0]? : Option Hint), peer with

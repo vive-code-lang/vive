@@ -162,7 +162,8 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
     | .values typed widths anchor =>
       let (yes,edge) ← targets hit no false
       let vs ← inputValues inputs fun i arg => do
-        if typed && i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number anchor none
+        if i > 0 && Surface.Frame.integerAtom arg.term then
+          if let some x := anchor then return ← arg.number x none
         memberInput arg typed widths[i]!
       let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
       unless typed do query token x (.bounds lo hi) yes no

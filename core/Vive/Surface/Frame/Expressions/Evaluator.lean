@@ -225,7 +225,8 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     else between false x (toString lo) (toString hi)
   | .values typed widths anchor =>
     let vs ← eval.operands args fun i arg => do
-      if typed && i > 0 && integerAtom arg then return ← eval.intOperand arg anchor
+      if i > 0 && integerAtom arg then
+        if let some x := anchor then return ← eval.intOperand arg x
       eval.memberInput arg typed widths[i]!
     between typed vs[0]! vs[1]! vs[2]!
   return true

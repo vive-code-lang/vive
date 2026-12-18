@@ -2809,6 +2809,10 @@ result is `bool`. To select bits, convert it first, as in
   empty. A literal bound can lie outside the subject’s declared interval.
   Arithmetic on literals takes the peer’s width, as in an ordinary
   comparison. Typed bounds follow the usual integer promotion rules.
+  When one of two typed operands can receive both, it supplies the
+  missing width of a calculation in the third. In `(255 +% 1) in u8(0)..=u16(0)`,
+  the sum is 256, so the test is false. Swapping the types of the
+  two zeros preserves the result.
   A typed operand can supply the target of an anonymous conversion
   in the subject or either bound. For `fn id<T>(x:T):T => x`,
   `id(.(n)) in 0..=u8(7)` selects `id<u8>`. The conversion can

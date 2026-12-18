@@ -1025,7 +1025,7 @@ def OperandContext.untypedInteger (e : Expr) : m Bool := do
 
 inductive IntervalOperands (α : Type) where
   | constants (low high : Nat)
-  | values (typed : Bool) (widths : Array (Option String)) (subject : α)
+  | values (typed : Bool) (widths : Array (Option String)) (bound : Option α)
 
 private def OperandContext.waitsForPeer (e : Expr) : m Bool := do
   unless contextualOperand e do return false
@@ -1046,15 +1046,17 @@ def OperandHints.interval [MonadLiftT (Except String) m] (h : OperandHints m α)
   let mut wanted := none
   if pending.any id then
     wanted := (← c.solvePeers args.toList true none .value).filter h.shapes.isInteger
-    if wanted.isNone then return .values false (Array.replicate args.size none) subject
+    if wanted.isNone then return .values false (Array.replicate args.size none) none
   let types ← inputs.mapIdxM fun i item => if pending[i]! then pure wanted.get! else number item
   let receives ← args.mapIdxM fun i e => do
     let ty := types[i]!
     return !pending[i]! && (ty == "bool" || c.defaultInteger ty && (← c.untypedInteger e))
   let peer := h.shapes.intervalPeer? args types receives
   let widths := pending.mapIdx fun i b => if b then wanted else if receives[i]! then peer else none
-  let anchor := if !pending[0]! then subject else if integerAtom (h.term low) then high else low
-  return .values peer.isSome widths anchor
+  let bound := peer.bind fun ty =>
+    if !receives[0]! && (h.shapes.widening? types[0]! ty).isSome then none
+    else some (if !pending[0]! then subject else if integerAtom (h.term low) then high else low)
+  return .values peer.isSome widths bound
 
 /-- A checked conversion evaluates typed operands at their own width.
     Predicates and literal arithmetic can use the receiving slot. -/

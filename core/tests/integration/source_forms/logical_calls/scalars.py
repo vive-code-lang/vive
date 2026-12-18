@@ -1418,6 +1418,23 @@ pub fn caller(active:bool,n:word) -> hit price:word
             self.source.write_text(text.replace("1..=u8(7)", limits))
             self.assert_rejected([VIVE, "check", self.source], "needs an expected")
 
+    def test_two_interval_peers_supply_one_width(self):
+        fn = self.export("""fn issue<T>(edit paid:word, n:T):T => n
+fn charge(edit paid:word,n:u16):u16
+  paid += 1
+  return n
+bind issue<u16> charge
+pub fn caller(on:bool) -> hit price same signed:word
+  paid := word(0)
+  static within := u8(1) in (1 <<% 8)..=word(1)
+  picked := issue(edit paid,on <<% 8) in u8(0)..=u16(1)
+  inside := i8(1) in -256..=i16(1)
+  return picked,paid,within,inside
+""", [c.c_bool], outputs=4)
+        assert observe(fn, True) == (0, 1, 0, 1)
+        assert observe(fn, False) == (1, 1, 0, 1)
+        self.check_framed()
+
     def test_interval_values_have_their_own_width(self):
         text = """type Positive = range<1,127,i8>
 pub fn caller(on:bool) -> matched total valid small:word
