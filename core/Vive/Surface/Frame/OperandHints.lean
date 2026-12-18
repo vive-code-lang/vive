@@ -363,14 +363,13 @@ private def OperandContext.aggregate (ty : String) :=
 /-- Match fields on expanded types. Nominal arguments that supply
     no field storage keep their identity. -/
 private def RecordShapes.commonFields (s : RecordShapes) (calls : Callables)
-    (x y : Core.Ty) : Option (Core.Ty × Bool) := do
-  if x == y || y == .var openArgument then return (x,false)
-  if x == .var openArgument then return (y,false)
+    (x y : Core.Ty) : Option Core.Ty := do
+  if x == y || y == .var openArgument then return x
+  if x == .var openArgument then return y
   match x,y with
   | .array i a,.array j b =>
     guard (i == j)
-    let (ty,wide) ← s.commonFields calls a b
-    return (.array i ty,wide)
+    return .array i (← s.commonFields calls a b)
   | .named n xs,.named k ys =>
     guard (n == k && xs.length == ys.length)
     let shape ← s.lookup? n
@@ -381,28 +380,27 @@ private def RecordShapes.commonFields (s : RecordShapes) (calls : Callables)
     guard (xs.length == shape.parameters.length)
     let rows := shape.parameters.zip (xs.attach.zip ys)
     let args ← rows.mapM fun (p,a,b) => do
-      let (ty,wide) ← s.commonFields calls a.val b
-      if wide then
-        let stored := fun (f : String × String) => f.2 == p ||
-          (calls.formalType? c f.2).any (fun t => t.anyTerm (· == .var p))
-        unless fields.any stored do return (a.val,false)
-      return (ty,wide)
-    return (.named n (args.map Prod.fst),args.any Prod.snd)
+      let ty ← s.commonFields calls a.val b
+      if ty == a.val || a.val == .var openArgument then return ty
+      let stored := fun (f : String × String) => f.2 == p ||
+        (calls.formalType? c f.2).any (fun t => t.anyTerm (· == .var p))
+      return if fields.any stored then ty else a.val
+    return .named n args
   | _,_ =>
-    if (scalarFit x y false).promotion?.isSome then return (y,true)
-    if (scalarFit y x false).promotion?.isSome then return (x,true)
+    if (scalarFit x y false).promotion?.isSome then return y
+    if (scalarFit y x false).promotion?.isSome then return x
     none
 termination_by sizeOf x
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem a.property; simp_wf; omega
 
-private def OperandContext.widePeer? (x y : String) : Option String := do
+private def OperandContext.commonPeer? (x y : String) : Option String := do
   guard (x != y && x.back == '>' && y.back == '>')
   let read := h.calls.typeScope.resolve (openArgument :: h.calls.parameters)
   let a ← (read x).toOption
   let b ← (read y).toOption
-  let (ty,true) ← h.shapes.commonFields h.calls a b | none
-  return h.calls.spelling ty
+  let ty ← h.shapes.commonFields h.calls a b
+  return if ty == a then x else h.calls.spelling ty
 
 /-- A shared parameter identifies contextual constructors. Match
     the typed fields of its operands before applying defaults. -/
@@ -416,7 +414,7 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
     kind := kind.join item.kind
     rows := (x,item.spelling?) :: rows
   rows := rows.reverse
-  let mut targets : Std.HashMap String (String × Bool) := {}
+  let mut targets : Std.HashMap String String := {}
   let some (x,first) := rows.head? | return ([],kind)
   if rows.any (·.2 != first) then
     let some initial := group? rows | return ([],kind)
@@ -430,40 +428,37 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
   for (x,raw) in rows do
     if raw.any (!openFields ·) then continue
     let some p := parameter x | continue
-    let some (target,wide) := targets[p]? | continue
+    let some target := targets[p]? | continue
     if raw == some target then continue
     if let some t := (← query (some target) x).spelling? then
-      if let some ty := h.widePeer? target t then
-        targets := targets.insert p (ty,true)
+      if let some ty := h.commonPeer? target t then
+        targets := targets.insert p ty
       else if openFields target then
-        targets := targets.insert p (h.calls.fillPeer target t,wide)
+        targets := targets.insert p (h.calls.fillPeer target t)
   let typed ← rows.filterMapM fun (x,raw) => do
-    if let some (target,wide) := (parameter x).bind (fun p => targets[p]?) then
-      if wide then return some (x,target)
-      if raw != some target && raw.all openFields then
-        let item ← query (some target) x
-        let some t := item.spelling? <|> raw | return none
-        let supplied := h.calls.fillPeer t target
-        -- Widen a narrow field when a complete peer supplies the target.
-        let fits := supplied == target || openFields target || h.calls.inlineResult supplied target
-        return some (x,if fits then supplied else target)
-    return raw.map (x,·)
+    let some target := (parameter x).bind (fun p => targets[p]?) | return raw.map (x,·)
+    if openFields target && raw != some target && raw.all openFields then
+      let item ← query (some target) x
+      let some t := item.spelling? <|> raw | return none
+      let ty := (h.commonPeer? target t).getD (h.calls.fillPeer t target)
+      return some (x,ty)
+    return some (x,target)
   return (typed,kind)
 where
-  group? (rows : List (β × Option String)) : Option (Std.HashMap String (String × Bool)) := do
+  group? (rows : List (β × Option String)) : Option (Std.HashMap String String) := do
     let mut targets := {}
     for (x,raw) in rows do
       let some t := raw | continue
       let some p := parameter x | continue
-      if let some (prior,wide) := targets[p]? then
+      if let some prior := targets[p]? then
         if t == prior then continue
-        if let some ty := h.widePeer? prior t then
-          targets := targets.insert p (ty,true)
+        if let some ty := h.commonPeer? prior t then
+          targets := targets.insert p ty
         else if openFields prior then
-          targets := targets.insert p ((if openFields t then h.calls.fillPeer prior t else t),wide)
+          targets := targets.insert p (if openFields t then h.calls.fillPeer prior t else t)
         else
           guard (!h.aggregate t || h.calls.inlineResult t prior)
-      else if openFields t || h.aggregate t then targets := targets.insert p (t,false)
+      else if openFields t || h.aggregate t then targets := targets.insert p t
     return targets
 
 /-- The first typed floating-point input fixes the precision. -/

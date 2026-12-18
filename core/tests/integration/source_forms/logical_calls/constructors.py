@@ -1050,6 +1050,18 @@ pub fn caller(x:u8) -> first second input:word
         self.source.write_text("pub fn caller():word => [.(7)][0].bits\n")
         self.assert_rejected([VIVE, "check", self.source], "needs an expected")
 
+    def test_array_elements_supply_nested_families_and_integer_storage(self):
+        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+record Cell<A> value:A derive copy forget
+pub fn caller(x:u8,i:word):word
+  rows := [Cell(.(x +% 1,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]
+  return rows[i].value.front.bits
+""", [c.c_uint8, WORD], outputs=1)
+        assert observe(fn, 255, 0) == (0,)
+        assert observe(fn, 255, 1) == (0,)
+        assert observe(fn, 255, 2) == (511,)
+        self.check_framed("sourceProgram")
+
     def test_inferred_array(self):
         source = """pub fn caller(i:word) -> x y n:word
   value := u16(42)

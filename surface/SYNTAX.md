@@ -1296,6 +1296,8 @@ the addition uses eight bits. Either arm produces a `Box<word>`.
 For an input `Pair<T,T>`, pass `Pair(x +% 1,y)` to widen the
 byte result to a word as the pair is built. A local already typed
 `Pair<u8,word>` cannot satisfy that input.
+For nested records, one input can name the outer record, another the
+inner record, and a third can supply the wider integer field.
 
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.

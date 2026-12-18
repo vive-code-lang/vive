@@ -1368,6 +1368,10 @@ supply types for <code>I</code>. The byte sum wraps before it widens to a word.
 The same rule applies when <code>I</code> occurs in fields of separate inputs.
 A stored <code>Pair&lt;u8,word&gt;</code> cannot satisfy <code>Pair&lt;I,I&gt;</code>.</p>
 <p>For <code>record Cell&lt;A&gt; value:A derive copy forget</code> and <code>x:u8</code>,
+the elements of <code>[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]</code>
+share <code>Cell&lt;Pair&lt;u16,word&gt;&gt;</code>. The first two elements identify the
+record families. The third supplies the wider field, so the sum wraps
+at 16 bits. In a choice,
 <code>(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value</code>
 is a byte. The first arm names the outer record, the second names the
 inner record, and <code>x</code> sets the width of the sum.

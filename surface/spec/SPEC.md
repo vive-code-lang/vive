@@ -1514,6 +1514,10 @@ The same rule applies when `I` occurs in fields of separate inputs.
 A stored `Pair<u8,word>` cannot satisfy `Pair<I,I>`.
 
 For `record Cell<A> value:A derive copy forget` and `x:u8`,
+the elements of `[Cell(.(x,1)), .(Pair(65535 +% 1,1)), .(.(u16(511),1))]`
+share `Cell<Pair<u16,word>>`. The first two elements identify the
+record families. The third supplies the wider field, so the sum wraps
+at 16 bits. In a choice,
 `(if flag then Cell(.(x)) else .(Cell(255 +% 1))).value.value`
 is a byte. The first arm names the outer record, the second names the
 inner record, and `x` sets the width of the sum.
