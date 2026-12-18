@@ -5572,7 +5572,12 @@ archive=$(mktemp -d)
 ./vive package pack "$wire" -o "$archive/wire.vpkg"
 ```
 
-Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
+Place the archive beside the client directory and change the dependency to
+`wire = { artifact = "../wire.vpkg" }`. Use an intact archive from a
+trusted build. Its interface, retained bodies and native objects must
+come from that build. Editable sources and VIR go through admission.
+Admission and a saved approval cannot establish that a body or native
+object came from the build that supplied the interface.
 
 The archive uses the same format for ordinary declarations and those
 issued by a family.
