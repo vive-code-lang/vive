@@ -550,7 +550,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let slot ← inputSlot operand (detach || i < last)
     let v := slot.1
     let mut snap? := none
-    if detach then
+    -- The lender plan has already reserved a separate slot for this input.
+    if detach && grant.isNone then
       if !complete && v.front.isDigit then snap? := some "word"
       else if slot.2 then snap? ← placeType v
     if captures?.isSome && f.byValue && before.any (·.contains v) then

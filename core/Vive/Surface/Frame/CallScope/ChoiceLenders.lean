@@ -63,8 +63,9 @@ private partial def loanInputs (h : OperandHints m Expr)
       if repeated then
         grants := (.view arg.site f.name,kind) :: grants
         continue
-      unless produced do continue
-      grants ← loanInputs h resolve arg kind grants
+      -- A physical frame needs its own slot even for a named loan.
+      unless produced || (c.mode f == .frame && calls.reborrows kind) do continue
+      if produced then grants ← loanInputs h resolve arg kind grants
       grants := (.input arg.site f.name,kind) :: grants
     else if f.type.any calls.reborrows then
       if produced && !calls.canForget h.shapes kind then

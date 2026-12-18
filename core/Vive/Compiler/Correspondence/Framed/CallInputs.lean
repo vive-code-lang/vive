@@ -318,7 +318,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let actual ← typeOf value
   let generic := actual.any ctx.calls.abstractInput
   let literal := !complete && detach && value.front.isDigit
-  let detached := detach && slot.2 && actual.isSome
+  let detached := detach && grant.isNone && slot.2 && actual.isSome
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if literal || generic || actual.any ctx.isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
     else pure none

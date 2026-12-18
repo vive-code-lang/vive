@@ -1898,13 +1898,16 @@ proc relay<T>(v:Loan<T>, out?:&T@v) ok(=,out:&T@v) err(=)
 pub fn caller(n:u8):word
   row := Row(n)
   loan := &row
-  item := relay(loan)
+  other := Row(u8(5))
+  second := &other
+  item := if n == 17 then relay(loan) else second
   prior := item.n.bits
   row.n = 19
   return prior +% row.n.bits
 """
         fn = self.export(source, [c.c_uint8], outputs=1)
         assert observe(fn, 17) == (36,)
+        assert observe(fn, 1) == (24,)
         self.check_framed("sourceProgram")
         early = source.replace("  prior := item.n.bits\n  row.n = 19", "  row.n = 19\n  prior := item.n.bits")
         self.source.write_text(early)
