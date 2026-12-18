@@ -103,8 +103,7 @@ private def byteFieldInputs (raw : Array Token) : List Token :=
 
 /-- Only a whole receiver can name a supplied catalog. A type can
     see all inputs. A default can see only preceding inputs. -/
-def catalogSlots (params : Array TemplateFormal) (rows : Array (Array Token)) : Std.HashSet String := Id.run do
-  if !params.any (!·.input.captured) then return {}
+private def catalogSlots (params : Array TemplateFormal) (rows : Array (Array Token)) : Std.HashSet String := Id.run do
   let collect := fun (used : Std.HashSet String) (ts : Array Token) => Id.run do
     if !ts.any (·.text == "::") then return used
     let mut used := used
@@ -128,11 +127,8 @@ def catalogSlots (params : Array TemplateFormal) (rows : Array (Array Token)) : 
     if let some text := p.default? then used := read used text
   return names
 
-/-- Expansion resolves fragments in declaration order. A forwarded input can serve several roles. -/
+/-- Expansion only needs the fragment inputs after checking conflicting uses. -/
 structure OperandRoles where
-  fragments : Std.HashSet String := {}
-  catalogs : Std.HashSet String := {}
-  fields : Std.HashSet String := {}
   fragmentOrder : List String := []
   error? : Option (Token × String) := none
 
@@ -165,16 +161,16 @@ def directiveRows (rows : Array (Array Token)) : Array (Array Token) := Id.run d
     written module path is lexical and cannot take a supplied prefix. -/
 def operandRoles (params : Array TemplateFormal) (rows : Array (Array Token))
     (heads := directiveRows rows) : OperandRoles := Id.run do
-  let catalogs := catalogSlots params rows
   let mut used : Std.HashSet String := {}
   let mut fields : Std.HashSet String := {}
   let inputs := Core.deferredIndex fun _ => Std.HashSet.ofArray (params.map (·.key))
   let hasInputs := params.any (!·.input.captured)
+  let catalogs := Core.deferredIndex fun _ => catalogSlots params rows
   for ts in heads do
     if hasInputs then
       for t in byteFieldInputs ts do
         let key := slotName t.text
-        if catalogs.contains key || used.contains key then
+        if used.contains key || catalogs.get.contains key then
           return {error? := some (t,s!"use a separate input for byte field '{key}'")}
         fields := fields.insert key
     unless ts[0]!.text == "expand" && !Template.adjacent ts 0 do continue
@@ -182,20 +178,21 @@ def operandRoles (params : Array TemplateFormal) (rows : Array (Array Token))
     let bad := {error? := some (name,"expected a complete fragment name after expand") : OperandRoles}
     let .ok _ stop := reference {path := "",tokens := ts,pos := 1} | return bad
     let first := Family.operandKey name.text
-    let input := inputs.get.contains first
+    let input := if heads.size == 1 then params.any (·.key == first) else inputs.get.contains first
     let last := ts[stop.pos-1]!
     let joined := ts[stop.pos]?.any fun t =>
       t.column == last.endColumn && (t.text.front == '{' || t.text.front == '`')
     if joined || input && stop.pos > 2 then return bad
-    if catalogs.contains first then
+    unless input do continue
+    if hasInputs && catalogs.get.contains first then
       return {error? := some (name,s!"use separate inputs for fragment and catalog '{first}'")}
-    if input && fields.contains first then
+    if fields.contains first then
       return {error? := some (name,s!"use a separate input for byte field '{first}'")}
-    if input then used := used.insert first
-  let names := fun (keys : Std.HashSet String) =>
-    params.filterMap fun p => if !p.input.captured && keys.contains p.key then some p.key else none
-  let fragments := names used
-  return {fragments := .ofArray fragments, catalogs, fields := .ofArray (names fields), fragmentOrder := fragments.toList}
+    used := used.insert first
+  if used.isEmpty then return {}
+  let fragmentOrder := params.foldr (fun p rest =>
+    if !p.input.captured && used.contains p.key then p.key :: rest else rest) []
+  return {fragmentOrder}
 
 /-- The authored template and its defining scope travel with a package. -/
 structure TemplateSource where
@@ -221,9 +218,7 @@ structure DeclarationFamily extends TemplateSource where
   selectors : {data // data = selectorInputs file firstLine body assembly} := ⟨_,rfl⟩
   operandData : {data // data = Thunk.mk (fun _ => Frame.operandRoles parameters (FragmentLocals.logicalRows body))} := ⟨_,rfl⟩
 
-def DeclarationFamily.operandRoles (d : DeclarationFamily) := d.operandData.val
-
-def DeclarationFamily.fragmentInputs (d : DeclarationFamily) := d.operandRoles.get.fragmentOrder
+def DeclarationFamily.fragmentInputs (d : DeclarationFamily) := d.operandData.val.get.fragmentOrder
 
 def DeclarationFamily.head (d : DeclarationFamily) (i : Nat) := AssemblyHead.read d.body[i]!
 
