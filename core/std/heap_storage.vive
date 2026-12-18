@@ -64,7 +64,7 @@ namespace heap
     pack heap cells
 
   pub fn len:Reader -> n => heap.cells.len
-  pub fn is_empty:Reader -> empty => heap.cells.len == 0
+  pub fn is_empty:Reader -> empty:bool => heap.cells.len == 0
   pub fn capacity:Reader -> count => heap.cells.capacity
 
   # Iteration borrows the backing vector in heap order.

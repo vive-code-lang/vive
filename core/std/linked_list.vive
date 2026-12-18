@@ -308,7 +308,7 @@ namespace
       node = links[index *% 2 +% 1]
     return 0
 
-  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty => list_len(list) == 0
+  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty:bool => list_len(list) == 0
 
   fn list_read_node<T> list:&LinkedList<T> node -> item:&T
     guard node != 0

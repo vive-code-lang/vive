@@ -2,7 +2,7 @@
 import std.vector as vec
 import std.deque as deque
 import std.slice_join (slice_join_copy)
-import std.binary_heap (heap_init, heap_push, heap_peek, heap_iter, heap_iter_next_back, heap_iter_len, heap_iter_clone)
+import std.binary_heap (heap_init, heap_is_empty, heap_push, heap_peek, heap_iter, heap_iter_next_back, heap_iter_len, heap_iter_clone)
 
 record Score rank:word derive copy forget
 record Row tag:u8 derive copy
@@ -40,12 +40,13 @@ pub fn main()
   guard joined.capacity == 10, joined.len == 4
 
   using ring := deque.init<Row>(4)
+  guard deque.is_empty(&ring)
   deque.resize_copy(edit ring, 3, old)
   using front := deque.pop_front(edit ring)
   deque.resize_copy(edit ring, 4, saved)
   deque.resize_copy(edit ring, 3, old)
   using back := deque.get(&ring, 2)
-  guard front.tag == 11, back.tag == 3
+  guard !deque.is_empty(&ring), front.tag == 11, back.tag == 3
 
   using xs := vec.init<Score>(2)
   vec.push(edit xs, Score(3))
@@ -59,6 +60,7 @@ pub fn main()
   guard first.rank == 3, last.rank == 11, vec.iter_len(view, position) == 1
 
   using heap := heap_init<Score>(2)
+  guard heap_is_empty(&heap)
   heap_push(edit heap, Score(3))
   heap_push(edit heap, Score(11))
   using root := &heap
@@ -66,7 +68,7 @@ pub fn main()
   using walk := heap_iter(root)
   using copy := heap_iter_clone(root, walk)
   using lower := heap_iter_next_back(root, edit walk)
-  guard lower.rank == 3, top.rank == 11, heap_iter_len(root, copy) == 2
+  guard !heap_is_empty(root), lower.rank == 3, top.rank == 11, heap_iter_len(root, copy) == 2
 
   using items := vec.into_iter(vec.filled(3, Score(7)))
   taken := vec.into_next(edit items)

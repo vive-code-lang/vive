@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.linked_list (list_init, list_push_back, list_iter, list_iter_next, list_iter_len, list_contains)
+import std.linked_list (list_init, list_is_empty, list_push_back, list_iter, list_iter_next, list_iter_len, list_contains)
 
 record Key region id:word derive copy forget
 
 pub fn main()
   using list := list_init<Key>(2)
+  guard list_is_empty(&list)
   list_push_back(edit list, Key(3, 7))
   list_push_back(edit list, Key(3, 9))
   using view := &list
@@ -13,4 +14,4 @@ pub fn main()
   missing := Key(3, 8)
   guard list_contains(view, resident) == 1
   guard list_contains(view, &missing) == 0
-  guard list_iter_len(view, walk) == 1
+  guard !list_is_empty(view), list_iter_len(view, walk) == 1

@@ -196,7 +196,7 @@ namespace deque
     with move deq as ..
       slots.release_empty cells ?
 
-  pub fn is_empty<T> ..Reader -> empty => len(..) == 0
+  pub fn is_empty<T> ..Reader -> empty:bool => len(..) == 0
 
   pub fn capacity<T> ..Reader -> cap => deq.cells.capacity
 
