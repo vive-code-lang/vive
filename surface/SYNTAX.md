@@ -2979,6 +2979,9 @@ Boolean flag. To choose a label, worker or catalog, require the whole
 name as an input. For a fixed policy, put the selection in the body.
 You can publish both forms. Write a built-in conversion such as
 `u8(1)` without quotes. A quoted callee selects a whole supplied name.
+Keep the backticks when using a keyword as an input name in a default.
+For example, in ``syntax `word`, n:word=(`word` +% 1)``, supplying
+7 for the first input gives a default of 8 for `n`.
 
 A default can read a single length. A static or explicitly typed
 value can also read a numeric property such as `T.bit_width` or

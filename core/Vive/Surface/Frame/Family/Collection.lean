@@ -261,20 +261,22 @@ private def inputProjection (inputs : Std.HashMap String PublicRoot) (p : Templa
     (p.input matches .capture .constant | .capture (.value (some _))) &&
       ((NumericMember.named? member).isSome || inputs[slotName root]? == some .member))
 
+/-- An escaped operand retains its lexical slot even in a grouped expression. -/
+private def inputKey (t : Token) :=
+  if t.role matches .declared .. then Family.bindingName t.text else slotName t.text
+
 /-- Expressions use only inputs from this header and literal values. -/
 private def inputExpression (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal) : Expr → Bool
   | .literal .. | .boolean .. => true
-  | .name t => t.isDecimal || refers inputs p t.text
-  | .field (.name t) member => inputProjection inputs p t.text member.text
-  | .index (.name t) _ index => refers inputs p t.text true && inputExpression inputs p index
+  | .name t => t.isDecimal || refers inputs p (inputKey t)
+  | .field (.name t) member => inputProjection inputs p (inputKey t) member.text
+  | .index (.name t) _ index => refers inputs p (inputKey t) true && inputExpression inputs p index
   | .unary _ x => inputExpression inputs p x
   | .binary _ x y => inputExpression inputs p x && inputExpression inputs p y
   | .call t args =>
-    let quoted := t.role matches .declared ..
-    let key := if quoted then Family.bindingName t.text else slotName t.text
-    let callable := match inputs[key]? with
+    let callable := match inputs[inputKey t]? with
       | some root => root == .argument
-      | none => !quoted && Core.primitiveConversion t.text
+      | none => !(t.role matches .declared ..) && Core.primitiveConversion t.text
     callable && args.attach.all (fun a => inputExpression inputs p a.val)
   | _ => false
 decreasing_by
@@ -297,6 +299,7 @@ private def publicValue (inputs : Std.HashMap String PublicRoot) (p : TemplateFo
     match terms.toList with
     | [name,"(",")"] | [name,"(","..",")"] | [name,"(","..","0",")"] => return supplied name
     | _ => pure ()
+    let ts := if s.contains '`' then ts.map (fun t => {t with role := t.callKey.role}) else ts
     let .ok (e,_) := Pass.finish (expression <* expect "<eof>") {path := "",tokens := ts} | return false
     return inputExpression inputs p e
   if s.endsWith "[]" then return supplied (s.dropRight 2)

@@ -2783,8 +2783,11 @@ pub fn probe():word
             with self.assertRaisesRegex(Diagnostic, "Public default amount"):
                 run(buyer, seller.replace("`u8`", name))
         self.assertEqual(run(buyer, seller.replace("(`u8`(1))", "u8(1)")), 1)
-        self.assertEqual(run(buyer.replace("Quote(rows)", "Quote(rows,price)"),
-                             seller.replace("=rows.len", "")), 7)
+        self.assertEqual(run(buyer, seller.replace("`u8`(1)", "`u8` + 1")), 3)
+        required = seller.replace("=rows.len", "")
+        self.assertEqual(run(buyer.replace("Quote(rows)", "Quote(rows,price)"), required), 7)
+        self.assertEqual(run(buyer.replace("Quote(rows)", "Quote(rows,rows)"),
+                             required.replace("`u8`(1)", "`u8`.len + word(`u8`[0])")), 3)
 
     def test_public_defaults_cannot_select_a_private_byte_layout(self):
         for operand, body, expected in [

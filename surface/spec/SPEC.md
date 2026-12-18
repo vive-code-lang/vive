@@ -584,7 +584,8 @@ Use a distinct name for a static input if it would substitute for a
 type constructor. These rules apply to required and optional parameters.
 
 A public template default MUST use only literal values, built-in
-numeric conversions and earlier inputs. A quoted callee MUST select
+numeric conversions and earlier inputs. A quoted input MUST keep its
+binding in a grouped default expression. A quoted callee MUST select
 a whole supplied input, even if its name matches a built-in conversion.
 A caller-supplied catalog can
 supply a literal member, a column or its length. A supplied type can
