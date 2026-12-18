@@ -5,11 +5,7 @@ namespace Vive.Core.Keys
 
 inductive Kind where
   | hash | foldRef | hashRef | equal | compare | compareRef | equalRef
-  deriving BEq, Repr, Hashable
-
-instance : LawfulBEq Kind where
-  rfl := by intro x; cases x <;> rfl
-  eq_of_beq := by intro x y h; cases x <;> cases y <;> first | rfl | contradiction
+  deriving DecidableEq, Repr, Hashable
 
 def Kind.isBorrowedOp : Kind → Bool
   | .hashRef | .equalRef | .compareRef => true

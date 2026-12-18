@@ -9,9 +9,6 @@ import Vive.Compiler.Correspondence.Selection.Layout
 namespace Vive.Compiler.Correspondence.Selection
 open Core
 
-deriving instance DecidableEq for Keys.Kind
-local instance : BEq Keys.Kind := instBEqOfDecidableEq
-
 abbrev Requests := List (Keys.Kind × Ty)
 
 structure Recipe where

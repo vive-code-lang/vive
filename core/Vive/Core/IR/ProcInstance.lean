@@ -8,7 +8,7 @@ namespace Vive.Core
 structure ProcInstance where
   name : String
   types : List Ty
-  deriving BEq, Inhabited, Repr
+  deriving DecidableEq, Inhabited, Repr
 
 def ProcInstance.spelling (i : ProcInstance) : String :=
   if i.types.isEmpty then i.name else
@@ -26,19 +26,6 @@ def ProcInstance.subst (i : ProcInstance) (bindings : List (String × Ty)) : Pro
 
 def ProcInstance.atSites (sites : List (String × List Ty)) (bindings : List (String × Ty)) : List ProcInstance :=
   sites.map fun (name, args) => .ofCall name args bindings
-
-instance : LawfulBEq ProcInstance where
-  rfl := by
-    rintro ⟨name,types⟩
-    change (name == name && types == types) = true
-    simp
-  eq_of_beq := by
-    rintro ⟨name,types⟩ ⟨other,args⟩ equal
-    change (name == other && types == args) = true at equal
-    have both : name = other ∧ types = args := by simpa using equal
-    simp [both.1,both.2]
-
-instance : DecidableEq ProcInstance := fun a b => decidable_of_iff ((a == b) = true) beq_iff_eq
 
 instance : Hashable ProcInstance := ⟨fun inst => hash (inst.name,inst.types)⟩
 
