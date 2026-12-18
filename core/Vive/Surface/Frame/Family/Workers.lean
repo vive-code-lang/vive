@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.AssemblyText
 import Vive.Surface.Frame.Logical.Traversal
 import Vive.Source.Rows.Indented
 import Vive.Source.Rows.Schema
@@ -25,12 +26,12 @@ private def armSite (ts : Array Token) (next : Option Token) (arms : List Nat) :
 def FragmentLocals.logicalRows (body : Array String) : Array (Array Token) := Id.run do
   let mut rows := #[]
   let mut pending := #[]
-  let mut depth := 0
+  let mut scope := Source.AssemblyText.Scope.start false
   for i in [:body.size] do
+    scope := scope.next body[i]!.toSubstring
     let .ok tokens := lex "" body[i]! (i+1) | continue
-    for t in tokens do depth := Logical.Rows.depthAfter t.text depth
     let row := if pending.isEmpty then tokens else pending ++ tokens
-    if depth == 0 then
+    if scope.depth == 0 then
       if row.size > 1 then rows := rows.push (rowTemplate row)
       pending := #[]
     else pending := row.pop

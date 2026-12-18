@@ -161,17 +161,25 @@ pub fn apply(src:word):word => copy_bits(src)
 
 
 def check_imports(tmp):
+    # The inactive instruction leaves the later signature count and
+    # worker destination in their own scopes.
     (tmp / "palette.vive").write_text("""codes Ink = Red=7
 fn lanes():word => 50
-pub family Paint Source
+pub family Paint Source item
   asm fn lanes -> width:word
     target x86_64
     instructions
+      .if 0
+      (
+      .endif
       static for color in [Ink Source]
         static n := color::Red
         movq ${n}, %[width]
   end
-  pub fn value():word => lanes()
+  pub signature Pixels(values:word[Ink::Red])
+  pub fn value():word
+    item:word := lanes()
+    return item
 record Swatch shade:word derive copy forget
 pub asm fragment Tint
   static for field index in Swatch(..)
@@ -192,7 +200,7 @@ pub fn ink():word => ink_leaf()
     source.write_text("""import palette (Paint)
 import tint (ink)
 codes Ink = Red=3
-instantiate Paint Ink
+instantiate Paint Ink stored
 pub fn main():word => value() *% 10 +% ink()
 """)
     generated = subprocess.check_output([ISSUER, source, "--trust-asm-module", source, "--trust-asm-module", leaf])

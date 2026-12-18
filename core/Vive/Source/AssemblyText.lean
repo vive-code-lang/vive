@@ -121,7 +121,7 @@ inductive Scope where
   if byte == ascii '|' then .source 0
   else
     let depth := Rows.nesting row 0
-    if byte == ascii 'a' && nativeHead {row with startPos := ⟨first⟩} then
+    if byte == ascii 'a' && Surface.Lexer.byteAt row.str (first+2) == ascii 'm' && nativeHead {row with startPos := ⟨first⟩} then
       .assembly ⟨first - row.startPos.byteIdx,depth⟩
     else if depth == 0 then .source 0 else .source depth
 

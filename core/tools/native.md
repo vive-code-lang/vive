@@ -337,6 +337,10 @@ parentheses to continue it across lines, as in the
 Indent clauses relative to `asm fn`. If several leaves take the same inputs,
 give the signature a name.
 
+A literal `(` in an instruction stays in the assembly text, whether
+written in a `|` row or an `instructions` block. The next Vive
+declaration keeps its own signature and local bindings.
+
 ```text
 signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
 asm fn translate_bytes:TranslateRows
