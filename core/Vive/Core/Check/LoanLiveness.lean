@@ -109,11 +109,12 @@ def prunes (can : Op → Bool) : Instr → Bool
   | .step op yes no => yes != no && !can op
   | _ => false
 
-/-- A clone with generated lifetime ends already carries a schedule
-    for its edges. Recompute it only when the edge set changes. -/
-def needsPlan (can : Op → Bool) (d : Proc) (code : Array Instr) :=
+/-- Bound bytes need no lifetime ends. Clones with existing ends already
+    carry a schedule. Both may still need to prune refusal edges. -/
+@[inline] def needsPlan (can : Op → Bool) (d : Proc) (code : Array Instr) :=
   d.locals.any (·.ty.isLoan) &&
-    (!code.any (· matches .step (.endLoans _) ..) || code.any (prunes can))
+    ((d.locals.any (fun s => s.ty.isLoan && s.byteSource.isNone) &&
+      !code.any (· matches .step (.endLoans _) ..)) || code.any (prunes can))
 
 /-- Insert edge-local lifetime ends in the executable graph. A dead reference
     has no destructor. The checker still verifies that every surviving child
