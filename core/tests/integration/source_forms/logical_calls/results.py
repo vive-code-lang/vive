@@ -940,7 +940,7 @@ pub fn caller(n:word):word
         self.check_framed()
 
     def test_match_shared_initializer_and_update(self):
-        fn = self.export("""fn bump(edit n:word):word
+        source = """fn bump(edit n:word):word
   n = n +% 1
   return n
 pub fn caller(k:word):word
@@ -954,12 +954,17 @@ pub fn caller(k:word):word
       x := k
       yield x, y
   place last = x
-  last x = 0, x
+  let saved:word
+  last saved = 0, x
+  x = saved
   x y = if k == 0 then y else x, x +% y
   return calls *% 100 +% x *% 10 +% y
-""", [WORD])
+"""
+        fn = self.export(source, [WORD])
         assert [observe(fn, k)[0] for k in range(3)] == [133, 137, 125]
         self.check_framed()
+        self.source.write_text(source.replace("let saved:word\n  last saved = 0, x\n  x = saved", "last x = 0, x"))
+        self.assert_rejected([VIVE, "check", self.source], "1 ('last')", "2 ('x')", "overlap")
 
     def test_call_overwrites_match_results(self):
         fn = self.export("""resource Job n:word
