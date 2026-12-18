@@ -29,8 +29,8 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
     let tokens ← lex path raw (first+i)
     let tokens ← if tokens.any (·.text == "::") then do
       let values ← codes.resolveWith path tokens (some (column codes)) (some (offset+first+start))
-      if let some t := values.find? (·.isColumn) then
-        failAt path t.toSite "S_SYNTAX" "select a column by member in a named table, as in Book::Member.column"
+      if let some t := values.find? (fun t => t.isColumn || t.text == "::") then
+        failAt path t.toSite "S_SYNTAX" "select a named value such as Book::Member or Book::Member.column"
       pure values
     else pure tokens
     let (fields,_) ← Pass.finish (Family.tableLine <* expect "<eof>") {path,tokens}
@@ -38,9 +38,7 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
       if !rows.isEmpty && rows[0]!.words.length != cells.size then
         failAt path site "S_SYNTAX"
           s!"expected {rows[0]!.words.length} columns in static table row, found {cells.size}"
-      let row : Source.Line := ⟨site.line,.text cells.toList,file,site.column⟩
-      checkNamedRow row
-      rows := rows.push row
+      rows := rows.push ⟨site.line,.text cells.toList,file,site.column⟩
   if rows.isEmpty then failAt path name.toSite "S_SYNTAX" "expected rows after static table"
   return {exported,header := ⟨first+start,["static","table",qualify name.text],file,1⟩,body := rows}
 
