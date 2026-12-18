@@ -52,34 +52,18 @@ private theorem checked_places (made : Issued q c t) (links : Links p q c) (lega
   refine ⟨fun b other => (overlap _ _).symm.trans (peers b other),fun v mem i parent => ?_⟩
   exact (overlap _ _).symm.trans (loans (raw_indexed cfg legal mem parent) v mem i parent)
 
-private theorem explicit (op : Op) (k : Nat) (used : SSA.explicitRead op k) : (.read,k) ∈ (operands op).1 := by
-  revert used
-  apply Operation.foldOperands_rel op
-    (fun (seen : Bool) (xs : List (IR.Role × Nat) × List Nat) => seen → (.read,k) ∈ xs.1)
-  · simp
-  · intro role i used xs ih hit
-    rcases Bool.or_eq_true_iff.mp hit with prior | part
-    · exact .tail _ (ih prior)
-    obtain ⟨r,same⟩ := Bool.and_eq_true_iff.mp part
-    cases eq_of_beq same
-    cases role <;> first | exact List.mem_cons_self | contradiction
-  intro x used xs ih
-  cases x <;> exact ih
-
 theorem Issued.roles {pc : Nat} (made : Issued q c t) (active : SSA.scopedReads q.decl.slots.toArray)
     (original : c.code[pc]? = some (.step raw y n)) (emitted : q.code[pc]? = some (.step op y n)) :
     (operands op).1 ⊆ (operands raw).1 := by
   have indexed : q.graph.Assignments q.decl.slots.toArray c.code := by rw [made.built]; exact SSA.build_assignments _ _ _ _
   obtain ⟨r,_,trusted,location⟩ := indexed pc
-  rw [original] at trusted location
+  rw [original] at location
   have eq : op = r.operation raw := (IR.Instruction.step.inj (Option.some.inj (emitted.symm.trans location))).1
   rw [eq,Allocated.slots]
   intro a mem
   obtain ⟨⟨role,i⟩,src,rfl⟩ := List.mem_map.mp mem
   cases role <;> try exact src
-  rcases trusted active i with same | named
-  · simpa [ReadMap.operand,same] using src
-  exact explicit raw _ named
+  simpa [ReadMap.operand,trusted active] using src
 
 private theorem unguarded (off : SSA.scopedReads g.slots = false) : Separates g f op := by
   have clear := Array.any_eq_false.mp off

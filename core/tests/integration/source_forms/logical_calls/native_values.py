@@ -216,6 +216,18 @@ pub fn caller(a b pick:bool) -> refused calls after:word
         assert observe(fn, 255, 5, False) == (5, 6, 1)
         self.check_framed("renderedWorker")
 
+    def test_specialized_integer_reads_an_updated_field(self):
+        fn = self.export("""record Row<T> x:T derive copy forget
+fn advance<I:integer>(value:I):word
+  row := Row(value)
+  row.x = row.x +% 1
+  return row.x.bits
+pub fn caller(value:u8):word => advance(value)
+""", [c.c_uint8], outputs=1)
+        assert observe(fn, 7) == (8,)
+        assert observe(fn, 255) == (0,)
+        self.check_framed("sourceProgram", "sourceSafety")
+
     def test_selected_numeric_loan_before_an_edit(self):
         fn = self.export("""fn hold<T>(x:&T):&T@x => &x
 fn value<X>(x:X):X => x

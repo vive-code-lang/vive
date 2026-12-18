@@ -37,16 +37,10 @@ def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : Sit
     let home := if snapshot then none else v.home?.filter fun j => j == i || valueIn fixed row j == some v
     (v,home.getD i)
 
-/-- A child loan is indexed by its two coordinate slots. When one SSA
-    value occurs at distinct coordinates, use the explicit places. -/
-def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes : List (Value × Nat))
-    (reachable snapshot : Bool) (op : Op) : Bool :=
-  if snapshot then match op with
-    | .openSlice _ 0 (.reg first) (.reg count) | .reverseRange 0 (.reg first) (.reg count) =>
-      let same := fun i => (homes.lookup (keyAt fixed row i)).get! == i
-      reachable && same first && same count
-    | _ => reachable
-  else reachable
+/-- Concrete numeric operands can be word reads where the generic
+    instruction uses slot reads. Both keep the checked place in a scope. -/
+def keepWords (snapshot guarded : Bool) (op : Op) :=
+  snapshot || (guarded && (op matches .scalar .. | .openScalar ..))
 
 def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
     (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) (guarded : Bool := scopedReads layout) : Site := Id.run do
@@ -57,10 +51,10 @@ def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → 
     let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
       | .value v@(.result ..) => some v
       | _ => none
-    let homes := assignedHomes fixed row info snapshot
-    let active := namedWords fixed row homes reachable snapshot op
-    let binding := info.bindHome fixed row reachable (selectSlot guarded layout homes op)
-    let word := bindWord fixed row (selectWords active layout homes)
+    let locked := keepWords snapshot guarded op
+    let homes := if reachable then assignedHomes fixed row info locked else []
+    let binding := info.bindHome fixed row reachable (selectHome guarded layout homes)
+    let word := bindWord fixed row (selectHome locked layout homes)
     return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
   | .jump dst => return ⟨.jump dst, [], [], []⟩
   | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
