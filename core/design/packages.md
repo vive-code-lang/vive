@@ -911,6 +911,14 @@ caller places or jump targets. Passing `Selection` lets the fragment
 open the layout and select fields on a receiver you supply. This
 also holds for imported record types and nested lists.
 
+A family can use a field name as a type or worker. Suppose
+`family Pick(name,T,labels=T(..))` loops over `labels` and `Tags`
+has a field named `Charge`. With `instantiate Pick(carrier,Tags)`,
+the default opens your record and selects `Charge` in the file that
+defines `Pick`. Use `instantiate Pick(carrier,Tags,Tags(..))` to
+select your own `Charge`. If the field supplies an input type, this
+choice can change the generated worker’s frame.
+
 ### Share a private helper across modules
 
 A family can generate a private helper in each importing file. In

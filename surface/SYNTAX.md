@@ -2954,8 +2954,9 @@ In a template, `in source(..)` takes a record name and lets you
 select fields on a supplied receiver. To use the fields as names
 of caller places or jump targets, pass `Cursor(..)` at the call
 and loop `in source`. The same loop can take a catalog name. A list
-or table can carry either spelling into a nested loop. A literal
-list keeps the scope of the opening. The
+or table can carry either spelling into a nested loop. Literal lists
+and defaults keep the scope of the opening. If a field names a type
+or worker, Vive looks it up where you wrote `(..)`. The
 [pixel example](../core/spec/examples/static-named-rows.vive) selects
 positions from a record and weights from a table with the same name.
 
@@ -3074,7 +3075,8 @@ use in a generated field path. Define or import `Rate` before the
 table. If `Rate::At` is 3, `items[Rate::At]` supplies `items[3]`
 even to a client that defines a different `Rate`. To store a column
 value, select a member, as in `Rate::At.cost`. Inline lists
-use the scope of the supplied operand. If an outer row selects a table named `sizes`,
+keep each operand’s scope. In `[(Name,u8[n][m])]`, supplying `n` leaves
+a catalog default for `m` in the provider’s scope. If an outer row selects a table named `sizes`,
 `static for width in sizes` visits that table’s rows.
 
 **Pass a selection.** A loop variable belongs to the scope that declares

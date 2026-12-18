@@ -2943,6 +2943,29 @@ pub fragment Read(place dst)
         files["lib.vive"] = lib.replace("f64", "f32")
         self.assertEqual(request("run", **call)["observation"]["result"], 16777216)
 
+    def test_inline_type_coordinates_keep_independent_suppliers(self):
+        issuer = """codes Rate columns amount:u8
+  First 3
+  Second 5
+pub family Make(base=u8[Rate::First.amount], count=Rate::Second.amount)
+  static for tag shape in [(Item,base[count])]
+    pub type tag = shape
+"""
+        buyer = """import issuer (Make)
+codes Rate columns amount:u8
+  First 7
+  Second 11
+instantiate Make
+pub fn run():word => sizeof<Item>()
+"""
+        call = dict(path="buyer.vive", files={"issuer.vive": issuer}, entry="run")
+        self.assertEqual(request("run", source=buyer, **call)["observation"]["result"], 15)
+        supplied = buyer.replace("instantiate Make", "instantiate Make(u8[Rate::First.amount])")
+        self.assertEqual(request("run", source=supplied, **call)["observation"]["result"], 35)
+        call["files"]["issuer.vive"] = issuer.replace("  Second 5\n", "")
+        with self.assertRaises(Diagnostic):
+            request("run", source=supplied, **call)
+
     def test_generated_worker_path_reads_coordinates_from_both_catalogs(self):
         issuer = """codes Offer columns at:u8
   First 0

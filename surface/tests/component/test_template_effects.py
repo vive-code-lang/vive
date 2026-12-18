@@ -285,21 +285,26 @@ pub fn probe():word
             self.assertEqual(result(source % (a, b)), expected)
 
     def test_a_generated_worker_keeps_the_origin_of_a_record_opening(self):
-        seller = """fn step():word => 3
-pub family Pick(name,T)
+        mixed = """pub family Pick(name,T)
   static for labels in [T%s]
     pub fn name() -> out:word
       static for task in labels
         out = {task}()
+"""
+        default = """pub family Pick(name,T,rows=T(..),labels=rows)
+  static for task in labels
+    pub fn name():word => {task}()
 """
         app = """import seller (Pick)
 record Shape step:word derive copy forget
 fn step():word => 7
 instantiate Pick(probe,Shape%s)
 """
-        for template, caller, expected in (("(..)", "", 3), ("", "(..)", 7)):
+        for template, caller, expected in ((mixed % "(..)", "", 3), (mixed % "", "(..)", 7),
+                                           (default, "", 3), (default, ",Shape(..)", 7)):
+            seller = "fn step():word => 3\n" + template
             observed = request("run", path="app.vive", source=app % caller,
-                               files={"seller.vive": seller % template}, entry="probe")
+                               files={"seller.vive": seller}, entry="probe")
             self.assertEqual(observed["observation"]["result"], expected)
 
     def test_imported_collection_labels_leave_caller_places_private(self):

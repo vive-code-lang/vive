@@ -1329,7 +1329,7 @@ pub fn rgb(i:word): word
 
 Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables bind `Rate::At` where written and keep `p.x` literal. `[be"AB"]` supplies one packed `u16`.
 
-`static for field in Color(..)` visits fields. Bare `Color` selects table or code rows. To supply caller names, pass `Color(..)`, an inline list or a collection you wrote in this file. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
+`static for field in Color(..)` visits fields. Their names bind where you write `(..)`, even in defaults. Bare `Color` selects table or code rows. Supply caller names with `Color(..)`, inline lists or collections you wrote in this file. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
 
 Ranges and names share the logical header line. Parenthesize multiline ranges.
 

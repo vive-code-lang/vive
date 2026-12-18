@@ -4120,7 +4120,7 @@ fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 
 A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::{name}` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. Protect each path component as you would in an expression. For example, ``[Rate::`unit-cost`, Rate::`unit-cost`.mask]`` supplies the ordinal and then the mask. A row containing ``values[Rate::`unit-cost`]`` selects the indexed place when the row is used. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. In an imported template, a sibling catalog issued by the same instance takes precedence over the provider’s catalog only after its declaration. A column selection MUST name a member, as in `Rate::At.cost`. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list uses the lexical scope of its operands.
+A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. In an imported template, a sibling catalog issued by the same instance takes precedence over the provider’s catalog only after its declaration. A column selection MUST name a member, as in `Rate::At.cost`. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list retains the lexical scope of each operand, including each index of a path or dimension of an array.
 
 A literal or generated table follows the naming rules for templates.
 Quote a hyphenated name wherever you declare, import or select it.
@@ -4417,8 +4417,9 @@ record opening such as `expand AcquireEmpty(Selection(..))` supplies the
 fields of `Selection` as caller places, even for an imported record.
 Passing just `Selection` lets the template inspect its layout. If the
 template writes `(..)`, the fields do not name caller places. In a
-list such as `[T(..)]`, the type and the opening keep their respective
-scopes through nested loops.
+list such as `[T(..)]` or a default such as `labels=T(..)`, the type
+and the opening keep their respective scopes through nested loops
+and later defaults.
 A table, code family or variant authored in the caller’s file can also
 supply names in the caller’s scope. For example, in `instantiate Make(Keys)`,
 the author of `Keys` is the file that declares it inside `Make`.

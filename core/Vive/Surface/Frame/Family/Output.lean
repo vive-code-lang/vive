@@ -86,11 +86,24 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   | some role => keys.insert k role
   | none => keys.erase k
 
-/-- In `[Record(..)]`, a template can open a type passed by its caller.
-    Keep both owners through later selections of this row. -/
+/-- An index or record opening may come from a different module than
+    the root. Keep its owner at the offset used by the rendered row. -/
 def InstanceScope.cellKey? (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg : Option String) (v : String) (cell : CellSite) (line : SelectorLine) : Option LocalKey := Id.run do
-  let key := s.input? file lines arg v cell.toSite line
+  let mut key := s.input? file lines arg v cell.toSite line
+  if let some positions := cell.indices? then
+    -- The root operand may already contain an index. Match the
+    -- remaining sites from the last bracket back toward the root.
+    let mut stop := v.length
+    for part in (v.splitOn "[").reverse, site in positions.reverse do
+      let offset := stop - part.length
+      let index := offset + (part.startsWith "@").toNat
+      -- A shortened index may put a caller operand on an old provider mark.
+      key := key.map fun k => {k with modules := k.modules.filter (·.1 != index)}
+      if let some owner := (s.input? file lines arg v site.toSite line).bind (·.modules.lookup site.ordinal) then
+        let prior := key.getD {}
+        key := some {prior with modules := (index,owner) :: prior.modules}
+      stop := offset - 1
   let .opening site := cell.role | return key
   let some owner := (s.input? file lines arg v site line).bind (·.modules.lookup site.ordinal) | return key
   let root := key.getD {}

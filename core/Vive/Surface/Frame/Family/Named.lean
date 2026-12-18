@@ -31,7 +31,9 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
     (Substitution.nameIssues src row).foldl (init := span.2) fun kept bad =>
       ts.foldl (fun k t => if bad.includes t then
         bad.note family.definitionId k (t.column-1) else k) kept
-  (row.text,roles)
+  let opening? := (Family.openingSite? {path := file,tokens := ts} (ts.size-1)).bind fun site =>
+    roles.modules.lookup (site.column-1)
+  (row.text,{roles with opening?})
 
 def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
   let stop := f.parameters.findIdx (·.key == name)
