@@ -119,8 +119,13 @@ def authorities (records : List Record) (sites : List Site)
     return (n,Direct.mk host (d.callback.bind fun _ => children.head?) (storage.map Prod.snd) grants)
   let roles := Std.HashMap.ofList <| edges.filterMap fun e =>
     if e.roles.isEmpty then none else some (e.key,e.roles)
-  let reach := Package.Dependencies.names.analyze edges fun e =>
-    ⟨e.key,e.children,if sources.contains e.key || roles.contains e.key then [e.key] else []⟩
+  let names := Package.Dependencies.names
+  let index := edges.foldl (init := {}) fun acc e =>
+    names.add acc ⟨e.key,e.children,if sources.contains e.key then [e.key] else []⟩
+  -- Only operations that reach a provider can contribute labels.
+  let extend := fun n prior offer =>
+    if prior.isEmpty && roles.contains n then some (n :: offer) else names.extend prior offer
+  let reach := {names.flow index.callers with extend}.solve index.table index.pending
   let collect := fun (start : String → String) (host : Direct → Option Json) => Id.run do
     let rows := sources.map fun _ s => (host s).toList ++ s.storage
     if roles.isEmpty then
