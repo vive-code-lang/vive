@@ -1016,8 +1016,9 @@ structure OperandWidth where
 
 private def OperandContext.width (e : Expr) : m OperandWidth := do
   if let .binary op _ y := e then
-    if fixedPlace y && (IntegerOp.shift? op.text).isNone && (h.declared y).any h.shapes.isInteger then
-      return ⟨.typed,false⟩
+    if (fixedPlace y || (y matches .call ..)) && commonArithmetic op.text then
+      let v ← if y matches .call .. then h.inspect none y else pure ⟨h.declared y,.typed⟩
+      if (v.kind matches .typed) && v.spelling?.any h.shapes.isInteger then return ⟨.typed,false⟩
   else if fixedPlace e || (e matches .boolean ..) then return ⟨.typed,false⟩
   if let some signed := literalSign? e then return ⟨if signed then .signed else .digits,true⟩
   return ⟨← h.evidence e,false⟩
