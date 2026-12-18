@@ -245,14 +245,17 @@ def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext
   return width.filter fun _ => result.toOption.join.bind h.shapes.scalar? == some t
 
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
-    (positions : List Nat) (rows : List (Array YieldHint)) : Option String :=
+    (positions : List Nat) (rows : List (Array YieldHint)) : Option String := do
   let early := positions.flatMap fun i => join.peers.reverse.filterMap (·[i]?)
   let late := positions.flatMap fun i => rows.filterMap (·[i]?)
+  -- A streamed numeral still needs a peer width. Fully typed columns can publish directly.
+  let numeral := early.contains none
+  guard (numeral || late.any (·.ty?.isNone))
   let known := early.filterMap id ++ late.filterMap (·.ty?)
   let values := known.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
   Id.run <| h.yieldWidth? values fun _ =>
     let nodes := late.map YieldHint.value?
-    if early.contains none then pure (some (TypeNet.number false) :: nodes) else pure nodes
+    if numeral then pure (some (TypeNet.number false) :: nodes) else pure nodes
 
 /-- A numeral is unchanged by widening. Check its original site
     against the selected width even if all the arms were streamed. -/
