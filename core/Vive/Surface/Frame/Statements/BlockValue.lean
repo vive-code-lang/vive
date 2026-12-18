@@ -53,8 +53,7 @@ private def hintRow (arity : Nat) (es : Array Expr) : Compile (Array YieldHint) 
         let ty? ← placeType slot
         return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
     if let some call ← expressionCall? es[0]! false then
-      let roles ← h.yieldRoles call.callee call.args
-      return roles.toArray.map YieldRole.hint
+      return ← h.yieldHints call.callee call.args
   es.mapM h.yieldHint
 
 private def finishArms : Compile Unit := do

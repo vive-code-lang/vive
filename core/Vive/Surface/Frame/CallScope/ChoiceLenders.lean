@@ -77,6 +77,15 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) : m YieldHint := 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
   ⟨r.ty?.map unanchored,some r.loan,none⟩
 
+def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr) :
+    m (Array YieldHint) := do
+  let hints := (← h.yieldRoles c args).toArray.map YieldRole.hint
+  unless hints.any (·.ty?.isNone) do return hints
+  let some graph ← h.yieldGraph? c args | return hints
+  return (hints.zip c.successResults.toArray).map fun (hint,f) =>
+    if hint.ty?.isSome then hint else
+      {hint with node? := (f.type.bind (h.calls.formalType? c)).map graph}
+
 def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t

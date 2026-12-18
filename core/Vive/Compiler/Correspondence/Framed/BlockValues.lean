@@ -61,8 +61,7 @@ private def hintRow (arity : Nat) (es : Array Surface.Expr) : Read (Array Surfac
         return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
     if let some (token,args) := invocation es[0]! then
       if let some c ← callee? token args[0]? then
-        let roles ← h.yieldRoles c.signature args
-        return roles.toArray.map Surface.Frame.YieldRole.hint
+        return ← h.yieldHints c.signature args
   es.mapM h.yieldHint
 
 private def finishArms : Read Unit := do

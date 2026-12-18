@@ -1025,7 +1025,10 @@ pub fn caller(which n:word):word
         assert observe(fn, 1, 256)[0] == 513
         assert observe(fn, 2, 256)[0] == 3007
         self.check_framed("sourceProgram")
-        self.source.write_text(self.source.read_text().replace("255 +% 1, y", "255 +% 1, &y"))
+        source = self.source.read_text()
+        self.source.write_text(source.replace("u8(3)", "3"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected type or a typed peer")
+        self.source.write_text(source.replace("255 +% 1, y", "255 +% 1, &y"))
         self.assert_rejected([VIVE, "check", self.source], "u8", "u16", "scalar type")
 
     def test_match_reads_the_full_width_of_nested_projected_loans(self):

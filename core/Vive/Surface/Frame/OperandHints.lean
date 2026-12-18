@@ -911,9 +911,8 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
-private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
-    (outputs : List (Source.Formal × Option String) := []) :
-    m (Option (List Core.Ty)) := do
+private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Formal × Expr)) :
+    m (Option (TypeNet.Build TypeNet.Bindings)) := do
   let mut row := []
   for (f,e) in inputs do
     unless f.type.any (needsTypeArgument c.typeParams) do continue
@@ -921,8 +920,22 @@ private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callabl
     let build ← if let some ty := (← h.inputValue? c f formal e) then pure (some (TypeNet.scalar ty)) else h.network mode e
     let some build := build | return none
     row := (formal,build) :: row
+  return some (bindInputs c row)
+
+/-- Project individual results from one input graph. An unresolved
+    conversion in one parameter cannot take a default from another. -/
+def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
+    m (Option (Core.Ty → TypeNet.Producer)) := do
+  let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
+  let some graph ← h.inputGraph c (slots.map fun (f,e,_) => (f,e)) | return none
+  return some fun ty => do TypeNet.term (← graph) ty
+
+private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
+    (outputs : List (Source.Formal × Option String) := []) :
+    m (Option (List Core.Ty)) := do
+  let some graph ← h.inputGraph c inputs | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
-    let bindings ← bindInputs c row
+    let bindings ← graph
     for (f,dst) in outputs do
       let some actual := dst.bind h.calls.storageType? | continue
       let some formal := f.type.bind (h.calls.formalType? c) | continue
