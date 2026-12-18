@@ -862,6 +862,11 @@ def resultOperand (e : Expr) : Read Expr := do
       .unary {text := "edit", ..} _ do return e
   return (← (term e).toInput.prepared).term
 
+def lendingSteps (e : Expr) (ty : String) (since : Nat) : Read (List Surface.Frame.Close) := do
+  let s ← get
+  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) s,id,Forwarded.lenderType none⟩
+  hints.lendingSteps lenderCall? e ty since s.scope.closing
+
 def yieldPlan? (e : Expr) (dst : String) (homes : Surface.Frame.OwnerSlots) : Read (Option Surface.Frame.ChoiceLenders) := do
   let some ty := (← typeOf dst).filter (← read).calls.selectsLender | return none
   return (← ownerPlan? (Forwarded.lenderType none) e dst ty homes).filter (!·.slots.isEmpty)

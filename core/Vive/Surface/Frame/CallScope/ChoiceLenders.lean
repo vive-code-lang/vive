@@ -130,6 +130,17 @@ private partial def loanInputs (h : OperandHints m Expr)
       grants := (.input arg.site f.name,kind) :: grants
   return grants
 
+/-- Match the actual acquisitions of the first yield to the inputs
+    that can lend to its result, including either arm of a nested choice. -/
+def OperandHints.lendingSteps (h : OperandHints m Expr)
+    (resolve : Expr → m (Option (Callable × List Expr))) (e : Expr) (ty : String)
+    (since : Nat) (steps : List Close) : m (List Close) := do
+  let (owners,nested) ← (loanInputs h resolve e (unanchored ty) []).run []
+  let inputs := owners ++ nested.flatMap Prod.snd
+  return (steps.takeWhile (·.id > since)).filter fun step => inputs.any fun (key,_) =>
+    match key with
+    | .input site _ | .parent site _ => site == step.site
+
 def Callables.selectsLender (s : Callables) (ty : String) : Bool :=
   s.reborrows ty || (ty != "word" && (s.storageType? ty).any fun t => (t matches .slice _) || t.readsOctets)
 

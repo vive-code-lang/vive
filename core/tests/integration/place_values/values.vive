@@ -338,6 +338,19 @@ pub fn lend_copy(n i:word):word
     smaller(owner.from(20),owner.from(n),i-1)[0]))
   return p[0]
 
+pub fn indexed_lent(n i:word):word
+  xs := [n,20]
+  p := match i == 0
+    false => &xs[smaller(owner.from(20),owner.from(n),i-1)[0]/20]
+    _ => &xs[0]
+  return p
+
+pub fn yielded_copy(n i:word):word
+  p := match i == 0
+    false => lend_data(owner.from(smaller(owner.from(20),owner.from(n),i-1)[0]))
+    _ => lend_data(owner.from(n))
+  return p[0]
+
 pub fn checked_limit(n i:word):word
   using data := owner.from(n)
   p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)),i-1)

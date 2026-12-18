@@ -89,7 +89,11 @@ def yieldOperand (place : Option String) (e : Expr) (work : Compile α) (name : 
   if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
   let s ← get
   if homes?.isNone && s.mark > since && s.types[dst]?.any s.calls.selectsLender then
-    modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.lent dst since st.closing st.types)}
+    let hints := operandHints s (bindingHint true)
+    let pending ← do
+      letI := operandLift (e.site.token "match")
+      hints.lendingSteps lenderCall? e s.types[dst]! since s.closing
+    modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.lent dst since pending st.types)}
   if (s.blockValue?.bind (·.reads?)).isSome then afterYield e.site dst
   return v
 

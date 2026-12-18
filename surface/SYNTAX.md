@@ -3904,7 +3904,8 @@ A loan selected by `if` or yielded by `match` can borrow fresh owners.
 Every arm must acquire matching owner types in the same order for
 that result. Otherwise bind the owners before the choice or read
 a scalar value in the arm. The arm releases its other temporary
-owners before the choice continues. A match can keep the owners for
+owners before the choice continues. In `&xs[i]`, the loan borrows `xs`.
+An owner used to compute `i` may differ across arms. A match can keep the owners for
 one loan and read a scalar for another position in the same tuple.
 A loan yielded to `_` still runs and releases its temporary owners
 at the arm exit.

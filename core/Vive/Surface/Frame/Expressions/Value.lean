@@ -234,12 +234,13 @@ private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out 
   discard (eval.selectWord test (some out) a b)
   return true
 
+def lenderCall? (e : Expr) : Compile (Option (Callable × List Expr)) := do
+  let some c ← expressionCall? e | return none
+  return some (c.callee,(← c.operands).toList)
+
 def ownerPlan? (e : Expr) (picked ty : String) (homes : OwnerSlots := [])
     (result := picked) : Compile (Option ChoiceLenders) := do
   let prior := (← get).choiceLenders?
-  let resolve := fun arm => do
-    let some c ← expressionCall? arm | return none
-    return some (c.callee,(← c.operands).toList)
   let parent := fun ty => do
     let slot ← freshSlot ty
     let name := ((← get).slotLabels.lookup result).getD result
@@ -248,7 +249,7 @@ def ownerPlan? (e : Expr) (picked ty : String) (homes : OwnerSlots := [])
     return slot
   let hints := operandHints (← get) (bindingHint true)
   letI := operandLift (e.site.token "if")
-  hints.choiceLenders? prior e picked ty resolve parent homes
+  hints.choiceLenders? prior e picked ty lenderCall? parent homes
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) : Compile String := do
