@@ -24,7 +24,7 @@ theorem originals (text : String) (indent : Nat) (env : Bindings) (pad : String)
   split <;> simp [parts_source,-List.drop_drop]
 
 theorem binding (member : seg ∈ body env text seed digits) (inserted : seg.value? = some v) :
-    ∃ raw, Replaced env seg.original raw ∧ v = displayed digits raw := by
+    ∃ raw context, Replaced env seg.original raw ∧ v = displayed digits context raw := by
   unfold body at member
   split at member
   · simp at member

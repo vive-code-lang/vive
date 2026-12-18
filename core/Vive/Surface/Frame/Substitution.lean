@@ -149,6 +149,13 @@ private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qual
   simp only [step]
   repeat' first | split | exact h | (dsimp only; omega)
 
+/-- A negative operand after a minus keeps its original grouping.
+    Flattening `-i8(-128)` to `--128` would lose the checked endpoint. -/
+@[inline] def numeral (q : Qualifier) (value : String) :=
+  match primitiveCell? value with
+  | some n => if (q matches .minus) && n < 0 then value else toString n
+  | none => value
+
 /-- Buffer a literal span until a binding is found. This keeps copying
     and recording its replacement together at the actual byte boundary. -/
 def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow)
@@ -159,7 +166,7 @@ def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow
     match part.value? with
     | none => scan s env first part.stop row next digits
     | some (count,value) =>
-      let value := if digits then (primitiveCell? value).elim value toString else value
+      let value := if digits then numeral q value else value
       let copy := {row with text := row.text ++ s.extract first i}
       scan s env part.stop part.stop (copy.replace count value) next digits
   else {row with text := row.text ++ s.extract first s.endPos}

@@ -57,6 +57,15 @@ def hasNotation (ty : String) := usesNotation ty false 0 _ (Nat.le_refl _)
 def hasSlotNotation (s : Substring) (skip := true) :=
   usesNotation s.str true s.startPos.byteIdx _ (Nat.min_le_right s.stopPos.byteIdx _) skip
 
+/-- Check the written primitive before applying an endpoint's outer sign. -/
+def typedBound? (text : String) : Option Int := do
+  let (name,digits) ← Text.splitFirst? text '('
+  let neg := name.front == '-'
+  let name := (name.drop neg.toNat).trim
+  guard (!name.isEmpty)
+  let n ← primitiveCell? (name ++ "(" ++ digits)
+  return if neg then -n else n
+
 private def arrayType (item width : String) : String :=
   let count := (primitiveCell? width).elim (number.decimal width) toString
   "array<" ++ item ++ "," ++ count ++ ">"
@@ -67,7 +76,7 @@ private def explicitType : Nat → String → String
   | 0, ty => ty
   | fuel+1, ty => Id.run do
     if ty.front.isDigit then return number.decimal ty
-    if ty.front == '-' then return "-" ++ number.decimal (ty.drop 1)
+    if ty.front == '-' && ty.back != ')' then return "-" ++ number.decimal (ty.drop 1).trimLeft
     if !hasNotation ty then return ty
     if ty.startsWith "&" then return "ref<" ++ explicitType fuel (ty.drop 1) ++ ">"
     if ty.endsWith "]" then
@@ -79,10 +88,7 @@ private def explicitType : Nat → String → String
       return arrayType item width
     let raw := ty.takeWhile (· != '<')
     let head := if raw.contains '`' then ".".intercalate ((raw.splitOn ".").map Source.memberName) else raw
-    if raw == ty then
-      let some (name,digits) := Text.splitFirst? ty '(' | return head
-      if name.isEmpty then return head
-      return (primitiveCell? (name.trim ++ "(" ++ digits)).elim head toString
+    if raw == ty then return (typedBound? ty).elim head toString
     let .ok args := Core.TypeExpr.applicationArgs ty raw | return ty
     if head == "array" then
       if let [item,width] := args then return arrayType (explicitType fuel item) width

@@ -26,7 +26,7 @@ private def intervalShape :=
   ref "declaration-integer" ⋅ Rule.optional (Rule.alt (literal "..") (literal "..=") ⋅ ref "declaration-integer")
 private def namedShape := Rule.alt (literal "word") (ref "integer-type")
 private def typedShape := namedShape ⋅ literal "(" ⋅ ref "signed-integer" ⋅ literal ")"
-private def valueShape := Rule.alt (ref "typed-integer") <| Rule.alt (ref "signed-integer")
+private def valueShape := Rule.alt (Rule.optional (literal "-") ⋅ ref "typed-integer") <| Rule.alt (ref "signed-integer")
   (namedShape ⋅ literal "." ⋅ Rule.alt (literal "min") (literal "max"))
 private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
@@ -133,41 +133,79 @@ inductive DeclaredInteger (s : Cursor) : Int → Cursor → Prop
   | typed (name : NamedBounds (token s).text d) (left : (token (advance s)).text = "(")
       (value : Signed (advance (advance s)) n u) (right : (token u).text = ")")
       (fit : d.lower ≤ n ∧ n ≤ d.upper) : DeclaredInteger s n (advance u)
+  | negated (minus : (token s).text = "-") (name : NamedBounds (token (advance s)).text d)
+      (left : (token (advance (advance s))).text = "(")
+      (value : Signed (advance (advance (advance s))) n u) (right : (token u).text = ")")
+      (fit : d.lower ≤ n ∧ n ≤ d.upper) : DeclaredInteger s (-n) (advance u)
   | limit (name : NamedBounds (token s).text d) (dot : (token (advance s)).text = ".")
       (value : IntegerLimit d (token (advance (advance s))).text n) :
       DeclaredInteger s n (advance (advance (advance s)))
 
 theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := by
-  simp only [declaredInteger,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  by_cases neg : (token s).text = "-"
+  · simp [declaredInteger,accept_bind,neg,and_assoc,exists_and_left]
+    cases hit : integer? (token (advance s)).text with
+    | none =>
+      simp [neg,hit,integer_read,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨v,num,rfl,rfl⟩
+        exact .literal (.negative neg num)
+      · intro h
+        cases h with
+        | literal number => cases number <;> first | contradiction | exact ⟨_,by assumption,rfl,rfl⟩
+        | typed name | limit name => exact (name.not_numeric.2 neg).elim
+        | negated _ name => rw [named_iff.mpr name] at hit; contradiction
+    | some d =>
+      simp [neg,hit,accept_bind,signed_iff,reads_ite,IntDomain.full,IntDomain.contains,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨left,v,u,num,close,lo,hi,rfl,rfl⟩
+        exact .negated neg (named_iff.mp hit) left num close ⟨lo,hi⟩
+      · intro h
+        cases h with
+        | literal number =>
+          cases number with
+          | plain head => contradiction
+          | negative _ v =>
+            have numeral := (Grammar.Lexer.numeral_iff _).mpr ⟨_,v⟩
+            exact ((named_iff.mp hit).not_numeric.1 (numeral_start numeral)).elim
+        | typed name | limit name => exact (name.not_numeric.2 neg).elim
+        | negated _ name left number right fit =>
+          cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
+          exact ⟨left,_,_,number,right,fit.1,fit.2,rfl,rfl⟩
+  simp [declaredInteger,accept_bind,neg,and_assoc,exists_and_left]
   cases hit : integer? (token s).text with
   | none =>
-    rw [signed_iff]
+    simp [neg,hit,integer_read,and_assoc,exists_and_left]
     constructor
-    · exact DeclaredInteger.literal
+    · rintro ⟨v,num,rfl,rfl⟩
+      exact .literal (.plain neg num)
     · intro h
       cases h with
-      | literal v => exact v
+      | literal number => cases number <;> first | contradiction | exact ⟨_,by assumption,rfl,rfl⟩
       | typed name | limit name => rw [named_iff.mpr name] at hit; contradiction
+      | negated minus => contradiction
   | some d =>
     by_cases left : (token (advance s)).text = "("
-    · simp [accept_bind,left,signed_iff,reads_ite,IntDomain.full,IntDomain.contains,and_assoc,exists_and_left]
+    · simp [neg,hit,accept_bind,left,signed_iff,reads_ite,IntDomain.full,IntDomain.contains,and_assoc,exists_and_left]
       constructor
       · rintro ⟨v,u,num,close,lo,hi,rfl,rfl⟩
         exact .typed (named_iff.mp hit) left num close ⟨lo,hi⟩
       · intro h
         cases h with
+        | negated minus => contradiction
         | literal number => rw [number.explicit] at hit; contradiction
         | limit _ dot => simp [left] at dot
         | typed name _ number right fit =>
           cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
           exact ⟨_,_,number,right,fit.1,fit.2,rfl,rfl⟩
-    simp [accept_bind,left,and_assoc,exists_and_left]
+    simp [neg,hit,accept_bind,left,and_assoc,exists_and_left]
     cases v : integerLimit? d (token (advance (advance s))).text with
     | none =>
       simp only [reads_syntaxError,and_false,false_iff]
       intro h
       cases h with
       | typed _ left => contradiction
+      | negated minus => contradiction
       | literal number => rw [number.explicit] at hit; contradiction
       | limit name _ value =>
         cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
@@ -181,6 +219,7 @@ theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := 
       · intro h
         cases h with
         | typed _ left => contradiction
+        | negated minus => contradiction
         | literal number => rw [number.explicit] at hit; contradiction
         | limit name dot value =>
           cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
@@ -199,12 +238,14 @@ private theorem DeclaredInteger.explicit (h : DeclaredInteger s n t) :
   | literal number => simp [wholeInterval?,number.explicit]
   | limit _ dot => simp [wholeInterval?,dot]
   | typed _ left => simp [wholeInterval?,left]
+  | negated minus => simp [wholeInterval?,minus,show integer? "-" = none by decide +kernel]
 
 theorem DeclaredInteger.span (h : DeclaredInteger s n t) : Span s t := by
   cases h with
   | literal number => exact number.span
   | limit => exact (Span.advance.trans .advance).trans .advance
   | typed _ _ value => exact ((Span.advance.trans .advance).trans value.span).trans .advance
+  | negated _ _ _ value => exact (((Span.advance.trans .advance).trans .advance).trans value.span).trans .advance
 
 private theorem DeclaredInteger.syntax (h : DeclaredInteger s n t) (forms : Supplies g domainShapes) :
     Syntax g (ref "declaration-integer") s t := by
@@ -212,7 +253,10 @@ private theorem DeclaredInteger.syntax (h : DeclaredInteger s n t) (forms : Supp
   cases h with
   | typed name left value right =>
     have body := (name.syntax forms).seq ((Syntax.literal left).seq ((value.syntax forms).seq (Syntax.literal right)))
-    exact (body.grant (forms "typed-integer" typedShape (by simp [domainShapes]))).left
+    exact (Syntax.absent.seq (body.grant (forms "typed-integer" typedShape (by simp [domainShapes])))).left
+  | negated minus name left value right =>
+    have body := (name.syntax forms).seq ((Syntax.literal left).seq ((value.syntax forms).seq (Syntax.literal right)))
+    exact ((Syntax.literal minus).present.seq (body.grant (forms "typed-integer" typedShape (by simp [domainShapes])))).left
   | literal number => exact (number.syntax forms).left.right
   | limit name dot end_ =>
     refine ((name.syntax forms).seq ((Syntax.literal dot).seq ?_)).right.right

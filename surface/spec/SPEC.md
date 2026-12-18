@@ -987,9 +987,9 @@ Commas inside type arguments keep their usual meaning.
 
 Direct and parenthesized lists accept a signed integer, a primitive
 integer literal such as `word(255)`, or the `min` or `max` of a built-in
-integer as a default. A typed literal MUST fit both its written type and
-the destination. This also applies to a
-defaulted output suffix. For example, `cap:word=u8.max` defaults to
+integer as a default. The literal MUST fit its written type before
+an optional leading minus negates its value exactly. The resulting
+integer MUST fit the destination. This also applies to a defaulted output suffix. For example, `cap:word=u8.max` defaults to
 255. In `fn add x:word step:word=1 -> sum:word => x +% step`,
 `=1` supplies the optional step and `=>` introduces the expression.
 The first success group is required. Each later group can have its
@@ -1838,8 +1838,11 @@ arguments. The angles must balance and the closing angle must precede
 `(` or `.`. Given `type Sample<T> = T`, `Sample<i8>.min` is −128
 and `Sample<f32>.inf.bits` is `0x7f800000`.
 In `row.first<u16[2],word>(n)`, `u16[2]` remains
-a type even if a place has the same name as the element type. A space
-before `<` always selects comparison. For example,
+a type even if a place has the same name as the element type.
+Outside an array dimension, a primitive such as `word(3)` can supply
+an endpoint in a complete nested `range<low,high>` with an optional
+representation. Other calls in adjacent comparisons belong to their
+own operands. A space before `<` always selects comparison. For example,
 `choose(n < cells[0], n > (1))` passes two predicates.
 
 A live input of type `&T` can receive a place holding `T`. Elaboration
@@ -4280,6 +4283,8 @@ Parentheses around an untyped numeral preserve its value.
 An index in a static row can use one nonnegative primitive integer literal.
 The value MUST fit its declared type. For example, `items[u8(3)]` supplies
 `items[3]`. If a typed binding supplies the index, the same rule applies.
+In `items[k::At]`, `k` can name an imported catalog such as `Q.Rate`.
+The alias resolves in the file that supplied `k`.
 
 A family, namespace or declaration loop can emit either projection. The
 header and column schema take the enclosing bindings. Member selectors
@@ -4470,7 +4475,8 @@ inputs. Commas inside the type stay within the second input. The same
 rule applies in `instantiate` and in a declared type default.
 A specialized call such as `width<u8,array<u8,(Lane::First + 1)>>()`
 likewise supplies one captured value. Its count uses the names visible
-where the call was written.
+where the call was written. Write `x < y` with a space before `<`
+when later operands could complete a type list.
 Shared interface inputs, member signatures, receivers and associated
 types in `impl` or `dynamic` follow the same lexical scoping rules.
 
@@ -5890,7 +5896,7 @@ family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) 
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
-declaration-integer = bound-input | typed-integer | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
+declaration-integer = [ "-" ], bound-input | [ "-" ], typed-integer | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
 domain-decl = "domain", ( IDENT | bound-name ), "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
 (* The two signs of an increment or decrement must be adjacent. *)
 unit-op = "+", "+" | "-", "-" ;
@@ -5945,10 +5951,12 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | frame-type-arguments | array-type
            | "[", { frame-count-part }, "]"
            | "[", frame-word, ",", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
-(* Lookahead retains groups in a trailing count. The dimension rule
-   specifies its arithmetic and the names available for evaluation. *)
+(* Lookahead retains a primitive integer's parentheses and groups in
+   trailing counts. The range-bound and dimension rules determine their values. *)
 frame-count-part = frame-word | "(", { frame-count-part }, ")" ;
-frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
+frame-type-part = frame-part | "(", { frame-count-part }, ")" ;
+frame-type-word = frame-type-part, { frame-type-part } ;
+frame-type-arguments = "<", frame-type-word, { ",", frame-type-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", role-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
 function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
@@ -6188,7 +6196,7 @@ frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part }
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
-range-bound = signed-integer | typed-integer ;
+range-bound = [ "-" ], bound-input | [ "-" ], typed-integer | signed-integer ;
 range-type = "range", "<", range-bound, ",", range-bound, [ ",", integer-type ], ">" ;
 dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
@@ -6221,7 +6229,7 @@ record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout,
    Neither accepts bare derive. GROUP-NAME also excludes bare read, order, repr, align, allocator, anchored, paired and vtable. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
 field-prefix = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = "=", ( signed-integer | typed-integer | scalar-member ) ;
+field-initializer = "=", ( range-bound | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
@@ -6410,9 +6418,11 @@ A built-in integer after `=` supplies its width, signedness and bounds.
 An interval includes its first endpoint. `..` excludes the second,
 and `..=` includes it. A single value declares a singleton. Each endpoint
 is an integer literal or a built-in limit such as `i16.min` or `word.max`.
-A typed endpoint such as `u8(3)` MUST fit that literal’s type. It
-supplies just its integer value to the interval. Typed endpoints have
-the same meaning in a structural type such as `range<1,word(7),i16>`.
+A typed endpoint supplies its integer value. The literal MUST fit its
+written type before the reader applies an outer minus. For instance,
+`-word(7)` supplies −7 and `-i8(-128)` supplies 128. The same rule
+applies to `range<-word(7),word(7),i16>`, including in a type argument
+to `sizeof`.
 The compiler computes the last included value exactly before checking the
 interval. Empty intervals fail admission.
 
@@ -6602,7 +6612,7 @@ expected diagnostics.
 `i8`, `i16`, `i32` and `i64` are signed integers. Their unsigned
 counterparts are `u8`, `u16`, `u32` and `u64`. The octet type is `u8`.
 `word` has its own type identity. A `range<low,high>` uses the narrowest
-integer type containing both inclusive decimal endpoints, signed when
+integer type containing both inclusive endpoints, signed when
 `low` is negative. Specify a third argument to select the representation.
 The checker rejects empty intervals and intervals that exceed the chosen
 type. Type identity includes both the interval and its representation.

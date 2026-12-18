@@ -15,12 +15,14 @@ local infixr:60 " ⋅ " => Rule.seq
 
 private def part := Rule.ref "frame-part"
 private def word := Rule.ref "frame-word"
+private def typePart := Rule.ref "frame-type-part"
+private def typeWord := Rule.ref "frame-type-word"
 private def group := Rule.ref "frame-type-arguments"
-private def trailing := Rule.many (.literal "," ⋅ word)
+private def trailing := Rule.many (.literal "," ⋅ typeWord)
 private def item := Rule.ref "frame-count-part"
 private def count := Rule.literal "[" ⋅ .many item ⋅ .literal "]"
 private def parens := Rule.literal "(" ⋅ .many item ⋅ .literal ")"
-private def suffix (started : Bool) := (if started then Rule.many part else word) ⋅ trailing
+private def suffix (started : Bool) := (if started then Rule.many typePart else typeWord) ⋅ trailing
 private def closer (marked : Bool) := if marked then Rule.token "" else Rule.literal ">"
 private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ closer marked
 
@@ -29,7 +31,8 @@ private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ clos
 def argumentShapes (marked : Bool) : Rules := [
   ("frame-word", part ⋅ .many part),
   ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
-  ("frame-part", .literal "&"), ("frame-part", count),
+  ("frame-part", .literal "&"), ("frame-part", count), ("frame-type-part",part),
+  ("frame-type-part",parens), ("frame-type-word",typePart ⋅ .many typePart),
   ("frame-count-part",word), ("frame-count-part",parens),
   ("frame-part", group), ("frame-type-arguments", angled marked)] ++
   punctuation.map (fun symbol => ("frame-part",.literal symbol))
@@ -117,15 +120,21 @@ private theorem counted (forms : Supplies g (argumentShapes marked)) (data : Cou
       (Derives.seq (symbol open_) (.seq body (symbol close)))
     simpa [shape,List.append_assoc] using more.prepend wrapped
 
-private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked)) (start : t.text = "[")
-    (data : CountParts 0 ws) (finish : right.text = "]") :
-    ReadsAs g marked part (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
-  have body : ReadsAs g marked count ([.raw t] ++ (ws.map Mark.raw ++ [.raw right])) :=
-    .seq (symbol start) (.seq (counted forms data) (symbol finish))
-  exact forms _ count (by simp [argumentShapes]) _ body
+private theorem forType (forms : Supplies g (argumentShapes marked)) (value : ReadsAs g marked part xs) :
+    ReadsAs g marked typePart xs :=
+  forms _ part (by simp [argumentShapes]) _ value
+
+private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked))
+    (pair : (t.text = "[" ∧ right.text = "]") ∨ (t.text = "(" ∧ right.text = ")"))
+    (data : CountParts 0 ws) :
+    ReadsAs g marked typePart (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
+  change ReadsAs g marked typePart ([Mark.raw t] ++ (ws.map Mark.raw ++ [.raw right]))
+  rcases pair with ⟨a,b⟩ | ⟨a,b⟩
+  · exact forType forms <| forms _ count (by simp [argumentShapes]) _ (.seq (symbol a) (.seq (counted forms data) (symbol b)))
+  · exact forms _ parens (by simp [argumentShapes]) _ (.seq (symbol a) (.seq (counted forms data) (symbol b)))
 
 private theorem morePart (forms : Supplies g (argumentShapes marked))
-    (p : ReadsAs g marked part xs) (h : ReadsAs g marked (suffix true) ys) :
+    (p : ReadsAs g marked typePart xs) (h : ReadsAs g marked (suffix true) ys) :
     ReadsAs g marked (suffix ready) (xs ++ ys) := by
   cases h with
   | seq parts tail =>
@@ -157,13 +166,13 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
   | borrow amp next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
     have piece := forms "frame-part" _ (by simp [argumentShapes]) _ (symbol (marked:=marked) amp)
-    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms piece parts,last,rest⟩
+    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (forType forms piece) parts,last,rest⟩
   | atom piece next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
-    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (atom forms piece) parts,last,rest⟩
-  | dimension start data finish next =>
+    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (forType forms (atom forms piece)) parts,last,rest⟩
+  | dimension pair data next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
-    refine ⟨_,_,_,?_,morePart forms (bracketed forms start data finish) parts,last,rest⟩
+    refine ⟨_,_,_,?_,morePart forms (bracketed forms pair data) parts,last,rest⟩
     simp [eq,List.append_assoc]
   | comma sep next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
@@ -173,7 +182,7 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
     obtain ⟨suffix_,c,tail,second,parts,last,rest⟩ := extract forms more
     have nested := wrap forms left inside close
     have sub := forms "frame-part" group (by simp [argumentShapes]) _ nested
-    refine ⟨(.raw _ :: inner ++ [m]) ++ suffix_,c,tail,?_,morePart forms sub parts,last,rest⟩
+    refine ⟨(.raw _ :: inner ++ [m]) ++ suffix_,c,tail,?_,morePart forms (forType forms sub) parts,last,rest⟩
     simp [first,second,List.append_assoc]
 termination_by ms.length
 decreasing_by

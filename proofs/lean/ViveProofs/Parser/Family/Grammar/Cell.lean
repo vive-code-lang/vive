@@ -38,7 +38,8 @@ private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s
   split at h
   · obtain ⟨family,_,next,fields,mark,member⟩ := h
     have suffix := memberSyntax valid (src.advance.span fields.span) mark member
-    have path := ((label src family).seq (labels fields src.advance)).grant (valid.cells "place-path" catalogPath (by simp [values]))
+    have head : Syntax g coreName s (advance s) := Syntax.lexical ((src.at_ rfl).name family)
+    have path := (head.seq (labels fields src.advance)).grant (valid.cells "place-path" catalogPath (by simp [values]))
     have book := path.grant (valid.cells "catalog-name" _ (by simp [values]))
     have label := book.seq suffix
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))

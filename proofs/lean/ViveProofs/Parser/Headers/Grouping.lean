@@ -9,7 +9,7 @@ open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
-  st.nesting = st.level ∧ (prior.line < t.line ∨ prior.endColumn < t.column) ∧ prior.text ∉ [":","=","&","@",".","|"] ∧
+  st.nesting = st.level ∧ (prior.line < t.line ∨ prior.endColumn < t.column) ∧ prior.text ∉ [":","=","&","@",".","|","-"] ∧
     ((st.closed ∧ (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∨ t.text = "..")) ∨
       (st.kind == .bare ∧ st.names ∧ (t.text ∈ ["edit","val","take","..","&"] ∨
         (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))

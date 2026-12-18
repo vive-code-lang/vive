@@ -7,7 +7,7 @@ namespace Vive.Surface.Frame.Substitution
     code qualifier separately. Only a single dot or a colon pair
     selects a member. -/
 inductive Qualifier where
-  | bare | dot | colon | code | attached | procedure | declaration | name | gap | selector
+  | bare | dot | colon | code | attached | procedure | declaration | name | gap | selector | minus
   deriving BEq
 
 @[inline] def procedureHead (s : String) := s == "fn" || s == "proc" || s == "signature"
@@ -23,6 +23,7 @@ def Qualifier.embedded (q : Qualifier) := q matches .attached | .procedure | .na
 @[specialize] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
   let head := q matches .name | .gap
   if c == '.' then if q matches .dot then .bare else .dot
+  else if c == '-' then .minus
   else if c == ':' then
     if q matches .colon | .selector then .code
     else if head || (q matches .procedure | .declaration) then .selector else .colon

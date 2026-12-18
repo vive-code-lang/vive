@@ -120,7 +120,7 @@ def mode (word : String) := ["edit","val","take"].contains word
 @[inline] def startsGroup (g : Group) (prior t next : Token) (template : Bool) :=
   let bare := g.kind == .bare && g.names
   (g.closed || bare) && g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&
-    ![":","=","&","@",".","|"].contains prior.text &&
+    ![":","=","&","@",".","|","-"].contains prior.text &&
     (t.text == ".." || (bare && (mode t.text || t.text == "&")) ||
       ((g.closed || startsSelector next) &&
         (Identifier.valid t.unquoted.text (!g.inputs) || template && t.text.contains '{')))

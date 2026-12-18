@@ -61,32 +61,32 @@ def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD (Cursor.terminal ts)
 
 private def separated (a b : Token) := a.line < b.line || a.endColumn < b.column
 
-/-- Captures see raw type operands. After an array constructor opens,
-    its count can include catalog selections and arithmetic before
-    numeric lowering. Keep the ordinary call grammar everywhere else. -/
+/-- A capture sees raw type operands. After the element of
+    array<T,n>, read the count in the same grammar as T[n]. -/
 private def capturedTypes? (ts : Array Token) (open_ : Nat) : Option Nat := do
   let mut depth := 1
   let mut level := 0
-  let mut array := 0
+  let mut arrays : List Nat := []
   let mut pending := true
   for i in [open_+1:ts.size] do
     let t := ts[i]!
     let word := t.operandName.text
-    if array == 0 then
-      let prev := ts[i-1]!
-      let prior := prev.operandName.text
-      let next ← Parser.angleDepth prior word depth level
-      -- At the first possible input boundary, require a call or member
-      -- before reading further type operands.
-      if pending && (word == "," || separated prev t) then
-        guard ((atToken ts (Logical.Direct.afterTypes ts i depth)).text matches "(" | ".")
-        pending := false
-      if word == "<" && prior == "array" then array := next
-      level := Parser.countAfter level word
-      depth := next
-    else
-      depth := Logical.Direct.depth depth word
-      if depth < array then array := 0
+    let prev := ts[i-1]!
+    let prior := prev.operandName.text
+    let array := arrays.head? == some depth
+    if array && (word matches ">" | ">>") then
+      guard (level == Parser.countAfter 0 "[")
+      level := 0
+      arrays := arrays.tail
+    let next ← Parser.angleAt ts i depth level
+    -- At the first possible input boundary, require a call or member
+    -- before reading further type operands.
+    if pending && (word == "," || separated prev t) then
+      guard ((atToken ts (Logical.Direct.afterTypes ts i depth)).text matches "(" | ".")
+      pending := false
+    if word == "<" && prior == "array" then arrays := next :: arrays
+    level := Parser.countAfter level (if array && word == "," then "[" else word)
+    depth := next
     if depth == 0 then
       guard ((atToken ts (i+1)).text matches "(" | ".")
       return i+1

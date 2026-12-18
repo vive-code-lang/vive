@@ -47,7 +47,7 @@ def indexKey : Parse String := do
   let i ← take
   let next ← peek
   if next.text == "." || next.text == "::" then
-    unless placeWord i.text do syntaxError i "expected a code family"
+    unless placeCell i.text do syntaxError i "expected a code family"
     let family ← cellFields i.text
     expect "::"
     return ← memberKey family

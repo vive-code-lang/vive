@@ -12,9 +12,10 @@ def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w
 def punctuation := [".","::","+","-","*","/","%"]
 
 def countPiece (w : String) (level : Nat) : Prop :=
+  if level = 1 then w.front.isDigit ∨ w = "-" ∨ w = ")" else
   match w with
-  | "]" => level = 1
-  | ")" => level > 1
+  | "]" => level = 2
+  | ")" => level > 2
   | _ => Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
 
 def Depth (prior w : String) (before after level : Nat) : Prop :=
@@ -24,13 +25,16 @@ def Depth (prior w : String) (before after level : Nat) : Prop :=
   | ">" => before = after + 1
   | "&" => prior ∈ ["<",","] ∧ before = after
   | ">>" => before = after + 2
+  | "(" => (before > 1 ∧ (Vive.Surface.Intrinsic.integer? prior).isSome) ∧ before = after
   | _ => piece w ∧ before = after
 
 theorem depth_iff : angleDepth prior w before level = some after ↔ Depth prior w before after level := by
   unfold angleDepth Parser.angleWord Depth
   split
   · unfold countPiece
-    dsimp only
+    by_cases sign : level = 1
+    · simp [sign,or_assoc]
+    simp only [beq_iff_eq,sign,if_false]
     split <;> split <;> simp_all [punctuation,or_assoc] <;> omega
   split
   · simp [eq_comm]
@@ -39,6 +43,7 @@ theorem depth_iff : angleDepth prior w before level = some after ↔ Depth prior
   · cases before with
     | zero => simp
     | succ n => cases n <;> simp
+  · split <;> simp_all
   · split <;> simp_all [piece,or_assoc]
 
 def Follower (t : Option Token) : Prop :=
@@ -46,10 +51,19 @@ def Follower (t : Option Token) : Prop :=
 
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
+def Step (ts : Array Token) (i : p < ts.size) (d k level : Nat) : Prop :=
+  Depth ts[p-1].operandName.text ts[p].operandName.text d k level ∧
+    (level = 0 → ts[p].operandName.text = "(" → Parser.rangeSite ts p)
+
+theorem angleAt_iff (i : p < ts.size) : Parser.angleAt ts p d level = some k ↔ Step ts i d k level := by
+  unfold Parser.angleAt Step
+  simp only [getElem!_pos ts p i, getElem!_pos ts (p-1) (by omega)]
+  split <;> simp_all [depth_iff]
+
 inductive Look (ts : Array Token) : Nat → Nat → Nat → Nat → Prop
-  | close (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d 0 level)
+  | close (i : p < ts.size) (step : Step ts i d 0 level)
       (after : Follower ts[p+1]?) : Look ts p d level (p+1)
-  | next (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d (n+1) level)
+  | next (i : p < ts.size) (step : Step ts i d (n+1) level)
       (rest : Look ts (p+1) (n+1) (countAfter level ts[p].operandName.text) end_) : Look ts p d level end_
 
 private theorem follower_iff (x : Option Token) :
@@ -67,17 +81,17 @@ private theorem sound (h : angleEnd ts p d level = some stop) : Look ts p d leve
       split at h
       · rename_i ok
         cases h
-        exact .close i (depth_iff.mp eq) ((follower_iff _).mp ok)
+        exact .close i ((angleAt_iff i).mp eq) ((follower_iff _).mp ok)
       · contradiction
     · rename_i n eq
-      exact .next i (depth_iff.mp eq) (sound h)
+      exact .next i ((angleAt_iff i).mp eq) (sound h)
   · contradiction
 termination_by ts.size - p
 
 private theorem complete (h : Look ts p d level stop) : angleEnd ts p d level = some stop := by
   induction h with
-  | close at_ step after => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; simp [(follower_iff _).mpr after]
-  | next at_ step _ ih => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; exact ih
+  | close at_ step after => rw [angleEnd,dif_pos at_]; dsimp only; rw [(angleAt_iff at_).mpr step]; simp [(follower_iff _).mpr after]
+  | next at_ step _ ih => rw [angleEnd,dif_pos at_]; dsimp only; rw [(angleAt_iff at_).mpr step]; exact ih
 
 theorem angleEnd_iff : angleEnd ts p d level = some stop ↔ Look ts p d level stop := ⟨sound,complete⟩
 
@@ -140,8 +154,8 @@ private theorem Depth.counts (step : Depth prior w n k level) : n + starts w = k
   split at step
   · obtain ⟨ok,same⟩ := step
     have ne (t : String) (excluded : ¬countPiece t level) : w ≠ t := fun eq => excluded (eq ▸ ok)
-    simp [starts,ends,same,ne "<" (by simp [countPiece]; decide +kernel),
-      ne ">" (by simp [countPiece]; decide +kernel),ne ">>" (by simp [countPiece]; decide +kernel)]
+    simp [starts,ends,same,ne "<" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel),
+      ne ">" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel),ne ">>" (by by_cases h : level = 1 <;> simp [countPiece,h] <;> decide +kernel)]
   split at step <;> simp_all [starts,ends]
 
 @[simp] private theorem opens_cons : opens (w :: ws) = starts w + opens ws := rfl
@@ -152,11 +166,11 @@ private theorem Look.balance (h : Look ts p depth level stop) :
   induction h with
   | close here step _ =>
     rw [words_cons here (by omega)]
-    simpa [words,spellings,slice,opens,closes] using step.counts
+    simpa [words,spellings,slice,opens,closes] using step.1.counts
   | next here step rest ih =>
     have more := rest.extent.1
     rw [words_cons here (by omega),opens_cons,closes_cons]
-    have eq := step.counts
+    have eq := step.1.counts
     omega
 
 private theorem Look.before (h : Look ts p depth level stop) (positive : depth > 0) (left : p ≤ i) (right : i < stop) :
@@ -171,7 +185,7 @@ private theorem Look.before (h : Look ts p depth level stop) (positive : depth >
     · subst i
       simpa [words,spellings,slice,opens,closes]
     rw [words_cons here (by omega),opens_cons,closes_cons]
-    have eq := step.counts
+    have eq := step.1.counts
     have more := ih (by omega) (by omega) right
     omega
 

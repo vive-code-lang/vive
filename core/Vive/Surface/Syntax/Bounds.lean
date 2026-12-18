@@ -1,28 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.ValueType
-import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Cursor
 
 /-! A declaration can select either bound of a built-in integer.
     Body names enter scope after the declaration. -/
 namespace Vive.Surface
-
-def integerLimit? (d : Core.IntRep) (key : String) : Option Int :=
-  (NumericMember.named? key).bind (·.bound? d.lower d.upper)
-
-def Parser.declaredInteger : Parse Int := do
-  let some bounds := Intrinsic.integer? (← peek).text | Parser.signedNumber
-  let name ← take
-  if ← accept "(" then
-    let n ← Parser.signedNumber
-    expect ")"
-    unless (Core.IntDomain.full bounds).contains n do
-      syntaxError name s!"'{n}' is outside {name.text}"
-    return n
-  expect "."
-  let key ← take
-  let some value := integerLimit? bounds key.text | syntaxError key "expected min or max"
-  return value
 
 def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
   if next.text == "." || next.text == "(" then none else Intrinsic.integer? name.text

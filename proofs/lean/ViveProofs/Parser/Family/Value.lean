@@ -50,7 +50,7 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
   if (token next).text = "." ∨ (token next).text = "::" then
-    Frame.placeWord key ∧ ∃ xs u, CellFields next xs u ∧
+    Frame.Family.placeCell key ∧ ∃ xs u, CellFields next xs u ∧
       (token u).text = "::" ∧
       MemberKey (cellPath key xs) (advance u) v t
   else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ (token s).placeKey.text = v ∧ next = t

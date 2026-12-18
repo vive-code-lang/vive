@@ -84,13 +84,13 @@ theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Repla
     · exact clean
 
 theorem displayed (scope : Environment env)
-    (hit : ∃ raw, Diagnostics.Substitution.Replaced env cs raw ∧ v = Diagnostics.Substitution.displayed digits raw) :
+    (hit : ∃ raw q, Diagnostics.Substitution.Replaced env cs raw ∧ v = Diagnostics.Substitution.displayed digits q raw) :
     Single v := by
-  obtain ⟨_,raw,rfl⟩ := hit
+  obtain ⟨_,_,raw,rfl⟩ := hit
   have clean := replaced scope raw
   unfold Diagnostics.Substitution.displayed
   split
-  · cases Vive.Surface.Frame.primitiveCell? _ <;> first | exact clean | exact integer _
+  · repeat' first | exact clean | exact integer _ | split
   · exact clean
 
 theorem scanned (origin : Vive.Surface.Frame.RowOrigin) (clean : Single s) (scope : Environment env) :

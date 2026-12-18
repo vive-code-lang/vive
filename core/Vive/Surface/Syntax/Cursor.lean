@@ -5,6 +5,7 @@ import Vive.Core.TypeSyntax
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Lexer
+import Vive.Surface.Intrinsic
 import Vive.Surface.Pass.Recursion
 
 /-! The token stream and its lexical context. Reading names and literals
@@ -230,6 +231,27 @@ def Parser.signedNumber : Parse Int := do
   let n : Int := Int.ofNat (← number (← take))
   return if neg then -n else n
 
+def integerLimit? (d : Core.IntRep) (key : String) : Option Int :=
+  (NumericMember.named? key).bind (·.bound? d.lower d.upper)
+
+def Parser.declaredInteger (limits := true) : Parse Int := do
+  let neg ← accept "-"
+  let name ← take
+  let some bounds := Intrinsic.integer? name.text | do
+    let n := Int.ofNat (← number name)
+    return if neg then -n else n
+  if ← accept "(" then
+    let n ← Parser.signedNumber
+    expect ")"
+    unless (Core.IntDomain.full bounds).contains n do
+      syntaxError name s!"'{n}' is outside {name.text}"
+    return if neg then -n else n
+  if neg || !limits then syntaxError name "expected a typed integer literal"
+  expect "."
+  let key ← take
+  let some value := integerLimit? bounds key.text | syntaxError key "expected min or max"
+  return value
+
 @[inline] def transferWord (name : String) := name == "edit" || name == "move"
 
 /-- A mode before a place, quoted operand or private name is a prefix.
@@ -260,22 +282,22 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl (selectedField c.values?) (c.placeExpr root)
 
-/-- Zero is outside a trailing dimension. Inside it, count the bracket
-    and any unmatched parentheses. A close must match its opener. -/
+/-- Level one encloses a typed integer. An array dimension starts
+    at two and counts its own unmatched parentheses. -/
 @[inline] def Parser.countAfter (level : Nat) (word : String) :=
-  if level == 0 then if word == "[" then 1 else 0
+  if level == 0 then if word == "[" then 2 else (word == "(").toNat
   else if word == "(" then level+1
-  else if word == ")" || word == "]" then level-1
-  else level
+  else if word == ")" then level-1 else if word == "]" then 0 else level
 
 @[inline] def Parser.angleWord (word : String) :=
   Identifier.valid (Source.memberName word) true || word.front.isDigit
 
 @[inline] def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
   if level > 0 then
-    let inside := match word with
-      | "]" => level == 1
-      | ")" => level > 1
+    let inside := if level == 1 then word.front.isDigit || word == "-" || word == ")" else
+      match word with
+      | "]" => level == 2
+      | ")" => level > 2
       | _ => angleWord word || [".","::","+","-","*","/","%","("].contains word
     if inside then some depth else none
   else match word with
@@ -283,14 +305,39 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
   | ">" => match depth with | d+1 => some d | _ => none
   | "&" => if ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
+  -- At depth one two adjacent comparison arguments can look like a type application.
+  | "(" => if depth > 1 && (Intrinsic.integer? prior).isSome then some depth else none
   | _ => if angleWord word || [",",".","-","["].contains word then some depth else none
+
+/-- Parentheses in a type argument may belong to a checked range bound.
+    Other calls can be operands of adjacent comparisons. -/
+def Parser.rangeSite (tokens : Array Token) (pos : Nat) : Bool := Id.run do
+  for back in [:pos] do
+    let i := pos-1-back
+    if tokens[i]!.text != "<" then continue
+    unless tokens[i-1]!.operandName.text matches "range" | "`range`" do return false
+    let .ok (valid,c) := Pass.finish bounds {path := "",tokens,pos := i+1} | return false
+    return valid && pos < c.pos && (c.tokenAt.text matches ">" | ">>")
+  return false
+where
+  bounds : Parse Bool := do
+    discard (Parser.declaredInteger false)
+    expect ","
+    discard (Parser.declaredInteger false)
+    if ← accept "," then return (Core.IntRep.ofName? (← take).operandName.unquoted.text).isSome
+    return true
+
+@[inline] def Parser.angleAt (tokens : Array Token) (pos depth level : Nat) :=
+  let word := tokens[pos]!.operandName.text
+  if level == 0 && word == "(" && !Parser.rangeSite tokens pos then none
+  else Parser.angleDepth tokens[pos-1]!.operandName.text word depth level
 
 /-- Read a private key in a type argument at its authored spelling.
     The argument list must end before a call or a member. -/
 def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (level := 0) : Option Nat :=
   if h : pos < tokens.size then
     let word := tokens[pos].operandName.text
-    match Parser.angleDepth tokens[pos-1].operandName.text word depth level with
+    match Parser.angleAt tokens pos depth level with
     | none => none
     | some 0 => if tokens[pos+1]?.any (fun t => t.text == "(" || t.text == ".") then some (pos+1) else none
     | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (Parser.countAfter level word)

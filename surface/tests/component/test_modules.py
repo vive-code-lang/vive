@@ -3037,23 +3037,39 @@ pub fn run() -> dst:word
         self.assertEqual(request("api", **call)["tables"]["Fields"]["rows"], [["row.cells[0][1].size"]])
         self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 17)
 
+    def test_comparisons_and_shift_keep_their_own_call_operands(self):
+        source = """fn select(p:bool,q:bool,n:word):word
+  if p && q
+    return n
+  return 0
+pub fn run():word
+  x := 1
+  y := 2
+  range := 1
+  return select(x<y,range<word(2),y>>(x))
+"""
+        call = dict(path="compare.vive", source=source, entry="run")
+        self.assertEqual(request("run", **call)["observation"]["result"], 1)
+
     def test_typed_row_supplies_domain_endpoints_and_defaults(self):
         source = """static table Limits
-  word(255)
+  (word(255), i8(-128))
 family Make name
-  static for n in Limits
-    pub domain Limit = 0..=n
-    pub type Index = range<1,n,u16>
-    pub record Item value:u8=n derive copy forget
-    pub fn {name}(extra:word=n):word => extra +% word(Item().value)
+  static for n low in Limits
+    pub domain Limit = -n..=n
+    pub type Index = range<-n,-low,i16>
+    pub record Item value:u8=n bias:u8=-low derive copy forget
+    pub fn {name}(extra:i16=-n):word
+      item := Item()
+      return word(i16(item.value) - extra) +% word(item.bias) +% sizeof<range<-n,n,i16>>()
 instantiate Make total
 pub fn run():word => total()
 """
         api = request("api", path="limits.vive", source=source)
-        self.assertEqual(api["domains"]["Limit"]["bounds"], [0, 255])
-        self.assertEqual(api["aliases"]["Index"]["resolved"], {"kind": "range<1,255,u16>"})
+        self.assertEqual(api["domains"]["Limit"]["bounds"], [-255, 255])
+        self.assertEqual(api["aliases"]["Index"]["resolved"], {"kind": "range<-255,128,i16>"})
         call = dict(path="limits.vive", entry="run")
-        self.assertEqual(request("run", source=source, **call)["observation"]["result"], 510)
+        self.assertEqual(request("run", source=source, **call)["observation"]["result"], 640)
         for invalid in ("u8(256)", "word(256)"):
             with self.subTest(invalid=invalid), self.assertRaises(Diagnostic):
                 request("run", source=source.replace("word(255)", invalid), **call)
@@ -3080,6 +3096,20 @@ pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
         self.assertEqual(tables["Before"]["rows"], [["3"]])
         self.assertEqual(tables["After"]["rows"], [["13"]])
         self.assertEqual(request("run", entry="read", **call)["observation"]["result"], 313)
+
+    def test_qualified_catalog_row_index(self):
+        files = {"left.vive": "pub codes Rate = At=3\n", "right.vive": "pub codes Rate = At=7\n",
+                 "issuer.vive": """import left as Q
+pub family Make(k=Q.Rate)
+  static for ty in [u8[k::At][Q.Rate::At]]
+    pub type Item = ty
+"""}
+        for arg, width in (("", 3), ("(Q.Rate)", 7)):
+            source = f"import issuer (Make)\nimport right as Q\ninstantiate Make{arg}\n"
+            with self.subTest(arg=arg):
+                api = request("api", path="buyer.vive", source=source, files=files)
+                item = api["aliases"]["Item"]["resolved"]
+                self.assertEqual((item["element"]["count"], item["count"]), (width, 3))
 
     def test_typed_row_indices_keep_both_issuers(self):
         issuer = """codes Rate columns amount:u8
@@ -4463,7 +4493,7 @@ pub fn quote():word
     def test_fragment_captures_keep_array_counts_inside_specialized_calls(self):
         seller = """codes Fee = Width=2
 fn width<T,U>():word => 0
-pub fragment Count(place dst,value:word,p:bool,q:bool)
+pub fragment Count(place dst,p:bool,q:bool,value:word)
   if p && q
     dst = value
 """
@@ -4474,11 +4504,13 @@ pub fn quote():word
   dst := 0
   array := 1
   z := 2
-  expand Count(..,width<u8,array<u8,(Fee::Width + 1)>>(),array<z+1,z>(array))
-  return dst
+  expand Count(..,array<z+1,z>(array),width<u8,array<u8,(Fee::Width + 1)>>())
+  n := 0
+  expand Count(n,array<z,array<z+1,dst>>(1))
+  return dst +% n
 """
         query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
-        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 5)
+        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 7)
 
     def test_explicit_arguments_bind_nested_counts_in_both_call_forms(self):
         generated = """family Supply name

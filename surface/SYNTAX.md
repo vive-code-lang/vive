@@ -467,9 +467,12 @@ fields in declaration order. This also works when every field is
 required, as in `Bounds(start, stop: limit)`. Every omitted field needs a declared
 default. A field default such as `initial:word=u16.max` supplies
 65535. A typed row cell can supply a field or function default.
-For example, `value:u8=word(255)` stores 255. The number must fit
-both the spelled literal type and the destination, so neither
-`value:u8=word(256)` nor `value:word=u8(256)` works. In `Span<T>`, `stride` has the known `word` domain, and
+For example, `value:u8=word(255)` stores 255. The literal must fit
+its written type. An outer minus then negates the value exactly.
+If `n` supplies `i8(-128)`, `value:u8=-n` stores 128.
+The result must fit the destination, so neither `value:u8=word(256)`
+nor `value:word=u8(256)` works. For a row supplying `n=word(7)`,
+`range<-n,n,i16>` includes −7 through 7. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 
 Quote a name that would otherwise start a marker or a permissions clause.

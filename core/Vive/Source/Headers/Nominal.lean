@@ -28,13 +28,15 @@ where
       join rest (field key (ty ++ "(-" ++ val ++ ")") :: rev)
     | key :: "=" :: ty :: "(" :: val :: ")" :: rest, rev =>
       join rest (field key (ty ++ "(" ++ val ++ ")") :: rev)
-    | key :: "=" :: "-" :: val :: rest, rev => join rest (field key ("-" ++ val) :: rev)
+    | key :: "=" :: "-" :: val :: rest, rev => join (key :: "=" :: ("-" ++ val) :: rest) rev
     | key :: "=" :: val :: rest, rev => join rest (field key val :: rev)
     | key :: rest, rev => join rest (key :: rev)
     | [], rev => rev.reverse
+  termination_by xs _ => xs.length
 
 private def fieldDefault? (val : String) : Option Int :=
-  Frame.primitiveCell? val <|> Frame.integerConstant? val
+  if val.front == '-' && val.back == ')' then Frame.TypeNames.typedBound? val
+  else Frame.primitiveCell? val <|> Frame.integerConstant? val
 
 private def initializer (header : Line) (field : String) : Except String (Option (String × Int)) := do
   if !field.contains '=' then return none
