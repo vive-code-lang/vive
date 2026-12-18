@@ -5289,6 +5289,11 @@ private. A generic with only a default can pin the absence of overrides.
 For an exclusive slice parameter, save the same field under the authored
 name or its re-export alias. It records the bounded worker’s choices
 and names public targets by their source declarations.
+In the receiver’s defining module, use the imported method’s local
+name in `bind`. Its implementation can come from another module.
+The compiler checks the slice parameters and both exits against the
+authored method frame. For a primitive receiver, put the binding in
+the method’s defining module.
 
 For example, `pub import "relay.vive" (Keys_one as first)` exposes just
 one method. If its implementation for `word` changes the associated

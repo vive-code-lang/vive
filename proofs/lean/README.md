@@ -96,6 +96,11 @@ After [coalescing package units](ViveProofs/Packages/Declarations/Catalog.lean),
 
 [`enters_worker`](ViveProofs/Packages/Resolution/Agreement.lean) proves that a receiver or interface family makes the same selection as a direct call at the forwarded types when the worker has a default or no binding row. For source-built packages, [`Grounded.selected`](ViveProofs/Packages/Resolution/Winner.lean) traces each binding on the route to its source declaration, including the worker's exact specialization. A saved call contract can still admit different results and edits.
 
+For an unqualified binding operand, [`alias_origin`](ViveProofs/Packages/Resolution/Source.lean)
+recovers either the original lookup or an imported slice’s authored frame, lookup name and principal worker.
+A private operand belongs to its explicit issuer’s file or, if no issuer is specified, to the binding’s file
+(`Authorizes.private_owner`).
+
 For a package link request, [`Acceptance.criterion`](ViveProofs/Packages/Acceptance.lean) characterizes successful planning by the placement and recipe checks. Given certified archives, [`Planned.authority`](ViveProofs/Packages/Codec/Text/Pipeline.lean) proves that resolving explicit roots preserves the request’s list of trusted native origins and yields the same plan.
 
 ## Prove a property of an entry

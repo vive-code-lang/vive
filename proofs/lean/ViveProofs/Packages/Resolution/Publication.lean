@@ -50,7 +50,7 @@ structure Contribution (modules : List Vive.Source.Module) (deps : Images) (img 
   merged : coalesce deps = .ok combined
   loaded : imported [combined] = .ok lib
   parsed : Vive.Frontend.packageDeclarations modules combined.headers = .ok (source,img.headers)
-  checked : Provenance (bindDisposers source.program combined.records) lib.methods bodies
+  checked : Provenance (bindDisposers source.program combined.records) lib.methods bodies lib.slices
   emitted : img.methods = publishMethods bodies.methods lib.methods
 
 theorem admitted (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
@@ -72,6 +72,9 @@ theorem admitted (ran : admit identity modules deps previous origins hidden symb
 
 namespace Contribution
 
+abbrev bindingScope (c : Contribution modules deps img) :=
+  Admission.methodScope c.bodies.sourceScope c.lib.slices
+
 /-- Worker names are resolved before checking the original method bindings. -/
 def resolved (c : Contribution modules deps img) :=
   bindDisposers c.source.program c.combined.records
@@ -90,12 +93,12 @@ theorem received : Published c.lib.methods n i ↔ ∃ dep ∈ deps, Published d
   exact from_image
 
 theorem issued : Published img.methods n item ↔
-    (∃ key i, (Derived c.resolved c.bodies.sourceScope c.source.program.bindings key i ∨
+    (∃ key i, (Derived c.resolved c.bindingScope c.source.program.bindings key i ∨
       ∃ dep ∈ deps, Published dep.methods key i) ∧
       relocate c.bodies key = n ∧ i.rename (relocate c.bodies) = item) ∧ ¬Claimed (c.lib.methods.lookup n) item := by
   rw [c.emitted,publish_iff,c.checked.choices c.imported_unique]
   obtain ⟨_,eq,_⟩ := Publication.bound_disposers c.source.program c.combined.records
-  simp only [c.received,resolved,eq]
+  simp only [c.received,resolved,bindingScope,eq]
 
 end Contribution
 end ViveProofs.Packages.Resolution

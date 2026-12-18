@@ -1105,6 +1105,39 @@ bind fee<Local> charge
             assert offers["current"]["ownerReads"] == ([] if binding else [{"position": 0, "withoutDestinations": []}])
 
 
+def imported_exclusive_binding(work):
+    package(work, "market", """pub method fee<R>(child:mutslice<word> out?:word) ok = out err =
+pub fn cost(edit child:mutslice<word>):word
+  return 7
+fn debit(edit child:mutslice<word>):word
+  return 17
+pub family Special name
+  pub opaque record name
+  bind fee<name> debit
+""")
+    source = """pub import market (fee as bid)
+import market (cost, Special)
+pub opaque record Coin
+bind bid<Coin> cost
+instantiate Special Token
+"""
+    client = """pub import teller (bid, Coin, Token)
+pub fn buy():word
+  using data:buffer<word> := ..0
+  first := bid<Coin>(edit data[..])
+  return first *% 100 +% bid<Token>(edit data[..])
+"""
+    verify, pin = loan_clients(work, "teller", "bid", client, "market")
+    verify(source)
+    app = work / "watcher"
+    assert invoke(app, "run", "--entry", "buy")["result"] == 717
+    pin(invoke(app, "contract", "--entry", "bid")["bid"], client)
+    verify(source)
+    teller = work / "teller"
+    (teller / "lib.vive").write_text(source + "bind bid<u8> cost\n")
+    invoke(teller, error="'market@1/fee' may bind a primitive receiver")
+
+
 def exclusive_bindings(work):
     source = """pub fn levy<T>(edit child:mutslice<word>):word
   return 3
@@ -3726,6 +3759,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
+    run(imported_exclusive_binding)
     run(exclusive_bindings)
     run(partially_applied_binding)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,

@@ -69,7 +69,7 @@ def checkOwner (names : Thunk (RecordIndex records)) (b : MethodBinding) (m : Pr
     if policy then
       unless b.types.head?.isSome do throw "a policy binding needs its receiver type"
       unless m.origin == b.origin do
-        throw s!"only the defining module of '{m.name}' may bind a primitive receiver"
+        throw s!"only the defining module of '{b.method}' may bind a primitive receiver"
     else
       unless !m.params.isEmpty && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
         throw s!"'{b.method}' is not an ordinary generic procedure"
