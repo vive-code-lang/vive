@@ -1407,6 +1407,14 @@ bind pick<Grain> ordinary
     verify(pure)
     row = invoke(lib, "contract", "--entry", "forward")["forward"]
     assert not row["trust"] and not row["providers"]
+
+    # The fixed resident delegates to a public worker while T stays open.
+    named = body.format(hook="dispose via close", result="19").replace("fn close", "pub fn close")
+    verify(named)
+    providers = invoke(lib, "contract", "--entry", "forward")["forward"]["providers"]
+    pin({"providers": providers})
+    verify(named.replace("close", "retire"), "forward.providers changed")
+
     pin({"trust": row["trust"]})
     pool, dispose = "align 64 allocator c allocate release", "dispose via close"
     for hook in (pool, dispose):

@@ -21,25 +21,26 @@ private structure Direct where
   host? : Option Json
   callback? : Option String
   storage : List Json
-  cleanup : List String
   grants : List String
 
 private structure Node where
   key : String
   use : ProcInstance
   children : List String
-  roles : List (String × Json) := []
+  roles : List (String × Json)
+  storage : List (String × Bool)
 
 /-- Carry type arguments where they select a native frame or a method.
     Public method bindings identify a capability without naming its implementation. -/
-private def instances (edges : List (String × List String)) (methods : MethodTable) (site? : String → Option Site) (stored : Bool)
-    (spell : String → String) (public? : String → Option String) : (String → String) × List Node := Id.run do
+private def instances (edges : List (String × List String)) (methods : MethodTable) (site? : String → Option Site)
+    (records : List Core.Record) (spell : String → String) (public? : String → Option String) : (String → String) × List Node := Id.run do
+  let select? := StorageProvider.required? records
   let choices := (methods.index edges.length).read
   let typed := fun n => (site? n).any fun s =>
-    stored && s.storageTypes?.isSome || s.methodSites?.isSome || s.worker.nativeLeaf.isSome && !s.worker.params.isEmpty ||
+    select?.isSome && s.storageTypes?.isSome || s.methodSites?.isSome || s.worker.nativeLeaf.isSome && !s.worker.params.isEmpty ||
       s.children.any (fun k => (choices.lookup k).isSome || (public? k).isSome)
   unless edges.any (typed ·.1) do
-    return (id,edges.map fun (n,cs) => ⟨n,⟨n,[]⟩,cs,[]⟩)
+    return (id,edges.map fun (n,cs) => ⟨n,⟨n,[]⟩,cs,[],[]⟩)
   let needed := Package.Dependencies.flags.analyze edges fun (n,cs) => ⟨n,cs,if typed n then 1 else 0⟩
   let calls := Std.HashMap.ofList edges
   let inspect := fun (i : ProcInstance) =>
@@ -49,6 +50,14 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
     let params := s.elim [] (·.worker.params)
     let bindings := if i.types.isEmpty then params.zipIdx.map fun (p,j) => (p,Ty.var (toString j))
       else params.zip i.types
+    -- Apply fixed stored operands even inside an open worker. A disposer
+    -- contributes its public role just like an explicit call.
+    let selected : List (Core.Record × StorageProvider) := match s,select? with
+      | some {worker,storageTypes? := some locals,..},some select =>
+        let types := worker.args.map (·.ty) ++ locals
+        (select (types.map (·.subst bindings))).toOption.get!
+      | _,_ => []
+    let children := if selected.isEmpty then children else children ++ selected.filterMap (·.2.callee?)
     let replaced := Std.HashMap.ofList ((s.bind (·.methodSites?)).getD [])
     let next := children.zipIdx.map fun (key,j) =>
       let previous := replaced[j]?
@@ -63,16 +72,16 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
           let types := selection.types.map fun t => Declarations.asJson toJson (Declarations.typeJsonAs spell t)
           Json.mkObj [("declaration",toJson label),("types",toJson types)]
         (target,role?)
-    (i,next)
+    (i,next,selected.map fun (r,p) => StorageProvider.key r.name p)
   let roots := edges.map fun (n,_) => ProcInstance.mk n []
-  let reached := Analysis.Reachable.foldFromRoots roots inspect (fun row => .ok (row.2.map Prod.fst))
+  let reached := Analysis.Reachable.foldFromRoots roots inspect (fun row => .ok (row.2.1.map Prod.fst))
     (fun rows row => row :: rows) []
   let rows := (reached.map (·.value)).toOption.get!
   let ids := Std.HashMap.ofList (rows.zipIdx.map fun ((i,_),j) => (i,toString j))
   let key := fun i => ids.getD i ""
-  let nodes := rows.map fun (i,cs) =>
+  let nodes := rows.map fun (i,cs,keys) =>
     let roles := cs.filterMap fun (c,r) => r.map (key c,·)
-    Node.mk (key i) i (cs.map (key ∘ Prod.fst)) roles
+    Node.mk (key i) i (cs.map (key ∘ Prod.fst)) roles keys
   return (fun n => key ⟨n,[]⟩,nodes)
 
 structure Report where
@@ -96,34 +105,22 @@ def authorities (records : List Record) (sites : List Site)
     let n := s.worker.name
     if adapted.contains n then none else some (n,s.children)
   let aliases := adapters.map fun (name,worker) => (name,[worker])
-  let select? := StorageProvider.required? records
-  let (root,edges) := instances (aliases ++ edges) methods site? select?.isSome spell role?
-  let sources := Std.HashMap.ofList <| edges.filterMap fun ⟨n,i,children,_⟩ => do
+  let (root,edges) := instances (aliases ++ edges) methods site? records spell role?
+  let sources := Std.HashMap.ofList <| edges.filterMap fun ⟨n,i,children,_,keys⟩ => do
     let site ← site? i.name
     let d := if i.types.isEmpty then site.worker else applied site.worker i.types
     -- A method's type arguments apply to its declared frame. A routed
     -- implementation may take fewer arguments after binding a receiver.
     let host := host? layouts signature? origin spell d
-    -- A closed caller can carry the union of several applications' hooks.
-    -- Their typed sites also identify the operation or callback using each one.
-    let selected : List (Core.Record × StorageProvider) := match site.storageTypes?,select? with
-      | some types,some select =>
-        let bindings := site.worker.params.zip i.types
-        let locals := types.map fun (t : Ty) => t.subst bindings
-        (select (d.args.map (·.ty) ++ locals)).toOption.get!
-      | _,_ => []
-    let keys := selected.map fun (r,s) => StorageProvider.key r.name s
     let storage := (site.storage ++ keys).filterMap (hooks.get[·]?)
-    let cleanup := (selected.filterMap (·.2.callee?)).map root
-    guard (host.isSome || !storage.isEmpty || !cleanup.isEmpty)
+    guard (host.isSome || !storage.isEmpty)
     let grants := d.providerGrants ++ storage.map Prod.fst
     -- The first selected edge delegates authority to the actual callback.
-    return (n,Direct.mk host (d.callback.bind fun _ => children.head?) (storage.map Prod.snd) cleanup grants)
+    return (n,Direct.mk host (d.callback.bind fun _ => children.head?) (storage.map Prod.snd) grants)
   let roles := Std.HashMap.ofList <| edges.filterMap fun e =>
     if e.roles.isEmpty then none else some (e.key,e.roles)
   let reach := Package.Dependencies.names.analyze edges fun e =>
-    let direct := sources[e.key]?
-    ⟨e.key,e.children ++ direct.elim [] (·.cleanup),if direct.isSome || roles.contains e.key then [e.key] else []⟩
+    ⟨e.key,e.children,if sources.contains e.key || roles.contains e.key then [e.key] else []⟩
   let collect := fun (start : String → String) (host : Direct → Option Json) => Id.run do
     let rows := sources.map fun _ s => (host s).toList ++ s.storage
     if roles.isEmpty then

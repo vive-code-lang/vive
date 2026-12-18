@@ -5423,6 +5423,10 @@ the approval even though the entry can still reach both. The same
 rule applies to ordinary and generated workers. Extracting a private
 forwarding worker preserves the association.
 
+With `dispose via finish`, each host reached by a public `finish`
+names that worker in `operations`. This holds for fixed residents
+such as `Grain` in `reserve<Grain,T>` even while `T` is open.
+
 This set describes available authority. The order and number of calls
 at run time depend on the program. You must still grant native trust
 and review the supplied headers and implementation.
