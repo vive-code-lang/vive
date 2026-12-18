@@ -56,8 +56,8 @@ def transfers(work):
         check_framed(frame, name)
     run_cases(caller, client=CASES)
     imported_split(work)
-    # Writing high twice leaves the required low slot vacant on success.
-    frame.write_text(SOURCE.read_text().replace('low, high = x', 'high, high = x'))
+    # Discarding the first result leaves the required low slot vacant on success.
+    frame.write_text(SOURCE.read_text().replace('low, high = x', '_, high = x'))
     rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
     assert rejected.returncode == 1 and "'low' is not definitely live" in rejected.stderr, rejected
     # Consuming an affine input on both paths invalidates a later release.
