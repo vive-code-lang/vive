@@ -145,13 +145,13 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 | Wide arithmetic | For `x:u8` and `b:bool`, `word(x + b)` adds at byte width. Widen first. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Integer counts wrap modulo the data width. |
 | Bit patterns | `x.bits` gives a word. `i8.from_bits(0b1_11111111)` keeps the low byte (−1). Both accept shared scalars. |
-| Limits | `T.min` and `T.max` have type `T`. `u8.max +% 1` is 0. Layout queries give words. |
+| Limits | `T.min` and `T.max` have type `T`. `u8.max +% 1` is 0. Layout queries, byte lengths and strides give words, even for literals. |
 | Extract bits | Integer start, literal, static or layout width, e.g. `x.bits[F.fraction_bits,F.exponent_bits]`. `x.msb`, `x.high`, `x.low` return the top bit or halves as words. |
 | Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zero bits, 64 for zero. `std.bit_count` gives `bits_count_ones(x)`. |
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Typed peers fix literal widths through calls, aliases and `&u16`. Declare a common integer type for incomparable `if` or `match` arms. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
+`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Typed calls, aliases and loans fix literal widths. Give incomparable arms a common integer type. A Boolean peer can select `bill<bool>` for a word result. `bill<word>(edit fee)` selects the word worker. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
@@ -636,9 +636,9 @@ pub fn check_quote(src expected:bytes): word
 | `slots<T>` | Sparse storage. In-range slots can be vacant. |
 | `cell<T>` | Owns one item at a stable address (index zero). |
 
-Readers share overlapping spans and views. Logical calls share references. Calls, joins and tuples split arrays, buffers or views. Workers open writable `grid[i].rows` once. Tuples can mix parents. `head mid tail := data[..=a], data[a..b], edit data[b..]` requires `a < b`. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
+Readers share overlapping spans and views. Logical calls share references. Calls, joins and tuples split arrays, buffers or views. Workers open writable `grid[i].rows` once. Tuples can mix parents. `head mid tail := data[..=a], data[a..b], edit data[b..]` requires `a < b`. `v:bytes<u16le> := src.u16be[..].bytes` reinterprets complete cells. Signed indices must be nonnegative. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
-For `rows:bytes[]`, `[header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row first. `(if use then data[start..] else rows[i])[..n]` infers lenders. For mixed views declare a type before cutting.
+For `rows:bytes[]`, `[header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row first. `(if use then data[start..] else rows[i])[..n]` infers lenders. Inferred views match access and layout. Declare shared views for mixed access.
 
 ### Choose what each visit does
 
@@ -1196,7 +1196,7 @@ Pack with `./vive package pack data -o data.vpkg`. Run `./vive run cache --entry
 
 ### Specialize an algorithm by type
 
-`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs before the destination. `first<u8>(rows)` overrides. Integers widen losslessly. T shadows types and, if numeric, procedures. Pass T or `Pair<A,B>` as one `syntax` input. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Alias expansion must retain each parameter. Use records for tags. Space before `<` selects comparison. With `<T:integer>`, `x + 2` refuses outside `T.min..=T.max`. Widen first. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers allow `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
+`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs before destinations. `first<u8>(rows)` overrides. T shadows types and, if numeric, procedures. Pass T or `Pair<A,B>` as one `syntax` input. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Alias expansion must retain each parameter. Use records for tags. Space before `<` selects comparison. With `<T:integer>`, `x + 2` refuses outside `T.min..=T.max`. Widen first. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers allow `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
 
 `weight.vive`
 
@@ -1471,7 +1471,7 @@ In a `scope`, bind each child with `h := spawn square(n)`. An optional `z := for
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Numeric conversions and endpoints keep alias arguments. Inputs, borrows, copies, takes, edits, fields and arithmetic (static integers, `sqrt`, `fma`) keep the first arguments matching storage. Window and reference choices keep the first matching type. Borrowed literals inherit input width. Integers widen for fields, elements and loans. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
+`type` preserves identity. Conversions and endpoints keep alias arguments. Inputs, fields, arithmetic and loans keep the first alias matching storage. Borrowed literals inherit input width. Integers widen for fields, elements and loans. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
 
 `squares.vive`
 
