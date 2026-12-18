@@ -2516,13 +2516,15 @@ pub fn caller(live:bool, n:i16) -> shifted toggled:word
         self.assert_rejected([VIVE, "check", self.source], "a typed peer")
 
     def test_unary_arithmetic_uses_its_receiving_slot(self):
-        fn = self.export("""pub fn caller(x:i16) -> low signed:word
+        fn = self.export("""pub fn caller(x:i16) -> low signed chosen:word
   byte:u8 := ~(.(x) +% 1)
   delta:i16 := -(.(x) + 1)
-  return byte.bits, delta.bits
-""", [c.c_int16], outputs=2)
-        assert observe(fn, 255) == (255, WORD(-256).value)
-        assert not fn(256, c.byref(WORD()), c.byref(WORD()))
+  mask:u8 := ~(if x == 255 then 255 +% 1 else 1)
+  return byte.bits, delta.bits, mask.bits
+""", [c.c_int16], outputs=3)
+        assert observe(fn, 255) == (255, WORD(-256).value, 255)
+        assert observe(fn, 7) == (247, WORD(-8).value, 254)
+        assert not fn(256, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceProgram")
 
     def test_boolean_choice_requires_conversion_before_complement(self):

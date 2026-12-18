@@ -96,7 +96,7 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
     booleanError e dest name
   return some (name,domain)
 
-private def Evaluator.atWidth (eval : Evaluator) (e : Expr) (ty : String) : Compile String := do
+def Evaluator.atWidth (eval : Evaluator) (e : Expr) (ty : String) : Compile String := do
   if resultCall e || (e matches .literal ..) then return ← eval.numberInput e false (some ty)
   if e matches .name .. then
     let h := operandContext (← get)

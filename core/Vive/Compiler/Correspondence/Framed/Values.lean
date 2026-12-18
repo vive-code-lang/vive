@@ -88,9 +88,10 @@ def Term.callInput (arg : Term) : Read Input := do
 
 private def unaryInput (x : Input) (t : Token) (dst context : Option String) : Read String := do
   let solved ← (operandHints (← read) (← get) [x]).toOperandContext.contextualScalar? x.term none (pure context)
-  if solved.isNone && (t.text == "-" || (← (operandContext (← read) (← get)).untypedInteger x.term)) then
+  if let some ty := solved then return ← x.atWidth ty
+  if t.text == "-" || (← (operandContext (← read) (← get)).untypedInteger x.term) then
     return ← x.number x dst dst
-  x.numberInput false solved
+  x.numberInput false
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do

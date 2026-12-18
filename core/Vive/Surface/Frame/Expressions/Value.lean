@@ -96,9 +96,10 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let solved ←
       letI := operandLift op
       (computedOperands (← get)).contextualScalar? arg none (pure context)
-    if solved.isNone && (op.text == "-" || (← (operandContext (← get)).untypedInteger arg)) then
+    if let some ty := solved then return ← eval.atWidth arg ty
+    if op.text == "-" || (← (operandContext (← get)).untypedInteger arg) then
       return ← eval.intOperand arg arg dest dest
-    eval.numberInput arg false solved
+    eval.numberInput arg false
   if op.text == "~" then
     let x ← operand
     let ty := ((← placeType x) <|> context).getD "word"
