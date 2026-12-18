@@ -8,6 +8,8 @@
 #pragma STDC FENV_ACCESS ON
 
 bool vive_half_bits(uint64_t, uint64_t, uint64_t *);
+bool vive_refused_widen(uint64_t, uint64_t *);
+bool vive_refused_narrow(uint32_t, uint64_t *);
 
 #if defined(__FLT16_MANT_DIG__) && __FLT16_MANT_DIG__ == 11 && __FLT16_MAX_EXP__ == 16
 static uint64_t reference(int narrow, uint32_t encoding)
@@ -32,8 +34,11 @@ static uint64_t reference(int narrow, uint32_t encoding)
 void check_half(void)
 {
     uint64_t out = 971;
+    uint64_t count;
+    assert(vive_refused_widen(0x10000, &count) && count == 1);
     assert(!vive_half_bits(0, 0x10000, &out) && out == 971);
 #if defined(__FLT16_MANT_DIG__) && __FLT16_MANT_DIG__ == 11 && __FLT16_MAX_EXP__ == 16
+    assert(vive_refused_narrow(0, &count) && count == 0);
     const uint32_t small[] = {0, 0x8000, 1, 0x3ff, 0x400, 0x3c01, 0x7bff,
                               0x7c00, 0xfc00, 0x7d21, 0xfe19};
     const uint32_t wide[] = {0, 0x80000000, 0x33800000, 0x33000000, 0x3f801000,
@@ -60,6 +65,7 @@ void check_half(void)
     }
     assert(fesetenv(&saved) == 0);
 #else
+    assert(vive_refused_narrow(0, &count) && count == 1);
     assert(!vive_half_bits(0, 0, &out) && out == 971);
     assert(!vive_half_bits(1, 0, &out) && out == 971);
 #endif

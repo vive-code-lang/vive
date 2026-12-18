@@ -10,3 +10,19 @@ pub fn half_bits direction bits -> encoding
     return value.bits
   fp.from_bits value bits ?
   return narrow(value)
+
+family Refusal op T U
+  fn mark_{op} cold(edit rows:slots<word>, x:T)
+    let result:U
+    if try invoke op(x, result) return
+    marker := 1
+    slots.put rows 0 marker ?
+
+  pub fn refused_{op}(x:T):word
+    using rows := slots.init<word>(1)
+    mark_{op}(edit rows, x)
+    return rows.len
+
+instantiate Refusal widen word f32
+instantiate Refusal narrow f32 word
+
