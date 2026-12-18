@@ -122,6 +122,57 @@ and link `core/.lake/build/bin/surfaceCompiler` to the baseline environment’s
 `bin/vive` for the AV1 generator. The [wheel workflow](../.github/workflows/compare.yml)
 prepares this baseline when you select draft sources.
 
+### Compare function placement
+
+Use the two checked wheel installations and source trees from the paired
+comparison above. Prepare the same pinned inputs when using draft 491.
+The [placement study](placement.py) has fixed workloads. On macOS it runs
+ordered set and map retention with all, none and half of the residents
+kept, both stored DocID workers and the empty owned hash map. On Linux it
+runs the packet FIFO and the four head positions and four phases of the
+wrapping queue.
+
+```sh
+python3 -m benchmarks.placement \
+  --before "$baseline_tree" "$baseline_env/bin/python" \
+  --after "$candidate_tree" "$candidate_env/bin/python" \
+  --out "$results/placement"
+```
+
+The study first runs the ordinary paired comparison. For each kernel it
+links both Vive workers into one library in forward and reverse object
+order. Each worker has a copy with its original function spacing and
+eight copies in which every named function starts at the same offset
+modulo 128 bytes. Offsets run from 0 to 112 in steps of 16. The assembler
+holds the distances between functions fixed as the offset changes.
+The script checks the original object text against the first copy and
+the translated object text across the eight offsets. Linking can still
+change relocation values. The joint image uses a single copy of each
+byte-identical workload provider, including any operation clock. This
+requires workers and providers without imports from the out-of-line
+wheel runtime. Each worker uses its wheel's runtime headers.
+
+One driver process per case, seed and link order replays the calibrated
+call count and input seeds from the ordinary run. Each block rotates
+shuffled placements and calls each arm twice at its loaded address.
+Every call must match the block's ordinary checksum. The workload's
+original clock measures each sample.
+
+`placement.json` records compiler and suite revisions, ordinary controls,
+object text sizes, loaded function addresses, direct backward branch
+targets, orders, elapsed times and the common checksum. The offsets match
+function entries. Internal branch positions depend on each worker's
+instructions. `comparison.tsv` reports medians and 95% sign-test intervals
+within each case, seed, link order and position. Each arm's duration is
+the geometric mean of its two samples in the block. Repeat ratios
+describe variation at one address. Ratios against offset zero compare
+locations of the same worker.
+
+The full study uses seeds 101 and 202 and 15 blocks per seed. A local
+`--smoke` run uses seed 101, four blocks, a 0.2 ms calibration target
+and the natural, 0 and 48 placements. Builds are temporary. The two
+reports contain no binaries or local file paths.
+
 ## Check and diagnose
 
 ```sh
