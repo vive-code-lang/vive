@@ -238,7 +238,7 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
   let source := ready.elim a.term fun name => Expr.name (a.term.site.token name)
   let peer := if shifted then none else some b.term
   let target := do return (← dst.mapM typeOf).join <|> expected
-  if let some ty ← (operandHints (← read) (← get) [a,b]).toOperandContext.contextualScalar? source peer target compared shifted then
+  if let some ty ← (operandHints (← read) (← get) [a,b]).toOperandContext.contextualScalar? source peer target compared then
     let input : Input → Read String := fun x => do
       let src ← x.atWidth ty
       if ty == "bool" then boolWord x.term.site src else pure src

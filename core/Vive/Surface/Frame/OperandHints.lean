@@ -900,7 +900,7 @@ termination_by e => sizeOf e
     take their peer's width. A shift count has its own width. -/
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none)
-    (compared := false) (shifted := false) : m (Option String) := do
+    (compared := false) : m (Option String) := do
   if compared then
     if let some b := other then
       if let some ty ← h.comparisonType? e b then return some ty
@@ -908,10 +908,8 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   unless ← h.openScalar e do
     let some peer := other | return none
     unless ← h.openScalar peer do return none
-  let dst ← target
-  let solved ← h.solvePeers (e :: other.toList) true dst .value compared
-  if shifted && solved.any h.shapes.boolean then return dst.filter h.shapes.fixedInteger
-  return solved.filter fun ty => (h.shapes.scalar? ty).any (· != .boolean)
+  return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
+    (h.shapes.scalar? ty).any (· != .boolean)
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :
