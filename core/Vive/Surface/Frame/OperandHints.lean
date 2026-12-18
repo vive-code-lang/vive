@@ -923,6 +923,17 @@ structure OperandWidth where
   let r ← next
   return ⟨left.kind.join r.kind,left.literalData && r.literalData⟩
 
+private def OperandContext.scalarEvidence (e : Expr) (numeric : Bool) : m Evidence := do
+  if !numeric && (fixedPlace e || (e matches .boolean ..)) then return .typed
+  let v ← h.inspect none e
+  if numeric && v.spelling?.any h.readsBoolean then return .digits
+  unless v.spelling?.all openFields do return v.kind
+  let .call t args := e | return v.kind
+  unless numeric do
+    if (← h.lexicalCallee? t args.toList).isNone then return v.kind
+  let some b ← h.network .value e | return v.kind
+  return TypeNet.literalEvidence b v.kind numeric
+
 /-- Only the data operands determine the width. A shift has one such
     operand, and an unfilled result can take a width from its consumer. -/
 private def OperandContext.width (h : OperandContext m) (e : Expr) (numeric := false) : m OperandWidth := do
@@ -950,13 +961,7 @@ private def OperandContext.width (h : OperandContext m) (e : Expr) (numeric := f
       let k ← args.attach.foldlM (fun k x => do return k.join (← h.width x.val false).kind) Evidence.floating
       unless numeric && (k matches .typed) do return ⟨k,false⟩
   | _ => pure ()
-  if !numeric && (fixedPlace e || (e matches .boolean ..)) then return ⟨.typed,false⟩
-  let v ← h.inspect none e
-  if numeric && v.spelling?.any h.readsBoolean then return ⟨.digits,false⟩
-  if let .call t args := e then
-    if v.spelling?.all openFields && (numeric || (← h.lexicalCallee? t args.toList).isSome) then
-      if let some b ← h.network .value e then return ⟨TypeNet.literalEvidence b v.kind numeric,false⟩
-  return ⟨v.kind,false⟩
+  return ⟨← h.scalarEvidence e numeric,false⟩
 termination_by sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
