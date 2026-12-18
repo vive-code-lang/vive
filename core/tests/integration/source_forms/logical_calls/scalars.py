@@ -2020,14 +2020,15 @@ pub fn caller(on:bool, n:i16):word
     def test_shifted_conversion_gets_width_from_its_numeric_peer(self):
         source = """record Row<A,B> value:A tag:B derive copy forget
 fn first<A,B>(r:Row<A,B>):A => r.value
-pub fn caller(live:bool, n:i16):word
+pub fn caller(live:bool, n:i16) -> shifted toggled:word
   result := if live then (first(Row(.(n),u16(7))) >> u16(0)) +% live else u8(3)
-  return result.bits
+  flip := if live then first(Row(.(n),u16(7))) ^ live else u8(3)
+  return result.bits, flip.bits
 """
-        fn = self.export(source, [c.c_bool, c.c_int16], outputs=1)
-        assert observe(fn, True, 255) == (0,)
-        assert observe(fn, False, 256) == (3,)
-        assert not fn(True, 256, c.byref(WORD()))
+        fn = self.export(source, [c.c_bool, c.c_int16], outputs=2)
+        assert observe(fn, True, 255) == (0, 254)
+        assert observe(fn, False, 256) == (3, 3)
+        assert not fn(True, 256, c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("else u8(3)", "else 3"))
         self.assert_rejected([VIVE, "check", self.source], "a typed peer")

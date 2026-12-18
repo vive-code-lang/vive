@@ -1357,7 +1357,9 @@ an argument to another call.</p>
 <p>For <code>fn first&lt;A,B&gt;(row:Row&lt;A,B&gt;):A =&gt; row.amount</code>,
 <code>amount:word := if flag then first(Row(.(x),2)) else 0</code> supplies
 the missing <code>A</code> through the selected result. If <code>x:i8</code> is negative,
-the conversion to <code>word</code> fails only when <code>flag</code> is true.</p>
+the conversion to <code>word</code> fails only when <code>flag</code> is true.
+In <code>if flag then first(Row(.(x),u16(7))) ^ flag else u8(3)</code>,
+the other arm supplies <code>u8</code> for <code>A</code> and the XOR. The tag sets only <code>B</code>.</p>
 <p>A literal supplies a default only for the parameter it initializes.
 Given <code>fn emit&lt;U,I:integer&gt;(flag:U):I =&gt; 1</code>, the argument in
 <code>emit(7)</code> supplies <code>U</code>. The array <code>[emit(7),u8(255)]</code> has <code>u8</code>

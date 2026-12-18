@@ -1503,6 +1503,8 @@ For `fn first<A,B>(row:Row<A,B>):A => row.amount`,
 `amount:word := if flag then first(Row(.(x),2)) else 0` supplies
 the missing `A` through the selected result. If `x:i8` is negative,
 the conversion to `word` fails only when `flag` is true.
+In `if flag then first(Row(.(x),u16(7))) ^ flag else u8(3)`,
+the other arm supplies `u8` for `A` and the XOR. The tag sets only `B`.
 
 A literal supplies a default only for the parameter it initializes.
 Given `fn emit<U,I:integer>(flag:U):I => 1`, the argument in

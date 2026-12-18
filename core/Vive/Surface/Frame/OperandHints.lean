@@ -901,7 +901,9 @@ def OperandContext.booleanXor (dst : Option String)
   if predicateSyntax (expr x) && predicateSyntax (expr y) && dst.any h.shapes.isWord then return false
   let (a,b) := if expr x matches .name .. | .literal .. then (x,y) else (y,x)
   let isBoolean := fun operand => do
-    if (← h.unresolved? [expr operand]).isSome then return false
+    let e := expr operand
+    if contextualOperand e then
+      if (← h.evidence e) matches .contextual then return false
     return h.shapes.boolean (← ty operand)
   unless ← isBoolean a do return false
   -- A numeric XOR with a Boolean right operand has a numeric left operand.
