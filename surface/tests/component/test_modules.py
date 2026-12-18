@@ -1223,18 +1223,19 @@ codes Fee columns cost:u8
 pub fn probe() -> dst:word
   expand Quote(dst)
 """
-        offers = []
-        for term, expected in (("Fee::At.cost", 256), ("word(255)", 256), ("255", 0)):
-            book = f"""codes Fee columns cost:u8
+        for form in ("static n=({} +% bonus)", "syntax first={},static n=(first +% bonus)"):
+            offers = []
+            for term, expected in (("Fee::At.cost", 256), ("word(255)", 256), ("255", 0)):
+                book = f"""codes Fee columns cost:u8
   At 255
-pub fragment Quote(place dst,syntax bonus=u8(1),static n=({term} +% bonus))
+pub fragment Quote(place dst,syntax bonus=u8(1),{form.format(term)})
   dst = n
 """
-            src = dict(path="app.vive", source=app, files={"book.vive": book})
-            self.assertEqual(request("run", entry="probe", **src)["observation"]["result"], expected)
-            offers.append(request("api", **src)["templates"]["Quote"])
-        self.assertEqual(offers[0], offers[1])
-        self.assertNotEqual(offers[0], offers[2])
+                src = dict(path="app.vive", source=app, files={"book.vive": book})
+                self.assertEqual(request("run", entry="probe", **src)["observation"]["result"], expected)
+                offers.append(request("api", **src)["templates"]["Quote"])
+            self.assertEqual(offers[0], offers[1])
+            self.assertNotEqual(offers[0], offers[2])
 
     def test_an_unsigned_column_stays_typed_when_it_also_supplies_a_length(self):
         source = """codes Fee columns cost:u8

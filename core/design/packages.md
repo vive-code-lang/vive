@@ -692,6 +692,11 @@ in approval reports**. Write the catalog and member names in source.
 With this catalog, `nameof(Fee,2)` supplies `"At"`. In a mask with
 both `At` and `Tier{level}`, the report still resolves `At` to 4.
 The open selector keeps its input name and the catalog’s issuer.
+With `import rates (Tariff as Low)`, `syntax book=Low` and
+`n:word=(book::Base +% maskof(Bands,{book}))`, the name `Low` selects
+a bit in `Bands`. The linked `default` identifies `Tariff`, so the
+approval also records `Low` as the input’s `spelling`. The same
+applies when a declared name includes the input, such as `Band{book}`.
 An input can also select the module in `R.Fee` or the catalog in
 `rates.{label}`. These paths stay open. With a literal import of
 `rates`, use `syntax K=rates.Fee` and `maskof(K,At)` to record
@@ -740,7 +745,9 @@ supplying the column and leaves the index open. Review the public
 catalog separately to pin its prices. An unsigned column supplies a word, so
 `n:u8=.(Fee::At.amount +% 1)` with a cell of 255 shows
 `.(word(255) +% 1)`. It refuses when 256 narrows to u8.
-Static arithmetic keeps that word width too. With
+In a `static` default, use `Fee::At.amount` to select the cell.
+The static evaluator cannot fold the indexed spellings above.
+The cell keeps its word width. With
 `syntax bonus=u8(1),static n=(Fee::At.amount +% bonus)`, the default
 shows `(word(255) +% bonus)` and `n` is 256. Use `u8(Fee::At.amount)`
 to wrap the addition at eight bits.

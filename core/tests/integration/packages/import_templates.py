@@ -94,7 +94,7 @@ def pack_dependency(lib, app):
 
 
 def fixed_defaults(work):
-    body = """import left (Up as Step), left (Fees as Price), rates
+    body = """import left (Up as Step), left (Fees as Price), left (Levy as Low), rates
 codes Extra = Charge=3 Credit=255
 type FeeWord = u16
 type Coin = u8
@@ -115,10 +115,20 @@ pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows
   out = src.{path}
   static for (key,price) in rows
     out += src.{key} +% price
+codes Bands = Low=1 High=2
+pub fragment Charge(place out, syntax book=Low, syntax member=book, n:word=(book::Base +% maskof(Bands,(member))))
+  out = n
+pub fn due() -> out:word
+  expand Charge(out)
 pub fragment ReadPrice(place out, place src, syntax I=rates, syntax T=Header, syntax field=I.{T}.tag)
   bytes.read(out,src,field)?
 pub fragment Maximum(place out, syntax I=rates, static base=u8(255), static level=(base +% 3), syntax T=Amount{level}, n=I.{T}.max)
   out = word(n)
+codes Fee = Rate=3
+pub fragment Total(place out, static charge=(u8(255) + Fee::Rate))
+  out = word(charge)
+pub fn bill [wrapping]() -> out:word
+  expand Total(out)
 pub fn quote() -> out:word
   expand Maximum(out)
 pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:word=(R.bit_width +% Scale.`bit_width` +% Cell.ex{suffix}))
@@ -129,7 +139,7 @@ pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:w
     offers = "pub type Amount2 = u8\npub bytefields Header 4 tag:u8@1\n"
     rates.write_text(offers)
     for name in ("left", "right"):
-        (lib / f"{name}.vive").write_text("pub fragment Up(place x)\n  x += 1\npub codes Fees = Base=2\n")
+        (lib / f"{name}.vive").write_text("pub fragment Up(place x)\n  x += 1\npub codes Fees = Base=2\npub codes Levy = Base=1\n")
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
@@ -140,9 +150,15 @@ pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:w
     rates.write_text(offers.replace("Amount2 = u8", "Amount2 = u16"))
     invoke(lib, error="Maximum.template changed")
     rates.write_text(offers)
+    assert invoke(lib, "run", "--entry", "bill")["result"] == 2
+    source.write_text(body.replace("Rate=3", "Rate=4"))
+    invoke(lib, error="Total.template changed")
     renamed = body.replace("as Price", "as Cost").replace("book=Price", "book=Cost")
     source.write_text(renamed.replace("Step", "Raise").replace("Extra", "Tip"))
     invoke(lib)
+    assert invoke(lib, "run", "--entry", "due")["result"] == 3
+    source.write_text(body.replace("as Low", "as High").replace("book=Low", "book=High"))
+    invoke(lib, error="Charge.template changed")
     # Both the supplied row and the literal paths are independent of the scalar Label.
     source.write_text(body.replace("Label = u8", "Label = u16"))
     invoke(lib)
