@@ -22,7 +22,7 @@ private theorem read (fits : x.fits) (agrees : x.agrees x.r.group) :
     · rw [h]
       have width : x.r.width=x.r.group := by rw [x.r.split,if_pos h];rfl
       have e := x.hit fits (width.symm ▸ agrees)
-      exact Returns.extend (result x k (last x) x.r.group e (c.site 60) (c.site 61)) (by omega)
+      exact Returns.extend (result x k (last x) x.r.group true e (c.site 60) (c.site 61)) (by omega)
     · rw [beq_eq_false_iff_ne.mpr (x.r.nonzero h)]
       have width : x.r.width=x.r.group+1 := by rw [x.r.split,if_neg h]
       have follow (z : Suffix.State) : Suffix.Runs p x.r q (area x k) 8 29 (word (x.r.packet x.r.group)) z (out x) :=

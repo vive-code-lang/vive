@@ -209,7 +209,7 @@ pub fn key_size(key:&PackedBytes):word => packed_len(key)
 
 pub fn key_byte(key:&PackedBytes, index):word => packed_get(key, index)
 
-pub fn starts_key(key needle:&PackedBytes):word => packed_starts_with(key, needle)
+pub fn starts_key(key needle:&PackedBytes):bool => packed_starts_with(key, needle)
 
 pub fn key_ascii(key:&PackedBytes, start limit):word => packed_ascii_end(key, start, limit)
 
@@ -251,7 +251,7 @@ pub fn change_one edit key:PackedBytes, index wire count
 
 pub fn hash_view(query):word => packed_bytes_hash(query)
 
-pub fn matches_view(key:&PackedBytes, query):word => packed_eq_bytes(key,query)
+pub fn matches_view(key:&PackedBytes, query):bool => packed_eq_bytes(key,query)
 
 pub fn matches_nonempty(key:&PackedBytes, query):word
   guard query.len != 0

@@ -24,7 +24,7 @@ private theorem compare (h : i<x.r.width) (got : x.k.data.cells[i]?=some v)
         unfold row;rw [show (i+1).toUInt64=i.toUInt64+1 from UInt64.ofNat_add ..];rfl
       exact Returns.before (next (x.more agrees got) k) ((step (c.site 18) inc).trans (jump (c.site 19)))
     · rw [beq_eq_false_iff_ne.mpr e]
-      exact Returns.extend (result x k {} i (x.mismatch h got e) (c.site 16) (c.site 17)) (by omega)
+      exact Returns.extend (result x k {} i false (x.mismatch h got e) (c.site 16) (c.site 17)) (by omega)
   exact sub.before (step (c.site 15) test)
 
 include fit in

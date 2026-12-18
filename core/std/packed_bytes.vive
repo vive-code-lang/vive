@@ -161,16 +161,16 @@ namespace packed
       slot++
     return limit
 
-  pub fn starts_with(key prefix:&PackedBytes) -> found
+  pub fn starts_with(key prefix:&PackedBytes) -> found:bool
     n := prefix.size
-    if n > key.size return 0
+    if n > key.size return false
     full := n >> 3
     for i in ..full
-      if key.data[i] != prefix.data[i] return 0
+      if key.data[i] != prefix.data[i] return false
     if n & 7 != 0
       shift := (8 - (n & 7)) * 8
       return ((key.data[full] ^ prefix.data[full]) >> shift) == 0
-    return 1
+    return true
 
   # Match the structural hash: owner length, packed words, byte length.
   pub fn bytes_hash src -> hash
@@ -189,13 +189,13 @@ namespace packed
     expand FoldWord state n
     expand SplitMix64 state hash shifted
 
-  pub fn eq_bytes key src -> equal
-    if key.size != src.len return 0
+  pub fn eq_bytes key src -> equal:bool
+    if key.size != src.len return false
     for i, value in src.u64be
-      if key.data[i] != value return 0
+      if key.data[i] != value return false
     tail := src.len & 7
     if tail != 0
       let last:word
       expand ByteSuffix src tail last
-      if key.data[src.u64be.len] != last return 0
-    return 1
+      if key.data[src.u64be.len] != last return false
+    return true

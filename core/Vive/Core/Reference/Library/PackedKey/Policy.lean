@@ -25,11 +25,21 @@ def hash? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implemen
     rw [Cost.next_bound,Cost.next_bound]
     exact ByteProbe.transmits sub c.down (hash x).args (hash x).out x rfl rfl (Nat.le_refl _) rfl⟩
 
+private def equalCode (name : String) : List Instr :=
+  [.step (.call name [] [2,1,4] []) 1 3, .step (.scalar 3 (.wordOfBool 4)) 2 2, .ret true, .ret false]
+
 def equal? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation equal p q) := do
   let sub ← Worker.find? p q 0 (BytesMatch.certify? p)
-  let c ← body? q (ByteProbe.callCode sub.name [2,1,3]) 0
-  return ⟨sub.cert.cost.next.next,fun x => by
-    rw [Cost.next_bound,Cost.next_bound]
-    exact ByteProbe.transmits sub c.down (equal x).args (equal x).out x rfl rfl (Nat.le_refl _) rfl⟩
+  let c ← body? q (equalCode sub.name) 1
+  return ⟨sub.cert.cost.next.next.next,fun x => by
+    rw [Cost.next_bound,Cost.next_bound,Cost.next_bound]
+    let mid := matched x none ++ #[word x.value]
+    let done := matched x (word x.value) ++ #[word x.value]
+    have cast : runOp x.r.policy mid x.r.mem (.scalar 3 (.wordOfBool 4))=.ok ⟨true,done,x.r.mem⟩ := rfl
+    have rest : Returns p x.r.policy 2 ⟨q,1,mid⟩ x.r.mem true (equal x).out x.r.mem :=
+      ⟨done,(step (c.down.site 1) cast).trans (ret (c.down.site 2)),rfl⟩
+    unfold Call.runs
+    rw [frame,entry_vacant_locals c.down.vacant]
+    exact sub.call (fuel := 2) (c.down.site 0) rfl (sub.cert.executes x) (Nat.le_refl _) rfl rest⟩
 
 end Vive.Core.Reference.Library.PackedKey.Policy

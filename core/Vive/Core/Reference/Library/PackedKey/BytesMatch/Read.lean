@@ -43,7 +43,7 @@ private theorem inspectSize :
       exact leading x c h
     · rw [beq_eq_false_iff_ne.mpr h]
       let dst := start x (word x.k.size) (word x.r.len.toUInt64) none (word 0)
-      have zero : runOp x.r.policy f x.r.mem (.set 2 (.lit 0))=.ok ⟨true,dst,x.r.mem⟩ := rfl
+      have zero : runOp x.r.policy f x.r.mem (.scalar 2 (.boolSet false))=.ok ⟨true,dst,x.r.mem⟩ := rfl
       have miss : goal p x 2 ⟨q,3,f⟩ := by
         unfold goal out;rw [x.different h]
         exact ⟨dst,(step (c.site 3) zero).trans (ret (c.site 4)),rfl⟩

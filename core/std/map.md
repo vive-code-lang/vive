@@ -150,6 +150,12 @@ the query without allocating a temporary key. Use `copy_bytes` when you need
 a copy that outlives the map. The [binary key example](../tests/integration/typed_modules/std_map.vive)
 uses it to distinguish a key ending in a zero byte from its shorter prefix.
 
+For a borrowed packed key, import `packed_eq_bytes` and `packed_starts_with`
+from `std.packed_bytes`. Use `if packed_eq_bytes(key, query)` with a byte
+view or `if packed_starts_with(key, prefix)` with a second packed key.
+Both return `bool`. For a numeric result, `word(packed_eq_bytes(key, query))`
+returns 0 or 1.
+
 ## Query a record key with bytes
 
 Use `table.ByteQuery<K>` when a byte query describes a key of type `K`.

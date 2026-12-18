@@ -8,7 +8,7 @@ private def first : List Instr :=
   [.step (.scalar 3 (.project 0 ⟨true,[1]⟩)) 1 1,
    .step (.len 4 1) 2 2,
    .step (.cmp .eq (.reg 3) (.reg 4)) 5 3,
-   .step (.set 2 (.lit 0)) 4 4,
+   .step (.scalar 2 (.boolSet false)) 4 4,
    .ret true,
    .step (.len 5 1) 6 6,
    .step (.bin .shr 5 (.reg 5) (.lit 3)) 7 7,
@@ -21,7 +21,7 @@ private def first : List Instr :=
    .step (.load 10 11 (.reg 7)) 14 63,
    .step (.drop 11) 15 15,
    .step (.cmp .eq (.reg 10) (.reg 8)) 18 16,
-   .step (.set 2 (.lit 0)) 17 17,
+   .step (.scalar 2 (.boolSet false)) 17 17,
    .ret true,
    .step (.bin .add 7 (.reg 7) (.lit 1)) 19 19,
    .jump 8,
@@ -36,9 +36,9 @@ private def last_ : List Instr :=
    .step (.load 35 36 (.reg 37)) 56 64,
    .step (.drop 36) 57 57,
    .step (.cmp .eq (.reg 35) (.reg 14)) 60 58,
-   .step (.set 2 (.lit 0)) 59 59,
+   .step (.scalar 2 (.boolSet false)) 59 59,
    .ret true,
-   .step (.set 2 (.lit 1)) 61 61,
+   .step (.scalar 2 (.boolSet true)) 61 61,
    .ret true,
    .ret false,
    .step (.endLoans [11]) 62 62,
@@ -77,12 +77,12 @@ def goal (p : Checked) (x : Input) (n : Nat) (f : Frame) :=
   Returns p x.r.policy n f x.r.mem true (out x) x.r.mem
 
 variable {p : Checked} {q : CheckedProc}
-theorem result (x : Input) (k : Stroke) (a : End) (i : Nat) (e : x.value=v)
-    (test : q.code[pc]?=some (.step (.set 2 (.lit v)) next next)) (last : q.code[next]?=some (.ret true)) :
+theorem result (x : Input) (k : Stroke) (a : End) (i : Nat) (v : Bool) (e : x.value=if v then 1 else 0)
+    (test : q.code[pc]?=some (.step (.scalar 2 (.boolSet v)) next next)) (last : q.code[next]?=some (.ret true)) :
     goal p x 2 ⟨q,pc,row x i k a⟩ := by
   let f := row x i k a
-  let g := row x i k a none (word v)
-  have set_ : runOp x.r.policy f x.r.mem (.set 2 (.lit v))=.ok ⟨true,g,x.r.mem⟩ := rfl
+  let g := row x i k a none (word (if v then 1 else 0))
+  have set_ : runOp x.r.policy f x.r.mem (.scalar 2 (.boolSet v))=.ok ⟨true,g,x.r.mem⟩ := rfl
   unfold goal out
   rw [e]
   exact ⟨g,(step test set_).trans (ret last),rfl⟩

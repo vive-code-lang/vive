@@ -18,9 +18,9 @@ private theorem select (c : Body q code 35) (width : x.r.width=x.r.group+1)
     by_cases h : v=x.r.packet x.r.group
     · rw [beq_iff_eq.mpr h]
       rw [h] at e
-      exact result x k a _ (x.hit fits (width.symm ▸ x.more agrees e)) (c.site 60) (c.site 61)
+      exact result x k a _ true (x.hit fits (width.symm ▸ x.more agrees e)) (c.site 60) (c.site 61)
     · rw [beq_eq_false_iff_ne.mpr h]
-      exact result x k a _ (x.mismatch (by omega) e h) (c.site 58) (c.site 59)
+      exact result x k a _ false (x.mismatch (by omega) e h) (c.site 58) (c.site 59)
   exact next.before (step (c.site 57) cmp)
 
 theorem readLast (z : Suffix.State) (c : Body q code 35) (width : x.r.width=x.r.group+1)
