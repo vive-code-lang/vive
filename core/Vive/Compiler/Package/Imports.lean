@@ -113,12 +113,7 @@ def checkRegistrations (policies : List String)
       if let some held := prior[owner]? then
         if held == keys then continue
         if let some (name,_) := differentKey? held keys then
-          let label := Surface.Driver.SelectionNames.spell {} name
-          let label := if label != name then label else
-            match suppliers.findSome? fun (_,ws,_) => ws.lookup name with
-            | some (origin,source) => origin ++ "#" ++ source
-            | none => name
-          throw s!"conflicting registrations from '{file}' for '{label}'. Repack the dependencies with matching bindings."
+          throw (registrationConflict file name (suppliers.findSome? fun (_,ws,_) => ws.lookup name))
       prior := prior.insert owner keys
 
 def coalesce (units : List Unit) : Result Unit := do

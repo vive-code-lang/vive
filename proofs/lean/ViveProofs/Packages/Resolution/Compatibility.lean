@@ -50,8 +50,8 @@ private theorem finish {run : Result α} (read : α → β) (P : β → Prop)
   exact ⟨_,rfl,valid⟩
 
 private theorem records [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β] {P : α → β → Prop}
-    (unique : Functional P) (a : Offers P old) (b : Offers P added) (n : String) :
-    ∃ next, mergeTargets n old added = .ok next ∧ Offers P next := by
+    (unique : Functional P) (a : Offers P old) (b : Offers P added) (conflict : α → String) :
+    ∃ next, mergeTargets conflict old added = .ok next ∧ Offers P next := by
   unfold mergeTargets
   by_cases fast : added.tail.isEmpty && old.isEmpty
   · rw [if_pos fast]
@@ -113,9 +113,12 @@ private theorem accepted {units : Images} (ok : Compatible (submitted units)) :
   have b := authored src
   obtain ⟨r,m,eq⟩ := a.source
   have flag := eq.symm.trans (ok.defaults _ _ _ m src)
-  obtain ⟨_,xs,ts⟩ := records (ok.tuples n) (fun k v => a.offers (.tuple k v)) (fun k v => b.offers (.tuple k v)) n
-  obtain ⟨_,ys,rs⟩ := records (ok.receivers n) (fun k v => a.offers (.receiver k v)) (fun k v => b.offers (.receiver k v)) n
-  obtain ⟨_,zs,fs⟩ := records (ok.families n) (fun k v => a.offers (.family k v)) (fun k v => b.offers (.family k v)) n
+  obtain ⟨_,xs,ts⟩ := records (ok.tuples n) (fun k v => a.offers (.tuple k v))
+    (fun k v => b.offers (.tuple k v)) (fun ts => redirectConflict units n ts.head?)
+  obtain ⟨_,ys,rs⟩ := records (ok.receivers n) (fun k v => a.offers (.receiver k v))
+    (fun k v => b.offers (.receiver k v)) (fun ty => redirectConflict units n (some ty))
+  obtain ⟨_,zs,fs⟩ := records (ok.families n) (fun k v => a.offers (.family k v))
+    (fun k v => b.offers (.family k v)) (fun key => redirectConflict units n (some (.named key [])))
   dsimp only
   simp only [Methods.Rows.lookup,flag,beq_self_eq_true,if_true,pure_bind,xs,ys,zs,bind,Except.bind]
   refine ⟨_,rfl,extend inv ⟨b.source,?_⟩⟩

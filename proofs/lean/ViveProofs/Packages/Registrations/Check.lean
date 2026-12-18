@@ -115,12 +115,7 @@ private def put (suppliers : List Supplier) (data : Index) (claim : Methods.Regi
   if let some held := prior[who]? then
     if held == keys then return .yield prior
     if let some (name,_) := differentKey? held keys then
-      let label := Surface.Driver.SelectionNames.spell {} name
-      let label := if label != name then label else
-        match suppliers.findSome? fun (_,ws,_) => ws.lookup name with
-        | some (origin,source) => origin ++ "#" ++ source
-        | none => name
-      throw s!"conflicting registrations from '{file}' for '{label}'. Repack the dependencies with matching bindings."
+      throw (registrationConflict file name (suppliers.findSome? fun (_,ws,_) => ws.lookup name))
   return .yield (prior.insert who keys)
 
 private def stage (policies : Policies) (suppliers : List Supplier) (g : Supplier) (prior : Index) : Result (ForInStep Index) := do

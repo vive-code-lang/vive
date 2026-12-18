@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Unit
+import Vive.Core.Methods
 import Vive.Core.Methods.Rows
 import Vive.Analysis.Membership
+import Vive.Surface.Driver.SelectionNames
 
 /-! An imported method can have several providers, one per concrete tuple,
     receiver or family. Linking combines compatible providers. Publication
@@ -30,7 +32,7 @@ variable {κ α : Type} [BEq κ] [Hashable κ] [LawfulBEq κ]
     rw [Bool.beq_comm (a := k)]
     cases j == k <;> simp⟩⟩
 
-@[inline] def mergeTargets [BEq α] (name : String) (old incoming : List (κ × α)) : Result (List (κ × α)) := do
+@[inline] def mergeTargets [BEq α] (conflict : κ → String) (old incoming : List (κ × α)) : Result (List (κ × α)) := do
   if incoming.tail.isEmpty && old.isEmpty then return incoming
   -- Scan short contributions. When a batch outgrows the default table,
   -- reserve space for the larger list before inserting its keys.
@@ -40,11 +42,27 @@ variable {κ α : Type} [BEq κ] [Hashable κ] [LawfulBEq κ]
       by simp [Analysis.Associations.lookup_extend]⟩⟩
   for (key, target) in incoming do
     if let some existing := (targets.get key).val then
-      unless existing == target do throw s!"conflicting providers for '{name}'"
+      unless existing == target do throw (conflict key)
     else targets := targets.prepend key target
   return targets.rows
 
 end
+
+def registrationConflict (file name : String) (source? : Option (String × String)) :=
+  let label := Surface.Driver.SelectionNames.spell {} name
+  let label := if label != name then label else
+    source?.elim name fun (origin,source) => origin ++ "#" ++ source
+  s!"conflicting registrations from '{file}' for '{label}'. Repack the dependencies with matching bindings."
+
+/-- Look up the source operation and its registration owner only on a shared-key conflict. -/
+def redirectConflict (units : List Unit) (name : String) (first : Option Ty) : String :=
+  -- A single image can only conflict with itself, independently of its declarations.
+  if units.length == 1 then s!"conflicting providers for '{name}'" else
+  let p? := (units.findSome? fun u => u.members.find? (·.signature.name == name)).map (·.signature)
+  let file := match Core.Methods.registrar name (p?.any fun p => p.isMethod || p.policyDefault) first with
+    | .worker n => p?.elim n (·.origin)
+    | .nominal n => (units.findSome? fun u => u.records.find? (·.name == n)).elim n (·.origin)
+  registrationConflict file name (p?.map fun p => (p.origin,p.sourceName))
 
 /-- Repeated declarations must agree on the default and on each shared key. -/
 def mergeMethods (units : List Unit) : Result MethodTable := do
@@ -53,9 +71,10 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
     for (n, row) in u.methods do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
       unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
-      let targets ← mergeTargets n old.targets row.targets
-      let receivers ← mergeTargets n old.receivers row.receivers
-      let families ← mergeTargets n old.families row.families
+      let conflict := redirectConflict units n
+      let targets ← mergeTargets (fun ts => conflict ts.head?) old.targets row.targets
+      let receivers ← mergeTargets (fun ty => conflict (some ty)) old.receivers row.receivers
+      let families ← mergeTargets (fun key => conflict (some (.named key []))) old.families row.families
       result := result.insert n {old with targets, receivers, families}
   return result.table
 

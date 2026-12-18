@@ -1572,6 +1572,9 @@ pub policy fn keep<K,A,B>(edit n:word):word => 7
 fn charge(edit n:word):word
   n = n +% 5
   return 7
+fn discount(edit n:word):word
+  n = n +% 2
+  return 7
 bind levy<Local,_,_,_> keep
 """
     supplier = package(work, "supplier", source)
@@ -1609,6 +1612,10 @@ pub fn price(n:word):word
         local = invoke(buyer, "contract")
         assert local["routed"]["readOnly"] == local["direct"]["readOnly"] == []
         assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 44
+
+        body.write_text(source + initial + f"bind {changed} discount\n")
+        operation = changed.partition("<")[0]
+        invoke(buyer, error=f"conflicting registrations from 'supplier@1/lib.vive' for 'supplier@1::{operation}'. Repack")
 
     body.write_text(source)
     invoke(buyer, error="conflicting registrations from 'supplier@1/lib.vive'")

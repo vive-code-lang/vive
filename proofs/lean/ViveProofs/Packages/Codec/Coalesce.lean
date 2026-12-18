@@ -57,8 +57,20 @@ private theorem members (xs : List Member) :
       (unionWith xs Member.key Member.merge).map (List.map member) :=
   Declarations.transport (by intro x; simp only [Member.key,signature_name,worker_name]) merge xs
 
+open Vive.Compiler.Package (redirectConflict) in
+private theorem redirect (us : List Image) (n : String) :
+    redirectConflict (us.map image) n = redirectConflict us n := by
+  let find := fun u : Image => u.members.find? (·.signature.name == n)
+  have hit : (us.map image).findSome? find = (us.findSome? find).map member := by
+    simp only [find,List.findSome?_map,List.map_findSome?,Function.comp_def,image,List.find?_map,signature_name]
+  funext first
+  unfold redirectConflict
+  rw [List.length_map,hit]
+  simp only [List.findSome?_map,Function.comp_def,image]
+  cases us.findSome? find <;> rfl
+
 theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us := by
-  unfold mergeMethods; simp only [List.forIn_map]; rfl
+  unfold mergeMethods; simp only [List.forIn_map,redirect]; rfl
 
 private theorem contract_stable (x : Vive.Source.Module) : header (headerContract (header x)) = header (headerContract x) := by
   have commute : headerContract (header x) = header (headerContract x) := by

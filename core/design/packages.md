@@ -4999,7 +4999,9 @@ When two dependencies carry the same declaration, both must carry
 the same bindings owned by it, even if the client imports nothing
 from one of them. A generic worker owns its specializations. A method
 or policy binding belongs to the nominal receiver for a named type, and to
-the callee for a primitive receiver. After changing
+the callee for a primitive receiver. If two copies bind the same arguments
+to different workers, `conflicting registrations` names the owner's module
+and the operation to review. After changing
 `rank_by_value<word>`, rebuild the dependencies that carry the earlier
 binding set and review the client’s contract again. Distinct nominal
 receivers can still add their own bindings.

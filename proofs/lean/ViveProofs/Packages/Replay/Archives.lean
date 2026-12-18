@@ -45,6 +45,7 @@ theorem lookup (h : Loaded.Bundle units p img pool) (n : String) :
 theorem merge {old new : Archive} (same : old.methods = new.methods) : mergeMethods [old] = mergeMethods [new] := by
   unfold mergeMethods
   simp only [List.forIn_cons,List.forIn_nil,same]
+  rfl
 
 theorem revision (before : link a = .ok p) (after : link b = .ok q)
     (left : coalesce a = .ok x) (right : coalesce b = .ok y) (agreement : Agreement x y reads) :
