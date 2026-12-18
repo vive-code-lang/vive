@@ -214,7 +214,12 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
         return out
       valueInto e (← temporary (← initialHint e))
     let siblings ← siblingResults? none es
-    let slots ← siblings.elim (es.mapM one) pure
+    let slots ← siblings.elim (stageOperands <| es.mapM fun e => do
+      let slot ← one e
+      let ctx ← read
+      if (← typeOf slot).any (ctx.calls.needsTupleDrop ctx.source.environment.shapes) then
+        register e.site ["drop",slot] false
+      return slot) pure
     for (n, src) in names.zip slots do nameLocal n.text src
     return slots
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots

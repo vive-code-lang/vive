@@ -1055,7 +1055,10 @@ In either an <code>if</code> or a value match, fresh owners backing a joined
 loan occupy matching slots in acquisition order. When a call opens
 a slice of a fresh array or buffer, the owner slot has the type of
 the whole array or buffer. When <code>read.place</code> copies an array field,
-a slice of the resulting slot borrows the copy. A tuple yield that
+a slice of the resulting slot borrows the copy. If a later tuple
+operand refuses, Surface emits ordinary drops for unpublished disposable
+values in reverse order. Each moved input must still satisfy the
+declared exit. A tuple yield that
 supplies a scalar snapshot emits the read at that operand and releases
 its temporary owners at the arm exit. A loan in an ignored tuple
 position also releases its temporary owners there. Each surviving loan retains

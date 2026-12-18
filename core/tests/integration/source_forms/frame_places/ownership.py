@@ -2,7 +2,7 @@
 import json
 import subprocess
 
-from caller import BIN, run, run_cases
+from caller import BIN, check_framed, run, run_cases
 
 
 def edit_origins(work):
@@ -113,6 +113,41 @@ pub fn observe_limits(n:word):word
     assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
 
 
+def tuple_refusal(work):
+    client = work / 'client.vive'
+    client.write_text('''opaque record Receipt id:word
+fn note(edit count:word, n:word):word
+  count += 1
+  return n *% 2
+pub fn buy(n:word):word
+  count := 10
+  last:u8 := 7
+  let current:Receipt
+  on fail return word(last) +% count
+  old age := Receipt(1), u8(n)
+  drop old
+  current last = match age
+    0 => Receipt(2), 0
+    _ => Receipt(3), u8(note(edit count,n))
+  drop current
+  return word(last) +% count
+
+resource Claim id:word
+fn pass<T>(take a:T):T => move a
+fn pair<T>(take a b:T) -> left right:T
+  return move a, pass(move b)
+pub fn finish(n:word):word
+  a := Claim(n)
+  b := Claim(1)
+  left right := pair(move a,move b)
+  unpack left low
+  unpack right high
+  return low +% high
+''')
+    run_cases(client, buy=[(256, 17), (128, 18), (127, 265), (0, 10)], finish=[(8, 9)])
+    check_framed(client, 'buy')
+
+
 def returned_group_members(work):
     source = work / 'offers.vive'
     source.write_text("""signature Offer(take box:buffer<word>)
@@ -166,4 +201,4 @@ pub fn caller(val code) -> result
 
 
 if __name__ == '__main__':
-    run(edit_origins, forwarded_values, converted_calls, refusal_groups, returned_group_members, selector_shadowing)
+    run(edit_origins, forwarded_values, converted_calls, refusal_groups, returned_group_members, tuple_refusal, selector_shadowing)

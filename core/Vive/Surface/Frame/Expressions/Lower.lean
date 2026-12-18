@@ -103,7 +103,11 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array St
     discard <| evaluator.value e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList
-  let slots ← siblings.elim (values.mapM one) pure
+  let slots ← siblings.elim (Expressions.stageOperands <| values.mapM fun e => do
+    let slot ← one e
+    let s ← get
+    if (← placeType slot).any (s.calls.needsTupleDrop s.shapes) then closeOnExit e.site ["drop",slot] false
+    return slot) pure
   for (n,slot) in names.zip slots do nameStorage n slot
   return slots
 

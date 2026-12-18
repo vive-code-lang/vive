@@ -822,7 +822,7 @@ pub fn exchange(first second:word): word
 
 End the first handler when `a` transfers. Refusal returns `b` unchanged. `option_take` empties the slot. Overflow still releases both owners.
 
-**Logical calls require `move` for named `take` inputs**, even scalars. `word(i)` retains `i`. Offer a disposable result directly with a constructor or `make(k, x)`. Later argument failure or refused transfer drops the temporary. For retries, name it and use `if try`.
+**Logical calls require `move` for named `take` inputs**, even scalars. `word(i)` retains `i`. Offer a disposable constructor or `make(k, x)` directly. Calls and tuples drop these temporaries on refusal. For retries, name it and use `if try`.
 
 ### Require an explicit finish
 

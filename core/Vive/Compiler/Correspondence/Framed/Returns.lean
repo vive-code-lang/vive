@@ -28,9 +28,12 @@ private def inspect (dst : String) (e : Expr) (later exit_ yielding : Bool) (wid
   let saved ← match width with
     | none => valueInto e storage
     | some ty => receiveNumber e.site ty (some storage) none fun out => discard (valueInto e out)
-  if !yielding && slot.direct && (← get).scope.rescue.target.isNone &&
-      !(← read).source.body.logical.failure.contains dst then
-    register e.site ["drop",dst] false
+  let ctx ← read
+  let scope := (← get).scope
+  let undo := if slot.direct then !yielding && scope.rescue.target.isNone &&
+      !ctx.source.body.logical.failure.contains dst
+    else ctx.calls.needsTupleDrop ctx.source.environment.shapes slot.ty
+  if undo then register e.site ["drop",storage] false
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 

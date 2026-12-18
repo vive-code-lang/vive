@@ -161,15 +161,18 @@ def emptyWorker? (calls : Callables) (ty : String) (explicit : Bool) : Option St
 
 /-- Structural uses can inspect a nominal declaration even when this file
     has no permission to project its fields. -/
+private def fields? (calls : Callables) (shapes : RecordShapes)
+    (permitted : RecordShape → Bool) (name : String) (args : List Core.Ty) : Option (List Core.Field) := do
+  let shape ← shapes.declared? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
+    (({} : RecordShapes).add header.words).lookup? name
+  guard (permitted shape)
+  let bindings := shape.parameters.zip args
+  (← shape.payloadTypes.get).mapM fun (field,t) => do
+    return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}
+
 private def useParams? (calls : Callables) (shapes : RecordShapes)
     (permitted : RecordShape → Bool) (ty : Core.Ty) : Option (List String) :=
-  ty.useFields fun name args => do
-    let shape ← shapes.declared? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
-      (({} : RecordShapes).add header.words).lookup? name
-    guard (permitted shape)
-    let bindings := shape.parameters.zip args
-    (← shape.payloadTypes.get).mapM fun (field,t) => do
-      return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}
+  ty.useFields (calls.fields? shapes permitted)
 
 /-- Parameters still requiring copy and forget permissions for a snapshot. -/
 def snapshotParams? (calls : Callables) (shapes : RecordShapes) (ty : Core.Ty) :=
@@ -185,6 +188,17 @@ def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Excep
       (calls.useParams? shapes RecordShape.forget t).any (·.all shapes.scalarParam)
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) := calls.canSkipDrop shapes false ty
+
+/-- A refused tuple unwinds disposable values. Never require a disposer
+    from a resource or an unconstrained type parameter. -/
+def needsTupleDrop (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
+  !calls.canSkipDrop shapes true ty && (calls.storageType? ty).any fun t =>
+    (t.collectParams fun
+      | .named n args => do
+          guard (!(calls.typeOrigins.getD n []).any fun h =>
+            (Source.recordModifiers h.words).2.2.head? == some "resource")
+          return .fields (← calls.fields? shapes (fun _ => true) n args)
+      | u => u.dropStep []).any (·.all shapes.scalarParam)
 
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/

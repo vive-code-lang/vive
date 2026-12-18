@@ -141,9 +141,11 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : 
   -- grant unless the failure exit keeps it. A handler owns its cleanup.
   -- Fresh match locals end at last use. A refusal-edge drop would
   -- extend the loan past a scalar read and across a later edit.
-  if !single && !yielding && slot.direct && (← get).recoveryLabel.isNone &&
-      !(← get).logical.failure.contains dst then
-    closeOnExit e.site ["drop",dst] false
+  if !single then
+    let s ← get
+    let undo := if slot.direct then !yielding && s.recoveryLabel.isNone && !s.logical.failure.contains dst
+      else s.calls.needsTupleDrop s.shapes slot.ty
+    if undo then closeOnExit e.site ["drop",place] false
   return place
 
 private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) (yielding := false)
