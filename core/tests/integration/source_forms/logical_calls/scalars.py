@@ -2118,6 +2118,8 @@ pub fn caller(p:bool,n:word) -> plain short parity:word
         assert observe(fn, True, 7) == (21, 11, 30)
         assert observe(fn, False, 7) == (20, 10, 31)
         self.check_framed()
+        self.source.write_text(source.replace("fee(p ^ false)", "fee<bool>(p ^ false)"))
+        self.assert_rejected([VIVE, "check", self.source], "expects bool", "!= 0")
         self.source.write_text(source.replace("u8(n)", ".(n)"))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 

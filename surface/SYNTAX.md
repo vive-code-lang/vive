@@ -4100,8 +4100,9 @@ With `on:bool` true, `(255 +% on) +% u8(1)` takes its width from
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 `x` fits in a byte. Equal bytes give the word 256.
 With `p q:bool`, `p ^ q` gives the word 0 or 1 unless an integer peer
-or receiver sets a width. Use `p != q` for a Boolean or `(p ^ q ^ r) != 0`
-for odd parity. A generic call can select a different worker for each type.
+or receiver sets a width. A `bool` receiver needs a comparison.
+Use `p != q` for two predicates or `(p ^ q ^ r) != 0` for odd parity.
+A generic call can select a different worker for each type.
 To toggle an indexed Boolean, [name the place](#name-a-place-and-choose-its-lifetime)
 with `place cell = flags[next(edit i)]` and write `cell = cell != mixed`.
 This calls `next` once.
