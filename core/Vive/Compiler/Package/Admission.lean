@@ -247,7 +247,7 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
 
 /-- A fixed operand may resolve a call even inside an open template.
     Follow each selected worker once and keep only fully applied choices. -/
-private def closedChoices (p : Checked) (members : List Member) :
+def closedChoices (p : Checked) (members : List Member) :
     Result (Option (List (ProcInstance × Option ProcInstance))) := do
   let roots := members.flatMap fun m =>
     (m.calls.zip (m.callTypes?.getD [])).filterMap fun (n,ts) =>
