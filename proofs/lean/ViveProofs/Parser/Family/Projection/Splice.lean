@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Lists
 import ViveProofs.Parser.Family.Projection.Rows
-import ViveProofs.CodeColumns.Scope.Selection
+import ViveProofs.Parser.Layout.Static.Members
 import ViveProofs.Text.Qualified
 import ViveProofs.CoreSyntax.Layouts.Order
 
@@ -238,5 +238,72 @@ theorem Rewritten.site (h : Rewritten codes parent r) :
   rcases h with rfl | ⟨_,_,rfl⟩
   · exact .inl rfl
   · exact .inr ⟨_,rfl⟩
+
+/-- A selected static cell is a width-bounded unsigned value or
+    the payload of one byte column in the same row. -/
+def SelectedLiteral (codes : Vive.Surface.Frame.Codes) (group : CodeGroup) (name : String)
+    (i : Nat) (token : String) :=
+  (∃ n, Layout.Static.Column codes group name i n ∧ token = "word(" ++ toString n ++ ")") ∨
+  ∃ attrs d cs field j hex, group.attributes = some attrs ∧ Single attrs i d ∧
+    Vive.Surface.Frame.CodeColumns.columns d id = .ok cs ∧
+    cs.zipIdx.find? (·.1.name == name) = some (⟨name,field,.bytes⟩,j) ∧
+    Payload attrs j d.body[1]! hex ∧ token = byteToken hex
+
+theorem literal_member {name token : String}
+    (read : Vive.Surface.Frame.CodeColumns.readCell .row codes group name i = .ok token) :
+    SelectedLiteral codes group name i token := by
+  unfold Vive.Surface.Frame.CodeColumns.readCell at read
+  split at read <;> try contradiction
+  rename_i attrs found
+  obtain ⟨d,row,read⟩ := bind_ok read
+  obtain ⟨cs,cols,read⟩ := bind_ok read
+  rw [ViveProofs.CodeColumns.Scope.findColumn_eq] at read
+  split at read <;> try contradiction
+  rename_i col j key
+  obtain ⟨table,field,enc⟩ := col
+  cases enc with
+  | floating => contradiction
+  | unsigned width =>
+    apply Or.inl
+    apply Layout.Static.wordColumn_iff.mp
+    unfold Vive.Surface.Frame.CodeColumns.readCell
+    cases attrs <;>
+      simpa only [found,row,bind,Except.bind,cols,ViveProofs.CodeColumns.Scope.findColumn_eq,key] using read
+  | bytes =>
+    have hit := Array.find?_some key
+    have same : table = name := beq_iff_eq.mp hit
+    subst table
+    rw [ViveProofs.CodeColumns.Scope.readRow_index group found row] at cols
+    simp only [pure_bind] at read
+    split at read <;> try contradiction
+    rename_i raw cell
+    cases attrs with
+    | compiled =>
+      cases read
+      exact .inr ⟨_,d,cs,field,j,raw,found,single row,cols,key,⟨raw,cell,rfl⟩,rfl⟩
+    | source rows names pending =>
+      obtain ⟨hex,data,eq⟩ := bind_ok read
+      cases eq
+      have bytes := (ViveProofs.CodeColumns.bytes_iff (name := name) (label := field) _ _ raw).mp data
+      exact .inr ⟨_,d,cs,field,j,hex,found,single row,cols,key,⟨raw,cell,bytes⟩,rfl⟩
+
+/-- A named column reference appends one literal at the reference site
+    using the selected family's own ordinal. -/
+theorem literal_column {scope : Vive.Surface.Frame.Codes}
+    (named : member ≠ "*") (one : member ≠ "[")
+    (read : scope.expand out t family member (.column col)
+      (some (Vive.Surface.Frame.CodeColumns.readCell .row codes)) = .ok result) :
+    ∃ group i raw, scope.group? family = some group ∧ group.byName[member]? = some i ∧
+      SelectedLiteral codes group col.qualified i raw ∧ result = out.push {t with text := raw} := by
+  unfold Vive.Surface.Frame.Codes.expand at read
+  simp only [Bool.and_eq_true,beq_iff_eq,named,one,false_and,if_false] at read
+  split at read <;> try contradiction
+  rename_i group found
+  split at read <;> try contradiction
+  rename_i i chosen
+  split at read <;> try contradiction
+  rename_i raw payload
+  cases read
+  exact ⟨group,i,raw,found,ordinal chosen,literal_member payload,rfl⟩
 
 end ViveProofs.Parser.Family.Projection
