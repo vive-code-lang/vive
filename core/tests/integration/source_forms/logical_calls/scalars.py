@@ -1073,12 +1073,19 @@ fn adjust(x:word):word => x +% 37
 bind fee<bool> flip
 bind fee<word> adjust
 fn same(x:bool):bool => x
+fn waiting<T>():T
+  fail
+fn yes():bool => true
+bind waiting<bool> yes
 fn first<T>(a b:T):T => fee<T>(a)
-pub fn caller(p:bool) -> a b c d:word
-  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1])
-""", [c.c_bool], outputs=4)
-        assert observe(fn, False) == (1, 37, 37, 1)
-        assert observe(fn, True) == (0, 38, 38, 0)
+pub fn caller(p:bool) -> a b c d e f g:word
+  supplied := word(if p then same(p) else waiting())
+  checked := word(if p then same(p) else -1 + 3)
+  chosen := fee(if p then same(p) else 255 +% 1)
+  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1]), chosen, supplied, checked
+""", [c.c_bool], outputs=7)
+        assert observe(fn, False) == (1, 37, 37, 1, 293, 1, 2)
+        assert observe(fn, True) == (0, 38, 38, 0, 38, 1, 1)
         self.check_framed()
         self.source.write_text(self.source.read_text().replace("word(1)", "1"))
         self.assert_rejected([VIVE, "check", self.source], "bool")
@@ -1131,15 +1138,15 @@ pub fn caller(on:Flag) -> narrow delta first total:word
 
     def test_interval_values_have_their_own_width(self):
         text = """type Positive = range<1,127,i8>
-pub fn caller(on:bool) -> matched total valid:word
+pub fn caller(on:bool) -> matched total valid small:word
   static start := u8(255) +% (-1 in -2..=1)
   x := word((-1 + 2) + on)
   accepted := word(Positive(true) in Positive.min..=Positive.max).bits[0]
-  return start + ((on == true) in -1..=0), x, accepted
+  return start + ((on == true) in -1..=0), x, accepted, u8(if on then on else -1 + 4).bits
 """
-        fn = self.export(text, [c.c_bool])
-        assert observe(fn, False) == (1, 1, 1)
-        assert observe(fn, True) == (0, 2, 1)
+        fn = self.export(text, [c.c_bool], outputs=4)
+        assert observe(fn, False) == (1, 1, 1, 3)
+        assert observe(fn, True) == (0, 2, 1, 1)
         self.check_framed()
         self.source.write_text(text.replace("Positive(true)", "true"))
         self.assert_rejected([VIVE, "check", self.source], "has type bool")

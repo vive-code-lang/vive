@@ -702,8 +702,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       let i ← a
       let j ← b
       if read matches .window then return ← TypeNet.joinWindows i j
-      TypeNet.link i j
-      return i
+      TypeNet.alternative i j
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
@@ -729,17 +728,29 @@ decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
-    (read := Access.hold) : m (Option String) := do
+    (read := Access.hold) (valueChoice := false) : m (Option String) := do
   let mut builds := []
   for peer in peers do
     let some b ← h.network read peer | return none
     builds := b :: builds
   let group : TypeNet.Build (List TypeNet.Key) := do
-    let i ← TypeNet.fresh
-    for b in builds do TypeNet.link i (← b)
-    if let some actual := target.bind h.calls.storageType? then TypeNet.destination i actual
+    let i ← match valueChoice, builds with
+      | true, [a,b] => do TypeNet.alternative (← a) (← b)
+      | _, _ => do
+        let i ← TypeNet.fresh
+        for b in builds do TypeNet.link i (← b)
+        pure i
+    if let some actual := target.bind h.calls.storageType? then
+      -- A checked unsigned conversion follows signed literal arithmetic.
+      unless valueChoice && actual.intDomain?.any (·.lo ≥ 0) && (← TypeNet.needsSignedWidth i) do
+        TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
+  -- A worker can leave an anonymous conversion waiting for an integer
+  -- destination. Its result can otherwise take the Boolean peer.
+  if valueChoice && t == .boolean && target.any h.shapes.isInteger then
+    for b in builds, e in peers.reverse do
+      if contextualOperand e && TypeNet.needsNumber b then return target
   let ty := h.calls.spelling t
   if (h.aggregate ty || (numeric && t.isScalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
   return none
@@ -1035,9 +1046,11 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (ready : Option (String × String) := none) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
   if (ready.isNone || contextualOperand b) && (peerCandidate a || peerCandidate b) then
-    if let some ty ← h.solvePeers [a,b] true target .value then
+    if let some ty ← h.solvePeers [a,b] true target .value (valueChoice := true) then
       if h.shapes.isInteger ty (target.all h.shapes.isWord) ||
           (target.isNone && (h.shapes.floatName? ty).isSome) then return some ty
+      if h.shapes.boolean ty && target.any h.shapes.isInteger then
+        if (← h.untypedInteger a) || (← h.untypedInteger b) then return some ty
   -- A selection has a fixed width. Arithmetic can still widen at this boundary.
   let (a,x) ← match ready with
     | some (name,ty) =>
@@ -1098,7 +1111,8 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   -- Match the two before asking either for an ordinary type.
   if peerCandidate a || peerCandidate b then
     let shared := (← h.lendsResult a false) && (← h.lendsResult b false)
-    if let some ty ← h.solvePeers [a,b] true (read := if shared then .hold else .value) then return ty
+    if let some ty ← h.solvePeers [a,b] true (read := if shared then .hold else .value)
+        (valueChoice := !shared) then return ty
     for e in [a,b] do
       if let some ty := (← h.inspect none e).spelling? then
         if h.aggregate ty && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return ty

@@ -435,7 +435,9 @@ def RecordShapes.selectionType? (shapes : RecordShapes) (a b : Expr)
     (x y : String) (context : Option String := none) : Option String := do
   if let some ty := context.bind shapes.floatName? <|> shapes.floatPair? x y then return ty
   if let some ty := context.filter shapes.fixedInteger then
-    if (contextualInteger a || x == "bool") && (contextualInteger b || y == "bool") then return ty
+    if (contextualInteger a || x == "bool") && (contextualInteger b || y == "bool") then
+      if (x == "i64" || y == "i64") && !shapes.canBeNegative ty then return "i64"
+      return ty
   (some (shapes.operandType a b x y)).filter shapes.fixedInteger
 
 /-- Select a typed operation from the data operands, then the context.

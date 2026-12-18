@@ -235,6 +235,31 @@ private def choose (n : Node) (values : List Ty) : Except Need (Option Applicati
 
 private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" [_] _ => true | _ => false)
 
+private def Node.predicate (n : Node) :=
+  (choose n []).toOption.join.any (·.head == .boolean)
+
+@[inline] private def Node.untyped (n : Node) := n.ty.isNone && n.typed.isEmpty
+
+private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.numericRequest)
+
+/-- An integer alternative can receive a predicate without narrowing
+    the literal domain. Other peers still determine missing arguments. -/
+def alternative (x y : Key) : Build Key := do
+  -- Linking typed nodes can only add constraints.
+  if (← node x).untyped || (← node y).untyped then
+    drain
+    let a ← node (← root x)
+    let b ← node (← root y)
+    if b.openNumber && a.predicate then return y
+    if a.openNumber && b.predicate then return x
+  link x y
+  return x
+
+def needsSignedWidth (key : Key) : Build Bool := do
+  drain
+  let n ← node (← root key)
+  return n.untyped && n.negative
+
 private def close (n : Node) : Except Need Application := do
   if let some t ← choose n [] then return t
   if n.fractional then return {head := .fp .binary64}
@@ -468,5 +493,8 @@ def infer (inputs : Build (List Key)) : Except String (Option (List Ty)) :=
   | .ok types => .ok (some types)
   | .error .evidence => .ok none
   | .error .numericType => .error ".(...) needs an expected type or a typed peer. Name the numeric type to convert."
+
+def needsNumber (value : Producer) : Bool :=
+  selectArgs (do return [← value]) matches .error .numericType
 
 end Vive.Surface.Frame.TypeNet

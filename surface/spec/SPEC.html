@@ -1447,7 +1447,9 @@ before any result conversion.
 For <code>fn fee&lt;T&gt;(x:T):T</code> and a call <code>ready()</code> returning <code>bool</code>,
 <code>word(fee(ready()))</code> selects <code>fee&lt;bool&gt;</code> and converts its result.
 <code>fee(word(ready()))</code> selects <code>fee&lt;word&gt;</code>. Convert the input this way
-if the parameter has an <code>integer</code> bound.</p>
+if the parameter has an <code>integer</code> bound. A choice supplies one input.
+<code>v := fee(if p then ready() else 1)</code> selects <code>fee&lt;word&gt;</code> because
+the integer arm has no declared width.</p>
 <p>A fresh window borrows its parent’s element type. A byte selector
 supplies its own layout, so <code>data.u16be.bytes</code> yields a raw <code>bytes</code>
 view. A choice between two shared windows on <code>u16</code> arrays supplies
