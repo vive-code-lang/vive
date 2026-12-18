@@ -35,9 +35,9 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
     roles.modules.lookup (site.column-1)
   (row.text,{roles with opening?})
 
-def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
+def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) (captures := true) :=
   let stop := f.parameters.findIdx (·.key == name)
-  f.parameters.foldl (fun e x => e.insert x.key bindings[x.key]!)
+  f.parameters.foldl (fun e x => if captures || !x.input.captured then e.insert x.key bindings[x.key]! else e)
     (Std.HashMap.emptyWithCapacity stop) (stop := stop)
 
 structure DefaultScope where
@@ -110,8 +110,7 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
 def Use.malformedDefault (u : Use) :=
   !u.family.statements && u.omitted.any fun d =>
     if !Substitution.hasNameSlots d.source then false else
-    let earlier := preceding u.family u.bindings d.key
-    let visible := earlier.filter fun k _ => u.family.parameters.any fun p => p.key == k && !p.input.captured
+    let visible := preceding u.family u.bindings d.key (captures := false)
     let row := Substitution.scan d.source visible 0 0 ⟨"",{number := 0}⟩
     (Substitution.nameIssues d.source row).any (!·.hyphen)
 
