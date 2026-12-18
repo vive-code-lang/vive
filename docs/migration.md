@@ -207,7 +207,7 @@ supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type
 argument on each affected call and rebuild with the saved approval.
 
-Discarded records and arrays also share one type across a value match.
+Discarded records, arrays, slices and views also share one type across a value match.
 Suppose `left<T>` returns `T, Cell<T>` and `right<U>` returns
 `u8, Cell<U>`. With `a:u8`, assigning `a _ = match k` can select
 `right<u8>` even if the earlier worker used `word`. To keep the
@@ -221,10 +221,20 @@ match k
 return word(a)
 ```
 
+If the workers return `T[]` and `U[]` from array inputs, the same
+statement match can keep both element widths. With the signatures
+in the [window example](../core/tests/integration/source_forms/logical_calls/windows.py),
+call `left<u8>([3], edit bill)` and `right<word>([4], edit bill)`
+in separate arms to keep the fees of 8 and 64.
+
 In a new tuple, `word(70000), Cell(u8(3))` can select a byte worker
 returning `T, Cell<T>` even though the first result widens to a word.
 Write `pair<word>(edit fee)` if both the fee and the cell should use
 word width. A stored `Cell<u8>` keeps its type.
+
+Check the charges and refusal behavior even if a saved approval still
+applies. Beside `pay(edit n, u8(1)), Box(1)`, for example, write
+`ticket<word>(edit n, 2)` to keep an earlier word fee.
 
 With `x:word` and `x _ = match tag`, an arm yielding
 `rate(edit fee, .(n)), Cell(1)` opposite a worker returning

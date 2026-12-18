@@ -2445,6 +2445,27 @@ pub fn caller(edit books:mutview<Book>, i j cut:word):word !{spawn}
         assert result.value == 91 and books[0].pages[1].right[0] == 17
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
 
+    def test_discarded_windows_share_their_element_type(self):
+        source = """fn left<T:integer>(xs:T[],edit bill:word) -> a:T, rest:T[]@xs
+  bill += T.bit_width
+  return 3,xs
+fn right<U:integer>(xs:U[],edit bill:word) -> b:u8, rest:U[]@xs
+  bill += U.bit_width
+  return 4,xs
+pub fn caller(p:word):word
+  bill := 0
+  let x:u8
+  x _ = match p
+    0 => left([3],edit bill)
+    _ => right([4],edit bill)
+  return bill
+"""
+        views = source.replace("T[]", "view<T>").replace("U[]", "view<U>")
+        for code in (source, views):
+            fn = self.export(code, [WORD], outputs=1)
+            assert [observe(fn, k)[0] for k in (0, 1)] == [8, 8]
+            self.check_proofs("sourceProgram", "sourceOwnership")
+
     def test_match_selects_a_resident_array_view(self):
         class Row(c.Structure):
             _fields_ = [("cells", c.c_uint16 * 2)]

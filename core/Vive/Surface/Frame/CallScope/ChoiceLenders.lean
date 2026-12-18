@@ -52,7 +52,7 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
       return {r with openType? := some ty}
     return {r with ty? := some (h.calls.spelling ty),openType? := none}
 
-private def productType (t : Core.Ty) := t.referent matches .named .. | .array ..
+private def productType (t : Core.Ty) := t.referent matches .named .. | .array .. | .view .. | .slice ..
 
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
