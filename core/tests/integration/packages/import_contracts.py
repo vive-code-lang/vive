@@ -2115,9 +2115,13 @@ end
     path = provider / "lib.vive"
     path.write_text(source + "bind keep<Other,word> put\n")
     assert "reader@1" not in invoke(buyer)["admitted_packages"]
+    invoke(buyer, cache="before")
     path.write_text(source + "bind keep<Row,word> put\n")
     invoke(buyer, error="input 'x' requires edit")
     invoke(buyer, cache="fresh", error="input 'x' requires edit")
+    path.write_text(source)
+    invoke(buyer)
+    invoke(buyer, cache="restored")
 
 
 def owner_promises(work):
