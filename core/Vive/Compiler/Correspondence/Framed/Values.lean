@@ -93,6 +93,13 @@ private def unaryInput (x : Input) (t : Token) (dst context : Option String) : R
     return ← x.number x dst dst
   x.numberInput false
 
+private def unaryHint (e : Expr) (t : Token) (arg : Input) : Read String := do
+  let h := (operandHints (← read) (← get) [arg]).toOperandContext
+  if let some ty ← h.contextualScalar? e then return ty
+  if Surface.Frame.negativeAtom e then return "i64"
+  let ty ← numberHint (arg.typeHint true)
+  return if t.text == "-" then Surface.Frame.arithmeticType ty else ty
+
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
     let context := (← dst.mapM typeOf).join <|> expected
@@ -110,7 +117,7 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
     let xor := {t with text := "^"}
     if shapes.isWord ty then arithmetic xor a ones dst
     else calculate xor a ones dst (expected := expected)
-  {value with hint? := some fun _ => input.toInput.numberType}
+  {value with hint? := some fun _ => unaryHint e t input.toInput}
 
 private def negative (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
@@ -124,9 +131,7 @@ private def negative (e : Expr) (t : Token) (input : Term) : Term :=
         return ← put t.toSite (some out) ("-" ++ toString n)
     let v ← unaryInput input.toInput t dst context
     minus t v dst expected
-  {value with hint? := some fun _ => do
-    if Surface.Frame.negativeAtom e then return "i64"
-    return Surface.Frame.arithmeticType (← numberHint (input.toInput.typeHint true))}
+  {value with hint? := some fun _ => unaryHint e t input.toInput}
 
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
   if t.text == "edit" then
