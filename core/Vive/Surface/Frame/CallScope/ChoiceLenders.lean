@@ -151,9 +151,9 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
     (typeOf : String → m (Option String)) (forward : m (Array YieldHint)) : m (Option BlockValue) := do
   let .slots names places join keep false := b | return none
   if !join.widths.isEmpty then return some b
+  if places.any (·.isNone) then return none
   let slots ← places.mapM fun place => return (← place.mapM typeOf).join
   unless slots.any (·.any h.shapes.isInteger) do return some b
-  if places.any (·.isNone) then return none
   let row ← if es.size > 1 then es.mapM h.yieldType? else do pure ((← forward).map (·.ty?))
   let some ts := row.mapM id | return none
   let join := if row == slots then {join with widths := Array.replicate places.size none, peers := []}
@@ -164,10 +164,17 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
+  let newSlot := fun (i : Nat) => do
+    let ty ← h.yieldColumn? (rows.filterMap (·[i]?))
+    ty.mapM fresh
   if !inferred then
+    let mut slots := places
     let mut widths := #[]
     for i in [:places.size] do
-      let dest := (← places[i]!.mapM typeOf).join
+      -- A discard has no receiving type, even in an assignment.
+      let place := places[i]!
+      if place.isNone then slots := slots.set! i (← newSlot i)
+      let dest := (← place.mapM typeOf).join
       let width? := do
         let dst ← dest
         guard (h.shapes.isInteger dst)
@@ -178,7 +185,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         guard (h.shapes.widening? width dst).isSome
         return width
       widths := widths.push width?
-    return .slots names places {join with widths} keep false
+    return .slots names slots {join with widths} keep false
   if let some src := places[0]?.join then
     let some old ← typeOf src | return target
     let some new ← h.yieldColumn? (⟨some old,some false,none⟩ :: rows.filterMap (·[0]?)) | return target
@@ -186,11 +193,8 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     let dst ← fresh new
     let next ← label
     return .slots names #[some dst] {join with target := .jump next, promotion? := some (d,dst,src)} keep inferred
-  let mut places := #[]
-  for i in [:names.size] do
-    let ty ← h.yieldColumn? (rows.filterMap (·[i]?))
-    places := places.push (← ty.mapM fresh)
-  return .slots names places join keep inferred
+  let slots ← names.mapIdxM fun i _ => newSlot i
+  return .slots names slots join keep inferred
 
 /-- Follow the base of a projected loan, independently of its coordinates. -/
 private def projectedCall? : Expr → Option Expr

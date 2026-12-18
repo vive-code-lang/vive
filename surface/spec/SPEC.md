@@ -2906,7 +2906,9 @@ A `static for` body can start with `return match tag`. Each arm can use
 the current row.
 
 Use `a b := match tag` to bind two results or `a b = match tag` to
-update two known places. Each yielding arm supplies both values in order
+update two known places. In either form, a discarded `_` result has the
+same inferred type and evaluation order as a new local in that position.
+Each yielding arm supplies both values in order
 or forwards a single call with both results. For example, an arm can
 end in `yield move item, count`. A shared annotation in `a b:T := match tag`
 selects one value of type `T` and copies it to `b`, just like an

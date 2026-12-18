@@ -2585,7 +2585,9 @@ duplicate tag at its label and a missing tag at the start of the match.
 <p>A <code>static for</code> body can start with <code>return match tag</code>. Each arm can use
 the current row.</p>
 <p>Use <code>a b := match tag</code> to bind two results or <code>a b = match tag</code> to
-update two known places. Each yielding arm supplies both values in order
+update two known places. In either form, a discarded <code>_</code> result has the
+same inferred type and evaluation order as a new local in that position.
+Each yielding arm supplies both values in order
 or forwards a single call with both results. For example, an arm can
 end in <code>yield move item, count</code>. A shared annotation in <code>a b:T := match tag</code>
 selects one value of type <code>T</code> and copies it to <code>b</code>, just like an

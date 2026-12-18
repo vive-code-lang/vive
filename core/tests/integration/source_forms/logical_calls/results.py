@@ -386,6 +386,25 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 1, 10)] == [42, 5, 42]
         self.check_framed("sourceProgram")
 
+    def test_discarded_match_operand_keeps_its_peers_and_charge(self):
+        fn = self.export("""fn debit<T:integer>(n:T,edit charge:word):T
+  charge = word(n +% 1)
+  return n
+pub fn caller(n:word):word
+  charge := 0
+  x := u8(7)
+  let seen:bool
+  _ seen = match n
+    0 => n, false
+    1 => &x, true
+    _ => debit(.(n),edit charge), true
+  return charge + word(seen)
+""", [WORD], outputs=1)
+        assert observe(fn, 1)[0] == 1
+        assert observe(fn, 255)[0] == 257
+        assert observe(fn, 300)[0] == 302
+        self.check_framed("sourceProgram")
+
     def test_discarded_positions_in_match_and_shared_bindings(self):
         fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
   return 7, k, true
