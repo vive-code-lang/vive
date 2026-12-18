@@ -251,6 +251,13 @@ Choosing `word` can change a later generic worker and its required
 grant. When the referents already agree, taking a snapshot can release
 a fresh owner at the arm exit, before the next call.
 
+Suppose `level` has type `range<3,7,u8>` and `flag` is Boolean.
+In `v := if ready then 3 else (if p then &flag else &level)`,
+neither loan supplies a type that admits both ranges. Declare `v:word`
+to keep a word result or use `u8(3)` to supply an eight-bit width.
+If an open call occupies the first arm, write `issue<word>(edit fee, .(n))`
+to keep the word worker and its conversion bounds.
+
 Check the units, read type and write access of a [byte view choice](../surface/spec/SPEC.md#lending-bytes-to-a-call).
 For `a b:bytes` and `row := if flag then a else b.u16le[..]`,
 keep the expression and declare `row:bytes` for raw byte reads or

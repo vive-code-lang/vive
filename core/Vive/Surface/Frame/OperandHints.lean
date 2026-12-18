@@ -107,12 +107,22 @@ private def NamedConstructor.spelling (c : NamedConstructor) :=
 
 /-- Keep the loan role for two loan arms. Their common integer width
     can still serve a receiver that asks to read the values. -/
-private def OperandContext.choiceArms (x y : String) : String × String :=
-  match h.scalarLoan? x, h.scalarLoan? y with
-  | some l, some r =>
-    let t := if (h.shapes.integerFit (some l) (some r)).promotion?.isSome then y else x
-    (t,t)
-  | l, r => (l.getD x,r.getD y)
+private def OperandContext.choiceArms? (x y : String) (written := false) : Option (String × String) := do
+  if x == y then return (x,y)
+  let l := h.scalarLoan? x
+  let r := h.scalarLoan? y
+  let shared := l.isSome && r.isSome
+  let a := l.getD x
+  let b := r.getD y
+  if shared || written then
+    if let (some u,some v) := (h.shapes.scalar? a,h.shapes.scalar? b) then
+      let fit := scalarFit u v false
+      if !(u matches .fp _) && !(v matches .fp _) &&
+          (fit matches .checked) && (scalarFit v u false matches .checked) then none
+      if shared then
+        let t := if fit.promotion?.isSome then y else x
+        return (t,t)
+  return (a,b)
 
 /-- Choose the common scalar storage. A pair of loans may need a fresh descriptor. -/
 private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := Id.run do
@@ -449,13 +459,7 @@ private def OperandContext.writtenChoice (a b : Expr)
     let missing := if l.spelling?.isNone then l.kind else r.kind
     if ty.any h.readsBoolean then return ⟨none,missing⟩
     return ⟨ty,kind⟩
-  if x != y then
-    let carrier := fun t => h.shapes.scalar? ((h.scalarLoan? t).getD t)
-    if let (some u,some v) := (carrier x,carrier y) then
-      if !(u matches .fp _) && !(v matches .fp _) &&
-          (scalarFit u v false matches .checked) && (scalarFit v u false matches .checked) then
-        return ⟨none,kind⟩
-  let (x,y) := h.choiceArms x y
+  let some (x,y) := h.choiceArms? x y true | return ⟨none,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
 private def OperandContext.declaredStorage? (e : Expr) :=
@@ -1359,7 +1363,8 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   if x == y then return x
   if let some ty := (h.calls.storageType? x).filter Callables.byteStorage then
     liftM (h.calls.checkByteLayout ty y)
-  let (x,y) := h.choiceArms x y
+  let some (x,y) := h.choiceArms? x y |
+    liftM (Except.error (Core.Check.scalarLoanMismatch x y) : Except String String)
   if x != y then
     if let some ty ← h.integerContext? a b x y then return ty
   return h.scalarChoice a b x y

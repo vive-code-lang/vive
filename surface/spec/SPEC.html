@@ -2745,6 +2745,9 @@ conversion. With <code>a:range&lt;0,31,u8&gt;</code> and <code>b:range&lt;16,99,
 <code>v:u8 := if p then &amp;a else &amp;b</code> copies the chosen value. A Boolean arm
 requires a domain that admits both 0 and 1. A nested choice with a
 common operand type keeps that type before widening.
+When two inner scalar loans lack a common supplied value type,
+a bare numeral or open call in the outer choice leaves the width
+unresolved. Declare an integer destination or supply a typed peer.
 A match yielding <code>if p then a else b</code> accounts for both ranges when
 choosing a width for another arm. Given <code>fn issue&lt;T&gt;(edit fee:word,x:T):T</code>,
 suppose the other arm yields <code>issue(edit fee, .(n))</code> and the match
