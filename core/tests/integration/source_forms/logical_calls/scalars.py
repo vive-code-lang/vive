@@ -1455,6 +1455,27 @@ pub fn caller(on:bool) -> hit price same signed:word
         assert observe(fn, False) == (1, 1, 0, 1)
         self.check_framed()
 
+    def test_interval_resolves_an_independent_worker_result(self):
+        text = """fn ask<T>(edit paid:word, x:u8):T
+  fail
+fn quote(edit paid:word, x:u8):word
+  paid += 1
+  return word(x)
+bind ask<word> quote
+pub fn caller(n:word) -> hit price:word
+  paid := word(0)
+  on fail return 2,paid
+  found := ask(edit paid,u8(n)) in 0..=word(7)
+  return found,paid
+"""
+        fn = self.export(text, [WORD], outputs=2)
+        assert observe(fn, 3) == (1, 1)
+        assert observe(fn, 8) == (0, 1)
+        assert observe(fn, 300) == (2, 0)
+        self.check_framed()
+        self.source.write_text(text.replace("u8(n)", ".(n)").replace("word(7)", "7"))
+        self.assert_rejected([VIVE, "check", self.source], "cannot infer")
+
     def test_interval_values_have_their_own_width(self):
         text = """type Positive = range<1,127,i8>
 pub fn caller(on:bool) -> matched total valid small:word

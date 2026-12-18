@@ -2748,6 +2748,8 @@ either limit, the shift runs at sixteen bits and produces 256.
 A typed bound can also supply the type for `.(n)`, as in
 `id(.(n)) in 0..=u8(7)`. Give the subject its own type when
 testing a constant set, as in `id(u8(n)) in [7]`.
+For `fn ask<T>(x:u8):T`, `ask(u8(n)) in 0..=word(7)` selects
+`ask<word>` because the input leaves the result type open.
 With a Boolean field `rows[i].tag`, the lower bound in
 `u8(0) in (if q then rows[i].tag else 255 +% 1)..=u8(7)`
 uses eight bits. When `q` is false, the sum wraps to zero.

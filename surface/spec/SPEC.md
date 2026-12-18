@@ -2819,6 +2819,9 @@ result is `bool`. To select bits, convert it first, as in
   refuse before `id` starts. Bare integers supply no conversion
   target. A literal or quoted set supplies constant values, so its
   subject must determine its own type, as in `id(u8(n)) in [7]`.
+  For `fn ask<T>(x:u8):T`, the input type leaves `T` open.
+  `ask(.(n)) in 0..=word(7)` converts `n` to `u8` and selects
+  `ask<word>`. Writing `u8(n)` explicitly makes the same choice.
   [Worker selection example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 - A quoted set contains its decoded bytes, including UTF-8 bytes and
   escapes. For example, `tag in "WH"` accepts 87 or 72. Repeating a

@@ -213,10 +213,7 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     if typed || lo != "0" then test "le" lo x miss
     test (if inclusive then "le" else "lt") x hi edge
   let h := operandHints (← get) (bindingHint true)
-  let plan ←
-    letI := operandLift t
-    h.interval subject low high numberType
-  match plan with
+  match ← h.interval subject low high numberType with
   | .constants lo hi =>
     let x ← eval.memberInput subject
     if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"

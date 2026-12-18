@@ -1018,13 +1018,13 @@ inductive IntervalOperands (α : Type) where
   | values (typed : Bool) (widths : Array (Option String)) (bound : Option α)
 
 private def OperandContext.waitsForPeer (e : Expr) : m Bool := do
-  unless contextualOperand e do return false
+  unless (e matches .call ..) || arithmeticInput e do return false
   let some b ← h.network .value e | return false
   return (TypeNet.infer (do return [← b])).toOption.join.isNone
 
 /-- First give each waiting conversion the type supplied by the actual
     operands. Then select the same comparisons as for explicit conversions. -/
-def OperandHints.interval [MonadLiftT (Except String) m] (h : OperandHints m α)
+def OperandHints.interval (h : OperandHints m α)
     (subject low high : α) (number : α → m String) : m (IntervalOperands α) := do
   let c := h.toOperandContext
   let inputs := #[subject,low,high]
@@ -1033,14 +1033,15 @@ def OperandHints.interval [MonadLiftT (Except String) m] (h : OperandHints m α)
   unless pending[0]! do
     if let some (lo,hi) ← h.shapes.constantBounds? (h.term low) (h.term high) (number subject) then
       return .constants lo hi
-  let mut wanted := none
-  if pending.any id then
-    wanted := (← c.solvePeers args.toList true none .value).filter h.shapes.isInteger
-    if wanted.isNone then return .values false (Array.replicate args.size none) none
-  let types ← inputs.mapIdxM fun i item => if pending[i]! then pure wanted.get! else number item
-  let receives ← args.mapIdxM fun i e => do
-    let ty := types[i]!
-    return !pending[i]! && (ty == "bool" || c.defaultInteger ty && (← c.untypedInteger e))
+  let row : Array (Option String × Bool) ← inputs.mapIdxM fun i item => do
+    if pending[i]! then return (none,false)
+    let ty ← number item
+    let takes ← if c.defaultInteger ty then c.untypedInteger args[i]! else pure (ty == "bool")
+    return (some ty, takes)
+  let wanted := if !pending.any id then none else
+    h.shapes.commonInteger? (row.filterMap fun (ty,b) => if b then none else ty)
+  let types := row.map fun (ty,_) => (ty <|> wanted).getD openArgument
+  let receives := row.map Prod.snd
   let peer := h.shapes.intervalPeer? args types receives
   let widths := pending.mapIdx fun i b => if b then wanted else if receives[i]! then peer else none
   let bound := peer.bind fun ty =>
