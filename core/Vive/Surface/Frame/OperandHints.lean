@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.TypeGrowth.Variables
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
@@ -565,12 +564,6 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
-private def OperandContext.valueRead? (c : Callable) (f : Source.Formal) (item : Expr) : Option Core.Ty := do
-  guard (item matches .name ..)
-  let .ref ty ← h.declaredStorage? item | none
-  guard (ty.isScalar && (h.calls.readType? c f).any scalarRead)
-  return ty
-
 private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) :
     TypeNet.FieldMap := fun name => do
   let shape ← h.shapes.lookup? name
@@ -585,7 +578,6 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
       if (literalSign? arg).isSome || (arg matches .boolean .. | .name ..) then
         return (formal,.again (← src))
       if let some ty := h.declaredStorage? arg then return (formal,.value ty)
-    if let some ty := h.valueRead? proc f value then return (formal,.value ty)
     if let some key := src then return (formal,.input key)
     let ty ← h.declared value <|> (do
       let .field p fld := value | none
@@ -664,29 +656,18 @@ def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true
   | e => pure ((h.declaredStorage? e).any fun t =>
       (t matches .ref _) || (places && (t matches .named .. | .array ..)))
 
-private def OperandContext.netFormal? (c : Callable) (f : Source.Formal) (_e : Expr) : m (Option (Core.Ty × Access)) := do
-  let some t := f.type.bind (h.calls.formalType? c) | return none
-  if (TypeNet.windowElement? t).isSome then return some (t,.window)
-  return some (match t with | .ref v => (v,.borrow) | _ => (t,.value))
-
-/-- Whole loans and windows share the element of the lending storage. -/
-private def OperandContext.inputValue? (c : Callable) (f : Source.Formal)
-    (formal : Core.Ty) (item : Expr) : m (Option Core.Ty) := do
-  if (TypeNet.windowElement? formal).isSome && (item matches .call ..) then return none
-  unless formal matches .view .. | .slice _ | .named "mutslice" [_] do
-    return h.valueRead? c f item
-  let parent := match item with
-    | .window src .. | .unary {text := "edit", ..} (.window src ..) => src
-    | .unary {text := "edit", ..} src => src
-    | src => src
-  let src ← if let some t := h.declaredStorage? parent then pure (some t)
-    else do pure ((← h.inspect none parent).spelling?.bind h.calls.storageType?)
-  let some ty := src | return none
-  if formal.isTypedView && ty.isOctetView then return some (.view formal.isExclusiveView .octet)
-  if (Core.ExclusiveSlices.element? formal).isSome then
-    if let .buf elem := ty then return some (.named "mutslice" [elem])
-    return some ty
-  return (Callables.typedWindow? ty false (some formal)).map Prod.snd
+/-- A parent call and a projected result impose the same input constraints. -/
+@[inline] private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × α))
+    (build : Access → α → m (Option Producer)) : m (Option (List (Core.Ty × Producer))) := do
+  let mut row := []
+  for (f,item) in inputs do
+    unless f.type.any (needsTypeArgument c.typeParams) do continue
+    let some t := f.type.bind (h.calls.formalType? c) | return none
+    let (formal,mode) := if (TypeNet.windowElement? t).isSome then (t,Access.window)
+      else match t with | .ref v => (v,.borrow) | _ => (t,.value)
+    let some value ← build mode item | return none
+    row := (formal,value) :: row
+  return some row
 
 private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (args : List Expr)
     (child : {x // x ∈ args} → Access → m (Option Producer)) : m (Option Producer) := do
@@ -702,14 +683,10 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let elem := match result with | .ref t => t | _ => result
     let body : m (Option Producer) := do
       let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
-      let mut row := []
-      for (f,item,value) in slots do
-        unless f.type.any (needsTypeArgument c.typeParams) do continue
-        let some (formal,mode) ← h.netFormal? c f item | return none
-        let input ← if let some ty := (← h.inputValue? c f formal item) then pure (some (TypeNet.scalar ty)) else if let some x := value then child x mode
-          else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
-        let some build := input | return none
-        row := (formal,build) :: row
+      let inputs ← h.inputProducers c slots fun mode (item,value) =>
+        if let some x := value then child x mode
+        else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
+      let some row := inputs | return none
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
     let output ← h.reuse (.worker h.valueType?.isSome) e <| do
@@ -761,7 +738,11 @@ private def OperandContext.peerCandidate (e : Expr) : m Bool := do
   return false
 
 private def OperandContext.netOrdinary (read : Access) (e : Expr) : m (Option Producer) := do
-  return h.netFixed read (← h.storedType e (← h.inspect none e))
+  let src := match read,e with
+    | .window,.window parent .. | .window,.unary {text := "edit", ..} (.window parent ..) => parent
+    | .window,.unary {text := "edit", ..} parent => parent
+    | _,_ => e
+  return h.netFixed read (← h.storedType src (← h.inspect none src))
 
 private abbrev Child (bound : Expr) := {arg : Expr // sizeOf arg < sizeOf bound}
 private abbrev ArithmeticParts (bound : Expr) := Child bound × List (Option (Child bound))
@@ -934,24 +915,13 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   return (← h.solvePeers (e :: other.toList) true (← target) .value (compared := compared)).filter fun ty =>
     (h.shapes.scalar? ty).any fun t => compared || t != .boolean
 
-private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
-    m (Option (List (Core.Ty × TypeNet.Producer))) := do
-  let mut row := []
-  for (f,e) in inputs do
-    unless f.type.any (needsTypeArgument c.typeParams) do continue
-    let some (formal,mode) ← h.netFormal? c f e | return none
-    let build ← if let some ty := (← h.inputValue? c f formal e) then pure (some (TypeNet.scalar ty))
-      else h.network (if selected && (mode matches .value) then .selected else mode) e
-    let some build := build | return none
-    row := (formal,build) :: row
-  return some row
-
 /-- Project individual results from one input graph. An unresolved
     conversion in one parameter cannot take a default from another. -/
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
     m (Option (Array (Option TypeNet.Producer))) := do
   let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
-  let some row ← h.inputProducers c (slots.map fun (f,e,_) => (f,e)) true | return none
+  let some row ← h.inputProducers c slots (fun mode (e,_) =>
+    h.network (if mode matches .value then .selected else mode) e) | return none
   let graph := bindInputs c row
   let types := c.successResults.toArray.map fun f => f.type.bind (h.calls.formalType? c)
   if (c.typeParams matches [_]) && (row matches [] | [_]) then
@@ -961,7 +931,7 @@ def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Arr
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :
     m (Option (List Core.Ty)) := do
-  let some row ← h.inputProducers c inputs | return none
+  let some row ← h.inputProducers c inputs h.network | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
     let bindings ← bindInputs c row
     for (f,dst) in outputs do
