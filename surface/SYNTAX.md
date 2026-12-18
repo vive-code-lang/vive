@@ -1075,7 +1075,7 @@ when they select a single integer. In a generic call, write `issue<word>(2)` to 
 argument even if another arm supplies a narrower width.
 If the other arms supply Booleans, an open call such as `pick()`
 can select `pick<bool>()` even with a word destination. The selected
-Boolean widens to 0 or 1.
+Boolean widens to 0 or 1 even if a forwarded call lends it.
 Use `item.rate = match kind` or `rates[i] = match kind` to update
 an existing place. The index is evaluated before `kind`. An arm that
 leaves the function skips the store. Write

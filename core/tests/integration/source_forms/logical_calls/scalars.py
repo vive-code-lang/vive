@@ -1120,8 +1120,15 @@ fn digit(edit paid:word):word
 bind buy<bool> bit
 bind buy<word> digit
 fn hold<T>(v:&T):&T@v => &v
+fn tagged<T>(v:&T) -> value:&T@v, active:bool
+  return &v,true
 pub fn caller(select:word):word
   paid := 0
+  if select >= 3
+    plain := match select
+      3 => hold(buy(edit paid))
+      _ => 1
+    return word(plain) + 100 * paid
   first:word := match select
     0 => true
     _ => hold(buy(edit paid))
@@ -1129,11 +1136,15 @@ pub fn caller(select:word):word
   count := 0
   flag,count = match select
     0 => buy(edit paid),255 +% 1
-    _ => false,true
+    1 => false,true
+    _ => tagged(buy(edit paid))
   return paid * 10000 + first * 1000 + flag * 100 + count
 """, [WORD], outputs=1)
         assert observe(fn, 0)[0] == 71356
         assert observe(fn, 1)[0] == 71001
+        assert observe(fn, 2)[0] == 141101
+        assert observe(fn, 3)[0] == 302
+        assert observe(fn, 4)[0] == 1
         self.check_framed("sourceProgram")
 
     def test_forwarded_result_shares_its_inferred_width(self):

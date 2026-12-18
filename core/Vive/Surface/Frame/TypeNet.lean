@@ -95,6 +95,12 @@ def held (key : Key) : Build Key := do
   if let [t] := (← node key).typed then return ← known t
   return key
 
+/-- A mixed scalar choice reads a lender before joining its value to its peers. -/
+def scalarValue (build : Producer) : Producer := do
+  let key ← build
+  let some ⟨.ref _, [item]⟩ := (← node key).ty | return key
+  return if (← node item).ty.all (fun x => x.head.isScalar || (x.head matches .var _)) then item else key
+
 def link (x y : Key) (retained := false) : Build Unit := modify fun g => {g with pending := (x,y,retained) :: g.pending}
 
 def windowElement? : Ty → Option Ty

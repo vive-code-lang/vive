@@ -814,12 +814,13 @@ def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := fa
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
-def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) :
+def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) (shared := false) :
     Except String (Option String) := do
   let a :: rest := arms.filterMap id | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
-    let mut i ← a
-    for b in rest do i ← TypeNet.alternative false i (← b)
+    let read := if shared then id else TypeNet.scalarValue
+    let mut i ← read a
+    for b in rest do i ← TypeNet.alternative false i (← read b)
     return [i]
   let some [ty] ← TypeNet.infer group | return none
   return some (calls.spelling ty)

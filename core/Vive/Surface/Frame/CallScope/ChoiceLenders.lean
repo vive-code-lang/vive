@@ -128,7 +128,7 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
-    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)))
+    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
     if t.referent matches .named .. | .array .. then

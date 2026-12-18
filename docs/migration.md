@@ -176,7 +176,8 @@ works this way in declarations, assignments, returns and failure results.
 If a match arm supplies `true`, a call in another arm can select
 `pick<bool>()` even when the destination is a word. To keep the
 word worker, write `pick<word>()`. Check the client's saved approval
-if the workers use different providers.
+if the workers use different providers. This also applies to a call
+that lends the selected value.
 
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
