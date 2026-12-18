@@ -904,6 +904,12 @@ The archive also retains the file’s import qualifiers. After
 `import steps as row`, a literal `row.advance()` requires that export
 from `steps`. Rename the qualifier if `row` should name a receiver.
 A private helper in the defining file stays private to the provider.
+For example, a family declared in `owner.vive` can call that file’s
+private C or assembly worker. A generated callback or byte map can
+also select a private worker there. Grant the file that declares the
+native worker, even when a generic caller selects the generated function.
+If the family *declares* a native worker in the client, grant the file
+that instantiates it.
 An exported fragment can call its own resident edit or exclusive-slice handler.
 The archive keeps the handler’s source signature and checked workers so the
 client can select the same operation after the provider's source is removed.

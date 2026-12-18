@@ -19,7 +19,7 @@ structure ConcreteImage where
     its concrete name linkable until pruning restores visibility. Indirect
     table slots retain their declaring module and its trust requirement. -/
 def markPrivate (names : _root_.Std.HashSet String) (d : Proc) :=
-  if d.isPrivate && (d.nativeLeaf matches none | some (.linked _) | some (.indirect _)) then
+  if d.isPrivate && linkable d.nativeLeaf then
     names.insert d.name else names
 
 /-- The concrete roots and callees in discovery order. -/
@@ -35,7 +35,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let derived ← Keys.generate p.records requests keyName
   let privateNames := procs.foldl markPrivate {}
   let linked := procs.map fun d =>
-    if privateNames.contains d.name then {d with isPrivate := false} else d
+    if linkable d.nativeLeaf then {d with isPrivate := false} else d
   return ⟨{records := p.records, procs := linked ++ derived}, plan.symbols, privateNames, keyName⟩
 
 theorem ConcreteImage.build_names (made : ConcreteImage.build p entry all req lookup = .ok image) :

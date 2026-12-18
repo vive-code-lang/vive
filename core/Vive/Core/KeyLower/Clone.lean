@@ -6,6 +6,7 @@ import Vive.Core.Check.Continuation
 import Vive.Core.Check.Ordinals
 import Vive.Core.Instantiation.Names
 import Vive.Core.KeyLower.SourceGraph
+import Vive.Core.DeferredIndex
 import Vive.Core.ValueInputs
 
 namespace Vive.Core.KeyLower
@@ -31,16 +32,32 @@ def snapshotName (d : Proc) (locals : List Slot) :=
   let used := Std.HashSet.ofList ((d.slots ++ locals).map (·.name))
   Identifier.fresh used.inner '_' "key_snapshot"
 
+/-- Ordinary private workers are linkable during reconstruction.
+    Native leaves such as assembly must stay private even for the recheck. -/
+abbrev linkable (op : Option NativeLeaf) :=
+  op matches none | some (.linked _) | some (.indirect _)
+
+def privateLeafNames (read : String → Result CheckedProc) (named : List (ProcInstance × String)) :=
+  named.filterMap fun (i,n) => do
+    let q ← (read i.name).toOption
+    guard (q.decl.isPrivate && !linkable q.decl.nativeLeaf)
+    return n
+
+def privateLeaves (read : String → Result CheckedProc) (named : List (ProcInstance × String)) :=
+  deferredIndex fun _ => _root_.Std.HashSet.ofList (privateLeafNames read named)
+
 /-- Every reconstructed instruction uses the same source and concrete names. -/
 structure ClonePlan where
   procedure : String → Result CheckedProc
   dispatch : ProcInstance → Result ProcInstance
   symbols : InstanceNames
+  privateCalls : Thunk (_root_.Std.HashSet String)
   keyName : Keys.Kind → Ty → String
 
 abbrev ClonePlan.build (p : Checked) (named : List (ProcInstance × String))
     (keyName : Keys.Kind → Ty → String) (lookup : SourceLookup p := .indexed p) : ClonePlan :=
-  { procedure := lookup.val, dispatch := p.selectMethod, symbols := .build named, keyName }
+  { procedure := lookup.val, dispatch := p.selectMethod, symbols := .build named, keyName,
+    privateCalls := privateLeaves lookup.val named }
 
 -- An explicit source edge still needs a label after unreachable blocks
 -- are dropped. Infallible edges can share the success label.
@@ -141,17 +158,20 @@ def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (own
       let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
       let some symbol := plan.symbols.lookup target | throw s!"missing callback instance '{name}'"
       return (symbol,[])
-    -- A concrete symbol already identifies the selected worker.
-    return {d with name := ownName, params := [], args := d.args.map concrete, callback, callbackIssuer? := none}
+    let callbackIssuer? := d.callbackIssuer?.filter fun _ =>
+      callback.any fun cb => plan.privateCalls.get.contains cb.1
+    return {d with name := ownName, params := [], args := d.args.map concrete, callback, callbackIssuer?}
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
     let mapper := match plan.symbols.lookup ⟨spec.mapper, []⟩ with
       | some name => name
       | none => nameAt plan.symbols.entries.length
-    return { d with name := ownName, byteMap := some {spec with mapper,issuer? := none} }
+    let issuer? := spec.issuer?.filter fun _ => plan.privateCalls.get.contains mapper
+    return { d with name := ownName, byteMap := some {spec with mapper,issuer?} }
   let scope := ValueInputs.bodyScope d
   let read := Check.Ordinals.shared scope
   let emit := reifyInstruction plan scope bindings (read := read)
+  let leaves := plan.privateCalls
   let rec visit (pending : List (Instr × Nat)) (locals : List Slot) (labels : List (String × Nat))
       (body : Array Line) : Result (List Slot × List (String × Nat) × Array Line) := do
     let (ins,pc) :: rest := pending | return (locals,labels.reverse,body)
@@ -172,8 +192,10 @@ def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (own
             line.resolvedCall.map fun ts => ts.map (·.subst bindings)
           else none
         | _ => none
-      -- Reified calls already address concrete linked workers.
-      body := body.push {line with content, resolvedCall, issuers := #[]}
+      let source := match content with
+        | .invoke call => if !line.issuers.isEmpty && leaves.get.contains call.target then line.issuers else #[]
+        | _ => #[]
+      body := body.push {line with content, resolvedCall, issuers := source}
     visit rest locals labels body
   let (locals,labels,body) ← visit (← proc.reachable) (d.locals.map concrete) [] #[]
   return { d with

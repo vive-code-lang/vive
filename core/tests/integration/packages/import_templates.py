@@ -52,6 +52,26 @@ fragment Fill(place dst)
     manifest.write_text(head + 'trust=["templates@1/lib.vive"]\n')
     invoke(pkg, *args)
 
+    # Calls, callbacks and mappers retain the private helper's issuer
+    # when specialization reconstructs the generated declarations.
+    owner.write_text("""extern c threadsafe noescape fn note(x:&word) -> y:word = read_word
+extern c threadsafe noescape fn mark(x:word) = mark_word
+pub family Host name
+  pub map each u8 u8 mark
+  pub extern c threadsafe noescape fn relay(x:&word) -> y:word = drive_word via note
+  pub fn {name}(x:word):word => note(&x) +% relay(&x)
+""")
+    client.write_text("""import desk (Host)
+instantiate Host pick
+fn forward<T>(x:word):word => pick(x)
+pub fn sample(x:word):word => forward<u8>(x)
+""")
+    head = head.replace('[exports]', '[exports]\neach="vive_each"')
+    manifest.write_text(head + 'trust=["templates@1/lib.vive"]\n')
+    invoke(pkg, *args, error="requires host trust for declaring module 'templates@1/owner.vive'")
+    manifest.write_text(head + 'trust=["templates@1/lib.vive","templates@1/owner.vive"]\n')
+    invoke(pkg, *args)
+
 
 def fragment_lookups(work):
     provider = package(work, "behavior", "")

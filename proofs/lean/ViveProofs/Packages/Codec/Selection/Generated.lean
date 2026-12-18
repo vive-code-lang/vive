@@ -35,10 +35,11 @@ private theorem published (a : Proc) : template {a with isPrivate := false} = {t
   unfold template
   split <;> first | rfl | split <;> rfl
 
-private theorem installed (a : Proc) (mark : Bool) :
-    template (if mark then {template a with isPrivate := false} else template a) =
-      template (if mark then {a with isPrivate := false} else a) := by
-  cases mark <;> simp only [Bool.false_eq_true,↓reduceIte,published,again]
+private theorem installed (a : Proc) :
+    template (if linkable (template a).nativeLeaf then {template a with isPrivate := false} else template a) =
+      template (if linkable a.nativeLeaf then {a with isPrivate := false} else a) := by
+  rw [leaf]
+  cases linkable a.nativeLeaf <;> simp only [Bool.false_eq_true,↓reduceIte,published,again]
 
 private theorem after (f : α → β) : (pure x : Result α).map f = .ok (f x) := rfl
 

@@ -72,31 +72,6 @@ private theorem expand_after (shape : CloneShape root source d) (plain : (Exclus
   rw [root_,layout] at made
   exact made
 
-private theorem marked (ds : List Proc) (s : _root_.Std.HashSet String) (d : Proc)
-    (priv : d.isPrivate) (here : d.nativeLeaf = none) (mem : s.contains d.name ∨ d ∈ ds) :
-    (ds.foldl markPrivate s).contains d.name := by
-  induction ds generalizing s with
-  | nil => simpa using mem
-  | cons p ps ih =>
-    rw [List.foldl_cons]
-    apply ih
-    rcases mem with got | mem
-    · left
-      unfold markPrivate
-      split <;> split <;> first | exact got | exact _root_.Std.HashSet.mem_insert.mpr (.inr got)
-    rcases List.mem_cons.mp mem with rfl | mem
-    · left; simp [markPrivate,priv,here]
-    · right; exact mem
-
-private theorem published (ds : List Proc) (d : Proc) (mem : d ∈ ds) (leaf : d.nativeLeaf = none) :
-    (if (ds.foldl markPrivate {}).contains d.name then { d with isPrivate := false } else d) =
-      { d with isPrivate := false } := by
-  cases h : d.isPrivate
-  · split
-    · rfl
-    · rw [← h]
-  · simp [marked ds {} d h leaf (.inr mem)]
-
 private theorem build_target (built : ConcreteImage.build p root all wanted = .ok image)
     (exists_ : (⟨root,[]⟩ : ProcInstance) ∈ all) (found : p.procedure root = .ok q)
     (local_ : q.decl.nativeLeaf = none) (mono : q.decl.params = []) (plain : (ExclusiveSlices.children q.decl).isEmpty) :
@@ -107,7 +82,7 @@ private theorem build_target (built : ConcreteImage.build p root all wanted = .o
   obtain ⟨helpers,_,done⟩ := bind_ok rest
   cases done
   refine ⟨_,List.mem_append.mpr (.inl ?_),expand_after shape plain⟩
-  exact List.mem_map.mpr ⟨d,mem,published workers d mem shape.local_⟩
+  exact List.mem_map.mpr ⟨d,mem,by simp [shape.local_,linkable]⟩
 
 private theorem concrete_root (ok : concreteInstances p root = .ok all) (found : p.procedure root = .ok q) :
     q.decl.params = [] ∧ (⟨root,[]⟩ : ProcInstance) ∈ all := by

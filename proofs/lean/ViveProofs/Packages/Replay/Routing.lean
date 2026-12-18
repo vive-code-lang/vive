@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Reuse
 import ViveProofs.Packages.Replay.Revision
+import ViveProofs.Packages.Enumeration
 import ViveProofs.Cost.KeyRequests.Sources
 
 /-! Reuse decisions, derived-key requests and cloning in a revision
@@ -48,7 +49,7 @@ private abbrev Emit := List Slot → Line → Instr → List (Instr × Nat) →
 omit h in
 private theorem visit {f g : Emit}
     (same : ∀ ins pc, (ins,pc) ∈ rows → ∀ locals line rest, f locals line ins rest = g locals line ins rest) :
-    clone.visit d bindings f rows = clone.visit d bindings g rows := by
+    clone.visit d bindings f leaves rows = clone.visit d bindings g leaves rows := by
   induction rows with
   | nil => rfl
   | cons row rows ih =>
@@ -59,7 +60,8 @@ private theorem visit {f g : Emit}
     rw [clone.visit,clone.visit]
     simp only [head,tail]
 
-theorem clone (cover : Instances.Covers p roots all) (within : Within all reads) (m : i ∈ all) :
+theorem clone (cover : Instances.Covers p roots (named.map Prod.fst))
+    (within : Within (named.map Prod.fst) reads) (m : i ∈ named.map Prod.fst) :
     KeyLower.clone (.build p named key) names i symbol = KeyLower.clone (.build q named key) names i symbol := by
   obtain ⟨body,find,_⟩ := (cover.resolved i m).1
   have source : p.procedure i.name = .ok body := by rw [Checked.procedure,find]; rfl
@@ -68,10 +70,19 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
       p.selectMethod (ProcInstance.ofCall n ts bindings) = q.selectMethod (ProcInstance.ofCall n ts bindings) := by
     apply h.called cover within m
     exact ⟨body,find,n,ts,call,rfl⟩
+  have same : privateLeafNames p.procedure named = privateLeafNames q.procedure named := by
+    apply filterMap_agree
+    rintro ⟨j,n⟩ mem
+    dsimp only
+    rw [h.find (within _ (List.mem_map.mpr ⟨(j,n),mem,rfl⟩))]
+  have issuers : privateLeaves p.procedure named = privateLeaves q.procedure named := by
+    unfold privateLeaves
+    rw [same]
   let d := ValueInputs.bodyScope body.decl
   have emitted (rows : List (Instr × Nat)) (ok : body.reachable = .ok rows) :
-      KeyLower.clone.visit body.decl bindings (reifyInstruction (.build p named key) d bindings) rows =
-        KeyLower.clone.visit body.decl bindings (reifyInstruction (.build q named key) d bindings) rows := by
+      KeyLower.clone.visit body.decl bindings (reifyInstruction (.build p named key) d bindings) (privateLeaves p.procedure named) rows =
+        KeyLower.clone.visit body.decl bindings (reifyInstruction (.build q named key) d bindings) (privateLeaves q.procedure named) rows := by
+    rw [issuers]
     apply visit
     intro ins pc hit locals line rest
     obtain ⟨local_,reached,read⟩ := (CheckedProc.reachable_iff ok).mp hit
@@ -92,10 +103,10 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
       have call : body.Invokes n ts := .inr ⟨native,cb⟩
       have eq := choose n ts call
       dsimp only [bindings] at eq
-      simp only [Option.mapM,eq]
+      simp only [Option.mapM,eq,issuers]
   · simp only [foreign,Bool.false_eq_true,↓reduceIte]
     cases body.decl.byteMap with
-    | some _ => rfl
+    | some _ => simp only [issuers]
     | none =>
       cases ok : body.reachable with
       | error e => rfl

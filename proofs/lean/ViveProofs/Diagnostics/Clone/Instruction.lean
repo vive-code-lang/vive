@@ -27,7 +27,7 @@ private theorem arity (run : reifyInstruction plan d bindings locals line ins ne
     | split
 
 theorem width (ran : reifyInstruction plan d bindings locals line ins next = .ok (rows,extra)) :
-    0 < (segment bindings line rows extra).length ∧ (segment bindings line rows extra).length ≤ 3 := by
+    0 < (segment leaves bindings line rows extra).length ∧ (segment leaves bindings line rows extra).length ≤ 3 := by
   have n : rows.length = 1 ∨ rows.length = 2 := Or.imp And.left And.left (arity ran)
   cases extra <;> simp only [segment,List.length_append,List.length_map,Option.toList,List.length_cons,List.length_nil]
   all_goals omega
@@ -35,7 +35,7 @@ theorem width (ran : reifyInstruction plan d bindings locals line ins next = .ok
 /-- A non-key instruction occupies one row in the reconstructed body. -/
 theorem ordinary_width (plain : keyOperand? ins = none)
     (ran : reifyInstruction plan d bindings locals line ins next = .ok (rows,extra)) :
-    (segment bindings line rows extra).length = 1 := by
+    (segment leaves bindings line rows extra).length = 1 := by
   rcases arity ran with ⟨n,rfl⟩ | ⟨_,key⟩
   · simpa [segment] using n
   · simp [plain] at key

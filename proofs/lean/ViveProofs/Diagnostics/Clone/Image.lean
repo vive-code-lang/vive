@@ -9,9 +9,9 @@ import Vive.Core.Result.Lists
 namespace ViveProofs.Diagnostics.Clone
 open Vive.Core KeyLower
 
-private theorem linked {names : Std.HashSet String} {ds : List Proc} {i : Nat} (hit : ds[i]? = some out)
+private theorem linked {ds : List Proc} {i : Nat} (hit : ds[i]? = some out)
     (ran : Output g named keyName q inst sym out) :
-    ∃ d, (ds.map (fun x => if names.contains x.name then {x with isPrivate := false} else x))[i]? = some d ∧
+    ∃ d, (ds.map (fun x => if linkable x.nativeLeaf then {x with isPrivate := false} else x))[i]? = some d ∧
       Output g named keyName q inst sym d := by
   rw [List.getElem?_map,hit]
   refine ⟨_,rfl,?_⟩

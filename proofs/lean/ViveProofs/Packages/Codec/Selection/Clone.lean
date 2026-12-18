@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Selection.Reads
+import ViveProofs.Packages.Enumeration
 import ViveProofs.Diagnostics.Clone.Stream
 
 namespace ViveProofs.Packages.Codec.Select
@@ -23,7 +24,7 @@ private theorem row (d : Proc) (pc : Nat) : (procedure d).body[pc]! = text d.bod
 variable {d : Proc} {f g : Diagnostics.Clone.Emit}
 theorem visit (same : ∀ xs line i rest, g xs (text line) i rest = f xs line i rest)
     (pending : List (Instr×Nat)) (locals : List Slot) (labels : List (String×Nat)) (rows : Array Line) :
-    clone.visit (procedure d) bs g pending locals labels rows = clone.visit d bs f pending locals labels rows := by
+    clone.visit (procedure d) bs g leaves pending locals labels rows = clone.visit d bs f leaves pending locals labels rows := by
   induction pending generalizing locals labels rows with
   | nil => rfl
   | cons at_ more ih =>
@@ -52,6 +53,17 @@ theorem Printed.exact (h : Printed d) : procedure d = d := by
 private theorem ok_bind (f : α → Result β) : (Except.ok x >>= f) = f x := rfl
 private theorem pure_map (f : α → β) : (pure x : Result α).map f = .ok (f x) := rfl
 
+private theorem issuers (p : Checked) :
+    privateLeaves (graph p).procedure named = privateLeaves p.procedure named := by
+  have same : privateLeafNames (graph p).procedure named = privateLeafNames p.procedure named := by
+    apply filterMap_agree
+    rintro ⟨i,n⟩ _
+    dsimp only
+    rw [pick]
+    cases p.procedure i.name <;> rfl
+  unfold privateLeaves
+  rw [same]
+
 theorem cloned (tokens : Headers p) (inst : ProcInstance) :
     clone (.build (graph p) named key) spare inst symbol = (clone (.build p named key) spare inst symbol).map template := by
   unfold clone
@@ -64,20 +76,20 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
     have shape : (worker q).decl.byteMap = q.decl.byteMap := rfl
     simp only [ok_bind,visible,shape]
     by_cases ext : q.decl.nativeLeaf.isSome
-    · simp only [ext,↓reduceIte,ident,(tokens _ _ hit ext).exact,map_then,pure_map,template]
+    · simp only [ext,↓reduceIte,ident,(tokens _ _ hit ext).exact,map_then,pure_map,template,issuers]
       rfl
     · simp only [if_neg ext,pure_bind]
       cases at_ : q.decl.byteMap with
       | some spec =>
-        simp [ident,template,ext,procedure,pure_map,at_] <;> rfl
+        simp [ident,template,ext,procedure,pure_map,at_,issuers] <;> rfl
       | none =>
-        have loop (bindings) := visit (d:=q.decl) (bs:=bindings)
+        have loop (bindings) := visit (d:=q.decl) (bs:=bindings) (leaves:=privateLeaves p.procedure named)
           (f:=reifyInstruction (.build p named key) (ValueInputs.bodyScope q.decl) bindings)
           (g:=reifyInstruction (.build (graph p) named key) (procedure (ValueInputs.bodyScope q.decl)) bindings)
           (fun xs ln i more => reify p _ ln)
         simp only [reach]
         rw [ident,scope]
-        simp only [loop,map_then]
+        simp only [issuers,loop,map_then]
         simp [template,ext,at_,procedure,pure_map] <;> rfl
 
 end ViveProofs.Packages.Codec.Select
