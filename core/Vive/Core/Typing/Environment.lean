@@ -5,10 +5,24 @@ import Vive.Core.Check.PlaceKeys
 import Vive.Core.Check.Refusals
 import Vive.Core.DeferredIndex
 import Vive.Core.IR.Operands
+import Vive.Core.Loans.Rebase
+import Vive.Core.ValueInputs
 
 /-! Common inputs to the independent typing rules. Declarations and
     frame transitions can be checked separately from instruction shapes. -/
 namespace Vive.Core.Typing
+
+/-- Reuse the declared lenders for every release in one frame.
+    Only a named lender needs the spellings after private input binding. -/
+structure WindowIndex where
+  rows : List Nat
+  known : Std.HashSet String
+  names : Thunk (Array String)
+
+def WindowIndex.ofSlots (d : Proc) (slots : Array Slot) : WindowIndex :=
+  let rows := Check.Flow.namedWindows slots
+  ⟨rows,WindowOrigins.lenders (fun i => (slots[i]?.getD default).origins) rows,
+    Thunk.mk fun _ => (ValueInputs.workingNames d).toArray⟩
 
 structure Env where
   records : List Record
@@ -17,7 +31,7 @@ structure Env where
   caller : Proc
   slots : Array Slot
   plan : CallFrame.Plan
-  windows : Thunk {rows // rows = Check.Flow.namedWindows slots}
+  windows : Thunk {index // index = WindowIndex.ofSlots caller slots}
   places : Thunk {ps // ps = Check.Places.ofSlots slots}
 
 abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan) (callee : String → Option Proc)

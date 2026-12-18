@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Frame
+import Vive.Core.Typing.Retirement
 import Vive.Core.Typing.Operands
 import Vive.Core.Reference.FrameOccupancy.Facts
 
@@ -126,13 +126,6 @@ theorem Realizes.presence (h : Realizes g f s) (specified : Holds f i b) : s[i]!
     rfl
 
 
-private theorem Realizes.mark (h : Realizes g f s) (cell : Cell g.records (g.ty i) state s[i]!) :
-    Realizes g (f.setIfInBounds i state) s := by
-  have put := h.put cell
-  by_cases valid : i < s.size
-  · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, getElem!_pos s i valid, valid] using put
-  · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using put
-
 private theorem Realizes.promotes (h : Realizes g f s) :
     Cell g.records (g.ty i) (promote f ending i) s[i]! := by
   have cell := h.slot i
@@ -149,18 +142,11 @@ private theorem Realizes.promotes (h : Realizes g f s) :
 /-- Retiring an intermediate loan changes logical parents while
     preserving the physical descriptor. -/
 theorem Realizes.retire (h : Realizes g f s) (op : Op) : Realizes g (Typing.retire g f op) s := by
-  have each (ids : List Nat) {base : Frame}
-      (ok : Realizes g base s) :
-      Realizes g (ids.foldl (fun next i => next.setIfInBounds i (promote f (endingSlots op) i)) base) s := by
-    induction ids generalizing base with
-    | nil => exact ok
-    | cons i rest ih =>
-      exact ih (ok.mark h.promotes)
-  unfold Typing.retire
-  dsimp only
-  split
-  · exact h
-  · exact each _ h
+  have width := (retired_slots g f op).1
+  refine ⟨width.trans h.width,h.size.trans width.symm,fun i => ?_⟩
+  rcases retire_at g f op i with eq | ⟨_,hit⟩
+  · simpa only [getElem!_def,eq] using h.slot i
+  simpa only [getElem!_def,hit] using (h.promotes (i:=i) (ending:=endingSlots op))
 
 /-- The physical facts for a typed context are a projection of the
     annotation and its declaration. -/

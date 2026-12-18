@@ -28,7 +28,7 @@ theorem anchors (ok : Observed c pc op y n row) :
   unfold checkAnchors at guard
   rw [← c.lenders.property]
   by_cases empty : c.lenders.val.isEmpty
-  · simp [WindowOrigins.retained?,Std.HashSet.contains_of_isEmpty empty,Id.run]
+  · simp [WindowOrigins.retained?,empty,Id.run]
   simp only [empty,Bool.false_eq_true,↓reduceIte,pure_bind] at guard
   split at guard
   · have := located guard

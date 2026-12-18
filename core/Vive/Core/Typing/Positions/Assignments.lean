@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Frame
+import Vive.Core.Typing.Retirement
 
 /-! A changed slot has a producing assignment from the instruction’s
-    edit list. Loan retirement edits only eligible named windows. -/
+    edit list. Loan retirement edits only active readers. -/
 namespace Vive.Core.Typing
 
 private theorem written {f : Array α} (edits : List (Nat × α)) (i : Nat) :
@@ -60,19 +60,6 @@ theorem result_untouched (others : ∀ v, (i,v) ∉ updates g f op ok) :
   rcases written (f := f) (updates g f op ok) i with eq | ⟨v,_,hit⟩
   · exact eq
   exact (others v hit).elim
-
-theorem retire_at (g : Env) (f : Frame) (op : Op) (i : Nat) :
-    (retire g f op)[i]? = f[i]? ∨ i ∈ returnedWindows g ∧ (retire g f op)[i]? = some (promote f (endingSlots op) i) := by
-  dsimp only [retire]
-  split
-  · exact .inl rfl
-  have h := written (f := f) ((returnedWindows g).map fun j => (j,promote f (endingSlots op) j)) i
-  simp only [List.foldl_map] at h
-  rcases h with eq | ⟨_,stored,hit⟩
-  · exact .inl eq
-  obtain ⟨_,member,eq⟩ := List.mem_map.mp hit
-  cases eq
-  exact .inr ⟨member,stored⟩
 
 theorem unretired (outside : i ∉ returnedWindows g) : (retire g f op)[i]? = f[i]? :=
   (retire_at g f op i).resolve_right (outside ∘ And.left)

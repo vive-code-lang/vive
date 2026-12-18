@@ -96,7 +96,7 @@ def lenders (origin : Nat → Option (LoanOrigin String)) (windows : List Nat) :
     retire intermediate projections but cannot erase that dependency. -/
 def retained? (name : Nat → String) (origin : Nat → Option (LoanOrigin String))
     (f : Frame) (ends windows : List Nat) (known := lenders origin windows) : Option Nat := Id.run do
-  if windows.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
+  if known.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
   let ended := Std.HashSet.ofList ends
   let names := endingNames ends name
   return windows.find? fun i => f[i]!.isRead && !ended.contains i &&
