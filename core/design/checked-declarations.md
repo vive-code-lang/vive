@@ -1546,6 +1546,11 @@ side of the group. A named role such as `places row:q.Item` selects the
 same imported type for a fresh call result or `slots.take` destination
 as for `let row`. The [module example](../tests/integration/typed_modules/check.py)
 uses the result types to select two implementations of `build`.
+When `sourceFramed` is proved for a logical call,
+[`CallOutputs.Delivered.worker`](../Vive/Compiler/Correspondence/Framed/Delivered.lean)
+identifies a worker slot for every bound result on the exit. If the slot
+has no window parent and returns a value, the destination holds that
+value when publication finishes.
 For read-only and value inputs,
 [`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 shows that each changed operand comes from the selected integer

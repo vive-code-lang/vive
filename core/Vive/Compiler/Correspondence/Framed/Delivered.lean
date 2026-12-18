@@ -27,7 +27,7 @@ private theorem afterCall (valid : Frame.Order.Valid p q) (at_ : Reached p q i p
 /-- Values in the reply after restoration of window parents. -/
 def CallOutputs.Delivered (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) (sig : Source.Signature)
     (reply slots : Slots) :=
-  ∀ r ∈ CallOutputs.effective xs.places, ∃ d : Delivery, d.Bound s inv sig r ∧
+  ∀ r ∈ xs.places, ∃ d : Delivery, d.Bound s inv sig r ∧
     ∀ v, reply[d.pos]! = some v → liveAt slots d.target = .ok v
 
 theorem CallOutputs.Transfers.values {xs : CallOutputs} {reply slots : Slots} {first last : Nat}
@@ -40,14 +40,13 @@ theorem CallOutputs.Transfers.values {xs : CallOutputs} {reply slots : Slots} {f
   rw [valid.delivered seen, liveAt, valid.received bound.2.1 size,live]
   rfl
 
-/-- The last result at a destination receives the worker's exit value
+/-- Every destination receives the worker's exit value
     when its formal position has no window parent. -/
 theorem CallOutputs.Delivered.worker {script : Frame.Script} {xs : CallOutputs} {reply : Slots}
     (values : xs.Delivered script inv sig (restoreParents parents reply) issued)
     (prepared : prepareCall s args windows = .ok (some (inputs,parents)))
-    (row : xs.places = pre ++ r :: post) (last : r.destination ∉ post.map CallResult.destination) :
+    (member : r ∈ xs.places) :
     ∃ d : Delivery, d.Bound script inv sig r ∧ ∀ v, (∀ w ∈ windows, w.position ≠ d.pos) → reply[d.pos]! = some v → liveAt issued d.target = .ok v := by
-  have member : r ∈ effective xs.places := by rw [row]; exact effective_last pre post last
   obtain ⟨d,bound,got⟩ := values r member
   refine ⟨d,bound,?_⟩
   intro v plain ok
