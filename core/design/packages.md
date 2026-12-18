@@ -5648,8 +5648,14 @@ driver also names the affected file. Replace a truncated download with
 a complete copy. If an older archive lacks a declaration, slot modes
 or template headers, or contains an unresolved table value such as
 `Order::First`, use the consumer’s compiler to repack the library
-from reviewed source at the path its clients reference. Review the
-resolved rows before updating a saved table approval. Then refresh
+from reviewed source at the path its clients reference.
+
+Repack a supplier that published a static table generated from
+[catalog tuples](#attach-attributes-to-named-codes) as well. A fresh
+loop can bind `word(255)` while an older archive still supplies
+`255`. In `price +% u8(1)` those cells give 256 and 0 respectively.
+Review `table.rows` for integer widths, floating-point bit words and
+escaped byte literals before updating the table approval. Then refresh
 the client lock and build.
 
 ```sh
