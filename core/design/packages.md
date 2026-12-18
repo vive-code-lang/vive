@@ -4799,12 +4799,20 @@ different field in that layout.
 
 ### Review static inputs and generated declarations
 
-In `api` and `package contract`, a closed integer or Boolean
-`static` default gives its value. With `codes Extra = Charge=3`,
-the parameter `static fee=Extra::Charge` reports `"default":"3"`.
+For a fixed integer or Boolean `static` default, `api` and
+`package contract` report its value. With `codes Extra = Charge=3`,
+`static fee=Extra::Charge` reports `"default":"3"`.
 Changing the private charge changes the declaration. Renaming the
-private catalog preserves it. A default that refers to an earlier
-input stays open until the caller supplies that input.
+private catalog preserves it.
+
+A fragment uses the caller’s arithmetic mode. The default
+`static fee=(u8(255) + Extra::Charge)` reports `(u8(255) + 3)`.
+A checked caller cannot take this default. A wrapping caller gets 2.
+If the next default is `n=rates.Price{fee}.max`, the template records
+`Price2` in `referencedTypes`. Write `+%` for 2 in either mode.
+The fee then reports `u8(2)`.
+
+A default that refers to an earlier input stays open until use.
 With `syntax field`, the default `(Rate::Now.{field} + Extra::Charge)`
 reports `(Rate::Now.{field} + 3)`. Array lengths also keep the whole
 selector until the column is known. An imported `Rate` reports the
