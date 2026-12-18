@@ -3051,6 +3051,16 @@ pub fn run():word
         call = dict(path="compare.vive", source=source, entry="run")
         self.assertEqual(request("run", **call)["observation"]["result"], 1)
 
+    def test_bare_negative_row_supplies_a_domain_and_callable_default(self):
+        source = """static for low in [-3]
+  pub domain Limit = low..0
+  pub fn value(x:i8=low):i8 => x
+pub fn run():i8 => value()
+"""
+        call = dict(path="negative.vive", source=source)
+        self.assertEqual(request("api", **call)["domains"]["Limit"]["bounds"], [-3, -1])
+        self.assertEqual(request("run", entry="run", **call)["observation"]["result"], -3)
+
     def test_typed_row_supplies_domain_endpoints_and_defaults(self):
         source = """static table Limits
   (word(255), i8(-128))

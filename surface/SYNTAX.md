@@ -466,7 +466,8 @@ pub fn end_at(first n):word
 fields in declaration order. This also works when every field is
 required, as in `Bounds(start, stop: limit)`. Every omitted field needs a declared
 default. A field default such as `initial:word=u16.max` supplies
-65535. A typed row cell can supply a field or function default.
+65535. A row cell can supply a field or function default.
+A bare negative such as `-3` takes the declared type of the slot.
 For example, `value:u8=word(255)` stores 255. The literal must fit
 its written type. An outer minus then negates the value exactly.
 If `n` supplies `i8(-128)`, `value:u8=-n` stores 128.

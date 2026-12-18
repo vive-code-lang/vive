@@ -14,9 +14,9 @@ private theorem shorter (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars)
   omega
 
 def displayed (digits : Bool) (q : Qualifier) (value : String) :=
-  if digits then
+  if digits || value.startsWith "(-" then
     match primitiveCell? value with
-    | some n => if (q matches .minus) && n < 0 then value else toString n
+    | some n => if (if n < 0 then !(q matches .minus) else digits) then toString n else value
     | none => value
   else value
 
