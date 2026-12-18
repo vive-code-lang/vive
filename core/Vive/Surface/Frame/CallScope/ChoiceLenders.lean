@@ -68,9 +68,19 @@ structure YieldHint where
   node? : Option TypeNet.Producer := none
 
 def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false) : m YieldHint := do
+  -- A fresh product contributes its fields even when one arm alone
+  -- could determine all of its parameters.
+  if let .call t _ := e then
+    let fresh := t.text == "[]" || match constructorType? h.shapes h.calls t none with
+      | some (_, .named ctor) => ctor.needsInference
+      | _ => false
+    if fresh then
+      if let some node ← h.yieldNetwork? e then return ⟨none,some false,some node⟩
   if let some t ← h.yieldType? e then
-    let loan ← if e matches .call {text := "if word", ..} _ then h.sharedChoice? e
-      else pure (some (h.calls.reborrows t))
+    let choice := e matches .call {text := "if word", ..} _
+    let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
+    if choice && loan == some false && h.calls.aggregateInput t then
+      if let some node ← h.yieldNetwork? e then return ⟨none,loan,some node⟩
     return ⟨some (unanchored t),loan,none⟩
   return ⟨none,← h.sharedChoice? e,← h.yieldNetwork? e scalar⟩
 

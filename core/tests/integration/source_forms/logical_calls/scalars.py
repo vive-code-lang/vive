@@ -989,6 +989,21 @@ pub fn caller(swap go:bool):word
         assert observe(fn, True, False)[0] == 11
         self.check_framed("sourceProgram")
 
+    def test_match_infers_fresh_record_and_array_fields_together(self):
+        fn = self.export("""record Quote<T> amount:T derive copy forget
+pub fn caller(n:word) -> price check:word
+  x := u8(255)
+  y := word(511)
+  row items := match n
+    0 | 1 => (if n == 0 then Quote(x +% 1) else Quote(y)), [x]
+    _ => Quote(y), [y]
+  return row.amount, items[0] +% 1
+""", [WORD], outputs=2)
+        assert observe(fn, 0) == (0, 256)
+        assert observe(fn, 1) == (511, 256)
+        assert observe(fn, 2) == (511, 512)
+        self.check_framed("sourceProgram")
+
     def test_inferred_match_keeps_nested_record_loans_visible(self):
         source = """record Row x:u8 derive copy forget
 pub fn caller(n:word):word

@@ -3952,6 +3952,11 @@ If each can lend a byte from `x` or a field of `row`, write
 The selected call evaluates its arguments from left to right.
 Write `r:u8 := …` to copy the chosen byte instead.
 
+For a copyable `Box<T>` with one field of type `T`, arms yielding
+`Box(x)` and `Box(y)` can infer `Box<word>` from `x:u8` and `y:word`.
+`[x]` and `[y]` give an array of words. A stored `Box<u8>` keeps
+its type, as does one returned by a function.
+
 When a match infers a record or array result, all alternatives must
 agree on whether they lend it. This includes both branches of an
 `if` inside an arm. Write `saved:Row := match key` to read a
