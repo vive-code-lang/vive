@@ -222,10 +222,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       (operandHints (← get) (bindingHint true)).toOperandContext.binaryType op.text x y left right
   | .call t args =>
     if projecting then
-      if let some ty := (producerType? (← get) t args).bind (·.known.spelling?) then return ty
+      if let some (ty,_) := producerType? (← get) e then return ty
     let save (ty : String) (fields : Option (List (Expr × String))) : Compile String := do
-      if projecting then modify fun s : State =>
-        {s with producers := s.producers.insert (t.line,t.column,.ordinary) ⟨t,args,⟨some ty,.typed⟩,fields,none⟩}
+      if projecting then remember .ordinary e (ty,fields)
       return ty
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"

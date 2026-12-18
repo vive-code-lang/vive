@@ -469,3 +469,20 @@ def columnGroups (arity : Nat) (rows : List (Array (Option String))) : Except St
   return (← connect {}).1
 
 end Vive.Surface.Frame.TypeNet
+
+namespace Vive.Surface.Frame
+
+inductive ProducerQuery where
+  | ordinary
+  | written (expected : Option String) (read : Bool)
+  | worker (read : Bool)
+  | contextual
+  deriving DecidableEq, Hashable
+
+abbrev ProducerQuery.Answer : ProducerQuery → Type
+  | .ordinary => String × Option (List (Expr × String))
+  | .written .. => OperandType
+  | .worker .. => Option TypeNet.Producer
+  | .contextual => Bool
+
+end Vive.Surface.Frame

@@ -98,14 +98,6 @@ structure OperandType where
   spelling? : Option String
   kind : Evidence := .typed
 
-/-- The same producer can leave fields open, default literal fields,
-    or settle typed fields using an ordinary read. -/
-structure WrittenQuery where
-  expected : Option String
-  defaults : Bool
-  hasValueType : Bool
-  deriving BEq, Hashable
-
 -- No source name has this spelling. An incompletely inferred
 -- constructor can still supply its other arguments.
 def openArgument := "#`open"

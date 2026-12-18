@@ -67,34 +67,27 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
-def producerType? (s : State) (t : Token) (args : Array Expr)
-    (query : ProducerQuery := .ordinary) : Option ProducerType := do
-  let prior ← s.producers[(t.line,t.column,query)]?
-  guard (prior.token == t && decide (prior.operands = args))
-  return prior
+def producerType? (s : State) (e : Expr) (q : ProducerQuery := .ordinary) : Option q.Answer :=
+  if s.producers.isEmpty then none else do
+    let (term,value) ← s.producers.get? (e.site.line,e.site.column,q)
+    guard (decide (term = e))
+    return value
 
-/-- Written arguments can leave a field open. Keep this answer
-    separate from an ordinary query, which can default that field. -/
-private def writtenCall (t : Token) (args : Array Expr) (key : WrittenQuery)
-    (query : Compile OperandType) : Compile OperandType := do
-  let written := ProducerQuery.written key
-  if let some old := producerType? (← get) t args written then return old.known
-  let ty ← query
-  -- A conversion or explicit constructor already spells out its result.
-  if ty.spelling? == some t.text then return ty
-  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty,none,none⟩}
-  return ty
+def remember (q : ProducerQuery) (e : Expr) (value : q.Answer) : Compile Unit :=
+  modify fun s => {s with producers := s.producers.insert (e.site.line,e.site.column,q) (e,value)}
 
-private def workerCall (t : Token) (args : Array Expr) (read : Bool)
-    (build : Compile (Option TypeNet.Producer)) : Compile (Option TypeNet.Producer) := do
-  let query := ProducerQuery.worker read
-  if let some old := producerType? (← get) t args query then return old.worker?
-  let plan ← build
-  modify fun s => {s with producers := s.producers.insert (t.line,t.column,query) ⟨t,args,⟨none,.typed⟩,none,plan⟩}
-  return plan
+private def explicitResult (e : Expr) : (q : ProducerQuery) → q.Answer → Bool
+  | .written .., ty => if let .call t _ := e then ty.spelling? == some t.text else false
+  | _, _ => false
+
+private def reuse (q : ProducerQuery) (e : Expr) (query : Compile q.Answer) : Compile q.Answer := do
+  if let some old := producerType? (← get) e q then return old
+  let value ← query
+  unless explicitResult e q value do remember q e value
+  return value
 
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall,workerCall,none⟩
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,reuse,none⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨{operandContext ctx with valueType? := some hint},id,hint⟩
@@ -128,9 +121,9 @@ def construct? (evalField : Expr → Option String → Compile String) (row hint
     (dest : Option String) (bare? : Option (String × NamedConstructor) := none) :
     Compile (Option String) := do
   let ctx ← get
-  let cached := if expected.isNone then producerType? ctx t args else none
+  let cached := if expected.isNone then producerType? ctx (.call t args) else none
   let expected ← if t.text == "[]" && expected.isNone then
-    some <$> (cached.bind (·.known.spelling?)).elim (arrayType hint t args) pure
+    some <$> (cached.map Prod.fst).elim (arrayType hint t args) pure
     else pure expected
   let known := bare?.map fun (ty,k) => (ty, ConstructorFields.named k)
   let some (ty,layout) := known <|> constructorType? ctx.shapes ctx.calls t expected | do
@@ -140,7 +133,7 @@ def construct? (evalField : Expr → Option String → Compile String) (row hint
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← match cached with
-        | some ⟨_,_,⟨some name,_⟩,some fields,_⟩ => pure (name,fields)
+        | some (name,some fields) => pure (name,fields)
         | _ => recordItems hint t args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>

@@ -19,8 +19,7 @@ structure OperandContext (m : Type → Type) where
   groups : Source.InputGroups
   declared : Expr → Option String
   target : Token → m String
-  writtenCall : Token → Array Expr → WrittenQuery → m OperandType → m OperandType
-  workerCall : Token → Array Expr → Bool → m (Option TypeNet.Producer) → m (Option TypeNet.Producer)
+  reuse : (q : ProducerQuery) → Expr → m q.Answer → m q.Answer
   valueType? : Option (Expr → m String) := none
 
 /-- An operand can supply its ordinary type when no place fixes the context. -/
@@ -466,8 +465,8 @@ private def OperandContext.declaredStorage? (e : Expr) :=
     untyped operands before a receiving slot supplies their defaults. -/
 private def OperandContext.inspect (h : OperandContext m) (expected : Option String) : Expr → m OperandType
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
-  | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
-    h.writtenCall t xs ⟨expected,false,h.valueType?.isSome⟩ <| do
+  | e@(.call {text := "if word", ..} ⟨[_,x,y]⟩) =>
+    h.reuse (.written expected h.valueType?.isSome) e <| do
       let item := h.writtenChoice x y (← h.inspect expected x) (← h.inspect expected y)
       let some first := item.spelling? | return item
       unless (h.calls.storageType? first).any Callables.byteStorage do return item
@@ -529,9 +528,9 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     let v ← h.inspect (some openArgument) parent
     let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
     return ⟨ty.filter (!openFields ·),.typed⟩
-  | .call t xs@⟨args⟩ =>
+  | e@(.call t ⟨args⟩) =>
     if t.text == "." && expected.isNone then pure ⟨none,.contextual⟩
-    else h.writtenCall t xs ⟨expected,false,h.valueType?.isSome⟩ <| h.writtenInput? t args expected fun context x => h.inspect context x.val
+    else h.reuse (.written expected h.valueType?.isSome) e <| h.writtenInput? t args expected fun context x => h.inspect context x.val
   | e@(.awaitTask ..) => h.storedType e ⟨none,.typed⟩
 termination_by e => sizeOf e
 decreasing_by
@@ -703,7 +702,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
         row := (formal,build) :: row
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
-    let output ← h.workerCall t args.toArray h.valueType?.isSome <| do
+    let output ← h.reuse (.worker h.valueType?.isSome) e <| do
       let some value ← body | return none
       return TypeNet.summarize value
     if !read.peels elem && (result matches .ref _) then
@@ -733,7 +732,7 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs))
 
 private def OperandContext.contextualOperand (h : OperandContext m) : Expr → m Bool
-  | .call t args => do
+  | e@(.call t args) => h.reuse .contextual e <| do
     if t.text == "." then return true
     for x in args do
       if ← h.contextualOperand x then

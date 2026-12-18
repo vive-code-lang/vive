@@ -184,19 +184,6 @@ structure State.Control where
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
 
-inductive ProducerQuery where
-  | ordinary
-  | written (query : WrittenQuery)
-  | worker (read : Bool)
-  deriving BEq, Hashable
-
-structure ProducerType where
-  token : Token
-  operands : Array Expr
-  known : OperandType
-  fields? : Option (List (Expr × String)) := none
-  worker? : Option TypeNet.Producer := none
-
 /-- Restored together on leaving a lexical block. -/
 structure State.Scope where
   bindings : Std.HashMap String String := {}
@@ -208,7 +195,7 @@ structure State.Scope where
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
   /-- Projected types and written arguments within this statement's lexical scope. -/
-  producers : Std.HashMap (Nat × Nat × ProducerQuery) ProducerType := {}
+  producers : Std.DHashMap (Nat × Nat × ProducerQuery) (fun k => Expr × k.2.2.Answer) := {}
 
 /-- During capture discovery, nested workers postpone reading through
     their receivers. Only the final pass needs their projected bodies. -/
