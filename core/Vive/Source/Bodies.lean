@@ -66,27 +66,20 @@ private def Context.hasPlace (ctx : Context) (p : Procedure) (rows : List (List 
 
 private abbrev SlotIndex := {f // f = Context.hasPlace}
 
-private def sameRows : List (List String) → List (List String) → Bool
-  | x :: xs,y :: ys => withPtrEq x y (fun _ => x == y) (by rintro rfl; exact beq_self_eq_true _) && sameRows xs ys
-  | [],[] => true
-  | _,_ => false
-
-private theorem sameRows_eq (xs ys : List (List String)) : sameRows xs ys = true ↔ xs = ys := by
-  induction xs generalizing ys <;> cases ys <;> simp_all [sameRows,withPtrEq]
-
 /-- Prepare the slot table lazily. After the local rows the reader shares
     the same header and words. The lookup is exact even for other frames. -/
 private def prepare (ctx : Context) (p : Procedure) (rows : List (List String)) : SlotIndex :=
   let idx := Core.deferredIndex fun _ => ctx.slotTypes p rows
+  letI : BEq (List String) := ⟨fun x y => withPtrEq x y (fun _ => x == y) (by rintro rfl; simp)⟩
   let find := fun c q rs name =>
     let known := idx.get.hasPlace name
-    if sameRows rows rs &&
+    if rows == rs &&
         withPtrEq ctx c (fun _ => known == c.hasPlace p rows name) (by rintro rfl; exact beq_self_eq_true _) &&
         withPtrEq p q (fun _ => c.hasPlace p rows name == c.hasPlace q rows name) (by rintro rfl; exact beq_self_eq_true _) then
       known else c.hasPlace q rs name
   ⟨find, by
     funext c q rs name
-    simp only [find,Bool.and_eq_true,withPtrEq,sameRows_eq,beq_iff_eq]
+    simp only [find,Bool.and_eq_true,withPtrEq,beq_iff_eq]
     split
     · rename_i h
       rw [←h.1.1]

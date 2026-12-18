@@ -284,6 +284,27 @@ pub fn probe() -> dst:word
         self.assertNotEqual(wider, first)
         self.assertNotEqual(view(provider.replace("maskof(Fee,At)", "128"), 10), wider)
 
+    def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
+        source = """import alpha
+import beta
+pub fragment Read(place dst, syntax alpha=beta, syntax Book=Fee,
+                  n:word=maskof(alpha.Fee,At), name:bytes=nameof(beta.{Book},1))
+  dst = n +% name.len
+pub fn probe() -> dst:word
+  expand Read(dst)
+pub fn mine() -> dst:word
+  expand Read(dst,alpha,Book)
+"""
+        grants = []
+        for bit, label, explicit in [(2, "Red", 7), (3, "Green", 13)]:
+            files = {"alpha.vive": f"pub codes Fee = At={bit}",
+                     "beta.vive": f"pub codes Fee = At=1\npub codes Book = {label}=1"}
+            case = dict(path="app.vive", source=source, files=files)
+            for entry, expected in [("probe", 4), ("mine", explicit)]:
+                self.assertEqual(request("run", entry=entry, **case)["observation"]["result"], expected)
+            grants.append(request("api", **case)["fingerprint"])
+        self.assertEqual(*grants)
+
     def test_a_published_type_default_keeps_its_width_and_conversion(self):
         issuer = """pub fragment Read(place out, syntax T=u8)
   out = sizeof<T>() +% T.bit_width +% word(T.from_bits(257)) +% word(T(3))
@@ -1248,12 +1269,14 @@ pub fragment Quote(place dst,syntax Extra,n:word=({term} +% Extra::amount[0]))
 
     def test_a_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
         seller = """import rates
+type Fee = u8
 codes Fee = At=254
 codes Extra = Step=8
-pub fragment Quote(place dst,Fee:u8,syntax Extra,n:u8=.(Fee::At +% rates.Extra::At +% `Extra`::Step))
-  dst = word(n)
+pub fragment Quote(place dst,Fee:u8,syntax Extra,n:u8=.({Fee}::At +% rates.Extra::At +% `Extra`::Step),static width=Fee.bit_width)
+  dst = word(n) +% width
 """
         app = """pub import book (Quote)
+type Fee = u16
 codes Fee = At=9
 codes Extra = Step=1
 pub fn probe():word
@@ -1263,9 +1286,10 @@ pub fn probe():word
 """
         q = dict(path="app.vive", files={"book.vive": seller, "rates.vive": "pub codes Extra = At=1\n"})
         params = request("api", source=app, **q)["templates"]["Quote"]["parameters"]
-        explicit = app.replace("out,3,Extra)", f"out,3,Extra,{params[-1]['default']})")
+        defaults = ",".join(p["default"] for p in params[-2:])
+        explicit = app.replace("out,3,Extra)", f"out,3,Extra,{defaults})")
         for src in (app, explicit):
-            self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 0)
+            self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 8)
 
     def test_integer_defaults_and_worker_arguments_resolve_in_their_own_scope(self):
         seller = """type Digit = u8
@@ -4260,6 +4284,25 @@ pub fn quote():word => width<Current>()
             grants.append(request("api", **case)["aliases"]["Current"])
         self.assertEqual(grants[0], grants[1])
         self.assertNotEqual(grants[0], grants[2])
+
+    def test_template_types_keep_their_commas_and_lexical_counts(self):
+        seller = """codes Fee = Width=2
+pub fragment Size(place dst,p:bool,q:bool,syntax T=array<u8,Fee::Width+1>)
+  if p && q
+    dst = sizeof<T>()
+"""
+        source = """import model (Size)
+codes Fee = Width=3
+record Pair<L,R> left:L right:R derive copy forget
+pub fn quote():word
+  n := 0
+  m := 1
+  expand Size(n,n<m,m> n,..)
+  expand Size(m,true,true,Pair<u8[2],array<u8, (Fee::Width + 3)>>)
+  return n *% 10 +% m
+"""
+        query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
+        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 38)
 
     def test_explicit_arguments_bind_nested_counts_in_both_call_forms(self):
         generated = """family Supply name

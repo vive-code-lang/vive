@@ -1689,6 +1689,13 @@ pub fn price():word
     pin(invoke(work / "watcher", "contract", "--entry", "price")["price"])
     verify(visible)
 
+    # The caller sees Hidden as a type argument even when the slot stores a word.
+    phantom = source + "type Label<T> = word\npub fn sample(n:Label<Hidden>):word => n\n"
+    (rates / "lib.vive").write_text(phantom)
+    assert invoke(rates, "contract", "--entry", "price")["price"] == full
+    verify(phantom)
+    verify(phantom.replace("Hidden", "Internal"), error="price.providers ")
+
 
 def catalog_promises(work):
     source = """pub record Kind fee:word=17 derive copy forget

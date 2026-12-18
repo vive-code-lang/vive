@@ -223,7 +223,7 @@ def projectionType? (calls : Callables) (select : AliasScope → Core.TypeScope 
     (store : String) : Option Core.Ty := do
   if let some scope := calls.aliasScope then
     unless scope.erasing.get.isEmpty do
-      if let .ok raw := Core.parseTy calls.parameters (unanchored store) then
+      if let some raw := calls.writtenType? (unanchored store) then
         return select scope calls.typeScope raw
   calls.storageType? store
 

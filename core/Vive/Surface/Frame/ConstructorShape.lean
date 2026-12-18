@@ -119,7 +119,7 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
   if let some aliases := calls.aliasScope then
     if !aliases.erasing.get.isEmpty then
       let written := do
-        let peer ← (Core.parseTy calls.parameters (unanchored expected)).toOption
+        let peer ← calls.writtenType? (unanchored expected)
         let (x,y) ← aliases.inputs? calls.typeScope target (.named c.family args) peer
         infer x y
       if let some selected := written then return selected
@@ -152,7 +152,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
   let elements := fun count elem => Id.run do
     let written := do
       let (_,name) ← calls.indexedElement? shapes ty
-      (Core.parseTy calls.parameters name).toOption
+      calls.writtenType? name
     return (ty,ConstructorFields.elements count (written.getD elem))
   if let .array n elem := storage then return elements (some n) elem
   guard (name == "[]")

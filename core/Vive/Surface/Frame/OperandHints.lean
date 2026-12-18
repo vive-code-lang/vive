@@ -463,7 +463,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
           unless h.calls.prefers u ty (h.shapes.integerFit (some u) (some ty)) do continue
         selected := some ty
       let some ty := selected <|> openElem | return unknown k
-      let .ok item := Core.parseTy h.calls.parameters ty | return unknown k
+      let some item := h.calls.writtenType? ty | return unknown k
       return ⟨some (h.calls.spelling (.array args.length item)),k⟩
   let some source ← h.writtenSource? t args expected | return unknown (if t.text == "." then .contextual else .typed)
   if let .inl item := source then return item
@@ -1078,7 +1078,7 @@ private def OperandHints.scalarInputs (c : Callable) (param : String) (inputs pe
     projections use even when its representation omits them. -/
 private def Callables.writtenValue? (s : Callables) (ty : String) (t : Core.Ty) : Option Core.Ty := do
   guard (!s.aliases.isEmpty && s.hasArguments ty && (t.isScalar || (t matches .array .. | .named .. | .var _)))
-  (Core.parseTy s.parameters ty).toOption
+  s.writtenType? ty
 
 private def OperandHints.commonTypes (param : String) (values : List α) (floating := false) : m (List String) := do
   let mut typed := []
@@ -1220,9 +1220,15 @@ def OperandHints.nestedHints
     let promote := wider.contains f.name
     if promote || (!hints.contains f.name && resolved.needsContext f (h.term x)) then
       let .ok ty := f.type.mapM (specializeAnnotation bindings) | continue
-      let f := {f with type := ty}
-      let hint := if promote then ty else resolved.inputType? h.calls h.shapes (h.term x) f (resolved.inputHint f)
-      if let some t := hint then hints := hints.insert f.name t
+      let slot := {f with type := ty}
+      let hint := if promote then ty else resolved.inputType? h.calls h.shapes (h.term x) slot (resolved.inputHint slot)
+      let some target := hint | continue
+      -- A fixed field or loan supplies storage. Keep the producer's
+      -- matching application for inference in declaration order.
+      let written? ← if structured && !computed && h.calls.erasesArguments then
+          h.toOperandContext.aliasInput? f.type (h.term x) else pure none
+      let matched := written?.filter fun t => h.calls.hasArguments t && h.calls.inlineResult t target
+      hints := hints.insert f.name (matched.getD target)
   return hints
 
 /-- Match a producer at the same widths and with the same written

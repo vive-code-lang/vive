@@ -677,7 +677,9 @@ If an earlier `syntax Extra` selects a catalog, a default such as
 supplies `Extra`. The addition still uses the receiver's width.
 In `rates.Fee::At`, the name `Fee` belongs to `rates` even when an
 earlier input is also called `Fee`. A place or value named `Fee`
-cannot supply the catalog in `Fee::At`.
+cannot supply the catalog in `Fee::At` or `{Fee}::At`. With `syntax book=Fee`,
+the approval names the issuing catalog as the default for `book`.
+The expression `book::At` stays open for the caller to select another catalog.
 
 A runtime mask keeps its word context. The approval shows
 `maskof(Fee,At)` as `maskof(4)` and `maskof(Fee,At:enabled)` as
@@ -686,24 +688,35 @@ in approval reports**. Write the catalog and member names in source.
 With this catalog, `nameof(Fee,2)` supplies `"At"`. In a mask with
 both `At` and `Tier{level}`, the report still resolves `At` to 4.
 The open selector keeps its input name and the catalog’s issuer.
-If the catalog itself is an input, its default also keeps its issuer.
+An input can also select the module in `R.Fee` or the catalog in
+`rates.{label}`. These paths stay open. With a literal import of
+`rates`, use `syntax K=rates.Fee` and `maskof(K,At)` to record
+the default catalog’s issuer.
 
 A type selected in a default also belongs to the approval. With
 `type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
 Making `Coin` a `u16` would change that to 256. The approval
 records the type even when an earlier `syntax C=Coin` supplies
-it to `word(C(255) +% 1)`.
+it to `word(C(255) +% 1)`. With `syntax I=rates, syntax T=Price, n=I.{T}.max`,
+the approval includes `rates.Price`. Adding an earlier `static level=2`
+and using `n=I.{T}{level}.max` selects `rates.Price2` for the default.
+The caller can still supply either name or a different level.
+If the module or type name is required, the caller chooses the type.
 
 A bare syntax path and a syntax list keep their labels. For example,
 `syntax path=Cell.extent` can select a nested field on a caller's record.
 Use `n:word=Cell.extent` to include the layout of a declared `Cell`
 in the approval. The caller can supply all or part of a member name
 with `n:word=Cell.{prop}` or `n:word=Cell.ex{suffix}`. If `Cell`
-is an earlier place input, the field belongs to that place.
+is an earlier place input, a runtime field belongs to that place.
+A static input cannot read a runtime place. With `type T = u8`,
+`static n=T.bit_width` supplies 8 even if an earlier value is named `T`.
 
 For `bytes.read(out,src,field)?`, the defaults
 `syntax R=Cell, syntax field=R.tag` let the caller choose the layout.
 A complete template approval also covers `Cell`, including the offset of `tag`.
+For `syntax field=I.{T}.tag`, the approval covers the layout when
+earlier defaults supply both the module `I` and the layout name `T`.
 
 For a fixed column selection such as `Fee::At.amount`, a value
 default shows the checked cell. If `At` is row zero, `Fee::amount[0]`
@@ -2545,7 +2558,10 @@ For a public method, check each provider’s `operations`. Calls written
 as `decode(x)` can select `decode<Score>` or `decode<Rating>` from
 their public opaque result types. The approval distinguishes those applications.
 A public alias, a readable field or a public frame can also expose the
-type. The same applies to the inputs and results of a published worker
+type. With `type Label<T> = word`, a public input `x:Label<Score>`
+exposes `Score` even though the slot stores a word. You can see
+the application in `frame.logical.slotTypes`.
+The same applies to the inputs and results of a published worker
 or signature and the types named by a published fragment’s inputs and
 their defaults. For example, `p=make<Measures>(1)` exposes `Measures`
 just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,

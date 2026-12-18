@@ -201,6 +201,23 @@ def case_slots(packages, images, local, label):
                     yield from names
 
 
+def operand_headers(owners, public, logical):
+    """One public header per distinct annotation that could expose an erased operand."""
+    exposed = {n for m in logical.values() for n in m["nominals"].values()}
+    seen = set()
+    selected = []
+    for file, _ in owners.values():
+        for d in file["declarations"]:
+            proc = d["procedure"]
+            if not proc or declaration_name(proc["name"]) not in public:
+                continue
+            annotations = {t for t in frame_annotations(proc["frame"]) if t and "#" in t}
+            if any(n not in exposed for t in annotations - seen for n in LINKED_TYPE.findall(t)):
+                selected.append(proc["name"])
+                seen.update(annotations)
+    return selected
+
+
 def declaration_query(packages, images, entry, *, contract):
     """Read each defining header once even if several exports select it."""
     root = packages[-1]
@@ -347,6 +364,10 @@ def declaration_query(packages, images, entry, *, contract):
         for file in image["headers"]:
             owners.setdefault(file["file"], (file, output))
         needed.difference_update(names)
+    operands = set()
+    if contract and public:
+        operands.update(images.store.derive("operand-headers", root.key, "admission-graph",
+                                            lambda: operand_headers(owners, public, logical)))
     # Source and archive imports can share a supplier. Read each file once.
     for file, output in owners.values():
         # An implementation can replace the call while the method
@@ -355,7 +376,7 @@ def declaration_query(packages, images, entry, *, contract):
         for d in file["declarations"]:
             proc = d["procedure"]
             if proc:
-                if procedure_key(file, d) not in wanted_headers:
+                if procedure_key(file, d) not in wanted_headers and proc["name"] not in operands:
                     continue
             elif not nominals:
                 continue

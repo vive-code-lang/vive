@@ -66,14 +66,14 @@ def target (names : SelectionNames) (text : String) : String :=
 /-- Name only public operations and the types visible through their slots,
     declared aliases and readable fields. The declaration view excludes opaque storage. -/
 def authorityNames (names : SelectionNames) (modules : List Source.FileExports)
-    (workers : Thunk (List Core.Proc)) (closure : List String → Source.Reachable.Paths) :
+    (workers : Thunk (List Core.Proc)) (closure : Std.HashSet String → List String → Source.Reachable.Paths) :
     (String → String) × (String → Option String) :=
   let operations := Core.deferredIndex fun _ => Std.HashSet.ofList <| modules.flatMap fun m =>
     m.procedures.values ++ m.inherent.values.flatMap (·.values)
   let visible := Core.deferredIndex fun _ =>
     let slots := workers.get.flatMap fun w =>
       if operations.get.contains w.name then Core.Declarations.typeReferences (w.args.map (·.ty)) else []
-    closure (modules.flatMap (·.nominals.values) ++ slots)
+    closure operations.get (modules.flatMap (·.nominals.values) ++ slots)
   let nominal := fun n => if visible.get.contains (Core.TypeExpr.nominalKey n) then names.spell n else ""
   let role := fun n => if operations.get.contains n then some (names.target n) else none
   (nominal,role)

@@ -4449,9 +4449,13 @@ can refer to different families. Parentheses preserve each name’s scope,
 so `(Lane).len` still uses the template’s family even if the client uses
 the same spelling. In `type.size(n, Unit[(Lane).len + (Arg).len])`,
 the element and both counts follow these scopes independently. Use parentheses
-when the type operand of a logical call contains spaces. To select a client’s named type, pass
-it as an argument. Shared interface inputs, member signatures, receivers
-and associated types in `impl` or `dynamic` follow the same rule.
+when a layout instruction’s type operand contains spaces. Pass a complete
+type as one template input to use the client’s names. For example,
+`expand Size(out, Pair<u8, array<u8, (Lane::First + 1)>>)` supplies two
+inputs. Commas inside the type stay within the second input. The same
+rule applies in `instantiate` and in a declared type default.
+Shared interface inputs, member signatures, receivers and associated
+types in `impl` or `dynamic` follow the same lexical scoping rules.
 
 A type parameter, including an interface’s `Self`, shadows named types
 in the scope that supplied the parameter name. A literal from another

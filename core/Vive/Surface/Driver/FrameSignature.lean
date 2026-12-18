@@ -398,61 +398,76 @@ private def templateArray? (defaults : StaticWord.Scope) (ty : String) : Option 
       counts := counts.insert (Dimension.key terms) n
   return counts.resolve ty
 
+private def syntaxInput (p : TemplateFormal) := p.input matches .text | .capture .constant
+
 private def templateSlot (key : String) := "{" ++ Family.unbraced key ++ "}"
+
+private def bindDefaultName (names : Substitution.Bindings) (p : TemplateFormal) :=
+  let raw? := p.default?.bind fun raw =>
+    if p.input.captured then (number.value? raw).map toString <|> (primitiveCell? raw).map toString
+    else some raw
+  let value := raw?.elim (templateSlot p.key) fun raw => (names[slotName raw]?).getD raw
+  names.insert p.key value
+
+/-- An interpolated type name can have a lexical default. Follow declared
+    name inputs only. Required inputs and the selection itself stay open. -/
+private def defaultPath? (owner : TypeNames) (names : Substitution.Bindings) (name : String) : Option String := do
+  guard (!names.isEmpty && (name.contains '.' || name.contains '{' && !names.contains (slotName name)))
+  let path := Substitution.scan name names 0 0 ⟨"",{number := 0}⟩
+  guard (!path.origin.changes.isEmpty)
+  owner.nominal? (Source.labelPath path.text)
 
 /-- Literal annotations belong to the definition. An annotation sees all
     syntax and static inputs. A default sees only earlier ones. -/
 private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports) (types : Thunk TypeNames)
-    (defaults? : Option StaticWord.Scope) (roles : OperandRoles) (references : List String) :
-    TypeBindings × List String := Id.run do
+    (defaults? : Option StaticWord.Scope) (roles : OperandRoles) (references : List String)
+    (names? : Option Substitution.Bindings) : TypeBindings × List String := Id.run do
   let defining := scope.nominals
   let mut bound : TypeBindings := {}
   let (operands,linked) := references.partition (·.front == '{')
   let mut fixed := linked
   let mut used := operands
   let mut roles := roles
-  unless roles.fields.isEmpty && roles.fragments.isEmpty && roles.catalogs.isEmpty do
-    let params := f.parameters.toList
-    let mut earlier := Std.HashMap.ofList (params.map fun q => (Source.memberName q.key,q.key))
-    for p in params.reverse do
-      earlier := earlier.erase (Source.memberName p.key)
-      if p.input.captured then continue
-      let some raw := p.default? | continue
-      -- A whole input used as a default can have a lexical default of its own.
-      let key := slotName raw
-      if earlier[Source.memberName key]? == some key then
-        let follow := fun (names : List String) => if names.contains p.key then key :: names else names
-        roles := {roles with
-          fields := follow roles.fields, fragments := follow roles.fragments, catalogs := follow roles.catalogs}
-        continue
-      let name := Source.labelPath raw
-      let root := Text.before name '.'
-      if let some prior := earlier[Source.memberName (slotName root)]? then
-        if roles.fields.contains p.key then used := templateSlot prior :: used
-        continue
-      if roles.fields.contains p.key then
-        let some (owner,field) := Identifier.qualified name | continue
-        let some key := defining[Source.memberName owner]? | continue
-        bound := bound.insert p.key (types.get.getD key key ++ "." ++ field)
-        fixed := key :: fixed
-      else
-        let target? := if roles.fragments.contains p.key then scope.templates[name]?
-          else if roles.catalogs.contains p.key then scope.codes[name]? else none
-        if let some key := target? then bound := bound.insert p.key key
+  let named := !(roles.fields.isEmpty && roles.fragments.isEmpty && roles.catalogs.isEmpty)
   let typed := !used.isEmpty || f.parameters.any (·.input matches .capture (.value (some _)))
-  unless typed && (!defining.isEmpty || defaults?.isSome) do
+  unless named || typed && (!defining.isEmpty || defaults?.isSome) do
     return (bound,Analysis.unique fixed)
-  let (vars,captures) := f.parameters.toList.partition fun p => p.input matches .text | .capture .constant
+  let (vars,captures) := f.parameters.toList.partition syntaxInput
   let slot := templateSlot ∘ TemplateFormal.key
   let mut slots : Substitution.Bindings := .ofList (vars.map fun p => (p.key,slot p))
+  let mut names := names?.getD (vars.foldl bindDefaultName {})
   let owner : TypeNames := defining
   for p in captures ++ vars.reverse do
     let raw ← match p.input with
       | .capture (.value (some ty)) => pure ty.val
       | .capture .constant | .text =>
         slots := slots.erase p.key
-        if p.input.captured || !used.contains (slot p) then continue
+        names := names.erase p.key
+        if p.input.captured then continue
         let some raw := p.default? | continue
+        if named then
+          let key := slotName raw
+          if slots.contains key then
+            -- A whole input forwards its declaration role to the earlier default.
+            let follow := fun (names : List String) => if names.contains p.key then key :: names else names
+            roles := {roles with
+              fields := follow roles.fields, fragments := follow roles.fragments, catalogs := follow roles.catalogs}
+          else
+            let name := Source.labelPath raw
+            let supplied := slots.contains (slotName (Text.before name '.'))
+            if roles.fields.contains p.key then
+              if let some (layout,field) := Identifier.qualified name then
+                if let some prior := slots[slotName layout]? then used := prior :: used
+                else if let some key := defaultPath? owner names layout then fixed := key :: fixed
+                else if !supplied then
+                  if let some key := defining[Source.memberName layout]? then
+                    bound := bound.insert p.key (types.get.getD key key ++ "." ++ field)
+                    fixed := key :: fixed
+            else if !supplied then
+              let target? := if roles.fragments.contains p.key then scope.templates[name]?
+                else if roles.catalogs.contains p.key then scope.codes[name]? else none
+              if let some key := target? then bound := bound.insert p.key key
+        unless used.contains (slot p) do continue
         pure raw
       | .capture _ => continue
     -- Inputs.annotation treats a single identifier as a type unless it
@@ -476,7 +491,7 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
     let shown := if atom then rename ty ty else TypeNames.mapConstructors rename (array?.getD ty)
     -- Keep the issuer before selecting a shorter name for display.
     let roots := if atom then [ty] else typeRoots [ty]
-    let declared := roots.filterMap fun n => owner.nominal? (templateRoot f p n)
+    let declared := roots.filterMap fun n => owner.nominal? (templateRoot f p n) <|> defaultPath? owner names n
     if array?.isSome || shown != ty || !declared.isEmpty then bound := bound.insert p.key shown
     fixed := declared ++ fixed
     used := roots ++ used
@@ -544,50 +559,57 @@ private def templateEffect : TemplateEffect → Json
 /-- Resolve a constructor or scalar member at the token that selects it.
     An earlier place shadows a dotted field, but cannot supply a type. -/
 private def defaultType? (owner : TypeNames) (display : String → String)
-    (earlier : Substitution.Bindings) (ts angles : Array Token) (i : Nat) : Option (Nat × String × List String) := do
+    (earlier : Substitution.Bindings) (places : Std.HashSet String) (ts angles : Array Token) (i : Nat) :
+    Option (Nat × String × List String) := do
   guard (ts[i+1]?.any fun t => t.text matches "(" | "<" | ".")
   let t := ts[i]!
   guard (i == 0 || !(ts[i-1]!.text matches "." | "::"))
   let key := slotName t.text
-  let mut name := t.unquoted.text
+  let mut name := (if earlier.contains key then t else angles[i]!).unquoted.text
+  let mut lexical? := none
   let mut j := i+1
   if ts[j]?.any (·.text == ".") then
-    let full := name ++ "." ++ (← ts[j+1]?).unquoted.text
-    if (owner.nominal? full).isSome || ts[j+2]?.any (·.text == "<") then
+    let member ← ts[j+1]?
+    let full := name ++ "." ++ member.unquoted.text
+    if ts[j+2]?.any (fun next => next.text matches "." | "<" | "(") then
+      lexical? := defaultPath? owner earlier (t.text ++ "." ++ member.text)
+    if lexical?.isSome || (owner.nominal? full).isSome || ts[j+2]?.any (·.text == "<") then
       name := full
       j := j+2
+  if j == i+1 && t.text.contains '{' then lexical? := defaultPath? owner earlier t.text
   let stop := (Parser.applicationEnd angles j ts[j-1]! (← ts[j]?)).getD j
   let op := (← ts[stop]?).text
   let member := if op == "." then ts[stop+1]?.elim "" Token.text else ""
   let selected := member.contains '{'
   let call := op == "(" || ((selected || member == "from_bits") && ts[stop+2]?.any (·.text == "("))
   guard (call || selected || (NumericMember.named? (Source.memberName member)).isSome)
-  guard (stop > j || (owner.nominal? name).isSome || earlier.contains key)
+  guard (stop > j || lexical?.isSome || (owner.nominal? name).isSome || earlier.contains key)
   let ty := if stop == j then name else
     let args := String.join ((ts.extract j stop).toList.map Token.text)
     -- An escaped input keeps its binding when type notation drops quotes.
     let args := if earlier.isEmpty || !args.contains '`' then args else
-      let quoted := earlier.filterMap fun k v => if k.front == '`' && k != v then some (templateSlot k) else none
+      let quoted := (ts.extract j stop).foldl (init := ({} : Substitution.Bindings)) fun env t =>
+        if t.text.front == '`' && earlier.contains t.text then env.insert t.text (templateSlot t.text) else env
       Substitution.text args quoted
     TypeNames.expandNotation (name ++ args)
   let mut found : TypeNames := {}
   let mut roots := []
   for n in typeRoots [ty] do
     let input := if n == name then key else slotName (Text.before n '.')
-    if let some prior := earlier[input]? then
-      if prior.front != '{' && !call && stop == j then continue
-      if prior != input then
-        roots := templateSlot input :: roots
-        continue
+    if !call && stop == j && places.contains input then continue
+    let supplied? := if n == name then lexical? else defaultPath? owner earlier n
+    if let some key := supplied? then
+      roots := key :: roots
+      continue
+    if earlier.contains input then
+      roots := templateSlot input :: roots
+      continue
     let some symbol := owner.nominal? n | continue
     found := found.insert n (display symbol)
     roots := symbol :: roots
   guard (!roots.isEmpty)
   if found.isEmpty then return (i+1,t.text,roots)
   return (stop,found.resolve ty,roots)
-
-private def suppliedInput (earlier : Substitution.Bindings) (key : String) :=
-  earlier[key]?.any (· != key)
 
 private structure CatalogDefault where
   next : Nat
@@ -615,8 +637,10 @@ private def defaultQuery? (spell : String → String) (scope : StaticWord.Scope)
   let input? := fun (key : Token) =>
     let escaped := chars[key.column-1]?.any fun c => c == '`' || c == '{'
     let name := if escaped then Family.bindingName key.text else key.text
-    if suppliedInput earlier name then some name else none
-  if let some name := input? book then return {next := i+1, text := op.text, supplier? := some name}
+    if earlier.contains name then some name else none
+  let supplied := receiver.any fun t =>
+    (t.column == book.column || chars[t.column-1]? == some '{') && (input? t).isSome
+  if supplied then return {next := i+1, text := op.text, supplier? := input? book}
   let group ← (← scope.codes.get.toOption).groupAt? book
   let keep := fun (generic : Bool) (bits : Array (Nat × Nat)) =>
     let j := i+2+receiver.size
@@ -653,7 +677,8 @@ private def defaultQuery? (spell : String → String) (scope : StaticWord.Scope)
 /-- Bind a default in the supplier's vocabulary. Only a static
     input evaluates its arithmetic here. A value uses its receiver's width. -/
 private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display spell : String → String)
-    (scope? : Option StaticWord.Scope) (preceding : Substitution.Bindings) (p : TemplateFormal) : Option (String × List String × List String) := do
+    (scope? : Option StaticWord.Scope) (preceding : Substitution.Bindings) (places : Std.HashSet String)
+    (p : TemplateFormal) : Option (String × List String × List String) := do
   let raw ← p.default?
   let static := p.input matches .capture .constant
   let catalog := scope?.isSome && raw.contains ':'
@@ -665,9 +690,17 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
     (Substitution.scan raw preceding 0 0 ⟨"",{number := 0}⟩).origin.changes.isEmpty)
   guard (closed || catalog || named || call)
   let ts ← (lex f.file raw 1).toOption
+  -- An interpolated input occupies one operand, even inside a type application.
+  let holes := raw.contains '{'
+  let unbrace := fun (terms : Array Token) (use : Nat → String → Bool) =>
+    terms.mapIdx fun i t =>
+      let key := slotName t.text
+      if Family.inBraces t.text && use i key then {t with text := key} else t
+  let bound := fun (_ : Nat) key => preceding.contains key || places.contains key
   if closed then
     let scope ← scope?
-    let n ← (StaticWord.named scope f.file ts.pop ts[0]!.toSite).toOption
+    let terms := if holes then unbrace (rowTemplate ts.pop) bound else ts.pop
+    let n ← (StaticWord.named scope f.file terms ts[0]!.toSite).toOption
     return (n.spelling {scope with lexical? := none},[],[])
   let scope := scope?.getD {}
   let query := fun (t : Token) => t.text matches "maskof" | "nameof"
@@ -676,12 +709,14 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
   let read := if static then CodeColumns.unsignedCell else CodeColumns.operandCell
   let terms ← if !catalog then some (rowTemplate ts.pop) else do
     let codes ← scope.codes.get.toOption
-    openOperands? codes ts.pop (read codes) spell fun t => suppliedInput preceding (slotName t.text)
-  -- Type applications and catalog queries read a declared hole as one name.
-  let operands := if !(named || queries) || !raw.contains '{' then terms else
-    terms.map fun t =>
-      if Family.inBraces t.text && preceding.contains (slotName t.text) then
-        {t with text := slotName t.text} else t
+    -- Capturing a value or place cannot change a catalog or column name.
+    let words := if !holes || places.isEmpty then ts.pop else
+      let ts := rowTemplate ts.pop
+      unbrace ts fun i key => places.contains key && !preceding.contains key &&
+        ((Codes.codeAt? key ts i codes).isSome || (i >= 3 && ts[i-3]!.text == "::" && ts[i-1]!.text == "."))
+    openOperands? codes words (read codes) spell fun t => preceding.contains (slotName t.text)
+  let operands := if holes && (named || queries) then unbrace terms bound else terms
+  let receivers := if static then {} else places
   let chars := raw.toList.toArray
   let mut text := ""
   let mut roots := []
@@ -716,7 +751,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
       let name := group?.elim col.family fun g => spell g.family
       text := text ++ name ++ "::" ++ col.field
       continue
-    let selected := if named then defaultType? owner display preceding terms operands i else none
+    let selected := if named then defaultType? owner display preceding receivers terms operands i else none
     let (stop,piece,refs) := selected.getD (i+1,token.text,[])
     next := stop
     text := text ++ piece
@@ -726,25 +761,28 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
 
 /-- Read defaults in order. Without a value scope, follow only written types. -/
 private def defaultArguments (f : DeclarationFamily) (owner : TypeNames) (display spell : String → String)
-    (scope? : Option StaticWord.Scope) : Array TemplateFormal × List String × List String := Id.run do
-  if !f.parameters.any (·.default?.isSome) then return (f.parameters,[],[])
+    (scope? : Option StaticWord.Scope) :
+    Array TemplateFormal × List String × List String × Option Substitution.Bindings := Id.run do
+  if !f.parameters.any (·.default?.isSome) then return (f.parameters,[],[],none)
   let mut preceding : Substitution.Bindings := {}
+  let mut places : Std.HashSet String := {}
   let mut args := #[]
   let mut used := []
   let mut books := []
   for p in f.parameters do
-    if let some (value,names,keys) := boundDefault? f owner display spell scope? preceding p then
-      args := args.push {p with default? := some value}
+    let mut formal := p
+    if let some (value,names,keys) := boundDefault? f owner display spell scope? preceding places p then
+      formal := {p with default? := some value}
       used := names ++ used
       books := keys ++ books
-    else args := args.push p
-    -- A whole syntax default can forward an earlier place or type input.
-    let input := match p.input with
-      | .text => (p.default?.bind fun raw => preceding[slotName raw]?).getD (templateSlot p.key)
-      | .capture .constant => templateSlot p.key
-      | _ => p.key
-    preceding := preceding.insert p.key input
-  return (args,used,books)
+    args := args.push formal
+    -- Only runtime projections see places, including syntax that forwards one.
+    if syntaxInput p then
+      preceding := bindDefaultName preceding (if p.input.captured then formal else p)
+      if !p.input.captured && p.default?.any (fun name => places.contains (slotName name)) then
+        places := places.insert p.key
+    else places := places.insert p.key
+  return (args,used,books,some preceding)
 
 /-- Types named by the declared slots, without visiting a body or rendering a report. -/
 def signatureRoots (f : DeclarationFamily) (defining : Source.FileExports) : Except String (List String) := do
@@ -752,8 +790,8 @@ def signatureRoots (f : DeclarationFamily) (defining : Source.FileExports) : Exc
     let view ← readHeader f sig {} {visible := defining.nominals}
     return typeRoots view.roots
   if let some inputs := f.inputs? then return typeRoots (inputs.val.map (·.ty))
-  let (_,refs,_) := defaultArguments f defining.nominals id id none
-  return (templateCaptures f defining (.pure {}) none {} refs).2
+  let (_,refs,_,names?) := defaultArguments f defining.nominals id id none
+  return (templateCaptures f defining (.pure {}) none {} refs names?).2
 
 def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (render : String → String := id)
     (defining : Source.FileExports := {}) (labels : SignatureNames := {})
@@ -765,10 +803,10 @@ def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {})
     | none =>
       let roles := f.operandRoles.get
       let displayType := fun key => spell (types.get.getD key key)
-      let (args,used,books) := if defaults?.isNone then (f.parameters,[],[]) else
+      let (args,used,books,names?) := if defaults?.isNone then (f.parameters,[],[],none) else
         defaultArguments f defining.nominals displayType spell defaults?
       let suppliers := {roles with catalogs := books ++ roles.catalogs}
-      let (captures,roots) := templateCaptures f defining types defaults? suppliers used
+      let (captures,roots) := templateCaptures f defining types defaults? suppliers used names?
       let params := args.map fun p => templateParameter roles spell p captures[p.key]?
       (if f.statements then "fragment" else "family",params,roots)
   let data := Json.mkObj [

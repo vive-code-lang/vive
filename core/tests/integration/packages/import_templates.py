@@ -94,13 +94,13 @@ def pack_dependency(lib, app):
 
 
 def fixed_defaults(work):
-    body = """import left (Up as Step), left (Fees as Price)
+    body = """import left (Up as Step), left (Fees as Price), rates
 codes Extra = Charge=3 Credit=255
 type FeeWord = u16
 type Coin = u8
-pub fragment Add(place x, syntax action=Step, syntax book=Price, static fee=FeeWord(Extra::Charge), syntax C=Coin, bonus:word=word(C(Extra::Credit) +% 1))
+pub fragment Add(place x, syntax action=Step, Price:word=3, syntax book=Price, static fee=FeeWord(Extra::Charge), syntax C=Coin, bonus:word=word(C(Extra::Credit) +% 1))
   expand action(x)
-  x += book::Base
+  x += book::Base +% Price
   x += word(fee)
   x += bonus
 type Label = u8
@@ -115,17 +115,33 @@ pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows
   out = src.{path}
   static for (key,price) in rows
     out += src.{key} +% price
+pub fragment ReadPrice(place out, place src, syntax I=rates, syntax T=Header, syntax field=I.{T}.tag)
+  bytes.read(out,src,field)?
+pub fragment Maximum(place out, syntax I=rates, syntax T=Amount, static level=2, n=I.{T}{level}.max)
+  out = word(n)
+pub fn quote() -> out:word
+  expand Maximum(out)
 pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:word=(R.bit_width +% Scale.`bit_width` +% Cell.ex{suffix}))
   out = n
 """
     lib = package(work, "defaults", body)
+    rates = lib / "rates.vive"
+    offers = "pub type Amount2 = u8\npub bytefields Header 4 tag:u8@1\n"
+    rates.write_text(offers)
     for name in ("left", "right"):
         (lib / f"{name}.vive").write_text("pub fragment Up(place x)\n  x += 1\npub codes Fees = Base=2\n")
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     source = lib / "lib.vive"
-    source.write_text(body.replace("Step", "Raise").replace("Price", "Cost").replace("Extra", "Tip"))
+    assert invoke(lib, "run", "--entry", "quote")["result"] == 255
+    rates.write_text(offers.replace("@1", "@2"))
+    invoke(lib, error="ReadPrice.template changed")
+    rates.write_text(offers.replace("Amount2 = u8", "Amount2 = u16"))
+    invoke(lib, error="Maximum.template changed")
+    rates.write_text(offers)
+    renamed = body.replace("as Price", "as Cost").replace("book=Price", "book=Cost")
+    source.write_text(renamed.replace("Step", "Raise").replace("Extra", "Tip"))
     invoke(lib)
     # Both the supplied row and the literal paths are independent of the scalar Label.
     source.write_text(body.replace("Label = u8", "Label = u16"))

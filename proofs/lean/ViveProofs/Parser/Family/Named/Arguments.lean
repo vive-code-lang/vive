@@ -61,7 +61,9 @@ theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angl
 
 theorem run (s : Cursor) (bare) : Run s {s with pos := endAt bare s} := by
   unfold endAt
-  cases found : valueEnd s.tokens bare true s.pos s.pos 0 s.tokens.size with
+  dsimp only
+  generalize (Frame.DeclarationFamily.inputTypes? s.tokens s.pos bare).getD 0 = angle
+  cases found : valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size with
   | none => exact .stop
   | some j => exact stopped s found
 

@@ -20,12 +20,13 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
   -- input mark. Earlier supplied components keep their own issuers.
   let defaults := statement?.isNone && (role matches .default)
   let path := ts[0]?.any fun t => placeWord t.text
+  let typed := (inputTypes? ts 0).isSome
   let span := ts.foldl (init := (0,({} : LocalKey))) fun (depth,key) t =>
     let offset := t.column-1
     let key := tokenOrigin file key origin t offset (depth != 0)
     let key := if !defaults || offset == 0 || !(origin.token t.column matches .literal) then key else
       {key with parameters := (offset,[(family.definitionId,.selected)]) :: key.parameters}
-    (indexDepth path depth t,key)
+    (indexDepth path typed depth t,key)
   let roles := if !family.statements then span.2 else
     (Substitution.nameIssues src row).foldl (init := span.2) fun kept bad =>
       ts.foldl (fun k t => if bad.includes t then
@@ -74,7 +75,7 @@ def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run 
       ⟨x.key,x.text,if x.input.captured then some u.values.size else none⟩ :: u.omitted
     else u.omitted
   if let some v := x.capture? then return {u with bindings,omitted,values := u.values.push v}
-  let origin := origin <|> if Family.pathCell x.text then some {number := x.site.line} else none
+  let origin := origin <|> if Family.pathCell x.text || x.text.endsWith ">" then some {number := x.site.line} else none
   let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
   -- An empty role still identifies the caller. A private wrapped
   -- declaration with the same letters cannot supply its origin.

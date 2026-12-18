@@ -567,6 +567,8 @@ fn finish<I:integer>(a b:Maybe<Tag<I>>, n:I):word
 pub fn caller(c:word) -> value stored optional:word
   x:Tag<u8> := 1
   y:Tag<u16> := 2
+  guard width(with_view(id(x), y), 255) == 1
+  guard width(with_view(if c == 0 then y else x, x), 255) == 2
   a:Key<u32,u8> := Row(0, x)
   if c >= 3
     pair := if c == 3 then .(0,y) else Label(x,0)
@@ -600,6 +602,22 @@ pub fn caller(c:word) -> value stored optional:word
         assert observe(fn, 3) == (18, 18, 2)
         assert observe(fn, 4) == (18, 18, 0)
         self.check_framed("sourceProgram", "selectedExecution")
+
+    def test_a_local_byte_format_preserves_applied_types(self):
+        fn = self.export("""packed P value:u16le
+type Tag<I,F> = word
+fn id<T>(x:T):T => x
+fn shared<T>(x y:T):T => x
+fn next<I:integer>(tag:Tag<I,bytes<P>>, n:I):word => word(n +% 1)
+pub fn caller(n:word) -> inline array_ sliced:word
+  left:Tag<u8,bytes<P>> := n
+  right:Tag<u16,bytes<P>> := n
+  row := [left]
+  cut := row[..]
+  return next(shared(id(left), right), 255), next(row[0], 255), next(cut[0], 255)
+""", [WORD])
+        assert observe(fn, 17) == (0, 0, 0)
+        self.check_framed("sourceProgram")
 
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool

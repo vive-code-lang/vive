@@ -478,6 +478,11 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
+/-- Read aliases symbolically and byte formats in their declaring scope. -/
+def writtenType? (s : Callables) (ty : String) : Option Core.Ty :=
+  let read := s.aliasScope.elim Core.parseTy (fun a => writtenType a.resolved)
+  (read s.parameters ty).toOption
+
 abbrev spelling (s : Callables) := s.captured.spelling
 
 /-- A callee binds its own parameters. Only a local worker can bind

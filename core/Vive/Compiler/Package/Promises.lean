@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.FrameFacts
 import Vive.Compiler.Package.Promises.Types
 import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
@@ -98,6 +99,24 @@ def sourceShape (frame : Source.Signature) (types : List (String × SlotType) :=
     call.setObjVal! "slotTypes" (Json.mkObj (types.map fun (k,t) => (k,toJson t.spelling)))
 
 abbrev SlotTypes := Std.HashMap String (List (String × SlotType))
+
+/-- Resolve each annotation once across the selected signatures. -/
+def slotIndex (written : WrittenTypes) (frames : List Source.Declaration)
+    (spell : String → String := id) : SlotTypes :=
+  if written.relevant.isEmpty then {} else
+  let procs := frames.filterMap (·.procedure)
+  let raw := Std.HashSet.ofList (procs.flatMap fun p => p.frame.withTypes fun get => p.frame.formals.filterMap get)
+  let types := Std.HashMap.ofList (raw.toList.filterMap fun s => do
+    let t ← slotType? written.relevant.contains s written.read?
+    return (s,{t with spelling := spell t.spelling}))
+  if types.isEmpty then {} else .ofList (procs.filterMap fun p => do
+    let slots := slotTypes p.frame fun s => types[s]?
+    guard (!slots.isEmpty)
+    return (Source.Targets.name p.name,slots))
+
+/-- Inference can expose nominal operands erased by a transparent slot alias. -/
+def operands (slots : SlotTypes) (workers : Std.HashSet String) : List String :=
+  slots.toList.flatMap fun (name,types) => if workers.contains name then types.flatMap (·.2.names) else []
 
 def shapes (frames : List Source.Declaration) (slots : SlotTypes) : Std.HashMap String Json :=
   .ofList (frames.filterMap fun d => d.procedure.map fun proc =>

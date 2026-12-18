@@ -180,8 +180,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let written := writtenTypes shapes files.publicCalls (Thunk.mk fun _ =>
     declarations.values.foldl Surface.Frame.RecordShapes.declare {})
     (Core.deferredIndex fun _ => files.exports.values)
-  let apps := Promises.slotIndex written exposed
-  let hosts ← Promises.providers [u] u.records u.members files.exports.values u.methods
+  let apps := Promises.slotIndex written (if u.members.any (!·.abi.grants.isEmpty) then frames.values else exposed)
+  let hosts ← Promises.providers [u] u.records u.members files.exports.values u.methods apps
     (Thunk.mk fun _ => Surface.Driver.fileFrameRoots layouts files) (Declarations.typeClosure written.edges scope)
   let view : View := ⟨duties,members,selections,restrictions,apps,hosts.get⟩
   let member : String → Option Json := fun symbol => do
@@ -212,7 +212,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.definitionFacts files visible.templates
   let (layouts,slots) := layouts.section exposed roots (owner? := fun f => frameOwners.getD f.key none)
-  let arguments := apps.values.flatten.flatMap (·.2.names)
+  let arguments := ids.flatMap fun n => (apps.getD n []).flatMap (·.2.names)
   let roots := published.toList ++ roots ++ Surface.Driver.typeRoots slots ++ arguments
   let reachable := api.reachableTypes roots scope written.edges
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections (.ofList entries)

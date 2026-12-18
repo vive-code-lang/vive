@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Cells
 import Vive.Surface.Frame.Family.Declarations
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Substitution
 import Vive.Surface.Frame.TypePolicy
@@ -91,8 +92,24 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
           else angle
           valueEnd ts bare outer start (i+1) end_ fuel
 
+/-- An attached type list can end before a separator or another bare
+    operand. Don't join two comparisons across an ordinary gap. -/
+def inputTypes? (ts : Array Token) (start : Nat) (bare := true) : Option Nat := do
+  let (_,stop) ← Logical.Calls.invokedTypes? ts start ts.size
+  guard (Logical.Calls.symbol ts start || ts[start]!.text == "&")
+  guard (ts[stop-1]!.text matches ">" | ">>")
+  let next := atToken ts stop
+  unless next.text matches "," | ")" | "<eof>" | "[" do
+    guard (bare && separated ts[stop-1]! next)
+    let boundary ← valueEnd ts true true start start 0 ts.size
+    let mark := (atToken ts boundary).text
+    let dimension := mark == "[" && Template.bracketEnd ts boundary 0 < stop
+    guard (stop ≤ boundary || dimension || (mark matches "," | ">" | ">>") || ts[boundary-1]!.text == "<")
+  return stop
+
 def endAt (bare : Bool) (s : Cursor) :=
-  (valueEnd s.tokens bare true s.pos s.pos 0 s.tokens.size).getD s.pos
+  let angle := (inputTypes? s.tokens s.pos bare).getD 0
+  (valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size).getD s.pos
 
 def valueSpan (bare : Bool) : Parse Unit := do
   let s ← get
@@ -125,16 +142,18 @@ def tokenText (s : Cursor) (stop : Nat) :=
   if stop-s.pos == 1 then (atToken s.tokens s.pos).text
   else tokenSpan s stop "" fun text t gap => (if gap then text.push ' ' else text) ++ t.text
 
-/-- Keep the grammar inside a place's subscript. A literal list supplies
-    individual cells, so its brackets do not confer this authority. -/
-def indexDepth (path : Bool) (depth : Nat) (t : Token) :=
-  if path && t.text == "[" then depth+1 else if t.text == "]" then depth-1 else depth
+/-- Keep the grammar inside a place subscript or a supplied type list.
+    A list of separate cells cannot grant that authority. -/
+def indexDepth (path typed : Bool) (depth : Nat) (t : Token) :=
+  if path && t.text == "[" then depth+1 else if t.text == "]" then depth-1
+  else if typed then Logical.Direct.depth depth t.text else depth
 
 def originSpan (row : RowOrigin) (s : Cursor) (stop : Nat) :=
   let path := placeWord (atToken s.tokens s.pos).text
+  let typed := (inputTypes? s.tokens s.pos).any (· ≤ stop)
   let span := tokenSpan s stop (0,0,({} : LocalKey)) fun (i,depth,key) t gap =>
     let offset := if gap then i+1 else i
-    (offset+t.text.length,indexDepth path depth t,tokenOrigin s.path key row t offset (depth != 0))
+    (offset+t.text.length,indexDepth path typed depth t,tokenOrigin s.path key row t offset (depth != 0))
   (span.1,span.2.2)
 
 /-- Punctuation is grammar. A single template token denotes a name or literal. -/

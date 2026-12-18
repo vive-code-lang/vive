@@ -257,16 +257,16 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   if let some t := shapes.scalarSlots[ty]? then return t
   let head := Text.before ty '<'
-  if head != "range" then
-    let shape ← shapes.lookup? head
-    let t ← shape.aliasAtom
-    -- Resolve a single builtin argument without constructing a type tree.
-    if let [p] := shape.parameters then
-      let argument := ty.extract (ty.next head.endPos) (ty.prev ty.endPos)
-      if let some value := Core.TypeExpr.builtinAtom argument then
-        return ← (some (if t == .var p then value else t)).filter (·.isScalar)
-  let params := shapes.procedure?.elim [] (·.params)
-  (shapes.carrier? (← (Core.parseTy params ty).toOption)).filter shapes.scalarCarrier
+  if head == "range" then return ← (Core.parseTy [] ty).toOption
+  let shape ← shapes.lookup? head
+  -- A transparent scalar either has fixed storage or forwards a
+  -- parameter. Erased arguments can include a file-local packet.
+  let some i := shape.parameterIndex? | return ← shape.aliasAtom.filter (·.isScalar)
+  if shape.parameters matches [_] then
+    return ← shapes.scalar? (ty.extract (ty.next head.endPos) (ty.prev ty.endPos))
+  let (_,args) ← (Core.typeApplication ty).toOption
+  shapes.scalar? (← args[i]?)
+partial_fixpoint
 
 /-- A local slot's applied type can recur at each enclosing call. -/
 def RecordShapes.withSlotType (shapes : RecordShapes) (ty : String) : RecordShapes := Id.run do

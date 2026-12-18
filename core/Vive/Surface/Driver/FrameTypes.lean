@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.FrameFacts
+import Vive.Compiler.Package.Promises
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Surface.Driver.CallJson
@@ -50,7 +50,7 @@ structure FrameMetadata where
   -- A transparent alias can remain in the authored frame after checking.
   aliases? : Option Core.TypeScope
   fields : Option BindingFields → List String → List (String × Json)
-  closure : List String → Source.Reachable.Paths
+  closure : Std.HashSet String → List String → Source.Reachable.Paths
 
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
@@ -111,6 +111,11 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
         let ordered := rows.toArray.qsort fun a b => a.1 < b.1
         (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
       else (kind,json rows)
-  ⟨aliases?,fields,closure⟩
+  let visible := fun workers roots =>
+    if written.relevant.isEmpty then closure roots else
+      let headers := (i.root :: i.dependencies).flatMap (·.declarations.toList)
+      let slots := Compiler.Package.Promises.slotIndex written headers
+      closure (Compiler.Package.Promises.operands slots workers ++ roots)
+  ⟨aliases?,fields,visible⟩
 
 end Vive.Surface.Driver.FrameRequest

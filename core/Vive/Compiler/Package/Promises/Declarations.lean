@@ -72,20 +72,6 @@ def methodBindings (target : String → Json) (b : ProcedureBindings) : Json :=
     ("receivers",unique (b.receivers.map fun (t,n) => toJson (t,target n))),
     ("families",unique (b.families.map fun (n,f) => toJson (n,f.params,f.associated,target f.target)))]
 
-/-- Resolve each annotation once across the selected signatures. -/
-def slotIndex (written : WrittenTypes) (frames : List Source.Declaration)
-    (spell : String → String := id) : SlotTypes :=
-  if written.relevant.isEmpty then {} else
-  let procs := frames.filterMap (·.procedure)
-  let raw := Std.HashSet.ofList (procs.flatMap fun p => p.frame.withTypes fun get => p.frame.formals.filterMap get)
-  let types := Std.HashMap.ofList (raw.toList.filterMap fun s => do
-    let t ← slotType? written.relevant.contains s written.read?
-    return (s,{t with spelling := spell t.spelling}))
-  if types.isEmpty then {} else .ofList (procs.filterMap fun p => do
-    let slots := slotTypes p.frame fun s => types[s]?
-    guard (!slots.isEmpty)
-    return (Source.Targets.name p.name,slots))
-
 /-- A frame, code family or table keeps its owner at a reexport. Only
     selected labels need the checked header or its reachable slot types. -/
 private def dataRows (identity : String) (modules : List Surface.Package.Interface) (storage : FrameNames)
@@ -137,7 +123,7 @@ private def dataRows (identity : String) (modules : List Surface.Package.Interfa
   return rows
 
 def providers (units : List Unit) (records : List Record) (members : List Member)
-    (exposed : List Source.FileExports) (methods : MethodTable)
+    (exposed : List Source.FileExports) (methods : MethodTable) (slots : SlotTypes)
     (headerTypes : Thunk (Result (List String))) (closure : List String → Source.Reachable.Paths) :
     Result (Thunk (String → Json)) := do
   if members.all (·.abi.grants.isEmpty) then return .pure fun _ => .arr #[]
@@ -149,7 +135,7 @@ def providers (units : List Unit) (records : List Record) (members : List Member
       (s.entries.lookup "").map fun n => (s.source.name,s.source.name,[n])
     let workers := Thunk.mk fun _ => sites.map (·.worker)
     let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers
-      (fun roots => closure (types ++ roots))
+      (fun public_ roots => closure (operands slots public_ ++ types ++ roots))
     ProviderContract.authorities records sites (routes ++ adapters) methods id spell roles
   return .pure fun name => lookup.get.get name
 
@@ -228,7 +214,7 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let scopes := Core.deferredIndex fun _ => Std.HashMap.ofList bindings
     let exposed := modules.map (·.exports)
     let headerTypes := Thunk.mk fun _ => Surface.Driver.publicFrameRoots storage exposed templates (scopes.get.getD · {})
-    let hosts ← providers units records members exposed policies headerTypes
+    let hosts ← providers units records members exposed policies slots headerTypes
       (fun names => Declarations.typeClosure edges.get scope.get (names ++ Declarations.typeReferences publicSlots))
     let params := fun (w : Published) (claim? : Option Json) =>
       -- A newly public name must not drop an earlier pin of its unnamed layout.

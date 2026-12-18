@@ -515,7 +515,7 @@ def windowSpelling (s : Callables) (parent : String) (ty : Core.Ty) (dest : Opti
   -- A fresh window uses the checked grant kind and the parent’s element arguments.
   let written : Option Core.Ty := do
     guard (dest.isNone && !s.aliases.isEmpty && (ty matches .view .. | .slice ..))
-    let raw ← (Core.parseTy s.parameters (unanchored parent)).toOption
+    let raw ← s.writtenType? (unanchored parent)
     let scope ← s.aliasScope
     let src := scope.parent s.typeScope raw
     let item ← match src.referent with | .view _ t => some t | src => sharedElement? src
