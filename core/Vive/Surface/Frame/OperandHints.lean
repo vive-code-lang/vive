@@ -902,6 +902,10 @@ def OperandContext.booleanXor (dst : Option String) (x y : Expr)
   if predicateSyntax x && predicateSyntax y && dst.any h.shapes.isWord then return false
   let (a,b) := if x matches .name .. | .literal .. then (x,y) else (y,x)
   let isBoolean := fun operand => do
+    if operand matches .call .. then
+      if let some b ← h.network .value operand then
+        let result := TypeNet.infer (do return [← b])
+        return result.toOption.join == some [.boolean]
     return (← h.inspect none operand).spelling?.any fun t => h.shapes.numberType h.calls.storageType? t == "bool"
   unless ← isBoolean a do return false
   -- A numeric XOR with a Boolean right operand has a numeric left operand.

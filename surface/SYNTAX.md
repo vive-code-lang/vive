@@ -4089,6 +4089,7 @@ With `on:bool` true, `(255 +% on) +% u8(1)` takes its width from
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 `x` fits in a byte. Equal bytes give the word 256.
 For `p:bool`, `p ^ false` gives a Boolean.
+`(if p then true else 2) ^ p` gives the word 0 or 2.
 An integer arm or destination can set the width of a conversion inside XOR.
 Both `if p then .(n) ^ p else u8(3)` and `v:u8 := (if p then true else .(n)) ^ p`
 use eight bits. The numeric maximum

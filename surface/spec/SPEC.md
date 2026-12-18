@@ -6973,6 +6973,8 @@ comparison, a call result and a shared Boolean supply the same value.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
 to a byte for the comparison. The sum is a word equal to 255 or 256.
 Given `p:bool`, `p ^ false` has type `bool`.
+An integer arm can make the choice numeric. For example,
+`v := (if p then true else 255 +% 1) ^ p` gives the word 0 or 256.
 In `v:u8 := (if p then true else .(n)) ^ p`, the destination gives
 the conversion and the XOR their width. A true `p` gives 0 without
 converting `n`. Otherwise `n` must fit in a byte. With no other numeric

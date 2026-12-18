@@ -2025,17 +2025,20 @@ pub fn caller(on:bool, n:i16):word
         self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 
     def test_boolean_arm_leaves_a_checked_integer_conversion_open(self):
-        fn = self.export("""fn price<T>(amount:T):T => amount
+        fn = self.export("""record Row<A,B> amount:A tag:B derive copy forget
+fn read<A,B>(r:Row<A,B>):A => r.amount
+fn price<T>(amount:T):T => amount
 fn small(amount:u8):u8 => amount +% 7
 bind price<u8> small
-pub fn caller(p:bool,n:word) -> toggled limited:word
-  value:u8 := (if p then true else price(.(n))) ^ p
+pub fn caller(p:bool,n:word) -> toggled limited plain:word
+  value:u8 := (if p then true else price(read(Row(.(n),u16(7))))) ^ p
   cap := u8(min((if p then p else price(.(n))),255))
-  return value, cap
-""", [c.c_bool, WORD], outputs=2)
-        assert observe(fn, False, 254) == (5, 5)
-        assert not fn(False, 300, c.byref(WORD()), c.byref(WORD()))
-        assert observe(fn, True, 300) == (0, 1)
+  sum := (if p then true else 255 +% 1) ^ p
+  return value, cap, sum
+""", [c.c_bool, WORD], outputs=3)
+        assert observe(fn, False, 254) == (5, 5, 256)
+        assert not fn(False, 300, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        assert observe(fn, True, 300) == (0, 1, 0)
         self.check_framed()
 
     def test_shifted_conversion_gets_width_from_its_numeric_peer(self):
