@@ -207,7 +207,7 @@ run_cmd do
   IO.println "Certified all-input typed IEEE equality and negated ordering on emitted C workers."
 
 run_cmd do
-  let src := "fn below<F:float>(x y:F, invert:bool):bool => (x < y) ^ invert\n" ++
+  let src := "fn below<F:float>(x y:F, invert:bool):bool => (x < y) != invert\n" ++
     "pub fn compare(x y:f32, invert:bool):word => word(below(x,y,invert))\n"
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("order.vive",src)]} "compare")
   let unit := c.issued.artifact.unit
