@@ -180,29 +180,31 @@ def contract_index(image):
                 type_headers[declaration_name(words[1])] = words[2:]
             else:
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
+    clients = image.get("clientSignatures", {})
     for m in image["members"]:
-        if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
+        abi = m["abi"]
+        if "isolated" not in abi or "byteBankWrites" not in abi:
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
-        if "resourceFlow" not in m["abi"]:
+        if "resourceFlow" not in abi:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "clobbersFP" not in m["abi"]:
+        if "clobbersFP" not in abi:
             raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
-        if "ownerReads" not in m["abi"] or "withoutDestinations" not in m["abi"]:
+        if "ownerReads" not in abi or "withoutDestinations" not in abi:
             raise ValueError("package lacks owner read permissions. Rebuild it with the current compiler")
-        s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
-        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
+        physical = m["signature"]
+        s = caller_signature(clients.get(physical["name"], physical), frames)
+        if "requiredReadOnly" not in physical or "requiredReadOnly" not in s:
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         obligations = [[u["goal"], u["selectedBodies"] or None] for u in m["requirements"]]
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
-        index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
-                                     m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
-                                     m["abi"]["withoutDestinations"], m["abi"]["fp"], m["abi"]["clobbersFP"],
-                                     m["abi"]["parallel"], m["abi"]["retained"]]
-        if checks := m["abi"].get("conditionalReads"):
-            index[kind + s["name"]].append(checks)
+        worker = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"], abi["readOnly"], obligations,
+                  abi["isolated"], abi["byteBankWrites"], abi["resourceFlow"], abi["grants"], abi["ownerReads"],
+                  abi["withoutDestinations"], abi["fp"], abi["clobbersFP"], abi["parallel"], abi["retained"]]
+        if checks := abi.get("conditionalReads"):
+            worker.append(checks)
+        index[kind + s["name"]] = worker
     for r in image["records"]:
         name = r["name"]
         if name in type_headers:
