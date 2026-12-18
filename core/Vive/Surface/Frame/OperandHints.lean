@@ -717,7 +717,7 @@ private def contextualOperand (e : Expr) := applicationCount (fun t => t.text ==
     Collect the typed arguments before consulting any literal defaults. -/
 @[specialize] private def OperandContext.completeFields (h : OperandContext m)
     (ty : String) (peers : List β) (term : β → Expr)
-    (query : Bool → String → β → m (List String)) : m String := do
+    (query : Bool → String → β → m (List String)) (receiver : Unit → Option String := fun _ => none) : m String := do
   unless openFields ty do return ty
   let mut family := ty
   let heads := peers.foldl (fun n peer => n + applicationCount (fun _ => true) (term peer)) 0
@@ -727,6 +727,9 @@ private def contextualOperand (e : Expr) := applicationCount (fun t => t.text ==
       for ty in ← query false family peer do
         family := h.calls.fillPeer family ty
     if family == prior then break
+    if !openFields family then return family
+  if let some ty := receiver () then
+    family := h.calls.fillPeer family ty
     if !openFields family then return family
   let first :: more := (← peers.mapM (query true family)).flatten | return family
   return h.calls.fillPeer family first more
@@ -1290,7 +1293,10 @@ def OperandHints.nestedHints
         let slot := f.type.map (TypeNames.substitute bs)
         let some t := (← h.toOperandContext.inspect slot (h.term x) defaults).spelling? | return []
         return (h.calls.occurrences c f t).filterMap fun (q,u) => if p == q then some u else none
-      let joint ← h.toOperandContext.completeFields ty peers (h.term ∘ Prod.snd) query
+      let receiver := fun _ => outputs.findSome? fun (f,t) => do
+        guard (mentions f)
+        (h.calls.occurrences c f (← t)).lookup p
+      let joint ← h.toOperandContext.completeFields ty peers (h.term ∘ Prod.snd) query receiver
       unless openFields joint do
         shared := shared.push (parameterEvidence p joint)
     known := shared ++ known

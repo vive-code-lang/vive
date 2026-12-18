@@ -1190,6 +1190,19 @@ pub fn caller(x:u8) -> repeated narrow wide offered:word
         self.assertEqual(observe(fn, 7), (0, 0, 256, 0))
         self.check_framed("sourceProgram")
 
+    def test_result_supplies_only_missing_field_arguments(self):
+        fn = self.export("""record Pair<A,B> tag:A count:B derive copy forget
+record Frame<T> value:T derive copy forget
+fn first<T>(a b:Frame<T>):T => a.value
+pub fn caller(p:bool) -> tag count:word
+  z:Pair<word,u8> := first(Frame(Pair(p, 255 +% 1)), Frame(Pair(word(1), 2)))
+  return z.tag, z.count
+""", [c.c_bool], outputs=2)
+        assert observe(fn, True) == (1, 0)
+        self.check_framed("sourceProgram")
+        self.source.write_text(self.source.read_text().replace("word(1)", "1"))
+        self.assert_rejected([VIVE, "check", self.source], "bool")
+
     def test_choice_checks_overflow_in_an_unread_field(self):
         fn = self.export("""record Item<A,B> cost:A delta:B derive copy forget
 record Pair<T> left:T right:T derive copy forget

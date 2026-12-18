@@ -1320,7 +1320,12 @@ A computed field or element supplies its type just as a named place does.
 A method’s receiver is its first input. Looking up a type does not
 evaluate the producer or the index. The nested result and its worker
 use the same integer widening. An unrelated parameter can stay open
-while the selected field supplies a type.</p>
+while the selected field supplies a type. A destination for a generic
+result can fill arguments still open after matching its typed inputs.
+For example, given <code>fn unwrap&lt;T&gt;(x:Frame&lt;T&gt;):T =&gt; x.value</code> and
+<code>n:u16</code>, <code>z:Pair&lt;u8,u16&gt; := unwrap(Frame(Pair(255 +% 1,n)))</code>
+wraps the sum to zero. The destination supplies the first width.
+The typed second field keeps its own width.</p>
 <p>The receiving type identifies a variant case such as <code>.Some(...)</code> or
 a record written as <code>.(...)</code>, even through a generic call. Match
 its fields as for the qualified case or named record. When a
