@@ -4975,7 +4975,7 @@ places: word
 record Pool values:slots<buffer<u8>>
 fn read(edit rows:Pool, input:bytes, use start id n index):word
   pool := &rows
-  view := if use != 0 then input[start,n] else pool.values[id][..n]
+  view:bytes := if use != 0 then input[start,n] else pool.values[id][..n]
   return view[index]
 ```
 
