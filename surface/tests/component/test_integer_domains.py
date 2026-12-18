@@ -68,6 +68,21 @@ pub fn f(n:Offset):Size => Size(n)
     def test_bound_supplies_an_unconstrained_comparison_domain(self):
         self.assertEqual(outcome("pub fn f():bool => word.max == 18446744073709551615\n"), ("ok", True))
 
+    def test_forwarded_worker_reads_the_width_of_a_byte_length(self):
+        source = """fn price<T:integer>(n:T) -> value:T fee:word
+  return n,T.bit_width
+pub fn f(p:word):word
+  marker:bytes := "é"
+  value fee := match p
+    0 => price(u8(254) +% marker.len)
+    1 => price(u8(254) +% "é".len)
+    _ => price(u8(255) +% 1)
+  return word(value) + fee
+"""
+        self.assertEqual(outcome(source, 0), ("ok", 320))
+        self.assertEqual(outcome(source, 1), ("ok", 320))
+        self.assertEqual(outcome(source, 2), ("ok", 8))
+
     def test_converted_literals_preserve_word_arithmetic(self):
         for peer in ("word(1)", "maskof(Bits,Low)"):
             source = f"codes Bits = Low=0\npub fn f():word => {peer} +% word(255)\n"

@@ -2938,6 +2938,8 @@ Forwarding all the results of a generic call preserves its input modes.
 For example, when two `&u8` loans supply `x:T` and `y:&T`, the call reads
 `x` as a byte, borrows `y` and infers `T` as `u8`. If `y` lends a
 `u16`, both argument orders infer `u16` and widen the byte.
+For `text:bytes`, either `text.len` or `text.stride` supplies a word,
+including in arithmetic passed to a call that forwards several results.
 
 For a position with a declared integer destination, Boolean arms can determine an open worker result. If every independently typed peer supplies a Boolean and the remaining operands can take that type, select the Boolean worker and widen its result. An integer constraint, arithmetic or an anonymous integer conversion still needs an integer width.
 

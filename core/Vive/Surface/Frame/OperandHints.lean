@@ -490,7 +490,13 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     if edit then return ⟨none,.typed⟩
     if let some query := h.valueType? then return fixedType (← query e)
     let v ← h.inspect (some openArgument) parent
-    let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
+    let owner := v.spelling? <|> do
+      guard (Core.ByteLiterals.quoted (← parent.bareName?).text)
+      return "bytes"
+    let ty := owner.bind fun t =>
+      h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption <|> do
+        guard (Callables.byteMeasure (← h.calls.storageType? t) field.text)
+        return "word"
     return ⟨ty.filter (!openFields ·),.typed⟩
   | e@(.unary op x) => do
     if negativeAtom e then return ⟨none,.signed⟩
