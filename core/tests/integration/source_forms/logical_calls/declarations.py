@@ -128,6 +128,30 @@ pub fn caller(i:word):word
         assert observe(fn, 2) == (2,)
         assert not fn(1, c.byref(WORD()))
 
+    def test_private_results_retain_both_shared_scalar_inputs(self):
+        source = """fn lend(n:&u8) => n
+fn choose(a b:&u8, on:bool) => if on then a else lend(b)
+fn relay(x y:&u8, on:bool) => choose(y,x,on)
+fn read(n:&u8):u8 => n
+pub fn caller(on:bool) -> old left right:word
+  x:u8 := 7
+  y:u8 := 42
+  selected := relay(x,y,on)
+  saved := read(selected)
+  x += 1
+  y += 2
+  return saved, x, y
+"""
+        fn = self.export(source, [c.c_bool])
+        assert observe(fn, True) == (42, 8, 44)
+        assert observe(fn, False) == (7, 8, 44)
+        assert self.signature("relay")["success"][0]["type"] == "&u8@y|x"
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+        for lender in ("x", "y"):
+            self.source.write_text(source.replace("  saved :=", f"  {lender} += 1\n  saved :="))
+            self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_private_loan_origins_follow_grouped_inputs(self):
         fn = self.export("""signature Pair l r:bytes
 type Span = bytes
