@@ -105,31 +105,26 @@ class Visibility:
 
     def publish(self, i, state):
         pkg = self.packages[i]
+        owners = self.owners
         self.revisions[i] = [pkg.key, state["revision"]]
-        if pkg.binary:
-            native = state["native"]
-            versions = dict.fromkeys(native, state["revision"])
-        else:
-            native = {n: s[:2] for n, s in state["summaries"].items()}
-            versions = state["versions"]
         scope = self.scopes[pkg.key]
         self.edges[i] = state.get("edges", ())
         if version := state.get("static_version", state["revision"]):
-            self.owners["static/" + pkg.identity][i] = [pkg.key, version]
+            owners["static/" + pkg.identity][i] = [pkg.key, version]
         for key, value in visible_entries(pkg, state["index"]):
             if key == "bindings":
                 for name, row in value:
-                    self.owners["bindings/" + name][i] = row
+                    owners["bindings/" + name][i] = row
                     if row["hasDefault"]:
-                        self.owners["default/" + name][i] = True
+                        owners["default/" + name][i] = True
                     for kind in ("targets", "receivers", "families"):
                         for arg, target in row.get(kind, ()):
                             selector = kind + "/" + encode([name, arg])
-                            self.owners[selector][i] = target
+                            owners[selector][i] = target
                     for types, _ in row["targets"]:
                         receiver = None if row["hasDefault"] else types[0]
                         overrides = "overrides/" + encode([name, receiver])
-                        self.owners[overrides].setdefault(i, []).append(encode(types))
+                        owners[overrides].setdefault(i, []).append(encode(types))
                 continue
             if key == "vocabulary":
                 if not value:
@@ -137,7 +132,7 @@ class Visibility:
             else:
                 # Every package belongs to the root's closure. Even an unused
                 # declaration must agree where two dependency branches meet.
-                for j, prior in self.owners.get(key, {}).items():
+                for j, prior in owners[key].items():
                     if scope.contains(j):
                         label = declaration_label(self.images.header(pkg), key, value)
                         raise ValueError(f"{pkg.identity} redeclares {label} imported from {self.packages[j].identity}")
@@ -150,14 +145,16 @@ class Visibility:
                                          "Use matching builds of their shared dependency.")
                     # Let the linker compare repeated headers, available
                     # bodies and summaries whenever either image changes.
-                    self.owners["overlap"][i] = self.revisions[i]
-                    self.owners["overlap"][j] = self.revisions[j]
-            self.owners[key][i] = value
-        for n, value in native.items():
-            self.owners["native/" + n][i] = value
-        for kind, revisions in (("body", state["opened"]), ("full", versions)):
-            for n, revision in revisions.items():
-                self.owners[kind + "/" + n][i] = [pkg.key, revision]
+                    owners["overlap"][i] = self.revisions[i]
+                    owners["overlap"][j] = self.revisions[j]
+            owners[key][i] = value
+        binary = pkg.binary
+        workers = state["native"] if binary else state["summaries"]
+        for n, worker in workers.items():
+            owners["native/" + n][i] = worker if binary else worker[:2]
+            owners["full/" + n][i] = self.revisions[i] if binary else [pkg.key, state["versions"][n]]
+        for n, revision in state["opened"].items():
+            owners["body/" + n][i] = [pkg.key, revision]
 
     def lookup(self, scope, key):
         values = self.owners.get(key, {})
