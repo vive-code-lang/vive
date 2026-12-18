@@ -2579,7 +2579,7 @@ or restricted integer occurs anywhere in the object. Typed writes
 preserve padding. A positive answer gives no permission to borrow
 the object as bytes. [Nested array example](../../core/tests/integration/objects/packets.vive)
 
-On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. On plain `bytes` or `mutbytes`, the stride is 1. On a packed byte view, it is the width of one encoded field in bytes. In each case the stride is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
+On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. On plain `bytes` or `mutbytes`, the stride is 1. On a packed byte view, it is the width of one encoded field in bytes. In each case the stride is a `word` known after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
 
 For `src:owner` or `src:&owner`, `for value in src` reads each
 word in index order. A transparent alias uses the same element

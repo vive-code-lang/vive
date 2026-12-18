@@ -3644,9 +3644,10 @@ for a retry. To append without growing the buffer, use
 
 ### Find the size of a native row
 
-A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler
-knows it as soon as it specializes `T`. You can read it without
-opening the view, allocating a row or asking C++ for its size.
+On a named `view<T>` or `mutview<T>`, `rows.stride` is a `word` that
+counts bytes. The compiler knows it as soon as it specializes `T`.
+You can read it without opening the view, allocating a row or asking
+C++ for its size. Use `u8(rows.stride)` to check that it fits in a byte.
 
 <!-- vive:check -->
 ```vive

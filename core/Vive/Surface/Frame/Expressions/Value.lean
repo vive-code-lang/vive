@@ -501,7 +501,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
         else
           let some (.var p) := (← get).shapes.scalar? ty | problem field "expected an integer parameter"
           emit field.toSite ["int.set",out,p ++ "." ++ field.text]
-    eval.readField e base field dest expected
+    eval.readField e base field dest
   | .index base s idx => eval.readIndex e base s idx dest
   | .call t args => eval.callValue e t args dest expected
   | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"

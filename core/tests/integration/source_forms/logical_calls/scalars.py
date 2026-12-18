@@ -2022,6 +2022,16 @@ pub fn caller(n:i16) -> input value accepted:word
         self.source.write_text(source.replace("i32(word(n))", "word(n)"))
         self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n))")
 
+    def test_descriptor_stride_keeps_word_width_in_a_conversion(self):
+        fn = self.export("""record Row stride:u8 derive copy forget
+fn measure<T:integer>(src:bytes):T => .(word(src.stride))
+pub fn caller(n:u8) -> octets field:word
+  row := Row(n)
+  return measure<u8>(b"AA"), row.stride +% 1
+""", [c.c_uint8], outputs=2)
+        assert observe(fn, 255) == (1, 0)
+        self.check_framed("sourceProgram")
+
     def test_typed_word_literals(self):
         fn = self.export("""type Word = i16
 pub fn caller(n:i32, v:u8) -> total byte wide:word
