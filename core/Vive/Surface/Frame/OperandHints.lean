@@ -1229,11 +1229,15 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (left right : m String) (target : m (Option String))
     (expected : Option String) : m (Option String) := do
   if width.kind matches .typed then return none
-  if (width.kind matches .contextual) || (← h.openScalar rhs) then
-    let receiver := do return (← target) <|> expected
-    if width.kind matches .contextual then
-      if (IntegerOp.shift? op.text).isSome || (← h.infixWidth rhs).kind.integer then return ← receiver
-    if let some ty ← h.contextualScalar? (.binary op lhs rhs) none receiver then return some ty
+  let pending := width.kind matches .contextual
+  if pending || (← h.openScalar rhs) then
+    let receiver := (← target) <|> expected
+    if pending && (IntegerOp.shift? op.text).isSome then return receiver
+    -- Two unsigned defaults can use an integer receiver without solving the prefix again.
+    if pending || ((width.kind matches .digits) && receiver.any h.shapes.isInteger) then
+      let k := (← h.infixWidth rhs).kind
+      if (k matches .digits) || (pending && k.integer) then return receiver
+    if let some ty ← h.contextualScalar? (.binary op lhs rhs) none (pure receiver) then return some ty
   if extremum op.text then
     let receiver := (← target) <|> expected
     if selectionPrefix lhs then
