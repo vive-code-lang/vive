@@ -1124,6 +1124,11 @@ fn tagged<T>(v:&T) -> value:&T@v, active:bool
   return &v,true
 pub fn caller(select:word):word
   paid := 0
+  if select >= 5
+    score _ := match select
+      5 => 0,buy(edit paid)
+      _ => 1,(if select == 6 then hold(buy(edit paid)) else true)
+    return score + 100 * paid
   if select >= 3
     plain := match select
       3 => hold(buy(edit paid))
@@ -1145,6 +1150,7 @@ pub fn caller(select:word):word
         assert observe(fn, 2)[0] == 141101
         assert observe(fn, 3)[0] == 302
         assert observe(fn, 4)[0] == 1
+        assert [observe(fn, k)[0] for k in (5, 6, 7)] == [700, 701, 1]
         self.check_framed("sourceProgram")
 
     def test_overlapping_worker_outputs_share_the_supplied_width(self):
