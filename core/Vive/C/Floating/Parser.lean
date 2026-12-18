@@ -67,15 +67,15 @@ private def issued (read : Tokens → Option (α × Tokens)) (ts : Tokens) (inte
 
 private def input (ts : Tokens) (integer := false) := issued (Scalar.Parser.expression {}) ts integer
 
-private def load : Tokens → Option (Precision × Expr × Tokens)
+private def load : Tokens → Option ((Precision × Expr) × Tokens)
   | .name name :: .symbol "(" :: ts => do
     let p ← loadType name
     let (x, .symbol ")" :: rest) ← input ts | none
-    return (p, x, rest)
+    return ((p, x), rest)
   | _ => none
 
 private def operand (p : Precision) (ts : Tokens) : Option (Expr × Tokens) := do
-  let (q, x, rest) ← load ts
+  let ((q, x), rest) ← issued load ts
   guard (p = q)
   return (x, rest)
 
@@ -88,7 +88,7 @@ private def castOperand : Expr → Bool
 private def calculation (p : Precision) (ts : Tokens) : Option (Calculation × Tokens) := do
   if let .symbol "(" :: .name ty :: .symbol ")" :: rest := ts then
     guard (castType ty = some p)
-    if let some (q, x, tail) := load rest then return (.convert q x, tail)
+    if let some ((q, x), tail) := issued load rest then return (.convert q x, tail)
     let (x, tail) ← input rest true
     guard (castOperand x)
     return (.ofInt x, tail)
@@ -110,7 +110,7 @@ private def calculation (p : Precision) (ts : Tokens) : Option (Calculation × T
 private def formula (ts : Tokens) : Option (Formula × Tokens) := do
   if let .name name :: .symbol "(" :: rest := ts then
     if let some p := bitsType name then
-      let (op, .symbol ")" :: tail) ← calculation p rest | none
+      let (op, .symbol ")" :: tail) ← issued (calculation p) rest | none
       return (.bits p op, tail)
   let (value, tail) ← Scalar.Parser.expression {} ts
   return (.integer value, tail)

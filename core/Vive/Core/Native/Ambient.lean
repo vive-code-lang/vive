@@ -84,12 +84,16 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
     if let some invalid := invalidNativeWord? kinds[i]! (raw i) then
       guards := s!"  if ({invalid}) return false;" :: guards
   let word := (← op.outputs) matches [.word]
-  let emit := fun (checks : List String) (expr : String) =>
+  let publish := fun (checks : List String) (result : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
-      [s!"  *a{kinds.size} = {checkedResult admitted expr word};", "  return true;", "}"]
+      [s!"  *a{kinds.size} = {result};", "  return true;", "}"]
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body
+  let emit := fun checks expr => publish checks (checkedResult admitted expr word)
+  let arithmetic := fun (op : ScalarOp Nat String) =>
+    publish [] (scalarExpression raw id op (admitted := some admitted))
+  let floating := fun (p : IEEE.Precision) expr => publish [] (p.cBits (checkedResult admitted expr))
   let truncate := fun p target =>
     let (checks, expr) := truncateInteger p target (raw 0)
     emit checks expr
@@ -107,9 +111,9 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
       [s!"  *a1 = {checkedResult (admitted || op.driverInline) expr word};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     let arg := nativeWordOperand kinds[0]! (raw 0)
-    return emit [] (p.cBits (p.cCast (orderedBits arg)))
-  | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
-  | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
+    return floating p (p.cCast (orderedBits arg))
+  | .convert p q => return arithmetic (.convert p q 0)
+  | .binary p fn => return arithmetic (.binary p fn 0 1)
   | .compare p fn => return emit [] s!"({p.cLoad x} {fn.symbol} {p.cLoad (orderedBits (raw 1))})"
   | .expression p formula =>
     -- A comparison and its selected arm can use the same floating operand.
@@ -118,11 +122,11 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
     let inputs := kinds.toList.zipIdx.map fun (kind,i) =>
       s!"  const {kind.cType} {name i} = {input i};"
     return emit inputs (formulaBits p (← formula.resultType) (formula.render p name (orderedValue ∘ fpLiteral p)))
-  | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
-  | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
+  | .fma p => return arithmetic (.fma p 0 1 2)
+  | .sqrt p => return arithmetic (.sqrt p 0)
   | .rint p =>
     let fn := IEEE.mathSymbol "rint" p ++ "("
-    return emit [] (p.cBits (fn ++ p.cLoad x ++ ")"))
+    return floating p (fn ++ orderedValue (p.cLoad (raw 0)) ++ ")")
   | .truncI32 p => return truncate p .i32
   | .truncI64 p => return truncate p .i64
   | .truncU32 p => return truncate p .u32

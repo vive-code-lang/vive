@@ -119,13 +119,10 @@ def Instructions.emitOp (e : Emitter) (plans : FaultPlans) (pc : Nat) (op : Op) 
       let result := truncation.result p raw "low" d
       return "{ const int low = " ++ low ++ "; if (" ++ refuse ++ ") " ++ go no ++
         " " ++ r i ++ " = " ++ result ++ "; } " ++ go yes
-    let expression := match instr with
-      | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
-      | _ =>
-        let (input,issue) := if instr matches .ofInt .. then
-          (C.word e.place,orderedBits) else (e.arg,orderedValue)
-        scalarExpression e.place input instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels issue
-    let rhs := if instr.arithmetic then checkedResult e.admittedFP expression else expression
+    let input := if instr matches .ofInt .. then C.word e.place else e.arg
+    let rhs := scalarExpression e.place input instr
+      (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels (some e.admittedFP)
+      ((instr matches .sqrt ..) && e.domainRoots.get.contains pc)
     let assign := r i ++ " = " ++ rhs ++ ";"
     if let .octetOfWord x := instr then return edges.guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then

@@ -22,12 +22,18 @@ def floatWord (x : String) := "((uint64_t)(" ++ x ++ "))"
 def placeExpression (base : String) (path : PlacePath) (labels : C.Objects.Labels := .indexed) :=
   labels.descend (if path.indirect then "(*" ++ base ++ ")" else base) path.fieldsRev
 
-/-- Scalar C operators preserve raw IEEE transport at every typed boundary. -/
+/-- The frame stores bits. Order a strict operation on its floating inputs and
+    result, keeping the bit casts outside the operation. Lane maps have their
+    own effect policy and leave `admitted` unset. -/
 def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β)
     (tag : α → String → String := fun _ p => p ++ ".tag")
     (labels : α → C.Objects.Labels := fun _ => .indexed)
-    (issue : String → String := id) : String := Id.run do
-  let load := fun (p : IEEE.Precision) i => p.cLoad (issue (place i))
+    (admitted : Option Bool := none) (rootInDomain := false) : String := Id.run do
+  let load := fun (p : IEEE.Precision) i =>
+    let x := p.cLoad (place i)
+    if admitted.isSome then orderedValue x else x
+  let bits := fun (p : IEEE.Precision) x =>
+    p.cBits (match admitted with | some policy => checkedResult policy x | none => x)
   match op with
   | .integer fn a b => return Integer.expression fn (word a) (word b)
   | .copy i => return place i
@@ -39,16 +45,20 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .octetOfWord a => return "(uint8_t)(" ++ word a ++ ")"
   | .wordOfOctet i => return "(uint64_t)" ++ place i
   | .fromBits _ a => return word a
-  | .ofInt p r a => return p.cBits (p.cCast (issue (Integer.cast r (word a))))
+  | .ofInt p r a =>
+    let x := Integer.cast r (word a)
+    return bits p (p.cCast (if admitted.isSome then orderedBits x else x))
   | .toInt p d i => return truncation.value p (floatWord (place i)) d
   | .bits _ i => return place i
-  | .convert p q i => return q.cBits (q.cCast (load p i))
+  | .convert p q i => return bits q (q.cCast (load p i))
   | .neg p i => return place i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
-  | .sqrt p i => return squareRoot p (issue (place i))
+  | .sqrt p i =>
+    let root := if rootInDomain then "VV_IEEE_DOMAIN_SQRT" else "VV_IEEE_SQRT"
+    return bits p s!"{root}{p.width}({load p i})"
   | .binary p fn i j =>
-    return p.cBits (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
+    return bits p (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
   | .fma p i j k =>
     let fn := IEEE.mathSymbol "fma" p ++ "("
-    return p.cBits (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
+    return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 end Vive.Core.Native
