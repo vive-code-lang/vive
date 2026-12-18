@@ -78,13 +78,33 @@ theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
     exact ((Span.advance.trans fields.span).trans .advance).trans member.span
   · rw [←h.2.2]; exact .advance
 
-def Index (s : Cursor) (v : String) (t : Cursor) :=
-  if (token s).text = "@" then ∃ key, IndexKey (advance s) key t ∧ "@" ++ key = v
+def IndexValue (s : Cursor) (v : String) (t : Cursor) :=
+  if let some n := Frame.Family.indexNumber? s then
+    (token s).text ≠ "(" ∧ n.admits s ∧ 0 ≤ n.number ∧
+      toString n.number = v ∧ {s with pos := s.pos+n.last+1} = t
   else IndexKey s v t
+
+theorem indexValue_iff : Reads Frame.Family.indexValue s v t ↔ IndexValue s v t := by
+  unfold Frame.Family.indexValue IndexValue
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  have here : s.tokenAt = token s := rfl
+  simp only [here]
+  cases Frame.Family.indexNumber? s <;>
+    simp [indexKey_iff,reads_ite,and_assoc,and_left_comm,and_comm]
+
+theorem IndexValue.span (h : IndexValue s v t) : Span s t := by
+  unfold IndexValue at h
+  split at h
+  · rw [←h.2.2.2.2]; exact ⟨rfl,by dsimp; omega⟩
+  · exact h.span
+
+def Index (s : Cursor) (v : String) (t : Cursor) :=
+  if (token s).text = "@" then ∃ key, IndexValue (advance s) key t ∧ "@" ++ key = v
+  else IndexValue s v t
 
 theorem index_iff : Reads (Frame.Family.index) s v t ↔ Index s v t := by
   by_cases marked : (token s).text = "@" <;>
-    simp [Frame.Family.index,Index,marked,reads_ite,indexKey_iff,and_assoc,exists_and_left]
+    simp [Frame.Family.index,Index,marked,reads_ite,indexValue_iff,and_assoc,exists_and_left]
 
 theorem Index.span (h : Index s v t) : Span s t := by
   unfold Index at h
@@ -278,7 +298,7 @@ def NumberFits (s : Cursor) (n : Frame.Family.NumberCell) : Prop :=
   ∀ i ∈ n.typeAt?, ∃ r, Frame.StaticWord.integer? (token s i).text = some r ∧
     r.lower ≤ n.number ∧ n.number ≤ r.upper
 
-private theorem admits_iff (s : Cursor) (n : Frame.Family.NumberCell) :
+theorem admits_iff (s : Cursor) (n : Frame.Family.NumberCell) :
     n.admits s ↔ NumberFits s n := by
   unfold Frame.Family.NumberCell.admits NumberFits
   cases n.typeAt? with

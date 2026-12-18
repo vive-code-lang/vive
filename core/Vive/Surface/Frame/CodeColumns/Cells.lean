@@ -72,30 +72,26 @@ def readRow (attrs : CodeGroup.Attributes) (table : String) (index : Nat) : Exce
   let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
   attrs.prepare {d with body := #[d.body[0]!,row]}
 
-/-- Read an unsigned cell as digits for a static expression or array count. -/
-def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
-  let some attrs := group.attributes | throw s!"missing column '{table}'"
-  let d ← readRow attrs table index
-  let row := d.body[1]!
-  let fields ← group.columns.get.val
-  let some (col@⟨_,_,.unsigned _⟩,j) := findColumn? fields table
-    | throw s!"expected an unsigned code column, got '{table}'"
-  let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
-  cell (attrs.scope codes) row col raw
+inductive CellUse where
+  | count | integer | row | operand
 
-/-- Preserve the exact payload of a supplier-bound column in a default. -/
-def operandCell (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
+/-- Read the checked payload at the supplier. A fixed unsigned column
+    contributes a word operand. Its digits also serve as a coordinate. -/
+def readCell (use : CellUse) (codes : Codes) : ColumnReader := fun group table index => do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
   let d ← readRow attrs table index
   let row := d.body[1]!
   let fields ← group.columns.get.val
   let some (col,j) := findColumn? fields table | throw s!"missing column '{table}'"
+  match col.encoding, use with
+  | .unsigned _, _ | .bytes, .row | _, .operand => pure ()
+  | _, _ => throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
-  let data ← match attrs with
-    | .compiled _ => pure raw
-    | .source .. => cell (attrs.scope codes) row col raw
+  let data ← match attrs, use, col.encoding with
+    | .compiled _, .operand, _ | .compiled _, _, .bytes => pure raw
+    | _, _, _ => cell (attrs.scope codes) row col raw
   return match col.encoding with
-    | .unsigned _ => "word(" ++ data ++ ")"
+    | .unsigned _ => if use matches .count then data else "word(" ++ data ++ ")"
     | .floating p => p.spelling ++ ".from_bits(" ++ data ++ ")"
     | .bytes => byteToken data
 

@@ -12,14 +12,20 @@ def integerLimit? (d : Core.IntRep) (key : String) : Option Int :=
 
 def Parser.declaredInteger : Parse Int := do
   let some bounds := Intrinsic.integer? (← peek).text | Parser.signedNumber
-  discard take
+  let name ← take
+  if ← accept "(" then
+    let n ← Parser.signedNumber
+    expect ")"
+    unless (Core.IntDomain.full bounds).contains n do
+      syntaxError name s!"'{n}' is outside {name.text}"
+    return n
   expect "."
   let key ← take
   let some value := integerLimit? bounds key.text | syntaxError key "expected min or max"
   return value
 
 def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
-  if next.text == "." then none else Intrinsic.integer? name.text
+  if next.text == "." || next.text == "(" then none else Intrinsic.integer? name.text
 
 def Parser.intervalWords (name : Token) (lo hi : Int) : Parse (List String) :=
   match Core.IntType.bounded name.text lo hi with

@@ -22,19 +22,19 @@ def initial (origin : RowOrigin) (row : String) (indent : Nat) (pad : String) :=
 def column (row : String) := (spaces row).length + 3
 
 theorem regular_eq (plain : PlainRow row) :
-    expandLine file o row indent env pad =
-      .ok (Vive.Surface.Frame.Substitution.instantiate o row (min indent (spaces row).length) env pad) := by
+    expandLine file o row indent env pad digits =
+      .ok (Vive.Surface.Frame.Substitution.instantiate o row (min indent (spaces row).length) env pad digits) := by
   unfold expandLine
   dsimp only
   have width : row.toSubstring.trimLeft.startPos.byteIdx = (spaces row).length := Body.padding_eq row
   rw [plainRow_iff.mpr plain,width]; rfl
 
 private theorem regular (src : PlainRow row) :
-    expandLine path origin row indent env pad = .ok ((plan row (min indent (spaces row).length) env pad origin).foldl emit ⟨"",origin⟩) := by
+    expandLine path origin row indent env pad digits = .ok ((plan row (min indent (spaces row).length) env pad origin digits).foldl emit ⟨"",origin⟩) := by
   rw [regular_eq src,Diagnostics.Substitution.instantiate_eq]
 
 private theorem explicit (src : Payload row raw) :
-    expandLine path origin row indent env pad =
+    expandLine path origin row indent env pad digits =
       Vive.Surface.Frame.Assembly.scan path row origin.number env ⟨startAt row⟩ ⟨startAt row⟩ (column row)
         (initial origin row indent pad) := by
   unfold expandLine
@@ -44,14 +44,14 @@ private theorem explicit (src : Payload row raw) :
   have drop : (String.mk (spaces row)).drop indent = String.mk ((spaces row).drop indent) := String.ext (Text.drop_eq ..)
   rw [padding,drop]; rfl
 
-inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) :
+inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) (digits : Bool) :
     Except String ExpandedRow → Prop
   | ordinary (plain : PlainRow row) :
-      Outcome file o row indent env pad (.ok ((plan row (min indent (spaces row).length) env pad o).foldl emit ⟨"",o⟩))
+      Outcome file o row indent env pad digits (.ok ((plan row (min indent (spaces row).length) env pad o digits).foldl emit ⟨"",o⟩))
   | assembly (payload : Payload row raw) (parts : Parts false file o.number env (column row) raw out) :
-      Outcome file o row indent env pad (out.map (fun xs => xs.foldl emit (initial o row indent pad)))
+      Outcome file o row indent env pad digits (out.map (fun xs => xs.foldl emit (initial o row indent pad)))
 
-theorem expandLine_iff : expandLine file origin row indent env pad = result ↔ Outcome file origin row indent env pad result := by
+theorem expandLine_iff : expandLine file origin row indent env pad digits = result ↔ Outcome file origin row indent env pad digits result := by
   constructor
   · intro h
     cases got : row.toSubstring.trimLeft.dropPrefix? "|>".toSubstring with
@@ -68,7 +68,7 @@ theorem expandLine_iff : expandLine file origin row indent env pad = result ↔ 
     | ordinary plain => exact regular plain
     | assembly src ps => rw [explicit src,scan_iff src.input]; exact ⟨_,ps,rfl⟩
 
-theorem failure (bad : expandLine file origin row indent env pad = .error msg) :
+theorem failure (bad : expandLine file origin row indent env pad digits = .error msg) :
     Refusal file origin.number env 1 row.toList msg := by
   have run := expandLine_iff.mp bad
   generalize h : Except.error msg = result at run
@@ -85,8 +85,8 @@ theorem failure (bad : expandLine file origin row indent env pad = .error msg) :
       rw [pos]
       exact ps.refusal
 
-theorem checked (path o row indent env pad) : Total.Result path (expandLine path o row indent env pad) := by
-  cases h : expandLine path o row indent env pad with
+theorem checked (path o row indent env pad) : Total.Result path (expandLine path o row indent env pad digits) := by
+  cases h : expandLine path o row indent env pad digits with
   | ok _ => trivial
   | error m =>
     obtain ⟨before,_,_,detail,_,_,_,eq⟩ := failure h

@@ -24,18 +24,17 @@ where
     let name := if name.contains ':' || name.startsWith ".." then name else ty?.elim name fun ty => name ++ ":" ++ ty
     name ++ "=" ++ val
   join : List String → List String → List String
+    | key :: "=" :: ty :: "(" :: "-" :: val :: ")" :: rest, rev =>
+      join rest (field key (ty ++ "(-" ++ val ++ ")") :: rev)
+    | key :: "=" :: ty :: "(" :: val :: ")" :: rest, rev =>
+      join rest (field key (ty ++ "(" ++ val ++ ")") :: rev)
     | key :: "=" :: "-" :: val :: rest, rev => join rest (field key ("-" ++ val) :: rev)
     | key :: "=" :: val :: rest, rev => join rest (field key val :: rev)
     | key :: rest, rev => join rest (key :: rev)
     | [], rev => rev.reverse
 
-private def integerLiteral? (val : String) : Option Int := do
-  let neg := val.startsWith "-"
-  let n ← number.value? (if neg then val.drop 1 else val)
-  return if neg then -(n : Int) else n
-
 private def fieldDefault? (val : String) : Option Int :=
-  integerLiteral? val <|> Frame.integerMember? val
+  Frame.primitiveCell? val <|> Frame.integerConstant? val
 
 private def initializer (header : Line) (field : String) : Except String (Option (String × Int)) := do
   if !field.contains '=' then return none

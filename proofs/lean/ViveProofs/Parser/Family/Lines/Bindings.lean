@@ -83,13 +83,23 @@ theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Repla
     · exact (Single.append (by decide) clean).append (by decide)
     · exact clean
 
+theorem displayed (scope : Environment env)
+    (hit : ∃ raw, Diagnostics.Substitution.Replaced env cs raw ∧ v = Diagnostics.Substitution.displayed digits raw) :
+    Single v := by
+  obtain ⟨_,raw,rfl⟩ := hit
+  have clean := replaced scope raw
+  unfold Diagnostics.Substitution.displayed
+  split
+  · cases Vive.Surface.Frame.primitiveCell? _ <;> first | exact clean | exact integer _
+  · exact clean
+
 theorem scanned (origin : Vive.Surface.Frame.RowOrigin) (clean : Single s) (scope : Environment env) :
     Single (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text := by
   change '\n' ∉ (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text.data
   rw [Diagnostics.Substitution.scan_eq,Diagnostics.Substitution.fold_text]
   have terms : Inserted (parts env s.toList .bare origin.fragment origin.role.label?) := by
     intro p mem v eq
-    exact replaced scope (parts_symbol _ _ mem eq)
+    exact displayed scope (parts_symbol _ _ mem eq)
   exact terms.output (by rw [parts_source]; exact clean)
 
 theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) :=

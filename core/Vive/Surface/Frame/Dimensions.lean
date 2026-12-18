@@ -52,6 +52,10 @@ def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
   return uses
 
 def fold : Expr → Option Int
+  | .call ty ⟨[.literal _ n]⟩ => do
+    let rep ← StaticWord.integer? ty.text
+    guard ((Core.IntDomain.full rep).contains n)
+    return n
   | .literal _ n => some n
   | .binary op x y =>
     Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => fold arg) (fun t _ _ => applyOp t)
@@ -69,7 +73,7 @@ abbrev phrase (ts expanded : Array Token) :=
 /-- Report a failed count from the same tokens and expression that
     supplied the code references, catalog lengths and arithmetic. -/
 def integer (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Array Token × Int) := do
-  let out ← (codes.bindReferences ts (some (CodeColumns.unsignedCell codes))).mapError some
+  let out ← (codes.bindReferences ts (some (CodeColumns.readCell .count codes))).mapError some
   let some (e,_) := phrase ts out | throw none
   let some n := fold e | throw none
   return (out,n)

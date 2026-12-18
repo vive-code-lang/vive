@@ -5,13 +5,6 @@ import Vive.Surface.Frame.Family.Block
     archived headers. A selector binds those same cells in every scope. -/
 namespace Vive.Surface.Frame.LiteralTable
 
-/-- A linked column supplies its checked digits or quoted bytes. -/
-private def column (codes : Codes) (group : CodeGroup) (name : String) (i : Nat) : Except String String := do
-  if let some attrs := group.attributes then
-    if (CodeColumns.byteIndex? (← group.columns.get.val) name).isSome then
-      return ← CodeColumns.columnToken group attrs (← CodeColumns.readRow attrs name i) name name
-  CodeColumns.unsignedCell codes group name i
-
 /-- Read an indented table directly from its module or an isolated
     header. The first ungrouped dedent ends the capture. -/
 def readLines (file : Option String) (lines : Array String) (first start : Nat)
@@ -28,7 +21,7 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
     next := stop
     let tokens ← lex path raw (first+i)
     let tokens ← if tokens.any (·.text == "::") then do
-      let values ← codes.resolveWith path tokens (some (column codes)) (some (offset+first+start))
+      let values ← codes.resolveWith path tokens (some (CodeColumns.readCell .row codes)) (some (offset+first+start))
       if let some t := values.find? (fun t => t.isColumn || t.text == "::") then
         failAt path t.toSite "S_SYNTAX" "select a named value such as Book::Member or Book::Member.column"
       pure values

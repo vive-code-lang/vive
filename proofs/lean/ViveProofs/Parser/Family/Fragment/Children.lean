@@ -45,7 +45,7 @@ theorem prepend_iff :
 def Issue (u : Use) (pad : String) (j : Nat) (msg : String) :=
   let u := u.atLine j
   let d := u.family
-  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) d.file (Collection.callSite d j u.keys u.bindings u.privateRoots) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal j u.bindings) pad (d.locals.workers[j]?.bind (·.schema?)) (.error msg)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) d.file (Collection.callSite d j u.keys u.bindings u.privateRoots) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal j u.bindings) pad d.locals.workers[j]? (.error msg)
 
 theorem issue_iff {u : Use} : u.family.expandRow i (u.atLine i).bindings pad (u.atLine i).keys u.privateRoots = .error msg ↔ Issue u pad i msg :=
   Assembly.issued_iff

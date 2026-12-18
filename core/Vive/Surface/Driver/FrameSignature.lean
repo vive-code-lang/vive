@@ -355,7 +355,7 @@ private def templateRoot (inputs : Thunk InputIndex) (p : TemplateFormal) (n : S
 /-- Defer a selector with an unknown supplier or member. Literal
     references on either side still belong to the defining scope. -/
 private def openOperands? (codes : Codes) (terms : Array Token)
-    (reader := CodeColumns.unsignedCell codes) (spell : String → String := id)
+    (reader := CodeColumns.readCell .count codes) (spell : String → String := id)
     (inputs : Substitution.Bindings := {}) (places : Std.HashSet String := {}) : Option (Array Token) := do
   let ts := rowTemplate terms
   let mut out := Array.mkEmpty ts.size
@@ -812,7 +812,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
   let query := fun (t : Token) => t.text matches "maskof" | "nameof"
   let queries := scope?.isSome && call && ts.any query
   guard (catalog || named || queries)
-  let read := if static then CodeColumns.unsignedCell else CodeColumns.operandCell
+  let read := CodeColumns.readCell (if static then .integer else .operand)
   let terms ← if !catalog then some (rowTemplate ts.pop) else do
     let codes ← scope.codes.get.toOption
     -- Capturing a value or place cannot change a catalog or column name.

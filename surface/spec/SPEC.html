@@ -906,8 +906,10 @@ selection or signature splice. In <code>fn mix(x:u8 y:word=1 z:word=1)</code>, <
 a required byte and both words default to one. Use a comma to end a
 group of untyped names or before a borrowed role such as <code>&amp;row</code>.
 Commas inside type arguments keep their usual meaning.</p>
-<p>Direct and parenthesized lists accept a signed integer or the <code>min</code>
-or <code>max</code> of a built-in integer as a default. This also applies to a
+<p>Direct and parenthesized lists accept a signed integer, a primitive
+integer literal such as <code>word(255)</code>, or the <code>min</code> or <code>max</code> of a built-in
+integer as a default. A typed literal MUST fit both its written type and
+the destination. This also applies to a
 defaulted output suffix. For example, <code>cap:word=u8.max</code> defaults to
 255. In <code>fn add x:word step:word=1 -&gt; sum:word =&gt; x +% step</code>,
 <code>=1</code> supplies the optional step and <code>=&gt;</code> introduces the expression.
@@ -2729,7 +2731,8 @@ types of the fields reached through it.</p>
 and both value permissions. Every field must admit each request. The
 declaration order and optional alignment determine the physical layout.</p>
 <p>A record, resource or variant case can give a field group a signed
-integer or an integer-valued built-in scalar member as its default.
+integer, a typed primitive integer literal or an integer-valued built-in
+scalar member as its default.
 The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic declaration
 must resolve every defaulted field to a known integer domain at the
@@ -3591,8 +3594,9 @@ value, including any gaps.</p>
 unsigned column cells and family lengths with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
-A single count accepts the same integer spellings as an expression.
-For example, <code>u8[0x10]</code> and <code>u8[1_6]</code> each hold 16 octets.
+Each literal may name a primitive integer type and must fit that type.
+For example, <code>u8[u8(255)+1]</code> holds 256 octets.
+<code>u8[0x10]</code> and <code>u8[1_6]</code> each hold 16 octets.
 <code>u32[Color::*.len*Answer::*.len]</code> has six elements and
 <code>u32[Color::Blue]</code> has two. Parentheses let an array count span
 lines in an alias, field or case. In a type, <code>Color::*.len</code> denotes
@@ -3623,7 +3627,7 @@ fn boundary tag:word -&gt; yes:word = tag in Event::[Start, Stop]
 </code></pre>
 <p><code>known</code> accepts 32, 33, 34 and 255. <code>boundary</code> accepts only 32 and 255. <code>VIVE_CODES_EVENT(ITEM)</code> supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked <a href="../../proofs/lean/ViveProofs/Imports/Visibility.lean">family resolver</a> looks up the provider selected by each lexical binding. An alias preserves the provider’s assigned tags. <a href="../../proofs/lean/ViveProofs/Codes/Header.lean">Admission and assignment</a> · <a href="../../proofs/lean/ViveProofs/Codes/Membership.lean">Membership</a> · <a href="../../proofs/lean/ViveProofs/Codes/Archive.lean">Archive round trip</a></p>
 <p>A static row inside a logical procedure supplies whole names and parts of names. With <code>name</code> bound to <code>Red</code>, <code>Color::{name}</code> selects <code>Color::Red</code> and <code>shade_{name}(x)</code> calls <code>shade_Red(x)</code>. Nested rows can use qualified names from an outer row. Protect each path component as you would in an expression. For example, <code>[Rate::`unit-cost`, Rate::`unit-cost`.mask]</code> supplies the ordinal and then the mask. A row containing <code>values[Rate::`unit-cost`]</code> selects the indexed place when the row is used. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">Static calls</a></p>
-<p>A <code>static table</code> names literal rows for reuse in <code>static for</code>, <code>static expand</code> and <code>static codes</code>. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use <code>_</code> for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. In an imported template, a sibling catalog issued by the same instance takes precedence over the provider’s catalog only after its declaration. A column selection MUST name a member, as in <code>Rate::At.cost</code>. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list retains the lexical scope of each operand, including each index of a path or dimension of an array.</p>
+<p>A <code>static table</code> names literal rows for reuse in <code>static for</code>, <code>static expand</code> and <code>static codes</code>. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use <code>_</code> for a field you want to skip. The compiler keeps repeated rows in source order. A named table MUST resolve qualified code operands when the table is declared, including in indices. Each operand uses its own lexical scope. Local catalogs MUST precede the table. In an imported template, a sibling catalog issued by the same instance takes precedence over the provider’s catalog only after its declaration. A column selection MUST name a member, as in <code>Rate::At.cost</code>. This applies to both literal and generated tables. An imported declaration cannot leave a code operand for the client to resolve. Bare names and dotted paths remain label data. An inline list retains the lexical scope of each operand, including each index of a path or dimension of an array. An unsigned column MUST supply a <code>word</code> operand in a named table, an inline list or a static expression. Its declared width limits the stored value. If <code>Rate::At.cost</code> holds 255 in a <code>u8</code> column, <code>Rate::At.cost +% u8(1)</code> yields 256. In a path such as <code>items[Rate::At.cost]</code>, the same cell supplies the index 255.</p>
 <p>A literal or generated table follows the naming rules for templates.
 Quote a hyphenated name wherever you declare, import or select it.
 The quotes preserve its spelling. <code>Rows</code> and <code>`Rows`</code> name the same table.
@@ -3733,10 +3737,16 @@ the collection. <a href="../../core/design/packages.md#derive-a-lookup-from-seve
 <p>An expression in a static initializer or guard keeps the supplier of
 each catalog selector, including references to earlier parameters in
 a default. A primitive integer keeps its type through defaults and
-static expressions. A code assignment or attribute uses that integer's
-digits. Integers must fit their own type before use as a code, attribute
-or array count. A count cannot join digits across whitespace.
+static expressions. Code assignments, attributes, numeric table entries,
+layout values, <code>tabulate</code> counts and physical instructions use the
+supplied integer's digits. A literal static table retains the type even
+when another cell is a label such as <code>codes</code>. Each integer must fit
+its own type and the value must fit the declared destination.
+A count cannot join digits across whitespace.
 Parentheses around an untyped numeral preserve its value.</p>
+<p>An index in a static row can use one nonnegative primitive integer literal.
+The value MUST fit its declared type. For example, <code>items[u8(3)]</code> supplies
+<code>items[3]</code>. If a typed binding supplies the index, the same rule applies.</p>
 <p>A family, namespace or declaration loop can emit either projection. The
 header and column schema take the enclosing bindings. Member selectors
 read the collections visible at the outermost expansion site. A selector
@@ -4135,9 +4145,10 @@ the bound place even when no fragment input shares its name.</p>
 <p>In a logical procedure body, <code>{(</code> begins a computed word. After static
 substitution the expression through the closing <code>}</code> must contain only
 integer literals, parentheses, <code>Family::*.len</code> for a selected code family
-and binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> or <code>%</code>. As for array dimensions, arithmetic
-is exact and division truncates toward zero. A zero divisor or a final
-result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
+and binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> or <code>%</code>. As in fixed dimensions, each typed
+literal must fit its primitive type. Arithmetic is exact and division
+truncates toward zero. A zero divisor or a final result outside 0
+through 2⁶⁴ − 1 is an error. The decimal digits form
 a literal such as <code>{(4 * i)}</code> or a suffix of an adjacent name such as
 <code>w{(i - 1 + 4) % 4}</code>. An excluded branch contributes no expression. <a href="../../proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean">Expression and suffix proof</a></p>
 <p>A fragment that appends a computed suffix MUST NOT gain access to an
@@ -5192,17 +5203,18 @@ family-body-rows = family-rows | &quot;[&quot;, NEWLINE, &quot;..&quot;, &quot;b
 family-lines = static-family-row, { &quot;,&quot;, static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | &quot;(&quot;, static-family-cell, { &quot;,&quot;, static-family-cell }, &quot;)&quot; ;
 static-family-cell = family-constant | BE-QUOTED-BYTES | static-family-number | &quot;(&quot;, static-family-number, &quot;)&quot; ;
-static-family-number = &quot;-&quot;, INT | ( &quot;word&quot; | integer-type ), &quot;(&quot;, signed-integer, &quot;)&quot; ;
+static-family-number = &quot;-&quot;, INT | typed-integer ;
+typed-integer = ( &quot;word&quot; | integer-type ), &quot;(&quot;, signed-integer, &quot;)&quot; ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each hole reads the lexical binding of the enclosed name. *)
 family-name = [ code-name ], &quot;{&quot;, CORE-NAME, &quot;}&quot;, { code-name | INT | &quot;{&quot;, CORE-NAME, &quot;}&quot; } ;
 family-symbol = ( CORE-NAME | family-name ), { &quot;.&quot;, ( CORE-NAME | family-name ) },
                 ( &quot;(&quot;, &quot;..&quot;, &quot;)&quot; | [ code-selector ],
-                { &quot;[&quot;, [ &quot;@&quot; ], ( CORE-NAME | code-number ), &quot;]&quot;, { &quot;.&quot;, ( CORE-NAME | family-name ) } } ) ;
+                { &quot;[&quot;, [ &quot;@&quot; ], ( static-family-number | CORE-NAME | code-number ), &quot;]&quot;, { &quot;.&quot;, ( CORE-NAME | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ &quot;-&quot; ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
-declaration-integer = bound-input | signed-integer | ( &quot;word&quot; | integer-type ), &quot;.&quot;, ( &quot;min&quot; | &quot;max&quot; ) ;
+declaration-integer = bound-input | typed-integer | signed-integer | ( &quot;word&quot; | integer-type ), &quot;.&quot;, ( &quot;min&quot; | &quot;max&quot; ) ;
 domain-decl = &quot;domain&quot;, ( IDENT | bound-name ), &quot;=&quot;, ( declaration-integer, [ ( &quot;..&quot; | &quot;..=&quot; ), declaration-integer ] | &quot;word&quot; | integer-type ) ;
 (* The two signs of an increment or decrement must be adjacent. *)
 unit-op = &quot;+&quot;, &quot;+&quot; | &quot;-&quot;, &quot;-&quot; ;
@@ -5500,12 +5512,13 @@ frame-successors = &quot;?&quot; | &quot;else&quot;, name-part | &quot;-&gt;&quo
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
 integer-type = &quot;i8&quot; | &quot;u8&quot; | &quot;i16&quot; | &quot;u16&quot; | &quot;i32&quot; | &quot;u32&quot; | &quot;i64&quot; | &quot;u64&quot; ;
-range-type = &quot;range&quot;, &quot;&lt;&quot;, signed-integer, &quot;,&quot;, signed-integer, [ &quot;,&quot;, integer-type ], &quot;&gt;&quot; ;
-dimension = dimension-term, { ( &quot;+&quot; | &quot;-&quot; ), dimension-term }
-          | ( &quot;word&quot; | integer-type ), &quot;(&quot;, INT, &quot;)&quot; ;
+range-bound = signed-integer | typed-integer ;
+range-type = &quot;range&quot;, &quot;&lt;&quot;, range-bound, &quot;,&quot;, range-bound, [ &quot;,&quot;, integer-type ], &quot;&gt;&quot; ;
+dimension = dimension-term, { ( &quot;+&quot; | &quot;-&quot; ), dimension-term } ;
 dimension-term = dimension-atom, { ( &quot;*&quot; | &quot;/&quot; | &quot;%&quot; ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
-dimension-atom = INT | name-part | code-value, [ &quot;.&quot;, name-part ]
+dimension-atom = INT | ( &quot;word&quot; | integer-type ), &quot;(&quot;, INT, &quot;)&quot;
+               | name-part | code-value, [ &quot;.&quot;, name-part ]
                | dimension-catalog, &quot;.&quot;, ( &quot;len&quot; | &quot;`len`&quot; | family-name ) | &quot;(&quot;, dimension, &quot;)&quot; ;
 dimension-catalog = catalog-name | &quot;(&quot;, dimension-catalog, &quot;)&quot;, { &quot;.&quot;, name-part } ;
 object-view = ( &quot;view&quot; | &quot;mutview&quot; ), &quot;&lt;&quot;, place-type, &quot;&gt;&quot; ;
@@ -5518,7 +5531,7 @@ role-path = name-part, { &quot;.&quot;, name-part } ;
 place-parameters = &quot;&lt;&quot;, place-parameter, { &quot;,&quot;, place-parameter }, &quot;&gt;&quot; ;
 place-parameter = name-part, [ &quot;:&quot;, name-part ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
-record-layout = [ &quot;open&quot;, &quot;in&quot;, frame-word ], [ &quot;repr&quot;, &quot;C&quot; ], [ &quot;align&quot;, INT ], [ &quot;allocator&quot;, &quot;c&quot;, CORE-NAME, CORE-NAME ],
+record-layout = [ &quot;open&quot;, &quot;in&quot;, frame-word ], [ &quot;repr&quot;, &quot;C&quot; ], [ &quot;align&quot;, ( INT | bound-input ) ], [ &quot;allocator&quot;, &quot;c&quot;, CORE-NAME, CORE-NAME ],
                 [ &quot;dispose&quot;, [ &quot;clobbers_fp&quot; ], ( &quot;c&quot; | &quot;via&quot; ), CORE-NAME ] ;
 anchor = &quot;anchored&quot;, place-type, [ &quot;via&quot;, CORE-NAME ] ;
 permissions = &quot;derive&quot;, permission, { permission } ;
@@ -5532,7 +5545,7 @@ record-header = [ &quot;opaque&quot; ], [ &quot;mobile&quot; ], &quot;record&quo
    Neither accepts bare derive. GROUP-NAME also excludes bare read, order, repr, align, allocator, anchored, paired and vtable. *)
 selected-field = CORE-NAME, &quot;(&quot;, ( &quot;*&quot; | GROUP-TAIL, { GROUP-TAIL } ), &quot;)&quot;, &quot;:&quot;, place-type ;
 field-prefix = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = &quot;=&quot;, ( signed-integer | scalar-member ) ;
+field-initializer = &quot;=&quot;, ( signed-integer | typed-integer | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), GROUP-NAME, { GROUP-TAIL } ;
@@ -5790,6 +5803,9 @@ the identity of its target.
 An interval includes its first endpoint. <code>..</code> excludes the second,
 and <code>..=</code> includes it. A single value declares a singleton. Each endpoint
 is an integer literal or a built-in limit such as <code>i16.min</code> or <code>word.max</code>.
+A typed endpoint such as <code>u8(3)</code> MUST fit that literal’s type. It
+supplies just its integer value to the interval. Typed endpoints have
+the same meaning in a structural type such as <code>range&lt;1,word(7),i16&gt;</code>.
 The compiler computes the last included value exactly before checking the
 interval. Empty intervals fail admission.</p>
 <p><a id="s-numeric-001"></a></p>

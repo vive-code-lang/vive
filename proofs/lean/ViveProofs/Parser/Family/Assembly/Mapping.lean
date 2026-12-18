@@ -18,7 +18,7 @@ theorem fold_fragment (segs : List Segment) (r : ExpandedRow) :
   | nil => rfl
   | cons s ss ih => rw [List.foldl_cons,ih]; cases h : s.value? <;> simp [emit,h,append,ExpandedRow.replace]
 
-theorem Outcome.fragment (h : Outcome file o row indent env pad (.ok out)) :
+theorem Outcome.fragment (h : Outcome file o row indent env pad digits (.ok out)) :
     out.origin.fragment = o.fragment := by
   generalize ok : Except.ok out = res at h
   cases h with
@@ -39,13 +39,13 @@ theorem Mapping.authored (h : Mapping row o out ps) (role := o.role) :
     Mapping row {o with role, caller := {}, privateRoots := .pure {}, instance? := none} out ps :=
   ⟨h.fragment,h.source,h.output,h.column⟩
 
-theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
-    ∃ segs, (∃ payload, Plan file o row indent env pad segs payload) ∧ Mapping row o out segs := by
+theorem Rendered.mapping (h : Rendered file o row indent env pad digits out) :
+    ∃ segs, (∃ payload, Plan file o row indent env pad digits segs payload) ∧ Mapping row o out segs := by
   obtain ⟨segs,payload,layout,rfl⟩ := h
   exact ⟨segs,⟨payload,layout⟩,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
 
-theorem Issued.mapping (h : Issued delay file o row indent env pad schema? (.ok out)) :
-    ∃ segs, (∃ payload, Plan file o row indent env pad segs payload) ∧ Mapping row o out segs := by
+theorem Issued.mapping (h : Issued delay file o row indent env pad worker? (.ok out)) :
+    ∃ segs, (∃ payload, Plan file o row indent env pad (numbered worker?) segs payload) ∧ Mapping row o out segs := by
   cases h with
   | @valid raw notes plan _ =>
     obtain ⟨segs,layout,mapped⟩ := plan.mapping

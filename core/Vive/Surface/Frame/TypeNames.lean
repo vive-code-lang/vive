@@ -79,7 +79,10 @@ private def explicitType : Nat → String → String
       return arrayType item width
     let raw := ty.takeWhile (· != '<')
     let head := if raw.contains '`' then ".".intercalate ((raw.splitOn ".").map Source.memberName) else raw
-    if raw == ty then return head
+    if raw == ty then
+      let some (name,digits) := Text.splitFirst? ty '(' | return head
+      if name.isEmpty then return head
+      return (primitiveCell? (name.trim ++ "(" ++ digits)).elim head toString
     let .ok args := Core.TypeExpr.applicationArgs ty raw | return ty
     if head == "array" then
       if let [item,width] := args then return arrayType (explicitType fuel item) width

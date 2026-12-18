@@ -740,6 +740,10 @@ supplying the column and leaves the index open. Review the public
 catalog separately to pin its prices. An unsigned column supplies a word, so
 `n:u8=.(Fee::At.amount +% 1)` with a cell of 255 shows
 `.(word(255) +% 1)`. It refuses when 256 narrows to u8.
+Static arithmetic keeps that word width too. With
+`syntax bonus=u8(1),static n=(Fee::At.amount +% bonus)`, the default
+shows `(word(255) +% bonus)` and `n` is 256. Use `u8(Fee::At.amount)`
+to wrap the addition at eight bits.
 Byte columns use escaped byte literals.
 Floating columns use `f32.from_bits(n)` or `f64.from_bits(n)`, so
 equal rounded values give the same default. A caller-selected member

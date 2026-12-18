@@ -71,7 +71,11 @@ private theorem memberWord (q : MemberKey stem s v t) (nm : Single stem) (h : St
   obtain ⟨_,_,fields,rfl⟩ := q
   exact dotted fields h.advance ((nm.append (by decide : Single "::")).append h.here)
 
-private theorem key (q : IndexKey s v t) (h : Stream s) : Single v := by
+private theorem key (q : IndexValue s v t) (h : Stream s) : Single v := by
+  unfold IndexValue at q
+  split at q
+  · rw [←q.2.2.2.1]
+    exact integer _
   simp only [IndexKey] at q
   split at q
   · obtain ⟨_,_,_,fields,_,member⟩ := q

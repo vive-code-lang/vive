@@ -149,16 +149,29 @@ private theorem opened : After base Frame.Family.opened := by
   unfold Frame.Family.opened
   resolve Total.After.expect
 
+private theorem move (n : Nat) : After base (modify fun (c : Cursor) => {c with pos := c.pos+n+1}) := by
+  intro s _
+  exact ⟨rfl,by dsimp; omega⟩
+
 private theorem qualified (root : Token) (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified root symbol bare) := by
   intro base term
   have indexed (path : String) : Total.After base (Frame.Family.indices path bare) := by
-    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Frame.Family.memberKey
+    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index
     have tail (n : String) := fieldsEnd (base := base) term n
     have adv (n : String) : Advances (Frame.Family.cellFields n) := by
       intro s x t h
       obtain ⟨_,fields,_⟩ := cellFields_iff.mp h
       exact fields.span
-    resolve Total.After.repeatedEnd, tail, adv
+    have key : After base Frame.Family.indexValue := by
+      unfold Frame.Family.indexValue
+      apply Total.After.bind _ _ Total.After.get
+      intro s
+      cases Frame.Family.indexNumber? s <;> simp only
+      · unfold Frame.Family.indexKey Frame.Family.memberKey
+        resolve tail
+      · resolve move
+    have keySpan : Advances Frame.Family.indexValue := fun _ _ _ h => (indexValue_iff.mp h).span
+    resolve Total.After.repeatedEnd, tail, adv, key, keySpan
   unfold Frame.Family.qualified Frame.Family.memberKey
   resolve indexed, fieldsEnd, opened
 
@@ -173,9 +186,6 @@ private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
 private theorem rowValue : Ends Frame.Family.rowValue := by
   intro base term
   have scalar := value false term
-  have move (n : Nat) : After base (modify fun (c : Cursor) => {c with pos := c.pos+n+1}) := by
-    intro s _
-    exact ⟨rfl,by dsimp; omega⟩
   unfold Frame.Family.rowValue
   apply Total.After.bind _ _ Total.After.get
   intro s

@@ -12,6 +12,8 @@ open Frame.Logical.CodeScope
     Neither a procedure nor a runtime place can supply a value. -/
 inductive Constant : Expr → Int → Prop
   | literal : Constant (.literal t n) n
+  | typed {n : Nat} (name : Frame.StaticWord.integer? op.text = some rep) (fit : (Vive.Core.IntDomain.full rep).contains n) :
+      Constant (.call op ⟨[.literal t n]⟩) n
   | binary (op : t.text ∈ ["+", "-", "*", "/", "%"]) (left : Constant a x)
       (right : Constant b y) (result : IntegerConstant.evaluate "" t x y false = .ok z) :
       Constant (.binary t a b) z
@@ -35,6 +37,14 @@ private theorem sound (hit : fold e = some w) : Constant e w := by
     rw [fold] at hit
     cases Option.some.inj hit
     exact .literal
+  case call op args =>
+    rw [fold.eq_def] at hit
+    split at hit <;> try contradiction
+    rename_i eq
+    simp [guard,bind,Option.bind_eq_some] at hit
+    obtain ⟨rep,name,fit,rfl⟩ := hit
+    rw [eq]
+    exact .typed name fit
   case binary op x y =>
     rw [joined] at hit
     simp [fold.applyOp,guard,bind,Option.bind_eq_some] at hit
@@ -51,6 +61,7 @@ theorem computed_iff : fold e = some w ↔ Constant e w := by
   intro c
   induction c with
   | literal => rw [fold]
+  | typed name fit => simp [fold,name,fit,guard,bind]
   | binary op _ _ result left right =>
     rw [joined,left,right]
     unfold IntegerConstant.evaluate at result

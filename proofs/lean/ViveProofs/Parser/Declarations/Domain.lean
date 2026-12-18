@@ -25,7 +25,8 @@ private def signShape := Rule.optional (literal "-") ⋅ Rule.token "INT"
 private def intervalShape :=
   ref "declaration-integer" ⋅ Rule.optional (Rule.alt (literal "..") (literal "..=") ⋅ ref "declaration-integer")
 private def namedShape := Rule.alt (literal "word") (ref "integer-type")
-private def valueShape := Rule.alt (ref "signed-integer")
+private def typedShape := namedShape ⋅ literal "(" ⋅ ref "signed-integer" ⋅ literal ")"
+private def valueShape := Rule.alt (ref "typed-integer") <| Rule.alt (ref "signed-integer")
   (namedShape ⋅ literal "." ⋅ Rule.alt (literal "min") (literal "max"))
 private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
@@ -34,7 +35,7 @@ private def integerShapes : Rules :=
   ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 
 def domainShapes : Rules :=
-  ("signed-integer",signShape) :: ("declaration-integer",valueShape) :: ("domain-decl",domainShape) :: integerShapes
+  ("typed-integer",typedShape) :: ("signed-integer",signShape) :: ("declaration-integer",valueShape) :: ("domain-decl",domainShape) :: integerShapes
 
 inductive Signed (s : Cursor) : Int → Cursor → Prop
   | plain (head : (token s).text ≠ "-") (value : Integer (token s).text n) :
@@ -129,6 +130,9 @@ theorem integerLimit_iff : integerLimit? d name = some n ↔ IntegerLimit d name
 
 inductive DeclaredInteger (s : Cursor) : Int → Cursor → Prop
   | literal (value : Signed s n t) : DeclaredInteger s n t
+  | typed (name : NamedBounds (token s).text d) (left : (token (advance s)).text = "(")
+      (value : Signed (advance (advance s)) n u) (right : (token u).text = ")")
+      (fit : d.lower ≤ n ∧ n ≤ d.upper) : DeclaredInteger s n (advance u)
   | limit (name : NamedBounds (token s).text d) (dot : (token (advance s)).text = ".")
       (value : IntegerLimit d (token (advance (advance s))).text n) :
       DeclaredInteger s n (advance (advance (advance s)))
@@ -143,14 +147,27 @@ theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := 
     · intro h
       cases h with
       | literal v => exact v
-      | limit name => rw [named_iff.mpr name] at hit; contradiction
+      | typed name | limit name => rw [named_iff.mpr name] at hit; contradiction
   | some d =>
-    simp [and_assoc,exists_and_left]
+    by_cases left : (token (advance s)).text = "("
+    · simp [accept_bind,left,signed_iff,reads_ite,IntDomain.full,IntDomain.contains,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨v,u,num,close,lo,hi,rfl,rfl⟩
+        exact .typed (named_iff.mp hit) left num close ⟨lo,hi⟩
+      · intro h
+        cases h with
+        | literal number => rw [number.explicit] at hit; contradiction
+        | limit _ dot => simp [left] at dot
+        | typed name _ number right fit =>
+          cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
+          exact ⟨_,_,number,right,fit.1,fit.2,rfl,rfl⟩
+    simp [accept_bind,left,and_assoc,exists_and_left]
     cases v : integerLimit? d (token (advance (advance s))).text with
     | none =>
       simp only [reads_syntaxError,and_false,false_iff]
       intro h
       cases h with
+      | typed _ left => contradiction
       | literal number => rw [number.explicit] at hit; contradiction
       | limit name _ value =>
         cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
@@ -163,6 +180,7 @@ theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := 
         exact .limit (named_iff.mp hit) dot (integerLimit_iff.mp v)
       · intro h
         cases h with
+        | typed _ left => contradiction
         | literal number => rw [number.explicit] at hit; contradiction
         | limit name dot value =>
           cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
@@ -170,7 +188,7 @@ theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := 
 
 private theorem whole_iff :
     wholeInterval? (token s) (token s 1) = some d ↔
-      (token (advance s)).text ≠ "." ∧ NamedBounds (token s).text d := by
+      (token (advance s)).text ∉ [".","("] ∧ NamedBounds (token s).text d := by
   change wholeInterval? (token s) (token (advance s)) = _ ↔ _
   simp [wholeInterval?,named_iff]
 
@@ -180,19 +198,24 @@ private theorem DeclaredInteger.explicit (h : DeclaredInteger s n t) :
   cases h with
   | literal number => simp [wholeInterval?,number.explicit]
   | limit _ dot => simp [wholeInterval?,dot]
+  | typed _ left => simp [wholeInterval?,left]
 
 theorem DeclaredInteger.span (h : DeclaredInteger s n t) : Span s t := by
   cases h with
   | literal number => exact number.span
   | limit => exact (Span.advance.trans .advance).trans .advance
+  | typed _ _ value => exact ((Span.advance.trans .advance).trans value.span).trans .advance
 
 private theorem DeclaredInteger.syntax (h : DeclaredInteger s n t) (forms : Supplies g domainShapes) :
     Syntax g (ref "declaration-integer") s t := by
   apply Syntax.grant (r := valueShape) (ok := forms _ _ (by simp [domainShapes]))
   cases h with
-  | literal number => exact (number.syntax forms).left
+  | typed name left value right =>
+    have body := (name.syntax forms).seq ((Syntax.literal left).seq ((value.syntax forms).seq (Syntax.literal right)))
+    exact (body.grant (forms "typed-integer" typedShape (by simp [domainShapes]))).left
+  | literal number => exact (number.syntax forms).left.right
   | limit name dot end_ =>
-    refine ((name.syntax forms).seq ((Syntax.literal dot).seq ?_)).right
+    refine ((name.syntax forms).seq ((Syntax.literal dot).seq ?_)).right.right
     rcases end_ with ⟨key,_⟩ | ⟨key,_⟩
     · exact (Syntax.literal key).left
     · exact (Syntax.literal key).right
@@ -201,7 +224,7 @@ private abbrev upperEnd (dots : Cursor) (bound : Int) :=
   if (token dots).text = ".." then bound - 1 else bound
 
 inductive DomainSpec (s : Cursor) (name : String) : List String → IntType → Cursor → Prop
-  | integer (fixed : NamedBounds (token s).text rep) (next : (token (advance s)).text ≠ ".") :
+  | integer (fixed : NamedBounds (token s).text rep) (next : (token (advance s)).text ∉ [".","("]) :
       DomainSpec s name [rep.spelling] (.fixed name rep) (advance s)
   | single (value : DeclaredInteger s n t) (end_ : (token t).text ≠ ".." ∧ (token t).text ≠ "..=") :
       DomainSpec s name [toString n,"..=",toString n] (.interval name n n) t

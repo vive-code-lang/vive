@@ -195,12 +195,17 @@ private def schemaSites (sites : WorkerSites) (body : Array String) (ts : Array 
   let first := ts[0]!
   let text := body[first.line-1]!
   let scope := scope.filter (fun slot => slot.1 < first.column)
+  if let some (_, .operand) := scope then
+    let mut sites := sites
+    for n in [first.line:ts.back!.line+1] do
+      sites := update sites n fun row => {row with schema? := some ⟨.operand,false⟩}
+    return (sites,scope)
   if scope.isNone && !Source.Rows.Schema.candidate ts then return (sites,none)
   let words := Source.tokens text
   let kind? := if scope.isNone then Source.Rows.Schema.heading? words else none
   if scope.isNone && kind?.isNone then return (sites,none)
   let (form,next) := match scope with
-    | some (_,form) => (form,if form matches .columns _ then none else scope)
+    | some (margin,form) => (form,if form matches .columns _ then some (margin,Source.Rows.Schema.Form.operand) else scope)
     | none => (Source.Rows.Schema.Form.heading,(kind?.bind (Source.Rows.Schema.body? · words)).map (first.column,·))
   let mut sites := sites
   let mut form := form
@@ -226,15 +231,20 @@ def collect (statements : Bool) (candidate : String → Bool) (body : Array Stri
   let mut active := false
   let mut stack : List (Nat × Head) := []
   let host := hostVerbs.any candidate
-  let mut scope := none
+  let mut scope : Scope := none
   let mut procedure := if statements then some 0 else none
   for j in [:rows.size] do
     let ts := rows[j]!
     let first := ts[0]!
+    if let some (margin,.literal) := scope then
+      if margin < first.column then continue
+      scope := none
     if active || ["method","proc","fn","pub","asm","extern","signature","ambient"].contains first.text then
       let (marked,next) := rawSites sites body ts active
       sites := marked
       active := next
+    if first.text == "tabulate" && ts[1]?.any (fun t => placeWord t.text || Family.bracedName t.text) then
+      sites := update sites first.line fun w => {w with instruction := true}
     if host then
       unless procedure.any (· < first.column) do
         procedure := if opensBody body[first.line-1]!.toSubstring.trimLeft then some first.column else none
@@ -286,7 +296,7 @@ def declarations (body : Array String) : WorkerSites :=
   if body.any (fun row =>
       let left := row.toSubstring.trimLeft
       let word := (left.takeWhile Char.isAlpha).toString
-      body.size > 1 && ((word matches "let" | "using" | "edit") || marker row ':' '=' 0) ||
+      body.size > 1 && ((word matches "let" | "using" | "edit" | "tabulate") || marker row ':' '=' 0) ||
       hostVerbs.contains word || ("until" :: Logical.Layout.Line.controls).contains word ||
       row.contains '!' || Source.Rows.Schema.starts left || Source.RowHead.startsWord left "end" || Source.RowHead.anyWord (Source.RowHead.bare left) ["method","extern","asm"]) then
     collect false (fun name => Identifier.valid name true) body (FragmentLocals.logicalRows body)

@@ -74,10 +74,10 @@ def expandLiteral (file : String) (origin : RowOrigin) (row : String) (indent : 
 end Assembly
 
 def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Bindings) (pad := "") : Except String ExpandedRow := do
+    (bindings : Bindings) (pad := "") (digits := false) : Except String ExpandedRow := do
   let body := row.toSubstring.trimLeft
   let some asm := body.dropPrefix? "|>".toSubstring
-    | return Substitution.instantiate origin row (min indent body.startPos.byteIdx) bindings pad
+    | return Substitution.instantiate origin row (min indent body.startPos.byteIdx) bindings pad digits
   let spaces := row.extract 0 body.startPos
   let start := (ExpandedRow.mk "" origin).replace (min indent spaces.length) pad
   let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
@@ -114,8 +114,10 @@ def rowIssues (delay : Unit → Bool) (file source : String) (raw : ExpandedRow)
   return notes
 
 def expandIn (delayed : Unit → Bool) (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Bindings) (pad := "") (schema? : Option Source.Rows.Schema.Shape := none) : Except String ExpandedRow := do
-  let raw ← expandLine file origin row indent bindings pad
+    (bindings : Bindings) (pad := "") (worker? : Option WorkerRow := none) : Except String ExpandedRow := do
+  let schema? := worker?.bind (·.schema?)
+  let digits := schema?.isSome || worker?.any (·.instruction)
+  let raw ← expandLine file origin row indent bindings pad digits
   match rowIssues delayed file row raw schema? with
   | .ok notes => return raw.annotate notes
   | .error issue => issue.problem file origin.number
@@ -160,7 +162,7 @@ def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
   expandIn (fun _ => workerBody body.rows j) file (body.slot j env)
-    body.rows[j]! body.indent (Assembly.bindings body.literal j env) "" (body.workers.get[j]?.bind (·.schema?))
+    body.rows[j]! body.indent (Assembly.bindings body.literal j env) "" body.workers.get[j]?
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
@@ -180,7 +182,7 @@ def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
   let workers := family.locals.workers
   let origin := family.origin j keys (workers.inputs j bindings) (workers.inputs j bindings true)
   expandIn (fun _ => workerBody family.body j) family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
-    (Assembly.bindings family.literal j bindings) indentation (workers[j]?.bind (·.schema?))
+    (Assembly.bindings family.literal j bindings) indentation workers[j]?
 
 /-- Keep the lexical site of a consumed selector without emitting an instruction. -/
 def DeclarationFamily.selectionRow (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) :=

@@ -54,9 +54,57 @@ def indexKey : Parse String := do
   unless placeCell i.text do discard (number i)
   return i.placeKey.text
 
-def index : Parse String := do
-  if ← accept "@" then return "@" ++ (← indexKey)
+structure NumberCell where
+  last : Nat
+  typeAt? : Option Nat
+  number : Int
+
+def NumberCell.spelling (v : NumberCell) (s : Cursor) :=
+  integerSpelling (v.typeAt?.map fun i => (s.tokenAt (s.pos+i)).text) v.number
+
+def NumberCell.admits (v : NumberCell) (s : Cursor) :=
+  match v.typeAt? with
+  | none => true
+  | some i =>
+    (StaticWord.integer? (s.tokenAt (s.pos+i)).text).any fun r => (Core.IntDomain.full r).contains v.number
+
+/-- Recognize an integer stored as one cell, including its outer
+    parentheses when a table or fragment is read back from source. -/
+def numberCell? (s : Cursor) : Option NumberCell := do
+  let text := fun i => (s.tokenAt (s.pos+i)).text
+  let wrapped := text 0 == "("
+  let first := wrapped.toNat
+  let typed := text first != "-"
+  if typed then guard (text (first+1) == "(")
+  guard (Template.adjacent s.tokens (s.pos+first))
+  let value := if typed then first+2 else first
+  let neg := text value == "-"
+  let digits := value+neg.toNat
+  let n ← (number.value? (text digits)).map Int.ofNat
+  let last := digits+typed.toNat+wrapped.toNat
+  if typed then guard (text (digits+1) == ")")
+  if wrapped then guard (text last == ")")
+  return ⟨last,if typed then some first else none,if neg then -n else n⟩
+
+/-- A substituted number occupies one token, including its type. -/
+def indexNumber? (s : Cursor) : Option NumberCell :=
+  let raw := s.tokenAt.text
+  if raw.back == ')' then (primitiveCell? raw).map fun n => ⟨0,none,n⟩
+  else numberCell? s
+
+/-- A whole row operand keeps its integer type. An index uses its value. -/
+def indexValue : Parse String := do
+  let s ← get
+  if let some n := indexNumber? s then
+    unless s.tokenAt.text != "(" && n.admits s && n.number >= 0 do
+      syntaxError s.tokenAt "expected a nonnegative integer index within its declared type"
+    modify fun c => {c with pos := c.pos+n.last+1}
+    return toString n.number
   indexKey
+
+def index : Parse String := do
+  if ← accept "@" then return "@" ++ (← indexValue)
+  indexValue
 
 /-- A space before a list starts the next bare template argument. -/
 def nextIndex (bare : Bool) : Parse Bool := do
@@ -111,38 +159,6 @@ def value (bare := false) : Parse String := do
   else if t.text.front.isDigit || groupCell t.text then
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
-
-structure NumberCell where
-  last : Nat
-  typeAt? : Option Nat
-  number : Int
-
-def NumberCell.spelling (v : NumberCell) (s : Cursor) :=
-  integerSpelling (v.typeAt?.map fun i => (s.tokenAt (s.pos+i)).text) v.number
-
-def NumberCell.admits (v : NumberCell) (s : Cursor) :=
-  match v.typeAt? with
-  | none => true
-  | some i =>
-    (StaticWord.integer? (s.tokenAt (s.pos+i)).text).any fun r => (Core.IntDomain.full r).contains v.number
-
-/-- Recognize an integer stored as one cell, including its outer
-    parentheses when a table or fragment is read back from source. -/
-def numberCell? (s : Cursor) : Option NumberCell := do
-  let text := fun i => (s.tokenAt (s.pos+i)).text
-  let wrapped := text 0 == "("
-  let first := wrapped.toNat
-  let typed := text first != "-"
-  if typed then guard (text (first+1) == "(")
-  guard (Template.adjacent s.tokens (s.pos+first))
-  let value := if typed then first+2 else first
-  let neg := text value == "-"
-  let digits := value+neg.toNat
-  let n ← (number.value? (text digits)).map Int.ofNat
-  let last := digits+typed.toNat+wrapped.toNat
-  if typed then guard (text (digits+1) == ")")
-  if wrapped then guard (text last == ")")
-  return ⟨last,if typed then some first else none,if neg then -n else n⟩
 
 def tupleRow (s : Cursor) := s.tokenAt.text == "(" && (numberCell? s).isNone
 

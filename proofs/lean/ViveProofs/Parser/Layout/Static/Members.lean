@@ -10,7 +10,7 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Frame (CodeGroup)
 open Frame.Logical.CodeScope (Spelling spell atPath)
-open Frame.CodeColumns (unsignedCell)
+open Frame.CodeColumns (readCell)
 open Frame.StaticWord (named)
 open Vive.Core.Result (bind_ok toOption_ok)
 
@@ -30,10 +30,26 @@ def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n :
     fields.zipIdx.find? (·.1.name == table) = some (⟨field,token,.unsigned width⟩,j) ∧
     d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Unsigned (attrs.scope codes) width raw n ∧ n < 2^width.bits
 
-theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
+/-- Counts use digits. A row or a static arithmetic operand keeps
+    the word width of the same validated cell. -/
+theorem Column.read (col : Column codes g table i n) (checked : use ≠ Frame.CodeColumns.CellUse.operand) :
+    readCell use codes g table i =
+      .ok (if use matches .count then toString n else "word(" ++ toString n ++ ")") := by
+  obtain ⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩ := col
+  unfold readCell Frame.CodeColumns.readRow
+  simp only [found,hit]
+  refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,(CodeColumns.Scope.column_index g found hit prep).trans cols,?_⟩⟩
+  simp only [CodeColumns.Scope.findColumn_eq,field,read,pure_bind]
+  cases use <;> try contradiction
+  all_goals cases attrs <;>
+    exact (bind_result ..).mpr ⟨toString n,(CodeColumns.number_iff ..).mpr ⟨n,value,fit,rfl⟩,rfl⟩
+
+private theorem numberColumn_iff (typed : Bool) :
+    readCell (if typed then .integer else .count) codes g table i = .ok text ↔
+      ∃ n, Column codes g table i n ∧ text = (if typed then "word(" ++ toString n ++ ")" else toString n) := by
   constructor
   · intro h
-    unfold unsignedCell Frame.CodeColumns.readRow at h
+    unfold readCell Frame.CodeColumns.readRow at h
     split at h <;> try contradiction
     rename_i attrs found
     dsimp only at h
@@ -44,30 +60,44 @@ theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column c
     obtain ⟨fields,cols,h⟩ := bind_ok h
     rw [CodeColumns.Scope.findColumn_eq] at h
     split at h <;> try contradiction
-    rename_i name token width j field
-    split at h <;> try contradiction
-    rename_i raw read
-    obtain ⟨n,value,fit,eq⟩ := (CodeColumns.number_iff ..).mp h
-    exact ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
-  · rintro ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
-    unfold unsignedCell Frame.CodeColumns.readRow
-    simp only [found,hit]
-    refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,(CodeColumns.Scope.column_index g found hit prep).trans cols,?_⟩⟩
-    simp only [CodeColumns.Scope.findColumn_eq,field,read]
-    exact (CodeColumns.number_iff ..).mpr ⟨n,value,fit,rfl⟩
+    rename_i col j field
+    obtain ⟨name,token,encoding⟩ := col
+    cases encoding with
+    | bytes => cases typed <;> contradiction
+    | floating p => cases typed <;> contradiction
+    | unsigned width =>
+      simp only [pure_bind] at h
+      split at h <;> try contradiction
+      rename_i raw read
+      cases typed <;> cases attrs <;>
+        obtain ⟨digits,hcell,eq⟩ := bind_ok h <;>
+        obtain ⟨n,value,fit,rfl⟩ := (CodeColumns.number_iff ..).mp hcell <;>
+        exact ⟨n,⟨_,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,(Except.ok.inj eq).symm⟩
+  · rintro ⟨n,col,rfl⟩
+    cases typed
+    · exact col.read (use := .count) (by intro h; cases h)
+    · exact col.read (use := .integer) (by intro h; cases h)
 
-def Words (codes : Frame.Codes) (path : String) (ts out : Array Token) :=
-  Codes.RewriteCells (some (unsignedCell codes)) codes path none [] ts.toList (.ok out.toList)
+theorem column_iff : readCell .count codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n :=
+  numberColumn_iff false
 
-theorem words_iff : codes.resolveWith path ts (some (unsignedCell codes)) = .ok out ↔ Words codes path ts out := by
+theorem wordColumn_iff : readCell .integer codes g table i = .ok text ↔
+    ∃ n, Column codes g table i n ∧ text = "word(" ++ toString n ++ ")" :=
+  numberColumn_iff true
+
+def Words (codes : Frame.Codes) (path : String) (ts out : Array Token)
+    (read : Frame.ColumnReader := readCell .count codes) :=
+  Codes.RewriteCells (some read) codes path none [] ts.toList (.ok out.toList)
+
+theorem words_iff {read : Frame.ColumnReader} : codes.resolveWith path ts (some read) = .ok out ↔ Words codes path ts out read := by
   unfold Words
   rw [← Codes.resolveWith_iff]
-  cases codes.resolveWith path ts (some (unsignedCell codes)) <;> simp [Except.map]
+  cases codes.resolveWith path ts (some read) <;> simp [Except.map]
 
 private theorem bound_words :
-    (codes.bindReferences ts (some (unsignedCell codes))).toOption = some out ↔ Words codes "" ts out := by
+    (codes.bindReferences ts (some (readCell .count codes))).toOption = some out ↔ Words codes "" ts out := by
   rw [← words_iff, Frame.Codes.resolveWith]
-  cases codes.bindReferences ts (some (unsignedCell codes)) <;> simp [SyntaxResult.inFile,failAt,Except.toOption]
+  cases codes.bindReferences ts (some (readCell .count codes)) <;> simp [SyntaxResult.inFile,failAt,Except.toOption]
 
 /-- A computed count reads complete code references, parses the whole
     resulting expression and finishes with exact integer arithmetic. -/
@@ -89,7 +119,7 @@ theorem calculated_iff : Frame.Dimension.integer codes ts = .ok (out,size) ↔
     cases Except.ok.inj m
     have ref : Words codes "" ts out := by
       rw [← bound_words]
-      cases h : codes.bindReferences ts (some (unsignedCell codes)) <;> simp_all [Except.mapError,Except.toOption]
+      cases h : codes.bindReferences ts (some (readCell .count codes)) <;> simp_all [Except.mapError,Except.toOption]
     rw [toOption_ok,finish_iff] at read
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
@@ -136,7 +166,7 @@ theorem required_size :
   cases Frame.Dimension.readCount codes ts <;> rfl
 
 theorem required_code_issue (bad : (Frame.Dimension.readCount codes ts).toOption = none)
-    (failed : codes.bindReferences ts (some (unsignedCell codes)) = .error issue) :
+    (failed : codes.bindReferences ts (some (readCell .count codes)) = .error issue) :
     Frame.Dimension.required codes ts = .error issue := by
   have ev : Frame.Dimension.evaluate codes ts = .error (some issue) := by
     simp [Frame.Dimension.evaluate,Frame.Dimension.integer,Except.map,failed,Except.mapError,Bind.bind,Except.bind]
@@ -209,7 +239,7 @@ theorem unavailable_catalog (ordinary : Frame.Dimension.siteBound codes ts = fal
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := Frame.selectOperands (Frame.Logical.SetList.delimit ts)
   if ts.any (·.text.contains ':') then
-    ∃ codes ws, books.codes.get = .ok codes ∧ Words codes path ts ws ∧ Value books path ws site v
+    ∃ codes ws, books.codes.get = .ok codes ∧ Words codes path ts ws (readCell .integer codes) ∧ Value books path (Frame.selectOperands ws) site v
   else Value books path ts site v
 
 theorem named_iff : named books path ts site = .ok v ↔ NamedValue books path ts site v := by

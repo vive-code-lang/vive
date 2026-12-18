@@ -10,7 +10,7 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 
 def Copy (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody body.rows i) path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal i env.values) "" (body.workers.get[i]?.bind (·.schema?)) (.ok row)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody body.rows i) path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal i env.values) "" body.workers.get[i]? (.ok row)
 
 theorem copy_iff {body : FamilyBody} : body.expandRow path i env.values = .ok r ↔ Copy path body env i r := Assembly.issued_iff
 

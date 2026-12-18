@@ -1216,6 +1216,26 @@ pub fragment Quote(place dst,n:{ty}=.({term} +% 1))
         self.assertEqual(result[0], result[1])
         self.assertNotEqual(result[0], result[2])
 
+    def test_a_supplier_column_keeps_word_width_in_a_static_default(self):
+        app = """pub import book (Quote)
+codes Fee columns cost:u8
+  At 3
+pub fn probe() -> dst:word
+  expand Quote(dst)
+"""
+        offers = []
+        for term, expected in (("Fee::At.cost", 256), ("word(255)", 256), ("255", 0)):
+            book = f"""codes Fee columns cost:u8
+  At 255
+pub fragment Quote(place dst,syntax bonus=u8(1),static n=({term} +% bonus))
+  dst = n
+"""
+            src = dict(path="app.vive", source=app, files={"book.vive": book})
+            self.assertEqual(request("run", entry="probe", **src)["observation"]["result"], expected)
+            offers.append(request("api", **src)["templates"]["Quote"])
+        self.assertEqual(offers[0], offers[1])
+        self.assertNotEqual(offers[0], offers[2])
+
     def test_an_unsigned_column_stays_typed_when_it_also_supplies_a_length(self):
         source = """codes Fee columns cost:u8
   At 255
@@ -2994,6 +3014,27 @@ pub fn run() -> dst:word
         self.assertEqual(request("api", **call)["tables"]["Fields"]["rows"], [["row.cells[0][1].size"]])
         self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 17)
 
+    def test_typed_row_supplies_domain_endpoints_and_defaults(self):
+        source = """static table Limits
+  word(255)
+family Make name
+  static for n in Limits
+    pub domain Limit = 0..=n
+    pub type Index = range<1,n,u16>
+    pub record Item value:u8=n derive copy forget
+    pub fn {name}(extra:word=n):word => extra +% word(Item().value)
+instantiate Make total
+pub fn run():word => total()
+"""
+        api = request("api", path="limits.vive", source=source)
+        self.assertEqual(api["domains"]["Limit"]["bounds"], [0, 255])
+        self.assertEqual(api["aliases"]["Index"]["resolved"], {"kind": "range<1,255,u16>"})
+        call = dict(path="limits.vive", entry="run")
+        self.assertEqual(request("run", source=source, **call)["observation"]["result"], 510)
+        for invalid in ("u8(256)", "word(256)"):
+            with self.subTest(invalid=invalid), self.assertRaises(Diagnostic):
+                request("run", source=source.replace("word(255)", invalid), **call)
+
     def test_generated_tables_read_siblings_at_their_declaration(self):
         issuer = """codes Rate = At=3
 pub family Make name
@@ -3017,6 +3058,32 @@ pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
         self.assertEqual(tables["After"]["rows"], [["13"]])
         self.assertEqual(request("run", entry="read", **call)["observation"]["result"], 313)
 
+    def test_typed_row_indices_keep_both_issuers(self):
+        issuer = """codes Rate columns amount:u8
+  At 3
+pub family Make other
+  static width := word(Rate::At.amount)
+  static for ty in [u8[width]]
+    pub type Unit = ty
+  pub static table Sizes =
+    static depth := other::At.amount
+    Shape u8[width][depth]
+"""
+        source = """import issuer (Make)
+codes Rate columns amount:u8
+  At 7
+instantiate Make Rate
+static for name ty in Sizes
+  pub type name = ty
+pub fn read():word => sizeof<Shape>() +% sizeof<Unit>()
+"""
+        call = dict(path="buyer.vive", source=source, files={"issuer.vive": issuer})
+        self.assertEqual(request("api", **call)["tables"]["Sizes"]["rows"], [["Shape", "u8[3][7]"]])
+        self.assertEqual(request("run", entry="read", **call)["observation"]["result"], 24)
+        for index in ("i8(-1)", "u8(256)"):
+            with self.subTest(index=index), self.assertRaises(Diagnostic):
+                request("api", path="bad.vive", source=f"pub static table Bad\n  items[{index}]\n")
+
     def test_named_table_cannot_read_a_later_local_catalog(self):
         table = "pub static table Keys\n  Offer::First\n"
         codes = "codes Offer = First=7\n"
@@ -3027,6 +3094,23 @@ pub fn read():word => 100 * sizeof<First>() + sizeof<Last>()
                     request("api", **call, source=table + codes + extra)
                 found = request("api", **call, source=codes + table + extra)
                 self.assertEqual(found["tables"]["Keys"]["rows"], [["7"]])
+
+    def test_imported_row_keeps_column_width_and_index(self):
+        supplier = """codes Rate columns cost:u8 slot:u8
+  At 255 0
+pub static table Inputs
+  Rate::At.cost values[Rate::At.slot]
+"""
+        source = """import supplier (Inputs)
+codes Rate columns cost:u8 slot:u8
+  At 7 1
+pub fn read(x:u8) -> out:word
+  values := [x,u8(9)]
+  static for cost term in Inputs
+    out = cost +% term
+"""
+        out = request("run", path="app.vive", source=source, files={"supplier.vive": supplier}, entry="read", inputs=[1])
+        self.assertEqual(out["observation"]["result"], 256)
 
     def test_unused_named_table_rejects_unresolved_columns(self):
         for cell in ("row[Offer::First.missing]", "Offer::price[0]"):
@@ -4439,6 +4523,54 @@ pub family Make(name, book=Index)
             expected = [170, 187, 204]
             expected[offset] = 71
             self.assertEqual(obs, dict(status='ok', result=offset, mutableBytes=[expected]))
+
+    def test_supplied_integer_in_data_instruction_and_expression(self):
+        source = """family Make(name, static _n)
+  pub record Header repr C align _n value:u8 derive copy forget
+  pub static table Prices
+    codes _n
+  pub fn raw() -> dst:word = core
+    set dst _n
+    return ok
+  end
+  pub fn name(x:u8) -> out:word
+    tabulate _n
+    static for tag price in Prices
+      out = price +% x
+instantiate Make(read,word(4))
+pub fn size():word => sizeof<Header>()
+"""
+        call = dict(path="app.vive", source=source)
+        self.assertEqual(request("run", **call, entry="raw")["observation"]["result"], 4)
+        self.assertEqual(request("run", **call, entry="read", inputs=[255])["observation"]["result"], 259)
+        self.assertEqual(request("run", **call, entry="size")["observation"]["result"], 4)
+
+    def test_one_typed_row_supplies_data_counts_and_arithmetic(self):
+        for ty, result in [("u8", 256), ("word", 512)]:
+            source = f"""static for n in [{ty}(255)]
+  pub codes Tags = Start=n End
+  pub codes Size columns count:u8
+    Base n
+  pub table Price
+    columns fee:u8
+    n
+  pub fn total(x:u8):word
+    guard Tags::End == 256
+    guard Size::Base.count == 255
+    guard Price::fee[0] == 255
+    return sizeof<u8[n+1]>() +% word(n +% x)
+"""
+            obs = request("run", path="app.vive", source=source, entry="total", inputs=[1])["observation"]
+            self.assertEqual(obs["result"], result)
+
+    def test_a_primitive_in_a_fixed_count_must_fit_before_arithmetic(self):
+        source = """pub type Block = u8[u8(255)+1]
+pub fn size() -> out:word
+  out = {(u8(255)+1)} +% sizeof<Block>()
+"""
+        self.assertEqual(request("run", path="app.vive", source=source, entry="size")["observation"]["result"], 512)
+        with self.assertRaises(Diagnostic):
+            request("run", path="app.vive", source=source.replace("[u8(255)+1]", "[u8(256)-1]"), entry="size")
 
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9

@@ -9,7 +9,7 @@ import ViveProofs.Parser.Total.Result
     therefore supplies a terminated input to the ordinary value reader. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.CodeColumns (unsignedCell)
+open Frame.CodeColumns (readCell)
 open Frame.StaticWord (value binder lineEnd)
 open Total (Result After)
 open scoped Total
@@ -113,7 +113,7 @@ private theorem columnWord (col : ColumnName) (site : Site) :
   simp [ColumnName.token,Site.token] at first
 
 private theorem fragment (scope codes path pre t f m read) :
-    CheckedTokens path (Codes.fragment scope path pre t f m read (some (unsignedCell codes))) := by
+    CheckedTokens path (Codes.fragment scope path pre t f m read (some (readCell .integer codes))) := by
   unfold Codes.fragment
   split
   · cases read <;> try exact Result.syntaxError (α:=List Token) _ _
@@ -147,10 +147,13 @@ private theorem fragment (scope codes path pre t f m read) :
       split
       · exact Result.syntaxError (α:=List Token) _ _
       · rename_i value read
-        obtain ⟨n,_,rfl⟩ := column_iff.mp read
-        simp [CheckedTokens,Clean,digits]
+        obtain ⟨n,_,rfl⟩ := wordColumn_iff.mp read
+        simp [CheckedTokens,Clean]
+        intro h
+        have first := congrArg String.toList h
+        simp at first
 
-private theorem checkedTokens (h : Codes.RewriteCells (some (unsignedCell codes)) codes path sub pre src r) :
+private theorem checkedTokens (h : Codes.RewriteCells (some (readCell .integer codes)) codes path sub pre src r) :
     Clean pre → Clean src → CheckedTokens path r := by
   induction h with
   | done => exact fun clean _ => clean
@@ -191,11 +194,11 @@ theorem namedResult (books path site) (h : Plain ts) :
   split
   · apply (located _).bind
     intro codes _
-    have trace := (Codes.resolveWith_iff (path:=path) codes (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (unsignedCell codes))).mp rfl
+    have trace := (Codes.resolveWith_iff (path:=path) codes (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (readCell .integer codes))).mp rfl
     have sound := checkedTokens trace (by simp [Clean]) ok.clean
-    cases hit : codes.resolveWith path (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (unsignedCell codes)) with
+    cases hit : codes.resolveWith path (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (readCell .integer codes)) with
     | error _ => rw [hit] at sound; exact sound
-    | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
+    | ok words => rw [hit] at sound; exact valueResult (Clean.plain (Template.Selector.operands sound)) site
   · exact (valueResult ok _).bind (by intros; trivial)
 
 theorem atLineResult (books path ts site start) : Result path (Frame.StaticWord.atLine books path ts site start) := by

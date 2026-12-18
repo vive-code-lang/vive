@@ -18,7 +18,8 @@ abbrev coreName := Rule.token "CORE-NAME"
 def catalogPath := coreName ⋅ many (literal "." ⋅ coreName)
 def opening := literal "(" ⋅ literal ".." ⋅ literal ")"
 def indexKey := Rule.alt coreName (ref "code-number")
-def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ coreName)
+def coordinate := Rule.alt (ref "static-family-number") indexKey
+def selection := literal "[" ⋅ optional (literal "@") ⋅ coordinate ⋅ literal "]" ⋅ many (literal "." ⋅ coreName)
 def selector (member : Rule) := literal "::" ⋅ member ⋅ many (literal "." ⋅ coreName)
 def qualified := catalogPath ⋅ ref "code-selector" ⋅ many selection
 def adjacentItems (item : Rule) := item ⋅ many item
@@ -63,7 +64,8 @@ abbrev primitive := Rule.alt (literal "word") (ref "integer-type")
 def numbers : Rules := [
   ("static-family-cell", rowNumber), ("static-family-cell", paren rowNumber),
   ("static-family-number", literal "-" ⋅ Rule.token "INT"),
-  ("static-family-number", primitive ⋅ paren (ref "signed-integer")),
+  ("static-family-number", ref "typed-integer"),
+  ("typed-integer", primitive ⋅ paren (ref "signed-integer")),
   ("signed-integer", optional (literal "-") ⋅ Rule.token "INT")] ++
   ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 

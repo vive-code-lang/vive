@@ -207,17 +207,18 @@ family-body-rows = family-rows | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
 static-family-cell = family-constant | BE-QUOTED-BYTES | static-family-number | "(", static-family-number, ")" ;
-static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer, ")" ;
+static-family-number = "-", INT | typed-integer ;
+typed-integer = ( "word" | integer-type ), "(", signed-integer, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each hole reads the lexical binding of the enclosed name. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) },
                 ( "(", "..", ")" | [ code-selector ],
-                { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ) ;
+                { "[", [ "@" ], ( static-family-number | CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
-declaration-integer = bound-input | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
+declaration-integer = bound-input | typed-integer | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
 domain-decl = "domain", ( IDENT | bound-name ), "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
 (* The two signs of an increment or decrement must be adjacent. *)
 unit-op = "+", "+" | "-", "-" ;
@@ -515,12 +516,13 @@ frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part }
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
-range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
-dimension = dimension-term, { ( "+" | "-" ), dimension-term }
-          | ( "word" | integer-type ), "(", INT, ")" ;
+range-bound = signed-integer | typed-integer ;
+range-type = "range", "<", range-bound, ",", range-bound, [ ",", integer-type ], ">" ;
+dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
-dimension-atom = INT | name-part | code-value, [ ".", name-part ]
+dimension-atom = INT | ( "word" | integer-type ), "(", INT, ")"
+               | name-part | code-value, [ ".", name-part ]
                | dimension-catalog, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
 dimension-catalog = catalog-name | "(", dimension-catalog, ")", { ".", name-part } ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
@@ -533,7 +535,7 @@ role-path = name-part, { ".", name-part } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = name-part, [ ":", name-part ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
-record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
+record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", ( INT | bound-input ) ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", [ "clobbers_fp" ], ( "c" | "via" ), CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", permission, { permission } ;
@@ -547,7 +549,7 @@ record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout,
    Neither accepts bare derive. GROUP-NAME also excludes bare read, order, repr, align, allocator, anchored, paired and vtable. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
 field-prefix = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = "=", ( signed-integer | scalar-member ) ;
+field-initializer = "=", ( signed-integer | typed-integer | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;

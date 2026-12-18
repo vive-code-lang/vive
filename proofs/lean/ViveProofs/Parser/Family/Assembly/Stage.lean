@@ -46,7 +46,7 @@ def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String Expanded
     Assembly.LiteralOutcome d.file (Collection.site d j p.env.keys) d.body[j]! p.indent p.env.values pad result
   else
     Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
-      (Vive.Surface.Frame.Assembly.bindings d.literal j p.env.values) pad (d.locals.workers[j]?.bind (·.schema?)) result
+      (Vive.Surface.Frame.Assembly.bindings d.literal j p.env.values) pad d.locals.workers[j]? result
 
 theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
   cases h : p.consumed <;> simp only [Pick.line,Emits,h,Bool.false_eq_true,↓reduceIte]

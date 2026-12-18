@@ -13,14 +13,18 @@ private theorem shorter (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars)
   simp [List.length_drop]
   omega
 
+def displayed (digits : Bool) (value : String) :=
+  if digits then (primitiveCell? value).elim value toString else value
+
 def parts (env : Bindings) (xs : Chars) (q : Qualifier := .bare) (locals : Option LocalRow := none)
-    (label? : Option Nat := none) : List Segment :=
+    (label? : Option Nat := none) (digits := false) : List Segment :=
   match xs with
   | [] => []
   | c :: cs =>
     let seg := token q env c cs locals label?
     let next := q.after c fun _ => String.mk seg.original
-    seg :: parts env ((c::cs).drop seg.original.length) next locals label?
+    {seg with value? := seg.value?.map (displayed digits)} ::
+      parts env ((c::cs).drop seg.original.length) next locals label? digits
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
@@ -28,7 +32,7 @@ private theorem rest (h : (source : Chars) <+: xs) : source ++ xs.drop source.le
   obtain ⟨_,rfl⟩ := h
   simp
 
-theorem parts_source (env : Bindings) (xs : Chars) (q : Qualifier := .bare) : (parts env xs q locals label?).flatMap Segment.original = xs := by
+theorem parts_source (env : Bindings) (xs : Chars) (q : Qualifier := .bare) : (parts env xs q locals label? digits).flatMap Segment.original = xs := by
   cases xs with
   | nil => simp [parts]
   | cons c cs =>
@@ -37,14 +41,15 @@ theorem parts_source (env : Bindings) (xs : Chars) (q : Qualifier := .bare) : (p
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
-theorem parts_symbol (env : Bindings) (xs : Chars) (member : seg ∈ parts env xs q locals label?) (bind : seg.value? = some v) :
-    Replaced env seg.original v := by
+theorem parts_symbol (env : Bindings) (xs : Chars) (member : seg ∈ parts env xs q locals label? digits) (bind : seg.value? = some v) :
+    ∃ raw, Replaced env seg.original raw ∧ v = displayed digits raw := by
   cases xs with
   | nil => simp [parts] at member
   | cons c cs =>
     rw [parts,List.mem_cons] at member
     rcases member with rfl|later
-    · exact symbol q env c cs bind
+    · obtain ⟨raw,hit,rfl⟩ := Option.map_eq_some'.mp bind
+      exact ⟨raw,symbol q env c cs hit,rfl⟩
     · exact parts_symbol env _ later bind
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
@@ -69,8 +74,8 @@ def emit (out : ExpandedRow) (part : Segment) :=
   | none => append out part.original
   | some v => out.replace part.original.length v
 
-private theorem scanning (q : Qualifier) (env : Bindings) (before xs : Chars) (input : Suffix s i (before ++ xs)) (out : ExpandedRow) :
-    scan s env ⟨i⟩ ⟨i + width before⟩ out q = (parts env xs q out.origin.fragment out.origin.role.label?).foldl emit (append out before) := by
+private theorem scanning (digits : Bool) (q : Qualifier) (env : Bindings) (before xs : Chars) (input : Suffix s i (before ++ xs)) (out : ExpandedRow) :
+    scan s env ⟨i⟩ ⟨i + width before⟩ out q digits = (parts env xs q out.origin.fragment out.origin.role.label? digits).foldl emit (append out before) := by
   have here := input.advance
   cases xs with
   | nil =>
@@ -92,31 +97,32 @@ private theorem scanning (q : Qualifier) (env : Bindings) (before xs : Chars) (i
     dsimp only [Segment.atByte]
     rw [tokenText.extract]
     change (match head.value?.map (fun val => (head.original.length,val)) with
-      | none => scan s env ⟨i⟩ ⟨j + width head.original⟩ out next
+      | none => scan s env ⟨i⟩ ⟨j + width head.original⟩ out next digits
       | some (len,val) => scan s env ⟨j + width head.original⟩ ⟨j + width head.original⟩
-          (({out with text := out.text ++ s.extract ⟨i⟩ ⟨i + width before⟩} : ExpandedRow).replace len val) next) =
-        (parts env tail next out.origin.fragment out.origin.role.label?).foldl emit (emit (append out before) head)
+          (({out with text := out.text ++ s.extract ⟨i⟩ ⟨i + width before⟩} : ExpandedRow).replace len (displayed digits val)) next digits) =
+        (parts env tail next out.origin.fragment out.origin.role.label? digits).foldl emit
+          (emit (append out before) {head with value? := head.value?.map (displayed digits)})
     rw [input.extract]
     cases bound : head.value? with
     | none =>
-      have go := scanning next env (before ++ head.original) tail both out
+      have go := scanning digits next env (before ++ head.original) tail both out
       simpa [emit,bound,j,Nat.add_assoc] using go
     | some value =>
-      have go := scanning next env [] tail more ((append out before).replace head.original.length value)
+      have go := scanning digits next env [] tail more ((append out before).replace head.original.length (displayed digits value))
       simpa [emit,bound] using go
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
 theorem scan_eq (s : String) (env : Bindings) (out : ExpandedRow) :
-    scan s env 0 0 out q = (parts env s.data q out.origin.fragment out.origin.role.label?).foldl emit out := by
-  simpa using scanning q env [] _ (Suffix.start s) out
+    scan s env 0 0 out q digits = (parts env s.data q out.origin.fragment out.origin.role.label? digits).foldl emit out := by
+  simpa using scanning digits q env [] _ (Suffix.start s) out
 
 theorem scan_from (s : String) (env : Bindings) (out : ExpandedRow) (n : Nat) :
-    scan s env 0 (s.toSubstring.nextn n 0) out q =
-      (parts env (s.data.drop n) q out.origin.fragment out.origin.role.label?).foldl emit (append out (s.data.take n)) := by
+    scan s env 0 (s.toSubstring.nextn n 0) out q digits =
+      (parts env (s.data.drop n) q out.origin.fragment out.origin.role.label? digits).foldl emit (append out (s.data.take n)) := by
   have input : Suffix s 0 (s.data.take n ++ s.data.drop n) := by simpa using Suffix.start s
   have widthEq : s.toSubstring.nextn n 0 = ⟨0 + width (s.data.take n)⟩ := (Suffix.start s).taken n
   rw [widthEq]
-  simpa using scanning q env _ _ input out
+  simpa using scanning digits q env _ _ input out
 
 end ViveProofs.Diagnostics.Substitution

@@ -9,22 +9,22 @@ namespace ViveProofs.Diagnostics.Substitution
 open Vive.Surface.Frame ViveProofs.Text
 open Vive.Surface.Frame.Substitution (Bindings instantiate)
 
-def body (env : Bindings) (xs : Chars) (seed : RowOrigin) :=
+def body (env : Bindings) (xs : Chars) (seed : RowOrigin) (digits := false) :=
   if env.isEmpty then [Segment.mk xs none]
   else
     let start := Vive.Surface.Frame.Substitution.introduction seed (String.mk xs)
-    Segment.mk (xs.take start.1) none :: parts env (xs.drop start.1) start.2 seed.fragment seed.role.label?
+    Segment.mk (xs.take start.1) none :: parts env (xs.drop start.1) start.2 seed.fragment seed.role.label? digits
 
-def plan (text : String) (indent : Nat) (env : Bindings) (pad : String) (seed : RowOrigin) :=
-  Segment.mk (text.data.take indent) (some pad) :: body env (text.data.drop indent) seed
+def plan (text : String) (indent : Nat) (env : Bindings) (pad : String) (seed : RowOrigin) (digits := false) :=
+  Segment.mk (text.data.take indent) (some pad) :: body env (text.data.drop indent) seed digits
 
 theorem originals (text : String) (indent : Nat) (env : Bindings) (pad : String) :
-    (plan text indent env pad seed).flatMap Segment.original = text.data := by
+    (plan text indent env pad seed digits).flatMap Segment.original = text.data := by
   simp only [plan,body,List.flatMap_cons]
   split <;> simp [parts_source,-List.drop_drop]
 
-theorem binding (member : seg ∈ body env text seed) (inserted : seg.value? = some v) :
-    Replaced env seg.original v := by
+theorem binding (member : seg ∈ body env text seed digits) (inserted : seg.value? = some v) :
+    ∃ raw, Replaced env seg.original raw ∧ v = displayed digits raw := by
   unfold body at member
   split at member
   · simp at member
@@ -62,7 +62,7 @@ theorem continued_member {rows : Array String} {i j : Nat}
 /-- Evaluate the actual expansion as a series of literal copies or
     substitutions. The first span accounts for changing the indentation. -/
 theorem instantiate_eq (seed : RowOrigin) (text : String) (indent : Nat) (env : Bindings) (pad : String) :
-    instantiate seed text indent env pad = (plan text indent env pad seed).foldl emit ⟨"",seed⟩ := by
+    instantiate seed text indent env pad digits = (plan text indent env pad seed digits).foldl emit ⟨"",seed⟩ := by
   have rest : text.drop indent = String.mk (text.data.drop indent) := String.ext (drop_eq text indent)
   have removed : text.length - (text.drop indent).length = (text.data.take indent).length := by
     change text.data.length - (text.drop indent).data.length = _
@@ -75,20 +75,20 @@ theorem instantiate_eq (seed : RowOrigin) (text : String) (indent : Nat) (env : 
   · exact scan_from _ _ _ _
 
 theorem output (seed : RowOrigin) (text : String) (indent : Nat) (env : Bindings) (pad : String) :
-    (instantiate seed text indent env pad).text.data = (plan text indent env pad seed).flatMap Segment.output := by
+    (instantiate seed text indent env pad digits).text.data = (plan text indent env pad seed digits).flatMap Segment.output := by
   simp [instantiate_eq,fold_text]
 
 theorem origin (seed : RowOrigin) (text : String) (indent : Nat) (env : Bindings) (pad : String) :
-    (instantiate seed text indent env pad).origin.file = seed.file ∧
-    (instantiate seed text indent env pad).origin.number = seed.number := by
+    (instantiate seed text indent env pad digits).origin.file = seed.file ∧
+    (instantiate seed text indent env pad digits).origin.number = seed.number := by
   rw [instantiate_eq]
   exact fold_file _ _
 
 /-- Columns inside an inserted value point to the start of its bound
     token. Other columns keep their position within the literal span. -/
-theorem span (clean : seed.changes = []) (at_ : plan text indent env pad seed = before ++ seg::later)
+theorem span (clean : seed.changes = []) (at_ : plan text indent env pad seed digits = before ++ seg::later)
     (bound : pos < seg.output.length) :
-    (instantiate seed text indent env pad).origin.column ((before.flatMap Segment.output).length + pos + 1) =
+    (instantiate seed text indent env pad digits).origin.column ((before.flatMap Segment.output).length + pos + 1) =
       (before.flatMap Segment.original).length + (if seg.value?.isSome then 0 else pos) + 1 := by
   rw [instantiate_eq,fold_column,at_,inside _ _ _ _ bound]
   simp [RowOrigin.column,clean]
@@ -96,11 +96,11 @@ theorem span (clean : seed.changes = []) (at_ : plan text indent env pad seed = 
 /-- End-of-line and later sentinel offsets retain their distance from
     the end of the authored line. -/
 theorem lineEnd (clean : seed.changes = []) (past : Nat) :
-    let row := instantiate seed text indent env pad
+    let row := instantiate seed text indent env pad digits
     row.origin.column (row.text.length + past + 1) = text.length + past + 1 := by
   dsimp only
-  have length : (instantiate seed text indent env pad).text.length =
-      ((plan text indent env pad seed).flatMap Segment.output).length := congrArg List.length (output ..)
+  have length : (instantiate seed text indent env pad digits).text.length =
+      ((plan text indent env pad seed digits).flatMap Segment.output).length := congrArg List.length (output ..)
   rw [length,instantiate_eq,fold_column,after,originals]
   simp [RowOrigin.column,clean,String.length]
 
@@ -122,17 +122,17 @@ private theorem split_at (xs : List Segment) (pos : Nat) (inRow : pos < (xs.flat
     authored row. Give the full source/target partition and its exact
     reported column. The initial segment accounts for indentation. -/
 theorem situated (clean : seed.changes = [])
-    (inRow : pos < (instantiate seed text indent env pad).text.length) :
-    ∃ before seg later k, plan text indent env pad seed = before ++ seg :: later ∧ k < seg.output.length ∧
+    (inRow : pos < (instantiate seed text indent env pad digits).text.length) :
+    ∃ before seg later k, plan text indent env pad seed digits = before ++ seg :: later ∧ k < seg.output.length ∧
       pos = (before.flatMap Segment.output).length + k ∧
       text.data = before.flatMap Segment.original ++ seg.original ++ later.flatMap Segment.original ∧
-      (instantiate seed text indent env pad).origin.column (pos+1) =
+      (instantiate seed text indent env pad digits).origin.column (pos+1) =
         (before.flatMap Segment.original).length + (if seg.value?.isSome then 0 else k) + 1 := by
-  change pos < (instantiate seed text indent env pad).text.data.length at inRow
+  change pos < (instantiate seed text indent env pad digits).text.data.length at inRow
   rw [output] at inRow
   obtain ⟨before,seg,later,k,decomp,inside,eq⟩ := split_at _ _ inRow
   refine ⟨before,seg,later,k,decomp,inside,eq,?_,?_⟩
-  · rw [←originals (seed:=seed) text indent env pad,decomp]; simp
+  · rw [←originals (digits:=digits) (seed:=seed) text indent env pad,decomp]; simp
   · rw [eq]; exact span clean decomp inside
 
 theorem family (d : DeclarationFamily) (j : Nat) (env : Bindings) (pad : String) :

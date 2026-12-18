@@ -35,6 +35,8 @@ pub fn rounded():f32 => static((16777216 + 1) - 16777216)
 
 As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.
 
+For a fixed unsigned column bound to `n`, `static({(n)} / 2)` inserts its integer value as decimal digits. If `n` is a word containing 7, the result is 3.5. Write `.(n) / 2` for ordinary floating division.
+
 The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
 
 A `T:float` parameter takes its precision from the caller. Each parameter

@@ -29,6 +29,7 @@ inductive Form where
   | fields (variant : Bool) (inside derives : Bool := false)
   | frame (fields : List String)
   | columns (table : Bool)
+  | literal
   | operand
 
 def body? (key : String) (ws : List String) : Option Form :=
@@ -37,8 +38,12 @@ def body? (key : String) (ws : List String) : Option Form :=
   | "record" | "resource" | "packed" | "bytefields" => some (.fields false)
   | "variant" => some (.fields true)
   | "frame" => some (.frame ((bare.drop 2).map (fun w => w.takeWhile (· != ':'))))
-  | "table" => if !(ws.takeWhile (modifiers.contains ·)).contains "static" && bare.length == 2 then some (.columns true) else none
-  | "codes" => if (catalog bare).schema?.isNone && !(catalog bare).isInline then some (.columns false) else none
+  | "table" =>
+    if (ws.takeWhile (modifiers.contains ·)).contains "static" then some .literal
+    else some (if bare.length == 2 then .columns true else .operand)
+  | "codes" =>
+    if (catalog bare).isInline then none
+    else some (if (catalog bare).schema?.isNone then .columns false else .operand)
   | _ => none
 
 /-- Parentheses continue a field selection or the initializers of a
@@ -112,7 +117,7 @@ private def suffix (key : String) (ws : List String) : List Part :=
 
 def roles (form : Form) (words : List String) : Array Part := Id.run do
   match form with
-  | .operand => return #[]
+  | .operand | .literal => return #[]
   | .frame _ => return #[.keyword]
   | .columns table => return (columns table words).toArray
   | .fields variant inside derives => return (fields variant words inside derives).toArray
@@ -149,7 +154,7 @@ def annotated (words : List String) (parts : Array Part) :=
 
 def check (shape : Shape) (origin : Surface.Frame.RowOrigin) (text : String) : Except (Nat × String) Unit := do
   let stop := Surface.Frame.Replacement.stop origin.changes
-  if stop == 0 then return
+  if stop == 0 || (shape.form matches .operand) then return
   let ws := Source.tokens text
   let parts := roles shape.form ws
   let take := fun col word =>

@@ -118,7 +118,7 @@ theorem selected_worker_unbound (body : Body lines first b asm) (q : Qualifier)
 end
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
-    d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal j env) pad (d.locals.workers[j]?.bind (·.schema?)) (.ok out) := by
+    d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal j env) pad d.locals.workers[j]? (.ok out) := by
   have file := h.parameters.1
   unfold DeclarationFamily.expandRow
   rw [getElem!_pos d.body j live,←file]

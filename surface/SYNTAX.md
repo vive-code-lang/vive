@@ -466,8 +466,10 @@ pub fn end_at(first n):word
 fields in declaration order. This also works when every field is
 required, as in `Bounds(start, stop: limit)`. Every omitted field needs a declared
 default. A field default such as `initial:word=u16.max` supplies
-65535. Its value must fit the field's integer domain at the
-declaration. In `Span<T>`, `stride` has the known `word` domain, and
+65535. A typed row cell can supply a field or function default.
+For example, `value:u8=word(255)` stores 255. The number must fit
+both the spelled literal type and the destination, so neither
+`value:u8=word(256)` nor `value:word=u8(256)` works. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 
 Quote a name that would otherwise start a marker or a permissions clause.
@@ -2821,12 +2823,17 @@ instantiate MakeBounds(u8(0xff))
 
 A primitive integer argument keeps its width in selectors and defaults.
 For a `width=u8(3)` parameter, `word[width]` and `array<word,width>` have
-three elements in records, signatures, physical frames and locals. Keep each
-numeral intact. You can also bind `static top := u8.max` in a code
-declaration. When a parameter supplies a code assignment or attribute,
-its value must fit its own width. To retain the value 300 from a
-previously unchecked `(u8(300))` or `(Custom(300))` argument, pass
-`u16(300)` or `300`. Write `300` directly in a literal row. If you
+three elements in records, signatures, physical frames and locals.
+In a fixed count, `u8(255)+1` gives 256. The literal must fit its type
+before the exact calculation. Keep each numeral intact.
+You can bind `static top := u8.max` in a code declaration. A parameter
+or row cell can supply an assignment such as `First=width`, a code
+attribute, a numeric table cell, a field initializer or an alignment.
+Use the same parameter for `tabulate width` or a physical instruction
+such as `set dst width`. Each value must fit its own width and the
+destination. To retain 300 from a previously unchecked `(u8(300))`
+or `(Custom(300))` argument, pass `u16(300)` or `300`. Write `300`
+directly in a literal row. If you
 previously passed `-` or `(i8(-))` to get zero, pass `0`.
 
 Enclose an expression in parentheses to supply it as a static
@@ -2839,6 +2846,11 @@ the count is 7. Each occurrence uses the file that supplied it.
 A namespace or declaration loop can also contain `static codes` or
 `static table Name =`. Each reads the collections visible when the
 outer block starts. Use a second block to read the first one's results.
+
+When a row uses a typed integer as an index, it takes the digits.
+For example, after `static width := word(3)`, a row containing
+`u8[width]` supplies `u8[3]`. The index must be nonnegative and fit
+its declared integer type.
 
 Use `static else` at the same indentation to emit a different row.
 The choice introduces no runtime branch or storage.
@@ -3074,7 +3086,11 @@ commas or line breaks. You can pass an imported table such as
 use in a generated field path. Define or import `Rate` before the
 table. If `Rate::At` is 3, `items[Rate::At]` supplies `items[3]`
 even to a client that defines a different `Rate`. To store a column
-value, select a member, as in `Rate::At.cost`. Inline lists
+value, select a member, as in `Rate::At.cost`. An unsigned column
+supplies a `word` in tables, lists and static expressions. If `cost:u8`
+holds 255 and you bind it to `n`, then `n +% u8(1)` gives 256.
+Write `u8(n) +% u8(1)` to wrap at eight bits.
+Inline lists
 keep each operand’s scope. In `[(Name,u8[n][m])]`, supplying `n` leaves
 a catalog default for `m` in the provider’s scope. If an outer row selects a table named `sizes`,
 `static for width in sizes` visits that table’s rows.
@@ -3884,7 +3900,10 @@ conversion uses a name in the importing file's scope.
 
 Use an interval to give each value a checked range. `domain Count = 0..20`
 ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
-built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`
+built-in limits, as in `domain Below = i8.min..0`. A typed literal
+supplies a checked value in an interval or a type such as
+`range<1,word(7),i16>`. `domain Level = u8(3)` admits only 3.
+`domain Level = u8` admits the entire byte range. `domain Done = 0`
 accepts only zero. Read the first and last legal values as `Count.min`
 and `Count.max`. Choose an explicit representation before using bits,
 shifts or wrapping arithmetic on an interval, for example `u8(count) << 2`.

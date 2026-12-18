@@ -1327,7 +1327,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables bind `Rate::At` where written and keep `p.x` literal. `[be"AB"]` supplies one packed `u16`.
+Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables bind `Rate::At` where written and keep `p.x` literal. An unsigned column such as `Rate::At.cost` supplies a `word`, including in static arithmetic. `[be"AB"]` supplies one packed `u16`.
 
 `static for field in Color(..)` visits fields. Their names bind where you write `(..)`, even in defaults. Bare `Color` selects table or code rows. Supply caller names with `Color(..)`, inline lists or collections you wrote in this file. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
 

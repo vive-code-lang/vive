@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Number
 import ViveProofs.Parser.Path.Syntax
+import ViveProofs.Grammar.Lexer.Spellings
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
     A dotted path or member selection preserves protected names. -/
@@ -47,14 +48,44 @@ private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s
     · have int : Syntax g (.token "INT") s (advance s) := Syntax.lexical n
       exact (int.grant (valid.cells "code-number" _ (by simp [values]))).right
 
+/-- In source a closing parenthesis is its own token. -/
+private theorem writtenIndex (src : Input s) (read : Vive.Surface.Frame.Family.indexNumber? s = some n) :
+    Vive.Surface.Frame.Family.numberCell? s = some n := by
+  have here : s.tokenAt = token s := rfl
+  simp only [Vive.Surface.Frame.Family.indexNumber?,here] at read
+  split at read
+  · rename_i close
+    obtain ⟨x,fit,_⟩ := Option.map_eq_some.mp read
+    have mark := eq_of_beq close
+    have num : NumberOrGroup (token s).text := .inr (.inr ⟨mark,.inr ⟨x,(primitive_iff ..).mp fit⟩⟩)
+    have bare : Grammar.Lexer.BareWord (token s).text := by
+      rcases (src.at_ rfl).number num with int | fp
+      · exact Grammar.Lexer.numeral_bare ((Grammar.Lexical.int_iff _).mp int)
+      · exact Grammar.Lexer.float_bare ((Grammar.Lexical.float_iff _).mp fp)
+    rw [Text.lastChar,List.getLast?_eq_getLast bare.1] at mark
+    have legal := bare.2 _ (List.getLast_mem bare.1)
+    rw [show (token s).text.toList.getLast bare.1 = ')' from mark] at legal
+    exact ((by decide : ¬ Grammar.Lexer.WordChar ')') legal).elim
+  · exact read
+
+private theorem coordinateSyntax (h : IndexValue s v t) (valid : Schema g) (src : Input s) : Syntax g coordinate s t := by
+  unfold IndexValue at h
+  split at h
+  next n read =>
+    obtain ⟨bare,fit,_,_,rfl⟩ := h
+    have value := integerSyntax valid (writtenIndex src read) ((admits_iff _ _).mp fit)
+    simp only [if_neg bare] at value
+    exact value.left
+  next => exact (keySyntax h valid src).right
+
 private theorem indexSyntax (h : Index s v t) (valid : Schema g) (src : Input s) :
-    ∃ u, Syntax g (optional (literal "@")) s u ∧ Syntax g indexKey u t := by
+    ∃ u, Syntax g (optional (literal "@")) s u ∧ Syntax g coordinate u t := by
   unfold Index at h
   split at h
   · rename_i mark
     obtain ⟨_,k,_⟩ := h
-    exact ⟨_,(Syntax.literal mark).present,keySyntax k valid src.advance⟩
-  · exact ⟨_,.absent,keySyntax h valid src⟩
+    exact ⟨_,(Syntax.literal mark).present,coordinateSyntax k valid src.advance⟩
+  · exact ⟨_,.absent,coordinateSyntax h valid src⟩
 
 private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (input : Input s) :
     Syntax g (many selection) s t := by

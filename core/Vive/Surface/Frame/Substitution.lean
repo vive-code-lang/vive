@@ -152,15 +152,16 @@ private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qual
 /-- Buffer a literal span until a binding is found. This keeps copying
     and recording its replacement together at the actual byte boundary. -/
 def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow)
-    (q : Qualifier := .bare) : ExpandedRow :=
+    (q : Qualifier := .bare) (digits := false) : ExpandedRow :=
   if _h : i.byteIdx < s.utf8ByteSize then
     let part := step s env i q row.origin.fragment row.origin.role.label?
     let next := q.after (s.get i) fun _ => s.extract i part.stop
     match part.value? with
-    | none => scan s env first part.stop row next
+    | none => scan s env first part.stop row next digits
     | some (count,value) =>
+      let value := if digits then (primitiveCell? value).elim value toString else value
       let copy := {row with text := row.text ++ s.extract first i}
-      scan s env part.stop part.stop (copy.replace count value) next
+      scan s env part.stop part.stop (copy.replace count value) next digits
   else {row with text := row.text ++ s.extract first s.endPos}
 termination_by s.utf8ByteSize - i.byteIdx
 decreasing_by all_goals exact Nat.sub_lt_sub_left _h (forward s env i q _h)
@@ -197,13 +198,13 @@ def introduction (origin : RowOrigin) (source : String) : Nat × Qualifier := Id
   return (0,.bare)
 
 def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
-    (env : Bindings) (indentation := "") : ExpandedRow :=
+    (env : Bindings) (indentation := "") (digits := false) : ExpandedRow :=
   let source := authored.drop indent
   let row := (ExpandedRow.mk "" origin).replace (authored.length - source.length) indentation
   if env.isEmpty then {row with text := row.text ++ source}
   else
     let start := introduction origin source
-    scan source env 0 (source.toSubstring.nextn start.1 0) row start.2
+    scan source env 0 (source.toSubstring.nextn start.1 0) row start.2 digits
 
 structure NameIssue where
   column : Nat

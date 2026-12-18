@@ -23,7 +23,7 @@ private theorem remap (mapped : Mapped before r) (width : raw.length = before.le
 private theorem rendered (entry : Projection.Entry src group {text,origin:={number:=n}} k env raw) :
     raw.origin.file = none ∧ raw.origin.number = n ∧ (raw.origin.changes = [] ∨ Mapped text raw) := by
   let site : RowOrigin := {number:=n}
-  have where_ := Diagnostics.Substitution.origin site text k env "  "
+  have where_ := Diagnostics.Substitution.origin (digits:=false) site text k env "  "
   rcases Projection.spelling entry with rfl | ⟨_,_,_,rfl⟩
   · let segs := Diagnostics.Substitution.plan text k env "  " site
     let out := instantiate site text k env "  "

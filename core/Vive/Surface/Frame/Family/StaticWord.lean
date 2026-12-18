@@ -596,8 +596,8 @@ def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) : Exc
   let ts := selectOperands (Logical.SetList.delimit ts)
   unless ts.any (·.text.contains ':') do return ← value scope path ts site
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
-  let words ← codes.resolveWith path ts (some (CodeColumns.unsignedCell codes))
-  value scope path words site
+  let words ← codes.resolveWith path ts (some (CodeColumns.readCell .integer codes))
+  value scope path (selectOperands words) site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
   Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=i+1}

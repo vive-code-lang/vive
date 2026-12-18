@@ -12,12 +12,12 @@ open Diagnostics.Substitution (Segment plan emit originals binding fold_text)
 open Assembly (spaces mark initial)
 
 theorem ordinary (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) :
-    '\n' ∉ (plan row indent env pad seed).flatMap Segment.output := by
-  have inserted : Inserted (plan row indent env pad seed) := by
+    '\n' ∉ (plan row indent env pad seed digits).flatMap Segment.output := by
+  have inserted : Inserted (plan row indent env pad seed digits) := by
     intro seg mem v val
     rcases List.mem_cons.mp mem with rfl | in_
     · cases Option.some.inj val; exact pad_
-    · exact replaced bindings (binding in_ val)
+    · exact displayed bindings (binding in_ val)
   apply inserted.output
   rw [originals]
   exact row_
@@ -52,7 +52,7 @@ theorem substitutedLiteral (h : Assembly.LiteralOutcome path origin row indent e
   · exact pad_
   · exact assembled ps (fun a => row_ (List.mem_of_mem_drop a)) bindings
 
-private theorem emittedRow (h : Assembly.Outcome path origin row indent env pad (.ok out))
+private theorem emittedRow (h : Assembly.Outcome path origin row indent env pad digits (.ok out))
     (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
   generalize eq : Except.ok out = res at h
   cases h with
@@ -69,7 +69,7 @@ private theorem emittedRow (h : Assembly.Outcome path origin row indent env pad 
       cases eq
       exact joined (begin_ row_.1.1 pad_) (assembled parts row_.2 bindings)
 
-theorem substituted (h : Assembly.Issued delay path origin row indent env pad schema? (.ok out))
+theorem substituted (h : Assembly.Issued delay path origin row indent env pad worker? (.ok out))
     (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
   cases h with
   | @valid raw notes plan _ =>
