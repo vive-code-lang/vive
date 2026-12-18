@@ -563,8 +563,10 @@ and signature chooses the spelling in its own parameter scope.
 When an import qualifier occupies the local module name, a captured
 local type uses the filename followed by `::` and the type name.
 Each published entry gives its `kind`, ordered `parameters`,
-`requires_body` and `arithmetic` mode. A parameter names its
-inferred or declared role and any declared type or default.
+`requires_body` and `arithmetic` mode. Each fragment or family parameter
+reports its binding mode (`value`, `place`, `static` or `syntax`) and
+any declared type or default. The mode of a syntax input MUST remain
+`syntax` when it selects a fragment, catalog or field.
 An assembly fragment has `assembly` set to true. A register
 arrangement such as `v18.{lanes}{cell}` MUST NOT select a byte layout.
 
@@ -8712,7 +8714,7 @@ must grant any reached foreign provider. [Box library and native disposal](../de
 
 #### Preserving a package promise
 
-Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including each public alias’s declaring name and resolved target, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its ordered parameters and their binding modes, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including each public alias’s declaring name and resolved target, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application

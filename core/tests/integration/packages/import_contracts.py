@@ -356,6 +356,9 @@ pub fn main() -> value:word
     config = app / "vive.toml"
     config.write_text(config.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = provider / "lib.vive"
+    body.write_text(source.replace("expand Relay(dst,deliver,Local,price)",
+                                   "expand deliver(dst,Local,Handling,price)"))
+    assert invoke(app, "run", "--entry", "main")["result"] == 42
     body.write_text(source.replace("=> handling", "=> handling +% 1"))
     assert invoke(app, "run", "--entry", "main")["result"] == 43
     body.write_text(source.replace("limit:word=3", "limit:word=5"))

@@ -5337,7 +5337,16 @@ Pin `signature` to keep a public input group, such as `pub signature Quantity(..
 
 To review a public fragment or family, use `./vive package contract DIR --entry NAME`. Its `template` has `"scope":"definition"`. It describes
 the public parameters, their modes and defaults, and any declared
-[control effects](#review-fragment-exits-and-blocks).
+[control effects](#review-fragment-exits-and-blocks). The modes are
+`value`, `place`, `static` and `syntax`. A syntax input can supply a label
+or name a declaration. Passing it through a private helper keeps the
+same mode. The compiler checks each use.
+
+Suppose a caller defines both a fragment and a catalog called `Choice`
+and supplies `Choice` for `syntax slot`. Replacing `expand slot(dst)`
+with `dst = slot::Fee` can change the result without changing the
+template promise. To ship a compatible library update, preserve the
+documented meaning of each input even when saved approvals still pass.
 
 #### Choose which export to pin
 

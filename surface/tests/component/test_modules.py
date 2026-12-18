@@ -6083,7 +6083,7 @@ pub fn put(edit dst:mutbytes):word
 
         definition = review(wire)
         slot = definition["templates"]["Stamp"]["parameters"][2]
-        self.assertEqual(slot["mode"], "field")
+        self.assertEqual(slot["mode"], "syntax")
         self.assertNotEqual(definition["fingerprint"], review(wire.replace("u16le", "u16be"))["fingerprint"])
         self.assertEqual(definition["fingerprint"], review(wire.replace("u16be", "u16le"))["fingerprint"])
 

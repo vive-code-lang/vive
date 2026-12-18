@@ -259,14 +259,10 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       let render := labels.spell ∘ exitText paths owner
       ⟨c.frame.entry.map (labels.spell ∘ entryText paths owner (!c.logical)),ok.map render,err.map render⟩) }
 
-private def templateParameter (roles : OperandRoles) (spell : String → String)
+private def templateParameter (spell : String → String)
     (f : TemplateFormal) (bound? : Option String) : Json :=
   let (mode,ty) := match f.input with
-    | .text =>
-      let role := if roles.fragments.contains f.key then "fragment"
-        else if roles.catalogs.contains f.key then "catalog"
-        else if roles.fields.contains f.key then "field" else "syntax"
-      (role,none)
+    | .text => ("syntax",none)
     | .capture .place => ("place",none)
     | .capture .constant => ("static",none)
     | .capture (.value ty) => ("value",bound? <|> ty.map Subtype.val)
@@ -436,9 +432,8 @@ def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {})
   let (kind,params,roots) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types.get spell,inputs.val.map (·.ty))
     | none =>
-      let roles := f.operandRoles.get
       let (captures,roots) := templateCaptures f defining types
-      let params := f.parameters.map fun p => templateParameter roles spell p captures[p.key]?
+      let params := f.parameters.map fun p => templateParameter spell p captures[p.key]?
       (if f.statements then "fragment" else "family",params,roots)
   let data := Json.mkObj [
     ("kind",.str kind), ("public",toJson f.exported), ("parameters",.arr params),
