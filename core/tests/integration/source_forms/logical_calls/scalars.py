@@ -1228,10 +1228,11 @@ pub fn caller(x:word) -> value cost:word
   flag := x != 0
   first:u8 := (flag +% flag +% flag +% ask(edit fee,u8(x))) +% 255
   second := ask(edit fee,.(x + 1)) ^ first
-  return second, fee
+  third := max(second +% 0, ask(edit fee,u8(x)))
+  return third, fee
 """, [WORD])
-        assert observe(fn, 0)[:2] == (254, 2)
-        assert observe(fn, 2)[:2] == (7, 2)
+        assert observe(fn, 0)[:2] == (254, 3)
+        assert observe(fn, 2)[:2] == (7, 3)
         assert observe(fn, 255)[:2] == (999, 1)
         assert observe(fn, 256)[:2] == (999, 0)
         self.check_framed("sourceProgram")

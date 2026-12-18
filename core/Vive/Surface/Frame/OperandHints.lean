@@ -1207,7 +1207,8 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (a b : Expr) (left right : m String) (target : Option String := none)
     (ready : Option (String × String) := none) (choice := false) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
-  if (ready.isNone || contextualOperand b) && (peerCandidate a || peerCandidate b) then
+  let pending ← if ready.isNone then pure true else h.openScalar b
+  if pending && (peerCandidate a || peerCandidate b) then
     if let some ty ← h.solvePeers [a,b] true target .value choice then
       if h.shapes.isInteger ty (target.all h.shapes.isWord) ||
           (target.isNone && (h.shapes.floatName? ty).isSome) then return some ty
