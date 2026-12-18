@@ -50,18 +50,22 @@ class Session:
         store, key = self.store, packages[-1].key
         headers = [[p.key, store.expected("header", p.key), store.expected("logical", p.key)] for p in packages]
         inputs = [self.identity, headers]
-        saved = store.json("public-contract", key)
+        saved = store.json("contract-index", key)
         if saved and saved[0] == inputs:
-            report = saved[1]
+            rows = saved[1]
         else:
             report = self.query("contract", contract_query(packages, images))
-            # Preserve the issuer's field order in the CLI output.
-            store.save("public-contract", key, json.dumps([inputs, report], separators=(",", ":"), ensure_ascii=False))
-        if entry is None:
-            return report
-        if entry not in report:
+            # Numbered rows survive renames. Preserve the issuer's order both
+            # within each row and in the public name index.
+            rows = {name: f"contract:{i}" for i, name in enumerate(report)}
+            for name, slot in rows.items():
+                value = json.dumps(report[name], separators=(",", ":"), ensure_ascii=False)
+                store.save_if_changed(slot, key, value)
+            store.save("contract-index", key, json.dumps([inputs, rows], separators=(",", ":"), ensure_ascii=False))
+        if entry is not None and entry not in rows:
             raise ValueError(f"no public contract for {entry}")
-        return {entry: report[entry]}
+        names = rows if entry is None else [entry]
+        return {name: store.json(rows[name], key) for name in names}
 
     def admit(self, packages, *, located):
         return admit(packages, self.compiler, self.identity, self.store, self.work, self.stats,
