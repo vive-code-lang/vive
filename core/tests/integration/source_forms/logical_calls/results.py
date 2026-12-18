@@ -573,6 +573,29 @@ pub fn caller(k:word):word
             assert observe(fn, 1)[0] == 64
             self.check_framed("sourceProgram")
 
+    def test_linked_product_checks_both_receivers(self):
+        source = """type Band = range<2,9,u8>
+fn pair<T:integer>(edit fee:word) -> a b:T c:T[1]
+  fee = T.bit_width
+  return 3,4,[T(5)]
+pub fn caller(k:word):word
+  fee := 0
+  let a:u8
+  let b:word
+  r := Band(3)
+  a b _ = match k
+    0 => pair(edit fee)
+    _ => r,(if k == 1 then true else &r),[4]
+  return fee
+"""
+        for order in (source, source.replace("a b _ =", "b a _ =").replace(
+            "r,(if k == 1 then true else &r)", "(if k == 1 then true else &r),r")):
+            self.source.write_text(order)
+            self.assert_rejected([VIVE, "check", self.source], "common result fields")
+            fn = self.export(order.replace("=> pair(", "=> pair<u8>("), [WORD], outputs=1)
+            assert observe(fn, 0)[0] == 8
+            self.check_framed("sourceProgram")
+
     def test_partial_product_keeps_caller_parameters_rigid(self):
         fn = self.export("""record Pair<T,U> first:T second:U derive copy forget
 fn pair<T:integer,U:integer>(edit bill:word) -> b:U c:T[1] d:Pair<T,U>

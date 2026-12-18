@@ -348,9 +348,11 @@ private def OperandContext.structuredRows (h : OperandContext m)
           if let some p := peer then key ← TypeNet.alternative (!inferred) key (← p)
       supplied := supplied.insert i key
     -- A conversion needs its destination before unrelated fields close.
-    for place in places, i in [:arity] do
-      if let (some k, some dst) := (supplied[i]?,place.bind h.calls.storageType?) then
-        TypeNet.numericDestination k dst.referent true
+    let receivers := (List.range places.size).filterMap fun i => do
+      let k ← supplied[i]?
+      let dst ← places[i]!.bind h.calls.storageType?
+      return (k,dst.referent)
+    TypeNet.resultReceivers receivers
     return slots
   let some types ← TypeNet.infer group
     | throw "Cannot determine common result fields. Specify a result type or a worker type argument."

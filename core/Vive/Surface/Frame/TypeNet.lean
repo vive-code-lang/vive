@@ -516,3 +516,15 @@ abbrev ProducerQuery.Answer : ProducerQuery → Type
   | .contextual => Bool
 
 end Vive.Surface.Frame
+
+namespace Vive.Surface.Frame.TypeNet
+
+/-- Conflicting peers must fit every receiver of their shared argument.
+    Register all such demands before resolving any one of them. -/
+def resultReceivers (receivers : List (Key × Core.Ty)) : Build Unit := do
+  drain
+  for (k,t) in receivers do
+    if (choose (← node (← root k))) matches .error _ then link k (← known t)
+  for (k,t) in receivers do numericDestination k t true
+
+end Vive.Surface.Frame.TypeNet
