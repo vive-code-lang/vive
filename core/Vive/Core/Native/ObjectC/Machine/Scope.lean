@@ -115,6 +115,14 @@ abbrev Scope.discarded (s : Scope) (i : Nat) :=
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,req,
     if req.borrowed.isEmpty then #[] else sources q program, q.decl.slots⟩
 
+/-- Slot kinds are fixed in this worker. Only a group with borrowed
+    inputs needs the source map, even on repeated calls. -/
+def scopes (q : CheckedProc) (p : Checked) (w : Code) :
+    {read // read = fun req => scope q p.records w req p} :=
+  let base := scope q p.records w ⟨[],[],[]⟩ p
+  let origins := deferredIndex fun _ => sources q p
+  ⟨fun req => {base with alignments := req, sources := if req.borrowed.isEmpty then #[] else origins.get},rfl⟩
+
 private def Scope.incoming (s : Scope) (i : Nat) :=
   s.alignments.borrowed.contains i || s.sources[i]?.join.any s.alignments.borrowed.contains
 

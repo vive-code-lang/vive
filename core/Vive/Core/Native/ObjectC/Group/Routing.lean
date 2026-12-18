@@ -40,14 +40,16 @@ structure Member (p : Checked) (u : C.TranslationUnit) extends WorkerLayout p u 
   types : Machine.Declared p.records proc worker (C.Mapped.Body.products u.declarations)
   anchors : Plan
   aliases : Partition.Plan
+  scopes : {read // read = fun req => Machine.scope proc p.records worker req p}
 
 def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u)
     (defs : Thunk C.Mapped.Body.Products) (same : defs.get = C.Mapped.Body.products u.declarations)
     (key : Key) : Result (Member p u) := do
   let f ← readLayout p table key
   let decl ← (Machine.types p.records f.proc f.worker defs).mapError (·.reason)
-  let aliases := Partition.discover f.proc (Machine.scope f.proc p.records f.worker)
-  return ⟨f,same ▸ decl.down,← protect f.proc aliases,aliases⟩
+  let scopes := Machine.scopes f.proc p f.worker
+  let aliases := Partition.discover f.proc (scopes.val ⟨[],[],[]⟩)
+  return ⟨f,same ▸ decl.down,protect f.proc aliases,aliases,scopes⟩
 
 def Member.children (f : Member p u) :=
   Analysis.Indexed.filterMapArray f.proc.code fun pc ins => do
@@ -66,8 +68,17 @@ def alignments (all : List (Member p u)) : Machine.Requirements :=
   Machine.requirements (all.flatMap fun f => f.proc.code.toList.filterMap Machine.alignment)
     (all.head?.elim [] (·.proc.decl.args))
 
+/-- Keep the declared value visible to proofs and execute its stored equal value. -/
+abbrev cached {value : α} (_held : {read // read = value}) : α := value
+
+@[inline] private def stored {value : α} (held : {read // read = value}) : α := held.val
+
+@[csimp] private theorem cached_eq : @cached = @stored := by
+  funext α value held
+  exact held.property.symm
+
 def Member.scope (f : Member p u) (required : Machine.Requirements) : Scope :=
-  Machine.scope f.proc p.records f.worker required p
+  cached f.scopes required
 
 def literal (ctx : Scope) (slot : Nat) (w : CallWindow) : Option C.Views.Call.Window := do
   return ⟨←ctx.home slot,←ctx.words.arg w.start,←ctx.words.arg w.count,w.stride⟩

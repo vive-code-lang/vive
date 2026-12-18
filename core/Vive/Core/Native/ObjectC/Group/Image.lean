@@ -79,16 +79,16 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
 /-- Reuse one slot layout and the same group requirements at every
     site. The rules still refer to the member's declared scope. -/
 private structure Frame (root : String) (all : List (Member p u)) (f : Member p u) where
-  scope : Machine.Scope
-  exact : scope = f.scope (alignments all)
+  prepared : {row // row = f.scope (alignments all)}
   plan : ViewC.Group.AccessPlan p root f.proc
   callees : WorkerIndex (·.key) all
   cells : CellSites f.proc
 
+private def Frame.scope (frame : Frame root all f) : Machine.Scope := cached frame.prepared
+
 private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr)
     (given : Bool → Option Nat) : Decidable (retains all f pc i given) :=
-  decidable_of_iff (flow f.anchors pc i given ∧ Partition.retains frame.scope f.aliases pc i)
-    (by simp only [frame.exact,retains])
+  inferInstanceAs (Decidable (flow f.anchors pc i given ∧ Partition.retains frame.scope f.aliases pc i))
 
 private def memberRule (frame : Frame root all f) (pc y n : Nat) (row : Partition.Layout) (slot : Nat)
     (hit : Partition.phase f.aliases pc = some row) (x : C.Objects.Locals.Member) (op : Core.Op) (body : C.Scalar.Fragment) :
@@ -99,12 +99,12 @@ private def memberRule (frame : Frame root all f) (pc y n : Nat) (row : Partitio
     if h : memberStep frame.scope all f pc row slot d x op.dst (.scalar d (.integer op a b)) y n ∧
         Partition.inputs frame.scope slot x op a b then
       let valid ← Partition.calculate frame.scope slot d op a b y n x frag
-      return ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ .integer h.2 valid.down)⟩
+      return ⟨.numeric row slot hit h.1 (.integer h.2 valid.down)⟩
     none
   | .cmp fn a b,frag => do
     if h : ¬x.writing ∧ x.rep = IntDomain.word.rep ∧ Partition.position row slot x ∧
         Partition.test frame.scope slot x fn a b y n = some frag ∧ retains all f pc (.step (.cmp fn a b) y n) then
-      return ⟨.test row slot hit h.1 h.2.1 h.2.2.1 (frame.exact ▸ h.2.2.2.1) h.2.2.2.2⟩
+      return ⟨.test row slot hit h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
     none
   | op,frag => words op frag
 where
@@ -118,11 +118,11 @@ where
           x.rep = IntDomain.word.rep ∧ (Partition.homes frame.scope slot x).place w.dst = some dst ∧ C.label y = label then
         let homes := Partition.wordHomes frame.scope slot x
         let expr ← ScalarC.Workers.checkTarget frame.plan.stored pc homes homes w.formula value
-        return ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ (by
+        return ⟨.numeric row slot hit h.1 (by
           rw [←h.2.2.2]
           obtain ⟨d,form,e⟩ := w
           cases e
-          exact .word form h.2.1 h.2.2.1 expr.down))⟩
+          exact .word form h.2.1 h.2.2.1 expr.down)⟩
       none
     | _ => none
 
@@ -133,16 +133,16 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
   | .atom (.fragment frag),.step (.divmod q r a b) y n =>
     if h : retains all f pc (.step (.divmod q r a b) y n) ∧ freeAt f pc (some q) ∧ freeAt f pc (some r) then
       match division frame.plan.stored pc frame.scope q r a b y n frag with
-      | some valid => .ok ⟨.divides (frame.exact ▸ valid.down) h.1 h.2.1 h.2.2⟩
+      | some valid => .ok ⟨.divides valid.down h.1 h.2.1 h.2.2⟩
       | none => .error "different division outputs or operands"
     else .error "division could overwrite a borrowed home"
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ (.sequence t),.step op y n =>
     if h : readsAt frame.scope f.anchors pc op y n (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧
         retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧ sibling f pc op then
-      if test : t.unchecked → knownBorrow f.proc frame.cells.get.val pc op then
+      if test : t.unchecked → knownBorrow f.proc (cached frame.cells.get) pc op then
         match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
-        | some ok => .ok ⟨.array (frame.exact ▸ h.1) h.2.1 h.2.2 (frame.cells.get.property ▸ test) (frame.exact ▸ ok.down)⟩
+        | some ok => .ok ⟨.array h.1 h.2.1 h.2.2 test ok.down⟩
         | none => .error "different array extent or element"
       else .error "unchecked slice index lacks a range proof"
     else .error "array access could overwrite a borrowed home"
@@ -157,17 +157,17 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
     if next : readsAt frame.scope f.anchors pc op y n (fun ok => b.gives ok) ∧
         retains all f pc (.step op y n) (fun ok => b.gives ok) then
       match Locals.inspect frame.scope (C.label y) (C.label n) op b with
-      | some ok => .ok ⟨.access (frame.exact ▸ next.1) (frame.exact ▸ ok.down) next.2⟩
+      | some ok => .ok ⟨.access next.1 ok.down next.2⟩
       | none => .error "C aggregate access differs from the source"
     else .error "missing local pointer provenance"
   | .atom b,i =>
     if next : retains all f pc i then
       match Machine.rule frame.plan.stored pc frame.scope i b with
-      | some ok => .ok ⟨.atom next (frame.exact ▸ ok.down)⟩
+      | some ok => .ok ⟨.atom next ok.down⟩
       | none => match i,next with
         | .step op y n,keep =>
           if form : permitted frame.plan frame.scope pc b y n op then
-            .ok ⟨.single frame.plan (frame.exact ▸ form) keep⟩
+            .ok ⟨.single frame.plan form keep⟩
           else .error "C step differs from the source or lacks a range proof"
         | _,_ => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
@@ -179,9 +179,7 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       have id : g.key.1 = name := congrArg Prod.fst eq
       if safe : pass.permits pc then
         if sign : g.worker.signed = mode then
-          return ⟨by
-            obtain ⟨_,rfl,_,_,_⟩ := frame
-            exact sign ▸ id ▸ Rule.call g known pass safe⟩
+          return ⟨sign ▸ id ▸ Rule.call g known pass safe⟩
         else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
@@ -196,11 +194,10 @@ private def cell (frame : Frame root all f) (pc y n : Nat) :
           flow f.anchors pc (.step (.borrowCell i x.slot j) y n) (fun ok => if ok then some i else none) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
           dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧
-          (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ knownCell frame.cells.get.val pc) then
+          (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ knownCell (cached frame.cells.get) pc) then
         some ⟨by
           obtain ⟨elem,idx,read,pin,keep,rfl,rfl,rfl,test⟩ := h
-          rw [frame.cells.get.property] at test
-          exact .cell (frame.exact ▸ elem) (frame.exact ▸ typed) (frame.exact ▸ idx) test (frame.exact ▸ read) pin (frame.exact ▸ keep)⟩
+          exact .cell elem typed idx test read pin keep⟩
       else none
     | _ => none
   | _,_ => none
@@ -211,7 +208,7 @@ private def certify (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : 
   | .step op y n => do
     if let some r := cell frame pc y n op body then return r
     if let some r := Partition.check frame.scope f.aliases pc (guards f.anchors pc) y op body then
-      if h : carries f.anchors pc y (guards f.anchors pc) then return ⟨.field (frame.exact ▸ r.down) h⟩
+      if h : carries f.anchors pc y (guards f.anchors pc) then return ⟨.field r.down h⟩
       else throw "missing pointer across a partition"
     ordinary frame pc (.step op y n) body
   | i => ordinary frame pc i body
@@ -257,7 +254,7 @@ private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Me
   | .error why => throw why
   | .ok bits =>
     let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
-    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,plan,callees,Thunk.mk fun _ => ⟨ElementCheck.sites f.proc,rfl⟩⟩
+    let frame : Frame root all f := ⟨⟨f.scope req,congrArg f.scope same⟩,plan,callees,Thunk.mk fun _ => ⟨ElementCheck.sites f.proc,rfl⟩⟩
     let cases_ ← Certification.all (check frame) (livePositions bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 

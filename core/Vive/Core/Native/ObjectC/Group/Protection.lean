@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask.Indices
 import Vive.Core.Native.ObjectC.Locals.Stability
 import Vive.Core.Native.ObjectC.Partition.Plan
 import Vive.Core.Native.Transfers.Retention
 
 namespace Vive.Core.Native.ObjectC.Group
 open Locals (origin after)
-open Analysis.Reachable
 
 structure Plan where
   homes : Array (List Nat)
@@ -41,7 +41,13 @@ def carries (tab : Plan) (pc dst : Nat) (pins : List Nat) (grant : Nat → Bool 
   ∀ i, needs tab dst i → focus tab i pins ⊆ guards tab dst ∧ (needs tab pc i ∨ grant i)
 
 local instance (a b : List Nat) : Decidable (a ⊆ b) :=
-  decidable_of_iff (a.all b.contains) (by simp; rfl)
+  -- Home sets are in slot order, with at most one new origin at the front.
+  if h : a.tail.Sublist b then
+    decidable_of_iff (a.head?.all b.contains) (by
+      cases a with
+      | nil => simp
+      | cons i xs => simp [List.cons_subset,show xs ⊆ b from h.subset])
+  else decidable_of_iff (a.all b.contains) (by simp; rfl)
 
 instance : Decidable (carries tab pc dst pins grant) := by
   unfold carries needs
@@ -80,28 +86,27 @@ instance : Decidable (newHomes ctx t pc op y n src second given) := by
     exact .isTrue (by intro _ _ _ _; left; simp [possible,h])
   else unfold newHomes; infer_instance
 
-private def next (q : CheckedProc) (entry : Nat × Nat) : Result (List (Nat × Nat)) :=
-  let (pc,owner) := entry
-  .ok <| match q.code[pc]? with
-  | some (.jump dst) => [(dst,owner)]
-  | some (.step _ y n) => [(y,owner),(n,owner)]
-  | _ => []
-
-/-- Each direct loan protects its owner throughout the reachable
-    suffix. Visit each (PC, owner) pair once. The verifier checks
-    every transition against the proposed sets. -/
-def protect (q : CheckedProc) (aliases : Partition.Plan) : Result Plan := do
-  let mut roots := []
-  for ins in q.code, i in [:q.code.size] do
+/-- Forward the set of direct loan homes through the control-flow graph.
+    Certification still checks each use, grant and transition. -/
+def protect (q : CheckedProc) (aliases : Partition.Plan) : Plan := Id.run do
+  let n := q.code.size
+  let mut roots := Array.replicate n 0
+  for ins in q.code, i in [:n] do
     if let .step op y _ := ins then
       if let some root := origin op then
         let owner := match Partition.phase aliases i with
           | some row => if row.slots.contains root then row.owner else root
           | none => root
-        roots := (y,owner) :: roots
-  let pins ← foldFromRoots roots id (next q)
-    (fun (table : Array (List Nat)) (pc,owner) => table.modify pc (owner :: ·)) (Array.replicate q.code.size [])
-  return {homes := pins.value}
+        roots := roots.modify y (· ||| BitMask.bit owner)
+  if roots.all (· == 0) then return {homes := Array.replicate n []}
+  -- Include both physical exits that name a block, even for a total primitive.
+  let edges := q.code.map fun ins =>
+    (ins.mapEdges () fun _ _ => ()).filterMap fun (dst,_) => if dst < n then some dst else none
+  let prev := Analysis.Links.transpose n (edges[·]!)
+  let transfer := fun pc (live : Array Nat) =>
+    prev[pc]!.foldl (fun bits k => bits ||| live[k]!) live[pc]!
+  let pins := Analysis.Backward.walk transfer edges (List.range n) roots
+  return {homes := pins.map (BitMask.indices q.decl.slots.length)}
 
 /-- Use checked occupancy to propose shorter lifetimes for loans whose
     homes can change and for initially vacant pointer results. The
@@ -119,9 +124,9 @@ def Plan.restrict (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope
         break
   unless narrow do return t
   let ctx := resolve ()
-  let pointers := Analysis.Indexed.filterMapArray ctx.kinds fun i k =>
-    if k.points && (ctx.kind i).points then some i else none
-  let reads := q.occupancy.map fun mask => pointers.filter mask.contains
+  let pointers := Analysis.Indexed.foldlArray ctx.kinds 0 fun bits i k =>
+    if k.points && (ctx.kind i).points then bits ||| BitMask.bit i else bits
+  let reads := q.occupancy.map fun mask => BitMask.indices ctx.kinds.size (mask.mask &&& pointers)
   let kept := t.homes.mapIdx fun site xs => if (reads[site]?.getD []).isEmpty then [] else xs
   return {homes := kept, reads := some reads}
 
