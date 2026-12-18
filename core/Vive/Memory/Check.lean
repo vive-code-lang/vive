@@ -16,18 +16,13 @@ variable {α : Type}
 def addr (s : Span α) (i : Nat) : α × Nat := (s.alloc, s.start + i)
 
 /-- Offsets and lengths count cells in a common address unit. -/
-def disjoint (a b : Span α) : Prop :=
+abbrev disjoint (a b : Span α) : Prop :=
   a.alloc ≠ b.alloc ∨ a.len = 0 ∨ b.len = 0 ∨
   a.start + a.len ≤ b.start ∨ b.start + b.len ≤ a.start
 
-instance [DecidableEq α] (a b : Span α) : Decidable (a.disjoint b) := by unfold disjoint; infer_instance
-
-def within (child parent : Span α) : Prop :=
+abbrev within (child parent : Span α) : Prop :=
   child.alloc = parent.alloc ∧ parent.start ≤ child.start ∧
     child.start + child.len ≤ parent.start + parent.len
-
-instance [DecidableEq α] (child parent : Span α) : Decidable (child.within parent) := by
-  unfold within; infer_instance
 
 def fits (s : Span) (sizes : Layout) : Prop :=
   match sizes[s.alloc]? with
@@ -40,21 +35,14 @@ instance (s : Span) (sizes : Layout) : Decidable (s.fits sizes) := by
 end Span
 
 /-- Exclusive access can read or write. Shared access can only read. -/
-def Loan.grants (l : Loan α) (m : Mode) : Prop := l.mode = .write ∨ m = .read
+abbrev Loan.grants (l : Loan α) (m : Mode) : Prop := l.mode = .write ∨ m = .read
 
-instance (l : Loan α) (m : Mode) : Decidable (l.grants m) := by unfold Loan.grants; infer_instance
-
-def Loan.compatible (a b : Loan α) : Prop :=
+abbrev Loan.compatible (a b : Loan α) : Prop :=
   a.span.disjoint b.span ∨ (a.mode = .read ∧ b.mode = .read)
 
-instance [DecidableEq α] (a b : Loan α) : Decidable (a.compatible b) := by unfold Loan.compatible; infer_instance
-
 /-- Borrowing may narrow the range and downgrade exclusive access to shared access. -/
-def Loan.reborrow (child parent : Loan α) : Prop :=
+abbrev Loan.reborrow (child parent : Loan α) : Prop :=
   child.span.within parent.span ∧ parent.grants child.mode
-
-instance [DecidableEq α] (child parent : Loan α) : Decidable (child.reborrow parent) := by
-  unfold Loan.reborrow; infer_instance
 
 def Action.mode : Action → Mode
   | .load => .read
@@ -67,10 +55,8 @@ structure Event where
 
 def Instr.erase (op : Instr) (l : Loan) : Event := ⟨l.span.addr op.index, op.action⟩
 
-def Loan.allows (l : Loan) (op : Instr) : Prop :=
+abbrev Loan.allows (l : Loan) (op : Instr) : Prop :=
   op.index < l.span.len ∧ l.grants op.action.mode
-
-instance (l : Loan) (op : Instr) : Decidable (l.allows op) := by unfold Loan.allows; infer_instance
 
 namespace Program
 
