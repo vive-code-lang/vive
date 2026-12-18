@@ -3000,8 +3000,9 @@ Outside `static` and ambient formulas, the operands of `+`, `-`, `*` and
 `/` determine whether the operation uses floating arithmetic. A
 `min`, `max`, conditional value or unconstrained generic result
 inferred from whole literals can take a floating peer’s precision.
-With only whole operands, `min(7, 7) / 2` gives the integer 3 and
-needs a conversion to enter an `f32` result.
+With `fn id<T>(x:T):T => x`, `min(7, 7) / 2` and `7 / id(2)`
+have only whole operands. Both give the integer 3 and need a
+conversion to enter an `f32` result.
 For that result, `min(7.0, 7) / 2` and `.(7) / 2` give 3.5.
 `.(7 / 2)` converts the integer quotient and gives 3.0.
 

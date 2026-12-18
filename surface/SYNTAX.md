@@ -4714,7 +4714,8 @@ yields 3. A transparent alias such as `type Sample = f32` also works as
 A selection or an unconstrained generic call can supply a whole
 operand. In a declared `f32` result, write `.(min(7, 7) / 2)` for
 3.0 or `min(7, 7) / .(2)` for 3.5. The first converts the quotient.
-The second converts the divisor before dividing.
+The second converts the divisor before dividing. Given
+`fn id<T>(x:T):T => x`, `7 / id(2)` also gives the integer 3.
 
 In a logical procedure, use `sqrt(x)` for a square root. Use `fma(a, b, c)`
 to round the product plus the addend once. For example,

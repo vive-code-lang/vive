@@ -143,8 +143,8 @@ pub fn pair{i}(x:f{w}) -> a b:word
 def quotient_family(work):
     src = work/'quotient.vive'
     identity = 'fn id<T>(x:T):T => x\n'
-    for numerator in ('min(7, 7)', '(if yes then 7 else 7)', 'id(7)'):
-        src.write_text(identity + f'pub fn use(yes:bool):f32 => {numerator} / 2\n')
+    for expr in ('min(7, 7) / 2', '(if yes then 7 else 7) / 2', 'id(7) / 2', '7 / id(2)'):
+        src.write_text(identity + f'pub fn use(yes:bool):f32 => {expr}\n')
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'f32' in p.stderr and b'word' in p.stderr, p.stderr
     for expr, bits in [('min(id(7), 7) / .(2)', 0x40600000), ('.(min(id(7), 7) / 2)', 0x40400000)]:
