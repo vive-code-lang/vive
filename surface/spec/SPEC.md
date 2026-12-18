@@ -3112,6 +3112,10 @@ suppose the other arm yields `issue(edit fee, .(n))` and the match
 result is declared `u16`. The call uses `u16` in either order of the
 nested arms. To select a narrower worker and its checked input, write
 the type argument on the call.
+A proposed width must also admit every nested alternative. In
+`if p then b else (if q then true else 17)`, the range of `b`
+excludes 0. It cannot supply the other arm's width even though
+it admits 17. With the same `u16` destination, `issue` still uses `u16`.
 [Conditional snapshots](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 An extremum evaluates both operands once, in source order.

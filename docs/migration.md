@@ -181,6 +181,13 @@ worker in `j, pick()` even if `_` discards that result. Write
 `pick<word>()` on the call that must keep the word worker. Check
 the fee even if the client's saved approval still matches.
 
+Suppose `r:Band` has type `range<1,31,u8>`. In a match assigned to
+a word, `if p then r else (if q then true else 17)` cannot supply
+`Band` to another arm because the range excludes 0. An open
+`quote(edit paid, .(input))` can now use `word` and accept wider inputs.
+Write `quote<Band>(edit paid, .(input))` to keep the earlier fee and
+refusal behavior.
+
 Given `record Cell<T> amount:T` and `x:u8`, a tuple arm yielding
 `x, (if p then x else Cell(17).amount)` supplies a word in its second
 position. A call returning `a b:T` in another arm can now select the

@@ -99,6 +99,26 @@ structure YieldHint where
   node? : Option TypeNet.Producer := none
   parameter? : Option String := none
 
+private def OperandContext.acceptsWidth (h : OperandContext m) (t : Core.Ty)
+    (arms : List (Option TypeNet.Producer)) : Bool :=
+  let result := h.calls.yieldType? (some (TypeNet.scalar t) :: arms)
+  result.toOption.join.bind h.shapes.scalar? == some t
+
+/-- A typed alternative can hide an unresolved choice. -/
+private def OperandContext.nestedWidth? (h : OperandContext m) (e : Expr) (ty : String) : Option Core.Ty := do
+  let .call {text := "if word", ..} ⟨[_,a,b]⟩ := e | none
+  let choice := fun x : Expr => x matches .call {text := "if word", ..} _
+  guard (choice a || choice b)
+  let v := (h.shapes.scalarLoan? ty).getD ty
+  (h.shapes.scalar? v).filter (·.intDomain?.isSome)
+
+/-- Stream the arm only when the proposed width fits the inner choice. -/
+private def OperandContext.matchPeer? (h : OperandContext m) (e : Expr) : m (Option String) := do
+  let some ty ← h.yieldType? e | return none
+  if let some t := h.nestedWidth? e ty then
+    unless h.acceptsWidth t [← h.yieldNetwork? e true] do return none
+  return some ty
+
 def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false) : m YieldHint := do
   -- A fresh product contributes its fields even when one arm alone
   -- could determine all of its parameters.
@@ -117,7 +137,8 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false)
     let loan ← if choice then h.sharedChoice? e else pure (some (h.calls.reborrows t))
     if choice && loan == some false && h.calls.aggregateInput t then
       if let some node ← h.yieldNetwork? e then return {ty? := none,loan := loan,node? := some node}
-    return {ty? := some (unanchored t),loan}
+    let node? ← if scalar && (h.nestedWidth? e t).isSome then h.yieldNetwork? e true else pure none
+    return {ty? := some (unanchored t),loan,node?}
   let loan ← h.sharedChoice? e
   return ⟨none,loan,← h.yieldNetwork? e (scalar || loan.isNone),none⟩
 
@@ -198,7 +219,7 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue)
   let .slots names places join keep inferred := target | return none
   if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
   unless current.any h.shapes.isInteger do return some (target,none)
-  let some t ← h.yieldType? value | return none
+  let some t ← h.matchPeer? value | return none
   let t := (h.shapes.scalarLoan? t).getD t
   let types := if join.types.back? == some t then join.types else join.types.push t
   return some (.slots names places {join with types} keep inferred,none)
@@ -212,7 +233,7 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
   if places.any (·.isNone) then return none
   let slots ← places.mapM fun place => return (← place.mapM typeOf).join
   unless slots.any (·.any h.shapes.isInteger) do return some b
-  let row ← if es.size > 1 then es.mapM h.yieldType? else do pure ((← forward).map (·.ty?))
+  let row ← if es.size > 1 then es.mapM h.matchPeer? else do pure ((← forward).map (·.ty?))
   let mut literals := join.literals
   for i in [:row.size] do
     if row[i]!.isNone then
@@ -245,8 +266,7 @@ def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext
   let some t := width.bind h.shapes.scalar? | return width
   let arms ← pending (t == .boolean)
   if arms.all Option.isNone then return width
-  let result := h.calls.yieldType? (some (TypeNet.scalar t) :: arms)
-  return width.filter fun _ => result.toOption.join.bind h.shapes.scalar? == some t
+  return width.filter fun _ => h.acceptsWidth t arms
 
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
     (positions : List Nat) (rows : List (Array YieldHint)) : Option String := do

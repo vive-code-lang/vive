@@ -2235,6 +2235,24 @@ pub fn caller(k:word) -> pair selected mixed opposite fee:word
         assert observe(fn, 300) == (91, 300, 300, 91, 6)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_nested_predicate_rules_out_a_narrow_match_worker(self):
+        fn = self.export("""type Band = range<1,31,u8>
+fn quote<T:integer>(edit paid:word,v:T) -> a b:T
+  paid += T.bit_width
+  return v,v
+pub fn caller(k input:word):word
+  r := Band(17)
+  paid := 0
+  let a b:word
+  a b = match k
+    0 => quote(edit paid,.(input))
+    _ => r,(if k == 1 then r else (if input == 1 then true else 17))
+  return paid * 1000 + a + b
+""", [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 300) == (64600,)
+        assert observe(fn, 2, 1) == (18,)
+        self.check_framed("sourceProgram")
+
     def test_static_choice_keeps_the_refined_domain(self):
         source = """type Band = range<20,40,u8>
 pub fn caller():word
