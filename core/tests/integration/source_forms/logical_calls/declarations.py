@@ -221,7 +221,7 @@ pub fn caller():word
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "0"])
         assert json.loads(result) == {"status": "ok", "result": 7}
         cast = "n" + " +% word(1)" * 131072
-        self.source.write_text(f"pub fn caller(n:word,b:bool):word => ({cast}) ^ b\n")
+        self.source.write_text(f"pub fn caller(n:word,b:bool):word\n  value := ({cast}) ^ b\n  return value\n")
         value = subprocess.check_output([VIVE, "run", self.source, "caller", "0", "true", "--fuel", "524288"])
         self.assertEqual(json.loads(value)["result"], 131073)
         value = "x" + " -% 1" * 131072

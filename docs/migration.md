@@ -195,6 +195,12 @@ To keep the word sum of 256 and a word result of 7, write
 `min(word(true) +% 255, u8(7))`. The result type can select a different
 generic worker even when the value stays the same.
 
+For a worker `byte(x:u8):u8`, check any catalog index or fee that
+depends on a sum with `byte(.(n))`. The input conversion alone no
+longer widens the sum. Write `word(byte(u8(n))) +% 1` to add in
+`word`. To keep a specific worker for the sum, name its type
+argument, for example `fee<word>(sum)`.
+
 A typed field in either arm of a [choice](../surface/spec/SPEC.md#resolved-frame-calls)
 can set the width of a literal expression in the other arm.
 Given `record Pair<A,B> first:A second:B derive copy forget` and `x:u8`,

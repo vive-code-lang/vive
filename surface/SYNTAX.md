@@ -1351,6 +1351,11 @@ A nested call selects its worker from its own inputs. Given
 Write `keep<Box<word>>(.(x))` to select the word worker. To widen
 after the byte worker returns, build a new box from the returned field.
 
+An integer operand can select an open worker in the same calculation.
+Given `fn pick<T>(x:u8):T`, `u16(1) +% pick(u8(n))` and
+`pick(.(n)) +% u16(1)` both select `pick<u16>` and check that `n`
+fits in a byte before entering the worker.
+
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.
 For `type Reverse<A,B> = Pair<B,A>`, a field of type `Pair<T[1],T>`

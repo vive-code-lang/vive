@@ -1511,6 +1511,11 @@ the conversion to `word` fails only when `flag` is true.
 In `if flag then first(Row(.(x),u16(7))) ^ flag else u8(3)`,
 the other arm supplies `u8` for `A` and the XOR. The tag sets only `B`.
 
+A numeric operand or receiving slot can supply a missing worker
+result type in a calculation. Given `fn pick<T>(x:u8):T`,
+`v:u16 := 1 +% pick(u8(n))` selects `pick<u16>`. Writing `pick(.(n))`
+checks the same conversion to `u8` and keeps the same worker.
+
 A literal supplies a default only for the parameter it initializes.
 Given `fn emit<U,I:integer>(flag:U):I => 1`, the argument in
 `emit(7)` supplies `U`. The array `[emit(7),u8(255)]` has `u8`

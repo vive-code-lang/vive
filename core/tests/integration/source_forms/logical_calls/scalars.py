@@ -1175,6 +1175,27 @@ pub fn caller(x k:u8) -> mask stride wrapped selected:word
         assert observe(fn, 1, 8) == (254, 256, 1, 0)
         self.check_framed()
 
+    def test_numeric_peer_selects_a_worker_with_independent_inputs(self):
+        fn = self.export("""fn ask<T:integer>(edit fee:word,x:u8):T
+  fail
+fn byte(edit fee:word,x:u8):u8
+  fee += 1
+  return x
+bind ask<u8> byte
+pub fn caller(x:word) -> value cost:word
+  fee := 0
+  on fail return 999, fee
+  flag := x != 0
+  first:u8 := (flag +% flag +% flag +% ask(edit fee,u8(x))) +% 255
+  second := ask(edit fee,.(x + 1)) ^ first
+  return second, fee
+""", [WORD])
+        assert observe(fn, 0)[:2] == (254, 2)
+        assert observe(fn, 2)[:2] == (7, 2)
+        assert observe(fn, 255)[:2] == (999, 1)
+        assert observe(fn, 256)[:2] == (999, 0)
+        self.check_framed("sourceProgram")
+
     def test_generic_operand_takes_the_width_of_its_peer(self):
         fn = self.export("""fn next<T:integer>(edit cursor:u8, n:T):T
   cursor = id(2) + (cursor == 255)

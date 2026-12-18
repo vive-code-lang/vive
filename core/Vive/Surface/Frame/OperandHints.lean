@@ -850,6 +850,22 @@ private def OperandContext.comparisonType? (value peer : Expr) : m (Option Strin
   let .ok (some [ty]) := TypeNet.infer (do return [← other]) | return none
   return (some (h.calls.spelling ty)).filter h.shapes.isScalar
 
+private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
+  | .binary op x y => do
+    unless arithmeticOperator op.text do return false
+    Expr.foldInfix arithmeticOperator op x y (fun a _ => h.openScalar a) fun t _ _ left right =>
+      if left || (IntegerOp.shift? t.text).isSome then pure left else right
+  | .unary _ x => h.openScalar x
+  | e@(.call t _) => do
+    if t.text == "." then return true
+    unless resultCall e || t.text == "if word" do return false
+    if (← h.inspect none e).spelling?.all openFields then return true
+    unless contextualOperand e do return false
+    let some value ← h.network .value e | return true
+    return !(TypeNet.infer (do return [← value]) matches .ok (some _))
+  | _ => pure false
+termination_by e => sizeOf e
+
 /-- Resolve a numeric width before defaulting any operand. Predicates
     take their peer's width. A shift count has its own width. -/
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
@@ -859,7 +875,9 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     if let some b := other then
       if let some ty ← h.comparisonType? e b then return some ty
       if let some ty ← h.comparisonType? b e then return some ty
-  unless contextualOperand e || other.any contextualOperand do return none
+  unless ← h.openScalar e do
+    let some peer := other | return none
+    unless ← h.openScalar peer do return none
   return (← h.solvePeers (e :: other.toList) true (← target) .value).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
@@ -1179,7 +1197,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (left right : m String) (target : m (Option String))
     (expected : Option String) : m (Option String) := do
   if width.kind matches .typed then return none
-  if (width.kind matches .contextual) || contextualOperand rhs then
+  if (width.kind matches .contextual) || (← h.openScalar rhs) then
     let receiver := do return (← target) <|> expected
     if width.kind matches .contextual then
       if (IntegerOp.shift? op.text).isSome || (← h.infixWidth rhs).kind.integer then return ← receiver

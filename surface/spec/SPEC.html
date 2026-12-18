@@ -1365,6 +1365,10 @@ the missing <code>A</code> through the selected result. If <code>x:i8</code> is 
 the conversion to <code>word</code> fails only when <code>flag</code> is true.
 In <code>if flag then first(Row(.(x),u16(7))) ^ flag else u8(3)</code>,
 the other arm supplies <code>u8</code> for <code>A</code> and the XOR. The tag sets only <code>B</code>.</p>
+<p>A numeric operand or receiving slot can supply a missing worker
+result type in a calculation. Given <code>fn pick&lt;T&gt;(x:u8):T</code>,
+<code>v:u16 := 1 +% pick(u8(n))</code> selects <code>pick&lt;u16&gt;</code>. Writing <code>pick(.(n))</code>
+checks the same conversion to <code>u8</code> and keeps the same worker.</p>
 <p>A literal supplies a default only for the parameter it initializes.
 Given <code>fn emit&lt;U,I:integer&gt;(flag:U):I =&gt; 1</code>, the argument in
 <code>emit(7)</code> supplies <code>U</code>. The array <code>[emit(7),u8(255)]</code> has <code>u8</code>
