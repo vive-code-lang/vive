@@ -528,6 +528,8 @@ pub fn caller(p:bool,y:i64):word => word(save(p,u8(7),y))
         assert observe(fn, False, 255)[0] == 255
         assert not fn(False, 256, c.byref(WORD()))
         self.check_framed("sourceProgram")
+        self.source.write_text("fn pick<T:integer>(x:&T,y:&u16,p:bool) => if p then x else y\n")
+        self.assert_rejected([VIVE, "check", self.source], "ref<T>", "ref<u16>", "give the result a scalar type")
 
     def test_returned_reference_choices_keep_the_reached_lenders(self):
         source = """fn hold<K:integer>(x:&word, width:word):&word@x

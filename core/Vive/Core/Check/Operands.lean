@@ -11,6 +11,10 @@ namespace Vive.Core
 
 open Check
 
+def Check.mayLendScalar : Ty → Bool
+  | .ref t => t.isScalar || (t matches .var _)
+  | _ => false
+
 def Check.typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
   -- Entry declarations keep bare identities. Quote them so a cyclic
   -- import can display its local name without translating the prose.
@@ -22,10 +26,10 @@ def Check.typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
     parameter := fun n => if same then "parameter " ++ n else n }
   let expected := showTy ty
   let found := showTy slot.ty
-  if name == SourceSlots.anonymousResult then
+  if mayLendScalar ty && mayLendScalar slot.ty then
+    scalarLoanMismatch expected found
+  else if name == SourceSlots.anonymousResult then
     s!"The unnamed result has type {found}, but this operation requires {expected}."
-  else if (ty matches .ref _) && (slot.ty matches .ref _) && ty.referent.isScalar && slot.ty.referent.isScalar then
-    s!"A shared reference must keep its scalar type (expected {expected}, found {found}). To read a value, give the result a scalar type. To lend a copy, convert the value before borrowing it."
   else s!"'{name}': expected {expected}, found {found}"
 
 def Check.expectTy (slot : Slot) (ty : Ty) : Result Unit := do

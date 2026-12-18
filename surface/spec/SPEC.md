@@ -3349,7 +3349,8 @@ shared reference or slice can end without changing which storage the result borr
 When both arms of an `if` lend scalars, an inferred binding or a
 reference input keeps the loan. The stored types MUST agree. For
 `a:u8` and `b:u16`, both `v := if flag then &a else &b` and
-`hold(if flag then &a else &b)` fail and report both loan types.
+`hold(if flag then &a else &b)` fail. The diagnostic names both
+types and explains how to read or lend a copy.
 Write `v:u16 := if flag then &a else &b` to read a value.
 To lend a copy, write `hold(if flag then u16(a) else b)`.
 Editing either local later leaves the copy unchanged.

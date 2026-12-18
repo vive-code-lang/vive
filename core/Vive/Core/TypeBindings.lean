@@ -67,6 +67,9 @@ end TypeBindings
 
 open TypeBindings (collect collectMany)
 
+def Check.scalarLoanMismatch (expected found : String) :=
+  s!"A shared reference must keep its type (expected {expected}, found {found}). To read a value, give the result a scalar type. To lend a copy, convert the value before borrowing it."
+
 def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
     Result (List (String × Ty)) :=
   (collect bindings formal actual).mapError fun (param, previous, ty) =>
