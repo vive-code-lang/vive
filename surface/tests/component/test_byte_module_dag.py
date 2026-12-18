@@ -138,7 +138,7 @@ pub fn head(a:bytes):word => word(a[0])
 
     def test_independent_provider_bindings_and_the_sdk_share_order(self):
         self.write('leaf.vive', '''import proc byte_equal
-pub fn same(a b:bytes) -> equal:word
+pub fn same(a b:bytes) -> equal:bool
   invoke byte_equal a b equal ?
 ''')
         self.write('order.vive', '''import proc byte_compare
@@ -150,7 +150,7 @@ import "order.vive" (compare)
 import std.bytes as raw
 pub fn check(a b:bytes, first last:word) -> eq:word order:word direct:word
   using window := a[first..last]
-  return same(window, b), compare(window, b), raw.equal(window, b)
+  return word(same(window, b)), compare(window, b), word(raw.equal(window, b))
 ''')
         for client in self.routes(source, 'check', ['std.byte_order']):
             for stop, result in [(3, [1, 1, 1]), (2, [0, 0, 0]), (4, None)]:

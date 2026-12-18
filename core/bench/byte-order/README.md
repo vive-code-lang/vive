@@ -4,7 +4,7 @@ The standard library compares two borrowed byte strings without allocating. It r
 
 For two views of length less than 2⁶⁴, Lean proves that `byte_compare` returns their unsigned lexicographic order and preserves the views and memory. It borrows the common-length prefixes. The [worker proof](../../Vive/Core/Reference/Library/Bytes/Order/Compare.lean) covers paired big-endian reads, an overlapping final word and a byte loop. If the prefixes match, the shorter view sorts first.
 
-`byte_equal` returns 1 for equal lengths and identical bytes, or 0 otherwise. Its [proof](../../Vive/Core/Reference/Library/Bytes/Order/Guard/Loop.lean) uses the same [first-difference specification](../../Vive/Core/Reference/Library/Bytes/Order/Model.lean). From the repository root, check `librarySemantics` for rule S-LIBRARY-042 and `renderedViews` for the emitted C.
+`byte_equal` returns `true` when the lengths and bytes match. Its [proof](../../Vive/Core/Reference/Library/Bytes/Order/Guard/Loop.lean) uses the same [first-difference specification](../../Vive/Core/Reference/Library/Bytes/Order/Model.lean). Use `if byte_equal(a, b)` directly. [`byte_rows_equal`](../../std/primitives.md) also returns a Boolean. To pass either result to a generic worker specialized for `word`, wrap the call in `word(...)`. The C export wrappers still write 0 or 1 through a `uint64_t *` result slot. From the repository root, check `librarySemantics` for rule S-LIBRARY-042 and `renderedViews` for the emitted C of `byte_equal`.
 
 ```sh
 ./vive coverage core/std/byte_order.vive byte_compare

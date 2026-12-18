@@ -775,7 +775,7 @@ import std.utf8 as text, std.byte_order (byte_equal)
 pub fn utf8_validate(src:bytes):word
   if try invoke text.utf8_validate(src, valid, error) return 1
   return 0
-pub fn same(a b:bytes):word => utf8_validate(a) != 0 && byte_equal(a, b) != 0
+pub fn same(a b:bytes):word => utf8_validate(a) != 0 && byte_equal(a, b)
 pub fn present(x:word):word => same("é", "é") +% x
 """)
     run_native_and_reference(work, app, 'present', [(4, 5)])
