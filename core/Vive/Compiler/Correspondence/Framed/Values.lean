@@ -180,7 +180,7 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
     if let .ok member := shapes.project ty [key.text] then return member
   | .index .. =>
     if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then
-      return (Surface.Frame.PackedLayout.ofFormat fmt).valueType
+      return Surface.Frame.packedValueType fmt
     if let some (_,elem) := shapes.indexed? ty then return elem
   | .window .. =>
     if let some (_,target) := ctx.calls.window? ty false then return target
@@ -648,8 +648,8 @@ private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Inp
   let src := (← rowReceiver? (receiver.element?.getD receiver.toInput) receiver.term).getD receiver.term
   let src := ((← byteProjection? src).map Prod.fst).getD src
   let base := selection (.field src p.tag) receiver none
-  let stride := if index.term.bytePosition?.isSome then 1 else p.layout.bytes
-  readPackedField ((← read).indexEffects (← get)) site src base p.layout stride index (some order.toInput) dst
+  let stride := if index.term.bytePosition?.isSome then 1 else p.format.layout.bytes
+  readPackedField ((← read).indexEffects (← get)) site src base p.format stride index (some order.toInput) dst
 
 private abbrev FieldSteps := Term × Option ((String → Term) × List Token)
 

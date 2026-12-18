@@ -205,12 +205,12 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
-    if let some fmt ← (← get).calls.orderedLayout? declaredByteType? base then return fmt.valueType
+    if let some fmt ← (← get).calls.orderedLayout? declaredByteType? base then return packedValueType fmt
     if let .field _ tag := base then
-      if let some fmt := PackedLayout.parse? tag.text then return fmt.valueType
+      if let some fmt := Core.PackedFormat.scalar? tag.text then return packedValueType fmt
     if projecting then
       let ty ← bindingType base
-      if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
+      if let some fmt ← cellFormat? (some ty) then return packedValueType fmt
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     let operand := bindingHint (projecting || arithmeticOperator op.text)

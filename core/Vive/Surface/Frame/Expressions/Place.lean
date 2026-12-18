@@ -4,7 +4,6 @@ import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
-import Vive.Surface.Frame.PackedLayout
 
 /-! Resolve addressable places and views. Index callbacks run in source order. -/
 
@@ -125,14 +124,6 @@ def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
 
-/-- Offset members use the ordinary packed read or write at the declared
-    byte position. The receiver stays in place until that access. -/
-def fixedPacket? (e : Expr) : Compile (Option Expr) := do
-  let .field _ tag := e | return none
-  let some (source,format,offset) ← (← get).calls.fixedMember? declaredByteType? e | return none
-  let raw := Expr.field source (tag.fieldAlias {tag with text := format.spelling})
-  return some (.index raw tag.toSite (Expr.literalAt tag.toSite offset).atByte)
-
 /-- The raw extent includes any incomplete final field. Converting a
     projected descriptor to bytes exposes that exact extent. -/
 def byteProjection? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
@@ -160,20 +151,23 @@ def indexedBytes? (source : Expr) : Compile (Option (Expr × Core.Ty)) := do
 
 structure PackedIndex where
   source : Expr
-  tag : Token
-  layout : PackedLayout
+  format : Core.PackedFormat
   pos : Expr
   stride : Nat
-  order? : Option Expr
+  order? : Option (Token × Expr)
 
-def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
+/-- Both fixed fields and indexed fields retain their resolved layout.
+    Only a cell number needs scaling. -/
+def packedIndex? (e : Expr) : Compile (Option PackedIndex) := do
+  let .index base _ index := e | do
+    let some (src,fmt,offset) ← (← get).calls.fixedMember? declaredByteType? e | return none
+    return some ⟨src,fmt,Expr.literalAt e.site offset,1,none⟩
   let byte := index.bytePosition?
-  let access := fun src tag (fmt : PackedLayout) order? =>
-    some {source := src,tag,layout := fmt,order?,pos := byte.getD index,
-          stride := if byte.isSome then 1 else fmt.bytes : PackedIndex}
+  let access := fun src (fmt : Core.PackedFormat) order? =>
+    some (PackedIndex.mk src fmt (byte.getD index) (if byte.isSome then 1 else fmt.layout.bytes) order?)
   if let some ordered := orderedField? base then
     let src := ((← byteExtent? ordered.source).map Prod.fst).getD ordered.source
-    return access src ordered.tag ordered.layout (some ordered.order)
+    return access src ordered.format (some (ordered.tag,ordered.order))
   let view ← indexedBytes? base
   if let (none,.field src key) := (view,base) then
     let receiver ← (← get).calls.byteReceiver? declaredByteType? src
@@ -184,7 +178,7 @@ def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
     problem (index.site.token "@") "expected a scalar packed layout for a byte address"
   let some (src,_) := view | return none
   let scalar := (fmt.filter (!·.isPacket)).getD (.integer .u8)
-  return access src (base.site.token scalar.spelling) (PackedLayout.ofFormat scalar) none
+  return access src scalar none
 
 /-- A window on a fixed array selected from an object view lends
     the original field. Bare indexed edits use a resident snapshot. -/

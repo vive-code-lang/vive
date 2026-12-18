@@ -189,7 +189,7 @@ private def selectedBytes (origin : Expr) (p : Selected) (positions : Array Inpu
 /-- Select storage before running the optional order and the index. A fixed
     array is a value, so an operand that can replace it needs an earlier copy. -/
 def readPackedField (affects : Bool → Expr → Expr → Bool) (site : Site) (src : Expr) (selector : Term)
-    (fmt : Surface.Frame.PackedLayout) (width : Nat) (pos : Input) (order : Option Input)
+    (fmt : Core.PackedFormat) (width : Nat) (pos : Input) (order : Option Input)
     (dst : Option String) : Read String :=
   packedRead site fmt.precision dst fun bits => do
     let access := fun root op => do
@@ -199,7 +199,7 @@ def readPackedField (affects : Bool → Expr → Expr → Bool) (site : Site) (s
       if let some endian := held then
         consumes [endian]
         packedOrder site fmt endian.saved load_
-      else load_ fmt.raw
+      else load_ fmt.layout.spelling
     let window := fun (w : Input) => do
       let (base,op) ← packedWindow w
       access base op
@@ -249,7 +249,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           let some (.var p) := (← read).source.environment.shapes.scalar? ty | throw "expected an integer parameter"
           effect key.toSite "int.set" [out,p ++ "." ++ key.text]
     if let some (src,fmt,offset) ← (← read).calls.fixedMember? declaredType? e then
-      return ← readPackedField affects e.site src base (.ofFormat fmt) 1 (wordLiteral e.site offset) none dst
+      return ← readPackedField affects e.site src base fmt 1 (wordLiteral e.site offset) none dst
     let st ← get
     let cut ← (← read).calls.cutCount? declaredType? e st.scope.names.place (fun x => st.types[x]? == some "word")
     if let some (.inl count) := cut then return ← projection count dst
@@ -313,10 +313,9 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     effect e.site "ref.load" [out,loan,← pos.coordinateInput] .propagate
     effect e.site "drop" [loan]
     return out
-  let (typed,width) ← byteAccess base.term pos.term.bytePosition?.isSome
-  if let .field src key := typed then
-    if let some fmt := Surface.Frame.PackedLayout.parse? key.text then
-      return ← readPackedField affects e.site src base fmt width pos none dst
+  let (typed,width,format) ← byteAccess base.term pos.term.bytePosition?.isSome
+  if let (.field src _,some fmt) := (typed,format) then
+    return ← readPackedField affects e.site src base fmt width pos none dst
   load e.site base.term pos.coordinateInput dst pos.term.bytePosition?.isSome
 
 private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)

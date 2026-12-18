@@ -71,7 +71,7 @@ theorem format_name (f : PackedFormat) : Header.Symbol f.spelling := by
   | packet key =>
     have valid := key.property
     simp only [PackedName.accept, Bool.and_eq_true] at valid
-    exact Header.symbol_iff.mp valid.1.1.1
+    exact Header.symbol_iff.mp valid.2
   | integer l => apply Or.inl; cases l <;> decide
   | floating p b => apply Or.inl; cases p <;> cases b <;> decide
 
@@ -88,15 +88,8 @@ private theorem format_regular (f : PackedFormat) : f.spelling ≠ "array" := by
 theorem format_readback (f : PackedFormat) : PackedFormat.parse? f.spelling = some f := by
   cases f with
   | packet key => simp [PackedFormat.parse?, PackedFormat.spelling, key.property]
-  | integer l =>
-    have parsed : (ByteLayout.parse (PackedFormat.integer l).spelling).toOption = some l := by cases l <;> rfl
-    simp only [PackedFormat.parse?, PackedName.accept, parsed, Option.isNone_some, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceDIte]
-    cases l <;> rfl
-  | floating p b =>
-    have member : ["f32le","f32be","f64le","f64be"].contains (PackedFormat.floating p b).spelling = true := by
-      cases p <;> cases b <;> rfl
-    simp only [PackedFormat.parse?, PackedName.accept, member, Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceDIte]
-    cases p <;> cases b <;> rfl
+  | integer l => cases l <;> rfl
+  | floating p b => cases p <;> cases b <;> rfl
 
 private theorem scalar_readback (hit : PackedFormat.scalar? s = some f) :
     PackedFormat.scalar? f.spelling = some f := by

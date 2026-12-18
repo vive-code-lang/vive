@@ -398,7 +398,8 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     if !scalarPlaceRead e && !predicateSyntax e then
       return ← eval.callValue e t args dest expected
   let e ← eval.prepareSelection e
-  if let some selected ← fixedPacket? e then return ← eval.value selected dest expected
+  if e matches .field .. then
+    if let some p ← packedIndex? e then return ← eval.readPacked e p dest
   if let some (site,payload,start,count) ← bitField? bindingType e then
     let op := bitOperation site
     let full := count matches .literal _ 64

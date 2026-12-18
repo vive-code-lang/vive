@@ -45,13 +45,17 @@ def indexedBytes? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
 
 /-- The receiver fixes the format. Only an explicit byte address bypasses
     the conversion from a cell number to its starting offset. -/
-def byteAccess (e : Expr) (byte := false) : Read (Expr × Nat) := do
+def byteAccess (e : Expr) (byte := false) : Read (Expr × Nat × Option Core.PackedFormat) := do
   let extent ← indexedBytes? e
   let fmt := (extent.bind (·.2.packedFormat?)).filter (!·.isPacket)
   if byte && fmt.isNone then throw "expected a scalar packed layout for a byte address"
-  let some (base,_) := extent | return (e,1)
+  let some (base,_) := extent |
+    let format := match e with
+      | .field _ tag => Core.PackedFormat.scalar? tag.text
+      | _ => (Surface.Frame.orderedField? e).map (·.format)
+    return (e,1,format)
   let scalar := fmt.getD (.integer .u8)
-  return (.field base (e.site.token scalar.spelling),if byte then 1 else scalar.layout.bytes)
+  return (.field base (e.site.token scalar.spelling),if byte then 1 else scalar.layout.bytes,some scalar)
 
 def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
   (← read).calls.heldDescriptor? declaredType? e
@@ -182,7 +186,7 @@ def typeFor : Expr → Read String
     if let some ty ← hostStorage? e then return ty
     if let some item ← indexedTable? base then return item.valueType
     if let some path ← selected? e then return path.ty
-    return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
+    return (← byteAccess base).2.2.elim "word" Surface.Frame.packedValueType
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
     if Surface.Frame.predicateSyntax e then return "bool"
@@ -370,10 +374,9 @@ def carrier (root : String) : Read String := do
 
 /-- A zero selector chooses little-endian byte order. Each arm issues
     one read or write, using operands captured before the split. -/
-def packedOrder (site : Site) (fmt : Surface.Frame.PackedLayout) (selector : String)
+def packedOrder (site : Site) (fmt : Core.PackedFormat) (selector : String)
     (access : String → Read Unit) : Read Unit := do
-  let le := fmt.raw ++ "le"
-  let be := fmt.raw ++ "be"
+  let (le,be) := Surface.Frame.endianNames fmt
   if let some n := selector.toNat? then
     return ← access (if n == 0 then le else be)
   let big ← label
@@ -460,17 +463,16 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
       effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
       return ← put site target value
     return bits
-  let (base, width) ← byteAccess base byte
+  let (base,width,fmt) ← byteAccess base byte
   let (root, fields) ← address base
-  let fmt := Surface.Frame.PackedLayout.access? base
   packedRead site (fmt.bind (·.precision)) target fun dst => do
     if fields.isEmpty then
       let i ← byteOffset site (← index) width
       return ← effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
-    let some layout := fmt | throw "unknown byte layout"
+    let some format := fmt | throw "unknown byte layout"
     withPackedPlace base false fun view op => do
       let i ← byteOffset site (← index) width
-      effect site op [dst, view, i, layout.raw] .propagate
+      effect site op [dst, view, i, format.layout.spelling] .propagate
 
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"

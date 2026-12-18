@@ -34,8 +34,8 @@ def ByteLayout.spelling (layout : ByteLayout) : String :=
 /-- A canonical carrier name retains its declaration identity in transport.
     Its members belong to the declaration, just as record fields do. -/
 def PackedName.accept (s : String) :=
-  SourceSlots.symbol s && s != "array" && (ByteLayout.parse s).toOption.isNone &&
-    !["f32le","f32be","f64le","f64be"].contains s
+  !(inline ByteLayout.parse s).isOk && !["array","f32le","f32be","f64le","f64be"].contains s &&
+    SourceSlots.symbol s
 
 abbrev PackedName := {s : String // PackedName.accept s}
 
@@ -54,7 +54,7 @@ def PackedFormat.scalar? : String → Option PackedFormat
   | "f32be" => some (.floating .binary32 true)
   | "f64le" => some (.floating .binary64 false)
   | "f64be" => some (.floating .binary64 true)
-  | n => (ByteLayout.parse n).toOption.map PackedFormat.integer
+  | n => (inline ByteLayout.parse n).toOption.map PackedFormat.integer
 
 def PackedFormat.parse? (text : String) : Option PackedFormat :=
   if h : PackedName.accept text then some (.packet ⟨text,h⟩) else scalar? text

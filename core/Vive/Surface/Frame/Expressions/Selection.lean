@@ -10,10 +10,9 @@ namespace Vive.Surface.Frame.Expressions
 
 /-- A dynamic endian selector lowers both cases to ordinary Core layouts.
     Index, value, and selector terms are each evaluated once. -/
-def endianAccess (site : Site) (width endian : String)
+def endianAccess (site : Site) (format : Core.PackedFormat) (endian : String)
     (access : String → Compile Unit) : Compile Unit := do
-  let little := width ++ "le"
-  let big := width ++ "be"
+  let (little,big) := endianNames format
   if let some value := endian.toNat? then return ← access (if value == 0 then little else big)
   let other ← freshLabel
   let done_ ← freshLabel
@@ -46,7 +45,7 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   -- value when evaluating the subscript can replace the selected row.
   let mut saved? := none
   if let (some p,some ty@(.array _ .octet)) := (cell?,declared) then
-    if !cut && ((← editsStorage false src p.pos) || (← p.order?.elim (pure false) (editsStorage false src))) then
+    if !cut && ((← editsStorage false src p.pos) || (← p.order?.elim (pure false) (editsStorage false src ∘ Prod.snd))) then
       saved? := some (← eval.value src (some (← freshSlot ty.spelling)))
   let src := saved?.elim src (Expr.name ∘ site.token)
   let root? ← (placePath src).mapM fun (n,fields) => do
@@ -316,6 +315,21 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   else emit field.toSite (Core.FieldProjection.words r place.root place.fields)
   return r
 
+def Evaluator.readPacked (eval : Evaluator) (e : Expr) (p : PackedIndex) (dest : Option String) : Compile String := do
+  let s := e.site
+  let src ← match e with
+    | .field .. => pure ((← eval.rowReceiver? p.source).getD p.source)
+    | _ => if p.order?.isSome then eval.prepareSelection p.source else pure p.source
+  return ← packedRead s p.format.precision dest fun r =>
+    eval.withPackedView src false (cell? := some p) fun root op => do
+      let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
+      if let some (_,order) := p.order? then
+        let (endian,i) ← Observe.group do
+          let endian ← holdBefore order (← inputSlot (eval.wordInput order)) p.pos
+          return (endian,← offset)
+        endianAccess s p.format endian fun name => emit s [op,r,root,i,name,"?"]
+      else emit s [op,r,root,← offset,p.format.layout.spelling,"?"]
+
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)
     (dest : Option String) : Compile String := do
   let declared ← fieldType? base
@@ -358,17 +372,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
     | _,_ => pure ()
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
-  if let some p ← packedIndex? base idx then
-    let src ← if p.order?.isSome then eval.prepareSelection p.source else pure p.source
-    return ← packedRead s p.layout.precision dest fun r =>
-      eval.withPackedView src false (cell? := some p) fun root op => do
-        let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
-        if let some order := p.order? then
-          let (endian,i) ← Observe.group do
-            let endian ← holdBefore order (← inputSlot (eval.wordInput order)) p.pos
-            return (endian,← offset)
-          endianAccess s p.layout.raw endian fun name => emit s [op,r,root,i,name,"?"]
-        else emit s [op,r,root,← offset,p.layout.raw,"?"]
+  if let some p ← packedIndex? e then return ← eval.readPacked e p dest
   if let .field _ tag := base then problem tag "unknown byte layout"
   let .name t := base | problem (s.token "[") "expected a named view"
   let _ ← resolveOperand t

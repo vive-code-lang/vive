@@ -841,6 +841,21 @@ pub fn caller() -> result:word
 """)
         self.assert_rejected([VIVE, "check", bad], "live read span or reference")
 
+    def test_fixed_field_of_selected_row(self):
+        fn = self.export("""packed Invoice due:u16be[1]
+fn tick(edit n:word,i:word):word
+  n +%= 1
+  return i
+pub fn caller(i:word) -> n due:word
+  n = 0
+  on fail return n 777
+  rows:bytes[] := ["abc" "x"]
+  due = rows[tick(edit n,i)].Invoice.due
+  return n due
+""", [WORD], outputs=2)
+        assert [observe(fn, i) for i in range(3)] == [(1, 0x6263), (1, 777), (1, 777)]
+        self.check_framed()
+
     def test_inferred_byte_rows(self):
         source = """pub fn caller(n:word) -> original edited letter:word
   data:u8[2] := [4 7]

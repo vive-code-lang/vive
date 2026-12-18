@@ -115,13 +115,13 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
   match target with
   | .index receiver at_ index =>
     let order := Surface.Frame.orderedField? receiver
-    let (base,width) ← match order with
+    let (base,width,format) ← match order with
       | none => byteAccess receiver index.bytePosition?.isSome
       | some p => do
         let operand := term p.source
         let src := ((← operand.path?.bindM (·.prepare? true)).getD operand).term
         let src := ((← byteProjection? src).map Prod.fst).getD src
-        pure (.field src p.tag, if index.bytePosition?.isSome then 1 else p.layout.bytes)
+        pure (.field src p.tag, if index.bytePosition?.isSome then 1 else p.format.layout.bytes,some p.format)
     let offset := index.bytePosition?.getD index
     let (base,close,packed) ← match base with
       | .field range@(.window src loc first count) key => do
@@ -148,7 +148,7 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
         pure (.field saved tag,none,some dest)
       | _ => pure (base,none,none)
     let owner ← ownerField base
-    let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
+    let format := if owner then none else format
     let endian ← order.mapM fun p => do hold p.order (← inputSlot (wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e))
     let index_ ← inputSlot (coordinateInput offset)
     let held ← if block?.isSome then hold offset index_ else holdBefore offset index_ e
@@ -172,7 +172,7 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     let select := fun (write_ : String → Read Unit) => do
       let some fmt := format | throw "unknown byte layout"
       if let some ord := endian then packedOrder site fmt ord.saved write_
-      else write_ fmt.raw
+      else write_ fmt.layout.spelling
     if let some dest := packed then return ← writeArray site origin base dest i v select
     let (root,fields) ← address base
     if fields.isEmpty || owner then

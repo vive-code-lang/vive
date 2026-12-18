@@ -48,7 +48,10 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
   let mut offset := 0
   repeat
     let layout ← name
-    let some format := PackedLayout.parse? layout.text | problem layout "unknown packed layout"
+    let some format := Core.PackedFormat.scalar? layout.text | problem layout "unknown packed layout"
+    let encoding := if format.precision.isSome then format.layout.spelling else layout.text
+    let width := format.layout.bytes
+    let ty := packedValueType format
     expect "("
     repeat
       let index ← if offset == 0 then pure start else
@@ -60,20 +63,20 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
       let used ← match action with
         | .read root op => do
           let field ← name
-          let n ← outputPlace field format.valueType
+          let n ← outputPlace field ty
           if cursor == some n then problem field "the cursor and field destination must be distinct"
           discard <| packedRead field.toSite format.precision (some n) fun bits =>
-            emit field.toSite [op,bits,root,index,format.raw,"?"]
+            emit field.toSite [op,bits,root,index,encoding,"?"]
           pure index
         | .write put => do
           let rhs ← syntaxP valueExpression
           let (atField, v) ← Observe.group do
             let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) (index,true) rhs else pure index
             return (atField, ← format.precision.elim (evaluator.wordInput rhs) (floatPayload rhs))
-          put layout.toSite atField (some format.raw) v
+          put layout.toSite atField (some encoding) v
           pure atField
-      if cursor.isSome then emit layout.toSite ["add",start,used,toString format.bytes]
-      else offset := offset + format.bytes
+      if cursor.isSome then emit layout.toSite ["add",start,used,toString width]
+      else offset := offset + width
       if ← accept ")" then break
       expect ","
     if ← accept ";" then break
@@ -245,22 +248,25 @@ def store (supply : String → Compile Unit) : Compile Unit := do
   let lhs ← writableReceiver lhs
   if let some path ← indexedPath? lhs then
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs? supply
-  let lhs := (← fixedPacket? lhs).getD lhs
-  let .index parent site index := lhs | do
+  let cell ← packedIndex? lhs
+  let item : Option (Expr × Expr) := match lhs with
+    | .index parent _ idx => some (parent,cell.elim idx (·.pos))
+    | _ => cell.map fun (p : PackedIndex) => (lhs,p.pos)
+  let some (parent,index) := item | do
     let name ← placeToken t lhs
     let dst ← writablePlace name
     if let some rhs := rhs? then expressionTo dst (Surface.Parser.updated op lhs rhs)
     else supply dst
-  let cell ← packedIndex? parent index
+  let site := lhs.site
   let endian := cell.bind (·.order?)
-  let index := cell.elim index (·.pos)
   let prepare := fun (src : Expr) => do
     let (endian,idx,v) ← Observe.group do
-      let endian ← endian.mapM fun order => do hold order (← inputSlot (evaluator.wordInput order) (mayEdit index || rhs?.elim true mayEdit))
+      let endian ← endian.mapM fun (tag,order) => do
+        return (tag,← hold order (← inputSlot (evaluator.wordInput order) (mayEdit index || rhs?.elim true mayEdit)))
       let offset ← inputSlot (evaluator.coordinateInput index)
       let raw ← rhs?.elim (hold index offset) (holdBefore index offset)
       let idx ← cellOffset site (cell.elim 1 (·.stride)) raw
-      let precision := cell.bind (·.layout.precision)
+      let precision := cell.bind (·.format.precision)
       let rhs ← match rhs? with
         | some rhs => pure rhs
         | none => do
@@ -272,10 +278,10 @@ def store (supply : String → Compile Unit) : Compile Unit := do
       if let some o := op then
         let saved := savedCoordinate (← get)
         let position := saved index.site idx
-        let old := cell.elim (.index src site position) fun p =>
+        let old : Expr := cell.elim (.index src site position) fun p =>
           let base := match endian with
-            | none => Expr.field src p.tag
-            | some code => .call p.tag.methodSuffix #[src,saved p.tag.toSite code]
+            | none => Expr.field src (parent.site.token p.format.spelling)
+            | some (tag,code) => .call tag.methodSuffix #[src,saved tag.toSite code]
           Expr.index base site position.atByte
         expr := .binary o old rhs
       let v ← precision.elim (evaluator.wordInput expr) (floatPayload expr)
@@ -284,8 +290,8 @@ def store (supply : String → Compile Unit) : Compile Unit := do
       match cell with
       | some p =>
         let access := fun code => write site idx (some code) v
-        if let some order := endian then endianAccess p.tag.toSite p.layout.raw order access
-        else access p.layout.raw
+        if let some (tag,order) := endian then endianAccess tag.toSite p.format order access
+        else access p.format.layout.spelling
       | none => write site idx none v
   if let some p := cell then
     let src ← if p.order?.isSome then writableReceiver p.source else pure p.source

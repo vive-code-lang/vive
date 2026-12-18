@@ -293,7 +293,7 @@ private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) 
 
 /-- A byte order argument belongs to a layout only with a subscript. -/
 private def Document.orderedIndex (doc : Document) (t : Token) : Bool :=
-  if (Surface.Frame.PackedLayout.parse? t.unquoted.text true).isNone then false else
+  if (Surface.Frame.orderedFormat? t.unquoted.text).isNone then false else
   let (tokens,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
   let pos := Analysis.partitionPoint tokens (fun u => u.line == t.line && u.column ≤ t.column)
   let args := Surface.Parser.parens (Surface.expression 1)
@@ -760,11 +760,10 @@ private def fieldSymbol (doc : Document) (owner key : String) (t : Token) (detai
   {doc.symbolAt key (t,t) .field detail with target := owner}
 
 private def packedDetail (key : String) (f : Core.PackedField) : String :=
-  let layout := Surface.Frame.PackedLayout.ofFormat f.format
   let (access,offset) := match f.offset with
     | some byte => (key,toString byte)
-    | none => (key ++ "[i]",s!"{layout.bytes} * i")
-  s!"{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
+    | none => (key ++ "[i]",s!"{f.format.layout.bytes} * i")
+  s!"{access} → {Surface.Frame.packedValueType f.format} ({f.format.spelling} at byte {offset})"
 
 private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : String) (s : Symbol) : Option Symbol := do
   guard (!alias.contains '.' && (calls.typeScope.alias? key).any (·.1.isEmpty))

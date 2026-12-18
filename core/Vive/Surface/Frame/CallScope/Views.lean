@@ -3,7 +3,6 @@ import Vive.Core.Check.LenderTypes
 import Vive.Core.Check.Resolve.References
 import Vive.Core.ExclusiveSlices.Children
 import Vive.Surface.Frame.CallScope.Storage
-import Vive.Surface.Frame.PackedLayout
 
 /-! Select layouts, compare sequences and borrow windows from stored places. -/
 namespace Vive.Surface.Frame
@@ -44,6 +43,32 @@ where
     else pure stop
   if endpoint || first == "0" then return last
   arith (e.site.token "-%") last first
+
+def packedValueType (format : Core.PackedFormat) : String :=
+  format.precision.elim "word" IEEE.Precision.spelling
+
+def orderedFormat? (width : String) := Core.PackedFormat.scalar? (width ++ "le")
+
+def endianNames (format : Core.PackedFormat) :=
+  let width := "u" ++ toString (8 * format.layout.bytes)
+  (width ++ "le",width ++ "be")
+
+structure OrderedField where
+  source : Expr
+  tag : Token
+  format : Core.PackedFormat
+  order : Expr
+
+/-- Qualified names and selectors after a subscript denote the same
+    ordered field. Keep the receiver and selector separate until evaluation. -/
+def orderedField? (e : Expr) : Option OrderedField := do
+  let .call t args := e | none
+  if let #[order] := args then
+    let (name,width) ← Identifier.qualified t.text
+    return ⟨.name {t with text := name},t.selectorSite.token width,← orderedFormat? width,order⟩
+  let #[src,order] := args | none
+  let width ← t.indexedMethod?
+  return ⟨src,{t with text := width},← orderedFormat? width,order⟩
 
 namespace Callables
 
@@ -231,7 +256,7 @@ def ByteSelection.member (f : Core.PackedField) : ByteSelection :=
   f.offset.elim (.layout (some f.format)) (.fixed f.format)
 
 def ByteSelection.spelling : ByteSelection → String
-  | .fixed fmt _ => (PackedLayout.ofFormat fmt).valueType
+  | .fixed fmt _ => packedValueType fmt
   | .layout fmt => (Core.Ty.bytesOf false fmt).spelling
 
 def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
@@ -352,14 +377,14 @@ def cutCount? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.
 /-- The indexed application of a layout name selects byte order only on
     a byte receiver. A module or record can have a procedure of that name. -/
 def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
-    (e : Expr) : m (Option PackedLayout) := do
+    (e : Expr) : m (Option Core.PackedFormat) := do
   let some p := orderedField? e | return none
-  return (← s.byteReceiver? declared (Expressions.storedReceiver p.source)).map fun _ => p.layout
+  return (← s.byteReceiver? declared (Expressions.storedReceiver p.source)).map fun _ => p.format
 
 /-- A byte layout fixes the value width. A typed octet keeps its element type. -/
 def byteElement? (ty : Core.Ty) : Option String := do
   guard ty.isByteView
-  return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
+  return ty.packedFormat?.elim "word" packedValueType
 
 /-- Byte access on a lexical place opens the written layout. A computed
     source must supply the descriptor before that access can run. -/
@@ -370,7 +395,7 @@ def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Optio
     let some (_,ty) ← s.byteReceiver? declared base | return none
     if e matches .field .. then return some "word"
     return byteElement? ty
-  if e matches .index .. then return (← s.orderedLayout? declared base).map (·.valueType)
+  if e matches .index .. then return (← s.orderedLayout? declared base).map packedValueType
   return none
 where
   evaluated : Expr → Bool

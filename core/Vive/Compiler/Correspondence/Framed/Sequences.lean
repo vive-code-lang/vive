@@ -41,21 +41,21 @@ private def Position.advance (site : Site) (index : String) (width : Nat) : Posi
 
 private def Field.access (receiver op : String) (tag : Token) (pos : Position) (field : Field) : Read Position := do
   let site := tag.toSite
-  let some layout := Surface.Frame.PackedLayout.parse? tag.text | throw "unknown packed layout"
+  let some format := Core.PackedFormat.scalar? tag.text | throw "unknown packed layout"
   let index ← pos.offset site
   let selected ← match field with
     | .read n => do
-      let dst ← outputPlace n.text layout.valueType
-      discard <| packedRead n.toSite layout.precision (some dst) fun bits =>
-        effect n.toSite op [bits, receiver, index, layout.raw] .propagate
+      let dst ← outputPlace n.text (Surface.Frame.packedValueType format)
+      discard <| packedRead n.toSite format.precision (some dst) fun bits =>
+        effect n.toSite op [bits, receiver, index, format.layout.spelling] .propagate
       pure index
     | .write e => do
       let (i, v) ← match pos with
-        | .cursor t _ => packedPair (.name t) e layout.precision
-        | _ => do pure (index, ← layout.precision.elim (wordInput e) (floatPayload e))
-      effect site op [receiver, i, layout.raw, v] .propagate
+        | .cursor t _ => packedPair (.name t) e format.precision
+        | _ => do pure (index, ← format.precision.elim (wordInput e) (floatPayload e))
+      effect site op [receiver, i, format.layout.spelling, v] .propagate
       pure i
-  pos.advance site selected layout.bytes
+  pos.advance site selected format.layout.bytes
 
 def fields (base : Token) (start : Expr) (xs : List (Token × Field)) : Read Unit := do
   let editing := xs.head?.any fun (_,field) => field matches .write ..
