@@ -1997,6 +1997,15 @@ pub fn caller() -> mask:word size:word lower:word
         assert observe(fn) == (8, 12, WORD(-2).value)
         self.check_framed()
 
+    def test_explicit_width_of_unconditional_masks(self):
+        fn = self.export("""codes Flags = Low=0
+fn amount<T:integer>(x:T):word => T.bit_width + word(x)
+pub fn caller(n:u8) -> wide narrow:word
+  return amount(n +% word(maskof(Flags, Low))), amount(n +% u8(maskof(Flags)))
+""", [c.c_uint8], outputs=2)
+        assert observe(fn, 255) == (320, 8)
+        self.check_framed("sourceProgram")
+
     def test_conditional_mask_width_in_worker_arguments(self):
         fn = self.export("""codes Flags = Low=0
 fn amount<T:integer>(x:T):word => word(x)

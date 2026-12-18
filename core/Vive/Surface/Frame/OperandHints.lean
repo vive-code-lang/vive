@@ -1185,6 +1185,8 @@ def OperandContext.checkedPayload (ty : String) (e : Expr) : m Bool := do
     let w ← h.width e
     return !w.kind.integer || ((w.kind matches .signed) && !w.literalData &&
       (h.shapes.integerDomain? ty).any (·.lo ≥ 0))
+  if let .call op args := e then
+    if op.intrinsic "maskof" then return CodeMask.conditional op args.toList
   return !contextualInteger e
 
 def OperandContext.booleanType? (other : Expr) (peer : m String) (target : m (Option String)) : m (Option String) := do

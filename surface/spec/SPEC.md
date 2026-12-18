@@ -4314,6 +4314,10 @@ For `codes Flags = Low=0`, `u8(255) +% maskof(Flags, Low:on)`
 is 256 when `on` is true. Converting the mask to `u8` before
 addition makes the sum wrap to 0.
 
+Converting an unconditional mask also sets its width.
+`u8(255) +% word(maskof(Flags, Low))` yields 256.
+`u8(255) +% u8(maskof(Flags))` wraps to 0.
+
 A qualified member passed to a helper MUST retain its catalog.
 If a mask selects rows in a published `static codes` declaration,
 its `codes` promise preserves the resulting members and cells.

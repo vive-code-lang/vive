@@ -2710,6 +2710,9 @@ Conditions must be static too. After `static stopped := true`,
 `stopped` is true. This conditional mask has type `word`, which
 a `static` binding keeps when you use it later.
 
+To do arithmetic with an unconditional mask at a specific width, write
+`u8(maskof(Event, Resume, Stop))` or `word(maskof(Event, Resume, Stop))`.
+
 Use a conditional mask when a flag comes from a narrow field.
 
 <!-- vive:check -->

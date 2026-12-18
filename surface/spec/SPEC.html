@@ -3813,6 +3813,9 @@ including in a <code>static</code> initializer and through a stored <code>static
 For <code>codes Flags = Low=0</code>, <code>u8(255) +% maskof(Flags, Low:on)</code>
 is 256 when <code>on</code> is true. Converting the mask to <code>u8</code> before
 addition makes the sum wrap to 0.</p>
+<p>Converting an unconditional mask also sets its width.
+<code>u8(255) +% word(maskof(Flags, Low))</code> yields 256.
+<code>u8(255) +% u8(maskof(Flags))</code> wraps to 0.</p>
 <p>A qualified member passed to a helper MUST retain its catalog.
 If a mask selects rows in a published <code>static codes</code> declaration,
 its <code>codes</code> promise preserves the resulting members and cells.
