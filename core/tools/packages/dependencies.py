@@ -147,6 +147,10 @@ class Visibility:
                     # bodies and summaries whenever either image changes.
                     owners["overlap"][i] = self.revisions[i]
                     owners["overlap"][j] = self.revisions[j]
+                    # A leaf cannot shadow an ancestor. Earlier suppliers
+                    # already agree and have been marked as overlapping.
+                    if not pkg.dependencies:
+                        break
             owners[key][i] = value
         binary = pkg.binary
         workers = state["native"] if binary else state["summaries"]
