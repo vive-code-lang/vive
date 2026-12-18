@@ -602,13 +602,6 @@ private def OperandContext.writtenChoice (a b : Expr)
   let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
-/-- A selected aggregate loan needs reference storage, even if its
-    other alternative supplies a value. Nested choices retain the loan. -/
-private def OperandContext.aggregateLoan? (h : OperandContext m) : Expr → Option String
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => h.aggregateLoan? a <|> h.aggregateLoan? b
-  | e => (h.declared e).filter fun ty =>
-    h.calls.storageType? ty matches some (.ref (.named ..)) | some (.ref (.array ..))
-
 private def OperandContext.declaredStorage? (e : Expr) :=
   (h.declared e).bind h.calls.storageType?
 
@@ -816,12 +809,21 @@ def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true
   | e => pure ((h.declaredStorage? e).any fun t =>
       (t matches .ref _) || (places && (t matches .named .. | .array ..)))
 
+/-- The alternatives of an inferred aggregate choice must agree on
+    whether they supply a shared reference, including nested choices. -/
+def OperandContext.sharedChoice? (h : OperandContext m) : Expr → m (Option Bool)
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    let some role ← h.sharedChoice? a | return none
+    return (← h.sharedChoice? b).filter (· == role)
+  | e => do return some (← h.lendsResult e false)
+
 /-- A value producer constructs its own storage before a shared input borrows it. -/
 private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Option String) := do
   let .ref t := formal | return none
   unless (e matches .call ..) && (t matches .named .. | .array .. | .var _) do return none
-  if (h.aggregateLoan? e).isSome then return none
   if ← h.lendsResult e then return none
+  if e matches .call {text := "if word", ..} _ then
+    if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
 /-- Select a slot type and an expected result. An open scalar producer
@@ -1016,7 +1018,6 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
   if let some ty := held then
     if h.calls.aliases.isEmpty then return ty.spelling
     return h.calls.heldSpelling (← left) ty
-  if let some ty := h.aggregateLoan? a <|> h.aggregateLoan? b then return ty
   -- An individual arm can need a type argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>

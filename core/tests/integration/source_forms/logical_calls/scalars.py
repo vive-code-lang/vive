@@ -705,8 +705,13 @@ pub fn caller(first:bool):word
         for place in ("x", "y"):
             self.source.write_text(late.replace("x.cell = 7", f"{place}.cell = 7"))
             self.assert_rejected([VIVE, "check", self.source], "live loan")
-        for arms in ("a else y", "y else a", "y else (if first then b else a)"):
-            self.source.write_text(source.replace("a else b", arms))
+        choices = [f"keep<Row>(if first then {arms})" for arms in (
+            "a else y", "y else a", "y else (if first then b else a)",
+            "y else (if first then y else a)",
+        )]
+        choices.append("match word(first)\n    0 => y\n    _ => if first then a else y")
+        for choice in choices:
+            self.source.write_text(source.replace("keep<Row>(if first then a else b)", choice))
             self.assert_rejected([VIVE, "check", self.source], "&", "dup ")
 
     def test_selected_aggregate_values_lend_their_earlier_contents(self):

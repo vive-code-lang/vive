@@ -22,7 +22,7 @@ def OperandContext.yieldPlace (h : OperandContext m) (block : Option BlockValue)
     return value
   if let some t := h.calls.storageType? ty then
     if t.referent matches .named .. | .array .. then
-      if (t matches .ref _) != (← h.lendsResult e false) then
+      if some (t matches .ref _) != (← h.sharedChoice? e) then
         liftM (Except.error mixedAggregateChoice : Except String Unit)
   return dst
 
