@@ -90,8 +90,8 @@ private theorem indexed_promote (ok : Carries c input) (enabled : c.loanStates) 
   repeat' split
   all_goals first | exact ok.indexed enabled | exact PlaceLoans.ofState_indexed _ _ _
 
-theorem Carries.promote (ok : Carries c input) (layout : Layout c) : Carries c (Flow.promote c ins input) := by
-  have keep := promote_rebases (ins := ins) layout ok.shape.placed
+theorem Carries.promote (ok : Carries c input) : Carries c (Flow.promote c ins input) := by
+  have keep := promote_rebases c ins input
   have width := (promote_width c ins input).trans ok.shape.width
   have bits := promote_bits c ins input
   exact ⟨⟨width,keep.placed ok.shape.placed⟩,indexed_promote ok,bits.1.symm ▸ keep.agrees ok.occupied,bits.2.symm ▸ keep.agrees ok.cleanup⟩

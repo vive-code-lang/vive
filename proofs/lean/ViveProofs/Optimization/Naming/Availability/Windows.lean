@@ -41,11 +41,8 @@ private theorem promoted (s : Frame) (i : Nat) :
   simp only [promote,WindowOrigins.update,same,mark]
   split
   · rename_i nested
-    simp only [WindowOrigins.active,WindowOrigins.parents,same] at nested
-    have present : occupied s[i]! := by
-      have valid := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp nested).1).2
-      generalize s[i]! = place at *
-      cases place <;> first | rfl | contradiction
+    have present := reader_occupied (WindowOrigins.active_iff.mp nested).1
+    rw [same] at present
     cases WindowOrigins.sources s ending i with
     | nil => exact ⟨fun _ => rfl,present.symm⟩
     | cons head tail => cases tail <;> exact ⟨fun _ => rfl,present.symm⟩

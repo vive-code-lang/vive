@@ -94,20 +94,18 @@ theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .o
   refine ⟨⟨_,ok⟩,fun enabled ordinary i hi unique pair mem examined parent => ?_,disjoint read inv.indexed⟩
   exact (exclusiveInput read ordinary (inv.indexed enabled) (input op pair mem examined) hi unique parent).1 rfl
 
-theorem Confirmed.inspection (h : Confirmed c pc v) (cfg : Configured c)
+theorem Confirmed.inspection (h : Confirmed c pc v)
     (read : c.code[pc]? = some (.step op y n)) :
     Inspection c pc (promote c (.step op y n) v).live op := by
   obtain ⟨carries,_,sent⟩ := h
   simp only [getElem!_def,read] at sent
   cases sent
-  refine inspects (carries.promote ?_) (by assumption)
-  obtain ⟨_,d,_,_,_,rfl⟩ := cfg
-  exact setup_layout d
+  exact inspects carries.promote (by assumption)
 
 theorem Recorded.inspection (h : Recorded c report_ arrivals) (at_ : arrivals pc = some v)
     (read : c.code[pc]? = some (.step op y n)) :
     Inspection c pc (promote c (.step op y n) v).live op := by
-  exact (h.checked _ _ at_).inspection h.trace.configured read
+  exact (h.checked _ _ at_).inspection read
 
 end Vive.Core.Check.Flow
 

@@ -80,9 +80,6 @@ private theorem slot_in_merged (fit : Fits g a b) (h : a[i]? = some s) :
     exact (Array.getElem?_eq_some_iff.mp h).1
   exact ⟨b[i], getElem?_pos b i bound, by simpa [h, bound] using fit.get i⟩
 
-theorem reader_occupied (h : reader s) : occupied s := by
-  cases s <;> simp [reader, occupied] at *
-
 theorem occupied_of_weakens (h : Weakens slot s t) (live : occupied t) : occupied s := by
   rcases h with rfl | ⟨_, rfl, _⟩ | ⟨read, _⟩
   · exact live

@@ -60,8 +60,8 @@ theorem Ready.formed (h : Ready g f op) (legal : MergeableFrame g.slots f) :
   obtain ⟨bare,parents⟩ := Typing.promoted active
   refine ⟨fun j m => h _ mem active _ (parents ▸ m),?_,?_⟩
   · intro can
-    simp only [Active,WindowOrigins.active,WindowOrigins.parents,cell,(old.forget can).2] at active
-    contradiction
+    have uses := (WindowOrigins.active_iff.mp active).2.1
+    simp [WindowOrigins.parents,cell,(old.forget can).2] at uses
   intro p u eq
   rw [eq] at bare
   contradiction

@@ -48,7 +48,7 @@ theorem Cell.weaken (cell : Cell rs slot.ty old v) (weak : Weakens slot old now)
   rcases weak with rfl | ⟨_, rfl, _⟩ | ⟨read, _, toRead, _⟩
   · exact cell
   · exact ⟨fun h => (h rfl).elim, cell.typed, fun h => by contradiction⟩
-  · have before : occupied old := by unfold reader at read; split at read <;> first | rfl | contradiction
+  · have before := reader_occupied read
     have after : occupied now := by unfold unprojected at toRead; split at toRead <;> first | rfl | contradiction
     obtain ⟨_, rfl, h⟩ := cell.get before
     exact .live after h
@@ -138,12 +138,10 @@ private theorem Realizes.promotes (h : Realizes g f s) :
   have cell := h.slot i
   simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, show (default : SlotState) = .vacant from rfl]
     at cell ⊢
-  unfold promote WindowOrigins.update WindowOrigins.active WindowOrigins.parents
+  unfold promote WindowOrigins.update
   split <;> try exact cell
   rename_i linked
-  have present : occupied (f[i]?.getD .vacant) := by
-    have read := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp linked).1).2
-    cases st : f[i]?.getD .vacant <;> rw [st] at read <;> first | rfl | contradiction
+  have present := reader_occupied (WindowOrigins.active_iff.mp linked).1
   obtain ⟨_, held, typed⟩ := cell.get present
   rw [held]
   cases WindowOrigins.sources f ending i <;> exact .live rfl typed

@@ -27,7 +27,7 @@ abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
 
 /-- An ending with no justified surviving origin leaves its old lender in place.
     The existing release check then identifies the outstanding loan. -/
-def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
+@[inline] def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
   if WindowOrigins.active live ending i then
     let source := match WindowOrigins.checkedSources slots scheduled live ending i with
       | [] => live[i]!

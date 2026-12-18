@@ -34,9 +34,10 @@ def occupied : SlotState → Bool
 
 def forgettable (s : Slot) := s.derivedForget.isSome || s.ty.isScalar || (s.ty matches .var _ | .host _)
 
-def reader : SlotState → Bool
-  | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
-  | _ => false
+abbrev reader := SlotState.isRead
+
+theorem reader_occupied (h : reader s) : occupied s := by
+  cases s <;> first | rfl | contradiction
 
 def returnedWindows (g : Env) :=
   (List.range g.slots.size).filter fun i => Check.Flow.rebases (g.slot i)
