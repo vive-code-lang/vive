@@ -149,9 +149,9 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
   available actual
   return .loan origins
 
-@[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (s : Live)
+@[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
-  if formal.ty.isExclusiveView && SlotState.hasLoan s actual then
+  if formal.ty.isExclusiveView && held actual then
     let passed := bindings.filterMap fun (i,arg) =>
       if arg.live && arg.ty.mutablePosition scope.program.records then some i else none
     unless ScopedRecords.coversMutableLoans s actual passed.contains do

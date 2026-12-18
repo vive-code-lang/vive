@@ -268,7 +268,7 @@ end
       let mut no := s
       for (actual, formal) in bindings do
         requireState d s actual formal.live
-        mutableLoans scope pc s bindings actual formal
+        mutableLoans scope pc held s bindings actual formal
         if let some named := formal.origins then
           let held ← callLoan scope s available callee args actual formal named roots
           yes := if success formal.name then yes.set! actual held else mark yes actual false

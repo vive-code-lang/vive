@@ -56,7 +56,7 @@ theorem loan_eq (valid : named d) (arg : v ∈ d.args) (hit : v.origins = some n
   simp only [callLoan,actual_eq valid arg hit,formal]
 
 theorem mutable_eq :
-    mutableLoans scope pc s (bs.map (Prod.map id formal)) i (formal v) = mutableLoans scope pc s bs i v := by
+    mutableLoans scope pc held s (bs.map (Prod.map id formal)) i (formal v) = mutableLoans scope pc held s bs i v := by
   simp only [mutableLoans,List.filterMap_map]; rfl
 
 theorem leading : ((header d).args.head?.any (·.name == (formal v).name)) = d.args.head?.any (·.name == v.name) := by

@@ -21,7 +21,7 @@ private def Allowed (rs : List Record) (bindings : List (Nat × Slot)) (s : Live
     ∃ pair ∈ bindings, pair.1 = cell.2 ∧ pair.2.live ∧ pair.2.ty.mutablePosition rs
 
 private theorem allowed (records : SameLookup c.program.records rs) (ty : formal.ty.isExclusiveView)
-    (ok : mutableLoans c pc s bindings i formal = .ok ()) : Allowed rs bindings s i := by
+    (ok : mutableLoans c pc (SlotState.hasLoan s) s bindings i formal = .ok ()) : Allowed rs bindings s i := by
   rintro ⟨v,j⟩ hit parent
   have slot : s[j]? = some v := by simpa using List.mem_zipIdx_iff_getElem?.mp hit
   have owner := SlotState.hasLoan_of_parent slot parent
@@ -157,7 +157,7 @@ private theorem Supplied.supplies (supply : Supplied c s d args i slot ns) (insi
 
 private structure Actual (c : TransferScope) (pc : Nat) (s : Live) (args : List Nat) (d : Proc) (i : Nat) (formal : Slot) : Prop where
   present : Present s i formal.live
-  mutable_ : mutableLoans c pc s (args.zip d.args) i formal = .ok ()
+  mutable_ : mutableLoans c pc (SlotState.hasLoan s) s (args.zip d.args) i formal = .ok ()
   named : ∀ ns, formal.origins = some ns → Supplied c s d args i formal ns
   access : formal.origins = none → formal.ty.isBorrowed = false →
     ScalarInputs.readsLent c.decl d (c.slot i).ty formal ∨ Free s i ∨
