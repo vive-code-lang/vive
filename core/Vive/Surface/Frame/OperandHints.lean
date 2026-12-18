@@ -804,7 +804,7 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     let some (c,_) ← h.lexicalCallee? t args | return false
     let [out] := c.successResults | return false
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
-  | _ => pure false
+  | e => pure ((h.declaredStorage? e).any fun t => t.referent matches .named .. | .array ..)
 
 /-- A value producer constructs its own storage before a shared input borrows it. -/
 private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Option String) := do
