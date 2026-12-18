@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.518 / contract 530.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9ffe70c0116a450364c10e4e1b168d398e4c0b7b`.
+> **Paired edition 0.1-draft.519 / contract 531.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3307,6 +3307,30 @@ promise does not specify a private implementation's result, control
 flow or order of operations. To rely on that implementation, review
 and pin the trusted artifact or Git revision.
 
+A receiver or parameterized interface binding that forwards type
+arguments to a worker MUST select the same implementation as an
+ordinary call with those arguments. Resolve the worker in the scope
+that defines the binding. An exact binding for the outer tuple still
+takes priority. A compiled supplier MUST retain the choices it relies
+on at both steps. Check those choices against the final bindings when
+combining suppliers.
+
+A declaration or reexport MUST promise `faultFree`, `workerSafe` or
+`isolated` only when every worker the application can select supports
+that guarantee. An open method or policy can acquire a binding in a client. A default
+and the currently known bindings alone cannot justify these guarantees,
+an empty `effects` list or extra `readOnly` and `ownerReads` permissions.
+Inputs declared `read` retain their protection. `bankWrites` MUST include
+each forwarded view whose bank an unresolved selection may use.
+
+A fixed application keeps the facts of its selected worker through
+forwarding, even if unrelated type arguments remain open. An open
+argument that can select an exact override still affects the choice.
+After a binding or implementation changes, an incremental build MUST
+publish the same promises as fresh admission. See the
+[open and fixed applications](../../core/design/packages.md#what-the-compiler-reuses)
+and the [approval procedure](../../core/design/packages.md#pin-a-public-promise).
+
 A pinned `bindings` MUST preserve the selected generic’s default,
 exact tuples, receivers, families, associated types and reachable layouts.
 It includes public target identities and declared bounds. It excludes
@@ -6033,10 +6057,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/9ffe70c0116a450364c10e4e1b168d398e4c0b7b/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/8c35e8e4bd6205fd92ab49261e64aacdc86a42a2/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 9ffe70c0116a450364c10e4e1b168d398e4c0b7b:core/Vive/Core/Check.lean
+git show 8c35e8e4bd6205fd92ab49261e64aacdc86a42a2:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

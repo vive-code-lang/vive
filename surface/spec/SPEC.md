@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.518 / contract 530.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9ffe70c0116a450364c10e4e1b168d398e4c0b7b`.
+> **Paired edition 0.1-draft.519 / contract 531.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -9169,6 +9169,30 @@ must grant any reached foreign provider. [Box library and native disposal](../de
 #### Preserving a package promise
 
 Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its ordered parameters and their binding modes, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including each public alias’s declaring name and resolved target, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+
+A receiver or parameterized interface binding that forwards type
+arguments to a worker MUST select the same implementation as an
+ordinary call with those arguments. Resolve the worker in the scope
+that defines the binding. An exact binding for the outer tuple still
+takes priority. A compiled supplier MUST retain the choices it relies
+on at both steps. Check those choices against the final bindings when
+combining suppliers.
+
+A declaration or reexport MUST promise `faultFree`, `workerSafe` or
+`isolated` only when every worker the application can select supports
+that guarantee. An open method or policy can acquire a binding in a client. A default
+and the currently known bindings alone cannot justify these guarantees,
+an empty `effects` list or extra `readOnly` and `ownerReads` permissions.
+Inputs declared `read` retain their protection. `bankWrites` MUST include
+each forwarded view whose bank an unresolved selection may use.
+
+A fixed application keeps the facts of its selected worker through
+forwarding, even if unrelated type arguments remain open. An open
+argument that can select an exact override still affects the choice.
+After a binding or implementation changes, an incremental build MUST
+publish the same promises as fresh admission. See the
+[open and fixed applications](../../core/design/packages.md#what-the-compiler-reuses)
+and the [approval procedure](../../core/design/packages.md#pin-a-public-promise).
 
 A reviewed type includes public parameterized alias applications in readable
 fields and reachable aliases. The declared supplier and the resolved type

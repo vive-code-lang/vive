@@ -6,6 +6,62 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 519 / contract 531 — Check forwarded workers and protect open places
+
+VC-012, VC-013 and S-MODULE-023 cover the promises a package publishes and the host grants a client needs. A caller can supply a new method binding. A generic worker that forwards `pick<T>` cannot promise freedom from faults, worker safety, isolation or an empty effect set just because every binding visible to the supplier has those properties. This also applies to a reexport and to a method with a default. Check the selected worker and its grants for a concrete call.
+
+Check `bankWrites`, `readOnly` and `ownerReads` on forwarded arguments. A new binding can write an editable input or use a view’s bank even when the current default leaves it alone. An explicit `read` input must still be preserved. An open type argument after the receiver can still select an exact override. For a fixed application, inspect the [selected declaration](../../core/design/packages.md#pin-a-public-promise) and its requirements. An ordinary generic worker can also have a specialization in its own module.
+
+### Check the worker behind a binding
+
+A receiver binding or parameterized interface now forwards type arguments as an ordinary call would. The worker’s name resolves where the binding was declared. An exact binding for the receiver and argument tuple still has priority. Review both the outer decision and the worker it selects.
+
+Suppose `bind price<Local,_> base` forwards the last type and `bind base<u8> cheap` selects a different worker. A call to `price<Local,u8>` now uses `cheap`. If `base` sets a fee to 64 and `cheap` sets it to 8 before checking an input, the fee changes on both success and refusal. A saved approval for the caller can still match. To retain the earlier body, give it a separate name such as `bare`, use `bind price<Local,_> bare` and make the ordinary default of `base` call `bare<T>`.
+
+An override can also change required host grants and add a `disposeOnFault` duty for a value held across the call. Compare `requires` and `providers` even with the same calling frame. A single-entry approval now includes public integer domains in `frame.logical.slotTypes` and their declarations in `referencedTypes`, as the full contract does.
+
+### Rebuild suppliers first
+
+Earlier compiled packages can retain unsupported promises after an implementation changes. With earlier tools, even reopening one in a fresh cache or repacking the archive could preserve those promises. This compiler requires format 6. Rebuild **all** older suppliers from reviewed source, starting with the leaves of the dependency graph. Run `vive package pack DIR -o NAME.vpkg` with the same target, features and `--body` choices, or obtain a new archive from the supplier.
+
+Build the consumers with their existing approvals. An unsupported package format calls for a supplier rebuild. A refusal naming a lost guarantee means the new declaration cannot satisfy the approval. Inspect `vive package contract DIR --entry NAME`, check the implementation and review any proposed change before replacing an approval. A worker with a fixed, checked selection can still meet its original promise. Check actual fees, edits and refusal behavior even when the approval and native header still match. The ticket in draft 518, for example, needs `ticket<word>(edit n,2)` to keep the word fee.
+
+### Keep caller type parameters
+
+Under S-INFER-003 and S-INFER-006, a type parameter in a written worker type argument belongs to the caller. In `seeded<U>(...)`, `U` keeps its meaning when the callee also has a parameter named `U` and later arguments are inferred. Keep the original prefix when you rebuild.
+
+When a worker queries `T.bit_width` and you supply `W` for `T`, the width requirement belongs to `W`. An unrelated caller parameter named `T` needs no width for that query. A floating-point bound on `W` already supplies its width. Recheck the requirements of partially applied workers when reviewing an earlier approval.
+
+### Keep a whole place separate from its open fields
+
+VC-004 and VC-006 cover the lifetime of an opened place. When `with edit` or `with move` detaches fields, the whole place stays reserved until the scope closes. This includes aliases, a variant case with no fields and any parent the scope must reassemble. A replacement could previously disappear or make a field read and a whole-record read see different values through one name.
+
+To edit fields and then consume their record, use `with edit` and move the assembled record after closing. For a different value, use a fresh place of the original type. Compare both exits in the [record example](../migration.md#replace-an-opened-record-or-variant). When a call provides a result on refusal, use a [typed temporary](../migration.md#keep-a-result-on-refusal) and handle that result before the scope restores its fields.
+
+### Give results separate places
+
+S-RESULT-001 through S-RESULT-005 cover tuple assignments, forwarded calls and value matches. Two results on the same exit cannot write the same place, even through an alias or fragment. Writing a whole record and one of its fields also overlaps. Sibling fields, repeated `_`, disjoint exits and explicit physical role mappings remain available.
+
+If the first result belongs in `paid` on refusal and the second on success, replace `paid paid = ...` with `paid next = ...` and assign `paid = next` on success. Declare `next` with the original destination type. In the [worked example](../migration.md#separate-result-destinations), discarding the first result changes both the fee and the value on refusal. Giving the call an explicit type fixes only the fee.
+
+### Choose one element type per result
+
+Under S-RESULT-001 through S-RESULT-005, a result discarded with `_` still contributes its type across the arms of a value match. This includes a loan to a container. Suppose `pick<A,B>` returns a byte and a loan to `buffer<Pair<A,B>>`. In `n _ = match k`, `pick(&s,u8(1))` can select the byte worker for the other arm’s `pick(&s,2)`. Supplying `word(2)` would give the loan two different element types. If you need both workers, use a statement match and assign inside each arm.
+
+```vive
+match k
+  0 => n _ = pick<u8,u8>(&s,1)
+  _ => n _ = pick<u8,word>(&s,2)
+```
+
+### Choose vacant scalar types
+
+A vacant `let count` uses its own `places` default, falling back to `word`. In earlier drafts, a later `let small` could give both places the type in `places small:u8`. Write `let count:u8` if you need the earlier byte worker. In `let left right:u8` both variables are bytes. In `let left, right:u8` the comma ends the first group, so `left` uses its own default.
+
+### Nested calls
+
+Surface lowering and proof replay keep less state on the compiler’s stack while reading nested call arguments. No source change is needed for this repair.
+
 ## Draft 518 / contract 530 — Choose workers, retain loans and approve declarations
 
 Template binding, issued declarations and host permissions affect VC-012, VC-013, S-FRAME-001 through S-FRAME-003 and S-MODULE-023. Transparent aliases and identifier spelling also affect C-LEX-001, S-LEX-001, S-EXPORT-001 and S-EXPORT-002. Loan retention in inferred storage affects VC-005 and VC-006. Expression refusal, arithmetic and contextual conversion affect VC-001, VC-002, VC-003, VC-007 and VC-018. For matching, stored results and worker selection, see S-RESULT-001 through S-RESULT-005 and S-INFER-001 through S-INFER-009. These instructions replace the earlier draft advice for the changed forms.
@@ -12175,3 +12231,5 @@ Interface review at `a887078815a7745bb3c394e8229e8de0755c1d4e`: Keep inferred ty
 Interface review at `145394ecc387c75301a03ee49ca2f38586924670`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
 
 Interface review at `9ffe70c0116a450364c10e4e1b168d398e4c0b7b`: Reviewed transparent alias parameters, nominal identity, hyphenated names, lexical binding, authored parameter modes, closed public template defaults and typed catalog selections in both source readers. Checked signed template inputs and literal suffixes, fixed worker inputs, fresh result conversions, expected numeric types and typed peers, inferred loans, scheduled retirement of intermediate references, scalar reads in operand order, array and loan notation on specialization bindings, repeated fields, expression refusals and ambient arithmetic against the paired grammar and source fixtures. Reviewed issued declarations, ordered data, method choices and reached host grants across live and archived suppliers, including storage hooks and rebuilds. Compared the public coverage results and the retained Core policy checks. Reconciled the proof inventory for catalog rows, native loops, declarations, authority propagation and the affected obligations. Compared the anonymous numeric conversion rule against source revision `b460b22652`. At engineering revision `bdd33607e9`, the same 2,065 of 3,692 tracked file queries and all 32 admitted package queries retained their public coverage verdicts. Previously accepted forms that changed in additional source probes include repeated arrays of `Twin(.(x), 0)` and `id(if t then .(x) else .(x))`. Writing `word(x)` for the intended word inputs preserved the selected specialization. Reviewed Boolean predicates, the physical result slots, native consumer examples, retained permissions and updated authored library proofs. A caller can select a different worker and calculate at a different width under the same permissions. The migration gives a worked example and an operand-level conversion. The Boolean `os_timed_out` still proves its rendered worker and source claims. Its two optional export reports, previously marked unsupported, no longer appear. The C export still requires foreign trust. Compared inferred worker prices with explicit specializations and earlier approvals. Reversed and reordered match arms with fresh, typed and discarded results, shared product fields, scalar loans and late refusals. Confirmed prior edits and disposal of temporary owners. Tested byte widths, packed cuts, writable views and indexed shared reads. Compared cached and fresh readers before and after adding and removing a specialized worker from a partially applied receiver. Checked that a discarded result retains its type across the arms. Compared statement branches that deliberately pay different fees. Checked caller-bound generic types in typed and borrowed results. At source revision `9ffe70c011`, 155,793 file and 10,771 package coverage verdicts, including their first unsupported sites, agree with engineering revision `163a94ed8d`. Repeated the `ticket<word>` migration in the installed Linux x86-64 compiler and checked the edit at the refusal boundary.
+
+Interface review at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`: Reviewed forwarded workers, package promises and partial type applications, detached fields in both openings, cursor and filter proofs, result places, vacant defaults, the format-6 rebuild and nested call handling.

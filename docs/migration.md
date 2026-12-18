@@ -632,6 +632,13 @@ approvals. If a promise fails on the new archive, review the changed
 contract before deciding whether to replace the promise. Format 6
 preserves the saved approval schema and the native calling convention.
 
+Before repacking, [review receiver and interface bindings](../core/design/packages.md#review-procedure-obligations).
+An exact binding for the outer tuple wins. Otherwise a forwarded
+worker can select its own specialization. To keep the earlier body,
+give it a separate name and bind the receiver to that worker.
+The [fee example](spec/CHANGES.md#check-the-worker-behind-a-binding)
+shows why both exits matter even if an approval still matches.
+
 Review exports, grants and any minimum compiler version using
 the [package guide](../core/design/packages.md#choose-a-language-and-compiler-release).
 
