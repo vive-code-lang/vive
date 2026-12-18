@@ -708,6 +708,23 @@ pub fn caller(n:word):word
         assert not fn(999, c.byref(WORD()))
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_float_choice_reads_a_fresh_loan_beside_a_value(self):
+        source = """record Ticket<F> data:owner amount:F
+fn issue<F:float>(x:F):Ticket<F> => Ticket(owner.from(1),x)
+fn amount<F>(t:&Ticket<F>):&F@t => &t.amount
+pub fn caller(p:bool):word
+  h:f32 := -0.0
+  item := if p then amount(issue(18014399583223809.0)) else h
+  h = 1.25
+  return item.bits
+"""
+        fn = self.export(source, [c.c_bool], outputs=1)
+        assert observe(fn, True) == (0x5a800001,)
+        assert observe(fn, False) == (0x80000000,)
+        self.check_framed()
+        self.source.write_text(source.replace('else h', 'else &h'))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Borrowing arms must keep")
+
     def test_match_retains_the_owner_of_each_surviving_loan(self):
         source = """record Ticket<T> amount:T seal:owner
 fn issue<T:integer>(n:T):Ticket<T> => Ticket(n,owner.from(word(n)))

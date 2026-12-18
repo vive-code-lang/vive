@@ -20,7 +20,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'selected_code', 'sourceEvaluation', 'nativeBounds')
     prove(SOURCE, 'saved_code', 'sourceEvaluation', 'nativeBounds')
     prove(SOURCE, 'count_lent', 'sourceEvaluation', 'nativeBounds')
-    for name in ('checked_limit', 'limited', 'limited_frame'):
+    for name in ('read_lent', 'lend_copy', 'checked_limit', 'limited', 'limited_frame'):
         prove(SOURCE, name, 'sourceEvaluation', 'nativeBounds')
     prove(SOURCE, 'marked_code', 'sourceEvaluation', 'nativeBounds')
     prove(SOURCE, 'read_selected', 'byteOrigins', 'byteAuthority', 'nativeBounds')

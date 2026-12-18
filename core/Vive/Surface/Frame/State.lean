@@ -273,6 +273,15 @@ structure ChoiceLenders where
 def ChoiceLenders.receives (p : ChoiceLenders) (dst : String) :=
   p.result == dst || p.slots.any (·.2 == dst)
 
+/-- An operand retains its pending lenders. At a choice, the arm
+    carries only the drops for slots reserved across the join. -/
+def stagedLenders (steps : List Close) (since : Nat) (arm : Bool) (plan : Option ChoiceLenders) :=
+  let pending := (steps.takeWhile (·.id > since)).filter (·.onSuccess)
+  if !arm then (pending,[]) else pending.partition fun step =>
+    match step.words with
+    | ["drop",slot] => plan.any (·.receives slot)
+    | _ => false
+
 structure UnwindOrder where
   seen : Nat := 0
   /-- Potential owners in descending physical order. -/

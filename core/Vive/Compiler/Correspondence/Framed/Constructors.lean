@@ -8,13 +8,6 @@ import Vive.Surface.Frame.ByteTable
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
-def stageOperands (build : Read α) : Read α := do
-  let enclosing := (← get).scope
-  let since := (← get).lastClose
-  let operands ← build
-  retainLenders enclosing (operandLenders (← get) since)
-  return operands
-
 private def retainField (s : Site) (ty out : String) (onSuccess := false) : Read String := do
   let ctx ← read
   unless ctx.calls.canForget ctx.source.environment.shapes ty do

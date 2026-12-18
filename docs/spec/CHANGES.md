@@ -30,6 +30,11 @@ A property of a byte receiver keeps its meaning even if a layout alias has the s
 
 ### Workers, record fields and loans
 
+An `if` arm can finish reading a loan from a fresh owner and release
+that owner before the caller continues. If the result still borrows
+fresh owners, both arms must supply them in matching type order.
+See [`read_lent` and `lend_copy`](../../core/tests/integration/place_values/values.vive).
+
 For `fn({key}:&Row)`, `cell:&word@{key}` borrows from the worker input. Use `cell:&word@{key}|{value}` if a captured place can also supply the result. Write the correct lenders on both success and refusal exits.
 
 A contextual label such as `read` can name a captured place. In an expanded worker, the braced name of that capture still selects its original place on either exit. Use the worker input’s own bound name to borrow from that input.

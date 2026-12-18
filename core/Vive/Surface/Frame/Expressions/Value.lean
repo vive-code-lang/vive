@@ -265,7 +265,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       if let some out := dest then
         if context.any shapes.isWord then
           if ← direct out then return out
-      let receive := fun (arg : Expr) (out : String) => do
+      let receive := fun (arg : Expr) (out : String) => stageOperands (arm := true) do
         -- Open a selected typed view straight into its raw reborrow.
         -- The cut still uses its own units and the reserved lender slot.
         if arg matches .field .. then

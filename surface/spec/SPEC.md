@@ -4011,8 +4011,11 @@ reads the first input on success and the second on refusal. Its
 in the caller’s scope. A loan cannot escape its lender’s scope.
 In `choose_lent`, each successful arm retains one fresh owner.
 The second call also creates an owner that backs only its refusal
-result. If only one arm retains a new owner, bind the owner before
-the choice or finish the read in that arm.
+result. At the end of an `if` arm, the caller releases its temporary
+owners that cannot back the result. In `read_lent`, the arm reads
+`smaller(…)[0]` and releases both inputs. In `lend_copy`, it also
+stores the element in a fresh owner. Only that owner backs `p`.
+If only one arm needs to keep a fresh owner, bind it before the choice.
 
 A scoped result can name the shared view created for a value or list.
 A shared scalar input supplies the type for a literal or predicate.

@@ -477,9 +477,6 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
   modify fun s => {s with scope.rescue.closing := steps}
 
-def operandLenders (s : Environment) (since : Nat) :=
-  (s.scope.closing.takeWhile (·.id > since)).filter (·.onSuccess)
-
 private def keepInput (site : Surface.Site) (words : List String) (retained : Bool) : Read Surface.Frame.Close := do
   let id := (← get).lastClose + 1
   let step : Surface.Frame.Close := ⟨id,words,retained,site⟩

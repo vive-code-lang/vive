@@ -9,9 +9,6 @@ import Vive.Surface.Frame.Expressions.FloatConstant
 
 namespace Vive.Surface.Frame.Expressions
 
-def operandLenders (s : State) (since : Nat) :=
-  (s.closing.takeWhile (·.id > since)).filter (·.onSuccess)
-
 /-- A published loan keeps its lender when temporary operand cleanup
     ends. Fresh IDs prevent reuse of a refusal route through those operands. -/
 def retainLenders (enclosing held : List Close) : Compile Unit := do
@@ -19,12 +16,16 @@ def retainLenders (enclosing held : List Close) : Compile Unit := do
   for step in held.reverse do closeOnExit step.site step.words
 
 /-- Refusal during operand evaluation unwinds earlier acquisitions.
-    Publication takes custody and ends their temporary cleanup. -/
-def stageOperands (build : Compile α) : Compile α := do
+    A choice arm keeps only the slots reserved to back its result. -/
+def stageOperands (build : Compile α) (arm := false) : Compile α := do
   let enclosing := (← get).closing
   let since := (← get).lastClose
   let operands ← build
-  retainLenders enclosing (operandLenders (← get) since)
+  let st ← get
+  if st.mark > since then
+    let (held,done) := stagedLenders st.closing since arm st.choiceLenders?
+    for step in done do emit step.site step.words
+    retainLenders enclosing held
   return operands
 
 private def retainField (s : Site) (ty value : String) (onSuccess := false) : Compile String := do

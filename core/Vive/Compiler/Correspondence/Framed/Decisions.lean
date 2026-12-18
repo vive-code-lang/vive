@@ -291,12 +291,15 @@ private def wordArm? (out : String) (e : Expr) : Read (Option String) := do
   let key ← name t.text
   return if (← typeOf key).any ctx.source.environment.shapes.isWord then some key else none
 
+def Input.readArm (input : Input) (out : String) : Read String :=
+  stageOperands (input.readAs (some out)) (arm := true)
+
 def conditional (site : Site) (test : Term) (yes no : Input) (out : String) : Read String := do
   let shapes := (← read).source.environment.shapes
   if (← typeOf out).any shapes.isWord then
     if let (some a, some b) := (← wordArm? out yes.term, ← wordArm? out no.term) then
       return ← test.selectWord (some out) a b
-  alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
+  alternatives site test.branch (yes.readArm out) (no.readArm out)
   return out
 
 end Vive.Compiler.Correspondence.Framed

@@ -447,6 +447,17 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
 private def close (site : Site) (step : Close) : Read Unit :=
   effect site step.words.head! step.words.tail
 
+def stageOperands (build : Read α) (arm := false) : Read α := do
+  let enclosing := (← get).scope
+  let since := (← get).lastClose
+  let operands ← build
+  let st ← get
+  if markOf st.scope.closing > since then
+    let (held,done) := Surface.Frame.stagedLenders st.scope.closing since arm st.choiceLenders?
+    for step in done do close step.site step
+    retainLenders enclosing held
+  return operands
+
 def closeTo (keep : Nat) (failing := false) : Read Unit := do
   let steps := (← get).scope.closing.takeWhile (·.id != keep)
   for step in steps do
