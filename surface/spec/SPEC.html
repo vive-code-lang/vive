@@ -6583,6 +6583,9 @@ In <code>u8(~(id(choice) ^ 1))</code>, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
 In <code>u8(~(choice &lt;&lt;% word(9)))</code>, the shift also uses eight bits.
 The independent word count wraps to 1.
+A field or array element can supply the Boolean. For
+<code>record Box&lt;T&gt; items:T[1] derive copy forget</code>,
+<code>v:u8 := ~(Box([choice]).items[0] &lt;&lt;% word(9))</code> also uses eight bits.
 To complement a restricted value, convert it to a full integer type first.
 With <code>x:u8</code>, <code>(&amp;x) ^ (if k &lt; 8 then .(n) else k == 8)</code> uses eight-bit XOR.
 The read of <code>x</code> supplies the width to the choice in either operand order.

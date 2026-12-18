@@ -888,7 +888,7 @@ private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
     unless arithmeticOperator op.text do return false
     Expr.foldInfix arithmeticOperator op x y (fun a _ => h.openScalar a) fun t _ _ left right =>
       if left || (IntegerOp.shift? t.text).isSome then pure left else right
-  | .unary _ x => h.openScalar x
+  | .unary _ x | .field x .. | .index x .. => h.openScalar x
   | e@(.call t _) => do
     if t.text == "." then return true
     unless resultCall e || t.text == "if word" do return false

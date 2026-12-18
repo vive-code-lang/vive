@@ -2615,6 +2615,20 @@ pub fn caller(p:bool,n:word) -> visits value advanced parity selected shifted ta
             self.source.write_text(source.replace("~u8", prefix))
             self.assert_rejected([VIVE, "check", self.source], "complement requires an integer")
 
+    def test_projected_predicate_keeps_the_shift_width(self):
+        fn = self.export("""fn pick<T>(k:u8):T
+  fail
+fn bit(k:u8):bool => k == 7
+bind pick<bool> bit
+record Box<T> items:T[1] derive copy forget
+pub fn caller(p:bool,n:word):word
+  v:u8 := ~(Box([if p then pick(.(n)) else false]).items[0] <<% word(9))
+  return word(v)
+""", [c.c_bool, WORD], outputs=1)
+        assert observe(fn, True, 7) == (253,)
+        assert observe(fn, False, 300) == (255,)
+        self.check_framed()
+
     def test_integer_complement(self):
         fn = self.export("""places: word
 type Byte = u8

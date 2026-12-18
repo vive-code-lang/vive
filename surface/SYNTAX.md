@@ -4290,6 +4290,9 @@ In `u8(~(id(choice) ^ 1))`, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
 In `u8(~(choice <<% word(9)))`, the shift also uses eight bits.
 The independent word count wraps to 1.
+A field or array element can supply the Boolean. For
+`record Box<T> items:T[1] derive copy forget`,
+`v:u8 := ~(Box([choice]).items[0] <<% word(9))` also uses eight bits.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 
