@@ -6,6 +6,13 @@ lend a field of a row to a reader. The map owns the row throughout the read.
 Use `put` to replace it, `get` to inspect it, and `remove` to take it out.
 [Map](map.vive) · [Set](set.vive) · [Storage and key rules](owned-collections.md)
 
+## Check membership or emptiness
+
+With `import std.map as table`, `table.is_empty(&rows)` and
+`table.contains(&rows, &key)` return `bool`. Use them directly in a
+condition. A generic call receives `bool`. Write `word(table.contains(&rows, &key))`
+to select a word worker or store the answer as 0 or 1.
+
 ## Copy or borrow a value
 
 `copy` returns an independent value. `get` lends the resident. Both refuse

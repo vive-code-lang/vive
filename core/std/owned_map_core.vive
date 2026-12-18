@@ -8,7 +8,7 @@ places<K,V,M> iter copy:HashMapProjection<K,V,M>@map
 places<K,V> key stored candidate:K query:&K value:V
 
 namespace map
-  pub fn is_empty<K,V> &map -> empty => map.cells.len == 0
+  pub fn is_empty<K,V> &map -> empty:bool => map.cells.len == 0
 
   pub fn drop<K,V> take map
     drop(map)
@@ -17,9 +17,9 @@ namespace map
     with move map as ..
       slots.release_empty cells ?
 
-  pub fn contains<K,V> &map query -> found
-    if try invoke map_get(map, query, value) return 1
-    return 0
+  pub fn contains<K,V> &map query -> found:bool
+    if try invoke map_get(map, query, value) return true
+    return false
 
 pub opaque record MapVacant<K,V> map:HashMap<K,V> pos hash:word key:K
 

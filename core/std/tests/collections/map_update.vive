@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_map_storage (EmptyValue, HashMap, UpdateMapValue, Zero, map_close, map_get, map_init, map_insert_if_absent, map_intern_empty_row, map_len, map_open)
+import std.owned_map_core (EmptyValue, HashMap, UpdateMapValue, Zero, map_close, map_contains, map_get, map_init, map_insert_if_absent, map_intern_empty_row, map_is_empty, map_len, map_open)
 import std.owned_vector (Vector, vector_filled, vector_init, vector_push, vector_push_reserved)
 methods map_intern_empty_row as intern_empty_row, vector_push_reserved as push_reserved, vector_push
 places: word
@@ -22,6 +22,7 @@ fn change(edit table:HashMap<word,Items>, keys:view<word>, at:word, edit made:wo
 
 pub fn main()
   using table := map_init<word,Items>(0)
+  guard map_is_empty(&table)
   keys:word[2] := .(7 8)
   made := 0
   change(edit table, keys[..], 0, edit made, 1)
@@ -30,7 +31,7 @@ pub fn main()
   guard made == 2, map_len(&table) == 1
   key := 7
   row := map_get(&table, &key)
-  guard row.len == 3, row[2] == 9
+  guard map_contains(&table, &key), row.len == 3, row[2] == 9
 
   expand Zero initial Count
   marker := initial.value
