@@ -41,13 +41,17 @@ def edit_call_policy(tmp):
 
 
 def edit_private_calls(tmp):
-    for name, step in [('offset', 'add x x 3'), ('scale', 'mul x x 5')]:
-        (tmp/f'{name}.vive').write_text(
-            f'proc helper in x:word ok = err =\n  {step}\n  return ok\nend\n'
-            f'pub proc {name} in x:word ok = err =\n  locals y:word\n  set y 7\n'
-            '  call helper x ?\n  return ok\nend\n')
+    (tmp/'offset.vive').write_text(
+        'proc helper in x:word ok = err =\n  add x x 3\n  return ok\nend\n'
+        'pub method adjust<T>(x:T) ok = err =\nbind adjust<word> helper\n'
+        'pub family Offset(name)\n  pub proc {name} in x:word ok = err =\n'
+        '    locals y:word\n    set y 7\n    call adjust<word> x ?\n    return ok\n  end\n')
+    (tmp/'scale.vive').write_text(
+        'proc helper in x:word ok = err =\n  mul x x 5\n  return ok\nend\n'
+        'pub proc scale in x:word ok = err =\n  call helper x ?\n  return ok\nend\n')
     source, saved = tmp/'twice.vive', tmp/'twice.vir'
-    source.write_text('import offset (offset), scale (scale)\npub proc main in out?:word ok out err out\n'
+    source.write_text('import offset (Offset), scale (scale)\ninstantiate Offset(offset)\n'
+                      'pub proc main in out?:word ok out err out\n'
                       '  set out 1\n  call offset out ?\n  call scale out ?\n  return ok\nend\n')
     opt('repro', source, 'main', '--out', saved)
     opt('edit', saved, '--at', 'set out 1', '--replace', 'set out 2', '--out', saved)
@@ -56,6 +60,7 @@ def edit_private_calls(tmp):
              for b in f['blocks'] if b['instruction'].startswith('call ')}
     ambiguous = opt('replay', saved, '--proc', 'helper', fail=True)
     assert 'helper' in ambiguous and 'ambiguous' in ambiguous, ambiguous
+    opt('edit', saved, '--proc', 'offset', '--at', 'set y 7', '--replace', 'set y 8', '--out', saved)
     offset = calls[worker(saved, 'offset')]
     edit = ('edit', saved, '--proc', 'offset', '--at', offset, '--out', saved, '--replace')
     opt(*edit, calls[worker(saved, 'scale')], fail=True)

@@ -324,7 +324,7 @@ An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-a
 
 In an edited block, `call f with else` passes the slots named `with` and `else`. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
 
-Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
+Two modules can each declare a private `helper`. An [imported family](../tests/integration/optimizer_replay.py) can select its own private worker for a method call in another module’s procedure. To edit the operands, keep the saved target (for example, `helper@3`). Replay gets the worker’s type arguments and private issuer from the checked module images. A replacement callee must be visible to the caller.
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
