@@ -2801,6 +2801,19 @@ pub fn probe() -> dst:word
                 result = request("run", path="app.vive", source=private, entry="probe")
                 self.assertEqual(result["observation"]["result"], expected)
 
+    def test_a_static_flag_cannot_replace_a_packed_byte_format(self):
+        source = """packed true part:u16be
+pub fragment Read(place dst,static u16le=true,src:bytes<u16le> = "ab")
+  dst = src.part[0]
+pub fn probe() -> dst:word
+  expand Read(dst)
+"""
+        with self.assertRaisesRegex(Diagnostic, "distinct name"):
+            request("api", path="app.vive", source=source)
+        fixed = source.replace("static u16le=true,src:bytes<u16le>", "src:bytes<true>")
+        result = request("run", path="app.vive", source=fixed, entry="probe")
+        self.assertEqual(result["observation"]["result"], 0x6162)
+
     def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
         view = 'pub import hue (Item as T, Build)'
         client = view + '\npub fn run() -> dst:word\n  expand Build(dst,u16)'
