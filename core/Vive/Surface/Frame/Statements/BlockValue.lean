@@ -28,7 +28,11 @@ def yieldValue (t : Token) : Compile Unit := do
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
-        if places.isEmpty then withScope (tupleValues names true #[] true)
+        if places.isEmpty then withScope do
+          let here ← State.mark <$> get
+          let slots ← tupleValues names true #[] true
+          closeTo here
+          return slots
         else tupleValues names false places inferred.isSome
       else do
         let value ← syntaxP resultOperand

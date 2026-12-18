@@ -31,7 +31,11 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
         let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
-        let slots ← if places.isEmpty then nested (tuple names.toList true es [] true)
+        let slots ← if places.isEmpty then nested do
+            let here := markOf (← get).scope.closing
+            let slots ← tuple names.toList true es [] true
+            closeTo here
+            return slots
           else tuple names.toList false es places.toList inferred.isSome
         pure slots.toArray
       else do

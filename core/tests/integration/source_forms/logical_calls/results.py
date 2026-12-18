@@ -307,6 +307,20 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 8)] == [1, 19]
         self.check_framed()
 
+    def test_first_tuple_yield_releases_its_temporary_lenders(self):
+        fn = self.export("""fn lend(data:&owner):&owner@data => &data
+pub fn caller(which i:word):word
+  on fail return 99
+  left right := match which
+    0 =>
+      using rates := owner.from(13)
+      yield lend(owner.from(17))[0], rates[i]
+    _ => 19, 13
+  return left +% right
+""", [WORD, WORD])
+        assert [observe(fn, k, i)[0] for k, i in ((0, 0), (0, 1), (1, 1))] == [30, 99, 32]
+        self.check_framed("sourceProgram")
+
     def test_match_ordered_owners(self):
         fn = self.export("""resource Job id:word
 fn issue(k:word) -> result:Job, score:word
