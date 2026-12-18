@@ -21,11 +21,11 @@ fn advance_pin [trap](x:word):word => x + 1
 pub fn opened_pin [trap](x mode:word):word
   if mode >= 4
     using spare := claim(0)
-    using pins := Pair(claim(1),claim(0))
+    using on fail pins := Pair(claim(1),claim(0))
     with move pins as left right
       if mode == 4 && x != 0
         fault()
-      pins = Pair(claim(0),claim(0))
+      using replacement := Pair(claim(0),claim(0))
       n := x + 1
       drop right, left
       return n

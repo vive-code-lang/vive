@@ -1386,7 +1386,9 @@ supplies the group name through a default syntax argument, the reader
 also follows a `place` alias to the selected slot.
 
 In [`opened_pin`](../tests/integration/allocators/pins.vive), the reader
-follows the registered pair through its open fields. Editing the pin
+follows the registered pair through its open fields. The consuming opening
+registers `pins` for refusal. `replacement` owns its two pins separately
+while the original fields are detached. Editing the pin
 keeps its disposer attached. The earlier local worker writes the named
 field while the pin is open. For a checked arithmetic trap, the proof
 uses the registrations active at the failing operation.
