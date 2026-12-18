@@ -1898,6 +1898,29 @@ pub fn caller() -> scoped direct other:word
         assert observe(fn) == (217, 107, 208)
         self.check_framed()
 
+    def test_nested_worker_keeps_its_arithmetic_width(self):
+        fn = self.export("""codes Fee = A=0
+fn byte(edit paid:word, x:u8):u8
+  paid += 1
+  return x
+fn buy<T:integer>(x:T):word => 19 + word(x)
+fn low(x:u8):word => 7 + word(x)
+bind buy<u8> low
+fn id<T>(x:T):T => x
+fn hold<T>(x:&T):&T@x => &x
+pub fn caller(n:word) -> a b c held charged:word
+  paid := word(0)
+  on fail return 99, 99, 99, 99, paid
+  direct := buy(byte(edit paid, .(n)) +% "A".len)
+  named := buy(byte(edit paid, u8(n)) +% "A".len)
+  mask := buy(id(maskof(Fee,A) +% byte(edit paid, .(n))))
+  lent := buy(hold(byte(edit paid, .(n))))
+  return direct, named, mask, lent, paid
+""", [WORD], outputs=5)
+        assert observe(fn, 255) == (7, 7, 7, 262, 4)
+        assert observe(fn, 256) == (99, 99, 99, 99, 0)
+        self.check_framed("sourceProgram")
+
     def test_binary_literals_in_expressions_and_defaults(self):
         fn = self.export("""fn negative(n:i8=-0b10):word => n.bits
 pub fn caller(b:u8) -> wrapped:word signed:word defaulted:word=0b10

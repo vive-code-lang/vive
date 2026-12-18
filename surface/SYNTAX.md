@@ -816,6 +816,10 @@ can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
 type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
 
+If `byte` takes and returns a `u8`, use `byte(.(n))` to convert `n`.
+In `buy(byte(.(n)) +% "A".len)`, the sum wraps at eight bits.
+A generic `buy<T>(x:T)` receives a `u8`.
+
 Given `record Pair<A,B> front:A back:B derive copy forget` and
 `x:u8`, `[Pair(255 +% 1,3), .(x,4)]` has type `Pair<u8,word>[2]`.
 `Pair` identifies the record and `x` sets the width of `front`, so

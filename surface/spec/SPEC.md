@@ -1687,6 +1687,9 @@ excludes either Boolean value.
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1))` returns 0.
 `sum(u8(255), u16(1))` and `sum<word>(u8(255), 1)` return 256.
+For `fn byte(n:u8):u8 => n` and `fn buy<T:integer>(x:T):word => word(x)`,
+`buy(byte(.(n)) +% "A".len)` calls `buy<u8>`. The parameter of `byte`
+supplies the conversion target. Writing `u8(n)` selects the same worker.
 [Integer call examples](../../core/tests/integration/source_forms/logical_calls/scalars.py) · [Uniqueness of a common integer type](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
 
 For other bare parameters shared by the result and its inputs, declared

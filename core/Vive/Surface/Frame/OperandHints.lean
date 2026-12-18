@@ -729,17 +729,24 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let arm := if t.text.front == '.' then t.text.drop 1 else t.operandName.text
     TypeNet.construct arm ids (fun inputs => h.netFields arm (args.zip inputs))
 
-private def contextualOperand : Expr → Bool
-  | .call t args => Id.run do
+private def OperandContext.contextualOperand (h : OperandContext m) : Expr → m Bool
+  | .call t args => do
     if t.text == "." then return true
-    for x in args do if contextualOperand x then return true
+    for x in args do
+      if ← h.contextualOperand x then
+        let some (c,_) ← h.lexicalCallee? t args.toList | return true
+        return c.onlyResult?.all (needsTypeArgument c.typeParams ∘ unanchored)
     return false
-  | .unary _ x => contextualOperand x
-  | .binary _ x y => contextualOperand y || contextualOperand x
-  | _ => false
+  | .unary _ x => h.contextualOperand x
+  | .binary _ x y => do
+    if ← h.contextualOperand y then return true
+    h.contextualOperand x
+  | _ => pure false
 
-private def peerCandidate (e : Expr) :=
-  (e matches .call ..) || (arithmeticInput e && contextualOperand e)
+private def OperandContext.peerCandidate (e : Expr) : m Bool := do
+  if e matches .call .. then return true
+  if arithmeticInput e then return ← h.contextualOperand e
+  return false
 
 private def OperandContext.netOrdinary (read : Access) (e : Expr) : m (Option Producer) := do
   return h.netFixed read (← h.storedType e (← h.inspect none e))
@@ -750,21 +757,21 @@ private abbrev ArithmeticParts (bound : Expr) := Child bound × List (Option (Ch
 /-- The last non-shift prefix without an anonymous conversion can
     resolve its width on its own. Keep that lookup, then add the remaining
     operands in source order. A shift needs only its left operand here. -/
-private def arithmeticParts (bound : Expr) (op : Token) (x y : Expr) (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound)
+private def OperandContext.arithmeticParts (ctx : OperandContext m) (bound : Expr) (op : Token) (x y : Expr) (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound)
     (rest : List (Option (Child bound)) := []) (start : Option (ArithmeticParts bound) := none)
-    (atStart := true) : Bool × ArithmeticParts bound := Id.run do
+    (atStart := true) : m (Bool × ArithmeticParts bound) := do
   let shift := (IntegerOp.shift? op.text).isSome
   let args := (if shift then none else some ⟨y,hy⟩) :: rest
   let all : ArithmeticParts bound := (⟨x,hx⟩,args)
-  let keep := (atStart && shift) || contextualOperand y
+  let keep ← if atStart && shift then pure true else ctx.contextualOperand y
   let start := if keep then some all else start
   match x,hx with
   | .binary t a b,h =>
     if arithmeticOperator t.text then
-      return arithmeticParts bound t a b (Nat.lt_trans (by simp_wf; omega) h)
+      return ← ctx.arithmeticParts bound t a b (Nat.lt_trans (by simp_wf; omega) h)
         (Nat.lt_trans (by simp_wf; omega) h) args start keep
   | _,_ => pure ()
-  if contextualOperand x then return (false,all)
+  if ← ctx.contextualOperand x then return (false,all)
   return (start.isNone,start.getD all)
 termination_by sizeOf x
 
@@ -781,7 +788,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
-    let (inspect,first,rest) := arithmeticParts (.binary op x y) op x y (by simp_wf; omega) (by simp_wf; omega)
+    let (inspect,first,rest) ← h.arithmeticParts (.binary op x y) op x y (by simp_wf; omega) (by simp_wf; omega)
     if inspect then
       let t ← h.inspect none e
       if t.spelling?.isSome then return h.netFixed read t
@@ -801,7 +808,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       return i
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
-    if !contextualOperand e then
+    unless ← h.contextualOperand e do
       let t ← h.inspect none e
       if t.spelling?.isSome || integerAtom e then return h.netFixed read t
       if let some neg := literalSign? e then return some (TypeNet.calculation neg)
@@ -895,7 +902,7 @@ private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
     if t.text == "." then return true
     unless resultCall e || t.text == "if word" do return false
     if (← h.inspect none e).spelling?.all openFields then return true
-    unless contextualOperand e do return false
+    unless ← h.contextualOperand e do return false
     let some value ← h.network .value e | return true
     return !(TypeNet.infer (do return [← value]) matches .ok (some _))
   | _ => pure false
@@ -1002,7 +1009,7 @@ decreasing_by
 /-- A named family supplies context even while its field types are open.
     Integral literals alone cannot supply a missing constructor type. -/
 def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
-  if xs.any fixedPlace || !xs.any contextualOperand then return none
+  if xs.any fixedPlace || !(← xs.anyM h.contextualOperand) then return none
   let mut first := none
   for e in xs do
     let item ← h.inspect (some openArgument) e
@@ -1053,7 +1060,7 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
         if !choice && h.shapes.isWord scalar && ((← h.width e).kind matches .signed) then
           return (ty,hint)
         return (some scalar,some scalar)
-      if h.shapes.isWord target && (choice || (arithmeticInput e && contextualOperand e)) then
+      if h.shapes.isWord target && (choice || (arithmeticInput e && (← h.contextualOperand e))) then
         return (some "word",some "word")
   return (ty,hint)
 
@@ -1228,7 +1235,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (ready : Option (String × String) := none) (choice := false) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
   let pending ← if ready.isNone then pure true else h.openScalar b
-  if pending && (peerCandidate a || peerCandidate b) then
+  if pending && (← [a,b].anyM h.peerCandidate) then
     if let some ty ← h.solvePeers [a,b] true target .value choice then
       if h.shapes.isInteger ty (target.all h.shapes.isWord) ||
           (target.isNone && (h.shapes.floatName? ty).isSome) then return some ty
@@ -1238,7 +1245,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   let (a,x) ← match ready with
     | some (name,ty) =>
       if selectionPrefix a then pure (Expr.name (a.site.token name), ty)
-      else if ty == "word" || contextualOperand a then pure (a, ty)
+      else if ty == "word" || (← h.contextualOperand a) then pure (a, ty)
       else pure (a, ← left)
     | none => pure (a, ← left)
   let y ← right
@@ -1299,7 +1306,7 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
     return h.calls.heldSpelling (← left) ty
   -- An individual arm can need a type argument from its peer.
   -- Match the two before asking either for an ordinary type.
-  if peerCandidate a || peerCandidate b then
+  if ← [a,b].anyM h.peerCandidate then
     let shared := (← h.lendsResult a false) && (← h.lendsResult b false)
     if let some ty ← h.solvePeers [a,b] true (read := if shared then .hold else .value)
         (choice := true) then return ty
@@ -1405,7 +1412,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal
   let precision := if applied && c.needsContext f e then some (h.calls.spelling formal) else none
   let declared := h.declared e
   let some ty ← if declared.isSome then pure declared
-    else if ((computed && applied) || (← h.toOperandContext.lendsResult e)) && !contextualOperand e then
+    else if ((computed && applied) || (← h.toOperandContext.lendsResult e)) && !(← h.toOperandContext.contextualOperand e) then
       if (← h.toOperandContext.evidence e) matches .typed then some <$> h.ordinary x else pure none
     else pure none | return precision
   let loan := h.toOperandContext.scalarLoan? ty
@@ -1425,7 +1432,7 @@ private def OperandHints.aggregatePeer (peers : List β) (operand : β → α)
   let source := h.toOperandContext
   let term := h.term ∘ operand
   let place := peers.findSome? (h.declared ∘ term)
-  if place.any h.shapes.isScalar && (!numeric || !peers.any (peerCandidate ∘ term)) then return scalar
+  if place.any h.shapes.isScalar && (!numeric || !(← peers.anyM (source.peerCandidate ∘ term))) then return scalar
   let family := place.filter source.aggregate <|> destination
   if family.isNone && (peers matches _ :: _ :: _) then
     if let some ty ← source.solvePeers (peers.map term) numeric then return fixedType ty
@@ -1510,7 +1517,7 @@ def OperandHints.nestedHints
       if let some elem ← h.scalarInput? c f ty x complete then hints := hints.insert f.name elem
     if inputs matches [_] then
       if !hints.isEmpty || !c.needsContext f (h.term x) then return hints
-      if results.all Option.isNone && !contextualOperand (h.term x) then
+      if results.all Option.isNone && !(← h.toOperandContext.contextualOperand (h.term x)) then
         let some ty := formal <|> f.type.bind (h.calls.formalType? c) | return hints
         if ← h.toOperandContext.suppliesShape (h.term x) ty then return hints
   let outputs := if results.any Option.isSome then c.successResults.zip results else []

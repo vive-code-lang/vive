@@ -1528,6 +1528,9 @@ excludes either Boolean value.</p>
 <p>For <code>fn sum&lt;T:integer&gt;(a b:T):T =&gt; a +% b</code>,
 <code>word(sum(u8(255), 1))</code> returns 0.
 <code>sum(u8(255), u16(1))</code> and <code>sum&lt;word&gt;(u8(255), 1)</code> return 256.
+For <code>fn byte(n:u8):u8 =&gt; n</code> and <code>fn buy&lt;T:integer&gt;(x:T):word =&gt; word(x)</code>,
+<code>buy(byte(.(n)) +% "A".len)</code> calls <code>buy&lt;u8&gt;</code>. The parameter of <code>byte</code>
+supplies the conversion target. Writing <code>u8(n)</code> selects the same worker.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Integer call examples</a> · <a href="../../proofs/lean/ViveProofs/Arithmetic/Widening.lean">Uniqueness of a common integer type</a></p>
 <p>For other bare parameters shared by the result and its inputs, declared
 places take priority over computed inputs. Peers at the chosen priority
