@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Interface
 import Vive.Core.IR.TypeNames
-import Vive.Core.Typing.Nominals.Terms
 import Vive.Source.Exports.Labels
 
 /-! Present checked identities in the scope selected by a file query.
@@ -30,7 +29,7 @@ private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
 
 /-- Identities occurring anywhere in a signature, including nominal arguments. -/
 def typeReferences (ts : List Ty) : List String :=
-  ts.flatMap fun ty => (Typing.Nominals.terms ty).filterMap fun
+  ts.flatMap fun ty => ty.collectTerms fun
     | .named n _ | .host (.record n) | .host (.slice (.record n))
     | .integer (.interval n _ _) | .integer (.fixed n _) => some n
     | .packedBytes _ (.packet n) => some n.val

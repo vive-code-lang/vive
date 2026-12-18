@@ -27,16 +27,24 @@ theorem anyTerms_eq (test : Ty → Bool) (ts : List Ty) :
     anyTerms test ts = ts.any (anyTerm test) := by
   induction ts <;> simp_all [anyTerms]
 
-/-- Visit each nominal before its arguments, in source order. -/
-@[specialize visit] def foldNamed (visit : σ → String → List Ty → σ) (acc : σ) (t : Ty) : σ :=
+/-- Visit each type before its contained types, including nominal arguments. -/
+@[specialize visit] def foldTerms (visit : σ → Ty → σ) (acc : σ) (t : Ty) : σ :=
   match t with
-  | .named n args => args.foldl (foldNamed visit) (visit acc n args)
-  | other => match _h : other.inner? with
-    | some u => foldNamed visit acc u
-    | none => acc
+  | .named _ args => args.foldl (foldTerms visit) (visit acc t)
+  | u => match _h : u.inner? with
+    | some v => foldTerms visit (visit acc u) v
+    | none => visit acc u
 termination_by sizeOf t
 decreasing_by
   · decreasing_tactic
   · exact inner_lt _h
+
+/-- Visit each nominal before its arguments, in source order. -/
+abbrev foldNamed (visit : σ → String → List Ty → σ) :=
+  foldTerms (fun s t => if let .named n args := t then visit s n args else s)
+
+/-- Select terms in one traversal, retaining only matches. -/
+@[specialize f] def collectTerms (f : Ty → Option α) (t : Ty) : List α :=
+  (t.foldTerms (fun xs ty => match f ty with | some v => v :: xs | none => xs) []).reverse
 
 end Vive.Core.Ty
