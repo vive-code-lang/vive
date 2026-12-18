@@ -6459,7 +6459,7 @@ before any conversion to the destination. For a <code>u8</code> equal to 1,
 The width of <code>~0</code> comes from its context. In <code>x ^ ~0</code> for a <code>u8</code>,
 the mask is 255. In an unconstrained word expression it is 2⁶⁴ − 1.
 To complement a restricted value, convert it to a full integer type first.
-With <code>x:u8</code>, <code>(&amp;x) ^ (if active then .(n) else 0)</code> uses eight-bit XOR.
+With <code>x:u8</code>, <code>(&amp;x) ^ (if k &lt; 8 then .(n) else k == 8)</code> uses eight-bit XOR.
 The read of <code>x</code> supplies the width to the choice in either operand order.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Evaluation and promotion</a></p>
 <p>In a logical body, <code>T.bit_width</code> is the width in bits of the declared
