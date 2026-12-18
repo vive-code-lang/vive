@@ -941,7 +941,7 @@ private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence
     let v ← h.inspect none e
     if v.kind matches .contextual then return .contextual
     if v.spelling?.any h.readsBoolean then return .digits
-    if v.spelling?.isNone && (e matches .call ..) then
+    if (e matches .call ..) && v.spelling?.all openFields then
       if let some result ← h.network .value e then
         if TypeNet.infer (do return [← result]) matches .ok (some [.boolean]) then return .digits
   return kind
@@ -973,7 +973,7 @@ private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
     if item.spelling?.any (!openFields ·) then return item.kind
     let .call t args := e | return item.kind
     let some (c,_) ← h.lexicalCallee? t args.toList | return item.kind
-    unless c.onlyResult?.bind (h.calls.formalType? c) matches some (.var _) do return item.kind
+    unless c.onlyResult?.bind (h.calls.formalType? c) matches some (.var _) | some (.ref (.var _)) do return item.kind
     let some worker ← h.network .value e | return item.kind
     return TypeNet.literalEvidence worker item.kind
 termination_by e => sizeOf e
@@ -1078,11 +1078,9 @@ private def OperandContext.defaultInteger (ty : String) :=
   return (decimalAtom? e).isSome || (← h.evidence e).takesFloat
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
-  if let .call t _ := e then
-    let resolve ← if t.text == "if word" then pure true else h.lendsResult e false
-    if resolve then
-      if let some result ← h.network .value e then
-        return (TypeNet.literalEvidence result .typed).integer
+  if e matches .call {text := "if word", ..} _ then
+    if let some result ← h.network .value e then
+      return (TypeNet.literalEvidence result .typed).integer
   return (← h.width e).kind.integer
 
 inductive IntervalOperands (α : Type) where

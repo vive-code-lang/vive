@@ -6565,6 +6565,8 @@ For <code>pick&lt;T&gt;(k:u8):T</code>, the choice <code>if p then pick(.(n)) el
 selects <code>pick&lt;bool&gt;</code>. The byte type of <code>k</code> does not give <code>T</code> an integer
 width. To flip eight bits, write <code>~u8(if p then pick(.(n)) else false)</code>.
 A loan of that choice also needs an integer conversion before <code>~</code>.
+With <code>hold&lt;T&gt;(x:&amp;T):&amp;T@x</code>, the same Boolean worker is selected by
+<code>u8(if p then hold(pick(.(n))) else false)</code>.
 In <code>u8(~(id(choice) ^ 1))</code>, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
 To complement a restricted value, convert it to a full integer type first.
