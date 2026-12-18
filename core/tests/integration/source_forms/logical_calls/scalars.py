@@ -1197,16 +1197,19 @@ pub fn caller(p:bool) -> a b c d e f g h i:word
         self.assert_rejected([VIVE, "check", self.source], "true or false")
 
     def test_numeric_expression_supplies_a_worker_width_beside_a_predicate(self):
-        source = """fn id<T>(v:T):T => v
+        source = """record Quote<T> amount:T derive copy forget
+fn id<T>(v:T):T => v
 fn bill<T>(v cue:T):word => 99
 fn charge(v cue:word):word => v +% 7
 bind bill<word> charge
-pub fn caller(p:bool) -> sum mixed selected inverted:word
-  return bill(id(255) +% id(1), p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p), bill(~id(1), p)
+pub fn caller(p:bool) -> sum mixed selected inverted field grouped:word
+  quoted := bill(Quote(if p then 255 +% 1 else p).amount, p)
+  line := bill((if p then Quote(p) else Quote(word(7))).amount, p)
+  return bill(id(255) +% id(1), p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p), bill(~id(1), p), quoted, line
 """
-        fn = self.export(source, [c.c_bool], outputs=4)
-        assert observe(fn, True) == (263, 9, 263, 5)
-        assert observe(fn, False) == (263, 8, 7, 5)
+        fn = self.export(source, [c.c_bool], outputs=6)
+        assert observe(fn, True) == (263, 9, 263, 5, 263, 8)
+        assert observe(fn, False) == (263, 8, 7, 5, 7, 14)
         self.check_framed()
         self.source.write_text(source.replace("bill(p +% 1, p)", "bill(p +% 1, .(7))"))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected")

@@ -447,10 +447,16 @@ private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.T
 
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/
-private def OperandContext.writtenChoice (a b : Expr)
-    (left right : Option String → m OperandType) : m OperandType := do
-  let (rows,kind) ← writtenTypes [left,right] (· none)
-  let [(_,x),(_,y)] := rows | return ⟨rows.head?.map Prod.snd,kind⟩
+private def OperandContext.writtenChoice (a b : Expr) (expected : Option String)
+    (l r : OperandType) : OperandType := Id.run do
+  let kind := l.kind.join r.kind
+  let (some x,some y) := (l.spelling?,r.spelling?) | do
+    let ty := l.spelling? <|> r.spelling?
+    -- A predicate alone cannot settle the type of a fresh field.
+    if expected == some openArgument && ty.any (fun t => h.shapes.boolean ((h.scalarLoan? t).getD t)) then
+      return ⟨none,kind⟩
+    return ⟨ty,kind⟩
+  if expected == some openArgument && x != y && h.aggregate x && h.aggregate y then return ⟨none,kind⟩
   let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
@@ -463,8 +469,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
   | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
     h.writtenCall t xs ⟨expected,false,h.valueType?.isSome⟩ <| do
-      let item ← h.writtenChoice x y (fun ctx => h.inspect (ctx <|> expected) x)
-        (fun ctx => h.inspect (ctx <|> expected) y)
+      let item := h.writtenChoice x y expected (← h.inspect expected x) (← h.inspect expected y)
       let some first := item.spelling? | return item
       unless (h.calls.storageType? first).any Callables.byteStorage do return item
       let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item

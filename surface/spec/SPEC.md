@@ -1646,6 +1646,8 @@ and converts its result to a word.
 With `p:bool`, `first(p +% 1, p)` and `first(255 +% 1, p)`
 select `word`. With an identity function `id<T>`, `first(~id(1), p)`
 and `first(id(255) +% id(1), p)` also select `word`.
+A fresh field or array element keeps that width, as in
+`first([if p then 255 +% 1 else p][0], p)`.
 The calculation needs an integer width. Without a typed
 integer peer, it uses the ordinary literal default. This default cannot
 supply the type of an anonymous conversion in `first(p +% 1, .(7))`.
