@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub codes UlebFault = Short Invalid Noncanonical
 
-pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose syntax issue=_ syntax bounded=1 syntax minimal=1
+pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose syntax issue syntax bounded=1 syntax minimal=1
   static if diagnose != 0
     issue = UlebFault::Short
   byte := src[at]

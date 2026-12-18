@@ -105,6 +105,12 @@ its high bit clear and returns the position just after it. On refusal,
 * `UlebFault::Noncanonical` means a multibyte encoding ends in a zero
   group. With `minimal=0`, the reader accepts that group.
 
+When expanding a single group, supply the fault destination after the
+diagnostic flag. The [canonical reader](leb128.vive) uses
+`expand UlebGroup src at acc shift 0 _`. The [prefix reader](leb128_read.vive)
+uses `1 issue bounded minimal` after `shift` to record the fault in `issue`.
+Both run the supplied block when the group terminates the encoding.
+
 ## Call the codecs from a host
 
 The [example manifest](../tests/integration/packages/codecs/vive.toml) exports decimal, JSON, frame and integer functions. With the package tools built, run this command from the repository root to generate a static library and its C declarations.

@@ -37,8 +37,8 @@ as above, gathering returns `0x3210` and spreading returns
 
 Import `bit_unpack` to use
 `expand StrideFields value width stride packing carrier kept` on a word. Choose `true` to gather fields or `false` to spread
-them. The carrier defaults to `word` (64 bits), and `kept`
-defaults to one field per group.
+them. Supply the carrier, such as `word` for 64 bits. Omit `kept` to
+keep one field per group.
 
 <!-- vive:check -->
 ```vive

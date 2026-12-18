@@ -21,7 +21,7 @@ pub fn uleb64_read src:bytes offset:word -> next value:word
   acc := 0
   shift := 0
   while at < src.len
-    expand UlebGroup src at acc shift 0
+    expand UlebGroup src at acc shift 0 _
       return at, acc
     shift +%= 7
   fail

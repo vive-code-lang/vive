@@ -8,7 +8,7 @@ pub fn bits_expand_msb8 value -> lanes
 # Gather the first kept fields per stride, or spread them with zero-filled
 # gaps. Round width up to a power of two and clip it to the group.
 # See packed-words.md for positions and the stride and count domains.
-pub fragment StrideFields syntax value width:word stride:word packing:word syntax carrier=word syntax kept=1
+pub fragment StrideFields syntax value width:word stride:word packing:word syntax carrier syntax kept=1
   retained:word := kept
   if packing != 0 && width == 1 && stride == 4 && retained == 1
     # Shifts 12, 9, 6, 3 bring four flags to the top nibble of each
