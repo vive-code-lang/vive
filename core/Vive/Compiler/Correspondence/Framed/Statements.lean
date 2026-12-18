@@ -195,8 +195,13 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
 def tuplePlace (n : Surface.Token) : Read (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n.text
 
-def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := []) :
-    Read (List String) := do
+def yieldSlot (dst : String) (e : Expr) : Read String := do
+  let s ← get
+  (operandContext (← read) s).yieldPlace s.blockValue? dst ((← typeOf dst).getD "word")
+    e (temporary ·) label fun b => modify fun st => {st with blockValue? := some b}
+
+def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := [])
+    (yielding := false) : Read (List String) := do
   if let [e] := es then
     let targets : List Destination := if slots.isEmpty then
         names.map fun n => if n.text == "_" then .temporary else .binding n.text fresh
@@ -216,7 +221,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
     return slots
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots
   let places ← (places.zip es).mapM fun (place,e) => do
-    if let some dst := place then return dst
+    if let some dst := place then return ← if yielding then yieldSlot dst e else pure dst
     temporary (← initialHint e)
   if let [dst] := places then discard <| valueInto es.head! dst
   else publishTuple names places es

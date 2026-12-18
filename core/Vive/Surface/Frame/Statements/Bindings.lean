@@ -222,8 +222,15 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
 def tuplePlace (n : Token) : Compile (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n
 
-def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[]) :
-    Compile (Array String) := do
+def yieldSlot (dst : String) (e : Expr) : Compile String := do
+  let s ← get
+  let ty ← destinationType dst
+  letI := Expressions.operandLift (e.site.token "yield")
+  (Expressions.operandContext s).yieldPlace s.blockValue? dst ty
+    e freshSlot freshLabel fun b => modify fun st => {st with blockValue? := some b}
+
+def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[])
+    (yielding := false) : Compile (Array String) := do
   let start ← peek
   let mut exprs := #[]
   if let some values ← syntaxP (eachOperands? names.size) then
@@ -243,7 +250,7 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Opti
   if declaration then return ← declareTuple names exprs
   let destinations ← names.mapIdxM fun i n => do
     let place ← if places.isEmpty then tuplePlace n else pure places[i]!
-    if let some dst := place then return dst
+    if let some dst := place then return ← if yielding then yieldSlot dst exprs[i]! else pure dst
     freshSlot (← initialHint exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else

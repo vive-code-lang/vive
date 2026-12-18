@@ -8,6 +8,24 @@ namespace Vive.Surface.Frame
 
 variable {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
 
+/-- The first yield fixes each inferred slot. A later value can
+    require a scalar read on edges that previously yielded a loan. -/
+def OperandContext.yieldPlace (h : OperandContext m) (block : Option BlockValue)
+    (dst : String) (ty : String) (e : Expr) (fresh : String → m String)
+    (label : m String) (save : BlockValue → m Unit) : m String := do
+  let some (.slots names places join keep (some reads)) := block | return dst
+  if h.shapes.isScalar ty then return dst
+  if let some scalar := h.shapes.scalarLoan? ty then
+    if ← h.lendsResult e false then return dst
+    let value ← fresh scalar
+    save (.slots names places join keep (some (⟨dst,value,← label⟩ :: reads)))
+    return value
+  if let some t := h.calls.storageType? ty then
+    if t.referent matches .named .. | .array .. then
+      if (t matches .ref _) != (← h.lendsResult e false) then
+        liftM (Except.error mixedAggregateChoice : Except String Unit)
+  return dst
+
 private def choiceArms : Expr → List Expr → List Expr
   | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)
   | e, rest => e :: rest

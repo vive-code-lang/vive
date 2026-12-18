@@ -26,20 +26,24 @@ def yieldValue (t : Token) : Compile Unit := do
     logicalExit (t.toSite.token "return") true
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
-  | .slots names places join keep =>
+  | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
         if places.isEmpty then withScope (tupleValues names true)
-        else tupleValues names false places
+        else tupleValues names false places inferred.isSome
       else do
         let value ← syntaxP resultOperand
         expect ";"
-        let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← initialHint value true)
+        let dst ← if let some dst := places[0]?.join then
+            if inferred.isSome then yieldSlot dst value else pure dst
+          else freshSlot (← initialHint value true)
         expressionTo dst value
         pure #[dst]
-    if places.isEmpty || places.contains none then
-      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep)}
+    let reads := (← get).blockValue?.bind (·.reads?)
+    let next := (reads.bind List.head?).map (·.next)
+    if places.isEmpty || places.contains none || next.isSome then
+      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep reads)}
     closeTo keep
-    Expressions.jump t.toSite join
+    Expressions.jump t.toSite (next.getD join)
 
 private def selected (block : Compile Unit) : Compile Unit := do
   let opening ← peek
@@ -54,9 +58,13 @@ private def withTarget (target : BlockValue) (block : Compile Unit) : Compile (O
 
 private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Compile Unit := do
+  let reads := if places.isEmpty then some [] else none
   let join ← freshLabel
-  let result ← withTarget (.slots names places join (← get).mark) block
+  let result ← withTarget (.slots names places join (← get).mark reads) block
   Expressions.mark site join
+  for step in ((result.bind (·.reads?)).getD []).reverse do
+    emit site ["dup",step.value,step.loan]
+    Expressions.mark site step.next
   if fresh then
     let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
     if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"

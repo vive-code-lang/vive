@@ -770,6 +770,29 @@ pub fn caller(x:word, pick:bool):word
         assert not fn(0, False, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceProgram", "selectedLink")
 
+    def test_inferred_match_selects_loans_per_tuple_element(self):
+        source = """pub fn caller(which:word, start:u8):word
+  x := start
+  y := u8(17)
+  z := u8(19)
+  a := &x
+  b := &y
+  loan := &z
+  first second kept := match which
+    0 => a, b, loan
+    1 => u8(31), b, loan
+    _ => a, u8(23), loan
+  x = 1
+  y = 2
+  return first.bits +% 256 *% second.bits +% kept.bits
+"""
+        fn = self.export(source, [WORD, c.c_uint8])
+        for key, left, right in ((0, 7, 17), (1, 31, 17), (2, 7, 23)):
+            assert observe(fn, key, 7)[0] == left + 256 * right + 19
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("  y = 2", "  z = 2"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_shared_value_retains_alias_arguments_through_a_choice(self):
         fn = self.export("""type Held<T> = &T
 fn hold<T>(x:&T):&T@x => &x

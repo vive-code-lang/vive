@@ -28,31 +28,39 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     exitValue site true true values
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => exitValue site ok false values
-  | .slots names places join keep =>
+  | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
         let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
         let slots ← if places.isEmpty then nested (tuple names.toList true es)
-          else tuple names.toList false es places.toList
+          else tuple names.toList false es places.toList inferred.isSome
         pure slots.toArray
       else do
         let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-        let dst ← if let some dst := places[0]?.join then pure dst else temporary (← initialHint e true)
+        let dst ← if let some dst := places[0]?.join then
+            if inferred.isSome then yieldSlot dst e else pure dst
+          else temporary (← initialHint e true)
         discard <| valueInto e dst
         pure #[dst]
-    if places.isEmpty || places.contains none then
-      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep)}
+    let reads := (← get).blockValue?.bind (·.reads?)
+    let next := (reads.bind List.head?).map (·.next)
+    if places.isEmpty || places.contains none || next.isSome then
+      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep reads)}
     closeTo keep
-    goto site join
+    goto site (next.getD join)
 
 private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
+  let reads := if places.isEmpty then some [] else none
   let join ← label
-  modify fun s => {s with blockValue? := some (.slots names places join (markOf s.scope.closing))}
+  modify fun s => {s with blockValue? := some (.slots names places join (markOf s.scope.closing) reads)}
   cases
   mark site join
   let result := (← get).blockValue?
   modify fun s => {s with blockValue? := previous}
+  for step in ((result.bind (·.reads?)).getD []).reverse do
+    effect site "dup" [step.value,step.loan]
+    mark site step.next
   if fresh then
     let some (.slots _ slots ..) := result | throw "missing match result"
     if slots.isEmpty then throw "missing match result"

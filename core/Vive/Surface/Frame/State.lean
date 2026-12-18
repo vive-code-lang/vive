@@ -11,11 +11,23 @@ import Vive.Surface.Frame.Tables
     advances only the cursor in the current compilation state. -/
 namespace Vive.Surface.Frame
 
+/-- Earlier arms read the selected scalar loan into the new value
+    slot. Later arms jump past this read. -/
+structure YieldRead where
+  loan : String
+  value : String
+  next : String
+
 /-- A yield closes the innermost match value or resident edit. -/
 inductive BlockValue where
   | resident
   | exit (ok : Bool)
   | slots (names : Array Token) (places : Array (Option String)) (join : String) (keep : Nat)
+      (inferred : Option (List YieldRead))
+
+def BlockValue.reads? : BlockValue → Option (List YieldRead)
+  | .slots _ _ _ _ reads => reads
+  | _ => none
 
 structure Recovery where
   label : String
