@@ -2645,6 +2645,9 @@ Write the directive in the family or loop. For example,
 <code>places: Lane</code> assigns the selected type <code>Lane</code> to unannotated
 places. <code>places x:Lane</code> assigns it to <code>x</code>. Select the arithmetic
 policy separately, as in <code>arithmetic checked</code>.</p>
+<p>A vacant local such as <code>let count</code> uses the applicable <code>places</code>
+type or defaults to <code>word</code>. In <code>let left right:u8</code>, both places
+have type <code>u8</code>. In <code>let left, right:u8</code>, <code>left</code> uses its own default.</p>
 <p>Parentheses in a <code>family</code> or <code>fragment</code> header and in the arguments to
 <code>instantiate</code> or <code>expand</code> allow line breaks. The indented definition starts after
 the closing parenthesis. Within a template or namespace, a continuation

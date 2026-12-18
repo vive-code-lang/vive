@@ -95,7 +95,7 @@ def localPlaces (compact := false) : Compile Unit := do
       let context := (← get).placeTypes
       for n in group.first :: group.rest do
         let expected ← if ty.isSome then pure ty else (context.lookup n.text).mapM localType
-        discard <| declare n (expected.getD "")
+        discard <| declare n (expected.getD "word")
     if !(← accept ",") then break
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
   expect ";"

@@ -2984,6 +2984,10 @@ Write the directive in the family or loop. For example,
 places. `places x:Lane` assigns it to `x`. Select the arithmetic
 policy separately, as in `arithmetic checked`.
 
+A vacant local such as `let count` uses the applicable `places`
+type or defaults to `word`. In `let left right:u8`, both places
+have type `u8`. In `let left, right:u8`, `left` uses its own default.
+
 Parentheses in a `family` or `fragment` header and in the arguments to
 `instantiate` or `expand` allow line breaks. The indented definition starts after
 the closing parenthesis. Within a template or namespace, a continuation

@@ -165,6 +165,12 @@ its saved approval to check that the worker still requests the same grants.
 
 ## Keep the intended arithmetic width
 
+A vacant `let n` uses its own `places` default, falling back to `word`.
+Some drafts grouped it with the next local while lowering. An unrelated
+declaration could then select a different implementation of a generic
+worker. Write `let n:u8` or `places n:u8` to select an eight-bit
+result. Compare the selected worker before updating a saved contract.
+
 If one arm of a value match supplies a byte, check the arithmetic and
 generic calls in the other arms. Even with a word destination, `255 +% 1`
 can wrap at byte width. Use `word(255) +% 1` to get 256. For a generic

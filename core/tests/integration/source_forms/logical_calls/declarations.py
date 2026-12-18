@@ -724,6 +724,24 @@ pub fn caller(n:word) -> x y flag:word
         assert observe(fn, 0) == (7, 12, 0)
         assert observe(fn, 256) == (11, 12, 0)
 
+    def test_vacant_places_select_their_own_worker_types(self):
+        fn = self.export("""places small:u8
+fn fee<T>():T
+  fail
+fn narrow():u8 => 1
+fn wide():word => 3
+bind fee<u8> narrow
+bind fee<word> wide
+pub fn caller():word
+  let count
+  let small
+  invoke fee(count)?
+  invoke fee(small)?
+  return word(count)*10 + word(small)
+""", [], outputs=1)
+        self.check_framed()
+        assert observe(fn) == (31,)
+
     def test_shared_scratch_keeps_its_declared_width(self):
         fn = self.export("""places: u16
 signature Advance(scratch?, n:u16):word
