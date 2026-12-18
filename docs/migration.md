@@ -183,6 +183,12 @@ an earlier integer worker, write `pick<word>(y)` or compare with
 it gives the byte 0. A generic call can select a different worker
 in each case. [Integer width rules](../surface/spec/SPEC.md#fixed-integers-and-ranges)
 
+An older `.vpkg` can keep the private worker chosen by the previous
+compiler. Rebuilding the provider can change the fee even when the
+caller's saved approval still matches. To keep calling `fee<bool>` for
+two predicates, replace `fee(p ^ q)` with `fee(p != q)` in the provider.
+[Repack it](#rebuild-packages-and-proofs) and check the amount the caller pays.
+
 Check static calculations involving a predicate and a typed integer.
 `static key := min(true +% 255, u8(7))` gives a byte of value zero.
 To keep the word sum of 256 and a word result of 7, write
