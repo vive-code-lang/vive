@@ -5286,6 +5286,9 @@ receivers and receiver families, their associated types and the layouts
 those choices expose. It identifies public targets and records declared
 bounds by parameter position. Private worker names and bodies stay
 private. A generic with only a default can pin the absence of overrides.
+For an exclusive slice parameter, save the same field under the authored
+name or its re-export alias. It records the bounded worker’s choices
+and names public targets by their source declarations.
 
 For example, `pub import "relay.vive" (Keys_one as first)` exposes just
 one method. If its implementation for `word` changes the associated

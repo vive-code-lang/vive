@@ -1105,6 +1105,37 @@ bind fee<Local> charge
             assert offers["current"]["ownerReads"] == ([] if binding else [{"position": 0, "withoutDestinations": []}])
 
 
+def exclusive_bindings(work):
+    source = """pub fn levy<T>(edit child:mutslice<word>):word
+  return 3
+pub fn premium(edit child:mutslice<word>):word
+  return 7
+fn local(edit child:mutslice<word>):word
+  return 11
+bind levy<u16> premium
+"""
+    override = "bind levy<u8> local\n"
+    client = """pub import rates (levy as bid, premium)
+pub fn buy():word
+  using data:buffer<word> := ..0
+  return bid<u8>(edit data[..])
+"""
+    verify, pin = loan_clients(work, "rates", "bid", client)
+    app = work / "watcher"
+    verify(source + override)
+    offer = invoke(app, "contract")
+    targets = offer["bid"]["bindings"]["targets"]
+    assert {row.get("definition") for _, row in targets} == {None, offer["premium"]["definition"]}
+    interface = invoke(app, "interface")
+    names = next(iter(interface["modules"].values()))["core"]
+    bindings = dict(interface["contracts"]["bindings"])[names["bid"]]
+    assert {target for _, target in bindings["targets"]} == {None, names["premium"]}
+    assert invoke(app, "run", "--entry", "buy")["result"] == 11
+    pin(offer["bid"], client)
+    verify(source + override)
+    verify(source, "bid.bindings changed")
+
+
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
   return n
@@ -3695,6 +3726,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
+    run(exclusive_bindings)
     run(partially_applied_binding)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,

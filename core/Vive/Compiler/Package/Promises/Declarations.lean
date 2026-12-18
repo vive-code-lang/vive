@@ -125,6 +125,11 @@ private def dataRows (identity : String) (modules : List Surface.Package.Interfa
 def hasProviders (records : List Record) (members : List Member) :=
   members.any (·.signature.nativeLeaf.isSome) || records.any StorageProvider.host
 
+/-- The principal worker dispatches bindings for an authored slice procedure. -/
+def principalWorkers (units : List Unit) : List (String × String) :=
+  (units.flatMap (·.slices)).filterMap fun s =>
+    (s.entries.lookup "").map fun n => (s.source.name,n)
+
 def providers (units : List Unit) (records : List Record) (members : List Member)
     (exposed : List Source.FileExports) (methods : MethodTable) (slots : SlotTypes)
     (headerTypes : Thunk (Result (List String))) (closure : List String → Source.Reachable.Paths) :
@@ -133,12 +138,10 @@ def providers (units : List Unit) (records : List Record) (members : List Member
   let types ← headerTypes.get
   let lookup := Core.deferredIndex fun _ =>
     let sites := members.map fun m => ProviderContract.Site.mk m.signature m.calls m.storage m.callTypes? m.methodSites? m.storageTypes?
-    let adapters := (units.flatMap (·.slices)).filterMap fun s =>
-      (s.entries.lookup "").map fun n => (s.source.name,n)
     let workers := Thunk.mk fun _ => sites.map (·.worker)
     let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers
       (fun public_ roots => closure (operands slots public_ ++ types ++ roots))
-    ProviderContract.authorities records sites adapters methods id spell roles
+    ProviderContract.authorities records sites (principalWorkers units) methods id spell roles
   return lookup
 
 /-- Generic calls can select a fixed authority even while other operands remain open. -/
@@ -200,7 +203,9 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
           storage := {storage with layouts := storage.layouts.insert f.key f}
     let close := includeTypes storage refs
     let policies ← mergeMethods units
-    let methods := Analysis.Associations.table policies
+    let sources := Std.HashMap.ofList ((principalWorkers units).map Prod.swap)
+    let authored := fun n => sources.getD n n
+    let methods := Analysis.toMap policies fun (n,row) => (authored n,row)
     -- Open implementations can constrain their arguments. Preserve the
     -- positions without publishing a private worker's parameter names.
     let bounds := Core.deferredIndex fun _ => Std.HashMap.ofList <| members.filterMap fun m => do
@@ -208,7 +213,7 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       guard (!d.bounds.isEmpty)
       return (d.name,unique (d.bounds.map fun (k,n) => toJson (d.params.idxOf n,k)))
     let target := fun n =>
-      let owner? := (find n n).map fun w => reference w.worker.signature
+      let owner? := (find n (authored n)).map fun w => reference w.worker.signature
       Json.mkObj (Json.opt "definition" owner? ++ Json.opt "bounds" bounds.get[n]?)
     let choices := fun (d : Proc) => Id.run do
       -- A caller can also pin a generic before its first exact override.

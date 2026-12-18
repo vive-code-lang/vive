@@ -46,10 +46,11 @@ private def promiseReads (identity : String) (modules : List Surface.Package.Int
   let layouts := fun (row : Json) =>
     let types := (Surface.Package.jsonPairs (get row "referencedTypes")).toOption.getD []
     types.filterMap fun (name,_) => (records.get[name]?).map ("type/" ++ ·)
+  let dispatch := Core.deferredIndex fun _ => Std.HashMap.ofList (Promises.principalWorkers units)
   let reads := fun (row : Json) symbol =>
     match row.getObjVal? "bindings" with
     | .error _ => layouts row
-    | .ok b => ("bindings/" ++ symbol) :: layouts b ++ layouts row
+    | .ok b => ("bindings/" ++ dispatch.get.getD symbol symbol) :: layouts b ++ layouts row
   let workers := published.flatMap fun w => reads (get expected w.name) w.worker.signature.name
   let types := Surface.Package.exportedNames identity modules (·.nominals)
   workers ++ types.flatMap fun e =>

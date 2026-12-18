@@ -263,7 +263,7 @@ def public_interface(project):
     wanted = {"proc/" + n for n in workers} | {"type/" + n for n in types} | {"template/" + n for n in templates}
     missing = workers | types | templates | symbols("codes")
     contracts = {"module/" + k: m for k, m in modules.items()}
-    public, vocabulary = {}, {}
+    public, optimization, vocabulary = {}, {}, {}
     strict = set()
     for pkg in reversed(project.packages):
         if not missing:
@@ -280,8 +280,11 @@ def public_interface(project):
         if bounded or any(k.startswith("proc/") for k in found):
             for member in project.images.header(pkg)["members"]:
                 if "proc/" + (name := member["signature"]["name"]) in found:
-                    public[name] = member
-                elif name not in bounded:
+                    public[name] = member["signature"]
+                    optimization[name] = member["effects"]
+                elif name in bounded:
+                    public[name] = vocabulary[bounded[name]]["source"]
+                else:
                     continue
                 if member["abi"]["fp"]:
                     strict.add(bounded.get(name, name))
@@ -293,13 +296,13 @@ def public_interface(project):
             **({"data": dict(data)} if (data := root.data_symbols) else {}),
             "requires_default_fp": sorted(label for label, key in public_names(root.identity, modules, "core")
                                           if key in strict),
-            "optimization": {n: m["effects"] for n, m in public.items()}}
+            "optimization": optimization}
 
 
 def public_bindings(project, public):
     """Keep public methods and their constraints without exposing private targets."""
     # An image can contribute a binding even after all public names are resolved.
-    if not any(m["signature"]["params"] or m["signature"]["isMethod"] for m in public.values()):
+    if not any(d["params"] or d["isMethod"] for d in public.values()):
         return []
     providers = [project.index(p) for p in project.packages]
     declarations = {value[0]["name"]: value[0] for provider in providers for key, value in provider.items()
@@ -315,7 +318,7 @@ def public_bindings(project, public):
         def entries(kind):
             return {encode(k): (k, v) for row in rows for k, v in row[kind]}.values()
 
-        targets = [[types, target if target in public else None]
+        targets = [[types, public[target]["name"] if target in public else None]
                    for types, target in entries("targets")]
         entry = dict(hasDefault=rows[0]["hasDefault"], targets=targets)
         if families := entries("families"):
@@ -331,7 +334,7 @@ def public_bindings(project, public):
             receivers.append(dict(receiver=receiver, bounds=bounds))
         if receivers:
             entry["methodReceiverBindings"] = receivers
-        bindings.append([name, entry])
+        bindings.append([public[name]["name"], entry])
     return bindings
 
 
