@@ -89,6 +89,12 @@ def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option Stri
   let some b := shapes.scalar? v | return .checked
   return scalarFit a b explicit
 
+/-- A receiving type must occur among the supplied integers and admit
+    every one of them by an implicit conversion. -/
+def RecordShapes.commonInteger? (shapes : RecordShapes) (types : Array String) : Option String :=
+  types.find? fun dst => shapes.isInteger dst && types.all fun src =>
+    !(shapes.integerFit (some src) (some dst) matches .checked)
+
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
 
