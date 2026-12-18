@@ -42,6 +42,7 @@ def rows():
     yield Probe('count_lent', [word, word], word, [(0, limit, 0), (4, 0, 4), (2, 1, None)])
     for name in ('choose_lent', 'read_lent', 'lend_copy', 'indexed_lent', 'yielded_copy'):
         yield Probe(name, [word, word], word, [(7, 0, 7), (limit, 1, 20), (20, 1, None), (40, 2, None)])
+    yield Probe('projected_lent', [word, word], word, [(0, 1, 11), (0, 2, None), (42, 0, 42), (42, 1, 20)])
     yield Probe('checked_limit', [word, word], word, [(limit, 0, limit), (7, 1, 7), (20, 1, None), (7, 2, None)])
     for name in ('limited', 'limited_frame'):
         yield Probe(name, [word, word], word, [(7, 0, 7), (limit, 0, 20), (7, 1, 20)])

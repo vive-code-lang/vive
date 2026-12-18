@@ -351,6 +351,17 @@ pub fn yielded_copy(n i:word):word
     _ => lend_data(owner.from(n))
   return p[0]
 
+record Page cells:word[2] seal:owner
+
+fn lend_page(p:&Page):&Page@p => &p
+fn page_cell(cells:word[],i:word):&word@cells => &cells[i]
+
+pub fn projected_lent(n i:word):word
+  p := match n
+    0 => &lend_page(Page([7,11],owner.from(1))).cells[i]
+    _ => page_cell(lend_page(Page([n,20],owner.from(n))).cells,i)
+  return p
+
 pub fn checked_limit(n i:word):word
   using data := owner.from(n)
   p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)),i-1)

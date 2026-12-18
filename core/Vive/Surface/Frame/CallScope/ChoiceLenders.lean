@@ -83,6 +83,12 @@ private def choiceArms : Expr → List Expr → List Expr
 
 private def longer (a b : LenderRow) := if a.length < b.length then b else a
 
+/-- Follow the base of a projected loan, independently of its coordinates. -/
+private def projectedCall? : Expr → Option Expr
+  | .field src .. | .index src .. | .window src .. | .unary {text := "&", ..} src =>
+    if src matches .call .. then some src else projectedCall? src
+  | _ => none
+
 /-- Collect the fresh owners on which the borrowed result depends. -/
 private partial def loanInputs (h : OperandHints m Expr)
     (resolve : Expr → m (Option (Callable × List Expr)))
@@ -95,18 +101,15 @@ private partial def loanInputs (h : OperandHints m Expr)
       return longer best xs) []
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let slices : Callables.InputViews := {calls := h.calls}
-  if let .window src .. := term then
-    unless src matches .call .. | .window .. do return acc
-    let kind := unanchored (← h.ordinary src)
-    unless slices.slice kind do return acc
-    return ← loanInputs h resolve src kind acc
+  if let some src := projectedCall? term then
+    return ← loanInputs h resolve src (unanchored (← h.ordinary src)) acc
   let some (c,actuals) ← resolve term | return acc
   let calls := h.calls
   let parents := calls.resultLenders c
   let mut grants := acc
   let mut hints := none
   for f in c.inputs, arg in actuals do
-    unless parents.contains f.name && (arg matches .call .. | .window ..) do continue
+    unless parents.contains f.name && ((arg matches .call ..) || (projectedCall? arg).isSome) do continue
     -- A relay shares its input's width. Other generic calls resolve
     -- the input group before assigning storage for any one owner.
     let forwards := (c.inputs matches [_]) && f.type == (c.successResults.head?.bind (·.type)).map unanchored
