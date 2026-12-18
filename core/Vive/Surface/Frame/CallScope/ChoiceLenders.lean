@@ -145,6 +145,21 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue)
   let types := if join.types.back? == some t then join.types else join.types.push t
   return some (.slots names places {join with types} keep inferred,none)
 
+/-- Complete rows keep their own types. A row that already supplies
+    every destination type rules out a narrower peer in every position. -/
+def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array Expr)
+    (typeOf : String → m (Option String)) (forward : m (Array YieldHint)) : m (Option BlockValue) := do
+  let .slots names places join keep false := b | return none
+  if !join.widths.isEmpty then return some b
+  let slots ← places.mapM fun place => return (← place.mapM typeOf).join
+  unless slots.any (·.any h.shapes.isInteger) do return some b
+  if places.any (·.isNone) then return none
+  let row ← if es.size > 1 then es.mapM h.yieldType? else do pure ((← forward).map (·.ty?))
+  let some ts := row.mapM id | return none
+  let join := if row == slots then {join with widths := Array.replicate places.size none, peers := []}
+    else if join.peers.head? == some ts then join else {join with peers := ts :: join.peers}
+  return some (.slots names places join keep false)
+
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
@@ -157,7 +172,8 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         let dst ← dest
         guard (h.shapes.isInteger dst)
         let peers := rows.filterMap fun row => row[i]?.bind (·.ty?)
-        let values := peers.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
+        let all := join.peers.reverse.filterMap (·[i]?) ++ peers
+        let values := all.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
         let width ← h.shapes.commonInteger? values
         guard (h.shapes.widening? width dst).isSome
         return width

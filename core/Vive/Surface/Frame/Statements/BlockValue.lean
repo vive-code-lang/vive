@@ -99,7 +99,10 @@ def yieldValue (t : Token) : Compile Unit := do
       if let some (next,hint) ← (Expressions.computedOperands (← get)).readyYield? target current es[0]! then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
-    else if !inferred && !(← (Expressions.operandContext (← get)).hasInteger places placeType) then return ← deliver t.toSite es
+    else if !inferred && (← get).delayed.isEmpty then
+      if let some next ← (Expressions.operandContext (← get)).readyRow? target es placeType (hintRow names.size es) then
+        modify fun s => {s with blockValue? := some next}
+        return ← deliver t.toSite es
     let edge ← freshLabel
     modify fun s =>
       let scope : YieldScope := ⟨s.toScope,s.cursor,s.logical.arithmetic.ambient,s.loop,s.retry⟩
