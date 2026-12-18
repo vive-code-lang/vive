@@ -1,7 +1,7 @@
 """Index shared declarations, project scoped imports and record semantic reads."""
 from collections import defaultdict
 
-from .contracts import declaration_label
+from .contracts import declaration_label, same_declaration
 from .images import admission_bodies, method_targets
 from .manifest import encode
 
@@ -141,7 +141,7 @@ class Visibility:
                     if scope.contains(j):
                         label = declaration_label(self.images.header(pkg), key, value)
                         raise ValueError(f"{pkg.identity} redeclares {label} imported from {self.packages[j].identity}")
-                    if value != prior:
+                    if not same_declaration(key, value, prior):
                         consumer = next(p for p in self.packages if self.scopes[p.key].contains(i)
                                         and self.scopes[p.key].contains(j))
                         label = declaration_label(self.images.header(pkg), key, value)

@@ -5939,6 +5939,13 @@ keeps workers for later buyers. If both paths supply checked bodies,
 they must agree. A packed reader can already contain code inlined from
 the old body. Repack the reader to update that code.
 
+A shared worker must have the same type requirements, including the
+implementation choices that make each requirement apply. Checking
+different roots can discover these requirements in a different order or
+report a different call site for the same requirement. For example, an
+archive that reexports `std.vector_bulk.vector_resize_copy` can share
+those workers with a client that imports `std.vector`.
+
 The combined bindings must preserve the implementation a checked worker
 selected for a call with known type arguments. This includes private
 workers outside the selected entry. For example, a reader that uses

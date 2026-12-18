@@ -234,6 +234,17 @@ def contract_index(image):
     return index
 
 
+def same_declaration(key, a, b):
+    if a == b:
+        return True
+    if not key.startswith(("proc/", "impl/")):
+        return False
+    # Compare obligations in any discovery order. Keep the published
+    # contract unchanged for clients that saved it for review.
+    return (a[:5] == b[:5] and a[6:] == b[6:] and
+            sorted(a[5], key=encode) == sorted(b[5], key=encode))
+
+
 def vocabulary_name(row):
     if isinstance(row, dict):
         return row["source"]["name"]   # exclusive slice

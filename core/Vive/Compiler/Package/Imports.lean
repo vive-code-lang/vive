@@ -17,12 +17,18 @@ open Core
 private def callConflict (d : Proc) :=
   s!"conflicting checked calls of '{d.origin}::{d.sourceName}'. Use matching builds of the shared dependency."
 
+/-- Discovery order and the first diagnostic witness can depend on the
+    other roots. Each obligation still needs its complete dispatch path. -/
+private def sameRequirements (a b : List Requirements.Use) :=
+  let key := fun (u : Requirements.Use) => (u.goal,u.selectedBodies)
+  a == b || (a.map key).isPerm (b.map key)
+
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do
   let n := m.signature.name
   unless Normalized.procedure old.signature == Normalized.procedure m.signature &&
       canonicalGrants old.abi == canonicalGrants m.abi &&
-      old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
+      old.withoutRefusal == m.withoutRefusal && sameRequirements old.requirements m.requirements do
     throw s!"conflicting package procedure '{n}'"
   if let some a := old.body then
     if let some b := m.body then
