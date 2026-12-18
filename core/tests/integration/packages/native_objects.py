@@ -463,7 +463,7 @@ def emit_selected_supplier(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="supplier"\nversion="1"\n')
     (provider/"lib.vive").write_text("pub fn outside() -> out:word => 21\n")
-    invoke(provider, cache, "pack", "--no-summaries", "-o", work/"supplier.vpkg")
+    invoke(provider, cache, "pack", "-o", work/"supplier.vpkg")
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="choice"\nversion="1"\n'
                                 '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n'
                                 '[exports]\nobserved="vive_observed"\n[native]\nlocal=["lib.vive#supplied"]\n')

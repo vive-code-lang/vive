@@ -387,7 +387,7 @@ pub fn read(n:N):N
     unit.write_text(source.replace("copy:d.N", "copy:d.Hidden"))
     invoke(client, error="unexpected qualified name 'd.Hidden'")
     unit.write_text(source.replace("xs:d.N", "xs:d.Hidden"))
-    invoke(client, "pack", "--no-summaries", "-o", work / "items.vpkg", error="unexpected qualified name 'd.Hidden'")
+    invoke(client, "pack", "-o", work / "items.vpkg", error="unexpected qualified name 'd.Hidden'")
 
 
 def selected_families(work):

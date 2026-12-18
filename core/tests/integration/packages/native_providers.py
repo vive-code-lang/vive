@@ -215,7 +215,7 @@ pub fn public_leaf n -> out
   return first
 """)
     cache = work/"provider-cache"
-    invoke(provider,cache,"pack","--no-summaries","-o",work/"provider.vpkg")
+    invoke(provider,cache,"pack","-o",work/"provider.vpkg")
     reason = invoke(app, cache, "build", error="requires host grant")
     assert "public_leaf" in reason and "provider@1/lib.vive" in reason, reason
     # Export the packed provider directly and through the archived caller.
@@ -246,10 +246,10 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
   isolated invoke public_leaf(n, out)?
 """)
     (provider / "lib.vive").write_text(original.replace("a,b := read_pair(n)", "a := n\n  b := n + 1"))
-    invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
+    invoke(provider, cache, "pack", "-o", work / "provider.vpkg")
     invoke(app, cache, "check")
     (provider / "lib.vive").write_text(original)
-    invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
+    invoke(provider, cache, "pack", "-o", work / "provider.vpkg")
     reason = invoke(app, cache, "check", error="isolated call")
     assert "public_leaf" in reason, reason
 
@@ -317,7 +317,7 @@ pub fn ask():word => launch<u8>()
         def install(body):
             (source / "lib.vive").write_text(body)
             if packed:
-                invoke(source, cache, "pack", "--no-summaries", "-o", work / "prices.vpkg")
+                invoke(source, cache, "pack", "-o", work / "prices.vpkg")
 
         raw = text.replace('"../prices"', '{artifact="../prices.vpkg"}') if packed else text
         output = work / "quote.vpkg"

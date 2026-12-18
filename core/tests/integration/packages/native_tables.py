@@ -36,7 +36,7 @@ pub fn total(key:word):word
 """, "book")
     cache = work / "cache"
     assert invoke(app, cache, "run", "--entry", "total", "--inputs", "1")["result"] == 263
-    invoke(book, cache, "pack", "--no-summaries", "-o", work / "book.vpkg")
+    invoke(book, cache, "pack", "-o", work / "book.vpkg")
     manifest = app / "vive.toml"
     manifest.write_text(manifest.read_text().replace('book="../book"', 'book={artifact="../book.vpkg"}')
                         + '[exports]\ntotal="vive_total"\ntagged_rate="vive_tagged_rate"\n')

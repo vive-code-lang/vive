@@ -34,7 +34,7 @@ class NumericPredicates(PackageCase):
         direct = json.loads((PACKET / 'DIRECT_BOOL.json').read_text())['cases_from_EXPECTED']
         with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
             provider = root / 'library'
-            self.invoke(root, 'pack', provider, '--no-summaries', '-o', root / 'predicate-library.vpkg')
+            self.invoke(root, 'pack', provider, '-o', root / 'predicate-library.vpkg')
             provider.rename(root / 'offline')
             for name in ('client_count', 'client_byte'):
                 client, target = root / name, root / (name + '.so')

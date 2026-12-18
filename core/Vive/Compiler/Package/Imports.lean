@@ -38,9 +38,10 @@ def Member.merge (old m : Member) : Result Member := do
   -- Opaque workers still supply the call graph used to select linked bodies.
   unless old.storage == m.storage && old.storageTypes? == m.storageTypes? && old.callTypes? == m.callTypes? &&
       old.methodSites? == m.methodSites? && old.calls == m.calls do throw (callConflict m.signature)
-  if let some a := old.effects then
-    if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
-  return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
+  -- A prebuilt caller may already rely on facts from this summary.
+  unless old.effects == m.effects do
+    throw s!"conflicting effects for '{n}'. Repack the dependencies with the same worker definition."
+  return {old with body := old.body.orElse (fun _ => m.body)}
 
 /-- Empty constructors are checked as members. Packed word-table readers
     call the provider. Only a saved table promise pins its width and cells. -/

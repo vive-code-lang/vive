@@ -5106,7 +5106,7 @@ this restriction on every call that uses that body. A C driver with
 A `null` index means the loan already reaches a destination in fixed
 storage, so no choice of type arguments can satisfy that read. A binding
 can select a different worker. Check the selected target’s own requirements.
-Compiled workers keep inferred owner permissions even with `--no-summaries`.
+Compiled workers keep inferred owner permissions even without a checked body.
 Repack older archives that lack these facts with the current compiler.
 These permissions leave the declared modes and the rules for repeating an
 actual unchanged.
@@ -5739,10 +5739,15 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-Format 7 requires all suppliers of a shared declaration to agree on
-the bindings it owns, including when a family issued the declaration.
-An earlier archive can combine different binding sets and lose the
-information needed to tell which supplier contributed each one.
+Format 8 requires all copies of a declaration to agree on the bindings
+it owns, including declarations issued by a family. Each worker also
+carries its checked call summary, even when it ships as a native object
+without a body. Older archives can lose the facts used to compile a
+caller or combine incompatible binding sets.
+
+Drop `--no-summaries` from pack commands. If you inspect archive
+contents, read each member’s `effects` in `interface.json`. The
+archive no longer has a separate `optimization.json` file.
 [Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
 from their sources, starting with the leaves. Choose each intended
 specialization and review the new contract. Check the fees and edits
@@ -5818,9 +5823,9 @@ archives and source modules must agree on
 [shared declarations](../Vive/Compiler/Package/Union.lean) and where
 they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
-defines it in `deque_storage.vive`. Optional summaries supplied for the same
-worker must also agree. Native workers with the same symbol must match in
-target and object bytes. When the dependency graph stays the same, editing
+defines it in `deque_storage.vive`. Copies of a worker must agree
+on their call summaries. Native objects with the same symbol must match
+in target and bytes. When the dependency graph stays the same, editing
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
 
@@ -5829,8 +5834,15 @@ file is absent. The sibling must import the owner to call it. Selecting
 `std.btree` directly or through `std.btree_set` gives its private names
 the same identity. Older archives can disagree on these grants or names.
 
-If a new compiler infers a fact the old archive lacks, the build can
-report `conflicting effects`. A `duplicate visible declaration` names
+For example, `locate` can promise at least four bytes remain at the
+returned index. A compiled reader can use that promise to omit the
+check on a four-byte read. If another copy of `locate` promises
+only one byte, a difference in those bounds alone causes
+`conflicting effects`. Choose
+the definition you intend and repack every supplier that carries it,
+including relays the buyer never calls.
+
+A `duplicate visible declaration` names
 the two packages that disagree. A label such as
 `owner@1/lib.vive::Index` points to the original member even if an
 import renamed it. A `conflicting checked calls` error names a shared worker
@@ -5875,12 +5887,12 @@ shows that every source field pair uses the object form.
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
 | Required checked definitions | [Instantiate generics](../../surface/tests/inference/package-numeric-schemes/README.md), initialize types that grant `derive zero` and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
-| Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+| Call summaries | Reuse checked facts about memory, returned indices and both exits. A worker carries its summary even if it has no available body. |
 
 A concrete worker can forward a read-only scalar to a private generic
 helper. The archive records the permission checked at the concrete type,
 so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
-can forward the same argument even with `--no-summaries`.
+can forward the same argument.
 
 For example, suppose `pub proc hold(ctx:word,other:word)` forwards both
 inputs through private helpers. A read can require checking a generic
@@ -5928,7 +5940,7 @@ measures what it costs to publish these summaries.
 
 For example, a callee can establish that an index it returns has four bytes available in a particular view. The caller can reuse that bound for a four-byte read and a one-byte read on the same exit. Replacing the index or descriptor invalidates the fact, and a join keeps the width both paths establish. A window argument needs its own preflight before the callee runs. The [returned-index fixture](../tests/integration/packages/returned_indices.py) checks these rules for source edits and object-only dependencies.
 
-If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/native_ownership.py) exercise both cases alongside a successful call.
+If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/native_ownership.py) exercise both cases alongside a successful call.
 
 ## What the compiler reuses
 

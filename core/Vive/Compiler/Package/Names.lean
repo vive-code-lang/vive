@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.EraseDups
 import Vive.Compiler.Package.Imports
+import Vive.Compiler.Correspondence.SummaryEquality
 import Vive.Core.Check.Decoration
 import Vive.Core.Methods.Names
 
@@ -13,17 +14,16 @@ open Core
 def procedureNames (units : List Unit) :=
   ((units.flatMap (·.members)).map (·.signature.name)).eraseDups
 
-/-- For one advertised key, retain the first member's metadata and
-    the first supplied body and effect summary, independently. -/
+/-- For one advertised key, retain the agreed signature and call
+    summary along with the first supplied body. -/
 def Member.retain? (candidates : List Member) : Option Member :=
-  candidates.head?.map fun m => {m with
-    body := candidates.findSome? (·.body), effects := candidates.findSome? (·.effects)}
+  candidates.head?.map fun m => {m with body := candidates.findSome? (·.body)}
 
 def retainedMember? (members : List Member) (key : String) :=
   Member.retain? (members.filter (·.signature.name == key))
 
 private def supplement (first next : Member) :=
-  {first with body := first.body.orElse (fun _ => next.body), effects := first.effects.orElse (fun _ => next.effects)}
+  {first with body := first.body.orElse (fun _ => next.body)}
 
 private theorem merged (h : Member.merge a b = .ok c) : c = supplement a b := by
   unfold Member.merge at h
@@ -63,22 +63,26 @@ private theorem merged_key (h : Member.merge a b = .ok c) (left : Keyed a n) (ri
 private abbrev State := MProd (Std.HashMap String Nat) (Array Member)
 private def keys (rows : Array Member) := rows.toList.map (·.signature.name)
 
-private def signature (m : Member) := Normalized.procedure m.signature
+private def facts (m : Member) := (Normalized.procedure m.signature,m.effects)
 
 private theorem merge_agrees (ok : Member.merge a b = .ok c) :
-    signature a = signature b := by
+    facts a = facts b := by
+  have same : a.effects = b.effects := by
+    apply eq_of_beq
+    unfold Member.merge at ok
+    repeat' first | assumption | contradiction | split at ok
   unfold Member.merge at ok
   dsimp only at ok
   split at ok
   next good =>
     simp only [Bool.and_eq_true] at good
-    exact eq_of_beq good.1.1.1
+    exact Prod.ext (eq_of_beq good.1.1.1) same
   next => contradiction
 
 private structure Seen (prior : List Member) (s : State) : Prop where
   unique : (keys s.snd).Nodup
   order : keys s.snd = (prior.map (·.signature.name)).eraseDups
-  agreed : ∀ x ∈ prior, signature x ∈ s.snd.toList.map signature
+  agreed : ∀ x ∈ prior, facts x ∈ s.snd.toList.map facts
   lookup : ∀ n, match s.fst[n]? with
     | none => n ∉ keys s.snd ∧ retainedMember? prior n = none
     | some i => ∃ h : i < s.snd.size, Keyed s.snd[i] n ∧ retainedMember? prior n = some s.snd[i]
@@ -103,7 +107,7 @@ private theorem Seen.push (old : Seen prior s) (aligned : Keyed m m.signature.na
   · rw [old.snoc,names,if_neg fresh.1]
   · intro x mem
     simpa using (List.mem_append.mp mem).imp (old.agreed x)
-      (fun h => congrArg signature (List.mem_singleton.mp h))
+      (fun h => congrArg facts (List.mem_singleton.mp h))
   · intro n
     simp only [Std.HashMap.getElem?_insert,retained_snoc,names]
     by_cases same : m.signature.name = n
@@ -138,7 +142,7 @@ private theorem Seen.update (old : Seen prior s) (aligned : Keyed m m.signature.
   · simpa [names] using old.unique
   · rw [old.snoc,names,if_pos present]
   · intro x mem
-    rw [unchanged signature (by rw [merged add]; rfl)]
+    rw [unchanged facts (by rw [merged add]; rfl)]
     rcases List.mem_append.mp mem with h | h
     · exact old.agreed x h
     · rw [List.mem_singleton.mp h]
@@ -176,9 +180,14 @@ private theorem Seen.kept (old : Seen prior s) (here : m ∈ s.snd.toList) :
 structure Names (units : List Unit) (combined : Unit) : Prop where
   headers : combined.members.map (·.signature.name) = procedureNames units
   distinct : (procedureNames units).Nodup
-  agreed : ∀ m ∈ units.flatMap (·.members), ∃ v ∈ combined.members,
-    Normalized.procedure v.signature = Normalized.procedure m.signature
+  shared : ∀ m ∈ units.flatMap (·.members), ∃ v ∈ combined.members,
+    (Normalized.procedure v.signature,v.effects) = (Normalized.procedure m.signature,m.effects)
   aligned : ∀ m ∈ combined.members, m.workerName = m.signature.name
+
+theorem Names.agreed (h : Names units combined) (m : Member) (mem : m ∈ units.flatMap (·.members)) :
+    ∃ v ∈ combined.members, Normalized.procedure v.signature = Normalized.procedure m.signature := by
+  obtain ⟨v,hm,eq⟩ := h.shared m mem
+  exact ⟨v,hm,(Prod.mk.inj eq).1⟩
 
 private theorem selected {items : List Member} {g : String → Option Member}
     (pick : ∀ m ∈ items, g m.signature.name = some m) :

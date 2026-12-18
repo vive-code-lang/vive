@@ -134,7 +134,7 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
     flags = [f'--cflag=-D{name}=v{name}' for name in ['malloc','calloc','realloc']]
     obj = work / 'alloc.o'
     subprocess.run([os.getenv('CC','cc'), '-fPIC', '-c', hooks, '-o', obj], check=True)
-    run('pack', provider, *flags, '--no-summaries', '-o', work / 'store.vpkg')
+    run('pack', provider, *flags, '-o', work / 'store.vpkg')
     shutil.rmtree(provider)
     payload, = run('signature', work / 'store.vpkg', '--entry', 'payload')['signatures']
     assert payload['type_params'] == ['T']

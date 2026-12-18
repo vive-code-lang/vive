@@ -172,11 +172,7 @@ class Visibility:
             return owners if len(owners) > 1 else []
         if key == "vocabulary":
             return [[self.packages[i].identity, values[i]] for i in sorted(matches)]
-        first = values.get(next(matches, None))
-        # Another path to the same worker may retain its effects.
-        if first is not None and key.startswith("native/") and first[1] is None:
-            return next((values[i] for i in matches if values[i][1] is not None), first)
-        return first
+        return values.get(next(matches, None))
 
     def imports(self, scope, keys, reviewed=()):
         pending = [self.scopes[d.key].ordinal for d in self.packages[scope.ordinal].dependencies]

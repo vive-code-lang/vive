@@ -12,7 +12,7 @@ import zlib
 from .contracts import worker_label
 from .images import declarations, shared_rows
 
-FORMAT = "vive-core-package-7"
+FORMAT = "vive-core-package-8"
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,11 +54,9 @@ def read(path):
         if any(None in h["declarations"] for h in image["headers"]):
             raise ValueError(f"Missing declaration in {path}. Repack the dependency from source.")
         names = set(archive.namelist())
-        summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
         for i, m in enumerate(image["members"]):
             key = f"bodies/{i}.json"
             m["body"] = json.loads(archive.read(key)) if key in names else None
-            m["effects"] = summaries.get(m["abi"]["symbol"])
         return info, image
 
 
@@ -104,7 +102,7 @@ def share_imports(unit, body_keys, encoded_body):
     return bodies
 
 
-def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
+def assemble(project, objects, requested, *, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
     unit = declarations(images)
@@ -125,13 +123,10 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
     body_names.update(d["procedure"]["name"] for file in unit["headers"] for d in file["declarations"]
                       if d.get("emptyValue") and d["procedure"])
     missing = requested.keys() - {"*"}
-    effects, body_keys = {}, {}
+    body_keys = {}
     members = (row for p in project.packages for row in project.images.members(p))
     for i, (member, key) in enumerate(members):
-        effect = member.pop("effects")
         symbol = member["abi"]["symbol"]
-        if summaries and effect is not None:
-            effects[symbol] = effect
         # Generic definitions and initializers can be requested at new types
         # or during compile-time execution in a downstream package.
         d = member["signature"]
@@ -161,8 +156,6 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         def put(name, item):
             archive.writestr(name, json.dumps(item, separators=(",", ":")))
         put("interface.json", unit)
-        if summaries:
-            put("optimization.json", effects)
         # Admission stores checked bodies as JSON. Read only the selected
         # definitions and transfer their encoding without another parse.
         for i, key in body_keys.items():

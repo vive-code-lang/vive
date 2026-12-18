@@ -66,7 +66,7 @@ def native(work, rows, cc):
         (source/'vive.toml').write_text('[package]\nlanguage="1"\nname="ordering"\nversion="1"\n' + exports)
         shutil.copyfile(HERE/'client.vive', source/'lib.vive')
         yield from replay(source, 'source')
-        package('pack', source, '--no-summaries', '-o', work/'ordering.vpkg')
+        package('pack', source, '-o', work/'ordering.vpkg')
     app = work/'consumer'
     app.mkdir()
     (app/'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'

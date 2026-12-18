@@ -993,7 +993,7 @@ end
     def verify(body, error=None):
         (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", str(work / "scalars.vpkg"))
+        invoke(lib, "pack", "-o", str(work / "scalars.vpkg"))
         invoke(packed, error=error)
 
     verify(source)
@@ -1032,7 +1032,7 @@ bind inspect<word,word> alternate
     relay = packed / "lib.vive"
     swapped = relay.read_text()
     relay.write_text(swapped.replace("read ctx:", "ctx:"))
-    invoke(packed, "pack", "--no-summaries", "-o", work / "reader.vpkg")
+    invoke(packed, "pack", "-o", work / "reader.vpkg")
     relay.write_text(swapped)
     with zipfile.ZipFile(work / "reader.vpkg") as archive:
         members = json.loads(archive.read("interface.json"))["members"]
@@ -1247,7 +1247,7 @@ pub fn pair():word
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
     archive = work / "quantity.vpkg"
-    invoke(provider, "pack", "--no-summaries", "-o", archive)
+    invoke(provider, "pack", "-o", archive)
     for lib in (provider, archive):
         sig, = invoke(lib, "signature", "--entry", "api.quantity")["signatures"]
         child, count = sig["parameters"]
@@ -1477,7 +1477,7 @@ import issuer (Shared as Direct)
 pub fn total():word => Direct(0) +% Shared::Charge
 """, "quoted", "issuer")
     offer = invoke(buyer, "contract", "--entry", "Shared")
-    invoke(relay, "pack", "--no-summaries", "-o", work / "quoted.vpkg")
+    invoke(relay, "pack", "-o", work / "quoted.vpkg")
     manifest = buyer / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../quoted"', '{artifact="../quoted.vpkg"}'))
     # Both imports carry the same two outputs of one application.
@@ -1908,7 +1908,7 @@ pub fn rate():word
     buyer = package(work, "receipt", "pub import quote (rate,Order)\n", "quote")
     offer = invoke(buyer, "contract")
     archive = work / "quote.vpkg"
-    invoke(relay, "pack", "--no-summaries", "-o", archive)
+    invoke(relay, "pack", "-o", archive)
     assert invoke(archive, "contract") == offer
 
     manifest = buyer / "vive.toml"
@@ -2061,7 +2061,7 @@ def loan_clients(work, name, member, client, *dependencies, native=False):
     def verify(body, error=None):
         (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", work / f"{name}.vpkg")
+        invoke(lib, "pack", "-o", work / f"{name}.vpkg")
         invoke(packed, cache="packed-cache", error=error)
 
     # Apply the same promise to the source and packed re-exports.
@@ -2276,7 +2276,7 @@ pub table Rows u8 offsets starts u16
     facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows, Fields as Weights)\n", "prices")
     offers = invoke(facade, "contract")
     archive = work / "stats.vpkg"
-    invoke(facade, "pack", "--no-summaries", "-o", archive)
+    invoke(facade, "pack", "-o", archive)
     for key in ["Totals::rate", "Rows", "Weights"]:
         assert invoke(archive, "contract", "--entry", key) == {key: offers[key]}
     (facade / "api.json").write_text(json.dumps(offers))
@@ -2826,7 +2826,7 @@ end
     (lib / "lib.vive").write_text(template)
     invoke(app)
     artifact = work / "stable.vpkg"
-    invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
+    invoke(lib, "pack", "-o", str(artifact))
     assert invoke(artifact, "contract", "--entry", "compute") == baseline
 
     # An open policy for T cannot impose a requirement on U instead.

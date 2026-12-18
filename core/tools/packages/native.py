@@ -207,8 +207,8 @@ class NativeBuild:
             if name != "*" and name not in index.private:
                 symbol, _ = selected_member(self.root, header, name, bodies=index)
             requested[symbol] = name
-        return distribution.assemble(self.project, artifacts, requested, summaries=not self.args.no_summaries,
-                                     target=self.tools.target, sources=lock(self.project.packages), data=self.data,
+        return distribution.assemble(self.project, artifacts, requested, target=self.tools.target,
+                                     sources=lock(self.project.packages), data=self.data,
                                      source_members=self.source_members)
 
     @cached_property

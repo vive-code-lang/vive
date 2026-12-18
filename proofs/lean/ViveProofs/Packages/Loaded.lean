@@ -27,7 +27,7 @@ theorem definition (xs : List Member) (n : String) :
   cases xs.filter (·.signature.name == n) <;> rfl
 
 theorem effect (xs : List Member) (n : String) :
-    (retainedMember? xs n).bind Member.effects = (candidates xs n).findSome? Member.effects := by
+    (retainedMember? xs n).bind Member.effects = (candidates xs n).head?.bind Member.effects := by
   unfold retainedMember? Member.retain? candidates
   cases xs.filter (·.signature.name == n) <;> rfl
 

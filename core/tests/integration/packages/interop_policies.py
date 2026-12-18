@@ -73,7 +73,7 @@ packets={path="../lib"}
         assert graph['nodes'][reader]['inputs'] == {'input': 'bytes', 'index': 'word'}
         assert len(graph['nodes']) == 3
     assert (p/'client.vive').read_bytes()==untouched
-    for option in ([],['--body','*'],['--no-summaries']):
+    for option in ([],['--body','*']):
         artifact=tmp/'packets.vpkg'
         invoke(p, cache, 'pack', *option, '-o', artifact)
         (consumer/'vive.toml').write_text(app_manifest.replace('path="../lib"','artifact="../packets.vpkg"'))
@@ -183,7 +183,7 @@ pub fn inspect(row:p.Row):word
 """
     app = package(tmp, 'inspect', source, 'rows')
     cache, body = tmp/'rows-cache', app/'lib.vive'
-    invoke(rows, cache, 'pack', '--no-summaries', '-o', tmp/'rows.vpkg')
+    invoke(rows, cache, 'pack', '-o', tmp/'rows.vpkg')
     config = app/'vive.toml'
     for dep in ('"../rows"', '{artifact="../rows.vpkg"}'):
         config.write_text(config.read_text().replace('"../rows"', dep))
