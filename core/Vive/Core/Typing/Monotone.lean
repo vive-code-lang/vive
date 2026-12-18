@@ -12,10 +12,7 @@ theorem Fits.widens (h : Fits g a b) : WindowOrigins.Widens a b :=
 theorem promoted (hit : WindowOrigins.active f ending i) :
     unprojected (promote f ending i) ∧ (promote f ending i).parents = WindowOrigins.sources f ending i := by
   simp only [promote,WindowOrigins.update,hit,if_true]
-  cases WindowOrigins.sources f ending i
-  · exact ⟨rfl,rfl⟩
-  rename_i first rest
-  cases rest <;> exact ⟨rfl,rfl⟩
+  exact States.state_spec _
 
 theorem inactive (off : ¬WindowOrigins.active f ending i) : promote f ending i = f[i]?.getD .vacant := by
   simp [promote,WindowOrigins.update,off]

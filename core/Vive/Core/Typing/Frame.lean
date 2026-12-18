@@ -71,13 +71,16 @@ instance : Decidable (Retirable g f op) := by unfold Retirable; infer_instance
 
 def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives .. | .unresolved
 
+/-- The explicit and principal rules can require different representations of a widened reader. -/
+def Widening (target : SlotState → Prop) (slot : Slot) (a b : SlotState) : Prop :=
+  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
+    (reader a ∧ slot.ty.isLoan ∧ target b ∧ a.parents ⊆ b.parents)
+
 /-- A join can discard an exact projection or add parents. It cannot grant
     a new field projection, revive an owner or erase an affine obligation. -/
-def Weakens (slot : Slot) (a b : SlotState) : Prop :=
-  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
-    (reader a ∧ slot.ty.isLoan ∧ unprojected b ∧ a.parents ⊆ b.parents)
+abbrev Weakens := Widening (fun s => unprojected s)
 
-instance : Decidable (Weakens slot a b) := by unfold Weakens; infer_instance
+instance : Decidable (Weakens slot a b) := by unfold Weakens Widening; infer_instance
 
 def Fits (g : Env) (a b : Frame) : Prop :=
   a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,
