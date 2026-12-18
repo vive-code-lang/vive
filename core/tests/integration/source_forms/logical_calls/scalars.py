@@ -1565,11 +1565,11 @@ fn byte(edit paid:word):u8
 bind tick<u8> byte
 pub fn caller(active:bool,n:u8) -> value fee:word
   paid := word(0)
-  sum := (if active then first(Row(tick(edit paid),u16(7))) else 1) +% n
+  sum := if active then first(Row(tick(edit paid),u16(7))) +% 1 else n
   return sum, paid
 """, [c.c_bool, c.c_uint8], outputs=2)
         assert observe(fn, True, 1) == (0, 3)
-        assert observe(fn, False, 255) == (0, 0)
+        assert observe(fn, False, 255) == (255, 0)
         self.check_framed()
 
     def test_a_typed_endpoint_selects_the_worker_before_an_edit(self):
