@@ -36,11 +36,49 @@ Use the [first-principles review](../docs/vive/17-first-principles.md) and
 [G0–G6 criteria](../docs/vive/data/first-principles-gates.json) to see which
 [architecture choices](../docs/vive/04-architecture.md) were reopened. The
 [recovered design](../docs/vive/20-vive-2-design.md) leads to the
-[feature ledger](FEATURES.md) and [syntax notes](SYNTAX.md). For each feature,
-follow the implementation and test references before using the proposed syntax.
+[feature ledger](FEATURES.md). Read the [syntax guide](SYNTAX.md) for
+forms the current compiler accepts.
 The [original evaluation](../docs/vive/11-evaluation.md) and
 [roadmap](../docs/vive/13-roadmap.md) explain the B001–B017 experiments in
 their historical context.
+
+## Early syntax experiments
+
+The [original design](../docs/vive/20-vive-2-design.md#values-outcomes-and-responsibility)
+sketched two interfaces. Submitting a request could leave the caller
+with a receipt, the refused request, or a pending operation. Choosing
+an index could return the facts justifying its order or the capacity
+needed to retry. Both examples ask what the caller owns after each
+outcome. See [the current rules for exits](spec/SPEC.md#vc-003) for
+how to express that today.
+
+After acquiring a resource, a caller must account for it even if the
+next operation fails. The [resource profiles](RESOURCES.md) distinguish
+cleanup the compiler can infer from decisions the author must make,
+such as whether to retry a request.
+
+To compare two spellings, use the [authoring protocol](TOKENS.md).
+Give both authors the same API information and require the same
+observable behavior on each exit. Count the work needed to get the
+whole program accepted.
+
+The identifiers below tie older experiments to a design question.
+SX-01 through SX-06 came from the original proposal. SX-07 through
+SX-10 followed a joint review of Surface and Core. The links lead to
+the corresponding rules in the current specification.
+
+| ID | Design question | What to compare |
+| --- | --- | --- |
+| SX-01 | How should [access modes](spec/SPEC.md#vc-005) distinguish viewing, editing and taking? | Explicit words, symbols and local inference. Count tokens and check aliasing and move errors. |
+| SX-02 | Where should a [numeric domain](spec/SPEC.md#vc-001) require an explicit physical layout? | Inference, overflow, conversions and the layout visible to a codec or foreign caller. |
+| SX-03 | Can [result alternatives](spec/SPEC.md#vc-003) carry each outstanding obligation directly? | Exhaustive handling, cleanup and propagation on success, refusal and uncertain completion. |
+| SX-04 | Which [task observations](spec/SPEC.md#vc-008) can outlive a helper inside a lexical scope? | Collection storage, scope escape, dropped observations and ownership of unfinished jobs. |
+| SX-05 | When must a caller join or recover a task result? | Cancellation and early exit with an unobserved result that owns a resource. |
+| SX-06 | Can one [mutable traversal](spec/SPEC.md#vc-014) express disjoint loans? | Overlap, escaping references, logical indices, uneven chunks and refused spawns. |
+| SX-07 | Which [control-flow details](spec/SPEC.md#vc-002) can the frontend infer? | Evaluation order, joins, loops, recursive calls, error edges and source locations. |
+| SX-08 | How do [records, sums and wrappers](spec/SPEC.md#vc-007) carry resources? | Cleanup of active fields, partial initialization, failed insertion and private types. |
+| SX-09 | Which facts belong in a [public signature](spec/SPEC.md#vc-012)? | Dependencies, mobility and outcomes needed by callers, plus the cost of retrieving them. |
+| SX-10 | How does [lowering](spec/SPEC.md#vc-015) preserve evidence for an optimization? | Which subject a fact covers, what invalidates it, and which native attributes remain justified. |
 
 ## Evidence that must not be overstated
 

@@ -4,6 +4,12 @@ Declare a function with `fn` and indent its body. Its signature says what the ca
 
 Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
+If you are [updating a draft program](../docs/migration.md), start
+with one function and check what its caller observes on each exit.
+The [compatibility policy](../docs/spec/CPU.md#compatibility-policy)
+describes what must stay stable from 1.0 onward. You can trace earlier
+proposals in the [research map](RESEARCH.md#early-syntax-experiments).
+
 ## Choose how much syntax to read
 
 Start with the smallest set that covers the change. These are reading
@@ -5508,53 +5514,3 @@ in the [selection example](#build-a-record-that-owns-several-collections),
 order. You can reserve or fill them before `pack result ..`. A refusal
 releases the acquired stores in reverse order. These fragments come from
 [`std.acquire`](../core/std/acquire.vive).
-
-## Principles carried forward
-
-The sections below track design questions from the [recovered language design](../docs/vive/20-vive-2-design.md). Use the [implemented profiles](spec/SPEC.md#typed-cpu-programs) to decide which source forms to write today. The [feature ledger](FEATURES.md) tracks each recovered contract and its evidence.
-
-When reading a type, ask who owns the value, which access it permits, what keeps it valid, how it is represented, whether it can cross a task boundary, and what happens on each exit. A record carries its fields' obligations. A sum carries those of its active alternative. A returned index can depend on a collection's structure even when the collection itself is still live. The [validity rules](spec/SPEC.md#vc-006) describe that distinction.
-
-## Candidate source ideas
-
-The SX identifiers track authoring experiments. SX-01 through SX-06 come from the recovered design. SX-07 through SX-10 combine it with the Surface and Core reviews. The linked rules describe the scope of each mechanism.
-
-| ID | Design question | What to compare |
-| --- | --- | --- |
-| SX-01 | How should [access modes](spec/SPEC.md#vc-005) distinguish viewing, editing and taking? | Explicit words, symbols and local inference. Count tokens and check aliasing and move errors. |
-| SX-02 | Where should a [numeric domain](spec/SPEC.md#vc-001) require an explicit physical layout? | Inference, overflow, conversions and the layout visible to a codec or foreign caller. |
-| SX-03 | Can [result alternatives](spec/SPEC.md#vc-003) carry each outstanding obligation directly? | Exhaustive handling, cleanup and propagation on success, refusal and uncertain completion. |
-| SX-04 | Which [task observations](spec/SPEC.md#vc-008) can outlive a helper inside a lexical scope? | Collection storage, scope escape, dropped observations and ownership of unfinished jobs. |
-| SX-05 | When must a caller join or recover a task result? | Cancellation and early exit with an unobserved result that owns a resource. |
-| SX-06 | Can one [mutable traversal](spec/SPEC.md#vc-014) express disjoint loans? | Overlap, escaping references, logical indices, uneven chunks and refused spawns. |
-| SX-07 | Which [control-flow details](spec/SPEC.md#vc-002) can the frontend infer? | Evaluation order, joins, loops, recursive calls, error edges and source locations. |
-| SX-08 | How do [records, sums and wrappers](spec/SPEC.md#vc-007) carry resources? | Cleanup of active fields, partial initialization, failed insertion and private types. |
-| SX-09 | Which facts belong in a [public signature](spec/SPEC.md#vc-012)? | Dependencies, mobility and outcomes needed by callers, plus the cost of retrieving them. |
-| SX-10 | How does [lowering](spec/SPEC.md#vc-015) preserve evidence for an optimization? | Which subject a fact covers, what invalidates it, and which native attributes remain justified. |
-
-## Responsibility belongs in the result
-
-The recovered design proposed the following two interfaces. These sketches describe who owns each value after the call.
-
-```text
-submit(take request: Request)
-    -> Applied(Receipt) | Refused(Request) | Unknown(Pending)
-```
-
-`Applied` supplies the receipt. `Refused` returns the request to its caller. `Unknown` gives the caller a pending operation to resolve before deciding whether to retry.
-
-```text
-choose_index(view input: PlanningInput, edit scratch: Scratch)
-    -> Candidate(IndexId, OrderFacts) | NoCandidate
-     | NeedCapacity(required) | PlanningError(code, subject)
-```
-
-The caller retains the input and scratch on every outcome. Only `Candidate` publishes an index and the ordering facts that justify it. `NeedCapacity` gives the caller the required capacity before it tries again.
-
-## Compact resource use without hidden obligations
-
-An acquisition makes a caller responsible for a resource before the next fallible operation. The design question is which cleanup the compiler can infer from a library policy and which decisions require an explicit transfer, retry or recovery. The [resource profiles](RESOURCES.md) work through these questions for SSH, files, sockets and other families. For supported Surface operations, consult the [library and protocol rules](spec/SPEC.md#vc-011).
-
-## Selection rule
-
-Evaluate candidate spellings and structured edits with the [token protocol](TOKENS.md). Give each author the same API information and require the same observable behavior on every outcome. Measure independent task success and total authoring cost, including setup and repairs. The [authoring research](../docs/research/agent-authoring-and-deployment.md) describes the experiments for typed edits, outcome forwarding and dependency inference.
