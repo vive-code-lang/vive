@@ -6205,6 +6205,13 @@ parameter. If `hold<Row,T>` calls `keep<Row,T>`, a new binding for
 `keep<Row,word>` can change whether `hold` preserves its input. The
 cache checks the exact tuples registered for `Row` in this case.
 
+A fixed call can also occur inside a worker whose selection is open.
+Suppose the default body of `ask<Coin,T>` calls `levy<Coin,T>`.
+An override for `ask<Coin,u16>` leaves that body in use at other
+types. Adding or withdrawing `levy<Coin,u8>` can change which calls
+the reader saves as fixed. When you repack the reader, Vive observes
+the nested binding and the bodies on that route, including private calls.
+
 An imported fragment can call a private function with an omitted
 argument. If the function’s default changes, Vive rechecks the caller
 against the new default in the defining file. A same-named function in

@@ -235,7 +235,7 @@ structure ImageRows (s : Snapshot) (lib : Admission.Imports) (image : Vive.Compi
   slices : image.slices = s.slices
   residents : image.residents = s.checked.residentEdits.filter (fun (n,_) => (lib.residents.lookup n).isNone)
   methods : image.methods = publishMethods s.checked.methods lib.methods
-  choices : closedChoices s.checked image.members = .ok image.choices?
+  choices : ∃ calls, closedChoices s.checked image.members = .ok (image.choices?,calls)
 
 /-- The producer's members and their contracts arise from the same
     successful call of the ordinary checker on the supplied declarations. -/
@@ -256,13 +256,13 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
   dsimp only at observed
   split at observed <;> obtain ⟨_,_,more⟩ := Result.bind_ok observed
   all_goals
-    obtain ⟨_,choices,more⟩ := Result.bind_ok more
+    obtain ⟨⟨_,calls⟩,choices,more⟩ := Result.bind_ok more
     obtain ⟨_,_,last⟩ := Result.bind_ok more
     cases Except.ok.inj last
     simp only [Vive.Compiler.Package.publicationRows_eq] at done choices
     cases done
     obtain ⟨graph,rows⟩ := published safe describes (hidden := hidden)
-    exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl,choices⟩
+    exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl,calls,choices⟩
 
 theorem admitted (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
     ∃ combined source headers imported_ s graph,

@@ -1518,6 +1518,53 @@ pub fn quote<T>(edit n:word):word => ask<T,T>(edit n)
     invoke(buyer, error="quote.ensures")
 
 
+def nested_worker_overrides(work):
+    source = """pub record Coin
+pub method levy<R,U>(out?:word) ok = out err =
+fn low<U>():word => 3
+fn high<U>():word => 5
+fn inner<U>():word => low<U>()
+fn forward<U>():word => inner<U>()
+fn plain<U>():word => forward<U>()
+bind levy<Coin,_> plain
+pub fn ask<R,U>():word => levy<R,U>()
+fn premium():word => 7
+bind ask<Coin,u16> premium
+"""
+    supplier = package(work, "supplier", source)
+    reader = package(work, "reader", """import supplier (Coin,ask)
+pub fn quote<T>():word => ask<Coin,T>()
+""", "supplier")
+    override = "bind levy<Coin,u8> premium\n"
+
+    def issue(text, cache):
+        (supplier / "lib.vive").write_text(text)
+        archive = work / "reader.vpkg"
+        invoke(reader, "pack", "-o", archive, cache=cache)
+        with zipfile.ZipFile(archive) as packed:
+            return json.loads(packed.read("interface.json")).get("choices", [])
+
+    fixed = issue(source, "add")
+    buyer = package(work, "nested", "import reader (quote)\npub fn price():word => quote<word>()\n")
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text() + 'reader={artifact="../reader.vpkg"}\n')
+    grant = invoke(buyer, "contract")
+    (buyer / "api.json").write_text(json.dumps(grant))
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    assert invoke(buyer, "run", "--entry", "price")["result"] == 3
+    opened = issue(source + override, "withdraw")
+    assert fixed != opened
+    assert issue(source, "withdraw") == fixed
+    assert issue(source + override, "add") == opened
+    changed = source.replace("=> low<U>()", "=> high<U>()")
+    updated = issue(changed, "fresh")
+    assert fixed != updated
+    assert issue(changed, "withdraw") == updated
+    issue(source, "retire")
+    assert issue(changed + "bind low<word> premium\n", "retire") == updated
+    assert invoke(buyer, "run", "--entry", "price")["result"] == 5
+
+
 def receiver_worker_overrides(work):
     source = """pub record Local
 pub method levy<R,K,A,B>(n:word out?:word) ok = out err =
@@ -3765,7 +3812,7 @@ if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, shared_partial_dispatch, receiver_worker_overrides, policy_diamond, selected_policy_promises, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
+        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, shared_partial_dispatch, nested_worker_overrides, receiver_worker_overrides, policy_diamond, selected_policy_promises, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
         callback_authorities, callback_storage, generic_storage_authorities, routed_callback_disposal, callback_bindings,

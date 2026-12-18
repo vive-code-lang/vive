@@ -212,6 +212,7 @@ def observations(product, lookup, edges, full, tables=frozenset()):
     probes = {"vocabulary", "overlap"}
     probes.update("overrides/" + encode(pair) for pair in product["overrides"])
     for name, types in product["applications"]:
+        names.add(name)
         probes.add("default/" + name)
         for key in binding_keys(name, types):
             probes.add(key)

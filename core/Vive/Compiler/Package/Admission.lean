@@ -49,7 +49,7 @@ private def policySite? (methods : MethodReader) (external : Std.HashSet String)
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
-private def reads (p : Checked) (members : List Member) :
+private def reads (p : Checked) (members : List Member) (calls : Std.HashSet ProcInstance) :
     Result (List String × List (String × List Ty) × List (String × Option Ty)) := do
   let reader : ScalarInputs.Reader p := {}
   let methods := p.methodReader members.length
@@ -80,24 +80,26 @@ private def reads (p : Checked) (members : List Member) :
   let seen ← Analysis.Reachable.foldFromRoots roots visit follow (fun xs row => row :: xs) []
   -- A closed host callback may already call the selected private worker.
   -- Its signature retains the method and operands read from the supplier.
-  let mut applications := Std.HashSet.ofList <| members.filterMap fun m =>
-    m.signature.callback.filter (!·.2.isEmpty)
-  let mut overrides : Std.HashSet (String × Option Ty) := {}
+  let mut applications := calls
+  for m in members do
+    if let some (name,types) := m.signature.callback then
+      unless types.isEmpty do applications := applications.insert ⟨name,types⟩
   for (_,_,sites,keys) in seen.value do
     for a in keys ++ (← sites) do
-      if a.types.isEmpty then continue
-      applications := applications.insert (a.name,a.types)
-      let some row := methods.lookup a.name | continue
-      let ground := a.types.all TypeGrowth.isGround
-      if row.hasDefault then
-        if !ground then overrides := overrides.insert (a.name,none)
-      else if let .forward worker := row.choose a.types ProcedureBindings.receiverTarget? none then
-        if !ground then
-          -- Either declaration can acquire a competing exact tuple.
-          overrides := (overrides.insert (a.name,a.types.head?)).insert (worker.name,none)
-        else if (row.targets.lookup a.types).isNone then
-          applications := applications.insert (worker.name,worker.types)
-  return (Analysis.unique (seen.value.map Prod.fst),applications.toList,overrides.toList)
+      unless a.types.isEmpty do applications := applications.insert a
+  let mut overrides : Std.HashSet (String × Option Ty) := {}
+  for a in applications do
+    let some row := methods.lookup a.name | continue
+    let ground := a.types.all TypeGrowth.isGround
+    if row.hasDefault then
+      if !ground then overrides := overrides.insert (a.name,none)
+    else if let .forward worker := row.choose a.types ProcedureBindings.receiverTarget? none then
+      if !ground then
+        -- Either declaration can acquire a competing exact tuple.
+        overrides := (overrides.insert (a.name,a.types.head?)).insert (worker.name,none)
+      else if (row.targets.lookup a.types).isNone then
+        applications := applications.insert worker
+  return (Analysis.unique (seen.value.map Prod.fst),applications.toList.map (fun a => (a.name,a.types)),overrides.toList)
 
 /-- The instance roots and their exact checked projection. -/
 structure ReadSelection (p : Checked) where
@@ -355,11 +357,11 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
 /-- A fixed operand may resolve a call even inside an open template.
     Record the forwarded invocation and its worker selection independently. -/
 def closedChoices (p : Checked) (members : List Member) :
-    Result (Option (List (ProcInstance × Option ProcInstance))) := do
+    Result (Option (List (ProcInstance × Option ProcInstance)) × Std.HashSet ProcInstance) := do
   let roots := members.flatMap fun m =>
     (m.calls.zip (m.callTypes?.getD [])).filterMap fun (n,ts) =>
       if TypeBindings.narrows ts then some (ProcInstance.mk n ts) else none
-  if roots.isEmpty then return none
+  if roots.isEmpty then return (none,{})
   let methods := (p.methods.index roots.length).read
   let byName := p.proceduresByName
   let inspect := fun call => (call,methods.step call ProcedureBindings.receiverTarget?)
@@ -375,8 +377,10 @@ def closedChoices (p : Checked) (members : List Member) :
     | MethodChoice.original => [(call,none)]
     | .forward target => [(call,some target)]
     | _ => []
-  let choices ← Analysis.Reachable.collectFromRoots roots inspect next keep
-  return if choices.isEmpty then none else some choices
+  -- A deeper choice can become fixed or open even behind a worker with
+  -- a competing override. Its selectors matter in both directions.
+  let calls ← Analysis.Reachable.foldFromRoots roots inspect next (fun xs row => (keep row).reverseAux xs) []
+  return (if calls.value.isEmpty then none else some calls.value.reverse, calls.members)
 
 def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
@@ -397,8 +401,8 @@ def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
   let ((reads,applications,overrides),choices?) ← (do
     unless methods.isEmpty do checkChoices p.methods (dep.choices?.getD [])
-    let choices ← closedChoices p members
-    let observations ← reads p members
+    let (choices,calls) ← closedChoices p members
+    let observations ← reads p members calls
     return (observations,choices))
   let image := {headers, slices := snap.slices, members, methods, residents, choices?, records := p.records.filter (own.contains ·.origin)}
   let cache := published.2

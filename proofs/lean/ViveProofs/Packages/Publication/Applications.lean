@@ -66,16 +66,24 @@ def issuedChoice (p : Checked) (call : ProcInstance) :=
   let d := p.proceduresByName[call.name]!.decl
   fixedChoice p.methods.direct.lookup call (d.isMethod || d.policyDefault)
 
+private theorem collected {α β γ : Type} [BEq α] [Hashable α] {out : Collected α (List γ)}
+    {roots : List α} {inspect : α → β} {next : β → Result (List α)} {emit : β → List γ}
+    (walk : foldFromRoots roots inspect next (fun xs row => (emit row).reverseAux xs) [] = .ok out) :
+    collectFromRoots roots inspect next emit = .ok out.value.reverse := by
+  rw [collectFromRoots,walk]
+  rfl
+
 /-- The image records defaults and forwarded choices exactly for reachable
     applications with a fixed choice, including all fully resolved calls.
     The ordinary method catalog handles conflicts between exact bindings. -/
 theorem recorded_iff {prior : Option ProcInstance}
-    (capture : closedChoices p members = .ok choices) :
+    (capture : ∃ calls, closedChoices p members = .ok (choices,calls)) :
     (call,prior) ∈ choices.getD [] ↔
     Reach (appliedRoots members) (appliedChildren p) call ∧
     issuedChoice p call ∧
     p.methods.step call ProcedureBindings.receiverTarget? =
       prior.elim .original .forward := by
+  obtain ⟨_,capture⟩ := capture
   unfold closedChoices at capture
   dsimp only at capture
   split at capture
@@ -86,16 +94,16 @@ theorem recorded_iff {prior : Option ProcInstance}
     · intro applied; exact (rooted applied.1 empty).elim
   simp only [pure_bind] at capture
   obtain ⟨rows,got,end_⟩ := Result.bind_ok capture
-  obtain ⟨order,walk,taken⟩ := collectFromRoots_ok.mp got
+  obtain ⟨order,walk,taken⟩ := collectFromRoots_ok.mp (collected got)
   have reached : reachableFromRoots (appliedRoots members) (appliedChildren p) = .ok order := by
     rw [← walk]
     congr 1
     funext req
     dsimp only [appliedChildren,Function.comp_apply,MethodIndex.read,MethodTable.direct]
     cases p.methods.step req ProcedureBindings.receiverTarget? <;> rfl
-  have same : choices.getD [] = rows := by
-    rw [← Except.ok.inj end_]
-    cases rows <;> rfl
+  have same : choices.getD [] = rows.value.reverse := by
+    cases Except.ok.inj end_
+    cases rows.value <;> rfl
   rw [same,taken,List.mem_flatMap]
   constructor
   · rintro ⟨req,visited,emitted⟩
