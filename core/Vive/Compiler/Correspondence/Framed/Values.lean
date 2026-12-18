@@ -137,7 +137,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
             indexReads := input.coordinates.map Input.coordinateInput}
   else if e.windowEnd?.isSome || e.bytePosition?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
-    let .literal site 0 := input.term | return ← input.eval dst
+    let .literal site 0 := input.term | return ← input.toInput.readAs dst expected
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
     let ctx ← read
     let shape ← liftM (ctx.calls.zeroLayout ctx.source.environment.shapes ty)
@@ -263,9 +263,16 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     pure n
   ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
 
+private def Input.conversionArg (arg : Input) : Input :=
+  match arg.term with
+  | .unary {text := "..", ..} (.literal t n) => (numeral t n).toInput
+  | .unary {text := "..", ..} atom => {arg with term := atom}
+  | _ => arg
+
 private def convertNumber (token : Token) (args : List Input) (ty : String)
     (dst expected : Option String) : Read String := do
   let [arg] := args | throw "expected one numeric conversion input"
+  let arg := arg.conversionArg
   let shapes := (← read).source.environment.shapes
   let kind := shapes.scalar? ty
   if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
@@ -318,6 +325,7 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
       | _ => throw "expected a field or a code family and its value"
     if let some (ty,kind) := ctx.source.environment.shapes.bitConstructor? token then
       let [arg] := args | throw "expected one bit payload"
+      let arg := arg.conversionArg
       let bits ← if ← floating ty then arg.wordInput else arg.numberInput
       return ← fromRawBits token.toSite ty kind bits dst expected
     if let some kind := if token.isIntrinsic then Surface.ResidentRead.ofName? target else none then

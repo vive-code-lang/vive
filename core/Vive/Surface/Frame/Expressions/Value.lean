@@ -70,6 +70,7 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
 private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     (dest expected : Option String) : Compile String := do
   if op.text == ".." then
+    unless arg matches .literal _ 0 do return ← eval.value arg dest expected
     let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
     let ctx ← get
     let layout ← match ctx.calls.zeroLayout ctx.shapes ty with
@@ -313,6 +314,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       return ← writeBytes t root pos src dest
     if let some (ty,repr) := (← get).shapes.bitConstructor? t then
       let #[arg] := args | problem t "from_bits expects one word"
+      let arg := filledValue arg false ""
       let x ← if ← isFloatType ty then eval.wordInput arg else eval.numberInput arg
       return ← fromRawBits t.toSite ty repr x dest expected
     return none

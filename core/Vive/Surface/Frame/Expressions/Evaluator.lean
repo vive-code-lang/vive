@@ -365,6 +365,7 @@ private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile Strin
 def Evaluator.convertNumber (eval : Evaluator) (t : Token) (args : Array Expr) (ty : String)
     (dest expected : Option String) : Compile String := do
   let #[a] := args | problem t "numeric conversion expects one argument"
+  let a := filledValue a false ""
   let shapes := (← get).shapes
   let kind := shapes.scalar? ty
   if kind == some .word then

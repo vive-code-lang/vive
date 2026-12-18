@@ -25,6 +25,18 @@ pub fn caller(key:word):word
         assert [observe(fn, key)[0] for key in range(4)] == [11, 7, 5, 13]
         self.check_framed()
 
+    def test_scalar_conversions_use_the_repeated_literal(self):
+        fn = self.export("""pub fn caller() -> flag raw offset value sign:word
+  n:i8 := .(..-7)
+  root:f32 := sqrt(..4)
+  return word(..true), f32.from_bits(..22).bits, (n +% 7).bits, word(root), f32(..-0).bits
+""", [], outputs=5)
+        assert observe(fn) == (1, 22, 0, 2, 0x80000000)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+        self.source.write_text("pub fn caller():word => u8(..256).bits\n")
+        self.assert_rejected([VIVE, "check", self.source], "outside u8")
+
     def test_conversion_only_publishes_a_successful_call(self):
         fn = self.export("""fn sample(edit visits:word, ok:bool) -> value:word ! value
   visits +%= 1
