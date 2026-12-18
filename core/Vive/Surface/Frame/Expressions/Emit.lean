@@ -75,7 +75,9 @@ def assignSlot (s : Site) (dest : Option String) (value : String) : Compile Stri
     emit s ["borrow.place",out,value]
     return out
   let shapes := (← get).shapes
-  let op := if shapes.boolean ty && !shapes.boolean target then "bool-word" else if ty != "word" then "dup" else "set"
+  if source.isNone && target != ty && shapes.boolean target then
+    problem (s.token value) "use true or false for a bool literal"
+  let op := if ty == "word" then "set" else if shapes.boolean ty && !shapes.boolean target then "bool-word" else "dup"
   emit s [op,out,value]
   return out
 

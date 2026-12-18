@@ -899,6 +899,8 @@ pub fn caller(p:bool) -> a b c:word
         self.check_framed()
         self.source.write_text(self.source.read_text().replace("word(1)", "1"))
         self.assert_rejected([VIVE, "check", self.source], "bool")
+        self.source.write_text(self.source.read_text().replace("first(same(p), 1)", "first<bool>(same(p), 0x1)"))
+        self.assert_rejected([VIVE, "check", self.source], "true or false")
 
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool
