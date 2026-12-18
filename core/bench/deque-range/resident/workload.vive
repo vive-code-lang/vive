@@ -36,7 +36,7 @@ fn traverse<T:ord> root:&Deque<T>, mode -> result
   while try invoke next(root, edit iter, back, item)
     using item
     h = h * 33 + compare(item, pivot)
-    back ^= mixed
+    back = back != mixed
   return h
 
 fn drop_ring<T> take q:Deque<T>
