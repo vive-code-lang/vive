@@ -64,17 +64,6 @@ def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option
       let label := Surface.Driver.SelectionNames.spell {} call.spelling
       throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."
 
-def checkedMethods (units : List Unit) : Result MethodTable := do
-  let methods ← mergeMethods units
-  checkChoices methods (units.flatMap (·.choices?.getD []))
-  return methods
-
-theorem checkedMethods_ok (ok : checkedMethods units = .ok methods) : mergeMethods units = .ok methods := by
-  obtain ⟨_,read,step⟩ := Result.bind_ok ok
-  obtain ⟨_,_,done⟩ := Result.bind_ok step
-  cases done
-  exact read
-
 def coalesce (units : List Unit) : Result Unit := do
   let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
   let choices := units.flatMap (·.choices?.getD [])
@@ -84,7 +73,10 @@ def coalesce (units : List Unit) : Result Unit := do
     records := ← unionBy (units.flatMap (·.records)) (·.name) id
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice
     residents := ← unionBy (units.flatMap (·.residents)) Prod.fst id
-    methods := ← checkedMethods units
+    methods := ← (do
+      let methods ← mergeMethods units
+      checkChoices methods choices
+      return methods)
     members }
 
 def imported (units : List Unit) : Result Admission.Imports := do
