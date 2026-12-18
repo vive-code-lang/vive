@@ -3035,9 +3035,12 @@ A separately bound `q := max(p, 7)` has already defaulted to `word`,
 so `max(q, .(x))` has a typed peer.
 In `max(.(x), p <<% 8, u8(9))` the last operand selects eight bits,
 so the wrapping count of 8 reduces to zero. Even a typed shift count
-cannot fix the width of the shifted value.
+cannot fix the width of the shifted value. Nor can that value fix
+the width of the count. For an identity function `id`, both
+`1 <<% ~id(.(x))` and `1 <<% -id(.(x))` lack a conversion target.
+`k:u8 := ~(if p then p else id(.(x)))` supplies a width before the shift.
 The selected width also reaches a literal field through nested generic calls.
-For an identity function `id`, `min(first(id(.(255 +% 1, u8(1)))), p, u8(2))`
+For example, `min(first(id(.(255 +% 1, u8(1)))), p, u8(2))`
 wraps the sum at eight bits and selects 0.
 
 Floating comparisons require operands of the same precision. Under ordinary

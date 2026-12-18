@@ -67,6 +67,9 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
   if let .error why := s.shapes.project ty fields then problem last why
   return last.text
 
+private def computedOperands (s : State) :=
+  (operandHints s (bindingHint true)).toOperandContext
+
 private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     (dest expected : Option String) : Compile String := do
   if op.text == ".." then
@@ -83,17 +86,24 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     emit op.toSite [instruction,src,dst]
     return dst
   if op.text == "&" then return ← eval.borrow op arg dest
+  let context := (← dest.mapM placeType).join <|> expected
   if op.text == "-" then
     if let .literal _ n := arg then
-      match (← get).shapes.negativeType? n ((← dest.mapM placeType).join <|> expected) with
+      match (← get).shapes.negativeType? n context with
       | .error why => syntaxP <| parseError op "S_TYPE" why
       | .ok none => pure ()
       | .ok (some ty) =>
         let dst ← if let some dst := dest then pure dst else freshSlot ty
         return ← assignSlot op.toSite (some dst) ("-" ++ toString n)
+  let operand := do
+    let solved ←
+      letI := operandLift op
+      (computedOperands (← get)).contextualScalar? arg none (pure context)
+    if solved.isNone && (op.text == "-" || (← (operandContext (← get)).untypedInteger arg)) then
+      return ← eval.intOperand arg arg dest dest
+    eval.numberInput arg false solved
   if op.text == "~" then
-    let x ← if ← (operandContext (← get)).untypedInteger arg then eval.intOperand arg arg dest dest else eval.numberInput arg false
-    let context := (← dest.mapM placeType).join <|> expected
+    let x ← operand
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
     let ty := if booleanSyntax arg then "bool" else ty
@@ -108,13 +118,10 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   match op.text with
   | "@" => problem op "expected a scalar packed layout for a byte address"
   | "-" =>
-    let x ← eval.intOperand arg arg dest dest
+    let x ← operand
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
-
-private def computedOperands (s : State) :=
-  (operandHints s (bindingHint true)).toOperandContext
 
 private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
     (dest expected ready : Option String) : Compile String := do

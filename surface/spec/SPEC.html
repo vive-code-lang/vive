@@ -2689,9 +2689,12 @@ A separately bound <code>q := max(p, 7)</code> has already defaulted to <code>wo
 so <code>max(q, .(x))</code> has a typed peer.
 In <code>max(.(x), p &lt;&lt;% 8, u8(9))</code> the last operand selects eight bits,
 so the wrapping count of 8 reduces to zero. Even a typed shift count
-cannot fix the width of the shifted value.
+cannot fix the width of the shifted value. Nor can that value fix
+the width of the count. For an identity function <code>id</code>, both
+<code>1 &lt;&lt;% ~id(.(x))</code> and <code>1 &lt;&lt;% -id(.(x))</code> lack a conversion target.
+<code>k:u8 := ~(if p then p else id(.(x)))</code> supplies a width before the shift.
 The selected width also reaches a literal field through nested generic calls.
-For an identity function <code>id</code>, <code>min(first(id(.(255 +% 1, u8(1)))), p, u8(2))</code>
+For example, <code>min(first(id(.(255 +% 1, u8(1)))), p, u8(2))</code>
 wraps the sum at eight bits and selects 0.</p>
 <p>Floating comparisons require operands of the same precision. Under ordinary
 arithmetic, signed zeros compare equal. If either operand is a quiet or

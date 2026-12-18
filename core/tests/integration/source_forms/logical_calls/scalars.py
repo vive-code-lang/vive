@@ -1443,6 +1443,25 @@ pub fn caller(x:Span,k:word) -> result original accepted:word
         assert observe(fn, 32, 2) == (0, 0, 0)
         self.check_framed()
 
+    def test_unary_shift_count_needs_its_own_width(self):
+        source = """fn step<T>(edit calls:word,v:T):T
+  calls += 1
+  return v
+pub fn caller(n:word,p:bool):word
+  calls := word(0)
+  on fail return 400 +% calls
+"""
+        for op, active, skipped in (("~", 3, 1 << 62), ("-", 401, 400)):
+            fn = self.export(source + f"""  k:u8 := {op}(if p then p else step(edit calls,.(n)))
+  return (1 <<% k) +% calls
+""", [WORD, c.c_bool], outputs=1)
+            assert observe(fn, 254, False) == (active,)
+            assert observe(fn, 300, True) == (skipped,)
+            assert observe(fn, 300, False) == (400,)
+            self.check_framed("sourceProgram")
+            self.source.write_text(source + f"  return 1 <<% {op}step(edit calls,.(n))\n")
+            self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
     def test_wide_literal_counts_preserve_masking_and_refusal(self):
         fn = self.export("""pub fn caller(x:i8,y:u8) -> signed small accepted:word
   a := x >>% 255

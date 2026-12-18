@@ -86,11 +86,16 @@ def Term.callInput (arg : Term) : Read Input := do
     return {value with term := .binary label key value.term}
   return value
 
+private def unaryInput (x : Input) (t : Token) (dst context : Option String) : Read String := do
+  let solved ← (operandHints (← read) (← get) [x]).toOperandContext.contextualScalar? x.term none (pure context)
+  if solved.isNone && (t.text == "-" || (← (operandContext (← read) (← get)).untypedInteger x.term)) then
+    return ← x.number x dst dst
+  x.numberInput false solved
+
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let a ← if ← (operandContext (← read) (← get)).untypedInteger input.term
-      then input.toInput.number input.toInput dst dst else input.toInput.numberInput false
     let context := (← dst.mapM typeOf).join <|> expected
+    let a ← unaryInput input.toInput t dst context
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
     let ty := if Surface.Frame.booleanSyntax input.term then "bool" else ty
@@ -111,12 +116,12 @@ private def negative (e : Expr) (t : Token) (input : Term) : Term :=
     if let some n := Surface.Frame.decimalAtom? e then
       let ty := (← dst.mapM floatPlace?).join
       if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
+    let context := (← dst.mapM typeOf).join <|> expected
     if let some n := Surface.Frame.negatedInteger? e then
-      let context := (← dst.mapM typeOf).join <|> expected
       if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
         let out ← if let some out := dst then pure out else temporary ty
         return ← put t.toSite (some out) ("-" ++ toString n)
-    let v ← input.toInput.number input.toInput dst dst
+    let v ← unaryInput input.toInput t dst context
     minus t v dst expected
   {value with hint? := some fun _ => do
     if Surface.Frame.negativeAtom e then return "i64"
