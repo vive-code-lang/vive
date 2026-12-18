@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Emit
 /-! A continuation remembers the last active cleanup. New actions
     unwind in reverse order until they reach that identity. -/
 namespace Vive.Compiler.Correspondence.Framed
-open Surface.Frame (State Close Compile emit closeTo fallsThrough scopedBody withScope)
+open Surface.Frame (State Close Compile emit emitClose closeTo fallsThrough scopedBody withScope)
 
 structure Rescue where
   target : Option String := none
@@ -45,7 +45,7 @@ theorem closeOnExit_enters (s : State) (before : Boundary s.closing keep pending
   exact ⟨_,rfl,rfl,.enter step (by change s.lastClose+1 ≠ keep; omega) before⟩
 
 def unwindTo (site : Surface.Site) (steps : List Close) (target : String) : Compile Unit := do
-  for step in steps do emit site step.words
+  for step in steps do emitClose site step
   if target.isEmpty then emit site ["return","err"] else emit site ["jump",target]
 
 /-- Inline refusal emits every pending pack and drop, then transfers
@@ -63,12 +63,12 @@ theorem emitFailure_unwinds (s : State) (r : Rescue)
 
 def closeActions (steps : List Close) (failing : Bool) : Compile Unit := do
   for step in steps do
-    if failing || step.onSuccess then emit step.site step.words
+    if failing || step.onSuccess then emitClose step.site step
 
 private def closeUntil (steps : List Close) (keep : Nat) (failing : Bool) : Compile Unit := do
   for step in steps do
     if step.id == keep then break
-    if failing || step.onSuccess then emit step.site step.words
+    if failing || step.onSuccess then emitClose step.site step
 
 private theorem Boundary.close (b : Boundary full keep pending) :
     closeUntil full keep failing = closeActions pending failing := by

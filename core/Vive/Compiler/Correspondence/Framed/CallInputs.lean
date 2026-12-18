@@ -504,7 +504,7 @@ def Arguments.preparing (args : Arguments) (op : Read α) : Read α := do
 
 def releaseInputs (steps : List Surface.Frame.Close) (unstarted := false) : Read Unit := do
   for step in steps do
-    if unstarted || step.onSuccess then effect step.site step.words.head! step.words.tail
+    if unstarted || step.onSuccess then close step.site step
 
 /-- After entry only the returned inputs still need refusal cleanup. -/
 def Arguments.invoke (args : Arguments) (op : Read α) : Read α :=

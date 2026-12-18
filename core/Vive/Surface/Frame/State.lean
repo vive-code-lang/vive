@@ -185,6 +185,9 @@ structure State.Control where
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
 
+/-- Detached slot to source line and whether the opening consumes it. -/
+abbrev Openings := Std.HashMap String (Nat × Bool)
+
 /-- Restored together on leaving a lexical block. -/
 structure State.Scope where
   bindings : Std.HashMap String String := {}
@@ -192,6 +195,7 @@ structure State.Scope where
   scopeNames : List Source.ScopedPlace := []
   nested : Bool := false
   closing : List Close := []
+  openings : Openings := {}
   recoveryLabel : Option Recovery := none
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}

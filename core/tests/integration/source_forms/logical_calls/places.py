@@ -7,6 +7,86 @@ from caller import BYTE, Caller, SURFACE, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_opening_reserves_each_parent_until_reassembly(self):
+        source = """record Pair a b:word derive copy forget
+record Box item:Pair cost:word derive copy forget
+fn sell(k:word,edit paid:word):Pair
+  paid +%= 8
+  if k == 0 fail
+  return Pair(k,11)
+pub fn caller(k:word) -> price due billed:word
+  box := Box(Pair(3,4),0)
+  place old = box.item
+  on fail return old.a,old.b,box.cost
+  with edit old as x y
+    old.a = 5
+    fresh := sell(k,edit box.cost)
+    x y = fresh.a,fresh.b
+  return old.a,old.b,box.cost
+"""
+        fields = "x y = fresh.a,fresh.b"
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership")
+        assert observe(fn, 0) == (5, 4, 8)
+        assert observe(fn, 7) == (7, 11, 8)
+        for replacement in ("old,box.cost = fresh,9", "box = Box(fresh,8)",
+                            "invoke sell(k,edit box.cost,old)?"):
+            self.source.write_text(source.replace(fields, replacement))
+            self.assert_rejected([VIVE, "check", self.source], "place is open", "after the scope")
+
+    def test_zero_field_opening_reserves_explicit_exit_result(self):
+        source = """variant Ticket = Closed | Open amount:word derive copy forget
+fn issue(k:word) -> ticket:Ticket ! ticket
+  ticket = Closed()
+  with edit ticket as Closed()?
+    if k == 0 fail
+    return
+pub fn caller(k:word):word
+  on fail return 41
+  t := issue(k)
+  return match t
+    Closed => 1
+    Open(n) => n
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.check_framed("sourceOwnership")
+        assert observe(fn, 7) == (1,)
+        relay = "rows:word[1] := [9]\n    edit rows[0] as n?\n      if k == 2 return Open(n)"
+        for before, after in (("return", "return Open(17)"), ("fail", "fail Open(73)"), ("return", relay)):
+            self.source.write_text(source.replace(before, after, 1))
+            self.assert_rejected([VIVE, "check", self.source], "place is open")
+
+    def test_move_keeps_a_new_result_separate_from_the_open_fields(self):
+        source = """record Pair a b:word derive copy forget
+fn supply(k:word,edit fee:word) -> next:Pair ! next
+  fee +%= 8
+  if k == 0 fail Pair(9,10)
+  return Pair(7,8)
+fn issue(k:word,edit fee:word) -> result:Pair ! result
+  result = Pair(3,4)
+  let fresh:Pair
+  with move result as x y
+    x = 5
+    if !try invoke supply(k,edit fee,fresh)
+      x y = fresh.a,fresh.b
+      fail
+  return fresh
+pub fn caller(k:word) -> amount paid:word
+  fee := 0
+  result := Pair(91,92)
+  on fail return 1000 +% result.a *% 100 +% result.b,fee
+  result = issue(k,edit fee)
+  return result.a *% 100 +% result.b,fee
+"""
+        fn = self.export(source, [WORD], outputs=2)
+        self.check_framed("sourceOwnership")
+        assert observe(fn, 0) == (1910, 8)
+        assert observe(fn, 1) == (708, 8)
+        for before, after in (("fee,fresh)", "fee,result)"), ("      fail\n", "      fail fresh\n"),
+                              ("  return fresh", "    return fresh")):
+            self.source.write_text(source.replace(before, after))
+            self.assert_rejected([VIVE, "check", self.source], "place is open", "result")
+
     def test_indexed_group_owner_and_captured_record_field(self):
         fn = self.export("""record Box value:owner
 signature Data take value:owner

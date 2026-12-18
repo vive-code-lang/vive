@@ -4870,6 +4870,12 @@ can lend their storage directly. It decides separately for each input.
 In `recycle` in the same example, `tag` holds a new value after
 `pack pair`. It keeps its own storage while `total` is edited in place.
 
+When `with edit` or `with move` detaches a record or variant’s fields,
+its whole place stays reserved until the scope closes. This includes a variant arm
+with no fields and each parent the scope must reassemble. An alias,
+a call result or an explicit exit value cannot replace the whole
+place. Edit the fields, or [replace the whole after closing](../docs/migration.md#replace-an-opened-record-or-variant).
+
 An editable record can keep its arrays inline and lend them to existing
 view-taking procedures. In [this example](../core/tests/integration/object_views/access.vive),
 `mark(edit packet.data, edit packet.tags, i)` takes a `mutview<u32>` and
@@ -5273,6 +5279,13 @@ Use `with move` to keep the payload on success. If an enclosing record
 must remain live, give it a replacement field or open the record itself
 with `move`. See how [`visit_close`](../core/std/owned_hash_set.vive)
 consumes a visit while editing the set inside its cursor.
+
+To reassemble a record and consume it, use `with edit` and move
+the whole record after the scope closes. To build a different record
+inside a consuming scope, give it a fresh place. Keep the original
+type on a temporary used for call results. For copyable fields, [handle refusal locally](../docs/migration.md#keep-a-result-on-refusal),
+copy the returned fields into the open places and let a bare `fail`
+restore the record.
 
 Inside `with move box`, use `move box.data` to transfer the opened field.
 In `.(move box.data, box.count / scale)`, the owner stays in its slot

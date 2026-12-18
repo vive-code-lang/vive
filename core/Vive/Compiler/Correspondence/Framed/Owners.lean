@@ -61,6 +61,7 @@ private def openFields (place : String) (pick : Opening) : Read Context := do
     let tag := SourceSlots.operandName tag
     effect pick.site "case" (place :: tag :: parts) .propagate
     register pick.site ("inject" :: place :: tag :: parts) (!pick.consume)
+  modify fun s => {s with scope.openings := s.scope.openings.insert place (pick.site.line,pick.consume)}
   return ctx
 
 def Scope.install (s : Scope) (target : String) : Scope :=

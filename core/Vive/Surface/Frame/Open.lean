@@ -92,6 +92,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
   | some _ =>
     emit site.toSite ("case" :: args ++ ["?"])
     closeOnExit site.toSite ("inject" :: args) (!consume)
+  modify fun s => {s with openings := s.openings.insert root (site.line,consume)}
 
 def openPlace (body : Compile Unit) : Compile Unit := do
   let consume ← accept "move"

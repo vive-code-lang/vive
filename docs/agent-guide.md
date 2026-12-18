@@ -364,14 +364,14 @@ pub fn measure(dx dy:word): word
   return area(&r) + r.origin.x
 ```
 
-`origin(*):Point` exposes both fields, `origin(x):Point` only x. On overflow `translate` preserves both. Sequential `set` can change x first.
+`origin(*):Point` exposes both fields, `origin(x):Point` only x. `translate` preserves both on overflow. `set` can change x first.
 
 | Need | Spelling |
 | --- | --- |
-| Construct in field order | `p:Point := .(2 7)` or `ps := [Point(2 7), .(3 8)]` |
-| Fill matching names | `Point(..)`, `Point(..src, y: 1)` |
+| Field order | `p:Point := .(2 7)` or `ps := [Point(2 7), .(3 8)]` |
+| Matching names | `Point(..)`, `Point(..src, y: 1)` |
 | Checked zeroes | `Region(..0)`, `cells:Point[4] := ..0` |
-| Copy selected fields | `x y := ..p` or `x := p.x` |
+| Copy fields | `x y := ..p` or `x := p.x` |
 | Field places | `place p(..)`, `place p(x y)`, `place horizontal = p.x` |
 | Open header fields | `p(..):&Point`, `edit p(x):Point` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
@@ -379,7 +379,7 @@ pub fn measure(dx dy:word): word
 
 Parameters, results and selections outrank wildcards. With `edit p(..):Point, q(x):Point`, `y = x` means `p.y = q.x`.
 
-`with edit item as ..` opens fields. Edits survive refusal. Faults dispose live owners. `place cell = rows[i]` tracks that index without borrowing.
+`with edit item as ..` and `with move` reserve the opened parent. Edits survive refusal. Faults dispose live owners. `place cell = rows[i]` tracks that index without borrowing.
 
 ### Borrow a field of an unknown type
 

@@ -17,7 +17,7 @@ private def closeYield (keep : Nat) : Compile Unit := do
   let s ← get
   let some join := s.blockValue?.bind (·.join?) | return ← closeTo keep
   if join.homes.isEmpty then return ← closeTo keep
-  join.close keep s.closing (fun step => emit step.site step.words) fun owner =>
+  join.close keep s.closing (fun step => emitClose step.site step) fun owner =>
     modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.held owner)}
 
 private def deliver (site : Site) (es : Array Expr) (hint width : Option String := none) : Compile Unit := do

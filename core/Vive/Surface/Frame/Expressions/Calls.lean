@@ -816,7 +816,7 @@ def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String)
 
 def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit := do
   for owner in p.owners.reverse do
-    if unstarted || owner.onSuccess then emit owner.site owner.words
+    if unstarted || owner.onSuccess then emitClose owner.site owner.toClose
 
 /-- A physical frame can return a temporary in its input slot on just
     one exit. Only release the copy when that slot survives. -/

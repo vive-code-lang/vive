@@ -185,7 +185,7 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
   for (chain,target) in (← get).cleanupBodies do
     for (label,step) in chain do
       mark step.site label
-      emit step.site step.words
+      emitClose step.site step
     emit start (if target.isEmpty then ["return","err"] else ["jump",target])
   let st ← get
   if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then

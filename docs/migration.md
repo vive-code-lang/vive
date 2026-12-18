@@ -163,6 +163,91 @@ If the conversion is in the fragment body, edit the provider's source
 and [repack it](#rebuild-packages-and-proofs). Build the client with
 its saved approval to check that the worker still requests the same grants.
 
+## Replace an opened record or variant
+
+When `with edit` or `with move` detaches a record or variant’s fields,
+its whole place stays reserved until the scope closes. An earlier draft could lose a
+replacement when it packed the fields back. It could also let a field
+read and a whole-record read see different values through one name.
+Use a fresh place for the replacement, including when an alias, call
+result, `return` or `fail` would write the opened place.
+
+If the scope needs the new values, update its fields.
+
+<!-- vive:check -->
+```vive
+record Pair a b:word derive copy forget
+
+pub fn revise(edit seen:word, ready:bool):word
+  row := Pair(3,4)
+  fresh := Pair(7,8)
+  with edit row as left right
+    left right = fresh.a, fresh.b
+    seen = left
+    guard ready
+  return row.b
+```
+
+Here `seen` becomes 7 on either exit. To keep using the old fields
+until the scope closes, move the replacement out. Remove the
+`left right` assignment and add `row = fresh` just before
+`return row.b`. Then `seen` becomes 3 on either exit. Both versions
+return 8 on success and can satisfy the same saved approval.
+
+When a worker produces the replacement, keep the parent's type on
+the new local. For a parameterized record, write `let fresh:Pair<u8>`
+then `fresh = invoice(edit fee,1)`, or use
+`fresh := invoice<u8>(edit fee,1)`. Inferring the type with
+`fresh := invoice(edit fee,1)` can select a word worker even if
+you can copy all its fields.
+
+If you opened a record with `with move` only to pack its fields back
+and then move the record, use `with edit` instead. Move the record
+after the scope closes.
+
+### Keep a result on refusal
+
+A consuming `with move` can restore the opened place on refusal.
+To publish a new value in that place, move the call or explicit exit
+after the scope if it can wait.
+
+If the call must stay inside, declare a separate destination of the
+same type before opening the record. Here `invoice` supplies a pair
+on both exits. On refusal, copy its fields into the open places.
+A bare `fail` restores the pair with those values. On success,
+return the replacement after leaving the scope.
+
+<!-- vive:check -->
+```vive
+record Pair<T> a b:word derive copy forget
+
+fn invoice<T:integer>(edit fee:word, ready:bool) -> reply:Pair<T> ! reply
+  fee = T.bit_width
+  if ready
+    return Pair<T>(7,8)
+  fail Pair<T>(9,10)
+
+fn send(edit fee:word, ready:bool) -> row:Pair<u8> ! row
+  row = Pair<u8>(3,4)
+  let temp:Pair<u8>
+  with move row as left right
+    left = 4
+    if !try invoke invoice(edit fee, ready, temp)
+      left right = temp.a, temp.b
+      fail
+  return temp
+
+pub fn revise(edit fee:word, ready:bool):word
+  match try send(edit fee, ready)
+    ok(p) => return p.a *% 100 +% p.b
+    err(p) => return p.a *% 100 +% p.b
+```
+
+The call sets `fee` to 8. `revise` handles both exits and returns
+708 when `ready` is true and 910 otherwise. In earlier drafts,
+propagating directly with `invoke invoice(edit fee, ready, row)?`
+inside the scope could restore `Pair<u8>(4,4)` and give 404.
+
 ## Separate result destinations
 
 A Surface result row can write a place once on each exit. Replace

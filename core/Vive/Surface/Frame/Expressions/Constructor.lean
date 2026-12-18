@@ -24,7 +24,7 @@ def stageOperands (build : Compile α) (arm := false) : Compile α := do
   let st ← get
   if st.mark > since then
     let (held,done) := stagedLenders st.closing since arm st.choiceLenders?
-    for step in done do emit step.site step.words
+    for step in done do emitClose step.site step
     retainLenders enclosing held
   return operands
 

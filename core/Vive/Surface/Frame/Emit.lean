@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
 import Vive.Source.StorageOps
+import Vive.Source.Selectors
 import Vive.Source.Procedure
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Conditions
@@ -109,6 +110,30 @@ def CallMode.updates (op dst : String) (args : List String) : List (String × Ca
   | "array.exchange", _ :: x :: _ | "prefix.exchange", _ :: x :: _ | "slice.exchange", _ :: x :: _
   | "buffer.exchange", _ :: x :: _ | "slots.exchange_field", _ :: _ :: x :: _ => [(dst,.edit),(x,.edit)]
   | _, _ => [(dst,.edit)]
+
+/-- Inspect only operands of this instruction. Classify a textual operand
+    once its physical slot names a detached parent. -/
+def reservation? (calls : Callables) (opened : Openings) (ins : Source.Instruction) : Option String :=
+  let operands := match ins with
+    | .invoke c => c.binding.operands.getD []
+    | .supplied c => c.args
+    | .text words => words.tail
+  operands.findSome? fun owner => do
+    let (site,consume) ← opened[owner]?
+    if let .text words@(op :: dst :: args) := ins then
+      let targets := Source.Targets.indices words
+      -- Each match arm can publish places past the preceding arm's edge.
+      let arms := op == "match"
+      guard <| if targets.isEmpty && !arms then
+        (CallMode.updates op dst args).any fun (n,mode) => n == owner && mode == .edit
+      else
+        let actuals := if arms then words.tail else words.tail.takeWhile Source.Call.argument
+        (actuals.zipIdx 1).any fun (n,i) =>
+          n == owner && !targets.contains i && Source.operandRole words i == .place
+    let line := (calls.bodySites[site-1]?.map (·.number)).getD site
+    let label := if owner.startsWith "_frame" || privateName owner then "" else s!" ('{SourceSlots.operandLabel owner}')"
+    let hint := if consume then "Keep the new value in a separate place" else "Update its fields here"
+    return s!"this place is open at line {line}{label}. {hint} or replace the whole value after the scope closes."
 
 /-- An edit through a record path borrows the enclosing place exclusively. -/
 def CallMode.capturePlace (mode : CallMode) (place : String) :=
@@ -246,9 +271,12 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
   if priorities.isEmpty then return st
   return {st with lines := st.lines.push ⟨site.line,.text ("unwind" :: priorities),st.file,site.column⟩}
 
-private def append (site : Site) (content : Source.Instruction) : Compile Unit := do
+private def append (site : Site) (content : Source.Instruction) (closing := false) : Compile Unit := do
   let st ← get
   let content ← if st.outer.isEmpty && st.localCalls.isEmpty then pure content else lexicalInstruction content
+  unless closing || st.openings.isEmpty do
+    if let some why := reservation? st.calls st.openings content then
+      syntaxP <| Surface.parseError (site.token "") "S_EFFECT" why
   modify fun s =>
     let s := s.unwind site content
     {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
@@ -277,16 +305,19 @@ def beginResult (site : Site) (slot ty : String) (scratch := false) : Compile Un
   if st.calls.clearOnReentry st.shapes ty st.singleVisit scratch then
     emit site ["clear",slot]
 
+def emitClose (site : Site) (step : Close) : Compile Unit :=
+  append site (.ofWords step.words) true
+
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get
   let target := st.recoveryLabel.getD ⟨st.failureLabel,0⟩
-  for step in st.closing.takeWhile (·.id != target.keep) do emit site step.words
+  for step in st.closing.takeWhile (·.id != target.keep) do emitClose site step
   if target.label.isEmpty then emit site ["return","err"] else emit site ["jump",target.label]
 
 def closeTo (mark : Nat) (failing := false) : Compile Unit := do
   for step in (← get).closing do
     if step.id == mark then break
-    if failing || step.onSuccess then emit step.site step.words
+    if failing || step.onSuccess then emitClose step.site step
 
 private def localSlot (name ty : String) (source : Option String := none) (temporary := false) : Compile String :=
   modifyGet fun st =>

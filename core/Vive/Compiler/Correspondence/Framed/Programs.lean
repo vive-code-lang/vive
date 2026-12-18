@@ -112,6 +112,7 @@ structure Scope where
   names : Names := {}
   declared : Std.HashSet String := {}
   closing : List Close := []
+  openings : Surface.Frame.Openings := {}
   rescue : Rescue := {}
   retry : Option Rescue := none
   loop : Option (String × String × Nat) := none
@@ -393,7 +394,7 @@ private def liftedOperands (ctx : Context) (op : String) (args : List String) : 
   let ps := binding.operands.getD [] ++ worker.actuals.map Prod.fst
   return worker.target :: {binding with operands := some ps}.words
 
-def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
+private def recordEffect (site : Site) (op : String) (operands : List String) (edge : Continuation) (closing : Bool) : Read Unit := do
   let route ← match edge with
     | .propagate => do pure (Continuation.otherwise (← failure))
     | other => pure other
@@ -402,6 +403,8 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
   let cmd := Command.effect op (liftedOperands ctx op operands) route
   let st ← get
   let scope := st.scope
+  unless closing || scope.openings.isEmpty do
+    if let some why := Surface.Frame.reservation? ctx.calls scope.openings cmd.instruction then throw why
   if !(scope.closing.isEmpty && scope.rescue.closing.isEmpty) && Source.Targets.unwindSite cmd.instruction then
     let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
     -- The live fields of each open owner share its release scope.
@@ -445,8 +448,11 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
       append site (.effect "unwind" drops .next)
   append site cmd
 
-private def close (site : Site) (step : Close) : Read Unit :=
-  effect site step.words.head! step.words.tail
+def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit :=
+  recordEffect site op operands edge false
+
+def close (site : Site) (step : Close) : Read Unit :=
+  recordEffect site step.words.head! step.words.tail .next true
 
 def stageOperands (build : Read α) (arm := false) : Read α := do
   let enclosing := (← get).scope

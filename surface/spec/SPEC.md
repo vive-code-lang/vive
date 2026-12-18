@@ -4023,6 +4023,17 @@ owners in reverse order. Named moves take effect at the final pack. [Worked exam
 
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 
+When an opening detaches fields, the whole place stays reserved through
+the block, even for a variant case with no fields. This applies to
+`with edit`, `with move` and each enclosing record opened along the path.
+Assignments, call results and explicit exits cannot replace a reserved
+place through any alias. Update its fields or keep the new value in a
+separate place of the intended type. To refill a moved field, open its
+parent explicitly and assign the field after the inner opening closes.
+To reassemble a record and then consume it, use `with edit` and consume
+the whole after the block.
+[Nested edit, variant and move examples](../../core/tests/integration/source_forms/logical_calls/places.py)
+
 An opened record or variant keeps its place in the `using` order on a
 fault. The caller releases its remaining owned fields in reverse declaration
 order. A record with `dispose c` or `dispose via` stays live during
@@ -4060,13 +4071,14 @@ the selected arm from its current payloads on both ordinary exits.
 `move` restores it on refusal and consumes it on success. A fault,
 including an arithmetic trap, never restores the consumed value.
 On a fault, a plain `using` registration skips a vacant place. If you
-refill it, the new value has that place's priority. Taken fields still live in
-other slots follow their own registrations or Core's reverse slot order.
+refill it after the opening closes, the new value has that place's
+priority. Taken fields still live in other slots follow their own
+registrations or Core's reverse slot order.
 Enclosing records close from innermost to outermost and require live fields.
 The usual visibility rules apply to both taking an arm apart and
 putting it back. [Example](../SYNTAX.md#edit-an-arm-of-a-nested-variant)
 
-A block can direct propagated failures to a shared local handler with `on fail goto label`. The handler observes the current values and previously published writes. An inner scope unwinds records opened after the handler was installed. An explicit refusal edge still chooses its own label. `with move` opens the same fields for a consuming operation and reconstructs the original record on refusal. Core verifies each field’s liveness, type and borrow authority.
+A block can direct propagated failures to a shared local handler with `on fail goto label`. The handler observes the current values and previously published writes. An inner scope unwinds records opened after the handler was installed. An explicit refusal edge still chooses its own label. `with move` opens the same fields for a consuming operation and reassembles the record from its current fields on refusal. Core verifies each field’s liveness, type and borrow authority.
 
 `retry` defines a block whose operations can resume at its entry on refusal with `or retry`.
 
