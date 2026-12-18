@@ -1324,6 +1324,27 @@ pub fn caller(on:bool) -> expanded current stored:word
         assert observe(fn, False) == (1, 1, 0, 1)
         self.check_framed()
 
+    def test_a_typed_endpoint_selects_the_worker_before_an_edit(self):
+        text = """fn issue<T>(edit paid:word, value:T):T => value
+fn byte_fee(edit paid:word, value:u8):u8
+  paid += 1
+  return value
+bind issue<u8> byte_fee
+pub fn caller(active:bool,n:word) -> hit price:word
+  paid := word(0)
+  on fail return 2 paid
+  found := (if active then issue(edit paid,.(n)) +% 2 else 0) in 1..=u8(7)
+  return found,paid
+"""
+        fn = self.export(text, [c.c_bool, WORD], outputs=2)
+        assert observe(fn, True, 255) == (1, 1)
+        assert observe(fn, True, 300) == (2, 0)
+        assert observe(fn, False, 300) == (0, 0)
+        self.check_framed()
+        for limits in ("1..=7", "[u8(7)]"):
+            self.source.write_text(text.replace("1..=u8(7)", limits))
+            self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+
     def test_interval_values_have_their_own_width(self):
         text = """type Positive = range<1,127,i8>
 pub fn caller(on:bool) -> matched total valid small:word

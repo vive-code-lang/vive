@@ -2737,6 +2737,9 @@ For example, `static eol := 10 in b"\r\n"` binds `true`.
 A typed interval supplies its width to a calculation on a predicate.
 In `static fits := (true <<% 8) in u8(1)..=u8(1)`, the shift count
 wraps to zero at eight bits, so `fits` is true.
+A typed bound can also supply the type for `.(n)`, as in
+`id(.(n)) in 0..=u8(7)`. Give the subject its own type when
+testing a constant set, as in `id(u8(n)) in [7]`.
 With a Boolean field `rows[i].tag`, the lower bound in
 `u8(0) in (if q then rows[i].tag else 255 +% 1)..=u8(7)`
 uses eight bits. When `q` is false, the sum wraps to zero.

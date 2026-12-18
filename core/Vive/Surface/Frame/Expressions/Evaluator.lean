@@ -173,9 +173,10 @@ def Evaluator.operands (eval : Evaluator) (args : Array Expr)
 
 /-- Interpret a set subject's canonical encoding after evaluating it in
     its own type. Sign extension puts negative values above all bytes. -/
-def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String := do
-  let x ← eval.numberInput subject (expected := if negativeAtom subject then none else some "word")
-  if (← placeType x).any (← get).shapes.fixedInteger then return ← promoteInteger subject.site x "word" .word
+def Evaluator.memberInput (eval : Evaluator) (subject : Expr) (typed := false)
+    (width : Option String := none) : Compile String := do
+  let x ← if let some ty := width then eval.value subject (some (← freshSlot ty)) else eval.numberInput subject
+  if !typed && (← placeType x).any (← get).shapes.fixedInteger then return ← promoteInteger subject.site x "word" .word
   return x
 
 /-- Only the subject can edit state. Reduce each member to a constant
@@ -183,7 +184,7 @@ def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String :=
 def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
   let subject := args[0]!
   let signed := args.size > 1 && (← get).shapes.signedInteger (← numberType subject)
-  let x ← if signed then eval.numberInput subject else eval.memberWord subject
+  let x ← if signed then eval.numberInput subject else eval.memberInput subject
   let state ← get
   let scope := state.calls.memberScope state.shapes (declaresLocal state.localCalls) (state.logical.arithmetic.word == .wrapping)
   let members ← (args.extract 1 args.size).mapM fun e => do
@@ -204,30 +205,29 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     return true
   if t.text == "in bytes" then
     let #[subject,.name literal] := args | problem t "expected a byte literal"
-    byteSet t.toSite (← eval.memberWord subject) literal hit miss edge
+    byteSet t.toSite (← eval.memberInput subject) literal hit miss edge
     return true
   let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) | return false
-  let shapes := (← get).shapes
   let between := fun typed x lo hi => do
     let test ← memberTest t.toSite typed
     if typed || lo != "0" then test "le" lo x miss
     test (if inclusive then "le" else "lt") x hi edge
-  if let some (lo,hi) ← shapes.constantBounds? low high (numberType subject) then
-    let x ← eval.memberWord subject
+  let h := operandHints (← get) (bindingHint true)
+  let plan ←
+    letI := operandLift t
+    h.interval subject low high numberType
+  match plan with
+  | .constants lo hi =>
+    let x ← eval.memberInput subject
     if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
     if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
     if hi < lo || (hi == lo && !inclusive) then emptySet t.toSite x edge
     else between false x (toString lo) (toString hi)
-    return true
-  let types ← args.mapM numberType
-  let (peer?,receives) ← (computedOperands (← get)).interval args types
-  let vs ← eval.operands args fun i arg => do
-    let some peer := peer? | eval.memberWord arg
-    if i > 0 && integerAtom arg then return ← eval.intOperand arg subject
-    if receives[i]! then
-      return ← eval.value arg (some (← freshSlot peer))
-    eval.numberInput arg
-  between peer?.isSome vs[0]! vs[1]! vs[2]!
+  | .values typed widths anchor =>
+    let vs ← eval.operands args fun i arg => do
+      if typed && i > 0 && integerAtom arg then return ← eval.intOperand arg anchor
+      eval.memberInput arg typed widths[i]!
+    between typed vs[0]! vs[1]! vs[2]!
   return true
 
 private def Evaluator.testLeaf (eval : Evaluator) (e : Expr) (yes no : String) : Compile Unit := do

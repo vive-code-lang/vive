@@ -140,6 +140,12 @@ or `[Box(.(x)), Box(word(1))]`. Without another type hint,
 `[Box(.(x)), Box(1.0)]` holds `Box<f64>` values and can select
 a different worker. For a plain literal, write `7` in place of `.(7)`.
 
+For `id(.(n)) in 0..=7`, give the conversion a type. Write
+`id(word(n))` to keep the previous word worker. A typed interval
+bound can set the width, as in `id(.(n)) in 0..=u8(7)`. For a
+literal or quoted set, type the subject directly. Its type selects
+the worker before comparison with the set values.
+
 A client expands a public fragment when it uses it, even from a `.vpkg`.
 If the conversion is in the fragment body, edit the provider's source
 and [repack it](#rebuild-packages-and-proofs). Build the client with

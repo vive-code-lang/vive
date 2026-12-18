@@ -116,9 +116,9 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
   if hit.isNone then mark site yes
   record ⟨token,x,.bytes layout,first,yes,miss,{}⟩
 
-private def memberWord (subject : Input) : Read String := do
-  let x ← subject.numberInput (expected := if Surface.Frame.negativeAtom subject.term then none else some "word")
-  if (← typeOf x).any (← read).source.environment.shapes.fixedInteger then
+private def memberInput (subject : Input) (typed := false) (width : Option String := none) : Read String := do
+  let x ← if let some ty := width then subject.readAs (some (← temporary ty)) else subject.numberInput
+  if !typed && (← typeOf x).any (← read).source.environment.shapes.fixedInteger then
     let out ← temporary
     effect subject.term.site "int.bits" [out,x]
     return out
@@ -126,7 +126,7 @@ private def memberWord (subject : Input) : Read String := do
 
 private def inputs (subject : Input) (terms : List Expr) : Read (Bool × String × List String) := do
   let signed := !terms.isEmpty && (← read).source.environment.shapes.signedInteger (← subject.numberType)
-  let x ← if signed then subject.numberInput else memberWord subject
+  let x ← if signed then subject.numberInput else memberInput subject
   let scope ← memberScope
   let list : List Int ← liftM <| terms.mapM (Surface.Frame.StaticWord.setMember scope "")
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
@@ -142,38 +142,32 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
     testSet site signed x ws yes edge
     if hit.isNone then mark site yes
   | .bytes data =>
-    Framed.bytes token site (← memberWord subject) data hit no
+    Framed.bytes token site (← memberInput subject) data hit no
   | .bounds low high inclusive =>
-    let shapes := (← read).source.environment.shapes
     let between := fun fixed x lo hi edge => do
       let test ← memberTest site fixed
       if fixed || lo != "0" then test "le" lo x (.otherwise no)
       test (if inclusive then "le" else "lt") x hi edge
-    if let some (lo,hi) ← shapes.constantBounds? low.term high.term subject.numberType then
-      let x ← memberWord subject
+    let inputs := [subject,low,high]
+    let h := operandHints (← read) (← get) inputs
+    match ← h.interval subject low high Input.numberType with
+    | .constants lo hi =>
+      let x ← memberInput subject
       let empty := !decide (below lo hi inclusive)
       let (yes,edge) ← targets hit no empty
       query token x .constants yes no
       if empty then effect site "lt" [x,"0"] edge
       else between false x (toString lo) (toString hi) edge
       if hit.isNone then mark site yes
-      return
-    let (yes,edge) ← targets hit no false
-    let args := #[subject,low,high]
-    let types ← args.mapM Input.numberType
-    let inputs := args.toList
-    let h := (operandHints (← read) (← get) inputs).toOperandContext
-    let (peer?,receives) ← h.interval (args.map Input.term) types
-    let vs ← inputValues inputs fun i arg => do
-      let some peer := peer? | memberWord arg
-      if i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number subject none
-      if receives[i]! then
-        return ← arg.readAs (some (← temporary peer))
-      arg.numberInput
-    let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
-    if peer?.isNone then query token x (.bounds lo hi) yes no
-    between peer?.isSome x lo hi edge
-    if hit.isNone then mark site yes
+    | .values typed widths anchor =>
+      let (yes,edge) ← targets hit no false
+      let vs ← inputValues inputs fun i arg => do
+        if typed && i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number anchor none
+        memberInput arg typed widths[i]!
+      let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
+      unless typed do query token x (.bounds lo hi) yes no
+      between typed x lo hi edge
+      if hit.isNone then mark site yes
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes,no) := successors ctx
