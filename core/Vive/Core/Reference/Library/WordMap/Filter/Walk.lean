@@ -68,8 +68,8 @@ variable (K) in
 abbrev world (k) := World.structured (env (K:=K) k)
 def args : Frame := #[(state .row .start .count).symbol,.vacant,.vacant]
 def mid (pc : Nat) (m : Mark) : Flow.Site Frame Nat :=
-  ⟨pc,#[.vacant,.vacant,.vacant,.object (.atom .row),reg .mask,reg m,reg .count,
-         .saved 7,.saved 8,.vacant,.saved 10,.vacant,.vacant],0⟩
+  ⟨pc,#[.vacant,.vacant,.vacant,.vacant,.vacant,.object (.atom .row),reg .mask,reg m,reg .count,
+         .saved 9,.saved 10,.vacant,.saved 12],0⟩
 structure Sites where
   back : Nat
   seek : Nat
@@ -99,8 +99,8 @@ def scheme : Flow.Scheme (Input K) Mark Part where
   target := dst loc
 
 private def frame (x : Cursor K) (s : Slots) (pc : Nat) (pos : UInt64) : Flow.Site Slots Memory :=
-  ⟨pc,#[none,none,none,some (x.t.storage x.read),word (mask x.t.width),word pos,word x.pending.length.toUInt64,
-    s[7]!,s[8]!,none,s[10]!,none,none],x.mem⟩
+  ⟨pc,#[none,none,none,none,none,some (x.t.storage x.read),word (mask x.t.width),word pos,word x.pending.length.toUInt64,
+    s[9]!,s[10]!,none,s[12]!],x.mem⟩
 private theorem gap {x : Cursor K} (h : x.live) : x.index-x.rank+1=x.hit.1 := by
   have lo := (Cursor.bounds h).1
   have pos := x.positive

@@ -38,8 +38,8 @@ variable (K) in
 abbrev world (k : Phase) := World.structured context ∘ (Subtype.val : Input K k → _)
 
 def mid (b a : Mark) : Flow.Site Frame Nat :=
-  ⟨4,#[.vacant,.vacant,owner.symbol,reg b,reg a,.saved 5,reg .dirs,reg .mask,.object (.ref (.atom .meta)),
-        .vacant,.vacant],0⟩
+  ⟨4,#[.vacant,.vacant,.vacant,.vacant,owner.symbol,reg b,reg a,.saved 7,reg .dirs,reg .mask,
+        .object (.ref (.atom .meta))],0⟩
 def entry : Frame := #[current.symbol,.vacant]
 def site : Phase → Flow.Site Frame Nat
   | .enter => ⟨0,entry.enter 9,0⟩
