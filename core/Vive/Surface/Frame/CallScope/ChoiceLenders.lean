@@ -41,7 +41,8 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
     let some args := args | continue
     for (name,t) in args do fixed := fixed.insert name t
   if fixed.isEmpty then return roles
-  let fields := fixed.toList
+  -- A caller parameter is rigid. Keep it out of the worker's open terms.
+  let fields := fixed.toList.filter fun (_,ty) => Core.TypeGrowth.isGround ty
   return roles.map fun r => Id.run do
     let some formal := r.openType? | return r
     let ty := formal.subst fields
@@ -311,15 +312,15 @@ private def OperandContext.structuredRows (h : OperandContext m)
     (arity : Nat) (rows : List (Array YieldHint)) (places : Array (Option String)) (inferred : Bool) : Except String (List (Array YieldHint)) := do
   let product := fun (r : YieldHint) => r.openType?.any productType
   unless rows.any (·.any product) do return rows
-  let indices := (List.range arity).filter fun i => rows.any fun row => row[i]?.any product
+  let positions := (List.range arity).filter fun i => rows.any fun row => row[i]?.any product
   let slot := fun (i : Nat) => do
+    if let some t := places[i]?.join.bind h.calls.storageType? then return ← TypeNet.known t
     let column : List YieldHint := rows.filterMap (·[i]?)
     if let some t := (column.findSome? (·.ty?)).bind h.calls.storageType? then return ← TypeNet.known t
     TypeNet.retain do
       let k ← TypeNet.fresh
       for node in column.filterMap (·.node?) do TypeNet.link k (← node)
       return k
-  let positions := indices.filter fun i => places[i]?.join.isNone
   let group : TypeNet.Build (List TypeNet.Key) := do
     let slots ← positions.mapM slot
     let mut peers := []
@@ -364,7 +365,7 @@ private def OperandContext.structuredRows (h : OperandContext m)
     return row.map fun (hint : YieldHint) => Id.run do
       let some formal := hint.openType? | return hint
       let ty := formal.subst fields
-      if !Core.TypeGrowth.isGround ty then return hint
+      unless (Core.TypeGrowth.variables formal).all (fun (p,_) => (fields.lookup p).isSome) do return hint
       return {ty? := some (h.calls.spelling ty),loan := hint.loan}
 
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)

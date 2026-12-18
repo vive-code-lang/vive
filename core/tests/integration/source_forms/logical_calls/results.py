@@ -573,6 +573,25 @@ pub fn caller(k:word):word
             assert observe(fn, 1)[0] == 64
             self.check_framed("sourceProgram")
 
+    def test_partial_product_keeps_caller_parameters_rigid(self):
+        fn = self.export("""record Pair<T,U> first:T second:U derive copy forget
+fn pair<T:integer,U:integer>(edit bill:word) -> b:U c:T[1] d:Pair<T,U>
+  bill += 100 * T.bit_width + U.bit_width
+  return U(2),[T(1)],Pair(T(1),U(2))
+fn choose<T:integer,U:integer>(k:word):word
+  bill := 0
+  let b:T
+  let c:U[1]
+  b c _ = match k
+    0 => pair<U,T>(edit bill)
+    _ => pair(edit bill)
+  return bill
+pub fn caller(k:word):word => choose<u16,u8>(k)
+""", [WORD], outputs=1)
+        assert observe(fn, 0) == (816,)
+        assert observe(fn, 1) == (816,)
+        self.check_framed("sourceProgram")
+
     def test_loan_receiver_fixes_a_discarded_field(self):
         fn = self.export("""record Cell<T> v:T derive copy forget
 record Item part:u8
