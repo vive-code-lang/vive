@@ -264,13 +264,11 @@ def public_interface(project):
     missing = workers | types | templates | symbols("codes")
     contracts = {"module/" + k: m for k, m in modules.items()}
     public, vocabulary = {}, {}
-    policies = set()
     strict = set()
     for pkg in reversed(project.packages):
         if not missing:
             break
         index = project.index(pkg)
-        policies.update(name for name, _ in index["bindings"])
         found = wanted & index.keys()
         contracts.update((k, index[k]) for k in sorted(found))
         bounded = {}
@@ -290,7 +288,7 @@ def public_interface(project):
         missing.difference_update(k.split("/", 1)[1] for k in found)
         missing.difference_update(vocabulary)
     contracts["vocabulary"] = [vocabulary[n] for n in sorted(vocabulary)]
-    contracts["bindings"] = public_bindings(project, public) if policies.intersection(public) else []
+    contracts["bindings"] = public_bindings(project, public)
     return {"package": root.identity, "contracts": contracts, "modules": modules,
             **({"data": dict(data)} if (data := root.data_symbols) else {}),
             "requires_default_fp": sorted(label for label, key in public_names(root.identity, modules, "core")
@@ -300,6 +298,9 @@ def public_interface(project):
 
 def public_bindings(project, public):
     """Keep public methods and their constraints without exposing private targets."""
+    # An image can contribute a binding even after all public names are resolved.
+    if not any(m["signature"]["params"] or m["signature"]["isMethod"] for m in public.values()):
+        return []
     providers = [project.index(p) for p in project.packages]
     declarations = {value[0]["name"]: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}

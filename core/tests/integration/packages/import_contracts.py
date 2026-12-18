@@ -1506,6 +1506,8 @@ pub fn price(edit n:word):word => bid<u8,u8,u8>(edit n)
     manifest = buyer / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="bid.json"'))
     assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["edits"] == {"n": 37}
+    (_, binding), = invoke(buyer, "interface")["contracts"]["bindings"]
+    assert binding["targets"] == [[["octet"] * 3, None]]
 
 
 def callback_storage(work):

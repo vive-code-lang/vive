@@ -4996,6 +4996,8 @@ If the client reexports `rank_by_value` as `rank`, inspect
 The client can still see an override from a compiled dependency after
 the live supplier removes it. To remove that override, rebuild each
 dependency that carries it and review the client’s contract again.
+`vive package interface CLIENT` lists the same specialization in
+`contracts.bindings`, with `null` for a private target’s name.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
