@@ -332,8 +332,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let start := (← get).program.commands.size
   if literal || detached || capture || retained then
     let ty := if literal then "word" else actual.getD ""
-    let dst ← temporary ty
-    effect arg.term.site (ctx.calls.detachOp scope.shapes ty) [dst,value]
+    let (op,kind) := ctx.calls.detachInput scope.shapes ty
+    let dst ← temporary kind
+    effect arg.term.site op [dst,value]
     -- A direct field becomes a read.place instruction. Record the
     -- root and projection, then follow the resulting register.
     if let some (root,fields) := scope.path? arg.term then

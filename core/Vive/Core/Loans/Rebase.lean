@@ -40,10 +40,10 @@ def sources (f : Frame) (ends : List Nat) (i : Nat) :=
   | .error _ => []
 
 def shared (slots : Array Slot) (i : Nat) : Bool :=
-  (slots[i]?.getD default).ty matches .ref _
+  (slots[i]?.getD default).ty matches .ref _ | .slice _
 
-/-- A scheduled ending can skip intermediate shared references. An
-    owner and each non-reference ancestor must survive as a root. -/
+/-- Scheduled endings can skip shared references and immutable slices.
+    All other ancestors must survive as roots. -/
 def checkedSources (slots : Array Slot) (scheduled : Bool) (f : Frame) (ends : List Nat) (i : Nat) :=
   let roots := sources f ends i
   if !shared slots i || scheduled && (parents f i).all (CoveredBy.accepts (shared slots) f roots) then roots else []

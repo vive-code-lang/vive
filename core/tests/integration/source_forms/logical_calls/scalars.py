@@ -673,12 +673,18 @@ pub fn caller(p:bool,n:u8):word
 
     def test_selected_loan_infers_the_named_constructor_field(self):
         fn = self.export("""record Item<T> mark:T data:owner
-fn field<T>(row:&Item<T>):&owner@row => &row.data
+fn hold<T>(v:&T):&T@v => &v
+fn field<T>(a:&owner,row:&Item<T>,first:bool):&owner@a|row
+  if first then return &a
+  return &row.data
 pub fn caller(n:word):word
-  r := if n == 0 then field(Item(mark:true,data:owner.from(7))) else field(Item(false,owner.from(n)))
+  r := if n == 0 then field(
+    owner.from(5),Item(mark:true,data:owner.from(7)),false) else field(
+    hold(owner.from(13)),hold(Item(false,owner.from(n))),n == 1)
   return r[0]
 """, [WORD])
         assert observe(fn, 0)[0] == 7
+        assert observe(fn, 1)[0] == 13
         assert observe(fn, 41)[0] == 41
         self.check_framed("sourceOwnership", "selectedExecution")
 

@@ -52,7 +52,6 @@ private partial def loanInputs (h : OperandHints m Expr)
     return (.held src,kind) :: (← loanInputs h resolve src kind acc)
   let some (c,actuals) ← resolve term | return acc
   let calls := h.calls
-  let mut widths := none
   let parents := calls.resultLenders c
   let mut grants := acc
   let mut names : List String := []
@@ -63,60 +62,30 @@ private partial def loanInputs (h : OperandHints m Expr)
         repeated := names.contains t.text
         names := t.text :: names
     unless parents.contains f.name do continue
-    let declared := if c.typeParams.isEmpty then f.type.filter calls.reborrows else none
-    if let .unary {text := "&", ..} src := arg then
-      unless (fieldPath src).1 matches .name .. | .index .. do continue
-      let kind ← declared.elim (h.ordinary arg) pure
-      grants := (.input arg.site f.name,kind) :: grants
-      continue
-    let kind := unanchored (← h.ordinary arg)
-    let produced := arg matches .call ..
     let slice := f.type.any slices.slice
+    let produced := arg matches .call ..
+    unless slice || produced do continue
+    let kind := unanchored (← h.ordinary arg)
     if slice && !produced && (repeated || (arg matches .window ..) || !slices.slice kind) then
       let ty := if c.typeParams.isEmpty then f.type.getD kind else if slices.slice kind then kind
         else ((calls.window? kind false).map Prod.snd).getD result
       if arg matches .window .. then grants ← loanInputs h resolve arg ty grants
       grants := (.view arg.site f.name,ty) :: grants
-    else if slice || calls.reborrows kind then
-      if repeated then
-        grants := (.view arg.site f.name,kind) :: grants
-        continue
-      -- A physical frame needs its own slot even for a named loan.
-      unless produced || c.mode f == .frame do continue
-      if produced then grants ← loanInputs h resolve arg kind grants
-      grants := (.input arg.site f.name,kind) :: grants
-    else if f.type.any calls.reborrows then
-      if produced && !calls.canForget h.shapes kind then
+    else if produced || c.mode f == .frame then
+      -- Shared descriptors can retire at a join. Every arm must give
+      -- a surviving owner the same storage and cleanup obligation.
+      let ref := calls.reborrows kind
+      if produced && (slice || ref) then
+        grants ← loanInputs h resolve arg kind grants
+      if slice || (!ref && f.type.any calls.reborrows && !calls.canForget h.shapes kind) then
         grants := (.input arg.site f.name,kind) :: grants
-      let mut refType := declared.getD ("ref<" ++ kind ++ ">")
-      -- A sole scalar lender of the result's type already fits.
-      if declared.isNone && c.needsContext f arg && h.shapes.isScalar kind &&
-          !((parents matches [_]) && calls.inlineResult refType result) then
-        if widths.isNone then widths := some (← h.nestedHints c actuals [some result])
-        if let some ty := c.inputHint f <|> widths.bind (fun xs => xs[f.name]?) then
-          let expected := if calls.reborrows ty then ty else "ref<" ++ ty ++ ">"
-          unless calls.inlineResult refType expected do refType := expected
-      grants := (.view arg.site f.name,refType) :: grants
   return grants
-
-/-- Pair loans by storage type. Owned inputs must also match in
-    acquisition order because both arms share one cleanup sequence. -/
-private def slotOrder (calls : Callables) (types kinds : List String) : Option (List Nat) := do
-  let mut free := types.zipIdx
-  let mut order := []
-  for kind in kinds do
-    let fits : String × Nat → Bool := fun (ty,_) => calls.inlineResult kind ty
-    let pair ← if calls.reborrows kind then free.find? fits
-      else (free.find? fun (ty,_) => !calls.reborrows ty).filter fits
-    free := free.erase pair
-    order := pair.2 :: order
-  return order.reverse
 
 def Callables.selectsLender (s : Callables) (ty : String) : Bool :=
   s.reborrows ty || (ty != "word" && (s.storageType? ty).any fun t => (t matches .slice _) || t.readsOctets)
 
-/-- Reserve shared slots for loans that can back the selected result.
-    A shorter arm lends through remaining slots of the result type. -/
+/-- Match backing owners in acquisition order. A shorter window path
+    can lend through remaining slots of the result type. -/
 def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option ChoiceLenders)
     (e : Expr) (out ty : String) (resolve : Expr → m (Option (Callable × List Expr)))
     (fresh : String → m String) :
@@ -140,23 +109,19 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
   let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty
   let same := rows.all (· == types)
   let aligned := same || rows.all (fun xs => (xs.zip types).all fun (a,b) => calls.inlineResult a b)
-  let some orders := if aligned then some [] else rows.mapM (slotOrder calls types) | return none
+  unless aligned do return none
   let slots ← if let some p := prior then
       types.zipIdx.mapM fun (kind,i) => (p.slots.lookup (.parent e.site i)).elim (fresh kind) pure
     else types.mapM fresh
-  let arms := arms.zip rows
-  let plan := fun (places : List String) ((site,xs),kinds) =>
-    let inputs := (xs.map Prod.fst).zip places
-    let rest := places.drop xs.length
+  let plans := (arms.zip rows).map fun ((site,xs),kinds) =>
+    let inputs := (xs.map Prod.fst).zip slots
+    let rest := slots.drop xs.length
     let path := if same && rest.isEmpty then none else
       -- Equal storage can carry different type arguments. Keep each
       -- specialization in the lexical scope of its own call.
-      let aliases := if same then [] else places.zip (kinds.map (TypeNames.storageName calls.parameters))
+      let aliases := if same then [] else slots.zip (kinds.map (TypeNames.storageName calls.parameters))
       some (site,LoanArm.mk (rest.headD out) (rest.zip (rest.drop 1 ++ [out])) aliases)
     (inputs,path)
-  let plans := if orders.isEmpty then arms.map (plan slots) else
-    let available := slots.toArray
-    orders.zipWith (fun order arm => plan (order.map fun i => available[i]!) arm) arms
   return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd,nested⟩
 
 end Vive.Surface.Frame

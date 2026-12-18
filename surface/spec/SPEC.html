@@ -2843,8 +2843,10 @@ A reference destination receives the loan. For example,
 Core checks its possible lenders when the loan escapes.
 For example, <code>field(&amp;box)</code> can lend a field through a shared reference
 to a record. Selecting that call or <code>&amp;spare</code> with <code>if</code> or <code>match</code>
-protects both lenders until the last use. The compiler can end a temporary shared reference on either arm
-without changing which storage the result borrows. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Lending through a field</a>
+protects both lenders until the last use. The same rule protects an
+array when a call returns <code>&amp;xs[i]</code> or <code>xs[i..]</code> through <code>xs:T[]</code>. A temporary
+shared reference or slice can end without changing which storage the result borrows.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Lending through a field</a> · <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Lending through a slice</a>
 With local words <code>x</code> and <code>y</code>,
 <code>r := if flag then hold(&amp;x) else hold(&amp;y)</code> also keeps a reference.
 Only the reached arm runs. An explicit <code>&amp;</code> operand or borrowed method
@@ -2860,7 +2862,7 @@ A shared reference input and a slice can borrow the same unchanged
 array. A bare array field passed to a shared reference input lends
 its evaluated value. Use <code>&amp;row.items</code> to borrow the field itself.
 A repeated shared reference or slice can reborrow at entry too.
-The arms share temporary input slots of matching storage types.
+Each arm can introduce its own intermediate shared references.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.
 Each call still evaluates its arguments in the written order. A shared
@@ -2869,9 +2871,8 @@ argument can itself be a choice, such as
 type arguments from its own operands. The possible lenders of <code>r</code>
 come from the caller's arguments even when the two callees name
 their inputs differently.
-A nested call such as <code>hold(hold(&amp;x))</code> retains the loan it passes
-to the outer call. A shorter arm can lend its result through any
-remaining slots of the same storage type. For example, if <code>larger(a b:&amp;word):&amp;word@a|b</code>
+In <code>hold(hold(&amp;x))</code>, <code>x</code> remains a lender even after the intermediate
+reference ends. If <code>larger(a b:&amp;word):&amp;word@a|b</code>
 returns a loan of either input, <code>r := if flag then &amp;x else larger(&amp;x,&amp;y)</code>
 retains both possible lenders through the last read of <code>r</code>.
 An <code>integer</code> or <code>float</code> bound supplies <code>forget</code> for that type parameter,
@@ -2880,8 +2881,9 @@ For example, given <code>fn advance&lt;T:integer&gt;(x:T):T =&gt; x +% 1</code> 
 <code>x y:T</code>, the choice <code>r := if flag then &amp;x else hold(advance(y))</code>
 keeps the computed number alive through the last read of <code>r</code>.
 When the chosen reference borrows fresh owned values, their storage
-types must match in acquisition order across the arms. Only the
-selected arm acquires them. Cleanup releases them in reverse order.
+types must match in acquisition order across the arms. An extra shared
+reference to one of those values leaves its acquisition order unchanged.
+Only the selected arm acquires them. Cleanup releases them in reverse order.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Selected local and indexed loans</a>
 An explicit conversion such as <code>u8(src)</code> checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical

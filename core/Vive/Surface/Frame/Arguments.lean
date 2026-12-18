@@ -60,9 +60,10 @@ def Callables.lendsArray (s : Callables) (f : Source.Formal) (ty : String) :=
 private def Callables.sharedInput (s : Callables) (ty : String) :=
   s.reborrows ty || ({calls := s} : Callables.InputViews).slice ty
 
-/-- Detaching a shared input gives the frame a new loan of the same storage. -/
-@[inline] def Callables.detachOp (calls : Callables) (shapes : RecordShapes) (ty : String) : String :=
-  if shapes.isWord ty then "set" else if calls.sharedInput ty then "borrow.place" else "dup"
+/-- A detached loan borrows the input slot, even when that slot declares its own lenders. -/
+@[inline] def Callables.detachInput (calls : Callables) (shapes : RecordShapes) (ty : String) :=
+  if shapes.isWord ty then ("set",ty)
+  else if calls.sharedInput ty then ("borrow.place",unanchored ty) else ("dup",ty)
 
 /-- An extra loan ends at its last use, including use through a returned lender. -/
 @[inline] def Callables.canSkipInputDrop (calls : Callables) (shapes : RecordShapes)

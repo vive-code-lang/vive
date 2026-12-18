@@ -53,7 +53,8 @@ theorem Stationary.ready (h : Stationary d op) : Ready (env p d plan) f op := by
 private theorem Issued.shared (sent : Issued q c t) :
     WindowOrigins.shared c.slots = WindowOrigins.shared (env p q.decl plan).slots := by
   funext i
-  change ((c.slots[i]?.getD default).ty matches .ref _) = ((env p q.decl plan).ty i matches .ref _)
+  change ((c.slots[i]?.getD default).ty matches .ref _ | .slice _) =
+    ((env p q.decl plan).ty i matches .ref _ | .slice _)
   rw [sent.ty,scope_slot sent.recorded.trace.configured,sent.slots]
   cases hit : c.scope.decl.slots[i]? <;> simp [getElem!_def,hit]
 

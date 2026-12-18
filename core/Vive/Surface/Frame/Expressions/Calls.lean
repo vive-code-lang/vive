@@ -568,8 +568,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         snap? := (← placeType v).filter (!calls.reborrows ·)
     let capture : Compile String := do
       let some ty := snap? | pure v
-      let tmp ← freshSlot ty
-      emit arg.site [calls.detachOp (← get).shapes ty,tmp,v]
+      let (op,kind) := calls.detachInput (← get).shapes ty
+      let tmp ← freshSlot kind
+      emit arg.site [op,tmp,v]
       pure tmp
     let value ← if !mode.isEmpty then pure v
       else if snap?.isSome && observedTypes.any (fun types => v.contains '.' && !types.contains v) then do

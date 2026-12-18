@@ -3,10 +3,10 @@ import Vive.Core.IR.Slot
 
 namespace Vive.Core.Check.Flow
 
-/-- An inferred shared reference retains its reached lenders. A
+/-- An inferred reference or slice retains its reached lenders. A
     declared window also retains the ancestry promised by its slot. -/
 def rebases (s : Slot) :=
-  (s.ty.isWindow && s.origins.isSome) || ((s.ty matches .ref _) && !s.live && s.origins.isNone)
+  (s.ty.isWindow && s.origins.isSome) || ((s.ty matches .ref _ | .slice _) && !s.live && s.origins.isNone)
 
 theorem rebases_loan (h : rebases s) : s.ty.isLoan := by
   unfold rebases at h

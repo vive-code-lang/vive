@@ -137,22 +137,26 @@ def localLoans (d : Proc) (slots : Array Slot) :=
   Analysis.Indexed.filterMapArray slots fun i s =>
     if i ≥ arity && s.ty.isLoan && s.byteSource.isNone then some i else none
 
-/-- At a join, the arms can supply different intermediate references.
+/-- A write that supplies fewer than the slot's possible lenders. -/
+private def Uses.varies (u : Uses) (i : Nat) (roots : List Nat) :=
+  !u.read.contains i && roots.any (fun p => !u.parents.contains (i,p))
+
+/-- At a join, arms can supply a loan through different shared parents.
     Retire those adapters while keeping the backing lenders. Elsewhere
     preserve direct dependencies, including call argument lifetimes. -/
-@[macro_inline] def keepsParent (code : Array Instr) (slots : Array Slot) (mask : BitMask) (parents children : Analysis.Links) : Nat → Nat → Bool :=
-  let refs := (BitMask.indices slots.size mask).filter fun i =>
-    (slots[i]!.ty matches .ref _) && slots[i]!.origins.isNone
-  let choices := refs.filter fun i => parents.neighbors i matches _ :: _ :: _
+@[macro_inline] def keepsParent (raw : Array Uses) (slots : Array Slot) (mask : BitMask) (parents children : Analysis.Links) : Nat → Nat → Bool :=
+  let shared := (BitMask.indices slots.size mask).filter fun i =>
+    slots[i]!.ty matches .ref _ | .slice _
+  let choices := shared.filter fun i =>
+    slots[i]!.origins.isNone && (parents.neighbors i matches _ :: _ :: _)
   if choices.isEmpty then fun _ _ => true else
-    let shared := maskOf refs
-    let joined := maskOf choices
+    let shared := maskOf shared
+    let choices := maskOf choices
+    let joined := raw.foldl (fun seen u => u.parents.foldl (fun (bits : BitMask) (i,_) =>
+      if choices.contains i && !bits.contains i && u.varies i (parents.neighbors i) then bits ||| bit i
+      else bits) seen) 0
     let retiring := without shared (close children (without mask shared))
-    let borrowed := code.foldl (init:=({} : Std.HashSet (Nat × Nat))) fun ps ins =>
-      match ins with
-      | .step (.borrow i j _) .. => if joined.contains i && retiring.contains j then ps.insert (i,j) else ps
-      | _ => ps
-    fun i j => !joined.contains i || !retiring.contains j || borrowed.contains (i,j)
+    fun i j => !joined.contains i || !retiring.contains j
 
 def restrictParents (tracked : BitMask) (parents : Analysis.Links) (keep : Nat → Nat → Bool) : Analysis.Links :=
   parents.mapIdx fun i roots =>
@@ -173,7 +177,7 @@ def Uses.narrow (tracked : BitMask) (u : Uses) : Uses :=
   let parents : Analysis.Links := parentsOf slots raw
   let children := Analysis.Links.transpose parents.size parents.neighbors
   let tracked := close children mask
-  let links := restrictParents tracked parents (keepsParent code slots mask parents children)
+  let links := restrictParents tracked parents (keepsParent raw slots mask parents children)
   let info := retainPositions can d slots tracked code raw
   (info.map (Uses.narrow tracked),links,children)
 
@@ -222,7 +226,7 @@ def activeBindings (can : Op → Bool) (code : Array Instr) (info : Array Uses)
     for (i,_) in u.parents do
       if varying.contains i then continue
       let roots := parents.neighbors i
-      unless !u.read.contains i && roots.any (fun p => !u.parents.contains (i,p)) do continue
+      unless u.varies i roots do continue
       let edges := roots.zipIdx count |>.map fun (j,k) => (j,bit k)
       let bits := BitMask.full edges.length <<< count
       if bindings.isEmpty then bindings := Array.replicate parents.size default

@@ -422,18 +422,48 @@ pub fn caller(p:bool, i:word):word
   a:u8[2] := [11,7]
   b:u8[2] := [17,19]
   bx:u8[] := b
-  item := if p then first(a,i) else first(bx,0)
+  item := match p
+    true => first(a,i)
+    _ => if i == 1 then first(a,1) else first(bx,0)
   prior := item.bits
   a[0] = 19
   return prior +% a[0].bits
 """
         fn = self.export(source, [c.c_bool, WORD], outputs=1)
         assert observe(fn, True, 0) == (30,)
+        assert observe(fn, False, 1) == (26,)
         assert observe(fn, False, 2) == (36,)
         assert not fn(True, 2, c.byref(WORD()))
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("  prior := item.bits", "  a[0] = 19\n  prior := item.bits"))
         self.assert_rejected([VIVE, "check", self.source], "'a'", "live")
+
+    def test_matching_returned_slices_retains_their_declared_lenders(self):
+        source = """proc cut<T>(xs:T[],i:word,out?:T[]@xs) ok(=,out:T[]@xs) err(=)
+  out = xs[i..]
+fn select<T>(left:T[],right:T[],p:u8,i:word):T[]@left|right
+  held:T[]@left := left[..]
+  result := match p
+    1 => cut(held,i)
+    _ => cut(right,0)
+  return result
+pub fn caller(p:u8,i:word):word
+  a := [11,7]
+  b := [17,9]
+  xs := a[..]
+  part := select(xs,b,p,i)
+  prior := part[0]
+  a[0] = 19
+  return prior +% a[0]
+"""
+        fn = self.export(source, [c.c_uint8, WORD], outputs=1)
+        assert observe(fn, 1, 1) == (26,)
+        assert observe(fn, 0, 2) == (36,)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("  return result", "  drop held\n  return result"))
+        self.assert_rejected([VIVE, "check", self.source], "'held'", "live")
+        self.source.write_text(source.replace("  prior :=", "  xs = b[..]\n  prior :="))
+        self.assert_rejected([VIVE, "check", self.source], "'xs'", "live")
 
     def test_local_slices_share_the_selected_call_lenders(self):
         source = """fn stay(s:word[]) -> part:word[]@s => s[..]

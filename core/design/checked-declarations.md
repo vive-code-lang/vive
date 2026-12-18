@@ -3260,7 +3260,7 @@ the checker can prove a borrow of the original place yields the same
 Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
 At a join such as [`checked_limit`](../tests/integration/place_values/values.vive),
 the selected loan protects every possible backing place. When an
-intermediate shared reference ends, [Core traces the surviving
+intermediate shared reference or immutable slice ends, [Core traces the surviving
 lenders](../Vive/Core/Loans/Rebase.lean).
 [Reference typing](../Vive/Core/Reference/Typing/Loans/Links.lean)
 proves that the retained links still describe projections of the

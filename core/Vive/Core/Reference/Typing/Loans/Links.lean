@@ -112,16 +112,12 @@ theorem Links.entry (sig : Signature g) : Links g (Typing.entry g) s := by
     rw [getElem?_neg (Typing.entry g) i (by simpa [Typing.entry] using h)]
     rfl
 
-private theorem shared_loan {g : Env} (h : WindowOrigins.shared g.slots i) : (g.ty i).isLoan := by
-  change (g.ty i matches .ref _) = true at h
-  cases t : g.ty i <;> rw [t] at h <;> first | rfl | contradiction
-
 private theorem shared_path {g : Env} (h : CoveredBy (WindowOrigins.shared g.slots) f roots i) :
     CoveredBy (fun j => (g.ty j).isLoan) f roots i := by
   induction h with
   | named mem => exact .named mem
-  | projection ref at_ _ ih => exact .projection (shared_loan ref) at_ ih
-  | choices ref at_ _ ih => exact .choices (shared_loan ref) at_ ih
+  | projection ref at_ _ ih => exact .projection (read_loan ref) at_ ih
+  | choices ref at_ _ ih => exact .choices (read_loan ref) at_ ih
 
 theorem Links.retire (h : Links g f s) (r : Retirable g f op) : Links g (Typing.retire g f op) s := by
   intro i read ne v held base scope
@@ -130,12 +126,7 @@ theorem Links.retire (h : Links g f s) (r : Retirable g f op) : Links g (Typing.
     exact h i read ne _ held _ scope
   rw [parents,updated,Option.getD_some] at scope ne
   by_cases on : WindowOrigins.active f (endingSlots op) i
-  · have shared : WindowOrigins.shared g.slots i := by
-      have mark := (List.mem_filter.mp member).2
-      unfold Check.Flow.rebases at mark
-      have no : (g.slot i).ty.isWindow = false := read_window read
-      simp only [no,Bool.false_and,Bool.false_or] at mark
-      exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp mark).1).1
+  · have shared : WindowOrigins.shared g.slots i := read
     have ok := r.relocatable _ member on
     simp only [WindowOrigins.checkedSources,shared,Bool.not_true,Bool.false_or] at ok
     split at ok <;> try contradiction
