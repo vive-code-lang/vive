@@ -5,29 +5,25 @@ import Vive.Core.Optimize.BitDemand.Plan
 
 namespace Vive.Core.Loops
 
-abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
+abbrev StepCache := Query.Cache (Nat × SSA.Value) Linear
 
 /-- Project only the rate relative to the counted column. Every nonliteral
     origin stays symbolic, even at rate zero, so a varying column times an
     unknown pitch cannot masquerade as a known stride. -/
 private def column? (p : CheckedProc) (r : Region) (counter : SSA.Value) :
-    Query.Lookup StepCache Linear := fun v => do
+    Query.Lookup StepCache Linear := fun v => Id.run do
   if let .literal n := v then return .answer (some ⟨none,0,n⟩)
   if invariant r v then return .answer (some (moving 0))
   if v == counter then return .answer (some (moving 1))
   let .result pc home true := v | return .answer none
-  Query.memo (r.header,v) (combine pc home)
+  return inline Query.memo (r.header,v) (combine pc home)
 where
   moving (n : UInt64) : Linear := ⟨some counter,n,0⟩
   combine (pc home : Nat) : Query.Ask StepCache Linear := do
     let .step (.bin op dst left right) .. := p.graph.sites[pc]!.instruction | return none
     unless dst.home == home do return none
-    let some a := left.value? | return none
-    let some b := right.value? | return none
-    let some x ← Query.read a | return none
-    let some y ← (if let .literal n := b then pure (some (⟨none,0,n⟩ : Linear))
-      else Query.read b) | return none
-    return if x.atom.isNone && y.atom.isNone then x.binary op y
+    Query.binary (Linear.mk none 0) left right fun x y =>
+      if x.atom.isNone && y.atom.isNone then x.binary op y
       else if x.scale == 0 && y.scale == 0 then some (moving 0)
       else (x.binary op y).map (fun z => moving z.scale)
 
@@ -42,8 +38,7 @@ def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
     | .byteLoad _ _ i _ | .octetLoad _ _ i _ => i.value?
     | _ => none
   let some index := index | return none
-  let rate ← Query.run (column? p r (.param r.header trip.counter))
-    (fun v => Query.save (r.header,v)) (.input index .answer)
+  let rate ← Query.value (column? p r (.param r.header trip.counter)) index
   return rate.map fun x => Linear.signed x.scale * trip.step
 
 private structure PackedReads where
@@ -56,14 +51,13 @@ private structure PackedReads where
     needs one representative to recognize a pair when its operands meet. -/
 private def PackedReads.input? {p : CheckedProc} (loop : Analysis p)
     (bits : BitDemand.Plan) (k : Nat) (layout : ByteLayout) :
-    Query.Lookup PackedReads (Nat × Int) := fun v => do
-  let .result pc _ true := v | return .answer none
-  unless loop.info.directOwners[pc]? == some k do return .answer none
+    Query.Lookup PackedReads (Nat × Int) := fun v s => Id.run do
+  let .result pc _ true := v | return .answer none s
+  unless loop.info.directOwners[pc]? == some k do return .answer none s
   let key := (pc,layout.bytes)
-  let prior ← modifyGet fun (⟨steps,inputs,paired⟩ : PackedReads) =>
-    let (previous,inputs) := inputs.getThenInsertIfNew? key none
-    (previous,{steps,inputs,paired})
-  if let some previous := prior then return .answer previous
+  let (prior,inputs) := s.inputs.getThenInsertIfNew? key none
+  let s := {s with inputs}
+  if let some previous := prior then return .answer previous s
   let job : Query.Ask PackedReads (Nat × Int) := do
     let follow := fun (w : SSA.Word) => if let .use src := w then Query.read src else pure none
     match p.graph.sites[pc]!.instruction with
@@ -84,14 +78,7 @@ private def PackedReads.input? {p : CheckedProc} (loop : Analysis p)
           let (step,steps) := (loop.facts[k]!.readStep? loop.info.regions[k]! pc).run steps
           (step,{steps,inputs,paired})
         return (step.filter (·.natAbs == layout.bytes)).map (pc,·)
-  return job .answer
-
-private def PackedReads.remember (layout : ByteLayout) (v : SSA.Value)
-    (x : Option (Nat × Int)) (s : PackedReads) : PackedReads :=
-  if let .result pc _ _ := v then
-    let ⟨steps,inputs,paired⟩ := s
-    {steps,paired,inputs := Query.save (pc,layout.bytes) x inputs}
-  else s
+  return job (fun x t => .answer x {t with inputs := Query.save key x t.inputs}) s
 
 /-- Preserve contiguous lanes feeding a same-width store. Matching strides
     can only restore the logical read, never remove a bounds check. -/
@@ -104,8 +91,7 @@ def pairedReads {p : CheckedProc} (loop : Analysis p) (bits : BitDemand.Plan) : 
     let k := loop.info.directOwners[pc]!
     unless k < loop.facts.size do continue
     let .use src := value | continue
-    let walk := Query.run (PackedReads.input? loop bits k layout)
-      (PackedReads.remember layout) (.input src .answer) (strict := false)
+    let walk := Query.value (PackedReads.input? loop bits k layout) src (strict := false)
     reads := (walk.run reads).2
   return reads.paired
 

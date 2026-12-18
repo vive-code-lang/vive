@@ -32,41 +32,34 @@ private def Upper.combine (op : Bin) (a b : Upper) : Option Upper := do
 -- Each projected instruction defines one upper bound.
 private abbrev Memo := Query.Cache Nat Upper
 
-@[inline] private def read : SSA.Word → Query.Ask Memo Upper
-  | .literal n => pure (some {bias := n.toNat})
-  | .load _ => pure none
-  | .use v => Query.read v
+private def Upper.literal (n : UInt64) : Upper := {bias := n.toNat}
+private abbrev read : SSA.Word → Query.Ask Memo Upper := Query.word Upper.literal
 
 private def upper (p : CheckedProc) (r : Region) :
-    Query.Lookup Memo Upper := fun v => do
-  if let .literal n := v then return .answer (some {bias := n.toNat})
+    Query.Lookup Memo Upper := fun v => Id.run do
+  if let .literal n := v then return .answer (some (.literal n))
   if let .param pc _ := v then
     return .answer (if pc == r.header then some ⟨some v,1,0⟩ else none)
   let .result pc _ true := v | return .answer none
   unless r.contains pc do return .answer none
-  Query.memo pc do
+  return Query.memo pc do
     match p.graph.sites[pc]!.instruction with
     | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. =>
       return some {bias := l.maxValue.toNat}
     | .step (.scalar _ (.wordOfOctet _)) .. => return some {bias := 255}
     | .step (.set _ a) .. => read a
     | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
-      return some {bias := n.toNat}
+      return some (.literal n)
     | .step (.bin .shr _ _ (.literal n)) .. =>
       return some {bias := wordMax >>> (n.toNat % 64)}
     | .step (.bin .shl _ a (.literal n)) .. =>
       let some x ← read a | return none
       return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
-    | .step (.bin op _ a b) .. =>
-      let some x ← read a | return none
-      let some y ← read b | return none
-      return x.combine op y
+    | .step (.bin op _ a b) .. => Query.binary Upper.literal a b (Upper.combine op)
     | _ => return none
 
 private def project (p : CheckedProc) (r : Region) (w : SSA.Word) : StateM Memo (Option Upper) :=
-  let save := fun (v : SSA.Value) x (s : Memo) =>
-    if let .result pc .. := v then Query.save pc x s else s
-  Query.run (upper p r) save (read w .answer)
+  Query.run (upper p r) (read w)
 
 private structure Growth where
   seed : Nat := 0

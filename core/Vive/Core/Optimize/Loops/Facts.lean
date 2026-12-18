@@ -116,7 +116,7 @@ private def Projection.join (q : Projection p) (pc : Nat) (inputs : List (SSA.Ed
   return common
 
 private def Projection.query {p : CheckedProc} (q : Projection p) :
-    Query.Lookup Cache Linear := fun v => do
+    Query.Lookup Cache Linear := fun v => Id.run do
   unless q.constants.isEmpty do
     if let some n := q.constants[v]? then return .answer (some ⟨none,0,n⟩)
   if let .literal n := v then return .answer (some ⟨none,0,n⟩)
@@ -131,7 +131,7 @@ private def Projection.query {p : CheckedProc} (q : Projection p) :
     if let .param pc _ := v then
       if pc == q.region.header then return .answer (some ⟨some v,1,0⟩)
     if invariant q.region v then return .answer (some ⟨some v,1,0⟩)
-  Query.memo v do
+  return inline Query.memo v do
     match v with
     | .param pc _ => do
       let some param := p.graph.parameter? v | return none
@@ -147,20 +147,13 @@ private def Projection.query {p : CheckedProc} (q : Projection p) :
         Query.read input
       | .step (.bin op d left right) .. =>
         unless ok && d.home == home do return none
-        let some a := left.value? | return none
-        if let .literal n := right then
-          let y := if q.constants.isEmpty then n else q.constants.getD (.literal n) n
-          let some x ← Query.read a | return none
-          return inline Linear.binary op x ⟨none,0,y⟩
-        let some b := right.value? | return none
-        let some x ← Query.read a | return none
-        let some y ← Query.read b | return none
-        return x.binary op y
+        let literal := fun n => Linear.mk none 0 (if q.constants.isEmpty then n else q.constants.getD (.literal n) n)
+        Query.binary literal left right (Linear.binary op)
       | _ => pure none
     | _ => pure none
 
 private def Projection.linear (q : Projection p) (v : SSA.Value) : StateM Cache (Option Linear) :=
-  Query.run q.query Query.save (.input v .answer)
+  Query.value q.query v
 
 /-- An entry guard may make an entire layout arm unreachable. Keep ordinary
     success and refusal distinct, including at a join with the same target. -/
@@ -202,7 +195,7 @@ def Definitions.entryBases (defs : Definitions p) (r : Region) (limit : Arg)
     if let .param pc _ := v then
       if pc == r.header then
         let some param := p.graph.parameter? v | return none
-        return ← Query.run q.query Query.save (q.join pc param.incoming .answer)
+        return ← Query.run q.query (q.join pc param.incoming)
     q.linear v
   return (spans.mapM atEntry).run' {}
 

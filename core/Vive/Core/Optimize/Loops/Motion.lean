@@ -30,28 +30,26 @@ private abbrev Build (α : Type) := OptionT (@Query.Ask Builder Operand) α
 
 /-- Follow definitions in dependency order. A failed operand preserves
     earlier initializers and the pending entry that breaks cycles. -/
-private def materialize (c : Context p) : Query.Lookup Builder Operand := fun v => do
+private def materialize (c : Context p) : Query.Lookup Builder Operand := fun v s => Id.run do
   -- Only a header parameter can have a zero-step recurrence.
   if invariant c.region v || ((v matches .param ..) &&
       c.facts.recurrences.any fun r => r.step == 0 && r.value == v) then
-    if v matches .boolean _ then return .answer none
-    return .answer ((c.entry? v).map Operand.entry)
-  let .result pc dst true := v | return .answer none
+    if v matches .boolean _ then return .answer none s
+    return .answer ((c.entry? v).map Operand.entry) s
+  let .result pc dst true := v | return .answer none s
   -- The traversal visits the whole region. Each initializer has one result.
   let i := c.region.index pc
-  if let some result := (← get).values[i]! then return .answer result
-  modify fun ⟨values,plan⟩ => ⟨values.set! i (some none),plan⟩
-  let .step op .. := p.graph.sites[pc]!.instruction | return .answer none
-  return (initializer op).run fun
-    | none => .answer none
-    | some init => .effect fun ⟨values,plan⟩ =>
-      let temporary := some (Operand.temp plan.items.size)
-      (.answer temporary,{values := values.set! i (some temporary), plan := plan.add ⟨pc,dst,init,0⟩})
+  if let some result := s.values[i]! then return .answer result s
+  let s := {s with values := s.values.set! i (some none)}
+  let .step op .. := p.graph.sites[pc]!.instruction | return .answer none s
+  return (initializer op).run (fun item builder =>
+    match item with
+    | none => .answer none builder
+    | some init =>
+      let temp := some (Operand.temp builder.plan.items.size)
+      .answer temp ⟨builder.values.set! i (some temp),builder.plan.add ⟨pc,dst,init,0⟩⟩) s
 where
-  read : SSA.Word → Build Operand
-    | .literal n => pure (.entry (.lit n))
-    | .use name => OptionT.mk (Query.read name)
-    | .load _ => failure
+  read (w : SSA.Word) : Build Operand := OptionT.mk (Query.word (fun n => Operand.entry (.lit n)) w)
   initializer : Operation SSA.Binding SSA.Word → Build Init
     | .bin f _ a b => return .binary f (← read a) (← read b)
     | .countZeros side _ a => return .zeros side (← read a)
@@ -75,8 +73,7 @@ def select (defs : Definitions p) (r : Region) (facts : Facts p) : Plan := Id.ru
     for pc in r.members do
       let site := p.graph.sites[pc]!
       if let some v := result? site then
-        let job ← materialize c v
-        if (← Query.run (materialize c) (fun _ _ s => s) job).isNone &&
+        if (← Query.value (materialize c) v).isNone &&
             (site.instruction matches .step (.bin .mul ..) .. | .step (.bin .shl ..) ..) then
           scaled := scaled.push v
     return scaled

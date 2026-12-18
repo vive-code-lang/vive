@@ -104,16 +104,13 @@ private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPla
 
 private abbrev Cache := Query.Cache SSA.Value UInt64
 
-private def read : SSA.Word → Query.Ask Cache UInt64
-  | .literal n => pure (some n)
-  | .use x => Query.read x
-  | .load _ => pure none
+private def read (w : SSA.Word) : Query.Ask Cache UInt64 := Query.word id w
 
 /-- Evaluate only the SSA definitions demanded by a call operand or header.
     A provisional unknown cuts cyclic parameters. A parameter's own unchanged
     backedge carries its previous value, so the other edges determine it. -/
 private def Names.ask (b : Names) (p : CheckedProc) (inputs : Words) :
-    Query.Lookup Cache UInt64 := fun source => do
+    Query.Lookup Cache UInt64 := fun source => Id.run do
   let v := match source with
     | .result .. | .param .. => b.aliases.get.resolve source
     | _ => source
@@ -121,7 +118,7 @@ private def Names.ask (b : Names) (p : CheckedProc) (inputs : Words) :
   | .input i => return .answer (inputs[i]?.join)
   | .literal n => return .answer (some n)
   | _ => pure ()
-  Query.memo v do
+  return Query.memo v do
     match v with
     | .param pc home => do
       let some param := b.parameters.get.byValue[v]? | pure none
@@ -169,8 +166,7 @@ private def Names.ask (b : Names) (p : CheckedProc) (inputs : Words) :
 
 private def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
     (source : SSA.Value) : StateM Cache (Option UInt64) :=
-  Query.run (b.ask p inputs) (fun v => Query.save (b.aliases.get.resolve v))
-    (.input source .answer) (strict := false)
+  Query.value (b.ask p inputs) source (strict := false)
 
 private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
     (eval : SSA.Value → StateM Cache (Option UInt64)) : StateM Cache Extents := do

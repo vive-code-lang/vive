@@ -144,7 +144,7 @@ private def shortWindow (p : CheckedProc) (width : Nat) (view : SSA.Value) : Boo
         if slot == d.home then src.input?.elim (pure none) Query.read else pure none
       | _ => return none
     | _ => return none
-  ((Query.run inspect Query.save (.input view .answer)).run' {}).isSome
+  ((Query.value inspect view).run' {}).isSome
 
 /-- A contiguous reduction in a local field can be too short for one
     group. Preserve the ordinary lap and its individual access proofs. -/
