@@ -33,7 +33,7 @@ variable (l : Layout)
 def state (a b : Num) := (l.base.set! l.low (.word a)).set! l.high (.word b)
 def first := l.state (.lit 0) (.ref .size)
 def current (q : Query) := l.state (.ref .low) (.ref (limit q))
-def next (q : Query) (t : Turn) := l.state (.ref (.plus (Reverse.width t.packed))) (.ref (if q=.fill then .size else .last))
+def next (q : Query) (t : Turn) := l.state (.ref (.plus (Reverse.width t.chunk))) (.ref (if q=.fill then .size else .last))
 
 def active (q : Query) (r : Request) (i : Nat) (saved : Slots) :=
   let s := (world (enter q r saved)).slots l.base
@@ -56,11 +56,11 @@ theorem atIndex (d : Point q t) : (world d).slots (l.current q) = l.active q d.r
   cases q <;> rfl
 
 theorem advance (d : Point q t) (saved : Slots) :
-    ((world d).withSaved saved).slots (l.next q t) = l.active q d.r (d.i+Reverse.width t.packed) saved := by
+    ((world d).withSaved saved).slots (l.next q t) = l.active q d.r (d.i+Reverse.width t.chunk) saved := by
   rw [next,state,Env.put,Env.put,fields]
   cases q
   · rfl
-  · have eq : Reverse.right d.r.v t.packed d.i = d.r.v.length - (d.i+Reverse.width t.packed) := by unfold Reverse.right;omega
+  · have eq : Reverse.right d.r.v t.chunk d.i = d.r.v.length - (d.i+Reverse.width t.chunk) := by unfold Reverse.right;omega
     unfold active;rw [←eq];rfl
 
 end Layout
@@ -70,7 +70,7 @@ def work (proc : CheckedProc) (l : Layout) (q : Query) (r : Request) (i : Nat) (
 
 def lap (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (t : Turn) (_ fuel : Nat) :=
   ∀ d : Point q t, ∃ saved, Leads p d.r.policy fuel
-    (work proc l q d.r d.i d.saved) d.m (work proc l q d.r (d.i+Reverse.width t.packed) saved) (d.memory (t.writes q))
+    (work proc l q d.r d.i d.saved) d.m (work proc l q d.r (d.i+Reverse.width t.chunk) saved) (d.memory (t.writes q))
 
 def lap? (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (t : Turn) :
     Option (Plan (lap p proc q l t)) := do

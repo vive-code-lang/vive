@@ -53,20 +53,20 @@ theorem finish (s : stage q r m (units q r.v)) : m = final q r := by
   · exact s.agrees (fun _ hit => if_pos hit)
   · exact s.finish (by simp only [units];omega)
 
-inductive Turn where | enter | lap (pair : Bool) | stop | batch (packed more : Bool)
-def Turn.packed : Turn → Bool | .batch p _ => p | _ => false
+inductive Turn where | enter | lap (pair : Bool) | stop | batch (chunk : Reverse.Chunk) (more : Bool)
+def Turn.chunk : Turn → Reverse.Chunk | .batch c _ => c | _ => .byte
 def Turn.moving : Turn → Bool | .lap _ | .batch _ true => true | _ => false
 def Turn.writes (q : Query) : Turn → Nat
   | .lap b => if q=.fill then 1 else if b then 2 else 0
   | .batch .. => 2
   | _ => 0
-def minimum (packed : Bool) := if packed then 8 else 2
+def minimum : Reverse.Chunk → Nat | .word => 8 | _ => 2
 
 def here (q : Query) (r : Request) (i : Nat) : Turn → Prop
   | .enter => i=0
   | .stop => i=units q r.v
   | .lap pair => i<units q r.v ∧ (q=.reverse → decide (i<mirror r.v i)=pair)
-  | .batch packed more => q=.reverse ∧ 2*i ≤ r.v.length+8 ∧ decide (i+minimum packed ≤ r.v.length-i)=more
+  | .batch chunk more => q=.reverse ∧ 2*i ≤ r.v.length+8 ∧ decide (i+minimum chunk ≤ r.v.length-i)=more
 
 structure Point (q : Query) (turn : Turn) where
   r : Request
@@ -77,14 +77,14 @@ structure Point (q : Query) (turn : Turn) where
 
 def Point.memory (d : Point q t) : Nat → Memory
   | 0 => d.m
-  | 1 => if q=.fill then write d.m d.r.v d.i d.r.b else Reverse.first d.r.v d.m t.packed d.i
-  | _ => Reverse.exchange d.r.v d.m t.packed d.i
+  | 1 => if q=.fill then write d.m d.r.v d.i d.r.b else Reverse.first d.r.v d.m t.chunk d.i
+  | _ => Reverse.exchange d.r.v d.m t.chunk d.i
 
 theorem Point.inside (d : Point q (.lap b)) : d.i < d.r.v.length := by
   have h := d.path.1
   cases q <;> simp only [units] at h <;> omega
 
-theorem Point.room (d : Point q t) (moves : t.moving) : d.i + Reverse.width t.packed ≤ d.r.v.length := by
+theorem Point.room (d : Point q t) (moves : t.moving) : d.i + Reverse.width t.chunk ≤ d.r.v.length := by
   cases t with
   | enter | stop => contradiction
   | lap b => have := d.inside; change d.i+1 ≤ _; omega
@@ -92,7 +92,7 @@ theorem Point.room (d : Point q t) (moves : t.moving) : d.i + Reverse.width t.pa
     cases more
     · contradiction
     have f := of_decide_eq_true d.path.2.2
-    cases w <;> simp [minimum,Turn.packed,Reverse.width] at f ⊢ <;> omega
+    cases w <;> simp [minimum,Turn.chunk,Reverse.width] at f ⊢ <;> omega
 
 theorem Point.next (d : Point q (.lap b)) (s : stage q d.r d.m d.i) :
     stage q d.r (d.memory (Turn.writes q (.lap b))) (d.i+1) := by
@@ -109,7 +109,7 @@ theorem Point.next (d : Point q (.lap b)) (s : stage q d.r d.m d.i) :
       have same : mirror d.r.v d.i=d.i := by simp only [units,mirror] at *;omega
       exact s.middle inside same
     · have pair := of_decide_eq_true hit
-      exact s.exchange (packed:=false) valid d.r.external (by change d.i+1 ≤ _;unfold mirror at pair;omega)
+      exact s.exchange (chunk:=.byte) valid d.r.external (by change d.i+1 ≤ _;unfold mirror at pair;omega)
 
 end Loop
 end Vive.Core.Reference.Library.Bytes.Edit

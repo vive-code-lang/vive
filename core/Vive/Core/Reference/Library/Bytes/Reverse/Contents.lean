@@ -35,54 +35,60 @@ theorem Stage.middle (s : Stage v m n i) (inside : i < v.length) (same : mirror 
   unfold expected
   rw [if_pos (show j < i+1 ∨ mirror v j < i+1 by unfold mirror at *; omega)]
 
-def width (packed : Bool) := if packed then 8 else 1
-def layout (packed right : Bool) : ByteLayout := if packed then if right then .u64be else .u64le else .u8
+inductive Chunk where | byte | pair | word
 
-theorem extent (packed side : Bool) : (layout packed side).bytes = width packed := by
-  cases packed <;> cases side <;> rfl
+def width : Chunk → Nat | .byte => 1 | .pair => 2 | .word => 8
+def layout (chunk : Chunk) (right : Bool) : ByteLayout :=
+  match chunk with
+  | .byte => .u8
+  | .pair => if right then .u16be else .u16le
+  | .word => if right then .u64be else .u64le
 
-private theorem reflected (v : ByteView) (m : Memory) (packed side : Bool) (i j : Nat) (h : j < width packed) :
-    fieldByte (layout packed (!side)) (v.wordAt m i (layout packed side)) j =
-      byte m v (i+(width packed-1-j)) := by
-  have flip : (layout packed (!side)).shiftAt j = (layout packed side).shiftAt (width packed-1-j) := by
-    cases packed <;> cases side <;> simp [layout,width,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes] at * <;> omega
-  have inside : width packed-1-j < (layout packed side).bytes := by rw [extent];omega
+theorem extent (chunk : Chunk) (side : Bool) : (layout chunk side).bytes = width chunk := by
+  cases chunk <;> cases side <;> rfl
+
+private theorem reflected (v : ByteView) (m : Memory) (chunk : Chunk) (side : Bool) (i j : Nat) (h : j < width chunk) :
+    fieldByte (layout chunk (!side)) (v.wordAt m i (layout chunk side)) j =
+      byte m v (i+(width chunk-1-j)) := by
+  have flip : (layout chunk (!side)).shiftAt j = (layout chunk side).shiftAt (width chunk-1-j) := by
+    cases chunk <;> cases side <;> simp [layout,width,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes] at * <;> omega
+  have inside : width chunk-1-j < (layout chunk side).bytes := by rw [extent];omega
   simp only [fieldByte,flip,CopyBytes.lane_roundtrip _ _ _ _ _ inside,byte,Nat.add_assoc]
 
-def right (v : ByteView) (packed : Bool) (i : Nat) := v.length-i-width packed
-def first (v : ByteView) (m : Memory) (packed : Bool) (i : Nat) :=
-  RepeatedStores.writeField v m i (v.wordAt m (right v packed i) (layout packed true)) (layout packed false)
-def exchange (v : ByteView) (m : Memory) (packed : Bool) (i : Nat) :=
-  RepeatedStores.writeField v (first v m packed i) (right v packed i) (v.wordAt m i (layout packed false)) (layout packed true)
+def right (v : ByteView) (chunk : Chunk) (i : Nat) := v.length-i-width chunk
+def first (v : ByteView) (m : Memory) (chunk : Chunk) (i : Nat) :=
+  RepeatedStores.writeField v m i (v.wordAt m (right v chunk i) (layout chunk true)) (layout chunk false)
+def exchange (v : ByteView) (m : Memory) (chunk : Chunk) (i : Nat) :=
+  RepeatedStores.writeField v (first v m chunk i) (right v chunk i) (v.wordAt m i (layout chunk false)) (layout chunk true)
 
 /-- Both loads see the original middle. Where the stores overlap,
     either store therefore writes the same reflected byte. -/
 theorem Stage.exchange (s : Stage v m n i) (backed : valid m v) (ext : v.external)
-    (room : i+width packed ≤ v.length-i) :
-    Stage v m (Reverse.exchange v n packed i) (i+width packed) := by
-  have pos : 0 < width packed := by cases packed <;> decide
-  have a : i+(layout packed false).bytes ≤ v.length := by rw [extent];omega
-  have b : right v packed i+(layout packed true).bytes ≤ v.length := by rw [extent,right];omega
+    (room : i+width chunk ≤ v.length-i) :
+    Stage v m (Reverse.exchange v n chunk i) (i+width chunk) := by
+  have pos : 0 < width chunk := by cases chunk <;> decide
+  have a : i+(layout chunk false).bytes ≤ v.length := by rw [extent];omega
+  have b : right v chunk i+(layout chunk true).bytes ≤ v.length := by rw [extent,right];omega
   apply ((s.field backed a ext _).field backed b ext _).agrees
   intro j h
   simp only [extent]
   have old (k : Nat) (inside : i ≤ k ∧ k < v.length-i) : byte n v k = byte m v k := by
     rw [s.atIndex k (by omega),expected,if_neg (by unfold mirror;omega)]
-  by_cases r : right v packed i ≤ j ∧ j < right v packed i + width packed
+  by_cases r : right v chunk i ≤ j ∧ j < right v chunk i + width chunk
   · rw [if_pos r,expected,if_pos (by unfold right at r; unfold mirror;omega)]
-    have got := reflected v n packed false i (j-right v packed i) (by omega)
-    change fieldByte (layout packed true) _ _ = _ at got
-    rw [got,show i+(width packed-1-(j-right v packed i)) = mirror v j by unfold right mirror at *;omega,old]
+    have got := reflected v n chunk false i (j-right v chunk i) (by omega)
+    change fieldByte (layout chunk true) _ _ = _ at got
+    rw [got,show i+(width chunk-1-(j-right v chunk i)) = mirror v j by unfold right mirror at *;omega,old]
     · rfl
     · unfold right mirror at *; omega
-  by_cases l : i ≤ j ∧ j < i+width packed
+  by_cases l : i ≤ j ∧ j < i+width chunk
   · rw [if_neg r,if_pos l,expected,if_pos (by omega)]
-    have got := reflected v n packed true (right v packed i) (j-i) (by omega)
-    change fieldByte (layout packed false) _ _ = _ at got
-    rw [got,show right v packed i+(width packed-1-(j-i)) = mirror v j by unfold right mirror;omega,old]
+    have got := reflected v n chunk true (right v chunk i) (j-i) (by omega)
+    change fieldByte (layout chunk false) _ _ = _ at got
+    rw [got,show right v chunk i+(width chunk-1-(j-i)) = mirror v j by unfold right mirror;omega,old]
     · rfl
     · unfold mirror; omega
-  have same : (j < i+width packed ∨ mirror v j < i+width packed) ↔ (j < i ∨ mirror v j < i) := by
+  have same : (j < i+width chunk ∨ mirror v j < i+width chunk) ↔ (j < i ∨ mirror v j < i) := by
     unfold right mirror at *;omega
   simp only [if_neg r,if_neg l,expected,same]
 

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Edit.Kernel
 
-/-! The packed loop and scalar tail share both cursors. A final packed
+/-! The word loop and tail share both cursors. A final packed
     exchange may cross the middle. The remaining budget saturates at zero. -/
 namespace Vive.Core.Reference.Library.Bytes.Edit.Loop
 open Adapter
@@ -24,38 +24,41 @@ private theorem rounds (step : lap p proc .reverse l (.batch w true) 0 rate)
       have ok : 0 < width w ∧ width w ≤ minimum w ∧ minimum w ≤ 8 := by cases w <;> decide
       have lt : units .reverse r.v - (i + width w) < k := by simp only [units] at *;omega
       obtain ⟨next,go⟩ := step d
-      have advance := s.exchange (packed:=w) (r.valid.nonempty (i:=i) (by omega)) r.external (by omega)
+      have advance := s.exchange (chunk:=w) (r.valid.nonempty (i:=i) (by omega)) r.external (by omega)
       have tail := ih _ lt advance (by omega) next rfl
       have use := Nat.mul_le_mul_left rate (Nat.succ_le_of_lt lt)
       rw [Nat.mul_succ,←n] at use
       exact (go tail).extend (by omega)
     · exact stop ⟨r,m,i,saved,rfl,small,decide_eq_false more⟩ s
 
-private theorem last (d : Point .reverse (.batch false false)) (s : Stage d.r.v d.r.m d.m d.i) :
+private abbrev Tail := {w : Reverse.Chunk // minimum w = 2}
+
+private theorem last (w : Tail) (d : Point .reverse (.batch w.val false)) (s : Stage d.r.v d.r.m d.m d.i) :
     d.m = final .reverse d.r := by
   apply Edited.unique _ (edited .reverse d.r)
-  have done : ¬d.i+2 ≤ d.r.v.length-d.i := of_decide_eq_false d.path.2.2
+  have done := of_decide_eq_false d.path.2.2
+  rw [w.property] at done
   exact s.finish (by omega)
 
-private def admit (p : Checked) (proc : CheckedProc) (l t : Layout)
+private def admit (p : Checked) (proc : CheckedProc) (l t : Layout) (w : Tail)
     (begin : Landing (world (q:=.reverse) (t:=.enter)) p proc (entry world proc (frame .reverse .vacant)) 0 l.pc l.first 0) :
     Option (Implementation (spec .reverse) p proc) := do
-  let x ← lap? p proc .reverse l (.batch true true)
-  let y ← lap? p proc .reverse t (.batch false true)
-  let gap ← (reader p .reverse (.batch true false)).segment? proc l.pc t.pc (l.current .reverse)
+  let x ← lap? p proc .reverse l (.batch .word true)
+  let y ← lap? p proc .reverse t (.batch w.val true)
+  let gap ← (reader p .reverse (.batch .word false)).segment? proc l.pc t.pc (l.current .reverse)
   let bridge ← gap.land? (t.current .reverse)
-  let end_ ← (reader p .reverse (.batch false false)).from? proc t.pc (t.current .reverse) 0
+  let end_ ← (reader p .reverse (.batch w.val false)).from? proc t.pc (t.current .reverse) 0
   let stop ← end_.finish? true (frame .reverse (num .size))
   let rate := max x.cost.fixed y.cost.fixed
   return ⟨⟨begin.cost.fixed+bridge.cost.fixed+stop.cost.fixed,rate⟩,fun r => by
-    have final_ (d : Point .reverse (.batch false false)) (s : Stage d.r.v d.r.m d.m d.i) :
+    have final_ (d : Point .reverse (.batch w.val false)) (s : Stage d.r.v d.r.m d.m d.i) :
         result p proc t stop.cost.fixed rate d.r d.m d.i d.saved := by
       have h := stop.runs d
       simp only [site,Layout.atIndex] at h
       unfold result
-      rw [←last d s]
+      rw [←last w d s]
       exact h.extend (Nat.le_add_right ..)
-    have follow (d : Point .reverse (.batch true false)) (s : Stage d.r.v d.r.m d.m d.i) :
+    have follow (d : Point .reverse (.batch .word false)) (s : Stage d.r.v d.r.m d.m d.i) :
         result p proc l (bridge.cost.fixed+stop.cost.fixed) rate d.r d.m d.i d.saved := by
       obtain ⟨next,go⟩ := bridge.reaches d
       have loc : ((world d).withSaved next).slots (t.current .reverse) = t.active .reverse d.r d.i next := by
@@ -74,12 +77,13 @@ private def admit (p : Checked) (proc : CheckedProc) (l t : Layout)
 private def start? (p : Checked) (proc : CheckedProc) (low high pc tail : Nat) : Option (Implementation (spec .reverse) p proc) := do
   let pre ← (reader p .reverse .enter).prelude? proc pc (frame .reverse .vacant)
   let state := (pre.out.set! low (num .low)).set! high (num .high)
-  let a ← (reader p .reverse (.batch true true)).segment? proc pc pc state (again:=true)
-  let b ← (reader p .reverse (.batch false true)).segment? proc tail tail state (again:=true)
-  let l := layout pc low high pre.out [a.out,b.out]
-  let t := {l with pc:=tail}
-  let begin ← pre.land? l.first
-  admit p proc l t begin
+  let a ← (reader p .reverse (.batch .word true)).segment? proc pc pc state (again:=true)
+  ([⟨.pair,rfl⟩,⟨.byte,rfl⟩] : List Tail).findSome? fun w => do
+    let b ← (reader p .reverse (.batch w.val true)).segment? proc tail tail state (again:=true)
+    let l := layout pc low high pre.out [a.out,b.out]
+    let t := {l with pc:=tail}
+    let begin ← pre.land? l.first
+    admit p proc l t w begin
 
 def packed? (p : Checked) (proc : CheckedProc) : Option (Implementation (spec .reverse) p proc) := do
   let low ← proc.code.findSome? fun | .step (.byteLoad _ _ (.reg i) .u64le) .. => some i | _ => none

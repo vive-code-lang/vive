@@ -20,7 +20,7 @@ def num (k : Key) : Symbol Key Unit := .word (.ref k)
 def frame (q : Query) (result : Symbol Key Unit) : Frame :=
   fields q (.object ()) (num .given) result
 
-private def pos (d : Point q t) (side : Bool) := if side then right d.r.v t.packed d.i else d.i
+private def pos (d : Point q t) (side : Bool) := if side then right d.r.v t.chunk d.i else d.i
 
 def repeatByte (b : UInt8) := b.toUInt64 * 0x0101010101010101
 
@@ -30,7 +30,7 @@ def world (d : Point q t) : Env Key Unit where
     | .repeated => repeatByte d.r.b
     | .high => (d.r.v.length-d.i).toUInt64 | .plus k => (d.i+k).toUInt64
     | .index side => (pos d side).toUInt64
-    | .loaded side => d.r.v.wordAt d.m (pos d side) (layout t.packed side)
+    | .loaded side => d.r.v.wordAt d.m (pos d side) (layout t.chunk side)
   object _ := .byteView d.r.v
   memory := d.memory
   policy := d.r.policy
@@ -70,10 +70,10 @@ def compare (q : Query) (t : Turn) (op : IR.Cmp) (a b : Num) :
     Option (Comparison (world (q:=q) (t:=t)) op a b) :=
   match q,t,op,a,b with
   | _,_,.le,.ref .given,.lit 255 => some ⟨true,fun d => decide_eq_true (byte_fits d.r.b)⟩
-  | _,t,.le,.ref (.loaded side),.lit 255 => if h : t.packed=false then some ⟨true,fun d => by
-      have ok := CopyBytes.value_fits d.r.v d.m (pos d side) (layout t.packed side)
-      have eq : (layout t.packed side).maxValue = 255 := by rw [h]; change ByteLayout.u8.maxValue = 255;decide
-      rw [eq] at ok; exact decide_eq_true ok⟩ else none
+  | _,t,.le,.ref (.loaded side),.lit k =>
+    if h : (layout t.chunk side).maxValue = k then some ⟨true,fun d => by
+      have ok := CopyBytes.value_fits d.r.v d.m (pos d side) (layout t.chunk side)
+      rw [h] at ok; exact decide_eq_true ok⟩ else none
   | _,t,.le,.ref .low,.lit k => if h : UInt64.size ≤ k.toNat+ahead t+1 then
       some ⟨true,fun d => by
         have := small d
@@ -91,7 +91,7 @@ def compare (q : Query) (t : Turn) (op : IR.Cmp) (a b : Num) :
       have size := d.r.size
       unfold sized at size
       exact (cmp_le (a:=d.i+minimum w) (b:=d.r.v.length-d.i) (by omega) (by omega)).trans d.path.2.2⟩ else none
-  | _,t,.le,.lit k,.ref .high => if h : t.moving ∧ k.toNat ≤ width t.packed then some ⟨true,fun d => by
+  | _,t,.le,.lit k,.ref .high => if h : t.moving ∧ k.toNat ≤ width t.chunk then some ⟨true,fun d => by
       have f := d.room h.1
       have size := d.r.size
       unfold sized at size
@@ -110,10 +110,10 @@ def calculate (q : Query) (t : Turn) (op : IR.Bin) (a b : Num) :
     Option (Calculation (world (q:=q) (t:=t)) op a b) :=
   match t,op,a,b with
   | _,.add,.ref .low,.lit n => some ⟨.ref (.plus n.toNat),fun d => word_sum d.i n⟩
-  | t,.sub,.ref .high,.lit n => if h : t.moving ∧ n.toNat = width t.packed then
+  | t,.sub,.ref .high,.lit n => if h : t.moving ∧ n.toNat = width t.chunk then
       some ⟨.ref .last,fun d => by
         have f := d.room h.1
-        change (d.r.v.length-d.i).toUInt64 - n = (right d.r.v t.packed d.i).toUInt64
+        change (d.r.v.length-d.i).toUInt64 - n = (right d.r.v t.chunk d.i).toUInt64
         rw [right,←h.2]
         simpa using word_sub (a:=d.r.v.length-d.i) (b:=n.toNat) (by omega)⟩ else none
   | _,_,_,_ => none
@@ -123,15 +123,15 @@ private theorem view (d : Point q t) (s : Frame) (h : s.object? i=some ()) :
   rw [readByteView,(world d).held h];rfl
 
 private theorem span (d : Point q t) (moves : t.moving) (side : Bool) :
-    pos d side + (layout t.packed side).bytes ≤ d.r.v.length := by
+    pos d side + (layout t.chunk side).bytes ≤ d.r.v.length := by
   rw [Reverse.extent]
   have f := d.room moves
   unfold pos right;split <;> omega
 
 private theorem get (d : Point q t) (moves : t.moving) (side : Bool)
     (src : readByteView s i=.ok d.r.v) (index : readArg s a=.ok (pos d side).toUInt64) :
-    runOp d.r.policy s d.m (.byteLoad dst i a (layout t.packed side)) =
-      .ok ⟨true,s.set! dst (word (d.r.v.wordAt d.m (pos d side) (layout t.packed side))),d.m⟩ := by
+    runOp d.r.policy s d.m (.byteLoad dst i a (layout t.chunk side)) =
+      .ok ⟨true,s.set! dst (word (d.r.v.wordAt d.m (pos d side) (layout t.chunk side))),d.m⟩ := by
   have fit := span d moves side
   have size := d.r.size
   unfold sized at size
@@ -140,16 +140,16 @@ private theorem get (d : Point q t) (moves : t.moving) (side : Bool)
 
 private theorem put (d : Point .reverse t) (moves : t.moving) (side : Bool)
     (src : readByteView s i=.ok d.r.v) (index : readArg s a=.ok (pos d side).toUInt64)
-    (value : readArg s b=.ok (d.r.v.wordAt d.m (pos d (!side)) (layout t.packed (!side)))) :
-    runOp d.r.policy s (d.memory (if side then 1 else 0)) (.byteStore i a b (layout t.packed side)) =
+    (value : readArg s b=.ok (d.r.v.wordAt d.m (pos d (!side)) (layout t.chunk (!side)))) :
+    runOp d.r.policy s (d.memory (if side then 1 else 0)) (.byteStore i a b (layout t.chunk side)) =
       .ok ⟨true,s,d.memory (if side then 2 else 1)⟩ := by
   have fit := span d moves side
   have size := d.r.size
   unfold sized at size
   have small : (pos d side).toUInt64.toNat = pos d side := UInt64.toNat_ofNat_of_lt' (by omega)
-  have valid := CopyBytes.value_fits d.r.v d.m (pos d (!side)) (layout t.packed (!side))
-  have equal : (layout t.packed (!side)).maxValue = (layout t.packed side).maxValue := by
-    cases t.packed <;> cases side <;> rfl
+  have valid := CopyBytes.value_fits d.r.v d.m (pos d (!side)) (layout t.chunk (!side))
+  have equal : (layout t.chunk (!side)).maxValue = (layout t.chunk side).maxValue := by
+    cases t.chunk <;> cases side <;> rfl
   rw [equal] at valid
   rw [RepeatedStores.run_store_field src index value (by rwa [small]) valid d.r.external,small]
   cases side <;> rfl
@@ -162,7 +162,7 @@ def reader (p : Checked) (q : Query) (t : Turn) : Reader (world (q:=q) (t:=t)) p
     | _,t,.byteLoad dst i a l,0 =>
       match k : s.number? a with
       | some (.ref (.index side)) =>
-        if h : t.moving ∧ s.object? i=some () ∧ l=layout t.packed side then
+        if h : t.moving ∧ s.object? i=some () ∧ l=layout t.chunk side then
           some ⟨true,s.set! dst (num (.loaded side)),0,fun d => by
             dsimp only;rw [Env.put,h.2.2];exact get d h.1 side (view d s h.2.1) ((world d).arg k)⟩
         else none
@@ -176,7 +176,7 @@ def reader (p : Checked) (q : Query) (t : Turn) : Reader (world (q:=q) (t:=t)) p
       match k : s.number? a with
       | some (.ref (.index side)) =>
         if h : t.moving ∧ s.object? i=some () ∧ s.number? b=some (.ref (.loaded (!side))) ∧
-            l=layout t.packed side ∧ m=(if side then 1 else 0) then
+            l=layout t.chunk side ∧ m=(if side then 1 else 0) then
           some ⟨true,s,if side then 2 else 1,fun d => by
             obtain ⟨moves,obj,value,rfl,rfl⟩ := h
             exact put d moves side (view d s obj) ((world d).arg k) ((world d).arg value)⟩

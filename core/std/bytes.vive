@@ -8,11 +8,12 @@ pub fn reverse(data:mutbytes):word
   high := size
   # Opposite byte orders reverse each word. Both loads precede the stores,
   # so overlapping middle words write the same reflected bytes.
-  static for width left right in [8 u64le u64be, 1 u8 u8]
-    while low + max(width, 2) <= high
+  static for width left right in [8 u64le u64be, 2 u16le u16be]
+    while low + width <= high
       high -= width
-      saved := data.{left}[@low]
-      data.{left}[@low] = data.{right}[@high]
-      data.{right}[@high] = saved
+      back := data.{right}[@high]
+      front := data.{left}[@low]
+      data.{left}[@low] = back
+      data.{right}[@high] = front
       low += width
   return size
