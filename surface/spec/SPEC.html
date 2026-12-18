@@ -7580,11 +7580,21 @@ first arm. Both arrays stay borrowed until the slice's last use.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.</p>
-<p>When an <code>if</code> or a value <code>match</code> infers a byte or typed view, all alternatives
+<p>When an <code>if</code> or a value <code>match</code> infers a slice or view, all alternatives
 must supply the same descriptor type, including layout and write
 permission. This also holds for nested choices. To combine different
 views, give the result a type. A fixed view parameter can supply it
 at a call. Each arm must be able to initialize that destination.
+With <code>a b:u16[2]</code>, use <code>row := if first then a[..] else b[..]</code>
+to select a shared slice. A bare array and a slice need a common
+receiving type, as in <code>row:u16[] := if first then a else b[..]</code>.
+Both <code>u16[]</code> and shared <code>view&lt;u16&gt;</code> parameters can take that choice
+directly. A <code>view&lt;u16&gt;</code> parameter can also take
+<code>if first then [3] else [5,9]</code>. The selected list
+supplies the elements and length.
+With <code>rows:view&lt;Row&gt;</code> and a <code>cells:u16[2]</code> field in <code>Row</code>,
+<code>rows[i].cells[..]</code> supplies a shared <code>view&lt;u16&gt;</code>. A value <code>match</code>
+can select it or a named <code>view&lt;u16&gt;</code> in either arm.
 For <code>a:view&lt;u16&gt;</code> and <code>b:mutview&lt;u16&gt;</code>, declare
 <code>row:view&lt;u16&gt; := if first then a else b</code>. Both inputs can lend
 the chosen shared view. A <code>view&lt;u16&gt;</code> parameter can also receive

@@ -4939,6 +4939,8 @@ typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 If `pos` is out of range, `next` never runs. A later argument cannot
 replace the borrowed row. [Window example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
+For `a b:u16[2]`, write `row := if first then a[..] else b[..]`
+to select a shared slice. To leave `a` bare, declare `row:u16[]`.
 If an `if` or a value `match` combines `view<u16>` and
 `mutview<u16>`, declare a shared `view<u16>` result. Declare a
 layout when selecting different byte views. With `a b:bytes`, write

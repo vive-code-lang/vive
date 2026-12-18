@@ -305,7 +305,14 @@ complete little-endian cells. When selecting two writable byte views,
 choose a shared result such as `row:bytes` if you also need to read
 the parent while using `row`. For `a:view<u16>` and
 `b:mutview<u16>`, use `row:view<u16> := if flag then a else b`.
-Both arms must allow writes to select a writable result.
+For `a b:u16[2]`, change `row := if flag then a else b[..]` to
+`row:u16[] := if flag then a else b[..]`, or cut both arrays.
+`rows[i].cells[..]` also selects a shared view when `rows:view<Row>`
+and `cells` is a fixed array field of `Row`.
+Both arms must allow writes to select a writable result. For a
+`cells:u16[2]` field in `Row` and `edit rows:mutview<Row>`, write
+`edit rows[i].cells[..]` to match a named `mutview<u16>` arm.
+A `mutview<u16>` destination can also request this edit.
 
 If `pick(&row)` returns a loan and `use` takes `&u8`,
 `use(pick(&row), advance(edit row))` refuses the overlapping edit

@@ -481,6 +481,8 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
   | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
   | e@(.window parent ..) | e@(.unary {text := "edit", ..} (.window parent ..)) => do
     if let some ty := h.declared e then return fixedType ty
+    if (parent.members id).1 matches .index .. then
+      if let some query := h.valueType? then return fixedType (← query e)
     let src ← h.inspect (some openArgument) parent
     return ⟨src.spelling?.bind (fun t => (h.calls.window? t (e matches .unary ..)).map Prod.snd),.typed⟩
   | e@(.field parent field) | e@(.unary {text := "edit", ..} (.field parent field)) => do
@@ -1099,11 +1101,18 @@ def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
   unless e matches .call {text := "if word", ..} _ do return none
   let h ← context
   let some dst := h.calls.storageType? ty | return none
-  unless dst.isWindow || dst == .slice .octet do return none
+  unless Callables.viewDescriptor dst do return none
   let source := fun arg => do
     if resultCall arg then return (← h.yieldType? arg).bind h.calls.storageType?
     declared arg
-  let some v ← h.calls.heldDescriptor? source e | return some ty
+  let some v ← h.calls.heldDescriptor? source e | do
+    if let .view false elem := dst then
+      let slice := Core.Ty.slice elem
+      let lends := fun (arm : Expr) => do
+        if arm matches .call {text := "[]", ..} _ then return true
+        return ((← h.yieldType? arm).bind h.calls.storageType?).any slice.acceptsWholeLoan
+      if ← (lendingArms e []).allM lends then return some (h.calls.spelling slice)
+    return some ty
   let shared := v.isExclusiveView && !dst.isExclusiveView && !(lendingArms e []).any resultCall
   let slot := if !shared then v else match v with
     | .view _ elem => .view false elem

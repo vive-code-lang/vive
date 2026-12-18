@@ -569,6 +569,24 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         out = WORD(81)
         assert not fn(None, 0, c.byref(out)) and out.value == 81
 
+    def test_slice_and_view_inputs_can_select_array_values(self):
+        source = """fn twice(xs:u16[]):word => word(xs[0] +% xs[0])
+fn count(xs:view<u16>):word => xs.len * 100 + word(xs[0])
+pub fn caller(p:bool) -> doubled selected fresh:word
+  a:u16[2] := [65535,2]
+  b:u16[2] := [7,8]
+  v := twice(if p then a else b[..])
+  n := count(if p then a else b[..])
+  return v, n, count(if p then [3] else [5,9])
+"""
+        fn = self.export(source, [c.c_bool])
+        self.assertEqual(observe(fn, True), (65534, 65735, 103))
+        self.assertEqual(observe(fn, False), (14, 207, 205))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("v := twice(if p then a else b[..])",
+                                              "row := if !p then b[..] else a\n  v := twice(row)"))
+        self.assert_rejected([VIVE, "check", self.source], "slice<u16>", "array<u16,2>")
+
     def test_typed_view_selection_agrees_on_access(self):
         source = """fn read(x:view<u16>, n:word):word => n +% word(x[0] +% x[0])
 pub fn caller(a:view<u16>, edit b:mutview<u16>, p:bool):word
@@ -2426,6 +2444,37 @@ pub fn caller(edit books:mutview<Book>, i j cut:word):word !{spawn}
         assert not fn(books, 2, 0, 1, 4, c.byref(result), None, None)
         assert result.value == 91 and books[0].pages[1].right[0] == 17
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
+    def test_match_selects_a_resident_array_view(self):
+        class Row(c.Structure):
+            _fields_ = [("cells", c.c_uint16 * 2)]
+
+        source = """record Row repr C cells:u16[2] derive copy forget
+fn mark(edit calls:word, i:word):word
+  calls += 1
+  return i
+pub fn caller(a b:view<Row>, use:bool, i:word):word
+  calls := 0
+  on fail return 100 + calls
+  spare := b[0].cells[..]
+  row := match use
+    true => a[mark(edit calls,i)].cells[..]
+    false => spare
+  return calls +% word(row[0] +% row[0])
+"""
+        fn = self.export(source, [c.POINTER(Row), c.c_size_t] * 2 + [c.c_bool, WORD], outputs=1)
+        a, b = Row((65535, 0)), Row((7, 0))
+        args = c.byref(a), 1, c.byref(b), 1
+        self.assertEqual(observe(fn, *args, True, 0), (65535,))
+        self.assertEqual(observe(fn, *args, False, 1), (14,))
+        self.assertEqual(observe(fn, *args, True, 1), (101,))
+        self.check_framed("sourceProgram")
+        bare = source.replace("a[mark(edit calls,i)].cells[..]", "if i == 0 then a[i].cells else spare")
+        self.source.write_text(bare)
+        self.assert_rejected([VIVE, "check", self.source], "array<u16,2>", "view<u16>")
+        mutable = source.replace("a b:view<Row>", "edit a b:mutview<Row>")
+        self.source.write_text(mutable.replace("spare := b", "spare := edit b"))
+        self.assert_rejected([VIVE, "check", self.source], "mutview<u16>", "view<u16>")
 
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):

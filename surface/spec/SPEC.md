@@ -8292,11 +8292,21 @@ A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.
 
-When an `if` or a value `match` infers a byte or typed view, all alternatives
+When an `if` or a value `match` infers a slice or view, all alternatives
 must supply the same descriptor type, including layout and write
 permission. This also holds for nested choices. To combine different
 views, give the result a type. A fixed view parameter can supply it
 at a call. Each arm must be able to initialize that destination.
+With `a b:u16[2]`, use `row := if first then a[..] else b[..]`
+to select a shared slice. A bare array and a slice need a common
+receiving type, as in `row:u16[] := if first then a else b[..]`.
+Both `u16[]` and shared `view<u16>` parameters can take that choice
+directly. A `view<u16>` parameter can also take
+`if first then [3] else [5,9]`. The selected list
+supplies the elements and length.
+With `rows:view<Row>` and a `cells:u16[2]` field in `Row`,
+`rows[i].cells[..]` supplies a shared `view<u16>`. A value `match`
+can select it or a named `view<u16>` in either arm.
 For `a:view<u16>` and `b:mutview<u16>`, declare
 `row:view<u16> := if first then a else b`. Both inputs can lend
 the chosen shared view. A `view<u16>` parameter can also receive
