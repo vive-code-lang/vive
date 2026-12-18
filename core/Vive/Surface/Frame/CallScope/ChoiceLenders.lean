@@ -8,23 +8,74 @@ namespace Vive.Surface.Frame
 
 variable {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
 
-/-- The first yield fixes each inferred slot. A later value can
-    require a scalar read on edges that previously yielded a loan. -/
+/-- A later value can require scalar reads from earlier yields.
+    A mixed expression has no single role. -/
 def OperandContext.yieldPlace (h : OperandContext m) (block : Option BlockValue)
-    (dst : String) (ty : String) (e : Expr) (fresh : String → m String)
+    (dst ty : String) (role : m (Option Bool)) (fresh : String → m String)
     (save : BlockValue → m Unit) : m String := do
   let some (.slots names places join keep (some reads)) := block | return dst
   if h.shapes.isScalar ty then return dst
   if let some scalar := h.shapes.scalarLoan? ty then
-    if ← h.lendsResult e false then return dst
+    if (← role) == some true then return dst
     let value ← fresh scalar
     save (.slots names places join keep (some {reads with values := (dst,value) :: reads.values}))
     return value
   if let some t := h.calls.storageType? ty then
     if t.referent matches .named .. | .array .. then
-      if some (t matches .ref _) != (← h.sharedChoice? e) then
+      if some (t matches .ref _) != (← role) then
         liftM (Except.error mixedAggregateChoice : Except String Unit)
   return dst
+
+structure YieldRole where
+  loan : Bool
+  onRefusal : Bool := false
+
+def Callables.yieldRoles (calls : Callables) (c : Callable) : List YieldRole :=
+  let refused := Std.HashSet.ofList (c.failureResults.map (·.name))
+  c.successResults.map fun f =>
+    ⟨f.type.bind (calls.formalType? c) matches some (.ref _), refused.contains f.name⟩
+
+/-- A forwarded call or await supplies all positions at once.
+    Bind the loans, then copy those that supply scalar values. -/
+def OperandContext.yieldRow? (h : OperandContext m) (block : m (Option BlockValue)) (roles : List YieldRole)
+    (typeOf : String → m (Option String)) (fresh : String → m String) (save : BlockValue → m Unit)
+    (invoke : Array (Option String) → m (Array String)) (copy publish : String → String → m Unit) :
+    m (Option (Array String)) := do
+  let some (.slots _ places _ _ inferred) ← block | return none
+  let mut targets := places
+  let mut snapshots := #[]
+  for i in [:places.size], role in roles do
+    let some dst := places[i]! | continue
+    if inferred.isNone && role.onRefusal then continue
+    let ty := (← typeOf dst).getD "word"
+    if role.loan && h.shapes.isScalar ty then
+      targets := targets.set! i (some (← fresh ("ref<" ++ ty ++ ">")))
+      snapshots := snapshots.push (i,dst,ty)
+    else
+      let slot ← h.yieldPlace (← block) dst ty (pure (some role.loan)) fresh save
+      targets := targets.set! i (some slot)
+  -- A destination can back another result. Delay assignments made
+  -- only on success until every required scalar read has finished.
+  let stage := inferred.isNone && !snapshots.isEmpty
+  if stage then
+    for i in [:places.size], role in roles do
+      let some dst := places[i]! | continue
+      -- Preserve the places that also receive results on refusal.
+      if role.onRefusal || targets[i]! != some dst then continue
+      let ty := (← typeOf dst).getD "word"
+      unless (h.calls.resultPlace ty).direct do
+        targets := targets.set! i (some (← fresh ty))
+  let mut result ← invoke targets
+  for (i,dst,ty) in snapshots do
+    let value ← if stage then fresh ty else pure dst
+    copy value result[i]!
+    result := result.set! i value
+  if stage then
+    for i in [:places.size] do
+      let some dst := places[i]! | continue
+      publish dst result[i]!
+      result := result.set! i dst
+  return some result
 
 private def choiceArms : Expr → List Expr → List Expr
   | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)

@@ -198,8 +198,9 @@ def tuplePlace (n : Surface.Token) : Read (Option String) :=
 
 def yieldSlot (dst : String) (e : Expr) : Read String := do
   let s ← get
-  (operandContext (← read) s).yieldPlace s.blockValue? dst ((← typeOf dst).getD "word")
-    e (temporary ·) fun b => modify fun st => {st with blockValue? := some b}
+  let h := operandContext (← read) s
+  h.yieldPlace s.blockValue? dst ((← typeOf dst).getD "word")
+    (h.sharedChoice? e) (temporary ·) fun b => modify fun st => {st with blockValue? := some b}
 
 def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := [])
     (yielding := false) : Read (List String) := do
@@ -207,7 +208,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
     let targets : List Destination := if slots.isEmpty then
         names.map fun n => if n.text == "_" then .temporary else .binding n.text fresh
       else slots.map (·.elim .temporary .place)
-    if let some outputs ← applied? e (some targets) then
+    if let some outputs ← applied? e (some targets) (yielding := !slots.isEmpty) then
       if yielding then for slot in outputs do afterYield e.site slot
       return outputs
   unless names.length = es.length do throw "tuple assignment arity"

@@ -819,25 +819,39 @@ def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 
 /-- Evaluate the live inputs before allocating names for new result
     positions in an assignment or forwarded logical return. -/
-def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false) : Read (Option (List String)) := do
+def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false) (yielding := false) : Read (Option (List String)) := do
+  let yieldRow := fun roles (invoke : List Destination → Read (List String)) => do
+    (operandContext (← read) (← get)).yieldRow? (do return (← get).blockValue?) roles typeOf (temporary ·)
+      (fun b => modify fun st => {st with blockValue? := some b})
+      (fun slots => List.toArray <$> invoke (slots.toList.map (·.elim .temporary .place)))
+      (fun dst src => effect e.site "dup" [dst,src]) (fun dst src => publishValue e.site src dst)
   if let (.awaitTask t arg, some outputs) := (e,dest) then
     let task ← observation arg
     if scalarPrefix && task.results.length == 1 then return none
     unless task.results.length == outputs.length do throw "task result arity"
     effect t.toSite "unpack" [task.ticket]
-    let bound ← (outputs.zip task.results).mapM fun (d,src) => do
-      if d matches .temporary then return src
-      if let .binding key true := d then
-        nameLocal key src
-        return src
-      let dst ← d.allocate ((← typeOf src).getD "word")
-      publishValue t.toSite src dst
-      return dst
-    return some bound
+    let publish := fun (outputs : List Destination) =>
+      (outputs.zip task.results).mapM fun (d,src) => do
+        if d matches .temporary then return src
+        if let .binding key true := d then
+          nameLocal key src
+          return src
+        let dst ← d.allocate ((← typeOf src).getD "word")
+        publishValue t.toSite src dst
+        return dst
+    if yielding then
+      let calls := (← read).calls
+      let roles : List Surface.Frame.YieldRole ← task.results.mapM fun src => do return {loan := (← typeOf src).any calls.reborrows}
+      if let some slots ← yieldRow roles publish then return some slots.toList
+    return some (← publish outputs)
   let some (token, args) := invocation e | return none
   let some callee ← callee? token args[0]? | return none
   if scalarPrefix && callee.signature.successResults.length == 1 then return none
   let given ← callee.writtenInputs (args.toList.map term)
+  if yielding then
+    let roles := (← read).calls.yieldRoles callee.signature
+    if let some slots ← yieldRow roles (fun slots => callee.apply given (some slots)) then
+      return some slots.toList
   some <$> callee.apply given dest
 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do

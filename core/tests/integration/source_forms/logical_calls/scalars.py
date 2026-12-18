@@ -841,8 +841,31 @@ pub fn caller(x:word, pick:bool):word
         assert not fn(0, False, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceProgram", "selectedLink")
 
+    def test_forwarded_match_reads_both_lenders_and_keeps_refusal_results(self):
+        fn = self.export("""proc pair(a:&u8, b:&u8, go:bool, left?:&u8@a, right?:&u8@b, rank?:word) ok(=,left:&u8@a,right:&u8@b,rank) err(=,rank)
+  rank = 11
+  guard go
+  left = &a
+  right = &b
+pub fn caller(swap go:bool):word
+  x := u8(7)
+  y := u8(13)
+  rank := 19
+  on fail return rank
+  x y rank = match swap
+    true => pair(&y, &x, go)
+    false => x, y, 23
+  return x.bits *% 100 +% y.bits
+""", [c.c_bool, c.c_bool], outputs=1)
+        assert observe(fn, False, False)[0] == 713
+        assert observe(fn, True, True)[0] == 1307
+        assert observe(fn, True, False)[0] == 11
+        self.check_framed("sourceProgram")
+
     def test_inferred_match_selects_loans_per_tuple_element(self):
-        source = """fn stamp(edit x:u8):u8
+        source = """fn issue<T>(x:T, y:&T, z:&T) -> first:T, second:&T@y, held:&T@z
+  return x, &y, &z
+fn stamp(edit x:u8):u8
   x = x + 34
   return 23
 pub fn caller(which:word, start:u8):word
@@ -855,7 +878,7 @@ pub fn caller(which:word, start:u8):word
   first second kept := match which
     0 => a, b, loan
     1 => a, stamp(edit x[0]), loan
-    _ => u8(31), b, loan
+    _ => issue(u8(31), b, loan)
   x[0] = 1
   y = 2
   return first.bits +% 256 *% second.bits +% kept.bits

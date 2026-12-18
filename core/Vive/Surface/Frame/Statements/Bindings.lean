@@ -230,8 +230,8 @@ def yieldSlot (dst : String) (e : Expr) : Compile String := do
   let s ← get
   let ty ← destinationType dst
   letI := Expressions.operandLift (e.site.token "yield")
-  (Expressions.operandContext s).yieldPlace s.blockValue? dst ty
-    e freshSlot fun b => modify fun st => {st with blockValue? := some b}
+  let h := Expressions.operandContext s
+  h.yieldPlace s.blockValue? dst ty (h.sharedChoice? e) freshSlot fun b => modify fun st => {st with blockValue? := some b}
 
 def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[])
     (yielding := false) : Compile (Array String) := do
@@ -246,7 +246,7 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Opti
       let targets : Array Expressions.Destination := if places.isEmpty then
           names.map fun n => if n.text == "_" then .temporary else .bind n declaration
         else places.map (·.elim .temporary .place)
-      if let some slots ← bindCall? targets first then
+      if let some slots ← bindCall? targets first (yielding := !places.isEmpty) then
         expect ";"
         if yielding then for dst in slots do afterYield first.site dst
         return slots
