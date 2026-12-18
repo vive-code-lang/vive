@@ -529,6 +529,28 @@ termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
+def OperandContext.yieldType? (h : OperandContext m) (e : Expr) : m (Option String) := do
+  if let .name t := e then return if t.isDecimal then none else h.declared e
+  if e matches .literal .. then return none
+  if e matches .boolean .. then return some "bool"
+  let item ← h.inspect none e
+  if item.spelling?.isNone then
+    if let .unary {text := "&", ..} arg := e then
+      let field ← h.inspect none arg
+      if field.kind matches .typed then
+        if let some ty := field.spelling?.filter h.shapes.isScalar then return some ("ref<" ++ ty ++ ">")
+  return if item.kind matches .typed then item.spelling?.filter (!openFields ·) else none
+
+/-- A forwarded row may have independently determined generic widths.
+    Otherwise let the receiving slots supply the missing context. -/
+def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List Expr) : m Callable := do
+  if c.typeParams.isEmpty then return c
+  let some row := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args | return c
+  let mut known := #[]
+  for (f,e,_) in row do
+    if let some ty ← h.yieldType? e then known := known.push (f,ty)
+  return (h.calls.inferStorage c known).toOption.getD c
+
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
 private def OperandContext.valueRead? (c : Callable) (f : Source.Formal) (item : Expr) : Option Core.Ty := do
@@ -754,6 +776,20 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
 termination_by e => sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+
+def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) := h.network .hold e
+
+/-- Partially determined constructors can supply different type
+    arguments even when no single arm supplies an entire type. -/
+def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) :
+    Except String (Option String) := do
+  let a :: rest := arms.filterMap id | return none
+  let group : TypeNet.Build (List TypeNet.Key) := do
+    let mut i ← a
+    for b in rest do i ← TypeNet.alternative i (← b)
+    return [i]
+  let some [ty] ← TypeNet.infer group | return none
+  return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
     (read := Access.hold) (choice := false) : m (Option String) := do

@@ -1059,20 +1059,25 @@ pub fn price(kind:bytes, units:word):word
     "local" => 2
     "bulk" =>
       if units < 10 yield fail
-      yield 1
+      yield u8(1)
     _ => return 0
   return rate * units
 ```
 
-Only the selected arm runs. The bulk arm supplies 1 to `rate` or
-refuses the block. Unknown kinds return 0 without multiplying.
+Only the selected arm runs. The bulk arm supplies 1 or refuses the
+block. Its `u8` also gives the earlier literal `2` its width. Unknown
+kinds return 0 without multiplying. Write `rate:word := match kind`
+to choose the receiving type.
+In a generic call, write `issue<word>(2)` to keep that type
+argument even if another arm supplies a narrower width.
 Use `item.rate = match kind` or `rates[i] = match kind` to update
 an existing place. The index is evaluated before `kind`. An arm that
 leaves the function skips the store. Write
 `return match kind` to return the selected value directly.
 
 For `item count := match kind`, supply both results together with
-`yield move job, n` or forward a call that returns both. Use
+`yield move job, n` or forward a call that returns both. Each position
+gets its type from all the arms. Use
 `item count = match kind` to update two existing places.
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.

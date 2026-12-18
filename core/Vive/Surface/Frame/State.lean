@@ -12,29 +12,6 @@ import Vive.Surface.Frame.Tables
     advances only the cursor in the current compilation state. -/
 namespace Vive.Surface.Frame
 
-/-- A later yield can determine that earlier scalar loans supply values.
-    Save each operand's completion so its read precedes the next edit. -/
-structure YieldPoint where
-  offset : Nat
-  site : Site
-  loan : String
-  handler? : Option Nat := none
-  drop? : Option String := none
-
-/-- A late scalar snapshot reads at the operand and releases its owner at the arm exit. -/
-def YieldPoint.action (p : YieldPoint) (dst : String) : String × List String :=
-  match p.drop? with
-  | some slot => ("drop",[slot])
-  | none => ("dup",[dst,p.loan])
-
-structure YieldReads where
-  points : List YieldPoint := []
-  values : List (String × String) := []
-
-def YieldReads.copies (r : YieldReads) : List (YieldPoint × String) :=
-  if r.values.isEmpty then [] else r.points.filterMap fun p =>
-    (r.values.lookup p.loan).map (p,·)
-
 /-- Each backing owner has a storage type and a slot, in acquisition order. -/
 abbrev OwnerSlots := List (String × String)
 
@@ -46,17 +23,16 @@ structure YieldJoin where
   homes : List (String × OwnerSlots) := []
   yields : Nat := 0
   retained : List String := []
+  /-- Earlier scalar arms share one promotion at the original join.
+      Arms using the final width jump past it to the final label. -/
+  promotion? : Option (Core.IntDomain × String × String) := none
 
 /-- A yield closes the innermost match value or resident edit. -/
 inductive BlockValue where
   | resident
   | exit (ok : Bool)
   | slots (names : Array Token) (places : Array (Option String)) (join : YieldJoin) (keep : Nat)
-      (inferred : Option YieldReads)
-
-def BlockValue.reads? : BlockValue → Option YieldReads
-  | .slots _ _ _ _ reads => reads
-  | _ => none
+      (inferred : Bool)
 
 def BlockValue.join? : BlockValue → Option YieldJoin
   | .slots _ _ join .. => some join
@@ -66,19 +42,18 @@ def BlockValue.lenders? (b : Option BlockValue) (dst : String) :=
   b.bind fun block => block.join?.bind (·.homes.lookup dst)
 
 def BlockValue.yielded (destinations : Array String) : BlockValue → BlockValue
-  | .slots names _ join keep reads => Id.run do
+  | .slots names _ join keep inferred => Id.run do
     let mut homes := join.homes
     unless homes.isEmpty do
       for n in names, dst in destinations do
         if n.text == "_" then homes := homes.filter (·.1 != dst)
-    return .slots names (destinations.map some) {join with homes, yields := join.yields+1} keep reads
+    return .slots names (destinations.map some) {join with homes, yields := join.yields+1} keep inferred
   | b => b
 
 def BlockValue.owners (result : Option BlockValue) : Except String (List String) := do
-  let some (.slots _ _ join _ reads) := result | return []
+  let some join := result.bind (·.join?) | return []
   let mut owners := []
-  for (dst,homes) in join.homes do
-    if reads.any (fun r => (r.values.lookup dst).isSome) then continue
+  for (_,homes) in join.homes do
     for (_,slot) in homes do
       unless join.retained.count slot == join.yields do throw unevenOwners
       owners := slot :: owners
@@ -87,43 +62,32 @@ def BlockValue.owners (result : Option BlockValue) : Except String (List String)
 /-- Only the temporary owners lent to the result survive the call. -/
 def BlockValue.lent (dst : String) (since : Nat) (steps : List Close) (types : Std.HashMap String String) :
     BlockValue → BlockValue
-  | .slots names ps join keep reads => Id.run do
+  | .slots names ps join keep inferred => Id.run do
     let mut homes := []
     for step in steps do
       if step.id ≤ since then break
       if let ["drop",slot] := step.words then
         if step.onSuccess then homes := (types[slot]!,slot) :: homes
     let join := if homes.isEmpty then join else {join with homes := join.homes ++ [(dst,homes)]}
-    return .slots names ps join keep reads
+    return .slots names ps join keep inferred
   | b => b
 
-def BlockValue.afterYield (i : Nat) (site : Site) (slot : String) (drop? : Option String := none) : BlockValue → BlockValue
-  | .slots names ps join keep reads =>
-    let join := drop?.elim join fun owner => {join with retained := owner :: join.retained}
-    .slots names ps join keep (reads.map fun r => {r with points := ⟨i,site,slot,none,drop?⟩ :: r.points})
+def BlockValue.held (owner : String) : BlockValue → BlockValue
+  | .slots names ps join keep inferred =>
+    .slots names ps {join with retained := owner :: join.retained} keep inferred
   | b => b
 
-/-- Keep the exact release order while a later scalar yield can still change the joined role. -/
+/-- Retain only the owners lent to a joined result. -/
 def YieldJoin.close [Monad m] (join : YieldJoin) (keep : Nat) (steps : List Close)
-    (settle : Close → m Unit) (defer : Site → String → String → m Unit) : m Unit := do
+    (settle : Close → m Unit) (hold : String → m Unit) : m Unit := do
   for step in steps do
     if step.id == keep then break
     unless step.onSuccess do continue
     if let ["drop",slot] := step.words then
-      if let some (dst,_) := join.homes.find? (fun row => row.2.any (·.2 == slot)) then
-        defer step.site dst slot
+      if join.homes.any (fun row => row.2.any (·.2 == slot)) then
+        hold slot
         continue
     settle step
-
-/-- A refusal handler moves to its own command buffer after lowering.
-    Its new yield positions stay relative to that buffer. -/
-def BlockValue.savedHandler (before : Option BlockValue) (index : Nat) : BlockValue → BlockValue
-  | .slots names ps join keep (some reads) =>
-      let prior := (before.bind (·.reads?)).map (·.points) |>.getD []
-      let inside := reads.points.take (reads.points.length - prior.length)
-      let points := inside.map (fun p => {p with handler? := p.handler? <|> some index}) ++ prior
-      .slots names ps join keep (some {reads with points})
-  | b => b
 
 structure Recovery where
   label : String
@@ -290,7 +254,23 @@ structure UnwindOrder where
   /-- A matching lexical cleanup and the fresh outputs above it. -/
   matched? : Option (Nat × List String) := none
 
+/-- A continuation for an operand whose type still needs a later peer. -/
+structure Delayed (α : Type) where
+  edge : String
+  site : Site
+  operands : Array Expr
+  pastLabel : Bool
+  scope : α
+
+structure YieldScope where
+  names : State.Scope
+  cursor : Cursor
+  ambient : Bool
+  loop : Option (String × String × Nat)
+  retry : Option Recovery
+
 structure State.Storage where
+  delayed : List (Delayed YieldScope) := []
   wordTemps : Array String := #[]
   reserved : Std.HashSet String := {}
   scopedPlaces : List Source.ScopedPlace := []

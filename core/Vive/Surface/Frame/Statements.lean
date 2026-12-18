@@ -78,15 +78,13 @@ private def State.appendHandler (s : State) (h : RefusalBody) : State :=
     reach the enclosing scope. No success path jumps over the body. -/
 private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit := do
   let handler ← freshLabel
-  let outer := (← get).blockValue?
   let past := (← get).pastLabel
   let saved ← modifyGet fun s => (s.bodyRows, {s.setRows {} with pastLabel := true})
   mark site handler
   body
   if ← fallsThrough then emitFailure site
   modify fun s => {s.setRows saved with
-    pastLabel := past, handlers := s.handlers.push s.bodyRows,
-    blockValue? := s.blockValue?.map (BlockValue.savedHandler outer s.handlers.size)}
+    pastLabel := past, handlers := s.handlers.push s.bodyRows}
   installRecovery handler
 
 private def bindStaticBytes (t : Token) : Compile Unit := do

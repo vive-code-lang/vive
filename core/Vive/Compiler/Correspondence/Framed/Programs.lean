@@ -118,6 +118,7 @@ structure Scope where
   fieldNames : Surface.NamedPlaces := {}
 
 structure Environment where
+  delayed : List (Surface.Frame.Delayed (Scope × Context)) := []
   wordTemps : Array String := #[]
   scope : Scope := {}
   blockValue? : Option Surface.Frame.BlockValue := none

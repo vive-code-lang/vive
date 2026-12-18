@@ -42,44 +42,32 @@ def siblingResults? (dst : Option (List String)) (values : List Expr) (exit_ := 
   let place := if exit_ then names.place else id
   Surface.Frame.Sibling.results? (← read).calls place typeOf valueType grant dst values
 
-def afterYield (site : Site) (dst : String) : Read Unit := do
-  if ((← typeOf dst).bind (← read).source.environment.shapes.scalarLoan?).isSome then
-    let i := (← get).program.commands.size
-    -- Replacing this private position leaves operand spans intact.
-    -- Keep a separate position for the next operand's checkpoint.
-    append site (.position (← newPosition))
-    append site (.position (← newPosition))
-    modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.afterYield i site dst)}
-
-def yieldOperand (place : Option String) (e : Expr) (work : Read α) (name : α → String) : Read α := do
+def yieldOperand (dst : String) (e : Expr) (work : Read α) : Read α := do
   let since := markOf (← get).scope.closing
   let prior := (← get).choiceLenders?
-  let homes? := place.bind (Surface.Frame.BlockValue.lenders? (← get).blockValue?)
-  let plan? ← match place,homes? with
-    | some dst,some homes => yieldPlan? e dst homes
-    | _,_ => pure none
+  let homes? := Surface.Frame.BlockValue.lenders? (← get).blockValue? dst
+  let plan? ← match homes? with
+    | some homes => yieldPlan? e dst homes
+    | none => pure none
   if let some p := plan? then
     modify fun s => {s with choiceLenders? := some p}
   let v ← work
-  let dst := name v
   if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
   let s ← get
   if homes?.isNone && markOf s.scope.closing > since && s.types[dst]?.any (← read).calls.selectsLender then
     let pending ← lendingSteps e s.types[dst]! since
     modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.lent dst since pending st.types)}
-  if (s.blockValue?.bind (·.reads?)).isSome then afterYield e.site dst
   return v
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
     if let some slots ← siblingResults? (some destinations) exprs exit_ then
       let at_ ← checkpoint exprs.head!.site
-      if yielding then for e in exprs, dst in slots do afterYield e.site dst
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
     let operand := inspect dst e later exit_ yielding
-    if yielding then yieldOperand (some dst) e operand (fun _ => dst) else operand
+    if yielding then yieldOperand dst e operand else operand
   return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do

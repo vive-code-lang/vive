@@ -33,10 +33,9 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
     Compile (Option (Array String)) := do
   let yieldRow := fun roles (invoke : Array Destination → Compile (Array String)) => do
     letI := operandLift (expr.site.token "yield")
-    (operandContext (← get)).yieldRow? (do return (← get).blockValue?) roles placeType freshSlot
-      (fun b => modify fun st => {st with blockValue? := some b})
+    (operandContext (← get)).yieldRow? (← get).blockValue? roles placeType freshSlot
       (fun slots => invoke (slots.map (·.elim .temporary .place)))
-      (fun dst src => emit expr.site ["dup",dst,src]) (publishResult expr.site)
+      (readInteger expr.site) (publishResult expr.site)
   if let .awaitTask t arg := expr then
     let obs ← observation t arg
     if scalarPrefix && obs.results.length == 1 then return none
@@ -57,34 +56,31 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
       return slots
     if yielding then
       let calls := (← get).calls
-      let roles : List YieldRole ← results.mapM fun src => do return {loan := (← placeType src).any calls.reborrows}
+      let roles : List YieldRole ← results.mapM fun src => do
+        let ty? ← placeType src
+        return {loan := ty?.any calls.reborrows,ty?}
       if let some slots ← yieldRow roles publish then return some slots
     return some (← publish targets)
   let some call ← expressionCall? expr (scalarPrefix || targets.size == 1) | return none
   if scalarPrefix && call.callee.successResults.length == 1 then return none
   if yielding then
-    let roles := (← get).calls.yieldRoles call.callee
+    let roles ← (operandContext (← get)).yieldRoles call.callee call.args
     if let some slots ← yieldRow roles (fun slots => evaluator.callResults call (some slots)) then
       return some slots
   some <$> evaluator.callResults call (some targets)
 
-def afterYield (site : Site) (dst : String) : Compile Unit := do
-  if ((← placeType dst).bind (← get).shapes.scalarLoan?).isSome then
-    modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.afterYield s.lines.size site dst)}
-
 /-- The first borrowing yield establishes the actual owners. Other
     arms may reuse them only with the same ordered storage types. -/
-def yieldOperand (place : Option String) (e : Expr) (work : Compile α) (name : α → String) : Compile α := do
+def yieldOperand (dst : String) (e : Expr) (work : Compile α) : Compile α := do
   let since := (← get).mark
   let prior := (← get).choiceLenders?
-  let homes? := place.bind (BlockValue.lenders? (← get).blockValue?)
-  let plan? ← match place,homes? with
-    | some dst,some homes => do Expressions.ownerPlan? e dst ((← placeType dst).getD "word") homes
-    | _,_ => pure none
+  let homes? := BlockValue.lenders? (← get).blockValue? dst
+  let plan? ← match homes? with
+    | some homes => do Expressions.ownerPlan? e dst ((← placeType dst).getD "word") homes
+    | none => pure none
   if let some p := plan? then
     modify fun s => {s with choiceLenders? := some p}
   let v ← work
-  let dst := name v
   if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
   let s ← get
   if homes?.isNone && s.mark > since && s.types[dst]?.any s.calls.selectsLender then
@@ -93,12 +89,11 @@ def yieldOperand (place : Option String) (e : Expr) (work : Compile α) (name : 
       letI := operandLift (e.site.token "match")
       hints.lendingSteps lenderCall? e s.types[dst]! since s.closing
     modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.lent dst since pending st.types)}
-  if (s.blockValue?.bind (·.reads?)).isSome then afterYield e.site dst
   return v
 
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
-def declareTuple (names : Array Token) (values : Array Expr) (yielding := false) : Compile (Array String) := do
+def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array String) := do
   let one := fun e => do
     let e ← prepareSelection e
     if let some call ← expressionCall? e then
@@ -108,9 +103,7 @@ def declareTuple (names : Array Token) (values : Array Expr) (yielding := false)
     discard <| evaluator.value e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList
-  let slots ← siblings.elim (values.mapM fun e =>
-    if yielding then yieldOperand none e (one e) id else one e) pure
-  if yielding && siblings.isSome then for e in values, slot in slots do afterYield e.site slot
+  let slots ← siblings.elim (values.mapM one) pure
   for (n,slot) in names.zip slots do nameStorage n slot
   return slots
 

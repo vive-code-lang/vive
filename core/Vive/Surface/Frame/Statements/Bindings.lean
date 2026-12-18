@@ -151,7 +151,6 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
   let prepare := do
     if !single && distinct then
       if let some slots ← Expressions.evaluator.lendResults? (some destinations) values exit_ then
-        if yielding then for e in values, dst in slots do afterYield e.site dst
         return slots.map fun dst => (dst,dst)
     let mut edits := values.countP mayEdit
     let mut staged := #[]
@@ -161,7 +160,7 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
       let later := edits != 0
       let held ← if !single && distinct then readyWord? dst e later published else pure none
       let operand := held.elim (stagePlace dst e single exit_ later yielding) pure
-      let src ← if yielding then yieldOperand (some dst) e operand (fun _ => dst) else operand
+      let src ← if yielding then yieldOperand dst e operand else operand
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
     return staged
@@ -219,47 +218,38 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
       for (dst,src) in ← stageRow destinations values true do publishOne t.toSite dst src
   finishExit t.toSite (!failing) destinations editor?
 
-/-- Capture outer places before an arm can shadow them. A discard acquires
-    its physical slot and type from the first yielded row. -/
+/-- Capture outer places before an arm can shadow them. A discard has no outer place. -/
 def tuplePlace (n : Token) : Compile (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n
 
-def yieldSlot (dst : String) (e : Expr) : Compile String := do
-  let s ← get
-  let ty ← destinationType dst
-  letI := Expressions.operandLift (e.site.token "yield")
-  let h := Expressions.operandContext s
-  h.yieldPlace s.blockValue? dst ty (h.sharedChoice? e) freshSlot fun b => modify fun st => {st with blockValue? := some b}
-
-def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[])
-    (yielding := false) : Compile (Array String) := do
-  let start ← peek
-  let mut exprs := #[]
+def tupleTerms (names : Array Token) : Compile (Array Expr) := do
   if let some values ← syntaxP (eachOperands? names.size) then
     expect ";"
-    exprs := values
-  else
-    let first ← syntaxP resultOperand
-    if (← peek).text == ";" then
-      let targets : Array Expressions.Destination := if places.isEmpty then
-          names.map fun n => if n.text == "_" then .temporary else .bind n declaration
-        else places.map (·.elim .temporary .place)
-      if let some slots ← bindCall? targets first (yielding := !places.isEmpty) then
-        expect ";"
-        if yielding then for dst in slots do afterYield first.site dst
-        return slots
-    exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
+    return values
+  resultOperands names[0]! (← syntaxP resultOperand) (names.toList.map tupleRole)
+
+def tupleResults (start : Token) (exprs : Array Expr) (names : Array Token) (declaration : Bool)
+    (places : Array (Option String)) (yielding : Bool) : Compile (Array String) := do
+  if let #[first] := exprs then
+    let targets : Array Expressions.Destination := if places.isEmpty then
+        names.map fun n => if n.text == "_" then .temporary else .bind n declaration
+      else places.map (·.elim .temporary .place)
+    if let some slots ← bindCall? targets first (yielding := !places.isEmpty) then
+      return slots
   unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
-  if declaration then return ← declareTuple names exprs yielding
+  if declaration then return ← declareTuple names exprs
   let destinations ← names.mapIdxM fun i n => do
     let place ← if places.isEmpty then tuplePlace n else pure places[i]!
-    if let some dst := place then return ← if yielding then yieldSlot dst exprs[i]! else pure dst
+    if let some dst := place then return dst
     freshSlot (← initialHint exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else
     for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false yielding do
       publishOne n.toSite dst src
   return destinations
+
+def tupleValues (names : Array Token) (declaration : Bool) : Compile (Array String) := do
+  tupleResults (← peek) (← tupleTerms names) names declaration #[] false
 
 /-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/

@@ -12,7 +12,6 @@ def install (handler : String) : Read Unit :=
 
 def handler (site : Site) (body : Read Unit) : Read Unit := do
   let rescue ← label
-  let outer := (← get).blockValue?
   let past := (← get).pastLabel
   let before ← modifyGet fun s =>
     (s.program.toCommandRows, {s with program.toCommandRows := {}, pastLabel := true})
@@ -21,8 +20,7 @@ def handler (site : Site) (body : Read Unit) : Read Unit := do
   if ← fallsThrough then decline site
   modify fun s =>
     {s with
-      handlers := s.handlers.push s.program.toCommandRows, program.toCommandRows := before, pastLabel := past,
-      blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.savedHandler outer s.handlers.size)}
+      handlers := s.handlers.push s.program.toCommandRows, program.toCommandRows := before, pastLabel := past}
   install rescue
 
 private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read String := do
@@ -196,12 +194,6 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
 def tuplePlace (n : Surface.Token) : Read (Option String) :=
   if n.text == "_" then pure none else some <$> writablePlace n.text
 
-def yieldSlot (dst : String) (e : Expr) : Read String := do
-  let s ← get
-  let h := operandContext (← read) s
-  h.yieldPlace s.blockValue? dst ((← typeOf dst).getD "word")
-    (h.sharedChoice? e) (temporary ·) fun b => modify fun st => {st with blockValue? := some b}
-
 def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := [])
     (yielding := false) : Read (List String) := do
   if let [e] := es then
@@ -209,7 +201,6 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
         names.map fun n => if n.text == "_" then .temporary else .binding n.text fresh
       else slots.map (·.elim .temporary .place)
     if let some outputs ← applied? e (some targets) (yielding := !slots.isEmpty) then
-      if yielding then for slot in outputs do afterYield e.site slot
       return outputs
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
@@ -220,14 +211,12 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
         return out
       valueInto e (← temporary (← initialHint e))
     let siblings ← siblingResults? none es
-    let slots ← siblings.elim (es.mapM fun e =>
-      if yielding then yieldOperand none e (one e) id else one e) pure
-    if yielding && siblings.isSome then for e in es, slot in slots do afterYield e.site slot
+    let slots ← siblings.elim (es.mapM one) pure
     for (n, src) in names.zip slots do nameLocal n.text src
     return slots
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots
   let places ← (places.zip es).mapM fun (place,e) => do
-    if let some dst := place then return ← if yielding then yieldSlot dst e else pure dst
+    if let some dst := place then return dst
     temporary (← initialHint e)
   if let [dst] := places then discard <| valueInto es.head! dst
   else publishTuple names places es yielding

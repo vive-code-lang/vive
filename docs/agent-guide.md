@@ -332,7 +332,7 @@ pub fn ticks(k:word):word
 - Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
 - Write `return` even on the last line. `return f(x)` drops partial results on refusal.
 - Statement matches run the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `-2 | -1` groups literals. `(1 | 4)` matches 5. Quoted byte strings match exactly, including zeroes.
-- A value match must cover every case. End integer and byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one value. `rows[i].rate = match tag` evaluates `i` first. Give a value inline or indent a block ending in `yield value`. `yield fail` refuses the block. `return` exits the function.
+- Value matches cover every case. End integer and byte matches with `_`. `a b := match tag` infers both types from all arms. `a b:word := match tag` copies one word. `rows[i].rate = match tag` evaluates `i` first. Give a value inline or indent a block ending in `yield value`. `yield fail` refuses the block. `return` exits the function.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - Exit `while true` with `break`.
@@ -401,7 +401,7 @@ pub fn second(x y:word): word
 
 `&B@pair` can lend an owner. Results cannot borrow temporaries. **`s := r` keeps the loan.** `return &s` lends again. Scalar annotations take snapshots. Scalar value arguments read `&p.right` before later inputs. `dup value s` copies a copyable B into vacant `value`.
 
-Choosing between loans retains both origins. A scalar and its loan yield a value. For nominal types, lend the place with `&` or copy the referent.
+Inferred loans agree on referent type and keep both origins. A scalar and a loan select a value. Lend aggregates with `&` or copy with `dup`.
 
 End loans before parent edits, moves, drops or reallocations. `edit r:&T` retains its lender. Claim and fill `destinations<T>` with `edit`. `fill(edit rows[i].x[..], edit rows[j].y[..])` checks both rows. Disjoint edits and packed cuts share rows. Byte loans preserve uncut siblings’ indices and trailing bytes.
 

@@ -8,55 +8,39 @@ namespace Vive.Surface.Frame
 
 variable {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
 
-/-- A later value can require scalar reads from earlier yields.
-    A mixed expression has no single role. -/
-def OperandContext.yieldPlace (h : OperandContext m) (block : Option BlockValue)
-    (dst ty : String) (role : m (Option Bool)) (fresh : String → m String)
-    (save : BlockValue → m Unit) : m String := do
-  let some (.slots names places join keep (some reads)) := block | return dst
-  if h.shapes.isScalar ty then return dst
-  if let some scalar := h.shapes.scalarLoan? ty then
-    if (← role) == some true then return dst
-    let value ← fresh scalar
-    save (.slots names places join keep (some {reads with values := (dst,value) :: reads.values}))
-    return value
-  if let some t := h.calls.storageType? ty then
-    if t.referent matches .named .. | .array .. then
-      if some (t matches .ref _) != (← role) then
-        liftM (Except.error mixedAggregateChoice : Except String Unit)
-  return dst
-
 structure YieldRole where
   loan : Bool
   onRefusal : Bool := false
+  ty? : Option String
 
-def Callables.yieldRoles (calls : Callables) (c : Callable) : List YieldRole :=
+def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
+  let c ← h.yieldCall c args.toList
   let refused := Std.HashSet.ofList (c.failureResults.map (·.name))
-  c.successResults.map fun f =>
-    ⟨f.type.bind (calls.formalType? c) matches some (.ref _), refused.contains f.name⟩
+  return c.successResults.map fun f =>
+    ⟨f.type.bind (h.calls.formalType? c) matches some (.ref _),refused.contains f.name,c.inputHint f⟩
 
 /-- A forwarded call or await supplies all positions at once.
     Bind the loans, then copy those that supply scalar values. -/
-def OperandContext.yieldRow? (h : OperandContext m) (block : m (Option BlockValue)) (roles : List YieldRole)
-    (typeOf : String → m (Option String)) (fresh : String → m String) (save : BlockValue → m Unit)
-    (invoke : Array (Option String) → m (Array String)) (copy publish : String → String → m Unit) :
+def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) (roles : List YieldRole)
+    (typeOf : String → m (Option String)) (fresh : String → m String)
+    (invoke : Array (Option String) → m (Array String)) (copy : String → String → IntegerRead → m Unit)
+    (publish : String → String → m Unit) :
     m (Option (Array String)) := do
-  let some (.slots _ places _ _ inferred) ← block | return none
+  let some (.slots _ places _ _ inferred) := block | return none
   let mut targets := places
   let mut snapshots := #[]
   for i in [:places.size], role in roles do
     let some dst := places[i]! | continue
-    if inferred.isNone && role.onRefusal then continue
+    if !inferred && role.onRefusal then continue
     let ty := (← typeOf dst).getD "word"
-    if role.loan && h.shapes.isScalar ty then
-      targets := targets.set! i (some (← fresh ("ref<" ++ ty ++ ">")))
-      snapshots := snapshots.push (i,dst,ty)
-    else
-      let slot ← h.yieldPlace (← block) dst ty (pure (some role.loan)) fresh save
-      targets := targets.set! i (some slot)
+    let actual := (role.ty?.map unanchored).getD (if role.loan then "ref<" ++ ty ++ ">" else ty)
+    let read := h.shapes.integerRead h.calls.storageType? (some actual) (some ty)
+    if h.shapes.isScalar ty && read.implicit then
+      targets := targets.set! i (some (← fresh actual))
+      snapshots := snapshots.push (i,dst,ty,read)
   -- A destination can back another result. Delay assignments made
   -- only on success until every required scalar read has finished.
-  let stage := inferred.isNone && !snapshots.isEmpty
+  let stage := !inferred && !snapshots.isEmpty
   if stage then
     for i in [:places.size], role in roles do
       let some dst := places[i]! | continue
@@ -66,9 +50,9 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : m (Option BlockValu
       unless (h.calls.resultPlace ty).direct do
         targets := targets.set! i (some (← fresh ty))
   let mut result ← invoke targets
-  for (i,dst,ty) in snapshots do
+  for (i,dst,ty,read) in snapshots do
     let value ← if stage then fresh ty else pure dst
-    copy value result[i]!
+    copy value result[i]! read
     result := result.set! i value
   if stage then
     for i in [:places.size] do
@@ -76,6 +60,70 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : m (Option BlockValu
       publish dst result[i]!
       result := result.set! i dst
   return some result
+
+structure YieldHint where
+  ty? : Option String
+  loan : Option Bool
+  node? : Option TypeNet.Producer := none
+
+def OperandContext.yieldHint (h : OperandContext m) (e : Expr) : m YieldHint := do
+  if let some t ← h.yieldType? e then return ⟨some (unanchored t),some (h.calls.reborrows t),none⟩
+  return ⟨none,← h.sharedChoice? e,← h.yieldNetwork? e⟩
+
+def YieldRole.hint (r : YieldRole) : YieldHint :=
+  ⟨r.ty?.map unanchored,some r.loan,none⟩
+
+def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
+  let shared := column.all (·.loan == some true)
+  let value := fun t => (h.shapes.scalarLoan? t).getD t
+  let first :: rest := column.filterMap (·.ty?) | do
+    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)))
+    return if shared then inferred else inferred.map value
+  if let some t := h.calls.storageType? first then
+    if t.referent matches .named .. | .array .. then
+      unless column.all (·.loan == some (t matches .ref _)) do
+        liftM (Except.error mixedAggregateChoice : Except String Unit)
+  if shared then
+    if let some a := h.shapes.scalarLoan? first then
+      for t in rest do
+        if let some b := h.shapes.scalarLoan? t then
+          unless h.calls.inlineResult a b do
+            let loan := fun ty => "ref<" ++ h.calls.nominals.visible ty ++ ">"
+            liftM (Except.error (Core.Check.scalarLoanMismatch (loan a) (loan b)) : Except String Unit)
+    return some first
+  let mut chosen := value first
+  for t in rest do
+    let next := value t
+    if (h.shapes.widening? chosen next).isSome then chosen := next
+  if h.shapes.boolean chosen && column.any (·.node?.isSome) then
+    let peer := some (TypeNet.scalar .boolean)
+    if let some t ← liftM (h.calls.yieldType? (peer :: column.map (·.node?))) then return some t
+  return some chosen
+
+/-- A completed ordinary scalar keeps its role. Lower peers of the
+    same type immediately. Unresolved terms wait for the final width. -/
+def OperandContext.directYield? (h : OperandContext m) (current : Option String) (e : Expr) : m (Option String) := do
+  if current == some "word" then return current
+  let some ty ← h.yieldType? e | return none
+  if let some prev := current then return if ty == prev then current else none
+  return (some ty).filter h.shapes.isScalar
+
+def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
+    (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
+    (label : m String) : m BlockValue := do
+  let .slots names places join keep inferred := target | return target
+  if let some src := places[0]?.join then
+    let some old ← typeOf src | return target
+    let some new ← h.yieldColumn? (⟨some old,some false,none⟩ :: rows.filterMap (·[0]?)) | return target
+    let some d := h.shapes.widening? old new | return target
+    let dst ← fresh new
+    let next ← label
+    return .slots names #[some dst] {join with label := next, promotion? := some (d,dst,src)} keep inferred
+  let mut places := #[]
+  for i in [:names.size] do
+    let ty ← h.yieldColumn? (rows.filterMap (·[i]?))
+    places := places.push (← ty.mapM fresh)
+  return .slots names places join keep inferred
 
 /-- Follow the base of a projected loan, independently of its coordinates. -/
 private def projectedCall? : Expr → Option Expr

@@ -983,6 +983,48 @@ pub fn caller(swap go:bool):word
         assert observe(fn, True, False)[0] == 11
         self.check_framed("sourceProgram")
 
+    def test_match_uses_later_widths_for_open_operands(self):
+        fn = self.export("""fn reply<A, B>(a:A, b:&B) -> first:A, second:&B@b
+  return a, &b
+pub fn caller(which n:word):word
+  x := u8(7)
+  y := u16(513)
+  a b := match which
+    0 => reply(.(n), &x)
+    1 => 255 +% 1, y
+    _ => u8(3), &x
+  x = 2
+  return word(a) *% 1000 +% word(b)
+""", [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 21)[0] == 21007
+        assert not fn(0, 256, c.byref(WORD()))
+        assert observe(fn, 1, 256)[0] == 513
+        assert observe(fn, 2, 256)[0] == 3007
+        self.check_framed("sourceProgram")
+        self.source.write_text(self.source.read_text().replace("255 +% 1, y", "255 +% 1, &y"))
+        self.assert_rejected([VIVE, "check", self.source], "u8", "u16", "scalar type")
+
+    def test_match_combines_private_arguments_in_distinct_payload_scopes(self):
+        (self.work / "seller.vive").write_text("""record Chip n:word derive copy forget
+record Pin n:word derive copy forget
+pub record Bundle<A,B> a:A b:B derive copy forget
+pub fn chip():Chip => Chip(3)
+pub fn pin():Pin => Pin(4)
+pub fn show(b:Bundle<Chip,Pin>):word => 100 * b.a.n + b.b.n
+""")
+        fn = self.export("""import seller (Bundle,chip,pin,show)
+variant Wish = Left x:word | Right y:word derive copy forget
+pub fn caller(p:bool):word
+  wish:Wish := if p then Left(7) else Right(2)
+  v := match wish
+    Left(n) => Bundle(chip(),.(n))
+    Right(n) => Bundle(.(n),pin())
+  return show(v)
+""", [c.c_bool], outputs=1)
+        assert observe(fn, True)[0] == 307
+        assert observe(fn, False)[0] == 204
+        self.check_framed("sourceProgram")
+
     def test_inferred_match_selects_loans_per_tuple_element(self):
         source = """fn issue<T>(x:T, y:&T, z:&T) -> first:T, second:&T@y, held:&T@z
   return x, &y, &z

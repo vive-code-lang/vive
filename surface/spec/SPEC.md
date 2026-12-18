@@ -2889,7 +2889,11 @@ end in `yield move item, count`. A shared annotation in `a b:T := match tag`
 selects one value of type `T` and copies it to `b`, just like an
 ordinary [grouped initializer](#update-places-and-branch-on-a-condition).
 
-A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. Write `if done yield value` or `if stopped yield fail` for a conditional exit from the arm. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match. An annotation fixes its type. Otherwise the first yield supplies the type of each slot. If every arm supplies a reference to the same type, that slot keeps the selected loan. Mixing a scalar and a reference to that scalar reads a value in either order. A tuple reads each such scalar before evaluating the next operand, even if the next call can fail. A call or `await` supplies the entire tuple at once. The match reads the required scalar loans before assigning the values supplied only on success. An output also supplied on refusal keeps its declared destination. For records and arrays, lend in every arm or explicitly copy a copyable referent with `dup`. Every yielding path must satisfy the same destination type and custody obligations. [Example](../SYNTAX.md#get-a-value-from-a-match)
+A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. Write `if done yield value` or `if stopped yield fail` for a conditional exit from the arm. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match. An annotation or an existing place fixes the receiving type.
+
+Without an annotation, infer each new binding from all the yielding arms. A known integer width or constructor type argument can fill a gap in another arm, including one with its own local bindings. Typed arithmetic keeps its width. A wider integer result receives the completed value. For example, with `u8(n)` in the other arm, `255 +% 1` wraps to 0. Write `word(255) +% 1` to keep the result 256. If the arms leave the type of `.(...)` open, specify it. A later arm can also determine a generic call’s type argument. If changing that type would change an edit, a charge or a checked conversion, pin it on the call, as in `issue<word>(2)`.
+
+If every arm lends an inferred result, the referents must have the same type. That position keeps the selected loan. To read values of different widths, give the destination a scalar type. If at least one arm supplies a scalar value, the other arms can supply scalar loans. The selected operand reads its referent and can widen the value. A tuple reads each such scalar before evaluating the next operand, even if the next call can fail. A call or `await` supplies the entire tuple at once. The match reads the required scalar loans before assigning the values supplied only on success. An output also supplied on refusal keeps its declared destination. For records and arrays, lend in every arm or explicitly copy a copyable referent with `dup`. Every yielding path must satisfy the same destination type and custody obligations. [Example](../SYNTAX.md#get-a-value-from-a-match)
 
 A tuple can read from a fresh owner in any arm. For example, if
 `lend` returns a reference to its input,
@@ -3401,10 +3405,9 @@ Extra reborrows leave the acquisition order unchanged. If a shared
 reader lends a copy of an array field, opening a slice of its result
 borrows that copy. The arm releases the fresh record unless
 another surviving loan needs it.
-A match checks each yielded operand separately. If a later arm supplies a scalar
-value in one position, earlier loans in that position are read
-before the next operand. The arm releases the owners of those
-snapshots on exit. A loan yielded to `_` still evaluates at its
+When a match result position takes a scalar value, the selected arm
+reads a loan in that position before evaluating the next operand.
+The arm releases the owners of those snapshots on exit. A loan yielded to `_` still evaluates at its
 operand. Its temporary owners are released on that arm's exit.
 Owners backing surviving loans stay live across the join.
 Only the selected arm acquires owners. Each scope releases them

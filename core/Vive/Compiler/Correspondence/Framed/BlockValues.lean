@@ -21,10 +21,54 @@ private def closeYield (keep : Nat) : Read Unit := do
   let s ← get
   let some join := s.blockValue?.bind (·.join?) | return ← closeTo keep
   if join.homes.isEmpty then return ← closeTo keep
-  join.close keep s.scope.closing (fun step => effect step.site step.words.head! step.words.tail) fun site dst owner => do
-    let i := (← get).program.commands.size
-    append site (.position (← newPosition))
-    modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.afterYield i site dst (some owner))}
+  join.close keep s.scope.closing (fun step => effect step.site step.words.head! step.words.tail) fun owner =>
+    modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.held owner)}
+
+private def deliver (site : Site) (es : Array Surface.Expr) (hint : Option String := none) : Read Unit := do
+  let some (.slots names places join keep inferred) := (← get).blockValue? | return
+  let slots ← if names.size > 1 then
+      List.toArray <$> tuple names.toList false es.toList places.toList inferred
+    else do
+      let e := es[0]!
+      let dst ← if let some dst := places[0]?.join then pure dst else temporary (← hint.elim (initialHint e true) pure)
+      discard <| yieldOperand dst e (valueInto e dst)
+      pure #[dst]
+  modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.yielded slots)}
+  closeYield keep
+  goto site join.label
+
+private def inArm (arm : Surface.Frame.Delayed (Scope × Context)) (work : Read α) : Read α := do
+  let {scope,pastLabel,..} ← get
+  modify fun s => {s with scope := arm.scope.1, pastLabel := arm.pastLabel}
+  let v ← withReader (fun _ => arm.scope.2) work
+  modify fun s => {s with scope,pastLabel}
+  return v
+
+private def hintRow (arity : Nat) (es : Array Surface.Expr) : Read (Array Surface.Frame.YieldHint) := do
+  let h := operandContext (← read) (← get)
+  if arity > 1 && es.size == 1 then
+    if let .awaitTask _ arg := es[0]! then
+      return ← (← observation arg).results.toArray.mapM fun slot => do
+        let ty? ← typeOf slot
+        return ⟨ty?,some (ty?.any h.calls.reborrows),none⟩
+    if let some (token,args) := invocation es[0]! then
+      if let some c ← callee? token args[0]? then
+        let roles ← h.yieldRoles c.signature args
+        return roles.toArray.map Surface.Frame.YieldRole.hint
+  es.mapM h.yieldHint
+
+private def finishArms : Read Unit := do
+  let arms := (← get).delayed.reverse
+  let some first := arms.head? | return
+  let some (target@(.slots names ..)) := (← get).blockValue? | return
+  let rows ← arms.mapM fun a => inArm a (hintRow names.size a.operands)
+  mark first.site first.edge
+  let target ← (operandContext (← read) (← get)).yieldBindings target rows (temporary ·) typeOf label
+  modify fun s => {s with blockValue? := some target}
+  inArm first (deliver first.site first.operands)
+  for a in arms.tail do inArm a do
+    mark a.site a.edge
+    deliver a.site a.operands
 
 def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   let some target := (← get).blockValue? | throw "yield outside a value block"
@@ -37,44 +81,38 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     exitValue site true true values
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => exitValue site ok false values
-  | .slots names places join keep inferred =>
-    let save : Array String → Read Unit := fun slots =>
-      modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.yielded slots)}
-    if names.size > 1 then
-      let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
-      if places.isEmpty then nested do
-        let here := markOf (← get).scope.closing
-        save (← tuple names.toList true es [] true).toArray
-        closeYield here
-      else save (← tuple names.toList false es places.toList inferred.isSome).toArray
-    else
-      let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-      let dst ← if let some dst := places[0]?.join then
-          if inferred.isSome then yieldSlot dst e else pure dst
-        else temporary (← initialHint e true)
-      discard <| yieldOperand (some dst) e (valueInto e dst) (fun _ => dst)
-      save #[dst]
-    closeYield keep
-    goto site join.label
+  | .slots names places _ _ inferred =>
+    let es ← if names.size > 1 then
+        List.toArray <$> liftM (values.read (← syntaxContext) (tupleOperands names.toList))
+      else do
+        let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
+        pure #[e]
+    if !inferred then return ← deliver site es
+    if names.size == 1 && (← get).delayed.isEmpty then
+      let current := (← places[0]?.join.mapM typeOf).join
+      if let some ty ← (operandContext (← read) (← get)).directYield? current es[0]! then
+        return ← deliver site es (some ty)
+    let edge ← label
+    let ctx ← read
+    modify fun s => {s with delayed := ⟨edge,site,es,s.pastLabel,s.scope,ctx⟩ :: s.delayed}
+    goto site edge
 
 private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
-  let reads : Option Surface.Frame.YieldReads := if places.isEmpty then some {} else none
   let join ← label
-  modify fun s => {s with blockValue? := some (.slots names places {label := join} (markOf s.scope.closing) reads)}
+  let pending := (← get).delayed
+  modify fun s => {s with blockValue? := some (.slots names places {label := join} (markOf s.scope.closing) places.isEmpty), delayed := []}
   cases
-  mark site join
+  finishArms
+  modify fun s => {s with delayed := pending}
   let result := (← get).blockValue?
+  mark site join
+  if let some {promotion? := some (domain,dst,src),label := next,..} := result.bind (·.join?) then
+    integerInto site (some domain) dst src
+    mark site next
   modify fun s => {s with blockValue? := previous}
   for slot in ← liftM (Surface.Frame.BlockValue.owners result) do register site ["drop",slot]
-  if let some reads := result.bind (·.reads?) then
-    for (point,dst) in reads.copies do
-      let (op,args) := point.action dst
-      let update := fun (rows : CommandRows) =>
-        {rows with commands := rows.commands.set! point.offset (point.site,.effect op args .next)}
-      modify fun s => if let some n := point.handler? then {s with handlers := s.handlers.modify n update}
-        else {s with program.toCommandRows := update s.program.toCommandRows}
   if fresh then
     let some (.slots _ slots ..) := result | throw "missing match result"
     if slots.isEmpty then throw "missing match result"
