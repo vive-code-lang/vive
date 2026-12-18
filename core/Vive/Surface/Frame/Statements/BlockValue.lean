@@ -46,7 +46,7 @@ private def inArm (arm : Delayed YieldScope) (work : Compile α) : Compile α :=
   return value
 
 private def hintRow (arity : Nat) (es : Array Expr) : Compile (Array YieldHint) := do
-  let h := Expressions.operandContext (← get)
+  let h := Expressions.computedOperands (← get)
   if arity > 1 && es.size == 1 then
     if let .awaitTask t arg := es[0]! then
       return ← (← Expressions.observation t arg).results.toArray.mapM fun slot => do
@@ -96,7 +96,7 @@ def yieldValue (t : Token) : Compile Unit := do
       pure #[e]
     if names.size < 2 && (!inferred || (← get).delayed.isEmpty) then
       let current := (← places[0]?.join.mapM placeType).join
-      if let some (next,hint) ← (Expressions.operandContext (← get)).readyYield? target current es[0]! then
+      if let some (next,hint) ← (Expressions.computedOperands (← get)).readyYield? target current es[0]! then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
     else if !inferred && !(← (Expressions.operandContext (← get)).hasInteger places placeType) then return ← deliver t.toSite es

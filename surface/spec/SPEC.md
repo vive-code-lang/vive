@@ -2920,6 +2920,15 @@ If every arm lends an inferred result, the referents must have the same type. Th
 
 When a match assigns or returns multiple results, determine the integer width separately in each position. A forwarded call contributes the result types fixed by its own inputs. Its open type arguments can take their widths from the corresponding positions in other arms. Compute each selected operand at its width before widening it to the declared result type. The order of edits, reads and publication is the same as for an ordinary tuple. A forward that also writes a place on refusal keeps that place and its declared width. An explicit `return` or `fail` inside an arm takes its own exit and supplies no type information to the match.
 
+A field or indexed element contributes its stored type even when the arm
+constructs the record or array.
+For `record Cell<T> amount:T` and an identity function `id<T>`,
+yielding `Cell(id(255 +% 1)).amount` or `[id(255 +% 1)][0]` opposite
+`u8(7)` produces the word 256. A generic accessor
+`fn read<T>(v:Cell<T>):T => v.amount` can receive that peer's width.
+`read(Cell(id(255 +% 1)))` then selects `id<u8>` and yields 0.
+[Worker selection in a match](../../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 A tuple can read from a fresh owner in any arm. For example, if
 `lend` returns a reference to its input,
 `yield lend(owner.from(17))[0], rates[i]` reads 17 first. The

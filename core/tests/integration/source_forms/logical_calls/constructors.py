@@ -499,6 +499,29 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
+    def test_match_reads_the_completed_owner_type(self):
+        fn = self.export("""record Cell<T> amount:T derive copy forget
+fn read<T>(v:Cell<T>):T => v.amount
+fn price<I:integer>(edit seen:word,n:I):I
+  seen += I.bit_width
+  return n
+pub fn caller(p:bool) -> paid row elem opened:word
+  seen := 0
+  x:word := match p
+    true => Cell(price(edit seen,255 +% 1)).amount
+    _ => u8(7)
+  y := match p
+    false => u8(7)
+    _ => [price(edit seen,255 +% 1)][0]
+  z:word := match p
+    true => read(Cell(price(edit seen,255 +% 1)))
+    _ => u8(7)
+  return seen,x,y,z
+""", [c.c_bool], outputs=4)
+        self.assertEqual(observe(fn, True), (136, 256, 256, 0))
+        self.assertEqual(observe(fn, False), (0, 7, 7, 7))
+        self.check_framed("sourceProgram")
+
     def test_a_literal_defaults_only_its_parameter(self):
         source = """record Tag<I> marker:word derive copy forget
 fn one<I:integer>(tag:Tag<I>):I => 1

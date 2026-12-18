@@ -49,8 +49,11 @@ private def inArm (arm : Surface.Frame.Delayed (Scope × Context)) (work : Read 
   modify fun s => {s with scope,pastLabel}
   return v
 
+private def yieldOperands (ctx : Context) (s : Environment) : Surface.Frame.OperandContext Read :=
+  {operandContext ctx s with valueType? := some (fun e => (term e).toInput.typeHint true)}
+
 private def hintRow (arity : Nat) (es : Array Surface.Expr) : Read (Array Surface.Frame.YieldHint) := do
-  let h := operandContext (← read) (← get)
+  let h := yieldOperands (← read) (← get)
   if arity > 1 && es.size == 1 then
     if let .awaitTask _ arg := es[0]! then
       return ← (← observation arg).results.toArray.mapM fun slot => do
@@ -97,7 +100,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         pure #[e]
     if names.size < 2 && (!inferred || (← get).delayed.isEmpty) then
       let current := (← places[0]?.join.mapM typeOf).join
-      if let some (next,hint) ← (operandContext (← read) (← get)).readyYield? target current es[0]! then
+      if let some (next,hint) ← (yieldOperands (← read) (← get)).readyYield? target current es[0]! then
         modify fun s => {s with blockValue? := some next}
         return ← deliver site es hint
     else if !inferred && !(← (operandContext (← read) (← get)).hasInteger places typeOf) then return ← deliver site es
