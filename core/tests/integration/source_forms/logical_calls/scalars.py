@@ -1219,10 +1219,6 @@ pub fn caller(x:f32, n:i8) -> bits amount:word
         assert observe(fn, 0x80000000, -128)[:2] == (0x80000000, WORD(-255).value)
         assert observe(fn, 0x7fa12345, 127)[:2] == (0x7fa12345, WORD(-1).value)
         self.check_framed("sourceProgram")
-        body = self.source.read_text().replace("flag ^ ask(edit fee,u8(x))",
-                                               "ask(edit fee,u8(x)) == ask(edit fee,.(x))")
-        self.source.write_text(body)
-        self.assert_rejected([VIVE, "check", self.source], "cannot infer")
 
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
@@ -1264,6 +1260,10 @@ pub fn caller(x:word) -> value cost:word
         assert observe(fn, 255)[:2] == (999, 1)
         assert observe(fn, 256)[:2] == (999, 0)
         self.check_framed("sourceProgram")
+        body = self.source.read_text().replace("flag ^ ask(edit fee,u8(x))",
+                                               "ask(edit fee,u8(x)) == ask(edit fee,.(x))")
+        self.source.write_text(body)
+        self.assert_rejected([VIVE, "check", self.source], "cannot infer")
 
     def test_generic_operand_takes_the_width_of_its_peer(self):
         fn = self.export("""fn next<T:integer>(edit cursor:u8, n:T):T
