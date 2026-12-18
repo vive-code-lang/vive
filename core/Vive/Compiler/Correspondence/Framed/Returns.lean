@@ -42,14 +42,26 @@ def siblingResults? (dst : Option (List String)) (values : List Expr) (exit_ := 
   let place := if exit_ then names.place else id
   Surface.Frame.Sibling.results? (← read).calls place typeOf valueType grant dst values
 
-private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
+def afterYield (site : Site) (dst : String) : Read Unit := do
+  if ((← typeOf dst).bind (← read).source.environment.shapes.scalarLoan?).isSome then
+    let i := (← get).program.commands.size
+    -- Replacing this private position leaves operand spans intact.
+    -- Keep a separate position for the next operand's checkpoint.
+    append site (.position (← newPosition))
+    append site (.position (← newPosition))
+    modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.afterYield i site dst)}
+
+private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
     if let some slots ← siblingResults? (some destinations) exprs exit_ then
       let at_ ← checkpoint exprs.head!.site
+      if yielding then for e in exprs, dst in slots do afterYield e.site dst
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    inspect dst e later exit_
+    let held ← inspect dst e later exit_
+    if yielding then afterYield e.site dst
+    return held
   return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
@@ -59,8 +71,8 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
     else effect site "move" [x.saved, x.destination]
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
-def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) : Read Unit := do
-  for n in names, x in ← stage places es false do discard <| x.publish n.toSite
+def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) (yielding := false) : Read Unit := do
+  for n in names, x in ← stage places es false yielding do discard <| x.publish n.toSite
 
 private def destination (dst : String) (e : Expr) : Read String := do
   let names := (← get).scope.names

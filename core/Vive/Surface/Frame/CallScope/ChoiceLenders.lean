@@ -12,13 +12,13 @@ variable {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     require a scalar read on edges that previously yielded a loan. -/
 def OperandContext.yieldPlace (h : OperandContext m) (block : Option BlockValue)
     (dst : String) (ty : String) (e : Expr) (fresh : String → m String)
-    (label : m String) (save : BlockValue → m Unit) : m String := do
+    (save : BlockValue → m Unit) : m String := do
   let some (.slots names places join keep (some reads)) := block | return dst
   if h.shapes.isScalar ty then return dst
   if let some scalar := h.shapes.scalarLoan? ty then
     if ← h.lendsResult e false then return dst
     let value ← fresh scalar
-    save (.slots names places join keep (some (⟨dst,value,← label⟩ :: reads)))
+    save (.slots names places join keep (some {reads with values := (dst,value) :: reads.values}))
     return value
   if let some t := h.calls.storageType? ty then
     if t.referent matches .named .. | .array .. then

@@ -142,13 +142,14 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : C
     closeOnExit e.site ["drop",dst] false
   return place
 
-private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) :
+private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) (yielding := false) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
   let distinct := single || Vive.allDistinct destinations
   let prepare := do
     if !single && distinct then
       if let some slots ← Expressions.evaluator.lendResults? (some destinations) values exit_ then
+        if yielding then for e in values, dst in slots do afterYield e.site dst
         return slots.map fun dst => (dst,dst)
     let mut edits := values.countP mayEdit
     let mut staged := #[]
@@ -160,6 +161,7 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
       let src ← match held with
         | some value => pure value
         | none => stagePlace dst e single exit_ later
+      if yielding then afterYield e.site dst
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
     return staged
@@ -227,7 +229,7 @@ def yieldSlot (dst : String) (e : Expr) : Compile String := do
   let ty ← destinationType dst
   letI := Expressions.operandLift (e.site.token "yield")
   (Expressions.operandContext s).yieldPlace s.blockValue? dst ty
-    e freshSlot freshLabel fun b => modify fun st => {st with blockValue? := some b}
+    e freshSlot fun b => modify fun st => {st with blockValue? := some b}
 
 def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[])
     (yielding := false) : Compile (Array String) := do
@@ -244,17 +246,18 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Opti
         else places.map (·.elim .temporary .place)
       if let some slots ← bindCall? targets first then
         expect ";"
+        if yielding then for dst in slots do afterYield first.site dst
         return slots
     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
   unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
-  if declaration then return ← declareTuple names exprs
+  if declaration then return ← declareTuple names exprs yielding
   let destinations ← names.mapIdxM fun i n => do
     let place ← if places.isEmpty then tuplePlace n else pure places[i]!
     if let some dst := place then return ← if yielding then yieldSlot dst exprs[i]! else pure dst
     freshSlot (← initialHint exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else
-    for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do
+    for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false yielding do
       publishOne n.toSite dst src
   return destinations
 

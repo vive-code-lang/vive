@@ -28,7 +28,7 @@ def yieldValue (t : Token) : Compile Unit := do
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
-        if places.isEmpty then withScope (tupleValues names true)
+        if places.isEmpty then withScope (tupleValues names true #[] true)
         else tupleValues names false places inferred.isSome
       else do
         let value ← syntaxP resultOperand
@@ -37,13 +37,13 @@ def yieldValue (t : Token) : Compile Unit := do
             if inferred.isSome then yieldSlot dst value else pure dst
           else freshSlot (← initialHint value true)
         expressionTo dst value
+        if inferred.isSome then afterYield value.site dst
         pure #[dst]
     let reads := (← get).blockValue?.bind (·.reads?)
-    let next := (reads.bind List.head?).map (·.next)
-    if places.isEmpty || places.contains none || next.isSome then
+    if places.isEmpty || places.contains none || reads.any (!·.values.isEmpty) then
       modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep reads)}
     closeTo keep
-    Expressions.jump t.toSite (next.getD join)
+    Expressions.jump t.toSite join
 
 private def selected (block : Compile Unit) : Compile Unit := do
   let opening ← peek
@@ -58,13 +58,19 @@ private def withTarget (target : BlockValue) (block : Compile Unit) : Compile (O
 
 private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Compile Unit := do
-  let reads := if places.isEmpty then some [] else none
+  let reads : Option YieldReads := if places.isEmpty then some {} else none
   let join ← freshLabel
   let result ← withTarget (.slots names places join (← get).mark reads) block
   Expressions.mark site join
-  for step in ((result.bind (·.reads?)).getD []).reverse do
-    emit site ["dup",step.value,step.loan]
-    Expressions.mark site step.next
+  if let some reads := result.bind (·.reads?) then
+    for (point,dst) in reads.copies do
+      modify fun s =>
+        let copy := Source.Line.mk point.site.line ["dup",dst,point.loan] s.file point.site.column
+        let insert := fun (rows : Std.HashMap Nat (Array Source.Line)) =>
+          rows.insert point.offset (#[copy] ++ rows[point.offset]?.getD #[])
+        if let some n := point.handler? then
+          {s with handlers := s.handlers.modify n fun h => {h with guards := insert h.guards}}
+        else {s with matchGuards := insert s.matchGuards}
   if fresh then
     let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
     if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"

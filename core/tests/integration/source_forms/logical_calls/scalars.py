@@ -776,7 +776,10 @@ pub fn caller(x:word, pick:bool):word
         self.check_framed("sourceProgram", "selectedLink")
 
     def test_inferred_match_selects_loans_per_tuple_element(self):
-        source = """pub fn caller(which:word, start:u8):word
+        source = """fn stamp(edit x:u8):u8
+  x = 41
+  return 23
+pub fn caller(which:word, start:u8):word
   x := start
   y := u8(17)
   z := u8(19)
@@ -785,14 +788,14 @@ pub fn caller(x:word, pick:bool):word
   loan := &z
   first second kept := match which
     0 => a, b, loan
-    1 => u8(31), b, loan
-    _ => a, u8(23), loan
+    1 => a, stamp(edit x), loan
+    _ => u8(31), b, loan
   x = 1
   y = 2
   return first.bits +% 256 *% second.bits +% kept.bits
 """
         fn = self.export(source, [WORD, c.c_uint8])
-        for key, left, right in ((0, 7, 17), (1, 31, 17), (2, 7, 23)):
+        for key, left, right in ((0, 7, 17), (1, 7, 23), (2, 31, 17)):
             assert observe(fn, key, 7)[0] == left + 256 * right + 19
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("  y = 2", "  z = 2"))

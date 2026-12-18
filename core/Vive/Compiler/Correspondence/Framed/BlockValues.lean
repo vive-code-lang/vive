@@ -31,7 +31,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   | .slots names places join keep inferred =>
     let destinations ← if names.size > 1 then do
         let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
-        let slots ← if places.isEmpty then nested (tuple names.toList true es)
+        let slots ← if places.isEmpty then nested (tuple names.toList true es [] true)
           else tuple names.toList false es places.toList inferred.isSome
         pure slots.toArray
       else do
@@ -40,27 +40,30 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
             if inferred.isSome then yieldSlot dst e else pure dst
           else temporary (← initialHint e true)
         discard <| valueInto e dst
+        if inferred.isSome then afterYield e.site dst
         pure #[dst]
     let reads := (← get).blockValue?.bind (·.reads?)
-    let next := (reads.bind List.head?).map (·.next)
-    if places.isEmpty || places.contains none || next.isSome then
+    if places.isEmpty || places.contains none || reads.any (!·.values.isEmpty) then
       modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep reads)}
     closeTo keep
-    goto site (next.getD join)
+    goto site join
 
 private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
-  let reads := if places.isEmpty then some [] else none
+  let reads : Option Surface.Frame.YieldReads := if places.isEmpty then some {} else none
   let join ← label
   modify fun s => {s with blockValue? := some (.slots names places join (markOf s.scope.closing) reads)}
   cases
   mark site join
   let result := (← get).blockValue?
   modify fun s => {s with blockValue? := previous}
-  for step in ((result.bind (·.reads?)).getD []).reverse do
-    effect site "dup" [step.value,step.loan]
-    mark site step.next
+  if let some reads := result.bind (·.reads?) then
+    for (point,dst) in reads.copies do
+      let update := fun (rows : CommandRows) =>
+        {rows with commands := rows.commands.set! point.offset (point.site,.effect "dup" [dst,point.loan] .next)}
+      modify fun s => if let some n := point.handler? then {s with handlers := s.handlers.modify n update}
+        else {s with program.toCommandRows := update s.program.toCommandRows}
   if fresh then
     let some (.slots _ slots ..) := result | throw "missing match result"
     if slots.isEmpty then throw "missing match result"

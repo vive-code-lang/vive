@@ -57,9 +57,13 @@ def initialHint (e : Expr) (projecting := false) : Compile String := do
     problem (e.site.token ".") ".(...) needs an expected type. Name the type of this binding"
   Expressions.bindingHint projecting e
 
+def afterYield (site : Site) (dst : String) : Compile Unit := do
+  if ((← placeType dst).bind (← get).shapes.scalarLoan?).isSome then
+    modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.afterYield s.lines.size site dst)}
+
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
-def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array String) := do
+def declareTuple (names : Array Token) (values : Array Expr) (yielding := false) : Compile (Array String) := do
   let one := fun e => do
     let e ← prepareSelection e
     if let some call ← expressionCall? e then
@@ -69,7 +73,11 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array St
     discard <| evaluator.value e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList
-  let slots ← siblings.elim (values.mapM one) pure
+  let slots ← siblings.elim (values.mapM fun e => do
+    let slot ← one e
+    if yielding then afterYield e.site slot
+    return slot) pure
+  if yielding && siblings.isSome then for e in values, slot in slots do afterYield e.site slot
   for (n,slot) in names.zip slots do nameStorage n slot
   return slots
 

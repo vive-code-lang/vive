@@ -11,23 +11,47 @@ import Vive.Surface.Frame.Tables
     advances only the cursor in the current compilation state. -/
 namespace Vive.Surface.Frame
 
-/-- Earlier arms read the selected scalar loan into the new value
-    slot. Later arms jump past this read. -/
-structure YieldRead where
+/-- A later yield can determine that earlier scalar loans supply values.
+    Save each operand's completion so its read precedes the next edit. -/
+structure YieldPoint where
+  offset : Nat
+  site : Site
   loan : String
-  value : String
-  next : String
+  handler? : Option Nat := none
+
+structure YieldReads where
+  points : List YieldPoint := []
+  values : List (String × String) := []
+
+def YieldReads.copies (r : YieldReads) : List (YieldPoint × String) :=
+  if r.values.isEmpty then [] else r.points.filterMap fun p =>
+    (r.values.lookup p.loan).map (p,·)
 
 /-- A yield closes the innermost match value or resident edit. -/
 inductive BlockValue where
   | resident
   | exit (ok : Bool)
   | slots (names : Array Token) (places : Array (Option String)) (join : String) (keep : Nat)
-      (inferred : Option (List YieldRead))
+      (inferred : Option YieldReads)
 
-def BlockValue.reads? : BlockValue → Option (List YieldRead)
+def BlockValue.reads? : BlockValue → Option YieldReads
   | .slots _ _ _ _ reads => reads
   | _ => none
+
+def BlockValue.afterYield (i : Nat) (site : Site) (slot : String) : BlockValue → BlockValue
+  | .slots names ps join keep (some reads) =>
+      .slots names ps join keep (some {reads with points := ⟨i,site,slot,none⟩ :: reads.points})
+  | b => b
+
+/-- A refusal handler moves to its own command buffer after lowering.
+    Its new yield positions stay relative to that buffer. -/
+def BlockValue.savedHandler (before : Option BlockValue) (index : Nat) : BlockValue → BlockValue
+  | .slots names ps join keep (some reads) =>
+      let prior := (before.bind (·.reads?)).map (·.points) |>.getD []
+      let inside := reads.points.take (reads.points.length - prior.length)
+      let points := inside.map (fun p => {p with handler? := p.handler? <|> some index}) ++ prior
+      .slots names ps join keep (some {reads with points})
+  | b => b
 
 structure Recovery where
   label : String
