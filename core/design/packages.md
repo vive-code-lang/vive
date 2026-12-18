@@ -5946,6 +5946,12 @@ report a different call site for the same requirement. For example, an
 archive that reexports `std.vector_bulk.vector_resize_copy` can share
 those workers with a client that imports `std.vector`.
 
+Exclusive slice workers take their generated names from the procedure
+they implement. For example, a client that uses `std.slice_stable_by`
+can share those workers with an archive of `std.slice_natural_order`.
+Repack an older archive if its numbered slice helpers conflict with
+the new workers.
+
 The combined bindings must preserve the implementation a checked worker
 selected for a call with known type arguments. This includes private
 workers outside the selected entry. For example, a reader that uses

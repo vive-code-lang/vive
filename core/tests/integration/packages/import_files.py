@@ -204,6 +204,16 @@ pub fn probe():word
   return m.copy_bytes(&index, "abc")
 """, 42)
 
+    test("slice_natural_order", "slice_sort", ["slice_stable_by", "vector"], """import std.vector as v
+pub fn probe():word
+  using items := v.init<word>(3)
+  v.push(edit items, 7)
+  v.push(edit items, 2)
+  v.push(edit items, 5)
+  slice_sort(edit items[0,3])
+  return v.copy_at(&items, 0)
+""", 2)
+
 
 def layout_origins(work):
     library = package(work, "layout", 'pub import "sub/owner.vive" (Row)\n')

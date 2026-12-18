@@ -283,8 +283,9 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let scope ← locals.addImports (headers ++ external.map (·.source))
   let stem := freshPrefix scope.procs
   let n := names stem
-  let ids := locals.procs.zipIdx.filterMap fun (d,i) =>
-    if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
+  let ids := locals.procs.filterMap fun d =>
+    if (children d).isEmpty then none else
+      some (d.name,Identifier.appendComponent (stem ++ "callee_") d.name)
   let imported := external.zipIdx.map fun (e,i) => (e,stem++"import_"++toString i)
   let ids := Std.HashMap.ofList (ids ++ imported.map fun (e,name) => (e.source.name,name))
   let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
