@@ -14,8 +14,8 @@ structure YieldRole where
   ty? : Option String
   openType? : Option Core.Ty := none
 
-def YieldRole.parameter? (r : YieldRole) : Option String := do
-  let .var name := (← r.openType?).referent | none
+private def openParameter (ty : Option Core.Ty) : Option String := do
+  let .var name := (← ty).referent | none
   return name
 
 def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
@@ -42,7 +42,7 @@ private def OperandContext.fixedResults (h : OperandContext m) (roles : List Yie
     for (name,t) in args do fixed := fixed.insert name (h.calls.spelling t)
   if fixed.isEmpty then return roles
   return roles.map fun r =>
-    match r.parameter?.bind (fixed[·]?) with
+    match (openParameter r.openType?).bind (fixed[·]?) with
     | none => r
     | some ty => {r with ty? := some (if r.loan then "ref<" ++ ty ++ ">" else ty),openType? := none}
 
@@ -97,7 +97,9 @@ structure YieldHint where
   ty? : Option String
   loan : Option Bool
   node? : Option TypeNet.Producer := none
-  parameter? : Option String := none
+  openType? : Option Core.Ty := none
+
+private def YieldHint.parameter? (hint : YieldHint) := openParameter hint.openType?
 
 private def OperandContext.acceptsWidth (h : OperandContext m) (t : Core.Ty)
     (arms : List (Option TypeNet.Producer)) : Bool :=
@@ -143,7 +145,7 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false)
   return ⟨none,loan,← h.yieldNetwork? e (scalar || loan.isNone),none⟩
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
-  ⟨r.ty?.map unanchored,some r.loan,none,r.parameter?⟩
+  ⟨r.ty?.map unanchored,some r.loan,none,r.openType?⟩
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
@@ -154,12 +156,15 @@ def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Arra
   return (hints.zip graph).map fun (hint,node?) =>
     if hint.ty?.isSome then hint else {hint with node?}
 
-def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
+def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) (discarded := false) : m (Option String) := do
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
-    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
-    if inferred.isNone && (column matches _ :: _ :: _) && column.all (·.node?.isSome) then
+    -- Complementary fields can determine a discarded product. Its
+    -- other arguments must stay open for the whole call and receivers.
+    let product := discarded && column.all (fun h => h.openType?.isSome && h.parameter?.isNone)
+    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared (!product))
+    if inferred.isNone && !product && !column.isEmpty && (shared || column.all (·.node?.isSome)) then
       liftM (Except.error "Cannot determine a common result type. Specify a result type or a worker type argument." : Except String Unit)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
@@ -328,7 +333,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
         column.map fun hint =>
           if hint.parameter?.isNone then hint else
             {hint with ty? := some (if hint.loan == some true then "ref<" ++ ty ++ ">" else ty)}
-    (← h.yieldColumn? hints).mapM fresh
+    (← h.yieldColumn? hints (!inferred)).mapM fresh
   if !inferred then
     let mut slots := places
     let mut accepted := #[]

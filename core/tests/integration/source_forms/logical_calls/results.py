@@ -437,6 +437,71 @@ pub fn caller(k:word) -> result paid:word
         assert observe(fn, 2) == (1, 0)
         self.check_framed("sourceProgram")
 
+    def test_single_yield_needs_a_width_for_an_open_result(self):
+        source = """fn rate<T:integer>(edit paid:word):T
+  paid = T.bit_width
+  return T(5)
+pub fn caller(k:word):word
+  paid := 0
+  a b := match k
+    0 => rate(edit paid),u8(7)
+    _ => return 0
+  return paid
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Specify a result type or a worker type argument")
+        fn = self.export(source.replace("rate(edit paid)", "rate<u16>(edit paid)"), [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 16
+        assert observe(fn, 1)[0] == 0
+        self.check_framed("sourceProgram")
+
+    def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
+        source = """record Cell<A,B> first:A second:B derive copy forget
+fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>
+  paid = T.bit_width +% n
+  return T(5),Cell(1,T(6))
+fn loose<U:integer>(edit paid:word) -> x:u8 y:Cell<word,U>
+  paid = U.bit_width
+  return 5,Cell(1,U(6))
+fn cross<U:integer>(edit paid:word) -> x:u8 y:Cell<U,u8>
+  paid = U.bit_width
+  return 5,Cell(U(6),1)
+pub fn caller(k:word):word
+  paid := 0
+  let x:u8
+  x _ = match k
+    0 => tag(3,edit paid)
+    _ => tag(5,edit paid)
+  return paid
+"""
+        for peer, fee in (("tag(5,edit paid)", 13), ("cross(edit paid)", 64)):
+            fn = self.export(source.replace("tag(5,edit paid)", peer), [WORD], outputs=1)
+            assert observe(fn, 0)[0] == 11
+            assert observe(fn, 1)[0] == fee
+            self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("tag(5,edit paid)", "loose(edit paid)"))
+        self.assert_rejected([VIVE, "check", self.source], "loose", "supply type arguments")
+
+    def test_held_results_need_compatible_referents(self):
+        source = """type Band = range<1,31,u8>
+type Area = range<0,19,u8>
+fn hold<T>(x:&T):&T@x => &x
+pub fn caller(k:word):word
+  flag := k == 1 || k == 2
+  high := Band(21)
+  low := Area(17)
+  sale tax := match k < 2
+    false => u8(7),hold(if flag then low else high)
+    true => u8(7),(if flag then &high else &flag)
+  return word(tax)
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "Specify a result type")
+        code = source.replace("sale tax :=", "let sale tax:word\n  sale tax =")
+        fn = self.export(code, [WORD], outputs=1)
+        assert [observe(fn, k)[0] for k in range(4)] == [0, 21, 17, 21]
+        self.check_framed("sourceProgram")
+
     def test_discarded_loan_choice_shares_the_worker_width(self):
         fn = self.export("""type Low = range<0,31,u8>
 type High = range<16,99,u16>

@@ -841,7 +841,7 @@ def OperandContext.yieldNetwork? (h : OperandContext m) (e : Expr) (scalar := fa
 
 /-- Partially determined constructors can supply different type
     arguments even when no single arm supplies an entire type. -/
-def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) (shared := false) :
+def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Producer)) (shared := false) (defaults := true) :
     Except String (Option String) := do
   let a :: rest := arms.filterMap id | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
@@ -850,7 +850,7 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
     for b in rest do i ← TypeNet.alternative false i (← read b)
     return [i]
   let name := fun t => calls.nominals.visible (calls.spelling t)
-  let some [ty] ← TypeNet.infer group (some name) | return none
+  let some [ty] ← TypeNet.infer group (some name) defaults | return none
   return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)

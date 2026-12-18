@@ -194,6 +194,14 @@ position. A call returning `a b:T` in another arm can now select the
 word worker in either order. Write `bill<u8>(4, edit paid)` to keep
 the byte worker and its fee.
 
+If only one arm yields a fresh pair such as `rate(edit paid), u8(7)`,
+the byte in the other position cannot determine the result of `rate`.
+Write `rate<word>(edit paid)` to keep a previously implicit word worker.
+
+If a fresh tuple would keep loans with incompatible referents, choose
+a receiving scalar type to read their values or specify a compatible
+type argument on the worker that returns the loan.
+
 If two forwarded calls share an open result position, one call can
 supply the width of several results in the other. This can change
 a worker's edits, refusal or required grants. Write the intended type

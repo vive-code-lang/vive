@@ -1111,9 +1111,10 @@ This works for new locals and existing word places. A field or array
 element keeps its stored type inside an `if` in a tuple. If a fresh pair
 combines incompatible domains, specify the worker’s type.
 For two results of the same open type, assigning to `price _` lets
-a declared integer `price` supply a missing width. If every arm leaves
-a result’s type parameter open, specify it in the call, as in
-`pick<word>(edit fee)`. If one call shares
+a declared integer `price` supply a missing width. It can also fix
+`T` when the discarded result is `Cell<T>` or `T[1]`. If the result type
+stays open, specify it in the call, as in `pick<word>(edit fee)`.
+This also applies when only one arm yields a value. If one call shares
 a parameter across the first two positions and another shares its own
 across the last two, all three agree on one width. For example, given
 `left<T>() -> x y:T z:u8` and `right<U>() -> x:u16 y z:U`,
