@@ -2663,7 +2663,12 @@ An extremum evaluates both operands once, in source order.
 A later operand can give a type to an anonymous conversion inside a generic
 result. If <code>first</code> returns the first field of <code>Row&lt;A,B&gt;</code>, then
 <code>max(first(Row(.(x), u8(1))), 16777217.0, f32(1.0))</code> converts <code>x</code> to
-<code>f32</code> and rounds the decimal to 16777216. The tag field keeps its <code>u8</code> type.</p>
+<code>f32</code> and rounds the decimal to 16777216. The tag field keeps its <code>u8</code> type.
+For <code>p:bool</code>, <code>max(max(p, !p), 7, u8(x))</code> selects at <code>u8</code>. Each predicate
+supplies 0 or 1 without choosing an integer width. Replacing <code>u8(x)</code>
+with <code>.(x)</code> requires an integer destination or a typed integer operand.
+A separately bound <code>q := max(p, 7)</code> has already defaulted to <code>word</code>,
+so <code>max(q, .(x))</code> has a typed peer.</p>
 <p>Floating comparisons require operands of the same precision. Under ordinary
 arithmetic, signed zeros compare equal. If either operand is a quiet or
 signaling NaN, only <code>!=</code> is true. Thus <code>!(a &lt; b)</code> and <code>a &gt;= b</code> differ

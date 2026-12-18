@@ -43,7 +43,7 @@ private def booleanPeer (other : Input) (dst : Option String) (peer : Read Strin
 
 def Input.atWidth (x : Input) (ty : String) : Read String := do
   if Surface.Frame.resultCall x.term || (x.term matches .literal ..) then return ← x.numberInput false (some ty)
-  return ← x.eval (some (← temporary ty))
+  return ← x.readAs (some (← temporary ty))
 
 def Input.number (x other : Input) (dst : Option String) (saved : Option String := none) : Read String := do
   let ctx ← read

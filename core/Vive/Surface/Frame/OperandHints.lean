@@ -505,6 +505,9 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       if (IntegerOp.shift? op.text).isSome then return ⟨a.map arithmeticType,left.kind⟩
       let right ← right
       let b := right.spelling?.map number
+      if extremum op.text && a == some "bool" && b == some "bool" then return ⟨none,.digits⟩
+      if b.isNone && a == some "bool" then return right
+      if a.isNone && b == some "bool" then return left
       let ty := (a <|> b).map fun t => h.binaryScalar op.text x y (a.getD t) (b.getD t)
       return ⟨ty,left.kind.join right.kind⟩
   | e@(.index parent ..) => do
@@ -729,8 +732,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
     let some b ← h.network .value y | return none
     return some <| do
       let i ← a
-      TypeNet.link i (← b)
-      return i
+      TypeNet.alternative i (← b) true
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
     if !contextualOperand e then
@@ -799,7 +801,7 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none) : m (Option String) := do
   unless contextualOperand e || other.any contextualOperand do return none
-  return (← h.solvePeers (e :: other.toList) true (← target)).filter fun ty =>
+  return (← h.solvePeers (e :: other.toList) true (← target) .value (choice := other.isSome)).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
@@ -949,20 +951,28 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
   if carrier == .word || resultCall e then return false
   return (← h.width e).floatContext e
 
-/-- Keep the widths of earlier operands when a conversion in this expression
-    can depend on a later operand. -/
+/-- A predicate can be promoted to an integer selected by a later peer.
+    The predicate alone does not decide the integer domain. -/
+private def OperandContext.infixWidth (e : Expr) (selection : Bool) : m OperandWidth := do
+  let w ← h.width e
+  if selection && (w.kind matches .typed) then
+    if let some ty := (← h.inspect none e).spelling? then
+      if h.shapes.boolean ((h.scalarLoan? ty).getD ty) then return ⟨.digits,false⟩
+  return w
+
+/-- Keep each open prefix until a fixed operand supplies its width. -/
 def infixWidths (e : Expr) (context : m (OperandContext m)) : m (List OperandWidth) := do
   let .binary op x y := e | return []
-  let contextual := contextualOperand e
-  if !contextual && fixedHead x then return []
+  let selection := extremum op.text
+  if !selection && fixedHead x then return []
   let h ← context
   let seed := fun a => do
-    let w ← h.width a
-    return if !contextual && (w.kind matches .typed) then [] else [w]
+    let w ← h.infixWidth a selection
+    return if (w.kind matches .typed) then [] else [w]
   Expr.foldInfix arithmeticOperator op x y (fun a _ => seed a) fun t _ b prev _ => do
     let left :: _ := prev | return []
     if (left.kind matches .typed) || (IntegerOp.shift? t.text).isSome then return left :: prev
-    let r ← h.width b
+    let r ← h.infixWidth b selection
     return ⟨left.kind.join r.kind,left.literalData && r.literalData⟩ :: prev
 
 /-- A call may spell the literal default with an applied alias such as Same<word>. -/
@@ -1054,7 +1064,9 @@ private def OperandContext.integerContext?
     (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
   for (e, other, ty, peer) in [(a,b,x,y), (b,a,y,x)] do
     if h.defaultInteger ty then
-      let w ← h.width e
+      let mut w ← h.width e
+      if (w.kind matches .typed) && selectionPrefix e && h.shapes.fixedInteger peer then
+        w := {w with kind := (← h.inspect none e).kind}
       if !w.literalData && w.kind.integer then return ← h.integerWidth? w other peer target
   return none
 
@@ -1082,8 +1094,12 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
 @[inline] def OperandContext.infixReceiver [MonadLiftT (Except String) m] (width : OperandWidth) (op : Token) (lhs rhs : Expr)
     (left right : m String) (target : m (Option String))
     (expected : Option String) : m (Option String) := do
-  let receiver := do return (← target) <|> expected
-  if let some ty ← h.contextualScalar? (.binary op lhs rhs) none receiver then return some ty
+  if width.kind matches .typed then return none
+  if (width.kind matches .contextual) || contextualOperand rhs then
+    let receiver := do return (← target) <|> expected
+    if width.kind matches .contextual then
+      if (IntegerOp.shift? op.text).isSome || (← h.infixWidth rhs (extremum op.text)).kind.integer then return ← receiver
+    if let some ty ← h.contextualScalar? (.binary op lhs rhs) none receiver then return some ty
   if extremum op.text then
     let receiver := (← target) <|> expected
     if selectionPrefix lhs then
@@ -1091,7 +1107,6 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
       let y ← right
       if (h.shapes.floatName? y).isSome then return h.shapes.floatPair? (← left) y
     else
-      if width.kind matches .typed then return none
       if width.kind.integer && receiver.any h.shapes.fixedInteger then
         if (← h.width rhs).kind.integer then return receiver
       let some ty ← h.selection? lhs rhs left right receiver | return none

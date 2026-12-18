@@ -244,9 +244,12 @@ private def Node.openNumber (n : Node) := n.untyped && (n.integer || n.numericRe
 
 /-- An integer alternative can receive a predicate without narrowing
     the literal domain. Other peers still determine missing arguments. -/
-def alternative (x y : Key) : Build Key := do
-  -- Linking typed nodes can only add constraints.
-  if (← node x).untyped || (← node y).untyped then
+def alternative (x y : Key) (arithmetic := false) : Build Key := do
+  if arithmetic then
+    -- A predicate contributes a value but cannot supply a numeric width.
+    if (← node x).predicate then return y
+    if (← node y).predicate then return x
+  else if (← node x).untyped || (← node y).untyped then
     drain
     let a ← node (← root x)
     let b ← node (← root y)
