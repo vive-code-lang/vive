@@ -4102,8 +4102,9 @@ With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 With `p q:bool`, `p ^ q` gives the word 0 or 1 unless an integer peer
 or receiver sets a width. Use `p != q` for a Boolean or `(p ^ q ^ r) != 0`
 for odd parity. A generic call can select a different worker for each type.
-To update an indexed Boolean, bind an effectful index once and write
-`flags[i] = flags[i] != q`.
+To toggle an indexed Boolean, [name the place](#name-a-place-and-choose-its-lifetime)
+with `place cell = flags[next(edit i)]` and write `cell = cell != mixed`.
+This calls `next` once.
 `(if p then true else 2) ^ p` gives the word 0 or 2.
 An integer arm or destination can set the width of a conversion inside XOR.
 Both `if p then .(n) ^ p else u8(3)` and `v:u8 := (if p then true else .(n)) ^ p`

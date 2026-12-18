@@ -150,8 +150,9 @@ its saved approval to check that the worker still requests the same grants.
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use
 `(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.
-For an indexed update, save an effectful index once before reading
-and writing the element.
+For an indexed update, [name the place](../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
+with `place cell = flags[next(edit i)]` and write `cell = cell != mixed`.
+Each index runs once in written order.
 
 `flag := p ^ q` stores a word. If `p` and `q` differ,
 `u8(255) +% flag` gives the word 256. With `flag := p != q`,
