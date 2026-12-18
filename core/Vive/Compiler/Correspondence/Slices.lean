@@ -82,7 +82,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     | some d,some orig => do
       let some replay := p.source.replay? | throw "missing child frame bindings"
       let group ← replay {d with
-        name := orig.name, params := orig.params, isMethod := orig.isMethod
+        name := orig.name, params := orig.params, bounds := orig.bounds, isMethod := orig.isMethod
         body := d.body.map p.authored}
       let some d := group.find? (·.name == p.worker.name) | throw "missing exclusive worker"
       pure d

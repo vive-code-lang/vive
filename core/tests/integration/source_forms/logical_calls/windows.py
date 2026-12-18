@@ -1231,6 +1231,19 @@ pub fn caller(n:u16,flag:bool,i:word):word
                                        "  row[1] = n\n  value := word(r)"))
         self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], "live read span or reference")
 
+    def test_indexed_rows_with_numeric_fields(self):
+        fn = self.export("""record Ledger<N> first:N last:N derive copy forget
+fn update<N:integer>(k:word, n:N):word
+  rows := [Ledger(n,n), Ledger(n,n)]
+  rows[k].first = rows[k].first +% 1
+  return rows[0].first.bits +% 256 *% rows[1].first.bits
+pub fn caller(k:word, n:u8):word => update(k,n)
+""", [WORD, c.c_uint8], outputs=1)
+        assert observe(fn, 0, 255) == (255 * 256,)
+        assert observe(fn, 1, 255) == (255,)
+        assert not fn(2, 255, c.byref(WORD()))
+        self.check_framed("sourceProgram")
+
     def test_aliased_array_field_in_generic_worker(self):
         fn = self.export("""record Pixel repr C value:u16 derive copy forget
 type Line = Pixel[2]
