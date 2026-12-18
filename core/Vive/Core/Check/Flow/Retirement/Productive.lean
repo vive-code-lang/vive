@@ -3,8 +3,8 @@ import Vive.Core.Check.Flow.Retirement.Updates
 import Vive.Core.Check.Flow.Inspection
 import Vive.Core.Result.Lists
 
-/-! At a successful release, every updated formal window has a surviving
-    lender. When its parent search is empty, the issuer keeps the old
+/-! At a successful release, every rebased descriptor has a surviving
+    lender. If the parent search cannot justify the transfer, the issuer keeps the old
     descriptor, whose outstanding loan then prevents the release. -/
 namespace Vive.Core.Check.Flow.Retirement
 variable {c : Config} {pc i j : Nat} {op : Op} {row : Payload}
@@ -35,7 +35,7 @@ theorem anchors (ok : Observed c pc op y n row) :
     contradiction
   exact Option.eq_none_iff_forall_not_mem.mpr (by assumption)
 
-private theorem nonscalar (h : t.isWindow) : !Ty.isScalar t := by
+private theorem nonscalar (h : t.isLoan) : !Ty.isScalar t := by
   cases t <;> first | rfl | contradiction
 
 private theorem window (cfg : Configured c) (mem : i ∈ c.returnedWindows) : c.loanStates := by
@@ -45,7 +45,7 @@ private theorem window (cfg : Configured c) (mem : i ∈ c.returnedWindows) : c.
   obtain ⟨bounded,selected⟩ := List.mem_filter.mp mem
   have inside := List.mem_range.mp bounded
   rw [getElem!_pos _ i inside] at selected
-  exact Array.any_eq_true.mpr ⟨i,inside,nonscalar (Bool.and_eq_true_iff.mp selected).1⟩
+  exact Array.any_eq_true.mpr ⟨i,inside,nonscalar (rebases_loan selected)⟩
 
 private theorem locked {s : Live} (parent : j ∈ s[i]!.parents) : SlotState.hasLoan s j := by
   by_cases hi : i < s.size
@@ -98,7 +98,7 @@ private theorem releasing (done : transfer scope pc (SlotState.hasLoan s) s op =
   exact Bool.noConfusion ((locked parent).symm.trans (dropping done))
 
 theorem productive (cfg : Configured c) (ok : Observed c pc op y n row) :
-    Productive row.live (Typing.endingSlots op) c.returnedWindows := by
+    Productive c.slots (Typing.scheduled op) row.live (Typing.endingSlots op) c.returnedWindows := by
   intro i mem on absent
   have enabled := window cfg mem
   obtain ⟨s,hit,eq⟩ := orphan mem on absent

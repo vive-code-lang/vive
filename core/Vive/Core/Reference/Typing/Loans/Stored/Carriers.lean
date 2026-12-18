@@ -43,7 +43,7 @@ theorem Carriers.weaken (h : Carriers names g f s) (fit : Fits g f next) : Carri
 
 theorem Carriers.retire (h : Carriers names g f s) : Carriers names g (Typing.retire g f op) s := by
   intro i marked j read origin slot
-  have same := unretired (f:=f) (op:=op) (i:=i) (g:=g) (by simp [returnedWindows,nonwindow marked])
+  have same := retire_data (g:=g) (f:=f) (op:=op) (owned marked)
   exact h i marked j read origin (same.symm.trans slot)
 
 theorem sourced {i j : Nat} (slot : f[i]? = some (.borrowed j)) : j ∈ parents f i := by

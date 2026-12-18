@@ -151,7 +151,7 @@ theorem Ancestry.step (h : @Ancestry r p root n policy q start pc s names)
   have rule := Rule.ofSite typed reach fetch
   have retained := h.kept.retains_names held rule.sig
   obtain ⟨links,carriers⟩ := h.paths sites
-  obtain ⟨paths,values⟩ := Stored.step carriers.retire links.retire rule (sites reach fetch ran) (h.active.physical.retire _) after.physical retained ran
+  obtain ⟨paths,values⟩ := Stored.step carriers.retire (links.retire (typed.retirable reach fetch)) rule (sites reach fetch ran) (h.active.physical.retire _) after.physical retained ran
   have fit := (flows typed reach fetch (primitive_next h.active.position fetch ran)).1
   exact ⟨paths.weaken fit ((typed.sourced reach).retire (typed.retirable reach fetch)).result,values.weaken fit⟩
 

@@ -112,12 +112,41 @@ theorem Links.entry (sig : Signature g) : Links g (Typing.entry g) s := by
     rw [getElem?_neg (Typing.entry g) i (by simpa [Typing.entry] using h)]
     rfl
 
-theorem Links.retire (h : Links g f s) : Links g (Typing.retire g f op) s := by
-  apply h.same
-  intro i read
-  have no := read_window read
-  have before := unretired (g := g) (i := i) (f := f) (op := op) (by simp [returnedWindows,no])
-  exact ⟨by simp [parents,before],rfl⟩
+private theorem shared_loan {g : Env} (h : WindowOrigins.shared g.slots i) : (g.ty i).isLoan := by
+  change (g.ty i matches .ref _) = true at h
+  cases t : g.ty i <;> rw [t] at h <;> first | rfl | contradiction
+
+private theorem shared_path {g : Env} (h : CoveredBy (WindowOrigins.shared g.slots) f roots i) :
+    CoveredBy (fun j => (g.ty j).isLoan) f roots i := by
+  induction h with
+  | named mem => exact .named mem
+  | projection ref at_ _ ih => exact .projection (shared_loan ref) at_ ih
+  | choices ref at_ _ ih => exact .choices (shared_loan ref) at_ ih
+
+theorem Links.retire (h : Links g f s) (r : Retirable g f op) : Links g (Typing.retire g f op) s := by
+  intro i read ne v held base scope
+  rcases retire_at g f op i with same | ⟨member,updated⟩
+  · simp only [parents,same] at scope ne
+    exact h i read ne _ held _ scope
+  rw [parents,updated,Option.getD_some] at scope ne
+  by_cases on : WindowOrigins.active f (endingSlots op) i
+  · have shared : WindowOrigins.shared g.slots i := by
+      have mark := (List.mem_filter.mp member).2
+      unfold Check.Flow.rebases at mark
+      have no : (g.slot i).ty.isWindow = false := read_window read
+      simp only [no,Bool.false_and,Bool.false_or] at mark
+      exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp mark).1).1
+    have ok := r.relocatable _ member on
+    simp only [WindowOrigins.checkedSources,shared,Bool.not_true,Bool.false_or] at ok
+    split at ok <;> try contradiction
+    rename_i covered
+    rw [(promoted on).2] at scope
+    obtain ⟨j,mem,_⟩ := List.any_eq_true.mp (WindowOrigins.active_iff.mp on).2.1
+    apply h i read (List.ne_nil_of_mem mem) _ held _
+    intro k edge
+    exact h.covered scope (shared_path (CoveredBy.accepts_sound (List.all_eq_true.mp (Bool.and_eq_true_iff.mp covered).2 k edge)))
+  rw [inactive on] at scope ne
+  exact h i read ne _ held _ scope
 
 theorem Links.unchanged (h : Links g f s) (same : ∀ i, readType (g.ty i) → Avoids i op)
     (ran : runOp policy s m op = .ok out) : Links g (result g f op out.ok) out.slots := by

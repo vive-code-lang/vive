@@ -39,7 +39,7 @@ def reader : SlotState → Bool
   | _ => false
 
 def returnedWindows (g : Env) :=
-  (List.range g.slots.size).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
+  (List.range g.slots.size).filter fun i => Check.Flow.rebases (g.slot i)
 
 private def windowSlots (g : Env) := g.windows.get.val
 
@@ -58,11 +58,11 @@ def retire (g : Env) (f : Frame) (op : Op) : Frame :=
   if ending.isEmpty then f else
     (returnedWindows g).foldl (fun next i => next.setIfInBounds i (promote f ending i)) f
 
-/-- A surviving window retains its named lenders and has a surviving
-    parent after any intermediate descriptors have expired. -/
+/-- A surviving loan keeps any named lenders. Every path from a
+    shared reference through retiring descriptors must reach a surviving parent. -/
 def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=
   (endingSlots op).isEmpty ∨
-    (WindowOrigins.Productive f (endingSlots op) (returnedWindows g) ∧
+    (WindowOrigins.Relocatable g.slots (scheduled op) f (endingSlots op) (returnedWindows g) ∧
      WindowOrigins.retained? (fun i => (ValueInputs.workingNames g.caller)[i]!)
        (fun i => (g.slot i).origins) (retire g f op) (endingSlots op) (returnedWindows g) = none)
 

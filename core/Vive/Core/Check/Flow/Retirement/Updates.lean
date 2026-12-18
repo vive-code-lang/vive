@@ -2,7 +2,7 @@
 import Vive.Core.Check.Flow.Retirement
 import Vive.Core.Check.Flow.Edits
 
-/-! The issuer writes only changed windows. The frame rule reinstalls
+/-! The issuer writes only changed descriptors. The frame rule reinstalls
     the value at each returned slot. Their sweeps produce the same frame. -/
 namespace Vive.Core.Check.Flow.Retirement
 
@@ -32,17 +32,19 @@ private theorem preserve (initial : keep f ends now) : keep f ends (install f en
   rw [←Array.set!_eq_setIfInBounds,set_cell,if_neg (fun h => same h.1)]
   exact initial _ inactive_
 
-abbrev Productive := WindowOrigins.Productive
+abbrev Productive := WindowOrigins.Relocatable
 
 private theorem written (ed : Edit f) (before : keep f ends (image ed))
-    (valid : Active f ends i → WindowOrigins.sources f ends i ≠ []) :
-    image (rebaseWindow f ends ed i) = install f ends (image ed) i := by
+    (valid : Active f ends i → WindowOrigins.checkedSources types scheduled f ends i ≠ []) :
+    image (rebaseWindow types scheduled f ends ed i) = install f ends (image ed) i := by
   unfold rebaseWindow
   split
   · rename_i yes
     specialize valid yes
     unfold image
     dsimp only [Option.getD]
+    have same := WindowOrigins.checked_eq valid
+    rw [same] at valid ⊢
     cases found : WindowOrigins.sources f ends i with
     | nil => contradiction
     | cons j js =>
@@ -51,8 +53,8 @@ private theorem written (ed : Edit f) (before : keep f ends (image ed))
   rename_i off
   exact (unchanged before (Bool.eq_false_iff.mpr off)).symm
 
-private theorem swept (xs : List Nat) (a : Edit f) (init : keep f ends (image a)) (valid : Productive f ends xs) :
-    image (xs.foldl (rebaseWindow f ends) a) = xs.foldl (install f ends) (image a) := by
+private theorem swept (xs : List Nat) (a : Edit f) (init : keep f ends (image a)) (valid : Productive types scheduled f ends xs) :
+    image (xs.foldl (rebaseWindow types scheduled f ends) a) = xs.foldl (install f ends) (image a) := by
   induction xs generalizing a with
   | nil => rfl
   | cons x xs ih =>
@@ -80,11 +82,11 @@ private theorem no_end {op : Op} (group : ∀ ids, op ≠ .endLoans ids) (drop :
     Typing.endingSlots op = [] := by
   cases op <;> first | rfl | exact (group _ rfl).elim | exact (drop _ rfl).elim
 
-private theorem old_slot (vacant : WindowOrigins.sources f ends i = []) (old : (image ed)[i]! = f[i]!) :
-    (image (rebaseWindow f ends ed j))[i]! = f[i]! := by
+private theorem old_slot (vacant : WindowOrigins.checkedSources types scheduled f ends i = []) (old : (image ed)[i]! = f[i]!) :
+    (image (rebaseWindow types scheduled f ends ed j))[i]! = f[i]! := by
   unfold rebaseWindow
   split <;> try exact old
-  change ((image ed).set! j (match WindowOrigins.sources f ends j with
+  change ((image ed).set! j (match WindowOrigins.checkedSources types scheduled f ends j with
     | [] => f[j]!
     | x :: xs => SlotState.fromOrigins x xs))[i]! = _
   rw [set_cell]
@@ -93,9 +95,9 @@ private theorem old_slot (vacant : WindowOrigins.sources f ends i = []) (old : (
   rw [if_neg here]
   exact old
 
-private theorem seen (xs : List Nat) (ed : Edit f) (on : Active f ends i) (vacant : WindowOrigins.sources f ends i = [])
+private theorem seen (xs : List Nat) (ed : Edit f) (on : Active f ends i) (vacant : WindowOrigins.checkedSources types scheduled f ends i = [])
     (old : (image ed)[i]! = f[i]!) (included : i ∈ xs ∨ ed.isSome) :
-    ∃ s, xs.foldl (rebaseWindow f ends) ed = some s ∧ s.val[i]! = f[i]! := by
+    ∃ s, xs.foldl (rebaseWindow types scheduled f ends) ed = some s ∧ s.val[i]! = f[i]! := by
   induction xs generalizing ed with
   | nil =>
     obtain ⟨s,rfl⟩ := Option.isSome_iff_exists.mp (included.resolve_left (by simp))
@@ -112,8 +114,8 @@ private theorem seen (xs : List Nat) (ed : Edit f) (on : Active f ends i) (vacan
     split <;> first | rfl | exact marked
 
 theorem orphan {xs : List Nat} (member : i ∈ xs) (on : Active f (Typing.endingSlots op) i)
-    (vacant : WindowOrigins.sources f (Typing.endingSlots op) i = []) :
-    ∃ s, retireWindows xs f op = some s ∧ s.val[i]! = f[i]! := by
+    (vacant : WindowOrigins.checkedSources types (Typing.scheduled op) f (Typing.endingSlots op) i = []) :
+    ∃ s, retireWindows types xs f op = some s ∧ s.val[i]! = f[i]! := by
   unfold retireWindows
   split
   · rename_i absent
@@ -125,8 +127,8 @@ theorem orphan {xs : List Nat} (member : i ∈ xs) (on : Active f (Typing.ending
     | rw [no_end (by assumption) (by assumption)] at on; simp [Active,WindowOrigins.active] at on
 
 theorem agree (g : Typing.Env) (f : Live) (op : Op)
-    (valid : Productive f (Typing.endingSlots op) (Typing.returnedWindows g)) :
-    image (retireWindows (Typing.returnedWindows g) f op) = Typing.retire g f op := by
+    (valid : Productive g.slots (Typing.scheduled op) f (Typing.endingSlots op) (Typing.returnedWindows g)) :
+    image (retireWindows g.slots (Typing.returnedWindows g) f op) = Typing.retire g f op := by
   rw [logical]
   unfold retireWindows
   split

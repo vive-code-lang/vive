@@ -20,27 +20,27 @@ open Check
 
 namespace Check.Flow
 
-/-- A named window keeps its immediate loans through the body. When
-    intermediate local descriptors expire, transfer their outstanding
-    result loans to the nearest surviving parents before ending them. -/
+/-- When intermediate local descriptors expire, transfer the loans
+    of named windows and inferred shared references to their nearest
+    surviving parents. -/
 abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
 
-/-- An ending with no surviving origin retains its old lender here.
+/-- An ending with no justified surviving origin leaves its old lender in place.
     The existing release check then identifies the outstanding loan. -/
-def rebaseWindow (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
+def rebaseWindow (slots : Array Slot) (scheduled : Bool) (live : Live) (ending : List Nat) (updated : WindowEdit live) (i : Nat) : WindowEdit live :=
   if WindowOrigins.active live ending i then
-    let source := match WindowOrigins.sources live ending i with
+    let source := match WindowOrigins.checkedSources slots scheduled live ending i with
       | [] => live[i]!
       | first :: rest => SlotState.fromOrigins first rest
     let prior := updated.getD ⟨live,rfl⟩
     some ⟨prior.val.set! i source,by simpa [Array.set!] using prior.property⟩
   else updated
 
-def retireWindows (results : List Nat) (live : Live) (op : Op) : WindowEdit live :=
+def retireWindows (types : Array Slot) (results : List Nat) (live : Live) (op : Op) : WindowEdit live :=
   if results.isEmpty then none else
   match op with
-  | .endLoans slots => results.foldl (rebaseWindow live slots) none
-  | .drop i => results.foldl (rebaseWindow live [i]) none
+  | .endLoans slots => results.foldl (rebaseWindow types true live slots) none
+  | .drop i => results.foldl (rebaseWindow types false live [i]) none
   | _ => none
 
 structure Payload where
@@ -122,7 +122,7 @@ def joinError (c : Config) (old next : Live) (message : String) : String := Id.r
 @[inline] def promote (c : Config) (ins : Instr) (input : Payload) : Payload :=
   match ins with
   | .step op .. =>
-    match retireWindows c.returnedWindows input.live op with
+    match retireWindows c.slots c.returnedWindows input.live op with
     | some s => { input with live := s.val, loans := PlaceLoans.ofState c.places c.slots s.val }
     | none => input
   | _ => input

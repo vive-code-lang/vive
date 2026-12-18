@@ -47,7 +47,7 @@ theorem Links.action {pc : Nat} (links : Links p q c) (sent : Issued q c t) (r :
     case neg => exact sent.child links.origins links.records r raw map bound pt row ran
     have ok := (Plain.local_eq r op).trans plain
     by_cases roots : Unrooted q.decl
-    · exact sent.effect roots links.records r ok bound ready.1 pt row ran
+    · exact sent.effect roots links.records r ok bound ready.1 pt row observed ran
     rcases Check.Flow.Creation.direct_or_product ok with one | group_
     · exact links.create sent r types map one bound pt row observed ran
     obtain ⟨schema,types⟩ := registry roots group_

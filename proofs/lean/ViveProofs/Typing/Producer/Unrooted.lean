@@ -2,8 +2,8 @@
 import Vive.Core.Check.Flow.PlainGroups
 import ViveProofs.Typing.Producer.Entry
 
-/-! Without named origins a declaration supplies no windows
-    whose parents need promoting across a local retirement. -/
+/-! The absence of named origins is shared by the issued declaration
+    and the body scope. Local reference chains can still retire. -/
 namespace ViveProofs.Typing.Producer
 
 open Vive.Core Vive.Core.Typing
@@ -31,25 +31,5 @@ theorem Unrooted.scope (h : Unrooted q.decl) (made : Issued q c t) : Unrooted c.
 theorem Unrooted.source (h : Unrooted q.decl) (made : Issued q c t) : Check.Flow.Plain.Unbound c.scope := by
   intro i
   rw [scope_slot made.recorded.trace.configured,(h.scope made).atSlot]
-
-theorem Unrooted.retired (h : Unrooted d) : retire (env p d plan) f op = f := by
-  have none_ : returnedWindows (env p d plan) = [] := by simp [returnedWindows,h.slot]
-  simp [retire,none_]
-
-theorem Unrooted.windows (h : Unrooted q.decl) (made : Issued q c t) : c.returnedWindows = [] := by
-  have raw := h.scope made
-  obtain ⟨_,d,_,_,_,rfl⟩ := made.recorded.trace.configured
-  change Unrooted d at raw
-  change Check.Flow.namedWindows d.slots.toArray = []
-  rw [Check.Flow.namedWindows_eq]
-  apply List.filter_eq_nil_iff.mpr
-  intro i _
-  have off : d.slots.toArray[i]!.origins = none := by simpa [getElem!_def] using raw.atSlot i
-  simp only [off,Option.isSome_none,Bool.and_false,Bool.false_eq_true,not_false_eq_true]
-
-theorem Unrooted.promoted (h : Unrooted q.decl) (made : Issued q c t) :
-    Check.Flow.promote c ins row = row := by
-  cases ins <;> try rfl
-  simp [Check.Flow.promote,Check.Flow.retireWindows,h.windows made,Id.run,pure]
 
 end ViveProofs.Typing.Producer

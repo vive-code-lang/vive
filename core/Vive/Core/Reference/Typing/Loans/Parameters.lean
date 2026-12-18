@@ -163,7 +163,7 @@ theorem Input.primitive (given : Input g i) (sig : Signature g) (nom : ∀ r ∈
     (orig : f[i]? = some .live) (types : HasOperands g op) (reads : Reads g (retire g f op) op)
     (ran : runOp policy s m op = .ok out) :
     (result g (retire g f op) op out.ok)[i]? = some .live ∧ out.slots[i]? = s[i]? := by
-  have before := (retire_kept (op := op) given.bare).trans orig
+  have before := (retire_kept (op := op) given.live given.bare).trans orig
   have free := given.avoids sig nom before types reads ran
   exact ⟨(context_kept i free ran).trans before,physical i free ran⟩
 

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Loans.State
+import Vive.Core.Loans.Search
+import Vive.Core.IR.Slot
 import Vive.Core.IR.Operation
 import Vive.Analysis.Reachable.Fold
 
 /-! Retirement traverses the current parent edges of expiring local
-    windows. At a join, valid paths through those descriptors can
+    descriptors. At a join, valid paths through those descriptors can
     have opposite orders. Each endpoint of a finite path supplies
     an origin of the surviving descriptor. -/
 namespace Vive.Core
@@ -13,6 +14,8 @@ def Typing.endingSlots : Op → List Nat
   | .endLoans ids => ids
   | .drop i => [i]
   | _ => []
+
+def Typing.scheduled (op : Op) := op matches .endLoans _
 
 namespace WindowOrigins
 
@@ -36,6 +39,21 @@ def sources (f : Frame) (ends : List Nat) (i : Nat) :=
   | .ok kept => kept.value.mergeSort
   | .error _ => []
 
+def shared (slots : Array Slot) (i : Nat) : Bool :=
+  (slots[i]?.getD default).ty matches .ref _
+
+/-- A scheduled ending can skip intermediate shared references. An
+    owner and each non-reference ancestor must survive as a root. -/
+def checkedSources (slots : Array Slot) (scheduled : Bool) (f : Frame) (ends : List Nat) (i : Nat) :=
+  let roots := sources f ends i
+  if !shared slots i || scheduled && (parents f i).all (CoveredBy.accepts (shared slots) f roots) then roots else []
+
+theorem checked_eq (ok : checkedSources slots scheduled f ends i ≠ []) :
+    checkedSources slots scheduled f ends i = sources f ends i := by
+  unfold checkedSources at ok ⊢
+  dsimp only at ok ⊢
+  split <;> simp_all
+
 def state : List Nat → SlotState
   | [] => .unresolved
   | first :: rest => .fromOrigins first rest
@@ -51,6 +69,16 @@ def Productive (f : Frame) (ends xs : List Nat) :=
   ∀ i ∈ xs, active f ends i → sources f ends i ≠ []
 
 instance : Decidable (Productive f ends xs) := by unfold Productive; infer_instance
+
+def Relocatable (slots : Array Slot) (scheduled : Bool) (f : Frame) (ends xs : List Nat) :=
+  ∀ i ∈ xs, active f ends i → checkedSources slots scheduled f ends i ≠ []
+
+instance : Decidable (Relocatable slots scheduled f ends xs) := by unfold Relocatable; infer_instance
+
+theorem Relocatable.productive (h : Relocatable slots scheduled f ends xs) : Productive f ends xs := by
+  intro i mem on
+  have ok := h i mem on
+  rwa [checked_eq ok] at ok
 
 def update (f : Frame) (ends : List Nat) (i : Nat) : Option SlotState :=
   if active f ends i then some (state (sources f ends i)) else none

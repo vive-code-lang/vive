@@ -3221,6 +3221,10 @@ and `hold(y)`. Only the selected arm is evaluated.
 A reference destination receives the loan. For example,
 `r := if flag then hold(x) else hold(y)` keeps the selected loan.
 Core checks its possible lenders when the loan escapes.
+For example, `field(&box)` can lend a field through a shared reference
+to a record. Selecting that call or `&spare` with `if` or `match`
+protects both lenders until the last use. The compiler can end a temporary shared reference on either arm
+without changing which storage the result borrows. [Lending through a field](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 With local words `x` and `y`,
 `r := if flag then hold(&x) else hold(&y)` also keeps a reference.
 Only the reached arm runs. An explicit `&` operand or borrowed method

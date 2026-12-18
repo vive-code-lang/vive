@@ -3,7 +3,7 @@ import Vive.Core.Loans.RebasePaths
 import Vive.Core.Typing.Contexts
 
 /-! Explicit weakening respects all Core transfers, including the closure
-    of named windows through a group of retiring loans. -/
+    of descriptor origins through a group of retiring loans. -/
 namespace Vive.Core.Typing
 
 theorem Fits.widens (h : Fits g a b) : WindowOrigins.Widens a b :=
@@ -68,9 +68,7 @@ private theorem write (h : Fits g a b) (v : Weakens (g.slot i) x y) :
   simpa [same] using h.get j
 
 theorem returned_loan (m : i ∈ returnedWindows g) : (g.slot i).ty.isLoan := by
-  have win := (Bool.and_eq_true_iff.mp (List.mem_filter.mp m).2).1
-  change (g.ty i).isLoan = true
-  cases h : g.ty i <;> simp_all [Ty.isWindow,Ty.isTypedView,Ty.isByteView,Ty.isLoan]
+  exact Check.Flow.rebases_loan (List.mem_filter.mp m).2
 
 private theorem retire_all (h : Fits g a b) (cur : Fits g x y) (mem : ids ⊆ returnedWindows g) :
     let update := fun frame (out : Frame) i => out.setIfInBounds i (promote frame ending i)

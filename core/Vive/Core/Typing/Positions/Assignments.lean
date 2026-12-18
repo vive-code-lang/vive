@@ -80,8 +80,7 @@ theorem unretired (outside : i ∉ returnedWindows g) : (retire g f op)[i]? = f[
 theorem retire_data (owns : (g.ty i).isLoan = false) : (retire g f op)[i]? = f[i]? := by
   apply unretired
   intro inside
-  have view := (Bool.and_eq_true_iff.mp (List.mem_filter.mp inside).2).1
-  cases ty : g.ty i <;> rw [ty] at view owns <;> contradiction
+  exact Bool.noConfusion (owns.symm.trans (Check.Flow.rebases_loan (List.mem_filter.mp inside).2))
 
 theorem retire_active (active : Holds f i true) : Holds (retire g f op) i true := by
   rcases retire_at g f op i with keep | ⟨_,changed⟩

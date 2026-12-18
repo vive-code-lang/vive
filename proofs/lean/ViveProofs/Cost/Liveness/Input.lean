@@ -87,20 +87,20 @@ theorem children_spec (ps : Links) :
   obtain ⟨_,cost,mem⟩ := Links.transpose_spec ps.size ps.neighbors
   exact ⟨fun i j e => ((mem i j).mp e).2.1,cost⟩
 
-private theorem restrict_at (ps : Links) (mask i) (hi : i < ps.size) :
-    (restrictParents mask ps).neighbors i = if mask.testBit i then (ps.neighbors i).filter mask.testBit else [] := by
+private theorem restrict_at (ps : Links) (mask i) (keep : Nat → Nat → Bool) (hi : i < ps.size) :
+    (restrictParents mask ps keep).neighbors i = if mask.testBit i then (ps.neighbors i).filter (fun j => mask.testBit j && keep i j) else [] := by
   simp [restrictParents,hi]
 
-theorem restricted (ps : Links) (mask : Nat) :
-    (∀ i j, j ∈ (restrictParents mask ps).neighbors i → mask.testBit j) ∧
-      Links.edges (restrictParents mask ps) ≤ Links.edges ps := by
-  have size : (restrictParents mask ps).size = ps.size := Array.size_mapIdx
+theorem restricted (ps : Links) (mask : Nat) (keep : Nat → Nat → Bool) :
+    (∀ i j, j ∈ (restrictParents mask ps keep).neighbors i → mask.testBit j) ∧
+      Links.edges (restrictParents mask ps keep) ≤ Links.edges ps := by
+  have size : (restrictParents mask ps keep).size = ps.size := Array.size_mapIdx
   constructor
   · intro i j e
     by_cases hi : i < ps.size
-    · rw [restrict_at ps mask i hi] at e
+    · rw [restrict_at ps mask i keep hi] at e
       split at e
-      · exact (List.mem_filter.mp e).2
+      · exact (Bool.and_eq_true_iff.mp (List.mem_filter.mp e).2).1
       · contradiction
     rw [Links.neighbors_invalid _ i (by omega)] at e
     contradiction
@@ -108,7 +108,7 @@ theorem restricted (ps : Links) (mask : Nat) :
     rw [size]
     apply Worklist.total_le
     intro i hi
-    rw [restrict_at ps mask i hi]
+    rw [restrict_at ps mask i keep hi]
     split
     · exact List.length_filter_le _ _
     · simp
@@ -138,6 +138,7 @@ def width := a.slots.size
 def seed := maskOf (localLoans a.decl a.slots)
 def initial : Links := parentsOf a.slots a.raw
 def children := transpose a.initial.size a.initial.neighbors
+def keeps := keepsParent a.code a.slots a.seed a.initial a.children
 def tracked := close a.children a.seed
 def population := Bits.count a.width a.tracked
 def links := occurrences a.slots a.raw
@@ -159,13 +160,13 @@ theorem child_iff : j ∈ a.children.neighbors i ↔ i < a.width ∧ j < a.width
 
 theorem tracked_iff : a.tracked.testBit i ↔ BitClosure.Reaches a.children a.seed i := BitClosure.close_iff
 
-private theorem reverse (i j) (edge : j ∈ (restrictParents a.tracked a.initial).neighbors i) :
+private theorem reverse (i j) (edge : j ∈ (restrictParents a.tracked a.initial a.keeps).neighbors i) :
     i ∈ a.children.neighbors j := by
   by_cases hi : i < a.initial.size
-  · rw [restrict_at _ _ _ hi] at edge
+  · rw [restrict_at _ _ _ _ hi] at edge
     split at edge <;> try contradiction
     obtain ⟨parent,tracked⟩ := List.mem_filter.mp edge
-    exact a.child_iff.mpr ⟨a.tracked_inside j tracked,a.small ▸ hi,parent⟩
+    exact a.child_iff.mpr ⟨a.tracked_inside j (Bool.and_eq_true_iff.mp tracked).1,a.small ▸ hi,parent⟩
   rw [Links.neighbors_invalid _ i (by simpa [restrictParents] using hi)] at edge
   contradiction
 
@@ -176,7 +177,7 @@ def problem : Problem :=
 def transfers := a.problem.limit a.population
 
 theorem parent_bound : BitClosure.links a.problem.parents ≤ a.links :=
-  Nat.le_trans (restricted a.initial a.tracked).2 (inputs a.slots a.raw).2
+  Nat.le_trans (restricted a.initial a.tracked a.keeps).2 (inputs a.slots a.raw).2
 
 theorem narrowed : a.problem.info = a.positioned.map (Uses.narrow a.tracked) := rfl
 
@@ -191,7 +192,7 @@ theorem read_subset (hi : pc < a.raw.size) : Subset a.problem.info[pc]!.read a.t
   exact (Bool.and_eq_true_iff.mp (Nat.testBit_and .. ▸ hit)).2
 
 theorem target_subset (hit : j ∈ a.problem.parents.neighbors i) : a.tracked.testBit j :=
-  (restricted a.initial a.tracked).1 i j hit
+  (restricted a.initial a.tracked a.keeps).1 i j hit
 
 theorem ready (can : Feasible a.can) (graph : Targets a.code) (size : a.raw.size = a.code.size) :
     Ready a.problem a.width :=

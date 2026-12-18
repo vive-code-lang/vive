@@ -133,7 +133,7 @@ private theorem Realizes.mark (h : Realizes g f s) (cell : Cell g.records (g.ty 
   · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, getElem!_pos s i valid, valid] using put
   · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using put
 
-private theorem Realizes.promotes (h : Realizes g f s) (window : (g.ty i).isWindow) :
+private theorem Realizes.promotes (h : Realizes g f s) :
     Cell g.records (g.ty i) (promote f ending i) s[i]! := by
   have cell := h.slot i
   simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, show (default : SlotState) = .vacant from rfl]
@@ -142,29 +142,27 @@ private theorem Realizes.promotes (h : Realizes g f s) (window : (g.ty i).isWind
   split <;> try exact cell
   rename_i linked
   have present : occupied (f[i]?.getD .vacant) := by
-    cases st : f[i]?.getD .vacant <;> rw [st] at cell linked <;> first | rfl | contradiction | skip
-    have absent := cell.partition rfl
-    rw [absent] at window
-    contradiction
+    have read := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp linked).1).2
+    cases st : f[i]?.getD .vacant <;> rw [st] at read <;> first | rfl | contradiction
   obtain ⟨_, held, typed⟩ := cell.get present
   rw [held]
   cases WindowOrigins.sources f ending i <;> exact .live rfl typed
 
-/-- Retiring an intermediate loan changes the named origins of a returned
-    window while preserving its actual descriptor. -/
+/-- Retiring an intermediate loan changes logical parents while
+    preserving the physical descriptor. -/
 theorem Realizes.retire (h : Realizes g f s) (op : Op) : Realizes g (Typing.retire g f op) s := by
-  have each (ids : List Nat) (allowed : ∀ i ∈ ids, (g.ty i).isWindow) {base : Frame}
+  have each (ids : List Nat) {base : Frame}
       (ok : Realizes g base s) :
       Realizes g (ids.foldl (fun next i => next.setIfInBounds i (promote f (endingSlots op) i)) base) s := by
     induction ids generalizing base with
     | nil => exact ok
     | cons i rest ih =>
-      exact ih (fun k mem => allowed k (.tail _ mem)) (ok.mark (h.promotes (allowed i (.head _))))
+      exact ih (ok.mark h.promotes)
   unfold Typing.retire
   dsimp only
   split
   · exact h
-  · exact each _ (fun _ mem => (Bool.and_eq_true_iff.mp (List.mem_filter.mp mem).2).1) h
+  · exact each _ h
 
 /-- The physical facts for a typed context are a projection of the
     annotation and its declaration. -/

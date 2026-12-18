@@ -3,7 +3,7 @@ import ViveProofs.Typing.Producer.Instructions
 import ViveProofs.Typing.Refinement
 
 /-! Transfer local judgments to canonical inference. For a general
-    unrooted solution refinement suffices. For an issued body, the
+    unrooted solution the two principal assignments refine each other. For an issued body, the
     inferred table equals its producer assignment exactly. -/
 namespace ViveProofs.Typing
 open Vive.Core Vive.Core.Typing
@@ -39,23 +39,86 @@ theorem PathReads.complete (no : Plain.Unbound g) (h : PathReads g f op) : Reads
   intro exclusive
   exact h.lending _ fun _ reads => ((reads.2.1 pair mem).2 write src held).2 exclusive
 
-private theorem unbound_retirable (no : Plain.Unbound g) : Retirable g f op := by
-  right
-  have empty : returnedWindows g = [] := by
-    apply List.eq_nil_iff_forall_not_mem.mpr
-    intro i mem
-    obtain ⟨_,yes⟩ := List.mem_filter.mp mem
-    have named := no i
-    unfold Env.roots origins at named
-    cases absent : (g.slot i).origins <;> simp [absent] at named yes
-  simp [empty,WindowOrigins.Productive,WindowOrigins.retained?,Id.run]
+/-- Mutually refining frames have the same loan paths even if the
+    possible parents of an alternative appear in different orders. -/
+private theorem covers_same (ab : Fits g a b) (ba : Fits g b a) (roots : xs ⊆ ys)
+    (old : CoveredBy via b xs i) : CoveredBy via a ys i := by
+  have step {i : Nat} {state : SlotState} (shape : state matches .borrowed .. | .alternatives ..)
+      (at_ : b[i]? = some state) (ok : via i)
+      (more : ∀ k ∈ state.parents, CoveredBy via a ys k) : CoveredBy via a ys i := by
+    have inside : i < a.size := by
+      rw [ab.1,←ab.2.1]
+      exact (Array.getElem?_eq_some_iff.mp at_).1
+    have prior := getElem?_pos a i inside
+    have back := ba.get i
+    have sub := States.parents (ab.get i)
+    simp only [prior,at_,Option.getD_some] at back sub
+    have parent : state.parents ≠ [] := by
+      cases state <;> try contradiction
+      rename_i loan
+      cases loan <;> simp [SlotState.parents,LoanOrigin.roots]
+    have either : a[i] matches .borrowed .. | .alternatives .. := by
+      rcases back with eq | ⟨_,_,err⟩ | ⟨_,_,plain,wider⟩
+      · rwa [←eq]
+      · contradiction
+      cases here : a[i] <;> rw [here] at plain wider <;> try contradiction
+      · rename_i loan
+        cases loan <;> first | rfl | contradiction
+      · exact (parent (List.subset_nil.mp wider)).elim
+    cases eq : a[i] <;> rw [eq] at either sub prior <;> try contradiction
+    rename_i loan
+    cases loan with
+    | exact j field => exact .projection ok prior (more j (sub (by simp [SlotState.parents,LoanOrigin.roots])))
+    | alternatives j k js => exact .choices ok prior (fun p hit => more p (sub hit))
+    | product => contradiction
+  induction old with
+  | named mem => exact .named (roots mem)
+  | projection ok at_ _ ih => exact step rfl at_ ok (by simpa [SlotState.parents,LoanOrigin.roots] using ih)
+  | choices ok at_ _ ih => exact step rfl at_ ok ih
 
-theorem PathLocal.complete (no : Plain.Unbound g) (h : PathLocal g s ins) : Local g s ins := by
+private theorem same_retirable (no : Plain.Unbound g) (ab : Fits g a b) (ba : Fits g b a)
+    (old : Retirable g b op) : Retirable g a op := by
+  right
+  have none_ (i) : (g.slot i).origins = none := by
+    have bare := no i
+    unfold Env.roots origins at bare
+    cases hit : (g.slot i).origins <;> simp [hit] at bare ⊢
+  refine ⟨?_,?_⟩
+  · intro i mem on
+    have oldOn := active_of_fits ab on
+    have ok := old.relocatable i mem oldOn
+    have nonempty : WindowOrigins.sources a (endingSlots op) i ≠ [] := by
+      obtain ⟨j,hit⟩ := List.exists_mem_of_ne_nil _ (old.productive i mem oldOn)
+      exact List.ne_nil_of_mem (ba.widens.sources hit)
+    unfold WindowOrigins.checkedSources at ok ⊢
+    dsimp only at ok ⊢
+    split at ok <;> try contradiction
+    rename_i good
+    split <;> try assumption
+    rename_i bad
+    exfalso
+    apply bad
+    rcases Bool.or_eq_true_iff.mp good with keep | all
+    · exact Bool.or_eq_true_iff.mpr (.inl keep)
+    apply Bool.or_eq_true_iff.mpr
+    right
+    obtain ⟨group,all⟩ := Bool.and_eq_true_iff.mp all
+    refine Bool.and_eq_true_iff.mpr ⟨group,?_⟩
+    apply List.all_eq_true.mpr
+    intro k edge
+    have path := CoveredBy.accepts_sound (List.all_eq_true.mp all k ((States.parents (ab.get i)) edge))
+    exact CoveredBy.check_iff.mpr (covers_same ab ba (fun _ hit => ba.widens.sources hit) path)
+  simp [WindowOrigins.retained?,WindowOrigins.lenders,none_,Id.run]
+
+private theorem local_same (no : Plain.Unbound g) (ab : Weaker g a b) (ba : Weaker g b a)
+    (h : Local g b ins) : Local g a ins := by
   cases h with
   | jump => exact .jump
   | fault => exact .fault
-  | ret post => exact .ret (post.complete no)
-  | step types reads => exact .step types (reads.complete no) (unbound_retirable no)
+  | ret post => exact .ret ((path_returns_of_fits ab.1 post).complete no)
+  | step types reads release =>
+    exact .step types ((path_reads_of_fits (ab.1.retired _) types reads).complete no)
+      (same_retirable no ab.1 ba.1 release)
 
 namespace Producer
 
@@ -68,7 +131,9 @@ theorem LocallyTyped.recognized (no : Plain.Unbound g) (typed : LocallyTyped g q
   refine ⟨t,inferred,report,?_⟩
   intro pc s ins hit fetch
   obtain ⟨v,here,fit⟩ := report.principal.2 _ best.principal.1 pc (Array.getElem?_eq_some_iff.mp fetch).1 _ hit
-  exact (path_local_of_weaker fit (sites pc v ins here fetch)).complete no
+  obtain ⟨s',same,back⟩ := best.principal.2 _ report.principal.1 pc (Array.getElem?_eq_some_iff.mp fetch).1 _ here
+  cases Option.some.inj (same.symm.trans hit)
+  exact local_same no fit back (sites pc v ins here fetch)
 
 theorem Recognized.locallyTyped (valid : Recognized g q) : LocallyTyped g q := by
   obtain ⟨_,_,reports,sites⟩ := valid

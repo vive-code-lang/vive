@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Layout
 
-/-! Returned-window promotion changes outstanding parents in a
+/-! Descriptor retirement changes outstanding parents in a
     descriptor. Both occupancy predicates describe the descriptor's
     presence throughout that change. -/
 
@@ -41,7 +41,7 @@ private def Current (s : Live) (option : Option {v : Live // v.size = s.size}) :
   Rebased s (option.getD ⟨s,rfl⟩).val
 
 private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
-    Current s (rebaseWindow s ends old i) := by
+    Current s (rebaseWindow types scheduled s ends old i) := by
   unfold rebaseWindow
   split <;> try exact prior
   rename_i active
@@ -51,7 +51,7 @@ private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
     cases hit : s[i]? <;> simp [getElem!_def,hit] at active ⊢ <;> assumption
   unfold Current
   dsimp only [Option.getD]
-  cases h : WindowOrigins.sources s ends i with
+  cases h : WindowOrigins.checkedSources types scheduled s ends i with
   | cons x xs => exact rebase (roots:=x::xs) prior member parent
   | nil =>
     change Rebased s ((old.getD ⟨s,rfl⟩).val.set! i s[i]!)
@@ -62,7 +62,7 @@ private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
     exact prior j
 
 private theorem swept {results : List Nat} (plain : ∀ i ∈ results, ordinary s[i]!) (init : Current s old) :
-    Current s (results.foldl (rebaseWindow s ends) old) := by
+    Current s (results.foldl (rebaseWindow types scheduled s ends) old) := by
   induction results generalizing old with
   | nil => exact init
   | cons x xs ih =>
@@ -70,7 +70,7 @@ private theorem swept {results : List Nat} (plain : ∀ i ∈ results, ordinary 
     exact ih plain.2 (current_step plain.1 init)
 
 private theorem retiring (plain : ∀ i ∈ results, ordinary s[i]!) :
-    Current s (retireWindows results s op) := by
+    Current s (retireWindows types results s op) := by
   unfold retireWindows
   split <;> try exact Rebased.refl
   split <;> first | exact Rebased.refl | exact swept plain Rebased.refl
@@ -82,7 +82,7 @@ theorem promote_rebases (layout : Layout c) (ok : Placed c.scope input.live) :
   rename_i op y n
   split <;> try exact Rebased.refl
   rename_i i hit
-  have h := retiring (op := op) (fun i h => layout.window ok h)
+  have h := retiring (types:=c.slots) (op := op) (fun i h => layout.window ok h)
   rw [hit] at h
   exact h
 

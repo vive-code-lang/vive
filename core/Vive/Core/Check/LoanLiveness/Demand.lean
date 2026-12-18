@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask.Indices
 import Vive.Analysis.BitClosure
 import Vive.Analysis.Indexed.Array
 import Vive.Core.DeferredIndex
@@ -136,8 +137,26 @@ def localLoans (d : Proc) (slots : Array Slot) :=
   Analysis.Indexed.filterMapArray slots fun i s =>
     if i ≥ arity && s.ty.isLoan && s.byteSource.isNone then some i else none
 
-def restrictParents (tracked : BitMask) (parents : Analysis.Links) : Analysis.Links :=
-  parents.mapIdx fun i roots => if tracked.contains i then roots.filter tracked.contains else []
+/-- At a join, the arms can supply different intermediate references.
+    Retire those adapters while keeping the backing lenders. Elsewhere
+    preserve direct dependencies, including call argument lifetimes. -/
+@[macro_inline] def keepsParent (code : Array Instr) (slots : Array Slot) (mask : BitMask) (parents children : Analysis.Links) : Nat → Nat → Bool :=
+  let refs := (BitMask.indices slots.size mask).filter fun i =>
+    (slots[i]!.ty matches .ref _) && slots[i]!.origins.isNone
+  let choices := refs.filter fun i => parents.neighbors i matches _ :: _ :: _
+  if choices.isEmpty then fun _ _ => true else
+    let shared := maskOf refs
+    let joined := maskOf choices
+    let retiring := without shared (close children (without mask shared))
+    let borrowed := code.foldl (init:=({} : Std.HashSet (Nat × Nat))) fun ps ins =>
+      match ins with
+      | .step (.borrow i j _) .. => if joined.contains i && retiring.contains j then ps.insert (i,j) else ps
+      | _ => ps
+    fun i j => !joined.contains i || !retiring.contains j || borrowed.contains (i,j)
+
+def restrictParents (tracked : BitMask) (parents : Analysis.Links) (keep : Nat → Nat → Bool) : Analysis.Links :=
+  parents.mapIdx fun i roots =>
+    if tracked.contains i then roots.filter (fun j => tracked.contains j && keep i j) else []
 
 /-- Keep the shared empty edge for operations that preserve their inputs. -/
 @[inline] def Edge.narrow (tracked : BitMask) : Edge → Edge
@@ -154,7 +173,7 @@ def Uses.narrow (tracked : BitMask) (u : Uses) : Uses :=
   let parents : Analysis.Links := parentsOf slots raw
   let children := Analysis.Links.transpose parents.size parents.neighbors
   let tracked := close children mask
-  let links := restrictParents tracked parents
+  let links := restrictParents tracked parents (keepsParent code slots mask parents children)
   let info := retainPositions can d slots tracked code raw
   (info.map (Uses.narrow tracked),links,children)
 

@@ -71,7 +71,7 @@ theorem context_kept (i : Nat) (free : Avoids i op) (ran : runOp policy s m op =
 theorem unretired (outside : i ∉ returnedWindows g) : (retire g f op)[i]? = f[i]? :=
   Typing.unretired outside
 
-theorem retire_kept {g : Env} (none_ : (g.slot i).origins = none) : (retire g f op)[i]? = f[i]? :=
-  unretired (by simp [returnedWindows,none_])
+theorem retire_kept {g : Env} (active : (g.slot i).live) (none_ : (g.slot i).origins = none) : (retire g f op)[i]? = f[i]? :=
+  unretired (by simp [returnedWindows,Check.Flow.rebases,active,none_])
 
 end Vive.Core.Reference.Typed.Loans

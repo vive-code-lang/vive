@@ -714,6 +714,31 @@ pub fn caller(first:bool):word
             self.source.write_text(source.replace("keep<Row>(if first then a else b)", choice))
             self.assert_rejected([VIVE, "check", self.source], "&", "dup ")
 
+    def test_selected_field_loan_keeps_each_backing_place(self):
+        for selected in ("if flag then again(field(&box)) else &spare",
+                         "match flag\n    true => again(field(&box))\n    false => &spare"):
+            source = f"""record Box<T> item:T derive copy forget
+fn field<T>(b:&Box<T>):&T@b => &b.item
+fn again<T>(r:&T):&T@r => r
+pub fn caller(flag:bool, start:u8):word
+  box := Box(start)
+  spare := u8(17)
+  other := &spare
+  selected := {selected}
+  read := if flag then again(selected) else again(&other)
+  dup saved read
+  box.item = 1
+  spare = 2
+  return saved.bits +% box.item.bits +% spare.bits
+"""
+            fn = self.export(source, [c.c_bool, c.c_uint8])
+            assert observe(fn, True, 255)[0] == 258
+            assert observe(fn, False, 255)[0] == 20
+            self.check_framed("sourceProgram", "sourceOwnership", "selectedExecution")
+            for edit in ("box.item = 1", "spare = 2"):
+                self.source.write_text(source.replace("  dup saved read", f"  {edit}\n  dup saved read"))
+                self.assert_rejected([VIVE, "check", self.source], "live")
+
     def test_selected_aggregate_values_lend_their_earlier_contents(self):
         source = """record Row cell:word derive copy forget
 fn bump(edit row:Row, edit xs:word[2], k:word):word

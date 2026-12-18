@@ -2,7 +2,7 @@
 import ViveProofs.Typing.Producer.Agreement
 import ViveProofs.Typing.Producer.Records
 import ViveProofs.Typing.Producer.Suffix
-import ViveProofs.Typing.Producer.Unrooted
+import ViveProofs.Typing.Producer.Stationary
 
 /-! Principal occupancy and unwind masks emitted by the ordinary
     checker for a syntactic fragment with local operations. It includes
@@ -56,17 +56,18 @@ theorem Issued.effect (sent : Issued q c t) (roots : Unrooted q.decl)
     (records : Check.SameLookup c.scope.program.records p.records) (r : ReadMap)
     (ok : localOp (r.operation op)) (bound : Unbounded q.decl (r.operation op))
     (apart : Plain.Apart (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
+    (seen : Check.Flow.Retirement.Observed c pc op y n row)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
   have local_ : localOp op := by rwa [Plain.local_eq] at ok
   rw [Plain.apart_eq] at apart
   have use_ := (roots.source sent).produces (sent.products (plan := plan) records)
-    (s := row.live) (pc := pc) (held := held) apart local_
+    (s := retire (env p q.decl plan) row.live (r.operation op)) (pc := pc) (held := held) apart local_
   unfold Result.Ensures at use_
-  rw [roots.promoted sent] at ran
+  rw [sent.retired (p:=p) (plan:=plan) (r:=r) seen] at ran
   obtain ⟨yes,no⟩ := Prod.mk.inj (use_ _ ran)
-  simp only [advance,roots.retired]
+  simp only [advance]
   rw [Plain.failure ok,roots.locals.result ok,take_eq]
   refine ⟨yes.trans (Plain.run_eq r _ ?_),no⟩
   intro i
@@ -92,9 +93,9 @@ theorem LocalBody.agrees (h : LocalBody q) (sent : Issued q c t)
     exact sent.start h.roots.names hit
   · intro pc s op r y n hit raw map
     exact sent.branch h.policy best hit r raw map
-  intro pc s op r y n row held a b hit _ map _ _ ran
+  intro pc s op r y n row held a b hit _ map _ obs ran
   exact sent.effect h.roots records r (h.operations _ _ _ _ map) (h.bounds _ _ _ _ map)
-    (Plain.apart_of_shape (shape_of_resolved typed mem impl best hit map)) s row ran
+    (Plain.apart_of_shape (shape_of_resolved typed mem impl best hit map)) s row obs ran
 
 /-- A procedure can satisfy the local fragment even when its callers
     perform interprocedural transfers. -/

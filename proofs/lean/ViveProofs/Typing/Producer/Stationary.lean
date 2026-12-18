@@ -5,7 +5,7 @@ import ViveProofs.Typing.Producer.Cleanup
 import ViveProofs.Typing.Producer.Unrooted
 
 /-! The source and published graph agree on which slots
-    retain window parents. Retirement is an identity when an
+    can rebase their parents. Retirement is an identity when an
     instruction ends no loan or when there are no such slots. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
@@ -13,10 +13,12 @@ open Vive.Core Vive.Core.Typing
 theorem Issued.outgoing (made : Issued q c t) : c.returnedWindows = returnedWindows (env p q.decl plan) := by
   unfold returnedWindows
   rw [made.length]
-  have same (i : Nat) :
-      ((c.scope.slot i).ty.isWindow && (c.scope.slot i).origins.isSome) =
-      (((env p q.decl plan).ty i).isWindow && ((env p q.decl plan).slot i).origins.isSome) := by
-    rw [made.ty,made.origins]
+  have same (i : Nat) : Check.Flow.rebases (c.scope.slot i) =
+      Check.Flow.rebases ((env p q.decl plan).slot i) := by
+    have live := congrArg Slot.live (made.home (p:=p) (plan:=plan) i)
+    simp only [home_live] at live
+    have ty : ((env p q.decl plan).slot i).ty = _ := made.ty i
+    simp only [Check.Flow.rebases,ty,made.origins,live]
   obtain ⟨_,d,_,_,_,rfl⟩ := made.recorded.trace.configured
   change Check.Flow.namedWindows d.slots.toArray = (List.range d.slots.length).filter _
   rw [Check.Flow.namedWindows_eq,List.size_toArray]
@@ -48,26 +50,52 @@ theorem Stationary.ready (h : Stationary d op) : Ready (env p d plan) f op := by
   change returnedWindows (env p d plan) = [] at noWindows
   simp [Ready,noWindows]
 
+private theorem Issued.shared (sent : Issued q c t) :
+    WindowOrigins.shared c.slots = WindowOrigins.shared (env p q.decl plan).slots := by
+  funext i
+  change ((c.slots[i]?.getD default).ty matches .ref _) = ((env p q.decl plan).ty i matches .ref _)
+  rw [sent.ty,scope_slot sent.recorded.trace.configured,sent.slots]
+  cases hit : c.scope.decl.slots[i]? <;> simp [getElem!_def,hit]
+
+private theorem Issued.checkedSources (sent : Issued q c t) :
+    WindowOrigins.checkedSources c.slots = WindowOrigins.checkedSources (env p q.decl plan).slots := by
+  unfold WindowOrigins.checkedSources
+  rw [sent.shared (p:=p) (plan:=plan)]
+
+private theorem Issued.relocates (sent : Issued q c t) :
+    WindowOrigins.Relocatable c.slots = WindowOrigins.Relocatable (env p q.decl plan).slots := by
+  unfold WindowOrigins.Relocatable
+  rw [sent.checkedSources (p:=p) (plan:=plan)]
+
 theorem Issued.retired {r : ReadMap} {row : Check.Flow.Payload}
     (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
     (Check.Flow.promote c (.step op y n) row).live = retire (env p q.decl plan) row.live (r.operation op) := by
   let g := env p q.decl plan
   have eq : (Check.Flow.promote c (.step op y n) row).live =
-      Check.Flow.Retirement.image (Check.Flow.retireWindows c.returnedWindows row.live op) := by
+      Check.Flow.Retirement.image (Check.Flow.retireWindows c.slots c.returnedWindows row.live op) := by
     unfold Check.Flow.promote
     dsimp only
     split <;> rename_i hit <;> rw [hit] <;> rfl
   have productive := Check.Flow.Retirement.productive sent.recorded.trace.configured observed
-  rw [sent.outgoing (p:=p) (plan:=plan)] at productive
-  rw [eq,sent.outgoing (p:=p) (plan:=plan),Check.Flow.Retirement.agree g _ _ productive]
+  have same : Check.Flow.retireWindows c.slots = Check.Flow.retireWindows g.slots := by
+    unfold Check.Flow.retireWindows Check.Flow.rebaseWindow
+    simp only [g,sent.checkedSources (p:=p) (plan:=plan)]
+  change WindowOrigins.Relocatable _ _ _ _ _ at productive
+  rw [sent.relocates (p:=p) (plan:=plan),sent.outgoing (p:=p) (plan:=plan)] at productive
+  rw [eq,same,sent.outgoing (p:=p) (plan:=plan),Check.Flow.Retirement.agree g _ _ productive]
   simp only [retire,endingSlots_map]
   rfl
+
+private theorem scheduled_map (r : ReadMap) (op : Op) : scheduled (r.operation op) = scheduled op := by
+  cases op <;> try rfl
+  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
 
 theorem Issued.retirable {r : ReadMap} {row : Check.Flow.Payload}
     (sent : Issued q c t) (observed : Check.Flow.Retirement.Observed c pc op y n row) :
     Retirable (env p q.decl plan) row.live (r.operation op) := by
   right
-  rw [endingSlots_map,←sent.outgoing]
+  rw [scheduled_map,endingSlots_map,←sent.outgoing]
+  rw [←sent.relocates]
   refine ⟨Check.Flow.Retirement.productive sent.recorded.trace.configured observed,?_⟩
   have name (i) : (ValueInputs.workingNames q.decl)[i]! = (c.scope.slot i).name := by
     rw [ValueInputs.workingNames_eq,←sent.names,scope_slot sent.recorded.trace.configured]
@@ -95,8 +123,5 @@ theorem Stationary.promoted {r : ReadMap} (h : Stationary q.decl (r.operation op
     split at no <;> first | contradiction | simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run, *]
   have absent : c.returnedWindows = [] := (made.outgoing (p:=default) (plan:={})).trans none_
   simp [Check.Flow.promote,Check.Flow.retireWindows,absent,Id.run,pure]
-
-theorem Unrooted.stationary (h : Unrooted d) : Stationary d op :=
-  Or.inr (by simp [returnedWindows,h.slot])
 
 end ViveProofs.Typing.Producer

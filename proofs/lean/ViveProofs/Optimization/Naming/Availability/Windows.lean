@@ -35,20 +35,21 @@ theorem Windows.join (h : Windows g a) (width : a.size = slots.size) (ok : Check
   rw [getElem!_neg _ i (by omega)]
   rfl
 
-private theorem promoted (s : Frame) (i : Nat) (wh : Whole s[i]!) :
-    Whole (promote s ending i) ∧ occupied (promote s ending i) = mark s i := by
+private theorem promoted (s : Frame) (i : Nat) :
+    (Whole s[i]! → Whole (promote s ending i)) ∧ occupied (promote s ending i) = mark s i := by
   have same : s[i]?.getD .vacant = s[i]! := by simp [getElem!_def]; cases s[i]? <;> rfl
   simp only [promote,WindowOrigins.update,same,mark]
   split
   · rename_i nested
     simp only [WindowOrigins.active,WindowOrigins.parents,same] at nested
     have present : occupied s[i]! := by
+      have valid := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp nested).1).2
       generalize s[i]! = place at *
       cases place <;> first | rfl | contradiction
     cases WindowOrigins.sources s ending i with
-    | nil => exact ⟨rfl,present.symm⟩
-    | cons head tail => cases tail <;> exact ⟨rfl,present.symm⟩
-  exact ⟨wh,rfl⟩
+    | nil => exact ⟨fun _ => rfl,present.symm⟩
+    | cons head tail => cases tail <;> exact ⟨fun _ => rfl,present.symm⟩
+  exact ⟨id,rfl⟩
 
 theorem Windows.retire (h : Windows g f) (op : Vive.Core.Op) :
     Windows g (Vive.Core.Typing.retire g f op) ∧ mark (Vive.Core.Typing.retire g f op) = mark f := by
@@ -57,10 +58,9 @@ theorem Windows.retire (h : Windows g f) (op : Vive.Core.Op) :
     rcases retire_at g f op i with eq | ⟨mem,hit⟩
     · simp only [mark,getElem!_def,eq]
       exact ⟨fun w => by simpa only [getElem!_def] using h i w,trivial⟩
-    have window := (Bool.and_eq_true_iff.mp (List.mem_filter.mp mem).2).1
-    obtain ⟨wh,eq⟩ := promoted (ending:=endingSlots op) f i (h _ window)
+    obtain ⟨wh,eq⟩ := promoted (ending:=endingSlots op) f i
     have after : (Vive.Core.Typing.retire g f op)[i]! = promote f (endingSlots op) i := by simp [getElem!_def,hit]
-    exact ⟨fun _ => after.symm ▸ wh,by simpa only [mark,after] using eq⟩
+    exact ⟨fun w => after.symm ▸ wh (h i w),by simpa only [mark,after] using eq⟩
   exact ⟨fun i => (both i).1,funext fun i => (both i).2⟩
 
 private theorem take (member : (.take,i) ∈ (operands op).1) (w : (g.ty i).isWindow) : Whole (takeState g f op) := by

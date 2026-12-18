@@ -8,7 +8,7 @@ import Vive.Core.Check.Flow
 namespace Vive.Core.Check.Flow
 
 structure Layout (c : Config) : Prop where
-  windows : ∀ i ∈ c.returnedWindows, (c.scope.slot i).ty.isWindow
+  windows : ∀ i ∈ c.returnedWindows, (c.scope.slot i).ty.isLoan
   places : ∀ i, Partitionable c.scope i → c.places.isSome
 
 private theorem has_place (slots : Array Slot) (part : partition (slots[·]!) root fields) :
@@ -33,7 +33,7 @@ theorem setup_layout (d : Proc) : Layout (setup p d code d.slots.toArray quiet p
   · intro i returned
     change i ∈ namedWindows d.slots.toArray at returned
     rw [namedWindows_eq] at returned
-    exact (Bool.and_eq_true_iff.mp (List.mem_filter.mp returned).2).1
+    exact rebases_loan (List.mem_filter.mp returned).2
   intro i possible
   obtain ⟨_,fields,part⟩ := possible
   change (Places.ofSlots d.slots.toArray).isSome

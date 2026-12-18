@@ -36,11 +36,14 @@ theorem Sourced.weaken (h : Sourced a) (fit : Fits g a b) : Sourced b := by
   · contradiction
   exact h i (src.trans (congrArg some lost))
 
-theorem Retirable.productive (r : Retirable g f op) : WindowOrigins.Productive f (endingSlots op) (returnedWindows g) := by
+theorem Retirable.relocatable (r : Retirable g f op) : WindowOrigins.Relocatable g.slots (scheduled op) f (endingSlots op) (returnedWindows g) := by
   rcases r with nil | valid
   · intro i _ active
     simp [WindowOrigins.active,List.isEmpty_iff.mp nil] at active
   exact valid.1
+
+theorem Retirable.productive (r : Retirable g f op) : WindowOrigins.Productive f (endingSlots op) (returnedWindows g) :=
+  r.relocatable.productive
 
 open WindowOrigins in
 private theorem retained_lender (ok : retained? name origin f ends windows = none)
@@ -69,7 +72,7 @@ theorem Retirable.lender (r : Retirable g f op) (w : i ∈ returnedWindows g)
   · simp [List.isEmpty_iff.mp nil]
   exact retained_lender valid.2 w kept read src anchor
 
-/-- At a checked release, a rebased window names precisely the
+/-- At a checked release, a rebased loan names precisely the
     surviving endpoints reachable through expiring descriptors. -/
 theorem Retirable.survivors (r : Retirable g f op) (member : i ∈ returnedWindows g)
     (active : WindowOrigins.active f (endingSlots op) i) :

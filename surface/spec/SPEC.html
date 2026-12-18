@@ -2841,6 +2841,10 @@ and <code>hold(y)</code>. Only the selected arm is evaluated.
 A reference destination receives the loan. For example,
 <code>r := if flag then hold(x) else hold(y)</code> keeps the selected loan.
 Core checks its possible lenders when the loan escapes.
+For example, <code>field(&amp;box)</code> can lend a field through a shared reference
+to a record. Selecting that call or <code>&amp;spare</code> with <code>if</code> or <code>match</code>
+protects both lenders until the last use. The compiler can end a temporary shared reference on either arm
+without changing which storage the result borrows. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Lending through a field</a>
 With local words <code>x</code> and <code>y</code>,
 <code>r := if flag then hold(&amp;x) else hold(&amp;y)</code> also keeps a reference.
 Only the reached arm runs. An explicit <code>&amp;</code> operand or borrowed method
