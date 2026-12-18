@@ -96,7 +96,7 @@ private def dataRows (identity : String) (modules : List Surface.Package.Interfa
   let tables := labels (Surface.Package.exportedNames identity modules (·.exports.tables))
   let codes := labels (Surface.Package.exportedNames identity modules (·.exports.codes))
   if exports.isEmpty && tables.isEmpty && codes.isEmpty then return []
-  let layouts := Thunk.mk fun _ => labels exports
+  let layouts := Core.deferredIndex fun _ => labels exports
   let indexed := Core.deferredIndex fun _ => Std.HashMap.ofList <| frames.filterMap fun d => do
     let "table" :: key :: _ := d.words | none
     return (key,← d.body[0]?)
