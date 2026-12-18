@@ -482,7 +482,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       if a == some "bool" && b == some "bool" then return unknown .digits
       if b.isNone && a == some "bool" then return right
       if a.isNone && b == some "bool" then return left
-      let ty := (a <|> b).map fun t => h.shapes.operandType x y (a.getD t) (b.getD t) (commonArithmetic op.text)
+      let ty := (a <|> b).map fun t => h.shapes.operandType x y (a.getD t) (b.getD t)
       return ⟨ty,left.kind.join right.kind⟩
   | e@(.index parent ..) => do
     if let some ty := h.declared e then return fixedType ty
@@ -698,32 +698,29 @@ private def OperandContext.netOrdinary (read : Access) (e : Expr) : m (Option Pr
 private abbrev Child (bound : Expr) := {arg : Expr // sizeOf arg < sizeOf bound}
 private abbrev ArithmeticParts (bound : Expr) := Child bound × List (Option (Child bound))
 
-/-- The last non-shift prefix without an anonymous conversion can
-    resolve its width on its own. Keep that lookup, then add the remaining
-    operands in source order. A shift needs only its left operand here. -/
-private def arithmeticSpine (bound : Expr) (op : Token) (x y : Expr) (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound)
-    (spine : Array (Child bound × Child bound × Bool) := #[]) : Array (Child bound × Child bound × Bool) :=
-  let spine := spine.push (⟨x,hx⟩,⟨y,hy⟩,(IntegerOp.shift? op.text).isSome)
-  match x,hx with
-  | .binary t a b,h =>
-    if arithmeticOperator t.text then
-      arithmeticSpine bound t a b (Nat.lt_trans (by simp_wf; omega) h)
-        (Nat.lt_trans (by simp_wf; omega) h) spine
-    else spine
-  | _,_ => spine
-termination_by sizeOf x
-
-private def OperandContext.arithmeticParts (bound : Expr) (op : Token) (x y : Expr)
-    (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound) : m (Bool × ArithmeticParts bound) := do
-  let mut all : ArithmeticParts bound := (⟨x,hx⟩,[])
+/-- Read the last closed arithmetic prefix separately. A shift contributes
+    an operation, but its count cannot choose the data width. -/
+private def OperandContext.arithmeticParts (bound : Expr) (op : Token) (x y : Child bound) :
+    m (Bool × ArithmeticParts bound) := do
+  let mut all : ArithmeticParts bound := (x,[])
   let mut start := none
   let mut keep := true
-  for (a,b,shift) in arithmeticSpine bound op x y hx hy do
+  for (a,b,shift) in spine op x y #[] do
     all := (a,(if shift then none else some b) :: all.2)
     keep ← if keep && shift then pure true else h.contextualOperand b.val
     if keep then start := some all
   if ← h.contextualOperand all.1.val then return (false,all)
   return (start.isNone,start.getD all)
+where
+  spine (t : Token) (a b : Child bound) (xs : Array (Child bound × Child bound × Bool)) :=
+    let xs := xs.push (a,b,(IntegerOp.shift? t.text).isSome)
+    match a with
+    | ⟨.binary k l r,p⟩ =>
+      if arithmeticOperator k.text then
+        spine k ⟨l,Nat.lt_trans (by simp_wf; omega) p⟩ ⟨r,Nat.lt_trans (by simp_wf; omega) p⟩ xs
+      else xs
+    | _ => xs
+  termination_by sizeOf a.val
 
 private def OperandContext.network (h : OperandContext m) (read : Access) : Expr → m (Option Producer)
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.network read x
@@ -738,7 +735,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
-    let (inspect,first,rest) ← h.arithmeticParts (.binary op x y) op x y (by simp_wf; omega) (by simp_wf; omega)
+    let (inspect,first,rest) ← h.arithmeticParts (.binary op x y) op ⟨x,by simp_wf; omega⟩ ⟨y,by simp_wf; omega⟩
     if inspect then
       let t ← h.inspect none e
       if t.spelling?.isSome then return h.netFixed read t
@@ -948,9 +945,12 @@ private def OperandContext.width (h : OperandContext m) (e : Expr) (numeric := f
     return w
   | .binary op x y =>
     if arithmeticOperator op.text then
-      if (fixedPlace y || (y matches .call ..)) && commonArithmetic op.text then
-        let v ← if y matches .call .. then h.inspect none y else pure ⟨h.declared y,.typed⟩
-        if (v.kind matches .typed) && v.spelling?.any h.shapes.isInteger then return ⟨.typed,false⟩
+      let operand := match y with | .unary {text := "&", ..} place => place | _ => y
+      if (fixedPlace operand || (operand matches .call ..)) && (IntegerOp.shift? op.text).isNone then
+        let v ← if operand matches .call .. then h.inspect none operand else pure ⟨h.declared operand,.typed⟩
+        if v.kind matches .typed then
+          let scalar := v.spelling?.bind (h.shapes.scalarOperand? h.calls.storageType?)
+          if scalar.any h.shapes.integerCarrier then return ⟨.typed,false⟩
       return ← Expr.foldInfix arithmeticOperator op x y (fun arg _ => h.width arg true) fun t _ _ l r => l.combine t r
   | .unary _ x =>
     if negativeAtom e then return ⟨.signed,true⟩
