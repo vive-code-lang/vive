@@ -470,8 +470,10 @@ with the full clobber list.
 In a declaration family, static expansion or fragment, begin an assembly
 line with `|>` to substitute braced parameters. For example,
 `|> movq ${width}, %[result]` with `width` bound to `16` supplies the
-x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
-the line remain literal. Ordinary `|` lines preserve all assembly text.
+x86 immediate `$16`. Bind a nonnegative integer or a bare identifier.
+For a negative immediate, write the minus sign in the instruction, as in
+`$-{width}`. Bare words on the line remain literal. Ordinary `|` lines
+preserve all assembly text.
 Review the expanded instructions and clobbers for every granted variant.
 
 LF and CRLF both end an instruction row. The C emitter preserves
