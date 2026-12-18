@@ -907,7 +907,7 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   unless ← h.openScalar e do
     let some peer := other | return none
     unless ← h.openScalar peer do return none
-  return (← h.solvePeers (e :: other.toList) true (← target) .value).filter fun ty =>
+  return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))

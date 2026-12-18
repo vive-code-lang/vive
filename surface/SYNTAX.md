@@ -1362,7 +1362,8 @@ after the byte worker returns, build a new box from the returned field.
 An integer operand can select an open worker in the same calculation.
 Given `fn pick<T>(x:u8):T`, `u16(1) +% pick(u8(n))` and
 `pick(.(n)) +% u16(1)` both select `pick<u16>` and check that `n`
-fits in a byte before entering the worker.
+fits in a byte before entering the worker. With `p:bool` and no
+other width, `p ^ pick(u8(n))` selects `pick<word>`.
 
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.

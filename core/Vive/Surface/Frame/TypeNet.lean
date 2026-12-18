@@ -281,7 +281,7 @@ def calculation (negative : Bool) : Build Key := create {integer := true,compute
 private def numericResult (key : Key) : Build Key := do
   let i ← root key
   let v ← node i
-  if v.untyped && !v.computed then write i {v with computed := true}
+  if v.untyped && !v.computed then write i {v with integer := true, computed := true}
   return i
 
 /-- A numeric operator using a predicate still needs an integer width. -/

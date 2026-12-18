@@ -1202,6 +1202,10 @@ pub fn caller(x:f32, n:i8) -> bits amount:word
         assert observe(fn, 0x80000000, -128)[:2] == (0x80000000, WORD(-255).value)
         assert observe(fn, 0x7fa12345, 127)[:2] == (0x7fa12345, WORD(-1).value)
         self.check_framed("sourceProgram")
+        body = self.source.read_text().replace("flag ^ ask(edit fee,u8(x))",
+                                               "ask(edit fee,u8(x)) == ask(edit fee,.(x))")
+        self.source.write_text(body)
+        self.assert_rejected([VIVE, "check", self.source], "cannot infer")
 
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
@@ -1221,7 +1225,11 @@ pub fn caller(x k:u8) -> mask stride wrapped selected:word
 fn byte(edit fee:word,x:u8):u8
   fee += 1
   return x
+fn wide(edit fee:word,x:u8):word
+  fee += 3
+  return x
 bind ask<u8> byte
+bind ask<word> wide
 pub fn caller(x:word) -> value cost:word
   fee := 0
   on fail return 999, fee
@@ -1229,10 +1237,13 @@ pub fn caller(x:word) -> value cost:word
   first:u8 := (flag +% flag +% flag +% ask(edit fee,u8(x))) +% 255
   second := ask(edit fee,.(x + 1)) ^ first
   third := max(second +% 0, ask(edit fee,u8(x)))
+  left := flag ^ ask(edit fee,u8(x))
+  right := ask(edit fee,.(x)) ^ flag
+  guard left == right
   return third, fee
 """, [WORD])
-        assert observe(fn, 0)[:2] == (254, 3)
-        assert observe(fn, 2)[:2] == (7, 3)
+        assert observe(fn, 0)[:2] == (254, 9)
+        assert observe(fn, 2)[:2] == (7, 9)
         assert observe(fn, 255)[:2] == (999, 1)
         assert observe(fn, 256)[:2] == (999, 0)
         self.check_framed("sourceProgram")

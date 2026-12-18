@@ -1515,6 +1515,11 @@ A numeric operand or receiving slot can supply a missing worker
 result type in a calculation. Given `fn pick<T>(x:u8):T`,
 `v:u16 := 1 +% pick(u8(n))` selects `pick<u16>`. Writing `pick(.(n))`
 checks the same conversion to `u8` and keeps the same worker.
+An integer calculation supplies its ordinary default width when no
+other width is given. For `p:bool`, both `p ^ pick(u8(n))` and
+`pick(.(n)) ^ p` select `pick<word>`. The default cannot supply a
+missing numeric conversion target. Comparing two open workers still
+requires an operand type.
 
 A literal supplies a default only for the parameter it initializes.
 Given `fn emit<U,I:integer>(flag:U):I => 1`, the argument in
