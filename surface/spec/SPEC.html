@@ -7575,13 +7575,20 @@ first arm. Both arrays stay borrowed until the slice's last use.
 A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.</p>
-<p>When an <code>if</code> or a value <code>match</code> infers a byte view, all alternatives
+<p>When an <code>if</code> or a value <code>match</code> infers a byte or typed view, all alternatives
 must supply the same descriptor type, including layout and write
 permission. This also holds for nested choices. To combine different
 views, give the result a type. A fixed view parameter can supply it
 at a call. Each arm must be able to initialize that destination.
-A procedure returning a view requires its exact result type. A call
-can borrow that selected result through a compatible input type.
+For <code>a:view&lt;u16&gt;</code> and <code>b:mutview&lt;u16&gt;</code>, declare
+<code>row:view&lt;u16&gt; := if first then a else b</code>. Both inputs can lend
+the chosen shared view. A <code>view&lt;u16&gt;</code> parameter can also receive
+the choice directly. Selecting two <code>mutview&lt;u16&gt;</code> inputs without
+a receiving type retains their exclusive access.
+A procedure returning a view requires its exact result type. If
+<code>peer(edit b)</code> returns a <code>mutview&lt;u16&gt;</code>, use <code>peer(edit b)[..]</code>
+in the <code>else</code> arm above to supply its shared extent. A call can
+also borrow a selected result through a compatible input type.
 When the arms agree, a shared input borrows their common layout.
 A shared reborrow can weaken write permission while preserving the
 packed format. To reinterpret <code>src:bytes&lt;u16be&gt;</code>, write
@@ -7592,7 +7599,8 @@ A cut keeps the units of its immediate parent. In <code>src[i..].bytes</code>,
 A packed cut keeps its format in a packed destination. For a
 different format, select the cut’s raw extent explicitly. Given
 <code>input:bytes</code>, use <code>v:bytes&lt;u16le&gt; := input.u16be[i..].bytes</code>.
-A raw byte or typed octet destination can receive the cut directly.
+A <code>bytes</code> or <code>view&lt;u8&gt;</code> destination can receive the cut directly.
+<code>bytes&lt;u8&gt;</code> selects a packed one-byte layout and reads a <code>word</code>.
 For editable storage, <code>edit src.bytes[i..]</code> can supply a
 <code>mutbytes&lt;u16le&gt;</code> destination starting at byte <code>i</code>.</p>
 <p>For <code>a b:bytes</code>, write <code>row:bytes := if first then a else b.u16le[..]</code>

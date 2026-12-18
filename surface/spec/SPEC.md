@@ -8287,13 +8287,20 @@ A literal can back a local shared window, including one selected
 through nested cuts or calls. A result declared to borrow only
 from a procedure input cannot return the literal-backed window.
 
-When an `if` or a value `match` infers a byte view, all alternatives
+When an `if` or a value `match` infers a byte or typed view, all alternatives
 must supply the same descriptor type, including layout and write
 permission. This also holds for nested choices. To combine different
 views, give the result a type. A fixed view parameter can supply it
 at a call. Each arm must be able to initialize that destination.
-A procedure returning a view requires its exact result type. A call
-can borrow that selected result through a compatible input type.
+For `a:view<u16>` and `b:mutview<u16>`, declare
+`row:view<u16> := if first then a else b`. Both inputs can lend
+the chosen shared view. A `view<u16>` parameter can also receive
+the choice directly. Selecting two `mutview<u16>` inputs without
+a receiving type retains their exclusive access.
+A procedure returning a view requires its exact result type. If
+`peer(edit b)` returns a `mutview<u16>`, use `peer(edit b)[..]`
+in the `else` arm above to supply its shared extent. A call can
+also borrow a selected result through a compatible input type.
 When the arms agree, a shared input borrows their common layout.
 A shared reborrow can weaken write permission while preserving the
 packed format. To reinterpret `src:bytes<u16be>`, write
@@ -8304,7 +8311,8 @@ A cut keeps the units of its immediate parent. In `src[i..].bytes`,
 A packed cut keeps its format in a packed destination. For a
 different format, select the cut’s raw extent explicitly. Given
 `input:bytes`, use `v:bytes<u16le> := input.u16be[i..].bytes`.
-A raw byte or typed octet destination can receive the cut directly.
+A `bytes` or `view<u8>` destination can receive the cut directly.
+`bytes<u8>` selects a packed one-byte layout and reads a `word`.
 For editable storage, `edit src.bytes[i..]` can supply a
 `mutbytes<u16le>` destination starting at byte `i`.
 

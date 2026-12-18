@@ -4933,8 +4933,9 @@ typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 If `pos` is out of range, `next` never runs. A later argument cannot
 replace the borrowed row. [Window example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
-For an `if` or a value `match` that selects different byte views,
-declare how you want to read them. With `a b:bytes`, write
+If an `if` or a value `match` combines `view<u16>` and
+`mutview<u16>`, declare a shared `view<u16>` result. Declare a
+layout when selecting different byte views. With `a b:bytes`, write
 `row:bytes<u16le> := if pick then a else b.u16le[..]` for
 two-byte little-endian reads. For raw byte reads, declare `row:bytes`.
 With `src:bytes<u16be>`, write `words:bytes<u16le> := src.bytes`

@@ -278,7 +278,9 @@ write `b.u16le.bytes`. To keep a cut while changing its packed format,
 use `row:bytes<u16be> := b.u16le[..].bytes`. The cut still counts
 complete little-endian cells. When selecting two writable byte views,
 choose a shared result such as `row:bytes` if you also need to read
-the parent while using `row`.
+the parent while using `row`. For `a:view<u16>` and
+`b:mutview<u16>`, use `row:view<u16> := if flag then a else b`.
+Both arms must allow writes to select a writable result.
 
 If `pick(&row)` returns a loan and `use` takes `&u8`,
 `use(pick(&row), advance(edit row))` refuses the overlapping edit

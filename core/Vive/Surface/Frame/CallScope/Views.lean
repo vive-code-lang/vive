@@ -242,10 +242,13 @@ def octetSequence (ty : Core.Ty) : Bool :=
 def byteStorage (ty : Core.Ty) : Bool :=
   ty.octetCarrier.isByteView || octetSequence ty
 
-def checkByteLayout (s : Callables) (a : Core.Ty) (raw : String) : Except String Unit := do
+def choiceView (ty : Core.Ty) :=
+  ty.isWindow || octetSequence ty
+
+def checkViewChoice (s : Callables) (a : Core.Ty) (raw : String) : Except String Unit := do
   if let some b := s.storageType? raw then
-    if byteStorage b && a != b then
-      throw s!"The arms supply different byte views ({a.spelling} and {b.spelling}). Give the result a view type or select matching layouts in every arm."
+    if choiceView b && a != b then
+      throw s!"The arms supply different views ({a.spelling} and {b.spelling}). Give the result a view type or select matching layouts and access in every arm."
 
 def projectedType (elem : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Core.Ty :=
   let write := edit || target.any Core.Ty.isExclusiveView

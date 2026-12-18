@@ -1325,6 +1325,8 @@ As live call inputs, `bytes` and `view<u8>` have the same access and count indiv
 
 A branch that selects a view uses one typed slot on every incoming edge.
 The slot determines the layout and access at subsequent uses.
+A shared `view<T>` can reborrow an exclusive `mutview<T>` with
+the same element type.
 A raw projection can expose the selected byte range for a different
 packed layout. If the parent cannot supply that layout directly,
 Surface opens a raw window and reborrows its extent. Neither

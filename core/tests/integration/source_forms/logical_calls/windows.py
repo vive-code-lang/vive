@@ -569,6 +569,23 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         out = WORD(81)
         assert not fn(None, 0, c.byref(out)) and out.value == 81
 
+    def test_typed_view_selection_agrees_on_access(self):
+        source = """fn read(x:view<u16>, n:word):word => n +% word(x[0] +% x[0])
+pub fn caller(a:view<u16>, edit b:mutview<u16>, p:bool):word
+  part:view<u16> := match p
+    true => a
+    false => b
+  return read(if !p then b else a, word(part[0]))
+"""
+        half = c.c_uint16
+        fn = self.export(source, [c.POINTER(half), c.c_size_t] * 2 + [c.c_bool], outputs=1)
+        a, b = half(65535), half(7)
+        self.assertEqual(observe(fn, c.byref(a), 1, c.byref(b), 1, True), (131069,))
+        self.assertEqual(observe(fn, c.byref(a), 1, c.byref(b), 1, False), (21,))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("part:view<u16>", "part"))
+        self.assert_rejected([VIVE, "check", self.source], "view<u16>", "mutview<u16>")
+
     def test_view_input_borrows_the_selected_result(self):
         source = """fn pass(x:bytes):bytes@x => x
 fn read(row:view<u8>, n:word):word => word(row[0] +% row[0]) +% n

@@ -1221,6 +1221,8 @@ for both operations.</p>
 <p>As live call inputs, <code>bytes</code> and <code>view&lt;u8&gt;</code> have the same access and count individual octets. So do <code>mutbytes</code> and <code>mutview&lt;u8&gt;</code>. Either exclusive descriptor can lend either read-only form without copying storage. A raw byte view supplies <code>u8</code> when inferring the element type of a generic typed view. Plain octets can take the <a href="examples/packed-buffer-call.vive">packed format</a> of a live formal or a loan destination. A cut on plain octets counts bytes. Packed formats and other element types retain their declared layouts. A <a href="examples/octet-result-views.vive">whole or bounded reborrow</a> can use either octet spelling while retaining its parent. The caller’s fresh result slot must have the declared type.</p>
 <p>A branch that selects a view uses one typed slot on every incoming edge.
 The slot determines the layout and access at subsequent uses.
+A shared <code>view&lt;T&gt;</code> can reborrow an exclusive <code>mutview&lt;T&gt;</code> with
+the same element type.
 A raw projection can expose the selected byte range for a different
 packed layout. If the parent cannot supply that layout directly,
 Surface opens a raw window and reborrows its extent. Neither

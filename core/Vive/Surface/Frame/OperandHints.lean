@@ -1098,7 +1098,7 @@ def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
   unless e matches .call {text := "if word", ..} _ do return none
   let h ← context
   let some dst := h.calls.storageType? ty | return none
-  unless dst.octetCarrier.isByteView || dst == .slice .octet do return none
+  unless dst.isWindow || dst == .slice .octet do return none
   let source := fun arg => do
     if resultCall arg then return (← h.yieldType? arg).bind h.calls.storageType?
     declared arg
@@ -1361,8 +1361,8 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   let x ← left
   let y ← right
   if x == y then return x
-  if let some ty := (h.calls.storageType? x).filter Callables.byteStorage then
-    liftM (h.calls.checkByteLayout ty y)
+  if let some ty := (h.calls.storageType? x).filter Callables.choiceView then
+    liftM (h.calls.checkViewChoice ty y)
   let some (x,y) := h.choiceArms? x y |
     liftM (Except.error (Core.Check.scalarLoanMismatch x y) : Except String String)
   if x != y then
