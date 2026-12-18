@@ -4248,6 +4248,8 @@ A shift count is independent. In `step := 1 << b` the data defaults
 to a word, so `b = 8` gives 256. To complement a converted count at
 eight bits, write `1 <<% ~u8(n)`. In `1 <<% ~.(n)` the conversion
 has no width. With a signed integer, `~x` equals `-1 - x`.
+For `pick<T>(k:u8):T`, `~u8(if p then pick(.(n)) else false)`
+converts the Boolean choice to a byte before flipping its bits.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 

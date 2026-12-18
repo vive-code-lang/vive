@@ -1028,6 +1028,9 @@ private def OperandContext.defaultInteger (ty : String) :=
   return (decimalAtom? e).isSome || (← h.evidence e).takesFloat
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
+  if e matches .call {text := "if word", ..} _ then
+    if let some result ← h.network .value e then
+      return (TypeNet.literalEvidence result .typed).integer
   return (← h.width e).kind.integer
 
 inductive IntervalOperands (α : Type) where

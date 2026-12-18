@@ -2375,6 +2375,25 @@ pub fn caller(live:bool, n:i16) -> shifted toggled:word
         assert not fn(256, c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceProgram")
 
+    def test_boolean_choice_requires_conversion_before_complement(self):
+        source = """fn pick<T>(edit paid:word,k:u8):T
+  fail
+fn bit(edit paid:word,k:u8):bool
+  paid +%= 1
+  return k == 7
+bind pick<bool> bit
+pub fn caller(p:bool,n:word) -> visits value:word
+  paid := 0
+  mask := ~u8(if p then pick(edit paid,.(n)) else false)
+  return paid, mask
+"""
+        fn = self.export(source, [c.c_bool, WORD], outputs=2)
+        assert observe(fn, True, 7) == (1, 254)
+        assert observe(fn, False, 300) == (0, 255)
+        self.check_framed()
+        self.source.write_text(source.replace("~u8", "~"))
+        self.assert_rejected([VIVE, "check", self.source], "complement requires an integer")
+
     def test_integer_complement(self):
         fn = self.export("""places: word
 type Byte = u8
