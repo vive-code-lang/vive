@@ -7,6 +7,17 @@ import Vive.Core.IR.Operands
 
 namespace Vive.Core.Operation
 
+theorem runBind (a : StateM σ α) (f : α → StateM σ β) (b : σ) :
+    (a >>= f).run b = (f (a.run b).1).run (a.run b).2 := rfl
+
+theorem runMap (a : StateM σ α) (f : α → β) (b : σ) :
+    (f <$> a).run b = (f (a.run b).1,(a.run b).2) := rfl
+
+theorem runPure (a : α) (b : σ) : (pure a : StateM σ α).run b = (a,b) := rfl
+
+theorem pureList (xs : List α) : (xs.mapM pure : StateM σ (List α)) = pure xs := by
+  simpa using List.mapM_pure (m := StateM σ) (l := xs) (f := id)
+
 /-- The final states obey the relation whenever the entry states do. -/
 def Related (r : σ → τ → Prop) (x : StateM σ α) (y : StateM τ β) : Prop :=
   ∀ a b, r a b → r (x.run a).2 (y.run b).2

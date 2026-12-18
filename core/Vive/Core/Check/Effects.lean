@@ -1,10 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.SlotEffects
+import Vive.Core.IR.Operands.Fold
 
-/-! Loan protection during slot transfer. Import this module for proofs
-    that simplify `Check.transfer` to share its generated equations. -/
+/-! Loan protection during slot transfer. The `slotEffects` tactic reduces
+    a concrete operation to the ordered checks on its operands. -/
 namespace Vive.Core
 open Check
+
+scoped macro "slotEffects" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
+  (dsimp only [Check.effect,Check.transfer,inline,Operation.traverse] $[$loc]?
+   <;> try simp only [Option.mapM,Operation.runBind,Operation.runPure] $[$loc]?
+   <;> try simp only [StateT.run,id,pure_bind,bind_assoc] $[$loc]?))
 
 attribute [local simp] requireExclusive requireFresh requireAvailable
 
@@ -18,7 +24,7 @@ theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array Sl
   have retained := ScopedRecords.live_protects held
   cases hr : requireState d s root true <;> cases ho : requireState d s other true <;>
     cases lo : SlotState.hasLoan s other <;>
-    simp [effect,transfer, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
+    slotEffects <;> simp [hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
 
 /-- Any nested path of live word views keeps its owner unavailable for a
     write, transfer or drop. The guard is the ordinary machine admission
@@ -31,7 +37,7 @@ theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
     Check.effect p d s (.drop root) ≠ .ok edges := by
   have held := path.protects_root
   cases read : requireState d s root true <;>
-    simp [Check.effect,Check.transfer, read, held, bind, Except.bind, pure, Except.pure, throw]
+    slotEffects <;> simp [read, held, bind, Except.bind, pure, Except.pure, throw]
 
 /-- A retained buffer cannot be reserved, exchanged, filled or written from a
     read-only slice. The retaining slot can have several possible origins. -/
@@ -46,6 +52,6 @@ theorem Check.retained_buffer_excludes_writes (p : Program) (d : Proc) (s : Live
   have held : SlotState.hasLoan s root = true :=
     Array.any_eq_true'.mpr ⟨state, Array.mem_of_getElem? found, ownsLoan⟩
   cases ready : requireState d s root true <;>
-    simp [effect,transfer, ready, held, bind, Except.bind, pure, Except.pure, throw]
+    slotEffects <;> simp [ready, held, bind, Except.bind, pure, Except.pure, throw]
 
 end Vive.Core

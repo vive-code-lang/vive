@@ -26,6 +26,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   all_goals try contradiction
   all_goals dsimp only [transfer]
   all_goals try apply Edits.unchanged_result
+  all_goals try slotEffects
   all_goals repeat' apply Edits.after_check
   all_goals try simp only [roots,roots.borrow,ensures_bind,ensures_pure,pure_bind]
   case' openSlice.h dst src start count =>

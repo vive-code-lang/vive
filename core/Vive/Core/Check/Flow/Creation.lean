@@ -43,6 +43,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   all_goals try contradiction
   all_goals dsimp only [transfer]
   all_goals try apply Edits.unchanged_result
+  all_goals try slotEffects
   all_goals repeat' apply Edits.after_check
   all_goals try simp only [ensures_bind,ensures_pure,pure_bind]
   all_goals intros

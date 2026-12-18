@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Effects
 import Vive.Core.Check.Flow.Edits
 
 /-! Single-operation writes for fixed-arity frame effects. -/
@@ -20,6 +20,7 @@ theorem simple (free : repeated op = false) :
   all_goals try contradiction
   all_goals dsimp only [transfer]
   all_goals try apply unchanged
+  all_goals try slotEffects
   all_goals repeat' first
     | apply after_check
     | exact identical

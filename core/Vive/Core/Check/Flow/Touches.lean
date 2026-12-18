@@ -31,18 +31,9 @@ private theorem many (xs : List Nat) (role : IR.Role) (i : Nat) (start : Bool) :
     rw [ih]
     cases flag : changed role <;> by_cases h : x = i <;> simp [List.contains_cons,next,flag,h,Ne.symm,Bool.or_assoc] <;> rw [beq_eq_false_iff_ne.mpr h] <;> rfl
 
-private theorem runBind (a : StateM Bool α) (f : α → StateM Bool β) (b : Bool) :
-    (a >>= f).run b = (f (a.run b).1).run (a.run b).2 := rfl
-
-private theorem runMap (a : StateM Bool α) (f : α → β) (b : Bool) :
-    (f <$> a).run b = (f (a.run b).1,(a.run b).2) := rfl
-
-private theorem runPure (a : α) (b : Bool) : (pure a : StateM Bool α).run b = (a,b) := rfl
+open Operation (runBind runMap runPure pureList)
 
 private theorem runRecord (i r k b) : (record i r k).run b = (k,b || (changed r && k == i)) := rfl
-
-private theorem pureList (xs : List α) : (xs.mapM pure : StateM Bool (List α)) = pure xs := by
-  simpa using List.mapM_pure (m := StateM Bool) (l := xs) (f := id)
 
 local macro "fold" : tactic => `(tactic|
   simp [traversal,refreshAll,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,OpenArg.reads_state,many,pureList,changed])

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Effects
 import Vive.Core.Check.Flow.Retirement.Updates
 import Vive.Core.Check.Flow.Inspection
 import Vive.Core.Result.Lists
@@ -79,8 +80,8 @@ private theorem ending (hit : transfer scope pc held_ s (.endLoans ids) = .ok ou
   exact ⟨⟨_,rfl⟩,of_decide_eq_true (Bool.and_eq_true_iff.mp cond).1,Bool.eq_false_iff.mpr unlocked⟩
 
 private theorem dropping (hit : transfer scope pc held_ s (.drop j) = .ok out) : held_ j = false := by
-  obtain ⟨_,act,_⟩ := Result.bind_ok hit
-  obtain ⟨_,need,_⟩ := Result.bind_ok act
+  slotEffects at hit
+  obtain ⟨_,need,_⟩ := Result.bind_ok hit
   obtain ⟨_,_,free⟩ := Result.bind_ok need
   unfold requireAvailable at free
   split at free <;> try contradiction

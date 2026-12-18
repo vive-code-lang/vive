@@ -87,18 +87,9 @@ private theorem many (xs : List Nat) (role : IR.Role) (start : Edit) :
     simp only [List.reverse_cons,List.filterMap_append,List.append_assoc]
     cases eq : editing w t role x <;> simp [eq]
 
-private theorem runBind (a : StateM Edit α) (f : α → StateM Edit β) (b : Edit) :
-    (a >>= f).run b = (f (a.run b).1).run (a.run b).2 := rfl
-
-private theorem runMap (a : StateM Edit α) (f : α → β) (b : Edit) :
-    (f <$> a).run b = (f (a.run b).1,(a.run b).2) := rfl
-
-private theorem runPure (a : α) (b : Edit) : (pure a : StateM Edit α).run b = (a,b) := rfl
+open Operation (runBind runMap runPure pureList)
 
 private theorem runRecord (w t role k b) : (record w t role k).run b = (k,(editing w t role k).toList ++ b) := rfl
-
-private theorem pureList (xs : List α) : (xs.mapM pure : StateM Edit (List α)) = pure xs := by
-  simpa using List.mapM_pure (m := StateM Edit) (l := xs) (f := id)
 
 private theorem pureOption (x : Option α) : (x.mapM pure : StateM Edit (Option α)) = pure x := by
   cases x <;> rfl

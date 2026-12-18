@@ -3,6 +3,7 @@ import Vive.Core.Loans.Projection
 import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
 import Vive.Core.IR.ExitMasks
+import Vive.Core.IR.Operands
 import Vive.Core.Check.Operands
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Core.Check.ChildLoans
@@ -45,7 +46,7 @@ def requireFresh (i : Nat) : Result Unit := do
 
 end
 
-def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
+@[reducible] def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
   let p := scope.program
   let d := scope.decl
   let slot := scope.slot
@@ -64,7 +65,6 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
-  | .boolEq a b => do read a; read b; return (s,s)
   | .host access => unchanged do
     access.reads.forM read
     if let some dst := access.destination then
@@ -127,15 +127,6 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
   | .protocol _ | .choice | .joinStart => pure (s, s)
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM read; pure (mark s dst true)
   | .openScalar dst _ args => unchanged do fresh dst; (OpenArg.reads args).forM read; pure (mark s dst true)
-  | .set dst n | .countZeros _ dst n | .alloc dst n | .init dst n | .sinit dst n
-  | .destination (.prepare dst n) => unchanged do fresh dst; word n; pure (mark s dst true)
-  | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
-  | .divmod q r a b => unchanged do
-    fresh q; fresh r; word a; word b; pure (mark (mark s q true) r true)
-  | .cmp _ a b => unchanged do word a; word b; pure s
-  | .lookup index _ => unchanged do need index; pure s
-  | .select _ dst a b yes no => unchanged do
-    fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
   | .move src dst => unchanged do
     need src; fresh dst
     let moved := mark s src false
@@ -151,7 +142,6 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .compactOpen dst src start => unchanged do
     need src; fresh dst; word start; pure (mark (mark s src false) dst true)
-  | .drop i | .releaseEmpty i => unchanged do need i; pure (mark s i false)
   | .inject dst _ fields => unchanged do
     fresh dst; fields.forM need
     let moved := moveFields s dst fields
@@ -193,8 +183,6 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     read view; need ticket
     ScopedRecords.checkSource s[ticket]! view
     return mark s ticket false
-  | .object (.beginPrefix dst _) => unchanged do fresh dst; pure (mark s dst true)
-  | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
   | .object (.project dst src index pr) => unchanged do
     fresh dst; read src; word index
     let r := pr.range
@@ -244,11 +232,6 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     let opened ← openPayload scope s src fields inplace
     openPositions scope s opened src fields
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
-  | .store dst a b | .byteStore dst a b _ | .swap dst a b | .extendWithin dst a b =>
-    unchanged do need dst; word a; word b; pure s
-  | .load dst src idx | .byteLoad dst src idx _ | .octetLoad dst src idx _
-  | .object (.read dst src idx _) | .smask dst src idx =>
-    unchanged do fresh dst; read src; word idx; pure (mark s dst true)
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
@@ -264,34 +247,17 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     fresh dst; read src; pure (s.set! dst (← borrowState scope s dst src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState scope s dst src))
-  | .relateRefs _ dst a b | .equalViews dst a b | .octetFind dst a b _ => unchanged do
-    fresh dst; read a; read b; pure (mark s dst true)
-  | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
-  | .sfind dst buf start limit => unchanged do
-    fresh dst; read buf; word start; word limit; pure (mark s dst true)
-  | .len dst src | .capacity dst src | .slen dst src | .scap dst src | .hashRef dst src
-  | .object (.fill dst src _) => unchanged do fresh dst; read src; pure (mark s dst true)
-  | .object (.pushPrefix buf elem _) | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .object (.popPrefix buf elem) | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
     need buf; available elem; requireState d s elem false; pure (mark s elem true)
-  | .exchange buf idx elem | .exchangeField buf idx _ elem => unchanged do need buf; word idx; need elem; pure s
-  | .copyWithin buf a b c | .smoveWithin buf a b c | .srotate buf a b c =>
-    unchanged do need buf; word a; word b; word c; pure s
   | .reverseRange buf start count => unchanged do
     read buf; availableIn buf ((ChildLoans.window? d buf start count).map List.singleton)
     word start; word count; pure s
-  | .fillRange buf none stop src => unchanged do need buf; word stop; read src; pure s
-  | .fillRange buf (some first) stop src | .copyFromSlice buf first stop src => unchanged do
-    need buf; word first; word stop; read src; pure s
-  | .appendSlice buf src => unchanged do need buf; read src; pure s
-  | .shas cells idx => unchanged do read cells; word idx; pure s
-  | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
+  | .fillRange buf first stop src => unchanged do
+    need buf
+    if let some i := first then word i
+    word stop; read src; pure s
   | .stake cells idx elem => unchanged do
     need cells; word idx; available elem; requireState d s elem false; pure (mark s elem true)
-  | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
-  | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
-  | .equal a b => unchanged do need a; need b; pure s
-  | .compareKeys dst a b => unchanged do fresh dst; need a; need b; pure (mark s dst true)
   | .call name _ args windows => do
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
@@ -315,6 +281,19 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
           yes := mark yes actual (success formal.name)
           no := mark no actual (refusal formal.name)
       return (yes, no)
+  -- Delay writes until every input has been checked. A success-only edge
+  -- can then reuse the incoming frame, even when an input is also an output.
+  | op => unchanged do
+    let addr := fun role i (pending : Result (Live → Live)) => (i, do
+      let edit ← pending
+      match role with
+      | .write => fresh i; return fun x => mark (edit x) i true
+      | .take => need i; return fun x => mark (edit x) i false
+      | .read => read i; return edit
+      | _ => need i; return edit)
+    let value := fun a (pending : Result (Live → Live)) => (a, do let edit ← pending; word a; return edit)
+    let edit ← ((inline (op.traverse (m := StateM (Result (Live → Live))) addr value)).run (pure id)).2
+    return edit s
 
 def effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op

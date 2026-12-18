@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Entry
 import Vive.Core.Reference.ReturnInventory
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Effects
 import Vive.Core.ReferenceHistory
 
 /-! Relate the ownership checker to physical frames during resource transfers. -/
@@ -39,12 +39,14 @@ private theorem unchanged {action : Result Check.Live}
 private theorem checked_drop (admitted : Check.effect p d s (.drop i) = .ok (yes,no)) :
     yes = s.set! i .vacant ∧ no = s := by
   have ⟨ran,rest⟩ := unchanged admitted
+  slotEffects at ran
   obtain ⟨_,_,final⟩ := Result.bind_ok ran
   exact ⟨(Except.ok.inj final).symm, rest⟩
 
 private theorem checked_alloc (admitted : Check.effect p d s (.alloc i arg) = .ok (yes,no)) :
     yes = s.set! i .live ∧ no = s := by
   have ⟨ran,rest⟩ := unchanged admitted
+  slotEffects at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   obtain ⟨_,_,final⟩ := Result.bind_ok ran
   exact ⟨(Except.ok.inj final).symm, rest⟩
@@ -97,6 +99,7 @@ private theorem compare (h : Realizes s slots) (typed : Check.effect p d s (.cmp
     (ran : runOp policy slots mem (.cmp cmp a b) = .ok out) :
     Realizes (if out.ok then yes else no) out.slots := by
   have ⟨action, refused⟩ := unchanged typed
+  slotEffects at action
   obtain ⟨_,_,action⟩ := Result.bind_ok action
   obtain ⟨_,_,last⟩ := Result.bind_ok action
   have success : yes = s := (Except.ok.inj last).symm

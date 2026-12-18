@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Effects
 import Vive.Core.IR.Traversal
 import Vive.Core.Result.Lists
 import Vive.Core.Typing.Operands
@@ -10,6 +10,7 @@ import Vive.Core.Typing.Operands
 namespace Vive.Core.Check.Flow.AccessFacts
 
 open Result
+open Operation (runBind runPure)
 
 def Present (s : Live) (i : Nat) (live : Bool) := s[i]!.present = some live
 
@@ -93,11 +94,6 @@ def arg (s : Live) (w : Arg) : StateM Prop Arg := fun prev => (w,prev ∧ Word s
 
 theorem probes : Queries c s op = ((op.traverse (slot c s) (arg s)).run True).2 := rfl
 
-private theorem runBind (a : StateM Prop α) (f : α → StateM Prop β) (b : Prop) :
-    (a >>= f).run b = (f (a.run b).1).run (a.run b).2 := rfl
-
-private theorem runPure (a : α) (b : Prop) : (pure a : StateM Prop α).run b = (a,b) := rfl
-
 private theorem runSlot (c s r i b) : (slot c s r i).run b = (i,b ∧ Query c s r i) := rfl
 
 private theorem runArg (s w b) : (arg s w).run b = (w,b ∧ Word s w) := rfl
@@ -145,7 +141,7 @@ theorem primitive (one : simple op) :
     cases series
   all_goals try contradiction
   all_goals simp only [probes,Operation.traverse,ScalarOp.traverse,Option.mapM,runBind,runPure,runSlot,runArg,true_and,Query]
-  all_goals dsimp only [transfer]
+  all_goals slotEffects
   case' clear | protocol.recvWord => split
   all_goals simp only [bind_assoc,ensures_bind,ensures_pure,ensures_throw,HostView.Operation.reads,HostView.Operation.destination,ScalarOp.inputs,List.filterMap,List.forM]
   all_goals intros

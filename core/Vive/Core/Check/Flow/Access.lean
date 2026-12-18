@@ -60,7 +60,8 @@ theorem duties_of_move (one : simple op)
   all_goals dsimp only [Obligations]
   all_goals try (unfold Ensures; exact fun _ _ => trivial)
   case move src dst => exact move_ _ _ rfl
-  all_goals simp only [transfer,bind_assoc,ensures_bind,ensures_pure]
+  all_goals slotEffects
+  all_goals simp only [bind_assoc,ensures_bind,ensures_pure]
   all_goals intros
   all_goals repeat' first
     | exact ticket (by assumption)
