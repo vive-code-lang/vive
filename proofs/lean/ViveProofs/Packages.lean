@@ -21,6 +21,7 @@ import ViveProofs.Packages.Instances.Witness.Named
 import ViveProofs.Packages.Calls
 import ViveProofs.Packages.Storage.Applications
 import ViveProofs.Packages.Storage.Publication
+import ViveProofs.Packages.Operations
 import ViveProofs.Packages.Grants.Sites
 import ViveProofs.Packages.Grants.Region
 import ViveProofs.Packages.BodyGrants

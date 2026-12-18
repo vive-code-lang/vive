@@ -186,11 +186,14 @@ private theorem ready_send {d : Domain f} (b : Bound d) (h : d.Ready xs (name ::
   · subst n; exact batch.receives t edge
   · exact d.trans (h n (by simpa [eq] using missing) t edge) (batch.grows t)
 
-/-- The executable worklist computes the least closed extension. Each
-    iteration strictly lowers the total rank or shortens the queue. -/
-theorem solve {d : Domain f} (b : Bound d) (xs : Table α) (pending : List String)
+/-- Another worklist can specialize an update on reachable states.
+    Each matching step lowers the total rank or shortens the queue. -/
+theorem solveWith {d : Domain f} (b : Bound d) (g : Propagation α) (ok : Work α → Prop)
+    (step : ∀ n xs ns, ok ⟨xs,n :: ns⟩ →
+      g.send n ⟨xs,ns⟩ = f.send n ⟨xs,ns⟩ ∧ ok (f.send n ⟨xs,ns⟩))
+    (xs : Table α) (pending : List String) (init : ok ⟨xs,pending⟩)
     (bounded : d.Below (f.read xs) b.limit) (ready : d.Ready xs pending) :
-    d.Solution (f.read xs) (f.read (f.solve xs pending)) := by
+    d.Solution (f.read xs) (f.read (g.solve xs pending)) := by
   cases hp : pending with
   | nil =>
     rw [Propagation.solve]
@@ -201,8 +204,9 @@ theorem solve {d : Domain f} (b : Bound d) (xs : Table α) (pending : List Strin
     have within : d.Below (f.read w.table) b.limit :=
       batch.least _ bounded (fun _ edge => incoming_le bounded b.closed edge)
     have progress := batch.progress within
-    have answer := solve b w.table w.pending within (ready_send b (hp ▸ ready))
-    rw [Propagation.solve]
+    obtain ⟨eq,valid⟩ := step n xs ns (hp ▸ init)
+    have answer := solveWith b g ok step w.table w.pending valid within (ready_send b (hp ▸ ready))
+    rw [Propagation.solve,eq]
     exact ⟨batch.grows.trans answer.grows,answer.closed,fun y h k =>
       answer.least y (batch.least _ h (fun _ edge => incoming_le h k edge)) k⟩
 termination_by (b.weight xs,pending.length)
@@ -213,6 +217,12 @@ decreasing_by
     rw [same,hp]
     exact Prod.Lex.right _ (by simp)
   · exact Prod.Lex.left _ _ lt
+
+/-- The worklist computes the least closed extension. -/
+theorem solve {d : Domain f} (b : Bound d) (xs : Table α) (pending : List String)
+    (bounded : d.Below (f.read xs) b.limit) (ready : d.Ready xs pending) :
+    d.Solution (f.read xs) (f.read (f.solve xs pending)) :=
+  solveWith b f (fun _ => True) (fun _ _ _ _ => ⟨rfl, trivial⟩) xs pending trivial bounded ready
 
 end Domain
 end ViveProofs.Packages.Propagation

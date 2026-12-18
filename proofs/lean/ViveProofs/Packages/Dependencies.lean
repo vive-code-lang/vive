@@ -325,4 +325,31 @@ def bits : Labels Dependencies.flags Nat where
 
 @[simp] theorem bits_mem : b ∈ bits.view v ↔ v.testBit b := bitList_mem v b
 
+/-- Some analyses seed a worker with its own key. Repeated rows can
+    add edges but cannot erase that seed. -/
+theorem keyedIndex (rs : List (Row (List String)))
+    (keyed : ∀ r ∈ rs, r.value = [] ∨ r.value = [r.name]) :
+    let i := rs.foldl Dependencies.names.add {}
+    (∀ n c, n ∈ i.callers.getD c [] ↔ Depends rs n c) ∧
+    (∀ n, (n ∈ i.pending ↔ ∃ r ∈ rs, r.name = n ∧ r.value = [n]) ∧
+      i.table.getD n [] = if n ∈ i.pending then [n] else []) := by
+  refine ⟨users Dependencies.names rs,?_⟩
+  change ∀ n, (n ∈ (index Dependencies.names rs).pending ↔ _) ∧
+    (index Dependencies.names rs).table.getD n [] =
+      if n ∈ (index Dependencies.names rs).pending then [n] else []
+  induction rs using fromLast with
+  | nil => simp [index]
+  | append_singleton rs r ih =>
+    intro n
+    obtain ⟨scheduled,lookup⟩ := ih (fun x h => keyed x (List.mem_append_left _ h)) n
+    rw [index_append]
+    simp only [Dependencies.add,show Dependencies.names.empty = [] from rfl,
+      show Dependencies.names.sparse = true from rfl]
+    rcases keyed r (by simp) with emp | own
+    · simp [emp,lookup,scheduled,or_and_right,exists_or]
+    · by_cases eq : r.name = n
+      · subst n
+        simp [own,or_and_right,exists_or]
+      · simp [own,eq,Ne.symm eq,Std.HashMap.getD_insert,lookup,scheduled,or_and_right,exists_or]
+
 end ViveProofs.Packages.Dependencies
