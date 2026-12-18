@@ -11,12 +11,12 @@ variant Field = Err | Ok value:Byte derive copy forget
 variant Record = Err code:Code | Skip | Take value:Byte derive copy forget
 
 fn field(input:bytes):Field
-  match try read_first(input)
+  match try read_first(input[..])
     ok(value) => return Field.Ok(Byte(value))
     err => return Field.Err()
 
 fn read_record(input:bytes):Record
-  tag := field(input[0..1])?
+  tag := field(input[0..1])
   match tag
     Err => return Record.Err(2)
     Ok(kind) =>
@@ -24,13 +24,13 @@ fn read_record(input:bytes):Record
         return Record.Skip()
       if kind != 1
         return Record.Err(1)
-  payload := field(input[1..2])?
+  payload := field(input[1..2])
   match payload
     Err => return Record.Err(2)
     Ok(value) => return Record.Take(value)
 
 pub fn run(input:bytes, records:Count):Summary
-  match try read_size(input)
+  match try read_size(input[..])
     err => return Summary.Err(2)
     ok(size) =>
       if Pos(size) != Pos(records) * 2
@@ -41,7 +41,7 @@ pub fn run(input:bytes, records:Count):Summary
   index := 0
   while index < limit
     base := index * 2
-    item := read_record(input[base..base+2])?
+    item := read_record(input[base..base+2])
     match item
       Err(code) => return Summary.Err(code)
       Skip =>
@@ -54,7 +54,7 @@ pub fn run(input:bytes, records:Count):Summary
   return Summary.Ok(accepted, total)
 
 pub fn probe(input:bytes, first last:Pos):Summary
-  value := field(input[word(first)..word(last)])?
+  value := field(input[word(first)..word(last)])
   match value
     Err => return Summary.Err(2)
     Ok(byte) => return Summary.Ok(1, Total(byte))
