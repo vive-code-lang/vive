@@ -307,6 +307,28 @@ pub fn probe() -> dst:word
             body = body.replace("if yes", "if 5 in choices")
             self.assertNotEqual(view(body), view(body, 6))
 
+    def test_catalog_name_formulas_bind_each_fixed_price(self):
+        source = """codes Book = At=3 Tier2=2
+type Tier2 = u8
+pub fragment Read(place dst, xs:word[Book::Tier{(1+1)}], syntax Tier2=At, static base=1,
+                  bits:word=(maskof(Book,Tier{(1+1)}) +% word(Tier{(1+1)}(255) +% 1)),
+                  syntax choices=Book::[Tier{(base+1)},At])
+  dst = if 3 in choices then bits +% xs[0] else 0
+pub fn probe() -> dst:word
+  expand Read(dst,[7,9])
+"""
+        def report(code, result):
+            case = dict(source=code, path="app.vive")
+            self.assertEqual(request("run", entry="probe", **case)["observation"]["result"], result)
+            return request("api", **case)
+
+        before = report(source, 11)
+        params = before["templates"]["Read"]["parameters"]
+        self.assertEqual(params[1]["type"], "array<word,2>")
+        self.assertIn("maskof(4)", params[4]["default"])
+        self.assertNotEqual(before["fingerprint"], report(source.replace("At=3", "At=4"), 0)["fingerprint"])
+        self.assertNotEqual(before["fingerprint"], report(source.replace("u8", "u16"), 267)["fingerprint"])
+
     def test_catalog_queries_keep_a_supplied_module_or_label_open(self):
         source = """import alpha
 import beta

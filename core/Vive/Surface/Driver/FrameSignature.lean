@@ -355,18 +355,27 @@ private def templateRoot (inputs : Thunk InputIndex) (p : TemplateFormal) (n : S
   unless lexical && (p.input.captured || i < inputs.get[Family.roleKey p.key]!.2) do return n
   return key ++ n.drop root.length
 
+/-- A folded name belongs to the selection that formed it. Keep the
+    formula for other readers, including type arguments and place names. -/
+private def catalogLabels (terms : Array Token) (labels : TypeBindings) :=
+  if labels.isEmpty then terms else terms.map fun t =>
+    match labels[t.text]? with
+    | some text => {t with text, role := .rowPlace t.toSite}
+    | none => t
+
 /-- Defer a selector with an unknown supplier or member. Literal
     references on either side still belong to the defining scope. -/
 private def openOperands? (codes : Codes) (terms : Array Token)
     (reader := CodeColumns.readCell .count codes) (spell : String → String := id)
-    (inputs : Substitution.Bindings := {}) (places : Std.HashSet String := {}) : Option (Array Token) := do
-  let ts := rowTemplate terms
+    (inputs : Substitution.Bindings := {}) (places : Std.HashSet String := {})
+    (labels : TypeBindings := {}) : Option (Array Token) := do
+  let ts := catalogLabels terms labels
   let mut out := Array.mkEmpty ts.size
   let mut next := 0
   for token in ts, i in [:ts.size] do
     if i < next then continue
     let codes := codes.atSite token.toSite
-    let some ref := Codes.codeAt? token.operandName.text ts i codes | out := out.push token; continue
+    let some ref := Codes.codeAt? token.operandName.text ts i codes | out := out.push terms[i]!; continue
     let stop := i+1+ref.extra
     next := stop
     -- A column hole or a computed suffix can extend a recognized prefix.
@@ -408,7 +417,9 @@ private def openOperands? (codes : Codes) (terms : Array Token)
 /-- Keep a computed name together in the declaration. The original
     formula stays visible when it depends on an overridable input. -/
 private def formulaTerms (chars : Array Char) (ts : Array Token)
-    (codes? : Option Codes := none) (inputs : Substitution.Bindings := {}) (spell : String → String := id) : Array Token := Id.run do
+    (codes? : Option Codes) (inputs : Substitution.Bindings := {}) (spell : String → String := id) :
+    Array Token × TypeBindings := Id.run do
+  let mut labels : TypeBindings := {}
   let mut out := #[]
   let mut next := 0
   for i in [:ts.size] do
@@ -419,21 +430,19 @@ private def formulaTerms (chars : Array Char) (ts : Array Token)
     if stop == ts.size then break
     let token := ts[i]!
     let mut tail := ts.extract (i+2) stop
-    let mut joined : Option Token := none
     if let some codes := codes? then
-      -- Bind fixed selections inside an open suffix before keeping the name.
       if tail.any (·.text == "::") then
         tail := (openOperands? codes tail (spell := spell) (inputs := inputs)).getD tail
+    let body := String.join <| (tail.push ts[stop]!).toList.map fun t =>
+      if chars[t.column-2]?.any Char.isWhitespace then " " ++ t.text else t.text
+    let text := token.text ++ "{" ++ body
+    if let some codes := codes? then
       unless tail.any (fun t => inputs.contains (slotName t.text)) do
-        if let .ok (.join text _) := Logical.CodeScope.Formula.splice codes ts i then
-          joined := some {token with text, role := .rowPlace ts[i+1]!.toSite}
-    let item := joined.getD <|
-      let body := String.join <| (tail.push ts[stop]!).toList.map fun t =>
-        if chars[t.column-2]?.any Char.isWhitespace then " " ++ t.text else t.text
-      {token with text := token.text ++ "{" ++ body}
-    out := (out ++ ts.extract next i).push (item.through ts[stop]!)
+        if let .ok (.join label _) := Logical.CodeScope.Formula.splice codes ts i then
+          labels := labels.insert text label
+    out := (out ++ ts.extract next i).push ({token with text}.through ts[stop]!)
     next := stop+1
-  return if next == 0 then ts else out ++ ts.extract next ts.size
+  return (if next == 0 then ts else out ++ ts.extract next ts.size,labels)
 
 /-- An open count may still contain literal catalog references. Keep
     its operators and input names when a complete width is unavailable. -/
@@ -441,9 +450,12 @@ private def templateCount? (defaults : StaticWord.Scope) (ts : Array Token) : Op
   let symbolic := ts.any (·.text.contains '{')
   guard (!symbolic || ts.any (·.text.contains ':'))
   let codes ← defaults.codes.get.toOption
-  let ts := if symbolic && Logical.CodeScope.Formula.present ts then
-    formulaTerms #[] (rowTemplate ts) (some codes) else ts
-  if symbolic && ts.any (·.text.contains '{') then
+  let ts := if symbolic then rowTemplate ts else ts
+  let formulas := symbolic && Logical.CodeScope.Formula.present ts
+  let ts := if !formulas then ts else
+    let (words,labels) := formulaTerms #[] ts (some codes)
+    catalogLabels words labels
+  if symbolic && (!formulas || ts.any (·.text.contains '{')) then
     let words ← openOperands? codes ts
     return String.join (words.toList.map Token.text)
   (Dimension.required codes ts).toOption
@@ -841,21 +853,18 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
   let queries := scope?.isSome && call && ts.any query
   guard (catalog || named || queries)
   let chars := raw.toList.toArray
-  let ts ← if holes && (catalog || queries) && computedName raw then do
-    let codes ← scope.codes.get.toOption
-    pure (formulaTerms chars (rowTemplate ts) (some codes) preceding spell)
-    else some ts
+  let ts := rowTemplate ts.pop
+  let formulas := holes && call && Logical.CodeScope.Formula.present ts
+  let codes? := if catalog || queries && formulas then scope.codes.get.toOption else none
+  let (ts,labels) := if formulas then formulaTerms chars ts codes? preceding spell else (ts,{})
   let read := CodeColumns.readCell (if static then .integer else .operand)
-  let terms ← if !catalog then some (rowTemplate ts.pop) else do
-    let codes ← scope.codes.get.toOption
+  let terms ← if !catalog then some ts else do
+    let codes ← codes?
     -- Capturing a value or place cannot change a catalog or column name.
-    let words := if !holes || places.isEmpty then ts.pop else
-      let ts := rowTemplate ts.pop
+    let words := if !holes || places.isEmpty then ts else
       unbrace ts fun i key => places.contains key && !preceding.contains key &&
         ((Codes.codeAt? key ts i codes).isSome || (i >= 3 && ts[i-3]!.text == "::" && ts[i-1]!.text == "."))
-    openOperands? codes words (read codes) spell preceding places
-  let formulas := named && holes && Logical.CodeScope.Formula.present terms
-  let terms := if formulas then formulaTerms chars terms else terms
+    openOperands? codes words (read codes) spell preceding places labels
   let named := named && (!formulas || p.input.captured || terms.any (·.text == "("))
   let operands := if holes && (named || queries) then unbrace terms bound else terms
   -- A composed type argument is one word for angle lookahead.
@@ -864,6 +873,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
       if !t.text.contains '{' then t else
         let row := Substitution.scan t.text preceding 0 0 ⟨"",{number := 0}⟩
         if row.origin.changes.isEmpty && !computedName t.text then t else {t with text := "_"}
+  let selectors := if queries then catalogLabels operands labels else operands
   let receivers := if static then {} else places
   let mut text := ""
   let mut roots := []
@@ -876,7 +886,7 @@ private def boundDefault? (f : DeclarationFamily) (owner : TypeNames) (display s
     if token.column > 1 && chars[token.column-2]!.isWhitespace then text := text.push ' '
     if queries then
       if query token then
-        if let some m := defaultQuery? spell scope preceding chars operands i then
+        if let some m := defaultQuery? spell scope preceding chars selectors i then
           next := m.next
           text := text ++ m.text
           if let some key := m.supplier? then books := key :: books

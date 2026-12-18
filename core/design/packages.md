@@ -705,6 +705,9 @@ the default catalog’s issuer.
 The same rule applies to a subset. With a `syntax member` input,
 `tag in Fee::[{member},At]` retains the open selection from `Fee`
 and records the fixed ordinal 2 for `At`.
+With `codes Book = At=3 Tier2=2`, `Book::Tier{(1+1)}` selects 2,
+including in an array length. In `Book::[Tier{(base+1)},At]` the
+input `base` stays open and `At` supplies 3.
 `syntax choices=Fee::[At]` records `[2]` even when
 the membership test is in the body. `Fee::*` supplies the whole set.
 
