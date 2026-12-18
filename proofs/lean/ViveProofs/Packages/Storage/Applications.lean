@@ -14,16 +14,22 @@ private theorem subst_fixed (bs : List (String × Ty)) (t : Ty) :
   induction t using Ty.rec (motive_2 := fun ts => Ty.anyTerms parameter ts = false → ts.map (·.subst bs) = ts)
   all_goals simp_all [Ty.subst, Ty.anyTerm, Ty.anyTerms, parameter, Ty.inner?]
 
+private theorem applied_args (d : Proc) (args : List Ty) :
+    (ProviderContract.applied d args).args.map (·.ty) =
+      (d.args.map (·.ty)).map (·.subst (d.params.zip args)) := by
+  by_cases empty : d.params = [] ∨ args = []
+  · rcases empty with h | h <;> simp [ProviderContract.applied,h,Ty.subst_empty]
+  · obtain ⟨ps,ts⟩ := not_or.mp empty
+    simp [ProviderContract.applied,ps,ts,List.map_map,Function.comp_def]
+
 /-- Substitution can change only a type retained in the argument frame or in storageTypes?. -/
 private theorem represented (d : Proc) (args : List Ty) (hit : t ∈ d.slots.map (·.ty)) :
     t.subst (d.params.zip args) = t ∨
     ∃ locals, Package.storageTypes? d = some locals ∧
       t.subst (d.params.zip args) ∈ (ProviderContract.applied d args).args.map (·.ty) ++
         locals.map (·.subst (d.params.zip args)) := by
-  by_cases empty : d.params = [] ∨ args = []
-  · left
-    rcases empty with h | h <;> simp [h,Ty.subst_empty]
-  obtain ⟨params,arguments⟩ := not_or.mp empty
+  by_cases params : d.params = []
+  · exact .inl (by simp [params,Ty.subst_empty])
   by_cases typed : t.anyTerm parameter = true
   · right
     let types := (d.slots.map (·.ty)).filter (Ty.anyTerm parameter)
@@ -38,9 +44,8 @@ private theorem represented (d : Proc) (args : List Ty) (hit : t ∈ d.slots.map
       simp [guard,params,nonempty]
     · rw [List.mem_append]
       by_cases known : t ∈ given
-      · left
-        have used := List.mem_map_of_mem (f := fun t : Ty => t.subst (d.params.zip args)) known
-        simpa [ProviderContract.applied,params,arguments,given,List.map_map,Function.comp_def] using used
+      · rw [applied_args]
+        exact .inl (List.mem_map_of_mem known)
       · right
         apply List.mem_map.mpr
         exact ⟨t,by simp [known,Vive.mem_eraseDups,found],rfl⟩
@@ -75,5 +80,30 @@ theorem applied_provider (d : Proc) (args : List Ty)
   rcases covered with old | ⟨locals,kept,new⟩
   · exact .inl ⟨record,provider,t,old,site⟩
   · exact .inr ⟨locals,kept,record,provider,t,new,site⟩
+
+/-- The supplemental roots introduce no provider outside the applied frame. -/
+theorem supplemental_provider (d : Proc) (args locals : List Ty)
+    (kept : Package.storageTypes? d = some locals)
+    (owned : Owns rs ((ProviderContract.applied d args).args.map (·.ty) ++
+      locals.map (·.subst (d.params.zip args))) r a) :
+    Owns rs (d.slots.map fun s => s.ty.subst (d.params.zip args)) r a := by
+  have subset : locals ⊆ d.slots.map (·.ty) := by
+    intro t found
+    obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp kept
+    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp rest
+    rw [← Option.some.inj done] at found
+    have hit := (Vive.mem_eraseDups _ _).mp (List.mem_filter.mp found).1
+    exact (List.mem_filter.mp hit).1
+  rw [applied_args,←List.map_append] at owned
+  refine owned.mono ?_
+  intro t found
+  obtain ⟨u,member,rfl⟩ := List.mem_map.mp found
+  have slot : u ∈ d.slots.map (·.ty) := by
+    rcases List.mem_append.mp member with arg | part
+    · rw [Proc.slots,List.map_append]
+      exact List.mem_append_left _ arg
+    · exact subset part
+  obtain ⟨s,known,rfl⟩ := List.mem_map.mp slot
+  exact List.mem_map.mpr ⟨s,known,rfl⟩
 
 end ViveProofs.Packages.Storage
