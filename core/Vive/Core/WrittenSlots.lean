@@ -26,7 +26,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
     | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])
     | .pack dst fields | .unpack dst fields | .inject dst _ fields => some (dst :: fields)
     | .divmod q r .. => some (if ok then [q,r] else [])
-    | .cmp .. | .byteStore .. | .shas .. => some []
+    | .cmp .. | .boolEq .. | .byteStore .. | .shas .. => some []
     | .call _ _ args _ => some args
     | _ => none
 

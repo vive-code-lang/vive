@@ -6,6 +6,16 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class Arguments(Caller):
+    def test_physical_equality_reads_both_boolean_value_inputs(self):
+        same = self.export("""pub proc caller in val a:bool val b:bool ok = err =
+  bool-eq a b ?
+  return ok
+end
+""", [c.c_bool, c.c_bool], outputs=0)
+        for value in (False, True):
+            self.assertTrue(same(value, value))
+            self.assertFalse(same(value, not value))
+
     def test_earlier_input_survives_recursive_reads(self):
         fn = self.export("""fn peek(n depth:word):word
   if depth == 0

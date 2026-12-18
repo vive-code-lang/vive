@@ -52,10 +52,7 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
   · exact keeps_eq r op old
   have t := full known.resolved (by rwa [stable_eq])
   cases op with
-  | boolEq a b =>
-    have h : g.ty (r.slot a) = .boolean ∧ g.ty (r.slot b) = .boolean := t.1
-    change ((true && a != i) && b != i) = ((true && r.slot a != i) && r.slot b != i)
-    rw [same here ty.places (j := a) (by rw [h.1]; rfl),same here ty.places (j := b) (by rw [h.2]; rfl)]
+  | boolEq => rfl
   | restore s v n elem edit =>
     cases edit <;> try contradiction
     have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1

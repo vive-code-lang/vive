@@ -154,6 +154,8 @@ as string splitting and prefix comparison, including empty fields.
 In an indented physical procedure, each exit lists the slots that
 must be live. For `ok(=, low, high)`, the assignment `low, high = 1, 2`
 fills both outputs. Use `return` to succeed or `fail` to refuse.
+With `val a:bool val b:bool`, `bool-eq a b ?` continues when the
+values are equal and refuses otherwise. Both inputs remain unchanged.
 
 When displaying a bare exit name, `Signature.exitFields` takes the type
 from the first matching formal. The
