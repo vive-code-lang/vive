@@ -155,6 +155,11 @@ def Expr.grouped : Expr → Expr
   | e@(.unary t v) => if t.text == ".." then .unary {t with role := .initializer} v else e
   | e => e
 
+/-- A substituted negative integer is one operand. Its sign cannot
+    start subtraction and its grouping cannot open a call. -/
+@[inline] def Token.negativeCell (t : Token) :=
+  t.text.front == '-' && (t.text.get ⟨1⟩).isDigit
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -199,6 +204,10 @@ mutual
       if Core.ByteLiterals.quoted t.text then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)
       else if t.text.front.isDigit then discard take; pure (.literal t (← number t))
+      else if t.negativeCell then
+        discard take
+        let digits := {t with text := t.text.drop 1}
+        pure (.unary {t with text := "-"} (.literal digits (← number digits)))
       else
         let root ← Parser.applicationName (← identifier)
         let mut fields := #[]

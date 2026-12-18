@@ -138,6 +138,7 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
 def headWords := ["[", ".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
+    (negative : tok.negativeCell = false)
     (plain : Vive.Core.ByteLiterals.quoted tok.text = false) :
     primary tok word = (do
       let root ← applicationName (← identifier)
@@ -149,7 +150,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field
-  simp only [Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
+  simp only [negative,Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq]
 
 namespace Applications
@@ -237,9 +238,10 @@ private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y
     | more dot part => exact .inl ⟨dot,part.1,_,part.2,rfl⟩
 
 theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
-    (digit : (token s).text.front.isDigit = false) (plain : Vive.Core.ByteLiterals.quoted (token s).text = false) :
+    (digit : (token s).text.front.isDigit = false) (negative : (token s).negativeCell = false)
+    (plain : Vive.Core.ByteLiterals.quoted (token s).text = false) :
     Reads (primary (token s) word) s e t ↔ Qualified ReadExpr s e t := by
-  rw [implementation ordinaryName digit plain]
+  rw [implementation ordinaryName digit negative plain]
   simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,arguments_iff,
     reads_ite,reads_get,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
   simp [and_assoc,exists_and_left]

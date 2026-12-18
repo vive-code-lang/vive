@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Lists
+import ViveProofs.Wire.Decimal
 import Vive.Surface.Frame.Family.Paths
 import ViveProofs.Text.Scan
 
@@ -68,23 +69,25 @@ private theorem selected (t : Token) (s : String) (role : TokenRole) (i : Nat) (
 
 private theorem plain (mem : u ∈ Frame.Selector.plain t) : Selected t u := by
   unfold Frame.Selector.plain at mem
-  dsimp only at mem
   split at mem
-  · have parsed (text : String) (role : TokenRole) (lexical : Bool)
-        (hit : u ∈ (if text.front.isDigit then [{t with text, role}] else parts {t with lexical} text role 0 []))
-        (first : role = t.role ∨ ∃ ty, role = .integer ty) : Selected t u := by
-      split at hit
-      · obtain rfl := List.mem_singleton.mp hit
-        refine ⟨rfl,first,?_⟩
-        change text = "<eof>" → _
-        rintro rfl
-        contradiction
-      · have h := selected {t with lexical} _ _ _ _ first (by simp) _ hit
-        exact ⟨h.site,h.role,h.marker⟩
-    apply parsed _ _ _ mem
-    split <;> simp
-  · obtain rfl := List.mem_singleton.mp mem
-    exact ⟨rfl,.inl rfl,id⟩
+  · rename_i ty n _
+    obtain rfl := List.mem_singleton.mp mem
+    refine ⟨rfl, by cases ty <;> simp, ?_⟩
+    change toString n = "<eof>" → _
+    intro eq
+    cases n with
+    | ofNat n =>
+      change toString n = "<eof>" at eq
+      have digit := (Wire.Numeral.rendered n).digits '<' (by rw [eq]; decide)
+      contradiction
+    | negSucc n =>
+      change "-" ++ toString (n+1) = "<eof>" at eq
+      have bad := congrArg String.toList eq
+      simp at bad
+  · split at mem
+    · exact selected t _ _ _ _ (.inl rfl) (by simp) _ mem
+    · obtain rfl := List.mem_singleton.mp mem
+      exact ⟨rfl,.inl rfl,id⟩
 
 /-- The next bracket takes its supplier from the first index site. -/
 theorem next_index (before : ∀ t ∈ pre, t.text ≠ "[") (bracket : b.text = "[") :

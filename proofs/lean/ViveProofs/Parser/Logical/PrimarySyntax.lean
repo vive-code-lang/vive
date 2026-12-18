@@ -108,7 +108,8 @@ theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope
     have num : AngleSyntax g (Rule.token "INT") s (advance s) :=
       .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,v⟩)
     exact ⟨.advance,.atom forms (num.grant (forms.get _ _ (by simp [shapes])))⟩
-  · exact callee_syntax read forms scope h
+  · simp only [scope.signs .refl,Bool.false_eq_true,↓reduceIte] at h
+    exact callee_syntax read forms scope h
 
 private theorem indexing (start : (token s).text = "[") (part : AngleSyntax g Shapes.selection (advance s) u)
     (stop : (token u).text = "]") : Series g suffix s (advance u) :=

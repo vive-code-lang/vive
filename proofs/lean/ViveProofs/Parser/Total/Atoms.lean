@@ -107,6 +107,8 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   · resolve After.number
   split
   · resolve After.number
+  split
+  · resolve After.number
   apply namedStart
   intro _
   resolve After.acceptKeyword, After.application, After.argument, forward.argument

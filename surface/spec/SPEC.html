@@ -3648,7 +3648,8 @@ a callable or supply its arguments. A row cell, template input or
 default MUST NOT consist of an operator or separator, even in
 backticks. Backticks escape an identifier such as <code>`if`</code>.</p>
 <p>Write a negative integer as one cell, as in <code>-1</code>. A primitive integer cell such as <code>i8(-128)</code>
-keeps its type through generated rows and fragment arguments.
+keeps its type through generated rows and fragment arguments. For a supplied
+negative integer <code>n</code>, <code>[sample n]</code> keeps two operands. Write <code>sample(n)</code> to call a procedure.
 A generated tuple preserves token gaps on each physical line.
 In <code>(i8(-128), -1)</code>, keep <code>i8(</code> and the bare <code>-1</code> intact.
 Whitespace after either opening parenthesis, after the typed

@@ -3425,6 +3425,17 @@ pub fn run():word
         call = dict(path="compare.vive", source=source, entry="run")
         self.assertEqual(request("run", **call)["observation"]["result"], 1)
 
+    def test_negative_cell_cannot_open_a_call_on_the_previous_operand(self):
+        for cell in ("i8(-5)", "-5"):
+            source = f"""fn sample(v:i8):i8 => v +% 10
+pub family Issue(static n={cell})
+  pub fn read(sample:i8):word => [sample n][0].bits + word(sample(n))
+instantiate Issue
+pub fn run():word => read(3)
+"""
+            call = dict(path="negative.vive", source=source, entry="run")
+            self.assertEqual(request("run", **call)["observation"]["result"], 8)
+
     def test_bare_negative_row_supplies_a_domain_and_callable_default(self):
         source = """static for low in [-3]
   pub domain Limit = low..0

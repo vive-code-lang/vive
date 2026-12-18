@@ -79,16 +79,12 @@ def Family.operandCell (s : String) :=
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def Selector.plain (t : Token) : List Token :=
-  let cell := integerCell? t.text
-  if cell.isSome || Family.compoundCell t.text (· == '-') then
-    let (text,role) := match cell with
-      | some (some ty,n) => (integerSpelling none n, TokenRole.integer ty)
-      | some (none,n) => (integerSpelling none n,t.role)
-      | _ => (t.text,t.role)
-    if text.front.isDigit then [{t with text,role}]
-    -- The sign and parentheses of a checked integer are part of its value.
-    else Selector.parts {t with lexical := t.lexical || cell.isSome} text role 0 []
-  else [t]
+  match integerCell? t.text with
+  | some (ty,n) => [{t with text := toString n, role := ty.elim t.role TokenRole.integer}]
+  | none =>
+    if Family.compoundCell t.text (· == '-') && !t.text.front.isDigit then
+      Selector.parts t t.text t.role 0 []
+    else [t]
 
 def selectorParts (t : Token) : List Token :=
   match t.role with
