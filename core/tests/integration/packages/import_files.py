@@ -196,6 +196,14 @@ pub fn probe():word
   return v.copy_at(&items, 8)
 """, 23)
 
+    test("owned_map_core", "map_init", ["map", "packed_bytes"], """import std.map as m
+import std.packed_bytes (PackedBytes)
+pub fn probe():word
+  using index := map_init<PackedBytes,word>(4)
+  m.put_bytes(edit index, "abc", 42)
+  return m.copy_bytes(&index, "abc")
+""", 42)
+
 
 def layout_origins(work):
     library = package(work, "layout", 'pub import "sub/owner.vive" (Row)\n')

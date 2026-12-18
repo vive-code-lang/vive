@@ -27,6 +27,9 @@ def mark (hidden : Bool) (d : Proc) := if hidden then {d with isPrivate := true}
 
 def markBody (hidden : Bool) (q : CheckedProc) := {q with decl := mark hidden q.decl}
 
+def unbound (g : Checked) (q : CheckedProc) (n : String) : Bool :=
+  !q.decl.params.isEmpty && (externalBindings (callbackGraph g) g.proceduresByName).contains n
+
 structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : LinkedWorker) : Prop where
   symbol : a.symbol = workerSymbol producer.records q ⟨n,[]⟩
   ordered : Grants.Ordered a.grants
@@ -43,9 +46,34 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   withoutDestinations : a.withoutDestinations =
     StorageInputs.requirements selected.proceduresByName[n]! ({} : StorageInputs.Reader selected).loans
   conditionalReads : a.conditionalReads? = ({} : StorageInputs.Reader selected).reviews.get[n]?
-  mayFault : ∃ r, (callbackGraph selected).callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
-  safe : ∃ r, (callbackGraph selected).callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
-  isolated : ∃ r, (callbackGraph selected).callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n
+  mayFault : ∃ r, (callbackGraph selected).callRestrictions [] .noFault = .ok r ∧
+    a.mayFault = (r.blocked.contains n || unbound selected q n)
+  safe : ∃ r, (callbackGraph selected).callRestrictions [] .concurrent = .ok r ∧
+    a.workerSafe = (!r.blocked.contains n && !unbound selected q n)
+  isolated : ∃ r, (callbackGraph selected).callRestrictions [] .isolated = .ok r ∧
+    a.isolated = (!r.blocked.contains n && !unbound selected q n)
+
+def permitted (a : LinkedWorker) : CallPolicy → Bool
+  | .noFault => !a.mayFault
+  | .concurrent => a.workerSafe
+  | .isolated => a.isolated
+
+/-- Each positive promise holds on the original selected graph. For a
+    concrete worker every permission from that graph is published. -/
+theorem ABI.permissions (abi : ABI p g n q a) (policy : CallPolicy) :
+    ∃ r, (callbackGraph g).callRestrictions [] policy = .ok r ∧
+      (permitted a policy → !r.blocked.contains n) ∧
+      (q.decl.params.isEmpty → permitted a policy = !r.blocked.contains n) := by
+  cases policy
+  case' noFault => obtain ⟨r,ran,h⟩ := abi.mayFault
+  case' concurrent => obtain ⟨r,ran,h⟩ := abi.safe
+  case' isolated => obtain ⟨r,ran,h⟩ := abi.isolated
+  all_goals
+    refine ⟨r,ran,?_,?_⟩
+    · simp [permitted,h]
+      exact fun allowed _ => allowed
+    · intro concrete
+      simp [permitted,h,unbound,concrete]
 
 /-- Each advertised owner permission comes from the checked input and
     the same whole-place review that admits an explicit read. -/

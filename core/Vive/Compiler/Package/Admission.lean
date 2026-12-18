@@ -139,6 +139,18 @@ def callbackGraph (p : Checked) : Checked :=
   {p with procs := p.procs.map fun q =>
     q.selectedCallback?.elim q fun cb => {q with decl.callback := some cb}}
 
+/-- A separately selected module may supply a method's first implementation.
+    Its presence cannot strengthen the owner's unspecialized promises. -/
+def externalBindings (p : Checked) (byName : Std.HashMap String CheckedProc) : Std.HashSet String := Id.run do
+  let imports := p.methods.filterMap fun (name,b) =>
+    if b.hasDefault then none else
+    let targets := b.implementations
+    if targets.isEmpty || targets.any (fun n => byName[n]!.decl.origin == byName[name]!.decl.origin)
+      then none else some name
+  if imports.isEmpty then return {}
+  let edges := p.procs.flatMap fun q => (calls q).map (q.decl.name,·)
+  return Dependents.members (edges ++ (CallPolicy.Methods.collect p.methods).2) imports
+
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → SavedFrame → Member
 
 def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
@@ -155,6 +167,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
   let grants ← originGrants targets
   let storage ← storageUses p targets
   let policies ← targets.callPolicies []
+  let external := externalBindings targets byName
   let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
   let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
   let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
@@ -163,6 +176,9 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let signature := {Admission.header source with location := source.location}
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
     let hooks := storage.getD n ([],[])
+    let open_ := !q.decl.params.isEmpty && external.contains n
+    let abi := {abi with mayFault := abi.mayFault || open_, workerSafe := abi.workerSafe && !open_,
+                         isolated := abi.isolated && !open_}
     { signature, withoutRefusal, body := some (frame.body q), abi, requirements
       calls := calls q ++ hooks.1, storage := hooks.2
       storageTypes? := storageTypes? q.decl

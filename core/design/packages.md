@@ -5961,6 +5961,15 @@ see `conflicting compiled application`, use matching suppliers and
 repack the affected dependencies. Rebuild older archives that lack
 these selections with `vive package pack DIR -o NAME.vpkg`.
 
+An unspecialized worker that depends on a method with no default or
+implementation in the method’s file cannot promise fault freedom,
+concurrent use or isolation on the strength of another file’s bindings.
+For example, importing `std.map` adds a `ByteQuery` implementation and
+leaves the generic promises from `std.owned_map_core` unchanged. A
+concrete worker still publishes the permissions of its selected calls.
+If an older archive advertises stronger generic permissions, repack it
+and review any changed contract before using it with the same supplier.
+
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.
 Matching [release wheel installations](../../python/README.md#generate-c-for-an-existing-build)
