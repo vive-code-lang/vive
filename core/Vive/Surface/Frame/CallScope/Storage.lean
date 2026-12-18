@@ -72,7 +72,7 @@ where
     | .index .., ty => (shapes.indexed? ty).map Prod.snd
     | _, ty => -- Only a borrow remains on the path.
       let ty := unanchored ty
-      some (if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">")
+      some (if (shapes.application ty).toOption.any (·.1 == "ref") then ty else "ref<" ++ ty ++ ">")
 
 def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
     (place : Expr) : Option RecordShape := do

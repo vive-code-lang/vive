@@ -2900,8 +2900,8 @@ For a call returning <code>&amp;i16</code>, <code>r := get(&amp;box)</code> bind
 <code>x:i32 := get(&amp;box)</code> copies and widens the integer. An assignment
 to a record field uses the field's declared type.
 <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Native and source checks</a></p>
-<p>If <code>key</code> is already a shared <code>&amp;T</code>, <code>&amp;key</code> reborrows the same
-<code>T</code>. The new reference retains <code>key</code> as its immediate parent.
+<p>If <code>key</code> has type <code>&amp;T</code> or a transparent alias for <code>&amp;T</code>, <code>&amp;key</code>
+reborrows the same <code>T</code> and retains <code>key</code> as its immediate parent.
 It neither copies <code>T</code> nor takes ownership of the original reference.
 A branch can assign <code>&amp;left</code> or <code>&amp;right</code> to a common reference
 while both parents stay live.</p>

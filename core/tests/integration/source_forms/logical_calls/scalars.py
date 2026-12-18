@@ -684,11 +684,13 @@ pub fn caller(n:word):word
 
     def test_selected_record_loan_keeps_both_lenders(self):
         source = """record Row cell:word derive copy forget
+type Loan<T> = &T
 fn keep<T>(v:&T):&T@v => &v
 pub fn caller(first:bool):word
   x := Row(5)
   y := Row(13)
-  a := &x
+  origin:Loan<Row> := &x
+  a := if first then keep(&origin) else keep(&x)
   b := &y
   held := keep<Row>(if first then a else b)
   dup saved held

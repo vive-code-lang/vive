@@ -3282,8 +3282,8 @@ For a call returning `&i16`, `r := get(&box)` binds the reference.
 to a record field uses the field's declared type.
 [Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-If `key` is already a shared `&T`, `&key` reborrows the same
-`T`. The new reference retains `key` as its immediate parent.
+If `key` has type `&T` or a transparent alias for `&T`, `&key`
+reborrows the same `T` and retains `key` as its immediate parent.
 It neither copies `T` nor takes ownership of the original reference.
 A branch can assign `&left` or `&right` to a common reference
 while both parents stay live.
