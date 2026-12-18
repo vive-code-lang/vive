@@ -161,19 +161,6 @@ def CallScope.apply (s : CallScope) (b : Elaboration.Body) :=
       labels := if fixed then routedLabels b ++ b.decl.labels else b.decl.labels}
     calls := if fixed then routedCalls b else b.calls}
 
-open _root_.Std in
-private theorem map_lookup (f : Nat → α → β) (m : TreeMap Nat α) (i : Nat) :
-    (m.map f)[i]? = m[i]?.map (f i) := by
-  obtain ⟨⟨t,h⟩⟩ := m
-  change DTreeMap.Internal.Impl.Const.get? (t.map f) i = (DTreeMap.Internal.Impl.Const.get? t i).map (f i)
-  clear h
-  induction t with
-  | leaf => rfl
-  | inner sz k v l r il ir =>
-    simp [DTreeMap.Internal.Impl.map,DTreeMap.Internal.Impl.Const.get?]
-    cases h : compare i k <;> simp [il,ir]
-    cases Std.LawfulEqCmp.eq_of_compare h; rfl
-
 /-- Routing preserves the operation, operands, and position. -/
 theorem CallScope.callAt (s : CallScope) (b : Elaboration.Body) (pc : Nat) :
     (s.apply b).callAt pc = (b.callAt pc).map (fun (op,edge) =>
@@ -183,7 +170,7 @@ theorem CallScope.callAt (s : CallScope) (b : Elaboration.Body) (pc : Nat) :
   · simp only [CallScope.apply,fixed,↓reduceIte,Elaboration.Body.callAt,Bool.true_and]
     by_cases early : pc < b.prelude
     · simp [early]
-    simp only [early,↓reduceIte,routedCalls,map_lookup,
+    simp only [early,↓reduceIte,routedCalls,Analysis.lookup_map,
       Nat.add_sub_of_le (Nat.le_of_not_gt early)]
   · simp [CallScope.apply,fixed]
 

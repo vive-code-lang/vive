@@ -1,7 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashMap.Lemmas
+import Std.Data.TreeMap.AdditionalOperations
 
 namespace Vive.Analysis
+
+open Std.DTreeMap.Internal (Impl) in
+theorem lookup_map [Ord κ] [Std.LawfulEqOrd κ]
+    (row : Std.TreeMap κ α) (f : κ → α → β) (i : κ) :
+    (row.map f)[i]? = row[i]?.map (f i) := by
+  obtain ⟨⟨t,h⟩⟩ := row
+  change Impl.Const.get? (t.map f) i = (Impl.Const.get? t i).map (f i)
+  clear h
+  induction t with
+  | leaf => rfl
+  | inner _ k v l r il ir =>
+    simp only [Impl.map,Impl.Const.get?]
+    cases h : compare i k <;> simp [il,ir]
+    cases Std.LawfulEqCmp.eq_of_compare h; rfl
 
 variable {κ : Type u} {α : Type v} {β : Type w} [BEq κ] [Hashable κ]
 

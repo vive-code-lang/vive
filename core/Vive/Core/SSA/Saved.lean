@@ -3,6 +3,7 @@ import Vive.Core.SSA.Derivation
 import Vive.Core.SSA.Substitution
 import Vive.Core.SSA.Values
 import Std.Data.TreeMap.Lemmas
+import Vive.Analysis.Tables
 
 /-! The sparse table retains the derivation of each recorded name.
     At the end of a walk the table undergoes one shared substitution
@@ -38,18 +39,9 @@ def Stored.empty (size : Nat) : Stored cfg :=
     · exact value.property
     exact s.property _ _ _ prior⟩
 
-open Std.DTreeMap.Internal (Impl)
-
-private theorem map_lookup (t : Impl Nat (fun _ => Value)) (f : Value → Value) (i : Nat) :
-    Impl.Const.get? (Impl.map (fun _ v => f v) t) i = (Impl.Const.get? t i).map f := by
-  induction t with
-  | leaf => rfl
-  | inner n k v l r il ir =>
-    simp only [Impl.Const.get?,Impl.map]
-    cases compare i k <;> first | rfl | exact il | exact ir
-
 theorem rename_row (t : Std.TreeMap Nat Value) (f : Value → Value) (i : Nat) :
-    (t.map (fun _ v => f v))[i]? = t[i]?.map f := map_lookup _ _ _
+    (t.map (fun _ v => f v))[i]? = t[i]?.map f :=
+  Analysis.lookup_map t (fun _ v => f v) i
 
 def aliases (ps : Array Parameter) := ({} : Substitution).simplify ps
 
