@@ -4270,6 +4270,9 @@ compute the bound of `static for i in 0..count`.
 Call the assembly fragment inside an `asm fn` or `asm proc`.
 For an ordinary worker, declare `fragment Set(place out)`, write
 `out = 7` in its body and call `expand Set(dst)` to set `dst`.
+For a caller-supplied literal, use `fragment Set(place out, syntax n=-1)`
+with `out = n`. Given `dst:i8`, `expand Set(dst,-128)` sets it to
+−128 and `expand Set(dst)` sets it to −1.
 
 Write `target`, `operand rm`, `operand scratch`, `clobber`,
 `instructions` and `end` literally. With `asm fragment Arm arch`,

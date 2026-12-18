@@ -336,6 +336,19 @@ pub fn caller() -> explicit implicit:word
         self.assertEqual(observe(fn), (3, 7))
         self.check_framed("sourceProgram")
 
+    def test_signed_syntax_inputs_keep_their_sign_through_defaults(self):
+        fn = self.export("""pub fragment Set(place dst, syntax n=-128, syntax value=n)
+  dst = value
+pub fn caller() -> signed zero:word
+  a:i8 := 0
+  b:f64 := 0.0
+  expand Set(a)
+  expand Set(b,-0.0)
+  return a.bits,b.bits
+""", [], outputs=2)
+        self.assertEqual(observe(fn), (2**64 - 128, 2**63))
+        self.check_framed("sourceProgram")
+
     def test_a_default_can_name_a_captured_constant(self):
         fn = self.export("""fragment Read(place dst, value:word)
   dst = value

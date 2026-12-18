@@ -8,7 +8,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 namespace Declared
 open Frame (TemplateFormal)
-open Frame.DeclarationFamily (Operand operand valueEnd actuals defaultOperand defaultsHere)
+open Frame.DeclarationFamily (Operand operand valueEnd actuals defaultOperand defaultsHere boundSpelling)
 
 open Frame.DeclarationFamily (valueEnd lastPart partner? valueExtent atToken)
 
@@ -178,17 +178,17 @@ theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔
   · exact textual_iff
 
 def Selected (f : TemplateFormal) (b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
-  Spelling f.input (b || f.key == "..") s x.text t ∧ x = ⟨f,x.text,s,t,none⟩
+  ∃ raw, Spelling f.input (b || f.key == "..") s raw t ∧ x = ⟨f,boundSpelling f raw,s,t,none⟩
 
 theorem selected_iff : Reads (operand f b) s x t ↔ Selected f b s x t := by
   simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,
     exists_eq_left',exists_eq_left]
   constructor
-  · rintro ⟨v,_,val,rfl,rfl⟩; exact ⟨val,rfl⟩
-  · rintro ⟨val,eq⟩; exact ⟨x.text,t,val,eq.symm,rfl⟩
+  · rintro ⟨v,_,val,rfl,rfl⟩; exact ⟨v,val,rfl⟩
+  · rintro ⟨v,val,eq⟩; exact ⟨v,t,val,eq.symm,rfl⟩
 
 theorem Selected.progress (h : Selected f b s x t) : Span s t ∧ s.pos < t.pos := by
-  have q := h.1
+  obtain ⟨_,q,_⟩ := h
   unfold Spelling at q
   split at q
   · exact q.1.progress
@@ -196,7 +196,7 @@ theorem Selected.progress (h : Selected f b s x t) : Span s t ∧ s.pos < t.pos 
 
 /-- Only a declared default can supply an operand without caller tokens. -/
 def Default (s : Cursor) (f : TemplateFormal) (x : Operand) :=
-  ∃ src, f.default? = some src ∧ '\n' ∉ src.toList ∧ x = ⟨f,src,s,s,some {}⟩
+  ∃ src, f.default? = some src ∧ '\n' ∉ src.toList ∧ x = ⟨f,boundSpelling f src,s,s,some {}⟩
 
 theorem default_iff : defaultOperand s f = some x ↔ Default s f x := by
   cases h : f.default? <;> simp [defaultOperand,Default,h,Option.bind_eq_bind,Option.bind_eq_some,eq_comm (a:=x),guard,Bool.eq_false_iff,Text.contains_iff]
@@ -228,7 +228,7 @@ theorem Chosen.keys (h : Chosen p sep n params s xs t) : xs.map (·.key) = param
   induction h with
   | nil => rfl
   | omitted _ tail => exact tail.keys
-  | cons _ _ item _ ih => simp [ih,congrArg (fun (x : Operand) => x.key) item.2]
+  | cons _ _ item _ ih => obtain ⟨_,_,rfl⟩ := item; simp [ih]
 
 theorem Chosen.length (h : Chosen p sep n params s xs t) : xs.length = params.length := by
   simpa using congrArg List.length h.keys

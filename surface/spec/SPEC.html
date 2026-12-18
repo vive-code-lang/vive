@@ -3680,6 +3680,9 @@ fn score base extra:word -&gt; result:word
 a callable or supply its arguments. A row cell, template input or
 default MUST NOT consist of an operator or separator, even in
 backticks. Backticks escape an identifier such as <code>`if`</code>.</p>
+<p>A literal with a leading minus, such as <code>-1</code> or <code>-0.0</code>, is one
+<code>syntax</code> operand. A public default such as <code>syntax n=-1</code> keeps
+its written spelling in the declaration.</p>
 <p>Write a negative integer as one cell, as in <code>-1</code>. A primitive integer cell such as <code>i8(-128)</code>
 keeps its type through generated rows and fragment arguments. For a supplied
 negative integer <code>n</code>, <code>[sample(n) sample n]</code> has three operands. Only the first calls a procedure.

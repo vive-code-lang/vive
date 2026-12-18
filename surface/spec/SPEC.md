@@ -4187,6 +4187,10 @@ a callable or supply its arguments. A row cell, template input or
 default MUST NOT consist of an operator or separator, even in
 backticks. Backticks escape an identifier such as `` `if` ``.
 
+A literal with a leading minus, such as `-1` or `-0.0`, is one
+`syntax` operand. A public default such as `syntax n=-1` keeps
+its written spelling in the declaration.
+
 Write a negative integer as one cell, as in `-1`. A primitive integer cell such as `i8(-128)`
 keeps its type through generated rows and fragment arguments. For a supplied
 negative integer `n`, `[sample(n) sample n]` has three operands. Only the first calls a procedure.
