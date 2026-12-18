@@ -293,8 +293,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   let home := (← get).choiceLenders?.bind (·.slots.lookup (arg.term.site,f.name))
-  if let some ⟨slot,some ty⟩ := home then
-    modify fun st => {st with types := st.types.insert slot ty}
+  modify fun st => match home with
+    | some ⟨slot,some ty⟩ => {st with types := st.types.insert slot ty}
+    | _ => st
   let grant := home.map (·.slot)
   let ctx ← read
   if let .unary marker e := arg.term then
@@ -323,8 +324,10 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
     let some ty := ty | arg.readAs none expected
     arg.pass ty expected
-  let evaluated := (!complete || c.logical) && !(arg.term matches .name _)
-  let slot ← inputSlot operand (!storage && (detach || evaluated || later))
+  let formal := f.type.bind (ctx.calls.formalType? c)
+  let computedLoan := (formal matches some (.ref _)) && grant.isNone &&
+    (!complete || c.logical) && !(arg.term matches .name _)
+  let slot ← inputSlot operand (!storage && (detach || computedLoan || later))
   let value := slot.1
   let actual ← typeOf value
   let generic := actual.any ctx.calls.abstractInput
@@ -335,9 +338,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     else pure none
   let aggregate := actual.isSome && !actual.any ctx.isScalar
   let capture ← if storage || actual.isNone || actual.any ctx.calls.reborrows then pure false
-    else if (f.type.bind (ctx.calls.formalType? c)).any (fun ty => ty.isView || ty matches .slice _) then pure false
-    else if evaluated && slot.2 && grant.isNone && (f.type.bind (ctx.calls.formalType? c) matches some (.ref _)) &&
-        actual.any ctx.isScalar then pure true
+    else if formal.any (fun ty => ty.isView || ty matches .slice _) then pure false
+    else if computedLoan && slot.2 && actual.any ctx.isScalar then pure true
     else if InputEdits.savedRead grants value then pure true
     else if later && slot.2 then pure ((← liftM changes.get).changesAfter i value)
     else pure false
