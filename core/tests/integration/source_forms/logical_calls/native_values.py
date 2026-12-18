@@ -218,19 +218,25 @@ pub fn caller(a b pick:bool) -> refused calls after:word
 
     def test_selected_numeric_loan_before_an_edit(self):
         fn = self.export("""fn hold<T>(x:&T):&T@x => &x
-fn bump(edit x:u8):u8
+fn value<X>(x:X):X => x
+fn bump<I:integer>(edit x:I, y:I, pick:bool):I
+  left := &x
+  right := &y
+  old := value(if pick then left else right)
   x = x +% 1
-  return x
+  return old +% 1
 pub fn caller(a b:u8, pick:bool) -> same total current:word
   x := a
   same = (if pick then hold(&x) else hold(&b)) == b
-  total = (if pick then hold(&x) else hold(&b)) +% bump(edit x)
+  total = (if pick then hold(&x) else hold(&b)) +% bump(edit x,b,pick)
   return same, total, x
 """, [c.c_uint8, c.c_uint8, c.c_bool])
         assert observe(fn, 255, 5, True) == (0, 255, 0)
         assert observe(fn, 128, 128, True) == (1, 1, 129)
-        assert observe(fn, 254, 3, False) == (1, 2, 255)
+        assert observe(fn, 254, 3, False) == (1, 7, 255)
         self.check_framed("sourceProgram", "renderedWorker", "renderedExport")
+        self.source.write_text(self.source.read_text().replace("old := value(", "old := hold<I>("))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
