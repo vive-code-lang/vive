@@ -59,8 +59,7 @@ def yieldOperand (place : Option String) (e : Expr) (work : Read α) (name : α 
     | some dst,some homes => yieldPlan? e dst homes
     | _,_ => pure none
   if let some p := plan? then
-    let aliases := (p.aliases.lookup e.site).getD []
-    modify fun s => {s with choiceLenders? := some p, types := s.types.insertMany aliases}
+    modify fun s => {s with choiceLenders? := some p}
   let v ← work
   let dst := name v
   if plan?.isSome then modify fun s => {s with choiceLenders? := prior}

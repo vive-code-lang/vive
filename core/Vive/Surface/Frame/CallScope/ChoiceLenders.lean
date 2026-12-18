@@ -77,29 +77,25 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : m (Option BlockValu
       result := result.set! i dst
   return some result
 
-private def choiceArms : Expr → List Expr → List Expr
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)
-  | e, rest => e :: rest
-
-private def longer (a b : LenderRow) := if a.length < b.length then b else a
-
 /-- Follow the base of a projected loan, independently of its coordinates. -/
 private def projectedCall? : Expr → Option Expr
   | .field src .. | .index src .. | .window src .. | .unary {text := "&", ..} src =>
     if src matches .call .. then some src else projectedCall? src
   | _ => none
 
+private abbrev OwnerUses := List (List (OwnerInput × String))
+
 /-- Collect the fresh owners on which the borrowed result depends. -/
 private partial def loanInputs (h : OperandHints m Expr)
     (resolve : Expr → m (Option (Callable × List Expr)))
-    (term : Expr) (result : String) (acc : LenderRow) :
-    StateT (List ((Expr × String) × LenderRow)) m LenderRow := do
-  if term matches .call {text := "if word", ..} ⟨[_,_,_]⟩ then
-    let row ← (choiceArms term []).foldlM (fun best arm => do
-      let xs ← loanInputs h resolve arm result []
-      modify (((arm,result),xs) :: ·)
-      return longer best xs) []
-    return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
+    (term : Expr) (result : String) (acc : OwnerUses) :
+    StateT (List Site) m OwnerUses := do
+  if let .call {text := "if word", ..} ⟨[_,a,b]⟩ := term then
+    let left ← loanInputs h resolve a result []
+    let right ← loanInputs h resolve b result []
+    unless left.length == right.length do liftM (Except.error unevenOwners : Except String Unit)
+    modify (term.site :: ·)
+    return left.zipWith (· ++ ·) right ++ acc
   let slices : Callables.InputViews := {calls := h.calls}
   if let some src := projectedCall? term then
     return ← loanInputs h resolve src (unanchored (← h.ordinary src)) acc
@@ -131,7 +127,7 @@ private partial def loanInputs (h : OperandHints m Expr)
     if calls.reborrows kind || slices.slice kind then
       grants ← loanInputs h resolve arg kind grants
     else if !calls.canForget h.shapes kind then
-      grants := (.input arg.site f.name,kind) :: grants
+      grants := [((arg.site,f.name),kind)] :: grants
   return grants
 
 /-- Match the actual acquisitions of the first yield to the inputs
@@ -139,11 +135,9 @@ private partial def loanInputs (h : OperandHints m Expr)
 def OperandHints.lendingSteps (h : OperandHints m Expr)
     (resolve : Expr → m (Option (Callable × List Expr))) (e : Expr) (ty : String)
     (since : Nat) (steps : List Close) : m (List Close) := do
-  let (owners,nested) ← (loanInputs h resolve e (unanchored ty) []).run []
-  let inputs := owners ++ nested.flatMap Prod.snd
-  return (steps.takeWhile (·.id > since)).filter fun step => inputs.any fun (key,_) =>
-    match key with
-    | .input site _ | .parent site _ => site == step.site
+  let (owners,_) ← (loanInputs h resolve e (unanchored ty) []).run []
+  return (steps.takeWhile (·.id > since)).filter fun step =>
+    owners.any fun uses => uses.any (·.1.1 == step.site)
 
 def Callables.selectsLender (s : Callables) (ty : String) : Bool :=
   s.reborrows ty || (ty != "word" && (s.storageType? ty).any fun t => (t matches .slice _) || t.readsOctets)
@@ -155,30 +149,26 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
   let slice := !ty.contains '@' && ({calls := h.calls} : Callables.InputViews).slice ty
-  unless h.calls.reborrows ty || slice do return some ⟨out,[],[],[]⟩
+  unless h.calls.reborrows ty || slice do return some ⟨out,[],[]⟩
   let ty := unanchored ty
-  -- The enclosing call inspected nested arms at this result type to reserve parent slots.
-  let known := prior.elim [] (·.nested)
-  let inspect := (choiceArms e []).mapM fun arm => do
-    let xs ← (known.lookup (arm,ty)).elim (loanInputs h resolve arm ty []) pure
-    return (arm.site,xs.reverse)
-  let (arms,nested) ← inspect.run known
-  let row := arms.foldl (fun best (_,xs) => longer best xs) []
-  if row.isEmpty then return if slice then some ⟨out,[],[],nested⟩ else none
-  let calls := h.calls
-  let types := if homes.isEmpty then row.map Prod.snd else homes.map Prod.fst
-  let rows := arms.map fun (_,xs) => xs.map Prod.snd
-  let same := rows.all (· == types)
-  let aligned := same || rows.all (fun xs => xs.length == types.length && (xs.zip types).all fun (a,b) => calls.inlineResult a b)
-  unless aligned do
-    if homes.isEmpty then liftM (Except.error unevenOwners : Except String Unit)
-    return none
-  let slots ← if !homes.isEmpty then pure (homes.map Prod.snd) else if let some p := prior then
-      types.zipIdx.mapM fun (kind,i) => (p.slots.lookup (.parent e.site i)).elim (fresh kind) pure
-    else types.mapM fresh
-  let inputs := arms.flatMap fun (_,xs) => (xs.map Prod.fst).zip slots
-  let aliases := if same then [] else (arms.zip rows).map fun ((site,_),kinds) =>
-    (site,slots.zip (kinds.map (TypeNames.storageName calls.parameters)))
-  return some ⟨out,inputs,aliases,nested⟩
+  if let some p := prior then
+    if p.nested.contains e.site then return some {p with result := out}
+  let (owners,nested) ← (loanInputs h resolve e ty []).run []
+  if owners.isEmpty then return if slice then some ⟨out,[],nested⟩ else none
+  if !homes.isEmpty && homes.length != owners.length then return none
+  let mut inputs := []
+  let mut ps := homes
+  for uses in owners.reverse do
+    let kind := ps.head?.map Prod.fst |>.getD uses.head!.2
+    let same := uses.all (·.2 == kind)
+    unless same || uses.all (fun (_,t) => h.calls.inlineResult t kind) do
+      if homes.isEmpty then liftM (Except.error unevenOwners : Except String Unit)
+      return none
+    let slot ← ps.head?.elim (fresh kind) (fun p => pure p.2)
+    ps := ps.drop 1
+    for (k,t) in uses do
+      let alias? := if same then none else some (TypeNames.storageName h.calls.parameters t)
+      inputs := (k,OwnerGrant.mk slot alias?) :: inputs
+  return some ⟨out,inputs,nested⟩
 
 end Vive.Surface.Frame

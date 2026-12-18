@@ -538,7 +538,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
     let reader := callee.mode f == .read
     let temporary := computed && callee.mode f == .take
-    let grant := prior.choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
+    let home := prior.choiceLenders?.bind (·.slots.lookup (a.site,f.name))
+    if let some ⟨slot,some ty⟩ := home then
+      modify fun st => {st with types := st.types.insert slot ty}
+    let grant := home.map (·.slot)
     let before := if (f.byValue || (!complete && detach) || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
       then some prior.types else none
     let operand := do

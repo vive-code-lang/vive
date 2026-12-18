@@ -305,12 +305,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           modify fun s => {s with bindings := s.bindings.insert lit slot}
         let picked ← if lits.isEmpty then pure result else freshSlot (← initialType ty e)
         if let some p ← ownerPlan? e picked ty (result := result) then
-          let arm := fun (arg : Expr) => do
-            if let some aliases := p.aliases.lookup arg.site then
-              modify fun st => {st with types := st.types.insertMany aliases}
-            receive arg picked
           modify fun st => {st with choiceLenders? := some p}
-          choose t.toSite (eval.branch test) (arm yes) (arm no)
+          choose t.toSite (eval.branch test) (receive yes picked) (receive no picked)
           modify fun st => {st with choiceLenders? := prior}
           unless lits.isEmpty do
             modify fun s => {s with bindings := lits.foldl (·.erase ·) s.bindings}

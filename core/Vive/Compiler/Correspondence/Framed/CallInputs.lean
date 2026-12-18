@@ -294,7 +294,10 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) (saved := false) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
-  let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input arg.term.site f.name))
+  let home := (← get).choiceLenders?.bind (·.slots.lookup (arg.term.site,f.name))
+  if let some ⟨slot,some ty⟩ := home then
+    modify fun st => {st with types := st.types.insert slot ty}
+  let grant := home.map (·.slot)
   let ctx ← read
   if let .unary marker e := arg.term then
     if ["edit", "move"].contains marker.text ||

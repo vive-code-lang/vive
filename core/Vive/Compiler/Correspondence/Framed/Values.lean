@@ -459,12 +459,8 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   let picked ← if lits.isEmpty then pure out else temporary (← initialType ty e)
   let plan ← ownerPlan? lenderType e picked ty
   let some p := plan | conditional site test yes no out
-  let arm := fun (arg : Input) => do
-    if let some aliases := p.aliases.lookup arg.term.site then
-      modify fun st => {st with types := st.types.insertMany aliases}
-    arg.readArm picked
   modify fun st => {st with choiceLenders? := some p}
-  alternatives site test.branch (arm yes) (arm no)
+  alternatives site test.branch (yes.readArm picked) (no.readArm picked)
   modify fun st => {st with choiceLenders? := prior}
   unless lits.isEmpty do
     modify fun s => {s with scope.names.bindings := lits.foldl (·.erase ·) s.scope.names.bindings}

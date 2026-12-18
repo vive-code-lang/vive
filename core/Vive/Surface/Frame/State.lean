@@ -259,23 +259,20 @@ structure State.Workers where
   observations : Std.HashMap String Observation := {}
   observed : Option ObservedFrame := none
 
-/-- A temporary backing owner is an input or comes from a nested choice. -/
-inductive LenderSlot where
-  | input (site : Site) (formal : String)
-  | parent (site : Site) (index : Nat)
-  deriving BEq
+abbrev OwnerInput := Site × String
 
-abbrev LenderRow := List (LenderSlot × String)
+structure OwnerGrant where
+  slot : String
+  alias? : Option String
 
-/-- Fresh owners backing the selected result share storage across arms. -/
+/-- Each fresh owner has one slot shared by the inputs in alternative arms. -/
 structure ChoiceLenders where
   result : String
-  slots : LenderRow
-  aliases : List (Site × List (String × String))
-  nested : List ((Expr × String) × LenderRow)
+  slots : List (OwnerInput × OwnerGrant)
+  nested : List Site
 
 def ChoiceLenders.receives (p : ChoiceLenders) (dst : String) :=
-  p.result == dst || p.slots.any (·.2 == dst)
+  p.result == dst || p.slots.any (·.2.slot == dst)
 
 /-- An operand retains its pending lenders. At a choice, the arm
     carries only the drops for slots reserved across the join. -/

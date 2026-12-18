@@ -82,8 +82,7 @@ def yieldOperand (place : Option String) (e : Expr) (work : Compile α) (name : 
     | some dst,some homes => do Expressions.ownerPlan? e dst ((← placeType dst).getD "word") homes
     | _,_ => pure none
   if let some p := plan? then
-    let aliases := (p.aliases.lookup e.site).getD []
-    modify fun s => {s with choiceLenders? := some p, types := s.types.insertMany aliases}
+    modify fun s => {s with choiceLenders? := some p}
   let v ← work
   let dst := name v
   if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
