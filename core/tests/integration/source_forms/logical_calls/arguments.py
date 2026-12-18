@@ -1027,13 +1027,22 @@ bind fee<u16> small
 bind fee<word> large
 fn next<T:integer>(take x:T):T => x +% 1
 fn same(x:u8):u8 => x
+fn flip(edit x:bool):bool
+  x = !x
+  return x
 pub fn caller(on:bool p:u8) -> enabled price result:word
-  bit := &on
+  held := on
+  saved := fee(&held, flip(edit held))
+  bit := &saved
   return fee(bit,bit), fee(same(p), u16(p)), next(same(p))
 """, [c.c_bool, c.c_uint8])
         assert observe(fn, False, 255) == (0, 7, 0)
         assert observe(fn, True, 1) == (1, 7, 2)
         self.check_framed("sourceProgram")
+
+        self.source.write_text(self.source.read_text().replace(
+            "saved := fee(&held, flip(edit held))", "invoke fee(&held, flip(edit held), saved)?"))
+        self.assert_rejected([VIVE, "check", self.source], "ref<bool>")
 
     def test_forwarded_type_arguments_follow_the_selected_fields(self):
         fn = self.export("""type Mark<T> = T

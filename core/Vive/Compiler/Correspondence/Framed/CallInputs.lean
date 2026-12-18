@@ -473,7 +473,7 @@ abbrev Bindings := List (String × String)
 
 def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
   a.supplied = (c.supplied given).map Input.term ∧ (c.formals given).map (List.map Input.term) = .ok a.inferred ∧
-    a.formals = c.signature.inputs
+    a.callee = c.signature
 
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
   modify fun s => {s with scope.rescue.closing := steps}
@@ -704,14 +704,14 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let ctx ← read
     let prepare := do
       let hints ← if c.signature.typeParams.isEmpty then pure {} else do
-        (scope.operandHints ctx args).nestedHints c.signature args (← results)
+        (scope.operandHints ctx args).nestedHints c.signature args (← results) complete
       let st ← get
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)
     let (hints,st,rows) ← prepare
     let edits := fun (x : Input) => ctx.editsInput x.term
     let buffers := scope.inputViews ctx
-    let original := bufferArguments buffers fields authored
+    let original := frameArguments buffers c.signature complete authored
     let grants := if complete && !c.signature.logical then {} else
       InputEdits.editSlots scope.names.place terms ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
@@ -735,6 +735,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let mut reads := reads
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
+      else if (arg.term matches .unary {text := "&", ..} _) && !(e matches .unary ..) then
+        arg.borrowed?.getD arg
       else arg
       let marker := match arg.term with | .unary op _ => op.text | _ => ""
       let storage := marker == "edit" || marker == "move"
@@ -885,7 +887,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      let args : Arguments := ⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,
+      let args : Arguments := ⟨written,inferred,authored,forwarded,buffers,c.signature,complete,original,rfl,
         inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList,child?⟩
       return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,⟨held.slots,views,held.rows.arrays⟩)
     else throw s!"input arity of '{c.target.text}'"

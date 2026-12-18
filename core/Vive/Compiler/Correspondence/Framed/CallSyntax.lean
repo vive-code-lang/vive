@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.Framed.Names
 import Vive.Compiler.Correspondence.Framed.ChildForward
 import Vive.Compiler.Correspondence.Script
 import Vive.Surface.Frame.ResidentRows
+import Vive.Surface.Frame.OperandHints
 
 /-! Logical calls supply the live formals in order. The two literal
     lists either agree directly or are joined by place forwarding. -/
@@ -186,12 +187,15 @@ private def lendAddress? (v : Surface.Frame.Callables.InputViews) (formal : Opti
   guard (ty.byteCarrier matches .bytes | .view false _ | .slice _)
   return Surface.Frame.Callables.fullWindow e
 
-/-- Each descriptor formal determines the range lent from a buffer,
-    child window or explicit address. -/
-def bufferArguments (windows : Surface.Frame.Callables.InputViews) (fs : List Source.Formal) (es : List Expr) :=
+/-- A formal can receive a scalar read or a range lent from a buffer,
+    child window or explicit address. Other addresses stay loans. -/
+def frameArguments (windows : Surface.Frame.Callables.InputViews) (c : Surface.Frame.Callable)
+    (complete : Bool) (es : List Expr) :=
+  let fs := c.inputs
   if (fs.any (fun f => f.type.any windows.slice) ||
       es.any (· matches .window (.name ..) .. | .unary {text := "&",..} _)) && fs.length == es.length then
-    fs.zipWith (fun f e => (windows.cut? f.type e <|> lendAddress? windows f.type e).getD e) es
+    fs.zipWith (fun f e =>
+      (windows.cut? f.type e <|> windows.valuePlace? c complete f e <|> lendAddress? windows f.type e).getD e) es
   else es
 
 structure Arguments where
@@ -199,12 +203,13 @@ structure Arguments where
   inferred : List Expr
   authored : List Expr
   forwarded : Forward argumentName supplied inferred authored
-  formals : List Source.Formal
   buffers : Surface.Frame.Callables.InputViews
+  callee : Surface.Frame.Callable
+  complete : Bool
   expanded : List Expr
-  elaborated : expanded = bufferArguments buffers formals authored
+  elaborated : expanded = frameArguments buffers callee complete authored
   inputs : List NamedInput
-  names : inputs.map NamedInput.formal = formals.map Source.Formal.name
+  names : inputs.map NamedInput.formal = callee.inputs.map Source.Formal.name
   count : expanded.length = inputs.length
   scope : PlaceScope
   observations : Observes scope expanded inputs
@@ -212,6 +217,8 @@ structure Arguments where
   residents : Array Surface.Frame.ResidentRow := #[]
   owners : List Surface.Frame.TemporaryOwner := []
   child? : Option Surface.Frame.ChildCall := none
+
+abbrev Arguments.formals (a : Arguments) := a.callee.inputs
 
 def Arguments.untilEntry (a : Arguments) := a.owners.map (·.toClose)
 

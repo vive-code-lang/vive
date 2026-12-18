@@ -393,12 +393,13 @@ private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.Inp
     (c : Callable) (f : Source.Formal) (ty name : String) : Option CallOperand := do
   if !name.front.isDigit then
     guard (f.mode == .read || f.byValue)
-    guard (name.contains '.' || cursor.fieldNames[name]?.any fun path =>
+    let loan := c.logical && ((views.lookup name).bind views.shapes.scalarLoan?).isSome
+    guard (loan || name.contains '.' || cursor.fieldNames[name]?.any fun path =>
       path.projected && (views.lookup path.root).any views.calls.reborrows)
     let root :: keys := name.splitOn "." | none
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
-    guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
+    guard (loan || (views.calls.storageType? actual).any Core.Ty.isScalar)
     let mut place := cursor.placeExpr {origin with text := root}
     for key in keys do place := .field place (origin.toSite.token key)
     return .resident place

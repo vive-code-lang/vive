@@ -30,7 +30,8 @@ theorem Callee.recorded {callee : Callee} {value : List String}
     arg.val results refused span.1 span.2
   have record : done.program.calls = accepted.program.calls.push plan := by
     exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,⟨arg,frame,prepared,origin,rfl,rfl⟩,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
+  refine ⟨plan,by simp [record],rfl,⟨arg,frame,prepared,origin,rfl,rfl⟩,
+    congrArg Surface.Frame.Callable.inputs arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
   · exact congrArg Prod.fst (Except.ok.inj eq)
   rw [←arg.property.1]
   exact arg.val.forwarded

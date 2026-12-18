@@ -2885,13 +2885,20 @@ requests the copy through its result type. A scalar read preserves
 the referent’s written type arguments for later generic calls.
 An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of <code>T</code>.
-A bare generic read or <code>val</code> parameter infers the scalar type from
-<code>src:&amp;T</code>. A plain argument to a physical expression call also supplies
-the scalar for a detached input. An explicit edit or move still names
-the caller’s place. With <code>n:&amp;u8</code> and <code>fn sum&lt;I:integer&gt;(a b:I):I =&gt; a +% b</code>,
-<code>sum(n, 1)</code> uses <code>u8</code> and <code>sum(n, u16(1))</code> uses <code>u16</code>.
-Writing <code>&amp;n</code> passes a reference. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Read before a later edit</a>
-A call that returns a fresh shared scalar reference can supply
+A scalar value input reads <code>&amp;place</code> at that operand. The place can
+be a name, a field or an indexed element. A generic read or <code>val</code>
+input infers the scalar type from a shared loan. With <code>n:&amp;u8</code> and
+<code>fn sum&lt;I:integer&gt;(a b:I):I =&gt; a +% b</code>, <code>sum(n, 1)</code> and
+<code>sum(&amp;n, 1)</code> use <code>u8</code>. In <code>sum(n, u16(1))</code>, the sum uses <code>u16</code>.
+A reference input keeps the loan live through the call. Reading a
+value leaves any other live loan in force.
+<a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Read before a later edit</a></p>
+<p>In an expression call, a detached physical input takes the same
+snapshot. For a physical method taking two Boolean values,
+<code>fee(&amp;bit, flip(edit bit))</code> supplies the earlier value first.
+A complete physical <code>invoke</code> binds the declared frame slots.
+An explicit edit or move names the caller’s place.</p>
+<p>A call that returns a fresh shared scalar reference can supply
 its referent in these positions, including a scalar destination,
 generic field or array element. With <code>fn hold&lt;T&gt;(x:&amp;T):&amp;T@x =&gt; &amp;x</code>
 and <code>v:u8</code>, <code>sum(hold(&amp;v), 1)</code> wraps in <code>u8</code> before widening

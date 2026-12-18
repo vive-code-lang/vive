@@ -3269,12 +3269,21 @@ requests the copy through its result type. A scalar read preserves
 the referent’s written type arguments for later generic calls.
 An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.
-A bare generic read or `val` parameter infers the scalar type from
-`src:&T`. A plain argument to a physical expression call also supplies
-the scalar for a detached input. An explicit edit or move still names
-the caller’s place. With `n:&u8` and `fn sum<I:integer>(a b:I):I => a +% b`,
-`sum(n, 1)` uses `u8` and `sum(n, u16(1))` uses `u16`.
-Writing `&n` passes a reference. [Read before a later edit](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+A scalar value input reads `&place` at that operand. The place can
+be a name, a field or an indexed element. A generic read or `val`
+input infers the scalar type from a shared loan. With `n:&u8` and
+`fn sum<I:integer>(a b:I):I => a +% b`, `sum(n, 1)` and
+`sum(&n, 1)` use `u8`. In `sum(n, u16(1))`, the sum uses `u16`.
+A reference input keeps the loan live through the call. Reading a
+value leaves any other live loan in force.
+[Read before a later edit](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
+In an expression call, a detached physical input takes the same
+snapshot. For a physical method taking two Boolean values,
+`fee(&bit, flip(edit bit))` supplies the earlier value first.
+A complete physical `invoke` binds the declared frame slots.
+An explicit edit or move names the caller’s place.
+
 A call that returns a fresh shared scalar reference can supply
 its referent in these positions, including a scalar destination,
 generic field or array element. With `fn hold<T>(x:&T):&T@x => &x`

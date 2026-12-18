@@ -399,7 +399,7 @@ pub fn second(x y:word): word
   return saved
 ```
 
-`&B@pair` lends the field even if B owns storage. Results cannot borrow temporaries. **`s := r` keeps the loan.** `return &s` lends again. A scalar annotation takes a snapshot. Generic value inputs read B. `dup value s` copies into vacant `value` if B is copyable.
+`&B@pair` can lend an owner. Results cannot borrow temporaries. **`s := r` keeps the loan.** `return &s` lends again. Scalar annotations take snapshots. Scalar value arguments read `&p.right` before later inputs. `dup value s` copies a copyable B into vacant `value`.
 
 Choosing between loans retains both origins. A scalar and its loan yield a value. For nominal types, lend the place with `&` or copy the referent.
 

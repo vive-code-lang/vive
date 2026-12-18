@@ -84,6 +84,19 @@ private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Forma
   guard (c.mode f matches .read | .value | .frame)
   f.type.bind (s.formalType? c)
 
+def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) (complete : Bool) :=
+  (!complete || c.logical) && (s.readType? c f).any scalarRead
+
+/-- Read a scalar place at a detached operand. An address in a complete
+    physical frame or at a reference input still supplies the loan. -/
+def Callables.InputViews.valuePlace? (v : Callables.InputViews) (c : Callable) (complete : Bool)
+    (f : Source.Formal) (e : Expr) : Option Expr := do
+  let .unary {text := "&", ..} place := e | none
+  guard (v.calls.readsScalar c f complete)
+  let ty ← v.shapes.placeEvidence v.lookup place
+  guard (v.shapes.isScalar ty || (v.shapes.scalarLoan? ty).isSome)
+  return place
+
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
 
@@ -1094,9 +1107,6 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
   return h.binaryScalar op a b x y mixed
 
-private def OperandContext.scalarValue (e : Expr) (ty : String) :=
-  if e matches .unary .. then ty else (h.scalarLoan? ty).getD ty
-
 /-- Explicit loans and choices can require a numeric receiving slot. -/
 def needsNumberSlot : Expr → Bool
   | .unary {text := "&", ..} (.name _) => true
@@ -1195,16 +1205,16 @@ def Callable.widenInputs
     | (_,x) => pure x
 
 private def OperandHints.valuePeers : OperandHints m α :=
-  let value := h.toOperandContext.scalarValue
+  let value := fun ty => (h.shapes.scalarLoan? ty).getD ty
   {h with
-    declared := fun e => (h.declared e).map (value e)
-    ordinary := fun x => value (h.term x) <$> h.ordinary x}
+    declared := fun e => (h.declared e).map value
+    ordinary := fun x => value <$> h.ordinary x}
 
 /-- Lend or widen an operand at its declared precision. -/
-private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal : Core.Ty) (x : α) : m (Option String) := do
+private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal : Core.Ty) (x : α) (complete : Bool) : m (Option String) := do
   let e := h.term x
   if let .unary op _ := e then
-    unless arithmeticInput e || (op.text == "&" && formal.isScalar) do return none
+    unless arithmeticInput e || (op.text == "&" && (formal.isScalar || h.calls.readsScalar c f complete)) do return none
   let computed := e matches .call .. | .field .. | .index ..
   if let .ref t := formal then
     unless t.isScalar && c.needsContext f e do return none
@@ -1309,14 +1319,14 @@ def OperandHints.arrayType (values : List α) : m String := do
 /-- Fixed scalar inputs choose their specialization before destinations.
     Other computed peers supply evidence only for open parameters. -/
 def OperandHints.nestedHints
-    (c : Callable) (args : List α) (results : List (Option String)) : m (Std.HashMap String String) := do
+    (c : Callable) (args : List α) (results : List (Option String)) (complete := false) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
     let formal := h.calls.readType? c f
     if let some ty := formal then
-      if let some elem ← h.scalarInput? c f ty x then hints := hints.insert f.name elem
+      if let some elem ← h.scalarInput? c f ty x complete then hints := hints.insert f.name elem
     if inputs matches [_] then
       if !hints.isEmpty || !c.needsContext f (h.term x) then return hints
       if results.all Option.isNone && !contextualOperand (h.term x) then

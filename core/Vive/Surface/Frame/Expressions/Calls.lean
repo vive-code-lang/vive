@@ -412,7 +412,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           -- The temporary denotes the result. Calling the producer may have
           -- changed a cut captured by an earlier window argument.
           saved := {}
-        a := ((← get).inputViews.cut? f.type a).getD a
+        let sourceViews := (← get).inputViews
+        a := (sourceViews.cut? f.type a <|> sourceViews.valuePlace? callee complete f a).getD a
         let (arg,mode) := inputOperand a
         if physical && (mode == "edit" || mode == "move") then
           let required := if transfers f then "move" else "edit"
@@ -1017,7 +1018,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let hints ← if c.typeParams.isEmpty then pure {} else do
     let results ← c.vacantHints outputs.toList nameType
     letI := operandLift target
-    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList results
+    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList results true
   let p ← Observe.group <| eval.captureInputs target c inputs hints separate true cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}

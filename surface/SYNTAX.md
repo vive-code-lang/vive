@@ -4961,6 +4961,16 @@ tests. For `x:&i8`, `next := x +% 1` gives an `i8` and wraps 127 to
 With `src:&i16`, `held := src` keeps the loan. Write `value:i16 := src`
 to copy the current integer. The private helper `fn lend(src:&i16) => src`
 infers `&i16@src`. To return a copy, write `fn read(src:&i16):i16 => src`.
+
+When a call argument, generic field or array element needs a scalar,
+`&place` supplies its current value just like a named or returned loan. If
+`first<T>(a b:T)` returns `a`, then `first(&x, bump(edit x))` returns
+the earlier value of `x`. Passing `&x` to a reference input keeps
+the loan live and rules out the overlapping edit. Detached scalar
+inputs to a physical expression call also take snapshots. A complete
+physical `invoke` binds the declared frame slots.
+[Scalar argument examples](../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A scalar destination also reads a loan produced by the selected arm of
 an expression. In `v:i16 := if row.bit then &row.n else 0`, the `i8`
 field `row.n` is read and widened only when `row.bit` is true.

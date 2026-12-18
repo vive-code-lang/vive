@@ -919,6 +919,25 @@ pub fn caller(n:u8, x:f32) -> inferred wide raw:word
         assert observe(fn, 255, 0x7fa12345) == (0, 256, 0x7fa12345)
         self.check_framed("sourceProgram", "renderedWorker", "renderedExport")
 
+    def test_scalar_elements_read_explicit_loans_before_edits(self):
+        fn = self.export("""record Pair<T> a:T b:T derive copy forget
+fn first<T>(a b:T):T => a
+fn bump(edit x:u8):u8
+  x = x +% 1
+  return x
+pub fn caller(n:u8) -> before shared after:word
+  x := n
+  items := [&x,bump(edit x)]
+  pair := Pair(items[0],&x)
+  prior := first(&x,bump(edit x))
+  held := &x
+  invoke first(held,n,old)?
+  x = 7
+  return pair.a.bits, pair.b.bits +% prior.bits, old.bits +% x.bits
+""", [c.c_uint8])
+        assert observe(fn, 254) == (254, 510, 7)
+        self.check_framed("sourceProgram")
+
     def test_infer_shared_values_before_a_later_edit(self):
         fn = self.export("""fn pair<T>(val x:T, n:i16) -> value:T count:i16 => x, n
 fn plus<I:integer>(a b:I):I => a +% b

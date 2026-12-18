@@ -199,7 +199,7 @@ private def CallFrame.failure (cs : CallFrame) : List Issue :=
 /-- The edit has the lexical scope of an opening around the invocation.
     Retain the same authored operands and observations in that scope. -/
 def CallFrame.openPositions (cs : CallFrame) (site : Site) (args : Arguments) :
-    Read ({a : Arguments // a.supplied = args.supplied ∧ a.inferred = args.inferred ∧ a.formals = args.formals} × CallFrame) := do
+    Read ({a : Arguments // a.supplied = args.supplied ∧ a.inferred = args.inferred ∧ a.callee = args.callee} × CallFrame) := do
   let ctx ← read
   let st ← get
   let mut projections := args.scope.names.projections
