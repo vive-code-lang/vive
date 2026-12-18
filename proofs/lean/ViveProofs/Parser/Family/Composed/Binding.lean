@@ -19,7 +19,7 @@ def fields (b : StaticBlock) (row : Array String) :=
 def rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg? : Option String) (sites : String → Option CellSite) (terms : List (String × String)) :=
   terms.foldl (fun keys (k,v) =>
-    Vive.Surface.Frame.FamilyOutput.bindKey keys k ((sites k).bind (fun cell => s.input? file lines arg? v cell.toSite))) s.keys
+    Vive.Surface.Frame.FamilyOutput.bindKey keys k ((sites k).bind (fun cell => s.cellKey? file lines arg? v cell none))) s.keys
 
 open Vive.Surface.Frame.Substitution in
 private theorem cellRow (p : InstanceScope) (f : Vive.Surface.Frame.Family) (values : Array String) (i : Nat) :
@@ -64,7 +64,7 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String �
     (extend b p row).keys = (fields b row.1).foldl (fun keys (k,v) =>
       Vive.Surface.Frame.FamilyOutput.bindKey keys k
         (((b.family.origins row.2).get? k).bind fun cell =>
-          if b.family.catalogSupplied then p.input? file lines none v cell.toSite else file.key? cell.toSite)) p.keys := by
+          if b.family.catalogSupplied then (p.input? file lines none v cell.toSite).map Vive.Surface.Frame.FamilyOutput.labelKey else file.key? cell.toSite)) p.keys := by
   have complete : b.family.names.toList.length ≤ row.1.toList.length := by simpa using Nat.le_of_eq width
   simp only [extend,InstanceScope.plan,RowSelection.select,source,shared,
     InstanceScope.catalogKeys,fields,←Array.foldl_toList]
@@ -96,11 +96,11 @@ theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × N
 theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : String → Option CellSite)
     (fresh : ∀ p ∈ rest, p.1 ≠ key) :
     (rowKeys scope owner lines arg? sites (prior ++ (key,value)::rest))[key]? =
-      (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) := by
+      (sites key).bind (fun cell => scope.cellKey? owner lines arg? value cell none) := by
   unfold rowKeys Vive.Surface.Frame.FamilyOutput.bindKey
   rw [List.foldl_append,List.foldl_cons]
   dsimp only
-  generalize (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) = role
+  generalize (sites key).bind (fun cell => scope.cellKey? owner lines arg? value cell none) = role
   apply List.foldlRecOn (motive := fun (keys : Vive.Surface.Frame.LocalKeys) => keys[key]? = role)
   · cases role <;> simp
   · rintro keys kept ⟨label,v⟩ mem

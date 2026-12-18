@@ -2367,7 +2367,8 @@ def exposed_frame(work):
     (buyer / "lib.vive").write_text(source.replace("n +%= 1", "n = `(private field hidden)`"))
     invoke(buyer, error="expected an identifier")
 
-    (buyer / "lib.vive").write_text("pub import layout (Cell as Box)\npub fn id(x:word):word => x\n")
+    (buyer / "lib.vive").write_text("pub import layout (Cell as Box)\npub signature Read(%Box) -> %Box\npub fn id(x:word):word => x\n")
+    read = invoke(buyer, "contract", "--entry", "Read")
     cell = invoke(buyer, "contract", "--entry", "Box")["Box"]["type"]
     (buyer / "api.json").write_text(json.dumps({"Box": {"type": cell}}))
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
@@ -2376,6 +2377,13 @@ def exposed_frame(work):
     (provider / "lib.vive").write_text("pub import other (Cell, spare)\n")
     invoke(provider, "pack", "--body", "*", "-o", work / "layout.vpkg")
     invoke(buyer, error="Box.type changed")
+
+    # The new entry keeps the public name layout@1::Cell. Read alone pins its issuer.
+    entries = provider / "vive.toml"
+    entries.write_text(entries.read_text().replace("[package]", '[package]\nsources=["other.vive"]'))
+    invoke(provider, "pack", "--body", "*", "-o", work / "layout.vpkg")
+    (buyer / "api.json").write_text(json.dumps(read))
+    invoke(buyer, error="Read.signature changed")
 
 
 def review_shapes(work):

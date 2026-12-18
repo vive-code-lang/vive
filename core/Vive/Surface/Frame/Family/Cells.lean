@@ -309,6 +309,14 @@ def indexSites (s : Cursor) (stop : Nat) : List IndexSite := Id.run do
       keys := {toSite := s.tokens[j]!.toSite, selector, components?} :: keys
   return keys.reverse
 
+/-- The type selects the layout. The `..` supplies the scope for its
+    labels, even when an earlier loop packed both into one cell. -/
+def openingSite? (start : Cursor) (stop : Nat) : Option Site :=
+  if start.pos + 3 < stop && start.tokens[stop - 1]!.text == ")" &&
+      start.tokens[stop - 2]!.text == ".." then some start.tokens[stop - 2]!.toSite
+  else if let .opening site := start.tokenAt.role then some site
+  else none
+
 def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
   let first := s.tokenAt s.pos
   let role : CellRole := match first.role with
@@ -328,6 +336,7 @@ def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
     | .assembled file line _ => SourcePart.assembled file line first.ordinal
     | _ => first.part
   else first.part
+  let role := (openingSite? s stop).elim role CellRole.opening
   {toSite := {first.toSite with part}, role, indices? := if indices.isEmpty then none else some indices}
 
 def locatedValue : Parse (String × CellSite) := do

@@ -244,6 +244,31 @@ pub fn probe():word
                 self.assertEqual(result(code), expected)
                 self.assertIn({"label": "miss", "use": "goto"}, definition(code, "Pick")["effects"])
 
+    def test_a_relay_supplies_workers_from_its_own_table(self):
+        files = {
+            "maker.vive": """fn step():word => 3
+pub fragment Use(place dst,syntax jobs)
+  static for action in jobs
+    dst = action()
+""",
+            "relay.vive": """import maker (Use)
+fn step():word => 5
+pub static table Jobs
+  step
+pub fragment Relay(place dst,syntax tasks=Jobs)
+  expand Use(dst,tasks)
+"""}
+        source = """import relay (Relay,Jobs)
+fn step():word => 7
+pub fn probe():word
+  out := 0
+  expand Relay(out%s)
+  return out
+"""
+        for supplied, expected in (("", 5), (",Jobs", 3), (",[step]", 7)):
+            call = dict(path="app.vive", files=files, source=source % supplied, entry="probe")
+            self.assertEqual(request("run", **call)["observation"]["result"], expected)
+
     def test_match_as_binds_catalog_members_to_their_inputs(self):
         source = """pub codes Color
   Red Blue
@@ -259,9 +284,28 @@ pub fn probe():word
         for a, b, expected in (("Red", "Blue", 3), ("Blue", "Red", 13)):
             self.assertEqual(result(source % (a, b)), expected)
 
+    def test_a_generated_worker_keeps_the_origin_of_a_record_opening(self):
+        seller = """fn step():word => 3
+pub family Pick(name,T)
+  static for labels in [T%s]
+    pub fn name() -> out:word
+      static for task in labels
+        out = {task}()
+"""
+        app = """import seller (Pick)
+record Shape step:word derive copy forget
+fn step():word => 7
+instantiate Pick(probe,Shape%s)
+"""
+        for template, caller, expected in (("(..)", "", 3), ("", "(..)", 7)):
+            observed = request("run", path="app.vive", source=app % caller,
+                               files={"seller.vive": seller % template}, entry="probe")
+            self.assertEqual(observed["observation"]["result"], expected)
+
     def test_imported_collection_labels_leave_caller_places_private(self):
         seller = """pub static table Fields
   balance
+pub record Remote balance:word derive copy forget
 pub family Issue(K,V)
   pub codes K = balance
   pub variant V = balance derive copy forget
@@ -270,7 +314,7 @@ pub fragment Put(place dst,syntax items=Fields)
     key = 7
   dst = 5
 """
-        app = """import seller as s (Put,Fields as Keys,Issue)
+        app = """import seller as s (Put,Fields as Keys,Issue,Remote)
 instantiate Issue(Book,Tags)
 static table s
   balance
@@ -282,16 +326,23 @@ pub fn probe():word
   expand Put(out%s)
   return balance
 """
-        def run(extra):
+        def run(extra, source=seller):
             return request("run", path="app.vive", source=app % extra,
-                           files={"seller.vive": seller}, entry="probe")["observation"]["result"]
+                           files={"seller.vive": source}, entry="probe")["observation"]["result"]
 
         for extra in ("", ",Keys", ",s.Fields", ",Book", ",Tags"):
             with self.subTest(extra=extra), self.assertRaisesRegex(Diagnostic, "balance"):
                 run(extra)
-        for extra in (",[balance]", ",s", ",Slots(..)", ",Choices"):
+        for extra in (",[balance]", ",s", ",Slots(..)", ",Remote(..)", ",Choices"):
             with self.subTest(extra=extra):
                 self.assertEqual(run(extra), 7)
+
+        for body in ("static for key in items(..)\n    key = 7",
+                     "static for rows in [items(..)]\n    static for key in rows\n      key = 7"):
+            provider = seller.replace("static for key in items\n    key = 7", body)
+            for extra in (",Slots", ",Remote"):
+                with self.subTest(body=body, extra=extra), self.assertRaisesRegex(Diagnostic, "balance"):
+                    run(extra, provider)
 
     def test_indexed_place_binding_precedes_fragment_edits(self):
         source = """pub fragment Put(%s dst,place i)

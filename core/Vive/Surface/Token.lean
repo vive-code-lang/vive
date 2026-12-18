@@ -60,6 +60,7 @@ structure Frame.WorkerRead where
 /-- A selected word can have a different lexical and physical name. -/
 inductive Frame.CellRole where
   | ordinary
+  | opening (site : Site)
   | privateWord (place : String) (formal : Option Frame.WorkerRead := none)
   | spelling (name : String)
   deriving Repr, DecidableEq
@@ -148,6 +149,8 @@ inductive TokenRole where
   | operandDelimiter
   /-- A loop enclosure keeps its binding index independently of its authored site. -/
   | iteration (row : Nat)
+  /-- Field labels have the scope of this opening. The token still selects the type. -/
+  | opening (site : Site)
   deriving Inhabited, Repr, DecidableEq
 
 /-- Both `..` and the shorthand `place row.x` can select a role by name. -/

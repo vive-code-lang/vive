@@ -2917,8 +2917,13 @@ A column keeps the labels and values of the module that defined it.
 In a family, `` static for T in `Widths` `` uses the provider’s types.
 Passing a table, code family or variant from another file keeps that
 scope for its labels. To select your own types, pass a list such as `[Width]` or a
-collection you wrote in the calling file. For a field label, pass the receiver
-explicitly and write `receiver.{field}`.
+collection you wrote in the calling file. To use record fields as
+caller places, open them in the argument, as in `Selection(..)`.
+To select a field, pass its receiver and write `receiver.{field}`.
+If `relay.vive` declares a `Jobs` table with a row `step`, a fragment in
+that file can pass `Jobs` to another fragment to select the relay’s
+private `step`. A default of `Jobs` forwarded by the relay keeps that
+scope. Passing `Jobs` from a third file supplies only the label.
 If you pass `Channel` for `Arg`, the unsigned cell `Arg::*.len`
 and the default in `columns size:u8=Arg::*.len` both use the
 number of members in your `Channel`.
@@ -2945,9 +2950,12 @@ Append `(..)` to a record name or alias. The bare name selects a table
 or code family. A procedure's open type parameter has no fields to
 enumerate. If the parameter shadows the record, declare
 `type Layout = T` outside the procedure and loop over `Layout(..)`.
-In an imported template, use `in source(..)` to accept a caller's record
-name. Use `in source` to accept either `Cursor(..)` or a catalog name.
-A list or table can carry either spelling into a nested loop. The
+In a template, `in source(..)` takes a record name and lets you
+select fields on a supplied receiver. To use the fields as names
+of caller places or jump targets, pass `Cursor(..)` at the call
+and loop `in source`. The same loop can take a catalog name. A list
+or table can carry either spelling into a nested loop. A literal
+list keeps the scope of the opening. The
 [pixel example](../core/spec/examples/static-named-rows.vive) selects
 positions from a record and weights from a table with the same name.
 

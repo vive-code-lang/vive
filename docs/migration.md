@@ -56,6 +56,12 @@ Change `expand Jump(ready)` and `goto {prefix}_next` to
 In a logical body, give a generated private label a literal prefix.
 For example, use `next_{key}` at both the jump and the definition.
 
+If a fragment uses record fields to name the caller’s places or labels,
+move the opening to the call. Change `expand Choose(Selection)` and
+`static for tag in rows(..)` to `expand Choose(Selection(..))` and
+`static for tag in rows` with `syntax rows`. Keep the opening in
+the template if it only needs the layout to select `receiver.{tag}`.
+
 If a draft uses `expand` to insert rows in `static codes` or
 `static table Name =`, write the rows directly or loop over the
 collection with `static for`. Put the declaration in a family to

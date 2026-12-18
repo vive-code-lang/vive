@@ -4415,6 +4415,10 @@ in fragments and declaration families, including nested loops. Type names
 keep their origin in local functions and the inputs and results of indexed edits. An explicit
 record opening such as `expand AcquireEmpty(Selection(..))` supplies the
 fields of `Selection` as caller places, even for an imported record.
+Passing just `Selection` lets the template inspect its layout. If the
+template writes `(..)`, the fields do not name caller places. In a
+list such as `[T(..)]`, the type and the opening keep their respective
+scopes through nested loops.
 A table, code family or variant authored in the caller’s file can also
 supply names in the caller’s scope. For example, in `instantiate Make(Keys)`,
 the author of `Keys` is the file that declares it inside `Make`.
@@ -4425,6 +4429,9 @@ storage, pass its receiver and write `receiver.{field}`. To supply a
 complete place directly, pass an inline list such as `[data[index]]`.
 In a default list, a literal name belongs to the provider and a
 reference to an earlier argument keeps that argument’s origin.
+A fragment that passes a table written in its own file to a second
+fragment can supply its own workers, even when a third file invokes
+it. Forwarding a table argument preserves who supplied it.
 For example, in `static for task in [read callback]` each iteration
 of `task(x)` uses the binding of its own cell. The template can use
 a private `read` even if its client supplies a different `read` for

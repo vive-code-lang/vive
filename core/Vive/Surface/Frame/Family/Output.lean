@@ -86,12 +86,27 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   | some role => keys.insert k role
   | none => keys.erase k
 
+/-- In `[Record(..)]`, a template can open a type passed by its caller.
+    Keep both owners through later selections of this row. -/
+def InstanceScope.cellKey? (s : InstanceScope) (file : RowAuthor) (lines : Array String)
+    (arg : Option String) (v : String) (cell : CellSite) (line : SelectorLine) : Option LocalKey := Id.run do
+  let key := s.input? file lines arg v cell.toSite line
+  let .opening site := cell.role | return key
+  let some owner := (s.input? file lines arg v site line).bind (·.modules.lookup site.ordinal) | return key
+  let root := key.getD {}
+  -- A declaration loop reads the binding directly. A generated statement
+  -- reads the `..` token in the rendered spelling of `Type(..)`.
+  return some {root with opening? := some owner,modules := (v.length - 3,owner) :: root.modules}
+
+def labelKey (key : LocalKey) : LocalKey :=
+  key.opening?.elim key fun owner => {modules := [(0,owner)]}
+
 /-- Bind each literal cell and the lexical owner of its spelling together. -/
 def InstanceScope.cellRow (s : InstanceScope) (family : Family) (file : RowAuthor) (lines : Array String)
     (line : SelectorLine) (values : Array String) (i : Nat) : Substitution.Bindings × LocalKeys :=
   let sites := family.origins i
   Substitution.foldColumns family.names values (s.values,s.keys) fun (env,keys) k v =>
-    let role := (sites.get? k).bind fun cell => s.input? file lines family.argument? v cell.toSite line
+    let role := (sites.get? k).bind fun cell => s.cellKey? file lines family.argument? v cell line
     (env.insert k v,bindKey keys k role)
 
 /-- Catalogs supply labels in the lexical scope of the loop. An inline
@@ -99,7 +114,7 @@ def InstanceScope.cellRow (s : InstanceScope) (family : Family) (file : RowAutho
 def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String) (supplied : Bool)
     (selector? : Option CellSite) (index : Option String) (names : Array String) : LocalKeys :=
   let role := selector?.bind fun cell =>
-    if supplied then s.authored? file lines cell.toSite else file.key? cell.toSite
+    if supplied then (s.authored? file lines cell.toSite).map labelKey else file.key? cell.toSite
   names.foldl (init := s.keys) fun keys k =>
     if k == "_" then keys else bindKey keys k (if index == some k then none else role)
 

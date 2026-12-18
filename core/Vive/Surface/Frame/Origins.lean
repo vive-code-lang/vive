@@ -86,6 +86,7 @@ structure FragmentBinding where
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/
 structure LocalKey where
+  opening? : Option ModuleSite := none
   marks : LocalMarks := []
   declared : Bool := false
   generatedPrefix : Bool := false

@@ -45,7 +45,8 @@ pub fn inferred(i:word):word
                                     ("pub signature Pair(i:word):Measures", "fn get:Pair" + read),
                                     (fragment, expand),
                                     (fragment.replace("p:Measures", "p=make<Measures>(1)"), defaulted),
-                                    (fragment.replace("p:Measures", "syntax T=Measures, p=make<{T}>(1)"), defaulted)):
+                                    (fragment.replace("p:Measures", "syntax T=Measures, p=make<{T}>(1)"), defaulted),
+                                    (fragment.replace("p:Measures", "syntax `word`=Measures, p=make<`word`>(1)"), defaulted)):
             self.source.write_text('import "supplier.vive" (cost, make, Pair)\n'
                                    'pub import "supplier.vive" (explicit)\n' + caller)
             approvals = []

@@ -379,8 +379,8 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
   let (path,text) := i.files.texts.head!
   let frame := i.files.preparedFrames[path]!
   let codes := frame.localCodes
-  let rows := Thunk.mk fun _ => Source.Rows.all (frame.expansion.elim text (·.source))
-  let columns := Thunk.mk fun _ =>
+  let rows := Core.deferredIndex fun _ => Source.Rows.all (frame.expansion.elim text (·.source))
+  let columns := Core.deferredIndex fun _ =>
     frame.interfaces.fold (init := ({} : Std.HashMap String (Nat × Source.Declaration))) fun m n (_,_,decls) =>
       decls.foldl (init := m) fun m d =>
         match d.words with
@@ -549,9 +549,9 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
   | .source out bundled mapped snapshot =>
     let linked := bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource
     let shared := i.sharesTypes
-    let publish := Thunk.mk fun _ => i.linked out
+    let publish := Core.deferredIndex fun _ => i.linked out
     -- All portable entries share one rendering of the relocated module.
-    let copy := Thunk.mk fun _ =>
+    let copy := Core.deferredIndex fun _ =>
       (render i out first i.physical.get.root.declarations).map (productJson · mapped)
     roots.mapIdxM fun idx (n,pos) => do
       let d := authored.declarations[pos]!

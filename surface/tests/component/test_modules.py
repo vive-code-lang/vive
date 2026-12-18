@@ -256,8 +256,9 @@ pub fragment Read(place dst, x:word[K::Count], syntax Book={alias}, syntax K=Boo
     def test_catalog_defaults_keep_spelling_bits_and_issuer(self):
         provider = """import left (Flags as Book)
 codes Fee = At=6 Extra=2 Spare=1
-pub fragment Read(place dst, syntax K=Book, syntax yes=true, syntax n=(maskof(Fee,At)),
-                  extra:word=(maskof(K,Low) | maskof(Fee,Extra:yes)), tag:bytes=nameof(Fee,1))
+pub fragment Read(place dst, syntax `word`=Book, syntax suffix=ow, syntax n=(maskof(Fee,At)),
+                  extra:word=(maskof(`word`,Low) | maskof(Fee,Extra:(maskof(Book,L{suffix}) == 1))),
+                  tag:bytes=nameof(Fee,1))
   part:u8 := .(n +% 128)
   dst = word(part) +% extra +% tag.len
 """
@@ -1246,9 +1247,10 @@ pub fragment Quote(place dst,syntax Extra,n:word=({term} +% Extra::amount[0]))
                 self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 18)
 
     def test_a_default_binds_the_sellers_price_and_keeps_the_callers_catalog_open(self):
-        seller = """codes Fee = At=255
+        seller = """import rates
+codes Fee = At=254
 codes Extra = Step=8
-pub fragment Quote(place dst,syntax Extra,n:u8=.(Fee::At +% `Extra`::Step))
+pub fragment Quote(place dst,Fee:u8,syntax Extra,n:u8=.(Fee::At +% rates.Extra::At +% `Extra`::Step))
   dst = word(n)
 """
         app = """pub import book (Quote)
@@ -1256,12 +1258,12 @@ codes Fee = At=9
 codes Extra = Step=1
 pub fn probe():word
   out := 0
-  expand Quote(out,Extra)
+  expand Quote(out,3,Extra)
   return out
 """
-        q = dict(path="app.vive", files={"book.vive": seller})
+        q = dict(path="app.vive", files={"book.vive": seller, "rates.vive": "pub codes Extra = At=1\n"})
         params = request("api", source=app, **q)["templates"]["Quote"]["parameters"]
-        explicit = app.replace("out,Extra)", f"out,Extra,{params[-1]['default']})")
+        explicit = app.replace("out,3,Extra)", f"out,3,Extra,{params[-1]['default']})")
         for src in (app, explicit):
             self.assertEqual(request("run", source=src, entry="probe", **q)["observation"]["result"], 0)
 

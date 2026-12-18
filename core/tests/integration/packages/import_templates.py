@@ -107,6 +107,10 @@ type Label = u8
 type Scale = u8
 bytefields Cell 4 tag:u8@2
 record Row bit_width:word derive copy forget
+bytefields Packet 4 tag:u8@1
+pub family ReadTag(name,R=Packet,field={R}.tag)
+  pub fn name(src:bytes)->out:word
+    bytes.read(out,src,field)?
 pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows=[(Label.bit_width,3)])
   out = src.{path}
   static for (key,price) in rows
@@ -129,6 +133,8 @@ pub fragment Width(place out, Label:Row, syntax R=Label, syntax suffix=tent, n:w
     for old, new in (("Scale = u8", "Scale = u16"), ("Cell 4", "Cell 5")):
         source.write_text(body.replace(old, new))
         invoke(lib, error="Width.template changed")
+    source.write_text(body.replace("tag:u8@1", "tag:u8@3"))
+    invoke(lib, error="ReadTag.template changed")
     for key in ("Up", "Fees"):
         source.write_text(body.replace("left (" + key, "right (" + key))
         invoke(lib, error="Add.template changed")

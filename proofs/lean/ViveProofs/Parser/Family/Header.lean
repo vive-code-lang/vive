@@ -159,7 +159,7 @@ theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cu
     (rows : Array (Array String)) (key : String) (i : Nat) :
     ((b.catalog scope s t rows).origins i).get? key =
       if (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text && b.fields.contains key
-      then some {toSite := s.tokenAt.toSite} else none := by
+      then some {toSite := Frame.Family.selectorSite s t} else none := by
   simp only [Frame.Family.Binders.catalog, Frame.Family.origins]
   cases (scope.any (·.bindings?.isSome) || scope.any (·.suppliesLabels s t)) && Frame.Family.namedSource s.tokenAt.text
   · simp [Frame.RowSites.get?]

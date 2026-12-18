@@ -282,11 +282,13 @@ def Family.Scope.suppliesLabels (s : Family.Scope) (start stop : Cursor) : Bool 
       String.join ((start.tokens.extract start.pos stop.pos).toList.map Token.text)
     let key := Source.labelPath (s.collection key)
     let codes := s.codes.atSite first.toSite
-    let file := if s.bindings?.isNone then start.path else
-      ((s.codes.owner? first.toSite).map (·.file) <|> s.codes.caller?).getD start.path
+    let file := ((s.codes.owner? first.toSite).map (·.file) <|> s.codes.caller?).getD start.path
     match codes.namedRows? key with
     | some (.table t) => t.site.file == some file
     | _ => (codes.group? key).all (·.site.file == some file)
+
+def Family.selectorSite (start stop : Cursor) : Site :=
+  (Family.openingSite? start stop.pos).getD start.tokenAt.toSite
 
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (start stop : Cursor) (rows : Array (Array String)) : Family :=
@@ -295,7 +297,7 @@ def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
   let sites : FamilySites b.names :=
     if (scope.any (·.bindings?.isSome) || catalogSupplied) && Family.namedSource first.text then
       -- A placeholder may occupy both the position and a field.
-      .common (some {toSite := first.toSite}) (b.index?.filter (!b.fields.contains ·))
+      .common (some {toSite := Family.selectorSite start stop}) (b.index?.filter (!b.fields.contains ·))
     else .common none none
   {b.family rows with sites,catalogSupplied}
 

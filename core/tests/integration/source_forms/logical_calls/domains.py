@@ -1,5 +1,6 @@
 """Nominal integer widths, aliases and interval checks."""
 import ctypes as c
+import unittest
 
 from caller import Caller, VIVE, WORD, observe
 
@@ -72,3 +73,7 @@ fn shift<T>(x:T) -> next:T
 pub fn caller(i:Index):Index => shift(i)
 """)
         self.assert_rejected([VIVE, "check", self.source], "bit width")
+
+
+if __name__ == "__main__":
+    unittest.main()

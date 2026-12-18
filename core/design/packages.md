@@ -675,14 +675,18 @@ private. Changing `At` to 3 requires a new template approval.
 If an earlier `syntax Extra` selects a catalog, a default such as
 `.(Fee::At +% Extra::Step)` reads `.(2 +% Extra::Step)`. The caller
 supplies `Extra`. The addition still uses the receiver's width.
+In `rates.Fee::At`, the name `Fee` belongs to `rates` even when an
+earlier input is also called `Fee`. A place or value named `Fee`
+cannot supply the catalog in `Fee::At`.
 
 A runtime mask keeps its word context. The approval shows
 `maskof(Fee,At)` as `maskof(4)` and `maskof(Fee,At:enabled)` as
 `maskof(4:enabled)`. Both numeric spellings describe the bits **only
 in approval reports**. Write the catalog and member names in source.
-With this catalog, `nameof(Fee,2)` supplies `"At"`. An open selector
-keeps its input name and the catalog’s issuer. If the catalog itself
-is an input, a default for it also keeps its issuer.
+With this catalog, `nameof(Fee,2)` supplies `"At"`. In a mask with
+both `At` and `Tier{level}`, the report still resolves `At` to 4.
+The open selector keeps its input name and the catalog’s issuer.
+If the catalog itself is an input, its default also keeps its issuer.
 
 A type selected in a default also belongs to the approval. With
 `type Coin = u8`, `bonus:word=word(Coin(255) +% 1)` yields 0.
@@ -696,6 +700,10 @@ Use `n:word=Cell.extent` to include the layout of a declared `Cell`
 in the approval. The caller can supply all or part of a member name
 with `n:word=Cell.{prop}` or `n:word=Cell.ex{suffix}`. If `Cell`
 is an earlier place input, the field belongs to that place.
+
+For `bytes.read(out,src,field)?`, the defaults
+`syntax R=Cell, syntax field=R.tag` let the caller choose the layout.
+A complete template approval also covers `Cell`, including the offset of `tag`.
 
 For a fixed column selection such as `Fee::At.amount`, a value
 default shows the checked cell. If `At` is row zero, `Fee::amount[0]`
@@ -876,8 +884,11 @@ same `instantiate`.
 The [package examples](../tests/integration/packages/import_templates.py)
 apply source and archived templates. For declaration names, see
 [expanding declarations](../../surface/spec/SPEC.md#expand-declarations-at-compile-time).
-For record traversal, see the
-[standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields).
+For [record traversal](../../surface/SYNTAX.md#visit-and-copy-record-fields),
+pass `Selection(..)` to let a fragment use the fields as names of
+caller places or jump targets. Passing `Selection` lets the fragment
+open the layout and select fields on a receiver you supply. This
+also holds for imported record types and nested lists.
 
 ### Share a private helper across modules
 
@@ -2538,7 +2549,8 @@ type. The same applies to the inputs and results of a published worker
 or signature and the types named by a published fragment’s inputs and
 their defaults. For example, `p=make<Measures>(1)` exposes `Measures`
 just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,
-the earlier default supplies the type. Opaque storage stays private.
+the earlier default supplies the type. A quoted input also works, as in
+``syntax `word`=Measures, p=make<`word`>(1)``. Opaque storage stays private.
 `package contract --entry` uses the same public names as a full review.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
@@ -5224,7 +5236,9 @@ Private field names may change. The pin includes reachable slot types.
 After `pub import meter (State as Reading)`, pin `Reading.type`.
 Its `brand` identifies the defining file and frame even through
 re-exports. Substituting an identical layout from another file
-changes that brand. Source review records the same brand in `frames`.
+changes that brand. If you pin a public signature using `%Reading`,
+its `referencedFrames` records the brand even when you leave
+`Reading.type` unpinned. Source review records it in `frames`.
 
 An exported type also brings its public receiver methods. For example,
 `pub import keys (Box as Item)` lets a caller use `item.read()` when

@@ -452,6 +452,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
     | .privateWord key formal => .privateWord key formal
     -- A private root keeps the label without transferring a constructor name.
     | .spelling name => .composed [(0,{width := t.text.length,spelling? := some name})]
+    | .opening site => .opening site
     | .ordinary => origin.indices?.elim t.role TokenRole.indexed
   let result := {t.atCell origin.toSite with role}
   if leading && name != t.text then

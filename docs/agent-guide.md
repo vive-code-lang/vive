@@ -1327,9 +1327,9 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables resolve `Rate::At` where supplied and store labels such as `p.x` literally. Pass an inline list or a collection you wrote in this file to supply caller names. `[be"AB"]` supplies one packed `u16` cell.
+Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables bind `Rate::At` where written and keep `p.x` literal. `[be"AB"]` supplies one packed `u16`.
 
-`static for field in Color(..)` visits fields. `Color` selects table or code rows. Use either in `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
+`static for field in Color(..)` visits fields. Bare `Color` selects table or code rows. To supply caller names, pass `Color(..)`, an inline list or a collection you wrote in this file. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
 
 Ranges and names share the logical header line. Parenthesize multiline ranges.
 

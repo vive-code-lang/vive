@@ -56,7 +56,7 @@ private def referencedTypes (scope : Thunk TypeScope) (edges : Thunk Source.Reac
 private def includeTypes (frames : FrameNames) (refs : List String → Option String → List (String × Json)) :
     Json → List String → Json := fun row types =>
   let roots := Surface.Driver.typeRoots types
-  let (layouts,slots) := frames.section [] roots false label (name := label)
+  let (layouts,slots) := frames.section [] roots false label label fun f => some f.origin
   let frames := layouts.map fun (_,v) => ("referencedFrames",v)
   row.mergeObj (Json.mkObj (frames ++ refs (roots ++ Surface.Driver.typeRoots slots) none))
 
