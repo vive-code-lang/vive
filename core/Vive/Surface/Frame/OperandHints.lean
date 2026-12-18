@@ -727,12 +727,13 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
   | e@(.call t ⟨args⟩) => h.networkCall read e t args fun x mode => h.network mode x.val
   | e@(.binary op x y) => do
     unless arithmeticOperator op.text do return ← h.netOrdinary read e
+    if (IntegerOp.shift? op.text).isSome then
+      return (← h.network .value x).map (· >>= TypeNet.numericOperand)
     if !contextualOperand e then
       let t ← h.inspect none e
       if t.spelling?.isSome then return h.netFixed read t
       if let some neg := literalSign? e then return some (TypeNet.calculation neg)
     let some a ← h.network .value x | return none
-    if (IntegerOp.shift? op.text).isSome then return some (a >>= TypeNet.numericOperand)
     let some b ← h.network .value y | return none
     return some <| do
       let i ← a
