@@ -87,9 +87,10 @@ def Term.callInput (arg : Term) : Read Input := do
   return value
 
 private def unaryInput (x : Input) (t : Token) (dst context : Option String) : Read String := do
-  let solved ← (operandHints (← read) (← get) [x]).toOperandContext.contextualScalar? x.term none (pure context)
+  let hints := (operandHints (← read) (← get) [x]).toOperandContext
+  let solved ← hints.contextualScalar? x.term none (pure context)
   if let some ty := solved then return ← x.atWidth ty
-  if t.text == "-" || (← (operandContext (← read) (← get)).untypedInteger x.term) then
+  if t.text == "-" || (← hints.untypedInteger x.term) then
     return ← x.number x dst dst
   x.numberInput false
 

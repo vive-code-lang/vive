@@ -899,7 +899,7 @@ private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
     unless arithmeticOperator op.text do return false
     Expr.foldInfix arithmeticOperator op x y (fun a _ => h.openScalar a) fun t _ _ left right =>
       if left || (IntegerOp.shift? t.text).isSome then pure left else right
-  | .unary _ x | .field x .. | .index x .. => h.openScalar x
+  | .unary _ x => h.openScalar x
   | e@(.call t _) => do
     if t.text == "." then return true
     unless resultCall e || t.text == "if word" do return false
@@ -967,6 +967,10 @@ private def fixedPlace : Expr → Bool
 /-- A predicate can be promoted to an independently selected integer. -/
 private def OperandContext.numericKind (e : Expr) (kind : Evidence) : m Evidence := do
   if kind matches .typed then
+    -- A completed arithmetic stage cannot be a Boolean operand.
+    if let .binary op .. := e then
+      if arithmeticOperator op.text then return kind
+    else if arithmeticInput e then return kind
     let v ← h.inspect none e
     if v.kind matches .contextual then return .contextual
     if v.spelling?.any h.readsBoolean then return .digits

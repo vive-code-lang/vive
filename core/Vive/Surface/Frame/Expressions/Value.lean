@@ -93,11 +93,12 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
         let dst ← if let some dst := dest then pure dst else freshSlot ty
         return ← assignSlot op.toSite (some dst) ("-" ++ toString n)
   let operand := do
+    let hints := computedOperands (← get)
     let solved ←
       letI := operandLift op
-      (computedOperands (← get)).contextualScalar? arg none (pure context)
+      hints.contextualScalar? arg none (pure context)
     if let some ty := solved then return ← eval.atWidth arg ty
-    if op.text == "-" || (← (operandContext (← get)).untypedInteger arg) then
+    if op.text == "-" || (← hints.untypedInteger arg) then
       return ← eval.intOperand arg arg dest dest
     eval.numberInput arg false
   if op.text == "~" then
