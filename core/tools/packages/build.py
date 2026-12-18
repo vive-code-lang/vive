@@ -250,7 +250,7 @@ def declaration_query(packages, images, entry, *, contract):
         nominals = nominals or bool(templates)
         if needed:
             # Load the workers and storage that carry host grants.
-            paths = images.store.derive("provider-paths", root.key, "admission-graph",
+            paths = images.store.derive("authority-paths", root.key, "admission-graph",
                                         lambda: selection_paths([selection_index(images, pkg) for pkg in packages]))
             reached = review_workers(paths, needed)
             needed.update(reached)

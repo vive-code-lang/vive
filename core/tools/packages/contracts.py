@@ -62,13 +62,14 @@ def selection_inputs(image):
     for name, row in image["methods"]:
         calls[name] = [*calls.get(name, ()), *method_targets(row)]
     residents = [m["signature"]["name"] for m in image["members"] if "storageTypes" in m]
+    generic = [s["name"] for s in signatures(image) if s["params"]]
     disposers = [n for r in image["records"] if (n := (r["disposer"] or "").partition("via:")[2])]
-    return dict(workers=workers, calls=calls, storage=storage, residents=residents, disposers=disposers)
+    return dict(workers=workers, calls=calls, storage=storage, residents=residents, generic=generic, disposers=disposers)
 
 
 def selection_index(images, pkg):
     """Avoid decoding an unchanged dependency's physical frames to replay a pin."""
-    return images.store.derive("provider-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
+    return images.store.derive("authority-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
 
 
 def selection_paths(indices):
@@ -88,16 +89,16 @@ def selection_paths(indices):
     selected = selected_workers(parents, roots)
     paths = {n: calls.get(n, []) for n in selected}
     cleanup = [n for i in indices for n in i["disposers"] if n in selected]
-    storage = [n for i in indices for n in i["residents"]] if cleanup else []
-    return paths, storage, cleanup
+    typed = selected_workers(parents, (n for i in indices for n in i["residents"])) if cleanup else set()
+    return paths, [n for i in indices for n in i["generic"] if n in typed], cleanup
 
 
 def review_workers(index, roots):
-    paths, storage, cleanup = index
+    paths, generic, cleanup = index
     used = selected_workers(paths, roots.intersection(paths))
-    # A typed storage site can acquire a disposer from another image.
-    # Supply its checked callees. Core selects the hook from the actual type.
-    if not used.isdisjoint(storage):
+    # Closed applications already carry cleanup calls. A generic caller
+    # can fix one stored type while another type is still open.
+    if not roots.isdisjoint(generic):
         used.update(selected_workers(paths, cleanup))
     return used
 
