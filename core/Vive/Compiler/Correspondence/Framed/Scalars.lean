@@ -78,7 +78,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   return dest
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dst : Option String) : Read String := do
-  if (← get).scope.ambient then return ← ambient site ((← floatName? ty).getD ty) op args ty dst
+  if (← read).arithmetic.ambient then return ← ambient site ((← floatName? ty).getD ty) op args ty dst
   typed site dst ty ("fp." ++ op) args
 
 def integerOperands (site : Site) (a b : String) : Read (String × String) := do
@@ -98,7 +98,7 @@ def calculate (t : Token) (a b : String) (dst : Option String)
   let left ← typeOf a
   let right ← typeOf b
   let context := (← dst.mapM typeOf).join <|> expected
-  let op? := intOp ((← read).source.body.logical.arithmetic.word == .wrapping) t.text
+  let op? := intOp ((← read).arithmetic.word == .wrapping) t.text
   let checked := (op?.bind Core.IntFn.parse?).any (·.checked)
   if let some ty := types.fixedOperation? t.text left right context then
     let some op := op? | throw s!"unknown integer operator '{t.text}'"
@@ -164,7 +164,7 @@ private def leafOperands (e : Expr) (cmp : Comparison) (a b : String) (direct :=
   let (operator, l, r) := cmp.operands a b
   if let some ty ← floatPlace? a then
     unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
-    if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
+    if (← read).arithmetic.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
     return ← orderedTest e cmp.swapped ty operator l r
   if operator == "eq" then
     let storage := (← read).calls.storageType?

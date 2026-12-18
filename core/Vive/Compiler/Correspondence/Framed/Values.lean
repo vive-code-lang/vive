@@ -242,7 +242,7 @@ def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) :=
 private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Option String) : Read String := do
   if ← (operandContext (← read) (← get)).untypedFloat arg.term then return ← arg.readAs dst (some ty)
   let x ← arg.numberInput
-  let host := (← get).scope.ambient
+  let host := (← read).arithmetic.ambient
   let source := (← typeOf x).getD "word"
   if let some source := (← read).source.environment.shapes.floatName? source then
     if source == ty then return ← put site dst x
@@ -523,7 +523,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst ready : Opt
       alternatives s test (put s (some out) y) (put s (some out) x)
     if (ctx.source.environment.shapes.floatName? ty).isSome then
       let inputs ← inputs ty fun arg => arg.pass ty (some ty)
-      if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
+      if (← read).arithmetic.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
       return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
     return ← receiveNumber s ty dst expected fun out => do
       let (x,y) ← a.pair b (some out) (ready := ready)

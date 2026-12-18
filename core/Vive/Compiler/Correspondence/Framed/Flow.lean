@@ -192,9 +192,8 @@ def interpret (flow : List Flow) : Read Unit :=
     | .scope body => scopedBody (interpret body)
     | .tasks head jobs yes no =>
       Tasks.group head.val.toSite jobs (interpret yes) (if no.isEmpty then none else some (interpret no))
-    | .ambient body => scopedBody do
-      modify fun st => {st with scope := {st.scope with ambient := true}}
-      interpret body
+    | .ambient body =>
+      scopedBody (withReader (fun c => {c with source.body.logical.arithmetic.ambient := true}) (interpret body))
     | .dispatch site subject body =>
       let ctx ← syntaxContext
       let mut arms := #[]

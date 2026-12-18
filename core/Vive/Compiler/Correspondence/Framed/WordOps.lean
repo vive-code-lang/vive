@@ -72,7 +72,7 @@ private def realize (site : Surface.Site) (meaning : Meaning) (a b : String)
   return final
 
 def arithmetic (op : Surface.Token) (a b : String) (target : Option String) : Read String := do
-  let wrap := (← read).source.body.logical.arithmetic.word == .wrapping
+  let wrap := (← read).arithmetic.word == .wrapping
   let meaning ← liftM (Expression.operationMeaning op.text wrap (symbol a 0) (symbol b 1))
   let start := (← get).program.commands.size
   let dst ← realize op.toSite meaning a b target

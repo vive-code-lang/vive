@@ -104,9 +104,10 @@ structure Context where
   privateStem : {stem : String // stem = privatePrefix (spellings source)}
   localCalls : Std.HashMap String Surface.Frame.LocalCall
 
+abbrev Context.arithmetic (c : Context) := c.source.body.logical.arithmetic
+
 structure Scope where
   observations : Std.HashMap String Surface.Frame.Observation := {}
-  ambient : Bool := false
   inner : Bool := false
   names : Names := {}
   declared : Std.HashSet String := {}
@@ -155,9 +156,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let scalar := fun x => source.environment.shapes.isScalar (types.getD x "")
   let clearSuccess := source.body.logical.clearSuccess.filter scalar
   let clearFailure := source.body.logical.clearFailure.filter scalar
-  let scope : Scope := {
-    ambient := source.body.logical.arithmetic.ambient
-    declared := Std.HashSet.ofList (declared.map (·.name))}
+  let scope : Scope := {declared := Std.HashSet.ofList (declared.map (·.name))}
   let scope := SourceSlots.protectedNames.foldl (fun (scope : Scope) (n,key) =>
     if !scope.declared.contains key then scope else
     {scope with declared := (scope.declared.erase key).insert n
@@ -358,7 +357,7 @@ private def Scope.active (scope : Scope) : List Close :=
 /-- A checked integer action under [trap] unwinds to its own fault.
     Evaluating its operands still uses the enclosing refusal handler. -/
 def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α := do
-  unless checked && (← read).source.body.logical.arithmetic.word == .trap do return ← action
+  unless checked && (← read).arithmetic.word == .trap do return ← action
   let outer := (← get).scope.rescue
   let target ← label
   modify fun s => {s with scope.rescue := ⟨some target, []⟩,

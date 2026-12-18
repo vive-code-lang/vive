@@ -14,7 +14,7 @@ open Surface.Frame.Logical (Header)
 
 private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Environment :=
   let owner := ctx.source.body.logical
-  let exits := h.exits {owner.arithmetic with ambient := r.scope.ambient} owner.qualifier
+  let exits := h.exits owner.arithmetic owner.qualifier
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := exits}}

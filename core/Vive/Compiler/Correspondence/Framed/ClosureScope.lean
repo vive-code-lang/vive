@@ -29,7 +29,7 @@ def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame
   let inputs := enclosing.inputs shadow storage bindings.aliases groups b.spec.isSome
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let projections := inputs.projections.insertMany h.inputGroups.members
-  let scope : Scope := {declared := inputs.visible.union formals, names := {projections}, ambient := s.scope.ambient}
+  let scope : Scope := {declared := inputs.visible.union formals, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
   let h := Surface.Frame.Closure.capturedLoans h inputs.fields
   let targets := Surface.Frame.Closure.workerCalls ctx.calls b h ctx.source.environment.shapes shadow bindings
@@ -37,7 +37,7 @@ def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=
   let types := Surface.Frame.Closure.captureTypes child.types r.candidates.all
-  {child with types, scope := {r.scope with ambient := child.scope.ambient}, uses := {outer := r.outer}}
+  {child with types, scope := r.scope, uses := {outer := r.outer}}
 
 def Inherited.plan (r : Inherited) (ctx : Context) (uses : Requests) : CapturePlan :=
   let modes := r.candidates.modes ctx.calls ctx.source.declaration.header.file uses.modes
