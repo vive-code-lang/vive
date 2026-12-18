@@ -44,10 +44,10 @@ def Wrapper.observe (w : Wrapper) (h : Heap) (caller : Store) : Body.State → T
     else w.failure caller (Body.field cells)
 
 def Wrapper.runBody (w : Wrapper) (texts : List String) (rt : Views.Helpers) (h : Heap) (mem : Space)
-    (caller : Store) (fuel : Nat) (helpers : Scalar.Helpers := .specified) : TupleResult :=
+    (caller : Store) (fuel : Nat) (helpers : Scalar.Helpers := .specified) (loops : Body.LoopHelpers := .standard) : TupleResult :=
   match evaluate w.footprints rt h w.checks.sequence with
   | none => .undefined
   | some false => w.refusal caller
-  | some true => w.observe h caller (Body.invoke mem texts w.call.target (w.cells h) fuel helpers)
+  | some true => w.observe h caller (Body.invoke mem texts w.call.target (w.cells h) fuel helpers (loops := loops))
 
 end Vive.C.Mapped

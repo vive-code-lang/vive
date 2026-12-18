@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
 import Vive.C.Mapped.Owners.Syntax
-import Vive.C.Scalar.Syntax
+import Vive.C.Scalar.Ordered.Guard
 import Vive.Core.IR.Word
 
 /-! Storage and control flow of C workers using borrowed records
@@ -108,13 +108,44 @@ structure ProductMove where
   first : Nat
   deriving DecidableEq, Repr
 
+structure Walk where
+  down : Bool
+  step : UInt64
+  nonzero : step ≠ 0
+  relation : Core.IR.WordRelation
+  deriving Repr, DecidableEq
+
+inductive Window where
+  | capacity (scale : UInt64)
+  | stride (walk : Walk)
+  deriving Repr, DecidableEq
+
 structure Gate where
   counter : Nat
   limit : Nat
   minimum : UInt64
   views : List Nat
-  scale : UInt64
+  window : Window
   deriving Repr, DecidableEq
+
+def Gate.scale (g : Gate) := match g.window with
+  | .capacity n => n
+  | .stride _ => 1
+
+def Gate.delta (g : Gate) := match g.window with
+  | .capacity _ => 1
+  | .stride w => if w.down then 0-w.step else w.step
+
+def Gate.relation (g : Gate) := match g.window with
+  | .capacity _ => Core.IR.WordRelation.less
+  | .stride w => w.relation
+
+def Gate.compares (g : Gate) (pass : Bool) : Test → Prop
+  | .cmp cmp a b =>
+    (a = .reg g.counter ∧ b = .reg g.limit ∧ cmp.edge pass = g.relation) ∨
+    (b = .reg g.counter ∧ a = .reg g.limit ∧ (cmp.edge pass).flip = g.relation)
+  | _ => False
+instance : Decidable (Gate.compares g pass test) := by cases test <;> unfold Gate.compares <;> infer_instance
 
 structure Branch where
   test : Test
@@ -136,6 +167,7 @@ structure Region where
   iteration : Option Iteration
   slow : Branch
   fast : Branch
+  continuesOnTrue : Bool
   deriving Repr, DecidableEq
 
 inductive Block where

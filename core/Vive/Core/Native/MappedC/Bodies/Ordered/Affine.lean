@@ -16,7 +16,7 @@ def Affine.coordinate : Affine := ⟨1,0⟩
 def Affine.literal (n : UInt64) : Affine := ⟨0,n⟩
 def Affine.add (a : Affine) (n : UInt64) : Affine := ⟨a.slope,a.offset+n⟩
 def Affine.mul (a : Affine) (n : UInt64) : Affine := ⟨a.slope*n,a.offset*n⟩
-def Affine.next (a : Affine) := a.add a.slope
+def Affine.next (a : Affine) (delta : UInt64) := a.add (delta*a.slope)
 
 abbrev Forms := List (Nat × Affine)
 
@@ -38,6 +38,7 @@ def polynomial (vs : Vars) (forms : Forms) : Vive.C.Scalar.Expr → Option Affin
     forms.lookup i
   | .binary .mul x y => do return (← polynomial vs forms x).mul (← literal? y)
   | .binary .add x y => do return (← polynomial vs forms x).add (← literal? y)
+  | .binary .sub x y => do return (← polynomial vs forms x).add (0 - (← literal? y))
   | term => (literal? term).map Affine.literal
 
 def term (vs : Vars) (forms : Forms) : Vive.C.Mapped.Body.Expr → Option Affine

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison.Proof
 import ViveProofs.ABI.Mapped.Bodies.Ordered.Updates
 import ViveProofs.ABI.Mapped.Bodies.Frames
 
@@ -38,8 +39,10 @@ private theorem Agreed.base (h : Agreed row s post) (know : initialized g row) (
   obtain ⟨_,slot⟩ := slice (know.2.2 i used)
   exact h _ (List.mem_map.mpr ⟨_,slot,rfl⟩)
 
-private theorem capacity (current : Holds schema space mem row s slots) (have_ : ∀ i ∈ views, sequence row i) :
-    Gate.fits hi scale s views = some false ∨ Gate.fits hi scale s views = some true ∧ Covered s hi scale views := by
+private theorem capacity (current : Holds schema space mem row s slots) (have_ : ∀ i ∈ views, sequence row i)
+    (visits : Visited g lo hi count) :
+    let fits := Vive.C.Views.Preheader.every (g.check .standard s lo hi count) views
+    fits = some false ∨ fits = some true ∧ Covered s g lo count views := by
   induction views with
   | nil => exact .inr ⟨rfl,by simp [Covered]⟩
   | cons i vs ih =>
@@ -49,36 +52,31 @@ private theorem capacity (current : Holds schema space mem row s slots) (have_ :
       cases rep
       exact ⟨_,found⟩
     obtain ⟨desc,found⟩ := cell
-    by_cases ok : hi ≤ desc.count / scale
-    · rcases ih (fun k inside => have_ k (.tail _ inside)) with miss | ⟨yes,covered⟩
-      · left; simp [Gate.fits,found,ok,miss]
-      right
-      refine ⟨by simp [Gate.fits,found,ok,yes],?_⟩
-      intro k used
-      rcases List.mem_cons.mp used with rfl | rest
-      · exact ⟨_,found,ok⟩
-      · exact covered _ rest
-    · left; simp [Gate.fits,found,ok]
-
-private theorem distance (lo hi : UInt64) : (Gate.distance lo hi).toNat = hi.toNat-lo.toNat := by
-  have := lo.toNat_lt
-  have := hi.toNat_lt
-  unfold Gate.distance
-  split <;> simp [UInt64.lt_iff_toNat_lt,UInt64.toNat_sub] at * <;> omega
+    rcases check_covers visits found with miss | ⟨hit,ok⟩
+    · left; simp [Vive.C.Views.Preheader.every,miss]
+    rcases ih (fun k inside => have_ k (.tail _ inside)) with miss | ⟨yes,covered⟩
+    · left; simp [Vive.C.Views.Preheader.every,hit,miss]
+    right
+    refine ⟨by simp [Vive.C.Views.Preheader.every,hit,yes],?_⟩
+    intro k used
+    rcases List.mem_cons.mp used with rfl | rest
+    · exact ⟨_,found,ok⟩
+    · exact covered _ rest
 
 private theorem probe (current : Holds schema space mem row s slots) (read : initialized g row) (scale : g.scale ≠ 0) :
     g.select s = some none ∨ ∃ ctx, g.select s = some (some ctx.laps) ∧
-      s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance ctx ∧ ¬ctx.laps < g.minimum := by
+      s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance g ctx ∧ ¬ctx.laps < g.minimum := by
   obtain ⟨lo,left,_⟩ := current.word (arg := .reg g.counter) read.1
   obtain ⟨hi,right,_⟩ := current.word (arg := .reg g.limit) read.2.1
-  let count := Gate.distance lo hi
-  by_cases short : Gate.distance lo hi < g.minimum
-  · left; simp [guard,Gate.select,ofCell left,ofCell right,short]
-  rcases capacity (hi := hi) (scale := g.scale) current read.2.2 with miss | ⟨fit,covered⟩
-  · left; simp [guard,Gate.select,ofCell left,ofCell right,short,scale,miss]
+  rcases count_visits g lo hi with reject | ⟨count,accepted,visits⟩
+  · left; simp [Gate.select,ofCell left,ofCell right,reject]
+  by_cases short : count < g.minimum
+  · left; simp [Gate.select,ofCell left,ofCell right,accepted,short]
+  rcases capacity current read.2.2 visits with miss | ⟨fit,covered⟩
+  · left; simp [guard,Gate.select,ofCell left,ofCell right,accepted,short,scale,miss]
   right
-  refine ⟨⟨lo,hi,0,count⟩,?_,left,rfl,⟨right,covered⟩,distance lo hi,short⟩
-  simp [guard,Gate.select,ofCell left,ofCell right,short,scale,fit,count]
+  refine ⟨⟨lo,hi,0,count,lo⟩,?_,left,rfl,⟨right,covered⟩,⟨visits,by simp,by simp⟩,short⟩
+  simp [guard,Gate.select,ofCell left,ofCell right,accepted,short,scale,fit]
 
 /-- A positive minimum makes the first post-test lap eligible to read
     every preflighted view, before executing the first comparison. -/
@@ -90,17 +88,18 @@ theorem firstLap (current : Holds schema space mem row s slots) (legal : Legal v
   obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero legal
   have eq : s = after_ := by simpa [direct.1,Body.seed] using ran
   subst after_
-  have active : c.active := balance.same.mp (by
+  have active : c.active := by
+    unfold Cursor.active
     have pos := direct.2
     rw [zero]
     simp only [UInt64.lt_iff_toNat_lt] at *
-    omega)
+    omega
   exact .inr ⟨_,go,.active ⟨base,clocks,balance,known⟩ active⟩
 
 def Prepared (space : Space) (vs : Vars) (row : Row) (r : Region) (entry : Bool) (forms : Forms) (s : Cells) :=
   r.execute entry space s vs .specified = r.slow.run space s ∨
     ∃ after_ c, r.execute entry space s vs .specified = r.fast.run space after_ ∧
-      Agreed row s after_ ∧ Ready r forms c after_
+      Agreed row s after_ ∧ Tested r.gate c.lap.toNat ∧ Ready r forms c after_
 
 theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mode s)
     (legal : Legal vs row r forms) (valid : Always vs mode r forms entry) :
@@ -114,10 +113,10 @@ theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mo
     · right
       obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero plan
       have same : Agreed row s after_ := fun i inside => Body.seed_keeps (private_ i inside) ran
-      exact ⟨after_,c,by simp [Region.execute,go,ran],same,⟨same.base loaded base,clocks,balance,known⟩⟩
+      exact ⟨after_,c,by simp [Region.execute,go,ran],same,.inr valid,⟨same.base loaded base,clocks,balance,known⟩⟩
   | false =>
     right
-    obtain ⟨t,some_,checked⟩ := someOfAny (valid.resolve_left Bool.false_ne_true)
+    obtain ⟨t,some_,checked⟩ := someOfAny valid
     subst mode
     obtain ⟨eq,rise⟩ := of_decide_eq_true checked
     cases sound with
@@ -125,23 +124,45 @@ theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mo
       rw [eq] at ready
       obtain ⟨after_,ran,clocks,known⟩ := increment_known ready.clock ready.known cells rise
       have same : Agreed row s after_ := fun i inside => Body.increment_keeps (private_ i inside) ran
-      exact ⟨after_,c.next,by simp [Region.execute,ran],same,
+      exact ⟨after_,c.next r.gate.delta,by simp [Region.execute,ran],same,.inl (by rw [Cursor.advanced lt]; omega),
         ⟨same.base loaded ready.base,clocks,ready.balance.next lt,known⟩⟩
 
-theorem tests (legal : Legal vs row r forms) (ready : Ready r forms ctx s) :
-    r.slow.test.eval space s = some (decide (ctx.i < ctx.limit)) ∧
-    r.fast.test.eval space s = some (decide (ctx.i < ctx.limit)) := by
+private theorem choice (bit pass : Bool) (test : bit = pass ↔ lap < laps) :
+    bit = (decide ((lap:UInt64) < laps) == pass) := by
+  cases bit <;> cases pass <;> simp_all
+
+private theorem decision (same : Gate.compares g pass test_)
+    (counter : s g.counter = some (.word ctx.i)) (limit : s g.limit = some (.word ctx.limit))
+    (visit : g.relation.holds ctx.i.toNat ctx.limit.toNat ↔ ctx.lap < ctx.laps) :
+    test_.eval space s = some (decide (ctx.lap < ctx.laps) == pass) := by
+  cases test_ <;> try contradiction
+  rename_i cmp x y
+  rcases same with ⟨rfl,rfl,rel⟩ | ⟨rfl,rfl,rel⟩
+  · rw [←rel,IR.Cmp.edge_iff] at visit
+    simp [Body.Test.eval,ofCell counter,ofCell limit]
+    exact choice _ _ visit
+  · rw [←rel,IR.WordRelation.flip_iff,IR.Cmp.edge_iff] at visit
+    simp [Body.Test.eval,ofCell counter,ofCell limit]
+    exact choice _ _ visit
+
+theorem tests (legal : Legal vs row r forms) (ready : Ready r forms ctx s)
+    (tested : Tested r.gate ctx.lap.toNat) :
+    let yes := decide (ctx.lap < ctx.laps) == r.continuesOnTrue
+    r.slow.test.eval space s = some yes ∧ r.fast.test.eval space s = some yes := by
   obtain ⟨_,slow,fast,_,_,_,key,_⟩ := legal
   have counter : s r.gate.counter = some (.word ctx.i) := by simpa using ready.known key
-  have ok : (slowTest r.gate).eval space s = some (decide (ctx.i < ctx.limit)) := by
-    simp [slowTest,Body.Test.eval,ofCell counter,ofCell ready.base.1,Body.compare]
-  rw [slow,fast]
-  refine ⟨ok,?_⟩
+  have visit := ready.balance.visits _ ready.balance.within tested
+  rw [←ready.balance.at_] at visit
+  have matched := decision (space := space) slow counter ready.base.1 visit
+  rw [fast]
+  refine ⟨matched,?_⟩
   unfold fastTest
   cases seen : r.iteration with
-  | none => exact ok
+  | none => exact matched
   | some it =>
+    cases dir : r.continuesOnTrue
+    · simpa [dir] using matched
     obtain ⟨lap,laps⟩ := ready.clock it seen
-    simp [Body.Test.eval,ofCell lap,ofCell laps,Body.compare,ready.balance.same]
+    simp [Body.Test.eval,ofCell lap,ofCell laps,Body.compare]
 
 end ViveProofs.ABI.Mapped.Bodies.Ordered

@@ -94,7 +94,7 @@ theorem elided {scope : Scope} (sound : Sound (some scope) s) (fits : bounded sc
   cases sound with
   | @active _ c _ ready lt =>
     obtain ⟨used,slope,offset⟩ := fits
-    obtain ⟨v,view,range⟩ := ready.base.inside lt f used slope offset
+    obtain ⟨v,view,range⟩ := ready.base.inside ready.balance lt f used slope offset
     simp only [Block.execute,Body.Expr.eval,view,Known.word ready.known h,Known.word ready.known g]
     have no : ¬v.count ≤ eval c.i f := Nat.not_le.mpr range
     cases access : e.load space v (eval c.i f) <;> simp [no,access,project]

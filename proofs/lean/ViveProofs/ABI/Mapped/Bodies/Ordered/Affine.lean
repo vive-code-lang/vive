@@ -17,8 +17,8 @@ theorem add (i : UInt64) (a : Affine) (n : UInt64) : eval i (a.add n) = eval i a
 theorem mul (i : UInt64) (a : Affine) (n : UInt64) : eval i (a.mul n) = eval i a*n := by
   simp [eval,Affine.mul,UInt64.add_mul,UInt64.mul_assoc]
 
-theorem next (i : UInt64) (a : Affine) : eval i a.next = eval (i+1) a := by
-  simp only [eval,Affine.next,Affine.add,UInt64.add_mul,UInt64.one_mul,UInt64.add_assoc]
+theorem next (i d : UInt64) (a : Affine) : eval i (a.next d) = eval (i+d) a := by
+  simp only [eval,Affine.next,Affine.add,UInt64.add_mul,UInt64.add_assoc]
   rw [UInt64.add_comm a.offset]
 
 def Known (forms : Forms) (s : Cells) (i : UInt64) :=
@@ -78,8 +78,14 @@ theorem Known.polynomial (known : Known forms s i) (hit : polynomial vs forms e 
     cases Option.some.inj form
     rw [add]
     exact (Renderer.eval_binary .add (ih left) (exact_literal right)).trans (Renderer.Words.add _ _)
-  | case4 e h1 h2 h3 =>
-    rw [Vive.Core.Native.MappedC.Bodies.Ordered.polynomial.eq_4 _ _ _ h1 h2 h3] at hit
+  | case4 x y ih =>
+    obtain ⟨b,left,more⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨n,right,form⟩ := Option.bind_eq_some.mp more
+    cases Option.some.inj form
+    rw [add,UInt64.zero_sub,←UInt64.sub_eq_add_neg]
+    exact (Renderer.eval_binary .sub (ih left) (exact_literal right)).trans (Renderer.Words.sub _ _)
+  | case5 e h1 h2 h3 h4 =>
+    rw [Vive.Core.Native.MappedC.Bodies.Ordered.polynomial.eq_5 _ _ _ h1 h2 h3 h4] at hit
     obtain ⟨n,num,rfl⟩ := Option.map_eq_some'.mp hit
     rw [literal]
     exact exact_literal num

@@ -41,9 +41,9 @@ def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style 
 /-- Project the emitted public reply to the status and success words of a host report. -/
 def runStatus (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat)
-    (words : Vive.C.Scalar.Helpers := .specified) : Option TupleResult := do
+    (words : Vive.C.Scalar.Helpers := .specified) (loops : Vive.C.Mapped.Body.LoopHelpers := .standard) : Option TupleResult := do
   let (wrap,rt) ← Mapped.parse product inputs header clang hints
-  return statusView wrap (wrap.runBody product.unit.definitions rt heap space caller fuel words)
+  return statusView wrap (wrap.runBody product.unit.definitions rt heap space caller fuel words loops)
 
 variable (e : Export input name req issued_) (c : CheckedBody e)
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)

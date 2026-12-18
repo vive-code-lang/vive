@@ -8,11 +8,11 @@ and sequence arguments stays read-only throughout this profile. -/
 namespace Vive.C.Mapped.Body
 open Vive.Core.IR (Arg)
 
-def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) : Option Point :=
+def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) (loops : LoopHelpers := .standard) : Option Point :=
   match b with
-  | .ordered r entry => r.execute entry m s vs helpers
+  | .ordered r entry => r.execute entry m s vs helpers loops
   | .guarded r cold hot => do
-    if (← r.gate.select s).isSome then hot.execute m s vs helpers else cold.execute m s vs helpers
+    if (← r.gate.select s loops).isSome then hot.execute m s vs helpers loops else cold.execute m s vs helpers loops
   | .jump l => some ⟨l,s⟩
   | .extract src first ids next miss => do
     let .tagged tag start fields ← s src | none
@@ -99,20 +99,20 @@ def unwind : List Saved → State
   | k::ks => if handles k.caller k.call then unwind ks else .undefined
 
 def step (m : Space) (defs : Unit) (w : Function) (x : Point) (stack : List Saved)
-    (helpers : Scalar.Helpers := .specified) : State :=
+    (helpers : Scalar.Helpers := .specified) (loops : LoopHelpers := .standard) : State :=
   match w.fetch x.label with
   | some (.negative _) => unwind stack
   | some (.ret ok) => finish ok x.cells stack
   | some (.call args) => enter defs w x.cells args stack
   | some b =>
-    match b.execute m x.cells w.vars helpers with
+    match b.execute m x.cells w.vars helpers loops with
     | some next => .running w next stack
     | none => .undefined
   | none => .undefined
 
-def run (m : Space) (defs : Unit) (fuel : Nat) (state : State) (helpers : Scalar.Helpers := .specified) : State :=
+def run (m : Space) (defs : Unit) (fuel : Nat) (state : State) (helpers : Scalar.Helpers := .specified) (loops : LoopHelpers := .standard) : State :=
   match fuel,state with
-  | n+1,.running w x ks => run m defs n (step m defs w x ks helpers) helpers
+  | n+1,.running w x ks => run m defs n (step m defs w x ks helpers loops) helpers loops
   | _,s => s
 
 def start (defs : Unit) (name : String) (cells : Cells) : State :=
@@ -121,8 +121,8 @@ def start (defs : Unit) (name : String) (cells : Cells) : State :=
   | some w => .running w ⟨w.entry,cells⟩ []
 
 def invoke (m : Space) (texts : List String) (name : String) (cells : Cells) (fuel : Nat)
-    (helpers : Scalar.Helpers := .specified) (types : Products := {}) :=
+    (helpers : Scalar.Helpers := .specified) (types : Products := {}) (loops : LoopHelpers := .standard) :=
   let defs := parseUnit texts types
-  run m defs fuel (start defs name cells) helpers
+  run m defs fuel (start defs name cells) helpers loops
 
 end Vive.C.Mapped.Body

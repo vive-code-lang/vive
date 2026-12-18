@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser.Blocks
 import Vive.C.Scalar.Ordered.Region
+import Vive.C.Views.Preheader.Parser
+import Vive.C.Mapped.Worker.Loop
 
 /-! Read the guarded clones of record-access loops. The comparison at
 the preheader is the one reached by its selected jump. In a counted
@@ -26,14 +28,29 @@ private def fit (vs : Vars) (counter : Nat) (minimum : UInt64) (hi : Scalar.Expr
     let .binary .le bound (.binary .div size divisor) := test | none
     guard (decide (bound = hi ∧ divisor = width))
     extent vs size
-  return ⟨counter,limit,minimum,views,scale⟩
+  return ⟨counter,limit,minimum,views,.capacity scale⟩
 
-private def gate (vs : Vars) (local_ : String) (g : Scalar.Ordered.Guard) : Option Gate := do
-  let ⟨[],.inline hi lo,.binary .ge laps min_ :: checks⟩ := g | none
+private def gate (vs : Vars) (local_ : String) (g : Views.Preheader.Guard) : Option Gate := do
+  let ⟨[],count,.scalar (.binary .ge laps min_) :: checks⟩ := g | none
   guard (decide (laps = .load (.outer (.name local_))))
-  let .reg counter ← operand vs lo | none
   let .lit minimum ← operand vs min_ | none
-  fit vs counter minimum hi checks
+  match count with
+  | .inline hi lo =>
+    let .reg counter ← operand vs lo | none
+    let tests ← checks.mapM fun c => match c with | .scalar test => some test | _ => none
+    fit vs counter minimum hi tests
+  | .runtime lo hi p =>
+    let .reg counter ← operand vs lo | none
+    let .reg limit ← operand vs hi | none
+    if nz : p.step ≠ 0 then
+      let w : Walk := ⟨p.down,p.step,nz,p.relation⟩
+      guard (decide (p = w.params))
+      let views ← checks.mapM fun c => do
+        let .window s := c | none
+        guard (decide (s = ⟨s.extent,1,lo,false,1,false,0,w.down,w.step⟩))
+        extent vs s.extent
+      return ⟨counter,limit,minimum,views,.stride w⟩
+    none
 
 private def fallback (vs : Vars) (ts : Tokens) : Option Branch := do
   let ((_,.branch test yes no),_) ← label vs ts | none
@@ -47,17 +64,23 @@ private def simple (vs : Vars) (entry : String) (ts : Tokens) (accept : Test →
   let (body,.symbol "}" :: .symbol "}" :: rest) := Scalar.TokenReader.many (label vs) ts | none
   let hot ← body.lookup first
   let ((start,cold),_) ← label vs rest
-  let (latch,loop,begin_) ← match hot,cold with
-    | .branch test yes no,.branch t y n => do
-      let r : Region := ⟨← accept test,none,⟨t,y,n⟩,⟨test,yes,no⟩⟩
-      pure (first,r,Block.ordered r true)
-    | _,_ => do
-      let (key,fast) ← body.findSome? fun (key,b) => do
-        let .branch test yes no := b | none
-        guard (yes == first)
-        return (key,Branch.mk test yes no)
-      let r : Region := ⟨← accept fast.test,none,{fast with yes := start},fast⟩
-      pure (key,r,Block.guarded r cold hot)
+  let chosen : Option (String × Region × Block) := do
+    if let (.branch test yes no,.branch t y n) := (hot,cold) then
+      if let some g := accept test then
+        if (g.window matches .capacity _) && decide (g.compares true test) then
+          let r : Region := ⟨g,none,⟨t,y,n⟩,⟨test,yes,no⟩,true⟩
+          return (first,r,Block.ordered r true)
+    let (key,fast,g,pass) ← body.findSome? fun (key,b) => do
+      let .branch test yes no := b | none
+      guard (yes == first || no == first)
+      let g ← accept test
+      let pass := yes == first
+      guard (decide (g.compares pass test))
+      return (key,Branch.mk test yes no,g,pass)
+    let slow := if pass then {fast with yes := start} else {fast with no := start}
+    let r : Region := ⟨g,none,slow,fast,pass⟩
+    return (key,r,Block.guarded r cold hot)
+  let (latch,loop,begin_) ← chosen
   let entries := body.map fun (key,b) => (key,if key == latch then Block.ordered loop false else b)
   return ((entry,begin_)::entries,rest)
 
@@ -92,7 +115,8 @@ private def counted (vs : Vars) (first : Nat) (entry : String) (ts : Tokens) : O
   guard (first == r.first && first != r.next)
   let hot : Branch := ⟨.cmp .lt (.reg i) (.reg n),start,r.exit⟩
   let setup : Iteration := ⟨i,n,init,step⟩
-  let loop : Region := ⟨← gate vs r.laps r.guard,some setup,← fallback vs rest,hot⟩
+  let test : Views.Preheader.Guard := ⟨r.guard.before,r.guard.count,r.guard.after.map .scalar⟩
+  let loop : Region := ⟨← gate vs r.laps test,some setup,← fallback vs rest,hot,true⟩
   return (ds,(entry,.ordered loop true)::(first,.jump start)::body ++ [(r.next,.ordered loop false)],rest)
 
 /-- A bare call passing the address of a struct has no effect if
@@ -107,8 +131,9 @@ private def portion (r : Thunk Resources.Registry) (vs : Vars) (first : Nat) (ts
     guard (Scalar.Lexer.identifier entry)
     if let some head := Scalar.Ordered.preamble body then
       guard (vs.all fun v => v.name != "laps" && v.name != "lap")
-      if let some (g,.symbol "{" :: tail) := Scalar.Ordered.Guard.parse head then
-        if let some (code,rest) := simple vs entry tail (fun _ => gate vs "laps" g) then return ([],code,rest)
+      if let some (g,.symbol "{" :: tail) := Views.Preheader.Guard.expression head then
+        if let some test := gate vs "laps" g then
+          if let some (code,rest) := simple vs entry tail (fun _ => some test) then return ([],code,rest)
       return ← counted vs first entry body
     if let some (code,rest) := direct vs entry body then return ([],code,rest)
     let (one,ts) ← block vs body

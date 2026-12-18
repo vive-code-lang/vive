@@ -25,21 +25,20 @@ private theorem fallback (eq : r.execute entry space s vs .specified = r.slow.ru
   · cases yes <;> exact ⟨none,by simp [edges],.outside⟩
 
 private theorem hot (eq : r.execute entry space s vs .specified = r.fast.run space pre)
-    (legal : Legal vs row r forms) (targets : routes r.slow r.fast) (ready : Ready r forms ctx pre) :
+    (legal : Legal vs row r forms) (targets : routes r.slow r.fast)
+    (tested : Tested r.gate ctx.lap.toNat) (ready : Ready r forms ctx pre) :
     Realizes space vs m s (.ordered r entry) (head r.slow) pre := by
   intro pt done
-  obtain ⟨lhs,rhs⟩ := tests (space := space) legal ready
+  obtain ⟨lhs,rhs⟩ := tests (space := space) legal ready tested
   obtain ⟨_,_,_,_,_,start,_,_⟩ := legal
-  by_cases yes : ctx.i < ctx.limit
-  · have actual : (Block.ordered r entry).execute space s vs = some ⟨r.fast.yes,pre⟩ := by
-      simp [Block.execute,eq,Branch.run,rhs,yes]
-    simp [head,Block.execute,lhs,yes] at done
-    exact ⟨_,actual,by simp [project,←targets.1,done],
-      some ⟨r,forms⟩,by simp [edges,start],.active ready yes⟩
-  · have actual : (Block.ordered r entry).execute space s vs = some ⟨r.fast.no,pre⟩ := by
-      simp [Block.execute,eq,Branch.run,rhs,yes]
-    simp [head,Block.execute,lhs,yes] at done
-    exact ⟨_,actual,by simp [project,←targets.2,done],none,by simp [edges],.outside⟩
+  let yes := decide (ctx.lap < ctx.laps) == r.continuesOnTrue
+  refine ⟨⟨if yes then r.fast.yes else r.fast.no,pre⟩,?_,?_,?_⟩
+  · simp [Block.execute,eq,Branch.run,rhs,yes]
+  · simp only [head,Block.execute,lhs,Option.bind_some,Option.some.injEq] at done
+    cases go : yes <;> simpa [project,yes,go,←targets.1,←targets.2] using done
+  · by_cases live : ctx.lap < ctx.laps
+    · exact ⟨some ⟨r,forms⟩,by cases go : r.continuesOnTrue <;> simp [edges,start,yes,live,go],.active ready live⟩
+    · exact ⟨none,by cases go : r.continuesOnTrue <;> simp [edges,yes,live,go],.outside⟩
 
 theorem prepare_step (current : Holds schema space mem row s slots) (sound : Sound m s)
     (paired : Paired vs row m b base) :
@@ -62,8 +61,8 @@ theorem prepare_step (current : Holds schema space mem row s slots) (sound : Sou
       have selected := legal.2.2.2.2.2.1
       exact ⟨pt',by simp [Block.execute,hot,ran],same,mode,by simp [edges,selected,inside],sound⟩
   | ordered legal visit targets =>
-    rcases prepare current sound legal visit with cold | ⟨pre,ctx,exec,same,ready⟩
+    rcases prepare current sound legal visit with cold | ⟨pre,ctx,exec,same,tested,ready⟩
     · exact ⟨s,current,fallback cold⟩
-    · exact ⟨pre,same.holds current,hot exec legal targets ready⟩
+    · exact ⟨pre,same.holds current,hot exec legal targets tested ready⟩
 
 end ViveProofs.ABI.Mapped.Bodies.Ordered

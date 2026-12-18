@@ -79,9 +79,9 @@ theorem someOfAny {v : Option α} {p : α → Bool} (h : v.any p = true) :
   | some x => exact ⟨x,rfl,h⟩
 
 theorem increment_known (ticks : Clock r.iteration ctx s) (known : Known fs s ctx.i)
-    (priv : privateCells r forms) (rise : (written vs fs (advances r)).any (fun out => decide (shifted out forms))) :
+    (priv : privateCells r forms) (rise : (written vs fs (advances r)).any (fun out => decide (shifted r.gate.delta out forms))) :
     ∃ after_, Body.increment .specified vs s r.iteration = some after_ ∧
-      Clock r.iteration ctx.next after_ ∧ Known forms after_ ctx.next.i := by
+      Clock r.iteration (ctx.next r.gate.delta) after_ ∧ Known forms after_ (ctx.i+r.gate.delta) := by
   obtain ⟨revised,step,rise⟩ := someOfAny rise
   have post := of_decide_eq_true rise
   cases h : r.iteration with

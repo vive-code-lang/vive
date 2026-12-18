@@ -43,6 +43,22 @@ theorem sourceTrip (code : Checked header) (ok : encodable t) (start limit : UIn
     (code.run start limit (arguments t)).bind admitted = t.count? start.toNat limit.toNat :=
   linked code (describes ok) (valid ok)
 
+open Vive.C.Scalar.Ordered in
+theorem result_initialized (s e : UInt64) (p : CountParams) :
+    let out := Vive.C.Scalar.Ordered.Trips.result s e p
+    out.admitted = false ∨ ∃ k, out.value = some k := by
+  unfold Vive.C.Scalar.Ordered.Trips.result
+  split
+  · exact .inl rfl
+  · rename_i _ x _
+    unfold Vive.C.Scalar.Ordered.Trips.complete
+    cases Vive.C.Scalar.Ordered.Trips.candidate x e p
+    · exact .inl rfl
+    · simp only [Option.elim_some,Vive.C.Scalar.Ordered.Trips.finish,Vive.C.Scalar.Ordered.Trips.published]
+      split
+      · exact .inl rfl
+      · exact .inr ⟨_,rfl⟩
+
 private theorem success {o : Option Vive.C.Scalar.Ordered.Runtime.Outcome} :
     o.bind admitted = some k.toNat ↔ o = some ⟨true,some k⟩ := by
   cases o with

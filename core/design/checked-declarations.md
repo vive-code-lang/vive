@@ -1031,6 +1031,14 @@ covers the first operation on either path. In the [two-slice scan](../../proofs/
 a cursor already past the stop still attempts one lap. A short slice
 can refuse on that lap or on a later one.
 
+For a fixed positive or negative stride, a record walk can use the
+runtime count and span helpers instead. The [cursor proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Ordered/Traversal.lean)
+matches the direction, stride and comparison against the C backedge.
+An equality test can continue on its false branch. If a stride skips
+the target of that test, the helper declines the fast path. The
+[linked host profile](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean)
+reads both helpers from the supplied runtime header.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library
