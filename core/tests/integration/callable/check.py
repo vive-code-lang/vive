@@ -60,6 +60,9 @@ def implementations(work):
     for worker, promised in [("current", True), ("locked", True), ("helper", False)]:
         report = subprocess.check_output([BIN / "vive", "inspect", promises, worker, "0"])
         assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
+    report = subprocess.check_output([BIN / "vive", "inspect", promises, "read_version", "0"])
+    site, = json.loads(report)["sites"]
+    assert site["call"]["implementation"] == {"procedure": "locked", "types": []}
     entry, = json.loads(subprocess.check_output([BIN / "vive", "coverage", promises, "locked"]))["exports"]
     for claim in ("sourceContract", "sourceFramed"):
         proof = entry["proofs"][claim]

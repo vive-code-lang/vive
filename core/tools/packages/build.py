@@ -245,7 +245,6 @@ def declaration_query(packages, images, entry, *, contract):
     if contract:
         request.update(units=[], publicSlots=[])
         public = set()
-        dispatch = needed.copy()
         # Definition headers can refer to imported storage without calling a worker.
         nominals = nominals or bool(templates)
         if needed:
@@ -262,6 +261,8 @@ def declaration_query(packages, images, entry, *, contract):
                     public.update(module["core"].values())
                     public.update(w for methods in module["inherent"].values() for w in methods.values())
                     templates.update(module["templates"].values())
+        # Receiver targets can themselves select a bound provider.
+        dispatch = needed.copy()
         visible = {s for _, s in public_names(root.identity, logical, "nominals")}
     else:
         request.update(headers=[], loanRoots=[])

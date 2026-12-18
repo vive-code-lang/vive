@@ -23,7 +23,7 @@ private def entry (b : ProcedureBindings) :=
   let rows := deferredIndex fun _ => Analysis.Associations.ofList (methods.map fun (n,b) => (n,entry b))
   { lookup := fun n => (rows.get.lookup n).map Prod.fst
     target? := fun n types => (rows.get.lookup n).bind fun (_,ts) => ts.get.lookup types
-    choice := fun i receiver? =>
+    step := fun i receiver? =>
       match rows.get.lookup i.name with
       | none => .original
       | some (b,ts) => b.choose i.types receiver? (ts.get.lookup i.types) }
@@ -49,7 +49,7 @@ private theorem prepared_eq (methods : MethodTable) (width : Nat) :
   · funext n
     cases methods.lookup n <;> rfl
   · funext i recv
-    unfold MethodTable.choice
+    unfold MethodTable.step
     cases methods.lookup i.name
     · rfl
     · simp only [Option.map,entry,Thunk.get,read]

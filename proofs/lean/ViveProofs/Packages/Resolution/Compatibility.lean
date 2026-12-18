@@ -130,15 +130,11 @@ private def reply (r : ProcInstance) (ready : Option ProcInstance) : Result Proc
 
 private theorem response (t : MethodTable) (r : ProcInstance) :
     t.select r = reply r (t.select r).toOption := by
-  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose
-  cases t.lookup r.name
-  · rfl
-  rename_i row
-  by_cases def_ : row.hasDefault <;> simp only [def_,if_true,if_false]
-  all_goals cases row.targets.lookup r.types <;> cases row.receiverTarget? r.types <;> cases row.familyTarget? r.types <;> rfl
+  unfold MethodTable.select
+  cases t.choice r ProcedureBindings.receiverTarget? <;> rfl
 
 theorem Catalog.equivalent (left : Catalog raw methods) (right : Catalog other t)
-    (same : ∀ row, (r.name,row) ∈ raw ↔ (r.name,row) ∈ other) : methods.select r = t.select r := by
+    (same : SameOffers raw other r) : methods.select r = t.select r := by
   rw [response methods,response t,←left.choose,←right.choose,choose_congr same (left.coherent r)]
 
 /-- A subset of any successfully merged provider set still merges. -/
@@ -151,10 +147,10 @@ theorem subset (hit : mergeMethods units = .ok t) (sub : submitted more ⊆ subm
 theorem reordered (hit : mergeMethods units = .ok t) (same : ∀ row, row ∈ submitted units ↔ row ∈ submitted more) :
     ∃ table, mergeMethods more = .ok table ∧ ∀ r, table.select r = t.select r := by
   obtain ⟨out,ok⟩ := subset hit (fun {k} x => (same k).mpr x)
-  exact ⟨out,ok,fun _ => (merged ok).equivalent (merged hit) (fun row => (same (_,row)).symm)⟩
+  exact ⟨out,ok,fun _ => (merged ok).equivalent (merged hit) (.of_rows (fun row => (same row).symm))⟩
 
 theorem link_agreement (hit : link units = .ok g) (more : link other = .ok k)
     (same : ∀ u, u ∈ units ↔ u ∈ other) (r : ProcInstance) : g.methods.select r = k.methods.select r :=
-  (linked hit).equivalent (linked more) (fun row => by simp only [submitted,List.mem_flatMap,same])
+  (linked hit).equivalent (linked more) (.of_rows (fun row => by simp only [submitted,List.mem_flatMap,same]))
 
 end ViveProofs.Packages.Resolution

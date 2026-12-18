@@ -1453,25 +1453,43 @@ pub policy fn keep<K,A,B>(edit n:word):word => 7
 fn charge(edit n:word):word
   n = n +% 5
   return 7
-pub fn direct<T>(edit n:word):word => keep<u8,T,T>(edit n)
-pub fn routed<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
 bind levy<Local,_,_,_> keep
 """
     supplier = package(work, "supplier", source)
     reader = package(work, "reader", """import supplier (levy,Local)
-pub proc quote<T>(stamp:T n:word out?:word) ok = out err =
-  call levy<Local,u8,T,T> n out ?
-  return ok
-end
+pub fn quote<T>(stamp:T,edit n:word):word => levy<Local,u8,T,T>(edit n)
 """, "supplier")
+    buyer = package(work, "buyer", """import supplier (Local,levy,keep)
+import reader (quote)
+pub fn direct<T>(edit n:word):word => keep<u8,T,T>(edit n)
+pub fn routed<T>(edit n:word):word => levy<Local,u8,T,T>(edit n)
+pub fn price(n:word):word
+  x := n
+  fee := quote<u16>(u16(1),edit x)
+  return x +% fee
+""", "supplier")
+    with (buyer / "vive.toml").open("a") as f:
+        f.write('reader={artifact="../reader.vpkg"}\n')
+    archive = work / "reader.vpkg"
+    body = supplier / "lib.vive"
     assert invoke(reader, "contract")["quote"]["readOnly"] == [1]
-    (supplier / "lib.vive").write_text(source + "bind keep<u8,u16,u16> charge\n")
-    # The receiver enters keep directly. Only a call to keep selects charge.
-    after = invoke(reader, "contract")
-    assert after == invoke(reader, "contract", cache="fresh")
-    assert after["quote"]["readOnly"] == [1]
-    local = invoke(supplier, "contract")
-    assert local["routed"]["readOnly"] == [0] and local["direct"]["readOnly"] == []
+
+    # A fixed receiver and its worker have independent choices. Keep the
+    # receiver even when an earlier worker override leaves its body open.
+    for initial, changed in (("", "keep<u8,u16,u16>"),
+                             ("bind keep<u8,u8,u8> charge\n", "levy<Local,u8,u16,u16>")):
+        body.write_text(source + initial)
+        invoke(reader, "pack", "-o", archive)
+        assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 39
+        body.write_text(source + initial + f"bind {changed} charge\n")
+        invoke(buyer, error="conflicting compiled application")
+        after = invoke(reader, "contract")
+        assert after == invoke(reader, "contract", cache="fresh")
+        assert after["quote"]["readOnly"] == []
+        invoke(reader, "pack", "-o", archive)
+        local = invoke(buyer, "contract")
+        assert local["routed"]["readOnly"] == local["direct"]["readOnly"] == []
+        assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 44
 
 
 def callback_storage(work):

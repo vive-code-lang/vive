@@ -167,12 +167,16 @@ def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : Lis
   let selected := selectedInputs e target types fun {g} _ _ => (ScalarInputs.checkRequiredReadOnly g).isOk
   return selected.getD true
 
-/-- A receiver binding is fixed when no exact override can take precedence. -/
+/-- Report the final body when both the binding and worker selection are fixed. -/
 def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) : Option ProcInstance := do
   guard q.decl.isMethod
-  let choices ← e.scalars.context.val.methods.get.read.lookup q.decl.name
-  guard (types.all TypeGrowth.isGround || !choices.mayOverride types)
-  ((choices.choose types ProcedureBindings.receiverTarget?).resolve ⟨q.decl.name,types⟩).toOption
+  let methods := e.scalars.context.val.methods.get.read
+  let call := ProcInstance.mk q.decl.name types
+  let target ← ((methods.choice call ProcedureBindings.receiverTarget?).resolve call).toOption
+  let policy := (e.scalars.context.val.find? target.name).any (·.decl.policyDefault)
+  guard (AdmissionInstances.fixedChoice methods.lookup call &&
+    AdmissionInstances.fixedChoice methods.lookup target policy)
+  return target
 
 /-- Prepare one scalar permission query for a call trial and its report. -/
 structure ScalarReads where

@@ -34,25 +34,39 @@ def ProcInstance.unbound (inst : ProcInstance) : String :=
   | .original => .ok inst
   | .missing => .error inst.unbound
 
+/-- A receiver or family forwards to an ordinary worker, whose own exact tuple
+    takes precedence over its default body. -/
+@[inline,simp] def MethodChoice.enter (choice : MethodChoice)
+    (target? : String → List Ty → Option String) : MethodChoice :=
+  match choice with
+  | .forward worker => (target? worker.name worker.types).elim choice .exact
+  | _ => choice
+
 /-- An unregistered procedure keeps its own body. -/
-@[inline,simp] def MethodTable.choice (methods : MethodTable) (inst : ProcInstance)
+@[inline,simp] def MethodTable.step (methods : MethodTable) (inst : ProcInstance)
     (receiver? : ReceiverLookup) : MethodChoice :=
   match methods.lookup inst.name with
   | none => .original
   | some row => row.choose inst.types receiver?
 
-def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance :=
-  (methods.choice inst ProcedureBindings.receiverTarget?).resolve inst
-
 /-- Read the bindings for a name, select an implementation or query one exact tuple. -/
 structure MethodLookup where
   lookup : String → Option ProcedureBindings
-  choice : ProcInstance → ReceiverLookup → MethodChoice
+  step : ProcInstance → ReceiverLookup → MethodChoice
   target? : String → List Ty → Option String
 
+@[inline,simp] def MethodLookup.choice (methods : MethodLookup) (inst : ProcInstance)
+    (receiver? : ReceiverLookup) : MethodChoice :=
+  (methods.step inst receiver?).enter methods.target?
+
 abbrev MethodTable.direct (methods : MethodTable) : MethodLookup :=
-  ⟨fun n => methods.lookup n, methods.choice, methods.target?⟩
+  ⟨fun n => methods.lookup n, methods.step, methods.target?⟩
 
 instance : Coe MethodTable MethodLookup := ⟨MethodTable.direct⟩
+
+abbrev MethodTable.choice (methods : MethodTable) := methods.direct.choice
+
+def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance :=
+  (methods.choice inst ProcedureBindings.receiverTarget?).resolve inst
 
 end Vive.Core

@@ -56,10 +56,10 @@ private theorem supplied_arity {ren : String → String} (offer : Supplies b des
     simp [fixed] at target
     exact ⟨rfl,arity.trans target.symm⟩
 
-theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
-    (known : Arity p req) (sel : p.selectMethod req = .ok i) (hit : p.findProc? i.name = some worker) : Arity p i := by
-  rcases chosen (requested sel) with rfl | ⟨offer,stored,pick⟩
-  · exact known
+private theorem offer_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
+    (stored : Stored (get p.methods req.name) offer) (pick : Selects offer req.types i)
+    (known : Arity p req ∨ ∃ name, offer = .tuple req.types name)
+    (hit : p.findProc? i.name = some worker) : Arity p i := by
   obtain ⟨b,run,source,_,table,_⟩ := ok.bound
   rw [ok.image,Methods.inherit_methods,ByteLiterals.intern_methods,←table] at stored
   have published : Published b.methods req.name offer := by
@@ -67,16 +67,29 @@ theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
     cases offer <;> exact lookup_mem stored
   obtain ⟨key,item,local_ | imp,method,binding⟩ := ((bound run).choices .nil).mp published
   · obtain ⟨spec,_,m,d,evidence⟩ := local_
-    obtain ⟨caller,found,len⟩ := known
     obtain ⟨trace⟩ := Admission.scope_trace run
-    have params := retained_parameters ok trace source evidence.method
-      (show p.findProc? (relocate b m.name) = some caller by rw [evidence.name,method]; exact found)
-    rw [params] at len
-    have ar := evidence.arguments.choose_spec.1
-    obtain ⟨name,size⟩ := supplied_arity evidence.entry evidence.frame.arity (len.trans ar.symm) (binding.symm ▸ pick)
+    have ar : req.types.length = spec.types.length + spec.openArity := by
+      rcases known with ⟨caller,found,len⟩ | ⟨name,tuple⟩
+      · have params := retained_parameters ok trace source evidence.method
+          (show p.findProc? (relocate b m.name) = some caller by rw [evidence.name,method]; exact found)
+        rw [params] at len
+        exact len.trans evidence.arguments.choose_spec.1.symm
+      rw [tuple] at binding
+      cases evidence.entry <;> simp [Binding.rename] at binding
+      rename_i fixed simple
+      simp [fixed,binding.1]
+    obtain ⟨name,size⟩ := supplied_arity evidence.entry evidence.frame.arity ar (binding.symm ▸ pick)
     have dest := retained_parameters ok trace source evidence.target (name ▸ hit)
     exact ⟨worker,hit,by rw [dest]; exact size⟩
   · simp [Published] at imp
+
+theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
+    (known : Arity p req) (sel : p.selectMethod req = .ok i) (hit : p.findProc? i.name = some worker) : Arity p i := by
+  rcases chosen (requested sel) with rfl | route
+  · exact known
+  cases route with
+  | direct first pick => exact offer_arity ok first pick (.inl known) hit
+  | through _ _ second => exact offer_arity ok second .tuple (.inr ⟨_,rfl⟩) hit
 
 theorem reached_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
     (run : p.specializeRoots roots = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) : Arity p i := by

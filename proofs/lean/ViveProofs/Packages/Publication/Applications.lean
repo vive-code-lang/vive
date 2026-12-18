@@ -3,6 +3,7 @@ import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.TypeBindingsProof
 import Vive.Core.TypeGrowth.Assignments
 import ViveProofs.Packages.Publication
+import ViveProofs.Typing.Producer.Protocol.InstanceKey
 import ViveProofs.Packages.Declarations.Catalog
 
 /-! VC-012. Follow applied calls from published workers into generic
@@ -10,6 +11,7 @@ import ViveProofs.Packages.Declarations.Catalog
 namespace ViveProofs.Packages.Publication
 open Vive.Core Vive.Compiler.Package
 open AdmissionInstances (fixedChoice)
+open Declarations (application)
 open Vive.Analysis.Reachable
 
 /-- A call can fix types in a later worker even if it has open operands of its own. -/
@@ -18,11 +20,13 @@ def appliedRoots (members : List Member) : List ProcInstance :=
     (m.calls.zip (m.callTypes?.getD [])).filterMap fun (n,ts) =>
       if TypeBindings.narrows ts then some (ProcInstance.mk n ts) else none
 
-/-- Resolve the original operands at roots. Descendants share a key
+/-- Visit each forwarded worker before its calls. Descendants share a key
     across renamings of the resulting free parameters. -/
 def appliedChildren (p : Checked) (call : ProcInstance) : Result (List ProcInstance) := do
-  let some target := (p.methods.select call).toOption | return []
+  let step := p.methods.step call ProcedureBindings.receiverTarget?
+  let some target := (step.resolve call).toOption | return []
   if target.types.isEmpty then return []
+  if step matches MethodChoice.forward _ then return [AdmissionInstances.canonical target]
   return ((← p.proceduresByName[target.name]!.calleesAt target.types).filter (!·.types.isEmpty)).map AdmissionInstances.canonical
 
 private theorem zipped (sites : List (String × List Ty)) (storage : List String) :
@@ -70,7 +74,7 @@ theorem recorded_iff {prior : Option ProcInstance}
     (call,prior) ∈ choices.getD [] ↔
     Reach (appliedRoots members) (appliedChildren p) call ∧
     issuedChoice p call ∧
-    p.methods.choice call ProcedureBindings.receiverTarget? =
+    p.methods.step call ProcedureBindings.receiverTarget? =
       prior.elim .original .forward := by
   unfold closedChoices at capture
   dsimp only at capture
@@ -87,8 +91,8 @@ theorem recorded_iff {prior : Option ProcInstance}
     rw [← walk]
     congr 1
     funext req
-    dsimp only [appliedChildren,MethodTable.select,Function.comp_apply,MethodIndex.read,MethodTable.direct]
-    cases p.methods.choice req ProcedureBindings.receiverTarget? <;> rfl
+    dsimp only [appliedChildren,Function.comp_apply,MethodIndex.read,MethodTable.direct]
+    cases p.methods.step req ProcedureBindings.receiverTarget? <;> rfl
   have same : choices.getD [] = rows := by
     rw [← Except.ok.inj end_]
     cases rows <;> rfl
@@ -98,7 +102,7 @@ theorem recorded_iff {prior : Option ProcInstance}
     have path := ((reachableFromRoots_exact reached).2.1 req).mp visited
     dsimp only [Function.comp_apply,MethodIndex.read,MethodTable.direct] at emitted
     by_cases known : issuedChoice p req <;> dsimp only [issuedChoice,MethodTable.direct] at known
-    · cases chose : p.methods.choice req ProcedureBindings.receiverTarget? <;>
+    · cases chose : p.methods.step req ProcedureBindings.receiverTarget? <;>
         rw [known,chose] at emitted <;> simp at emitted
       all_goals obtain ⟨rfl,rfl⟩ := emitted; exact ⟨path,known,chose⟩
     · simp [known] at emitted
@@ -117,14 +121,14 @@ theorem ImageRows.preserved {prior : Option ProcInstance}
     (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
     (path : Reach (appliedRoots image.members) (appliedChildren s.checked) call)
     (known : issuedChoice s.checked call)
-    (choice : s.checked.methods.choice call ProcedureBindings.receiverTarget? =
+    (choice : s.checked.methods.step call ProcedureBindings.receiverTarget? =
       prior.elim .original .forward) :
-    fixedChoice out.methods.direct.lookup call false ∧ out.methods.select call = s.checked.methods.select call := by
+    fixedChoice out.methods.direct.lookup call false ∧ application out.methods call = application s.checked.methods call := by
   have hit := (recorded_iff issued.choices).mpr ⟨path,known,choice⟩
   obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications enabled supplier inside (call,prior) (included hit)
   refine ⟨fixed,?_⟩
   rw [selected]
-  simp only [MethodTable.select,choice]
+  simp only [application,choice]
   cases prior <;> rfl
 
 /-- No substitution of the remaining parameters can change an exact target. -/
@@ -166,13 +170,13 @@ private theorem family_args (hit : ProcedureBindings.familyTarget? row ts = some
     A nominal family instead takes the receiver's own type arguments. If they
     coincide with the suffix of a ground receiver, substitution leaves both fixed. -/
 private theorem fixed_dispatch {methods : MethodTable} (h : fixedChoice methods.direct.lookup call byReceiver)
-    (selected : methods.select call = .ok dest)
+    (selected : application methods call = .ok dest)
     (shape : dest.types = call.types ∨ ∃ r, call.types = r :: dest.types ∧ TypeGrowth.isGround r) (bs) :
-    methods.select (ProcInstance.ofCall call.name call.types bs) = .ok (ProcInstance.ofCall dest.name dest.types bs) := by
+    application methods (ProcInstance.ofCall call.name call.types bs) = .ok (ProcInstance.ofCall dest.name dest.types bs) := by
   have stable := fixed_exact h bs
   obtain ⟨name,ts⟩ := call
-  change methods.select ⟨name,TypeBindings.substTuple ts bs⟩ = _
-  unfold MethodTable.select MethodTable.choice at selected ⊢
+  change application methods ⟨name,TypeBindings.substTuple ts bs⟩ = _
+  unfold application MethodTable.step at selected ⊢
   cases row : methods.lookup name <;> simp only [row] at selected
   · cases selected; rfl
   next b =>
@@ -222,6 +226,24 @@ private theorem fixed_dispatch {methods : MethodTable} (h : fixedChoice methods.
         simp [fallback,fam,ProcInstance.ofCall]
         exact argsEq.symm
 
+private theorem entered {methods : MethodTable} (first : application methods call = .ok worker)
+    (body : application methods worker = .ok worker) : methods.select call = .ok worker := by
+  unfold application at first
+  dsimp only [MethodTable.select,MethodTable.choice,MethodLookup.choice,MethodTable.direct]
+  cases step : methods.step call ProcedureBindings.receiverTarget? <;>
+    simp only [step,MethodChoice.resolve] at first
+  case forward w =>
+    cases first
+    cases second : methods.target? worker.name worker.types
+    · simp [MethodChoice.enter,second]
+    rename_i dest
+    have exact_ : methods.step worker ProcedureBindings.receiverTarget? = .exact dest := by
+      unfold MethodTable.target? at second
+      cases row : methods.lookup worker.name <;> simp [row] at second
+      simp [MethodTable.step,row,ProcedureBindings.choose,second]
+    simpa only [MethodChoice.enter,second,application,exact_,MethodChoice.resolve] using body
+  all_goals cases first <;> rfl
+
 /-- Every recorded default keeps its own body under the merged policy,
     for every simultaneous substitution of its remaining parameters. -/
 theorem merged_default (merged : coalesce units = .ok out)
@@ -232,16 +254,39 @@ theorem merged_default (merged : coalesce units = .ok out)
   · rw [List.isEmpty_iff.mp empty]
     rfl
   obtain ⟨fixed,selected⟩ := (Declarations.coalesced merged).applications empty supplier inside (call,none) hit
-  exact fixed_dispatch fixed selected (.inl rfl) bs
+  have step := fixed_dispatch fixed selected (.inl rfl) bs
+  exact entered step step
 
-/-- A forwarded choice with a ground receiver keeps its worker and
-    forwards precisely the substituted suffix. -/
-theorem merged_receiver (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
+/-- For a ground receiver, a recorded route forwards precisely the
+    substituted suffix even when the worker can select another body. -/
+theorem merged_invocation (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
     (inside : supplier ∈ units) (ground : TypeGrowth.isGround receiver)
     (hit : (⟨name,receiver :: args⟩,some ⟨target,args⟩) ∈ supplier.choices?.getD []) (bs) :
-    out.methods.select (ProcInstance.ofCall name (receiver :: args) bs) =
+    application out.methods (ProcInstance.ofCall name (receiver :: args) bs) =
       .ok (ProcInstance.ofCall target args bs) := by
   obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications enabled supplier inside _ hit
   exact fixed_dispatch fixed sel (.inr ⟨receiver,rfl,ground⟩) bs
+
+/-- Recording the worker's default as well fixes the final body for
+    every substitution of the receiver's remaining parameters. -/
+theorem merged_receiver (merged : coalesce units = .ok out) (enabled : ¬out.methods.isEmpty)
+    (inside : supplier ∈ units) (ground : TypeGrowth.isGround receiver)
+    (hit : (⟨name,receiver :: args⟩,some ⟨target,args⟩) ∈ supplier.choices?.getD [])
+    (inner : (AdmissionInstances.canonical ⟨target,args⟩,none) ∈ supplier.choices?.getD []) (bs) :
+    out.methods.select (ProcInstance.ofCall name (receiver :: args) bs) =
+      .ok (ProcInstance.ofCall target args bs) := by
+  apply entered (merged_invocation merged enabled inside ground hit bs)
+  obtain ⟨fixed,sel⟩ := (Declarations.coalesced merged).applications enabled supplier inside _ inner
+  let i := ProcInstance.mk target args
+  let labels := (List.range (AdmissionInstances.freeParams args).length).map toString
+  let env := labels.zip (TypeBindings.substTuple (AdmissionInstances.freeTypes args) bs)
+  have keep : (AdmissionInstances.canonical i).name = target := by
+    unfold AdmissionInstances.canonical
+    dsimp only
+    split <;> rfl
+  have actual : TypeBindings.substTuple (AdmissionInstances.canonical i).types env =
+      TypeBindings.substTuple args bs := AdmissionInstances.canonical_subst i bs
+  have step := fixed_dispatch fixed sel (.inl rfl) env
+  simpa only [ProcInstance.ofCall,Option.getD_none,show ProcInstance.mk target args = i from rfl,keep,actual] using step
 
 end ViveProofs.Packages.Publication

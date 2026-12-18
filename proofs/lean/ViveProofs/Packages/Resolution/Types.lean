@@ -95,9 +95,11 @@ theorem Selects.types (s : Selects entry ts i) (t : Types rs ps ts) : Types rs p
 theorem selected_types (ok : o.Produces raw mode p) (known : Applied p req)
     (sel : p.selectMethod req = .ok i) (worker : p.findProc? i.name = some q) : Applied p i := by
   refine ⟨selected_arity ok known.1 sel worker,?_⟩
-  rcases chosen (requested sel) with rfl | ⟨_,_,pick⟩
+  rcases chosen (requested sel) with rfl | route
   · exact known.2
-  exact pick.types known.2
+  cases route with
+  | direct _ pick => exact pick.types known.2
+  | through => simp [Types]
 
 theorem reached_types (ok : o.Produces raw mode p) (callbacks : CallbackTypes p)
     (run : p.instancesFrom roots = .ok all) (inputs : ∀ i ∈ roots, Applied p i) (visit : Needed p roots i) :

@@ -18,7 +18,7 @@ def Dispatch (methods : MethodTable) (linked : Checked) (named : Selection.Names
     coherent request resolves to the same typed worker in both graphs. -/
 theorem Dispatch.same_instance (first : Dispatch methods linked named r symbol)
     (second : Dispatch other linked' named' r symbol')
-    (same : ∀ row, (r.name, row) ∈ methods ↔ (r.name, row) ∈ other)
+    (same : SameOffers methods other r)
     (unique : Coherent methods r) :
     Selection.instanceOf named symbol = Selection.instanceOf named' symbol' := by
   obtain ⟨i, hi, _, h⟩ := first

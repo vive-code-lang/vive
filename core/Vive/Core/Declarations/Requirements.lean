@@ -99,7 +99,9 @@ private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
     if let some choices := v.methods[app.name]? then
       match choices.choose app.types ProcedureBindings.fixedReceiver? with
       | .exact _ => return []
-      | .forward inst =>
+      | .forward worker =>
+        let some inst := worker.fixedWorker? v.methods[worker.name]? | return deferred app
+        if inst.types.isEmpty then return []
         if (← get).contains inst then return []
         if _fresh : path.contains inst.name then return deferred root
         else match _found : v.procedures[inst.name]? with

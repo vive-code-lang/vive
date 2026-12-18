@@ -295,7 +295,22 @@ bind choose<Choice,_> pick
 fn launch<S,T>(key:S,x:T):word => choose<S,T>(key,x)
 pub fn ask():word => launch<Choice,u8>(Choice(),2)
 """
+    routed = """record Choice derive copy forget
+method choose<S,T> in out?:word ok out err -
+fn pick<U>():word => 17
+extern c noescape fn fetch() -> x:word = price_first
+fn pay():word => fetch()
+bind pick<u8> pay
+bind choose<Choice,_> pick
+fn launch<T>():word => choose<Choice,T>()
+pub fn ask():word => launch<u8>()
+"""
+    public = routed.replace("fn pick<U>", "pub fn pick<U>").replace("method choose", "pub method choose")
+    proxy = public.replace("bind choose<Choice,_> pick",
+                           "fn relay<U>():word => pick<U>()\nbind choose<Choice,_> relay")
     cases = (("price_first", "price_second", plain, relayed),
+             ("price_first", "price_second", public, proxy),
+             ("price_first", "price_second", routed, routed.replace("launch", "forwarded")),
              ("pool_first", "pool_second", pools, pools.replace("pool_unused", "pool_spare")),
              ("Choice,u8", "Choice,u64", typed, typed.replace("launch", "delegate")))
     for packed in (False, True):

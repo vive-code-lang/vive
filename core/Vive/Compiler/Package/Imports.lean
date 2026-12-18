@@ -66,7 +66,7 @@ def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option
   if methods.isEmpty then return ()
   let reader := (methods.index choices.length).read
   for (call,target) in choices do
-    let chosen ← (reader.choice call ProcedureBindings.receiverTarget?).resolve call
+    let chosen ← (reader.step call ProcedureBindings.receiverTarget?).resolve call
     unless chosen == target.getD call && AdmissionInstances.fixedChoice reader.lookup call (byReceiver := false) do
       let label := Surface.Driver.SelectionNames.spell {} call.spelling
       throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."

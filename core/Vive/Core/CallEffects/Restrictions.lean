@@ -44,7 +44,9 @@ def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : 
   if let some b := f.methods[name]? then
     match b.choose types ProcedureBindings.fixedReceiver? with
     | .exact target => return r.bodyEffect f target []
-    | .forward target => return r.bodyEffect f target.name target.types
+    | .forward worker =>
+      let some target := worker.fixedWorker? f.methods[worker.name]? | return .conditional
+      return r.bodyEffect f target.name target.types
     | .missing => return .conditional
     | .original => if b.mayOverride types then return .conditional
   return r.bodyEffect f name types

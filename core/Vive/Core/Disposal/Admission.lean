@@ -48,17 +48,19 @@ theorem default_call (row : methods.lookup callee = some implementations)
   simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,ProcedureBindings.receiverTarget?,
     Aliases.rename,row,miss,defaultBody,instanceName,pure,Except.pure]
 
-/-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/
+/-- Without an exact override at either step, both graphs forward
+    the remaining types to the worker's default. -/
 theorem receiver_call (row : methods.lookup callee = some implementations)
     (miss : implementations.targets.lookup (substTuple types bindings) = none)
     (hit : implementations.receiverTarget? (substTuple types bindings) = some target)
+    (defaultWorker : methods.target? target (substTuple types bindings).tail = none)
     (visit : named.lookup ⟨target, (substTuple types bindings).tail⟩ = some selected) :
     methods.select (ProcInstance.ofCall callee types bindings) =
       .ok ⟨target, (substTuple types bindings).tail⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call selected (freeTypes (substTuple types bindings).tail) args windows) yes no := by
   simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,
-    Aliases.rename,row,miss,hit,visit,pure,Except.pure]
+    Aliases.rename,row,miss,hit,defaultWorker,visit,pure,Except.pure]
 
 end Vive.Core.AdmissionInstances
 

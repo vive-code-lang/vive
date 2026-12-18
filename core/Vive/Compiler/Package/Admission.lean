@@ -85,13 +85,18 @@ private def reads (p : Checked) (members : List Member) :
   let mut overrides : Std.HashSet (String × Option Ty) := {}
   for (_,_,sites,keys) in seen.value do
     for a in keys ++ (← sites) do
-      unless a.types.isEmpty do applications := applications.insert (a.name,a.types)
-      if a.types.all TypeGrowth.isGround then continue
+      if a.types.isEmpty then continue
+      applications := applications.insert (a.name,a.types)
       let some row := methods.lookup a.name | continue
-      if row.hasDefault then overrides := overrides.insert (a.name,none)
-      else if let .forward target := row.choose a.types ProcedureBindings.receiverTarget? none then
-        -- The worker's specializations can change a caller's disposal obligations.
-        overrides := (overrides.insert (a.name,a.types.head?)).insert (target.name,none)
+      let ground := a.types.all TypeGrowth.isGround
+      if row.hasDefault then
+        if !ground then overrides := overrides.insert (a.name,none)
+      else if let .forward worker := row.choose a.types ProcedureBindings.receiverTarget? none then
+        if !ground then
+          -- Either declaration can acquire a competing exact tuple.
+          overrides := (overrides.insert (a.name,a.types.head?)).insert (worker.name,none)
+        else if (row.targets.lookup a.types).isNone then
+          applications := applications.insert (worker.name,worker.types)
   return (Analysis.unique (seen.value.map Prod.fst),applications.toList,overrides.toList)
 
 /-- The instance roots and their exact checked projection. -/
@@ -348,7 +353,7 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
   admissionProgram (bindData (bindDisposers p dep.records) symbols) origins
 
 /-- A fixed operand may resolve a call even inside an open template.
-    Follow each selected worker once and keep the determinate choices. -/
+    Record the forwarded invocation and its worker selection independently. -/
 def closedChoices (p : Checked) (members : List Member) :
     Result (Option (List (ProcInstance × Option ProcInstance))) := do
   let roots := members.flatMap fun m =>
@@ -357,11 +362,12 @@ def closedChoices (p : Checked) (members : List Member) :
   if roots.isEmpty then return none
   let methods := (p.methods.index roots.length).read
   let byName := p.proceduresByName
-  let inspect := fun call => (call,methods.choice call ProcedureBindings.receiverTarget?)
+  let inspect := fun call => (call,methods.step call ProcedureBindings.receiverTarget?)
   let next := fun (call,choice) => do
     if choice matches MethodChoice.missing then return []
     let target ← MethodChoice.resolve call choice
     if target.types.isEmpty then return []
+    if choice matches MethodChoice.forward _ then return [AdmissionInstances.canonical target]
     return ((← byName[target.name]!.calleesAt target.types).filter (!·.types.isEmpty)).map AdmissionInstances.canonical
   let keep := fun ((call,choice) : ProcInstance × MethodChoice) =>
     let d := byName[call.name]!.decl

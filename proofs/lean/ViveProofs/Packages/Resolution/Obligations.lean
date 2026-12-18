@@ -34,8 +34,11 @@ private theorem closed_targets {m : MethodTable} (skip : m.preparesInstances = f
 theorem direct_choice {p : Checked} (skip : p.methods.preparesInstances = false) (sel : p.selectMethod x = .ok i) :
     i = x ∨ i.types = [] := by
   obtain ⟨name,ts⟩ := x
-  rcases chosen (requested sel) with h|⟨offer,row,pick⟩
+  rcases chosen (requested sel) with h|route
   · exact .inl h
+  cases route
+  case through => exact .inr rfl
+  rename_i offer row pick
   obtain ⟨one,many⟩ := closed_targets skip name
   change Selects offer ts i at pick
   cases pick

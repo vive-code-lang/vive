@@ -106,11 +106,12 @@ private def unresolvedRead (p : Checked) :=
   p.procs.any fun q => (readDemands q).any fun (site,i) =>
     (uses.get[site.name]?).any fun (_,worker) => !worker.get.allowed i
 
-/-- The selected worker is entered directly. Only an override of
-    the requested tuple can change this selection. -/
+/-- An override of the requested tuple or its forwarded worker
+    can change the selected body. -/
 def MethodReader.selectPattern (methods : MethodReader) (req : ProcInstance) : Result ProcInstance := do
   let target ← methods.selectMethod req
-  unless AdmissionInstances.fixedChoice methods.lookup req false do throw "open override"
+  let certain := fun i => AdmissionInstances.fixedChoice methods.lookup i false
+  unless certain req && (target == req || certain target) do throw "open override"
   return AdmissionInstances.canonical target
 
 /-- Open type arguments may leave every slot and selection fixed.

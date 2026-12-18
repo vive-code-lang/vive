@@ -141,6 +141,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     (row : raw.methods.lookup callee = some implementations)
     (miss : implementations.targets.lookup (substTuple types bindings) = none)
     (receiver : implementations.receiverTarget? (substTuple types bindings) = some target)
+    (defaultWorker : raw.methods.target? target (substTuple types bindings).tail = none)
     (forwarded : (substTuple types bindings).tail.isEmpty = false) :
     let request := ProcInstance.ofCall callee types bindings
     let impl : ProcInstance := ⟨target,request.types.tail⟩
@@ -179,11 +180,11 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     List.any_eq_true.mpr ⟨(callee,implementations),registered,by simp [available]⟩
   obtain ⟨sources,instances,safe,visits,origins,image,enumerated,prepared,_⟩ := checked_prepared_path accepted enabled path
   have choice : raw.methods.select request = .ok impl := by
-    simp [request,impl,ProcInstance.ofCall,MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure,Except.pure]
+    simp [request,impl,ProcInstance.ofCall,MethodTable.select,ProcedureBindings.choose,row,miss,receiver,defaultWorker,pure,Except.pure]
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
   obtain ⟨_,rewrite⟩ := receiver_call (named := Aliases.index (nameInstances raw instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver (Aliases.index_exact alias)
+    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver defaultWorker (Aliases.index_exact alias)
   refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
   intro proc original source
   have covered := alias_member alias

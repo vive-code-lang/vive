@@ -106,29 +106,38 @@ theorem branching {p : Checked} (hit : p.methodCallees x = .ok cs) : cs.length =
     exact List.length_map ..
 
 
-def implementations (b : ProcedureBindings) :=
-  b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map fun x => x.2.target
+/-- Include the concrete bodies that an implementation's forwarded
+    arguments can select. -/
+def implementations (p : Checked) (n : String) :=
+  let row := Packages.Resolution.get p.methods
+  let first := (row n).implementations
+  first ++ first.flatMap fun worker => (row worker).targets.map Prod.snd
 
 private theorem impl {row : ProcedureBindings} (stored : Packages.Resolution.Stored row i)
-    (sel : Packages.Resolution.Selects i ts dst) : dst.name ∈ implementations row := by
-  unfold implementations
+    (sel : Packages.Resolution.Selects i ts dst) : dst.name ∈ row.implementations := by
+  unfold ProcedureBindings.implementations
   cases sel with
   | tuple => exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (Packages.Resolution.lookup_mem stored)))
   | receiver => exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (Packages.Resolution.lookup_mem stored)))
   | family => exact List.mem_append_right _ (List.mem_map_of_mem (Packages.Resolution.lookup_mem stored))
 
 def price (p : Checked) (n : String) :=
-  ((n :: implementations (Packages.Resolution.get p.methods n)).map (outbound p)).foldr max 0
+  ((n :: implementations p n).map (outbound p)).foldr max 0
 
 theorem dispatch_le (p : Checked) (c : Call) (env) : outbound p (target p c env).name ≤ price p c.1 := by
-  have use_ : (target p c env).name ∈ c.1 :: implementations (Packages.Resolution.get p.methods c.1) := by
+  have use_ : (target p c env).name ∈ c.1 :: implementations p c.1 := by
     unfold target
     dsimp only
     cases hit : p.methods.select (ProcInstance.ofCall c.1 c.2 env)
     · exact List.mem_cons_self
-    rcases Packages.Resolution.chosen hit with rfl | ⟨_,stored,sel⟩
+    rcases Packages.Resolution.chosen hit with rfl | route
     · exact List.mem_cons_self
-    exact List.mem_cons_of_mem _ (impl stored sel)
+    apply List.mem_cons_of_mem
+    cases route with
+    | direct stored sel => exact List.mem_append_left _ (impl stored sel)
+    | through stored sel second =>
+      exact List.mem_append_right _ (List.mem_flatMap.mpr
+        ⟨_,impl stored sel,List.mem_map_of_mem (Packages.Resolution.lookup_mem second)⟩)
   exact largest (List.mem_map_of_mem use_)
 
 structure Group where

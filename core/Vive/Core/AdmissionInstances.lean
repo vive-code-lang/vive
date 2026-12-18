@@ -82,13 +82,7 @@ def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (
   match choice inst receiver with
   | .exact target => ⟨target,[]⟩
   | .forward target => named.rename target
-  | .original =>
-    -- A direct call can hit an override even when a receiver enters
-    -- this exact default body through an alias.
-    let worker := named.rename inst
-    if symbolic && worker.name != inst.name && !fixedChoice methods.direct.lookup inst false
-    then inst else worker
-  | .missing => named.rename inst
+  | .original | .missing => named.rename inst
 
 def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) (choice := methods.choice) : Instr := match ins with
@@ -200,7 +194,7 @@ private def hasReceiverCalls (p : Checked) : Bool :=
     let choices := (p.methods.index p.procs.length).read
     p.procs.any fun q => q.code.any fun ins => match ins with
       | .step (.call n ts ..) .. => !ts.isEmpty &&
-          (choices.choice ⟨n,ts⟩ ProcedureBindings.fixedReceiver? matches .forward _)
+          (choices.step ⟨n,ts⟩ ProcedureBindings.fixedReceiver? matches .forward _)
       | _ => false
 
 /-- Only the three interprocedural safety checks consume these views. Slots,

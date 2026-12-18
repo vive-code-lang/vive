@@ -77,13 +77,16 @@ def needsSelection (p : Checked) (caller : Proc) (types : List Ty) : Bool :=
 def conditional (methods : MethodTable) (tables : Index) (key : Formal) : Bool := Id.run do
   let (inst,_) := key
   -- A bare receiver can select another owner, even if the default has no overrides.
-  if inst.types.head?.any (· matches .var _) &&
-      (tables[inst.name]?).any (·.1.decl.policyDefault) then return true
+  let bare := fun (i : ProcInstance) =>
+    i.types.head?.any (· matches .var _) && (tables[i.name]?).any (·.1.decl.policyDefault)
+  if bare inst then return true
   let some choices := methods.lookup inst.name | return false
   return match choices.choose inst.types ProcedureBindings.receiverTarget? with
     | .exact _ => false
     | .missing => true
-    | .forward _ | .original => choices.mayOverride inst.types
+    | .original => choices.mayOverride inst.types
+    | .forward worker =>
+      choices.mayOverride inst.types || bare worker || (worker.fixedWorker? (methods.lookup worker.name)).isNone
 
 /-- Select the implementation after substituting the caller's types. -/
 def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)

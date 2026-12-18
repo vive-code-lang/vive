@@ -26,8 +26,12 @@ def choose (rows : MethodTable) (requested : ProcInstance) : Option ProcInstance
   let exact := bs.findSome? fun b => b.targets.lookup requested.types
   let receiver := bs.findSome? fun b => b.receiverTarget? requested.types
   let family := bs.findSome? fun b => b.familyTarget? requested.types
-  exact.map (fun n => ⟨n,[]⟩) <|> receiver.map (fun n => ⟨n,requested.types.tail⟩) <|>
-    (if bs.any (·.hasDefault) then some requested else family.map fun (n,ts) => ⟨n,ts⟩)
+  let worker := fun name types =>
+    match rows.findSome? (fun (n,b) => if name == n then b.targets.lookup types else none) with
+    | some selected => ProcInstance.mk selected []
+    | none => ⟨name,types⟩
+  exact.map (fun n => ⟨n,[]⟩) <|> receiver.map (fun n => worker n requested.types.tail) <|>
+    (if bs.any (·.hasDefault) then some requested else family.map fun (n,ts) => worker n ts)
 
 def target (src : Inputs) (linked : Checked) (named : Names) (requested : ProcInstance) : Option String := do
   let choice ← choose src.bindings requested

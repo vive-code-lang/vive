@@ -18,3 +18,5 @@ pub fn helper(x:&Cell<word>, id:word):word
 
 pub fn locked(x:&Cell<word>, id:word):word => helper(x,id)
 bind current<word> locked
+
+pub fn read_version(x:&Cell<word>, id:word):word => Read.version(x,id)

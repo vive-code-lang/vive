@@ -31,7 +31,7 @@ private structure Node where
   storage : List (String × Bool)
 
 /-- Carry type arguments where they select a native frame or a method.
-    Public method bindings identify a capability without naming its implementation. -/
+    A public callee keeps its provider roles across private forwarding workers. -/
 private def instances (edges : List (String × List String)) (methods : MethodTable) (site? : String → Option Site)
     (records : List Core.Record) (spell : String → String) (public? : String → Option String) : (String → String) × List Node := Id.run do
   let select? := StorageProvider.required? records
@@ -69,15 +69,21 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
       let method := previous.isSome || (choices.lookup key).isSome
       let label? := s.bind fun _ => public? (previous.elim key Prod.fst)
       let need := needed.getD key 0
-      if !method && (need < 2 || need == 2 && label?.isNone) then (ProcInstance.mk key [],none) else
+      if !method && (need < 2 || need == 2 && label?.isNone) then (ProcInstance.mk key [],[]) else
         let call := ProcInstance.ofCall key (args[j]?.getD []) bindings
-        let target := ((choices.choice call ProcedureBindings.receiverTarget?).resolve call).toOption.getD call
+        let step := choices.step call ProcedureBindings.receiverTarget?
+        let target := ((step.enter choices.target?).resolve call).toOption.getD call
         let target := if needed.getD target.name 0 == 3 then target else {target with types := []}
         let selection := previous.elim call fun (k,ts) => ProcInstance.ofCall k ts bindings
-        let role? := label?.map fun label =>
-          let types := selection.types.map fun t => Declarations.asJson toJson (Declarations.typeJsonAs spell t)
+        let role := fun (i : ProcInstance) (label : String) =>
+          let types := i.types.map fun t => Declarations.asJson toJson (Declarations.typeJsonAs spell t)
           Json.mkObj [("declaration",toJson label),("types",toJson types)]
-        (target,role?)
+        let roles := (label?.map (role selection)).toList
+        -- A wildcard or family also calls its worker at the forwarded types.
+        let chosen := if previous.isNone then step else choices.step selection ProcedureBindings.receiverTarget?
+        match chosen with
+        | .forward worker => (target, (public? worker.name).elim roles fun label => role worker label :: roles)
+        | _ => (target,roles)
     (i,next,selected.map fun (r,p) => StorageProvider.key r.name p)
   let roots := edges.map fun (n,_) => ProcInstance.mk n []
   let reached := Analysis.Reachable.foldFromRoots roots inspect (fun row => .ok (row.2.1.map Prod.fst))
@@ -86,7 +92,7 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
   let ids := Std.HashMap.ofList (rows.zipIdx.map fun ((i,_),j) => (i,toString j))
   let key := fun i => ids.getD i ""
   let nodes := rows.map fun (i,cs,keys) =>
-    let roles := cs.filterMap fun (c,r) => r.map (key c,·)
+    let roles := cs.flatMap fun (c,rs) => rs.map (key c,·)
     Node.mk (key i) i (cs.map (key ∘ Prod.fst)) roles keys
   return (fun n => key ⟨n,[]⟩,nodes)
 

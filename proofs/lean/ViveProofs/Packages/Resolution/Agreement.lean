@@ -129,6 +129,29 @@ private theorem when_ (e : Prop) [Decidable e] (i : ProcInstance) :
   funext x
   by_cases p : e <;> simp [p,eq_comm]
 
+private def worker (m : MethodTable) (w : ProcInstance) :=
+  match m.target? w.name w.types with
+  | some n => ProcInstance.mk n []
+  | none => w
+
+private theorem applies (w : ProcInstance) :
+    Prefer (Exact raw w) (· = w) = (· = worker linked w) := by
+  unfold Exact
+  rw [(h.tuple w.name w.types).candidate]
+  have eq : (get linked w.name).targets.lookup w.types = linked.target? w.name w.types := by
+    unfold get MethodTable.target?
+    cases linked.lookup w.name <;> rfl
+  rw [eq]
+  funext i
+  unfold Prefer worker
+  cases linked.target? w.name w.types <;> simp [eq_comm]
+
+private theorem forward (x : Option ProcInstance) :
+    Forward raw (fun w => x = some w) = (fun i => x.map (worker linked) = some i) := by
+  funext i
+  simp only [Forward,h.applies]
+  cases x <;> simp [eq_comm]
+
 /-- Exactly the winners of the package-wide priority relation appear
     in the linker's method selection. In particular, this derives
     coherence from the merge operation itself. -/
@@ -136,16 +159,19 @@ theorem resolves (r : ProcInstance) (i : ProcInstance) :
     Resolves raw r i ↔ linked.select r = .ok i := by
   unfold Resolves Plain Exact Receiver Default Family
   rw [(h.tuple r.name r.types).candidate,(h.receiver r.name r.types).candidate,(h.family r.name r.types).candidate]
-  simp only [h.declared,h.fallback,when_,prefer]
+  simp only [h.forward,h.declared,h.fallback,when_,prefer]
   rw [←Result.toOption_ok]
-  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose get
+  dsimp only [MethodTable.select,MethodTable.choice,MethodLookup.choice,MethodTable.direct]
+  unfold MethodTable.step ProcedureBindings.choose get
   cases e : linked.lookup r.name with
   | none => simp [Prefer,pure,Except.pure,Except.toOption,eq_comm]
   | some b =>
     simp only [Option.getD_some,reduceCtorEq,if_false]
     simp only [Prefer,false_and,not_false_eq_true,implies_true,true_and,false_or]
     by_cases default_ : b.hasDefault <;> simp only [default_,if_true,if_false]
-    all_goals cases b.targets.lookup r.types <;> cases b.receiverTarget? r.types <;> cases b.familyTarget? r.types <;> rfl
+    all_goals cases b.targets.lookup r.types <;> cases b.receiverTarget? r.types <;> cases b.familyTarget? r.types <;> try rfl
+    all_goals simp only [Option.map,MethodChoice.enter,worker, Bool.false_eq_true,if_false,if_true]
+    all_goals split <;> rename_i found <;> rw [found] <;> rfl
 
 theorem coherent (r : ProcInstance) : Coherent raw r := by
   intro a b ha hb
@@ -161,6 +187,32 @@ end Catalog
 theorem package_choice (hit : link units = .ok graph) (r : ProcInstance) :
     Coherent (submitted units) r ∧ Selection.choose (Selection.packages units).bindings r = (graph.methods.select r).toOption :=
   ⟨(linked hit).coherent r,(linked hit).choose r⟩
+
+/-- Receiver and family implementations are ordinary procedures. Once
+    the forwarded types are known, entering one makes the same selection
+    as a direct call in its defining scope. -/
+theorem enters_worker {methods : MethodTable}
+    (first : methods.step req ProcedureBindings.receiverTarget? = .forward worker)
+    (ordinary : (methods.lookup worker.name).all (·.hasDefault)) :
+    methods.select req = methods.select worker := by
+  dsimp only [MethodTable.select,MethodTable.choice,MethodLookup.choice,MethodTable.direct]
+  rw [first]
+  cases row : methods.lookup worker.name
+  · simp [MethodTable.step,MethodTable.target?,row]
+  rename_i b
+  have d : b.hasDefault := by simpa [row] using ordinary
+  cases tuple : b.targets.lookup worker.types <;>
+    simp [MethodTable.step,MethodTable.target?,row,ProcedureBindings.choose,
+      ProcedureBindings.receiverTarget?,d,tuple]
+
+/-- A concrete worker override takes the same target in the executable
+    graph and in the safety graph, even when other instances have aliases. -/
+theorem worker_override {methods : MethodTable}
+    (first : methods.step req ProcedureBindings.receiverTarget? = .forward worker)
+    (chosen : methods.target? worker.name worker.types = some n) :
+    methods.select req = .ok ⟨n,[]⟩ ∧ AdmissionInstances.callTarget methods names req false = ⟨n,[]⟩ := by
+  dsimp only [MethodTable.select,AdmissionInstances.callTarget,MethodTable.choice,MethodLookup.choice,MethodTable.direct]
+  simp only [Bool.false_eq_true,if_false,first,MethodChoice.enter,chosen,Option.elim,MethodChoice.resolve,and_self]
 
 def Bounded (p : Checked) (r i : ProcInstance) :=
   i.name ≠ r.name → i.types ≠ [] → ∃ q, p.procedure i.name = .ok q ∧
@@ -200,10 +252,10 @@ theorem distinct_implementations (ran : link units = .ok graph)
     (hit : graph.selectMethod r = .ok i) (other : Resolves (submitted units) r j) : j = i :=
   (linked ran).coherent r _ _ other ((select_iff ran).mp hit).1
 
-/-- Given agreement on the providers for this name, the selected
-    implementation has the same identity for every type vector. -/
+/-- Agreement on a request and its forwarded offers preserves
+    the selected worker and its type arguments. -/
 theorem independent (hit : link units = .ok graph) (ok : link more = .ok next)
-    (rows : ∀ row, (r.name,row) ∈ submitted units ↔ (r.name,row) ∈ submitted more) :
+    (rows : SameOffers (submitted units) (submitted more) r) :
     (graph.methods.select r).toOption = (next.methods.select r).toOption := by
   rw [←(linked hit).choose,←(linked ok).choose]
   exact choose_congr rows ((linked hit).coherent r)

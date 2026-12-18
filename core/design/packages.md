@@ -4973,14 +4973,20 @@ no target type. To select `paid<Box<u16>>` in `paid(row)`, use
 If `on` is true and `x` is negative, the conversion refuses before
 `paid` runs. If `on` is false, `paid` receives a box containing 7.
 
-A receiver binding selects its worker's body once. With
-`bind compare_by<Ascending,_> rank_by_value`, use
-`bind compare_by<Ascending,word> rank` to specialize the method for
-`word`. A binding for `rank_by_value<word>` applies to calls made
-directly to `rank_by_value`. If a generic caller holds a value across
-the call, adding a specialization of a policy worker can still add a
-`disposeOnFault` obligation to the caller’s `requires`, even when the
-selected body stays the same.
+With `bind compare_by<Ascending,_> rank_by_value`, a call to
+`compare_by<Ascending,word>` first tries an exact binding for that
+tuple. Otherwise it calls `rank_by_value<word>` in the worker’s module.
+An exact binding for `rank_by_value<word>` therefore applies to both
+the receiver and a direct call. A parameterized interface implementation
+does the same with the receiver constructor’s type arguments. A compiled
+supplier records each fixed choice independently. If a worker gains
+an override, a generic caller holding a value across the call can gain
+a `disposeOnFault` obligation in `requires`.
+
+To keep the earlier body for receiver calls, give it a separate name
+and bind the receiver to that worker. Repack suppliers and check the
+values and edits on both exits, even if all saved approvals still pass.
+A specialization can change what a call returns or charges.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
@@ -5527,8 +5533,10 @@ An authority’s `operations` names public callees that reach it and
 gives their type arguments. Suppose `decode<Score>` can call one C
 symbol and `encode<Score>` another. Exchanging those symbols changes
 the approval even though the entry can still reach both. The same
-rule applies to ordinary and generated workers. Extracting a private
-forwarding worker preserves the association.
+rule applies to ordinary and generated workers. When a receiver or
+interface forwards type arguments to a public worker, the approval
+includes that worker and its arguments. Extracting a private forwarding
+worker preserves the association.
 
 With `dispose via finish`, each host reached by a public `finish`
 names that worker in `operations`. This holds for fixed residents

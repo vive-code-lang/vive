@@ -16,10 +16,11 @@ private def ConcreteCalls (p : Checked) :=
   ∀ q ∈ p.procs, ∀ n ts, q.Invokes n ts → ts = []
 
 private theorem choice {p : Checked} (hit : p.selectMethod (concrete n) = .ok i) : i.types = [] := by
-  rcases Resolution.chosen (Resolution.requested hit) with rfl | ⟨_,_,pick⟩
+  rcases Resolution.chosen (Resolution.requested hit) with rfl | route
   · rfl
-  cases pick
-  rfl
+  cases route with
+  | direct _ pick => cases pick; rfl
+  | through => rfl
 
 private theorem needed {rs : List String} (h : ConcreteCalls p) (visit : Needed p (rs.map concrete) i) : i.types = [] := by
   cases visit with

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.MethodBindings
+import Vive.Core.IR.ProcInstance
 
 namespace Vive.Core
 
@@ -88,6 +89,14 @@ def Ty.receiverBindings? (source receiver : Ty) : Option (List (String × Ty)) :
 
 def ProcedureBindings.mayOverride (b : ProcedureBindings) (types : List Ty) : Bool :=
   b.targets.any fun (exact, _) => TypeBindings.matchesTuple types exact
+
+/-- A worker keeps its body unless a matching exact tuple selects another.
+    An open application may still need to wait for substitution. -/
+@[inline] def ProcInstance.fixedWorker? (w : ProcInstance) (row : Option ProcedureBindings) : Option ProcInstance := do
+  let some b := row | return w
+  if let some n := b.targets.lookup w.types then return ⟨n,[]⟩
+  guard (!b.mayOverride w.types)
+  return w
 
 /-- A receiver body is determined before specialization only when no exact tuple
     can take precedence over it. -/

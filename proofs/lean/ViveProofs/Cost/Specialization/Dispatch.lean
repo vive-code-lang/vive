@@ -125,7 +125,7 @@ private theorem retained {p : Checked} (used : (bindingsFor p.methods n).receive
 private theorem exact_tuple {t : MethodTable} (hit : (bindingsFor t n).targets.lookup ts = some dest) :
     t.select ⟨n,ts⟩ = .ok ⟨dest,[]⟩ := by
   cases row : t.lookup n <;> simp [bindingsFor,row] at hit
-  simp only [MethodTable.select,MethodTable.choice,ProcedureBindings.choose,row,hit]
+  simp only [MethodTable.select,MethodTable.choice,MethodLookup.choice,MethodTable.direct,MethodTable.step,ProcedureBindings.choose,row,hit]
   rfl
 
 def exacts (p : Checked) : List ProcInstance :=
@@ -216,8 +216,10 @@ theorem describes {p : Checked} (keys : GroundKeys p.methods) (picked : p.select
   by_cases empty : dst ∈ exacts p
   · exact .inl empty
   have method := requested picked
-  rcases chosen method with rfl | ⟨item,stored,sel⟩
+  rcases chosen method with rfl | route
   · exact .inr ⟨_,List.mem_cons_self,rfl,Projection.apply_ _ _⟩
-  exact alternative keys method rfl stored sel empty
+  cases route with
+  | direct stored sel => exact alternative keys method rfl stored sel empty
+  | through _ _ tuple => exact .inl (literal_member tuple)
 
 end ViveProofs.Cost.Specialization
