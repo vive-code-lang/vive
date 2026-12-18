@@ -3924,6 +3924,11 @@ If each can lend a byte from `x` or a field of `row`, write
 The selected call evaluates its arguments from left to right.
 Write `r:u8 := …` to copy the chosen byte instead.
 
+When a match infers a record or array result, all alternatives must
+agree on whether they lend it. This includes both branches of an
+`if` inside an arm. Write `saved:Row := match key` to read a
+copyable `Row` from the selected value or loan.
+
 A loan selected by `if` or yielded by `match` can borrow fresh owners.
 Every arm must acquire matching owner types in the same order for
 that result. Otherwise bind the owners before the choice or read

@@ -67,7 +67,10 @@ structure YieldHint where
   node? : Option TypeNet.Producer := none
 
 def OperandContext.yieldHint (h : OperandContext m) (e : Expr) : m YieldHint := do
-  if let some t ← h.yieldType? e then return ⟨some (unanchored t),some (h.calls.reborrows t),none⟩
+  if let some t ← h.yieldType? e then
+    let loan ← if e matches .call {text := "if word", ..} _ then h.sharedChoice? e
+      else pure (some (h.calls.reborrows t))
+    return ⟨some (unanchored t),loan,none⟩
   return ⟨none,← h.sharedChoice? e,← h.yieldNetwork? e⟩
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=

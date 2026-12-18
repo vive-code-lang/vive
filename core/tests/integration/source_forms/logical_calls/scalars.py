@@ -989,6 +989,24 @@ pub fn caller(swap go:bool):word
         assert observe(fn, True, False)[0] == 11
         self.check_framed("sourceProgram")
 
+    def test_inferred_match_keeps_nested_record_loans_visible(self):
+        source = """record Row x:u8 derive copy forget
+pub fn caller(n:word):word
+  v := Row(17)
+  w := Row(47)
+  q := &v
+  saved:Row := match n
+    0 => if n != 0 then w else q
+    _ => w
+  v.x = 19
+  return word(saved.x)
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 17
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("saved:Row", "saved"))
+        self.assert_rejected([VIVE, "check", self.source], "aggregate value and a shared loan")
+
     def test_match_uses_later_widths_for_open_operands(self):
         fn = self.export("""fn reply<A, B>(a:A, b:&B) -> first:A, second:&B@b
   return a, &b
