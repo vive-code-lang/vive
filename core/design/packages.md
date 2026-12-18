@@ -6108,6 +6108,10 @@ depend on a private implementation selected at an unreachable call. If
 the implementation or binding changes, Vive rechecks the affected caller.
 Swapping the workers bound to `pick<word>` and `pick<u8>` can change
 a call even when both workers and the method header are unchanged.
+This also applies when a caller fixes the receiver and forwards a type
+parameter. If `hold<Row,T>` calls `keep<Row,T>`, a new binding for
+`keep<Row,word>` can change whether `hold` preserves its input. The
+cache checks the exact tuples registered for `Row` in this case.
 
 An imported fragment can call a private function with an omitted
 argument. If the function’s default changes, Vive rechecks the caller

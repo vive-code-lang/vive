@@ -2086,6 +2086,40 @@ end
     invoke(direct, error="requires edit")
 
 
+def partially_applied_binding(work):
+    # The call to hold supplies a concrete receiver and forwards T to keep.
+    source = """pub record Row
+record Other
+method keep<R,T>(x:word) ok = err =
+proc pass<T>(x:word) ok = err =
+  return ok
+end
+proc put(x:word) ok = err =
+  set x 23
+  return ok
+end
+bind keep<Row,_> pass
+pub proc hold<R,T>(x:word) ok = err =
+  call keep<R,T> x ?
+  return ok
+end
+"""
+    provider = package(work, "source", source)
+    buyer = package(work, "reader", """import source (hold, Row)
+pub proc watch<T>(read x:word) ok = err =
+  call hold<Row,T> x ?
+  return ok
+end
+""", "source")
+    invoke(buyer)
+    path = provider / "lib.vive"
+    path.write_text(source + "bind keep<Other,word> put\n")
+    assert "reader@1" not in invoke(buyer)["admitted_packages"]
+    path.write_text(source + "bind keep<Row,word> put\n")
+    invoke(buyer, error="input 'x' requires edit")
+    invoke(buyer, cache="fresh", error="input 'x' requires edit")
+
+
 def owner_promises(work):
     helper = """pub record Pair<A,B> left:A right:B
 proc lend<A,B>(row:Pair<A,B>) ok = err =
@@ -3444,6 +3478,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
+    run(partially_applied_binding)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,

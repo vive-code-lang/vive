@@ -54,10 +54,10 @@ private def reads (p : Checked) (members : List Member) :
   let mut applications := Std.HashSet.ofList <| members.filterMap fun m =>
     m.signature.callback.filter (!·.2.isEmpty)
   let mut overrides : Std.HashSet (String × Option Ty) := {}
-  for (_,symbolic,sites,keys) in seen.value do
+  for (_,_,sites,keys) in seen.value do
     for a in keys ++ (← sites) do
       unless a.types.isEmpty do applications := applications.insert (a.name,a.types)
-      unless symbolic do continue
+      if a.types.all TypeGrowth.isGround then continue
       let some row := methods.lookup a.name | continue
       if row.hasDefault then overrides := overrides.insert (a.name,none)
       else if (row.receiverTarget? a.types).isSome then overrides := overrides.insert (a.name,a.types.head?)
