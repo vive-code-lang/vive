@@ -808,26 +808,27 @@ pub fn caller(x:word, pick:bool):word
 
     def test_inferred_match_selects_loans_per_tuple_element(self):
         source = """fn stamp(edit x:u8):u8
-  x = 41
+  x = x + 34
   return 23
 pub fn caller(which:word, start:u8):word
-  x := start
+  x := [start]
   y := u8(17)
   z := u8(19)
-  a := &x
+  a := &x[0]
   b := &y
   loan := &z
   first second kept := match which
     0 => a, b, loan
-    1 => a, stamp(edit x), loan
+    1 => a, stamp(edit x[0]), loan
     _ => u8(31), b, loan
-  x = 1
+  x[0] = 1
   y = 2
   return first.bits +% 256 *% second.bits +% kept.bits
 """
-        fn = self.export(source, [WORD, c.c_uint8])
+        fn = self.export(source, [WORD, c.c_uint8], outputs=1)
         for key, left, right in ((0, 7, 17), (1, 7, 23), (2, 31, 17)):
             assert observe(fn, key, 7)[0] == left + 256 * right + 19
+        assert not fn(1, 222, c.byref(WORD()))
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("  y = 2", "  z = 2"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")

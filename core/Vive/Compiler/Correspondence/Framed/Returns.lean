@@ -14,7 +14,7 @@ private structure Held where
   saved : String
   readAt : String
 
-private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held := do
+private def inspect (dst : String) (e : Expr) (later exit_ yielding : Bool) : Read Held := do
   let ty := (← typeOf dst).getD "word"
   if let .name token := e then
     if exit_ && (← name token.text) == dst then
@@ -26,7 +26,7 @@ private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held :
   let from_ ← if ty == "word" then Tuple.simple e else pure none
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
   let saved ← valueInto e storage
-  if slot.direct && (← get).scope.rescue.target.isNone &&
+  if !yielding && slot.direct && (← get).scope.rescue.target.isNone &&
       !(← read).source.body.logical.failure.contains dst then
     register e.site ["drop",dst] false
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
@@ -59,7 +59,7 @@ private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    let held ← inspect dst e later exit_
+    let held ← inspect dst e later exit_ yielding
     if yielding then afterYield e.site dst
     return held
   return checked.val

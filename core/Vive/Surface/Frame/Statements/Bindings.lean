@@ -122,7 +122,7 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   | .boolean _ v => return some (if v then "1" else "0")
   | _ => return none
 
-private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : Compile String := do
+private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : Bool) : Compile String := do
   -- A sole result can transfer a taken input in its original slot.
   -- In a tuple, a move must still vacate its source before later reads.
   if exit_ then
@@ -137,7 +137,9 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : C
   expressionTo place e
   -- Loans open in the result slot. On implicit refusal, undo a new
   -- grant unless the failure exit keeps it. A handler owns its cleanup.
-  if !single && slot.direct && (← get).recoveryLabel.isNone &&
+  -- Fresh match locals end at last use. A refusal-edge drop would
+  -- extend the loan past a scalar read and across a later edit.
+  if !single && !yielding && slot.direct && (← get).recoveryLabel.isNone &&
       !(← get).logical.failure.contains dst then
     closeOnExit e.site ["drop",dst] false
   return place
@@ -160,7 +162,7 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
       let held ← if !single && distinct then readyWord? dst e later published else pure none
       let src ← match held with
         | some value => pure value
-        | none => stagePlace dst e single exit_ later
+        | none => stagePlace dst e single exit_ later yielding
       if yielding then afterYield e.site dst
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
