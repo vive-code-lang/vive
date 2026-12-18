@@ -5267,6 +5267,22 @@ changes that brand. If you pin a public signature using `%Reading`,
 its `referencedFrames` records the brand even when you leave
 `Reading.type` unpinned. Source review records it in `frames`.
 
+Pass a frame as a whole input when generating a signature. Here the
+output frame defaults to the input frame.
+
+<!-- vive:check -->
+```vive
+pub frame Reading n:word
+  expose n
+pub family Through name Input Output=Input
+  pub signature {name}(%{Input}) -> %{Output}
+instantiate Through Read Reading
+```
+
+`Through.template` records the default and lets each caller choose the frame.
+Pin `Read.signature` for the selected frame, just as you would for
+`pub signature Read(%Reading) -> %Reading`.
+
 An exported type also brings its public receiver methods. For example,
 `pub import keys (Box as Item)` lets a caller use `item.read()` when
 `keys` publishes `Box_read`. Run `vive package contract . --entry Item`.

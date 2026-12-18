@@ -2485,8 +2485,14 @@ def exposed_frame(work):
     (buyer / "lib.vive").write_text(source.replace("n +%= 1", "n = `(private field hidden)`"))
     invoke(buyer, error="expected an identifier")
 
-    (buyer / "lib.vive").write_text("pub import layout (Cell as Box)\npub signature Read(%Box) -> %Box\npub fn id(x:word):word => x\n")
+    client = "pub import layout (Cell as Box)\npub fn id(x:word):word => x\n"
+    (buyer / "lib.vive").write_text(client + "pub signature Read(%Box) -> %Box\n")
     read = invoke(buyer, "contract", "--entry", "Read")
+    (buyer / "lib.vive").write_text(client + """pub family Through name Input Output=Input
+  pub signature {name}(%{Input}) -> %{Output}
+instantiate Through Read Box
+""")
+    assert invoke(buyer, "contract", "--entry", "Read") == read
     cell = invoke(buyer, "contract", "--entry", "Box")["Box"]["type"]
     (buyer / "api.json").write_text(json.dumps({"Box": {"type": cell}}))
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
