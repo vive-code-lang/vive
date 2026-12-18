@@ -450,18 +450,14 @@ private def OperandContext.readsBoolean (ty : String) :=
 
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/
-private def OperandContext.writtenChoice (a b : Expr) (expected : Option String)
+private def OperandContext.writtenChoice (a b : Expr)
     (l r : OperandType) : OperandType := Id.run do
   let kind := l.kind.join r.kind
   let (some x,some y) := (l.spelling?,r.spelling?) | do
     let ty := l.spelling? <|> r.spelling?
-    -- Keep a fresh field or conversion open when only a predicate is typed.
-    let field := expected == some openArgument
     let missing := if l.spelling?.isNone then l.kind else r.kind
-    if (field || (missing matches .contextual)) && ty.any h.readsBoolean then
-      return ⟨none,if field then kind else missing⟩
+    if (missing matches .contextual) && ty.any h.readsBoolean then return ⟨none,missing⟩
     return ⟨ty,kind⟩
-  if expected == some openArgument && x != y && h.aggregate x && h.aggregate y then return ⟨none,kind⟩
   let some (x,y) := h.valueArms? x y | return ⟨some x,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
@@ -474,7 +470,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
   | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
     h.writtenCall t xs ⟨expected,false,h.valueType?.isSome⟩ <| do
-      let item := h.writtenChoice x y expected (← h.inspect expected x) (← h.inspect expected y)
+      let item := h.writtenChoice x y (← h.inspect expected x) (← h.inspect expected y)
       let some first := item.spelling? | return item
       unless (h.calls.storageType? first).any Callables.byteStorage do return item
       let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
@@ -495,9 +491,10 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       if edit then return ⟨(role.view? true).map Core.Ty.spelling,.typed⟩
       return fixedType role.spelling
     if edit then return ⟨none,.typed⟩
+    if let some query := h.valueType? then return fixedType (← query e)
     let v ← h.inspect (some openArgument) parent
     let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
-    h.storedType e ⟨ty.filter (!openFields ·),.typed⟩
+    return ⟨ty.filter (!openFields ·),.typed⟩
   | e@(.unary op x) => do
     if negativeAtom e then return ⟨none,.signed⟩
     if op.text == "!" then return fixedType "bool"
@@ -525,9 +522,10 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       return ⟨ty,left.kind.join right.kind⟩
   | e@(.index parent ..) => do
     if let some ty := h.declared e then return fixedType ty
+    if let some query := h.valueType? then return fixedType (← query e)
     let v ← h.inspect (some openArgument) parent
     let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
-    h.storedType e ⟨ty.filter (!openFields ·),.typed⟩
+    return ⟨ty.filter (!openFields ·),.typed⟩
   | .call t xs@⟨args⟩ =>
     if t.text == "." && expected.isNone then pure ⟨none,.contextual⟩
     else h.writtenCall t xs ⟨expected,false,h.valueType?.isSome⟩ <| h.writtenInput? t args expected fun context x => h.inspect context x.val
