@@ -15,7 +15,7 @@ fn walk<T:ord>(data:T[], edit iter:SliceIter<T>@data, pivot:&T, stride, mixed:bo
   while try invoke advance(data, edit iter, stride, stride != 0, back, item)
     sum = fold(item, pivot, sum)
     drop item
-    back ^= mixed
+    back = back != mixed
   return sum
 
 static table Directed

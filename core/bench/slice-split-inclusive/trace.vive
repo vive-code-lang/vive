@@ -31,7 +31,7 @@ fn visit data:owner[], kind limit walk mode stop -> h
     using on fail it
     using part
     read_chunk(part, edit sum)
-    back ^= alternate
+    back = back != alternate
   drop it
   return sum
 

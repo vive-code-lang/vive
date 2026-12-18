@@ -4,4 +4,4 @@ pub fn crossed_zero(before after:word):bool
   x := f64.from_bits(before)
   y := f64.from_bits(after)
   guard x == x && y == y
-  return negative(x) ^ negative(y)
+  return negative(x) != negative(y)

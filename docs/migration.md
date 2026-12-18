@@ -147,6 +147,17 @@ its saved approval to check that the worker still requests the same grants.
 
 ## Keep the intended arithmetic width
 
+For predicates `p` and `q`, use `p != q` to keep a Boolean result.
+Both operands run once in written order. For odd parity use
+`(p ^ q ^ r) != 0`. Rewrite `back ^= mixed` as `back = back != mixed`.
+For an indexed update, save an effectful index once before reading
+and writing the element.
+
+`flag := p ^ q` stores a word. If `p` and `q` differ,
+`u8(255) +% flag` gives the word 256. With `flag := p != q`,
+it gives the byte 0. A generic call can select a different worker
+in each case. [Integer width rules](../surface/spec/SPEC.md#fixed-integers-and-ranges)
+
 Check static calculations involving a predicate and a typed integer.
 `static key := min(true +% 255, u8(7))` gives a byte of value zero.
 To keep the word sum of 256 and a word result of 7, write

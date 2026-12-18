@@ -36,7 +36,7 @@ family Walk name Cursor front reversed exact
         if !try invoke {front}_next(data, edit iter, view) break
       total = read_range(view, total)
       drop view
-      back ^= mixed
+      back = back != mixed
     static if exact
       tail := slice_chunks_exact_remainder(data, iter)
       total = read_range(tail, total)

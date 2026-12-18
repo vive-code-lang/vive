@@ -29,7 +29,7 @@ family Walk name D both
           if !try invoke slice_split_next_back .. scan break
         else
           if !try invoke slice_split_next .. scan break
-        back ^= alternate
+        back = back != alternate
       static else
         if !try invoke slice_split_next .. scan break
       invoke scan_one data scan mode sum calls it part ?
