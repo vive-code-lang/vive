@@ -14,18 +14,18 @@ theorem privateSlot.stable (h : privateSlot s i = true) (inserted : allowed s pc
     obtain ⟨p,in_,same⟩ := Array.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).1
     simp only [Bool.and_eq_true,beq_iff_eq] at same
     have := h.1.1 p in_
-    simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots]
+    simp_all [Homes.stable,ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots]
   case h_3 fields =>
     have apart : i ∉ fields := by
       intro yes
       have got := List.all_eq_true.mp aux i yes
       have released : transfer s (.endLoans [i]) := by simpa [transfer] using got
       simp [released] at h
-    simp [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,apart]
+    simp [Homes.stable,ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,apart]
   case h_4 =>
     obtain ⟨st,in_,same⟩ := Array.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).2
     have other := h.2 st in_
-    split at same <;> simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots,
+    split at same <;> simp_all [Homes.stable,ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,
       Core.ObjectOp.slotWrites,Core.ObjectOp.destination,ne_comm]
   case h_5 => contradiction
 
@@ -49,7 +49,7 @@ theorem stable (step : Performs g decl policy s op sample ok t) (kept : Homes.st
     t[i]? = s[i]? := by
   cases step with
   | primitive raw => exact Homes.sameSlot raw kept
-  | scheduled event => cases event <;> first | rfl | contradiction
+  | scheduled event => exact Homes.sameScheduled event kept
   | returned => exact Core.Range.call_other _ _ _ _ (by simpa [Homes.stable] using kept)
   | denied | declined => rfl
 

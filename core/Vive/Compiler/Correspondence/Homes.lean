@@ -3,7 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.DeferredIndex
 import Vive.Core.IR.Arg
 import Vive.Core.ReferenceFacts
-import Vive.Core.RangeReference
+import Vive.Core.ScalarForwarding
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Correspondence.Reads
@@ -24,42 +24,14 @@ def meaning (s : Slots) : Arg → Result Value
 def Holds (facts : Facts) (s : Slots) :=
   ∀ eq ∈ facts, liveAt s eq.1 = meaning s eq.2
 
-def stable (op : Op) (i : Nat) : Bool :=
-  match op with
-  | .joinStart | .boolEq .. => true
-  | .host h => h.destination != some i
-  | .borrowCell d .. | .borrow d .. | .init d .. | .sinit d .. | .openSlice d .. | .capacity d .. => d != i
-  | .cellNew d x | .cellTake x d
-  | .compactNext x d | .compactNextBack x d | .compactKeep x d | .compactClose d x => d != i && x != i
-  | _ => Range.preservesSlot i op
+@[simp] private theorem primitive_call (i name types args ws) :
+    ScalarInputs.primitiveKeeps i (.call name types args ws) = !args.contains i := rfl
 
-private theorem untouched {s : Slots} {step : Result Effect} {i : Nat} (raw : step = .ok out)
-    (ok : Result.Ensures (fun t : Effect => t.slots[i]? = s[i]?) step) : out.slots[i]? = s[i]? := by
-  unfold Result.Ensures at ok
-  exact ok _ raw
+def stable (op : Op) (i : Nat) := ScalarInputs.primitiveKeeps i op
 
 theorem sameSlot (raw : runOp policy s m op = .ok out)
-    (safe : stable op i = true) : out.slots[i]? = s[i]? := by
-  unfold stable at safe
-  split at safe
-  · cases raw; rfl
-  · obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,finish⟩ := Result.bind_ok next
-    cases finish; rfl
-  · rcases (host_frame raw).2 with h|⟨d,v,dest,h⟩
-    · rw [h]
-    · have ne : d ≠ i := by simpa [dest] using safe
-      simp [h,Array.set!_eq_setIfInBounds,ne]
-  all_goals try exact Range.preservesSlot_sound raw safe
-  all_goals
-    apply untouched raw
-    simp only [Bool.and_eq_true,bne_iff_ne] at safe
-    simp only [runOp,projectWindow]
-    repeat' first
-      | intro _
-      | simp (disch := omega) only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,
-          Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne]
-      | split
+    (safe : stable op i = true) : out.slots[i]? = s[i]? :=
+  ScalarInputs.primitive_keeps raw safe
 
 def filter (ok : Nat → Bool) (facts : Facts) : Facts :=
   let live := fun (p : Nat × Arg) => ok p.1 && IR.Arg.onRegister ok p.2
@@ -281,7 +253,7 @@ private def Valid (q : CheckedProc) (facts : Facts) (s : Slots) :=
 
 theorem sameScheduled (step : Provider.Observed dec op s ok t)
     (same : stable op i) : t[i]? = s[i]? := by
-  cases step <;> first | rfl | cases same
+  exact ScalarInputs.scheduled_keeps step (by cases step <;> first | exact same | contradiction)
 
 private theorem arrival (hit : q.code[pc]? = some (.step op y n)) (old : Valid q facts s)
     (next : Valid q (update q.decl.slots.length op facts) t)

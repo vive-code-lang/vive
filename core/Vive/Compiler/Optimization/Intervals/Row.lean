@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.WordFacts.Transfer
+import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.Flow
 
 /-! Bounds and known bits for physical slots. A formal seed can constrain

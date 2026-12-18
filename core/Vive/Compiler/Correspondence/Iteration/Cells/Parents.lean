@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable
-import Vive.Core.ScalarForwarding
 import Vive.Compiler.Correspondence.Checkpoints
 import Vive.Compiler.Correspondence.Iteration.Effects
 import Vive.Compiler.Correspondence.WindowCalls
@@ -18,7 +17,7 @@ private abbrev inputs (i : Nat) := CallFrame.targets (fun _ => []) i
 
 private def clear (i : Nat) : Op → Bool
   | .call .. => true
-  | op => Homes.stable op i || ScalarInputs.primitiveKeeps i op
+  | op => Homes.stable op i
 
 private def dependencies (g : Checked) (key : String × Nat) : Result (List (String × Nat)) :=
   match g.findProc? key.1 with
@@ -56,10 +55,6 @@ private theorem called (entry : (i,j) ∈ args.zipIdx) :
   apply List.mem_filterMap.mpr
   exact ⟨_,entry,by simp⟩
 
-private theorem scheduled (ok : ScalarInputs.primitiveKeeps i op)
-    (ran : Provider.Observed d op s tag out) : out[i]? = s[i]? :=
-  ScalarInputs.scheduled_keeps ran (by cases ran <;> first | exact ok | contradiction)
-
 private theorem fixed (closed : Closed g keys) (ran : Provider.History g policy supply q start pc out) :
     ∀ name i, (name,i) ∈ keys → g.findProc? name = some q → out[i]? = start[i]? := by
   induction ran with
@@ -71,16 +66,14 @@ private theorem fixed (closed : Closed g keys) (ran : Provider.History g policy 
     unfold clear at keep
     split at keep
     · contradiction
-    · apply Eq.trans _ (prior name i member found)
-      exact (Bool.or_eq_true_iff.mp keep).elim (Homes.sameSlot raw) (ScalarInputs.primitive_keeps raw)
+    · exact (Homes.sameSlot raw keep).trans (prior name i member found)
   | scheduled _ site raw prior =>
     intro name i member found
     have keep := ((localStep closed member found).2 site).1
     unfold clear at keep
     split at keep
     · cases raw
-    · apply Eq.trans _ (prior name i member found)
-      exact (Bool.or_eq_true_iff.mp keep).elim (Homes.sameScheduled raw) (scheduled · raw)
+    · exact (Homes.sameScheduled raw keep).trans (prior name i member found)
   | call _ site prep target _ _ prior child =>
     intro name i member found
     apply Eq.trans _ (prior name i member found)
@@ -114,7 +107,7 @@ def retains (graph : Checked) (root : Nat) (op : Op) : Bool :=
     proc.decl.nativeLeaf.isNone && args.zipIdx.any fun (slot,pos) =>
       slot == root && !(args.drop (pos+1)).contains root &&
         (ws.any (·.position == pos) || keepsInput graph name pos)
-  | _ => ScalarInputs.primitiveKeeps root op
+  | _ => false
 
 theorem retained (rule : retains graph root op) (step : Performs graph d policy s op sample ok t)
     (fit : root < s.size) : t[root]? = s[root]? := by
@@ -141,12 +134,7 @@ theorem retained (rule : retains graph root op) (step : Performs graph d policy 
       | returned reply =>
         obtain ⟨_,_,_,_,_,prep,hist,_,rfl⟩ := reply.worker found local_
         exact restored_slot arg last fit (restore_formal prep arg (keptInput found kept hist))
-  case h_2 notCall =>
-    cases step with
-    | primitive raw => exact ScalarInputs.primitive_keeps raw special
-    | scheduled raw => exact scheduled special raw
-    | denied _ | declined _ => rfl
-    | returned _ => exact (notCall _ _ _ _ rfl).elim
+  case h_2 => contradiction
 
 theorem retained_value (rule : retains graph root op) (step : Performs graph d policy s op sample ok t) :
     liveAt t root = liveAt s root := by

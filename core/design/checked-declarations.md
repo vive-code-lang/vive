@@ -1591,8 +1591,14 @@ For `combine(n, peek(n, depth))`, the
 [reader](../Vive/Compiler/Correspondence/Iteration/Cells/Parents.lean)
 can follow `n` in place through local workers, including recursive
 calls. It checks their instructions and the argument slots receiving
-`n` on each call. The same check follows hoisted word literals and the
-callback coordinates in `sourceSlicePair`. A worker can edit a mutable
+`n` on each call. For a primitive instruction, the
+[slot rule](../Vive/Core/ScalarInputs/Forwarding.lean) checks whether
+the instruction can replace the slot. Without a known list of writes,
+the instruction must leave the slot out of its operands and have no
+implicit frame effects.
+
+The same rule follows copied values, hoisted literals and callback
+coordinates in `sourceSlicePair`. A worker can edit a mutable
 window’s bytes while preserving its parent descriptor.
 
 A C provider returns an opaque frame. In an ordinary

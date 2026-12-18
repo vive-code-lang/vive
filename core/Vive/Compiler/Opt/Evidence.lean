@@ -186,8 +186,8 @@ def boundOrigins (p : CheckedProc) (cert : StoredWord.Certificate p) (pc slot ca
         let prev := if target == home then fromSlot else home
         if carry prev then todo := (src,prev) :: todo else origins := origins.insert src
       | .step op .. =>
-        let preserves := [true,false].all fun ok => (Range.writtenSlots ok op).any (!·.contains home)
-        if preserves && carry home then todo := (src,home) :: todo else origins := origins.insert src
+        if Range.preservesSlot home op && carry home then todo := (src,home) :: todo
+        else origins := origins.insert src
       | _ => todo := (src,home) :: todo
   return origins.toList.mergeSort.map fun src =>
     let line := p.decl.body[src]?

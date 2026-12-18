@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Homes
+import Vive.Analysis.Flow
 import Vive.Core.CallFrame
 import Vive.Core.CallFrameProof
 
@@ -8,7 +8,7 @@ exposes the preservation facts proved for that particular return bit.
 All reached rows come from a validated solution to the forward equations. -/
 
 namespace Vive.Compiler.Optimization.Flow
-open Core Reference Correspondence.Frame
+open Core Reference
 
 def retention (p : Checked) : CallFrame.Plan :=
   let needs := p.procs.flatMap fun q => Analysis.Indexed.filterMap q.decl.args fun i arg =>
@@ -24,24 +24,23 @@ theorem validated : CallFrame.validates p (retention p) = true := CallFrame.infe
   | .protocol (.recvWord _ d) | .bank (.restore d _) | .bank (.views d _) | .bank (.copy d ..) =>
     fun i => !ok || d != i
   | .protocol _ | .bank (.save ..) | .choice => fun _ => true
-  | _ => match Range.writtenSlots ok op with
+  | _ => match ScalarInputs.written ok op with
     | some [] => fun _ => true
     | some [d] => fun i => i != d
     | some changed => fun i => !changed.contains i
-    | none => fun i => Homes.stable op i || CallFrame.keeps {} i ok op
+    | none => fun i => SlotUse.disjoint i op
 
 theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan op out.ok i = true) :
     out.slots[i]? = s[i]? := by
   unfold survives at survived
   split at survived <;> try contradiction
-  cases writes : Range.writtenSlots out.ok op <;> rw [writes] at survived
-  · rcases Bool.or_eq_true_iff.mp survived with known|kept
-    · exact Homes.sameSlot raw known
-    · exact CallFrame.primitive_frame raw kept
+  apply ScalarInputs.primitive_keeps_edge raw
+  unfold ScalarInputs.primitiveKeeps
+  cases writes : ScalarInputs.written out.ok op <;> rw [writes] at survived
+  · exact survived
   · rename_i changed
-    apply Range.reference_writes raw writes i
     cases changed with
-    | nil => simp
+    | nil => rfl
     | cons d xs => cases xs <;> simpa using survived
 
 theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives plan op ok i = true) :

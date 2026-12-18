@@ -53,7 +53,8 @@ theorem Issues.receives (issue : l.Issues s.size op) (act : Performs g dec polic
   obtain ⟨v,get,stored⟩ := Frame.Lifetime.Access.produces (kind:=.loan) rfl bound act
   rw [read_select] at get
   obtain ⟨raw,read,selected⟩ := Result.bind_ok get
-  have unchanged := Frame.Lifetime.unchanged (key:=.reg l.holder) act (by simp [Frame.Lifetime.stable,Frame.Homes.stable,diff])
+  have unchanged := Frame.Lifetime.unchanged (key:=.reg l.holder) act
+    (by simp [Frame.Lifetime.stable,Frame.Homes.stable,ScalarInputs.primitiveKeeps,ScalarInputs.written,Ne.symm diff])
   exact ⟨raw,v,read,stored,selected,fun _ h => ⟨raw,unchanged.trans read,h⟩⟩
 
 inductive Action (l : Loan) (width : Nat) (op : Op) : Option Nat → Option Nat → Prop

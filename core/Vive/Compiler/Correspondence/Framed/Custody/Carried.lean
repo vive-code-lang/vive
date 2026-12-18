@@ -85,7 +85,7 @@ theorem Action.follows (change : l.Action width op before after_) (size : s.size
     cases eq
     have different : op ≠ l.command := by
       intro same
-      simp [same,command,Frame.Homes.stable] at safe
+      simp [same,command,Frame.Homes.stable,ScalarInputs.primitiveKeeps,ScalarInputs.written] at safe
     rw [sampleAt,if_neg different]
     exact .step (seen _ rfl) hit act safe motion
   | end_ => contradiction
