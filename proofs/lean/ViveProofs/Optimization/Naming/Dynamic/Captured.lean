@@ -8,14 +8,13 @@ import Vive.Core.SSA.Allocation
 namespace ViveProofs.Optimization.Naming.Dynamic
 open Vive.Core SSA SSA.Builder
 def edges (cfg : CFG) : Routes cfg where
-  enters pc e := pc < cfg.heads.size ∧ e ∈ cfg.predecessors[pc]!
-  bound := And.left
-  listed := And.right
+  enters pc e := e ∈ cfg.predecessors[pc]!
+  listed := id
 
 noncomputable def model (d : Proc) (code : Array Vive.Core.Instr) (calls keep) :=
   ranked (edges (configuration d code calls keep)) (writes d code calls keep)
 
-theorem assignment {path : Routes cfg} (layout : Layout cfg) (raw : Origins cfg values)
+theorem assignment {path : Routes cfg} (raw : Origins cfg values)
     (hit : valueIn cfg.fixedInputs values[pc]! i = some key) : Names path pc i key := by
   unfold valueIn at hit
   split at hit
@@ -23,7 +22,7 @@ theorem assignment {path : Routes cfg} (layout : Layout cfg) (raw : Origins cfg 
     cases Option.some.inj hit
     apply Symbol.fixed
     cases h : cfg.fixedInputs[i]? <;> simp_all [getElem!_def]
-  exact renamed layout raw hit
+  exact renamed raw hit
 
 theorem binding {path : Routes (configuration d code calls keep)} (active : 0 < code.size)
     (hit : (build d code calls keep).key pc i ≠ .vacant) :
@@ -37,7 +36,7 @@ theorem binding {path : Routes (configuration d code calls keep)} (active : 0 < 
   · rw [v] at hit
     contradiction
   rw [fix] at v
-  exact assignment (constructed _ _ _ _) (build_origins _ _ _ _) v
+  exact assignment (build_origins _ _ _ _) v
 
 theorem same (visit : Holds (model d code calls keep) value pc s) (nonempty : 0 < code.size)
     (eq : (build d code calls keep).key pc i = (build d code calls keep).key pc j)

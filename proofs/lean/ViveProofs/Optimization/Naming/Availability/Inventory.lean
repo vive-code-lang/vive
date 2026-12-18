@@ -27,7 +27,7 @@ theorem cleanup (size : f.size = d.slots.length) :
 
 theorem unchanged {cfg : CFG} (no : Naming.changes cfg.effects[pc]! exit = []) : Dynamic.Advances cfg tag_ pc exit s s := by
   constructor
-  · intro _ _ sel; have m := sel.1; rw [no] at m; contradiction
+  · intro _ _ sel; have m := (found sel); rw [no] at m; contradiction
   · intro _ _ mem; rw [no] at mem; contradiction
   exact fun _ _ => rfl
 
@@ -52,9 +52,9 @@ theorem Evidence.covers (h : Evidence (labels (env p d plan) code) (mark f) (mar
   intro side
   cases side
   · rw [failure]
-    exact ⟨fun i v sel => (info.refusal i _ sel.1).1,fun i j mem => (info.refusal i _ mem).1,fun _ _ => rfl⟩
+    exact ⟨fun i v sel => (info.refusal i _ (found sel)).1,fun i j mem => (info.refusal i _ mem).1,fun _ _ => rfl⟩
   constructor
-  · intro i v sel; exact info.stores i _ sel.1
+  · intro i v sel; exact info.stores i _ (found sel)
   · intro i j mem; exact info.stores i _ mem
   intro i safe
   by_cases hi : i < d.slots.length

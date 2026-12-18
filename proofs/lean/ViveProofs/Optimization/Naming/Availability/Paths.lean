@@ -50,7 +50,7 @@ theorem enters {d : Proc} {code : Array Vive.Core.Instr} {pc : Nat}
     (visited : ProcFlow.Visited code pc) (hit : code[pc]? = some ins) (inside : k < code.size)
     (edge : (k,b) ∈ SSA.successors ins) : (Dynamic.edges (cfg d code calls)).enters k (.from pc b) := by
   have hi := (Array.getElem?_eq_some_iff.mp hit).1
-  refine ⟨by rwa [count],(predecessors code inside).mpr (.inr ⟨pc,hi,b,?_,rfl⟩)⟩
+  refine (predecessors code inside).mpr (.inr ⟨pc,hi,b,?_,rfl⟩)
   simpa [outputs,reaches visited hi,getElem!_def,hit] using edge
 
 abbrev Cache (g : Env) (d : Proc) (code : Array Vive.Core.Instr) (calls : Signatures) (pc : Nat) (f : Frame) :=
@@ -66,10 +66,10 @@ theorem Valid.start (inside : 0 < code.size) :
     Valid (env p d plan) d code calls 0 (entry (env p d plan)) := by
   refine ⟨Windows.entry _,?_⟩
   have arc : (Dynamic.edges (cfg d code calls)).enters 0 .entry :=
-    ⟨by rwa [count],(predecessors code inside).mpr (.inl ⟨rfl,rfl⟩)⟩
+    (predecessors code inside).mpr (.inl ⟨rfl,rfl⟩)
   unfold Cache
   rw [initial d code calls (fun _ => []),←initially (env p d plan) code]
-  exact Dynamic.Holds.initial (configuration_indexed ..) arc ⟨_,.entry arc⟩
+  exact Dynamic.Holds.initial arc ⟨_,.entry arc⟩
 
 theorem Valid.join (h : Valid g d code calls pc a) (j : Valid g d code calls pc b)
     (left : Check.MergeableFrame slots a) (right : Check.MergeableFrame slots b)
@@ -94,6 +94,6 @@ theorem Valid.send (h : Valid g d code calls pc f) (new_ : Windows g t)
   have cache : Dynamic.Holds (Dynamic.model d code calls (fun _ => [])) (labels g code) pc (mark f) := h.cache
   obtain ⟨_,ok,hit⟩ := h.cache
   obtain ⟨m,live⟩ := (ok hit).1
-  exact ⟨new_,cache.advance (configuration_indexed ..) arc ⟨m+1,live.next arc⟩ commit⟩
+  exact ⟨new_,cache.advance arc ⟨m+1,live.next arc⟩ commit⟩
 
 end ViveProofs.Optimization.Naming.Availability
