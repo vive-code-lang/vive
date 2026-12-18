@@ -1933,6 +1933,13 @@ pub fn caller(x:u8) -> least low wide peak:word
         assert observe(fn, 255) == (0, 254, 514, 256)
         self.check_framed()
 
+    def test_signed_extremum_before_word_conversion(self):
+        fn = self.export("""fn choose<T>(a b:T):T => a
+pub fn caller():word => word(choose(max(255 +% 1, -1), -1 +% 2))
+""", [], outputs=1)
+        assert observe(fn) == (256,)
+        self.check_framed("sourceProgram")
+
     def test_fragment_extrema_keep_their_defining_scope(self):
         (self.work / "ops.vive").write_text("""pub fragment Pick(place dst, x, syntax combine)
   dst = x +% min(255 +% 1, 2, max(0, 1, 3)) +% combine(1, 2, 3)
@@ -2354,7 +2361,7 @@ pub fn caller(x:i8) -> total high bits:word
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32,n:i8) -> low high:word
-  lower:f32 := min(id(1), id(2), x)
+  lower:f32 := min(id(1), id(max(min(2, 3), 1)), x)
   upper := max(-id(1), id(-2), x)
   return lower.bits, max((if n < 0 then .(n) else 0), upper).bits
 """, [c.c_uint32, c.c_int8], outputs=2)

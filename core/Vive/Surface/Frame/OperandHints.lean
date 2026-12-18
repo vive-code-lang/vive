@@ -1267,13 +1267,16 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   return h.shapes.selectionType? a b x y target
 
 @[inline] def OperandContext.infixReceiver [MonadLiftT (Except String) m] (width : OperandWidth) (op : Token) (lhs rhs : Expr)
-    (left right : m String) (target : m (Option String))
+    (right : m String) (target : m (Option String))
     (expected : Option String) : m (Option String) := do
   if width.kind matches .typed then return none
   let pending := width.kind matches .contextual
+  if (IntegerOp.shift? op.text).isSome then
+    let dst ← target
+    if pending then return dst <|> expected
+    return dst.filter fun t => width.kind.integer && h.shapes.isInteger t (!width.literalData)
   if pending || (← h.openScalar rhs) then
     let receiver := (← target) <|> expected
-    if pending && (IntegerOp.shift? op.text).isSome then return receiver
     -- Two unsigned defaults can use an integer receiver without solving the prefix again.
     if pending || ((width.kind matches .digits) && receiver.any h.shapes.isInteger) then
       let k := (← h.infixWidth rhs).kind
@@ -1281,20 +1284,12 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     if let some ty ← h.contextualScalar? (.binary op lhs rhs) none (pure receiver) then return some ty
   if extremum op.text then
     let receiver := (← target) <|> expected
-    if selectionPrefix lhs then
-      if let some ty := receiver.bind h.shapes.floatName? then return some ty
-      let y ← right
-      if (h.shapes.floatName? y).isSome then return h.shapes.floatPair? (← left) y
-    else
-      if width.kind.integer && receiver.any h.shapes.fixedInteger then
-        if (← h.width rhs).kind.integer then return receiver
-      let some ty ← h.selection? lhs rhs left right receiver | return none
-      if (h.shapes.floatName? ty).isSome then return if width.kind.takesFloat then some ty else none
-      return ← h.peerType? lhs rhs right (pure (some ty)) width
-  if (IntegerOp.shift? op.text).isSome then
-    if width.kind.integer then
-      if let some ty := (← target).filter h.shapes.fixedInteger then return some ty
-    return ← h.peerType? lhs lhs left target width
+    if let some t := receiver.bind h.shapes.floatName? then
+      return if selectionPrefix lhs || width.kind.takesFloat then some t else none
+    -- Before a word conversion, a negative peer can give unsigned literal arithmetic its signed width.
+    let domain := if width.literalData && (width.kind matches .digits) then
+      receiver.filter h.shapes.fixedInteger else receiver
+    return ← h.peerType? lhs rhs right (pure domain) width
   h.peerType? lhs rhs right target width
 
 @[inline] def OperandContext.binaryType (op : String) (a b : Expr) (x y : String) : m String := do
