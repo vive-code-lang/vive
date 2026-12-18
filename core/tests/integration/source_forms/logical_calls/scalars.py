@@ -1544,6 +1544,17 @@ pub fn caller(x:u8) -> value loan:word
         assert observe(fn, 255) == (1262, 1262)
         self.check_framed("sourceProgram")
 
+    def test_integer_specialization_preserves_sibling_reads(self):
+        fn = self.export("""record Pair<T> left right:T derive copy forget
+fn total<T:integer>(n:T):word
+  pair := Pair(n,n)
+  pair.left = T(7)
+  return word(pair.left) +% word(pair.right)
+pub fn caller(n:u16):word => total(n)
+""", [c.c_uint16], outputs=1)
+        assert observe(fn, 65535) == (65542,)
+        self.check_framed("selectedLink", "sourceProgram")
+
     def test_integer_call_uses_typed_inputs_before_the_destination(self):
         source = """type Number<T> = T
 fn sum<T:integer>(a:Number<T>, b:T):T => a +% b

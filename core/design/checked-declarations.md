@@ -1854,6 +1854,12 @@ covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
 its literal value, so a loop over fixed-width cells can still use
 that width when selecting a lane map.
 
+A generic integer cast can read a slot that becomes a register argument
+at a concrete width. Both forms respect the same field scope. In the
+[scalar tests](../tests/integration/source_forms/logical_calls/scalars.py),
+`total<T:integer>` updates `pair.left` and reads `word(pair.right)`.
+At `u16`, `selectedLink` matches the cast of the preserved sibling.
+
 A wrapping word shift with two literal operands can produce a literal
 without a temporary. In [`shifted_mask`](../tests/integration/integers/kernels.vive),
 `(1 <<% 127) >>% 124` shifts by 63 and then 60, yielding 8.
