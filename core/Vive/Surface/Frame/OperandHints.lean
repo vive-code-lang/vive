@@ -536,10 +536,11 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
     return (formal,.value (← h.calls.storageType? ty))
   return (shape.parameters,row)
 
-private def bindInputs (params : List String) (row : List (Core.Ty × Producer)) :
+private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
     TypeNet.Build TypeNet.Bindings := do
-  let keys ← params.mapM fun _ => TypeNet.fresh
-  let bindings := Std.HashMap.ofList (params.zip keys)
+  let bounds := c.declaredBounds
+  let keys ← c.typeParams.mapM fun p => TypeNet.parameter (bounds.contains (.floating,p))
+  let bindings := Std.HashMap.ofList (c.typeParams.zip keys)
   for (formal,value) in row do
     TypeNet.argument bindings formal (← value)
   return bindings
@@ -647,14 +648,11 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
           else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
         let some build := input | return none
         row := (formal,build) :: row
-      return some <| do TypeNet.term (← bindInputs c.typeParams row) elem
+      return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
     let output ← h.workerCall t args.toArray h.valueType?.isSome <| do
       let some value ← body | return none
-      let fp := match elem with
-        | .var p => c.declaredBounds.contains (.floating,p)
-        | _ => false
-      return some ((TypeNet.summarize value fp).getD (value >>= TypeNet.result))
+      return some ((TypeNet.summarize value).getD (value >>= TypeNet.result))
     if !read.peels elem && (result matches .ref _) then
       let some build := output | return none
       return some <| do TypeNet.term (Std.HashMap.ofList [("",← build)]) (.ref (.var ""))
@@ -785,7 +783,7 @@ private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callabl
     let some build := build | return none
     row := (formal,build) :: row
   let group : TypeNet.Build (List TypeNet.Key) := do
-    let bindings ← bindInputs c.typeParams row
+    let bindings ← bindInputs c row
     for (f,dst) in outputs do
       let some actual := dst.bind h.calls.storageType? | continue
       let some formal := f.type.bind (h.calls.formalType? c) | continue
@@ -821,7 +819,6 @@ private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
       if t.floatIntrinsic?.isSome then
         return ← args.attach.foldlM (fun k x => k.join <$> h.evidence x.val) Evidence.floating
     let item ← h.inspect none e
-    if item.kind matches .digits then return item.kind
     if item.spelling?.any (!openFields ·) then return item.kind
     let .call t args := e | return item.kind
     let some (c,_) ← h.lexicalCallee? t args.toList | return item.kind

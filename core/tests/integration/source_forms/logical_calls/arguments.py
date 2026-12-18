@@ -948,11 +948,12 @@ pub fn caller() -> wide narrow:word
         fn = self.export("""record Tag<A,B> amount:A side:B derive copy forget
 type Amount<T> = T
 fn sample<F:float,B>(row:Tag<F,B>):Amount<F> => row.amount
+fn pack<F:float>(n:word):Tag<F,bool> => Tag(F(n),true)
 fn raw<A,B>(row:Tag<A,B>):A => row.amount
 fn integral(row:Tag<word,f64>):word => 7
 bind raw<word,f64> integral
 fn echo<T>(x:T):T => x
-pub fn caller() -> whole sum held field item bill:word
+pub fn caller() -> whole sum held field item bill packed:word
   wide:Tag<f64,bool> := Tag(18014399583223809.0,true)
   a := f32(echo(sample(Tag(18014399583223809,true))))
   b := f32(raw(.(18014399583223809.0,true)) + 0.0)
@@ -960,10 +961,11 @@ pub fn caller() -> whole sum held field item bill:word
   d := f32(echo(Tag(18014399583223809.0,true)).amount)
   e := f32(echo([18014399583223809.0])[0])
   f := f32(raw(Tag(9,37.5)))
-  return a.bits, b.bits, c.bits, d.bits, e.bits, f.bits
-""", [], outputs=6)
+  g := f32(raw(pack(18014399583223809)))
+  return a.bits, b.bits, c.bits, d.bits, e.bits, f.bits, g.bits
+""", [], outputs=7)
         direct, stored = 0x5a800001, 0x5a800000
-        assert observe(fn) == (direct, direct, stored, stored, stored, 0x40e00000)
+        assert observe(fn) == (direct, direct, stored, stored, stored, 0x40e00000, direct)
         self.check_framed("sourceProgram")
 
     def test_nested_call_uses_the_callers_float_precision(self):

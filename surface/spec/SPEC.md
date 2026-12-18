@@ -2952,7 +2952,8 @@ the numeric family or precision of an independent first field. In
 `f32(first(Pair(9.5,true)))`, `A` is `f32`. In
 `f32(first(Pair(9,37.5)))`, the unconstrained `A` is `word`.
 For a stored `r:Pair<f64,bool>`, `f32(first(r))` converts the result
-of the `f64` call.
+of the `f64` call. If `fn make<F:float>(n:word):Pair<F,bool>` returns
+an open first field, `f32(first(make(9)))` selects `F=f32` through it.
 
 `T.from_bits(raw)` imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. `T(x)` converts an integer or float

@@ -2612,7 +2612,8 @@ the numeric family or precision of an independent first field. In
 <code>f32(first(Pair(9.5,true)))</code>, <code>A</code> is <code>f32</code>. In
 <code>f32(first(Pair(9,37.5)))</code>, the unconstrained <code>A</code> is <code>word</code>.
 For a stored <code>r:Pair&lt;f64,bool&gt;</code>, <code>f32(first(r))</code> converts the result
-of the <code>f64</code> call.</p>
+of the <code>f64</code> call. If <code>fn make&lt;F:float&gt;(n:word):Pair&lt;F,bool&gt;</code> returns
+an open first field, <code>f32(first(make(9)))</code> selects <code>F=f32</code> through it.</p>
 <p><code>T.from_bits(raw)</code> imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. <code>T(x)</code> converts an integer or float
 to the selected precision. Under strict arithmetic, the type of <code>x</code>

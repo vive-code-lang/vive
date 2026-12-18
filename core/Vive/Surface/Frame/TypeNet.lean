@@ -49,7 +49,7 @@ structure Node where
   integer : Bool := false
   negative : Bool := false
   fractional : Bool := false
-  precision : Bool := false
+  floatBound : Bool := false
   deriving Inhabited
 
 structure Graph where
@@ -72,6 +72,7 @@ private def create (n : Node) : Build Key := do
   return i
 
 def fresh : Build Key := create {}
+def parameter (floatBound : Bool) : Build Key := create {floatBound}
 def floating : Build Key := create {fractional := true}
 def number (negative := false) : Build Key := create {integer := true,negative}
 private def application (head : Ty) (args : List Key) : Build Key := do
@@ -197,7 +198,7 @@ private def merge (i j : Key) (a b : Node) : Build Unit := do
     integer := a.integer || b.integer
     negative := a.negative || b.negative
     fractional := a.fractional || b.fractional
-    precision := a.precision || b.precision
+    floatBound := a.floatBound || b.floatBound
     needs := if ty.isSome then [] else requests}
 
 private def unify (x y : Key) : Build Unit := do
@@ -256,7 +257,7 @@ private def dependencies (nodes : Array Node) (wanted : List Key) : Except Strin
 /-- Keep the independently determined part of a worker result. A scalar
     can initialize a wider slot. In a compound result each determined
     child is fixed, and uses of an unbound parameter share one node. -/
-def summarize (value : Build Key) (fp : Bool) : Option (Build Key) := do
+def summarize (value : Build Key) : Option (Build Key) := do
   let (key,net) ← (value.run {}).toOption
   guard net.conversions.isEmpty
   let (_,net) ← (drain net).toOption
@@ -269,7 +270,7 @@ def summarize (value : Build Key) (fp : Bool) : Option (Build Key) := do
   else
     if n.fractional then return floating
     guard n.integer
-    return create {integer := true, negative := n.negative, precision := n.precision || fp}
+    return create {integer := true, negative := n.negative, floatBound := n.floatBound}
   let (_,net) ← (flatten net).toOption
   let order ← (dependencies net.nodes [i]).toOption
   let mut rows : Array Node := #[]
@@ -280,7 +281,7 @@ def summarize (value : Build Key) (fp : Bool) : Option (Build Key) := do
     let ty ← (choose v []).toOption
     let ty := ty.map fun t => {t with args := t.args.map fun id => ids[net.nodes[id]!.parent]!}
     ids := ids.insert j rows.size
-    rows := rows.push {ty, integer := v.integer, negative := v.negative, fractional := v.fractional, precision := v.precision}
+    rows := rows.push {ty, integer := v.integer, negative := v.negative, fractional := v.fractional, floatBound := v.floatBound}
   let last := ids[i]!
   let plan : Build Key := do
     let first := (← get).nodes.size
@@ -408,7 +409,7 @@ private def resolve (nodes : Array Node) (edges : List Edge) (defaults : Bool) :
           integer := n.integer || pred.integer
           negative := n.negative || pred.negative
           fractional := n.fractional || pred.fractional
-          precision := n.precision || pred.precision}
+          floatBound := n.floatBound || pred.floatBound}
     let ty ← choose n inputs
     if ty.any (fun t => !t.args.isEmpty) then throw Need.evidence
     ns := ns.set! i {n with ty, typed := []}
@@ -451,7 +452,7 @@ def literalEvidence (worker : Producer) (fallback : Evidence) : Evidence := Id.r
     let .ok ns := prepare net false | return fallback
     v := ns[ns[i]!.parent]!
   if v.ty.isSome || !v.typed.isEmpty then return .typed
-  if v.fractional || (v.integer && v.precision) then return .floating
+  if v.fractional || v.floatBound then return .floating
   if v.numericRequest then return .contextual
   if v.integer then return if v.negative then .signed else .digits
   return fallback
