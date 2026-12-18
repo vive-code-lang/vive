@@ -71,13 +71,13 @@ def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option
       let label := Surface.Driver.SelectionNames.spell {} call.spelling
       throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."
 
-private inductive Registration where
+inductive Registration where
   | exact (types : List Ty)
   | receiver (type : Ty)
   | family (name : String)
   deriving DecidableEq, Hashable
 
-private def Registration.first? : Registration → Option Ty
+def Registration.first? : Registration → Option Ty
   | .exact types => types.head?
   | .receiver ty => some ty
   | .family n => some (.named n [])
