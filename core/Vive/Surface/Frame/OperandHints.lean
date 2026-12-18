@@ -759,23 +759,29 @@ private abbrev ArithmeticParts (bound : Expr) := Child bound × List (Option (Ch
 /-- The last non-shift prefix without an anonymous conversion can
     resolve its width on its own. Keep that lookup, then add the remaining
     operands in source order. A shift needs only its left operand here. -/
-private def OperandContext.arithmeticParts (ctx : OperandContext m) (bound : Expr) (op : Token) (x y : Expr) (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound)
-    (rest : List (Option (Child bound)) := []) (start : Option (ArithmeticParts bound) := none)
-    (atStart := true) : m (Bool × ArithmeticParts bound) := do
-  let shift := (IntegerOp.shift? op.text).isSome
-  let args := (if shift then none else some ⟨y,hy⟩) :: rest
-  let all : ArithmeticParts bound := (⟨x,hx⟩,args)
-  let keep ← if atStart && shift then pure true else ctx.contextualOperand y
-  let start := if keep then some all else start
+private def arithmeticSpine (bound : Expr) (op : Token) (x y : Expr) (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound)
+    (spine : Array (Child bound × Child bound × Bool) := #[]) : Array (Child bound × Child bound × Bool) :=
+  let spine := spine.push (⟨x,hx⟩,⟨y,hy⟩,(IntegerOp.shift? op.text).isSome)
   match x,hx with
   | .binary t a b,h =>
     if arithmeticOperator t.text then
-      return ← ctx.arithmeticParts bound t a b (Nat.lt_trans (by simp_wf; omega) h)
-        (Nat.lt_trans (by simp_wf; omega) h) args start keep
-  | _,_ => pure ()
-  if ← ctx.contextualOperand x then return (false,all)
-  return (start.isNone,start.getD all)
+      arithmeticSpine bound t a b (Nat.lt_trans (by simp_wf; omega) h)
+        (Nat.lt_trans (by simp_wf; omega) h) spine
+    else spine
+  | _,_ => spine
 termination_by sizeOf x
+
+private def OperandContext.arithmeticParts (bound : Expr) (op : Token) (x y : Expr)
+    (hx : sizeOf x < sizeOf bound) (hy : sizeOf y < sizeOf bound) : m (Bool × ArithmeticParts bound) := do
+  let mut all : ArithmeticParts bound := (⟨x,hx⟩,[])
+  let mut start := none
+  let mut keep := true
+  for (a,b,shift) in arithmeticSpine bound op x y hx hy do
+    all := (a,(if shift then none else some b) :: all.2)
+    keep ← if keep && shift then pure true else h.contextualOperand b.val
+    if keep then start := some all
+  if ← h.contextualOperand all.1.val then return (false,all)
+  return (start.isNone,start.getD all)
 
 private def OperandContext.network (h : OperandContext m) (read : Access) : Expr → m (Option Producer)
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.network read x
