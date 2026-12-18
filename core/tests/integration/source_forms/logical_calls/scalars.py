@@ -1763,6 +1763,21 @@ pub fn caller(on:bool) -> expanded current stored:word
         assert observe(fn, False) == (11, 18, 35)
         self.check_framed()
 
+    def test_intrinsic_match_arm_supplies_its_result_width(self):
+        fn = self.export("""fn pick<T:integer>(edit fee:word):T
+  fee = T.bit_width
+  return T(17)
+pub fn caller(k:word) -> value paid:word
+  n := 0
+  v:word := match k
+    0 => pick(edit n)
+    1 => clz(u8(3))
+    _ => u8(7)
+  return v,n
+""", [WORD], outputs=2)
+        assert [observe(fn, k) for k in range(3)] == [(17, 64), (62, 0), (7, 0)]
+        self.check_framed()
+
     def test_match_predicate_and_disjoint_range_need_a_common_type(self):
         for choice in ("match n\n    1 => flag\n    2 => level\n    _ => u8(3)",
                        "match n == 0\n    false => if n == 2 then level else (if flag then flag else level)\n"

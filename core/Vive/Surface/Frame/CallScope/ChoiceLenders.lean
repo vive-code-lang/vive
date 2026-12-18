@@ -247,12 +247,13 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
     else {join with peers,literals}
   return some (.slots names places join keep false)
 
-/-- A delayed chain of single-input calls has no competing alternative. -/
+/-- A unary intrinsic can supply its own width even if its input is open. -/
 def Delayed.singleInput (a : Delayed α) := single a.operands[0]!
 where
   single : Expr → Bool
-    | .name .. | .literal .. | .call _ ⟨[]⟩ => true
-    | .unary _ x | .call _ ⟨[x]⟩ => single x
+    | .name .. | .literal .. => true
+    | .unary _ x => single x
+    | .call t ⟨[x]⟩ => !t.isIntrinsic && single x
     | _ => false
 
 /-- Boolean peers may select an open worker. A numeric operand still
