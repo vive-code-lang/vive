@@ -427,7 +427,7 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 1, 2)] == [22, 29, 209]
         self.check_framed("sourceOwnership", "selectedExecution", "renderedFills")
 
-    def test_imported_fill_calls_never_edit_their_read_only_buffer(self):
+    def test_quoted_imports_and_storage_fills_keep_distinct_effects(self):
         (self.work / "ops.vive").write_text("""pub fn fill(rows:&buffer<word>, lo hi seed:word)
   guard lo <= hi
 pub fn extend_to(rows:&buffer<word>, stop seed:word)
@@ -440,14 +440,17 @@ pub fn caller(n:word):word
   v.extend_to(edit rows, 1, 1)
   v.fill_reserved(edit rows, 0, 1, 10)
   seed := 7
-  buffer.fill rows 0 1 seed
-  if !try buffer.extend_to(rows,n,seed) return 9
-  return rows.len * 10 + rows[0]
+  buffer.`fill`(rows,0,1,seed)
+  if !try buffer.`extend_to`(rows,n,seed) return 9
+  guard rows.len == 1, rows[0] == 10
+  if !try buffer.fill rows 0 1 seed return 6
+  buffer.extend_to(rows,n,8)?
+  return rows.len * 10 + rows[rows.len - 1]
 """, [WORD])
-        assert [observe(fn, n)[0] for n in (1, 2, 3)] == [20, 20, 9]
+        assert [observe(fn, n)[0] for n in (1, 2, 3)] == [17, 28, 9]
         self.check_framed("renderedFills")
 
-    def test_buffer_receiver_keeps_its_parenthesized_calls(self):
+    def test_quoted_fill_names_select_receiver_methods(self):
         fn = self.export("""record Run limit:word derive copy forget
 fn Run_fill(r:Run, n:word)
   guard n < r.limit
@@ -455,10 +458,13 @@ fn Run_extend_to(r:Run, n:word)
   guard n > 0
 pub fn caller(n:word):word
   buffer := Run(3)
-  if try buffer.fill(n)
+  if try buffer.`fill`(n)
     on fail return 8
-    buffer.extend_to(n)
-    return 7
+    buffer.`extend_to`(n)
+    using rows := buffer.init<Run>(1)
+    buffer.extend_to(rows,1,Run(1))?
+    buffer.fill(rows,0,1,Run(7))?
+    return rows[0].limit
   return 9
 """, [WORD])
         assert [observe(fn, i)[0] for i in (0, 1, 3)] == [8, 7, 9]

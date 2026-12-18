@@ -8061,12 +8061,14 @@ The [checked storage instructions](../../core/spec/SPEC.md#buffer-fill-range)
 take an exclusive end. `buffer.fill dst first stop seed ?` allows
 replacement, so the element must support copy and forget.
 `buffer.extend_to dst stop seed ?` only requires copy.
-Both take spaced operands and retain the seed. An invalid range leaves
-the buffer untouched. In a logical statement or test, a visible
-procedure with either name takes precedence even without parentheses.
-A local named `buffer` selects method lookup. Use the SDK when that
-receiver has no such method. Writing `buffer.fill(...)` or
-`buffer.extend_to(...)` requires a procedure.
+Both instructions retain the seed. With parenthesized operands the
+caller evaluates the bounds in order, then the seed once at the
+buffer’s element type. An invalid range refuses without writing.
+Effects of evaluating the operands remain.
+In a statement or test, the unquoted instruction MUST keep
+its meaning with spaced or parenthesized operands, even when `buffer`
+names a module or a receiver. Write `` buffer.`fill`(...) `` or
+`` buffer.`extend_to`(...) `` to call a procedure with that name.
 [Seed from a covered resident](examples/reserved-fill.vive).
 
 Inside a `split.call` or `ranges.call` callback, `child[..]` lends the initialized range of a `mutslice<T>` as a shared `T[]`. A shorter window such as `child[lo..hi]` uses ordinary slice bounds relative to that child. Bind the window locally or pass it to a synchronous helper. A synchronous helper with one leading `edit part:mutslice<T>` parameter can edit the residents of `child[lo..hi]` through `visit(edit child[lo..hi])`. The parent can also be a live `buffer<T>`. For two leading children, `visit(edit child[a..b], edit child[c..d])` lends both windows in argument order. They MUST select the same parent and meet the bounds and separation rules of [Core range grants](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). Invalid windows refuse during argument preparation, before an explicit handler branch or transfer of a taken input. In a full frame each window inherits its parameter's mode. A local window binding still lends a shared slice. For a helper that edits the shared slice descriptor, bind the window first and grant an edit of the local descriptor. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. [Nested split](../../core/spec/examples/storage-nested-split.vive)

@@ -7378,12 +7378,14 @@ The <a href="../../core/spec/SPEC.html#buffer-fill-range">checked storage instru
 take an exclusive end. <code>buffer.fill dst first stop seed ?</code> allows
 replacement, so the element must support copy and forget.
 <code>buffer.extend_to dst stop seed ?</code> only requires copy.
-Both take spaced operands and retain the seed. An invalid range leaves
-the buffer untouched. In a logical statement or test, a visible
-procedure with either name takes precedence even without parentheses.
-A local named <code>buffer</code> selects method lookup. Use the SDK when that
-receiver has no such method. Writing <code>buffer.fill(...)</code> or
-<code>buffer.extend_to(...)</code> requires a procedure.
+Both instructions retain the seed. With parenthesized operands the
+caller evaluates the bounds in order, then the seed once at the
+buffer’s element type. An invalid range refuses without writing.
+Effects of evaluating the operands remain.
+In a statement or test, the unquoted instruction MUST keep
+its meaning with spaced or parenthesized operands, even when <code>buffer</code>
+names a module or a receiver. Write <code>buffer.`fill`(...)</code> or
+<code>buffer.`extend_to`(...)</code> to call a procedure with that name.
 <a href="examples/reserved-fill.vive">Seed from a covered resident</a>.</p>
 <p>Inside a <code>split.call</code> or <code>ranges.call</code> callback, <code>child[..]</code> lends the initialized range of a <code>mutslice&lt;T&gt;</code> as a shared <code>T[]</code>. A shorter window such as <code>child[lo..hi]</code> uses ordinary slice bounds relative to that child. Bind the window locally or pass it to a synchronous helper. A synchronous helper with one leading <code>edit part:mutslice&lt;T&gt;</code> parameter can edit the residents of <code>child[lo..hi]</code> through <code>visit(edit child[lo..hi])</code>. The parent can also be a live <code>buffer&lt;T&gt;</code>. For two leading children, <code>visit(edit child[a..b], edit child[c..d])</code> lends both windows in argument order. They MUST select the same parent and meet the bounds and separation rules of <a href="../../core/spec/SPEC.html#editing-and-forwarding-a-mutable-child">Core range grants</a>. Invalid windows refuse during argument preparation, before an explicit handler branch or transfer of a taken input. In a full frame each window inherits its parameter's mode. A local window binding still lends a shared slice. For a helper that edits the shared slice descriptor, bind the window first and grant an edit of the local descriptor. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. <a href="../../core/spec/examples/storage-nested-split.vive">Nested split</a></p>
 <p>A generic worker receiving <code>edit child[lo..hi]</code> matches the element type of the exclusive child. An element of type <code>u16</code> can widen a <code>u8</code> input that shares its type parameter.</p>

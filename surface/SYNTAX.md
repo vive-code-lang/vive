@@ -338,6 +338,15 @@ Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
 to fill storage with copies. Its element type determines how to read
 the seed. The caller evaluates the seed once, after any count.
 
+Write `buffer.fill(rows, first, stop, Pair(7, 9))?` to replace or
+extend an interval. Use `buffer.extend_to(rows, stop, seed)?` to
+initialize just the missing elements. Both evaluate the seed after
+the bounds. The interval ends before `stop`.
+Both instructions also take spaced operands. If a receiver or module
+is named `buffer`, quote the procedure name as in `` buffer.`fill`(...) ``
+or `` buffer.`extend_to`(...) ``. You can also import the module under
+a different name and write `ops.fill(...)` or `ops.extend_to(...)`.
+
 Use `view.write(rows, i, Pair(7, 9))?` to write a value of the
 view's element type. The caller reads `i` before preparing the value.
 In `if try slice.find_byte(at, part, u8(n))`, an absent byte takes

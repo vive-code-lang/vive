@@ -148,14 +148,9 @@ def Callable.handlerNumerals [Monad m] (c : Callable) (store : Option (HandlerKi
 private def requests : Std.HashSet String :=
   .ofList (Frontend.bankNames ++ handlerVerbs.map Prod.fst ++ Vive.Std.Primitives.verbs)
 
-/-- New storage instructions use spaced operands. Their introduction
-    leaves matching module and receiver calls unchanged. -/
-private def spacedOnly (name : String) := name == "buffer.fill" || name == "buffer.extend_to"
-
 /-- A reserved spelling takes priority over an ordinary call. -/
 def primitiveName (name : String) :=
-  (Source.StorageOp.isVerb name && !spacedOnly name) ||
-    requests.contains name || (Source.LayoutQuery.fromOp? name).isSome
+  Source.StorageOp.isVerb name || requests.contains name || (Source.LayoutQuery.fromOp? name).isSome
 
 /-- Short and qualified instructions keep their primitive meaning when
     the set of visible procedures grows. Quoted names escape that grammar. -/
@@ -253,11 +248,7 @@ def CallHead.read (worker := false) : Parse CallHead := do
     return none
   if policy matches .primitive then
     let quoted := t.text.front == '`' || ((c.tokenAt (c.pos+1)).text == "." && (c.tokenAt (c.pos+2)).text.front == '`')
-    if spacedOnly name then
-      let first ← Surface.peek
-      if first.text == "(" && !first.isDelimiter then
-        Surface.parseError t "S_CALL" s!"No visible procedure matches '{name}'. The Core instruction takes spaced operands."
-    if quoted && (primitiveName name || spacedOnly name) then
+    if quoted && primitiveName name then
       Surface.parseError t "S_CALL" s!"No visible procedure matches '{name}'. Remove the backticks to use the Core instruction."
   -- A fragment's private worker can share its spelling with a file procedure.
   let target := if (worker || !(policy matches .primitive)) && t.privateSpelling? t.text == some name

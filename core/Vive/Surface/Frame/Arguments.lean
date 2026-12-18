@@ -57,11 +57,14 @@ private inductive FinalInput where
   | place | offer | value | octet
   deriving BEq
 
+private def needsSeedSlot (op : String) :=
+  op matches "array.fill" | "buffer.fill" | "buffer.extend_to" | "view.write"
+
 private def finalInput (op : String) : FinalInput :=
   match op with
   | "buffer.put" | "slots.put" | "compact.keep" | "prefix.put" | "slots.fill" | "cell.new" => .offer
-  | "array.fill" | "buffer.repeat" | "view.write" => .value
-  | _ => if octetSearch op then .octet else .place
+  | _ => if op == "buffer.repeat" || needsSeedSlot op then .value
+         else if octetSearch op then .octet else .place
 
 private def itemType? (v : Callables.InputViews) (item : FinalInput) (store : String) : Option String := do
   if item == .octet then return "u8"
@@ -158,12 +161,12 @@ def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse 
   set rest
   return .inr inputs
 
-/-- Array fills and view writes read their value from an occupied place. -/
+/-- Materialize a word literal when the instruction reads its seed from a live slot. -/
 def StorageInputs.supply [Monad m] (p : StorageInputs) (op : String) (names : List String)
     (materialize : String → m String) : m (List Token) := do
   let mut row := p.tokens
   for (_,i,_) in p.values, name in names do
-    let x ← if (op == "array.fill" || op == "view.write") && i+1 == row.size && name.front.isDigit then
+    let x ← if i+1 == row.size && name.front.isDigit && needsSeedSlot op then
       materialize name else pure name
     row := row.modify i fun t => {t with text := x}
   return row.toList
