@@ -7,13 +7,15 @@ namespace Vive.Core
 
 /-- Grants for the selected binding. A linked worker carries the
     transitive requirements of the object that supplied it. -/
-def CheckedProc.providerGrants (q : CheckedProc) : List String :=
-  match q.decl.nativeLeaf with
-  | some (.assembly _) => ["asm:" ++ q.decl.origin]
-  | some (.region ..) => ["region:" ++ q.decl.origin]
-  | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
+abbrev Proc.providerGrants (d : Proc) : List String :=
+  match d.nativeLeaf with
+  | some (.assembly _) => ["asm:" ++ d.origin]
+  | some (.region ..) => ["region:" ++ d.origin]
+  | some (.external _) | some (.indirect _) | some (.ambient _) => [d.origin]
   | some (.linked w) => w.grants
   | none => []
+
+def CheckedProc.providerGrants (q : CheckedProc) := q.decl.providerGrants
 
 /-- Resolve only storage providers reachable through this graph's slot types. -/
 def Checked.storageProviders (p : Checked) : Result (List (Record × StorageProvider)) := do

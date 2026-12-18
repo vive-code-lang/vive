@@ -109,7 +109,7 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
     (fun public_ roots => metadata.closure public_ (types ++ roots))
   let hosts := Compiler.ProviderContract.authorities i.checked.records sites [] i.checked.methods links.origin names roles
   let publicWorkers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
-  return fun n => hosts.get (publicWorkers.getD n n)
+  return fun n => hosts.rows (publicWorkers.getD n n)
 
 /-- Project the checked requirements into the same vocabulary as the frame.
     Include types that appear only in a forwarded method or property. -/

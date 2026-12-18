@@ -22,7 +22,7 @@ private structure View where
   selections : Declarations.MethodSelections
   restrictions : CallPolicies (Std.HashSet String)
   slots : Promises.SlotTypes
-  providers : String → Json
+  providers : Thunk ProviderContract.Report
 
 private def View.applications (v : View) (name : String) :=
   (v.declarations.applications name v.selections).filter fun app => v.declarations.methods.contains app.name
@@ -84,7 +84,7 @@ private def View.target (v : View) (caller n : String) : Json :=
   let name := if d.isPrivate then none else some (reference d)
   Json.mkObj <| Json.opt "definition" name ++ v.requirements worker m.abi caller (some d) ++ [
     ("ensures",toJson (Promises.guarantees m)),
-    ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
+    ("trust",toJson (Promises.grants v.providers m).mergeSort),("effects",toJson (Promises.effects m)),
     ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites)] ++
     callbackFacts m
 
@@ -97,7 +97,8 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let name := reference d
   let methods := v.declarations.methods[worker.signature.name]?.map (Promises.methodBindings (v.target name))
   let facts := Promises.offer {m with requirements := []} shape
-  let hosts := v.providers d.name
+  let hosts := v.providers.get.rows d.name
+  let facts := if d.params.isEmpty then facts else facts.setObjVal! "trust" (toJson (Promises.grants v.providers m))
   let facts := if hosts == .arr #[] then facts else facts.setObjVal! "providers" hosts
   facts.mergeObj <| Json.mkObj <|
     v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (ProviderContract.public? v.declarations.records d) ++
@@ -180,10 +181,10 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let written := writtenTypes shapes files.publicCalls (Thunk.mk fun _ =>
     declarations.values.foldl Surface.Frame.RecordShapes.declare {})
     (Core.deferredIndex fun _ => files.exports.values)
-  let apps := Promises.slotIndex written (if u.members.any (!·.abi.grants.isEmpty) then frames.values else exposed)
+  let apps := Promises.slotIndex written (if Promises.hasProviders u.records u.members then frames.values else exposed)
   let hosts ← Promises.providers [u] u.records u.members files.exports.values u.methods apps
     (Thunk.mk fun _ => Surface.Driver.fileFrameRoots layouts files) (Declarations.typeClosure written.edges scope)
-  let view : View := ⟨duties,members,selections,restrictions,apps,hosts.get⟩
+  let view : View := ⟨duties,members,selections,restrictions,apps,hosts⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?

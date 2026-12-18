@@ -5376,6 +5376,14 @@ call all carry the same authority. For example, changing `sizeof(C)` from
 `uint64_t` to `uint32_t` changes the query even if the result stays
 `word`. The declaring module and the symbol or query both matter.
 
+For a generic worker, `trust` lists the grants for the authorities
+reached with the supplied types. Suppose `forward<T>` calls
+`reserve<Grain,T>`, which uses `slots<S>` for its first parameter
+`S`. Review Grain’s allocator or disposal worker even while `T`
+remains open. If a fixed method argument selects an override, that
+call contributes the override’s grants. Review the concrete caller
+for any additional authorities selected by its type arguments.
+
 Each host row gives the issuer, target, positional slots and exits,
 calling convention and effect. A call to a generic native worker
 shows the applied slot types. Forwarding `u8` through a private generic

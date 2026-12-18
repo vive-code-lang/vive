@@ -1376,6 +1376,42 @@ pub fn price(row:&word,flag:word):word
     verify(body.format(grain="alloc_two", flour="alloc_one"), "price.providers changed")
 
 
+def generic_storage_authorities(work):
+    body = """opaque record Grain {hook} item:word
+extern c fn note(x:word) = grain_release
+fn close(x:word)
+  note(x)
+fn reserve<S,T>():word
+  let fixed:slots<S>
+  slots.init fixed 1 ?
+  drop fixed
+  let other:slots<T>
+  slots.init other 1 ?
+  drop other
+  return {result}
+pub fn forward<T>():word => reserve<Grain,T>()
+"""
+    verify, pin = loan_clients(work, "grain", "forward", "pub import grain (forward)\n", native=True)
+    lib = work / "grain"
+    with (lib / "vive.toml").open("a") as f:
+        f.write('[native]\ntrust=["grain@1/lib.vive"]\n')
+    # The default calls C. This fixed selection uses the ordinary override.
+    pure = body.format(hook="", result="pick<S>()") + """fn pick<A>():word
+  note(7)
+  return 3
+fn ordinary():word => 19
+bind pick<Grain> ordinary
+"""
+    verify(pure)
+    row = invoke(lib, "contract", "--entry", "forward")["forward"]
+    assert not row["trust"] and not row["providers"]
+    pin({"trust": row["trust"]})
+    for hook in ("align 64 allocator c allocate release", "dispose via close"):
+        verify(body.format(hook=hook, result="19"), "forward.trust now needs")
+        row = invoke(lib, "contract", "--entry", "forward")["forward"]
+        assert row["trust"] == ["grain@1/lib.vive"] and len(row["providers"]) == 1
+
+
 def callback_bindings(work):
     body = """extern c threadsafe fn red() -> n:word = cap_red effect pure
 extern c threadsafe fn blue() -> n:word = cap_blue effect pure
@@ -3352,6 +3388,6 @@ if __name__ == "__main__":
         issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
-        callback_authorities, callback_storage, routed_callback_disposal, callback_bindings,
+        callback_authorities, callback_storage, generic_storage_authorities, routed_callback_disposal, callback_bindings,
         receiver_promises, table_promises, catalog_promises, catalog_issuers,
         projected_guard_issuer, callback_layout_promises, selected_domain_bound, template_promises, saved_template_dependencies)

@@ -61,19 +61,21 @@ def selection_inputs(image):
     # Retain candidate frames so the checker can apply the actual arguments.
     for name, row in image["methods"]:
         calls[name] = [*calls.get(name, ()), *method_targets(row)]
-    return dict(workers=workers, calls=calls, storage=storage)
+    residents = [m["signature"]["name"] for m in image["members"] if "storageTypes" in m]
+    disposers = [n for r in image["records"] if (n := (r["disposer"] or "").partition("via:")[2])]
+    return dict(workers=workers, calls=calls, storage=storage, residents=residents, disposers=disposers)
 
 
 def selection_index(images, pkg):
     """Avoid decoding an unchanged dependency's physical frames to replay a pin."""
-    return images.store.derive("selection-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
+    return images.store.derive("provider-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
 
 
 def selection_paths(indices):
     """Keep calls leading to host grants or applied storage permissions."""
     roots = {w for i in indices for w in i["workers"]}
     if not roots:
-        return {}
+        return {}, [], []
     calls = {}
     for i in indices:
         for name, children in i["calls"].items():
@@ -84,7 +86,20 @@ def selection_paths(indices):
         for child in children:
             parents.setdefault(child, []).append(caller)
     selected = selected_workers(parents, roots)
-    return {n: calls.get(n, []) for n in selected}
+    paths = {n: calls.get(n, []) for n in selected}
+    cleanup = [n for i in indices for n in i["disposers"] if n in selected]
+    storage = [n for i in indices for n in i["residents"]] if cleanup else []
+    return paths, storage, cleanup
+
+
+def review_workers(index, roots):
+    paths, storage, cleanup = index
+    used = selected_workers(paths, roots.intersection(paths))
+    # A typed storage site can acquire a disposer from another image.
+    # Supply its checked callees. Core selects the hook from the actual type.
+    if not used.isdisjoint(storage):
+        used.update(selected_workers(paths, cleanup))
+    return used
 
 
 def reviewed_imports(logical, own, imports):
@@ -93,8 +108,7 @@ def reviewed_imports(logical, own, imports):
     roots = {n for m in modules for n in m["core"].values()}
     roots.update(n for m in modules for methods in m["inherent"].values() for n in methods.values())
     indices = [*imports.values(), own]
-    paths = selection_paths(indices)
-    used = selected_workers(paths, roots.intersection(paths))
+    used = review_workers(selection_paths(indices), roots)
     if used or any(m["nominals"] or m["tables"] or m["codes"] or m["templates"] for m in modules):
         for key, i in imports.items():
             # The actual operands may reference storage not named in any public slot.

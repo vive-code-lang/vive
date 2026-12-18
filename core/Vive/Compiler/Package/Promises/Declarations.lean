@@ -122,11 +122,14 @@ private def dataRows (identity : String) (modules : List Surface.Package.Interfa
     for name in names do rows := (name,field,row) :: rows
   return rows
 
+def hasProviders (records : List Record) (members : List Member) :=
+  members.any (·.signature.nativeLeaf.isSome) || records.any StorageProvider.host
+
 def providers (units : List Unit) (records : List Record) (members : List Member)
     (exposed : List Source.FileExports) (methods : MethodTable) (slots : SlotTypes)
     (headerTypes : Thunk (Result (List String))) (closure : List String → Source.Reachable.Paths) :
-    Result (Thunk (String → Json)) := do
-  if members.all (·.abi.grants.isEmpty) then return .pure fun _ => .arr #[]
+    Result (Thunk ProviderContract.Report) := do
+  unless hasProviders records members do return .pure ⟨fun _ => .arr #[],fun _ => []⟩
   let types ← headerTypes.get
   let lookup := Core.deferredIndex fun _ =>
     let sites := members.map fun m => ProviderContract.Site.mk m.signature m.calls m.storage m.callTypes? m.methodSites? m.storageTypes?
@@ -136,7 +139,11 @@ def providers (units : List Unit) (records : List Record) (members : List Member
     let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers
       (fun public_ roots => closure (operands slots public_ ++ types ++ roots))
     ProviderContract.authorities records sites adapters methods id spell roles
-  return .pure fun name => lookup.get.get name
+  return lookup
+
+/-- Generic calls can select a fixed authority even while other operands remain open. -/
+def grants (hosts : Thunk ProviderContract.Report) (m : Member) : List String :=
+  if m.signature.params.isEmpty then m.abi.grants else hosts.get.trust m.signature.name
 
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
@@ -227,11 +234,13 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
         !named.contains n || prior.any fun s => (s.getObjVal? (label n)).isOk
       let args := (slots.getD w.worker.signature.name []).flatMap (·.2.names)
-      let bindings? := if pinned?.isNone || (saved claim? "bindings").isSome then choices w.worker.signature else none
-      let hosts? := if pinned?.isNone || (saved claim? "providers").isSome then
-        some (hosts.get w.worker.signature.name) else none
+      let asked := fun key => pinned?.isNone || (saved claim? key).isSome
+      let bindings? := if asked "bindings" then choices w.worker.signature else none
+      let hosts? := if asked "providers" then some (hosts.get.rows w.worker.signature.name) else none
+      let trust? := if asked "trust" && !w.worker.signature.params.isEmpty then
+        some (grants hosts w.worker) else none
       ("definition",toJson (reference w.worker.signature)) ::
-        Json.opt "providers" hosts? ++ Json.opt "bindings" bindings? ++ refs (args ++ roots) none
+        Json.opt "providers" hosts? ++ Json.opt "trust" trust? ++ Json.opt "bindings" bindings? ++ refs (args ++ roots) none
     let inputs := workers.flatMap fun w =>
       if !wanted w.name then [] else
         (params w (saved pinned? w.name)).map fun (k,v) => (w.name,k,v)

@@ -23,7 +23,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import (declaration_name, defining_types, procedure_key, public_interface,
-                        selected_workers, selection_index, selection_paths, signature_key, signatures)
+                        review_workers, selection_index, selection_paths, signature_key, signatures)
 from .images import bounded_worker, method_targets, supplier_order
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
@@ -247,14 +247,12 @@ def declaration_query(packages, images, entry, *, contract):
         nominals = nominals or bool(templates)
         if needed:
             # Load the workers and storage that carry host grants.
-            paths = images.store.derive("selection-paths", root.key, "admission-graph",
+            paths = images.store.derive("provider-paths", root.key, "admission-graph",
                                         lambda: selection_paths([selection_index(images, pkg) for pkg in packages]))
-            reached = selected_workers(paths, needed.intersection(paths))
+            reached = review_workers(paths, needed)
             needed.update(reached)
             nominals = nominals or bool(reached)
-            # A generic storage frame can be reachable without a host grant.
-            if reached and any(m["abi"]["grants"] and m["signature"]["name"] in reached
-                               for pkg in reversed(packages) for m in images.header(pkg)["members"]):
+            if reached:
                 # Public frames can expose a provider's operand type even
                 # when the requested entry never calls those workers.
                 for module in logical.values():

@@ -19,7 +19,7 @@ open Vive.Compiler.Rendered.Authority
 
 private theorem origin (p : CheckedProc) : p.providerGrants ⊆ trusted ↔
     (∀ s, p.decl.foreignSymbol = some s → p.decl.origin ∈ trusted) ∧ LeafGrants trusted p := by
-  unfold CheckedProc.providerGrants Proc.foreignSymbol LeafGrants
+  unfold CheckedProc.providerGrants Proc.providerGrants Proc.foreignSymbol LeafGrants
   cases p.decl.nativeLeaf with
   | none => simp
   | some t => cases t <;> simp [List.Subset] <;> rfl

@@ -35,7 +35,7 @@ private theorem leaf_iff (q : CheckedProc) (trusted : List String) :
     NativeOrigins.leaf? trusted.contains q = none ↔ LeafGrants trusted q := by
   cases k : q.decl.nativeLeaf with
   | none => simp [NativeOrigins.leaf?, LeafGrants, k]
-  | some leaf => cases leaf <;> simp [NativeOrigins.leaf?, LeafGrants, CheckedProc.providerGrants, k]
+  | some leaf => cases leaf <;> simp [NativeOrigins.leaf?, LeafGrants, CheckedProc.providerGrants, Proc.providerGrants, k]
 
 private theorem hook_iff (s : Record × StorageProvider) (trusted : List String) :
     NativeOrigins.storage? trusted.contains s = none ↔

@@ -3,6 +3,7 @@ import Vive.Compiler.ProviderContract
 import Vive.Compiler.Package.Dependencies
 import Vive.Core.DeferredIndex
 import Vive.Analysis.Reachable.Fold
+import Vive.Core.Foreign.Grants
 import Vive.Core.Instantiation.MethodIndex
 
 namespace Vive.Compiler.ProviderContract
@@ -21,6 +22,7 @@ private structure Direct where
   callback? : Option String
   storage : List Json
   cleanup : List String
+  grants : List String
 
 private structure Node where
   key : String
@@ -73,15 +75,19 @@ private def instances (edges : List (String × List String)) (methods : MethodTa
     Node.mk (key i) i (cs.map (key ∘ Prod.fst)) roles
   return (fun n => key ⟨n,[]⟩,nodes)
 
+structure Report where
+  rows : String → Json
+  trust : String → List String
+
 /-- Follow checked calls, including concrete dispatch redirects and stored
     disposers. Reachability uses worker keys. Only provider facts leave the graph. -/
 def authorities (records : List Record) (sites : List Site)
     (adapters : List (String × String)) (methods : MethodTable) (origin spell : String → String)
-    (role? : String → Option String) : Thunk (String → Json) :=
+    (role? : String → Option String) : Report :=
   let layouts := deferredIndex fun _ => Record.byName records
   let hooks := deferredIndex fun _ => Std.HashMap.ofList <| records.flatMap fun r =>
     (StorageProvider.ofRecord r).filterMap fun s =>
-      (storage? origin spell r s).map fun row => (StorageProvider.key r.name s,row)
+      (storage? origin spell r s).map fun row => (StorageProvider.key r.name s,r.origin,row)
   let workers := Std.HashMap.ofList (sites.map fun s => (s.worker.name,s))
   let adapted := Std.HashSet.ofList (adapters.map Prod.fst)
   let site? := fun n => workers[n]?
@@ -110,8 +116,9 @@ def authorities (records : List Record) (sites : List Site)
     let storage := (site.storage ++ keys).filterMap (hooks.get[·]?)
     let cleanup := (selected.filterMap (·.2.callee?)).map root
     guard (host.isSome || !storage.isEmpty || !cleanup.isEmpty)
+    let grants := d.providerGrants ++ storage.map Prod.fst
     -- The first selected edge delegates authority to the actual callback.
-    return (n,Direct.mk host (d.callback.bind fun _ => children.head?) storage cleanup)
+    return (n,Direct.mk host (d.callback.bind fun _ => children.head?) (storage.map Prod.snd) cleanup grants)
   let roles := Std.HashMap.ofList <| edges.filterMap fun e =>
     if e.roles.isEmpty then none else some (e.key,e.roles)
   let reach := Package.Dependencies.names.analyze edges fun e =>
@@ -139,7 +146,11 @@ def authorities (records : List Record) (sites : List Site)
         (labels[authority]?).elim row fun rs => row.setObjVal! "operations" (Package.Promises.unique rs)
   -- A flat delegated set stays finite if a callback reaches its own driver.
   let plain := deferredIndex fun _ => collect id Direct.host?
-  collect root fun s => s.host?.map fun row =>
+  let rows := collect root fun s => s.host?.map fun row =>
     s.callback?.elim row fun cb => row.setObjVal! "callbackProviders" (plain.get.get cb)
+  let trust := fun name =>
+    let reached := (reach.getD (root name) []).flatMap fun k => (sources[k]?).elim [] (·.grants)
+    reached.mergeSort.eraseReps
+  ⟨rows.get, trust⟩
 
 end Vive.Compiler.ProviderContract
