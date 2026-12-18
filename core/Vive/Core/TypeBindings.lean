@@ -70,10 +70,12 @@ open TypeBindings (collect collectMany)
 def Check.scalarLoanMismatch (expected found : String) :=
   s!"A shared reference must keep its type (expected {expected}, found {found}). To read a value, give the result a scalar type. To lend a copy, convert the value before borrowing it."
 
-def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
-    Result (List (String × Ty)) :=
-  (collect bindings formal actual).mapError fun (param, previous, ty) =>
-    s!"'{param}' in '{name}' matches both '{previous.spelling}' and '{ty.spelling}'. Use the same type for every occurrence of '{param}'."
+def Check.parameterIssue (name : String) (bad : TypeBindings.Conflict) :=
+  let (param,previous,ty) := bad
+  s!"'{param}' in '{name}' matches both '{previous.spelling}' and '{ty.spelling}'. Use the same type for every occurrence of '{param}'."
+
+def Check.inferCallBinding (name : String) (bindings : TypeBindings.Env) (formal actual : Ty) : Result TypeBindings.Env :=
+  (collect bindings formal actual).mapError (Check.parameterIssue name)
 
 /-- The concrete receiver fixes these caller parameters on the selected method edge.
     Check the full type after inference, including constructors which yield no bindings. -/

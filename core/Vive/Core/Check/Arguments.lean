@@ -102,13 +102,22 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     | some ty => pure ty
     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
+/-- A fresh result can conflict with its receiver even when all inputs agree. -/
+def Check.bindingIssue (formal slot : Slot) (bad : TypeBindings.Conflict) (reason : String) : String :=
+  if formal.live || !mayLendScalar slot.ty then reason else
+  let ty := formal.ty.subst [(bad.1,bad.2.1)]
+  if mayLendScalar ty then typeMismatch slot ty else reason
+
 /-- Start with the written type arguments and collect evidence from
     inputs and result slots in formal order. Discards contribute no type. -/
 def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow)))
     (seed : TypeBindings.Env := []) : Result TypeBindings.Env :=
   Analysis.Indexed.foldPairsM callee.args actuals seed fun bs _ formal actual =>
     match actual with
-    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
+    | some (i,_) =>
+      let slot := d.slot i
+      (TypeBindings.collect bs formal.ty slot.ty).mapError fun bad =>
+        bindingIssue formal slot bad (parameterIssue callee.sourceName bad)
     | none => pure bs
 
 /-- Infer omitted type arguments once from the known actuals. A vacant discarded

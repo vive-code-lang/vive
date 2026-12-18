@@ -510,7 +510,7 @@ pub fn caller(p:bool,x y:i16):word
         self.check_framed("sourceProgram")
         source = self.source.read_text()
         self.source.write_text(source.replace("chosen:i16 :=", "chosen :="))
-        self.assert_rejected([VIVE, "check", self.source], "i8", "i16")
+        self.assert_rejected([VIVE, "check", self.source], "ref<i8>", "ref<i16>", "give the result a scalar type")
         self.source.write_text(source.replace(
             "if p then hold(&small) else hold(&y)", "hold(if p then &small else &y)"))
         self.assert_rejected([VIVE, "check", self.source], "expected ref", "lend a copy")

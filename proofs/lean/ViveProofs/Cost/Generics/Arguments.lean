@@ -23,9 +23,21 @@ def observations (worker caller : Proc) (args : List Actual) :=
 
 def issue (worker : String) (bad : Conflict) := diagnostic worker bad.1 bad.2.1 bad.2.2
 
+/-- Recover the slot role at the first conflict from each operand's trace. -/
+def report (caller : Proc) (seed : Env) : List Pair → String → String
+  | [] => id
+  | (_,none) :: rest => report caller seed rest
+  | (f,some (i,_)) :: rest =>
+    let slot := Check.slotAt caller i
+    match read seed (trace f.ty slot.ty) with
+    | .ok bs => report caller bs rest
+    | .error bad => Check.bindingIssue f slot bad
+
 private def check (name : String) (caller : Proc) (seed : Env) (row : Pair) :=
   match row.2 with
-  | some (i,_) => Check.inferCallBinding name seed row.1.ty (Check.slotAt caller i).ty
+  | some (i,_) =>
+    let slot := Check.slotAt caller i
+    (collect seed row.1.ty slot.ty).mapError fun bad => Check.bindingIssue row.1 slot bad (issue name bad)
   | none => .ok seed
 
 private theorem supplied_none : supplied caller ((f,none) :: rest) = supplied caller rest := by
@@ -38,17 +50,18 @@ private theorem supplied_some : supplied caller ((f,some (i,w)) :: rest) =
 private theorem plus : evidence ((p,t)::pairs) = trace p t ++ evidence pairs := rfl
 
 private theorem checked (rows : List Pair) :
-    rows.foldlM (check name caller) seed = (read seed (evidence (supplied caller rows))).mapError (issue name) := by
+    rows.foldlM (check name caller) seed =
+      (read seed (evidence (supplied caller rows))).mapError (report caller seed rows ∘ issue name) := by
   induction rows generalizing seed with
   | nil => rfl
   | cons x rows ih =>
     rcases x with ⟨formal,v⟩
     cases v with
-    | none => simp [List.foldlM_cons,check,ih,supplied_none,bind,Except.bind]
+    | none => simp [List.foldlM_cons,check,ih,supplied_none,report,bind,Except.bind]
     | some w =>
       rcases w with ⟨i,window⟩
       rw [List.foldlM_cons,supplied_some,plus,read_append,trace_eq]
-      simp only [check,Check.inferCallBinding]
+      simp only [check,report,trace_eq]
       cases collect seed formal.ty (Check.slotAt caller i).ty with
       | ok bs => exact ih
       | error triple => rcases triple with ⟨n,a,b⟩; rfl
@@ -67,8 +80,8 @@ def preferred? (worker : Proc) (methods : MethodLookup) (spelled : List Ty) (env
 def choose (worker : Proc) (methods : MethodLookup) (spelled : List Ty) (env : Env) :=
   (preferred? worker methods spelled env).elim (Check.inferredCallTypes worker.sourceName worker.params env) Except.ok
 
-def result (worker : Proc) (methods : MethodLookup) (spelled : List Ty) (es : List Event) :=
-  ((read (worker.params.zip spelled) es).mapError (issue worker.sourceName)).bind (choose worker methods spelled)
+def result (worker : Proc) (methods : MethodLookup) (spelled : List Ty) (es : List Event) (render : String → String) :=
+  ((read (worker.params.zip spelled) es).mapError (render ∘ issue worker.sourceName)).bind (choose worker methods spelled)
 
 private theorem next {action : Result α} {left right : α → Result β} (same : ∀ x, left x = right x) :
     (action >>= left) = action.bind right := by rw [funext same]; rfl
@@ -76,7 +89,8 @@ private theorem next {action : Result α} {left right : α → Result β} (same 
 theorem reader (worker caller : Proc) (spelled args methods) :
     Check.callTypes worker (.ofProc caller) spelled args methods =
       if (worker.params.drop spelled.length).isEmpty then .ok spelled else
-        result worker methods spelled (observations worker caller args) := by
+        result worker methods spelled (observations worker caller args)
+          (report caller (worker.params.zip spelled) (worker.args.zip args)) := by
   unfold result observations
   rw [←checked]
   simp only [Check.callTypes,Check.argumentBindings,Vive.Analysis.Indexed.foldPairsM_unindexed,
@@ -178,7 +192,7 @@ private theorem chosen (ok : Represents (worker.params.zip spelled) es env) :
   unfold choose
   cases preferred? worker methods spelled env <;> simp [inferred ok]
 
-theorem result_iff : result worker methods spelled es = .ok ts ↔ Selected worker methods spelled es ts := by
+theorem result_iff : result worker methods spelled es render = .ok ts ↔ Selected worker methods spelled es ts := by
   unfold result
   constructor
   · intro h
@@ -214,10 +228,11 @@ theorem ordinary_iff {worker : Proc} (normal : worker.interfaceMember = none) (g
   rw [call_iff,consistent_iff]
   simp [generic,Selected,no,exists_and_right]
 
-/-- An unannotated generic reports the source name and first inconsistent
-    request before consulting the method table. -/
+/-- An unannotated generic reports the first inconsistent request in
+    its argument or result slot before consulting the method table. -/
 theorem conflict {worker : Proc} (generic : worker.params ≠ []) (bad : ConflictAt [] (observations worker caller args) n a b) :
-    Check.callTypes worker (.ofProc caller) [] args methods = .error (diagnostic worker.sourceName n a b) := by
+    Check.callTypes worker (.ofProc caller) [] args methods =
+      .error (report caller [] (worker.args.zip args) (diagnostic worker.sourceName n a b)) := by
   simp [reader,generic,result,first_conflict.mpr bad,issue,Except.mapError,Except.bind]
 
 /-- Binding work in the argument reader before selecting a tuple. -/

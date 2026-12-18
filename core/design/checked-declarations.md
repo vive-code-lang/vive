@@ -3859,10 +3859,16 @@ texts. `ofProgram` starts after expansion.
 
 ### Resolve generic requirements and returned loans
 
-If Vive cannot infer a call's type arguments, the diagnostic names the
-source procedure and the missing or conflicting parameter. For example,
+If a type argument is missing or the call's inputs disagree, the
+diagnostic names the source procedure and the parameter. For example,
 neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
 determines its key type. Supply the type arguments at the call.
+
+If the inputs agree but a returned scalar loan conflicts with its
+destination, the diagnostic names both reference types. To keep the loan,
+borrow the same type in each arm. To read a value, give the result a
+scalar type that can receive either arm, as in
+`v:u16 := if flag then &a else &b` for `a:u8` and `b:u16`.
 
 When an imported procedure requires a property that a concrete argument
 lacks, the error identifies the source procedure at the call site. In the
