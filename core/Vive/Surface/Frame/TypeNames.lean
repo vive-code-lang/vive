@@ -181,6 +181,12 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
 @[inline] def mapConstructors (rename : String → String → String) (ty : String) :=
   mapAtoms {} rename ty
 
+/-- Specialization renames type terms. Array extents, built-in byte
+    formats and loan origins retain their written meaning. -/
+def substitute (bindings : List (String × String)) (ty : String) : String :=
+  if bindings.isEmpty then ty else
+  mapConstructors (fun n raw => (bindings.lookup n).getD raw) ty
+
 /-- Keep bound parameters distinct from same-named declarations. -/
 def markParameters (params : List String) (ty : String) :=
   if params.isEmpty then ty else mapConstructors (fun n raw =>

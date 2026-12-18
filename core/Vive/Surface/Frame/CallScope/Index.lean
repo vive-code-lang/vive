@@ -499,7 +499,7 @@ private def scoped? (s : Callables) (name : String) : Option Callable := do
   if s.captured.isEmpty || c.lexical then return c
   let names := s.captured.under c.typeParams
   if names.isEmpty then return c
-  return c.mapTypesM (m := Id) names.resolve
+  return c.mapTypes names.resolve
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if target.back != '>' then return s.scoped? target

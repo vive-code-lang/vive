@@ -48,8 +48,8 @@ private def RecordShapes.nestedPosition (shapes : RecordShapes) (root child : St
 /-- Constructors and projections use the same field types and view origins.
     A position reached via a field still needs that field's own reference. -/
 def RecordShapes.fieldTypes (shapes : RecordShapes) (shape : RecordShape) (ty : String)
-    (bindings fields : List (String × String)) : Except String (List (String × String)) := do
-  let fields ← specializeFields bindings fields (shapes.fieldNames shape)
+    (bindings fields : List (String × String)) : List (String × String) := Id.run do
+  let fields := specializeFields bindings fields (shapes.fieldNames shape)
   match shape.anchor with
   | .single none =>
     let [_,root] := ty.splitOn "@" | return fields
@@ -64,7 +64,7 @@ def RecordShapes.fieldTypes (shapes : RecordShapes) (shape : RecordShape) (ty : 
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,shape,bindings) ← shapes.applied ty
-  shapes.fieldTypes shape ty bindings (← shape.fields name tag)
+  return shapes.fieldTypes shape ty bindings (← shape.fields name tag)
 
 /-- Repetition can share a temporary only if it can be copied and forgotten. -/
 inductive ZeroShape where
@@ -90,7 +90,7 @@ where
   visit (t : String) (types : List (String × String)) (env : List (String × Thunk (Except String α)))
       (parents : List String) : Except String α := do
     if let some arg := env.lookup t then return ← arg.get
-    let ty ← if types.isEmpty then pure t else specializeType types t
+    let ty := TypeNames.substitute types t
     if let some x := leaf ty then return x
     let (name,args) ← shapes.application t
     if args.isEmpty && name != t then
@@ -99,7 +99,7 @@ where
     let some shape := shapes.lookup? name | node ty name args none inside
     if parents.contains name then throw s!"recursive layout in {operation} for '{ty}'"
     let bindings ← bindTypeArguments name shape.parameters args
-    let actual ← specializeFields types bindings
+    let actual := specializeFields types bindings
     let next := bindings.map fun (p,a) => (p, Thunk.mk fun _ => inside a)
     let names := shapes.fieldNames shape
     node ty name args (some shape) fun child => visit (names.resolve child) actual next (name::parents)
@@ -146,7 +146,7 @@ def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option Record
   let (_,shape,bindings) ← shapes.applied ty throughRef
   let some child := shape.field? field | throw s!"unknown field '{field}'"
   let child := (shapes.fieldNames shape).resolve child
-  if bindings.isEmpty then pure child else specializeType bindings child
+  return TypeNames.substitute bindings child
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
@@ -220,7 +220,7 @@ def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option Variant
 def VariantShape.fields (v : VariantShape) (tag : String) (display : String → String := id) :
     Except String (List (String × String)) := do
   let some fields := v.cases[tag]? | throw s!"unknown {display v.name} alternative '{tag}'"
-  specializeFields v.bindings fields v.names
+  return specializeFields v.bindings fields v.names
 
 /-- An opened nested position retains the same root as its enclosing case.
     A plain reference instead gets its origin from the checked match edge. -/

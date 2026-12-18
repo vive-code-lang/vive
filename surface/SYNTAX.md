@@ -3582,8 +3582,8 @@ is 3 bytes. `samples.bytes` includes any trailing bytes. A plain `bytes` or
 `mutbytes` view has stride 1. You can read the stride before opening
 either kind of view. Use `mutbytes<u24be>` for an editable destination. See the [converter](../core/tests/integration/object_views/README.md)
 that changes the byte order and preserves the tail.
-You can share `pub signature Samples(samples:bytes<u24be>)`. A type named
-`u24be` in either file leaves the three-byte format unchanged.
+You can share `pub signature Samples(samples:bytes<u24be>)`. A type or type parameter
+named `u24be` in either file leaves the three-byte format unchanged.
 
 Both bounds in `samples[first, count]` count fields. With this layout,
 `samples[1, 2]` spans six bytes starting at byte three. The

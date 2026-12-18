@@ -137,7 +137,7 @@ private def alternatives (calls : Callables) (site : Source.Line) (receiver : St
   (Core.Syntax.Variants.declaredArms (Source.recordMembers fields).fields).mapM fun row => do
     let [tag,field] := row | site.problem error
     let [_,ty] := field.splitOn ":" | site.problem error
-    return (tag, ← specializeType sub ty)
+    return (tag, TypeNames.substitute sub ty)
 
 private def specialized (calls : Callables) (site : Source.Line) (spec : String) :
     Except String (String × List String × Contract) := do

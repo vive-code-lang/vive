@@ -228,23 +228,16 @@ def editorExits (c : Callable) (inputs : List Source.Formal) : Source.Exit × So
       { e with fields := places ++ markers }
   (exit_ ok Prod.fst,exit_ err Prod.snd)
 
-@[specialize] def mapTypesM {m : Type → Type} [Monad m] (c : Callable) (typeOf : String → m String) : m Callable := do
-  let entry ← c.frame.entry.mapM fun
-    | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
-    | other => pure other
-  let exitOf := fun (e : Source.Exit) => do
-    let fields ← e.fields.mapM fun field => do
-      let some (name, some ty) := Source.Signature.liveSlot? field | return field
-      return name ++ ":" ++ (← typeOf ty)
-    pure {e with fields}
-  let ok ← exitOf c.frame.ok
-  let err ← exitOf c.frame.err
-  return {c with frame := {c.frame with entry, ok, err}}
+@[inline] def mapTypes (c : Callable) (typeOf : String → String) : Callable :=
+  let slot := fun field => match Source.Signature.liveSlot? field with
+    | some (name,some ty) => name ++ ":" ++ typeOf ty
+    | _ => field
+  {c with frame := TypeNames.mapFrame c.frame typeOf slot}
 
 def specialize (c : Callable) (args : List String)
     (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
   let bindings ← bindTypeArguments name c.typeParams args
-  let c ← c.mapTypesM (specializeAnnotation bindings)
+  let c := c.mapTypes (TypeNames.substitute bindings)
   return {c with typeParams := []}
 
 def memberKey (c : Callable) (receiver : String) : AssociationKey :=
@@ -260,12 +253,12 @@ def implementation? (c : Callable) (associations : Associations) (receiver : Cor
   return (← find key <|> find name, args)
 
 private def associated? (c : Callable) (associations : Associations) (captured : TypeNames) (receiver : Core.Ty) :
-    Except String (Option (List String)) := do
-  let some (impl,args) := c.implementation? associations receiver | return none
+    Option (List String) := do
+  let (impl,args) ← c.implementation? associations receiver
   let sub := impl.params.zip (args.map captured.spelling)
   let fixed := captured.under impl.params
-  let types ← impl.args.mapM fun arg => specializeType sub (fixed.resolve arg)
-  return some (captured.spelling receiver :: types)
+  let types := impl.args.map (TypeNames.substitute sub ∘ fixed.resolve)
+  return captured.spelling receiver :: types
 
 /-- Bind the written prefix in the caller's scope. Distinguish the
     remaining parameters from names inside the supplied types. -/
@@ -273,7 +266,7 @@ def specializePrefix (c : Callable) (name : String) (args : List String)
     (associations : Associations) (captured : TypeNames) (resolve : String → Option Core.Ty) : Except String Callable := do
   if c.frame.member.isSome then
     if let some receiver := args.head?.bind resolve then
-      if let some types ← c.associated? associations captured receiver then
+      if let some types := c.associated? associations captured receiver then
         return ← c.specialize (args ++ types.drop args.length) name
   let rest := (c.typeParams.drop args.length).map ("#`type_" ++ ·)
   let resolved ← c.specialize (args ++ rest) name
@@ -413,7 +406,7 @@ def inferArguments (c : Callable) (evidence defaults : TypeEvidence)
   let (bindings,erased) ← c.inputBindings evidence defaults captured params aliases complete
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
-      if let some types ← c.associated? associations captured receiver then
+      if let some types := c.associated? associations captured receiver then
         return (← c.specialize types,[],false)
   let typeParams := c.typeParams.filter fun n => (bindings.lookup n).isNone
   let args := c.typeParams.filterMap fun n => (bindings.lookup n).map fun t => (n,captured.spelling t)
@@ -425,7 +418,7 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
   if c.typeParams.isEmpty then return c
   let (proc,args,erased) ← c.inferArguments evidence defaults associations captured params aliases complete
   if args.isEmpty then return proc
-  let resolved ← proc.mapTypesM (specializeAnnotation args)
+  let resolved := proc.mapTypes (TypeNames.substitute args)
   let inferred := if !proc.typeParams.isEmpty then [] else
     if allTypes then args.map Prod.snd else if erased then (args.take (c.erasedPrefix aliases)).map Prod.snd else []
   return {resolved with inferred}

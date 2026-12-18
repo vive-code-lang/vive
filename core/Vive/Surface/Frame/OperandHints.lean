@@ -310,7 +310,7 @@ private def Callables.inferredResult? (s : Callables) (c : Callable)
   if lexical then guard (resolved.typeParams.isEmpty || !args.isEmpty)
   else guard (!needsTypeArgument resolved.typeParams (unanchored ty))
   let missing := if lexical then resolved.typeParams.map fun p => (p,openArgument) else []
-  if args.isEmpty then some ty else (specializeAnnotation (args ++ missing) ty).toOption
+  return TypeNames.substitute (args ++ missing) ty
 
 private def OperandContext.writtenSource? (t : Token) (args : List Expr)
     (expected : Option String) : m (Option (OperandType ⊕ (Callable × Option Expr))) := do
@@ -349,7 +349,7 @@ private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.
   if f.type == out.type || (target == openArgument && c.typeParams.contains decl) then return target
   if expected == out.type || target == openArgument then return decl
   let some (_,args,_) := s.substitution? c #[(out,target)] #[] (lexical := true) | return decl
-  (specializeAnnotation args decl).toOption
+  return TypeNames.substitute args decl
 
 private def openFields (ty : String) :=
   ty.contains '#' && (ty.splitOn openArgument).length > 1
@@ -368,7 +368,7 @@ private def Callables.fillPeer (s : Callables) (actual target : String) : String
   let some (proc,args,_) := s.substitution? c #[(formal,target)] #[] (lexical := true) | return actual
   if args.isEmpty then return actual
   let remaining := proc.typeParams.map (·,openArgument)
-  return (specializeAnnotation (args ++ remaining) raw).toOption.getD actual
+  return TypeNames.substitute (args ++ remaining) raw
 
 private def OperandContext.aggregate (ty : String) :=
   !openFields ty && !h.shapes.isScalar ty && h.calls.aggregateInput ty
@@ -497,7 +497,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   let kind := if params.isEmpty then .typed else kind.join bound
   if rows.isEmpty then
     unless expected == some openArgument && ty.back == '>' && h.aggregate ty do return unknown kind
-    return ⟨(specializeAnnotation (c.typeParams.map (·,openArgument)) ty).toOption,kind⟩
+    return ⟨some (TypeNames.substitute (c.typeParams.map (·,openArgument)) ty),kind⟩
   let mut provided := #[]
   for ((f,_,_),actual) in rows do
     let actual := match h.scalarLoan? actual with
@@ -1219,7 +1219,7 @@ def OperandHints.nestedHints
   for (f,x) in resolved.inputs.zip args do
     let promote := wider.contains f.name
     if promote || (!hints.contains f.name && resolved.needsContext f (h.term x)) then
-      let .ok ty := f.type.mapM (specializeAnnotation bindings) | continue
+      let ty := f.type.map (TypeNames.substitute bindings)
       let slot := {f with type := ty}
       let hint := if promote then ty else resolved.inputType? h.calls h.shapes (h.term x) slot (resolved.inputHint slot)
       let some target := hint | continue
@@ -1297,7 +1297,7 @@ def NamedConstructor.prepare
     pure (hints.calls.spelling (.named c.family args),args.map hints.calls.spelling)
     else pure (ty,c.args)
   let bindings ← liftM <| bindTypeArguments c.spelling c.shape.parameters args
-  let fields ← liftM <| hints.shapes.fieldTypes c.shape ty bindings fields
+  let fields := hints.shapes.fieldTypes c.shape ty bindings fields
   return (ty,values.zip (fields.map Prod.snd))
 
 private def inputAnchor (place : String → String) (e : Expr) (fallback : String) :=

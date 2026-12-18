@@ -25,18 +25,6 @@ def qualifiedApplication (target : String) : Except String (String × List Strin
   guard (member.startPos != 0 && !member.isEmpty)
   return (target.extract 0 ⟨member.startPos.byteIdx-1⟩,member.toString,target.extract stem.stopPos target.endPos)
 
-partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
-  if (Core.decimalInt? ty).isSome then return ty
-  if let some actual := bindings.lookup ty then return actual
-  let (name,args) ← Core.typeApplication ty
-  if args.isEmpty then return ty
-  return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
-
-def specializeAnnotation (bindings : List (String × String)) (ty : String) : Except String String := do
-  let value := unanchored ty
-  let actual ← specializeType bindings value
-  return if value == ty then actual else actual ++ ty.drop value.length
-
 /-- Rename sources without changing alternatives or simultaneous loans. -/
 def mapAnchors (spelling : String) (root : String → String) : String :=
   match Text.splitField? spelling '@' with

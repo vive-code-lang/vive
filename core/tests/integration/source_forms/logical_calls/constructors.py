@@ -626,6 +626,20 @@ pub fn caller():word => Tag<u8,bytes<Missing>>.max.bits
 """)
         self.assert_rejected([VIVE, "check", self.source], "Missing")
 
+    def test_specialization_preserves_format_and_prefix_names(self):
+        fn = self.export("""type Tag<I,F> = u8
+fn mark<prefix>(x:prefix):Tag<prefix,array<array<u8,1>,prefix>> => u8(0)
+fn next<I:integer>(t:Tag<I,array<array<u8,1>,prefix>>, x:I):word => word(x +% 1)
+fn lend<u16le>(x:u16le,data:bytes<u16le>) -> part:bytes<u16le>@data => data[..]
+pub fn caller(n:u8) -> first second wrapped:word
+  data:bytes := "ab"
+  a := lend(n,data.u16le)
+  b := lend<u8>(n,data.u16le)
+  return a[0], b[0], next(mark(n),255)
+""", [c.c_uint8])
+        assert observe(fn, 3) == (0x6261, 0x6261, 0)
+        self.check_framed("sourceProgram", "selectedExecution")
+
     def test_folded_member_checks_the_arguments_of_an_opaque_type(self):
         (self.work / "keys.vive").write_text("pub opaque record Key<T> item:T derive copy forget\n")
         source = """import keys (Key)

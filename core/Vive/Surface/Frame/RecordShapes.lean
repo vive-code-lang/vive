@@ -177,13 +177,9 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
   return shapes.insert name {parameters,layout,anchor,forget,duplicate,payloadTypes := types}
 
-def specializeFields (bindings fields : List (String × String)) (names : TypeNames := {}) :
-    Except String (List (String × String)) :=
-  if bindings.isEmpty && names.isEmpty then pure fields else
-    fields.mapM fun (name,ty) => do
-      let ty := names.resolve ty
-      let ty ← if bindings.isEmpty then pure ty else specializeType bindings ty
-      return (name,ty)
+def specializeFields (bindings fields : List (String × String)) (names : TypeNames := {}) :=
+  if bindings.isEmpty && names.isEmpty then fields else
+    fields.map fun (name,ty) => (name,TypeNames.substitute bindings (names.resolve ty))
 
 /-- Bind a previously declared shape at its actual generic arguments.
     Aliases preserve field names and loan origins when used for projection. -/
@@ -191,16 +187,13 @@ private def RecordShape.bind (shape : RecordShape) (name : String) (args : List 
     Except String RecordShape := do
   let bindings ← bindTypeArguments name shape.parameters args
   if bindings.isEmpty then return shape
-  let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> specializeFields bindings fs.ordered
-  let layout ← match shape.layout with
-    | .opaque fs => RecordLayout.opaque <$> bindFields fs
-    | .product plain fs => RecordLayout.product plain <$> bindFields fs
-    | .host host fs => RecordLayout.host host <$> bindFields fs
-    | .variant cases => do
-      let mut bound := {}
-      for (tag,fs) in cases do bound := bound.insert tag (← specializeFields bindings fs)
-      pure (.variant bound)
-    | other => pure other
+  let bindFields := fun (fs : ProductFields) => ProductFields.ofList (specializeFields bindings fs.ordered)
+  let layout := match shape.layout with
+    | .opaque fs => RecordLayout.opaque (bindFields fs)
+    | .product plain fs => .product plain (bindFields fs)
+    | .host host fs => .host host (bindFields fs)
+    | .variant cases => .variant (cases.fold (fun out tag fs => out.insert tag (specializeFields bindings fs)) {})
+    | other => other
   return {shape with layout, parameters := []}
 
 /-- A transparent alias can select a type argument as its entire body. -/
@@ -218,8 +211,7 @@ def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except Stri
   if let .reference target := shape.layout then
     let bindings ← bindTypeArguments app.1 shape.parameters app.2
     let target := (shapes.fieldNames shape).resolve target
-    let target ← if bindings.isEmpty then pure target else specializeType bindings target
-    return ("ref",[target])
+    return ("ref",[TypeNames.substitute bindings target])
   if app.2.isEmpty then return app
   let some i := shape.parameterIndex? | return app
   let some arg := app.2[i]? | throw (typeArityError app.1 shape.parameters app.2.length)
@@ -296,7 +288,7 @@ def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × List Strin
     let shape ← shapes.lookup? carrier
     let .indexed kind elem := shape.layout | none
     let elem := (shapes.fieldNames shape).resolve elem
-    return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
+    return (kind,TypeNames.substitute (shape.parameters.zip args) elem)
 
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/

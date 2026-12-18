@@ -1390,6 +1390,10 @@ A byte-view operand resolves its packet in the declaring scope.
 For `type Tag<I,Format> = word` and `packed P value:u16le`,
 matching `Tag<I,bytes<P>>` against `Tag<u8,bytes<P>>` infers
 `I = u8`. A private alias for the view preserves this match.
+Specialization leaves a built-in byte format unchanged. For example,
+in `fn lend<u16le>(x:u16le, data:bytes<u16le>) -> part:bytes<u16le>@data`,
+`lend<u8>` gives `x` type `u8`. Both views still read two-byte
+little-endian elements.
 
 Given `type Mark<U> = u8`, define
 `fn width<I>(x:Mark<I>, n:I):word => sizeof<I>()`.
@@ -1801,7 +1805,7 @@ in source order takes precedence. In `1/0+First.len+Second.len` it
 is `First` when both names are unknown.
 In `array<array<T,n>,prefix>`, the last argument marks the initialized
 prefix of the array. It keeps this meaning even when the client or
-template declares a type named `prefix`.
+template declares a type or type parameter named `prefix`.
 Quoting an ordinary identifier preserves its lexical binding. Use
 distinct names for the constructor and its count, as in
 `sizeof<array<u8,width>>()`.

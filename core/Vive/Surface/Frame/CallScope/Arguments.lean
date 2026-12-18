@@ -20,11 +20,8 @@ def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option 
   if c.typeParams.contains ty then some (.var ty) else
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
 
-partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
-  if params.isEmpty then return false
-  if params.contains ty then return true
-  let .ok (name,args) := Core.typeApplication ty | return false
-  return params.contains name || args.any (needsTypeArgument params)
+def needsTypeArgument (params : List String) (ty : String) : Bool :=
+  !params.isEmpty && (params.contains ty || (ty.back == '>' && (typeRoots [ty]).any params.contains))
 
 /-- A parameter from the enclosing call can constrain a produced value
     only when its type is known in the caller's scope. -/
