@@ -5747,6 +5747,11 @@ target and object bytes. When the dependency graph stays the same, editing
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
 
+A packed private procedure keeps its declared sibling even when that
+file is absent. The sibling must import the owner to call it. Selecting
+`std.btree` directly or through `std.btree_set` gives its private names
+the same identity. Older archives can disagree on these grants or names.
+
 If a new compiler infers a fact the old archive lacks, the build can
 report `conflicting effects`. A `duplicate visible declaration` names
 the two packages that disagree. A label such as

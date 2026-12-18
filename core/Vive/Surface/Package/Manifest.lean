@@ -27,13 +27,15 @@ structure Inputs where
 def Inputs.modules (i : Inputs) : Std.HashMap String Source.FileExports :=
   i.scope.names.map fun _ origin => i.scope.modules[origin]!.exports
 
+def Inputs.perFile (i : Inputs) := i.identity == "std@1"
+
 /-- A bundled declaration keeps its identity when another client selects
     its defining file directly instead of reaching it through a reexport. -/
 def Inputs.memberOwner? (i : Inputs) (path : String) : Option String :=
   match i.owners[path]? with
   | some owner => some owner
   | none =>
-    if i.identity == "std@1" then
+    if i.perFile then
       let file := path.drop i.directory.length
       some ((file.dropRight 5).replace "/" ".")
     else none

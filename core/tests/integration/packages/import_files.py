@@ -170,6 +170,23 @@ def callable_peer(work):
     invoke(other, error="'pick' is private")
 
 
+def packed_sdk_peer(work):
+    tree = package(work, "trees", "pub import std.btree (btree_init, btree_is_empty)\n")
+    with (tree / "vive.toml").open("a") as out:
+        out.write('std = { modules = ["btree"] }\n')
+    invoke(tree, "pack", "-o", work / "trees.vpkg")
+    app = package(work, "both", """import trees (btree_init, btree_is_empty)
+import std.btree_set (btree_set_init, btree_set_is_empty)
+pub fn probe():word
+  using tree := btree_init<word,word>(4)
+  using tags := btree_set_init<word>(4)
+  return word(btree_is_empty(&tree)) +% word(btree_set_is_empty(&tags))
+""")
+    with (app / "vive.toml").open("a") as out:
+        out.write('trees = { artifact = "../trees.vpkg" }\nstd = { modules = ["btree_set"] }\n')
+    assert invoke(app, "run", "--entry", "probe")["result"] == 2
+
+
 def layout_origins(work):
     library = package(work, "layout", 'pub import "sub/owner.vive" (Row)\n')
     (library / "sub").mkdir()
@@ -255,4 +272,4 @@ def packed_reexport(work):
 
 if __name__ == "__main__":
     run(sibling_files, indexed_sibling, layout_imports, generated_sibling, layout_peer, callable_peer,
-        layout_origins, public_imports, packed_reexport)
+        packed_sdk_peer, layout_origins, public_imports, packed_reexport)

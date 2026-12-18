@@ -118,8 +118,12 @@ private def callablePeers (files : List Inputs) : Result (Std.HashSet (String ×
   if requests.isEmpty then return {}
   let deps := Analysis.toMap files fun f => (f.path,f.dependencies)
   return requests.fold (fun peers target batch =>
-    let visible := Source.importsFor deps target
-    batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
+    -- An absent sibling cannot call the helper. Preserve its declared grant
+    -- so packages selecting different roots publish the same owner.
+    if !deps.contains target then batch.foldl (·.insert ·) peers
+    else
+      let visible := Source.importsFor deps target
+      batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
 
 def Vocabulary.scoped (v : Vocabulary) (file : String) (raw : RawProc) : RawProc :=
   {raw with peer? := raw.peer?.filter fun peer => v.peers.contains (file,peer)}

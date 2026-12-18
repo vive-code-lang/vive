@@ -187,7 +187,8 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
   let dependencies ← dependencyCalls deps (!bindings.isEmpty)
   let captured := {captured with templateBindings := .ofList bindings}
   let imports ← ImportedHeaders.read (some r.identity) deps
-  let files ← imports.bind captured ⟨inputs.symbols⟩ dependencies templates retainReaderTypes
+  let symbols := {get := inputs.symbols,perFile := inputs.perFile : Source.FileSymbols}
+  let files ← imports.bind captured symbols dependencies templates retainReaderTypes
   let (files,initial) ← inputs.bindBodies files (inputs.publish files)
   let modules ← (boundModules inputs files).mapError (moduleDiagnostic initial.scope files.names deps)
   let prepared := files.texts.foldl (init := initial) fun out (path,src) =>

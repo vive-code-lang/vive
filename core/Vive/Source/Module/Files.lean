@@ -86,9 +86,11 @@ def sharedScopes (owners : List String) (view : String → α) : Analysis.NameIn
     if seen.contains n then seen else seen.insert n ⟨view n,rfl⟩
   ⟨fun n => match cache.get? n with | some hit => hit.val | none => view n⟩
 
-abbrev FileSymbols := Analysis.NameIndex (Analysis.NameIndex String)
+structure FileSymbols extends Analysis.NameIndex (Analysis.NameIndex String) where
+  /-- One module per file already distinguishes private names. -/
+  perFile : Bool := false
 
-def FileSymbols.plain : FileSymbols := ⟨fun _ => ⟨id⟩⟩
+def FileSymbols.plain : FileSymbols := {get := fun _ => ⟨id⟩}
 
 /-- A file imported through a dotted standard name keeps that name
     when the SDK moves. Other imported files use relative paths. -/
@@ -113,7 +115,7 @@ def Files.symbolsFor (files : Files) (symbol : FileSymbols := FileSymbols.plain)
   | [] => FileSymbols.plain
   | (root,_) :: deps =>
     let dir := (System.FilePath.mk root).parent.getD "."
-    sharedScopes (deps.map Prod.fst) (scope root (files.modulePrefixes dir))
+    {toNameIndex := sharedScopes (deps.map Prod.fst) (scope root (files.modulePrefixes dir))}
 where
   scope (root : String) (prefixes : Analysis.NameIndex String) (file : String) : Analysis.NameIndex String :=
     if root == file then ⟨id⟩ else
@@ -244,7 +246,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
 def Files.dataExports (files : Files) (symbols : FileSymbols)
     (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports :=
   let key := (symbols.get file).get
-  let label? := if !files.owners.contains file then none else some <| Thunk.mk fun _ =>
+  let label? := if symbols.perFile || !files.owners.contains file then none else some <| Thunk.mk fun _ =>
     let dir := (System.FilePath.mk files.texts.head!.1).parent.getD "."
     "@" ++ relativeImport file dir ++ "#"
   let localKey := fun n => key (label?.elim n (·.get ++ n))

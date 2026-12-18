@@ -141,10 +141,10 @@ theorem unit_symbol_iff (i j : Inputs) (p q : String)
     (ordinary : i.identity ≠ "std@1") (other : j.identity ≠ "std@1") :
     (i.symbols p).get n = (j.symbols q).get n' ↔
       i.identity = j.identity ∧ p.drop i.directory.length = q.drop j.directory.length ∧ n = n' := by
-  simp [symbol_parts,Inputs.memberOwner?,left,right,ordinary,other,physical_name_iff]
+  simp [symbol_parts,Inputs.memberOwner?,Inputs.perFile,left,right,ordinary,other,physical_name_iff]
 
 theorem unit_symbol_apart (i : Inputs) (path : String) (owner : i.owners[path]? = none)
     (ordinary : i.identity ≠ "std@1") : (i.symbols path).get label ≠ memberName pkg mod name := by
-  simp [symbol_parts,Inputs.memberOwner?,owner,ordinary,memberName,physical_name_iff]
+  simp [symbol_parts,Inputs.memberOwner?,Inputs.perFile,owner,ordinary,memberName,physical_name_iff]
 
 end ViveProofs.Effects.Package
