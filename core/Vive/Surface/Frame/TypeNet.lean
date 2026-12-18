@@ -299,15 +299,16 @@ def alternative (x y : Key) (role := GroupRole.choice) : Build Key := do
     -- Two predicates keep a Boolean XOR. Other arithmetic still needs a width.
     if (← node x).predicate then
       return ← if role == .xor then numericResult y else numericOperand y
-    if (← node y).predicate then return ← numericResult x
-  else if (← node x).untyped || (← node y).untyped then
+    unless (← node y).predicate do link x y
+    return ← numericResult x
+  if (← node x).untyped || (← node y).untyped then
     drain
     let a ← node (← root x)
     let b ← node (← root y)
     if b.openNumber && a.predicate then return ← numericResult y
     if a.openNumber && b.predicate then return ← numericResult x
-  link x y
-  if role == .choice then pure x else numericResult x
+  unify x y
+  root x
 
 def needsSignedWidth (key : Key) : Build Bool := do
   drain

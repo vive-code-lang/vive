@@ -1181,15 +1181,16 @@ fn waiting<T>():T
 fn yes():bool => true
 bind waiting<bool> yes
 fn first<T>(a b:T):T => fee<T>(a)
-pub fn caller(p:bool) -> a b c d e f g h i:word
+pub fn caller(p:bool) -> a b c d e f g h i j:word
   both:word := first(!p, same(p))
+  shifted := first((if p then waiting() else same(p)) << 1, p)
   supplied := word(if p then same(p) else waiting())
   checked := word(if p then same(p) else -1 + 3)
   chosen := fee(if p then same(p) else 255 +% 1)
-  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1]), chosen, supplied, checked, both, fee(max(p, false))
-""", [c.c_bool], outputs=9)
-        assert observe(fn, False) == (1, 37, 37, 1, 293, 1, 2, 0, 37)
-        assert observe(fn, True) == (0, 38, 38, 0, 38, 1, 1, 1, 38)
+  return word(fee(same(p))), fee(word(same(p))), first(same(p), word(1)), fee(word(p) in [1]), chosen, supplied, checked, both, fee(max(p, false)), shifted
+""", [c.c_bool], outputs=10)
+        assert observe(fn, False) == (1, 37, 37, 1, 293, 1, 2, 0, 37, 37)
+        assert observe(fn, True) == (0, 38, 38, 0, 38, 1, 1, 1, 38, 39)
         self.check_framed()
         self.source.write_text(self.source.read_text().replace("word(1)", "1"))
         self.assert_rejected([VIVE, "check", self.source], "bool")

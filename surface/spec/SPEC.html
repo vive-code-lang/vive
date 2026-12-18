@@ -1451,7 +1451,9 @@ For <code>fn fee&lt;T&gt;(x:T):T</code> and a call <code>ready()</code> returnin
 <code>fee(word(ready()))</code> selects <code>fee&lt;word&gt;</code>. Convert the input this way
 if the parameter has an <code>integer</code> bound. A choice supplies one input.
 <code>v := fee(if p then ready() else 1)</code> selects <code>fee&lt;word&gt;</code> because
-the integer arm has no declared width.</p>
+the integer arm has no declared width. Given <code>fn waiting&lt;T&gt;():T</code>,
+<code>(if p then waiting() else ready()) &lt;&lt; 1</code> selects <code>waiting&lt;bool&gt;</code>
+in either arm order. The shift uses the selected 0 or 1 as a number.</p>
 <p>A fresh window borrows its parent’s element type. A byte selector
 supplies its own layout, so <code>data.u16be.bytes</code> yields a raw <code>bytes</code>
 view. A choice between two shared windows on <code>u16</code> arrays supplies
