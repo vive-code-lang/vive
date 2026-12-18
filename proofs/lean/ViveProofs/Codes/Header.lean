@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Text.Scan
 import ViveProofs.Codes.Rows
 
@@ -78,6 +79,30 @@ theorem add_iff {d : Vive.Source.Declaration} (head : d.header.words = "codes" :
     obtain ⟨_,_,pass,_⟩ := (declare_iff (prior := prior) head).mpr entries
     simp [Codes.add,head,pass,bind,Except.bind,pure,Except.pure]
     rfl
+
+open Vive.Core in
+/-- In an imported table, only cells marked as byte literals can contain `::`. -/
+theorem imported_table {d : Vive.Source.Declaration} (head : d.words = ["static","table",name])
+    (ok : CodeColumns.addHeader prior d = .ok out) (row : Vive.Source.Line) (hr : row ∈ d.body) :
+    ∀ cell ∈ row.words, ¬ByteLiterals.quoted cell → ¬ByteLiterals.packed cell →
+      ¬[':',':'] <:+: cell.toList := by
+  have no : (d.header.words.head? == some "codes") = false := by
+    unfold Vive.Source.Declaration.words at head
+    split at head <;> simp_all
+  have plain : CodeColumns.schema? d = none := by simp [CodeColumns.schema?,no,guard]
+  simp [CodeColumns.addHeader,plain,Codes.add,no,head] at ok
+  obtain ⟨_,checked,_⟩ := bind_ok ok
+  have body := (List.forM_toArray' d.body.toList checkNamedRow rfl).symm.trans checked
+  have pass := Result.forM_ok body (Array.mem_toList_iff.mpr hr)
+  unfold checkNamedRow at pass
+  obtain ⟨_,passed,_⟩ := bind_ok pass
+  refine Result.each passed ?_
+  intro x prev ack success
+  split at success
+  · simp [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind] at success
+  · rename_i clean
+    cases success
+    exact ⟨⟨_,rfl⟩, by simpa [← Text.hasPair_iff] using clean⟩
 
 def group? (codes : Codes) (family : String) :=
   codes.direct[family]? <|> match codes.rendered[family]? with
