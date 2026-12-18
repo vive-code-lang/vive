@@ -2095,9 +2095,10 @@ Use <code>_ middle _ = triple(x)</code> to write an existing <code>middle</code>
 For a child returning a pair, <code>_ last = await child</code> consumes its
 observation and writes the second result to <code>last</code>.
 Tuple expressions still run in order, including those at discarded positions.
-In <code>_ middle _ := match tag</code> or <code>_ middle _ = match tag</code>, the first
-yield establishes the discarded slots' types. Later yields supply the
-same positions. An assignment selects the outer writable places before
+In <code>_ middle _ := match tag</code> or <code>_ middle _ = match tag</code>, all
+<a href="#match-values">yielding arms</a> determine the discarded slots' types.
+If one arm supplies a scalar value and another selects between scalar
+loans, use both referent types when resolving a common width. An assignment selects the outer writable places before
 an arm can shadow their names. A discard cannot be read and grants no
 permission to forget an owner.
 With a shared type, <code>_ n:word := tick()</code> evaluates the initializer once

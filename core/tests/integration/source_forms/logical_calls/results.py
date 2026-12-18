@@ -405,6 +405,28 @@ pub fn caller(n:word):word
         assert observe(fn, 300)[0] == 302
         self.check_framed("sourceProgram")
 
+    def test_discarded_loan_choice_shares_the_worker_width(self):
+        fn = self.export("""type Low = range<0,31,u8>
+type High = range<16,99,u16>
+fn quote<T:integer>(edit fee:word,v:T) -> x y:T
+  fee += T.bit_width
+  return v,v
+pub fn caller(k n:word):word
+  a := Low(21)
+  b := High(22)
+  fee := 0
+  let result:word
+  on fail return fee
+  result _ = match k
+    0 => quote(edit fee,.(n))
+    _ => u16(1),(if k == 1 then &a else &b)
+  return fee + result
+""", [WORD, WORD], outputs=1)
+        assert observe(fn, 0, 300) == (316,)
+        assert observe(fn, 0, 65536) == (0,)
+        assert observe(fn, 1, 65536) == (1,)
+        self.check_framed("sourceProgram")
+
     def test_discarded_positions_in_match_and_shared_bindings(self):
         fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
   return 7, k, true
