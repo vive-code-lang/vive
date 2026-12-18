@@ -224,14 +224,24 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
     else {join with peers,literals}
   return some (.slots names places join keep false)
 
+/-- A delayed chain of single-input calls has no competing alternative. -/
+def Delayed.singleInput (a : Delayed α) := single a.operands[0]!
+where
+  single : Expr → Bool
+    | .name .. | .literal .. | .call _ ⟨[]⟩ => true
+    | .unary _ x | .call _ ⟨[x]⟩ => single x
+    | _ => false
+
 /-- Boolean peers may select an open worker. A numeric operand still
     takes its width from the destination when no integer peer supplies it. -/
 def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext m)
-    (values : Array String) (pending : Unit → n (List (Option TypeNet.Producer))) : n (Option String) := do
+    (values : Array String) (pending : Bool → n (List (Option TypeNet.Producer))) : n (Option String) := do
   let width := if !values.isEmpty && values.all h.shapes.boolean then some "bool"
     else h.shapes.commonInteger? values
   let some t := width.bind h.shapes.scalar? | return width
-  let result := h.calls.yieldType? (some (TypeNet.scalar t) :: (← pending ()))
+  let arms ← pending (t == .boolean)
+  if arms.all Option.isNone then return width
+  let result := h.calls.yieldType? (some (TypeNet.scalar t) :: arms)
   return width.filter fun _ => result.toOption.join.bind h.shapes.scalar? == some t
 
 private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)

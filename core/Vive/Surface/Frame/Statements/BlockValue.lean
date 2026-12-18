@@ -60,7 +60,8 @@ private def finishArms : Compile Unit := do
   let arms := (← get).delayed.reverse
   let some first := arms.head? | return
   let some (target@(.slots names places join _ inferred)) := (← get).blockValue? | return
-  let width ← (Expressions.operandContext (← get)).yieldWidth? join.types fun _ =>
+  let width ← (Expressions.operandContext (← get)).yieldWidth? join.types fun predicate => do
+    if !predicate && arms.all (·.singleInput) then return []
     arms.mapM fun a => inArm a do (Expressions.computedOperands (← get)).yieldNetwork? a.operands[0]! true
   let rows ← if !inferred && names.size < 2 then pure [] else
     arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
