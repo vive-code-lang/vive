@@ -18,7 +18,8 @@ namespace Vive.Surface.Frame
 
 def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option Core.Ty :=
   if c.typeParams.contains ty then some (.var ty) else
-  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
+  -- Written type arguments may carry rigid parameters of the enclosing declaration.
+  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve (s.parameters ++ c.typeParams) (unanchored ty)).toOption
 
 abbrev needsTypeArgument := TypeNames.mentions
 

@@ -610,13 +610,13 @@ fn choose<T:integer,U:integer>(k:word):word
   b c _ = match k
     0 => pair<U,T>(edit bill)
     1 => seeded(edit bill,U(1))
+    2 => seeded<U>(edit bill,U(1))
     _ => pair(edit bill)
   return bill
 pub fn caller(k:word):word => choose<u16,u8>(k)
 """, [WORD], outputs=1)
-        assert observe(fn, 0) == (816,)
-        assert observe(fn, 1) == (816,)
-        assert observe(fn, 2) == (816,)
+        for k in range(4):
+            assert observe(fn, k) == (816,)
         self.check_framed("sourceProgram")
 
     def test_generic_loan_fixes_a_discarded_scalar(self):
