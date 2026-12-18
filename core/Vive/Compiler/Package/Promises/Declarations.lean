@@ -172,7 +172,7 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
   let calls := (frames.foldl Surface.Frame.Callables.withType {}).bindAliases
   let records := units.flatMap (·.records)
   let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
-  let written := Thunk.mk fun _ =>
+  let written := Core.deferredIndex fun _ =>
     writtenTypes (records.map (Declarations.nominal records none)) calls shapes
       (Core.deferredIndex fun _ => modules.map (·.exports)) label
   let slots := if calls.aliasScope.isNone then {} else slotIndex written.get frames label
