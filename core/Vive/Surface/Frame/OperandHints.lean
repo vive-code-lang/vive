@@ -492,6 +492,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       h.storedType x.val v
     else input
   let unknown := fun (k : Evidence) => (⟨none,k⟩ : OperandType)
+  if membership t.text then return fixedType "bool"
   if t.intrinsic "static" then return unknown .floating
   if t.floatIntrinsic?.isSome then return ← h.floatOperands args.attach (input none)
   if contextualConstructor t.text then
@@ -709,7 +710,7 @@ private def OperandContext.evidence (e : Expr) : m Evidence := do
   | .binary _ x y => applicationCount accept x + applicationCount accept y
   | _ => 0
 
-private def contextualOperand (e : Expr) := applicationCount (fun t => t.text.front == '.') e != 0
+private def contextualOperand (e : Expr) := applicationCount (fun t => t.text == ".") e != 0
 
 /-- An application can identify a family missing from one of its peers.
     Collect the typed arguments before consulting any literal defaults. -/

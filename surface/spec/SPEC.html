@@ -1379,8 +1379,9 @@ inner record, and <code>x</code> sets the width of the sum.
 <p>Each arm of a scalar choice computes with its own input types.
 The operands and result of <code>sqrt</code> or <code>fma</code> share one precision.
 Only the data operand of a shift determines the result type.
-Predicates produce <code>bool</code>. When all typed inputs for an inferred type
-parameter are Boolean, they select <code>bool</code> before any result conversion.
+Membership tests and other predicates produce <code>bool</code>. When all typed
+inputs for an inferred type parameter are Boolean, they select <code>bool</code>
+before any result conversion.
 For <code>fn fee&lt;T&gt;(x:T):T</code> and a call <code>ready()</code> returning <code>bool</code>,
 <code>word(fee(ready()))</code> selects <code>fee&lt;bool&gt;</code> and converts its result.
 <code>fee(word(ready()))</code> selects <code>fee&lt;word&gt;</code>. Convert the input this way
