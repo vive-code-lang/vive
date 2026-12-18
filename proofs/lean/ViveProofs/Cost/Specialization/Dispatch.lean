@@ -13,11 +13,8 @@ namespace ViveProofs.Cost.Specialization
 open Vive.Core Vive.Core.TypeGrowth ViveProofs.Packages.Resolution
 open ViveProofs.Packages.Resolution renaming get → bindingsFor
 
-private theorem no_vars (h : Typing.Formed lookup [] slot t) (w) : Vive.Core.TypeGrowth.variables t w = [] := by
-  induction h generalizing w <;> simp_all [Vive.Core.TypeGrowth.variables,List.flatMap_eq_nil_iff]
-
-theorem formed_ground (h : Typing.Formed lookup [] slot t) : isGround t :=
-  (ground_iff t false).mpr (no_vars h false)
+theorem formed_ground (h : Typing.Formed lookup [] slot t) : isGround t := by
+  induction h <;> simp_all [isGround, Ty.anyTerm, Ty.anyTerms_eq, List.any_eq_false]
 
 def Literal : Binding → Prop
   | .tuple ts _ => ∀ t ∈ ts, isGround t

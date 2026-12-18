@@ -20,14 +20,14 @@ private def closeYield (keep : Nat) : Compile Unit := do
   join.close keep s.closing (fun step => emitClose step.site step) fun owner =>
     modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.held owner)}
 
-private def deliver (site : Site) (es : Array Expr) (hint width : Option String := none) : Compile Unit := do
+private def deliver (site : Site) (es : Array Expr) (hint : Option String := none) : Compile Unit := do
   let some (.slots names places join keep inferred) := (← get).blockValue? | return
   let slots ← if names.size > 1 then
       tupleResults (site.token "yield") es names false places inferred (match join.target with | .exit ok => some ok | _ => none)
     else do
       let value := es[0]!
       let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← hint.elim (initialHint value true) pure)
-      yieldOperand dst value <| match width with
+      yieldOperand dst value <| match join.widths[0]?.join with
         | none => expressionTo dst value
         | some ty => discard <| Expressions.scalarResult site ty (some dst) none (fun n => expressionTo n value)
       pure #[dst]
@@ -54,29 +54,25 @@ private def hintRow (arity : Nat) (es : Array Expr) (declared : Array (Option St
         return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some call ← expressionCall? es[0]! false then
       return ← h.yieldHints call.callee call.args fun i => do return (← declared[i]?.join.mapM placeType).join
-  es.mapM fun e => h.yieldHint e (!declared.isEmpty)
+  es.mapM fun e => h.yieldHint e declared.size
 
 private def finishArms : Compile Unit := do
   let arms := (← get).delayed.reverse
   let some first := arms.head? | return
-  let some (target@(.slots names places join _ inferred)) := (← get).blockValue? | return
-  let scalar := !inferred && names.size < 2
-  let width ← if !scalar then pure none else do
-    (Expressions.operandContext (← get)).yieldWidth? join.types fun predicate => do
-      if !predicate && arms.all (·.singleInput) then return []
-      arms.mapM fun a => inArm a do (Expressions.computedOperands (← get)).yieldNetwork? a.operands[0]! true
-  let rows ← if scalar then pure [] else
+  let some (target@(.slots names places _ _ inferred)) := (← get).blockValue? | return
+  let h := Expressions.operandContext (← get)
+  let rows ← if h.unaryYield target arms then pure [] else
     arms.mapM fun a => inArm a (hintRow names.size a.operands (if inferred then #[] else places))
   -- Allocate outputs after the label so the first call can use them directly.
   Expressions.mark first.site first.edge
-  let target ← if rows.isEmpty then pure target else do
+  let target ← do
     letI := Expressions.operandLift (first.site.token "yield")
-    (Expressions.operandContext (← get)).yieldBindings target rows freshSlot placeType freshLabel
+    h.yieldBindings target rows freshSlot placeType freshLabel
   modify fun s => {s with blockValue? := some target}
-  inArm first (deliver first.site first.operands none width)
+  inArm first (deliver first.site first.operands)
   for a in arms.tail do inArm a do
     Expressions.mark a.site a.edge
-    deliver a.site a.operands none width
+    deliver a.site a.operands
 
 def yieldValue (t : Token) : Compile Unit := do
   let some target := (← get).blockValue? | problem t "yield requires a value block"
@@ -91,22 +87,18 @@ def yieldValue (t : Token) : Compile Unit := do
     logicalExit (t.toSite.token "return") true
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
-  | .slots names places join _ inferred =>
+  | .slots names _ join _ inferred =>
     if let .exit ok := join.target then
       if (← peek).text == ";" then return ← logicalExit (t.toSite.token (if ok then "return" else "fail"))
     let es ← if names.size > 1 then tupleTerms names else do
       let e ← syntaxP resultOperand
       expect ";"
       pure #[e]
-    if names.size < 2 && (!inferred || (← get).delayed.isEmpty) then
-      let current := (← places[0]?.join.mapM placeType).join
-      if let some (next,hint) ← (Expressions.computedOperands (← get)).readyYield? target current es[0]! then
+    if (names.size < 2 && !inferred) || (← get).delayed.isEmpty then
+      let h := Expressions.computedOperands (← get)
+      if let some (next,hint) ← h.readyYield? target es placeType (hintRow names.size es) then
         modify fun s => {s with blockValue? := some next}
         return ← deliver t.toSite es hint
-    else if !inferred && (← get).delayed.isEmpty then
-      if let some next ← (Expressions.computedOperands (← get)).readyRow? target es placeType (hintRow names.size es) then
-        modify fun s => {s with blockValue? := some next}
-        return ← deliver t.toSite es
     let edge ← freshLabel
     modify fun s =>
       let scope : YieldScope := ⟨s.toScope,s.cursor,s.logical.arithmetic.ambient,s.loop,s.retry⟩

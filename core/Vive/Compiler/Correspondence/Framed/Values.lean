@@ -608,7 +608,7 @@ where
       later.foldlM (fun x (k,out,ty) => k.issue out ty (some x)) (← s.issue dst expected none)
     let ty ← widths.head?.bindM fun w => do
       (← s.context).infixReceiver w s.op s.left.term s.right.term
-        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
+        s.right.numberType (Option.join <$> dst.mapM typeOf) expected
     descend child tail widths.tail (← ty.mapM (temporary ·)) none ((s,dst,expected) :: later)
 
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=

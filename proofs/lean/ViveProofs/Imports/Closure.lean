@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Reachable
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.IndexedExact
 
 namespace ViveProofs.Imports
 open Vive.Source (reachableFiles)

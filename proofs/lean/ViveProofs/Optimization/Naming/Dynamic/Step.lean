@@ -27,7 +27,7 @@ theorem Gives.declares {path : Routes cfg} {r : Ranked path} (agrees : Agrees r 
   case store write =>
     cases eq
     cases h with | transfer _ update =>
-      rw [ground (r.ordinary write.1),update.put _ _ write]
+      rw [ground (r.ordinary (found write)),update.put _ _ write]
   case copy hit src _ =>
     cases eq
     cases h with | transfer at_ update =>
@@ -45,10 +45,10 @@ theorem fixed_at {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old) (h
   intro i mark
   exact Option.some.inj ((h has).2 (.fixed mark)).symm
 
-theorem Gives.fixed {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old) (valid : Indexed cfg) (sends : Gives cfg tag old e f) :
+theorem Gives.fixed {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old) (sends : Gives cfg tag old e f) :
     Fixed cfg tag f := by
   intro i mark
-  obtain ⟨here,same⟩ := unchanged valid mark
+  obtain ⟨here,same⟩ := unchanged mark
   cases sends with
   | start => simp [initial,here]
   | transfer hit updates => exact (updates.keep _ (fun _ => same _ _)).trans (fixed_at h hit i mark)
@@ -57,19 +57,19 @@ theorem Gives.fixed {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old)
 def Holds {path : Routes cfg} (r : Ranked path) (value : Value → α) (pc : Nat) (s : Store α) :=
   ∃ history, Agrees r value history ∧ history pc = some s
 
-theorem receive {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old) (valid : Indexed cfg)
+theorem receive {path : Routes cfg} {r : Ranked path} (h : Agrees r tag old)
     (entry : path.enters pc e) (live : r.alive pc) (sent : Gives cfg tag old e s) : Holds r tag pc s :=
-  ⟨_,h.enter entry live (sent.declares h) (sent.fixed h valid),by simp [remember]⟩
+  ⟨_,h.enter entry live (sent.declares h) (sent.fixed h),by simp [remember]⟩
 
-theorem Holds.initial {path : Routes cfg} {r : Ranked path} (valid : Indexed cfg)
+theorem Holds.initial {path : Routes cfg} {r : Ranked path}
     (entry : path.enters pc .entry) (live : r.alive pc) : Holds r tag pc (Dynamic.initial cfg tag) :=
-  receive (old:=fun _ => none) (by intro pc s h; contradiction) valid entry live .start
+  receive (old:=fun _ => none) (by intro pc s h; contradiction) entry live .start
 
-theorem Holds.advance {path : Routes cfg} {r : Ranked path} (h : Holds r tag src s) (valid : Indexed cfg)
+theorem Holds.advance {path : Routes cfg} {r : Ranked path} (h : Holds r tag src s)
     (arc : path.enters pc (.from src side)) (live : r.alive pc) (sent : Advances cfg tag src side s t) :
     Holds r tag pc t := by
   obtain ⟨_,agrees,here⟩ := h
-  exact receive agrees valid arc live (.transfer here sent)
+  exact receive agrees arc live (.transfer here sent)
 
 theorem Holds.same {path : Routes cfg} {r : Ranked path} (h : Holds r tag pc s)
     (p : Names path pc i key) (q : Names path pc j key) : s i = s j := by

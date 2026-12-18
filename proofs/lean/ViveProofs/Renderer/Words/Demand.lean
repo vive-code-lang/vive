@@ -132,9 +132,8 @@ private theorem amendment (e : Emitter) (extra : List Nat) (i : Nat) :
   left
   split
   · rfl
-  rw [WordNarrow.Selection.contains]
-  dsimp only [Thunk.get]
-  rw [untouched extra _ hit,WordNarrow.Selection.contains]
+  simp only [WordNarrow.Selection.contains,WordNarrow.Selection.marked,Thunk.get]
+  rw [untouched extra _ hit]
   by_cases empty : e.lowWords.mask.isEmpty
   · have zero : e.lowWords.mask = #[] := Array.isEmpty_iff.mp empty
     by_cases below : i < e.narrowWords.mask.size <;> simp [WordNarrow.Selection.isEmpty,zero,below]

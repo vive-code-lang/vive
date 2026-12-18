@@ -80,10 +80,9 @@ theorem Expanded.target (h : Expanded d q) (uses : Requested d) : ∃ pc, Target
 private theorem done (ln : Line) : ¬Request (rewrite ln) := by
   by_cases req : Request ln
   · obtain ⟨args,eq⟩ := req.suffix
-    rw [rewrite_words req eq]
     intro ask
     have := ask.last
-    simp [Line.words,Vive.Source.Instruction.words,refusalLabel] at this
+    simp [rewrite_words req eq,refusalLabel] at this
   · rwa [rewrite_same req]
 
 theorem Expanded.closed (h : Expanded d q) : ¬Requested q := by

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Names
-import Vive.Core.SSA.Search
 import Std.Data.HashMap.Lemmas
 
 /-! Reads, writes on each exit and incoming edges let the name reader
@@ -93,21 +92,26 @@ def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   | .refusal => s.withSlot i (·.no)
   | .preflight => none
 
+def SiteEffects.changes (s : SiteEffects) : Exit → List (Nat × Definition)
+  | .success => s.success
+  | .refusal => s.refusal
+  | .preflight => []
+
+theorem SiteEffects.lookup_changes (s : SiteEffects) (e : Exit) :
+    (s.changes e).lookup i = s.definition e i := by cases e <;> rfl
+
+/-- Entry slots whose names survive every indexed write. -/
+def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array Bool :=
+  let clear := fun (flags : Array Bool) (ws : List (Nat × Definition)) =>
+    ws.foldl (fun fixed item => fixed.set! item.1 false) flags
+  effects.foldl (fun fixed e => clear (clear fixed e.success) e.refusal) entry
+
 structure CFG where
   entry : Array Bool
   fixedInputs : Array Bool
   effects : Array SiteEffects
   predecessors : Array (List Edge)
-  sharedIncoming : Array Edge
   heads : Array Nat
-  writes : Array (Array (Nat × Definition))
-
-/-- Find the last write before a use, within its own basic block. -/
-def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) :=
-  latest? cfg.writes[slot]! head pc
-
-@[inline] def CFG.previous (cfg : CFG) (pc slot : Nat) : Option (Nat × Definition) :=
-  let head := cfg.heads[pc]!
-  if head != pc then cfg.localWrite? head pc slot else none
+  fixed_eq : fixedInputs = unchangedInputs entry effects
 
 end Vive.Core.SSA.Builder

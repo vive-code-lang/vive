@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.TypeGrowth.Variables
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
@@ -567,12 +566,6 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
 
-private def OperandContext.valueRead? (c : Callable) (f : Source.Formal) (item : Expr) : Option Core.Ty := do
-  guard (item matches .name ..)
-  let .ref ty ← h.declaredStorage? item | none
-  guard (ty.isScalar && (h.calls.readType? c f).any scalarRead)
-  return ty
-
 private def OperandContext.netFields (arm : String) (args : List (Expr × Option TypeNet.Key)) :
     TypeNet.FieldMap := fun name => do
   let shape ← h.shapes.lookup? name
@@ -587,7 +580,6 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
       if (literalSign? arg).isSome || (arg matches .boolean .. | .name ..) then
         return (formal,.again (← src))
       if let some ty := h.declaredStorage? arg then return (formal,.value ty)
-    if let some ty := h.valueRead? proc f value then return (formal,.value ty)
     if let some key := src then return (formal,.input key)
     let ty ← h.declared value <|> (do
       let .field p fld := value | none
@@ -666,29 +658,18 @@ def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true
   | e => pure ((h.declaredStorage? e).any fun t =>
       (t matches .ref _) || (places && (t matches .named .. | .array ..)))
 
-private def OperandContext.netFormal? (c : Callable) (f : Source.Formal) (_e : Expr) : m (Option (Core.Ty × Access)) := do
-  let some t := f.type.bind (h.calls.formalType? c) | return none
-  if (TypeNet.windowElement? t).isSome then return some (t,.window)
-  return some (match t with | .ref v => (v,.borrow) | _ => (t,.value))
-
-/-- Whole loans and windows share the element of the lending storage. -/
-private def OperandContext.inputValue? (c : Callable) (f : Source.Formal)
-    (formal : Core.Ty) (item : Expr) : m (Option Core.Ty) := do
-  if (TypeNet.windowElement? formal).isSome && (item matches .call ..) then return none
-  unless formal matches .view .. | .slice _ | .named "mutslice" [_] do
-    return h.valueRead? c f item
-  let parent := match item with
-    | .window src .. | .unary {text := "edit", ..} (.window src ..) => src
-    | .unary {text := "edit", ..} src => src
-    | src => src
-  let src ← if let some t := h.declaredStorage? parent then pure (some t)
-    else do pure ((← h.inspect none parent).spelling?.bind h.calls.storageType?)
-  let some ty := src | return none
-  if formal.isTypedView && ty.isOctetView then return some (.view formal.isExclusiveView .octet)
-  if (Core.ExclusiveSlices.element? formal).isSome then
-    if let .buf elem := ty then return some (.named "mutslice" [elem])
-    return some ty
-  return (Callables.typedWindow? ty false (some formal)).map Prod.snd
+/-- A parent call and a projected result impose the same input constraints. -/
+@[inline] private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × α))
+    (build : Access → α → m (Option Producer)) : m (Option (List (Core.Ty × Producer))) := do
+  let mut row := []
+  for (f,item) in inputs do
+    unless f.type.any (needsTypeArgument c.typeParams) do continue
+    let some t := f.type.bind (h.calls.formalType? c) | return none
+    let (formal,mode) := if (TypeNet.windowElement? t).isSome then (t,Access.window)
+      else match t with | .ref v => (v,.borrow) | _ => (t,.value)
+    let some value ← build mode item | return none
+    row := (formal,value) :: row
+  return some row
 
 private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (args : List Expr)
     (child : {x // x ∈ args} → Access → m (Option Producer)) : m (Option Producer) := do
@@ -704,14 +685,10 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     let elem := match result with | .ref t => t | _ => result
     let body : m (Option Producer) := do
       let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
-      let mut row := []
-      for (f,item,value) in slots do
-        unless f.type.any (needsTypeArgument c.typeParams) do continue
-        let some (formal,mode) ← h.netFormal? c f item | return none
-        let input ← if let some ty := (← h.inputValue? c f formal item) then pure (some (TypeNet.scalar ty)) else if let some x := value then child x mode
-          else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
-        let some build := input | return none
-        row := (formal,build) :: row
+      let inputs ← h.inputProducers c slots fun mode (item,value) =>
+        if let some x := value then child x mode
+        else pure ((h.declared item).bind (h.netFixed .value ∘ fixedType))
+      let some row := inputs | return none
       return some <| do TypeNet.term (← bindInputs c row) elem
     unless worker do return ← body
     let output ← h.reuse (.worker h.valueType?.isSome) e <| do
@@ -763,7 +740,11 @@ private def OperandContext.peerCandidate (e : Expr) : m Bool := do
   return false
 
 private def OperandContext.netOrdinary (read : Access) (e : Expr) : m (Option Producer) := do
-  return h.netFixed read (← h.storedType e (← h.inspect none e))
+  let src := match read,e with
+    | .window,.window parent .. | .window,.unary {text := "edit", ..} (.window parent ..) => parent
+    | .window,.unary {text := "edit", ..} parent => parent
+    | _,_ => e
+  return h.netFixed read (← h.storedType src (← h.inspect none src))
 
 private abbrev Child (bound : Expr) := {arg : Expr // sizeOf arg < sizeOf bound}
 private abbrev ArithmeticParts (bound : Expr) := Child bound × List (Option (Child bound))
@@ -856,13 +837,19 @@ def Callables.yieldType? (calls : Callables) (arms : List (Option TypeNet.Produc
   return some (calls.spelling ty)
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
-    (read := Access.hold) (choice := false) : m (Option String) := do
+    (read := Access.hold) (choice := false) (compared := false) : m (Option String) := do
+  let choice := choice || compared
   let shared := choice && (read matches .hold)
   let valueChoice := read matches .value
   let mut builds := []
   for peer in peers do
     let some b ← h.network (if choice && valueChoice && target.isSome then .selected else read) peer | return none
     builds := b :: builds
+  if compared then
+    match builds.map (fun b => TypeNet.infer (do return [← b])) with
+    | [.ok none,.ok (some [ty])] | [.ok (some [ty]),.ok none] =>
+      if scalarRead ty then return some (h.calls.spelling ty)
+    | _ => pure ()
   let group : TypeNet.Build (List TypeNet.Key) := do
     let i ← match valueChoice, builds with
       | true, [a] => if target.isSome then a else a >>= TypeNet.numericResult
@@ -876,6 +863,7 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
       else TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none
+  if compared && t == .boolean then return none
   let ty := h.calls.spelling t
   let scalar := scalarRead (if shared then t.referent else t)
   if (h.aggregate ty || (numeric && scalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
@@ -902,17 +890,6 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
-/-- A comparison can determine an open result from the opposite operand.
-    Inputs that determine the worker or require a numeric width take priority. -/
-private def OperandContext.comparisonType? (value peer : Expr) : m (Option String) := do
-  unless resultCall value || (value matches .call {text := "if word", ..} _) do return none
-  if (← h.inspect none value).spelling?.isSome then return none
-  let some output ← h.network .value value | return none
-  unless TypeNet.infer (do return [← output]) matches .ok none do return none
-  let some other ← h.network .value peer | return none
-  let .ok (some [ty]) := TypeNet.infer (do return [← other]) | return none
-  return (some (h.calls.spelling ty)).filter h.shapes.isScalar
-
 private def OperandContext.openScalar (h : OperandContext m) : Expr → m Bool
   | .binary op x y => do
     unless arithmeticOperator op.text do return false
@@ -934,34 +911,19 @@ termination_by e => sizeOf e
 def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
     (e : Expr) (other : Option Expr := none) (target : m (Option String) := pure none)
     (compared := false) : m (Option String) := do
-  if compared then
-    if let some b := other then
-      if let some ty ← h.comparisonType? e b then return some ty
-      if let some ty ← h.comparisonType? b e then return some ty
   unless ← h.openScalar e do
     let some peer := other | return none
     unless ← h.openScalar peer do return none
-  return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
-    (h.shapes.scalar? ty).any (· != .boolean)
-
-private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
-    m (Option (List (Core.Ty × TypeNet.Producer))) := do
-  let mut row := []
-  for (f,e) in inputs do
-    unless f.type.any (needsTypeArgument c.typeParams) do continue
-    let some (formal,mode) ← h.netFormal? c f e | return none
-    let build ← if let some ty := (← h.inputValue? c f formal e) then pure (some (TypeNet.scalar ty))
-      else h.network (if selected && (mode matches .value) then .selected else mode) e
-    let some build := build | return none
-    row := (formal,build) :: row
-  return some row
+  return (← h.solvePeers (e :: other.toList) true (← target) .value (compared := compared)).filter fun ty =>
+    (h.shapes.scalar? ty).any fun t => compared || t != .boolean
 
 /-- Project individual results from one input graph. An unresolved
     conversion in one parameter cannot take a default from another. -/
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
     m (Option (Array (Option TypeNet.Producer))) := do
   let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
-  let some row ← h.inputProducers c (slots.map fun (f,e,_) => (f,e)) true | return none
+  let some row ← h.inputProducers c slots (fun mode (e,_) =>
+    h.network (if mode matches .value then .selected else mode) e) | return none
   let graph := bindInputs c row
   let types := c.successResults.toArray.map fun f => f.type.bind (h.calls.formalType? c)
   if (c.typeParams matches [_]) && (row matches [] | [_]) then
@@ -971,7 +933,7 @@ def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Arr
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :
     m (Option (List Core.Ty)) := do
-  let some row ← h.inputProducers c inputs | return none
+  let some row ← h.inputProducers c inputs h.network | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
     let bindings ← bindInputs c row
     for (f,dst) in outputs do
@@ -1056,8 +1018,9 @@ structure OperandWidth where
 
 private def OperandContext.width (e : Expr) : m OperandWidth := do
   if let .binary op _ y := e then
-    if fixedPlace y && (IntegerOp.shift? op.text).isNone && (h.declared y).any h.shapes.isInteger then
-      return ⟨.typed,false⟩
+    if (fixedPlace y || (y matches .call ..)) && commonArithmetic op.text then
+      let v ← if y matches .call .. then h.inspect none y else pure ⟨h.declared y,.typed⟩
+      if (v.kind matches .typed) && v.spelling?.any h.shapes.isInteger then return ⟨.typed,false⟩
   else if fixedPlace e || (e matches .boolean ..) then return ⟨.typed,false⟩
   if let some signed := literalSign? e then return ⟨if signed then .signed else .digits,true⟩
   return ⟨← h.evidence e,false⟩
@@ -1313,13 +1276,16 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   return h.shapes.selectionType? a b x y target
 
 @[inline] def OperandContext.infixReceiver [MonadLiftT (Except String) m] (width : OperandWidth) (op : Token) (lhs rhs : Expr)
-    (left right : m String) (target : m (Option String))
+    (right : m String) (target : m (Option String))
     (expected : Option String) : m (Option String) := do
   if width.kind matches .typed then return none
   let pending := width.kind matches .contextual
+  if (IntegerOp.shift? op.text).isSome then
+    let dst ← target
+    if pending then return dst <|> expected
+    return dst.filter fun t => width.kind.integer && h.shapes.isInteger t (!width.literalData)
   if pending || (← h.openScalar rhs) then
     let receiver := (← target) <|> expected
-    if pending && (IntegerOp.shift? op.text).isSome then return receiver
     -- Two unsigned defaults can use an integer receiver without solving the prefix again.
     if pending || ((width.kind matches .digits) && receiver.any h.shapes.isInteger) then
       let k := (← h.infixWidth rhs).kind
@@ -1327,20 +1293,12 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     if let some ty ← h.contextualScalar? (.binary op lhs rhs) none (pure receiver) then return some ty
   if extremum op.text then
     let receiver := (← target) <|> expected
-    if selectionPrefix lhs then
-      if let some ty := receiver.bind h.shapes.floatName? then return some ty
-      let y ← right
-      if (h.shapes.floatName? y).isSome then return h.shapes.floatPair? (← left) y
-    else
-      if width.kind.integer && receiver.any h.shapes.fixedInteger then
-        if (← h.width rhs).kind.integer then return receiver
-      let some ty ← h.selection? lhs rhs left right receiver | return none
-      if (h.shapes.floatName? ty).isSome then return if width.kind.takesFloat then some ty else none
-      return ← h.peerType? lhs rhs right (pure (some ty)) width
-  if (IntegerOp.shift? op.text).isSome then
-    if width.kind.integer then
-      if let some ty := (← target).filter h.shapes.fixedInteger then return some ty
-    return ← h.peerType? lhs lhs left target width
+    if let some t := receiver.bind h.shapes.floatName? then
+      return if selectionPrefix lhs || width.kind.takesFloat then some t else none
+    -- Before a word conversion, a negative peer can give unsigned literal arithmetic its signed width.
+    let domain := if width.literalData && (width.kind matches .digits) then
+      receiver.filter h.shapes.fixedInteger else receiver
+    return ← h.peerType? lhs rhs right (pure domain) width
   h.peerType? lhs rhs right target width
 
 @[inline] def OperandContext.binaryType (op : String) (a b : Expr) (x y : String) : m String := do

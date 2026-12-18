@@ -33,12 +33,12 @@ theorem certify {g : Env} (types : HasOperands g (.call name ts args ws)) (dutie
     exact report formals length_ law inside
   constructor
   · intro i v pick
-    obtain ⟨s,mem,eq⟩ := inventory.items _ _ pick.1
+    obtain ⟨s,mem,eq⟩ := inventory.items _ _ (found pick)
     have hi := inside _ (List.of_mem_zip mem).1
-    have winner := selected (by omega) hit rfl pick
+    rw [Dynamic.Selected,definition] at pick
     have value := Definition.value.inj eq
     cases status : q.liveOnExit ok s <;> simp [key,status] at value
-    · subst v; exact inventory.absent i winner
+    · subst v; exact inventory.absent i pick
     rw [value,labelAt hit target]
     exact called current hi mem
   · intro i j mem

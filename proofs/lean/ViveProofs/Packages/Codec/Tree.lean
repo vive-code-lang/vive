@@ -63,7 +63,7 @@ private theorem shape_read (s : Vive.Core.ObjectShape) : shape.decode (writeShap
   case cons t ts ht hs => rw [List.map_cons,List.mapM_cons,ht,hs]; rfl
   all_goals rw [Reader.decode,writeShape]
   case product n fs ih =>
-    rw [List.map_toArray,List.attach_map_val]
+    rw [← List.foldl_map, List.foldl_push, Array.empty_append]
     change (((fs.map writeShape).attach.mapM fun c => shape.decode c.val) >>= fun xs => some (Vive.Core.ObjectShape.product n xs)) = _
     rw [Vive.Core.Reference.ObjectCodec.attached,ih]; rfl
   case scalar t =>

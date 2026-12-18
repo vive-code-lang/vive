@@ -76,6 +76,6 @@ theorem raw_iff (ask : Request line) (raw : line.words = words ++ ["?"])
     rw [rewrite_words ask raw]
     exact ⟨rfl,place,by simp [Continuation.words,Decode.operand]⟩
   rw [Decode.operand_iff (rewrite_operation ask) split]
-  simp only [otherwise_iff,propagate_iff return_,rewrite_words ask raw]
+  simp only [otherwise_iff,propagate_iff return_,rewrite_line ask]
 
 end ViveProofs.CoreSyntax.Refusal

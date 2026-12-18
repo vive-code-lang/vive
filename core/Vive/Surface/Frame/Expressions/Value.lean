@@ -208,7 +208,7 @@ where
         let rest := (fun x => step op lhs rhs dest expected (some x)) :: rest
         let w :: tail := widths | walk [] rest child a b none none
         let ty ← (computedOperands (← get)).infixReceiver w op lhs rhs
-          (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
+          (numberType rhs) (Option.join <$> dest.mapM placeType) expected
         walk tail rest child a b (← ty.mapM freshSlot) none
     | _ => start
 
