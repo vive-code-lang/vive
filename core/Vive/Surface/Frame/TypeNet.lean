@@ -327,19 +327,18 @@ private def shapes (g : Graph) : Except String (Array Node) := do
   discard <| dependencies s.nodes (g.conversions.map Edge.src)
   return s.nodes
 
-/-- An array result has an extent even when no input pins its element.
-    Preserve that extent when receiving the producer as a shared window. -/
-def extent? (producer : Build Key) : Option Nat := do
+/-- Receive an array or buffer at the window's element type. -/
+def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
   let (k,g) ← (producer.run {}).toOption
   let (_,g) ← (drain g).toOption
   let (i,g) ← (root k g).toOption
-  if let some t := g.nodes[i]!.ty then return ← count? t.head
-  let ns ← (shapes g).toOption
-  count? (← ns[ns[i]!.parent]!.ty).head
-where
-  count? : Ty → Option Nat
-    | .array n _ => some n
-    | _ => none
+  let container ← if let some t := g.nodes[i]!.ty then pure t.head else do
+    let ns ← (shapes g).toOption
+    pure (← ns[ns[i]!.parent]!.ty).head
+  match container with
+  | .array n _ => some (.array n elem)
+  | .buf _ => some (.buf elem)
+  | _ => none
 
 private def reveal (k : Key) (shape : Application) : Build Application := do
   let i ← root k

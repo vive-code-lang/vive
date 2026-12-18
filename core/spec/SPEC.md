@@ -1093,14 +1093,15 @@ declared lender must still be available on every path that requires it.
 A bare scalar, record, array or repeated shared argument can fill its parent slot
 at call entry. An earlier scalar read may lend a saved value. A nested
 call acquires the parents of a loan before the loan itself.
-A conditional slice can use shared parent slots for a local array's
-range, the result of a call and a further cut of that result.
-Each slice arm uses corresponding slots of the same storage type.
-A shorter arm can reborrow through unused slots of the result type.
-Each required parent loan reaches the join live. A computed owner that
-backs a loan can occupy the same temporary slot on either arm.
-These storage slots match in acquisition order so both paths can
-share the cleanup after the join. Each arm starts with the
+The arms can cut slices at different depths. The selected descriptor
+retains its possible backing storage after an intermediate slice ends.
+In either an `if` or a value match, fresh owners backing a joined
+loan occupy matching slots in acquisition order. When a call opens
+a slice of a fresh array or buffer, the owner slot has the type of
+the whole array or buffer. A tuple yield that
+supplies a scalar snapshot emits the read at that operand and releases
+its temporary owners at the arm exit. Each surviving loan retains
+its owners in the enclosing scope. Each arm starts with the
 obligations left by the test.
 [Surface reference choices](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
 

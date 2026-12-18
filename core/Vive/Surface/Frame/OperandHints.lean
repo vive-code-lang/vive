@@ -786,10 +786,9 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
   if let some elem := TypeNet.windowElement? formal then
     if elem == .bytes || !(e matches .call ..) then return none
     let some producer ← h.network .hold e | return none
-    let some n := TypeNet.extent? producer | return none
-    return some (h.calls.spelling (.array n elem))
+    return (TypeNet.windowParent? producer elem).map h.calls.spelling
   let .ref t := formal | return none
-  unless (e matches .call ..) && (t matches .named .. | .array .. | .var _) do return none
+  unless (e matches .call ..) && (t matches .named .. | .array .. | .buf _ | .var _) do return none
   if ← h.lendsResult e then return none
   if e matches .call {text := "if word", ..} _ then
     if (← h.sharedChoice? e).isNone then return none

@@ -83,8 +83,7 @@ private def choiceArms : Expr → List Expr → List Expr
 
 private def longer (a b : LenderRow) := if a.length < b.length then b else a
 
-/-- A nested result retains its lenders. Visit those inputs before
-    reserving the slot for the result itself. -/
+/-- Collect the fresh owners on which the borrowed result depends. -/
 private partial def loanInputs (h : OperandHints m Expr)
     (resolve : Expr → m (Option (Callable × List Expr)))
     (term : Expr) (result : String) (acc : LenderRow) :
@@ -100,50 +99,46 @@ private partial def loanInputs (h : OperandHints m Expr)
     unless src matches .call .. | .window .. do return acc
     let kind := unanchored (← h.ordinary src)
     unless slices.slice kind do return acc
-    return (.held src,kind) :: (← loanInputs h resolve src kind acc)
+    return ← loanInputs h resolve src kind acc
   let some (c,actuals) ← resolve term | return acc
   let calls := h.calls
   let parents := calls.resultLenders c
   let mut grants := acc
-  let mut names : List String := []
+  let mut hints := none
   for f in c.inputs, arg in actuals do
-    let mut repeated := false
-    if let .name t := arg then
-      if c.mode f == .read then
-        repeated := names.contains t.text
-        names := t.text :: names
-    unless parents.contains f.name do continue
-    let slice := f.type.any slices.slice
-    let produced := arg matches .call ..
-    unless slice || produced do continue
-    let kind := unanchored (← h.ordinary arg)
-    if slice && !produced && (repeated || (arg matches .window ..) || !slices.slice kind) then
-      let ty := if c.typeParams.isEmpty then f.type.getD kind else if slices.slice kind then kind
-        else ((calls.window? kind false).map Prod.snd).getD result
-      if arg matches .window .. then grants ← loanInputs h resolve arg ty grants
-      grants := (.view arg.site f.name,ty) :: grants
-    else if produced || c.mode f == .frame then
-      -- Shared descriptors can retire at a join. Every arm must give
-      -- a surviving owner the same storage and cleanup obligation.
-      let ref := calls.reborrows kind
-      if produced && (slice || ref) then
-        grants ← loanInputs h resolve arg kind grants
-      if slice || (!ref && f.type.any calls.reborrows && !calls.canForget h.shapes kind) then
-        grants := (.input arg.site f.name,kind) :: grants
+    unless parents.contains f.name && (arg matches .call .. | .window ..) do continue
+    -- A relay shares its input's width. Other generic calls resolve
+    -- the input group before assigning storage for any one owner.
+    let forwards := (c.inputs matches [_]) && f.type == (c.successResults.head?.bind (·.type)).map unanchored
+    if !forwards && hints.isNone && !c.typeParams.isEmpty then hints := some (← h.nestedHints c actuals [some result])
+    let fixed := f.type.filter fun ty => !needsTypeArgument c.typeParams ty
+    let target := if forwards then some result else hints.bind (fun widths => widths[f.name]?) <|> fixed
+    let infer : m String := do
+      let some hint := target | return unanchored (← h.ordinary arg)
+      let some ty := calls.storageType? hint | return unanchored (← h.ordinary arg)
+      if (TypeNet.windowElement? ty).isSome then
+        let (source,_) ← h.toOperandContext.inputReceiver c arg f (some hint)
+        return unanchored (source.getD hint)
+      let loan ← h.toOperandContext.lendsResult arg false
+      if loan != (ty matches .ref _) then
+        return calls.spelling (if loan then .ref ty else ty.referent)
+      return unanchored hint
+    let kind ← infer
+    if calls.reborrows kind || slices.slice kind then
+      grants ← loanInputs h resolve arg kind grants
+    else if !calls.canForget h.shapes kind then
+      grants := (.input arg.site f.name,kind) :: grants
   return grants
 
 def Callables.selectsLender (s : Callables) (ty : String) : Bool :=
   s.reborrows ty || (ty != "word" && (s.storageType? ty).any fun t => (t matches .slice _) || t.readsOctets)
 
-/-- Match backing owners in acquisition order. A shorter window path
-    can lend through remaining slots of the result type. -/
+/-- Match backing owners in acquisition order across the arms. -/
 def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option ChoiceLenders)
     (e : Expr) (out ty : String) (resolve : Expr → m (Option (Callable × List Expr)))
-    (fresh : String → m String) :
+    (fresh : String → m String) (homes : OwnerSlots := []) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
-  -- A named slice keeps its incoming lenders. Other slices need
-  -- shared parent slots for the cuts and calls that supply them.
   let slice := !ty.contains '@' && ({calls := h.calls} : Callables.InputViews).slice ty
   unless h.calls.reborrows ty || slice do return some ⟨out,[],[],[]⟩
   let ty := unanchored ty
@@ -156,23 +151,19 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
   let row := arms.foldl (fun best (_,xs) => longer best xs) []
   if row.isEmpty then return if slice then some ⟨out,[],[],nested⟩ else none
   let calls := h.calls
-  let types := row.map Prod.snd
-  let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty
+  let types := if homes.isEmpty then row.map Prod.snd else homes.map Prod.fst
+  let rows := arms.map fun (_,xs) => xs.map Prod.snd
   let same := rows.all (· == types)
-  let aligned := same || rows.all (fun xs => (xs.zip types).all fun (a,b) => calls.inlineResult a b)
-  unless aligned do return none
-  let slots ← if let some p := prior then
+  let aligned := same || rows.all (fun xs => xs.length == types.length && (xs.zip types).all fun (a,b) => calls.inlineResult a b)
+  unless aligned do
+    if homes.isEmpty then liftM (Except.error unevenOwners : Except String Unit)
+    return none
+  let slots ← if !homes.isEmpty then pure (homes.map Prod.snd) else if let some p := prior then
       types.zipIdx.mapM fun (kind,i) => (p.slots.lookup (.parent e.site i)).elim (fresh kind) pure
     else types.mapM fresh
-  let plans := (arms.zip rows).map fun ((site,xs),kinds) =>
-    let inputs := (xs.map Prod.fst).zip slots
-    let rest := slots.drop xs.length
-    let path := if same && rest.isEmpty then none else
-      -- Equal storage can carry different type arguments. Keep each
-      -- specialization in the lexical scope of its own call.
-      let aliases := if same then [] else slots.zip (kinds.map (TypeNames.storageName calls.parameters))
-      some (site,LoanArm.mk (rest.headD out) (rest.zip (rest.drop 1 ++ [out])) aliases)
-    (inputs,path)
-  return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd,nested⟩
+  let inputs := arms.flatMap fun (_,xs) => (xs.map Prod.fst).zip slots
+  let aliases := if same then [] else (arms.zip rows).map fun ((site,_),kinds) =>
+    (site,slots.zip (kinds.map (TypeNames.storageName calls.parameters)))
+  return some ⟨out,inputs,aliases,nested⟩
 
 end Vive.Surface.Frame

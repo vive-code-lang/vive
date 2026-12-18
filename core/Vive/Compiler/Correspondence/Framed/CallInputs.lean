@@ -303,8 +303,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
       if marker.text == "&" then
         let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
         let first ← checkpoint marker.toSite
-        let dst ← grant.elim (temporary ty) pure
-        let loan ← borrow marker.toSite e (some dst)
+        let loan ← borrow marker.toSite e (some (← temporary ty))
         return ← finish loan (some {place := base, first, access := some (.loan,fields)}) none
       return ← finish (".".intercalate (base :: fields)) none none
   let path? := if arg.term matches .field .. then scope.path? arg.term else none
@@ -638,8 +637,7 @@ def issueArguments (site : Surface.Site) (slots : List (Source.Formal × String)
     let single (f : Source.Formal) (src : String) (w : Surface.Frame.Sibling.Window) := do
       let parent := (← typeOf src).getD (f.type.getD "")
       let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
-      let target := (← get).choiceLenders?.bind (·.slots.lookup (.view w.term.site f.name))
-      let dst ← target.elim (temporary ty) pure
+      let dst ← temporary ty
       effect site op [dst,src,w.start,w.count] .propagate
       return dst
     calls.lend slots window? mode (← get).scope.names.place typeOf issue single
@@ -785,17 +783,16 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         unless (← typeOf v.actual).any (ctx.calls.canSkipInputDrop scope.shapes reader detached) do
           discard <| keepInput arg.term.site ["drop",v.actual] (retained && keeps f)
       let s ← get
-      let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
       let window := arg.window?.isSome
-      if window || v.grant?.isNone || target.isSome || arg.sequence?.isSome then
-        reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size target window
+      if window || v.grant?.isNone || arg.sequence?.isSome then
+        reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size window
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       return ⟨pending,scan,views,next,actual.push v,reads,residents,owed⟩
     let ⟨_,_,views,held,inputs,reads,residents,owed⟩ ← readInputs fields args original start step
     let mut actual := inputs
-    for ⟨pos,_,ty,op,target⟩ in reads.pending do
+    for ⟨pos,_,ty,op⟩ in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
-      let dst ← target.elim (temporary ty) pure
+      let dst ← temporary ty
       let read? ← v.read?.mapM fun r => do
         let step := some (v.actual,← checkpoint c.target.toSite)
         if op == "borrow.place" && (← typeOf v.actual).any ctx.isScalar then
@@ -852,9 +849,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         mark site other
         effect site "le" [d,a] .propagate
         mark site pass
-    let separate := separate || !residents.isEmpty || (← get).choiceLenders?.any fun p =>
-      (actual.toList.zip original).any fun (a,e) =>
-        (a.grant?.bind Grant.extent?).isSome && (p.slots.lookup (.view e.site a.formal)).isSome
+    let separate := separate || !residents.isEmpty
     if separate || (cuts?.isNone && actual.size ≥ 2 && original.any Surface.Frame.Sibling.namedCut) then
       actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList

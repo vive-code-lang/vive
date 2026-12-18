@@ -51,6 +51,25 @@ def afterYield (site : Site) (dst : String) : Read Unit := do
     append site (.position (← newPosition))
     modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.afterYield i site dst)}
 
+def yieldOperand (place : Option String) (e : Expr) (work : Read α) (name : α → String) : Read α := do
+  let since := markOf (← get).scope.closing
+  let prior := (← get).choiceLenders?
+  let homes? := place.bind (Surface.Frame.BlockValue.lenders? (← get).blockValue?)
+  let plan? ← match place,homes? with
+    | some dst,some homes => yieldPlan? e dst homes
+    | _,_ => pure none
+  if let some p := plan? then
+    let aliases := (p.aliases.lookup e.site).getD []
+    modify fun s => {s with choiceLenders? := some p, types := s.types.insertMany aliases}
+  let v ← work
+  let dst := name v
+  if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
+  let s ← get
+  if homes?.isNone && markOf s.scope.closing > since && s.types[dst]?.any (← read).calls.selectsLender then
+    modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.lent dst since st.scope.closing st.types)}
+  if (s.blockValue?.bind (·.reads?)).isSome then afterYield e.site dst
+  return v
+
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
     if let some slots ← siblingResults? (some destinations) exprs exit_ then
@@ -59,9 +78,8 @@ private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    let held ← inspect dst e later exit_ yielding
-    if yielding then afterYield e.site dst
-    return held
+    let operand := inspect dst e later exit_ yielding
+    if yielding then yieldOperand (some dst) e operand (fun _ => dst) else operand
   return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do

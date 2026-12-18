@@ -393,8 +393,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     return ⟨".".intercalate (place::keys),[]⟩
   let acquire : Option Site → Read String := fun edit => do
     let value ← receiveWindow root edit.isSome
-    let target := (← get).choiceLenders?.bind (·.slots.lookup (.held value.term))
-    let some at_ := edit | return ← valuePlace value.term.site (← value.eval target)
+    let some at_ := edit | return ← valuePlace value.term.site (← value.eval none)
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
@@ -438,6 +437,15 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some ty ← hints.producedType? (← get).scope.names.place captured? callee.signature operands | return ← typeFor e
   rememberLender e ty
 
+private def ownerPlan? (lenderType : Expr → Read String) (e : Expr) (picked ty : String)
+    (homes : Surface.Frame.OwnerSlots := []) : Read (Option Surface.Frame.ChoiceLenders) := do
+  let prior := (← get).choiceLenders?
+  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
+  modify fun st => {st with lenderTypes? := some []}
+  let plan ← hints.choiceLenders? prior e picked ty lenderCall? (temporary ·) homes
+  modify fun st => {st with lenderTypes? := none}
+  return plan
+
 private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
   let c ← read
@@ -449,18 +457,12 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
     let slot ← valuePlace site lit
     modify fun s => {s with scope.names.bindings := s.scope.names.bindings.insert lit slot}
   let picked ← if lits.isEmpty then pure out else temporary (← initialType ty e)
-  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
-  modify fun st => {st with lenderTypes? := some []}
-  let plan ← hints.choiceLenders? prior e picked ty lenderCall? (temporary ·)
-  modify fun st => {st with lenderTypes? := none}
+  let plan ← ownerPlan? lenderType e picked ty
   let some p := plan | conditional site test yes no out
   let arm := fun (arg : Input) => do
-    let some arm := p.arms.lookup arg.term.site | arg.readAs (some picked)
-    unless arm.aliases.isEmpty do
-      modify fun st => {st with types := st.types.insertMany arm.aliases}
-    discard <| arg.readAs (some arm.target)
-    for (src,dst) in arm.relays do effect arg.term.site "borrow.place" [dst,src]
-    return out
+    if let some aliases := p.aliases.lookup arg.term.site then
+      modify fun st => {st with types := st.types.insertMany aliases}
+    arg.readAs (some picked)
   modify fun st => {st with choiceLenders? := some p}
   alternatives site test.branch (arm yes) (arm no)
   modify fun st => {st with choiceLenders? := prior}
@@ -504,8 +506,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
     let receive := application t args
     let acquire := do
       if let some callee ← callee? t (args.head?.map (·.term)) then
-        let target := (← get).choiceLenders?.bind (·.slots.lookup (.held e))
-        let [out] ← callee.apply (← callee.writtenInputs args) (some [target.elim .temporary .place]) | throw "expected one call result"
+        let [out] ← callee.apply (← callee.writtenInputs args) (some [.temporary]) | throw "expected one call result"
         return some out
       return some (← valuePlace e.site (← receive none none))
     let hint := callHint e t inputs
@@ -860,6 +861,10 @@ def resultOperand (e : Expr) : Read Expr := do
   unless e matches .field .. | .index .. | .window .. | .unary {text := "&", ..} _ |
       .unary {text := "edit", ..} _ do return e
   return (← (term e).toInput.prepared).term
+
+def yieldPlan? (e : Expr) (dst : String) (homes : Surface.Frame.OwnerSlots) : Read (Option Surface.Frame.ChoiceLenders) := do
+  let some ty := (← typeOf dst).filter (← read).calls.selectsLender | return none
+  return (← ownerPlan? (Forwarded.lenderType none) e dst ty homes).filter (!·.slots.isEmpty)
 
 def valueInto (e : Expr) (dst : String) : Read String :=
   (term e).toInput.readAs (some dst)

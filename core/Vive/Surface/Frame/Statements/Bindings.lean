@@ -160,10 +160,8 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
       if mayEdit e then edits := edits - 1
       let later := edits != 0
       let held ← if !single && distinct then readyWord? dst e later published else pure none
-      let src ← match held with
-        | some value => pure value
-        | none => stagePlace dst e single exit_ later yielding
-      if yielding then afterYield e.site dst
+      let operand := held.elim (stagePlace dst e single exit_ later yielding) pure
+      let src ← if yielding then yieldOperand (some dst) e operand (fun _ => dst) else operand
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
     return staged

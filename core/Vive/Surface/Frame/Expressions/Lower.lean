@@ -72,6 +72,27 @@ def afterYield (site : Site) (dst : String) : Compile Unit := do
   if ((← placeType dst).bind (← get).shapes.scalarLoan?).isSome then
     modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.afterYield s.lines.size site dst)}
 
+/-- The first borrowing yield establishes the actual owners. Other
+    arms may reuse them only with the same ordered storage types. -/
+def yieldOperand (place : Option String) (e : Expr) (work : Compile α) (name : α → String) : Compile α := do
+  let since := (← get).mark
+  let prior := (← get).choiceLenders?
+  let homes? := place.bind (BlockValue.lenders? (← get).blockValue?)
+  let plan? ← match place,homes? with
+    | some dst,some homes => do Expressions.ownerPlan? e dst ((← placeType dst).getD "word") homes
+    | _,_ => pure none
+  if let some p := plan? then
+    let aliases := (p.aliases.lookup e.site).getD []
+    modify fun s => {s with choiceLenders? := some p, types := s.types.insertMany aliases}
+  let v ← work
+  let dst := name v
+  if plan?.isSome then modify fun s => {s with choiceLenders? := prior}
+  let s ← get
+  if homes?.isNone && s.mark > since && s.types[dst]?.any s.calls.selectsLender then
+    modify fun st => {st with blockValue? := st.blockValue?.map (BlockValue.lent dst since st.closing st.types)}
+  if (s.blockValue?.bind (·.reads?)).isSome then afterYield e.site dst
+  return v
+
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
 def declareTuple (names : Array Token) (values : Array Expr) (yielding := false) : Compile (Array String) := do
@@ -84,10 +105,8 @@ def declareTuple (names : Array Token) (values : Array Expr) (yielding := false)
     discard <| evaluator.value e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList
-  let slots ← siblings.elim (values.mapM fun e => do
-    let slot ← one e
-    if yielding then afterYield e.site slot
-    return slot) pure
+  let slots ← siblings.elim (values.mapM fun e =>
+    if yielding then yieldOperand none e (one e) id else one e) pure
   if yielding && siblings.isSome then for e in values, slot in slots do afterYield e.site slot
   for (n,slot) in names.zip slots do nameStorage n slot
   return slots

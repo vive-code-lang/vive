@@ -644,7 +644,6 @@ structure PendingInput where
   formal : String
   ty : String
   op : String
-  target? : Option String
 
 structure InputReads where
   first : Std.HashMap String (Nat × Source.Formal) := {}
@@ -655,16 +654,14 @@ structure InputReads where
     Values captured before a later edit already have separate slots.
     Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
-    (types : Std.HashMap String String) (src : String) (pos : Nat)
-    (target? : Option String) (window := false) : InputReads := Id.run do
-  let formal := (target?.bind (types[·]?)).getD (f.type.getD "word")
+    (types : Std.HashMap String String) (src : String) (pos : Nat) (window := false) : InputReads := Id.run do
+  let formal := f.type.getD "word"
   if formal == "word" then return reads
   let reads := if !window && reads.positions.isNone && types[src]? != some formal then
       {reads with positions := some (s.resultLenders c (positionsOnly := true))}
     else reads
   let deferRead := fun (r : InputReads) ty op =>
-    let slot := if op == "borrow.place" then target? else none
-    {r with pending := r.pending.push ⟨pos,f.name,ty,op,slot⟩}
+    {r with pending := r.pending.push ⟨pos,f.name,ty,op⟩}
   let actual? (_ : Unit) := (shapes.placeType? types src).bind s.storageType?
   let repeated (_ : Unit) : InputReads := Id.run do
     if formal == "bytes" && !(actual? () matches some (.array ..)) then return reads
@@ -685,13 +682,13 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
       if lends f then
         if lends prior then return reads
         return {reads with first := reads.first.insert src (pos,f),
-                           pending := reads.pending.push ⟨i,prior.name,name,"dup",none⟩}
+                           pending := reads.pending.push ⟨i,prior.name,name,"dup"⟩}
     return deferRead reads name "dup"
   if window then
     return if c.mode f == .read && (actual? () matches some (.array ..)) then repeated () else reads
-  -- Positions and selected references can retain an implicit loan.
+  -- A position can retain an implicit loan.
   -- Form its descriptor from the captured operand at call entry.
-  if target?.isSome || reads.positions.any (·.contains f.name) then
+  if reads.positions.any (·.contains f.name) then
     let literal := src.front.isDigit
     let actual := if literal then some Core.Ty.word else actual? ()
     if let some ty := actual then

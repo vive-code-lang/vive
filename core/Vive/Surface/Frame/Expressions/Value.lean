@@ -234,6 +234,22 @@ private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out 
   discard (eval.selectWord test (some out) a b)
   return true
 
+def ownerPlan? (e : Expr) (picked ty : String) (homes : OwnerSlots := [])
+    (result := picked) : Compile (Option ChoiceLenders) := do
+  let prior := (← get).choiceLenders?
+  let resolve := fun arm => do
+    let some c ← expressionCall? arm | return none
+    return some (c.callee,(← c.operands).toList)
+  let parent := fun ty => do
+    let slot ← freshSlot ty
+    let name := ((← get).slotLabels.lookup result).getD result
+    let name := if privateName name then "selected reference" else name
+    modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
+    return slot
+  let hints := operandHints (← get) (bindingHint true)
+  letI := operandLift (e.site.token "if")
+  hints.choiceLenders? prior e picked ty resolve parent homes
+
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
@@ -284,24 +300,11 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           let slot ← assignSlot t.toSite (some (← freshSlot "bytes")) lit
           modify fun s => {s with bindings := s.bindings.insert lit slot}
         let picked ← if lits.isEmpty then pure result else freshSlot (← initialType ty e)
-        let resolve := fun arm => do
-          let some c ← expressionCall? arm | return none
-          return some (c.callee,(← c.operands).toList)
-        let parent := fun ty => do
-          let slot ← freshSlot ty
-          let name := ((← get).slotLabels.lookup result).getD result
-          let name := if privateName name then "selected reference" else name
-          modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
-          return slot
-        let hints := operandHints (← get) (bindingHint true)
-        if let some p ← hints.choiceLenders? prior e picked ty resolve parent then
+        if let some p ← ownerPlan? e picked ty (result := result) then
           let arm := fun (arg : Expr) => do
-            let some arm := p.arms.lookup arg.site | receive arg picked
-            unless arm.aliases.isEmpty do
-              modify fun st => {st with types := st.types.insertMany arm.aliases}
-            discard <| receive arg arm.target
-            for (src,dst) in arm.relays do emit arg.site ["borrow.place",dst,src]
-            return result
+            if let some aliases := p.aliases.lookup arg.site then
+              modify fun st => {st with types := st.types.insertMany aliases}
+            receive arg picked
           modify fun st => {st with choiceLenders? := some p}
           choose t.toSite (eval.branch test) (arm yes) (arm no)
           modify fun st => {st with choiceLenders? := prior}

@@ -17,6 +17,15 @@ private def exitValue (site : Site) (ok local_ : Bool) (values : Phrase) : Read 
   | .leave _ es => authoredExit site ok es
   | _ => throw "expected exit values"
 
+private def closeYield (keep : Nat) : Read Unit := do
+  let s ← get
+  let some join := s.blockValue?.bind (·.join?) | return ← closeTo keep
+  if join.homes.isEmpty then return ← closeTo keep
+  join.close keep s.scope.closing (fun step => effect step.site step.words.head! step.words.tail) fun site dst owner => do
+    let i := (← get).program.commands.size
+    append site (.position (← newPosition))
+    modify fun st => {st with blockValue? := st.blockValue?.map (Surface.Frame.BlockValue.afterYield i site dst (some owner))}
+
 def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   let some target := (← get).blockValue? | throw "yield outside a value block"
   if values.head?.any (·.val.text == "fail") then
@@ -34,7 +43,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         let slots ← if places.isEmpty then nested do
             let here := markOf (← get).scope.closing
             let slots ← tuple names.toList true es [] true
-            closeTo here
+            closeYield here
             return slots
           else tuple names.toList false es places.toList inferred.isSome
         pure slots.toArray
@@ -43,29 +52,28 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         let dst ← if let some dst := places[0]?.join then
             if inferred.isSome then yieldSlot dst e else pure dst
           else temporary (← initialHint e true)
-        discard <| valueInto e dst
-        if inferred.isSome then afterYield e.site dst
+        discard <| yieldOperand (some dst) e (valueInto e dst) (fun _ => dst)
         pure #[dst]
-    let reads := (← get).blockValue?.bind (·.reads?)
-    if places.isEmpty || places.contains none || reads.any (!·.values.isEmpty) then
-      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep reads)}
-    closeTo keep
-    goto site join
+    modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.yielded destinations)}
+    closeYield keep
+    goto site join.label
 
 private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
   let reads : Option Surface.Frame.YieldReads := if places.isEmpty then some {} else none
   let join ← label
-  modify fun s => {s with blockValue? := some (.slots names places join (markOf s.scope.closing) reads)}
+  modify fun s => {s with blockValue? := some (.slots names places {label := join} (markOf s.scope.closing) reads)}
   cases
   mark site join
   let result := (← get).blockValue?
   modify fun s => {s with blockValue? := previous}
+  for slot in ← liftM (Surface.Frame.BlockValue.owners result) do register site ["drop",slot]
   if let some reads := result.bind (·.reads?) then
     for (point,dst) in reads.copies do
+      let (op,args) := point.action dst
       let update := fun (rows : CommandRows) =>
-        {rows with commands := rows.commands.set! point.offset (point.site,.effect "dup" [dst,point.loan] .next)}
+        {rows with commands := rows.commands.set! point.offset (point.site,.effect op args .next)}
       modify fun s => if let some n := point.handler? then {s with handlers := s.handlers.modify n update}
         else {s with program.toCommandRows := update s.program.toCommandRows}
   if fresh then

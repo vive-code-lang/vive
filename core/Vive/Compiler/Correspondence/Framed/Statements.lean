@@ -220,10 +220,8 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
         return out
       valueInto e (← temporary (← initialHint e))
     let siblings ← siblingResults? none es
-    let slots ← siblings.elim (es.mapM fun e => do
-      let slot ← one e
-      if yielding then afterYield e.site slot
-      return slot) pure
+    let slots ← siblings.elim (es.mapM fun e =>
+      if yielding then yieldOperand none e (one e) id else one e) pure
     if yielding && siblings.isSome then for e in es, slot in slots do afterYield e.site slot
     for (n, src) in names.zip slots do nameLocal n.text src
     return slots

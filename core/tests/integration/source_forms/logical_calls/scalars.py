@@ -691,6 +691,42 @@ pub fn caller(p:bool,n:u8):word
         assert observe(fn, False, 255)[0] == 255
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_a_window_and_a_whole_loan_share_a_fresh_buffer(self):
+        fn = self.export("""fn issue<I:integer>(n:I):buffer<I>
+  using on fail xs := buffer.init<I>(1)
+  item := n
+  buffer.put(xs,item)?
+  return move xs
+fn first<I:integer>(xs:I[]):&I@xs => &xs[0]
+fn head<I:integer>(xs:&buffer<I>):&I@xs => &xs[0]
+pub fn caller(n:word):word
+  v:&u8 := if n == 0 then first(issue(u8(7))) else head(issue(.(n)))
+  return v.bits
+""", [WORD], outputs=1)
+        assert observe(fn, 0) == (7,)
+        assert observe(fn, 37) == (37,)
+        assert not fn(999, c.byref(WORD()))
+        self.check_framed("sourceProgram", "sourceOwnership")
+
+    def test_match_retains_the_owner_of_each_surviving_loan(self):
+        source = """record Ticket<T> amount:T seal:owner
+fn issue<T:integer>(n:T):Ticket<T> => Ticket(n,owner.from(word(n)))
+fn amount<T>(t:&Ticket<T>):&T@t => &t.amount
+pub fn caller(n:word):word
+  price tax := match n
+    0 => amount(issue(u8(17))), amount(issue(2))
+    1 => amount(issue(.(n + 18))), amount(issue(3))
+    _ => amount(issue(u8(7))), 4
+  tax += 1
+  return word(price) * 10 + tax
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert [observe(fn, n)[0] for n in range(3)] == [173, 194, 75]
+        self.check_framed("sourceOwnership", "selectedExecution")
+        outside = source.replace("  price tax :=", "  held:u8 := 7\n  price tax :=")
+        self.source.write_text(outside.replace("amount(issue(u8(7)))", "&held"))
+        self.assert_rejected([VIVE, "check", self.source], "Bind the owners")
+
     def test_selected_loan_infers_the_named_constructor_field(self):
         fn = self.export("""record Item<T> mark:T data:owner
 fn hold<T>(v:&T):&T@v => &v

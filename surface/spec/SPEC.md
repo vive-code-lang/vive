@@ -3316,7 +3316,7 @@ A shared reference input and a slice can borrow the same unchanged
 array. A bare array field passed to a shared reference input lends
 its evaluated value. Use `&row.items` to borrow the field itself.
 A repeated shared reference or slice can reborrow at entry too.
-Each arm can introduce its own intermediate shared references.
+Each arm can introduce its own intermediate shared references or slices.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.
 Each call still evaluates its arguments in the written order. A shared
@@ -3334,10 +3334,24 @@ including its uses in arrays and products that derive `forget`.
 For example, given `fn advance<T:integer>(x:T):T => x +% 1` and
 `x y:T`, the choice `r := if flag then &x else hold(advance(y))`
 keeps the computed number alive through the last read of `r`.
-When the chosen reference borrows fresh owned values, their storage
-types must match in acquisition order across the arms. An extra shared
-reference to one of those values leaves its acquisition order unchanged.
-Only the selected arm acquires them. Cleanup releases them in reverse order.
+When `if` or `match` selects a reference into fresh owned values,
+all arms supplying that result MUST acquire the same storage
+types in the same order. When an input borrows a fresh array
+or buffer as a slice, the owner keeps its array or buffer type.
+For example, one arm can lend an element through a `u8[]` input
+and another through `&buffer<u8>` if both acquire a `buffer<u8>`.
+Extra reborrows leave the acquisition order unchanged.
+A match checks each yielded operand separately. If a later arm supplies a scalar
+value in one position, earlier loans in that position are read
+before the next operand. The arm releases the owners of those
+snapshots on exit. Owners backing other loans survive the join.
+Only the selected arm acquires owners. Each scope releases them
+in reverse order. Bind the owners before the choice if the types
+or order differ. Creating the owners first can allocate or refuse
+on a path the choice would skip. To keep acquisition conditional,
+finish using the loan inside its arm. If a worker supplies several
+results and a loan into a fresh owner must survive, select and bind
+that owner first. Call the worker on the selected owner.
 [Selected local and indexed loans](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 An explicit conversion such as `u8(src)` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical

@@ -271,8 +271,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
-      let expected ← if grant.isSome then pure grant
-        else if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
+      let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
     return ← resolveOperand (projectedToken n fields)
   if grant.isSome then return ← eval.value a grant
@@ -306,8 +305,7 @@ def lendArguments (t : Token) (slots : List (Source.Formal × String))
   let single (f : Source.Formal) (src : String) (w : Sibling.Window) := do
     let parent := (← placeType src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
-    let target := (← get).choiceLenders?.bind (·.slots.lookup (.view w.term.site f.name))
-    let dst ← target.elim (freshSlot ty) pure
+    let dst ← freshSlot ty
     emit t.toSite [op,dst,src,w.start,w.count,"?"]
     return dst
   calls.lend slots window? mode (← get).path placeType issue single
@@ -521,7 +519,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
             else
               windows := windows.insert f.name ⟨lo,n,a⟩
               let s ← get
-              reads := reads.add s.calls s.shapes callee f s.types name i none (window := true)
+              reads := reads.add s.calls s.shapes callee f s.types name i (window := true)
             continue
         pure (a,arg,mode,bits,typed?)
       else pure (input,input,"",false,none)
@@ -581,8 +579,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else Observe.read v capture
     if mode.isEmpty then
       let s ← get
-      let target := s.choiceLenders?.bind (·.slots.lookup (.view a.site f.name))
-      reads := reads.add s.calls s.shapes callee f s.types value i target
+      reads := reads.add s.calls s.shapes callee f s.types value i
     if lexical then captureUse value (callee.captureMode f)
     names := names.insert f.name value
     let retained := snap?.isSome || (computed && grant.isSome) ||
@@ -591,8 +588,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let s ← get
       unless (← placeType value).any (s.calls.canSkipInputDrop s.shapes reader detach) do
         closeOnExit a.site ["drop",value] (retained && !transfers f)
-  for ⟨_,formal,ty,op,target⟩ in reads.pending do
-    let dst ← target.elim (freshSlot ty) pure
+  for ⟨_,formal,ty,op⟩ in reads.pending do
+    let dst ← freshSlot ty
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
@@ -619,8 +616,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     residents := {residents with child? := some grant}
   -- Open caller windows here. Resident labels denote places in the
   -- editor and can coincide with unrelated names in the caller.
-  let separate := separate || !residents.rows.isEmpty || (← get).choiceLenders?.any fun p =>
-    windows.toList.any fun (f,w) => (p.slots.lookup (.view w.term.site f)).isSome
+  let separate := separate || !residents.rows.isEmpty
   if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 2 &&
         (windows.size > 2 || !windows.values.any (·.start == "0")) && args.any Sibling.namedCut) then
     let fields := if residents.rows.isEmpty then callee.inputs else
