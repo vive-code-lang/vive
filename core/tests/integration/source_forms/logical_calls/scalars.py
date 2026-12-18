@@ -497,9 +497,13 @@ pub fn caller(a b:u8, flag:bool) -> prior named computed:word
         fn = self.export("""fn advance<T:integer>(x:T):T => x +% 1
 fn hold<T>(v:&T):&T@v => &v
 fn pick<T:integer>(p:bool,x y:T):word
-  r := if p then &x else hold(advance(y))
+  r := if p then &x else hold(advance(.(y)))
   return r.bits
-pub fn caller(p:bool,x y:i16):word => pick(p,x,y)
+pub fn caller(p:bool,x y:i16):word
+  small := i8(x)
+  chosen := if p then hold(&small) else hold(&y)
+  small = 0
+  return pick(p,chosen,y)
 """, [c.c_bool, c.c_int16, c.c_int16])
         assert observe(fn, True, -1, 32767)[0] == WORD(-1).value
         assert observe(fn, False, -1, 32767)[0] == WORD(-32768).value

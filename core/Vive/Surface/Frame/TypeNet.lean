@@ -102,9 +102,9 @@ def scalar (ty : Ty) : Build Key :=
   if ty.isScalar then create {typed := [ty]} else known ty
 
 /-- A worker determines its result from its inputs before any conversion. -/
-def result (worker : Key) : Build Key := do
+def result (use : Use) (worker : Key) : Build Key := do
   let dst ← fresh
-  modify fun g => {g with conversions := ⟨worker,dst,.fresh⟩ :: g.conversions}
+  modify fun g => {g with conversions := ⟨worker,dst,use⟩ :: g.conversions}
   return dst
 
 def link (x y : Key) : Build Unit := modify fun g => {g with pending := (x,y) :: g.pending}

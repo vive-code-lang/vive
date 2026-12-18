@@ -666,10 +666,12 @@ private def OperandContext.networkCall (read : Access) (e : Expr) (t : Token) (a
     unless worker do return ← body
     let output ← h.workerCall t args.toArray h.valueType?.isSome <| do
       let some value ← body | return none
-      return some ((TypeNet.summarize value).getD (value >>= TypeNet.result))
+      return some ((TypeNet.summarize value).getD (value >>= TypeNet.result .fresh))
     if !read.peels elem && (result matches .ref _) then
       let some build := output | return none
-      return some <| do TypeNet.term (Std.HashMap.ofList [("",← build)]) (.ref (.var ""))
+      return some <| do
+        let held ← TypeNet.result .stored (← build)
+        TypeNet.term (Std.HashMap.ofList [("",held)]) (.ref (.var ""))
     return output
   if !fp && !array && t.text != "." && t.isIntrinsic then
     return h.netFixed read (← h.storedType e (← h.inspect none e))
@@ -741,7 +743,9 @@ decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
 private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : List Expr) (numeric := false) (target : Option String := none)
-    (read := Access.hold) (valueChoice := false) : m (Option String) := do
+    (read := Access.hold) (choice := false) : m (Option String) := do
+  let shared := choice && (read matches .hold)
+  let valueChoice := choice && !shared
   let mut builds := []
   for peer in peers do
     let some b ← h.network read peer | return none
@@ -765,7 +769,8 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
     for b in builds, e in peers.reverse do
       if contextualOperand e && TypeNet.needsNumber b then return target
   let ty := h.calls.spelling t
-  if (h.aggregate ty || (numeric && t.isScalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
+  let scalar := if shared then scalarRead t.referent else t.isScalar
+  if (h.aggregate ty || (numeric && scalar)) && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return some ty
   return none
 
 /-- The alternatives of an inferred aggregate choice must agree on
@@ -1059,7 +1064,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
     (ready : Option (String × String) := none) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
   if (ready.isNone || contextualOperand b) && (peerCandidate a || peerCandidate b) then
-    if let some ty ← h.solvePeers [a,b] true target .value (valueChoice := true) then
+    if let some ty ← h.solvePeers [a,b] true target .value (choice := true) then
       if h.shapes.isInteger ty (target.all h.shapes.isWord) ||
           (target.isNone && (h.shapes.floatName? ty).isSome) then return some ty
       if h.shapes.boolean ty && target.any h.shapes.isInteger then
@@ -1122,7 +1127,7 @@ def OperandContext.choiceType [MonadLiftT (Except String) m] (a b : Expr) (left 
   if peerCandidate a || peerCandidate b then
     let shared := (← h.lendsResult a false) && (← h.lendsResult b false)
     if let some ty ← h.solvePeers [a,b] true (read := if shared then .hold else .value)
-        (valueChoice := !shared) then return ty
+        (choice := true) then return ty
     for e in [a,b] do
       if let some ty := (← h.inspect none e).spelling? then
         if h.aggregate ty && (h.shapes.referent? ty).all (fun r => r.anchor matches .ordinary) then return ty
