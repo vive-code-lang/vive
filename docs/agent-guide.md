@@ -729,18 +729,18 @@ Scan contiguous windows directly. `Chunks` shortens the last chunk. Nonempty inp
 
 `view_sort_unstable(rows[..])` and `view_heap_move_equal(rows[first,count])` may reorder ties. The heap prechecks the range, favors right siblings on ties and promotes equal children. `view_swap_at(rows, i, j)` checks both positions before swapping.
 
-For stable radix sort, use unsigned keys and copyable rows. Pass two disjoint windows large enough for the count.
+Stable radix sort takes unsigned keys and two disjoint windows covering the count. `RowCell` moves whole copyable rows.
 
 `events.vive`
 
 ```vive
-import std.radix_sort (StableRadixSort)
+import std.radix_sort (RowCell, StableRadixSort)
 
 record Event repr C kind time source:word derive copy forget
 signature Batch edit rows scratch:mutview<Event>
 fn at(e:Event): word => e.time
 fn group(e:Event): word => e.kind
-instantiate StableRadixSort rank Batch Event rows.len rows scratch [at group]
+instantiate StableRadixSort rank Batch Event rows.len rows scratch [at group] RowCell
 
 fn order(edit rows scratch:mutview<Event>)
   guard scratch.len >= rows.len

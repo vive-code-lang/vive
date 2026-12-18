@@ -1,3 +1,3 @@
 import "image.vive" (TransferImage)
 
-instantiate TransferImage word
+instantiate TransferImage word false buffer.extend_from_slice

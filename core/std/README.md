@@ -449,10 +449,13 @@ explicit `fail`. `remove` returns the owned item and empties the slot.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
-[OrderedBound](ordered_bound.vive) takes a procedure name, a ring flag, a reader and a storage expression. The [slice search](slice_search.vive) uses the default input type `T[]`. For a custom reader, pass its data type and the element parameter name after the storage expression. For example, `instantiate OrderedBound scan false slice.get data Item[] Item` declares `scan<Item>`. When calling `OrderedScan` directly, supply the element type after the storage expression or forward `T` with `..`.
+[OrderedBound](ordered_bound.vive) takes a procedure name, a ring flag, a reader, a storage expression and an element parameter name. For example, `instantiate OrderedBound scan false slice.get data Item` declares `scan<Item>` with input type `Item[]`, as in [slice search](slice_search.vive). Supply a different input type as the final argument when using a custom reader. When calling `OrderedScan` directly, supply the element type after the storage expression or forward `T` with `..`.
 
 [ScanBuckets and ScanQuery](hash_buckets.vive) take the key type as
 their last input. Pass the type explicitly or forward `K` with `..`.
+
+[ViewHeapSort](view_sort.vive) takes a tie policy. Use `HeapTies::KeepEqual`
+to keep an equal parent or `HeapTies::MoveEqual` to promote the equal child.
 
 ### Walk an indexed heap
 
@@ -525,19 +528,19 @@ windows of two-field keys. The first pair differs. The last two keys match.
 
 Select [`radix_sort`](radix_sort.vive) when each key is an unsigned
 integer and each row is safe to copy. Give the sorter an element type,
-a count and two disjoint windows. The sorter chooses the index.
+a count and two disjoint windows. Pass `RowCell` after the keys to move whole rows.
 Here station comes first, then time. The last key has highest priority.
 
 <!-- vive:check -->
 ```vive
-import std.radix_sort (StableRadixSort)
+import std.radix_sort (RowCell, StableRadixSort)
 
 record Reading repr C station time value:word derive copy forget
 signature Batch edit rows scratch:mutview<Reading>
 fn timestamp(r:Reading):word => r.time
 fn station_id(r:Reading):word => r.station
 
-instantiate StableRadixSort order Batch Reading rows.len rows scratch [timestamp station_id]
+instantiate StableRadixSort order Batch Reading rows.len rows scratch [timestamp station_id] RowCell
 
 fn sort_batch ..Batch
   order(..)
@@ -610,7 +613,9 @@ array. Earlier shifts survive if a comparison refuses.
 One insertion takes at most `count` shifts. Sorting a long sequence
 this way can take quadratic time. [More examples](tests/collections/radix.vive)
 use `InsertionSort` to sort a single field without moving its row.
-`OpenInsertion` lets you fill the vacated position yourself.
+`OpenInsertion` lets you fill the vacated position yourself. Both take a cell
+fragment as their last argument. Use `RowCell` for a whole row or `FieldCell`
+for one field.
 
 ### Borrow temporary rows
 

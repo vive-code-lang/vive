@@ -47,6 +47,6 @@ pub fragment OrderedScan syntax ring syntax fetch syntax storage syntax T place 
   fail
 
 # Supply Data when the reader works on a custom container.
-pub family OrderedBound operation ring fetch storage Data=T[] Element=T
+pub family OrderedBound operation ring fetch storage Element Data=Element[]
   fn operation<{Element}> data:Data key:&Element limit:word -> pos:word
     expand OrderedScan ring fetch storage Element ..

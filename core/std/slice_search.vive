@@ -4,7 +4,7 @@ places: word
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
 places<T> data:T[]
-instantiate OrderedBound slice_bound false slice.get data
+instantiate OrderedBound slice_bound false slice.get data T
 
 static for kind value in [lower 1, upper 2]
   pub fn slice_{kind}_bound<T> data, key:&T -> pos

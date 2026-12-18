@@ -12,7 +12,7 @@ places<T> child:mutview<T>
 fragment ExchangeItems place data place i place j
   view_swap_at data i j
 
-pub family ViewHeapSort ties=HeapTies::KeepEqual
+pub family ViewHeapSort ties
   fn compare_at<T:ord>(child:view<T>, a b) -> order
     left, right := child[a], child[b]
     ref.cmp(order, &left, &right)
@@ -29,7 +29,7 @@ namespace view_equal
   instantiate ViewHeapSort HeapTies::MoveEqual
 
 namespace view
-  instantiate ViewHeapSort
+  instantiate ViewHeapSort HeapTies::KeepEqual
 
   pub fn heap_move_equal<T:ord> child
     view_equal_heap(child, 0, child.len)

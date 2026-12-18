@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector_filled (vector_filled)
-pub import std.radix_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, SortBy,
+pub import std.radix_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, RowCell, SortBy,
                            RadixOrder, RadixPasses, RadixProbe, StableRadixSort)
 
 # Large inputs reach the first descent before any insertion writes.
 pub fragment RadixRows place rows syntax columns local change scratch
   change := 0
-  expand RadixProbe rows.len rows columns change
+  expand RadixProbe rows.len rows columns change RowCell
   using scratch := vector_filled(rows.len, rows[0])
-  expand RadixPasses rows.len rows scratch columns change
+  expand RadixPasses rows.len rows scratch columns change RowCell
 
 pub interface Radix
   fn key(self:Self):word

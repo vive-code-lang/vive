@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub import std.insertion_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, SortBy)
-import std.insertion_sort (RowCell)
+pub import std.insertion_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, RowCell, SortBy)
 
-pub fragment RadixProbe length:word syntax left syntax columns place change syntax cell=RowCell local pos item prior
+pub fragment RadixProbe length:word syntax left syntax columns place change syntax cell local pos item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -29,7 +28,7 @@ fragment RadixCell syntax cell syntax left syntax right static side place index 
   static else
     expand cell right index slot
 
-pub fragment RadixPasses length:word syntax left syntax right syntax columns place change syntax cell=RowCell local bit distance shift src dst
+pub fragment RadixPasses length:word syntax left syntax right syntax columns place change syntax cell local bit distance shift src dst
   side := 0
   let polarity boundaries ordered previous next diff runs bit tail distance shift mask prefix digit:word
   static for column in columns
@@ -89,13 +88,13 @@ pub fragment RadixPasses length:word syntax left syntax right syntax columns pla
       expand cell left i dst
       dst = src
 
-pub fragment RadixOrder length:word syntax left syntax right syntax columns place change syntax cell=RowCell
+pub fragment RadixOrder length:word syntax left syntax right syntax columns place change syntax cell
   expand RadixProbe length left columns change cell
   expand RadixPasses length left right columns change cell
 
 # Stable order by unsigned key projections, least significant first.
 # The mask covers every varying bit of the first projection.
-pub family StableRadixSort name Inputs Item length left right columns cell=RowCell
+pub family StableRadixSort name Inputs Item length left right columns cell
   places: word
   arithmetic wrapping
 

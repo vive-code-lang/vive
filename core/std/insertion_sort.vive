@@ -10,7 +10,7 @@ pub fragment FieldCell syntax projection place index syntax slot
 
 # Open a slot at pos by shifting earlier items to the right. Break
 # in the body when prior belongs before the new item.
-pub fragment OpenInsertion first:word place pos syntax rows syntax prior syntax cell=RowCell local src dst
+pub fragment OpenInsertion first:word place pos syntax rows syntax prior syntax cell local src dst
   while pos > first
     pos -= 1
     expand cell rows pos src
@@ -21,7 +21,7 @@ pub fragment OpenInsertion first:word place pos syntax rows syntax prior syntax 
     dst = prior
     pos -= 1
 
-pub fragment InsertionSort first:word end:word place pos syntax rows syntax item syntax prior syntax cell=RowCell local i src dst
+pub fragment InsertionSort first:word end:word place pos syntax rows syntax item syntax prior syntax cell local i src dst
   for i in first..end where i != first
     pos = i
     expand cell rows pos src
@@ -36,12 +36,12 @@ pub fragment InsertionSort first:word end:word place pos syntax rows syntax item
 # item before shifting and break on ties to retain input order.
 pub fragment InsertSorted place rows end:word item syntax prior first:word=0 local pos
   pos := end
-  expand OpenInsertion first pos rows prior
+  expand OpenInsertion first pos rows prior RowCell
     ..body
   rows[pos] = item
 
 # Sort a live prefix with the same insertion rule.
 pub fragment SortBy place rows end:word syntax item syntax prior first:word=0 local pos
   let pos:word
-  expand InsertionSort first end pos rows item prior
+  expand InsertionSort first end pos rows item prior RowCell
     ..body

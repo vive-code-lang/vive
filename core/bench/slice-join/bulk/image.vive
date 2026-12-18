@@ -1,4 +1,4 @@
-pub family TransferImage T copies=false apply=buffer.extend_from_slice
+pub family TransferImage T copies apply
   arithmetic wrapping
 
   fn load_words input:bytes, offset n cap:word -> vec:buffer<T>
