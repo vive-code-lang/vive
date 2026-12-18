@@ -2977,7 +2977,8 @@ supply the rows and override the count. In `Entry Fresh=(Entry(..0))`,
 the caller supplies the constructor. Use `static padded=false` for a
 Boolean flag. To choose a label, worker or catalog, require the whole
 name as an input. For a fixed policy, put the selection in the body.
-You can publish both forms.
+You can publish both forms. Write a built-in conversion such as
+`u8(1)` without quotes. A quoted callee selects a whole supplied name.
 
 A default can read a single length. A static or explicitly typed
 value can also read a numeric property such as `T.bit_width` or

@@ -270,8 +270,12 @@ private def inputExpression (inputs : Std.HashMap String PublicRoot) (p : Templa
   | .unary _ x => inputExpression inputs p x
   | .binary _ x y => inputExpression inputs p x && inputExpression inputs p y
   | .call t args =>
-    (Core.primitiveConversion t.text || inputs[slotName t.text]? == some .argument) &&
-      args.attach.all (fun a => inputExpression inputs p a.val)
+    let quoted := t.role matches .declared ..
+    let key := if quoted then Family.bindingName t.text else slotName t.text
+    let callable := match inputs[key]? with
+      | some root => root == .argument
+      | none => !quoted && Core.primitiveConversion t.text
+    callable && args.attach.all (fun a => inputExpression inputs p a.val)
   | _ => false
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
@@ -280,7 +284,7 @@ decreasing_by
 private def publicValue (inputs : Std.HashMap String PublicRoot) (p : TemplateFormal) (s : String) : Bool := Id.run do
   if s == "..0" then return p.input matches .capture (.value (some _))
   if p.input.captured && (s matches "true" | "false") then return true
-  if s == "[]" || (number.value? s).isSome || (primitiveCell? s).isSome then return true
+  if s == "[]" || (number.value? s).isSome then return true
   if Core.ByteLiterals.quoted s then return ((lex "" s 1).toOption.map Array.size) == some 2
   let supplied := fun name => inputs[slotName name]? == some .argument
   let atom := fun name => Identifier.valid (Source.memberName name) true || name == "_"

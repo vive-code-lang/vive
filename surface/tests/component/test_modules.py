@@ -2764,6 +2764,28 @@ pub fn probe() -> dst:word
             run(joined)
         self.assertEqual(run(joined.replace("pub fragment", "fragment")), 12)
 
+    def test_public_conversion_cannot_call_a_projected_method(self):
+        seller = """methods len
+fn len(x:u8[2], n:word):word => 29
+pub fragment Quote(syntax rows,syntax `u8`=rows.len,syntax amount=(`u8`(1)))
+  return amount
+"""
+        buyer = """import wire (Quote)
+fn price(x:word):word => 7
+pub fn probe():word
+  rows:u8[2] := [1,2]
+  expand Quote(rows)
+"""
+        def run(source, provider):
+            return request("run", entry="probe", path="app.vive", source=source,
+                           files={"wire.vive": provider})["observation"]["result"]
+        for name in ("`u8`", "f32"):
+            with self.assertRaisesRegex(Diagnostic, "Public default amount"):
+                run(buyer, seller.replace("`u8`", name))
+        self.assertEqual(run(buyer, seller.replace("(`u8`(1))", "u8(1)")), 1)
+        self.assertEqual(run(buyer.replace("Quote(rows)", "Quote(rows,price)"),
+                             seller.replace("=rows.len", "")), 7)
+
     def test_public_defaults_cannot_select_a_private_byte_layout(self):
         for operand, body, expected in [
             ("amount:word=(x.max.price.stride)", "amount", 2),
