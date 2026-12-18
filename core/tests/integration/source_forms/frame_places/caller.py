@@ -30,4 +30,5 @@ def run_cases(source, **entries):
 def run(*scenarios):
     for scenario in scenarios:
         with tempfile.TemporaryDirectory() as tmp:
-            scenario(Path(tmp))
+            # Compute relative imports from the same physical directory as the loader.
+            scenario(Path(tmp).resolve())
