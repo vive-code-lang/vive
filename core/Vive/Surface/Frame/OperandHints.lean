@@ -743,7 +743,7 @@ def OperandContext.booleanType? (other : Expr) (peer : m String) (target : m (Op
 
 private def OperandContext.integerWidth? (w : OperandWidth)
     (other : Expr) (peer : String) (target : Option String) : m (Option String) := do
-  if !w.literalData && h.shapes.boolean peer then
+  if h.shapes.boolean peer then
     return target.filter h.shapes.isInteger <|> some w.kind.width
   let accept := if w.literalData then h.shapes.fixedInteger else h.shapes.isInteger
   let fixed := (some peer).filter accept

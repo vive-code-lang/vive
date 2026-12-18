@@ -95,6 +95,16 @@ pub fn caller(ready flip:bool) -> total echoed saved:word
         assert observe(fn, True, True) == (1, 1, 1)
         self.check_framed("renderedWorker")
 
+    def test_boolean_and_literal_width(self):
+        fn = self.export("""pub fn caller(flag:bool) -> left right:word
+  a:u8 := (255 +% 1) +% flag
+  b:u8 := flag +% (255 +% 1)
+  return a, b
+""", [c.c_bool], outputs=2)
+        assert observe(fn, False) == (0, 0)
+        assert observe(fn, True) == (1, 1)
+        self.check_framed("sourceProgram")
+
     def test_signed_literal_with_a_boolean_field_or_index(self):
         fn = self.export("""type Flag = bool
 record Cell bit:Flag derive copy forget
