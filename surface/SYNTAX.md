@@ -1604,6 +1604,10 @@ in registers across iterations. The caller retains its mask on both
 exits. Borrow the record when the procedure needs a live view or when
 copying it would be expensive.
 
+A `rows:T[]` input can borrow an array or an existing slice. If a
+procedure returns `&rows[i]`, finish reading the reference before
+editing the array.
+
 When a helper takes `rows:T[]`, pass a `buffer<T>` place directly.
 For example, `count(bank.rows)` lends the live elements of `bank.rows` for
 the call. As with `bank.rows[..]`, the argument captures the length before

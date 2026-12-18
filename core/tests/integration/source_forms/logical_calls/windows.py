@@ -415,6 +415,26 @@ pub fn caller(first:bool):word
         assert observe(fn, False) == (21,)
         self.check_framed("sourceProgram")
 
+    def test_physical_slice_input_lends_the_original_array(self):
+        source = """proc first<T>(xs:T[], i:word, out?:&T@xs) ok(=,out:&T@xs) err(=)
+  out = &xs[i]
+pub fn caller(p:bool, i:word):word
+  a:u8[2] := [11,7]
+  b:u8[2] := [17,19]
+  bx:u8[] := b
+  item := if p then first(a,i) else first(bx,0)
+  prior := item.bits
+  a[0] = 19
+  return prior +% a[0].bits
+"""
+        fn = self.export(source, [c.c_bool, WORD], outputs=1)
+        assert observe(fn, True, 0) == (30,)
+        assert observe(fn, False, 2) == (36,)
+        assert not fn(True, 2, c.byref(WORD()))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("  prior := item.bits", "  a[0] = 19\n  prior := item.bits"))
+        self.assert_rejected([VIVE, "check", self.source], "'a'", "live")
+
     def test_local_slices_share_the_selected_call_lenders(self):
         source = """fn stay(s:word[]) -> part:word[]@s => s[..]
 pub fn caller(first:bool, i:word):word

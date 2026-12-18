@@ -71,7 +71,7 @@ private partial def loanInputs (h : OperandHints m Expr)
       continue
     let kind := unanchored (← h.ordinary arg)
     let produced := arg matches .call ..
-    let slice := slices.slice result && f.type.any slices.slice
+    let slice := f.type.any slices.slice
     if slice && !produced && (repeated || (arg matches .window ..) || !slices.slice kind) then
       let ty := if c.typeParams.isEmpty then f.type.getD kind else if slices.slice kind then kind
         else ((calls.window? kind false).map Prod.snd).getD result
@@ -82,7 +82,7 @@ private partial def loanInputs (h : OperandHints m Expr)
         grants := (.view arg.site f.name,kind) :: grants
         continue
       -- A physical frame needs its own slot even for a named loan.
-      unless produced || (c.mode f == .frame && calls.reborrows kind) do continue
+      unless produced || c.mode f == .frame do continue
       if produced then grants ← loanInputs h resolve arg kind grants
       grants := (.input arg.site f.name,kind) :: grants
     else if f.type.any calls.reborrows then

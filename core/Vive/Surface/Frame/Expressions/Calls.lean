@@ -553,7 +553,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- The lender plan has already reserved a separate slot for this input.
     if detach && grant.isNone then
       if !complete && v.front.isDigit then snap? := some "word"
-      else if slot.2 then snap? ← placeType v
+      else if slot.2 then snap? := (← placeType v).filter (!calls.lendsArray f ·)
     if captures?.isSome && f.byValue && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)

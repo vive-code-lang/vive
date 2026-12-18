@@ -53,14 +53,21 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
   c.detachesInput f complete fun _ =>
     ((f.type.bind (calls.formalType? c)).bind (calls.snapshotParams? shapes)).any List.isEmpty
 
+/-- An array already supplies a new slice descriptor at entry. -/
+def Callables.lendsArray (s : Callables) (f : Source.Formal) (ty : String) :=
+  f.type.any ({calls := s} : Callables.InputViews).slice && (s.storageType? ty matches some (.array ..))
+
+private def Callables.sharedInput (s : Callables) (ty : String) :=
+  s.reborrows ty || ({calls := s} : Callables.InputViews).slice ty
+
 /-- Detaching a shared input gives the frame a new loan of the same storage. -/
 @[inline] def Callables.detachOp (calls : Callables) (shapes : RecordShapes) (ty : String) : String :=
-  if shapes.isWord ty then "set" else if calls.reborrows ty then "borrow.place" else "dup"
+  if shapes.isWord ty then "set" else if calls.sharedInput ty then "borrow.place" else "dup"
 
 /-- An extra loan ends at its last use, including use through a returned lender. -/
 @[inline] def Callables.canSkipInputDrop (calls : Callables) (shapes : RecordShapes)
     (reader detached : Bool) (ty : String) : Bool :=
-  (detached && calls.reborrows ty) || calls.canSkipDrop shapes reader ty
+  (detached && calls.sharedInput ty) || calls.canSkipDrop shapes reader ty
 
 private inductive FinalInput where
   | place | offer | value | octet
