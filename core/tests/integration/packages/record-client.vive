@@ -89,14 +89,14 @@ pub fn compare_samples(i) -> same
   slice.open middle a.values 1 3 ?
   guard !different(middle, a.values[0,3])
   drop(middle)
-  whole := word(a == b)
+  whole := a == b
   guard whole == same_samples(&a, &b)
   b.origin.y = -1
-  guard a.origin != b.origin
+  guard a.origin != b.origin && !same_samples(&a, &b)
   order := 0
   guard next_origin(edit order, 1) != next_origin(edit order, 2)
   guard order == 12
-  return whole
+  return word(whole)
 
 instantiate ViewFold highest i16 i16 max
 

@@ -129,7 +129,7 @@ The listener is nonblocking internally. If another worker accepts the connection
 
 ## Diagnose a refusal
 
-Keep the original errno for diagnostics. `os_error_message code dst → size` writes the host message and a trailing NUL. `size` excludes the NUL. `os_error_kind code → kind` and `os_timed_out code → yes` take no errno output.
+Keep the original errno for diagnostics. `os_error_message code dst → size` writes the host message and a trailing NUL. `size` excludes the NUL. `os_error_kind code → kind` and `os_timed_out code → yes:bool` take no errno output. Use `if os_timed_out(code)` to handle a timeout.
 
 | Kind | Meaning | Kind | Meaning |
 | --- | --- | --- | --- |

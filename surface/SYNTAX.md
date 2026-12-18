@@ -3457,8 +3457,8 @@ record Cursor repr C start count:word tag:u8 derive copy forget
 instantiate EqualFields same_cursor Cursor Cursor(..)
 ```
 
-`same_cursor(&a, &b)` returns 0 at the first mismatch and 1 if
-all fields match. For just two fields, use the list form
+`same_cursor(&a, &b)` returns a Boolean. It returns `false` at the first
+mismatch and `true` if all fields match. For just two fields, use the list form
 `instantiate EqualFields(same_cursor, Cursor, [start, count])`.
 Each selected field must support `!=`.
 Integer arrays and slices compare by length and contents. Comparing

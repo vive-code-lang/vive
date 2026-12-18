@@ -24,12 +24,12 @@ pub fragment SaveFields syntax target syntax fields
   static for field in fields
     target.{field} = {field}
 
-# Compare the selected fields in order. Never read a product's padding.
+# Return true when the selected fields match. Never read a product's padding.
 pub family EqualFields name Row fields
-  pub fn name(left right:&Row) -> same:word
+  pub fn name(left right:&Row) -> same:bool
     static for field in fields
-      if left.{field} != right.{field} return 0
-    return 1
+      if left.{field} != right.{field} return false
+    return true
 
 # Lend the payload of one alternative stored in an indexed row.
 pub family BorrowCase name Store field tag T

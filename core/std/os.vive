@@ -127,7 +127,7 @@ namespace os
   pub extern c threadsafe noescape fn arg_copy index edit dst ! error = vv_os_arg_copy
   pub extern c threadsafe fn pid() -> id = vv_os_pid
 
-  pub fn timed_out code -> yes
+  pub fn timed_out code -> yes:bool
     kind := error_kind(code)
     return kind == 2
 
