@@ -32,6 +32,7 @@ def expressionType (s : State) : Except String String := do
 
 def nameFields : Compile Unit := do
   let marker ← take
+  syntaxP (requireLexical marker)
   let mut seen : PlaceIndices := {}
   repeat
     let s ← get
@@ -61,14 +62,16 @@ private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : 
 
 /-- Resolve authored origins before installing a local that may shadow a name.
     Inferred types already refer to physical slots. -/
-def localType (s : State) (raw : String) :=
+def localType (raw : String) : Compile String := do
+  let s ← get
   let ty := s.calls.nominals.annotation raw
-  if ty.contains '@' then mapAnchors ty s.path else ty
+  return if ty.contains '@' then mapAnchors ty s.path else ty
 
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
   if (← peek).text == ".." then
     let gap ← take
+    syntaxP (requireLexical gap)
     let target ← name
     expect ";"
     let some ty ← nameType target.text | problem target "expected a typed record place"
@@ -78,11 +81,10 @@ def localPlaces (compact := false) : Compile Unit := do
     return
   repeat
     let group ← syntaxP (localGroup compact)
-    let ty := group.ty?.map (localType (← get))
+    let ty ← group.ty?.mapM localType
     if let some input := group.initial? then
       if group.capture then
-        let value := match input with | .propagate _ e => e | e => e
-        let path ← hostPath? value
+        let path ← hostPath? input
         unless path.any (Host.aggregate ·.type) do
           let n := group.first.text
           problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
@@ -92,7 +94,7 @@ def localPlaces (compact := false) : Compile Unit := do
         problem group.first "'let' declares vacant storage. To initialize here, remove 'let' and use ':='."
       let context := (← get).placeTypes
       for n in group.first :: group.rest do
-        let expected := ty <|> (context.lookup n.text).map (localType (← get))
+        let expected ← if ty.isSome then pure ty else (context.lookup n.text).mapM localType
         discard <| declare n (expected.getD "")
     if !(← accept ",") then break
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
@@ -109,9 +111,10 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   if (← destinationType dst) != "word" then return none
   match e with
   | .name t =>
-    let src ← resolveOperand t
-    if later || published.contains src || (← get).types[src]? != some "word" then return none
-    return some src
+    let s ← get
+    let src := s.path t.text
+    if later || published.contains src || s.types[src]? != some "word" then return none
+    return some (← resolveOperand t)
   | .literal t n =>
     if n > wordMax then problem (t.token "") "integer does not fit in a word"
     return some (toString n)
@@ -128,7 +131,7 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : C
       | .name src => some src
       | _ => if single then movedField? scope.path e else none
     if let some src := source? then
-      if (← resolveOperand src) == dst then return ← hold e (dst,later)
+      if scope.path src.text == dst then return ← hold e (← resolveOperand src,later)
   let slot := (← get).calls.resultPlace (← destinationType dst)
   let place ← if single || slot.direct then pure dst else freshSlot slot.ty
   expressionTo place e
@@ -170,8 +173,8 @@ private def resultOperands (site : Token) (first : Expr) (names : List String) :
   let mut es := #[first]
   while ← accept "," do es := es.push (← syntaxP resultOperand)
   expect ";"
-  let some supply := resultRange? es.toList names.length | return es
-  return (← expandRange site es.toList names rangeArgument fun _ => supply).toArray
+  let some gap := resultRange? es names.length | return es
+  return (← expandRange site es.toList names rangeArgument fun _ => gap.supply).toArray
 
 /-- Close the lexical owners before clearing the scalar slots consumed on this exit. -/
 def closeExit (site : Site) (exits : LogicalExits) (failing := false) : Compile Unit := do
@@ -206,8 +209,7 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
     let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
       bindCall? (destinations.toArray.map Expressions.Destination.place) first (exits.canComplete (!failing) 1)
       else pure none
-    if forwarded.isSome then
-      expect ";"
+    if forwarded.isSome then expect ";"
     else
       let args ← resultOperands t first roles
       let values := exits.complete (!failing) args.toList
@@ -288,7 +290,7 @@ def assignOpened? : Compile Bool := do
     cleanup only once the initializer or assignment has succeeded. -/
 def scopedPlace : Compile Token := do
   let place ← name
-  let ty := (← syntaxP localAnnotation).map (localType (← get))
+  let ty ← (← syntaxP localAnnotation).mapM localType
   if ty.isSome || (← peek).text == ":=" then
     expect ":="
     let dst ← bindInitial place ty (← syntaxP valueExpression)

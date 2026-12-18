@@ -34,9 +34,9 @@ namespace word_byte_window
     pad := (8 - width) << 3
     return packed >> pad << pad
 
-  pub fn get words view index -> byte => prefix(.., 1)? >> 56
+  pub fn get words view index -> byte => prefix(.., 1) >> 56
 
-  pub fn read_be64 words view index -> value => prefix(.., 8)?
+  pub fn read_be64 words view index -> value => prefix(.., 8)
 
   # The middle contains only whole words inside the logical window.
   pub fn words words view -> head, middle:word[], tail

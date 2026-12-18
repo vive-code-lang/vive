@@ -25,7 +25,7 @@ fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layout matrix
       v := vplane[vr +% col]
       invoke sws_yuv_rgb kind l .. ?
       pos := x *% bpp +% dr
-      sws_rgb_write .. ?
+      sws_rgb_write ..
       drop(rgb)
       x +%= 1
     y +%= 1
@@ -33,7 +33,7 @@ fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layout matrix
 pub fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit w h ys us vs ds -> written
   let n:word
   let y0 u0 v0 d0 ye ue ve de
-  sws_planar_shape .. ?
+  sws_planar_shape ..
   let bpp layout matrix range:word
   layout, matrix, range, bpp = 2, 2, 1, 4
   row := w *% bpp
@@ -43,7 +43,7 @@ pub fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit w h ys us vs ds ->
     [y ys w h y0 ye, u us cw ch u0 ue, v vs cw ch v0 ve, dst ds row h d0 de]
     n = plane.len
     invoke sws_plane_extent n stride width height start length ?
-  planar_direct y u v .. ?
+  planar_direct y u v ..
   written = de
 
 # Y occupies 192 bytes followed by 48-byte U and V planes.

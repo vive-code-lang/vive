@@ -13,6 +13,6 @@ pub fn lower(n:Positive):Positive => n - 1
 pub fn cancellation(a b:Word):Word => (a + b) - b
 pub fn zero_after(a b:Word):Word => (a * b) * 0
 fn bump(n:Word):Word => n + 1
-pub fn inferred(n:Word):Word => bump(n)?
+pub fn inferred(n:Word):Word => bump(n)
 pub fn narrow(n:Word):Bridge => Bridge(n)
 pub fn maximum():Word => Word.max

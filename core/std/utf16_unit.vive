@@ -11,7 +11,7 @@ namespace utf16
     u8.from_word low lo ?
     pack unit ..
 
-  pub fn unit_value unit:Utf16Unit -> value => unit_read(&unit)?
+  pub fn unit_value unit:Utf16Unit -> value => unit_read(&unit)
 
   pub fn unit_read unit:&Utf16Unit -> value
     let lo hi

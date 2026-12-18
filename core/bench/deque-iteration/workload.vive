@@ -17,9 +17,9 @@ pub fn consume_deque<K:key> take q:Deque<K>, n mode -> result
   using on fail q
     if mode != 0
       repeat n >> 2
-        using on fail item := deque_pop_front(edit q)?
-        deque_push_back(edit q, move item)?
-    iter = deque_into_iter(move q)?
+        using on fail item := deque_pop_front(edit q)
+        deque_push_back(edit q, move item)
+    iter = deque_into_iter(move q)
   using on fail iter
   h := 7
   stop := n
@@ -27,11 +27,11 @@ pub fn consume_deque<K:key> take q:Deque<K>, n mode -> result
   for i in ..stop
     let item:K
     if mode == 2 || (mode != 3 && i & 1 == 0)
-      item = deque_into_next(edit iter)?
+      item = deque_into_next(edit iter)
     else
-      item = deque_into_next_back(edit iter)?
+      item = deque_into_next_back(edit iter)
     observe(move item, edit h)
-  h = h * 33 + deque_into_len(&iter)?
+  h = h * 33 + deque_into_len(&iter)
   if mode != 5
     drop iter
     return h
@@ -46,13 +46,13 @@ pub fn consume_deque<K:key> take q:Deque<K>, n mode -> result
 
 pub family Ring name Item owns
   pub fn name(n mode:word):word
-    q := deque_init<Item>(n)?
+    q := deque_init<Item>(n)
     using on fail q
       for i in ..n
         id := i *% 2654435761 +% 109
         static if owns
-          using on fail data := owner.from(id, id ^ 90)?
-          deque_push_back(edit q, move data)?
+          using on fail data := owner.from(id, id ^ 90)
+          deque_push_back(edit q, move data)
         static else
-          deque_push_back(edit q, move id)?
-    return consume_deque(move q, n, mode)?
+          deque_push_back(edit q, move id)
+    return consume_deque(move q, n, mode)

@@ -27,9 +27,9 @@ decimal = "decimal"
     src.write_text("""import std.ascii (ascii_decimal)
 places: word
 pub fn answer() -> status
-  return ascii_decimal("42", 255)?
+  return ascii_decimal("42", 255)
 pub fn decimal()
-  status := answer()?
+  status := answer()
   guard status == 42
 """)
 

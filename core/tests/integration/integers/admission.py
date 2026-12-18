@@ -19,17 +19,17 @@ def invalid_inputs(root):
     for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
                  'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                  'fn id<T:integer>(x:T):T => x\n'
-                 'pub fn bad(flag:bool):bool => id(flag)?',
+                 'pub fn bad(flag:bool):bool => id(flag)',
                  'pub domain Count = 0..=255\nfn raw<T:integer>(x:T):word => x.bits\n'
-                 'pub fn bad(c:Count):word => raw(c)?',
+                 'pub fn bad(c:Count):word => raw(c)',
                  'pub domain Count = 0..=255\nfn width<T:integer>():word => T.bit_width\n'
-                 'fn read<T:integer>(x:T):word => width<T>()?\n'
-                 'pub fn bad(c:Count):word => read(c)?',
+                 'fn read<T:integer>(x:T):word => width<T>()\n'
+                 'pub fn bad(c:Count):word => read(c)',
                  'record Counts bit_width:word\n'
                  'fn bad<T:integer>(x:T, T:Counts):word => x.bits[..T.bit_width]',
                  'type Bad = range<0,256,u8>', 'pub fn bad(x:i16):i8 => x',
                  'type T = u8\nfn pass<T>(take x:T):T => move x\n'
-                 'pub fn bad(val x:i64):u16 => pass(move x)?',
+                 'pub fn bad(val x:i64):u16 => pass(move x)',
                  'pub fn bad():u8 => i64(257).bits',
                  'pub fn bad():u8 => i64(257).bits[..64]',
                  'domain Step = -3..=31\npub fn bad(x:Step):u8 => u8.from_bits(x)',
@@ -51,7 +51,7 @@ def invalid_inputs(root):
                  'domain Octet = u8\npub fn bad():word\n'
                  '  static n := Octet(1) + u8(1)\n  return word(n)',
                  'type T = u8\nfn get<T:integer>():word\n'
-                 '  static n := T.max\n  return n\npub fn bad():word => get<u16>()?',
+                 '  static n := T.max\n  return n\npub fn bad():word => get<u16>()',
                  'type max = u8\npub fn bad():word\n'
                  '  static n := `max`(1, 2)\n  return word(n)',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'

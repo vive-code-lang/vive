@@ -72,7 +72,7 @@ class ByteModuleDAG(unittest.TestCase):
         text = '''import "left.vive" as left
 import "right.vive" as right
 fn value(x:left.First):word => x.value
-pub fn read(input:bytes):word => value(right.Second(word(input[0])))?
+pub fn read(input:bytes):word => value(right.Second(word(input[0])))
 '''
         source = self.write('root.vive', text)
         for client in self.routes(source, 'read'):
@@ -150,7 +150,7 @@ import "order.vive" (compare)
 import std.bytes as raw
 pub fn check(a b:bytes, first last:word) -> eq:word order:word direct:word
   using window := a[first..last]
-  return same(window, b)?, compare(window, b)?, raw.equal(window, b)?
+  return same(window, b), compare(window, b), raw.equal(window, b)
 ''')
         for client in self.routes(source, 'check', ['std.byte_order']):
             for stop, result in [(3, [1, 1, 1]), (2, [0, 0, 0]), (4, None)]:
@@ -178,7 +178,7 @@ pub fn {name}(data:span, key:word) -> pos:word
         source = self.write('words.vive', '''import "lower.vive" (lower)
 import "upper.vive" (upper)
 pub fn bounds(data:span, first last key:word) -> lo:word hi:word
-  return lower(data[first..last], key)?, upper(data[first..last], key)?
+  return lower(data[first..last], key), upper(data[first..last], key)
 ''')
         for client in self.routes(source, 'bounds', ['std.search']):
             for first, stop, result in [(1, 4, [1, 3]), (2, 2, [0, 0]), (0, 6, None), (3, 2, None)]:

@@ -35,7 +35,7 @@ theorem legacy_first (q other : Member) (same : ∀ k, k ∈ names ↔ k ∈ q.a
 end Grants
 
 theorem Publication.ABI.equal_grants (left : Publication.ABI p g n q a) (right : Publication.ABI t h m s b) :
-    a.grants = b.grants ↔ ∀ k, Grants.Requires g n k ↔ Grants.Requires h m k := by
+    a.grants = b.grants ↔ ∀ k, Grants.Requires (callbackGraph g) n k ↔ Grants.Requires (callbackGraph h) m k := by
   constructor
   · intro eq k; rw [←left.grants,←right.grants,eq]
   · exact fun h => left.ordered.equal right.ordered (by simpa only [left.grants,right.grants] using h)

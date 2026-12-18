@@ -88,7 +88,7 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
       exact applied_iff.mpr ⟨_,made,flow⟩
 
 def declarations (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool) : Rules where
-  writer := {root:=path,templates:=fs,codes,path,mask,put:=fun live => emit live path fs}
+  writer := {root:=path,codes,path,mask,put:=fun live => emit live path fs}
   accepts := fun _ => True
   piece live := Piece live path fs mask
   check := by simp [pure,Except.pure]

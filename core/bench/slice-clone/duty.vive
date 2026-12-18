@@ -2,9 +2,9 @@ pub resource Duty payload:owner
 
 arithmetic wrapping
 
-pub fn open_duty(tag:word) -> duty:Duty => Duty(owner.from(tag, tag ^ 90)?)
+pub fn open_duty(tag:word) -> duty:Duty => Duty(owner.from(tag, tag ^ 90))
 
-pub fn clone_duty(original:&Duty) -> copy:Duty => open_duty(original.payload[0])?
+pub fn clone_duty(original:&Duty) -> copy:Duty => open_duty(original.payload[0])
 
 pub fn settle_duty(take duty:Duty, edit total:word)
   using data := move duty.payload

@@ -17,10 +17,10 @@ fn endpoints n mode -> first end
 
 # Mode 6 starts at the back. Modes 1, 9 and 10 read from the front.
 fn next<T> edit drain:VectorDrain<T>, mode step -> item:T
-  if mode == 6 return vector_drain_next_back(edit drain)?
+  if mode == 6 return vector_drain_next_back(edit drain)
   if mode != 1 && mode != 9 && mode != 10 && (step & 1) != 0
-    return vector_drain_next_back(edit drain)?
-  return vector_drain_next(edit drain)?
+    return vector_drain_next_back(edit drain)
+  return vector_drain_next(edit drain)
 
 static for T owns in [(word, false), (owner, true)]
   fn id_{T}(item:T):word
@@ -33,41 +33,41 @@ static for T owns in [(word, false), (owner, true)]
     on fail vector_drain_discard(move drain)
     step := 0
     while true
-      size := vector_drain_len(&drain)?
+      size := vector_drain_len(&drain)
       h = h * 33 + size
-      if size == 0 return vector_drain_finish_empty(move drain)?
+      if size == 0 return vector_drain_finish_empty(move drain)
       if mode == 5 || mode == 11 || ((mode == 6 || mode == 10) && step == 1)
-        return vector_drain_close(move drain)?
-      using item := next(edit drain, mode, step)?
-      h = h * 33 + id_{T}(item)?
+        return vector_drain_close(move drain)
+      using item := next(edit drain, mode, step)
+      h = h * 33 + id_{T}(item)
       step++
 
   pub fn drain_{T} n mode -> result
-    vec := vector_init<T>(n)?
+    vec := vector_init<T>(n)
     h := 7
     using on fail vec
       # The initial capacity is exactly n. Fill those slots with public pushes.
       while vec.len < vec.capacity
         tag := vec.len * 2654435761 + 97
         static if owns
-          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+          vector_push(edit vec, owner.from(tag, tag ^ 90))
         static else
-          vector_push(edit vec, move tag)?
-      h = h * 33 + vector_len(&vec)?
+          vector_push(edit vec, move tag)
+      h = h * 33 + vector_len(&vec)
       if try invoke vector_pop(edit vec, item)
         using on fail item
-        h = h * 33 + id_{T}(item)?
-        vector_push(edit vec, move item)?
+        h = h * 33 + id_{T}(item)
+        vector_push(edit vec, move item)
     if mode != 0
       first, end := endpoints(n, mode)
       let drain:VectorDrain<T>
       using on fail vec
-        drain = vector_drain(move vec, first, end)?
-      vec = visit_{T}(move drain, mode, edit h)?
+        drain = vector_drain(move vec, first, end)
+      vec = visit_{T}(move drain, mode, edit h)
     using on fail vec
-    h = h * 33 + vector_len(&vec)?
+    h = h * 33 + vector_len(&vec)
     while try invoke vector_pop(edit vec, item)
       using item
-      h = h * 33 + id_{T}(item)?
-    vector_release_empty(move vec)?
+      h = h * 33 + id_{T}(item)
+    vector_release_empty(move vec)
     return h

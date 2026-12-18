@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import "reader.vive" as read
 pub fn observe_result(limit:read.Count, mode:read.Mode) -> tag payload:word
-  match read.run(limit,mode)?
+  match read.run(limit,mode)
     Ok(value) => return 0,word(value)
     Err(code) => return 1,word(code)
 
 pub fn observe_report(limit:read.Count, mode:read.Mode) -> tag first second:word
-  match read.report(limit,mode)?
+  match read.report(limit,mode)
     Ok(value) => return 0,word(value),0
     Read(code) => return 1,word(code),0
     Cleanup(code) => return 2,word(code),0

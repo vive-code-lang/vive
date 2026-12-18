@@ -42,7 +42,7 @@ class ProviderLibraryGroup(LibraryCaller):
         self.provider = self.client / 'provider/root.vive'
 
     def test_native_callers_use_the_snapshot_during_generation(self):
-        changes = [(self.client / 'source.vive', 'return N(v)?', 'return 0'),
+        changes = [(self.client / 'source.vive', 'return N(v)', 'return 0'),
                    (self.provider.parent / 'left.vive', 'return 11', 'return 91')]
 
         def replace_during(operation):
@@ -97,7 +97,7 @@ class ProviderLibraryGroup(LibraryCaller):
     def test_a_redirected_provider_already_in_the_graph_is_stale(self):
         source = self.root / 'client.vive'
         source.write_text('import "a.vive"\nimport "b.vive"\n'
-                          'pub fn run():word => a.pick()? + b.pick()?\n')
+                          'pub fn run():word => a.pick() + b.pick()\n')
         for name, value in (('a', 11), ('b', 91)):
             (self.root / f'{name}.vive').write_text(f'pub fn pick():word => {value}\n')
         alias = self.root / 'alias.vive'
@@ -143,7 +143,7 @@ class ProviderLibraryGroup(LibraryCaller):
 
     def test_two_providers_keep_their_private_helpers(self):
         client = self.root / 'client.vive'
-        client.write_text('import proc left\nimport proc right\npub fn run():word => left()? + right()?\n')
+        client.write_text('import proc left\nimport proc right\npub fn run():word => left() + right()\n')
         folder = self.provider.parent
         self.check_result(client, folder / 'left.vive', 'run', '', 42,
                           extra=['--core-library', str(folder / 'right.vive')])
@@ -161,7 +161,7 @@ int main(void) {{
 
     def test_provider_and_client_keep_separate_installed_and_quoted_names(self):
         self.provider.write_text('import std.search\n'
-                                 'pub fn bound(data:span, key:word):word => search.upper_bound(data,key)?\n')
+                                 'pub fn bound(data:span, key:word):word => search.upper_bound(data,key)\n')
         (self.root / 'std').mkdir()
         local = self.root / 'std/search.vive'
         local.write_text('pub fn offset():word => 7\n')
@@ -169,8 +169,8 @@ int main(void) {{
         entry.write_text('import std.search, std.words\nimport "std/search.vive" as local\n'
                          'import proc bound\n'
                          'pub fn both(data:span, key:word):word\n'
-                         '  lo := search.lower_bound(data,key)?\n'
-                         '  return lo + bound(data,key)? + local.offset()? + words.total(data)?\n')
+                         '  lo := search.lower_bound(data,key)\n'
+                         '  return lo + bound(data,key) + local.offset() + words.total(data)\n')
         self.check_result(entry, self.provider, 'both', '(const uint64_t[]){1, 3, 3}, 3, 3', 18)
 
     def test_client_namespace_survives_a_sibling_provider(self):
@@ -178,7 +178,7 @@ int main(void) {{
         folder.mkdir(parents=True)
         root = folder / 'root.vive'
         root.write_text('module maths.numbers.root\nimport maths.numbers.leaf\nimport proc step\n'
-                        'pub fn run(x:word):word => step(leaf.pick(x)?)?\n')
+                        'pub fn run(x:word):word => step(leaf.pick(x))\n')
         (folder / 'leaf.vive').write_text('module maths.numbers.leaf\npub fn pick(x:word):word => x\n')
         provider = folder / 'step.vive'
         provider.write_text('pub fn step(x:word):word => x + 1\n')
@@ -188,10 +188,10 @@ int main(void) {{
         folder = self.root / 'util'
         folder.mkdir()
         root = folder / 'root.vive'
-        root.write_text('import "leaf.vive"\npub fn flag():bool => leaf.invert(false)?\n')
+        root.write_text('import "leaf.vive"\npub fn flag():bool => leaf.invert(false)\n')
         (folder / 'leaf.vive').write_text(
-            'module util.leaf\nimport util.bits\npub fn invert(x:bool):bool => bits.flip(x)?\n')
+            'module util.leaf\nimport util.bits\npub fn invert(x:bool):bool => bits.flip(x)\n')
         (folder / 'bits.vive').write_text('module util.bits\npub fn flip(x:bool):bool => !x\n')
         entry = self.root / 'client.vive'
-        entry.write_text('import proc flag\npub fn run():bool => flag()?\n')
+        entry.write_text('import proc flag\npub fn run():bool => flag()\n')
         self.check_result(entry, root, 'run', '', 1)

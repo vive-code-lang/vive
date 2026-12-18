@@ -44,7 +44,7 @@ private def booleanPeer (other : Input) (dst : Option String) (peer : Read Strin
 def Input.number (x other : Input) (dst : Option String) (saved : Option String := none) : Read String := do
   let ctx ← read
   let resolve := fun t : Token => do return ctx.numericConstructor? {t with text := ← liftM (ctx.targetAt t)}
-  if let some n ← ctx.source.environment.shapes.immediate? resolve nameType x.term other.term then
+  if let some n ← ctx.source.environment.shapes.immediate? resolve nameType x.term other.term (saved.map typeOf) then
     return toString n
   if let some n ← Surface.Frame.wordPeer? resolve x.term other.term other.numberType then return toString n
   if (x.term matches .field ..) && !mayWrite other.term then

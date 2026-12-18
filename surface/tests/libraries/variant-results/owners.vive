@@ -5,19 +5,19 @@ pub domain Value = 0..=255
 pub domain Code = 0..=0
 
 pub fn receive(mode:Mode, number:Value):Result<Value,Code>
-  held := issue(word(mode), word(number))?
+  held := issue(word(mode), word(number))
   let changed:Value
   using on fail held
     changed = number + 1
   match held
     Empty => return Ok(changed)
     Granted(ticket) =>
-      value := settle(move ticket)?
-      return Ok(Value(value)?)
-    Denied(reason) => return Ok(Value(reason)?)
+      value := settle(move ticket)
+      return Ok(Value(value))
+    Denied(reason) => return Ok(Value(reason))
 
 pub fn unpack(mode:Mode, number:Value) -> tag value:word
-  answer := receive(mode, number)?
+  answer := receive(mode, number)
   match answer
     Ok(x) => return 0, word(x)
     Err(code) => return 1, word(code)

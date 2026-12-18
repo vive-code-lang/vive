@@ -5,7 +5,7 @@ import std.le
 pub record Header height:word depth:word colors:word derive copy forget
 
 pub fn capture(dib:bytes):Header
-  height := le.read(dib[8..12], 4)?
-  depth := le.read(dib[14..16], 2)?
-  colors := le.read(dib[32..36], 4)?
+  height := le.read(dib[8..12], 4)
+  depth := le.read(dib[14..16], 2)
+  colors := le.read(dib[32..36], 4)
   return Header(height, depth, colors)

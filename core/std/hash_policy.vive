@@ -35,7 +35,7 @@ namespace policy
       mask = 0
     else
       room := 4
-      chained_capacity_for(edit room, cap)?
+      chained_capacity_for(edit room, cap)
       invoke chained_storage .. room mask ?
     free top := ..0
     pack map .. builder
@@ -78,7 +78,7 @@ namespace policy
       room := cells.capacity
       if need > room
         room .= max(4)
-        chained_capacity_for(edit room, need)?
+        chained_capacity_for(edit room, need)
         invoke rehash .. room ?
 
   pub fn map_capacity<K,V,P>(..ReadMap) -> cap => map.cells.capacity
@@ -120,7 +120,7 @@ namespace policy
       else
         cap := cells.capacity
         if top >= cap
-          chained_capacity_grow(edit cap, 2)?
+          chained_capacity_grow(edit cap, 2)
           invoke rehash .. cap ?
         i = top
         top +%= 1
@@ -160,7 +160,7 @@ namespace policy
 
   pub fn set_reserve<K,P>(edit set, extra)
     with edit set as ..
-      map_reserve .. ?
+      map_reserve ..
 
   pub fn set_insert_if_absent<K,P> edit set take key -> inserted ! key
     with edit set as ..

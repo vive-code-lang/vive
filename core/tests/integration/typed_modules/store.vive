@@ -10,47 +10,47 @@ pub type Index<T> = table.Map<PackedBytes,Item<T>>
 pub variant Change<T> = Set item:Item<T> | Delete
 
 pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
-  using row := table.get_bytes(map, query)?
+  using row := table.get_bytes(map, query)
   return &row.payload
 
 pub fn replace<T>(edit map:Index<T>, take key:PackedBytes, take item:Item<T>) ! key,item
-  table.put(edit map, move key, move item)?
+  table.put(edit map, move key, move item)
 
 pub fn init<T>(reserve:word) -> map:Index<T>
-  return table.init(reserve)?
+  return table.init(reserve)
 
 pub fn key_from(src:bytes) -> key:PackedBytes
   if !try utf8_validate(src) fail
-  return packed_from(src, 0, src.len)?
+  return packed_from(src, 0, src.len)
 
 pub fn round_trip(val x:word) -> answer:word
-  using map:Index<owner> := init(1)?
+  using map:Index<owner> := init(1)
   let delta:word
   scope
-    using on fail key := key_from("abc")?
-    using on fail item:Item<owner> := Item(x, owner.from(x)?)
-    delta = edit_item(edit item)?
+    using on fail key := key_from("abc")
+    using on fail item:Item<owner> := Item(x, owner.from(x))
+    delta = edit_item(edit item)
     event:Change<owner> := Set(move item)
     match event
       Set(replacement) => item = move replacement
       Delete =>
         drop key
         fail
-    replace(edit map, move key, move item)?
+    replace(edit map, move key, move item)
 
-  return read_back(&map, delta)?
+  return read_back(&map, delta)
 
 fn read_back(view:&Index<owner>, delta:word) -> answer:word
-  using field := payload(view, "abc")?
+  using field := payload(view, "abc")
   first := field[0]
   let res:Search<owner>@view
   scope
-    using query := utf8_string_from_bytes("abc")?
-    res = search(view, &query)?
+    using query := utf8_string_from_bytes("abc")
+    res = search(view, &query)
   match res
     Missing => fail
     Found(hit) =>
-      found version := read_hit(view, move hit)?
+      found version := read_hit(view, move hit)
       using found
       guard first == found[0]
       guard version == first +% delta

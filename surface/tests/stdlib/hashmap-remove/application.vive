@@ -4,22 +4,22 @@ import "../hashmap/table.vive" (insert_if_absent)
 
 pub fn run(a b c missing:word) -> tag head zero count:word
   on fail return 1, 0, 0, 0
-  using map := h.init<word,word>(6)?
+  using map := h.init<word,word>(6)
   on fail return 2, 0, 0, 0
-  guard insert_if_absent(edit map, a, 10)? == 1
-  guard insert_if_absent(edit map, b, 0)? == 1
-  guard insert_if_absent(edit map, c, 30)? == 1
+  guard insert_if_absent(edit map, a, 10) == 1
+  guard insert_if_absent(edit map, b, 0) == 1
+  guard insert_if_absent(edit map, c, 30) == 1
   if try invoke h.remove map missing unused
     return 2, 0, 0, 0
-  guard h.copy(map,a)? == 10 && h.copy(map,b)? == 0 && h.copy(map,c)? == 30
-  first := h.remove(edit map,a)?
+  guard h.copy(map,a) == 10 && h.copy(map,b) == 0 && h.copy(map,c) == 30
+  first := h.remove(edit map,a)
   if try invoke h.copy map a gone
     return 2, 0, 0, 0
-  guard h.copy(map,b)? == 0 && h.copy(map,c)? == 30
-  guard insert_if_absent(edit map, a, 40)? == 1 && h.copy(map,a)? == 40
-  second := h.remove(edit map,b)?
+  guard h.copy(map,b) == 0 && h.copy(map,c) == 30
+  guard insert_if_absent(edit map, a, 40) == 1 && h.copy(map,a) == 40
+  second := h.remove(edit map,b)
   if try invoke h.remove map b repeated
     return 2, 0, 0, 0
-  guard h.copy(map,a)? == 40 && h.copy(map,c)? == 30
-  guard h.capacity(map)? == 6
-  return 0, first, second, h.len(map)?
+  guard h.copy(map,a) == 40 && h.copy(map,c) == 30
+  guard h.capacity(map) == 6
+  return 0, first, second, h.len(map)

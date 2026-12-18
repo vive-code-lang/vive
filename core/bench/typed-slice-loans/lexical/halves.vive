@@ -6,18 +6,18 @@ pub signature Exchange<T> li ri:word, edit first second:T, reverse:word
 pub fn apply_siblings<T> edit left right:mutslice<T>, ..Exchange, edit outcome:word
   if reverse == 0
     outcome = 2
-    replace_child(edit left, li, edit first)?
+    replace_child(edit left, li, edit first)
     outcome = 3
-    replace_child(edit right, ri, edit second)?
+    replace_child(edit right, ri, edit second)
   else
     outcome = 3
-    replace_child(edit right, ri, edit second)?
+    replace_child(edit right, ri, edit second)
     outcome = 2
-    replace_child(edit left, li, edit first)?
+    replace_child(edit left, li, edit first)
   outcome = 0
 
 # A cut that refuses before entry leaves this outcome unchanged.
 pub fn edit_lexical_halves<T> edit root:buffer<T>, mid:word, ..Exchange -> outcome:word
   outcome = 1
   on fail return
-  apply_siblings(edit root[..mid], edit root[mid..], ..)?
+  apply_siblings(edit root[..mid], edit root[mid..], ..)

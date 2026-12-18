@@ -12,9 +12,9 @@ def effects(tmp):
     project = tmp / 'effects'
     project.mkdir()
     leaf = 'pub domain N = 0..=7\npub fn leaf(x:N):N !{spawn} => x\n'
-    relay = 'pub fn relay(x:N):N !{spawn} => leaf(x)?\n'
-    entry = 'import lib\npub fn run(x:lib.N):lib.N !{spawn} => lib.relay(x)?\n'
-    wrapper = 'fn relay(x:N):N => leaf(x)?\npub fn wrapper(x:N):N !{spawn} => relay(x)?\n'
+    relay = 'pub fn relay(x:N):N !{spawn} => leaf(x)\n'
+    entry = 'import lib\npub fn run(x:lib.N):lib.N !{spawn} => lib.relay(x)\n'
+    wrapper = 'fn relay(x:N):N => leaf(x)\npub fn wrapper(x:N):N !{spawn} => relay(x)\n'
     scenarios = [
         (relay.replace(' !{spawn}', ''), entry),
         (relay, entry),
@@ -42,10 +42,10 @@ fn swap(val item:Pair):Pair
 fn write(edit input:mutbytes value:word):bool
 """)
     (p / 'caller.vive').write_text("""pub fn first(a b:word):word
-  swapped := swap(Pair(a,b))?
+  swapped := swap(Pair(a,b))
   return swapped.left
 pub fn store(edit input:mutbytes value:word):bool
-  return write(edit input,value)?
+  return write(edit input,value)
 """)
     (p / 'core.vive').write_text("""implements swap in item out?
   locals copy:Pair x:word y:word
@@ -102,7 +102,7 @@ def shared_nominal(tmp):
         + module('ids','types.vive') + module('identity','body.vive',interface='api.vive'))
     (library / 'vive.toml').write_text(manifest)
     (caller / 'client.vive').write_text('import identity.ids as source\nimport identity.identity as api\n'
-                                       'pub fn use(x:source.Id):source.Id => api.identity(x)?\n')
+                                       'pub fn use(x:source.Id):source.Id => api.identity(x)\n')
     base = ('[package]\nlanguage="1"\nname="client"\nversion="1"\n' + module('client','client.vive')
             + '[exports]\n"client.use"="vive_identity"\n[dependencies]\nidentity=')
     cache, archive = tmp / 'nominal-cache', tmp / 'identity.vpkg'
@@ -146,9 +146,9 @@ pub fn active(val x:Choice):bool
 # The original native consumer passes two words, including zero for an empty payload.
 pub fn active_words(tag payload:word):bool
   if tag == Choice::Value
-    return active(Value(source.Id(payload)))?
+    return active(Value(source.Id(payload)))
   guard tag == Choice::Empty && payload == 0
-  return active(Empty())?
+  return active(Empty())
 """)
     config = library / 'vive.toml'
     config.write_text(config.read_text() + '"identity.active_words"="vive_active"\n')

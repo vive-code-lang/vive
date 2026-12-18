@@ -47,7 +47,7 @@ def observe_leases(source, entries, domains, rows):
         for selector, entry in enumerate(entries, 3):
             wrappers.append(f"""
 pub fn observe{selector}(a:client.{first}, b:client.{second}) -> tag payload:word
-  match client.{entry}(a, b)?
+  match client.{entry}(a, b)
     Ok(value) => return 0, word(value)
     Err(code) => return 1, word(code)
 """)

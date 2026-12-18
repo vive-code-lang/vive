@@ -103,7 +103,11 @@ def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : Checke
     let code := p.code.map fun ins =>
       calls dispatch.methods dispatch.names bindings ins symbolic dispatch.index.read.choice
     SSA.build p.decl code dispatch.signatures
-  {p with graph}
+  let callback := p.decl.callback.map fun (name,types) =>
+    let actual := ProcInstance.ofCall name types bindings
+    let target := dispatch.names.rename ((dispatch.methods.select actual).toOption.getD actual)
+    (target.name,target.types)
+  {p with graph, selectedCallback? := callback}
 
 /-- The exact slots, unwind masks and instructions checked for a named generic instance. -/
 def instantiate (dispatch : Dispatch) (proc : CheckedProc)
@@ -111,15 +115,12 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let d := proc.decl
   let bindings := d.params.zip inst.types
   let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
-  let callback := d.callback.map fun (name,types) =>
-    let actual := ProcInstance.ofCall name types bindings
-    let target := dispatch.names.rename ((dispatch.methods.select actual).toOption.getD actual)
-    (target.name,target.types)
   let decl := {d with
-    name := symbol, callback, params := [], bounds := []
+    name := symbol, params := [], bounds := []
     args := d.args.map concrete, locals := d.locals.map concrete}
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
-  bindCalls dispatch bindings {proc with decl, implicitForgets}
+  let issued := bindCalls dispatch bindings {proc with decl, implicitForgets}
+  {issued with decl.callback := issued.selectedCallback?}
 
 /-- Keep each generic body paired with its original declaration. -/
 abbrev bodyIndex (p : Checked) (sources : List Proc) :=

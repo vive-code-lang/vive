@@ -19,13 +19,13 @@ pub fragment Fill syntax owns place q place n place front syntax base
   for i in ..n
     tag := i + base
     static if owns
-      using on fail item := owner.from(tag, tag ^ 90)?
+      using on fail item := owner.from(tag, tag ^ 90)
     static else
       item := tag
     if i < front
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
 
 pub family SwapBatch exchange take_front take_back
   arithmetic wrapping
@@ -33,8 +33,8 @@ pub family SwapBatch exchange take_front take_back
 
   static for src dst remove in [front back take_front, back front take_back]
     fn remove_{src}<T> edit q:Deque<T>, pos
-      using on fail item := remove(edit q, pos)?
-      deque_push_{dst}(edit q, move item)?
+      using on fail item := remove(edit q, pos)
+      deque_push_{dst}(edit q, move item)
 
   fn index i mask -> pos => (13 * i + 7) & mask
 
@@ -45,7 +45,7 @@ pub family SwapBatch exchange take_front take_back
       for i in ..n
         left := index(i, mask)
         right := if mode == 2 then left else mask - left
-        exchange(edit q, left, right)?
+        exchange(edit q, left, right)
       return
     if mode == 7
       repeat n
@@ -59,19 +59,19 @@ pub family SwapBatch exchange take_front take_back
     while i < n
       if mode != 4
         pos := if mode == 6 then 0 else index(i, mask)
-        remove_front(edit q, pos)?
+        remove_front(edit q, pos)
         i++
         if i == n break
       if mode != 3
         pos := if mode == 6 then mask else index(i, mask)
-        remove_back(edit q, pos)?
+        remove_back(edit q, pos)
         i++
 
   static for T owns in [(word, false), (owner, true)]
     pub fn swap_{T} n mode -> digest
-      q := deque_init<T>(n)?
+      q := deque_init<T>(n)
       using on fail q
         front := n >> 2
         expand Fill owns q n front 1
-        swap_batch(edit q, n, mode)?
-      return drain_{T}(move q, 7)?
+        swap_batch(edit q, n, mode)
+      return drain_{T}(move q, 7)

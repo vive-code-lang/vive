@@ -18,7 +18,7 @@ bind settle_vector_dedup_value<CostProjection,word> discard_word
 
 fn apply_dedup edit vec:buffer<word>, method -> result
   using state := CostProjection(0)
-  vector_dedup_by_ref(edit vec state)?
+  vector_dedup_by_ref(edit vec state)
   return state.calls
 
 instantiate Cost dedup_cost word false apply_dedup

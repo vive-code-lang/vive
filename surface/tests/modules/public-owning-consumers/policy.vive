@@ -4,7 +4,7 @@ pub import "../../match-return-arms/owning-candidate.vive" as selection (Byte)
 pub domain Guard = 0..=1
 
 pub fn flush(take dirty:Dirty):WriteState
-  return w.flush_outcome(move dirty)?
+  return w.flush_outcome(move dirty)
 
 pub fn finish(take report:WriteState, gate:Guard, post:bool):Code
   on fail
@@ -12,11 +12,11 @@ pub fn finish(take report:WriteState, gate:Guard, post:bool):Code
     fail
   selected := selection.Guard(gate)
   on fail fail
-  return selection.settle(move report, post, selected)?
+  return selection.settle(move report, post, selected)
 
 pub fn consume(take dirty:Dirty, gate:Guard, post:bool):Code
-  report := flush(move dirty)?
-  return finish(move report, gate, post)?
+  report := flush(move dirty)
+  return finish(move report, gate, post)
 
 pub fn discard(take report:WriteState)
-  code := selection.settle(move report, false, 0)?
+  code := selection.settle(move report, false, 0)

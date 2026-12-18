@@ -17,7 +17,7 @@ pub fn pair(n:word):word !{spawn}
   let a b:word
   invoke parallel next(n, a) | next(7, b)?
   guard a == b
-  c := next(a)?
+  c := next(a)
   guard c > a
   return c
 """)
@@ -36,7 +36,7 @@ def repeated_calls(work):
 pub fn apply(n:word) -> x:word
   x = n
   static for i in ..{count}
-    x = bump(x)?
+    x = bump(x)
 pub fn other(n:word) -> x:word => n +% 7
 """)
         planned, units = emit(work, "warm")
@@ -53,16 +53,16 @@ def copied_definition(work):
 pub fn shift(n):word => n +% 1
 pub fn scale(n):word => n *% 2
 pub fn process(n) -> result
-  total := shift(n)?
+  total := shift(n)
   if n == 0 fail
   return total *% 3
-pub fn first(n):word => process(n)?
-pub fn other(n):word => process(n)?
+pub fn first(n):word => process(n)
+pub fn other(n):word => process(n)
 """
     modified = program.replace("return total *% 3", "twice := total *% 2\n  return twice +% 1")
     # Reintroduce a previously unreachable helper with a different body.
     cases = [(program, 9), (modified, 7), (program, 9),
-             (program.replace("shift(n)?", "scale(n)?"), 12),
+             (program.replace(":= shift(n)", ":= scale(n)"), 12),
              (program.replace("n +% 1", "n +% 4"), 18)]
     for idx, (text, answer) in enumerate(cases):
         (work / "lib.vive").write_text(text)
@@ -80,8 +80,8 @@ pub fn other(n):word => process(n)?
     # Two checked imports of the same size trade places in just one reader.
     source = work / "lib.vive"
     helpers = "pub fn north(n):word => n + 7\npub fn south(n):word => n + 5\n"
-    for idx, call in enumerate(("north(south(n)?)?", "south(north(n)?)?")):
-        source.write_text("places: word\n" + helpers + "pub fn first(n):word => north(south(n)?)?\n" +
+    for idx, call in enumerate(("north(south(n))", "south(north(n))")):
+        source.write_text("places: word\n" + helpers + "pub fn first(n):word => north(south(n))\n" +
                           f"pub fn other(n):word => {call}\n")
         assert emit(work, "moved")[1] == emit(work, f"plain{idx}")[1]
         with closing(sqlite3.connect(next((work / "moved").rglob("*.sqlite")))) as db:
@@ -104,12 +104,12 @@ pub fn select_word(mode n):word
   static for i in ..32
     v ^= i
   return v +% 3
-pub fn first(n):word => select_word(1, n)?
-pub fn other(n):word => select_word(n, n)?
+pub fn first(n):word => select_word(1, n)
+pub fn other(n):word => select_word(n, n)
 pub fn total(n) -> result
   sum := 0
   for i in ..n
-    sum += first(i)?
+    sum += first(i)
   return sum
 """
     # Preserve the signature and body size while changing the copied
@@ -145,11 +145,11 @@ pub fn key(x shift mask keep):word
   static for bit in ..4
     rank = (rank << shift) | ((x >> bit) & 1)
   return (rank ^ mask) & keep
-pub fn less(a b, shift=1, mask=3, keep=255):bool => key(a ..)? < key(b ..)?
+pub fn less(a b, shift=1, mask=3, keep=255):bool => key(a ..) < key(b ..)
 pub fn count(n) -> total
   total = 0
   for i in ..n
-    if less(0, i)? && less(i, n)? then total += 1
+    if less(0, i) && less(i, n) then total += 1
 """
     # A literal prefix fits the shared expression budget. Both keys have the same ordinary price.
     for i, (prefix, expected) in enumerate([("x", 8), ("0", 3), ("x", 8)]):
@@ -173,7 +173,7 @@ pub fn walk(n mode) -> total
     total += transform(i)
     if mode != 0 then total ^= i
 pub fn scan(n):word
-  if n < 100 return walk(n 0)?
+  if n < 100 return walk(n 0)
   sum := 0
   for i in ..n
     sum += i * i
@@ -204,21 +204,21 @@ pub fn scaled(value width):word
       result ^= value + i
   return result
 pub fn choose(value width):word
-  if width == 4 return scaled(value, width)?
+  if width == 4 return scaled(value, width)
   return value + width
 """)
     template = """import "step.vive" (choose, scaled)
 places: word
 arithmetic wrapping
-pub fn first(value):word => choose(value {width})?
+pub fn first(value):word => choose(value {width})
 pub fn other(value):word => {other}
 """
     for i, (width, other, result, second, copies) in enumerate([
         ("4", "value", 19, 3, 2),
         ("value", "value", 6, 3, 0),
         ("4", "value", 19, 3, 2),
-        ("4", "choose(value 5)?", 19, 8, 0),
-        ("4", "scaled(value 5)?", 19, 22, 0),
+        ("4", "choose(value 5)", 19, 8, 0),
+        ("4", "scaled(value 5)", 19, 22, 0),
     ]):
         (work / "lib.vive").write_text(template.format(width=width, other=other))
         info = build(work, f"path{i}")
@@ -255,9 +255,9 @@ fn two(edit sum:word, i a b c d e f g h:word)
 pub fn run(n a b c d e f g h) -> result
   sum := 0
   for i in 0..n
-    one(..)?
-    two(.., h: h + i)?
-  two(.., i: 0)?
+    one(..)
+    two(.., h: h + i)
+  two(.., i: 0)
   return sum
 """
     for dynamic in (False, True):
@@ -291,9 +291,9 @@ def grouped_workers(work):
               '[native]\nlocal=["lib.vive#first indexed"]\n')
     body = """places: word
 pub fn first(src:bytes i) -> n
-  n = fetch(src, 0)?
+  n = fetch(src, 0)
   return i +% n
-pub fn indexed(src:bytes i) -> n => fetch(src, i)?
+pub fn indexed(src:bytes i) -> n => fetch(src, i)
 fn fetch(src:bytes i) -> n => src.u8[i] ^ {mask}
 """
     manifest.write_text(config)

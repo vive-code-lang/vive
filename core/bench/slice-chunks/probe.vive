@@ -18,42 +18,42 @@ family Drain name Cursor front reversed exact
   fn name(data:owner[], width reverse, val bits) -> h
     let iter:Cursor<owner>@data, view:owner[]
     if reverse == 0
-      iter = front(data, width)?
+      iter = front(data, width)
     else
-      iter = reversed(data, width)?
+      iter = reversed(data, width)
     total := 7
     static if exact
       let held tail:owner[]
     scope
       using iter
       static if exact
-        held = slice_chunks_exact_remainder(data, iter)?
+        held = slice_chunks_exact_remainder(data, iter)
       while true
-        total = total * 33 + {front}_len(data, iter)?
+        total = total * 33 + {front}_len(data, iter)
         if bits & 1 == 0
           if !try invoke {front}_next(data, edit iter, view) break
         else
           if !try invoke {front}_next_back(data, edit iter, view) break
-        total = chunk_sum(view, total)?
+        total = chunk_sum(view, total)
         drop view
         bits >>= 1
       if try invoke {front}_next_back(data, edit iter, view)
         drop view
         fail
       static if exact
-        tail = slice_chunks_exact_remainder(data, iter)?
+        tail = slice_chunks_exact_remainder(data, iter)
     static if exact
-      total = chunk_sum(held, total)?
-      total = chunk_sum(tail, total)?
+      total = chunk_sum(held, total)
+      total = chunk_sum(tail, total)
     return total
 
 instantiate Drain drain SliceChunks slice_chunks slice_rchunks false
 instantiate Drain drain_exact SliceChunksExact slice_chunks_exact slice_rchunks_exact true
 
 pub fn chunks_trace n first length width kind pattern -> h
-  using vec := buffer.init<owner>(n)?
+  using vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, make_key(i)?)?
+    buffer.put(vec, make_key(i))?
   data:owner[] := vec[first,length]
-  if kind < 2 return drain(data, width, kind & 1, pattern)?
-  return drain_exact(data, width, kind & 1, pattern)?
+  if kind < 2 return drain(data, width, kind & 1, pattern)
+  return drain_exact(data, width, kind & 1, pattern)

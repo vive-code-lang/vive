@@ -141,7 +141,7 @@ def check():
             provider.write_text("record Token derive copy forget\npub type Handle = Token\n"
                                 "pub fn use(t:Handle):word => 1\n")
         root.write_text('import "left.vive", "right.vive"\n'
-                        'pub fn test(t:left.Handle):word => right.use(t)?\n')
+                        'pub fn test(t:left.Handle):word => right.use(t)\n')
         refused([BIN / 'vive', 'check', root], f"expected {right}::Token, found {left}::Token")
     print('Scoped private calls, recursion, maps, native grants and duplicate-name rejections passed.')
 

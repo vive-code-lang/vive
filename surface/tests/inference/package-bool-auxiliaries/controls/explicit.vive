@@ -8,16 +8,16 @@ fn count_choice(a b:Count, flag:bool):Count
   if a < b then return if flag then b else a
   return if flag then a else b
 
-pub fn run_count(a b:Count):Count => count_choice(a, b, a % 2 == 0)?
+pub fn run_count(a b:Count):Count => count_choice(a, b, a % 2 == 0)
 
 fn byte_choice(a b:Byte, flag:bool):Byte
   if a < b then return if flag then b else a
   return if flag then a else b
 
-pub fn run_byte(a b:Byte):Byte => byte_choice(a, b, a % 2 == 0)?
+pub fn run_byte(a b:Byte):Byte => byte_choice(a, b, a % 2 == 0)
 
 fn private_choice(a b:Secret, flag:bool):Secret
   if a < b then return if flag then b else a
   return if flag then a else b
 
-pub fn run_private(a b:Count):Count => Count(private_choice(Secret(a), Secret(b), a % 2 == 0)?)
+pub fn run_private(a b:Count):Count => Count(private_choice(Secret(a), Secret(b), a % 2 == 0))

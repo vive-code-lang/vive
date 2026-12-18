@@ -2,10 +2,10 @@ pub import std.words (total, count)
 pub import "policy.vive" (find)
 
 pub fn window_total(input:span, first last:word):word
-  return policy.total(input[first..last])?
+  return policy.total(input[first..last])
 
 pub fn window_count(input:span, first last key:word):word
-  return policy.count(input[first..last], key)?
+  return policy.count(input[first..last], key)
 
 pub fn window_find(input:span, first last key:word) -> found:word index:word
-  return policy.find(input[first..last], key)?
+  return policy.find(input[first..last], key)

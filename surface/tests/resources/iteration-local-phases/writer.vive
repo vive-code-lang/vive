@@ -24,14 +24,14 @@ pub fn run(limit:Count, mode:Mode):Result<Total,Code>
   for i in 0..word(limit)
     if try invoke p.open_writer(i,clean,opened)
       on fail invoke p.close_clean(clean,ignored) either
-      a := word(byte_for(i,mode)?)
+      a := word(byte_for(i,mode))
       b := word(Byte(33) + Byte(i))
       on fail fail
       if try invoke p.queue(clean,a,b,dirty,refusal)
         invoke p.flush_outcome dirty selected ?
         match selected
           Cleaned(next) =>
-            match close(move next)?
+            match close(move next)
               Err(code) => return Err(code)
               Ok(_) => total += 1
             if i == 0 continue
@@ -54,7 +54,7 @@ pub fn run(limit:Count, mode:Mode):Result<Total,Code>
             else
               return Err(Code(data))
       else
-        settled := close(move clean)?
+        settled := close(move clean)
         return Err(Code(refusal))
     else
       return Err(Code(opened))

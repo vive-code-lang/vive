@@ -141,7 +141,7 @@ def controls(root, cc, bins):
     # The loop still traps at its Count boundary, so use a simple identity program
     # to isolate a missing input guard rather than credit a surviving guard.
     directory, source, core = stage('domain-guard-mutation')
-    source.write_text('pub domain N = 0..=20\npub fn narrow(n:word):N => N(n)?\n')
+    source.write_text('pub domain N = 0..=20\npub fn narrow(n:word):N => N(n)\n')
     run([sys.executable, CLI, 'emit-core', source, '--entry', 'narrow', '--inputs', '[21]', '--output', core])
     emitted = core.read_text()
     (directory / 'original.vive').write_text(emitted)

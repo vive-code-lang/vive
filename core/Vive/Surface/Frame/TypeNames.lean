@@ -172,6 +172,11 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
 @[inline] def mapConstructors (rename : String → String → String) (ty : String) :=
   mapAtoms {} rename ty
 
+/-- Keep bound parameters distinct from same-named declarations. -/
+def markParameters (params : List String) (ty : String) :=
+  if params.isEmpty then ty else mapConstructors (fun n raw =>
+    if params.contains n then Core.TypeExpr.parameterPrefix ++ n else raw) (expandNotation ty)
+
 /-- Substitute constructors, leaving place names after @ untouched. -/
 def resolve (env : TypeNames) (ty : String) : String :=
   if env.isEmpty then ty else mapAtoms env (fun name raw => (env.nominal? name).getD raw) ty
@@ -350,4 +355,5 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   return d
 
 end TypeNames
+
 end Vive.Surface.Frame

@@ -45,7 +45,7 @@ def method (vis : List String) (name : String) (types members : List String) (in
     | .slot f => some f.name | _ => none) else none
   let frame := {p.frame with openReceiver?, member := some ⟨name,p.name,members⟩}
   let words := vis ++ ["method",procName] ++ d.words.drop 2
-  {exported := vis.isEmpty, header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
+  {d with exported := vis.isEmpty, header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
 
 /-- Bind a common prefix once as an ordinary input-only signature. -/
 def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
@@ -75,14 +75,14 @@ def assignment (file : Option String) : Parse Source.Line := do
   let name ← Logical.placeToken
   Surface.expect "="
   let worker ← Surface.peek
-  let target ← parseWord ["<line>"]
+  let target ← namedWord ["<line>"]
   return declarationLine file worker [name.text,target]
 
 /-- Resolve associated arguments and the receiver where they were written.
     The contract itself belongs to the method namespace. -/
 def typeUse (params : List String) (stop : String) (contract : Bool) : Parse String := do
   let start ← get
-  let raw ← typeOperand (parseWord [stop])
+  let raw ← namedWord [stop]
   let start := {start with typeName? := start.typeName?.map (TypeLookup.shadow (parameterSites start.tokens params))}
   typeSpelling (boundWord start (← get).pos raw contract)
 

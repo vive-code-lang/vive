@@ -1,7 +1,7 @@
 import replies (Wide, Fault, Failure, failure)
 
 pub fn run(n:Wide, flag:bool):Wide
-  original := failure(n, flag)?
+  original := failure(n, flag)
   stored := original
   original = Failure.Err(Fault(0, 0, false))
   match stored

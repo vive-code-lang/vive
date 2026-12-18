@@ -25,13 +25,13 @@ pub family MapVisits T make rank update fill
         on fail
           table = map_iter_mut_close(restore(move visit value))
           fail
-        id := rank(&value)? ^ 256
+        id := rank(&value) ^ 256
         static if keys
-          guard rank(map_iter_mut_key(&visit))? == id << 6 | salt
+          guard rank(map_iter_mut_key(&visit)) == id << 6 | salt
         out.u64le[@pos] = id
-        if change == 1 then update(edit value, id ^ 512)?
+        if change == 1 then update(edit value, id ^ 512)
         else if change != 0
-          fresh := make(id ^ 512)?
+          fresh := make(id ^ 512)
           drop(value)
           move fresh value
         it = restore(move visit value)
@@ -41,16 +41,16 @@ pub family MapVisits T make rank update fill
       return seen
 
   pub fn edited edit out:mutbytes, cap n salt limit mode change -> result
-    table := map_init<T,T>(cap)?
+    table := map_init<T,T>(cap)
     on fail drop(table)
-    fill(edit table, n, salt)?
+    fill(edit table, n, salt)
     let seen
-    if mode == 0 then seen = edit_keys(edit table, edit out, n, salt, limit, change)?
-    else seen = edit_values(edit table, edit out, n, salt, limit, change)?
+    if mode == 0 then seen = edit_keys(edit table, edit out, n, salt, limit, change)
+    else seen = edit_values(edit table, edit out, n, salt, limit, change)
     # The second half indexes the final payloads by ID.
     expand ConsumePairs table key value
-      encoded := rank(&key)?
+      encoded := rank(&key)
       id := encoded >> 6
       guard encoded & 63 == salt && id < n
-      out.u64le[n + id] = rank(&value)?
+      out.u64le[n + id] = rank(&value)
     return seen

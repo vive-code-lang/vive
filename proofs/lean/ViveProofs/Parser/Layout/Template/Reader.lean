@@ -11,7 +11,7 @@ open Vive.Surface.Frame (rowTemplate)
 
 def spanToken (ts : Array Token) (i j : Nat) :=
   {ts[i]! with text := spelling ts i j, role := joinedRole ts i j,
-               width := ts[i]!.widthThrough ts[j-1]!}
+               lexical := ts[i]!.lexical && j == i+1, width := ts[i]!.widthThrough ts[j-1]!}
 
 inductive Entry (ts : Array Token) (i : Nat) : Nat → Token → Prop
   | plain (fit : i < ts.size) (ordinary : ¬ Starts ts i) : Entry ts i (i+1) ts[i]!

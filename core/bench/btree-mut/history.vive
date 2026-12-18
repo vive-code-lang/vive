@@ -10,8 +10,8 @@ places: word
 arithmetic wrapping
 
 fn next_at<M,S> take iter:Iter<M,S>, i mask -> entry:Entry<M,S>, value:owner ! iter
-  if ((mask >> i) & 1) == 0 return btree_iter_mut_next(move iter)?
-  return btree_iter_mut_next_back(move iter)?
+  if ((mask >> i) & 1) == 0 return btree_iter_mut_next(move iter)
+  return btree_iter_mut_next_back(move iter)
 
 # A refused allocation leaves the original value in place.
 fn write_visit edit image:owner, i key edit value:owner, replace
@@ -32,13 +32,13 @@ fn open_range take tree:Map, lo hi flags -> iter:Range ! tree
   lower := (flags >> 2) & 1
   upper := (flags >> 3) & 1
   match flags & 3
-    0 => return btree_range_mut_all(move tree)?
-    1 => return btree_range_mut_from(move tree, &lo, lower)?
-    2 => return btree_range_mut_to(move tree, &hi, upper)?
-    _ => return btree_range_mut(move tree, &lo, lower, &hi, upper)?
+    0 => return btree_range_mut_all(move tree)
+    1 => return btree_range_mut_from(move tree, &lo, lower)
+    2 => return btree_range_mut_to(move tree, &hi, upper)
+    _ => return btree_range_mut(move tree, &lo, lower, &hi, upper)
 
 fn pair_key entry:&Entry<BTreePairs,BTreeBounded> -> key
-  using loan := btree_iter_mut_key(edit entry)?
+  using loan := btree_iter_mut_key(edit entry)
   ref.word key loan
 
 fn put_back<M,S> take entry:Entry<M,S> take value:owner -> iter:Iter<M,S>
@@ -47,10 +47,10 @@ fn put_back<M,S> take entry:Entry<M,S> take value:owner -> iter:Iter<M,S>
 
 fn exhausted<M,S> edit iter:Iter<M,S>
   if try invoke btree_iter_mut_next_back(move iter, entry, value)
-    iter = put_back(move entry, move value)?
+    iter = put_back(move entry, move value)
     fail
   if try invoke btree_iter_mut_next(move iter, entry, value)
-    iter = put_back(move entry, move value)?
+    iter = put_back(move entry, move value)
     fail
 
 static table Visits
@@ -65,30 +65,30 @@ static for kind Mode Span full in Visits
         while !try invoke btree_iter_mut_close(move iter, tree)
           continue
       static if full
-        total := btree_iter_mut_len(&iter)?
+        total := btree_iter_mut_len(&iter)
       i := 0
       while true
         static if full
-          guard btree_iter_mut_len(&iter)? == total - i
+          guard btree_iter_mut_len(&iter) == total - i
         if i >= limit break
         if !try invoke next_at(move iter, i, mask, entry, value)
           static if full
             guard total == i
-          exhausted(edit iter)?
+          exhausted(edit iter)
           break
         # Restore the ticket before closing, including on a refused replacement.
-        on fail iter = put_back(move entry, move value)?
+        on fail iter = put_back(move entry, move value)
         static if full
           key := value[0]
         static else
-          key := pair_key(&entry)?
+          key := pair_key(&entry)
         if !try write_visit(edit image, i, key, edit value, replace)
-          iter = put_back(move entry, move value)?
+          iter = put_back(move entry, move value)
           break
-        iter = btree_iter_mut_put(move entry, move value)?
+        iter = btree_iter_mut_put(move entry, move value)
         i += 1
       image[1] = i
-      tree = btree_iter_mut_close(move iter)?
+      tree = btree_iter_mut_close(move iter)
     image[0] = 1
 
 # A refused open still records the complete original map.
@@ -108,7 +108,7 @@ fn record_map take tree:Map edit image:owner, val offset
   if !try invoke btree_into_iter(move tree, iter)
     drop(tree)
     fail
-  on fail btree_into_drop(move iter)?
+  on fail btree_into_drop(move iter)
   count := 0
   while try invoke btree_into_next(edit iter, pair)
     using pair
@@ -120,11 +120,11 @@ fn record_map take tree:Map edit image:owner, val offset
     offset += 2
     count += 1
   image[2] = count
-  btree_into_release_empty(move iter)?
+  btree_into_release_empty(move iter)
 
 # Header (opened, visits, residents), visit keys, then sorted key/tag pairs.
 pub fn mutable_image n mode prune lo hi flags mask limit api edit out:mutbytes -> written
-  tree := bounds_map_fixture(n, mode, prune)?
+  tree := bounds_map_fixture(n, mode, prune)
   let image:owner
   scope
     using on fail tree
@@ -134,7 +134,7 @@ pub fn mutable_image n mode prune lo hi flags mask limit api edit out:mutbytes -
   if !try open_image(edit tree, edit image, lo, hi, flags, mask, limit, api)
     drop(tree)
     fail
-  record_map(move tree, edit image, n + 3)?
+  record_map(move tree, edit image, n + 3)
   for i in ..image.len
     out.u64le[i] = image[i]
   return image.len

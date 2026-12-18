@@ -37,7 +37,7 @@ namespace jpeg
       sum = block[0]
       sum += 4
       sar sum sum 3 64
-      pixel(edit sum, precision)?
+      pixel(edit sum, precision)
       i := 0
       fill:
       block[i] = sum
@@ -84,7 +84,7 @@ namespace jpeg
           k++
         until k >= 8
         sar sum sum shift 64
-        pixel(edit sum, precision)?
+        pixel(edit sum, precision)
         at = (row << 3) + x
         block[at] = sum
         x++

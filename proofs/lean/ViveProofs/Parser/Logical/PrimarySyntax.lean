@@ -25,7 +25,7 @@ private theorem choose_syntax (read : Children g child) (forms : Supplies g shap
   obtain ⟨b,left⟩ := read.full forms (scope.next first) yes
   have second := (first.trans b).trans .advance
   obtain ⟨c,right⟩ := read.full forms (scope.next second) no
-  have pair := (AngleSyntax.literal then_).seq (left.seq ((AngleSyntax.literal else_).seq right))
+  have pair := (AngleSyntax.literal then_.1).seq (left.seq ((AngleSyntax.literal else_.1).seq right))
   have form := (lit kw).seq (test.seq pair)
   exact ⟨second.trans c,.start (form.grant (forms.get _ choose (by simp [shapes])))⟩
 
@@ -60,20 +60,20 @@ theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope
     have callee : ∃ u, Span s u ∧ AngleSyntax g (.optional core) (advance s) u ∧
         (token u).text = "(" ∧ ∃ xs, Arguments (CallActual child) (advance u) xs t := by
       rcases h with ⟨bracket,_,args,_⟩ | ⟨_,name,bracket,_,args,_⟩
-      · exact ⟨_,.advance,.absent,bracket,_,args⟩
+      · exact ⟨_,.advance,.absent,bracket.1,_,args⟩
       · have tag : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
-        exact ⟨_,Span.advance.trans .advance,tag.present,bracket,_,args⟩
+        exact ⟨_,Span.advance.trans .advance,tag.present,bracket.1,_,args⟩
     obtain ⟨_,before,tag,bracket,_,args⟩ := callee
     obtain ⟨span,list⟩ := arguments_syntax read forms (scope.next before).advance args
     have form : AngleSyntax g contextual s t :=
       (lit kw).seq (tag.seq ((AngleSyntax.literal bracket).seq list))
     exact ⟨(before.trans .advance).trans span,.start (form.grant (forms.get _ contextual (by simp [shapes])))⟩
   · rename_i kw
-    obtain ⟨z,_,rfl⟩ := h
+    obtain ⟨_,z,_,rfl⟩ := h
     have form : AngleSyntax g zero s _ := (lit kw).seq (AngleSyntax.literal z)
     exact ⟨Span.advance.trans .advance,.start (form.grant (forms.get _ zero (by simp [shapes])))⟩
   · rename_i kw
-    exact choose_syntax read forms scope kw h
+    exact choose_syntax read forms scope kw h.2
   all_goals try contradiction
   · rename_i kw
     obtain ⟨_,items,_⟩ := h
@@ -82,12 +82,12 @@ theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope
     exact ⟨Span.advance.trans span,.start (form.grant (forms.get _ bracket (by simp [shapes])))⟩
   all_goals rename_i kw
   all_goals try solve
-    | obtain ⟨_,v,_⟩ := h
+    | obtain ⟨_,_,v,_⟩ := h
       exact unary read scope kw (forms.get _ _ (by simp [shapes])) v
   all_goals try solve
     | obtain ⟨_,rfl⟩ := h
       exact boolean forms kw (forms.get _ _ (by simp [shapes]))
-  · obtain ⟨_,v,close,rfl⟩ := h
+  · obtain ⟨_,_,v,close,_,rfl⟩ := h
     obtain ⟨span,tree⟩ := read.full forms scope.advance v
     have list := tree.grant (forms.get "logical-values" value (by simp [shapes]))
     have form := (lit kw).seq (list.seq (AngleSyntax.literal close))
@@ -112,7 +112,7 @@ theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope
 
 private theorem indexing (start : (token s).text = "[") (part : AngleSyntax g Shapes.selection (advance s) u)
     (stop : (token u).text = "]") : Series g suffix s (advance u) :=
-  Series.single ((AngleSyntax.literal start).seq (part.seq (AngleSyntax.literal stop))).left.right.right
+  Series.single ((AngleSyntax.literal start).seq (part.seq (AngleSyntax.literal stop))).right.right
 
 private theorem windowing (forms : Supplies g shapes) (start : (token s).text = "[")
     (part : AngleSyntax g Shapes.window (advance s) u) (stop : (token u).text = "]") :
@@ -133,10 +133,6 @@ private theorem selectors (read : Children g child) (forms : Supplies g shapes)
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
-    | mark question =>
-      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
-      obtain ⟨span,ops⟩ := ih scope.advance
-      exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
     | field dot name pick =>
       obtain ⟨before,head⟩ := selection_syntax read forms scope dot name pick
       obtain ⟨span,ops⟩ := ih (scope.next before)

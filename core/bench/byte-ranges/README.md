@@ -14,9 +14,9 @@ refuses on a length or content mismatch.
 Use [`if try invoke byte_require_equal(src[first,count], src[0,prefix])`](ranges.vive)
 to handle a mismatch or invalid window locally.
 
-`byte_is_periodic(src, period)?` tests whether the bytes repeat every `period` positions.
+`byte_is_periodic(src, period)` tests whether the bytes repeat every `period` positions.
 The last block may be partial, so `"abcabcab"` has period 3. A period at least
-as long as the span matches, and period zero refuses. `byte_is_filled(src, value)?`
+as long as the span matches, and period zero refuses. `byte_is_filled(src, value)`
 tests whether every byte equals `value` and accepts the same values from 0
 through 255 as `byte_fill`. Both predicates match empty spans for valid arguments.
 

@@ -176,7 +176,7 @@ run_cmd
   let source ← IO.ofExcept (Vive.Compiler.fromSource "record Box value:word derive copy forget
 fn read(b:Box, i:u32):word => b.value +% word(i)
 fn masked(x:word):word => (x >> 1) & 255
-pub fn test(val x:word):word => read(Box(masked(x)?),255)?")
+pub fn test(val x:word):word => read(Box(masked(x)),255)")
   let (graph,_) ← IO.ofExcept (source.prepareRoots "test")
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "test" "" false)
   let request : Rendered.Request := {symbol := "vive_entry"}
@@ -604,7 +604,7 @@ pub record Box x:Digit derive copy forget
 arithmetic trap
 fn make(x:word):Box => Box(Digit(x))
 pub fn run(x:word):Box
-  old := make(x)?
+  old := make(x)
   return Box(old.x + 1)")
   let (graph,_) ← IO.ofExcept (source.prepareRoots "run")
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "run" "" false)
@@ -631,7 +631,7 @@ run_cmd
 pub record Box value:Small derive copy forget
 arithmetic trap
 fn plus(val x y:Small):Box => Box(x + y)
-pub fn twice(val x:Small):Box => plus(x,x)?")
+pub fn twice(val x:Small):Box => plus(x,x)")
   let (graph,_) ← IO.ofExcept (source.prepareRoots "twice")
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "twice" "" false)
   let u ← IO.ofExcept l.render
@@ -653,7 +653,7 @@ fn mutate(val value:Pair, val amount:S):Pair
   return value
 pub fn change(val value:State, val amount:S):State
   saved := value
-  value.pair = mutate(value.pair, amount)?
+  value.pair = mutate(value.pair, amount)
   value.pair = Pair(value.pair.left, saved.pair.right)
   return value"))
     let (g,_) ← IO.ofExcept (source.prepareRoots "change")

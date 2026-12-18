@@ -41,8 +41,8 @@ fn decode(x) -> value:word delta:i8=-2 ! offset:word reason:u8[Packet::Header + 
   if x == 0 fail 5, ..0
   return x
 pub fn caller(mode x) -> key, note width=13
-  if mode == 0 return next(x)?
-  if mode == 1 return full(x)?
+  if mode == 0 return next(x)
+  if mode == 1 return full(x)
   if mode == 2 return x, ..0
   if mode == 3
     key = x
@@ -81,12 +81,12 @@ pub fn caller(mode x) -> key, note width=13
         source = """places: word
 fragment Plain place left raw
   left = raw
-fragment Protected place right {value}
-  right = {value}
+fragment Protected place right `value`
+  right = value
 fragment Echo v place seen
   seen = word(v)
-fragment Pair place left raw place right local {value}
-  {value} := 17
+fragment Pair place left raw place right local value
+  value := 17
   expand Plain ..
   expand Protected(..)
 pub fn caller(raw) -> first second third
@@ -96,7 +96,7 @@ pub fn caller(raw) -> first second third
   return first, second, seen
 """
         explicit = source.replace("expand Plain ..", "expand Plain left raw").replace(
-            "expand Protected(..)", "expand Protected(right, {value})")
+            "expand Protected(..)", "expand Protected(right, value)")
         joined = source.replace("Protected(..)", "Protected(\n    ..)")
         for text in (source, explicit, joined):
             fn = self.export(text, [WORD])
@@ -123,12 +123,12 @@ fn fetch(x) -> item:Item ! item
   guard x != 0
 pub fn caller(x) -> a b c
   on fail goto failed
-  value:Result := fetch(x)?
+  value:Result := fetch(x)
   a = value.value
   seen := 0
   again:
   drop value
-  value = fetch(x -% seen)?
+  value = fetch(x -% seen)
   seen = seen +% 1
   if seen < 3 goto again
   b = value.value
@@ -168,7 +168,7 @@ pub fn caller(x) -> value count zone
   if try invoke deliver(edit box)
     drop(box)
     fail
-  deliver(edit box)?
+  deliver(edit box)
   with move box
     with move box.parcel as Loaded(item, n)?
       owner.load value item 0 ?
@@ -187,7 +187,7 @@ pub fn advance(..Input) -> out:word => word(n + 1)
 places: word
 signature Input n
 pub fn caller(..Input) -> a b c
-  value := advance(u8(n))?
+  value := advance(u8(n))
   return value, n, 1
 """, [WORD])
         assert observe(fn, 254) == (255, 254, 1)
@@ -203,7 +203,7 @@ pub fn caller(n) -> a b c
   let combined:word
   if n != 0
     x y := u16(word(y)), u32(word(x))
-    first second := swap_widths(x,y)?
+    first second := swap_widths(x,y)
     combined = word(first) * 10 + word(second)
   else
     combined = 0
@@ -221,7 +221,7 @@ fn tick(edit x) -> v
 pub fn caller(val x) -> a b c
   outer, inner := 0, 0
   if x != 0
-    x:word := tick(edit x)?
+    x:word := tick(edit x)
     if x != 0
       goto next
       next:
@@ -238,14 +238,14 @@ pub fn caller(val x) -> a b c
 fn step(x) -> out => x +% 20
 namespace lane
   fn step(x) -> out => x +% 2
-  pub fn advance(x) -> out => lane_step(x)?
-  pub fn total(step) -> out => advance(step)? +% step
-pub fn ordinary(x) -> out => step(x)?
+  pub fn advance(x) -> out => lane_step(x)
+  pub fn total(step) -> out => advance(step) +% step
+pub fn ordinary(x) -> out => step(x)
 """)
         fn = self.export("""import "numbers.vive" (lane_advance, ordinary, lane_total)
 places: word
 pub fn caller(x) -> named regular total
-  return lane_advance(x)?, ordinary(x)?, lane_total(x)?
+  return lane_advance(x), ordinary(x), lane_total(x)
 """, [WORD])
         assert observe(fn, 3) == (5, 23, 8)
 
@@ -260,10 +260,10 @@ namespace lane
     fn step(x) -> y
       on fail return 99
       return x + 1
-  fn again(x) -> y => lane_step(x)? - 1
+  fn again(x) -> y => lane_step(x) - 1
 fn step(x) -> y => x + 1
 pub fn caller(n:u8) -> a b c
-  return word(lane_again(n)?), word(lane_strict_step(n)?), step(word(n))?
+  return word(lane_again(n)), word(lane_strict_step(n)), step(word(n))
 """, [c.c_uint8])
         assert observe(fn, 255) == (255, 99, 256)
         self.check_framed()
@@ -283,7 +283,7 @@ namespace
   places: u8
   fn previous(n) -> y => n - 1
 pub fn caller() -> a b c
-  return word(one_tiny_next(255)?), one_next(255)?, word(previous(0)?)
+  return word(one_tiny_next(255)), one_next(255), word(previous(0))
 """, [])
         assert observe(fn) == (0, 256, 255)
         self.check_framed()
@@ -303,8 +303,8 @@ fn update(x) -> y
   return 65535
 pub fn caller(seed:u8) -> a b c
   n := 256
-  result := update(edit n)?
-  return word(lane_next(seed)?), n, word(result +% 1)
+  result := update(edit n)
+  return word(lane_next(seed)), n, word(result +% 1)
 """, [c.c_uint8])
         assert observe(fn, 255) == (256, 257, 0)
         self.check_framed()
@@ -325,7 +325,7 @@ fn wide:Byte -> z
   return work
 fn step:Step => x +% 1
 pub fn caller(x:u8) -> a b c
-  return visible(x)?, wide(x)?, word(step(x)?)
+  return visible(x), wide(x), word(step(x))
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 256, 0)
         self.check_framed()
@@ -354,7 +354,7 @@ pub fn caller(x) -> left right calls
     lo = hi = 3
   else
     lo = hi = x
-  right = left = step(edit calls, lo)?
+  right = left = step(edit calls, lo)
   done:
 """, [WORD])
         for x, expected in [(0, (4, 4, 1)), (5, (6, 6, 1)), (8, (41, 42, 1))]:
@@ -369,7 +369,7 @@ pub fn caller(val input) -> first second less
     x, y = input, 1
   else
     x, y = 2, 3
-  first, second = pair<word,word>(input)?
+  first, second = pair<word,word>(input)
   less, second = x<y, x
   first = y
 """, [WORD])
@@ -412,7 +412,7 @@ pub fn caller(x:word) -> a b accepted:word
     def test_recover_owned(self):
         fn = self.export(f"""import "{os.path.relpath(SOURCE, self.work)}" (recover_owned, observe_exchange)
 pub fn caller(x:word) -> value unused accepted:word
-  return recover_owned(x)?, observe_exchange(x)?, 1
+  return recover_owned(x), observe_exchange(x), 1
 """, [WORD])
         for x in (0, 2, 3):
             assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 30+x, 1)
@@ -420,7 +420,7 @@ pub fn caller(x:word) -> value unused accepted:word
     def test_cycle_words(self):
         fn = self.export(f"""import "{os.path.relpath(SOURCE, self.work)}" (cycle_words)
 pub fn caller(x:word) -> a b accepted:word
-  a, b = cycle_words(x)?
+  a, b = cycle_words(x)
   return a, b, 1
 """, [WORD])
         assert observe(fn, 17) == (3, 17, 1)

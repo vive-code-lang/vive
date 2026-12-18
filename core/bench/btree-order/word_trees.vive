@@ -12,10 +12,10 @@ arithmetic wrapping
 
 pub fn put_map edit tree:WordMap take key:word, base:word
   value := key + base
-  btree_try_insert(edit tree, move key, move value)?
+  btree_try_insert(edit tree, move key, move value)
 
 pub fn put_set edit tree:WordSet take key:word, base:word
-  btree_set_try_insert(edit tree, move key)?
+  btree_set_try_insert(edit tree, move key)
 
 # Space adjacent ranks by two to exercise exact and between-key splits.
 pub fn split_rank n shape i:word -> rank:word

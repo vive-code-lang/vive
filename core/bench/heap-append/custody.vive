@@ -33,7 +33,7 @@ fn append_status edit a b:Tasks, n m retry -> code
 
 pub fn heap_append_trace n m reserve retry -> result
   total := n + m
-  a := heap_init<HeapTask>(if reserve & 1 != 0 then total else n)?
+  a := heap_init<HeapTask>(if reserve & 1 != 0 then total else n)
   cap := if reserve & 2 != 0 then total else m
   let b:Tasks
   if !try invoke heap_init(b, cap)

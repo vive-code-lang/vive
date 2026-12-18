@@ -8,26 +8,26 @@ fn Ok(n:u.N):u.N => n
 
 fn Err(n:u.N):u.N => n
 
-pub fn next(n:u.N):Result<u.N,u.E> => Result.Ok(u.next(n)?)
+pub fn next(n:u.N):Result<u.N,u.E> => Result.Ok(u.next(n))
 
-pub fn later(n:u.N):Result<u.N,u.E> => Result.Ok(u.later(n)?)
+pub fn later(n:u.N):Result<u.N,u.E> => Result.Ok(u.later(n))
 
-pub fn wrapped(n:u.N):Result<u.N,u.E> => u.wrapped(n)?
+pub fn wrapped(n:u.N):Result<u.N,u.E> => u.wrapped(n)
 
-pub fn failed(n:u.N):Result<u.N,u.E> => u.failed(n)?
+pub fn failed(n:u.N):Result<u.N,u.E> => u.failed(n)
 
-pub fn bound(n:u.N):Result<u.N,u.E> => u.bound(n)?
+pub fn bound(n:u.N):Result<u.N,u.E> => u.bound(n)
 
-pub fn assigned(n:u.N):Result<u.N,u.E> => u.assigned(n)?
+pub fn assigned(n:u.N):Result<u.N,u.E> => u.assigned(n)
 
-pub fn through(n:u.N):Result<u.N,u.E> => u.through(n)?
+pub fn through(n:u.N):Result<u.N,u.E> => u.through(n)
 
-pub fn inferred_scalar(n:u.N):Result<u.N,u.E> => Result.Ok(u.inferred_scalar(n)?)
+pub fn inferred_scalar(n:u.N):Result<u.N,u.E> => Result.Ok(u.inferred_scalar(n))
 
-pub fn cast(n:d.N):Result<d.Ok,d.E> => Result.Ok(d.cast(n)?)
+pub fn cast(n:d.N):Result<d.Ok,d.E> => Result.Ok(d.cast(n))
 
-pub fn domain_wrapped(n:d.N):Result<d.Ok,d.E> => d.wrapped(n)?
+pub fn domain_wrapped(n:d.N):Result<d.Ok,d.E> => d.wrapped(n)
 
-pub fn qualified(n:e.N):Result<e.N,e.E> => Result.Ok(e.Ok(n)?)
+pub fn qualified(n:e.N):Result<e.N,e.E> => Result.Ok(e.Ok(n))
 
-pub fn qualified_err(n:e.N):Result<e.N,e.E> => Result.Ok(e.Err(n)?)
+pub fn qualified_err(n:e.N):Result<e.N,e.E> => Result.Ok(e.Err(n))

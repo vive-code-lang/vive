@@ -30,7 +30,7 @@ class DurableKV(unittest.TestCase):
         sync = 'invoke os_sync_written(file,written,synced,error)?'
         ack = 'invoke acknowledge(current,receipt,response) else failed'
         lock = 'invoke shared_lock(share,held,store) either'
-        unwrap = 'query := codec.key_bytes(packet, move key)?'
+        unwrap = 'query := codec.key_bytes(packet, move key)'
         cases = [
             ('service/server.vive', 'write@store.file,sync@store.file', 'write@store.file',
              "effect 'sync' on store.file.fd"),
@@ -88,7 +88,7 @@ trust = ["observer@1/probe.vive"]
 import wire.wire as w
 extern c noescape fn same(packet:bytes, key:bytes, value:bytes) = kv_same
 pub fn check(packet:bytes) -> length:word
-  req := w.request(packet)?
+  req := w.request(packet)
   match req
     Get(key) =>
       drop key
@@ -100,8 +100,8 @@ pub fn check(packet:bytes) -> length:word
           drop key
           fail
         Put(token,value) =>
-          key := w.key_bytes(packet, move token)?
-          same(packet, key, value)?
+          key := w.key_bytes(packet, move token)
+          same(packet, key, value)
           return value.len
 ''')
         obj = probe / 'same.o'

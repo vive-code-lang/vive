@@ -17,7 +17,7 @@ pub family HeldHeap Duty hold
     item := Duty(id, move data)
     on fail
       invoke settle item h either
-    heap_push(edit heap, move item)?
+    heap_push(edit heap, move item)
 
   fn release_heap take heap:BinaryHeap<Duty> edit h
     while true
@@ -32,17 +32,17 @@ pub family HeldHeap Duty hold
   # takes and returns the second. Both require explicit settlement.
   pub fn held_trace first second mode unused -> result
     h := 7
-    heap := heap_init<Duty>(2)?
+    heap := heap_init<Duty>(2)
     on fail
       invoke release_heap heap h either
-    push(edit heap, first, edit h)?
-    held := hold(edit heap, mode, edit h)?
+    push(edit heap, first, edit h)
+    held := hold(edit heap, mode, edit h)
     scope
       on fail
         invoke settle held h either
-      push(edit heap, second, edit h)?
-      item := heap_pop(edit heap)?
+      push(edit heap, second, edit h)
+      item := heap_pop(edit heap)
       invoke settle item h either
-    settle(move held, edit h)?
+    settle(move held, edit h)
     invoke release_heap heap h either
     return h

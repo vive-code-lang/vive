@@ -6,22 +6,22 @@ places: word
 places text:Utf8String data:Utf16Unit[]
 arithmetic wrapping
 
-fn read_unit data index -> value => utf16_unit_read(&data[index])?
+fn read_unit data index -> value => utf16_unit_read(&data[index])
 
 # The caller found a surrogate. Consume the next unit only for a valid pair.
 fn decode_pair data index high -> value
   guard high < 0xdc00
-  low := read_unit(data index)?
+  low := read_unit(data index)
   guard low in 0xdc00..0xe000
   return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
 
 fn decode_utf16 data lossy -> text
   n := data.len
-  text = utf8_string_with_capacity(n)?
+  text = utf8_string_with_capacity(n)
   using on fail text
   i := 0
   while i < n
-    value := read_unit(data i)?
+    value := read_unit(data i)
     i++
     if value in 0xd800..0xe000
       if try invoke decode_pair data i value scalar
@@ -30,7 +30,7 @@ fn decode_utf16 data lossy -> text
       else
         guard lossy != 0
         value = 0xfffd
-    utf8_string_push(edit text, utf8_scalar_from_word(value)?)?
+    utf8_string_push(edit text, utf8_scalar_from_word(value))
 
-pub fn utf8_string_from_utf16 data -> text => decode_utf16(data, 0)?
-pub fn utf8_string_from_utf16_lossy data -> text => decode_utf16(data, 1)?
+pub fn utf8_string_from_utf16 data -> text => decode_utf16(data, 0)
+pub fn utf8_string_from_utf16_lossy data -> text => decode_utf16(data, 1)

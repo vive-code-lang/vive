@@ -14,8 +14,8 @@ fn choose<T:integer>(first:bool, a b:T):T => if first then a else b
 fn adjust<T:integer>(value:T, extra:Count):T => value + T(extra)
 
 pub fn run(first:bool, a b:Digit, extra:Count):Digit
-  picked := choose(first, a, b)?
-  return adjust(picked, extra)?
+  picked := choose(first, a, b)
+  return adjust(picked, extra)
 ```
 
 | Call | Outcome |
@@ -28,7 +28,7 @@ The compiler checks the generic body, then checks its requirements
 at the concrete type. Two distinct domains with the same bounds still
 have different names and cannot stand for one `T` in the same call.
 When the types do not determine `T`, write it explicitly, as in
-`choose<Digit>(first, 3, 8)?`.
+`choose<Digit>(first, 3, 8)`.
 [Integer parameters](../spec/SPEC.md#s-infer-003) ·
 [Fixed parameters](../spec/SPEC.md#s-infer-006) ·
 [Predicates](../spec/SPEC.md#s-infer-007)
@@ -49,8 +49,8 @@ static for T in [word i16]
   impl Delta for T
     subtract = sub_{T}
 
-pub fn signed(a b:i16):i16 => Delta.subtract(a, b)?
-pub fn unsigned(a b:word):word => Delta.subtract(a, b)?
+pub fn signed(a b:i16):i16 => Delta.subtract(a, b)
+pub fn unsigned(a b:word):word => Delta.subtract(a, b)
 ```
 
 For inputs 8 and 11, `signed` returns −3 and `unsigned` refuses.
@@ -80,7 +80,7 @@ private to the client.
 import steps (step)
 
 domain Count = 0..=9
-pub fn run():word => word(step(Count(6))?)
+pub fn run():word => word(step(Count(6)))
 ```
 
 From the directory containing both packages, run these commands.

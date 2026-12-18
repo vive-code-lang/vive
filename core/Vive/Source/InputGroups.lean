@@ -190,7 +190,7 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
   for (name,key) in p.dependencies do
     let some value := earlier[key]? |
       failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"cyclic signature '{key.2.drop 2}' from '{key.1}'"
-    let .inputs inputs _ := value | failAt p.key.1 name.toSite "S_SIGNATURE" Frame.Logical.InputGroup.expected
+    let .inputs inputs .. := value | failAt p.key.1 name.toSite "S_SIGNATURE" Frame.Logical.InputGroup.expected
     groups := {groups with own := groups.own.insert (Frame.InputKey.ofToken name) inputs}
   let defaults := {p.defaults with groups,nominals := p.bindings.types.bindings}
   if p.whole then

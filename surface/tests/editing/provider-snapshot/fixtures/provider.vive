@@ -6,11 +6,11 @@ pub resource Ticket value:word
 fn zero():word => 0
 
 pub fn acquire(seed:word):Ticket
-  return Ticket(number()?)
+  return Ticket(number())
 
 pub fn close_ticket(take owner:Ticket):word
   unpack owner value
-  return zero()?
+  return zero()
 
 pub fn observe():word
-  return number()?
+  return number()

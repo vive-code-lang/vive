@@ -40,12 +40,12 @@ theorem Mapping.authored (h : Mapping row o out ps) (role := o.role) :
   ⟨h.fragment,h.source,h.output,h.column⟩
 
 theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
-    ∃ segs, Plan file o row indent env pad segs ∧ Mapping row o out segs := by
-  obtain ⟨segs,layout,rfl⟩ := h
-  exact ⟨segs,layout,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
+    ∃ segs, (∃ payload, Plan file o row indent env pad segs payload) ∧ Mapping row o out segs := by
+  obtain ⟨segs,payload,layout,rfl⟩ := h
+  exact ⟨segs,⟨payload,layout⟩,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
 
-theorem Issued.mapping (h : Issued delay file o row indent env pad (.ok out)) :
-    ∃ segs, Plan file o row indent env pad segs ∧ Mapping row o out segs := by
+theorem Issued.mapping (h : Issued delay file o row indent env pad schema? (.ok out)) :
+    ∃ segs, (∃ payload, Plan file o row indent env pad segs payload) ∧ Mapping row o out segs := by
   cases h with
   | @valid raw notes plan _ =>
     obtain ⟨segs,layout,mapped⟩ := plan.mapping

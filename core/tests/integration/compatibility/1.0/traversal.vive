@@ -23,16 +23,16 @@ fn Row_read(x:Row):word
 
 pub fn ones(both a b:word):word
   trace := 0
-  x y := row(edit trace, each [a b])?
+  x y := row(edit trace, each [a b])
   if both == 1
-    if all [x y].read()? == 1 return trace
+    if all [x y].read() == 1 return trace
   else
-    if any [x y].read()? == 1 return trace
+    if any [x y].read() == 1 return trace
   return trace + 100
 
 pub fn order():word
   trace := 0
-  if all [static for n in [1 2 3] => row(edit trace, n)?.n] == 1
+  if all [static for n in [1 2 3] => row(edit trace, n).n] == 1
     fail
-  guard any [static for n in [4 5 6] => row(edit trace, n)?.n] == 5
+  guard any [static for n in [4 5 6] => row(edit trace, n).n] == 5
   return trace

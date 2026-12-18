@@ -23,9 +23,9 @@ family Walk name Cursor front reversed exact
   fn name<T:key>(data:T[], width, mixed reverse:bool) -> h
     let iter:Cursor<T>@data, view:T[]
     if reverse
-      iter = reversed(data, width)?
+      iter = reversed(data, width)
     else
-      iter = front(data, width)?
+      iter = front(data, width)
     using iter
     total := 7
     back:bool := false
@@ -34,12 +34,12 @@ family Walk name Cursor front reversed exact
         if !try invoke {front}_next_back(data, edit iter, view) break
       else
         if !try invoke {front}_next(data, edit iter, view) break
-      total = read_range(view, total)?
+      total = read_range(view, total)
       drop view
       back ^= mixed
     static if exact
-      tail := slice_chunks_exact_remainder(data, iter)?
-      total = read_range(tail, total)?
+      tail := slice_chunks_exact_remainder(data, iter)
+      total = read_range(tail, total)
     return total
 
 instantiate Walk windows SliceWindows slice_windows slice_windows false
@@ -47,24 +47,24 @@ instantiate Walk chunks SliceChunks slice_chunks slice_rchunks false
 instantiate Walk exact_chunks SliceChunksExact slice_chunks_exact slice_rchunks_exact true
 
 fn traverse<T:key>(data:T[], mode) -> h
-  if mode == 0 return read_range(data, 7)?
+  if mode == 0 return read_range(data, 7)
   if mode < 4 || mode == 11
     width := match mode
       1 => 1
       3 => 8
       11 => word.max
       _ => 3
-    return windows(data, width, mode == 3, false)?
+    return windows(data, width, mode == 3, false)
   if mode < 8
     width := match mode
       4 => 1
       6 => 8
       _ => 3
-    return chunks(data, width, mode >= 6, mode == 7)?
+    return chunks(data, width, mode >= 6, mode == 7)
   width := match mode
     9 => 8
     10 => word.max
     _ => 3
-  return exact_chunks(data, width, mode == 9, mode == 9)?
+  return exact_chunks(data, width, mode == 9, mode == 9)
 
 instantiate Resident traversal traverse

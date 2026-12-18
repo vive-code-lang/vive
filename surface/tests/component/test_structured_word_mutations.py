@@ -22,7 +22,7 @@ class StructuredWordMutations(unittest.TestCase):
             ('skip-ignored-third-field-guard', 'ignore', [9, 1],
              'Digit(c)', 'Digit(0)', [9]),
             ('reuse-first-call-outputs-on-refusal', 'repeated', [8],
-             'return direct(n, 0)?', 'other := direct(n, 0)?\n  return ignored', [8, 9, 10]),
+             'return direct(n, 0)', 'other := direct(n, 0)\n  return ignored', [8, 9, 10]),
         ]:
             with self.subTest(kind=kind):
                 row = next(c for c in packet['cases'] if (c['entry'], c['inputs']) == (entry, inputs))

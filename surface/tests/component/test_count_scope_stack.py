@@ -23,10 +23,10 @@ pub fn edges(take held:Lease, limit:Count):Reply
   on fail invoke p.finish(held, unused) either
   for i in ..word(limit)
     on fail fail
-    reply := finish(move held, Reply.Ok(0))?
+    reply := finish(move held, Reply.Ok(0))
     {edge}
   on fail fail
-  return finish(move held, Reply.Ok(0))?
+  return finish(move held, Reply.Ok(0))
 """
         with workspace() as work:
             path, _ = stage(work, source.replace('{edge}', 'return reply'))
@@ -43,11 +43,11 @@ pub fn outer(take held:Lease, limit:Count):Reply
   on fail invoke p.finish(held, unused) either
   prior:Reply := Reply.Ok(0)
   for i in ..word(limit)
-    prior = run(limit, Mode(0))?
+    prior = run(limit, Mode(0))
     if prior.tag == 1
       break
   on fail fail
-  return finish(move held, prior)?
+  return finish(move held, prior)
 """
         with workspace() as work:
             path, _ = stage(work, source)

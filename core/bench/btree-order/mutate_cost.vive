@@ -21,30 +21,30 @@ fn mutate_walk<M,S> take iter:BTreeIterMut<word,word,M,S> edit h:word, limit mix
   invoke btree_iter_mut_close iter tree else close
 
 fn mutate_cost n limit mode mixed:word -> result:word
-  using on fail tree := btree_init<word,word>(n)?
+  using on fail tree := btree_init<word,word>(n)
   for i in ..n
     half := i >> 1
     key := (if (i & 1) == 0 then half else n - half - 1) << 1
     value := key + 11
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
   h := 7
   invoke begin_mutate mode either
   scope
     on fail
       invoke end_mutate mode either
     match mode
-      0 => tree = mutate_walk(btree_iter_mut(move tree)?, edit h, limit, mixed)
-      1 => tree = mutate_walk(btree_values_mut(move tree)?, edit h, limit, mixed)
+      0 => tree = mutate_walk(btree_iter_mut(move tree), edit h, limit, mixed)
+      1 => tree = mutate_walk(btree_values_mut(move tree), edit h, limit, mixed)
       _ =>
         lo := n >> 1
         hi := n + lo
-        tree = mutate_walk(btree_range_mut(move tree, &lo, 0, &hi, 1)?, edit h, limit, mixed)
+        tree = mutate_walk(btree_range_mut(move tree, &lo, 0, &hi, 1), edit h, limit, mixed)
   invoke end_mutate mode either
   invoke bulk_drain_map tree h either
   return h
 
 pub fn mutate_word_forward n limit mode:word -> result:word
-  return mutate_cost(n, limit, mode, 0)?
+  return mutate_cost(n, limit, mode, 0)
 
 pub fn mutate_word_mixed n limit mode:word -> result:word
-  return mutate_cost(n, limit, mode, 1)?
+  return mutate_cost(n, limit, mode, 1)

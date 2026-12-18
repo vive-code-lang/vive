@@ -18,16 +18,16 @@ fn consume<T:key,D>(data:T[], take scan:SplitScan<T,D>@data, periodic:bool, edit
     drop item
     calls += 1
     hit := equal | word(periodic && calls & 7 == 0)
-    scan = slice_split_answer(data, move probe, hit)?
+    scan = slice_split_answer(data, move probe, hit)
   let part:T[]
   using on fail scan
-  it, part = slice_split_finish(data, move scan)?
+  it, part = slice_split_finish(data, move scan)
   h = h * 33 + part.len
 
 fn walk<T:key,D>(data:T[], take it:SliceSplit<T,D>@data, periodic:bool) -> h
   calls, sum := 0, 7
   while try invoke slice_split_next(data, move it, scan)
-    it = consume(data, move scan, periodic, edit calls, edit sum)?
+    it = consume(data, move scan, periodic, edit calls, edit sum)
   drop it
   return sum * 33 + calls
 
@@ -37,17 +37,17 @@ fn alternate<T:key>(data:T[], take it:SliceSplit<T,SplitBothEnds>@data) -> h
   while true
     static for next in [slice_split_next, slice_split_next_back]
       if !try invoke next(data, move it, scan) break
-      it = consume(data, move scan, true, edit calls, edit sum)?
+      it = consume(data, move scan, true, edit calls, edit sum)
   drop it
   return sum * 33 + calls
 
 fn traverse<T:key>(data:T[], mode) -> h
-  if mode < 2 return walk(data, slice_splitn(data, mode)?, true)?
-  if mode == 2 return walk(data, slice_split(data)?, false)?
-  if mode == 3 return walk(data, slice_split(data)?, true)?
-  if mode == 4 return walk(data, slice_rsplit(data)?, true)?
-  if mode == 5 return alternate(data, slice_rsplit(data)?)?
-  if mode == 7 return walk(data, slice_rsplitn(data, 4)?, true)?
-  return walk(data, slice_splitn(data, 4)?, true)?
+  if mode < 2 return walk(data, slice_splitn(data, mode), true)
+  if mode == 2 return walk(data, slice_split(data), false)
+  if mode == 3 return walk(data, slice_split(data), true)
+  if mode == 4 return walk(data, slice_rsplit(data), true)
+  if mode == 5 return alternate(data, slice_rsplit(data))
+  if mode == 7 return walk(data, slice_rsplitn(data, 4), true)
+  return walk(data, slice_splitn(data, 4), true)
 
 instantiate Resident split traverse

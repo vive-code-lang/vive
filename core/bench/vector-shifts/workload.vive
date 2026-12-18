@@ -8,7 +8,7 @@ arithmetic wrapping
 
 fn make_record id -> item:ShiftRecord
   high := id + 71
-  return ShiftRecord(owner.from(id, id ^ 90)?, id ^ 165, owner.from(high, high ^ 90)?)
+  return ShiftRecord(owner.from(id, id ^ 90), id ^ 165, owner.from(high, high ^ 90))
 
 fn fold_owner take data:owner edit h
   using data
@@ -17,24 +17,24 @@ fn fold_owner take data:owner edit h
 fn fold_record take item:ShiftRecord edit h
   unpack item first tag second
   using on fail second
-    fold_owner(move first, edit h)?
+    fold_owner(move first, edit h)
   h = h * 33 + tag
-  fold_owner(move second, edit h)?
+  fold_owner(move second, edit h)
 
 pub fn edit_vector n mode unordered -> result
-  using on fail vec := vector_init<ShiftRecord>(n)?
+  using on fail vec := vector_init<ShiftRecord>(n)
   while vec.len < vec.capacity
-    vector_push(edit vec, make_record(vec.len)?)?
+    vector_push(edit vec, make_record(vec.len))
   mask := n - 1
   for i in ..min(n, 64)
     start := if mode == 0 then 0 else (i * 2654435761 + 109) & mask
     if unordered == 0
       end := if mode == 0 then mask else (i * 2246822507 + 24690) & mask
-      vector_insert(edit vec, end, vector_remove(edit vec, start)?)?
+      vector_insert(edit vec, end, vector_remove(edit vec, start))
     else
-      vector_push(edit vec, vector_swap_remove(edit vec, start)?)?
+      vector_push(edit vec, vector_swap_remove(edit vec, start))
   h := 0
   while try invoke vector_pop(edit vec, item)
-    fold_record(move item, edit h)?
-  vector_release_empty(move vec)?
+    fold_record(move item, edit h)
+  vector_release_empty(move vec)
   return h

@@ -28,7 +28,7 @@ fn deque_project_order<P,T,K:ord> edit policy, item:&T needle -> key:K, order
 static for (operation, settle) in [(deque_binary_search_by_key, false), (deque_binary_search_by_key_with_settlement, true)]
   pub fn operation<P,T,K:ord> data edit policy, needle -> pos found
     let key:K, order
-    scan := deque_binary_search_by(data)?
+    scan := deque_binary_search_by(data)
     while try invoke deque_search_probe(data, move scan, pending, item)
       using on fail pending
       using item

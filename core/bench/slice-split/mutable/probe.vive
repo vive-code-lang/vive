@@ -20,14 +20,14 @@ fn decide edit state:PredicateTrace, val shift -> yes
 
 fn mark edit state:PredicateTrace, item:&word -> yes
   buffer.put(state.history, word(item))?
-  return decide(edit state, word(item) - 1)?
+  return decide(edit state, word(item) - 1)
 bind split_mut_separator<PredicateTrace,word> mark
 
 fn same_group edit state:PredicateTrace, left right:&word -> yes
   x := word(left)
   y := word(right)
   buffer.put(state.history, (x << 32) | y)?
-  return decide(edit state, x * 3 + y)?
+  return decide(edit state, x * 3 + y)
 bind chunk_mut_together<PredicateTrace,word> same_group
 
 fn edit edit part:mutslice<word> edit state:VisitTrace
@@ -78,8 +78,8 @@ fn take_edge_steps out data visitor trim limit, val commands, steps vary edit re
     if vary != 0 then at += i
     status := 0
     if try invoke take_edge(cursor, visitor, op, at) then status = 1
-    len := slice_take_mut_len(cursor)?
-    event(out, i, status | (len << 1))?
+    len := slice_take_mut_len(cursor)
+    event(out, i, status | (len << 1))
   retry
     invoke slice_take_mut_close cursor data first end or retry
   result = (first << 32) | end
@@ -95,21 +95,21 @@ fragment WithCursor syntax close syntax iter syntax data syntax policy
     invoke close iter data policy or retry
 
 fn grouped out data policy visitor, val pattern, steps
-  iter := slice_chunk_by_mut(move data, move policy)?
+  iter := slice_chunk_by_mut(move data, move policy)
   expand WithCursor slice_chunk_by_mut_close iter data policy
     for i in ..steps
-      low high := slice_chunk_by_mut_size_hint(iter)?
+      low high := slice_chunk_by_mut_size_hint(iter)
       hint := (low << 32) | (high << 1)
       if (pattern & 1) == 0
         if try invoke slice_chunk_by_mut_next iter visitor then hint++
       else if try invoke slice_chunk_by_mut_next_back iter visitor then hint++
       pattern >>= 1
-      event(out, i, hint)?
+      event(out, i, hint)
 
 fn borrowed_groups out data policy visitor first end kind
   if try invoke visit_group_window(data, policy, visitor, first, end, kind - 6)
-    event(out, 0, 1)?
-  else event(out, 0, 0)?
+    event(out, 0, 1)
+  else event(out, 0, 0)
 
 fn both_ends out data policy visitor kind, val pattern, steps
   expand OpenEnds PredicateTrace word data policy kind iter
@@ -120,7 +120,7 @@ fn both_ends out data policy visitor kind, val pattern, steps
         if try invoke slice_split_mut_next iter visitor then status = 1
       else if try invoke slice_split_mut_next_back iter visitor then status = 1
       pattern >>= 1
-      event(out, i, status)?
+      event(out, i, status)
 
 fn bounded out data policy visitor kind limit steps
   expand OpenBounded PredicateTrace word data policy kind limit iter
@@ -128,7 +128,7 @@ fn bounded out data policy visitor kind limit steps
     for i in ..steps
       status := 0
       if try invoke slice_split_mut_next iter visitor then status = 1
-      event(out, i, status)?
+      event(out, i, status)
 
 fn emit_buffer out take data, start
   using data
@@ -142,9 +142,9 @@ pub fn split_history out n mask kind limit pattern steps pred_fail visit_fail st
   pred_cap := (steps + 1) * n
   edge_bounds := 0
   scope
-    using on fail data = buffer.init(n)?
-    using on fail probes = buffer.init(pred_cap)?
-    using on fail visits = buffer.init((n + 1) * steps)?
+    using on fail data = buffer.init(n)
+    using on fail probes = buffer.init(pred_cap)
+    using on fail visits = buffer.init((n + 1) * steps)
     for i in ..n
       buffer.put(data, i + 1)?
     policy := PredicateTrace(move probes, 0, mask, pred_fail, stateful)
@@ -163,8 +163,8 @@ pub fn split_history out n mask kind limit pattern steps pred_fail visit_fail st
   base := steps + 3
   using on fail visits
     using on fail probes
-      emit_buffer(out, move data, base)?
+      emit_buffer(out, move data, base)
     base += n
-    emit_buffer(out, move probes, base)?
-  emit_buffer(out, move visits, base + pred_cap)?
+    emit_buffer(out, move probes, base)
+  emit_buffer(out, move visits, base + pred_cap)
   return entries + calls + edge_bounds

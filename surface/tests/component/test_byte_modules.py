@@ -31,7 +31,7 @@ class ByteModules(ByteCRC):
         load(self.explicit)
         original = self.crc.read_text()
         for altered in (original.replace('pub fn whole', 'fn whole'),
-                        original + '\nfn unused():word => absent()?\n'):
+                        original + '\nfn unused():word => absent()\n'):
             self.crc.write_text(altered)
             with self.assertRaises(Diagnostic):
                 load(self.explicit)

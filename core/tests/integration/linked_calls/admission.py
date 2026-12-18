@@ -31,12 +31,14 @@ end
         assert json.loads(run(VIVE, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
 
     for cut in ("dispatch {k} in inc with {a} {b}", "fork inc keep {a} {b}"):
-        fragment = "fragment Cut syntax k syntax a syntax b\n  " + cut + " -> done bad"
-        source = probe.format(worker=ordinary + "\n" + fragment, statement="expand Cut tag with else")
+        fragment = "fragment Cut syntax k syntax a syntax b syntax yes syntax no\n  " + cut + " -> {yes} {no}"
+        source = probe.format(worker=ordinary + "\n" + fragment, statement="expand Cut tag with else done bad")
         path.write_text(source)
         assert json.loads(run(VIVE, "run", path, "probe", "0", "20"))["result"] == 21
         path.write_text(source.replace("{b}", "else"))
         reject(path, "fragment needs an input for 'else'")
+        path.write_text(source.replace("{yes}", "done"))
+        reject(path, "pass the caller label 'done'")
 
     # A worker or fork operand named else still constrains the vacant result.
     mark = """proc else in n:word out?:bool ok n out err n

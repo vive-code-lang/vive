@@ -57,12 +57,12 @@ pub fn run(mode:Mode, error:Op, first:First, second:Second):Report
     a = Err(first)
   if (word(mode) & 1) != 0
     b = Err(second)
-  return combine(work, a, b)?
+  return combine(work, a, b)
 
 pub fn copied(error:Op, first:First, second:Second):Report
   original:Report := All(error, first, second)
-  changed := replace(original)?
-  return forward(original)?
+  changed := replace(original)
+  return forward(original)
 
 pub fn reset(error:Op, first:First, second:Second, flag:bool):Report
   report:Report := All(error, first, second)

@@ -36,7 +36,7 @@ structure WorkerSource where
 /-- A selected operand predates a body. An explicit supply inside
     that body can name a declaration through this particular input. -/
 inductive OperandUse where
-  | selected (slot? : Option String)
+  | selected
   | supplied (slot : String)
   | assembly
   | malformed (column : Nat)
@@ -50,12 +50,12 @@ structure SuppliedInput (roles : Type) where
   holes : LocalMarks
   workers : List WorkerSource := []
   parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
+  syntaxOffsets : List (Nat × Bool) := []
 
 abbrev Substitution.Bindings := Std.HashMap String String
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
-  address? : Option String
   find? : String → Option (SuppliedInput roles)
   caller : Substitution.Bindings
   parameter : Bool
@@ -78,11 +78,21 @@ def RoleScope.find? : RoleScope → String → Option StatementInput
 def SuppliedInput.supplier? (arg : StatementInput) :=
   ((arg.owner? 0).bind (·.inputs?)).map (·.definition)
 
+/-- A fragment-valued input retains the symbol selected in its issuer's scope. -/
+structure FragmentBinding where
+  file : String
+  name : String
+  key : String
+
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/
 structure LocalKey where
   marks : LocalMarks := []
   declared : Bool := false
+  generatedPrefix : Bool := false
+  /-- A generated separator has grammatical authority. A supplied
+      operand keeps its own role through later groups and defaults. -/
+  syntaxOffsets : List (Nat × Bool) := []
   /-- Whole braced selections copied through operands and defaults. -/
   holes : LocalMarks := []
   /-- Supplied tokens written in an intermediate provider. Unlisted
@@ -91,24 +101,30 @@ structure LocalKey where
   workers : List (Nat × List WorkerSource) := []
   /-- Preserve the roles of individual components across applications. -/
   parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
+  target? : Option FragmentBinding := none
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
 
 def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
-  {marks := within start width key.marks, holes := within start width key.holes
+  {target? := if start == 0 then key.target? else none
+   marks := within start width key.marks, holes := within start width key.holes
+   syntaxOffsets := within start width key.syntaxOffsets
    modules := within start width key.modules, workers := within start width key.workers,
    parameters := within start width key.parameters}
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 
-/-- A wrapped occurrence keeps its exact key. A hole can also name a protected input. -/
-def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
-  keys[key]? <|> do
-    guard (key.length ≥ 2 && ((key.front == '{' && key.back == '}') ||
-                              (key.front == '`' && key.back == '`')))
-    let name := Identifier.inside key
-    if key.front == '{' then Family.explicit? keys name else keys[name]?
+/-- Catalog columns have a private address until projection supplies a value. -/
+def LocalKey.projected (entry : LocalKey) (value : String) :=
+  value.startsWith privateStem && (entry.marks.lookup 0).any fun m =>
+    m.spelling?.isNone && m.width == value.length
+
+/-- The spelling of an interpolation selects the same slot as its name. -/
+def slotName (key : String) :=
+  if Family.inBraces key then Family.bindingName (Family.unbraced key) else Family.operandKey key
+
+def LocalKeys.find? (keys : LocalKeys) (key : String) := keys[slotName key]?
 
 structure LocalRow where
   source : String
@@ -117,6 +133,8 @@ structure LocalRow where
   inputs : List Replacement := []
   /-- Worker-bound occurrences in the fragment’s own spelling. -/
   workerInputs : List Nat := []
+  /-- Names before type annotations that can bind in the enclosing scope. -/
+  destinations : List Nat := []
   /-- Occurrences that may be roles of a selected worker contract. -/
   pending : List Nat := []
   positions : SourcePositions source := SourcePositions.build source
@@ -129,6 +147,8 @@ structure ArgumentSite where
 
 structure ArgumentRows where
   scope : LocalRow
+  /-- The replaced suffix joins physical rows of the same invocation. -/
+  key : String
   /-- Number of edits that precede the join in the invocation row. -/
   prior : Nat
   sites : List ArgumentSite
@@ -150,6 +170,7 @@ structure ColumnOrigins where
 inductive RowRole where
   | source
   | head (label? : Option Nat)
+  | declaration (label? : Option Nat)
   | operand (qualifier : Substitution.Qualifier) (label? : Option Nat)
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
@@ -161,7 +182,7 @@ inductive RowRole where
 /-- Both read earlier inputs before the body introduces new bindings. -/
 def RowRole.isParameter (role : RowRole) := role matches .default | .annotation
 
-def RowRole.isHead (role : RowRole) := role matches .head _
+def RowRole.isHead (role : RowRole) := role matches .head _ | .declaration _
 
 def RowRole.isOperand (role : RowRole) := role matches .operand ..
 
@@ -172,7 +193,7 @@ def RowRole.qualifier : RowRole → Substitution.Qualifier
 /-- The byte distance from a trailing name to the end of its authored
     row is unchanged by adjusting the indentation. -/
 def RowRole.label? : RowRole → Option Nat
-  | .head n | .operand _ n => n
+  | .head n | .declaration n | .operand _ n => n
   | _ => none
 
 def RowRole.arguments? : RowRole → Option ArgumentRows
@@ -189,7 +210,12 @@ inductive GroupBoundary where
   | family (arithmetic : Source.ArithmeticMode) (definition : String × Nat) (roles : RoleDirectives)
   | dedent
   | fragment (root : Nat) (calls : List ((String × Nat) × Nat))
+  | emitted (definition : String × Nat)
   deriving Inhabited
+
+def GroupBoundary.calls : GroupBoundary → List ((String × Nat) × Nat)
+  | .fragment _ path => path
+  | _ => []
 
 def GroupBoundary.closes (g : GroupBoundary) := g matches .dedent
 
@@ -211,6 +237,7 @@ structure RowOrigin where
   role : RowRole := .source
   caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
+  defaultInput : Bool := false
   /-- Delayed diagnostics keyed by the bound occurrence. Keep them separate
       from the lexical ownership and column map of the emitted row. -/
   joins? : Option LocalKeys := none
@@ -222,6 +249,11 @@ structure RowOrigin where
 
 def GroupBoundary.at (sites : Array RowOrigin) (line : Nat) :=
   (sites[line-1]?.map (·.boundary)).getD .ordinary
+
+/-- Retain the declaration and the occurrence that emitted a worker. -/
+def RowOrigin.entry? (r : RowOrigin) := do
+  let .emitted d := r.boundary | none
+  return (d, ← r.instance?)
 
 def RowOrigin.atCall (o : RowOrigin) :=
   match o.role.arguments? with
@@ -251,18 +283,6 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
   if m.width == value.length then m.spelling?
   else m.spelling?.map (· ++ value.drop m.width)
 
-def LocalRow.exactInput (row : LocalRow) (name : String) :=
-  (row.keys["{" ++ name ++ "}"]?).any (!·.declared)
-
-/-- A quoted use keeps its spelling. A hole keeps the declared mark
-    if the fragment has an exact input for that marked role. -/
-def LocalMark.atKey (m : LocalMark) (key : String) (scope? : Option LocalRow := none) :=
-  if key.front == '`' then {m with spelling? := some key} else
-  if Family.inBraces key && m.spelling?.any (fun name =>
-      !scope?.any (·.exactInput name)) then
-    {m with spelling? := some (Family.unbraced key)}
-  else m
-
 /-- Locate all roles of an inserted token with one replay of the row. -/
 inductive TokenOrigin where
   | literal
@@ -278,20 +298,10 @@ def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (o
       let name := sourceSlice r.source first width r.positions
       .bound name (r.keys.find? name) offset
 
-/-- An unfilled hole can temporarily select a protected input before a
-    row supplies the binder's keywords. Record the site before forwarding
-    it through a helper whose own inputs can have the same spelling. -/
-def RowOrigin.deferMark (row : RowOrigin) (hole : String) (m : LocalMark) :=
-  if let some plan := row.privateRoots.selected? then
-    if m.pending?.isNone && m.spelling?.isSome && Family.inBraces hole &&
-        !row.caller.contains (Family.unbraced hole) then
-      {m with pending? := some (.delayed plan.address (Family.unbraced hole))}
-    else m
-  else m
-
 def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
   | .bound name entry offset => entry.bind fun key =>
-    (key.marks.lookup offset).map fun m => if key.declared then row.deferMark name (m.atKey name row.fragment) else m
+    let shift := (Family.inBraces name && (row.caller[slotName name]?).any key.projected).toNat
+    if offset < shift then none else key.marks.lookup (offset-shift)
   | _ => none
 
 @[inline] def TokenOrigin.owner? (origin : TokenOrigin) (literal : Option ModuleSite) : Option ModuleSite :=
@@ -302,6 +312,10 @@ def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
 
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
   TokenOrigin.locate row.fragment row.changes (column-1) row.cache
+
+def RowOrigin.fragmentBinding? (row : RowOrigin) (column : Nat) : Option FragmentBinding := do
+  let .bound _ (some key) 0 := row.token column | none
+  key.target?
 
 def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
   (row.token column).mark? row
@@ -324,11 +338,10 @@ def LocalKey.workerRefs (k : LocalKey) (offset : Nat) :=
 def LocalKey.wholeWorkers (k : LocalKey) (text : String) :=
   ((k.workers.lookup 0).getD []).filter fun (ref : WorkerSource) => ref.offset == 0 && ref.width == text.length
 
-/-- A copied range can rebind a bare syntax input in the issuing
-    statement. A protected input already names its whole slot. -/
+/-- A copied input records the statement that supplied it. -/
 private def LocalKey.forwarded (role : LocalKey) (key : String) (site? : Option (String × Nat)) :=
   site?.elim role.parameters fun site =>
-    if role.declared || key.front == '{' then role.parameters else
+    if role.declared then role.parameters else
       let uses := (site,OperandUse.supplied key) :: (role.parameters.lookup 0).getD []
       (0,uses) :: role.parameters.filter (·.1 != 0)
 
@@ -342,23 +355,22 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       | some file => [(0,({file,instance? := o.instance?} : ModuleSite))]
       | none => []
     else role.modules
-  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text,role.forwarded key o.statement?⟩
+  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text,role.forwarded key o.statement?,role.syntaxOffsets⟩
 
 /-- Selector cells and interpolations in a larger operand have already
-    been supplied. A whole syntax name can still be a binder. -/
+    been supplied. -/
 @[inline] def selectedPart (mark : Option LocalMark) (i : Nat) (arg : String) :=
   if i == 0 then
     arg.front == '{' && !Family.bracedName arg ||
-      mark.any (fun m => m.pending?.isSome && m.width < arg.length)
-  else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
+      mark.any (·.width < arg.length)
+  else arg.front == '[' || mark.isSome || (arg.toSubstring.drop i).front == '{'
 
-/-- Declaring the bare local can mark its braced alias as declared too.
-    That alias still identifies its own supplied column. -/
+/-- Interpolation requests the input's spelling even at a private binding. -/
 @[inline] def LocalKey.suppliesName (entry : LocalKey) (name : String) :=
   !entry.declared || Family.inBraces name
 
-@[inline] private def RowOrigin.argument? (row : RowOrigin) (name : String) :=
-  row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
+@[inline] def RowOrigin.argument? (row : RowOrigin) (name : String) :=
+  row.caller[slotName name]?
 
 /-- Dots and subscripts continue a path. A separating operator or
     closing delimiter ends it before the fragment's suffix. -/
@@ -380,7 +392,7 @@ decreasing_by all_goals have := i.property; omega
 private def TokenOrigin.extended? (source : TokenOrigin) (row : RowOrigin) (column : Nat) :
     Option (String × Nat) := do
   let .bound key _ offset := source | none
-  let owner ← row.statement?
+  let owner ← row.statement? <|> row.entry?.map Prod.fst
   guard (!key.isEmpty)
   let fragment ← row.fragment
   let start := row.column column - 1
@@ -418,14 +430,13 @@ def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
   let .bound name entry i := source | return []
   let inherited := row.joinNotes name i ++ (entry.bind (·.parameters.lookup i)).getD []
   let some site := row.statement? | return inherited
+  let supplied := i == 0 && entry.any (·.suppliesName name)
   -- A part may already be selected when the complete name supplies
   -- a new binder. A parameter was read before the receiving body.
-  let issued := if i == 0 && entry.any (·.suppliesName name) then
+  let issued := if supplied then
       (site,OperandUse.supplied name)::inherited else inherited
   if row.selected name entry i then
-    let key? := if name.front == '{' || (i == 0 && row.role.isParameter && row.fragment.any (·.source == name))
-      then some name else none
-    return (site,.selected key?)::(if row.role.isParameter then inherited else issued)
+    return (site,.selected)::(if row.role.isParameter then inherited else issued)
   return issued
 
 /-- Carry the fragment that extended a name through defaults and relays. -/
@@ -435,22 +446,6 @@ def TokenOrigin.operandUses (source : TokenOrigin) (row : RowOrigin) (column : N
   | some issuer => (issuer,OperandUse.assembly) :: scopes
   | none => scopes
 
-def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
-  (source.uses row).filterMap fun
-    | (site,.selected key?) => some (site,key?)
-    | _ => none
-
-/-- Follow whole aliases up to an earlier selection in the same
-    statement. Selections supplied by other statements remain in scope. -/
-def TokenOrigin.supplies (source : TokenOrigin) (row : RowOrigin) :=
-  (source.uses row).foldr (init:=[]) fun (site,use) acc =>
-    match use with
-    | .assembly | .malformed _ => acc
-    | .supplied key => (site,key) :: acc
-    | .selected key? => match key?.filter (·.front != '{') with
-      | some key => (site,key) :: acc
-      | none => acc.dropWhile (·.1 == site)
-
 def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
   let .bound key carrier offset := source | return []
   let supplied := carrier.elim [] (·.workerRefs offset)
@@ -459,13 +454,8 @@ def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) 
       let start := row.column (column-offset)
       let distance := (origin.positions.suffix (start-1)).bsize
       if origin.pending.contains distance then
+        let key := slotName key
         let width := (row.caller[key]?).elim 0 String.length
-        -- A typed place uses the public label. A separately supplied
-        -- syntax input leaves the protected column independent.
-        let key := if carrier.any (·.declared) then
-            let name := Surface.spellName (Source.memberName key)
-            if !row.caller.contains name || origin.keys[name]?.any (·.declared) then name else key
-          else key
         return ⟨key,offset,row.file,row.instance?,row.statement?,width,none⟩ :: supplied
   return supplied
 
@@ -477,103 +467,24 @@ def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
 def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
   row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
 
-/-- A quoted input accepts two spellings. Keep the one the caller used. -/
-def RowOrigin.quotedInput (row : RowOrigin) (key : String) :=
-  let role := "`" ++ Family.roleKey key ++ "`"
-  row.fragment.any (fun r => r.keys[role]?.any (!·.declared))
+/-- A forwarded private mark already carries its operand identity. -/
+def LocalRow.holeInput? (origin : LocalRow) (hole : String) : Option String :=
+  let key := slotName hole
+  if (origin.keys[key]?).any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
 
-/-- Follow explicit applications of a syntax input through helpers. -/
-def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) : LocalMark := Id.run do
-  let .bound key (some e) 0 := source | return m
-  let some site := row.statement? | return m
-  if e.declared || !Family.inBraces key && m.pending?.isNone then return m
-  if row.selected key (some e) 0 then
-    -- A selection copied without a new spelling retains its original supplier.
-    if m.spelling?.isNone then return m
-    -- A parameter reads the same earlier inputs as a body expression.
-    if row.role.isParameter && !row.fragment.any (·.copiesInput row) then
-      if let some (.syntaxInput id) := m.pending? then
-        let uses := source.supplies row
-        if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
-      -- An open operand keeps its earlier suppliers. A bare input
-      -- alone cannot authorize its separately protected column.
-      if m.pending?.isNone && (row.argument? key).any (·.front == '{') then
-        let uses := source.supplies row
-        let issuer? := if uses.any (·.2.front != '{') then some site else none
-        return {m with pending? := some (.via issuer? uses)}
-    if m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
-      return {m with pending? := some (.via (some site) [])}
-    return m
-  let r := (site,key)
-  match m.pending? with
-  | some (.delayed ..) => return m
-  | some (.syntaxInput id) => return {m with pending? := some (.via (some id) (source.supplies row))}
-  | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
-  | none =>
-    -- Retain each supplying slot so either a later declaration or
-    -- an exact protected spelling can resolve the open name.
-    return {m with pending? := some (.via none (source.supplies row))}
-
-def TokenOrigin.receivers (source : TokenOrigin) : List ((String × Nat) × String) := Id.run do
-  let .bound _ (some e) offset := source | return []
-  let some (.via _ uses) := (e.holes.lookup offset).bind (·.pending?) | return []
-  return uses
-
-/-- An exact syntax formal consumes its braces. A private capture
-    keeps its own address, and a plain input can supply the inner name. -/
-def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (hole : String) : Option String :=
-  match origin.keys[hole]? with
-  | none =>
-    let key := Family.unbraced hole
-    if caller.contains hole || (Family.explicit? origin.keys key).any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
-  | some entry => if entry.declared then some hole else none
-
-/-- The template can bind its own marked column. Elsewhere a
-    supplied input still names the column its author selected. -/
-def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
-  if name.front == '{' then none else do
-    let definition ← row.statement?
-    let entry ← Family.explicit? origin.keys key
-    guard (!entry.declared)
-    return MarkScope.syntaxInput definition
-
-/-- Keep the origin of each hole when a caller supplies its name.
-    An exact syntax key consumes the braces. Its mark still identifies
-    the supplied member inside a larger operand. -/
+/-- A composed operand retains its earlier marks before acquiring a new one. -/
 @[inline] def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : Substring)
     (source : TokenOrigin) : Option LocalMark := do
   let .bound hole entry offset := source | none
-  let carried := entry.bind (·.holes.lookup offset)
-  let fresh := carried.any fun m =>
-    offset == 0 && Family.inBraces hole && (row.argument? hole).any fun name =>
-      if name.length != m.width then false
-      else if name.front != '`' then
-        -- After an exact input consumes its braces, a new interpolation
-        -- can name an open hole or an operand in a parameter expression.
-        m.spelling?.isNone &&
-          (entry.any (·.declared) || !origin.keys.contains hole) &&
-          (Family.bracedName name || row.quotedInput hole ||
-            row.role.isParameter && !origin.copiesInput row &&
-              !(source.supplies row).any (fun (_,key) => key.startsWith "{`" && Family.roleKey key == name))
-      else
-        -- A relay supplies the same literal as a direct call. Keep the
-        -- mark if it identifies a parameter read here or an earlier slot.
-        let owner? := row.statement?
-        let read := (entry.bind (·.parameters.lookup 0)).any fun prior =>
-          prior.any (fun (site,use) => owner?.any (· == site) && use matches .selected ..)
-        !read && !row.quotedInput hole && !Family.earlierOperand name owner? (source.supplies row)
-  if let some m := carried.filter (fun _ => !fresh) then return m
+  if let some m := entry.bind (·.holes.lookup offset) then return m
   guard (offset == 0 && Family.inBraces hole)
-  let key := Family.unbraced hole
-  let input := origin.holeInput? row.caller hole
-  let name ← Family.explicit? row.caller (input.getD (if row.caller.contains hole then hole else key))
+  let name ← row.argument? hole
   -- A whole-name mark over a literal prefix would hide the input's interior marks.
   guard (if text == "{".toSubstring then Family.bracedName name else
-    (fresh || entry.elim true (·.holes.isEmpty)) && text.take name.length == name.toSubstring &&
-      (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
-  let pending? := input.bind fun k => origin.argumentScope row k name
-  let spelling? := if pending?.isSome && origin.copiesInput row then none else input.map fun _ => key
-  return row.deferMark hole {pending?, width := name.length, spelling?}
+    entry.elim true (·.holes.isEmpty) && text.take name.length == name.toSubstring &&
+      Family.inputName name)
+  let spelling? := if origin.copiesInput row then none else origin.holeInput? hole
+  return {width := name.length, spelling?}
 
 @[inline] def holeStart (text : String) (byte := 0) :=
   let first := Lexer.byteAt text byte
@@ -582,8 +493,7 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
 @[inline] def RowOrigin.holeAt? (row : RowOrigin) (text : Substring) (read : Unit → TokenOrigin) : Option LocalMark := do
   let origin ← row.fragment
   guard (holeStart text.str text.startPos.byteIdx || Lexer.digit (Lexer.byteAt text.str text.startPos.byteIdx))
-  let source := read ()
-  (source.hole? row origin text).map (source.passed row)
+  (read ()).hole? row origin text
 
 def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : Substring) :=
   row.holeAt? text fun _ => row.token column
@@ -673,6 +583,28 @@ def TokenOrigin.inputOffsets (source : TokenOrigin) (width : Nat) :=
 def RowOrigin.inputOffsets (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
   row.boundaries source true column width
 
+/-- Each piece of a keyword must belong to its writer. Private declarations
+    retain that authority when expansion replaces their local spelling. -/
+def RowOrigin.lexical (row : RowOrigin) (t : Token) : Bool :=
+  if row.changes.isEmpty then true else
+    let source := row.token t.sourceColumn
+    let written := match source with
+      | .literal => true
+      | .bound key entry offset =>
+        match entry.bind (·.syntaxOffsets.lookup offset) with
+        | some authored => authored
+        | none =>
+          -- A captured default inserts its expression at the empty input.
+          -- Any supplied component already has an explicit syntax offset.
+          entry.any (·.declared) || key.isEmpty && row.defaultInput ||
+            row.role.arguments?.any (·.key == key) ||
+            offset > 0 && (row.argument? key).any Family.groupCell
+      | .caller => false
+    -- Projection can append a fresh suffix to a private symbol.
+    -- Only that insertion has an empty authored key.
+    written && (row.inputOffsets source t.sourceColumn t.width).all fun i =>
+      t.text.startsWith privateStem && (row.token (t.sourceColumn+i) matches .bound "" _ _)
+
 def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source : TokenOrigin) : LocalMarks :=
   let first := row.holeAt? text.toSubstring fun _ => source
   let extra :=
@@ -687,7 +619,7 @@ def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source :
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
-    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.caller,o.role.isParameter⟩
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.input?,o.caller,o.role.isParameter⟩
     {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or
@@ -731,7 +663,9 @@ def SuppliedInput.assembly? (arg : StatementInput) (offset : Nat) :=
 
 /-- An unlisted start belongs to the instantiating module. -/
 def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Nat) : SourcePart :=
-  if (arg.owner? offset).isSome || (arg.assembly? offset).isSome then .argument parent arg.key offset else .caller
+  if (arg.owner? offset).isSome || (arg.assembly? offset).isSome then
+    .argument parent arg.key offset
+  else .caller
 
 def assemblyAt? (sites : Array RowOrigin) (site : Site) : Option (String × Nat) := do
   if let .assembled file line _ := site.part then return (file,line)
@@ -857,7 +791,7 @@ end Vive.Surface.Frame
 namespace Vive.Source
 
 structure Issuer where
-  call : String × Surface.Frame.FamilyInstance
+  call? : Option (String × Surface.Frame.FamilyInstance)
   line : Nat
 
 abbrev Issuers := Std.TreeMap String Issuer
@@ -873,6 +807,6 @@ structure Issued where
 def Issuers.owns (names : Issuers) (owner : Surface.Frame.ModuleSite) (name : String)
     (before? : Option Nat := none) :=
   owner.instance?.any fun i => names[name]?.any fun src =>
-    src.call == (owner.file,i) && before?.all (src.line < ·)
+    src.call? == some (owner.file,i) && before?.all (src.line < ·)
 
 end Vive.Source

@@ -34,7 +34,7 @@ class ScalingHandoff(unittest.TestCase):
     def test_wide_frames_preserve_local_domain_checks(self):
         locals_ = ''.join(f'  saved{i}:N := x + {i + 1}\n' for i in range(132))
         source = SOURCE.read_text().replace(' => x + 1\n', '\n' + locals_ + '  return saved131 - 131\n')
-        source = source.replace(' => leaf(x)?\n', '\n' + locals_ + '  return leaf(saved131 - 132)?\n')
+        source = source.replace(' => leaf(x)\n', '\n' + locals_ + '  return leaf(saved131 - 132)\n')
         # At 124, saved131 overflows even though the final 252 would fit.
         self.replay(source, [([123], [251]), ([124], [])])
 

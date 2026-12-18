@@ -50,8 +50,8 @@ pub fn apply(edit dst:mutbytes):word
   let v0 v1 v10 v11 v12 v13 v14 v15 v16 v17 v2 v3 v4 v5 v6 v7 v8 v9:word
   static for i in ..18
     v{i} = dst.u64le[@8 * i]
-  total := take_sum(edit dst, ..)?
-  original := note(edit dst, total total)?
+  total := take_sum(edit dst, ..)
+  original := note(edit dst, total total)
   if dst.u64le[@8] != total +% (dst.len - 8) fail
   dst.u64le[@8] = 0
   return original

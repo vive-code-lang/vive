@@ -24,11 +24,11 @@ fn probe view:&BTreeMap<owner,owner> take key:owner, single edit h
   drop key
 
 pub fn borrowed_map_run n mode -> result
-  using tree := btree_init<owner,owner>(0)?
+  using tree := btree_init<owner,owner>(0)
   for i in ..n
-    btree_try_insert(edit tree, borrow_key(n, mode, i, 0)?, borrow_pair(i)?)?
+    btree_try_insert(edit tree, borrow_key(n, mode, i, 0), borrow_pair(i))
   using view := &tree
   h := 0
   for i in ..n
-    probe(view, borrow_key(n, mode, i, 1)?, i & 1, edit h)
+    probe(view, borrow_key(n, mode, i, 1), i & 1, edit h)
   return h

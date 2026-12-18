@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Input
-import ViveProofs.Parser.ValueShapes
 import ViveProofs.Surface.Intrinsic
 
 /-! EBNF forms needed by the definition and application readers.
@@ -37,7 +36,6 @@ abbrev actual := ref "template-argument"
 def arguments := paren (optional (sequence actual))
 abbrev parameter := ref "family-parameter"
 def parameterForm := Rule.alt (optional mode ⋅ parameter) (parameter ⋅ annotation)
-def braced := literal "{" ⋅ coreName ⋅ literal "}"
 def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
 def locals := literal "local" ⋅ parameter ⋅ many (optional (literal ",") ⋅ parameter)
@@ -69,12 +67,12 @@ def numbers : Rules := [
   ("signed-integer", optional (literal "-") ⋅ Rule.token "INT")] ++
   ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 
-def named : Rules := ValueShapes.operators ++ numbers ++ [
-  ("family-parameter", coreName), ("family-parameter", braced),
+def named : Rules := numbers ++ [
+  ("family-parameter", coreName),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
   ("static-family-cell", Rule.token "BE-QUOTED-BYTES"),
-  ("static-family-cell", cell), ("static-family-cell", ref "infix-op"),
+  ("static-family-cell", cell),
   ("static-family-row", adjacentItems rowCell), ("static-family-row", paren (sequence rowCell)),
   ("template-parameter", parameterForm ⋅ optional fallback), ("template-names", sequence formal),
   ("template-head", head), ("template-head", coreName ⋅ many formal),

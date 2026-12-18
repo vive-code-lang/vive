@@ -4,21 +4,21 @@ import std.owned_map_core (HashMap, HashMapIntoIter, map_into_iter, map_into_nex
 places: word
 arithmetic wrapping
 
-fn owned_key rank -> key:owner => payload(rank + 100)?
+fn owned_key rank -> key:owner => payload(rank + 100)
 instantiate Fixture owner owned_key
 
 fn selected(values:&slots<owner>, width code) -> mask
   bits := 256
   for i in ..width
     if !try slots.has(values, i) continue
-    guard values[i][0] == 700 + query_rank(code, i)?
+    guard values[i][0] == 700 + query_rank(code, i)
     bits |= 1 << i
   return bits
 
 fn original_pairs take map:HashMap<owner,owner>, n
   let iter:HashMapIntoIter<owner,owner>
   using on fail map
-    iter = map_into_iter(move map)?
+    iter = map_into_iter(move map)
   using iter
   count := 0
   while true
@@ -30,7 +30,7 @@ fn original_pairs take map:HashMap<owner,owner>, n
   guard count == n
 
 pub fn owned_key_image n reverse width code -> result
-  map list := prepare(..)?
+  map list := prepare(..)
   let mask
   if try invoke open_batch(map, list, held, values)
     if !try invoke selected(&values, width, code, mask)
@@ -39,5 +39,5 @@ pub fn owned_key_image n reverse width code -> result
       fail
     invoke close_batch(..)?
   else mask = 0
-  original_pairs(move map, n)?
+  original_pairs(move map, n)
   return mask

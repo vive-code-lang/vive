@@ -119,14 +119,14 @@ def rejections(native, tmp):
 
         def probe(opened, step, outputs):
             check("wrong-root", f"""pub fn bad(a:&{typ}, b:&{typ})
-  using it := {opened}(a)?
+  using it := {opened}(a)
   invoke {step} b it {outputs} ?
 """, "different view")
             check("live-item", f"""pub fn bad(take one:{typ}) -> seen:word
   using on fail one
   let item:&word
   a := &one
-  using it := {opened}(a)?
+  using it := {opened}(a)
     invoke {step} a it {outputs} ?
   drop a
   drop one
@@ -136,7 +136,7 @@ def rejections(native, tmp):
         if name == "map":
             probe("map_keys", "map_keys_next", "item")
             check("projection-kind", f"""pub fn bad(a:&{typ})
-  using it := map_keys(a)?
+  using it := map_keys(a)
   invoke map_values_next a it value ?
 """, "MapOnlyValues")
     return count

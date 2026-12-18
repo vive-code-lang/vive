@@ -226,8 +226,6 @@ structure Logical.Parameter where
   opening? : Option PlaceBinding := none
   defaultValue? : Option Int := none
   captured : Bool := false
-  /-- The setting consulted before a group or exit renames this slot. -/
-  typeRole? : Option String := none
   deriving Inhabited
 
 /-- A backtick is outside the alphabet of authored names. Dots remain

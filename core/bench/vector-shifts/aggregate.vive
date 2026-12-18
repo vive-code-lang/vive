@@ -6,17 +6,17 @@ places: word
 places item:Aggregate value:owner vec:buffer<Aggregate>
 arithmetic wrapping
 
-fn payload id -> value => owner.from(id, id ^ 90)?
+fn payload id -> value => owner.from(id, id ^ 90)
 
 fn make_aggregate id -> item
-  using on fail head := payload(id)?
-  using on fail dense := buffer.init<owner>(id + 1)?
+  using on fail head := payload(id)
+  using on fail dense := buffer.init<owner>(id + 1)
   for pos in ..id
-    using on fail value := payload(id * 100 + pos)?
+    using on fail value := payload(id * 100 + pos)
     buffer.put(dense, value)?
-  using on fail sparse := slots.init<owner>(id + 2)?
+  using on fail sparse := slots.init<owner>(id + 2)
   for pos in ..(1 + (id & 1))
-    using on fail value := payload(id * 1000 + pos)?
+    using on fail value := payload(id * 1000 + pos)
     slot := id + pos
     slots.put(sparse, slot, value)?
   return Aggregate(NestedOwner(move head, id), move dense, move sparse)
@@ -33,43 +33,43 @@ fn fold_aggregate take item edit h
   let value
   using dense
     h = h * 257 + id
-    fold_owner(move head, edit h)?
+    fold_owner(move head, edit h)
     h = (h * 257 + dense.len) * 257 + dense.capacity
     while try buffer.take(dense, value)
-      fold_owner(move value, edit h)?
+      fold_owner(move value, edit h)
   h = (h * 257 + sparse.len) * 257 + sparse.capacity
   for pos in ..sparse.len
     slot := id + pos
     slots.take(sparse, slot, value)?
-    fold_owner(move value, edit h)?
+    fold_owner(move value, edit h)
 
 fn fill() -> vec
-  using on fail vec = buffer.init(3)?
+  using on fail vec = buffer.init(3)
   for id in 1..4
-    using on fail item := make_aggregate(id)?
+    using on fail item := make_aggregate(id)
     buffer.put(vec, item)?
 
 fn drain edit vec val h -> result
   let item
   while try buffer.take(vec, item)
-    fold_aggregate(move item, edit h)?
+    fold_aggregate(move item, edit h)
   return h
 
 pub fn aggregate kind index other -> result
-  using vec := fill()?
-  item := make_aggregate(4)?
+  using vec := fill()
+  item := make_aggregate(4)
   h := 0
   if kind == 0
     if try buffer.exchange(vec, index, item) then h = 1
   else if try buffer.swap(vec, index, other)
     h = 1
-  fold_aggregate(move item, edit h)?
-  return drain(edit vec, h)?
+  fold_aggregate(move item, edit h)
+  return drain(edit vec, h)
 
 pub fn nested_remove kind index other -> result
-  using vec := fill()?
+  using vec := fill()
   h := 0
   if try invoke vector_remove(edit vec, index, item)
     h = 1
-    fold_aggregate(move item, edit h)?
-  return drain(edit vec, h)?
+    fold_aggregate(move item, edit h)
+  return drain(edit vec, h)

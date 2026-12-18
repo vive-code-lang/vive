@@ -4,9 +4,9 @@ fn tick(edit steps:word, arg:word):word
   return arg
 
 fn choose(edit steps:word, x y:word):word
-  if tick(edit steps, x)? != 0 return tick(edit steps, x * 33)?
-  if tick(edit steps, y)? != 0 return tick(edit steps, 22)?
-  return tick(edit steps, 11)?
+  if tick(edit steps, x) != 0 return tick(edit steps, x * 33)
+  if tick(edit steps, y) != 0 return tick(edit steps, 22)
+  return tick(edit steps, 11)
 
 pub fn caller(x y:word) -> code count status:word
   steps := 0

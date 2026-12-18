@@ -11,7 +11,7 @@ mutual
     | .literal a x, .literal b y => a == b && x == y
     | .boolean a x, .boolean b y => a == b && x == y
     | .name a, .name b => a == b
-    | .unary a x, .unary b y | .propagate a x, .propagate b y
+    | .unary a x, .unary b y
     | .awaitTask a x, .awaitTask b y => a == b && equal x y
     | .binary a s x, .binary b t y => a == b && equal s t && equal x y
     | .field x a, .field y b => a == b && equal x y

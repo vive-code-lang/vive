@@ -34,7 +34,7 @@ inductive Sequence (part : HeaderPart) :
       (tail : Sequence part defaults .separator stop
         (fields ++ (ps.map (Parameter.qualified root)).toArray) names (advance v) xs t) :
       Sequence part defaults .group stop fields roots s xs t
-  | next (comma : (token s).text = ",") (tail : Sequence part (afterReceiver defaults) .group stop fields roots (advance s) xs t) :
+  | next (comma : (token s).text = "," ∧ (token s).lexical) (tail : Sequence part (afterReceiver defaults) .group stop fields roots (advance s) xs t) :
       Sequence part defaults .separator stop fields roots s xs t
   | last (end_ : (token s).text ≠ ",") :
       Sequence part defaults .separator stop fields roots s fields.toList s
@@ -45,7 +45,7 @@ def Groups (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) :=
 private abbrev Read := List String → Array Parameter → Roots → Parse (List Parameter)
 
 private def separator (read : Read) (stop : List String) (fields : Array Parameter) (roots : Roots) : Parse (List Parameter) := do
-  if ← accept "," then read stop fields roots else pure fields.toList
+  if ← Vive.Surface.acceptKeyword "," then read stop fields roots else pure fields.toList
 
 private def append (read : Read) (stop : List String) (fields : Array Parameter) (roots : Roots)
     (root? : Option String) (ps : List Parameter) : Parse (List Parameter) := do
@@ -93,9 +93,9 @@ private theorem sound (part : HeaderPart) :
   have next {fs names u} (k : Reads (separator (f (afterReceiver defaults)) stop fs names) u xs t) :
       Sequence part defaults .separator stop fs names u xs t := by
     simp [separator,accept_bind,and_assoc,exists_and_left] at k
-    rcases k with ⟨end_,rfl,rfl⟩ | ⟨comma,rest⟩
+    rcases k with ⟨end_,rfl,rfl⟩ | ⟨comma,written,rest⟩
     · exact .last end_
-    · exact .next comma (ih _ _ _ _ _ _ _ rest)
+    · exact .next ⟨comma,written⟩ (ih _ _ _ _ _ _ _ rest)
   simp [start,reads_ite,group_iff,symbol_iff,append_iff,and_assoc,exists_and_left] at h
   rcases h with ⟨done,rfl,rfl⟩ | ⟨more,⟨input,mark,_,_,name,left,_,_,inside,right,_,claim,tail⟩ | ⟨plain,_,_,group,_,claim,tail⟩⟩
   · exact .empty done
@@ -118,7 +118,7 @@ private theorem Sequence.reads (h : Sequence part defaults stage stop fields roo
     rw [resume,unfold_read]
     simp [start,reads_ite,group_iff,symbol_iff,append_iff,more,and_assoc,exists_and_left]
     exact .inl ⟨marked.1,marked.2,_,_,name,left,_,_,inside,right,_,claim,ih⟩
-  | next comma _ ih => simpa [resume,separator,accept_bind,comma] using ih
+  | next comma _ ih => simpa [resume,separator,comma.1,comma.2] using ih
   | last end_ => simp [resume,separator,accept_bind,end_]
 
 theorem parameters_iff : Reads (parameters stop part defaults) s xs t ↔ Groups stop part defaults s xs t :=
@@ -243,7 +243,7 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
       obtain ⟨_,member,access,_⟩ := types.fields x mem
       rw [access]
       exact ns.valid m _ member
-    rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
+    rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,_,rfl⟩
     · exact valid
     · intro x mem
       obtain ⟨y,inGroup,rfl⟩ := List.mem_map.mp mem

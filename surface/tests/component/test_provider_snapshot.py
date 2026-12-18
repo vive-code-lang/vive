@@ -39,7 +39,7 @@ class ProviderSnapshots(unittest.TestCase):
         provider = snapshot.capture(self.path, engine='surface')
         worker, = provider.interface['procedures']
         self.assertIn(dict(kind='integer', type=dict(kind='parameter', name='T')), worker['requirements'])
-        client = 'import proc same\npub fn run(left right:word):word => same<word>(left,right)?\n'
+        client = 'import proc same\npub fn run(left right:word):word => same<word>(left,right)\n'
         for n, answer in [(0, 1), (1, 0)]:
             call = request('run', path=self.path.with_name('client.vive'), source=client,
                            providerFiles=[provider.entry], entry='run', inputs=[0, n])
@@ -100,7 +100,7 @@ class ProviderSnapshots(unittest.TestCase):
 
     def test_import_can_switch_between_already_loaded_providers(self):
         self.path.write_text('import "left.vive", "right.vive", "selected.vive"\n'
-                             'pub fn run(x:word):word => selected.pick(x)?\n')
+                             'pub fn run(x:word):word => selected.pick(x)\n')
         for i, name in enumerate(('left', 'right')):
             (self.path.parent / f'{name}.vive').write_text(f'pub fn pick(x:word):word => {i}\n')
         alias = self.path.parent / 'selected.vive'

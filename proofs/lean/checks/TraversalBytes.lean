@@ -34,7 +34,7 @@ run_cmd
   if (visitor t "visit" .serial).isOk then throwError "accepted refusal before write"
 
   -- Moving the scalar check changes which bytes survive refusal.
-  let visit := "    status result := visit(edit input[logical,1], logical, stop, refuse)?\n    if status != 0 return 1, result\n"
+  let visit := "    status result := visit(edit input[logical,1], logical, stop, refuse)\n    if status != 0 return 1, result\n"
   let check := "    if flow == 2\n      guard level <= 2\n"
   let text := source.replace (visit ++ check) (check ++ visit)
   let altered ← Vive.Source.load path [(path.toString,text)]

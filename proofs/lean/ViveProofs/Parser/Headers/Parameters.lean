@@ -79,7 +79,8 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup part {defaults with defaultType := none} ann n = some ty ∧
-      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some (Vive.Surface.Frame.Logical.formalOpening binding),none,false,typedRole part ann n⟩ = p
+      {typedParameter part {defaults with defaultType := none} ann m n ty with
+        opening? := some (Vive.Surface.Frame.Logical.formalOpening binding)} = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
   simp [openedParameter,Opened,Opening,reads_ite,symbol_iff,selection_iff,
@@ -99,13 +100,17 @@ theorem Opened.root (h : Opened stop part m defaults s p t) :
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
   let written := (part = .inputs ∨ (part matches .suffix _)) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
-    (written ∧ ∃ v, Declarations.DeclaredInteger (advance s) v t ∧
-      (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
+    ((written ∧ (token s).lexical) ∧ ∃ v, Declarations.DeclaredInteger (advance s) v t ∧
+      (part = .inputs → xs.length = 1) ∧ (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
-  by_cases mark : (token s).text = "=" <;> cases part <;>
-    simp [readDefault,Vive.Surface.Frame.Logical.integerDefault?,Defaulted,accept_bind,
+  delta readDefault
+  by_cases authored : (token s).lexical <;> by_cases mark : (token s).text = "=" <;> by_cases arity : xs.length = 1 <;> cases part <;>
+    simp [authored,arity,Vive.Surface.Frame.Logical.integerDefault?,Defaulted,accept_bind,
       Declarations.declared_iff,reads_ite,mark,and_assoc,exists_and_left]
+  case neg.inputs =>
+    rintro _ _ _ _ rfl
+    simp
   all_goals simp [exists_eq_left,exists_eq_right,and_left_comm,and_comm,and_assoc]
   all_goals
     constructor
@@ -141,12 +146,12 @@ theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ Name
 /-- A reader borrows one named type, retaining the role's field
     selection without its edit permission or an ambient type. -/
 def Borrowed (d : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
-  (token s).text = "&" ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named? n = some ty ∧
-    {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?, typeRole? := some n} = p
+  ((token s).text = "&" ∧ (token s).lexical) ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named? n = some ty ∧
+    {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?} = p
 
 theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t := by
   simp [borrowedParameter,Borrowed,symbol_iff,and_assoc,exists_and_left]
-  intro _
+  intro _ _
   constructor
   · rintro ⟨n,u,name,read⟩
     cases e:d.named? n with

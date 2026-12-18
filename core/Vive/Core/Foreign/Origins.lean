@@ -29,19 +29,19 @@ theorem check_iff (items : List α) (missing : α → Option String) :
 
 @[inline] def storage? (granted : String → Bool) : Record × StorageProvider → Option String
   | (r, a) => if a.callee?.isSome || granted r.origin then none else
-      some s!"{a.description} for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
+      some s!"{a.description} requires --trust-foreign-module for '{r.origin}'"
 
 @[inline] def leaf? (granted : String → Bool) (q : CheckedProc) : Option String :=
   let require := fun reason => (q.providerGrants.find? (!granted ·)).map reason
   match q.decl.nativeLeaf with
   | some (.linked _) => require fun missing =>
-    s!"linked procedure '{q.decl.name}' requires host grant '{missing}'"
+    s!"linked procedure '{q.decl.sourceName}' requires host grant '{missing}'"
   | some (.assembly _) => require fun _ =>
-    s!"assembly leaf '{q.decl.name}' requires --trust-asm-module for '{q.decl.origin}'"
+    s!"assembly leaf '{q.decl.sourceName}' requires --trust-asm-module for '{q.decl.origin}'"
   | some (.region ..) => require fun _ =>
     s!"native region '{q.decl.sourceName}' requires --trust-region-module for '{q.decl.origin}'"
   | some (.ambient _) => require fun _ =>
-    s!"ambient floating instruction '{q.decl.name}' requires --trust-foreign-module for '{q.decl.origin}'"
+    s!"ambient floating instruction '{q.decl.sourceName}' requires --trust-foreign-module for '{q.decl.origin}'"
   | some (.external _) | some (.indirect _) | none => none
 
 /-- Many workers can share a grant. A single linked worker can need

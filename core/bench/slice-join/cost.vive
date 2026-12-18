@@ -5,7 +5,7 @@ places: word
 arithmetic wrapping
 
 fn join_generic(rows:buffer<word>[], sep:word[]) -> dest:buffer<word>
-  scan := s.slice_join(..)?
+  scan := s.slice_join(..)
   while true
     match try s.slice_join_next(.., move scan)
       err(scan) => break
@@ -13,9 +13,9 @@ fn join_generic(rows:buffer<word>[], sep:word[]) -> dest:buffer<word>
         using on fail slot
         value:word := item
         drop item
-        scan = s.slice_join_put(.., move slot, move value)?
+        scan = s.slice_join_put(.., move slot, move value)
   if try invoke s.slice_join_finish(.., scan, dest) return
-  dest = s.slice_join_into_partial(.., move scan)?
+  dest = s.slice_join_into_partial(.., move scan)
 
 # The native, Rust and C++ callers build the same nested rows outside the measured call.
 static table Joins
@@ -24,11 +24,11 @@ static table Joins
 
 static for role joiner in Joins
   pub fn measure_{role} count width gap -> digest
-    using rows := buffer.init<buffer<word>>(count)?
+    using rows := buffer.init<buffer<word>>(count)
     for i in ..count
-      buffer.put(rows, word_row(i * width, width)?)?
-    using sep := word_row(count * width, gap)?
-    using dest := joiner(rows[..], sep[..])?
+      buffer.put(rows, word_row(i * width, width))?
+    using sep := word_row(count * width, gap)
+    using dest := joiner(rows[..], sep[..])
     h := dest.len
     while try buffer.take(dest, value)
       h = (h * 33) ^ value

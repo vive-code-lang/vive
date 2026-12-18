@@ -19,17 +19,17 @@ fn drain take vec edit h
     invoke vector_release_empty(move vec) or retry
 
 fn fill a b c edit h -> vec
-  vec = buffer.init(3)?
+  vec = buffer.init(3)
   on fail drain(move vec, edit h)
   static for tag in [a, b, c]
-    item := Duty(owner.from(tag, tag ^ 90)?)
+    item := Duty(owner.from(tag, tag ^ 90))
     on fail
       invoke settle item h either
     buffer.put(vec, item)?
 
 # Keep the first duplicate across a second decision and recovery of the vector.
 fn first edit vec, mode edit h -> held:Duty
-  scan := vector_dedup_by(move vec)?
+  scan := vector_dedup_by(move vec)
   if !try invoke vector_dedup_pair(move scan, pair, held, earlier)
     invoke vector_dedup_finish scan vec either
     fail
@@ -45,11 +45,11 @@ fn first edit vec, mode edit h -> held:Duty
 
 pub fn held_trace a b c mode -> result
   h := 7
-  vec := fill(a, b, c, edit h)?
+  vec := fill(a, b, c, edit h)
   if !try invoke first(edit vec, mode, edit h, held)
     drain(move vec, edit h)
     fail
   h = h * 33 + vec.len
   drain(move vec, edit h)
-  settle(move held, edit h)?
+  settle(move held, edit h)
   return h

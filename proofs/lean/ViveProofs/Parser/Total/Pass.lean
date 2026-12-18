@@ -171,6 +171,18 @@ theorem After.expect (word) : After base (Vive.Surface.expect word) := by
   unfold Vive.Surface.expect
   preserves
 
+theorem After.requireLexical (t) : After base (Vive.Surface.requireLexical t) := by
+  unfold Vive.Surface.requireLexical
+  preserves
+
+theorem After.takeKeyword : After base Vive.Surface.takeKeyword := by
+  unfold Vive.Surface.takeKeyword
+  preserves After.requireLexical
+
+theorem After.expectKeyword (word) : After base (Vive.Surface.expectKeyword word) := by
+  unfold Vive.Surface.expectKeyword
+  preserves After.expect, After.requireLexical
+
 theorem After.identifier : After base Vive.Surface.identifier := by
   unfold Vive.Surface.identifier readName
   preserves

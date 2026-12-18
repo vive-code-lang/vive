@@ -23,23 +23,23 @@ fn settle take vec
     invoke vector_release_empty(move vec) or retry
 
 fn fill n base -> vec
-  vec = vector_init(n)?
+  vec = vector_init(n)
   on fail settle(move vec)
   for i in ..n
-    item := Cell(owner.from(base + i)?)
+    item := Cell(owner.from(base + i))
     on fail dispose(move item)
-    vector_push_reserved(edit vec, move item)?
+    vector_push_reserved(edit vec, move item)
 
 fn report_cell take item edit out pos, kind
   unpack item box
   using box
-  write_event(edit out pos, kind, box[0])?
+  write_event(edit out pos, kind, box[0])
 
 fn report_vector take vec edit out pos, kind
   on fail settle(move vec)
   while try invoke vector_pop(edit vec, item)
-    report_cell(move item, edit out pos, kind)?
-  vector_release_empty(move vec)?
+    report_cell(move item, edit out pos, kind)
+  vector_release_empty(move vec)
 
 fn visit take splice edit out pos val tape -> vec
   on fail
@@ -55,23 +55,23 @@ fn visit take splice edit out pos val tape -> vec
     else
       if !try invoke vector_splice_next_back(edit splice, item) break
     tape >>= 2
-    report_cell(move item, edit out pos, 1)?
-  write_event(edit out pos, 2, vector_splice_len(&splice)?)?
+    report_cell(move item, edit out pos, 1)
+  write_event(edit out pos, 2, vector_splice_len(&splice))
   if try invoke vector_splice_finish_empty(move splice, vec) return
   while try invoke vector_splice_next(edit splice, item)
-    report_cell(move item, edit out pos, 5)?
-  return vector_splice_finish_empty(move splice)?
+    report_cell(move item, edit out pos, 5)
+  return vector_splice_finish_empty(move splice)
 
 # Growth refusal preserves both inputs. A partial caller settles unread cells.
 pub fn splice_case edit out, n m first stop tape -> result
   pos := 0
-  vec := fill(n, 1)?
+  vec := fill(n, 1)
   if !try invoke fill(m, 101, replacements)
     settle(move vec)
     fail
   if try invoke vector_splice(move vec, first, stop, move replacements, splice)
-    vec = visit(move splice, edit out pos, tape)?
-    report_vector(move vec, edit out pos, 4)?
+    vec = visit(move splice, edit out pos, tape)
+    report_vector(move vec, edit out pos, 4)
   else
     if !try write_event(edit out pos, 3, 0)
       settle(move replacements)
@@ -80,5 +80,5 @@ pub fn splice_case edit out, n m first stop tape -> result
     if !try report_vector(move vec, edit out pos, 4)
       settle(move replacements)
       fail
-    report_vector(move replacements, edit out pos, 6)?
+    report_vector(move replacements, edit out pos, 6)
   return pos

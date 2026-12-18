@@ -48,23 +48,23 @@ pub codes PyFactories c columns owner:u32<PyTypes>
 pub codes PyGlobals c = DefaultText
 
 pub fn objects_exec module
-  expand Hold text py_text("default text")?
-  py_set_global(module PyGlobals::DefaultText text)?
+  expand Hold text py_text("default text")
+  py_set_global(module PyGlobals::DefaultText text)
 pub fn first(module args kw):word
-  py_positional(args kw 1)?
-  return py_detach(py_tuple_item(args 0)?)?
+  py_positional(args kw 1)
+  return py_detach(py_tuple_item(args 0))
 
 # A successful replacement releases the previous Python reference.
 pub fn capsule(module args kw):word
-  n := py_args_count(args)?
+  n := py_args_count(args)
   guard n != 0
-  py_positional(args kw n)?
-  item := py_tuple_item(args 0)?
+  py_positional(args kw n)
+  item := py_tuple_item(args 0)
   if try invoke py_move_capsule item owner
     using on fail owner
     for i in 1..n
-      owner.replace(py_tuple_item(args i)?)?
-    return py_detach_capsule(move owner)?
+      owner.replace(py_tuple_item(args i))
+    return py_detach_capsule(move owner)
   drop item
   fail
 
@@ -72,10 +72,10 @@ pub codes LookupArgs = source key cleanup
 pub fn lookup(module args kw):word
   expand PyArguments args kw LookupArgs
   on fail
-    using pending := py_preserve_error()?
-    using reply := py_call(cleanup key)?
+    using pending := py_preserve_error()
+    using reply := py_call(arg_cleanup arg_key)
     fail
-  return py_detach(py_item(source key)?)?
+  return py_detach(py_item(arg_source arg_key))
 
 pub fn advance(start:i64, count:u16) -> position:i64 => start + i64(count)
 pub codes AdvanceArgs = start count
@@ -83,49 +83,49 @@ instantiate PyFunction py_advance advance AdvanceArgs
 
 places box:slots<PyRef>
 pub fn BOX_init edit box, self args kw
-  box.install(py_tuple_item(args 0)?)?
+  box.install(py_tuple_item(args 0))
 
 pub fn fetch(edit box, self args kw):word
-  return py_detach(py_retain(box[0].handle)?)?
+  return py_detach(py_retain(box[0].handle))
 
 pub codes ApplyArgs = callback argument
 pub fn apply(edit box, self args kw):word
-  expand PyArguments args kw ApplyArgs 1 1
-  using replacement := py_call(callback, if argument != 0 then argument else self)?
+  expand PyArguments args kw ApplyArgs 1 1 0 bound
+  using replacement := py_call(bound_callback, if bound_argument != 0 then bound_argument else self)
   edit box[0] as item?
-    swap(edit item replacement)?
-  return fetch(..)?
+    swap(edit item replacement)
+  return fetch(..)
 
 pub fn LABEL_init edit box, self args kw
-  BOX_init(..)?
-pub fn label edit box, self args kw => fetch(..)?
+  BOX_init(..)
+pub fn label edit box, self args kw => fetch(..)
 
 pub fn reader(&box, self):word
-  expand Hold item py_retain(box[0].handle)?
-  return py_detach(py_bind(item PyCallbacks::read_item)?)?
+  expand Hold item py_retain(box[0].handle)
+  return py_detach(py_bind(item PyCallbacks::read_item))
 
 pub codes ReaderArgs = key
 pub fn read_item(item args kw):word
   expand PyArguments args kw ReaderArgs
-  return py_detach(py_item(item key)?)?
+  return py_detach(py_item(item arg_key))
 
-pub fn text &box, self => py_detach(py_retain(box[0].handle)?)?
-pub fn contents &box, self => text(box self)?
+pub fn text &box, self => py_detach(py_retain(box[0].handle))
+pub fn contents &box, self => text(box self)
 pub fn contents_set edit box, self raw
-  using replacement := py_retain(raw)?
+  using replacement := py_retain(raw)
   edit box[0] as item?
-    swap(edit item replacement)?
+    swap(edit item replacement)
 
 # The projected handle is borrowed while the label's store retains it.
 pub fn label_value &box => box[0].handle
 static for worker in PyFactories
   pub fn {worker} edit box, source
-    box.install(py_retain(source)?)?
+    box.install(py_retain(source))
 pub fn from_label(cls args kw):word
-  expand Hold peer py_tuple_item(args 0)?
-  raw := py_project(peer PyProjections::label_value)?
-  return py_detach(py_make(cls PyFactories::make_box raw)?)?
-pub fn as_box cls args kw => from_label(..)?
+  expand Hold peer py_tuple_item(args 0)
+  raw := py_project(peer PyProjections::label_value)
+  return py_detach(py_make(cls PyFactories::make_box raw))
+pub fn as_box cls args kw => from_label(..)
 pub fn default_box(cls args kw):word
-  expand Hold raw py_global(cls PyGlobals::DefaultText)?
-  return py_detach(py_make(cls PyFactories::make_default raw)?)?
+  expand Hold raw py_global(cls PyGlobals::DefaultText)
+  return py_detach(py_make(cls PyFactories::make_default raw))

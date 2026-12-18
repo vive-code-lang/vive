@@ -8,4 +8,4 @@ pub fn slice_clone_from_by<P,T>(edit child:mutslice<T>, source:T[], edit policy:
   for i in 0..n
     seed := &source[i]
     edit child[i] as resident?
-      clone_resident_from(.., source: seed)?
+      clone_resident_from(.., source: seed)

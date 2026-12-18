@@ -36,7 +36,7 @@ private theorem next : available fs (Active.enter active r u) = (available fs ac
 
 theorem Call.remaining (h : Call path fs r active u) : u.family.definitionId ∈ available fs active := by
   have member := mem_keys h.resolved.1
-  simp [available,member,h.2]
+  simp [available,member,h.2.1]
 
 theorem Call.smaller (h : Call path fs r active u) :
     (available fs (active.enter r u)).length < (available fs active).length := by

@@ -1,7 +1,7 @@
 import owned (make, finish)
 domain Meta = 0..=5
 pub fn run(n:word):word
-  result := make(n)?
+  result := make(n)
   match move result
-    Ok(row) => return finish(move row)?
+    Ok(row) => return finish(move row)
     Err(code) => return word(Meta(code))

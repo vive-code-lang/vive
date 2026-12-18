@@ -35,8 +35,8 @@ pub fn wide_divmod hi lo divisor -> quotient remainder
   if shift != 0
     prefix |= (lo >>% (64 -% shift))
   suffix := lo <<% shift
-  top, residual := divide_digit(prefix suffix.high d)?
-  bottom, rest := divide_digit(residual suffix.low d)?
+  top, residual := divide_digit(prefix suffix.high d)
+  bottom, rest := divide_digit(residual suffix.low d)
   return (top <<% 32) | bottom, rest >>% shift
 
 # Base-2^32 limbs in least significant first order.
@@ -72,14 +72,14 @@ namespace limb
     return (pair << shift) | (tail >> (32 - shift))
 
   pub fn remainder dst dividend divisor
-    n := length(divisor)?
+    n := length(divisor)
     # With one slot, a single-limb divisor needs no dividend width check.
     if n == 1 && dst.len != 0
-      dst[0] = remainder_u32(dividend, divisor[0])?
+      dst[0] = remainder_u32(dividend, divisor[0])
       for i in 1..dst.len
         dst[i] = 0
       return
-    m := length(dividend)?
+    m := length(dividend)
     guard n != 0, dst.len >= min(m, n)
 
     # Start with the leading digits that fit below the divisor.
@@ -95,14 +95,14 @@ namespace limb
     factor := divisor[0,n]
     high := word(factor[n - 1]) << 32
     clz shift high
-    d := window(factor, 0, shift)?
+    d := window(factor, 0, shift)
     while at != 0
       at--
       incoming := dividend[at]
-      head := window(digits, incoming, shift)?
+      head := window(digits, incoming, shift)
       # With 64 divisor bits, appending ones gives the true digit or one more.
       digit := u32.bit_mask
-      if head < d then digit _ = divide_digit(head, digit, d)?
+      if head < d then digit _ = divide_digit(head, digit, d)
 
       # Subtract digit * factor by adding digit * (~factor) + digit.
       # Include the next limb in the carry before overwriting it.

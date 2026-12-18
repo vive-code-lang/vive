@@ -93,7 +93,7 @@ def illegal(tmp):
 
     blocked = "live read span or reference"
     take = ", take item:owner ! item"
-    insert = "  vector_insert_reserved<owner>(edit vec, 0, move item)?\n"
+    insert = "  vector_insert_reserved<owner>(edit vec, 0, move item)\n"
     remove = "  invoke vector_remove vec 0 item ?\n"
     loan = "  let r:&owner\n  buffer.borrow r vec 0 ?\n  using r\n"
     check("borrow_insert", take, loan + insert, blocked)

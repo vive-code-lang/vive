@@ -41,8 +41,8 @@ theorem package (run : packageDeclarations locals headers = .ok (out,hs)) :
   obtain ⟨⟨units,declared⟩,ok,more⟩ := Vive.Core.Result.bind_ok run
   have physical := congrArg (Except.map Prod.fst) ok
   rw [project_layouts] at physical
-  obtain ⟨_,_,more⟩ := Vive.Core.Result.bind_ok more
-  obtain ⟨_,read,done⟩ := Vive.Core.Result.bind_ok more
+  obtain ⟨_,read,more⟩ := Vive.Core.Result.bind_ok more
+  obtain ⟨_,_,done⟩ := Vive.Core.Result.bind_ok more
   cases done
   obtain ⟨files,scope,plan⟩ := parseLinked_iff.mp read
   exact ⟨⟨units,files,scope,physical,plan⟩⟩

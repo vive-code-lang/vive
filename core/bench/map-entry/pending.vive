@@ -20,8 +20,8 @@ fn settle take item:EntryPending edit h
 # Settle the replaced resident. On refusal, retry the same ticket or
 # recover the candidate and settle the offered value.
 fn place edit map:Table, rank id retry edit h
-  item := EntryPending(borrow_pair(id)?)
-  match map_entry(move map, make_key(rank))?
+  item := EntryPending(borrow_pair(id))
+  match map_entry(move map, make_key(rank))
     Occupied(ticket, old) =>
       if try invoke map_occupied_key(&ticket, key)
         using key
@@ -43,7 +43,7 @@ fn place edit map:Table, rank id retry edit h
       settle(move item, edit h)
 
 fn inspect edit map:Table, rank erase edit h
-  match map_entry(move map, make_key(rank))?
+  match map_entry(move map, make_key(rank))
     Occupied(ticket, item) =>
       h = h * 33 + 3
       if erase == 0
@@ -71,14 +71,14 @@ fn drain take map:Table, limit edit h
 
 fn update edit map:Table, n target mode retry edit h
   for i in ..n
-    place(edit map, i, i + 10, retry, edit h)?
+    place(edit map, i, i + 10, retry, edit h)
   if mode == 2
-    place(edit map, target, 1000, retry, edit h)?
+    place(edit map, target, 1000, retry, edit h)
   else
     inspect(edit map, target, mode, edit h)
 
 pub fn entry_trace n target mode retry -> result
-  map := map_init<EntryKey,EntryPending>(0)?
+  map := map_init<EntryKey,EntryPending>(0)
   h := 7
   if try update(edit map, n, target, mode, retry, edit h)
     if try map_release_empty(move map) return h

@@ -113,7 +113,7 @@ def check_map(tmp, native, checker, cc):
     wrong = tmp/'wrong-set.vive'
     wrong.write_text('import std.btree_set (BTreeSet, btree_set_first)\n'
                      'fn wrong a b:&BTreeSet<word> -> key:&word@b\n'
-                     '  return btree_set_first(a)?\n')
+                     '  return btree_set_first(a)\n')
     result = sp.run([checker, 'check', wrong], capture_output=True, text=True)
     assert result.returncode == 1 and "must derive from 'b'" in result.stderr, result
 

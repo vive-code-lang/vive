@@ -36,12 +36,12 @@ def model(case, deny):
 def refused(tmp):
     prefix = "import std.owned_deque (Deque, DequeRun, deque_pop_front, deque_run_get, deque_runs)\n"
     sources = {
-        "different parent": ("fn bad a b:&Deque<word>\n  x, y := deque_runs(a)?\n"
-                             "  using x\n  using y\n  using item := deque_run_get(b, x, 0)?", "different view"),
-        "live empty run": ("fn bad edit q:Deque<word>\n  v := &q\n  x, y := deque_runs(v)?\n"
+        "different parent": ("fn bad a b:&Deque<word>\n  x, y := deque_runs(a)\n"
+                             "  using x\n  using y\n  using item := deque_run_get(b, x, 0)", "different view"),
+        "live empty run": ("fn bad edit q:Deque<word>\n  v := &q\n  x, y := deque_runs(v)\n"
                            "  drop x\n  drop v\n  drop y", "live read span or reference"),
-        "mutate parent": ("fn bad edit q:Deque<word>\n  using v := &q\n  x, y := deque_runs(v)?\n"
-                          "  using x\n  using y\n  item := deque_pop_front(edit q)?", "live read span or reference"),
+        "mutate parent": ("fn bad edit q:Deque<word>\n  using v := &q\n  x, y := deque_runs(v)\n"
+                          "  using x\n  using y\n  item := deque_pop_front(edit q)", "live read span or reference"),
         "forge run": ("fn bad v:&Deque<word> -> x:DequeRun<word>@v\n"
                       "  start, size := 0, 99\n  pack x start size", "private"),
     }

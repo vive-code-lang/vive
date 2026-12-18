@@ -47,12 +47,12 @@ fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit state, n
   let index:word
   repeat n
     if thresholds.len != 0
-      index = draw(edit state, thresholds)?
+      index = draw(edit state, thresholds)
     else
       index = state
       state++
       if state == chars.len then state = 0
-    dst[at] = chars[index]?
+    dst[at] = chars[index]
     at++
     col++
     if col == 60
@@ -66,9 +66,9 @@ fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit state, n
 
 fn sequence(edit out:Stream, chars:bytes, random:bool, edit state, length)
   symbols := if random then chars.len else 0
-  using thresholds := distribution(symbols)?
+  using thresholds := distribution(symbols)
   bases := 60 * 1024
-  using rows := byte_buffer_zeroed(bases + 1024)?
+  using rows := byte_buffer_zeroed(bases + 1024)
   weights := &thresholds
   left := length
   while left != 0
@@ -80,9 +80,9 @@ fn sequence(edit out:Stream, chars:bytes, random:bool, edit state, length)
 pub fn fasta(edit out:Stream, n)
   offset := 0
   seed := 42
-  write(edit out, ">ONE Homo sapiens alu\n")?
-  sequence(edit out, "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA", false, edit offset, 2*n)?
-  write(edit out, ">TWO IUB ambiguity codes\n")?
-  sequence(edit out, "acgtBDHKMNRSVWY", true, edit seed, 3*n)?
-  write(edit out, ">THREE Homo sapiens frequency\n")?
-  sequence(edit out, "acgt", true, edit seed, 5*n)?
+  write(edit out, ">ONE Homo sapiens alu\n")
+  sequence(edit out, "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA", false, edit offset, 2*n)
+  write(edit out, ">TWO IUB ambiguity codes\n")
+  sequence(edit out, "acgtBDHKMNRSVWY", true, edit seed, 3*n)
+  write(edit out, ">THREE Homo sapiens frequency\n")
+  sequence(edit out, "acgt", true, edit seed, 5*n)

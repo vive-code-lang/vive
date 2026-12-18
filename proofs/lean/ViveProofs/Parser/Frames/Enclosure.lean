@@ -48,18 +48,15 @@ private theorem filled (depth : Nat) (acc : Array Token) (xs : List Token) :
     rw [List.foldl_cons,append_eq,ih,spelling]
     simp [List.append_assoc]
 
-def cursor (path : String) (_first : Nat) (ts : Array Token) (typeName? : Option Vive.Surface.TypeLookup := none) : Cursor :=
+def cursor (path : String) (ts : Array Token) (typeName? : Option Vive.Surface.TypeLookup := none) : Cursor :=
   {path,typeName?,tokens := (spelling ts.back! 0 none ts.toList.dropLast).toArray}
 
-theorem indented_eq (file text first scope types?) : indented file text first scope types? = (do
+theorem indented_eq (file ts scope types?) : indented file ts scope types? = (do
     let path := file.getD "<source>"
-    let ts ← lex path text first
     let run := do Frame.Interface.parse file (!(← Vive.Surface.accept "pub")) scope <* Vive.Surface.expect "<eof>"
-    return (← Pass.finish run (cursor path first ts types?)).1) := by
+    return (← Pass.finish run (cursor path ts types?)).1) := by
   unfold indented
   dsimp only
-  apply congrArg (fun f => lex (file.getD "<source>") text first >>= f)
-  funext ts
   have rows := filled (eof := ts.back!) 0 #[] ts.pop.toList
   rw [Array.foldl_toList] at rows
   simp only [Array.toList_pop,show (#[] : Array Token).back? = none from rfl,List.nil_append] at rows
@@ -100,7 +97,7 @@ private theorem terminal (h : Clean xs) (last : eof.text = "<eof>") : Terminated
     simp [at_,h _ (List.mem_of_getElem? seen)]
 
 theorem whole (scan : Headers.Scanned path first text ts) (types? : Option Vive.Surface.TypeLookup := none) :
-    ts.toList.Sublist (cursor path first ts types?).tokens.toList ∧ Terminated (cursor path first ts types?).tokens := by
+    ts.toList.Sublist (cursor path ts types?).tokens.toList ∧ Terminated (cursor path ts types?).tokens := by
   have stream := Grammar.Lexer.Scan.locations scan
   obtain ⟨body,raw,loc⟩ := stream
   have last : ts.back! = (Grammar.Lexer.advance (.atPosition first 1) text.toList).token "<eof>" := by

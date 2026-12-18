@@ -10,7 +10,7 @@ pub mobile record Row revision:word value:buffer<u8>
 pub mobile record Index rows:table.Map<PackedBytes,Row> sequence:word
 
 pub fn init() -> data:Index
-  rows := table.init<PackedBytes,Row>(0)?
+  rows := table.init<PackedBytes,Row>(0)
   data = Index(move rows, 0)
 
 signature Query(packet:bytes, take key:codec.Utf8Key@packet)
@@ -18,21 +18,21 @@ signature Query(packet:bytes, take key:codec.Utf8Key@packet)
 // The result borrows the stored value. The caller can release the query
 // immediately and must finish reading the value before editing the index.
 pub fn get(data:&Index, ..Query) -> payload:&buffer<u8>@data, revision:word
-  query := codec.key_bytes(packet, move key)?
-  row := table.get_bytes(&data.rows, query)?
+  query := codec.key_bytes(packet, move key)
+  row := table.get_bytes(&data.rows, query)
   payload = &row.value
   revision = row.revision
 
 pub fn put(edit data:Index, ..Query, src:bytes)
-  query := codec.key_bytes(packet, move key)?
+  query := codec.key_bytes(packet, move key)
   next := data.sequence + 1
   invoke byte_buffer_copy(src,value)?
   using on fail row:Row := Row(next,move value)
-  table.put_bytes(edit data.rows, query, move row)?
+  table.put_bytes(edit data.rows, query, move row)
   data.sequence = next
 
 pub fn erase(edit data:Index, ..Query)
-  query := codec.key_bytes(packet, move key)?
+  query := codec.key_bytes(packet, move key)
   next := data.sequence + 1
-  using old := table.remove_bytes(edit data.rows, query)?
+  using old := table.remove_bytes(edit data.rows, query)
   data.sequence = next

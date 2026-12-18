@@ -2,11 +2,11 @@ import std.slice_range_transfer (vector_copy_within)
 
 pub family InspectBits T
   pub fn bits n first stop dst index a b c d:word -> result:word
-    using vec := buffer.init<T>(n)?
+    using vec := buffer.init<T>(n)
     for i in ..n
       k := i & 3
       raw := if k == 0 then a else if k == 1 then b else if k == 2 then c else d
-      buffer.put(vec, T.from_bits(raw)?)?
+      buffer.put(vec, T.from_bits(raw))?
     status := 0
     if try vector_copy_within(edit vec, first, stop, dst) then status = 1
     if index == n return status

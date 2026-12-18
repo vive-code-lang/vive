@@ -162,7 +162,7 @@ fn translate_row_blocks src table:bytes width:word val rows count:word pitch:wor
     rows count = 1, cells
   static for kind n _ _ _ _ in VectorRows
     if width == n
-      translate_{kind}(..)?
+      translate_{kind}(..)
       return
   fail
 

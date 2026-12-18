@@ -14,6 +14,7 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
     else (Source.FloatIntrinsic.ofName? name).any (·.arity == arity)
   if floating && (shapes.lookup? name).isNone then return !(← bound name)
   unless arity == 1 do return false
+  if name == "." then return true
   return (← shapes.numericConstructor? types bound name).isSome
 
 /-- Visit calls and moves in operand order. A call under an index
@@ -27,7 +28,7 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
   | .unary op a =>
     if op.text == "move" then move a
     effects call move a
-  | .propagate _ a | .field a _ => effects call move a
+  | .field a _ => effects call move a
   | .index a _ b => effects call move a true *> effects call move b
   | .binary op a b =>
     Expr.foldInfix (fun _ => true) op a b (fun arg _ => effects call move arg) fun _ _ _ _ right => right
@@ -53,9 +54,10 @@ def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
   !s.parameters.isEmpty && (s.parameters.contains ty ||
     (ty.endsWith ">" && s.storageType? ty matches some (.var _)))
 
-/-- An abstract value may be an owner. Snapshot it only across an edit
-    to its own place, so unrelated effects never require a copy. -/
-abbrev InputEdits := Std.HashMap (Option String) Nat
+/-- Last operand editing a place directly or editing one of its fields. -/
+structure InputEdits where
+  direct : Std.HashMap (Option String) Nat := {}
+  descendants : Std.HashMap String Nat := {}
 
 namespace InputEdits
 
@@ -68,35 +70,63 @@ namespace InputEdits
   let src ← value
   return (src, ((← slots)[start:].findRev? (·.1 == src)).isNone)
 
-/-- A hidden edit can select just one element or window. For aliasing
-    with that selection, retain the name of its enclosing object. -/
-private def owner? : Expr → Option Token
-  | .name t => some t
-  | .field x _ | .window x .. | .index x .. => owner? x
-  | _ => none
+/-- The selected storage starts at the last named place before indexing.
+    Applying a lexical alias may itself introduce subscripts. -/
+private def storage? (path : String → String) (source : Expr) : Option String := go source []
+where
+  go : Expr → List String → Option String
+    | .name t, fs =>
+      let place := path (if fs.isEmpty then t.text else ".".intercalate (t.text :: fs))
+      some (place.takeWhile (· != '['))
+    | .field x f, fs => go x (f.text :: fs)
+    | .index x .., _ | .window x .., _ => go x []
+    | _,_ => none
 
-private def place? (path : String → String) (e : Expr) : Option String :=
-  if let .name t := e then some (path t.text) else
-    match fieldPath e with
-    | (.name t,fields) => some (path (".".intercalate (t.text :: fields)))
-    | (base,_) => (owner? base).map fun t => path t.text
+private def parents (place : String) : List String :=
+  if !place.contains '.' then [] else
+    (place.foldl (fun (pos,ps) c =>
+      (pos + c, if c == '.' then place.extract 0 pos :: ps else ps)) ((0 : String.Pos),[])).2
 
-/-- In a result call an unmarked scalar names a value even when the
-    worker edits its place through another input or a lexical capture. -/
+/-- Inputs arrive in order, so the next index replaces each earlier one. -/
+private def insert (edits : InputEdits) (target : Option String) (i : Nat) : InputEdits :=
+  let ancestors := target.elim [] parents
+  {direct := edits.direct.insert target i, descendants := ancestors.foldl (fun xs p => xs.insert p i) edits.descendants}
+
+/-- Editing an ancestor or descendant changes this place. Sibling fields are disjoint. -/
+def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
+  let changed p := i < edits.direct.getD (some p) 0
+  !edits.direct.isEmpty && (changed place || i < edits.descendants.getD place 0 || (parents place).any changed)
+
+/-- Dispatch follows every value read. Include transfers and captured places. -/
 def editSlots (path : String → String) (args : Array Expr)
-    (hidden : List (String × CallMode)) : Std.HashSet String := Id.run do
-  let mut slots : Std.HashSet String := {}
+    (hidden : List (String × CallMode)) : InputEdits := Id.run do
+  let mut slots : InputEdits := {}
   for a in args do
-    if let .unary {text := "edit", ..} place := a then
-      if let some n := place? path place then slots := slots.insert n
+    if let .unary t place := a then
+      if t.text == "edit" || t.text == "move" then
+        if let some n := storage? path place then slots := insert slots (some n) 1
   for (n,m) in hidden do
-    if m == .edit then slots := slots.insert n
+    if m matches .edit | .take then slots := insert slots (some n) 1
   return slots
 
-@[inline] def savedRead (edits : Std.HashSet String) (path : String → String)
-    (calls : Callables) (f : Source.Formal) : Expr → Bool
-  | .name t => !edits.isEmpty && edits.contains (path t.text) && !f.type.any calls.reborrows
-  | _ => false
+def savedRead (edits : InputEdits) (place : String) : Bool :=
+  edits.changesAfter 0 place
+
+/-- A place-only logical frame still reads values before the callee's edits. -/
+def frameConflict (c : Callable) (args : List α) (operand : α → CallOperand)
+    (path : String → String) (hidden : List (String × CallMode)) : Bool := Id.run do
+  unless c.logical do return false
+  let mut grants := editSlots path #[] hidden
+  for arg in args, field in c.frame.entry do
+    let .slot f := field | continue
+    let .place n := operand arg | continue
+    if c.mode f matches .edit | .take then grants := insert grants (some (path n)) 1
+  if grants.direct.isEmpty then return false
+  for arg in args, field in c.frame.entry do
+    let .slot f := field | continue
+    let .place n := operand arg | continue
+    if (c.mode f matches .read | .value) && savedRead grants (path n) then return true
+  return false
 
 /-- A read input keeps its descriptor on both exits. An exclusive
     window still grants write access to its backing storage. -/
@@ -118,14 +148,16 @@ def targets (backing? : Option Backing) (path : String → String) (c : Callable
   if let some held := backing?.bind (·.held?) then
     let exposed (n : String) := n == held || n.startsWith (held ++ ".")
     if !c.logical || captures.any (exposed ·.1) || args.any (fun arg =>
-        (arg matches .call .. | .propagate ..) || (place? path arg).any exposed) then return [none]
+        (arg matches .call ..) || (storage? path arg).any exposed) then return [none]
   let mut out := []
   for (f,arg) in c.inputs.zip args do
+    -- A nested physical result call detaches bare values. Windows still lend their backing.
+    if !c.logical && backing?.isNone && !(arg matches .unary .. | .window ..) then continue
     if (c.mode f matches .edit | .take | .frame) || backing?.any (·.writable c.typeParams f.type) then
       let place := match arg with
         | .unary t e => if t.text == "edit" || t.text == "move" then e else arg
         | _ => arg
-      out := place? path place :: out
+      out := storage? path place :: out
   for (n,mode) in captures do
     if (mode matches .edit | .take | .frame) || backing?.any (fun b => b.writable [] (b.placeType? n)) then
       out := some n :: out
@@ -145,21 +177,9 @@ private def visit {m} [Monad m] (path : String → String) (call : Application m
     (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do
   let invoke (indexed : Bool) (t : Token) (args : Array Expr) : StateT InputEdits m Unit := do
     let targets ← liftM (call indexed t args)
-    modify fun acc => targets.foldl (fun out n => out.insert n index) acc
-  let move := fun arg => modify (fun xs : InputEdits => xs.insert (place? path arg) index)
+    modify fun acc => targets.foldl (fun out n => insert out n index) acc
+  let move := fun arg => modify (fun xs : InputEdits => insert xs (storage? path arg) index)
   return (← (effects invoke move e).run edits).2
-
-/-- The selected storage starts at the last named place before indexing.
-    Applying a lexical alias may itself introduce subscripts. -/
-private def storage? (path : String → String) (source : Expr) : Option String := go source []
-where
-  go : Expr → List String → Option String
-    | .name t, fs =>
-      let place := path (".".intercalate (t.text :: fs))
-      some (place.takeWhile (· != '['))
-    | .field x f, fs => go x (f.text :: fs)
-    | .index x .., _ | .window x .., _ => go x []
-    | _,_ => none
 
 /-- Resolve frame storage only. A reference can project fields
     under a different name, and a subscript can reach shared backing. -/
@@ -183,12 +203,12 @@ private def interferes (scalar : String → Bool) (src : List String) : Option S
     src.isPrefixOf dst || dst.isPrefixOf src || !scalar target
 
 def touches (scalar : String → Bool) (src : List String) (edits : InputEdits) :=
-  edits.toList.any fun (target,_) => interferes scalar src target
+  edits.direct.toList.any fun (target,_) => interferes scalar src target
 
 /-- If the storage test permits a loan, every recorded edit has a
     scalar home. No descendant of the home is under the selection. -/
 theorem disjoint {b : Backing} {scalar : String → Bool} {src : String} {edits : InputEdits} {target : Option String}
-    (ok : touches (b.frameScalar scalar resident src) (src.splitOn ".") edits = false) (hit : (target,index) ∈ edits.toList) :
+    (ok : touches (b.frameScalar scalar resident src) (src.splitOn ".") edits = false) (hit : (target,index) ∈ edits.direct.toList) :
     ∃ name ty, target = some name ∧ b.inlineType? name = some ty ∧ scalar ty ∧ ∀ leaf,
       List.IsPrefix (src.splitOn ".") leaf → ¬List.IsPrefix (name.splitOn ".") leaf := by
   have free : interferes (b.frameScalar scalar resident src) (src.splitOn ".") target = false := by
@@ -229,11 +249,6 @@ def collect {m} [Monad m] (path : String → String) (call : Application m)
     edits ← visit path call i edits e
   return edits
 
-/-- Editing a member also changes the value of its enclosing product. -/
-def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
-  edits.toList.any fun (target,j) => i < j && target.any fun n =>
-    n == place || n.startsWith (place ++ ".") || place.startsWith (n ++ ".")
-
 /-- A typed operand can update one cut while preserving a sibling cut.
     Unresolved callees end sharing. A constructor only runs its inputs. -/
 def survivingCuts {m : Type → Type} [Monad m] {α : Type} (path : String → String)
@@ -241,8 +256,8 @@ def survivingCuts {m : Type → Type} [Monad m] {α : Type} (path : String → S
     (cuts : Std.HashMap (String × Nat) α) : m (Std.HashMap (String × Nat) α) := do
   if cuts.isEmpty || !mayEdit e then return cuts
   let edits ← visit path call 1 {} e
-  if edits.isEmpty then return cuts
-  if edits.contains none then return {}
+  if edits.direct.isEmpty then return cuts
+  if edits.direct.contains none then return {}
   return cuts.filter fun k _ => !edits.changesAfter 0 k.1
 
 end InputEdits

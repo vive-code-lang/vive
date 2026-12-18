@@ -1,12 +1,12 @@
 # Packed byte-string keys
 
-Use `using key := packed_from(src, start, n)?` to own a copy of a byte window. Construction checks the start and length before allocating and keeps the input view on either exit. If a table already owns the key and you only need to search it, use a [borrowed window lookup](../packed-lookup/README.md). [PackedBytes implementation](../../std/packed_bytes.vive)
+Use `using key := packed_from(src, start, n)` to own a copy of a byte window. Construction checks the start and length before allocating and keeps the input view on either exit. If a table already owns the key and you only need to search it, use a [borrowed window lookup](../packed-lookup/README.md). [PackedBytes implementation](../../std/packed_bytes.vive)
 
 Each word stores eight bytes in big-endian order. The final word is padded with zeros and the record carries the exact byte length. For example, the keys `[0x61]` and `[0x61, 0x00]` have the same packed word. Comparing their lengths keeps the shorter key first. When two byte strings differ within a word, comparing their big-endian words gives the order of the first different byte.
 
-`packed_len(&key)?`, `packed_get(&key, index)?` and `packed_starts_with(&key, &prefix)?` borrow their inputs. The [prefix client](probe.vive) seeks to the prefix in a B-tree, borrows each resident key in order and stops at the first mismatch. This also handles an empty prefix, zero trailers and a prefix ending in `0xff`.
+`packed_len(&key)`, `packed_get(&key, index)` and `packed_starts_with(&key, &prefix)` borrow their inputs. The [prefix client](probe.vive) seeks to the prefix in a B-tree, borrows each resident key in order and stops at the first mismatch. This also handles an empty prefix, zero trailers and a prefix ending in `0xff`.
 
-All public offsets and counts use bytes. `packed_copy_range(edit row, &key, dst, start, n)?` copies between two packed strings, retaining the other bytes of `row`. `packed_write(&row, out, dst)?` writes the full string to a mutable byte view. Each operation checks both ranges before its first store. Use `packed_grow(edit row, size)?` first to extend a short destination with zero bytes.
+All public offsets and counts use bytes. `packed_copy_range(edit row, &key, dst, start, n)` copies between two packed strings, retaining the other bytes of `row`. `packed_write(&row, out, dst)` writes the full string to a mutable byte view. Each operation checks both ranges before its first store. Use `packed_grow(edit row, size)` first to extend a short destination with zero bytes.
 
 See [Check packed bytes](../../std/map.md#check-packed-bytes) for typed callers and the Reference guarantees for these operations.
 

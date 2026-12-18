@@ -42,9 +42,9 @@ class TakeHelpers(unittest.TestCase):
     def test_take_cannot_leak_duplicate_reuse_or_cross_nominal_types(self):
         for declaration, reason in [
             ('fn leak(take x:Numbers):Report => Refused(0, 0, 0)', 'must be vacant'),
-            ('fn twice(take x:Numbers)\n  discard(move x)?\n  discard(move x)?', 'not definitely live'),
-            ('fn reuse(take x:Numbers)\n  finish(move x, 0, false)?\n  push(edit x, 0)?', 'not definitely live'),
-            ('resource Other backing:buffer<word>\nfn mix(take x:Other)\n  finish(move x, 0, false)?', 'Numbers'),
+            ('fn twice(take x:Numbers)\n  discard(move x)\n  discard(move x)', 'not definitely live'),
+            ('fn reuse(take x:Numbers)\n  finish(move x, 0, false)\n  push(edit x, 0)', 'not definitely live'),
+            ('resource Other backing:buffer<word>\nfn mix(take x:Other)\n  finish(move x, 0, false)', 'Numbers'),
             ('fn unused():word => missing', 'missing'),
         ]:
             with self.subTest(declaration=declaration), self.assertRaisesRegex(Diagnostic, reason):

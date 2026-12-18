@@ -13,10 +13,10 @@ fn wide_key policy:&WideOrder item:&WideRow -> key
 bind cache_key<WideOrder,WideRow,word> wide_key
 
 fn sort_right edit left right:mutslice<WideRow> policy:&WideOrder
-  slice_sort_by_cached_key<WideOrder,WideRow,word>(edit right, policy)?
+  slice_sort_by_cached_key<WideOrder,WideRow,word>(edit right, policy)
 
 pub fn wide_rows data:bytes edit out:mutbytes n cut fail -> result
-  using vec := buffer.init<WideRow>(n)?
+  using vec := buffer.init<WideRow>(n)
   for i in ..n
     buffer.put(vec, WideRow(data.u64le[i], i))?
   using order := WideOrder(fail)

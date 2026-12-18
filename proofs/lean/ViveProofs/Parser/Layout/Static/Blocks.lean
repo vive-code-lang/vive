@@ -68,7 +68,7 @@ theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (
       Interval ts (bindingColumn codes ts i first) first body.stop ∧ body.shift = 0 := by
   have h := s.header
   rw [Header,if_pos local_] at h
-  obtain ⟨_,_,_,⟨_,bind,_,value⟩,eq,end_⟩ := h
+  obtain ⟨_,_,_,⟨_,bind,_,value⟩,eq,end_⟩ := h.2
   refine ⟨_,_,_,_,bind,value,end_,Frame.Logical.Static.Directive.family.inj eq,?_⟩
   simpa [Extent,local_] using s.interval
 

@@ -5,11 +5,11 @@ pub resource Duty order rank:word payload:owner
 places: word
 
 fn next_duty edit scan:HeapDrain<Duty>, mode -> item:Duty
-  if mode == 0 return heap_drain_next(edit scan)?
-  return heap_drain_next_back(edit scan)?
+  if mode == 0 return heap_drain_next(edit scan)
+  return heap_drain_next_back(edit scan)
 
 fn hold_first edit heap:BinaryHeap<Duty>, mode edit h -> held:Duty
-  scan := heap_drain(move heap)?
+  scan := heap_drain(move heap)
   while !try invoke heap_drain_finish_empty(move scan, heap)
     if try invoke next_duty(edit scan, mode, held)
       while !try invoke heap_drain_finish_empty(move scan, heap)

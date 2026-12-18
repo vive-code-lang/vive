@@ -1,4 +1,4 @@
 module bridge
 import "../resources/worker.vive" as w
 
-pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)?
+pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)

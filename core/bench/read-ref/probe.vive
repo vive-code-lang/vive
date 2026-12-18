@@ -6,17 +6,17 @@ places: word
 arithmetic wrapping
 
 fn make_ref_key tag n last id -> key:RefKey
-  using on fail data := owner.new(n)?
+  using on fail data := owner.new(n)
   if n != 0 then data[n - 1] = last
   return RefKey(tag, RefTail(move data, id))
 
 # Keep a nested span, both resident references and a mandatory ticket
 # live while comparing the complete keys.
 pub fn borrowed_order atag an alast aid btag bn blast bid -> result
-  using cells := slots.init<RefKey>(4)?
-  using vec := buffer.init<RefKey>(2)?
-  slots.put(cells, 2, make_ref_key(atag, an, alast, aid)?)?
-  buffer.put(vec, make_ref_key(btag, bn, blast, bid)?)?
+  using cells := slots.init<RefKey>(4)
+  using vec := buffer.init<RefKey>(2)
+  slots.put(cells, 2, make_ref_key(atag, an, alast, aid))?
+  buffer.put(vec, make_ref_key(btag, bn, blast, bid))?
   using a := &cells[2]
   using b := &vec[0]
   using tail := &a.tail

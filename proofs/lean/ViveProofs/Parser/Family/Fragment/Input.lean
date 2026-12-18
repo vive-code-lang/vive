@@ -8,17 +8,19 @@ import ViveProofs.Parser.Family.Fragment.Packing
     table cells are protected from fragment invocation. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
-open Vive.Surface.Frame.FamilyFragment (Active Batch hidden invokes tableMask)
+open Vive.Surface.Frame.FamilyFragment (Active Batch invokes)
 
 namespace Fragment
 open Vive.Surface.Frame.FamilyPass (Prepared)
 open Collection (Mask)
 
-def Protected (p : Prepared) (i : Nat) := i ∈ tableMask p
+def hidden (p : Prepared) := (Vive.Source.Rows.fragmentSites p.rows ExpandedRow.text).mask
+
+def Protected (p : Prepared) (i : Nat) := i ∈ (Vive.Source.Rows.fragmentSites p.rows ExpandedRow.text).literals
 
 theorem mask (p : Prepared) : Mask (hidden p) (Protected p) := by
   intro i
-  simp [hidden,Protected]
+  simp [hidden,Protected,Vive.Source.Rows.FragmentSites.mask]
 
 private theorem copies (ok : ∀ r ∈ rs, ¬Invokes r) :
     Series path fs m n rs (rs.map Tree.leaf) := by

@@ -17,19 +17,19 @@ fn current view:&Cursor -> value
 
 fn cursor_op edit cur:Cursor, op arg value edit old
   if op < 2
-    list_cursor_step(edit cur, op)?
+    list_cursor_step(edit cur, op)
   else if op < 4
     item := value
     if !try list_cursor_insert(edit cur, move item, op - 2)
       old = item
       fail
   else if op == 4
-    old = list_cursor_remove(edit cur)?
+    old = list_cursor_remove(edit cur)
   else
-    visit item := list_cursor_open(move cur)?
+    visit item := list_cursor_open(move cur)
     on fail fault()
     old = item
-    cur = list_visit_close(move visit, item ^ arg)?
+    cur = list_visit_close(move visit, item ^ arg)
 
 fn push edit list:List, back value edit old
   item := value
@@ -43,24 +43,24 @@ fn push edit list:List, back value edit old
 fn structure_op edit list donor:List, op arg value edit old
   if op < 8 return
   if op < 10
-    push(edit list, op & 1, value, edit old)?
+    push(edit list, op & 1, value, edit old)
   else if op == 10
-    old = list_pop_front(edit list)?
+    old = list_pop_front(edit list)
   else if op == 11
-    old = list_pop_back(edit list)?
+    old = list_pop_back(edit list)
   else if op < 14
-    push(edit donor, op & 1, value, edit old)?
+    push(edit donor, op & 1, value, edit old)
   else if op == 14
-    list_append(edit list, edit donor)?
+    list_append(edit list, edit donor)
   else if op == 15
-    suffix := list_split_off(edit list, arg)?
+    suffix := list_split_off(edit list, arg)
     on fail fault()
-    list_append(edit donor, edit suffix)?
-    list_release_empty(move suffix)?
+    list_append(edit donor, edit suffix)
+    list_release_empty(move suffix)
   else if op == 16
-    old = list_contains(&list, &value)?
+    old = list_contains(&list, &value)
   else
-    list_reserve(edit list, arg)?
+    list_reserve(edit list, arg)
 
 fn snapshot edit list:List edit out:mutbytes edit pos, reverse
   first := 256
@@ -68,33 +68,33 @@ fn snapshot edit list:List edit out:mutbytes edit pos, reverse
   using view := &list
     if try invoke list_front(view, front)
       using front
-      using back := list_back(view)?
+      using back := list_back(view)
       ref.word first front
       ref.word last back
     else if try invoke list_back(view, back)
       drop back
       fail
-    emit(edit out, edit pos, list_len(view))?
-  emit(edit out, edit pos, first)?
-  emit(edit out, edit pos, last)?
-  cur := list_cursor(move list, reverse)?
+    emit(edit out, edit pos, list_len(view))
+  emit(edit out, edit pos, first)
+  emit(edit out, edit pos, last)
+  cur := list_cursor(move list, reverse)
   while try invoke list_cursor_open(move cur, visit, item)
     on fail fault()
-    emit(edit out, edit pos, item)?
-    cur = list_visit_close(move visit, move item)?
+    emit(edit out, edit pos, item)
+    cur = list_visit_close(move visit, move item)
     if !try list_cursor_step(edit cur, reverse) break
   if !try invoke list_cursor_close(move cur, list) then fault()
 
 # Every command emits its status, the removed or refused value, and the
 # current item. Structural edits reopen the cursor on the requested end.
 pub fn list_trace ops:bytes edit out:mutbytes -> result
-  list := list_init<word>(0)?
+  list := list_init<word>(0)
   let donor:List
   let cur:Cursor
   using on fail list
-    donor = list_init<word>(0)?
+    donor = list_init<word>(0)
     using on fail donor
-    cur = list_cursor(move list, 0)?
+    cur = list_cursor(move list, 0)
   pos := 0
   using on fail donor
     using on fail cur
@@ -110,13 +110,13 @@ pub fn list_trace ops:bytes edit out:mutbytes -> result
         list = list_cursor_close(move cur)
         if try structure_op(edit list, edit donor, op, arg, value, edit old) then status = 1
         cur = list_cursor(move list, word(op == 7))
-      emit(edit out, edit pos, status)?
-      emit(edit out, edit pos, old)?
-      emit(edit out, edit pos, current(&cur))?
+      emit(edit out, edit pos, status)
+      emit(edit out, edit pos, old)
+      emit(edit out, edit pos, current(&cur))
     list = list_cursor_close(move cur)
   using list
   using donor
   for reverse in ..2
-    snapshot(edit list, edit out, edit pos, reverse)?
-    snapshot(edit donor, edit out, edit pos, reverse)?
+    snapshot(edit list, edit out, edit pos, reverse)
+    snapshot(edit donor, edit out, edit pos, reverse)
   return pos

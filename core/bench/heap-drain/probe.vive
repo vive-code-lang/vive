@@ -10,18 +10,18 @@ fn insert edit heap:Heap, id
   tail := id ^ 90
   owner.from item id tail ?
   using on fail item
-  heap_push(edit heap, move item)?
+  heap_push(edit heap, move item)
 
 fn snapshot heap:&Heap edit h
   cap := heap_capacity(heap)
-  using items := heap_as_slice(heap)?
+  using items := heap_as_slice(heap)
   using view := items[..items.len]
   h = (h * 33 + cap) * 33 + view.len
 
 fn advance edit scan:Drain, step mode -> item:owner
   side := if mode < 2 then mode else mode ^ step
-  if side & 1 == 0 return heap_drain_next(edit scan)?
-  return heap_drain_next_back(edit scan)?
+  if side & 1 == 0 return heap_drain_next(edit scan)
+  return heap_drain_next_back(edit scan)
 
 fn exhausted edit scan:Drain
   if try invoke heap_drain_next(edit scan, front)
@@ -32,24 +32,24 @@ fn exhausted edit scan:Drain
     fail
 
 fn walk edit heap:Heap, limit mode edit h
-  scan := heap_drain(move heap)?
+  scan := heap_drain(move heap)
   on fail
     while !try invoke heap_drain_close(move scan, heap)
       continue
   step := 0
   while true
-    left := heap_drain_len(&scan)?
+    left := heap_drain_len(&scan)
     h = h * 33 + left
     if left == 0
-      exhausted(edit scan)?
-      heap = heap_drain_finish_empty(move scan)?
+      exhausted(edit scan)
+      heap = heap_drain_finish_empty(move scan)
       return
     # A nonempty drain must refuse to finish and retain the cursor.
     if try invoke heap_drain_finish_empty(move scan, heap) fail
     if step == limit
-      heap = heap_drain_close(move scan)?
+      heap = heap_drain_close(move scan)
       return
-    using item := advance(edit scan, step, mode)?
+    using item := advance(edit scan, step, mode)
     h = h * 33 + item[0]
     step += 1
 
@@ -60,14 +60,14 @@ fn rank_at n shape i -> id
     _ => id = if i & 1 == 0 then i >> 1 else n - (i >> 1) - 1
 
 pub fn heap_drain_trace n shape limit mode -> result
-  using heap := heap_init<owner>(n + 2)?
+  using heap := heap_init<owner>(n + 2)
   for i in ..n
-    insert(edit heap, rank_at(n, shape, i))?
+    insert(edit heap, rank_at(n, shape, i))
   h := 7
-  snapshot(&heap, edit h)?
-  walk(edit heap, limit, mode, edit h)?
-  snapshot(&heap, edit h)?
-  insert(edit heap, n)?
-  snapshot(&heap, edit h)?
-  using item := heap_pop(edit heap)?
+  snapshot(&heap, edit h)
+  walk(edit heap, limit, mode, edit h)
+  snapshot(&heap, edit h)
+  insert(edit heap, n)
+  snapshot(&heap, edit h)
+  using item := heap_pop(edit heap)
   return h * 33 + item[0]

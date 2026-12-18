@@ -74,21 +74,23 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
       · obtain ⟨v,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? got)
         obtain ⟨base,es,src,trail⟩ := initial
         rw [←eq]
-        exact ⟨base,_,src,.argument trail _ v⟩
+        exact ⟨base,_,src,.argument trail x.use v⟩
       · obtain ⟨src,at_,_,origin⟩ := defs _ _ edge.use.resolved.1
         have located := Fragment.locatedIn (row.located origin live) (a.enter x.caller x.use)
         exact ⟨_,_,provider (path:=path) origin at_ live located,.group .same change⟩
     obtain ⟨more,done⟩ := ih child
     exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
 
+open Vive.Surface.Frame.FamilyFragment.Body (align)
+
 structure Trail (texts : Texts) (path : String) (addr : Address) (row : ExpandedRow) : Prop where
   root : ∃ raw edits, Original texts path raw ∧ Fragment.Adapted raw addr.root edits
   hops : ∀ x ∈ addr.hops, Linked texts path x
   leaf : Displayed texts path addr.leaf
-  placement : row = Vive.Surface.Frame.FamilyFragment.Body.align addr.leaf addr.indent
+  placement : row = align addr.leaf addr.indent
 
-theorem Trail.final (h : Trail texts path addr row) : Placed texts path row :=
-  ⟨_,_,h.leaf,h.placement⟩
+theorem Trail.final (h : Trail texts path addr row) : Placed texts path row := by
+  exact ⟨_,_,h.leaf,h.placement⟩
 
 theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD "<source>",src) ∈ texts)
     (imports : Scope texts deps) : Trail texts (file.getD "<source>") a row := by

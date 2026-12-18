@@ -29,7 +29,7 @@ pub fn bool_error(n:N):Result<N,bool>
 
 pub fn helper(n:N):Answer
   if n == 0 return Err(21)
-  return Ok(next(n)?)
+  return Ok(next(n))
 
 pub fn bool_input(flag:bool):Result<bool,N>
   if flag return Ok(false)
@@ -44,4 +44,4 @@ pub fn looper(n:N):Answer
 
 pub fn constant_success():Answer => Ok(0)
 pub fn constant_error():Answer => Err(20)
-pub fn constant_trap():Answer => Ok(next(10)?)
+pub fn constant_trap():Answer => Ok(next(10))

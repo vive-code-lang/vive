@@ -1,9 +1,9 @@
 import std.btree (BTreeMap, btree_init, btree_try_insert)
 
 pub fn build_word_tree keys:bytes -> tree:BTreeMap<word,word>
-  tree = btree_init(keys.len)?
+  tree = btree_init(keys.len)
   using on fail tree
   for i in ..keys.len
     key := keys[i]
     value := key ^ 90
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)

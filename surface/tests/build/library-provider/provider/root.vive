@@ -2,4 +2,4 @@ import "left.vive"
 import "right.vive"
 
 pub fn mix(n:word):word
-  return left.left()? + right.right()? + n + n
+  return left.left() + right.right() + n + n

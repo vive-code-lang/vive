@@ -57,9 +57,17 @@ private theorem binding (q x : CheckedProc) (d : AdmissionInstances.Dispatch) (b
   rw [unchanged ok] at got
   exact ⟨f,ty,got⟩
 
+private theorem InstanceView.callback (v : InstanceView q r bs) :
+    InstanceView q {r with decl.callback := cb} bs := by
+  refine ⟨v.local_,?_,v.visible,v.operation⟩
+  intro i
+  rw [←v.types i,←Check.indexedSlot,←Check.indexedSlot]
+  rfl
+
 theorem InstanceView.specialized (d : AdmissionInstances.Dispatch) (q : CheckedProc) (i : ProcInstance) (n : String) :
     InstanceView q (instantiate d q i n) (q.decl.params.zip i.types) := by
   unfold instantiate
+  apply InstanceView.callback
   apply binding <;> first | rfl | simp [Proc.slots]
 
 private theorem left {xs : List α} {ys : List β} (m : (a,b) ∈ xs.zip ys) : a ∈ xs := by

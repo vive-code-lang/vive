@@ -25,4 +25,7 @@ if __name__ == "__main__":
     parser.add_argument("project", type=Path)
     parser.add_argument("--feature", action="append", default=[])
     args = parser.parse_args()
-    print(json.dumps([describe(p) for p in resolve(args.project, args.feature)]))
+    try:
+        print(json.dumps([describe(p) for p in resolve(args.project, args.feature)]))
+    except ValueError as error:
+        sys.exit(str(error))

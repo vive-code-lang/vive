@@ -6,14 +6,14 @@ pub domain Item = 0..=63
 pub opaque record Numbers storage:buffer<word>
 
 pub fn acquire(cap:Count) -> numbers:Numbers
-  storage := v.init<word>(word(cap))?
+  storage := v.init<word>(word(cap))
   return Numbers(move storage)
 
 pub fn push(edit numbers:Numbers, item:Item)
-  v.push(edit numbers.storage, word(item))?
+  v.push(edit numbers.storage, word(item))
 
 pub fn pop(edit numbers:Numbers):Item
-  value := v.pop(edit numbers.storage)?
+  value := v.pop(edit numbers.storage)
   return Item(value)
 
 pub fn release(take numbers:Numbers)
@@ -26,12 +26,12 @@ domain Tiny = 0..=7
 
 pub fn identities(input:word):word
   n := Tiny(input)
-  first := v.init<word>(0)?
+  first := v.init<word>(0)
   left := Left(move first)
   on fail
     invoke finish_left left either
     return 0
-  second := v.init<word>(0)?
+  second := v.init<word>(0)
   right := Right(move second)
   invoke finish_right right either
   invoke finish_left left either

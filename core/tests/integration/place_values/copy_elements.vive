@@ -5,7 +5,7 @@ pub fn last_repeated(n seed:word):word
   let values:buffer<word>
   buffer.repeat values n seed ?
   using values
-  return values[n - 1]?
+  return values[n - 1]
 
 # The appended pair and the replacement both inherit their two field values.
 pub proc copy_rows in seed:word out?:word ok = out err =

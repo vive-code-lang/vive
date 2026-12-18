@@ -6,17 +6,17 @@ import std.utf8 (utf8_string_from_bytes)
 type Rows = db.Index<owner>
 
 pub fn exercise val rounds:word -> answer:word
-  using map:Rows := db.init(1)?
-  db.replace(edit map, db.key_from("abc")?, db.Item(2, owner.from(40)?))?
-  using query := utf8_string_from_bytes("abc")?
+  using map:Rows := db.init(1)
+  db.replace(edit map, db.key_from("abc"), db.Item(2, owner.from(40)))
+  using query := utf8_string_from_bytes("abc")
   using view := &map
   sum := 0
   repeat rounds
-    result := db.search(view, &query)?
+    result := db.search(view, &query)
     match result
       Missing => fail
       Found(hit) =>
-        field version := db.read_hit(view, move hit)?
+        field version := db.read_hit(view, move hit)
         using field
         sum +%= field[0] +% version
   return sum

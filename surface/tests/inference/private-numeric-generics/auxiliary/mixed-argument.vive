@@ -6,4 +6,4 @@ fn choose<T:integer>(flag:bool, a b:T):T
     return a
   return b
 
-pub fn bad(flag:bool, a:Count, b:Byte):Byte => choose(flag, a, b)?
+pub fn bad(flag:bool, a:Count, b:Byte):Byte => choose(flag, a, b)

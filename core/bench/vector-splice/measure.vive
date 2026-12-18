@@ -6,13 +6,13 @@ places: word
 arithmetic wrapping
 
 fn fill n start -> vec:buffer<word>
-  using on fail vec = vector_init(n)?
+  using on fail vec = vector_init(n)
   for i in ..n
-    vector_push_reserved(edit vec, i + start)?
+    vector_push_reserved(edit vec, i + start)
 
 pub fn splice_words n first stop added -> result
-  using on fail vec := fill(n, 1)?
-  donor := fill(added, n * 4)?
+  using on fail vec := fill(n, 1)
+  donor := fill(added, n * 4)
   h := 7
   invoke mark 1 either
   if !try invoke vector_splice(move vec, first, stop, move donor, splice)

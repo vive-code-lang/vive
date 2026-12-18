@@ -4,14 +4,14 @@ import bag
 pub resource Numbers inner:bag.Numbers
 
 pub fn acquire(n:word):Numbers
-  inner := bag.acquire(bag.Count(n))?
+  inner := bag.acquire(bag.Count(n))
   return Numbers(move inner)
 
 pub fn push(edit numbers:Numbers, item:word)
-  bag.push(edit numbers.inner, bag.Item(item))?
+  bag.push(edit numbers.inner, bag.Item(item))
 
 pub fn pop(edit numbers:Numbers):word
-  return word(bag.pop(edit numbers.inner)?)
+  return word(bag.pop(edit numbers.inner))
 
 pub fn release(take numbers:Numbers)
   invoke discard numbers either

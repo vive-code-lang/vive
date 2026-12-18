@@ -9,5 +9,5 @@ class StandardVectorFind(VectorCases):
 
     def test_query_and_window_share_a_key_type(self):
         self.refuses('import std.slice_match (slice_find)\n'
-                     'fn wrong(data:word[], key:&u8)\n  hit := slice_find(data, key)?',
+                     'fn wrong(data:word[], key:&u8)\n  hit := slice_find(data, key)',
                      "matches both 'word' and 'u8'")

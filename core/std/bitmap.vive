@@ -40,13 +40,13 @@ pub fragment BitmapStridedWords first:word count:word stride:word syntax index s
   while remaining != 0
     guard advance <= word.max - at
     at += advance
-    take := min(remaining, capacity)
-    last := (take - 1) * gap
+    visits := min(remaining, capacity)
+    last := (visits - 1) * gap
     index = at / 64
     mask = ((word.max >> (63 - last)) & pattern) <<% (at & 63)
-    advance = take * gap
+    advance = visits * gap
     capacity = whole + (((at +% advance) & 63) < tail)
-    remaining -= take
+    remaining -= visits
     ..body
 
 # Fill [first, stop) in increasing word order. Only the ends need a read.
@@ -100,13 +100,13 @@ pub fragment BitmapMark syntax cells bit:word syntax present local width slot ma
 
 # Set the indexed bit, discarding its previous value.
 pub fragment BitmapSet syntax cells syntax index
-  bitmap_exchange(cells, index, 1)?
+  bitmap_exchange(cells, index, 1)
 
 # A fixed set shares its word representation with the bitmap operations.
 pub family WordBitmap Shape count test intersect
   pub type Shape = word[count]
 
-  pub fn test bits:&Shape index:word -> value:word => bitmap_contains(bits, index)?
+  pub fn test bits:&Shape index:word -> value:word => bitmap_contains(bits, index)
 
   pub fn intersect left:&Shape right:Shape
     for a b in left right over ..left.len

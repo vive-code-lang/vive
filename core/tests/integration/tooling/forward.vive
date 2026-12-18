@@ -9,10 +9,10 @@ fn joined(first:&word, second:word) -> result:word
   dup value first
   return value +% second
 fn copy(edit dst:Pair, src:&Pair) -> result:word
-  dst.set(src.first, src.second, 1)?
-  return joined(src.first, src.second)?
+  dst.set(src.first, src.second, 1)
+  return joined(src.first, src.second)
 fn relay(first:&word, second:word) -> result:word
-  return joined(first, second)?
+  return joined(first, second)
 
 record Row count:u8 derive copy forget
 fn length(row:Row, terminated:word) -> size:word
@@ -22,13 +22,13 @@ fn length(row:Row, terminated:word) -> size:word
     return n
   size = word(row.count)
 fn reset(edit dst:Pair, src:bytes, i:word)
-  dst.set(src[i], 11, 11)?
+  dst.set(src[i], 11, 11)
 fn snapshot(src:&Pair, mode:word) -> a b stamp:word
   first second := src.first, src.second
   if mode != 0
     return 7, 7, 9
   return first, second, 0
-fn pass(first:&word, second:word) -> result:word => joined(first, second)?
+fn pass(first:&word, second:word) -> result:word => joined(first, second)
 fn count_next(row:Row, narrow:word) -> size:word
   if narrow != 0
     count := ..row
@@ -42,16 +42,16 @@ fn count_next(row:Row, narrow:word) -> size:word
 fn advance_word(edit x:word) -> next:word
   x += 1
   return x
-pub fn sampled_word(val x:word) -> sum:word => joined(x, advance_word(edit x)?)?
+pub fn sampled_word(val x:word) -> sum:word => joined(x, advance_word(edit x))
 
 fn distribute(prior:&word, edit x y:word)
   ref.word x prior
   y = x
 fn shared_first(edit a b:buffer<Pair>, i j:word)
-  distribute(&b[j].first, edit a[i].first, edit b[j].second)?
+  distribute(&b[j].first, edit a[i].first, edit b[j].second)
 
 fn changed<F:float>(before:&F, after:F):word => before.bits ^ after.bits
 fn flip<F:float>(edit x:F):F
   x = -x
   return x
-pub fn sampled_float(val x:f32):word => changed(x, flip(edit x)?)?
+pub fn sampled_float(val x:f32):word => changed(x, flip(edit x))

@@ -21,7 +21,8 @@ inductive Arguments (child : ExprRule) (s : Cursor) : Array Expr → Cursor → 
 
 /-- Reading a qualified spelling preserves resolution from its first token. -/
 theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) :
-    t.fieldExpr n xs = s.fieldExpr n xs := congrArg (·.fieldExpr n xs) h.same
+    t.fieldExpr n xs = s.fieldExpr n xs :=
+  congrArg (·.fieldExpr n xs) h.same
 
 /-- Unrelated caller places and opened fields cannot affect the read
     of a name hidden at this lexical site. -/
@@ -38,23 +39,24 @@ theorem hidden_field (c : Cursor) (n : Token) (xs : Array Token) (hidden : c.pla
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     (place : s.hasPlaceAt n = true) :
     s.fieldExpr n xs = xs.foldl (selectedField s.values?) (s.placeExpr n) := by
-  simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
+  simp [Cursor.fieldExpr, Cursor.endpoint?, place]
+  rfl
 
 /-- Resolved endpoints keep their declared type at the use site. -/
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (free : s.hasPlaceAt n = false)
     (member : NumericMember.named? key.text = some property)
-    (endpoint : s.scalarEndpoint? (some n) n.literalRoot.text property = some v)
+    (endpoint : s.scalarEndpoint? (some n) n.text property = some v)
     (direct : key.text ≠ "bits") :
     s.fieldExpr n #[key] = v.expr n := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
 
 /-- A raw endpoint keeps its explicit word selection, with or without
     a following subscript. -/
-theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : Nat)
+theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : ScalarEndpoint)
     (tag : key.text = "bits")
-    (known : s.endpoint? n "bits" (fun () => (callName n.literalRoot path).text) = some (.encoding v)) :
-    s.fieldExpr n (path.push key) = .field ((ScalarEndpoint.encoding v).expr n) key := by
+    (known : s.endpoint? n "bits" (fun () => (callName n path).text) = some v) :
+    s.fieldExpr n (path.push key) = .field (v.expr n) key := by
   simp [Cursor.fieldExpr, tag, known, Id.run]
 
 /-- A bare label has its authored spelling even in a scope that binds a
@@ -109,7 +111,7 @@ theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1)
   · obtain ⟨_,_,label,_,value,rfl⟩ := h
     exact ((f value).before label.span).map fun arg => ⟨_,_,label,_,arg,rfl⟩
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
-  · exact .known h.span h
+  · exact .known h.2.span h
   · exact f h
 
 private theorem list_iff : Reads (Parser.commaList Parser.argument) s xs t ↔
@@ -140,9 +142,10 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
     primary tok word = (do
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
-      if ← accept "(" then
-        let name := (← get).expressionTarget tok root xs
-        return name.callExpr (← Parser.arguments Parser.argument)
+      if ← acceptKeyword "(" then
+        let c ← get
+        let name := c.expressionTarget tok root xs
+        return c.applyTarget name root xs (← Parser.arguments Parser.argument)
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field
@@ -153,9 +156,9 @@ namespace Applications
 
 def Contextual (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let a := advance s
-  ((token a).text = "(" ∧ ∃ args, Arguments (CallActual child) (advance a) args t ∧
+  (((token a).text = "(" ∧ (token a).lexical) ∧ ∃ args, Arguments (CallActual child) (advance a) args t ∧
     e = .call (token s) args) ∨
-  ((token a).text ≠ "(" ∧ Named a (token a).text ∧ (token (advance a)).text = "(" ∧
+  ((token a).text ≠ "(" ∧ Named a (token a).text ∧ ((token (advance a)).text = "(" ∧ (token (advance a)).lexical) ∧
     ∃ args, Arguments (CallActual child) (advance (advance a)) args t ∧
       e = .call {token s with text := "." ++ (token a).operandName.unquoted.text, role := .constructor} args)
 
@@ -173,7 +176,7 @@ theorem contextual_iff : Reads (primary (token s) ".") s e t ↔ Contextual Read
       let head ← if (← peek).text == "(" then pure (token s) else do
         let tag ← identifier
         pure {token s with text := "." ++ tag.operandName.unquoted.text, role := .constructor}
-      expect "("
+      expectKeyword "("
       return .call head (← Parser.arguments Parser.argument)) := by
     rw [primary]
   rw [impl]
@@ -189,12 +192,15 @@ inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → C
   | done (stop : (token s).text ≠ ".") : Member xs s (.done xs) s
   | more (dot : (token s).text = ".") (read : Component (advance s) n t) : Member xs s (.yield (xs.push n)) t
 
+abbrev target (s v : Cursor) (n : Token) (xs : Array Token) :=
+  (advance v).expressionTarget (token s) n xs
+
 inductive Qualified (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
       Qualified child s (s.fieldExpr n xs) t
-  | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
+  | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(" ∧ (token v).lexical)
       (args : Arguments (CallActual child) (advance v) vals t) :
-      Qualified child s (((advance v).expressionTarget (token s) n xs).callExpr vals) t
+      Qualified child s ((advance v).applyTarget (target s v n xs) n xs vals) t
 
 theorem members_span (h : Steps Member xs s ys t) : Span s t := by
   induction h with
@@ -238,16 +244,18 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
     reads_ite,reads_get,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
   simp [and_assoc,exists_and_left]
   constructor
-  · rintro ⟨id,_,_,app,_,_,rest,⟨stop,rfl,rfl⟩ | ⟨start,_,vals,rfl⟩⟩
+  · rintro ⟨id,_,_,app,_,_,rest,⟨stop,rfl,rfl⟩ | ⟨start,lexical,_,vals,rfl⟩⟩
     · rw [((Span.advance.trans app.span).trans (members_span rest)).fieldExpr]
       exact .fields ⟨id,app⟩ rest stop
-    · exact .call ⟨id,app⟩ rest start vals
+    · exact .call ⟨id,app⟩ rest ⟨start,lexical⟩ vals
   · intro h
     cases h with
     | fields root rest stop =>
       have same := (Span.advance.trans root.2.span).trans (members_span rest)
-      exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,by rw [same.fieldExpr],rfl⟩⟩
-    | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start,_,vals,rfl⟩⟩
+      refine ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,?_⟩⟩
+      rw [same.fieldExpr]
+      exact ⟨rfl,rfl⟩
+    | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start.1,start.2,_,vals,rfl⟩⟩
 
 /-- The selected field can acquire type arguments and a call frame when
     its receiver contains a subscript. The arguments follow that receiver. -/
@@ -256,7 +264,7 @@ inductive Selection (child : ExprRule) (base : Expr) (field : Token) (s : Cursor
       Selection child base field s (selectedField s.values? base field.unquoted) s
   | field (enabled : base.methodCandidate (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
       Selection child base field s (selectedField s.values? base n) t
-  | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
+  | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(" ∧ (token u).lexical)
       (args : Arguments (CallActual child) (advance u) vals t) :
       Selection child base field s (.call n.methodSuffix (#[base] ++ vals)) t
 
@@ -288,14 +296,14 @@ theorem selection_iff :
       pure_bind,Bool.false_eq_true,and_assoc,exists_and_left,exists_eq_left']
     simp [and_assoc,exists_and_left,arguments_iff]
     constructor
-    · rintro ⟨_,_,name,⟨stop,rfl,rfl⟩ | ⟨start,_,args,rfl⟩⟩
+    · rintro ⟨_,_,name,⟨stop,rfl,rfl⟩ | ⟨start,lexical,_,args,rfl⟩⟩
       · exact .field active name stop
-      · exact .method active name start args
+      · exact .method active name ⟨start,lexical⟩ args
     · intro h
       cases h with
       | plain off => simp [active] at off
       | field _ name end_ => exact ⟨_,_,name,.inl ⟨end_,rfl,rfl⟩⟩
-      | method _ name open_ vals => exact ⟨_,_,name,.inr ⟨open_,_,vals,rfl⟩⟩
+      | method _ name open_ vals => exact ⟨_,_,name,.inr ⟨open_.1,open_.2,_,vals,rfl⟩⟩
 
 end Applications
 

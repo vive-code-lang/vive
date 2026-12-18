@@ -41,13 +41,13 @@ class PublicRecordOutcomes(unittest.TestCase):
     def test_identical_shape_does_not_change_origin(self):
         cases = {
             'Different': '''pub record Different left:Count ready:bool derive copy forget
-pub fn copy(x:Result<Different,Code>):Result<Pair,Code> => m.keep(x)?
+pub fn copy(x:Result<Different,Code>):Result<Pair,Code> => m.keep(x)
 ''',
             'Again': '''pub domain Again = 0
-pub fn copy(x:Result<Pair,Again>):Result<Pair,Code> => m.keep(x)?
+pub fn copy(x:Result<Pair,Again>):Result<Pair,Code> => m.keep(x)
 ''',
             'Other': '''pub variant Other = Have row:Pair | Refused code:Code | Empty | Legacy item:Count ready:bool code:Code derive copy forget
-pub fn copy(n:Wide):Other => m.choose(n, true)?
+pub fn copy(n:Wide):Other => m.choose(n, true)
 ''',
         }
         for name, body in cases.items():

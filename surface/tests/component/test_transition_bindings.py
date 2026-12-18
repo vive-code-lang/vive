@@ -39,7 +39,7 @@ class TransitionBindings(unittest.TestCase):
 
     def test_an_error_owner_must_be_consumed_before_return(self):
         source = SOURCE.read_text()
-        call = "return closed(move held, flow, key, true, why)?"
+        call = "return closed(move held, flow, key, true, why)"
         for old, new, reason in [
             ("err(owner, raw)", "err(raw, owner)", "expected Transaction, found word"),
             (call, call.replace("move held", "move live"), "expected HeldCursor, found LiveCursor"),

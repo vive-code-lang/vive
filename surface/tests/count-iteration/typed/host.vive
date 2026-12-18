@@ -6,9 +6,9 @@ pub variant Reply = Err code:Code | Ok code:Code derive copy forget
 pub fn run(order:Order):Reply
   on fail
     return Reply.Err(0)
-  n := host_order_count(order)?
+  n := host_order_count(order)
   for i in ..n
-    length := host_order_path_length(order, i)?
+    length := host_order_path_length(order, i)
     if length != 1
       return Reply.Ok(0)
   return Reply.Ok(1)

@@ -29,7 +29,7 @@ def package_selectors(root):
         (root / f"{module}.vive").write_text(
             "pub domain Num = 0..9\n"
             "fn adjust(n:Num):Num => n\n"
-            f"pub fn {module}_call(n:Num):Num => adjust(n)?\n")
+            f"pub fn {module}_call(n:Num):Num => adjust(n)\n")
     manifest += '[[module]]\nname = "steps"\ninterface = "api.vive"\nsources = ["body.vive"]\n'
     family = "static for k in [1 2]\n"
     (root / "api.vive").write_text(family + "  pub fn step{k}(x:word) -> y:word\n")
@@ -65,12 +65,12 @@ def sibling_layout(root):
     (root / "row.vive").write_text(
         "pub opaque record Row open in read.vive value:word\n"
         "fn Row_value(item:&Row):word => item.value -% 1\n"
-        "pub fragment Load(place dst, place item)\n  dst = item.value()?\n")
+        "pub fragment Load(place dst, place item)\n  dst = item.value()\n")
     client = root / "read.vive"
     client.write_text(
         "import row (Row)\nfamily Readers\n  fn Row_value(item:&Row):word => item.value +% 1\n"
         "instantiate Readers\npub fn twice(item:&Row):word\n"
-        "  let n:word\n  expand row.Load(n, item)\n  return Row_value(item)? +% n\n")
+        "  let n:word\n  expand row.Load(n, item)\n  return Row_value(item) +% n\n")
     for source in (client, root):
         row, = query("coverage", source, "twice")["exports"]
         for claim in ("sourceProgram", "sourceEvaluation"):
@@ -217,25 +217,25 @@ def library_protocols():
 
 
 def forward_inputs():
-    explicit, = inspect("std/crc32.vive", "crc32_ieee_update", "crc32_ieee_update_portable(..)?",
-                        "crc32_ieee_update_portable(src, edit crc)?")["trials"]
+    explicit, = inspect("std/crc32.vive", "crc32_ieee_update", "crc32_ieee_update_portable(..)",
+                        "crc32_ieee_update_portable(src, edit crc)")["trials"]
     assert explicit["admitted"] and explicit["sameBody"], explicit
     path = Path(__file__).with_name("forward.vive")
     call = query("inspect", path, "copy", "line:12", "--shorten")
     edit = call["shorter"]
     assert call["source"][edit["start"]:edit["stop"]] == "src.first, src.second"
-    assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)?"
+    assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)"
     assert edit["trial"]["sameBody"]
     assert edit["trial"]["calls"] == [s["call"] for s in call["sites"] if s["call"]]
     # The same call can continue or leave the match early. A policy can
     # also change while the two executable instructions remain identical.
     match = "tests/integration/source_forms/match_calls.vive"
-    early, = inspect(match, "visit", "1 => tick(edit count)?", "1 => return tick(edit count)?")["trials"]
+    early, = inspect(match, "visit", "1 => tick(edit count)", "1 => return tick(edit count)")["trials"]
     assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
-    policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated invoke visit(edit early, 0)?")["trials"]
+    policy, = inspect(match, "caller", "visit(edit early, 0)", "isolated invoke visit(edit early, 0)?")["trials"]
     assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]
     # Both forms typecheck, but forwarding lends the field instead of a copy.
-    loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
+    loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)")
     trial, = loan["trials"]
     assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
     for name in ("copy", "sampled_word", "sampled_float", "shared_first"):
@@ -247,7 +247,7 @@ def forward_inputs():
     read = query("inspect", path, "length", "line:23", "--shorten")
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
     fill = query("inspect", path, "reset", "line:25", "--shorten")
-    assert fill["shorter"]["trial"]["line"].strip() == "dst.set(src[i], ..11)?"
+    assert fill["shorter"]["trial"]["line"].strip() == "dst.set(src[i], ..11)"
     for line, spelling in [(27, "first second := ..src"), (29, "return ..7, 9")]:
         result = query("inspect", path, "snapshot", f"line:{line}", "--shorten")
         assert result["shorter"]["trial"]["line"].strip() == spelling
@@ -258,10 +258,47 @@ def forward_inputs():
     inline = query("inspect", path, "pass", "line:31", "--shorten")
     edit = inline["shorter"]
     assert inline["source"][edit["start"]:edit["stop"]] == "first, second"
-    assert edit["trial"]["line"].endswith("=> joined(..)?")
+    assert edit["trial"]["line"].endswith("=> joined(..)")
     # A procedure-local destination can retain the widening in a single-field copy.
     copied = query("inspect", path, "count_next", "line:38", "--shorten")
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
+
+
+def template_trial(root):
+    (root / "prices.vive").write_text("""codes Price = Fee3=31 Fee5=41
+codes Items columns low high:u8
+  Sale 3 5
+fragment Select(place dst,syntax item,syntax field)
+  dst = word(Price::Fee{({item}.{field})})
+pub fragment Quote(place dst,syntax picked)
+  expand Select(dst,Items::Sale,picked)
+""")
+    app = root / "quote.vive"
+    source = "import prices (Quote)\npub fn main() -> dst:word\n  dst = 0\n"
+    app.write_text(source)
+    edit = "expand Quote(dst,low)"
+    trial, = inspect(app, "main", "dst = 0", edit)["trials"]
+    saved = root / "original.vir"
+    subprocess.run([VIVE, "opt", "repro", app, "main", "--out", saved], cwd=CORE, capture_output=True, check=True)
+    image = json.loads(saved.read_text())
+    entry = next(m for m in image["modules"] if Path(m["origin"]).name == app.name)
+    entry["lines"] = source.replace("dst = 0", edit).splitlines()
+    saved.write_text(json.dumps(image))
+    new = root / "quoted.vir"
+    refresh = subprocess.run([VIVE, "opt", "refresh", saved, "--out", new], cwd=CORE, capture_output=True, text=True)
+    assert trial["admitted"] == (refresh.returncode == 0), (trial, refresh.stderr)
+    if trial["admitted"]:
+        assert query("opt", "replay", new, "--emit", "reference")["result"] == 31
+    else:
+        assert "current public report" in refresh.stderr and not new.exists(), refresh.stderr
+    app.write_text(source.replace("dst = 0", edit))
+    run = subprocess.run([VIVE, "run", app], cwd=CORE, capture_output=True, text=True)
+    assert trial["admitted"] == (run.returncode == 0), (trial, run.stderr)
+    if trial["admitted"]:
+        assert json.loads(run.stdout)["result"] == 31
+    else:
+        assert trial["reason"] == run.stderr.strip()
+        assert "current public report" in trial["reason"]
 
 
 def commented_call(root):
@@ -272,12 +309,12 @@ pub/* é */fn pass(
 ):word
   /* α
 pub fn hidden
-*/return/* 中 */joined(first, second)? // units
+*/return/* 中 */joined(first, second) // units
 """)
     result = query("inspect", path, "pass", "line:7", "--shorten")
     edit = result["shorter"]
     assert result["source"][edit["start"]:edit["stop"]] == "first, second"
-    assert edit["trial"]["line"] == "*/return/* 中 */joined(..)? // units"
+    assert edit["trial"]["line"] == "*/return/* 中 */joined(..) // units"
 
 
 def scalar_inputs(path):
@@ -383,14 +420,14 @@ def qualified_inputs(root):
 record Window low high:word derive copy forget
 record Request bounds:Window derive copy forget
 fn width(..bounds:Ends) -> result:word => bounds.high - bounds.low
-pub fn scoped(..bounds:Ends):word => width(bounds.low, bounds.high)?
+pub fn scoped(..bounds:Ends):word => width(bounds.low, bounds.high)
 pub fn stored(n:word):word
   row := Request(Window(2, n))
   invoke width(3, 3, result: end)?
   view := &row.bounds.low
   invoke width(row.bounds.low, row.bounds.high, size)?
   start:word := view
-  return width(row.bounds.low, row.bounds.high)? +% end +% size +% start
+  return width(row.bounds.low, row.bounds.high) +% end +% size +% start
 """)
     assert query("run", path, "stored", "7")["result"] == 12
     proof = query("coverage", path, "stored")["exports"][0]["proofs"]["sourceFramed"]
@@ -422,7 +459,7 @@ fn plus(row:Row, offset:word, scale:word=31, fee:word=1) -> size
   count += 1
   extra = extra *% scale + offset
   return count + extra + fee
-fn inline(row:Row, offset fee:word) => plus(row, offset)?
+fn inline(row:Row, offset fee:word) => plus(row, offset)
 fn step(edit n:range<0,99,u8>)
   n -= 1
 fn accumulate(n:word):word
@@ -436,7 +473,7 @@ fn accumulate(n:word):word
     expect("plus", 5, "extra := offset")
     expect("plus", 6, "extra +%= 1")
     expect("plus", 7, "count++")
-    expect("inline", 10, "fn inline(row:Row, offset fee:word) => plus(..)?")
+    expect("inline", 10, "fn inline(row:Row, offset fee:word) => plus(..)")
     assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
     expect("step", 12, "n--")
     expect("accumulate", 16, "x += i")
@@ -542,7 +579,7 @@ pub proc split in x:word y:Answer ok x y err x y !{spawn}
 end
 fn ready(edit n:word):Answer => Ready(n)
 pub fn via(edit n:word):Answer
-  if (n & 1) == 0 return ready(edit n)?
+  if (n & 1) == 0 return ready(edit n)
   return Ready(11)
 pub fn again(edit n:word) -> result:Answer
   if (n & 1) == 0
@@ -569,6 +606,7 @@ def check():
         protocol_scope(Path(directory) / "grants.vive")
         compact_bindings(Path(directory))
         commented_call(Path(directory))
+        template_trial(Path(directory))
         scalar_inputs(Path(directory) / "scalar.vive")
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
@@ -626,9 +664,9 @@ def deque_trials():
         assert proofs[caller] is None, caller
 
     reads = "bench/sequence-reads/deque_reads.vive"
-    point = inspect(reads, "deque_reads_run", "using last := deque_back(view)?",
-                    "using last := deque_front(view)?",
-                    "using last := owned_deque.deque_pop_front(edit q)?")
+    point = inspect(reads, "deque_reads_run", "using last := deque_back(view)",
+                    "using last := deque_front(view)",
+                    "using last := owned_deque.deque_pop_front(edit q)")
     site, = (s for s in point["sites"] if s["call"])
     frame = {s["name"]: s for s in site["slots"]}
     assert site["owners"] == ["q"] and frame["q"]["heldBy"] == ["view"]
@@ -862,8 +900,8 @@ def library_declarations():
     with tempfile.TemporaryDirectory() as tmp:
         caller = Path(tmp) / "lists.vive"
         caller.write_text("import std.linked_list (LinkedList, list_init)\n"
-                          "pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)?\n"
-                          "pub fn changed(n:word) -> xs:LinkedList<word> => list_init(n +% 1)?\n")
+                          "pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)\n"
+                          "pub fn changed(n:word) -> xs:LinkedList<word> => list_init(n +% 1)\n")
         rows = {r["sourceName"]: r["proofs"] for r in query("coverage", caller)["exports"]}
         assert rows["values"]["librarySemantics"]["operation"] == "list_init"
         assert "librarySemantics" not in rows["changed"]
@@ -1158,7 +1196,7 @@ def owned_collections():
         source = (CORE / "std/deque_storage.vive").read_text()
         caller.write_text("""import storage (Deque, deque_get)
 pub fn pick(deq:&Deque<word>, index:word) -> item:&word@deq
-  return deque_get(deq, index)?
+  return deque_get(deq, index)
 """)
         for operator, proved in [("+", True), ("-%", False)]:
             storage.write_text(source.replace("bucket += index", f"bucket = index {operator} bucket"))

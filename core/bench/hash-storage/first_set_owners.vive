@@ -7,20 +7,20 @@ arithmetic wrapping
 
 fn offer(edit set:HashSet<SetTicket>, take item:SetTicket, via) ! item
   if via == 0
-    set_insert_if_absent(edit set, move item)?
+    set_insert_if_absent(edit set, move item)
     return
-  displaced := set_replace(edit set, move item)?
+  displaced := set_replace(edit set, move item)
   drop displaced
 
 pub fn first_owned_set key_tag value_tag via retry -> result
-  using set := set_init<SetTicket>(0)?
-  payload := owner.from(value_tag, value_tag ^ 90)?
+  using set := set_init<SetTicket>(0)
+  payload := owner.from(value_tag, value_tag ^ 90)
   using on fail item := SetTicket(key_tag, move payload)
   if try offer(edit set, move item, via) return 1
-  pair := (13 * 33 + item.id) * 33 + item.payload[0]?
+  pair := (13 * 33 + item.id) * 33 + item.payload[0]
   h := ((pair * 33 + set_capacity(&set)) * 33 + set_len(&set)) * 33
   if retry == 0
     drop item
     return h
-  offer(edit set, move item, via)?
+  offer(edit set, move item, via)
   return h + 1

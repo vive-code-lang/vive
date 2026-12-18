@@ -17,7 +17,7 @@ namespace vector
     removed := stop -% first
     added := replacement.len
     if added > removed
-      vector_reserve(edit vec, added -% removed)?
+      vector_reserve(edit vec, added -% removed)
     let index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
     if stop == length || removed == 0 || added < removed
       cut = first
@@ -51,7 +51,7 @@ namespace vector
     pack splice drain vec cut mode
     return
 
-  pub fn splice_len<T> splice:&VectorSplice<T> -> count => vector_drain_len(&splice.removed)?
+  pub fn splice_len<T> splice:&VectorSplice<T> -> count => vector_drain_len(&splice.removed)
 
 places<T> splice:VectorSplice<T>
 

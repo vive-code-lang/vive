@@ -39,8 +39,8 @@ class FunctionCountOwnerLimit(unittest.TestCase):
             path = packet.HERE / "fences" / (source + ".vive")
             body = path.read_text() + """
 pub fn exercise(limit:Count):Count
-  using original := bag.vector_init<word>(1)?
-  return run(&original, limit)?
+  using original := bag.vector_init<word>(1)
+  return run(&original, limit)
 """
             for limit in (0, 2):
                 got = request("run", path=path, source=body, entry="exercise", inputs=[limit])

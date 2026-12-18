@@ -7,9 +7,9 @@ places<V> map:HashMap<PackedBytes,V> query:bytes value:V
 pub opaque record PackedQuery
 places policy:&PackedQuery
 
-fn digest policy query -> hash => packed_bytes_hash(query)?
+fn digest policy query -> hash => packed_bytes_hash(query)
 
-fn matches policy query, held:&PackedBytes -> same => packed_eq_bytes(held, query)?
+fn matches policy query, held:&PackedBytes -> same => packed_eq_bytes(held, query)
 
 impl ByteQuery<PackedBytes> for PackedQuery
   digest = digest
@@ -18,8 +18,8 @@ impl ByteQuery<PackedBytes> for PackedQuery
 namespace map
   # Pack a borrowed key once. Refusal returns the offered value.
   pub fn put_bytes<V> edit map, key:bytes, take value ! value
-    using on fail owned := packed_from(key, 0, key.len)?
-    map_put(edit map, move owned value)?
+    using on fail owned := packed_from(key, 0, key.len)
+    map_put(edit map, move owned value)
 
   pub fn get_key_value_bytes<V> &map, query -> key:&PackedBytes, value:&V
     using policy := PackedQuery()

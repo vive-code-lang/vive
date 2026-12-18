@@ -50,7 +50,7 @@ theorem comma_end (entry : Ends item) : Ends (Frame.Family.series item (accept "
 
 private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   intro base _
-  unfold Frame.Family.parameter Frame.Family.inputLabel readName
+  unfold Frame.Family.parameter readName
   resolve Total.After.expect
 
 private theorem binderSeries {item : Parse String} (entry : Ends item)
@@ -74,10 +74,10 @@ theorem locals_end : Ends (Frame.Family.series (Frame.Family.parameter false) Fr
     obtain ⟨live,_,mark⟩ := Declared.moreLocals_iff.mp h
     exact ⟨mark.span,live⟩
 
-theorem parameters_end (tuple) (joined selection := false) (index? : Option String := none) :
-    Ends (Frame.Family.parameters tuple joined selection (index? := index?)) := by
+theorem parameters_end (tuple joined) (index? : Option String) :
+    Ends (Frame.Family.parameters tuple joined index?) := by
   intro base term
-  have mark : Ends (Frame.Family.moreNames tuple selection) := by
+  have mark : Ends (Frame.Family.moreNames tuple) := by
     intro base _; unfold Frame.Family.moreNames; resolve Total.After.expect
   have all := binderSeries (name joined) (fun h => (binder_iff.mp h).span) mark (by
     intro u t h
@@ -200,7 +200,11 @@ theorem textual_end : Ends Frame.DeclarationFamily.textual := by
   have grouped := comma_end (valueSpan_end false) term
   have scalar := valueSpan_end true term
   unfold Frame.DeclarationFamily.textual
-  resolve scalar
+  repeat' first
+    | exact Total.After.pure _
+    | exact Total.After.syntaxError _ _
+    | refine Total.After.bind _ _ (by resolve scalar) ?_; intro _
+    | dsimp only; split
 
 theorem formals_end (kind fragment) : Ends (Frame.DeclarationFamily.formals kind fragment) :=
   formalList_end kind textual_end
@@ -335,7 +339,7 @@ private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
-  have params (tuple) (index) := parameters_end tuple scope.isSome true index term
+  have params (tuple) (index) := parameters_end tuple scope.isSome index term
   have index (tuple) : Total.After base (Frame.Family.index? tuple scope.isSome) := by
     have key := name scope.isSome term
     unfold Frame.Family.index?

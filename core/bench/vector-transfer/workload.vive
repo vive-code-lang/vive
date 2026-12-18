@@ -22,9 +22,9 @@ static for (T, heap) in [(word, false), (owner, true)]
     for i in first..end
       tag := i * 2654435761 + 97
       static if heap
-        vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+        vector_push(edit vec, owner.from(tag, tag ^ 90))
       static else
-        vector_push(edit vec, move tag)?
+        vector_push(edit vec, move tag)
 
   fn empty_{T}(take vec:buffer<T>, seed:word):word
     h := seed
@@ -41,26 +41,26 @@ static for (T, heap) in [(word, false), (owner, true)]
     return h
 
   pub fn transfer_{T}(n mode:word):word
-    a, b, ca, cb := shape(n, mode)?
-    using on fail vec := vector_init<T>(ca)?
-    donor := vector_init<T>(cb)?
+    a, b, ca, cb := shape(n, mode)
+    using on fail vec := vector_init<T>(ca)
+    donor := vector_init<T>(cb)
     using on fail donor
-      fill_{T}(edit vec, 0, a)?
-      fill_{T}(edit donor, a, a + b)?
+      fill_{T}(edit vec, 0, a)
+      fill_{T}(edit donor, a, a + b)
       if mode == 1 || mode == 2
-        vector_append(edit vec donor)?
+        vector_append(edit vec donor)
       if mode >= 7
         room := n - vec.len
-        if mode == 7 then vector_reserve(edit vec, room)?
-        else vector_reserve_exact(edit vec, room)?
-        fill_{T}(edit vec, a, n)?
+        if mode == 7 then vector_reserve(edit vec, room)
+        else vector_reserve_exact(edit vec, room)
+        fill_{T}(edit vec, a, n)
     if mode >= 3 && mode <= 5
       at := n >> 1
       if mode == 4 then at = 0
       if mode == 5 then at = n
       # The donor slot is vacant on split refusal.
       using on fail donor
-        vector_release_empty(move donor)?
-      donor = vector_split_off(edit vec, at)?
-    h := empty_{T}(move donor, 7)?
-    return empty_{T}(move vec, h)?
+        vector_release_empty(move donor)
+      donor = vector_split_off(edit vec, at)
+    h := empty_{T}(move donor, 7)
+    return empty_{T}(move vec, h)

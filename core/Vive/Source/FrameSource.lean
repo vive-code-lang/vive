@@ -11,9 +11,11 @@ def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inve
     (initial : Issued := {}) (offset := 0) : Issued :=
   let add := fun (out : Issuers) (n,_,row) =>
     let line := (row : Rows.HeaderRow).number
-    match (e.site? line).bind (·.literal?) with
-    | some ⟨file,some i,_⟩ => out.insert n ⟨(file,i),offset+line⟩
-    | _ => out
+    match e.site? line with
+    | none => out
+    | some site =>
+      let call? := site.file.bind fun file => site.instance?.map (file,·)
+      if call?.isNone then out else out.insert n ⟨call?,offset+line⟩
   {nominal := declared.nominal.foldl add initial.nominal, codes := declared.codes.foldl add initial.codes,
    tables := declared.tables.foldl add initial.tables}
 
@@ -46,10 +48,11 @@ def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
     (roles : Surface.Frame.RoleDirectives) : Except String Surface.Frame.PlaceTypes := do
   let defining := b.providers path
   let resolve := Surface.Frame.Dimension.declared (b.books path) fun _ name => defining.literal? b.types name
-  let typeName? := some (Surface.Frame.sharedTypes defining.bindings.contains resolve)
+  let typeName? := some (Surface.Frame.sharedTypes defining.bindings.contains {resolve with counts := Except.ok})
   let mut defaults : Surface.Frame.PlaceTypes := {}
   for (line,text) in roles do
     let tokens ← Surface.lex path text line
+    let tokens := (← Surface.SyntaxResult.inFile path (resolve.counts tokens.toList)).toArray
     let read := if tokens[0]!.text == "places" then Surface.Frame.Logical.placeDefaults else Surface.Frame.Logical.signatureDefaults
     defaults := (← Surface.Pass.finish (read defaults) {path,tokens,typeName?}).1
   return defaults.enter

@@ -1,11 +1,11 @@
 places: word
 fragment Select argument local pick
   pick := fn(x) => if x == 6 then x + 3 else x - 2
-  return pick(argument)?
+  return pick(argument)
 fn choose y -> result
   expand Select y
 pub fn main()
-  a := choose(6)?
-  b := choose(4)?
+  a := choose(6)
+  b := choose(4)
   guard a == 9, b == 2
   if try invoke choose(1, missed) fail

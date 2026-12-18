@@ -54,7 +54,7 @@ fn reject(take owner:Reader) -> data:word ! owner data
             ('on fail invoke p.close_reader', 'on fail invoke reject', retained,
              "different ownership states for 'h'"),
             ('  return Ok(0)\n\nfn relay', '  return missing\n\nfn relay', '', "unknown place 'missing'"),
-            ('fn relay(edit h:Reader):Reply', 'fn relay(edit h:Reader):Reply\n  closed := close(move h)?', '',
+            ('fn relay(edit h:Reader):Reply', 'fn relay(edit h:Reader):Reply\n  closed := close(move h)', '',
              "'h' is not definitely live"),
         ]:
             with self.subTest(change=after), self.assertRaisesRegex(Diagnostic, message):

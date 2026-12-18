@@ -86,9 +86,9 @@ pub family IntegralFloat name format flush=false canonical=false
       expand RoundIntegralBits I.bit_width fraction ..
 
 # In a halfway case, advance only if the retained digit is odd.
-pub fragment RoundSignificand raw:word drop:word syntax result local half odd
-  half odd := 1 << (drop -% 1), (raw >> drop) & 1
-  result = (raw +% half -% 1 +% odd) >> drop
+pub fragment RoundSignificand raw:word shift:word syntax result local half odd
+  half odd := 1 << (shift -% 1), (raw >> shift) & 1
+  result = (raw +% half -% 1 +% odd) >> shift
 
 # Finite integral encodings round to a normal number, signed zero or infinity.
 pub fragment NarrowIntegral syntax source syntax target raw:word syntax result
@@ -193,7 +193,7 @@ pub family SaturatingField convert format carrier count is_signed flush_subnorma
 
 pub family RoundedInteger convert format carrier round nan_to_max
   pub fn convert(raw width signed:word) -> value:word
-    bits := round(raw)?
+    bits := round(raw)
     direction := IntegerRounding::TowardZero
     expand SaturateIntegerBits .. false nan_to_max 1
 

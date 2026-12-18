@@ -23,7 +23,7 @@ class NestedRecords(unittest.TestCase):
     def snapshots(self, text, rows, prefix=''):
         self.path.write_text(text + f"""
 pub fn observe(n flag:word):word
-  return word({prefix}nested({prefix}Wide(n),flag != 0)?)
+  return word({prefix}nested({prefix}Wide(n),flag != 0))
 """)
         cases = []
         for row in rows:
@@ -51,8 +51,8 @@ record Crate shell:Shell derive copy forget
 fn keep(value:Crate) => value
 fn capture<""")
         text = text.replace('  original = Bundle(leaf,0)', '  original.item.left = leaf.left\n  original.bonus = 0')
-        text = text.replace('  returned := snapshot(copied)?',
-                            '  crate := keep(Crate(Shell(snapshot(copied)?)))?\n  returned := crate.shell.data')
+        text = text.replace('  returned := snapshot(copied)',
+                            '  crate := keep(Crate(Shell(snapshot(copied))))\n  returned := crate.shell.data')
         self.snapshots(text, [row])
 
     def test_repeated_nested_layout_keeps_its_leaf(self):
@@ -61,7 +61,7 @@ fn capture<""")
         for i in range(1, 10):
             decls.append(f'record R{i} left right:R{i-1} derive copy forget')
             body.append(f'  r{i} := R{i}(r{i-1},r{i-1})')
-        body += ['  copied := copy(r9)?', '  return if copied' + '.left' * 9 + '.bit then n else 0']
+        body += ['  copied := copy(r9)', '  return if copied' + '.left' * 9 + '.bit then n else 0']
         self.path.write_text('\n'.join(decls + body) + '\n')
         check_probes(self.path, [Probe('run', [Word, Bool], Word, [(7, True, 7), (7, False, 0)])])
 

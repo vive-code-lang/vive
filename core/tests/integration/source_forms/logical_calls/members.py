@@ -8,6 +8,54 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_inferred_method_types_preserve_native_providers(self):
+        supplier = """opaque record Point privateAmount:word derive copy forget
+opaque record Mark privateAmount:word derive copy forget
+record Measures point:Point mark:Mark derive copy forget
+{declaration}
+pub method make<T>(i:word result?:T) ok = result err =
+fn create(i:word):Measures => .(Point(i), Mark(i))
+bind make<Measures> create
+pub method cost<T>(item:T result?:word) ok = result err =
+extern c noescape fn one(x:word) -> y:word = {first} value
+extern c noescape fn two(x:word) -> y:word = {second} value
+fn score(x:Point):word => one(x.privateAmount)
+fn rating(x:Mark):word => two(x.privateAmount)
+bind cost<Point> score
+bind cost<Mark> rating
+pub fn explicit(i:word):word
+  p := create(i)
+  return cost<Point>(p.point) + 2 * cost<Mark>(p.mark)
+"""
+        read = """
+  return make(i)
+pub fn inferred(i:word):word
+  p := get(i)
+  return cost(p.point) + 2 * cost(p.mark)
+"""
+        fragment = """pub fragment Pair(place dst, p:Measures)
+  dst = cost(p.point) + 2 * cost(p.mark)"""
+        expand = """pub fn inferred(i:word):word
+  n := 0
+  expand Pair(n, (make(i)))
+  return n
+"""
+        for declaration, caller in (("pub type Pair = Measures", "fn get(i:word):Pair" + read),
+                                    ("pub signature Pair(i:word):Measures", "fn get:Pair" + read),
+                                    (fragment, expand)):
+            self.source.write_text('import "supplier.vive" (cost, make, Pair)\n'
+                                   'pub import "supplier.vive" (explicit)\n' + caller)
+            approvals = []
+            for first, second in (("fee_one", "fee_two"), ("fee_two", "fee_one")):
+                body = supplier.format(declaration=declaration, first=first, second=second)
+                (self.work / "supplier.vive").write_text(body)
+                rows = json.loads(subprocess.check_output([SURFACE, "api", self.source]))["functions"]
+                explicit, inferred = (row["providers"] for row in rows)
+                self.assertEqual(explicit, inferred)
+                self.assertNotIn("privateAmount", json.dumps(inferred))
+                approvals.append(inferred)
+            self.assertNotEqual(*approvals)
+
     def test_reexport_one_method_of_a_renamed_interface(self):
         (self.work / "provider.vive").write_text("""pub type Count = u16
 pub bytefields Header 2 tag:u8@0
@@ -26,7 +74,7 @@ impl Probe for word
             api = json.loads(subprocess.check_output([SURFACE, "api", self.work / "keys.vive"]))
             assert [f["name"] for f in api["functions"]] == ["lookup"]
             source = f"""import "keys.vive" (lookup)
-pub fn caller(x:word):word => lookup(x)? +% {read}
+pub fn caller(x:word):word => lookup(x) +% {read}
 """
             fn = self.export(self.saved(source), [WORD], outputs=1)
             assert observe(fn, 5) == (44,)
@@ -35,6 +83,37 @@ pub fn caller(x:word):word => word(Reader_key(x))
 """)
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "procedure 'Reader_key' conflicts with a type")
+
+    def test_two_opaque_method_bindings_share_a_signature_group(self):
+        supplier = """pub opaque record Score read value:word derive copy forget
+pub method first<T>(x y:word[2] result?:T) ok = result err =
+pub method second<T>(x y:word[2] result?:T) ok = result err =
+codes Fee = Width=2
+family Inputs(name)
+  pub signature name(priced:word[Fee::Width])
+instantiate Inputs(In)
+pub family Readers(one, two, Args)
+  fn one(..Args, other:word[2]):Score => .(priced[0])
+  fn two(..Args, other:word[2]):Score => .(priced[0])
+instantiate Readers(read_one, read_two, In)
+bind first<Score> read_one
+bind second<Score> read_two
+"""
+        source = """import "supplier.vive" (Score, first, second)
+pub fn caller(i j:word):word
+  x := [i, i]
+  y := [j, j]
+  a := first<Score>(x, y)
+  b := second<Score>(x, y)
+  return 10 * a.value + b.value
+"""
+        moved = supplier.replace("one(..Args, other:word[2])", "one(other:word[2], ..Args)")
+        for body, result in ((supplier, 22), (moved, 32)):
+            (self.work / "supplier.vive").write_text(body)
+            fn = self.export(source, [WORD, WORD], outputs=1)
+            self.assertEqual(observe(fn, 2, 3), (result,))
+            row, = json.loads(subprocess.check_output([SURFACE, "api", self.source]))["functions"]
+            self.assertNotIn("read_one", json.dumps(row))
 
     def test_method_receivers_supply_the_same_evidence_as_written_inputs(self):
         fn = self.export("""type Mark<T> = u8
@@ -46,12 +125,12 @@ fn sum<F:float>(a b:F):F => a + b
 methods pick
 pub fn caller(n:u8) -> bits wide narrow:word
   tag:Mark<f32> := n
-  rows := [Box(tag)?]
+  rows := [Box(tag)]
   full:Mark<word> := n
   plain:Other<word> := n
-  a := sum(1.0, pick(rows[0].read()?, 16777216.0)?)?
-  b := sum(1.0, pick(Mark<f32>(n), 16777216.0)?)?
-  return if a.bits == b.bits then a.bits else 0, full.pick(y:255)? +% n, plain.pick(y:255)? +% n
+  a := sum(1.0, pick(rows[0].read(), 16777216.0))
+  b := sum(1.0, pick(Mark<f32>(n), 16777216.0))
+  return if a.bits == b.bits then a.bits else 0, full.pick(y:255) +% n, plain.pick(y:255) +% n
 """, [c.c_uint8])
         assert observe(fn, 7) == (0x4B800000, 262, 6)
         assert observe(fn, 255) == (0x4B800000, 510, 254)
@@ -62,7 +141,7 @@ pub fn caller(n:u8) -> bits wide narrow:word
 codes Ends = Zero Last=word.max
 codes Only = Last=i8.max
 pub fn caller(n:word) -> range ends last:word
-  small := i8(n & 127)?
+  small := i8(n & 127)
   return word(n in Tail::*), word(n in Ends::*), word(small in Only::*)
 """, [WORD])
         last = 2**64 - 1
@@ -76,10 +155,10 @@ pub fn caller(n:word) -> range ends last:word
                    "u8": "from_bits(n:word):word => 93",
                    "T": "from_bits(n:word):word => 92"}
         source = """import "lane.vive", "f32.vive", "u8.vive", "T.vive"
-fn cast<T:float>(n:word):T => T.from_bits(n)?
+fn cast<T:float>(n:word):T => T.from_bits(n)
 pub fn caller(n:word) -> packed bits generic:word
-  a := f32.from_bits(n)?
-  b := cast<f32>(n)?
+  a := f32.from_bits(n)
+  b := cast<f32>(n)
   static high := u8.from_bits(-1)
   return lane.avg(n, 3, 8), a.bits, b.bits +% word(high)
 """
@@ -94,18 +173,18 @@ pub fn caller(n:word) -> packed bits generic:word
             report = subprocess.check_output([SURFACE, "signature", self.source, "--entry", target])
             return json.loads(report)["signatures"][0]["calls"][0]["text"]
 
-        quoted = source.replace("a := f32.from_bits(n)?", binding("f32.from_bits")).replace("a.bits", "result")
-        cast = f"\n  {binding('T.from_bits')}\n  return T.from_bits(result)?"
-        quoted = quoted.replace(" => T.from_bits(n)?", cast)
+        quoted = source.replace("a := f32.from_bits(n)", binding("f32.from_bits")).replace("a.bits", "result")
+        cast = f"\n  {binding('T.from_bits')}\n  return T.from_bits(result)"
+        quoted = quoted.replace(" => T.from_bits(n)", cast)
         assert observe(self.export(quoted.replace("lane.avg", "lane.`avg`"), [WORD]), 17) == (17, 91, 347)
         self.check_framed("sourceEvaluation")
 
     def test_packed_call_leaves_moved_namesake_uncaptured(self):
         fn = self.export("""pub fn caller(n:word):word
-  lane := owner.from(n)?
+  lane := owner.from(n)
   average := fn(x:word):word => lane.avg(x, 3, 8)
   using data := move lane
-  return average(data[0])?
+  return average(data[0])
 """, [WORD])
         assert observe(fn, 17)[0] == 10
         self.check_framed("sourceEvaluation")
@@ -132,7 +211,7 @@ record Row repr C first:Key derive copy forget
 fragment Collect(place total, n)
   row := Row(Key(n))
   static for op in [`word-table`.`read-tag`]
-    static for field in [row.`first`.id, row.`first.id`]
+    static for field in [row.`first`.id, row.first.`id`]
       total +%= op(field)
 pub fn caller(n:word):word
   total := 0
@@ -146,11 +225,11 @@ pub fn caller(n:word):word
         (self.work / "recipe.vive").write_text("""type Unit = f32
 variant Choice = Empty | Some n:word derive copy forget
 pub fragment Fill(place value, item, n)
-  a := Unit.from_bits(n)?
+  a := Unit.from_bits(n)
   b := Choice.Some(n)
   lane := n
   packed := lane.avg(n, 3, 8)
-  value = a.bits +% b.tag +% item.from_bits(n)? +% packed
+  value = a.bits +% b.tag +% item.from_bits(n) +% packed
 """)
         fn = self.export("""import "recipe.vive" (Fill)
 type Unit = f32
@@ -172,10 +251,10 @@ fn Row_nz(edit x:Row, by:word)
   x.n +%= by
 pub fn caller(n:word) -> direct nested changed:word
   select := Row(n)
-  select.`nz`(2)?
+  select.`nz`(2)
   lane := Row(91)
   a := lane.avg(n, 3, 8)
-  b := lane.avg(n, 3, 8) +% lane.`avg`(n, 3, 8)?
+  b := lane.avg(n, 3, 8) +% lane.`avg`(n, 3, 8)
   return a, b, select.n
 """, [WORD])
         assert observe(fn, 17) == (10, 101, 19)
@@ -247,7 +326,7 @@ pub opaque record Meter<T> read stamp:T secret:word=7 derive forget
 """)
         source = """import "provider.vive" (query)
 pub fn caller(x:word) -> a b c:word
-  state := query(x)?
+  state := query(x)
   match state
     Missing => return 0, 0, 0
     Found(m) => return 1, m.stamp, 0
@@ -265,7 +344,7 @@ pub fn offset(n:word):word => n + 2
         self.source.write_text("""pub import "state-data.vive" as `my-state` (Count as Bucket, offset as delta)
 pub fn score(n:word):word
   row:Bucket<word> := ..0
-  return `my-state`.offset(row.n)? + n
+  return `my-state`.offset(row.n) + n
 """)
         target = self.work / "out" / "moved.vive"
         target.parent.mkdir()
@@ -276,7 +355,7 @@ pub fn caller(n:word) -> a b c:word
   z:Bucket<word> := ..0
   let total:word
   invoke score(n, total)?
-  return z.n, total, delta(z.n)?
+  return z.n, total, delta(z.n)
 """, [WORD])
         assert observe(fn, 5) == (7, 14, 9)
         data.write_text(data.read_text().replace(" zero(n: 7)", ""))
@@ -302,13 +381,12 @@ pub fn caller(n:word) -> tag a b:word
     def test_collection_errors_identify_the_imported_or_expanded_row(self):
         provider = self.source.with_name("catalog.vive")
         self.source.write_text("import catalog (Rows)\npub fn caller():word => 1\n")
-        projection = """fragment Emit(syntax key={missing})
-  row_{key} 7
-pub static codes Rows columns rank:word
-  expand Emit()
+        projection = """pub static codes Rows columns rank:word
+  static for key in [First Last]
+    row_{missing} 7
 """
         for source, line, reason in [
-            (projection, 4, "row_{missing}"),
+            (projection, 3, "row_{missing}"),
             ("pub codes Rows columns rank:u8\n  Key 300\n", 2, "does not fit u8"),
             ("pub record Rows ..Missing:word derive copy forget\n", 1, "unknown table or code family"),
         ]:
@@ -335,7 +413,7 @@ pub static codes Rows columns rank:word
         rates.write_text(cases + wire.replace("codes Rate", "codes Wire") +
                          "pub fn read():word => Wire::Free\n")
         fn = self.export("""import rates (Rate, read)
-pub fn caller() -> ordinal wire total:word => Rate::Free, read()?, Rate::*.len
+pub fn caller() -> ordinal wire total:word => Rate::Free, read(), Rate::*.len
 """, [])
         assert observe(fn) == (0, 7, 2)
 
@@ -361,10 +439,10 @@ pub fn caller(n:word) -> tag paid length:word
   fn get(self:&Self, `else` `false`:&owner):&owner@`else`
 pub fn caller():word
   using f:Pick := fn => &`else`
-  using a := owner.from(11)?
-  using b := owner.from(19)?
-  using loan := f.get(`else`: &a, `false`: &b)?
-  return loan[0]?
+  using a := owner.from(11)
+  using b := owner.from(19)
+  using loan := f.get(`else`: &a, `false`: &b)
+  return loan[0]
 """
         self.assertEqual(observe(self.export(source, [], outputs=1)), (11,))
         self.check_framed("sourceProgram", "sourceOwnership")
@@ -386,9 +464,9 @@ pub signature `sum-words`(..`input-pair`):word
         fn = self.export(imports + f"""{hint("local-sum")} => n +% bias
 fn grouped_sum({hint("layout.input-pair")}):word => n +% bias
 pub fn caller(i:word) -> automatic explicit grouped:word
-  a := worker(i)?
-  b := worker(i, 5)?
-  c := grouped_sum(i)?
+  a := worker(i)
+  b := worker(i, 5)
+  c := grouped_sum(i)
   return a, b, c
 """, [WORD])
         assert observe(fn, 17) == (20, 22, 20)
@@ -405,7 +483,7 @@ pub fragment `read-pair`(left, right)
         template, = json.loads(report)["templates"]
         fn = self.export(imports + template["calls"][0]["text"] + """
 fragment read(input) local choose
-  choose := next({input})?
+  choose := next({input})
   expand choose(choose, {input})
 pub fn caller(i:word) -> successor original total:word
   expand read(i)
@@ -434,8 +512,7 @@ fragment choose(arg) local Rate Free n
   Free := 0
   static for key in price.`rate-kind`
     Free |= Rate::{key}.mask
-  static name := nameof(Rate, 1)
-  n := price.`rate-kind`::{name}
+  n := price.`rate-kind`::`unit-cost`
   match Rate as price.`rate-kind`
     Free | `unit-cost` => return n, Free, 1
     _ => return n, Free, 0
@@ -472,7 +549,7 @@ pub fn caller() -> low high zero:word
   x := cfg.Setting.Low(pair.b)
   y := cfg.Setting.High()
   z:cfg.Setting := ..0
-  return value(move x)?, value(move y)?, value(move z)?
+  return value(move x), value(move y), value(move z)
 """, [])
             assert observe(fn) == (10, 26, 5)
         data.write_text(data.read_text().replace("=13", "=65536"))
@@ -527,7 +604,7 @@ pub fn caller(i:word) -> first last marker:word
   n := 3
   before := 91
   on fail return rows[0].value, rows[1].value, 0
-  rows[i].bump(..)?
+  rows[i].bump(..)
   return rows[0].value, rows[1].value, before
 """, [WORD])
         assert observe(fn, 1) == (2, 10, 91)
@@ -541,15 +618,15 @@ signature Steps(n)
 fn width span(..):&Span -> size => high - low
 fn Span_trim(edit span(..):Span, ..Steps) -> left
   size := fn(src:ref<Span>) -> count
-    return width(&src)?
+    return width(&src)
   start := fn(span:word)
     low = span
-  start(n)?
-  return size(&span)?
+  start(n)
+  return size(&span)
 pub fn caller(n) -> first last accepted
   span := Span(0, 7)
   on fail return span.low, span.high, 0
-  left := span.trim(n)?
+  left := span.trim(n)
   return span.low, left, 1
 """
         fn = self.export(source, [WORD])
@@ -568,7 +645,7 @@ pub fn caller(n) -> first second summary
   lhs := Entry(..0)
   rhs := Entry(..0)
   source := Entry(11 22 33 44 55)
-  result := advance(edit lhs, edit source, edit rhs, n)?
+  result := advance(edit lhs, edit source, edit rhs, n)
   return lhs.value, rhs.count, result
 """, [WORD])
         assert observe(fn, 6) == (6, 55, 100)
@@ -600,7 +677,7 @@ fn make n -> out:Span
   return Span(n, n + 2)
 pub fn caller n -> first last marker
   on fail return 0, 0, 7
-  span(low) := make(n)?
+  span(low) := make(n)
   low += 1
   tail(high) := &span
   result(..) := Result(high)
@@ -634,12 +711,12 @@ fn trim edit span(low bias) high -> left
   start := fn(span:word)
     low = span
     bias += 1
-  start(high)?
-  return width(&span, adjustment(&span)?)?
+  start(high)
+  return width(&span, adjustment(&span))
 pub fn caller(n) -> first last adjustment
   box := Box(Span(0, 7, 1))
   on fail return box.span.low, box.span.high, box.span.bias
-  size := trim(edit box.span, n)?
+  size := trim(edit box.span, n)
   return box.span.low, size, box.span.bias
 """
         fn = self.export(source, [WORD])
@@ -656,7 +733,7 @@ pub fn make(n:word):View<word>
 """)
         source = """import "provider.vive" (make)
 pub fn caller(n:word) -> first second:word
-  row := make(n)?
+  row := make(n)
   return row.key, row.hidden
 """
         assert observe(self.export(source, [WORD]), 7)[:2] == (7, 8)
@@ -680,7 +757,7 @@ pub fn lend(row:&Window) -> cell:&Cell@row => &row.first
 places: word
 record Target repr C limit:word derive copy forget
 fn score limit marker n => limit + marker * n
-fn from_row(row(limit):&Window, n) => score(..row, n)?
+fn from_row(row(limit):&Window, n) => score(..row, n)
 fn adjust(edit row(limit):Window, n)
   limit += n
 methods bump
@@ -688,18 +765,18 @@ fn bump(edit cell:Cell)
   cell.payload++
 pub fn caller(n) -> value bound result
   row := Window(Bounds<Cell>(Cell(3), 7), 11)
-  adjust(edit row, n)?
+  adjust(edit row, n)
   let rows:Window[2]
   array.fill rows row
   rows[1].first.payload += n
   place active = rows[n & 1]
-  active.first.bump()?
+  active.first.bump()
   row = rows[1]
   copy := Window(..row)
   target := Target(..copy)
-  cell := lend(&copy)?
+  cell := lend(&copy)
   limit := n
-  both := from_row(&copy, n)? + score(..copy, limit: limit, n)?
+  both := from_row(&copy, n) + score(..copy, limit: limit, n)
   return cell.payload, target.limit, both
 """
         fn = self.export(source, [WORD])
@@ -718,7 +795,7 @@ pub fn caller(n) -> value bound result
             ("record Target payload:word\nfn ranges(row:&Window) -> x:Target => Target(..row)",
              "has no field 'payload'"),
             ("fn conflict(edit row:Window) -> x:word\n"
-         "  cell := lend(&row)?\n  row.span.first.payload = 0\n  return cell.payload",
+         "  cell := lend(&row)\n  row.span.first.payload = 0\n  return cell.payload",
              "overlaps a live loan"),
         ]:
             bad.write_text('import "window.vive" (Window, Span, lend)\n' + program + "\n")
@@ -754,7 +831,7 @@ fn pick<T:integer>(x:T) -> bound member:T
   member = T.max
   goto done
 pub fn caller() -> a b c:word
-  bound member := pick(i32(1))?
+  bound member := pick(i32(1))
   return bound.bits, member.bits, 0
 """, [])
         assert observe(fn) == (2**31 - 1, 1, 0)
@@ -765,7 +842,7 @@ pub fn caller() -> a b c:word
 fn triple(x:word) -> left:bool middle:word right:u8
   return true, x, 7
 pub fn caller(x:word) -> a b c:word
-  _ y _ := triple(x)?
+  _ y _ := triple(x)
   row := Triple(false, y +% 1, 5)
   unpack row _ middle _
   return y, middle, 0
@@ -781,8 +858,8 @@ record Row repr C x go:word derive copy forget
 fn go(n) -> value => n + 1
 pub fn caller(x) -> early local fixed
   row := Row(.., go: Light::wait)
-  set row(go: Light::go)?
-  first := go(row.go)?
+  set row(go: Light::go)
+  first := go(row.go)
   band := maskof(Light, go)
   text := nameof(Light, Light::wait)
   guard text.len == 4
@@ -854,7 +931,7 @@ pub fn caller(src:&Row):word
 type PairSource = &Pair
 pub fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
   return &pair.a, 1
-pub fn lower(source:PairSource) -> first:&word@source, side:word => source.lower()?
+pub fn lower(source:PairSource) -> first:&word@source, side:word => source.lower()
 pub fn upper(pair:PairSource) -> field:ref<word>@pair, tag:word
   return &pair.b, 2
 """)
@@ -870,9 +947,9 @@ pub fn caller(val x) -> selected side original
   let tag:word
   on fail goto cleanup
   if x == 0
-    field, tag = lower(view)?
+    field, tag = lower(view)
   else
-    field, tag = upper(view)?
+    field, tag = upper(view)
   ref.word(selected, field)
   drop field, view, pair
   return selected, tag, x

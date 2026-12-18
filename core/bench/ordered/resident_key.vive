@@ -18,20 +18,20 @@ fn observe resident:&PathKey edit h
     h = h * 33 + span[i]
 
 pub fn resident_keys n start exclusive -> result
-  tree := btree_init<PathKey,word>(0)?
+  tree := btree_init<PathKey,word>(0)
   let cur:BTreeCursor<PathKey,word>
   using on fail tree
     for i in ..n
-      btree_try_insert(edit tree, path_key(i)?, i + 37)?
-    using query := path_key(start)?
-    cur = btree_cursor_seek(move tree, edit query, exclusive)?
+      btree_try_insert(edit tree, path_key(i), i + 37)
+    using query := path_key(start)
+    cur = btree_cursor_seek(move tree, edit query, exclusive)
   h := 1
   while try invoke btree_cursor_next(move cur, visit, value)
     on fail fault()
-    using resident := btree_visit_key(&visit)?
-      observe(resident, edit h)?
+    using resident := btree_visit_key(&visit)
+      observe(resident, edit h)
     h = h * 33 + value
-    cur = btree_visit_close(move visit, move value)?
+    cur = btree_visit_close(move visit, move value)
   if !try invoke btree_cursor_close(move cur, tree) then fault()
   drop tree
   return h

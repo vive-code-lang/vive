@@ -21,13 +21,13 @@ namespace path
 
   # An absolute right operand replaces left. Do not collapse symlinks or '..'.
   pub fn join left right, dst:mutbytes -> size
-    if right.len == 0 return byte_copy(left, dst)?
-    if left.len == 0 || right[0] == slash return byte_copy(right, dst)?
+    if right.len == 0 return byte_copy(left, dst)
+    if left.len == 0 || right[0] == slash return byte_copy(right, dst)
     sep := left[left.len - 1] != slash
     at := left.len + sep
     # Opening the last window checks the full extent before either write.
-    byte_copy(right, dst[at,right.len])?
-    byte_copy(left, dst)?
+    byte_copy(right, dst[at,right.len])
+    byte_copy(left, dst)
     if sep
       dst[left.len] = slash
     return at + right.len

@@ -125,8 +125,9 @@ private theorem singleBits (st : Match ctx base m s c) (matched : ObjectC.Group.
     unfold Renderer.Eval at ev
     exact ⟨_,by simp [Block.eval,ev,saved],paired,id,.set trivial⟩
   · obtain ⟨shape,edit⟩ := kind
-    cases ‹IEEE.Precision›
-    · cases form
+    split at form
+    · cases ‹IEEE.Precision› <;> try contradiction
+      cases form
       have written_ := checkedBits (yes:=C.label y) (no:=C.label n) (projectedWord st home read _)
         (writable shape edit target)
       by_cases fits : x.toNat < 2^IEEE.Precision.binary32.width <;>
@@ -136,8 +137,9 @@ private theorem singleBits (st : Match ctx base m s c) (matched : ObjectC.Group.
           C.Objects.Machine.replaced,ObjectC.Machine.word_cast]
       · refine ⟨_,?_,st,id,.same⟩
         simp [Block.eval,C.Objects.Machine.fragment,written_,fits,C.Objects.Machine.restored]
-    · cases form
-      have fit : x.toNat < 2^IEEE.Precision.binary64.width := x.toNat_lt
+    · rename_i total
+      cases form
+      have fit := Floating.import_fits home (st.arg read home) total
       simp only [fit,if_true,pure,Except.pure] at done
       cases done
       cases ok

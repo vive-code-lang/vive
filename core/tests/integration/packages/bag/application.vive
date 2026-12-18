@@ -41,7 +41,7 @@ pub fn run(count:v.Count, seed:v.Item, capacity:v.Count, check:bool):Report
           return Complete(sum,head,popped)
 
 pub fn observe(count:v.Count, seed:v.Item, capacity:v.Count, check:bool) -> tag total first drained:word
-  match run(count,seed,capacity,check)?
+  match run(count,seed,capacity,check)
     Complete(n,h,d) => return 0, word(n), word(h), word(d)
     OpenRefused => return 1, 0, 0, 0
     PushRefused(n,h,d) => return 2, word(n), word(h), word(d)

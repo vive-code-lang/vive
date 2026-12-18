@@ -8,15 +8,15 @@ namespace ViveProofs.Parser.Frames.Interfaces
 open Vive.Surface (Parse Cursor Token)
 open Vive.Surface.Frame
 open Vive.Source (Declaration Line)
-open Operands (Operand TypeOperand)
+open Operands (TypeOperand)
 open Interface (declarationLine)
 
 def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
   ∃ name v, Label s name v ∧ (token v).text = "=" ∧
-    ∃ target, Operand ["<line>"] (advance v) target t ∧ declarationLine file (token (advance v)) [name.text,target] = value
+    ∃ target, TypeOperand ["<line>"] (advance v) target t ∧ declarationLine file (token (advance v)) [name.text,target] = value
 
 theorem assignment_iff : Reads (Interface.assignment file) s value t ↔ Assignment file s value t := by
-  simp [Interface.assignment,Assignment,←label_iff,Operands.operand_iff,and_assoc,exists_and_left]
+  simp [Interface.assignment,Assignment,←label_iff,Operands.typeOperand_iff,and_assoc,exists_and_left]
 
 theorem Assignment.span (h : Assignment file s x t) : Span s t := by
   obtain ⟨_,_,name,_,_,target,_⟩ := h

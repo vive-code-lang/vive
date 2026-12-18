@@ -32,11 +32,11 @@ namespace ascii
 
   # Consume the entire decimal field and report whether its value exceeded limit.
   pub fn uint src at limit -> next value overflow
-    return scan_uint(.., 1)?
+    return scan_uint(.., 1)
 
   # Refuse at the first overflowing digit, leaving both outputs vacant.
   pub fn uint_exact src at limit -> next value
-    next value _ = scan_uint(.., 0)?
+    next value _ = scan_uint(.., 0)
 
   pub fn radix_digit byte edit value
     digit := byte - 48
@@ -48,6 +48,6 @@ namespace ascii
 
   # Require exactly one unsigned decimal field within the supplied bound.
   pub fn decimal text:bytes limit -> value
-    end v := uint_exact(text, 0, limit)?
+    end v := uint_exact(text, 0, limit)
     guard end == text.len
     return v

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 fn flag(xs:span, value:bool):bool => value
-pub fn run(xs:span, a b:u32):bool => flag(xs[a..b], false)?
-pub fn historical(xs:span):bool => flag(xs[..1], true)?
-pub fn disabled(xs:span):bool => flag(xs, false)?
+pub fn run(xs:span, a b:u32):bool => flag(xs[a..b], false)
+pub fn historical(xs:span):bool => flag(xs[..1], true)
+pub fn disabled(xs:span):bool => flag(xs, false)

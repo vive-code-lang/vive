@@ -32,7 +32,7 @@ class Owned(unittest.TestCase):
     def test_neither_exit_can_drop_or_duplicate_an_owner(self):
         for statement, reason in [
             ('if mapping return Ok(value)', 'must be vacant'),
-            ('narrowed := small(value)?', 'must be vacant'),
+            ('narrowed := small(value)', 'must be vacant'),
             ('other := owner', 'does not permit copying'),
             ('owner = 0', 'found ExitResource'),
             ('raw := owner.handle', 'private to its module'),
@@ -43,7 +43,7 @@ class Owned(unittest.TestCase):
                 check(while_live(statement))
 
     def test_short_circuit_cannot_hide_consumption(self):
-        program = while_live('closed := mapping && consume(move owner)?') + '''
+        program = while_live('closed := mapping && consume(move owner)') + '''
 fn consume(take owner:ExitResource):bool
   invoke host.finish_resource(owner, ignored) either
   return true
@@ -58,7 +58,7 @@ fn consume(take owner:ExitResource):bool
             ('host.finish_resource(owner, result)', 'host.read_resource(owner, result)',
              'must be vacant'),
             ('owner: move owner', 'owner: owner', "Pass 'move owner'"),
-            ('read(edit owner)?', 'read(move owner)?', "Pass 'edit owner'"),
+            ('read(edit owner)', 'read(move owner)', "Pass 'edit owner'"),
             ('host.finish_resource(owner, ignored)', 'host.read_resource(owner, ignored)',
              "'owner' must be vacant"),
         ]:

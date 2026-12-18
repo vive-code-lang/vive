@@ -7,32 +7,32 @@ arithmetic wrapping
 signature Run keys queries:bytes reserve -> result
 
 fn read_ends(key:&PackedBytes, edit h)
-  n := packed_len(key)?
+  n := packed_len(key)
   h = 33 * h + n
   if n != 0
-    h = 33 * h + packed_get(key, 0)?
-    h = 33 * h + packed_get(key, n - 1)?
+    h = 33 * h + packed_get(key, 0)
+    h = 33 * h + packed_get(key, n - 1)
 
 pub fn packed_map_run:Run
-  using map := packed_build_map(keys, reserve)?
+  using map := packed_build_map(keys, reserve)
   on fail fault()
   result = 1
   pos := 0
   while pos < queries.len
     if !try invoke next_key(queries, pos, query) return 33 * result + 31
     if try invoke lookup_map(&map, query, key, value)
-      read_ends(key, edit result)?
+      read_ends(key, edit result)
       result = 33 * result + value[0]
       result = 33 * result + value[1]
     else result = 33 * result + 31
 
 pub fn packed_set_run:Run
-  using set := packed_build_set(keys, reserve)?
+  using set := packed_build_set(keys, reserve)
   on fail fault()
   result = 1
   pos := 0
   while pos < queries.len
     if !try invoke next_key(queries, pos, query) return 33 * result + 31
     if try invoke lookup_set(&set, query, key)
-      read_ends(key, edit result)?
+      read_ends(key, edit result)
     else result = 33 * result + 31

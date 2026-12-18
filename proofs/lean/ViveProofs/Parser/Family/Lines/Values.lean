@@ -151,22 +151,14 @@ private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := b
     intro k mem
     obtain ⟨i,_,rfl⟩ := Option.map_eq_some.mp mem
     exact (input.safe (t:={s with pos:=s.pos+i}) rfl).1
-  split at h
-  · exact value h input
-  · rw [←h.2.1]; exact input.here
+  exact value h input
 
-private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w := by
-  have same : DeclarationFamily.tokenText s t.pos = w := by
-    unfold Declared.Textual at v
-    split at v
-    · obtain ⟨_,_,_,_,eq⟩ := v; exact eq
-    · exact v.2
-  rw [←same]
+private theorem tokenText (h : Stream s) (stop : Nat) : Single (DeclarationFamily.tokenText s stop) := by
   unfold DeclarationFamily.tokenText
   split
   · exact (h.safe (t:=s) rfl).1
   · unfold DeclarationFamily.tokenSpan
-    generalize t.pos - s.pos = n
+    generalize stop - s.pos = n
     induction n with
     | zero => exact (by decide : Single "")
     | succ n ih =>
@@ -177,6 +169,15 @@ private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w :
       split
       · exact ih.append (by decide : Single " ")
       · exact ih
+
+private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w := by
+  have same : DeclarationFamily.tokenText s t.pos = w := by
+    unfold Declared.Textual at v
+    split at v
+    · obtain ⟨_,_,_,_,_,eq⟩ := v; exact eq
+    · exact v.2.2.2
+  rw [←same]
+  exact tokenText h _
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
@@ -208,7 +209,11 @@ private theorem spelling (values : Declared.Chosen p sep n fs s xs t) (h : Strea
     have term := v.1
     unfold Declared.Spelling at term
     split at term
-    · simpa [term.2] using (by decide : Single "")
+    · dsimp only
+      rw [term.2]
+      split
+      · exact tokenText here _
+      · exact (by decide : Single "")
     · exact textual term here
 
 private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.map (·.text)) := by
@@ -219,8 +224,8 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
     split at first
     · obtain ⟨_,_,line,rfl⟩ := first
       exact List.forall_mem_cons.mpr ⟨line,ih⟩
-    · obtain ⟨_,_,⟨ts,scan,t,⟨_,v,rfl⟩,_⟩,rfl⟩ := first
-      exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
+    · obtain ⟨_,line,rfl⟩ := first
+      exact List.forall_mem_cons.mpr ⟨line,ih⟩
 
 private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by

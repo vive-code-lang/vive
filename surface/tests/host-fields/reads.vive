@@ -59,29 +59,29 @@ fn position(n:Wide):Pos => Pos(n)
 
 pub fn slices_run(order:Order, n:Wide):Wide
   if n == 63 return 0
-  length := Length(order.conditions[position(n)?].fields.len)
-  if order.conditions[position(n)?].desc return Wide(length) + 4
+  length := Length(order.conditions[position(n)].fields.len)
+  if order.conditions[position(n)].desc return Wide(length) + 4
   return Wide(length)
 
 pub fn slices_count(order:Order, n:Wide):Wide => Wide(Length(order.conditions.len))
 
 pub fn slices_words(store:Store, n:Wide):Wide
-  expand Single store.rows[position(n)?]
+  expand Single store.rows[position(n)]
 
 pub fn slices_mirror(store:Store, n:Wide):Wide
-  expand Single store.mirrors[position(n)?]
+  expand Single store.mirrors[position(n)]
 
 pub fn slices_repeated(store:Store, n:Wide):Wide
-  expand Repeated store.rows[position(n)?]
+  expand Repeated store.rows[position(n)]
 
 pub fn text_run(order:Order, index:Index, i j:Wide):bool
   if i == 63 return false
-  return order.conditions[position(i)?].fields[0] == index.fields[position(j)?].name
+  return order.conditions[position(i)].fields[0] == index.fields[position(j)].name
 
 pub fn text_different(order:Order, index:Index, i j:Wide):bool
   if i == 63 return false
-  return order.conditions[position(i)?].fields[0] != index.fields[position(j)?].name
+  return order.conditions[position(i)].fields[0] != index.fields[position(j)].name
 
 pub fn text_same(order:Order, index:Index, i j:Wide):bool
   if i == 63 return false
-  return index.fields[position(j)?].name == index.fields[position(j)?].name
+  return index.fields[position(j)].name == index.fields[position(j)].name

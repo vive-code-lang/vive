@@ -45,17 +45,19 @@ def sequence (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent : 
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
-    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..,false⟩
     let block := opens family i keep
-    let staged := !family.literal.val.operands.contains i && directive (AssemblyHead.read line) indent keep
+    let staged := !family.literal.val.operands.contains i && FamilyAssembly.directive (AssemblyHead.read line) indent keep
     if !block && !staged then
       before [p] (sequence u bindings (i+1) stop indent none keep)
     else if !block && pad != indent then
       failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "inconsistent assembly selection indentation"
     else
-      match ← FamilyAssembly.request block u bindings i previous with
+      let action ← FamilyAssembly.request block u bindings i previous
+      let here := {p with consumed := !block}
+      match action with
       | .binding key value =>
-        sequence u (bindings.insert key value) (resume family i) stop indent none keep
+        before [here] (sequence u (bindings.insert key value) (resume family i) stop indent none keep)
       | .rows selection test =>
         let first := FamilyBody.next family.body FamilyBody.content (resume family i)
         let width := FamilyBody.padding (family.body[first]?.getD "")
@@ -64,7 +66,7 @@ def sequence (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent : 
         let limit := (boundary family pad first).val
         let part := copies (fun row =>
           sequence u ((bindings.plan selection family.body).select row.1 row.2) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.zipIdx.toList
-        before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
+        before [here] (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
 decreasing_by
@@ -77,10 +79,6 @@ decreasing_by
     have later := (boundary family pad first).property
     dsimp only [pad,line,first,family] at earlier later
     first | omega | split <;> omega
-
-private theorem prependNone (out : Array β) (r : Rows β) :
-    before out.toList r = before out.toList (before [] r) := by
-  cases r <;> rfl
 
 private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
     before (out.push x).toList r = before out.toList (before [x] r) := by
@@ -96,12 +94,12 @@ theorem order (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent :
   case case1 => exact prependOne ..
   case case2 => rfl
   case case4 => simp [before,Except.map,pure,Except.pure]
-  case case3 env i stop indent out previous keep live family line pad block staged guard same ih1 ih2 ih3 =>
+  case case3 env i stop indent out previous keep live family line pad p block staged guard same ih1 ih2 ih3 =>
     cases hit : FamilyAssembly.request (opens u.family i keep) u env i previous with
     | error msg => rfl
     | ok d =>
       cases d with
-      | binding key value => exact ih1 key value
+      | binding key value => exact (ih1 key value).trans (prependOne ..)
       | rows f test =>
         simp only [bind,Except.bind,if_neg guard,if_neg same]
         split
@@ -110,9 +108,7 @@ theorem order (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent :
           have each (acc : Array (Pick u)) (row : Array String × Nat) := ih2 acc (selected.select row.1 row.2)
           rw [Array.toList_zipIdx]
           refine (join _ _ _ _ _ (gather _ _ each f.rows.toList.zipIdx _) (ih3 test)).trans ?_
-          split
-          · exact prependOne ..
-          · exact prependNone ..
+          exact prependOne ..
 
 /-- An open block runs once with the caller's bindings and the same
     number of leading spaces removed as on the opener. -/

@@ -1,4 +1,4 @@
 pub domain Count = 0..=9
 domain Other = 0..=9
 fn same<T:integer>(a b:T):bool => a == b
-pub fn run(a b:Count):bool => same(a, Other(b))?
+pub fn run(a b:Count):bool => same(a, Other(b))

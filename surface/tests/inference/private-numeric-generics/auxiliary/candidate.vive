@@ -11,10 +11,10 @@ fn choose<T:integer>(condition:bool, a b:T):T
   return b
 
 fn adjust<T:integer>(value:T, extra:Count):T => value + T(extra)
-fn inferred(flag:bool):Byte => choose(flag, 17, 33)?
-fn inferred_unused(flag:bool):Byte => choose(flag, 17, 33)?
+fn inferred(flag:bool):Byte => choose(flag, 17, 33)
+fn inferred_unused(flag:bool):Byte => choose(flag, 17, 33)
 
-pub fn pick_count(flag:bool):Count => choose(flag, Count(1), Count(2))?
-pub fn pick_byte(flag:bool):Byte => choose(flag, Byte(17), Byte(33))?
-pub fn adjusted(value:Byte, extra:Count):Byte => adjust(value, extra)?
-pub fn pick_inferred(flag:bool):Byte => inferred(flag)?
+pub fn pick_count(flag:bool):Count => choose(flag, Count(1), Count(2))
+pub fn pick_byte(flag:bool):Byte => choose(flag, Byte(17), Byte(33))
+pub fn adjusted(value:Byte, extra:Count):Byte => adjust(value, extra)
+pub fn pick_inferred(flag:bool):Byte => inferred(flag)

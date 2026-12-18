@@ -17,18 +17,18 @@ record Box value:Digit derive copy forget
 variant Choice = Missing | Have row:Box derive copy forget
 
 pub fn run(flag:bool, d:Digit):Digit
-  match select(flag, d)?
+  match select(flag, d)
     Missing => return 0
     Have(x) => return x.value
-fn select(flag:bool, d:Digit):Choice => pick(flag, d)?
-fn pick(flag:bool, d:Digit) => if flag then Choice.Have(box(d)?) else Choice.Missing()
+fn select(flag:bool, d:Digit):Choice => pick(flag, d)
+fn pick(flag:bool, d:Digit) => if flag then Choice.Have(box(d)) else Choice.Missing()
 fn box(d:Digit) => Box(Digit(9 / word(d)))
 
 fn second(data:bytes) => Digit(data[1])
 fn put(edit data:mutbytes, n:Digit):Digit
   data[0] = word(n)
-  return second(data)?
-pub fn edit_one(edit data:mutbytes, n:Digit):Digit => put(edit data, n)?
+  return second(data)
+pub fn edit_one(edit data:mutbytes, n:Digit):Digit => put(edit data, n)
 """
 
 OWNERS = """import std.vector as v
@@ -37,22 +37,22 @@ import std.deque as d
 record Counts n m:word derive copy forget
 places vec:&v.Vector<word> queue:&d.Deque<word>
 
-fn query(vec queue) => Counts(v.capacity(vec)?, d.capacity(queue)?)
-fn consume(take xs:v.Vector<word>) => finish(move xs)?
+fn query(vec queue) => Counts(v.capacity(vec), d.capacity(queue))
+fn consume(take xs:v.Vector<word>) => finish(move xs)
 
 fn finish(take xs:v.Vector<word>):bool
   drop xs
   return true
 
 pub fn run():word
-  using xs := v.init<word>(4)?
-  using ys := d.init<word>(1)?
-  counts := query(&xs, &ys)?
+  using xs := v.init<word>(4)
+  using ys := d.init<word>(1)
+  counts := query(&xs, &ys)
   return counts.n
 
 pub fn used():bool
-  xs := v.init<word>(1)?
-  return consume(move xs)?
+  xs := v.init<word>(1)
+  return consume(move xs)
 """
 
 TAGS = """import std.option (Option)
@@ -62,12 +62,12 @@ variant Dark = Hit n:Digit derive copy forget
 fn Hit(n:Digit):Digit => 0
 fn relay(n:Digit) => Dark.Hit(n)
 pub fn dark(n:Digit):Digit
-  match relay(n)?
+  match relay(n)
     Hit(x) => return x
 type Maybe = Option<Digit>
 fn choose(n:Digit) => if n == 0 then Maybe.None() else Option.Some<Digit>(n)
 pub fn some(n:Digit):Digit
-  match choose(n)?
+  match choose(n)
     Some(x) => return x
     None => return 9
 """
@@ -127,13 +127,13 @@ class PrivateValueSignatures(unittest.TestCase):
     def test_tag_and_helper_keep_their_meaning_in_either_declaration_order(self):
         prefix = """import std.vector as v
 variant Offer = Fresh n:word | Empty derive copy forget
-fn Fresh(n:word):v.Vector<word> => v.init<word>(n)?
+fn Fresh(n:word):v.Vector<word> => v.init<word>(n)
 pub fn capacity(n:word):word
-  using xs := Fresh(n)?
-  return v.capacity(&xs)?
+  using xs := Fresh(n)
+  return v.capacity(&xs)
 """
         caller = """pub fn run(n:word):word
-  match relay(n)?
+  match relay(n)
     Fresh(x) => return x
     Empty => return 91
 """
@@ -148,5 +148,5 @@ pub fn capacity(n:word):word
         self.refuses("""record Point x:word derive copy forget
 record Sample x:word derive copy forget
 fn read(p:Point) => p.x
-pub fn run():word => read(Point(1))? + read(Sample(2))?
+pub fn run():word => read(Point(1)) + read(Sample(2))
 """, 'expected Point, found Sample')

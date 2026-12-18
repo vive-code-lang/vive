@@ -324,8 +324,8 @@ theorem readProgram_resident (made : readProgram s origin = .ok p)
     ∃ flow scope, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧
       scopeAt flow p.scopePath = some scope ∧ source.header ∈ (sites scope).statements.toList ∧
       Statement.parse source.parser source.header = .ok (.write source.target source.value source.update) ∧
-      source.path.rebuild = requested source.target ∧
-      (term (requested source.target)).coordinates.toList.map Input.term = source.path.coordinates := by
+      source.path.rebuild = source.target ∧
+      (term source.target).coordinates.toList.map Input.term = source.path.coordinates := by
   obtain ⟨outer,body,prog,complete⟩ := readProgram_lexical made
   obtain ⟨scope,loc,_⟩ := complete.atScope
   have member := complete.2

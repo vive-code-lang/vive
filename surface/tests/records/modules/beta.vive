@@ -13,6 +13,6 @@ pub fn run(n:Wide, flag:bool):Wide
   original := Pair(Span(n), flag)
   copied := original
   original = Pair(0, false)
-  returned := echo(copied)?
+  returned := echo(copied)
   if returned.flip return Wide(returned.amount) + 1
   return Wide(returned.amount)

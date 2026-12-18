@@ -20,34 +20,34 @@ static for T owns in [word false, owner true]
 
   pub fn cut_{T} n kind -> result
     rounds, boundary, refill := plan(n, kind)
-    using on fail vec := vector_init<T>(n)?
+    using on fail vec := vector_init<T>(n)
     target := n
     h := 7
     epoch := 0
     while true
-      i := vector_len(&vec)?
+      i := vector_len(&vec)
       while i < target
         tag := (epoch * 65537 + i) * 2654435761 + 97
         static if owns
-          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+          vector_push(edit vec, owner.from(tag, tag ^ 90))
         static else
-          vector_push(edit vec, move tag)?
+          vector_push(edit vec, move tag)
         i++
       h = h * 33 + i
       if try invoke vector_pop(edit vec, item)
         using on fail item
-        h = h * 33 + id_{T}(item)?
-        vector_push(edit vec, move item)?
+        h = h * 33 + id_{T}(item)
+        vector_push(edit vec, move item)
       if epoch == rounds break
       if kind == 1 || kind == 3
         invoke vector_clear vec either
       else
         invoke vector_truncate vec boundary either
-      h = h * 33 + vector_len(&vec)?
+      h = h * 33 + vector_len(&vec)
       target = refill
       epoch++
     while try invoke vector_pop(edit vec, item)
       using item
-      h = h * 33 + id_{T}(item)?
-    vector_release_empty(move vec)?
+      h = h * 33 + id_{T}(item)
+    vector_release_empty(move vec)
     return h

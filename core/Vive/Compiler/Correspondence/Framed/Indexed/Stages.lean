@@ -28,7 +28,7 @@ theorem Index.written {path : PlacePath} {coords : List Windows.Coordinate} {xs 
     exact h
 
 theorem Prepared.syntax (ok : Prepared store p q a) :
-    store.path.rebuild = requested store.target ∧ a.indices.map Index.expr = store.path.coordinates ∧
+    store.path.rebuild = store.target ∧ a.indices.map Index.expr = store.path.coordinates ∧
       a.indices.map Index.fields = store.path.selectors :=
   ⟨store.original.1,Index.written store.written ok.1⟩
 

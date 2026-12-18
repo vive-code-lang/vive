@@ -14,26 +14,26 @@ pub fn byte_split_mut(data:mutbytes, offset:word) -> left right:mutbytes
 
 # Borrow a fixed number of rows before the caller starts using them.
 pub fragment ByteRows syntax prefix syntax data first:word width:word pitch:word syntax count
-  static expand {i} in ..count
+  static expand i in ..count
     let {prefix}{i}:bytes
     bytes.window {prefix}{i} data first width pitch count {i} ?
 
 # Split only the remaining suffix. The prefix check enforces width <= pitch.
-pub fragment ByteRowsMut syntax prefix syntax data first:word width:word pitch:word syntax count local {tail} {head} origin step
-  static expand {i} in ..count
+pub fragment ByteRowsMut syntax prefix syntax data first:word width:word pitch:word syntax count local tail head origin step
+  static expand i in ..count
     static if {i} == 0
       origin := if width != 0 then first else 0
       step := if width != 0 then pitch else 0
       {tail}{i} := edit data[origin..]
     static if {i} + 1 < count
       static next := {i} + 1
-      {head}{i} {tail}{next} := byte_split_mut({tail}{i}, step)?
+      {head}{i} {tail}{next} := byte_split_mut({tail}{i}, step)
       {prefix}{i} := edit {head}{i}[..width]
     static else
       {prefix}{i} := edit {tail}{i}[..width]
 
 pub fn byte_views_mut<A,B>(data:mutbytes, first_count offset second_count:word) -> left:mutview<A>, right:mutview<B>
-  prefix, suffix := byte_split_mut(data, offset)?
+  prefix, suffix := byte_split_mut(data, offset)
   view.open left prefix 0 first_count ?
   using on fail left
   view.open right suffix 0 second_count ?

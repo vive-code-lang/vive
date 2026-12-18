@@ -123,11 +123,7 @@ private def negative (e : Expr) (t : Token) (input : Term) : Term :=
     return Surface.Frame.arithmeticType (← numberHint (input.toInput.typeHint true))}
 
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
-  if t.text == Surface.Frame.Logical.Updates.checkedField then
-    scalar e fun dst => do
-      let some field := dst | throw "checked update needs a field"
-      input.toInput.payload field true
-  else if t.text == "edit" then
+  if t.text == "edit" then
     let v := scalar e fun dst => do
       if let some (src,ty) ← byteProjection? arg then
         let ty := Core.Ty.bytesOf true ty.packedFormat?
@@ -267,15 +263,30 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     pure n
   ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
 
-private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
+private def convertNumber (token : Token) (args : List Input) (ty : String)
+    (dst expected : Option String) : Read String := do
+  let [arg] := args | throw "expected one numeric conversion input"
+  let shapes := (← read).source.environment.shapes
+  let kind := shapes.scalar? ty
+  if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
+    throw "word conversion needs an unsigned word destination"
+  if let some precision := kind.bind shapes.floatSpelling? then
+    return ← receiveNumber token.toSite ty dst expected fun out =>
+      discard (floatConversion token.toSite precision arg (some out))
+  return ← arg.convertInteger token.toSite ty dst expected
+
+private def application (token : Token) (terms : List Term) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
   let ctx ← read
   let contextual : Read (Option String) := do
     if let some out ← copyBytes? token args dst then return out
     let context := (← dst.mapM typeOf).join <|> expected
+    if token.text == "." then
+      if let some ty := context.filter (fun ty => (ctx.source.environment.shapes.bitType? ty).isSome) then
+        return ← convertNumber token args ty dst context
     if Surface.Frame.contextualConstructor token.text ||
         (Surface.Frame.contextualCase? ctx.source.environment.shapes token context).isSome then
-      if let some out ← construct? token terms context dst checked then return out
+      if let some out ← construct? token terms context dst then return out
     if token.intrinsic "static" then
       let [arg] := args | throw "static expects one decimal expression"
       return ← decimal token.toSite arg.term dst
@@ -337,15 +348,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     if token.wordBuiltin then
       return ← builtin token.toSite target (← inputValues args) dst
     if let some ty := ctx.numericConstructor? resolved then
-      let [arg] := args | throw "expected one numeric conversion input"
-      let shapes := ctx.source.environment.shapes
-      let kind := shapes.scalar? ty
-      if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
-        throw "word conversion needs an unsigned word destination"
-      if let some precision := kind.bind shapes.floatSpelling? then
-        return ← receiveNumber token.toSite ty dst expected fun out =>
-          discard (floatConversion token.toSite precision arg (some out))
-      return ← arg.convertInteger token.toSite ty dst expected true
+      return ← convertNumber token args ty dst expected
     return none
   if let some result ← intrinsic then return result
   if let some callee ← callee? token (terms.head?.map (·.term)) then
@@ -353,7 +356,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     | [out] => return out
     | [] => return ""
     | _ => throw "expected one call result"
-  if let some out ← construct? resolved terms expected dst checked then return out
+  if let some out ← construct? resolved terms expected dst then return out
   throw s!"unknown procedure '{target}'"
 
 /-- Resolve the selectors of each cut against the preceding
@@ -458,7 +461,7 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   return out
 
 private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token)
-    (args : List Term) (checked := false) : Term :=
+    (args : List Term) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
@@ -487,7 +490,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
       (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
   else
-    let receive := application t args checked
+    let receive := application t args
     let acquire := do
       if let some callee ← callee? t (args.head?.map (·.term)) then
         let target := (← get).choiceLenders?.bind (·.slots.lookup (.held e))
@@ -588,12 +591,12 @@ private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : 
       return ← issue {s with right := y} dst expected
   if ← s.isXor dst then
     receiveNumber s.op.toSite "bool" dst expected fun out =>
-      discard <| descend false s prev none (.xor out) []
+      discard <| descend s prev [] (.xor out) []
   else
-    let contextual ← Surface.Frame.openPrecision s.left.term (do return operandContext (← read) (← get))
-    descend contextual s prev none (.number dst expected) []
+    let widths ← Surface.Frame.infixWidths s.left.term (do return operandContext (← read) (← get))
+    descend s prev widths (.number dst expected) []
 where
-  descend (contextual : Bool) (s : InfixOp) (prev : List InfixOp) (width : Option Expr)
+  descend (s : InfixOp) (prev : List InfixOp) (widths : List Surface.Frame.OperandWidth)
       (target : Surface.Frame.InfixReceiver) (later : List (InfixOp × Surface.Frame.InfixReceiver)) : Read String := do
     let complete := do
       later.foldlM (fun x (k,receiver) => k.issue receiver (some x)) (← s.issue target none)
@@ -602,13 +605,13 @@ where
     match target with
     | .xor _ =>
       if child.op.text != "^" then complete
-      else descend false child tail none (.xor (← temporary "bool")) later
+      else descend child tail [] (.xor (← temporary "bool")) later
     | .number dst expected =>
       if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
-      unless contextual do return ← descend false child tail none (.number none none) later
-      let (ty,width) ← (operandContext (← read) (← get)).infixReceiver width s.op s.left.term s.right.term
-        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
-      descend true child tail width (.number (← ty.mapM (temporary ·)) none) later
+      let ty ← widths.head?.bindM fun w => do
+        (operandContext (← read) (← get)).infixReceiver w s.op s.left.term s.right.term
+          s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
+      descend child tail widths.tail (.number (← ty.mapM (temporary ·)) none) later
 
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=
   let stage : InfixOp := ⟨op,x.1.toInput,y.1.toInput⟩
@@ -680,12 +683,6 @@ variable (paths? : Paths) (lenderType : Expr → Read String) in
     term. Arithmetic and calls capture inputs in their written order. -/
 private def fold (e : Expr) : Term :=
   match e with
-  | .propagate _ arg@(.call t args) =>
-    let x := invokeTerm lenderType arg t (args.map fold).toList true
-    {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
-  | .propagate _ arg =>
-    let x := fold arg
-    {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .awaitTask op arg =>
     scalar e fun dst => do
       let task ← observation arg
@@ -742,8 +739,7 @@ termination_by sizeOf e
 /-- Inspect a lender through the same fold and supplied paths as any
     operand. A type hint never enters the choice's value continuation. -/
 private def lenderType (paths? : Paths) (e : Expr) : Read String := do
-  let producer := match e with | .propagate _ x => x | _ => e
-  if let some ty := (← get).lenderTypes?.bind (·.lookup producer) then return ty
+  if let some ty := (← get).lenderTypes?.bind (·.lookup e) then return ty
   (fold paths? typeFor e).toInput.typeHint true
 
 def term (paths? : Paths) := fold paths? (lenderType paths?)
@@ -1009,11 +1005,11 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e opened = some path
   simp only [authored]
   dsimp only [markedTerm]
   rw [(extendPath_inputs _).2.2]
-  simp [unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+  simp [unaryTerm,mark,path_inputs hit,Function.comp_def]
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit))
     (opened : Option String := none) : Read Bool := do
-  let target := requested origin.target
+  let target := origin.target
   match parsed : PlacePath.parse target opened with
   | some (.index base site_ x fields) =>
     let path := PlacePath.index base site_ x fields

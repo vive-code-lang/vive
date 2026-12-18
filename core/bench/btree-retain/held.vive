@@ -45,12 +45,12 @@ fn report_map edit out:mutbytes edit pos, event take pair:Pair
   unpack value value_rank value_data
   using value_data
   using key_data
-  note(edit out, edit pos, event, rank, value_data[0])?
+  note(edit out, edit pos, event, rank, value_data[0])
 
 fn report_set edit out:mutbytes edit pos, event take key:RetainItem
   unpack key rank data
   using data
-  note(edit out, edit pos, event, rank, data[0])?
+  note(edit out, edit pos, event, rank, data[0])
 
 fn release_map take tree:HeldMap
   drain:
@@ -68,19 +68,19 @@ fn release_set take tree:HeldSet
   invoke btree_set_into_release_empty iter else drain
 
 fn insert_map edit tree:HeldMap, rank
-  key := make_item(rank, rank + 1000)?
+  key := make_item(rank, rank + 1000)
   if !try invoke make_item(rank, rank + 2000, value)
     settle(move key)
     fail
   on fail
     settle_pair(move key, move value)
-  btree_try_insert(edit tree, move key, move value)?
+  btree_try_insert(edit tree, move key, move value)
 
 fn insert_set edit tree:HeldSet, rank
-  key := make_item(rank, rank + 1000)?
+  key := make_item(rank, rank + 1000)
   on fail
     settle(move key)
-  btree_set_try_insert(edit tree, move key)?
+  btree_set_try_insert(edit tree, move key)
 
 static table Trees
   map held_case HeldMap Pair btree true
@@ -88,12 +88,12 @@ static table Trees
 
 static for kind entry Tree Item prefix pairs in Trees
   fn pop_{kind} edit tree:Tree, turn -> item:Item
-    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)?
-    return {prefix}_pop_last(edit tree)?
+    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)
+    return {prefix}_pop_last(edit tree)
 
   fn walk_{kind} edit tree:Tree edit out:mutbytes edit pos, n mask halt -> good
     if !try invoke {prefix}_retain(move tree, scan)
-      note(edit out, edit pos, 4, 0, 0)?
+      note(edit out, edit pos, 4, 0, 0)
       return 0
     ordinal := 0
     scope
@@ -107,42 +107,42 @@ static for kind entry Tree Item prefix pairs in Trees
             recover:
             invoke {prefix}_retain_keep .. else recover
           scope
-            using resident := {prefix}_retain_key(&visit)?
+            using resident := {prefix}_retain_key(&visit)
             rank = resident.rank
             static if !pairs
-              tag = read_tag(resident)?
+              tag = read_tag(resident)
           static if pairs
-            tag = mutate_value(edit value, ordinal)?
-          note(edit out, edit pos, 1, rank, tag)?
+            tag = mutate_value(edit value, ordinal)
+          note(edit out, edit pos, 1, rank, tag)
           if ordinal == halt || (mask & (1 << (rank & 7))) != 0
             invoke {prefix}_retain_keep .. ?
             if ordinal == halt break
             ordinal += 1
             continue
-          key scan = {prefix}_retain_remove(move visit)?
+          key scan = {prefix}_retain_remove(move visit)
         static if pairs
-          report_map(edit out, edit pos, 2, Pair(move key, move value))?
+          report_map(edit out, edit pos, 2, Pair(move key, move value))
         static else
-          report_set(edit out, edit pos, 2, move key)?
+          report_set(edit out, edit pos, 2, move key)
         ordinal += 1
     finish:
     invoke {prefix}_retain_finish scan tree else finish
-    note(edit out, edit pos, 3, 0, 0)?
+    note(edit out, edit pos, 3, 0, 0)
     if try insert_{kind}(edit tree, n + 1) return 1
     return 0
 
   pub fn {entry} edit out:mutbytes, n order mask halt -> result
     pos := 0
-    tree:Tree := {prefix}_init(n + 1)?
+    tree:Tree := {prefix}_init(n + 1)
     on fail
       invoke release_{kind} tree either
     for i in ..n
-      insert_{kind}(edit tree, insertion_key(n, order, i)?)?
-    good := walk_{kind}(edit tree, edit out, edit pos, n, mask, halt)?
+      insert_{kind}(edit tree, insertion_key(n, order, i))
+    good := walk_{kind}(edit tree, edit out, edit pos, n, mask, halt)
     turn := 0
     drain:
     while try invoke pop_{kind}(edit tree, turn, item)
-      report_{kind}(edit out, edit pos, 5, move item)?
+      report_{kind}(edit out, edit pos, 5, move item)
       turn += 1
     static if pairs
       invoke btree_release_empty tree else drain

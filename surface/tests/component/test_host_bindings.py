@@ -23,6 +23,61 @@ CALLER = """pub fn bind(index:Index, key:word, order:Order) -> n:word ! n
 
 
 class HostBindings(unittest.TestCase):
+    def test_static_names_bind_host_operands_and_leave_commands_fixed(self):
+        for read in ('get row rows get', 'get(row, rows, get)', 'get(\n      row, rows, get)'):
+            source = f"""pub host Row value:word
+pub host Store items:Row[]
+family Read(`field`)
+  pub fn probe(store:Store):word
+    static len := 3
+    static get := 1
+    rows := store.items
+    let row:Row
+    let n count:word
+    if try {read} then field n row Row.value
+    else return len
+    len count rows
+    return n + field + count
+instantiate Read(5)
+"""
+            for items, expected in (([], 3), ([{'value': 7}, {'value': 9}], 16)):
+                result = request('run', path='<source>', source=source, entry='probe',
+                                 inputs=[{'items': items}])
+                self.assertEqual(result['observation'], {'status': 'ok', 'result': expected})
+
+    def test_static_columns_distinguish_host_statements_from_value_arms(self):
+        source = """pub host Row value:word
+fn plus(x y:word):word => x +% y
+pub fn probe(row:Row) -> n:word
+  match 0
+    static for field in [0]
+      field => field n row Row.value
+    _ => return 0
+  let other:word
+  static field := 1
+  for i in 0..1 where try field other row Row.value
+    n = n +% other +% field
+  static for len in [plus]
+    n = match 0
+      0 => len(n, n)
+      _ => 0
+"""
+        result = request('run', path='<source>', source=source, entry='probe',
+                         inputs=[{'value': 3}])
+        self.assertEqual(result['observation'], {'status': 'ok', 'result': 14})
+
+    def test_host_verb_can_supply_a_variant_arm_name(self):
+        source = """family Emit(field)
+  pub variant Choice
+    Default
+    field left:word
+    derive copy forget
+instantiate Emit(Sample)
+pub fn probe():word => Choice::Sample
+"""
+        result = request('run', path='<source>', source=source, entry='probe', inputs=[])
+        self.assertEqual(result['observation'], {'status': 'ok', 'result': 1})
+
     def test_forward_each_root_by_name_on_both_exits(self):
         for key, expected in ((0, {'status': 'ok', 'result': 51}),
                               (1, {'status': 'err', 'result': None, 'error': 31})):

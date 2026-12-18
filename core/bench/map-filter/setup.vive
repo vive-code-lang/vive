@@ -32,7 +32,7 @@ pub family MapRows T owned
   # Vary the key salt independently of the payload.
   fn fill edit table, n salt
     for i in ..n
-      map_put(edit table, make(i << 6 | salt)?, make(i ^ 256)?)?
+      map_put(edit table, make(i << 6 | salt), make(i ^ 256))
 
 # Restore the same release order if a check or output write refuses.
 pub fragment ConsumePairs place table syntax key syntax value local it

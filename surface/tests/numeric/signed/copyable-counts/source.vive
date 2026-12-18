@@ -48,8 +48,8 @@ fn record_work(n:Count, value:S):Result<State,Code>
   return Result.Ok<State,Code>(state)
 
 pub fn wrapper(n:Count, value:S):S
-  match record_work(n, value)?
+  match record_work(n, value)
     Ok(state) => return state.value
     Err(code) => return S(code)
 
-pub fn record_boundary(n:Count, value:S):Result<State,Code> => record_work(n, value)?
+pub fn record_boundary(n:Count, value:S):Result<State,Code> => record_work(n, value)

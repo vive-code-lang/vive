@@ -27,7 +27,7 @@ pub family CompactRange prefix Scan Visit acquire bound
     pub fn visit<T> take scan:Scan<T> -> visit:Visit<T>, item:T ! scan
       with move scan as ..
         guard left != 0
-        item = compact.next(cursor)?
+        item = compact.next(cursor)
         left -%= 1
         pack visit ..
 

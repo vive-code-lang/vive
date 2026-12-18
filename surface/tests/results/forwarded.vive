@@ -11,25 +11,25 @@ fn combine(a b:N):Answer
   if a == 0 return Err(21)
   return Ok(a + b)
 
-pub fn route(n:N):Answer => values.route(n)?
-pub fn chain(n:N):Answer => route(n)?
+pub fn route(n:N):Answer => values.route(n)
+pub fn chain(n:N):Answer => route(n)
 
 pub fn branch(n:N):Answer
-  if n < 5 return route(n)?
+  if n < 5 return route(n)
   return Err(21)
 
 pub fn looper(n:N):Answer
   i:N := 0
   while i < n
     i = i + 1
-    if i == 3 return route(i)?
-  return values.constant_success()?
+    if i == 3 return route(i)
+  return values.constant_success()
 
-pub fn argument_trap(n:N):Answer => route(next(n)?)?
-pub fn narrow(n:N):Result<Small,Error> => values.narrow(n)?
-pub fn bool_input(flag:bool):Result<bool,Error> => decide(flag)?
-pub fn bool_error(n:N):Result<N,bool> => values.bool_error(n)?
-pub fn constant_success():Answer => values.constant_success()?
-pub fn constant_error():Answer => values.constant_error()?
-pub fn constant_trap():Answer => values.constant_trap()?
-pub fn two_inputs(a b:N):Answer => combine(a, b)?
+pub fn argument_trap(n:N):Answer => route(next(n))
+pub fn narrow(n:N):Result<Small,Error> => values.narrow(n)
+pub fn bool_input(flag:bool):Result<bool,Error> => decide(flag)
+pub fn bool_error(n:N):Result<N,bool> => values.bool_error(n)
+pub fn constant_success():Answer => values.constant_success()
+pub fn constant_error():Answer => values.constant_error()
+pub fn constant_trap():Answer => values.constant_trap()
+pub fn two_inputs(a b:N):Answer => combine(a, b)

@@ -24,12 +24,12 @@ fn insert edit tree:Tree val key, id
   on fail
     unpack parcel data
     drop(data)
-  btree_try_insert(edit tree, move key, move parcel)?
+  btree_try_insert(edit tree, move key, move parcel)
 
 fn settle_tree take tree:Tree edit h
   while !try btree_release_empty(move tree)
     if try invoke btree_pop_first(edit tree, pair)
-      settle(move pair, edit h)?
+      settle(move pair, edit h)
 
 # Empty-only release refuses while any parcel still belongs to the iterator.
 fn drain take iter:Iter, reverse edit h
@@ -39,43 +39,43 @@ fn drain take iter:Iter, reverse edit h
       if !try invoke btree_into_next(edit iter, pair) continue
     else
       if !try invoke btree_into_next_back(edit iter, pair) continue
-    settle(move pair, edit h)?
+    settle(move pair, edit h)
 
 pub fn pending n reverse -> result
   h := 7
-  tree:Tree := btree_init(4)?
+  tree:Tree := btree_init(4)
   let iter:Iter
   scope
-    on fail settle_tree(move tree, edit h)?
+    on fail settle_tree(move tree, edit h)
     for i in ..n
       key := n - i
-      insert(edit tree, key, key + 100)?
-    iter = btree_into_iter(move tree)?
-  drain(move iter, reverse, edit h)?
+      insert(edit tree, key, key + 100)
+    iter = btree_into_iter(move tree)
+  drain(move iter, reverse, edit h)
   return h
 
 # Recover the same storage while the caller still owes one yielded parcel.
 pub fn pending_reuse rank value -> result
   h := 7
-  tree:Tree := btree_init(4)?
+  tree:Tree := btree_init(4)
   let iter:Iter
   scope
-    on fail settle_tree(move tree, edit h)?
-    insert(edit tree, rank, value)?
-    iter = btree_into_iter(move tree)?
+    on fail settle_tree(move tree, edit h)
+    insert(edit tree, rank, value)
+    iter = btree_into_iter(move tree)
   if try invoke btree_into_reuse_empty(move iter, tree)
-    settle_tree(move tree, edit h)?
+    settle_tree(move tree, edit h)
     fail
   let held:Pair
   scope
-    on fail drain(move iter, 0, edit h)?
-    held = btree_into_next(edit iter)?
-    on fail settle(move held, edit h)?
-    tree = btree_into_reuse_empty(move iter)?
-  on fail settle_tree(move tree, edit h)?
+    on fail drain(move iter, 0, edit h)
+    held = btree_into_next(edit iter)
+    on fail settle(move held, edit h)
+    tree = btree_into_reuse_empty(move iter)
+  on fail settle_tree(move tree, edit h)
   scope
-    on fail settle(move held, edit h)?
-    guard btree_len(&tree)? == 0
-  settle(move held, edit h)?
-  btree_release_empty(move tree)?
+    on fail settle(move held, edit h)
+    guard btree_len(&tree) == 0
+  settle(move held, edit h)
+  btree_release_empty(move tree)
   return h

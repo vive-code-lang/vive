@@ -7,7 +7,7 @@ import. To fix an input, write an ordinary function. Here `..` supplies
 ```vive
 pub import "../resources/worker.vive" as w (run)
 
-pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)?
+pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)
 ```
 
 The client and its [explicit counterpart](explicit.vive) expose five entries.

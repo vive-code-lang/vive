@@ -2,6 +2,6 @@
 module grouped_words
 pub domain Index = 0..=word.max
 pub domain Value = 0..=word.max
-pub fn read(input:word[], index:Index):Value => Value(input[index])?
-pub fn length(input:word[]):Index => Index(input.len)?
+pub fn read(input:word[], index:Index):Value => Value(input[index])
+pub fn length(input:word[]):Index => Index(input.len)
 pub fn flip(flag:bool):bool => !flag

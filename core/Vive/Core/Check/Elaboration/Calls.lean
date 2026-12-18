@@ -197,6 +197,11 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
   let placed := b.addLine {line with
     content := .invoke ⟨spec,source,edge⟩
+    -- The operation carries the implementation's type arguments after dispatch.
+    -- Keep the requested method's inferred arguments for its provider contract.
+    resolvedCall := match op with
+      | .call target .. => if target == callee.name then line.resolvedCall else some types
+      | _ => line.resolvedCall
     requiresSpawn := line.requiresSpawn || callee.spawn? == some true}
   return {placed with calls := b.calls.insert atCall (op,edge)}
 

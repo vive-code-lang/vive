@@ -60,7 +60,7 @@ theorem writes (e : Emission) (out : Array Token) :
 theorem Emission.Enclosed.writes (b : Emission.Enclosed line pos child e) :
     spelling e = Emission.inlineHead line pos ++ [indent line[0]!] ++
       spelling child ++ [line[0]!.toSite.token "<dedent>"] := by
-  obtain ⟨done,tail,last,tokens⟩ := b
+  obtain ⟨done,_,tail,last,tokens⟩ := b
   cases h : child.ending <;> simp only [h,Emission.Closed] at last
   all_goals simp only [spelling,done,h,indent,semi,tokens,last,List.append_assoc,List.append_nil]
 

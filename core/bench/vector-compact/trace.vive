@@ -5,7 +5,7 @@ places: word
 places item extra:Pending vec:buffer<Pending> cur:compact<Pending>
 arithmetic wrapping
 
-fn make id -> item => Pending(owner.from(id, id ^ 90)?)
+fn make id -> item => Pending(owner.from(id, id ^ 90))
 
 fn settle take item edit h
   unpack item data
@@ -21,10 +21,10 @@ fn drain take vec edit h
     buffer.release_empty(vec) or retry
 
 fn fill n edit h -> vec
-  vec = buffer.init(n + 2)?
+  vec = buffer.init(n + 2)
   on fail drain(move vec, edit h)
   for i in ..n
-    item := make(i)?
+    item := make(i)
     on fail settle(move item, edit h)
     buffer.put(vec, item)?
 
@@ -64,7 +64,7 @@ fn scan edit cur, mask steps mode edit h
 
 pub fn compact_probe n mask steps mode -> result
   h := 0
-  vec := fill(n, edit h)?
+  vec := fill(n, edit h)
   let cur
   compact.open(cur, vec)
   scan(edit cur, mask, steps, mode, edit h)
@@ -81,9 +81,9 @@ pub fn compact_probe n mask steps mode -> result
 # Dispose on return or unwind with kept, vacant and unread slots present.
 pub fn abandon n mask steps mode -> result
   let cursor:compact<owner>, payload:owner
-  using on fail rows := buffer.init<owner>(n)?
+  using on fail rows := buffer.init<owner>(n)
     for i in ..n
-      using on fail data := owner.from(i, i ^ 90)?
+      using on fail data := owner.from(i, i ^ 90)
       buffer.put(rows, data)?
     compact.open(cursor, rows)
   using cursor

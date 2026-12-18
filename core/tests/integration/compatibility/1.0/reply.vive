@@ -7,7 +7,7 @@ fn decide(n:word) -> result:Reply
   return Reply.Ok(n)
 
 pub fn answer(n:word):word
-  reply := decide(n)?
+  reply := decide(n)
   match reply
     Ok(value) => return value
     Err(code) => return 100 + code

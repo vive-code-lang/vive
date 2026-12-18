@@ -117,9 +117,9 @@ private def joinedMarks (ts : Array Token) (i stop : Nat) : LocalMarks := Id.run
     if let .composed parts := t.role then
       for (p,m) in parts do marks := (offset+p,m) :: marks
     else if t.role matches .spelling _ then
-      marks := (offset,⟨t.text.length,none,none⟩) :: marks
+      marks := (offset,⟨t.text.length,none⟩) :: marks
     else if let .privateWord key _ := t.role then
-      if suppliedQuote t then marks := (offset,⟨t.text.length,some key,none⟩) :: marks
+      if suppliedQuote t then marks := (offset,⟨t.text.length,some key⟩) :: marks
     offset := offset + t.text.length
   return marks.reverse
 
@@ -134,7 +134,7 @@ def joinedRole (ts : Array Token) (i stop : Nat) :=
   if starts ts i then
     let name := gather ts i ""
     (name.1,{head with text := name.2, role := joinedRole ts i name.1,
-                       width := head.widthThrough ts[name.1-1]!})
+                       lexical := head.lexical && name.1 == i+1, width := head.widthThrough ts[name.1-1]!})
   else (i+1,head)
 
 theorem progress (live : i < ts.size) : i < (entry ts i).1 := by

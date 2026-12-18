@@ -54,7 +54,7 @@ class PrivateOutcomeInference(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.refuses(SOURCE.read_text() + f"""pub fn invalid():word
   x := {expression}
-  y := pass(x)?
+  y := pass(x)
   return 0
 """, reason)
 

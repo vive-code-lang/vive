@@ -1,7 +1,7 @@
 # Calling a public consuming helper
 
 [The client](source.vive) acquires a nominal resource, pushes items and hands
-it to [the library](ownerlib.vive) with `o.finish(move numbers, seed, guard)?`.
+it to [the library](ownerlib.vive) with `o.finish(move numbers, seed, guard)`.
 Only the library can unpack `Numbers`. It scopes the vector backing with
 `using`, so returning an error value or refusing during a checked conversion
 also releases the vector. The client loses the resource on both exits.

@@ -3,14 +3,14 @@ fn tick(edit count:word)
 
 fn visit(edit count:word, op:word)
   match op
-    0 => return tick(edit count)?
-    1 => tick(edit count)?
+    0 => return tick(edit count)
+    1 => tick(edit count)
     2 => guard count != 0
   count += 10
 
 pub fn caller(n:word) -> a b c:word
   early late tested:word := n
-  visit(edit early, 0)?
-  visit(edit late, 1)?
-  visit(edit tested, 2)?
+  visit(edit early, 0)
+  visit(edit late, 1)
+  visit(edit tested, 2)
   return early, late, tested

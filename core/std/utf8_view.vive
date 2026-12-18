@@ -4,7 +4,7 @@ import std.utf8 (Utf8StrMut, Utf8String, utf8_mut_str_finish, utf8_mut_str_make_
 import std.utf16_unit (Utf16Unit, utf16_unit_from_word)
 import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_is_whitespace, utf8_scalar_value)
 import std.word_space (word_ascii_space_lanes)
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
+import std.word_byte_lanes (word_byte_equal_lanes)
 
 # Only checked character boundaries are packed. The two numbers refer to
 # this exact shared string and carry no native pointer of their own.
@@ -21,7 +21,7 @@ signature Cursor text edit view(..)
 signature Pattern pattern needle
 
 namespace utf8
-  pub fn as_str text -> view => Utf8Str(0, utf8_string_len(text)?)
+  pub fn as_str text -> view => Utf8Str(0, utf8_string_len(text))
   pub fn str_len ..Text -> size => stop -% first
   pub fn str_is_empty ..Text -> empty => stop -% first == 0
 
@@ -32,29 +32,29 @@ fn literal_edge ..Text ..Pattern suffix -> equal
   count := needle.stop -% needle.first
   if count > stop -% first return 0
   start := if suffix != 0 then stop -% count else first
-  return utf8_string_equal_bytes(text, start, pattern, needle.first, count)?
+  return utf8_string_equal_bytes(text, start, pattern, needle.first, count)
 
 signature str_signature ..Text ..Pattern -> equal
 static for (kind, value) in [(starts, 0), (ends, 1)]
   pub fn utf8_str_{kind}_with: str_signature
-    equal = literal_edge(.., value)?
+    equal = literal_edge(.., value)
 
 namespace utf8
   arithmetic wrapping
   pub fn str_is_char_boundary ..Text index -> result
     size := stop - first
     if index >= size return index == size
-    return utf8_string_is_char_boundary(text, first + index)?
+    return utf8_string_is_char_boundary(text, first + index)
 
   pub fn str_find_byte ..Text wanted reverse -> at
-    return utf8_string_find_byte(text, first, stop - first, wanted, reverse)?
+    return utf8_string_find_byte(text, first, stop - first, wanted, reverse)
 
   pub fn str_find_pair text view first second reverse -> at
-    return utf8_string_find_octets(text, view.first, view.stop - view.first, first, second, 2, reverse)?
+    return utf8_string_find_octets(text, view.first, view.stop - view.first, first, second, 2, reverse)
 
   pub fn str_byte ..Text index -> value
     guard index < stop - first
-    return utf8_string_byte(text, first + index)?
+    return utf8_string_byte(text, first + index)
 
   # Find the next scalar boundary in the requested direction. A valid lead
   # determines its own width. From an interior byte, skip continuation bytes.
@@ -63,18 +63,18 @@ namespace utf8
     pos := first + index
     if reverse == 0
       guard pos < stop
-      byte := utf8_string_byte(text, pos)?
+      byte := utf8_string_byte(text, pos)
       if byte < 128 return index + 1
       if byte >= 240 return index + 4
       if byte >= 224 return index + 3
       if byte >= 192 return index + 2
       pos++
-      while pos < stop && (utf8_string_byte(text, pos)? & 192) == 128
+      while pos < stop && (utf8_string_byte(text, pos) & 192) == 128
         pos++
     else
       guard pos > first
       pos--
-      while pos > first && (utf8_string_byte(text, pos)? & 192) == 128
+      while pos > first && (utf8_string_byte(text, pos) & 192) == 128
         pos--
     return pos - first
 
@@ -84,15 +84,15 @@ namespace utf8
     guard count in 1..9
     size := stop - first
     guard offset <= size, count <= size - offset
-    lane := utf8_string_prefix_word(text, first + offset)?
+    lane := utf8_string_prefix_word(text, first + offset)
     return lane >> ((8 - count) << 3)
 
   # Cache only data derived from the actual borrowed needle. The private
   # split and match cursors keep that value beside their exact pattern view.
   pub fn str_pattern_key ..Text -> width key
     size := stop - first
-    if size == 1 return size, str_byte(.., 0)?
-    if size >= 3 && size <= 8 return size, str_read_short_word(.., 0, size)?
+    if size == 1 return size, str_byte(.., 0)
+    if size >= 3 && size <= 8 return size, str_read_short_word(.., 0, size)
     return size, 0
 
   # Checked half-open range. Absolute endpoints are calculated only after both
@@ -104,9 +104,9 @@ namespace utf8
     end := first + hi
     if lo != 0
       guard lo != size else build
-      guard utf8_string_is_char_boundary(text, start)? != 0
+      guard utf8_string_is_char_boundary(text, start) != 0
     if hi != size && hi != lo
-      guard utf8_string_is_char_boundary(text, end)? != 0
+      guard utf8_string_is_char_boundary(text, end) != 0
     build:
     return Utf8Str(start, end)
 
@@ -118,7 +118,7 @@ namespace
 
   fn take_ascii ..Cursor, wanted reverse mode -> at, item
     guard wanted < 128
-    pos := utf8_str_find_byte(..)?
+    pos := utf8_str_find_byte(..)
     start := first + pos
     end := start + 1
     if mode == 0
@@ -146,7 +146,7 @@ namespace utf8_str
   # Consume a checked separator from the current view. The returned segment
   # may include the separator; both results retain the original string loan.
   pub fn take_split ..Cursor, lo hi reverse kind -> item
-    using cut := utf8_str_get(..)?
+    using cut := utf8_str_get(..)
     if reverse != 0
       item = Utf8Str(cut.stop, stop)
       stop = cut.first
@@ -158,7 +158,7 @@ namespace utf8_str
   # Return a checked range and advance the original view past it in the
   # requested direction. A refusal leaves the original view unchanged.
   pub fn take_range ..Cursor, lo hi reverse -> part
-    part = utf8_str_get(..)?
+    part = utf8_str_get(..)
     if reverse != 0
       stop = part.first
     else
@@ -167,11 +167,11 @@ namespace utf8_str
 namespace
   arithmetic wrapping
   fn strip_literal_edge ..Text ..Pattern suffix -> part
-    guard literal_edge(..)? != 0
+    guard literal_edge(..) != 0
     size := stop - first
     count := needle.stop - needle.first
-    if suffix == 0 return utf8_str_get(text, view, count, size)?
-    return utf8_str_get(text, view, 0, size - count)?
+    if suffix == 0 return utf8_str_get(text, view, count, size)
+    return utf8_str_get(text, view, 0, size - count)
 
 signature str_strip_signature ..Text ..Pattern -> part
 
@@ -184,7 +184,7 @@ namespace utf8
   pub fn str_split_at_checked ..Text mid -> left right:Utf8Str@text
     guard mid <= stop - first
     cut := first + mid
-    guard utf8_string_is_char_boundary(text, cut)? != 0
+    guard utf8_string_is_char_boundary(text, cut) != 0
     return Utf8Str(first, cut), Utf8Str(cut, stop)
 
 pub opaque record Utf8Chars anchored Utf8String start front back:word
@@ -200,9 +200,9 @@ namespace utf8
     pub fn char_indices_{step} text edit chars(..) -> index, scalar
       guard front < back
       pos := if reverse == 0 then front else back - 1
-      byte := utf8_string_byte(text, pos)?
+      byte := utf8_string_byte(text, pos)
       if byte < 128
-        scalar = utf8_scalar_from_word(byte)?
+        scalar = utf8_scalar_from_word(byte)
       else
         code := byte
         static if reverse == 0
@@ -210,24 +210,24 @@ namespace utf8
           static for limit mask in [128 31, 224 1023, 240 32767]
             if byte >= limit
               pos++
-              code = ((code & mask) << 6) | (utf8_string_byte(text, pos)? & 63)
+              code = ((code & mask) << 6) | (utf8_string_byte(text, pos) & 63)
         static else
           # The last byte is a continuation. Walk back to its lead byte.
           code &= 63
           pos--
-          byte = utf8_string_byte(text, pos)?
+          byte = utf8_string_byte(text, pos)
           # A two-byte lead has bit 5 clear, so the same mask works for both.
           code |= (byte & 63) << 6
           if byte < 192
             pos--
-            byte = utf8_string_byte(text, pos)?
+            byte = utf8_string_byte(text, pos)
             if byte >= 192
               code |= (byte & 15) << 12
             else
               code |= (byte & 63) << 12
               pos--
-              code |= (utf8_string_byte(text, pos)? & 7) << 18
-        scalar = utf8_scalar_from_word(code)?
+              code |= (utf8_string_byte(text, pos) & 7) << 18
+        scalar = utf8_scalar_from_word(code)
       static if reverse == 0
         index = front - start
         front = pos + 1
@@ -253,16 +253,16 @@ namespace utf16
     if pending != 0
       value := pending
       pending = 0
-      return utf16_unit_from_word(value)?
+      return utf16_unit_from_word(value)
     using chars:Utf8Chars@text := Utf8Chars(front, front, back)
-    using scalar := utf8_chars_next(text, edit chars)?
+    using scalar := utf8_chars_next(text, edit chars)
     front = chars.front
-    code := utf8_scalar_value(scalar)?
+    code := utf8_scalar_value(scalar)
     if code >= 65536
       code -%= 65536
       pending = (code & 1023) +% 56320
       code = (code >> 10) +% 55296
-    return utf16_unit_from_word(code)?
+    return utf16_unit_from_word(code)
 
   pub fn encode_clone text iter(..):Utf16Encoding@text -> copy:Utf16Encoding@text
     return Utf16Encoding(front, back, pending)
@@ -286,7 +286,7 @@ namespace utf8
   fn byte_step text edit iter(..):Utf8ByteIter@text reverse -> value
     guard front < back
     pos := if reverse != 0 then back -% 1 else front
-    value = utf8_string_byte(text, pos)?
+    value = utf8_string_byte(text, pos)
     if reverse != 0
       back = pos
     else
@@ -303,35 +303,35 @@ namespace utf8_string
   pub fn pop edit text:Utf8String -> scalar
     let index
     using held := &text
-      using view := utf8_as_str(held)?
-      using chars := utf8_str_chars(held, view)?
-      index, scalar = utf8_char_indices_next_back(held, edit chars)?
+      using view := utf8_as_str(held)
+      using chars := utf8_str_chars(held, view)
+      index, scalar = utf8_char_indices_next_back(held, edit chars)
     using on fail scalar
-    utf8_string_truncate(edit text, index)?
+    utf8_string_truncate(edit text, index)
 
   # The absolute front after decoding is the end of the interval to remove.
   pub fn remove edit text:Utf8String at -> scalar
     let end
     using held := &text
-      guard utf8_string_is_char_boundary(held, at)? == 1
-      using chars:Utf8Chars@held := Utf8Chars(at, at, utf8_string_len(held)?)
-      scalar = utf8_chars_next(held, edit chars)?
+      guard utf8_string_is_char_boundary(held, at) == 1
+      using chars:Utf8Chars@held := Utf8Chars(at, at, utf8_string_len(held))
+      scalar = utf8_chars_next(held, edit chars)
       end = chars.front
     using on fail scalar
-    utf8_string_delete_range(edit text, at, end)?
+    utf8_string_delete_range(edit text, at, end)
 
   pub fn replace_range edit text:Utf8String, first stop, source:&Utf8String, replacement:Utf8Str@source
-    utf8_string_replace_from(edit text, first, stop, source, replacement.first, replacement.stop)?
+    utf8_string_replace_from(edit text, first, stop, source, replacement.first, replacement.stop)
 
   pub fn insert_str edit text:Utf8String at, source:&Utf8String, replacement:Utf8Str@source
-    replace_range(edit text, at, at, ..)?
+    replace_range(edit text, at, at, ..)
 
   pub fn push_str edit text:Utf8String, source:&Utf8String, view:Utf8Str@source
-    utf8_string_append_range(edit text, source, view.first, view.stop)?
+    utf8_string_append_range(edit text, source, view.first, view.stop)
 
 namespace utf8
   pub fn str_as_bytes ..Text -> part:u8[]
-    return utf8_string_bytes_range(text, first, stop -% first)?
+    return utf8_string_bytes_range(text, first, stop -% first)
 
 # Each line and its iterator borrow the original UTF-8 string. The remaining
 # half-open interval includes its trailing newline until that line is yielded.
@@ -354,21 +354,21 @@ namespace line
     width := min(count, 8)
     rest := count -% width
     base := if reverse == 0 then start else start +% rest
-    block := utf8_string_prefix_word(text, base)?
-    mask := word_byte_equal_lanes(block, 0x0a0a0a0a0a0a0a0a)?
+    block := utf8_string_prefix_word(text, base)
+    mask := word_byte_equal_lanes(block, 0x0a0a0a0a0a0a0a0a)
     let lane:word
     if reverse == 0
       clz lane mask
       lane >>= 3
       if lane < width return lane
       guard rest != 0
-      return width +% utf8_string_find_byte(text, start +% width, rest, 10, 0)?
+      return width +% utf8_string_find_byte(text, start +% width, rest, 10, 0)
     mask >>%= (8 -% width) <<% 3
     if mask != 0
       ctz lane mask
       return count -% 1 -% (lane >> 3)
     guard rest != 0
-    return utf8_string_find_byte(text, start, rest, 10, 1)?
+    return utf8_string_find_byte(text, start, rest, 10, 1)
 
   arithmetic wrapping
   fn step text edit iter(..) reverse -> item
@@ -384,13 +384,13 @@ namespace line
         front = back
         return
     else
-      if utf8_string_byte(text, back - 1)? == 10
+      if utf8_string_byte(text, back - 1) == 10
         end--
       if try invoke feed(text, front, end - front, 1, offset)
         first = front + offset + 1
     limit := end
     # A final CR belongs to the line unless followed by LF.
-    if (reverse == 0 || end < back) && first < end && utf8_string_byte(text, end - 1)? == 13
+    if (reverse == 0 || end < back) && first < end && utf8_string_byte(text, end - 1) == 13
       limit--
     item = Utf8Str(first, limit)
     if reverse == 0
@@ -402,7 +402,7 @@ namespace utf8_lines
   arithmetic wrapping
   static for step reverse in IterSteps
     pub fn step text edit iter -> item
-      return line_step(text, edit iter, reverse)?
+      return line_step(text, edit iter, reverse)
 
 pub opaque record Utf8AsciiWords anchored Utf8String front back:word
 pub opaque record Utf8Whitespace anchored Utf8String front back:word
@@ -427,7 +427,7 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
   # class. Equal boundaries mean exhaustion.
   static for step side forward end in [next front true start, next_back back false end]
     fn {steps}_scan_{step} [wrapping] text lo hi spaces -> edge after
-      using src := utf8_string_bytes_range(text, 0, hi)?
+      using src := utf8_string_bytes_range(text, 0, hi)
       front := lo
       back := src.len
       run := 0
@@ -436,8 +436,8 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
         static if unicode
           if byte >= 128
             using chars:Utf8Chars@text := Utf8Chars(front, front, back)
-            scalar := utf8_chars_{step}(text, edit chars)?
-            delimiter := utf8_scalar_is_whitespace(scalar)?
+            scalar := utf8_chars_{step}(text, edit chars)
+            delimiter := utf8_scalar_is_whitespace(scalar)
             drop scalar
             if delimiter != spaces return side, chars.{side}
             side = chars.{side}
@@ -454,13 +454,14 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
         # high bits in Unicode mode so the scalar cursor can decode them.
         while back - front >= 8
           base := if forward then front else back - 8
-          block := byte_prefix_word(src[base,8], 0)?
-          expand WordSplat high u8 128
+          block := byte_prefix_word(src[base,8], 0)
+          static ones := word.max / u8.bit_mask
+          static high := ones * word(u8.msb_mask)
           if unicode && block & high != 0 break
-          white := word_ascii_space_lanes(block)?
+          white := word_ascii_space_lanes(block)
           static if unicode
-            expand WordSplat vt u8 11
-            white ^= word_byte_equal_lanes(block, vt)?
+            static vt := ones * 11
+            white ^= word_byte_equal_lanes(block, vt)
           mask := if spaces != 0 then white ^ high else white
           if mask != 0
             at := if forward then front + (clz(mask) >> 3) else back - (ctz(mask) >> 3)
@@ -469,10 +470,10 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
       return side, side
 
     pub fn utf8_{steps}_{step} text edit iter(..):Words@text -> item
-      edge, next := {steps}_scan_{step}(text, front, back, 1)?
+      edge, next := {steps}_scan_{step}(text, front, back, 1)
       side = next
       guard edge != next
-      inner, rest := {steps}_scan_{step}(text, front, back, 0)?
+      inner, rest := {steps}_scan_{step}(text, front, back, 0)
       side = rest
       static if forward
         return Utf8Str(edge, inner)
@@ -482,20 +483,20 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
     pub fn utf8_str_{trim}_{end}: Trim
       front := first
       back := stop
-      side, _ = {steps}_scan_{step}(text, front, back, 1)?
+      side, _ = {steps}_scan_{step}(text, front, back, 1)
       return Utf8Str(front, back)
 
   pub fn utf8_str_{trim}: Trim
-    using clipped := utf8_str_{trim}_{first_trim}(..)?
-    return utf8_str_{trim}_{second_trim}(text, clipped)?
+    using clipped := utf8_str_{trim}_{first_trim}(..)
+    return utf8_str_{trim}_{second_trim}(text, clipped)
 
 static for kind in [lowercase, uppercase]
   pub fn utf8_str_to_ascii_{kind} ..Text -> copy:Utf8String
     let editable:Utf8StrMut
-    using on fail copy = utf8_string_with_capacity(stop -% first)?
-      utf8_string_append_range(edit copy, text, first, stop)?
-      editable = utf8_string_as_mut_str(move copy)?
+    using on fail copy = utf8_string_with_capacity(stop -% first)
+      utf8_string_append_range(edit copy, text, first, stop)
+      editable = utf8_string_as_mut_str(move copy)
     if try utf8_mut_str_make_ascii_{kind}(edit editable)
-      return utf8_mut_str_finish(move editable)?
-    using discard := utf8_mut_str_finish(move editable)?
+      return utf8_mut_str_finish(move editable)
+    using discard := utf8_mut_str_finish(move editable)
     fail

@@ -8,7 +8,7 @@ bind pick<Sample> read_index
 pub fn score(i:word):word
   order:word[2] := .(1 0)
   using rows:Sample[2] := .(Sample(7), Sample(42))
-  using item := selected(&order, rows[..], i)?
+  using item := selected(&order, rows[..], i)
   return item.value
 
-pub fn main():word => score(0)?
+pub fn main():word => score(0)

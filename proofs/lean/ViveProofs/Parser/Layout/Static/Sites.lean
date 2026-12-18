@@ -54,7 +54,7 @@ private theorem enclosed {p : Pattern} (more : Traced p.origins (body : Array To
   dsimp only
   split
   · exact fresh.append (last _)
-  · exact Traced.cons (scopeMarker p "<indent>") (fresh.append (last "<dedent>"))
+  · exact Traced.cons ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩ (fresh.append (last "<dedent>"))
 
 private theorem rooted (h : Expansion pending codes path ts out) :
     ∀ roots, Sourced roots pending ts → Traced roots out.toList.dropLast := by
@@ -69,8 +69,8 @@ private theorem rooted (h : Expansion pending codes path ts out) :
   · intro i ts _ levels _ _ row xs live _ read rest _ ih roots src
     rw [List.dropLast_append_of_ne_nil rest.nonempty]
     exact (Elements.sites live src (src.written.trans (copied live)) read).append (ih roots src)
-  · intros; assumption
-  · intros; assumption
+  · intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih; exact ih
+  · intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih; exact ih
   · intro _ _ ts i f first area _ levels chunks xs sel _ tail _ emitted after roots src
     rw [List.dropLast_append_of_ne_nil tail.nonempty]
     exact ((parents sel src).trans emitted).append (after roots src)

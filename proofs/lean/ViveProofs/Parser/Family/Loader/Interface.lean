@@ -52,6 +52,13 @@ theorem planned (ok : Files.planHeaders files keys templates codes types symbol 
   cases Except.ok.inj ok
   exact (declarationCodes gen start).2
 
+open Vive.Source in
+/-- The stored expansion reconstructs the same header as a fresh read. -/
+theorem headers_eq (read : SourceRead files templates x) (exports bindings) :
+    x.headers exports bindings =
+      prepareFrame x.source (some x.file) (templates x.file) exports bindings x.codes := by
+  rw [ExpandedSource.headers,read.expansion,prepareFrame]
+
 theorem scopes (ok : Files.planHeaders files keys {} codes types symbol = .ok plan) :
     plan.scopes.map Prod.fst = keys ∧ plan.templates = (files.templateScopes files.families {}).get := by
   unfold Files.planHeaders at ok

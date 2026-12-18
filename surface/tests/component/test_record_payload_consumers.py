@@ -13,9 +13,9 @@ def statement_selection(text):
     """Use statement matches instead of the two value matches in the worker."""
     lines = text.splitlines()
     for method in ('named_value', 'result_value'):
-        at = lines.index(f'      picked:Score := match {method}(gate)?')
+        at = lines.index(f'      picked:Score := match {method}(gate)')
         arms = [arm.replace(' => ', ' => total = ') for arm in lines[at + 1:at + 3]]
-        lines[at:at + 4] = [f'      match {method}(gate)?', *arms]
+        lines[at:at + 4] = [f'      match {method}(gate)', *arms]
     return '\n'.join(lines) + '\n'
 
 
@@ -24,7 +24,7 @@ def observers(shape):
     # The existing two-file observer calls selectors 3 and 4.
     return ''.join(f'''
 pub fn observe_{selector}(gate:Gate, mode:Mode) -> tag payload:word
-  match run(gate, mode, {named}, {manual})?
+  match run(gate, mode, {named}, {manual})
     Ok(n) => return 0, word(n)
     Err(e) => return 1, word(e)
 ''' for selector, manual in [('keep', 'false'), ('replace', 'true')])

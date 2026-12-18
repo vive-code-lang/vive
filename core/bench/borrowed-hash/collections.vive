@@ -20,36 +20,36 @@ fn read_key key:&ReadKey edit h
 # Read the resident fields after releasing the independent query.
 # Then probe again with the resident key while the first result is live.
 pub fn read_map n target -> result
-  using table := map_init<ReadKey,owner>(n)?
+  using table := map_init<ReadKey,owner>(n)
   for i in ..n
-    inserted := map_insert_if_absent(edit table, make_key(i)?, borrow_pair(i)?)?
+    inserted := map_insert_if_absent(edit table, make_key(i), borrow_pair(i))
   using view := &table
   let stored:&ReadKey
   let value:&owner
-  using query := make_key(target)?
+  using query := make_key(target)
     if !try invoke map_get_key_value(view, &query, stored, value) return 31
   using stored
   using value
   on fail fault()
   h := 7
-  read_key(stored, edit h)?
+  read_key(stored, edit h)
   borrow_fold(value, edit h)
-  using again := map_get(view, stored)?
+  using again := map_get(view, stored)
   borrow_fold(again, edit h)
   return h
 
 pub fn read_set n target -> result
-  using table := set_init<ReadKey>(n)?
+  using table := set_init<ReadKey>(n)
   for i in ..n
-    inserted := set_insert_if_absent(edit table, make_key(i)?)?
+    inserted := set_insert_if_absent(edit table, make_key(i))
   using view := &table
   let stored:&ReadKey
-  using query := make_key(target)?
+  using query := make_key(target)
     if !try invoke set_get(view, &query, stored) return 31
   using stored
   on fail fault()
   h := 7
-  read_key(stored, edit h)?
-  using again := set_get(view, stored)?
-  read_key(again, edit h)?
+  read_key(stored, edit h)
+  using again := set_get(view, stored)
+  read_key(again, edit h)
   return h

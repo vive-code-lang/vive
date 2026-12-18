@@ -58,12 +58,13 @@ end
 GENERIC_READ = """method Lookup<P,T>(read p:P read x y:T out?:word) ok = out err =
 fn selected(p x y:word) -> out:word => p + x + y
 bind Lookup<word,word> selected
-fn relay<P,T>(p:P,x y:T) -> out:word => Lookup(p,x,y)?
+fn relay<P,T>(p:P,x y:T) -> out:word
+  invoke Lookup(p,x,y,out)?
 proc twice<P>(read p:P read x:word out?:word) ok = out err =
   call relay p x x out ?
   return ok
 end
-pub fn main(p x:word) -> out:word => twice(p,x)?
+pub fn main(p x:word) -> out:word => twice(p,x)
 """
 BORROW = """record Box item:word
 proc choose(left right:ref<Box>, found?:ref<word>@left) ok = found:ref<word>@left err =

@@ -43,7 +43,7 @@ private theorem selected (backed : SourceBacked files)
   have env : plan.templates i.file = table.imports files i.file := by
     rw [(scopes built).2]
     simp only [Snapshot.imports,Snapshot.lexical,Files.templateScopes,table,defs]
-  rw [ExpandedSource.headers,source_.expansion,env] at parsed
+  rw [headers_eq source_,env] at parsed
   exact ⟨raw,prepare_iff.mp parsed,edit⟩
 
 theorem cached {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)

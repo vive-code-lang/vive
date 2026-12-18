@@ -11,8 +11,8 @@ fn work(failed:bool, value:Data):Result<Data,Data>
   return Ok(value)
 
 pub fn combine(flags:Flags, primary secondary:Data):Outcome
-  operation := work(flags == 1 || flags == 3, primary)?
-  cleanup := work(flags >= 2, secondary)?
+  operation := work(flags == 1 || flags == 3, primary)
+  cleanup := work(flags >= 2, secondary)
   match operation
     Ok(value) =>
       match cleanup
@@ -24,16 +24,16 @@ pub fn combine(flags:Flags, primary secondary:Data):Outcome
         Err(last) => return Both(error, last)
 
 pub fn relay(flags:Flags, primary secondary:Data):Outcome
-  saved := combine(flags, primary, secondary)?
+  saved := combine(flags, primary, secondary)
   copy := saved
   saved = Both(0, 0)
   return copy
 
 pub fn forward(flags:Flags, primary secondary:Data):Outcome
-  return combine(flags, primary, secondary)?
+  return combine(flags, primary, secondary)
 
 pub fn inspect(flags:Flags, primary secondary:Data):Result<Data,Data>
-  match combine(flags, primary, secondary)?
+  match combine(flags, primary, secondary)
     Ok(value) => return Ok(value)
     Read(error) => return Err(error)
     Cleanup(error) => return Err(error)
@@ -44,12 +44,12 @@ pub fn signal(n:Data):Signal
   return Failed(n, 0)
 
 pub fn cleared(n:Data):Signal
-  result := signal(n)?
+  result := signal(n)
   result = Ready()
   return result
 
 pub fn snapshot(n:Data):Signal
-  result := signal(n)?
+  result := signal(n)
   match result
     Ready =>
       result = Failed(1, 2)
@@ -63,6 +63,6 @@ pub fn toggle(flag:bool):Switch
   return Off()
 
 pub fn scalar(flag:bool):Data
-  match toggle(flag)?
+  match toggle(flag)
     Off => return 0
     On => return 1

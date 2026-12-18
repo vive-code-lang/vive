@@ -30,7 +30,7 @@ fn ticket_value(take ticket:Ticket) -> tag payload:word
 fn finish(take held:Delivery, n:Value) -> tag payload:word
   match held
     Empty => return 0, word(n + 1)
-    Granted(ticket) => return ticket_value(move ticket)?
+    Granted(ticket) => return ticket_value(move ticket)
     Denied(code) => return 0, word(code)
 
 fn discard(take held:Delivery)
@@ -47,11 +47,11 @@ fn relay(take held:Delivery, gate:Gate):Delivery
   return move held
 
 fn middle(take held:Delivery, leaf wrapper:Gate):Delivery
-  returned := relay(move held, wrapper)?
-  return relay(move returned, leaf)?
+  returned := relay(move held, wrapper)
+  return relay(move returned, leaf)
 
 fn outer(take held:Delivery, leaf wrapper:Gate):Delivery
-  return middle(move held, leaf, wrapper)?
+  return middle(move held, leaf, wrapper)
 
 fn observe(take returned:Delivery, n:Value, gate:Gate) -> tag payload:word
   on fail
@@ -59,22 +59,22 @@ fn observe(take returned:Delivery, n:Value, gate:Gate) -> tag payload:word
     fail
   checked := Tiny(gate)
   on fail fail
-  return finish(move returned, n)?
+  return finish(move returned, n)
 
 pub fn receive(mode:Mode, n:Value, helper caller:Gate) -> tag payload:word
-  held := issue(mode, n)?
-  returned := relay(move held, helper)?
-  return observe(move returned, n, caller)?
+  held := issue(mode, n)
+  returned := relay(move held, helper)
+  return observe(move returned, n, caller)
 
 pub fn receive_direct(mode:Mode, n:Value, leaf wrapper caller:Gate) -> tag payload:word
-  held := issue(mode, n)?
-  returned := middle(move held, leaf, wrapper)?
-  return observe(move returned, n, caller)?
+  held := issue(mode, n)
+  returned := middle(move held, leaf, wrapper)
+  return observe(move returned, n, caller)
 
 pub fn receive_chain(mode:Mode, n:Value, leaf wrapper caller:Gate) -> tag payload:word
-  held := issue(mode, n)?
-  returned := outer(move held, leaf, wrapper)?
-  return observe(move returned, n, caller)?
+  held := issue(mode, n)
+  returned := outer(move held, leaf, wrapper)
+  return observe(move returned, n, caller)
 
 fn before(take held:Delivery, n:Value) -> tag payload:word
   on fail
@@ -84,7 +84,7 @@ fn before(take held:Delivery, n:Value) -> tag payload:word
   on fail fail
   match held
     Empty => return 0, word(next)
-    Granted(ticket) => return ticket_value(move ticket)?
+    Granted(ticket) => return ticket_value(move ticket)
     Denied(code) => return 0, word(code)
 
 fn after(take held:Delivery, n:Value) -> tag payload:word
@@ -98,15 +98,15 @@ fn after(take held:Delivery, n:Value) -> tag payload:word
         fail
       next:Value := n + 1
       on fail fail
-      return ticket_value(move ticket)?
+      return ticket_value(move ticket)
     Denied(code) =>
       next:Value := n + 1
       return 0, word(code)
 
 family Optional name consumer reason
   pub fn name(mode:Mode, n:Value) -> tag payload:word
-    held := issue(mode, n, reason)?
-    return consumer(move held, n)?
+    held := issue(mode, n, reason)
+    return consumer(move held, n)
 
 instantiate Optional early before 7
 instantiate Optional early_bad before 256

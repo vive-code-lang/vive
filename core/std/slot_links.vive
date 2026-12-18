@@ -11,7 +11,7 @@ pub record SlotOrderOf<Id> repr C first last:Id derive copy forget
 # Check both identifiers before changing either link.
 pub fragment JoinSlots syntax rows syntax member syntax chain left right local ends
   ends := chain
-  ends = .(left, right)?
+  ends = .(.(left), .(right))
   if left != 0 then rows[left - 1].{member}.next = ends.last
   else chain.first = ends.last
   if right != 0 then rows[right - 1].{member}.prior = ends.first

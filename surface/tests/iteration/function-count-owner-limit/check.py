@@ -18,7 +18,7 @@ def adapter(directory, source):
 import "{os.path.relpath(HERE / "pair.vive", directory)}" (Count)
 
 pub fn observe(n m spare check:word) -> tag appended receiver donor:word
-  match run(Count(n), Count(m), Count(spare), check == 1)?
+  match run(Count(n), Count(m), Count(spare), check == 1)
     Complete(accepted, left, right) =>
       bit := if accepted then 1 else 0
       return 0, bit, word(left), word(right)

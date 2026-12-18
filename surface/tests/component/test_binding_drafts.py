@@ -16,11 +16,11 @@ CLIENT = """import provider (probe)
 domain Mode = 0..=2
 domain Code = 0..=63
 pub fn run(raw selector:word):word
-  n := u8(raw)?
-  mode := Mode(selector)?
+  n := u8(raw)
+  mode := Mode(selector)
   match try probe(word(mode), word(n))
-    ok(value) => return word(u16(n) * 256 + u16(u8(value)?))
-    err(code) => return word(u16(n) * 256 + u16(Code(code)?))
+    ok(value) => return word(u16(n) * 256 + u16(u8(value)))
+    err(code) => return word(u16(n) * 256 + u16(Code(code)))
 """
 
 

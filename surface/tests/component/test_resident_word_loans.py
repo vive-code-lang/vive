@@ -47,7 +47,7 @@ class WordLoans(unittest.TestCase):
     def test_iteration_holds_the_original_index_and_closes_its_loan_on_each_exit(self):
         source = """import std.vector as v
 pub fn run():word
-  using vec := v.filled<word>(3, 4)?
+  using vec := v.filled<word>(3, 4)
   limit := 3
   sum := 0
   for i in 0..limit
@@ -72,10 +72,10 @@ pub variant Answer = Found item:Item | Empty derive copy forget
 fn twice(n:word):word => n * 2
 fn project(edit vec:v.Vector<word>):Answer
   item := &vec[0]
-  return Answer.Found(Item.Leaf(twice(word(item))?, word(item) != 0))
+  return Answer.Found(Item.Leaf(twice(word(item)), word(item) != 0))
 pub fn run(n:word):Answer
-  using vec := v.filled<word>(1, n)?
-  answer := project(edit vec)?
+  using vec := v.filled<word>(1, n)
+  answer := project(edit vec)
   vec[0] = 7
   return answer
 """

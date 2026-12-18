@@ -53,8 +53,8 @@ class RecordModules(unittest.TestCase):
         for decl, reason in [
             ('fn make(n:a.Wide):word\n  pair := a.Pair(n, true)\n  return 0', 'a.Pair'),
             ('fn leak(value:a.Pair):word => 0', 'a.Pair'),
-            ('fn call(n:a.Wide):word\n  pair := a.echo(n)?\n  return 0', 'a.echo'),
-            ('fn project(n:a.Wide):word\n  value := a.run(n, true)?\n  return value.left', 'record'),
+            ('fn call(n:a.Wide):word\n  pair := a.echo(n)\n  return 0', 'a.echo'),
+            ('fn project(n:a.Wide):word\n  value := a.run(n, true)\n  return value.left', 'record'),
         ]:
             with self.subTest(decl=decl), self.assertRaisesRegex(Diagnostic, reason):
                 request('check', path=path, source=path.read_text() + '\n' + decl + '\n')

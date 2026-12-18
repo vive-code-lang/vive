@@ -71,13 +71,15 @@ def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
 def skipWord (stops : List String) : Parse Bool :=
   foldWord stops false (fun _ _ => true) (fun _ => pure)
 
-/-- Each type identifier and integer must be a whole token. -/
+/-- Each identifier and integer in a type or policy must be a whole token. -/
 @[inline] def typeOperand (reader : Parse String) : Parse String := do
   let first := (← get).pos
   let word ← reader
   let c ← get
   Parser.checkTypeWords c.tokens first c.pos
   return word
+
+abbrev namedWord (stops : List String) := typeOperand (parseWord stops)
 
 /-- Read a type or operation name. A loan origin after `@` still
     selects the physical input, even in an otherwise nominal type. -/
@@ -137,12 +139,12 @@ def parameterSites (tokens : Array Token) (params : List String) : List (String 
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/
 def procedureName : Parse (String × Bool) := do
-  let word := typeOperand (parseWord ["cold","("])
+  let word := namedWord ["cold","("]
   let n ← if ← Surface.accept "cold" then do
     let generic ← if (← Surface.peek).text == "<" then word else pure ""
     pure ("cold" ++ generic)
     else word
-  return (n,← Surface.accept "cold")
+  return (n,← Surface.acceptKeyword "cold")
 
 open scoped Vive.Surface.Pass.Recursion in
 /-- Parenthesized comma-separated operation operands. A group is one nested

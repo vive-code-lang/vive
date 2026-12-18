@@ -25,7 +25,7 @@ fn choose edit table:Table, mode -> held:Duty
   fail
 
 pub fn held_filter n mode refill -> result
-  table := build(n)?
+  table := build(n)
   total := 0
   if try invoke choose(table, mode, held)
     if refill != 0 then invoke offer table 32 total either

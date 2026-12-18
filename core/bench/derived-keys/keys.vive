@@ -4,9 +4,9 @@ record Empty
 record Triple a:word b:word c:word
 resource Pending id:word
 
-pub fn same_words(left right:word): word => same(left, right)?
+pub fn same_words(left right:word): word => same(left, right)
 
-pub fn signed_digest(key:i32): word => digest(key)?
+pub fn signed_digest(key:i32): word => digest(key)
 
 pub fn signed_view() -> result:word
   key:i32 := -2147483648
@@ -41,30 +41,30 @@ pub fn repeated_word_hash(count:word) -> result:word
 pub fn packet_hash(tag:word): word
   on fail
     fault()
-  using item := packet_new(8, tag)?
-  return digest(item)?
+  using item := packet_new(8, tag)
+  return digest(item)
 
 pub fn packet_equal(word tag:word): word
   on fail
     fault()
-  using left := packet_new(8, 13)?
-  using right := packet_new(word, tag)?
-  equal := same(left, right)?
-  a := packet_read(left)?
-  b := packet_read(right)?
+  using left := packet_new(8, 13)
+  using right := packet_new(word, tag)
+  equal := same(left, right)
+  a := packet_read(left)
+  b := packet_read(right)
   return equal *% 1000 +% a *% 10 +% b
 
 pub fn self_equal(input:word): word
   on fail
     fault()
-  using item := packet_new(input, 13)?
+  using item := packet_new(input, 13)
   value.eq item item ?
-  return packet_read(item)?
+  return packet_read(item)
 
 # The unused type argument is not a key. The actual record field is.
 pub fn phantom(): word
   using item:Phantom<buffer<owner>> := Phantom(17)
-  return digest(item)?
+  return digest(item)
 
 pub fn empty_owners(length:word): word
   on fail
@@ -74,7 +74,7 @@ pub fn empty_owners(length:word): word
   using left
   owner.new right length ?
   using right
-  equal := same(left, right)?
+  equal := same(left, right)
   let a b:word
   value.hash a left
   value.hash b right
@@ -82,14 +82,14 @@ pub fn empty_owners(length:word): word
 
 # A nested difference takes priority over the tag. Both owners survive.
 pub fn packet_order(word tag:word): word
-  using left := packet_new(8, 13)?
-  using right := packet_new(word, tag)?
+  using left := packet_new(8, 13)
+  using right := packet_new(word, tag)
   on fail
     fault()
   let order:word
   value.cmp order left right
-  a := packet_read(left)?
-  b := packet_read(right)?
+  a := packet_read(left)
+  b := packet_read(right)
   return order *% 100 +% a +% b
 
 pub fn word_order(a b:word) -> result:word

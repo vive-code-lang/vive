@@ -46,7 +46,7 @@ def Store.receiver (w : Store) := w.names.place w.path.receiver
 def Store.selectors (w : Store) := w.coords.zip w.path.selectors
 
 theorem Store.original (w : Store) :
-    w.path.rebuild = requested w.target ∧ w.coords.map Windows.Coordinate.expr = w.path.coordinates ∧
+    w.path.rebuild = w.target ∧ w.coords.map Windows.Coordinate.expr = w.path.coordinates ∧
       w.coords.length = w.path.selectors.length := by
   refine ⟨w.toResidentSource.targetAt,w.written,?_⟩
   rw [PlacePath.lengths,←w.written,List.length_map]

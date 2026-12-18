@@ -3,6 +3,6 @@ import "../btree-bounds/fixtures.vive" (set_build_only)
 import "into.vive" (set_into_history)
 
 pub fn set_into_run n mode:word -> result:word
-  prune, pattern, limit := into_workload(n, mode)?
-  if mode == 0 return set_build_only(n, 1, prune)?
-  return set_into_history(n, 1, prune, pattern, limit, 0)?
+  prune, pattern, limit := into_workload(n, mode)
+  if mode == 0 return set_build_only(n, 1, prune)
+  return set_into_history(n, 1, prune, pattern, limit, 0)

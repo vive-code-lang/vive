@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub import "../reader.vive" as r (Read, read as at_index)
 
-pub fn at_one(xs:span):Read => r.read(xs, 1)?
-pub fn reordered(i:u32, xs:span):Read => r.read(xs, i)?
-pub fn yes(xs:span):bool => r.flag(xs, true)?
-pub fn no(xs:span):bool => r.flag(xs, false)?
+pub fn at_one(xs:span):Read => r.read(xs, 1)
+pub fn reordered(i:u32, xs:span):Read => r.read(xs, i)
+pub fn yes(xs:span):bool => r.flag(xs, true)
+pub fn no(xs:span):bool => r.flag(xs, false)

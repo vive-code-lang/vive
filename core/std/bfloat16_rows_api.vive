@@ -15,7 +15,7 @@ fragment BoxBfloat syntax src syntax Providers syntax mode place dst upper
   control := upper << 16
   expand BfloatGroup ..
   for i in ..(dst.len >> 2)
-    bits := f32_bits_to_bf16_flush_bits(src.LE32[i])?
+    bits := f32_bits_to_bf16_flush_bits(src.LE32[i])
     dst.LE32[i] = (bits | control) & u32.max
 
 fragment SelectBfloat syntax src syntax Providers syntax mode place dst half
@@ -24,7 +24,7 @@ fragment SelectBfloat syntax src syntax Providers syntax mode place dst half
   control := 16 - right
   expand BfloatGroup ..
   for i, x in src.LE32
-    dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)?
+    dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)
 
 pub family BfloatLayouts Boxes Selectors Joins Splits
   static for op arg kernel providers in [f32_to_bf16_flush_words upper BoxBfloat Boxes, bf16_to_f32_flush_words half SelectBfloat Selectors]
@@ -38,8 +38,8 @@ pub family BfloatLayouts Boxes Selectors Joins Splits
 
   fn join_row dst:mutbytes low high:bytes
     for i, x in low.LE32
-      a := f32_bits_to_bf16_flush_bits(x)?
-      b := f32_bits_to_bf16_flush_bits(high.LE32[i])?
+      a := f32_bits_to_bf16_flush_bits(x)
+      b := f32_bits_to_bf16_flush_bits(high.LE32[i])
       dst.LE32[i] = a | (b <<% 16)
 
   # Each packed row reads 'columns' inputs from each of two planes.

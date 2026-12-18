@@ -35,7 +35,7 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
   | none =>
     rw [Event,route] at step
     obtain ⟨blocks,physical,rfl⟩ := (physical_iff pos.words ..).mp step.1
-    exact h.next pos.words (fun _ pub => .literal index pub) (File.Block.original physical empty)
+    exact h.authored pos.words (fun _ pub => .literal index pub) physical empty
   | some k =>
     rw [Event,route] at step
     cases k with
@@ -44,7 +44,7 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
     | continued =>
       obtain ⟨view,stop,spans,_,physical,_⟩ := step
       obtain ⟨blocks,run,rfl⟩ := (physical_iff spans.words ..).mp physical
-      exact h.next spans.words (fun _ pub => .continued index spans pub) (File.Block.original run empty)
+      exact h.authored spans.words (fun _ pub => .continued index spans pub) run empty
     | instructions d =>
       dsimp only at step
       split at step

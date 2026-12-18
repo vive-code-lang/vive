@@ -67,6 +67,19 @@ private theorem guard_result (w : UInt64) :
   have eq : ((w.toNat : Int) ≤ 4294967295) ↔ w.toNat < 2 ^ 32 := by omega
   simp only [eq]
 
+theorem import_fits (arg : Homes.arg h i = some e) (read : Eval get e .u64 w.toNat)
+    (total : ¬ScalarInstr.canTakeFailure (.fromBits p i)) : w.toNat < 2 ^ p.width := by
+  cases p with
+  | binary64 => exact w.toNat_lt
+  | binary32 =>
+    cases i with
+    | reg _ => contradiction
+    | lit n =>
+      cases Option.some.inj arg
+      have lit := eval_literal (get := get) (fits_carrier .binary64 n.toNat_lt)
+      have same : n.toNat = w.toNat := congrArg (·.val.toNat) (Option.some.inj (lit.symm.trans read))
+      simpa [ScalarInstr.canTakeFailure, same, Precision.width] using total
+
 theorem redirect_import (eval : Eval get e .u64 w.toNat) :
     redirect get (some (overflow e, no)) = some (if w.toNat < 2 ^ 32 then none else some no) := by
   have limit : Eval get (.cast uint32 (.literal .i64 4294967295)) uint32 4294967295 := rfl

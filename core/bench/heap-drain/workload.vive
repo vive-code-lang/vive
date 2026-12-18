@@ -12,8 +12,8 @@ fn drain_cutoff n mode -> limit
 
 fn drain_step<T> edit scan:HeapDrain<T>, mode step -> item:T
   if mode == 2 || (mode != 1 && step & 1 != 0)
-    return heap_drain_next_back(edit scan)?
-  return heap_drain_next(edit scan)?
+    return heap_drain_next_back(edit scan)
+  return heap_drain_next(edit scan)
 
 static for T owned in [word false, owner true]
   fn fill_{T} edit heap:BinaryHeap<T>, n
@@ -24,32 +24,32 @@ static for T owned in [word false, owner true]
         tail := value ^ 90
         owner.from item value tail ?
         using on fail item
-        heap_push(edit heap, move item)?
+        heap_push(edit heap, move item)
       static else
-        heap_push(edit heap, move value)?
+        heap_push(edit heap, move value)
 
   fn walk_{T} edit heap:BinaryHeap<T>, n mode edit h
     limit := drain_cutoff(n, mode)
-    scan := heap_drain(move heap)?
+    scan := heap_drain(move heap)
     on fail
       while !try invoke heap_drain_close(move scan, heap)
         continue
     for step in ..limit
-      using item := drain_step(edit scan, mode, step)?
+      using item := drain_step(edit scan, mode, step)
       static if owned
         h = h * 33 + item[0]
       static else
         h = h * 33 + item
     if limit == n
-      heap = heap_drain_finish_empty(move scan)?
+      heap = heap_drain_finish_empty(move scan)
     else
-      heap = heap_drain_close(move scan)?
+      heap = heap_drain_close(move scan)
 
   pub fn drain_{T} n mode -> h
-    using heap := heap_init<T>(n)?
-    fill_{T}(edit heap, n)?
+    using heap := heap_init<T>(n)
+    fill_{T}(edit heap, n)
     digest := 7
     if mode != 0
-      walk_{T}(edit heap, n, mode, edit digest)?
-      if mode == 7 then fill_{T}(edit heap, n >> 1)?
+      walk_{T}(edit heap, n, mode, edit digest)
+      if mode == 7 then fill_{T}(edit heap, n >> 1)
     return digest * 33 + heap_len(&heap)

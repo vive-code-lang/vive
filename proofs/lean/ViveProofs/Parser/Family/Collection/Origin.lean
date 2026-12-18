@@ -75,11 +75,12 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
 
 def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {})
     (env? : Option Vive.Surface.Frame.Substitution.Bindings := none) : RowOrigin :=
+  let destinations := (d.locals.workers[j]?.map (·.destinations)).getD []
   let workerInputs := env?.elim [] fun env => d.locals.workers.inputs j env
   let pending := env?.elim [] fun env => d.locals.workers.inputs j env true
-  {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,
-   fragment := if keys.isEmpty && workerInputs.isEmpty && pending.isEmpty && !d.body[j]!.contains '{' then none else
-     some {source:=d.body[j]!,keys,workerInputs,pending}}
+  {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=d.rowRole j,
+   boundary := if d.statements then .ordinary else .emitted d.definitionId,
+   fragment := some {source:=d.body[j]!,keys,workerInputs,pending,destinations}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
     (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
@@ -88,39 +89,36 @@ def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalK
 section
 open Vive.Surface.Frame Vive.Surface.Frame.Substitution
 
-/-- A role is lexical exactly when its header is active and no
-    active inner header classifies the occurrence as a type. -/
+/-- The header fixes the role. An inherited role is available after
+    its interface supplies that input. -/
 def WorkerRole (sites : WorkerSites) (j distance : Nat) (env : Vive.Surface.Frame.Substitution.Bindings) (pending := false) :=
-  ∃ site ∈ sites[j]?.getD [], site.distance = distance ∧
-    (if pending then site.pending env else site.inherited?.isNone) = true ∧
-    (∀ c ∈ site.conditions, (bindName env c.key == c.token) = c.present) ∧
-    ∀ cs ∈ site.annotations, ¬∀ c ∈ cs, (bindName env c.key == c.token) = c.present
+  ∃ row, sites[j]? = some row ∧
+    if pending then ∃ key, (key,distance) ∈ row.inherited ∧ env.contains key
+    else distance ∈ row.fixed
 
 theorem worker_role_iff (sites : WorkerSites) :
     distance ∈ sites.inputs j env pending ↔ WorkerRole sites j distance env pending := by
-  simp [WorkerSites.inputs,WorkerRole,List.mem_filterMap,List.all_eq_true,List.any_eq_false,and_comm,and_assoc,and_left_comm]
+  cases h : sites[j]? <;> cases pending <;>
+    simp [WorkerSites.inputs,WorkerRole,h,List.mem_filterMap,Prod.exists,and_comm,and_left_comm]
 
 theorem declared_worker_unbound (d : DeclarationFamily) (q : Qualifier) (active : WorkerRole d.locals.workers j distance env) :
-    q.binding? values name label (callSite d j keys env frames which).fragment distance rowText = none := by
+    q.binding? values name label joins (callSite d j keys env frames which).fragment distance = none := by
   have marked := (worker_role_iff _).mpr active
-  have nonempty := List.ne_nil_of_mem marked
-  simp only [callSite,site,Option.elim,List.isEmpty_eq_false_iff.mpr nonempty,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+  simp only [callSite,site,Option.elim]
   exact Diagnostics.Substitution.worker_input _ _ marked
 
 theorem selected_worker_unbound (body : Body lines first b asm) (q : Qualifier)
     (active : WorkerRole (WorkerSites.declarations b.rows) j distance env) :
-    q.binding? values name label (b.slot j env).fragment distance rowText = none := by
+    q.binding? values name label joins (b.slot j env).fragment distance = none := by
   have marked := (worker_role_iff _).mpr active
-  have nonempty := List.ne_nil_of_mem marked
   have cached : b.workers.get = WorkerSites.declarations b.rows := by rw [body.2.2.2.2.2]; rfl
-  simp only [FamilyBody.slot,Vive.Surface.Frame.LocalRow.authored?,cached,List.isEmpty_eq_false_iff.mpr nonempty,
-    Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+  simp only [FamilyBody.slot,cached]
   exact Diagnostics.Substitution.worker_input _ _ marked
 
 end
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
-    d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j env) path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad (.ok out) := by
+    d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal j env) pad (d.locals.workers[j]?.bind (·.schema?)) (.ok out) := by
   have file := h.parameters.1
   unfold DeclarationFamily.expandRow
   rw [getElem!_pos d.body j live,←file]

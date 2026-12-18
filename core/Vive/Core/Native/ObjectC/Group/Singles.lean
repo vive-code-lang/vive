@@ -7,7 +7,7 @@ namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
 open C.Objects.Machine (Block)
 
-/-- Raw transfers require the exact operand and destination. A binary32 import must branch before writing. -/
+/-- Raw transfers require the exact operand and destination. An import that can overflow must branch before writing. -/
 def scalarBits (ctx : Scope) (y n : Nat) : Core.Op → Option Block
   | .scalar dst (.wordOfBool i) => do
     guard (ctx.cell .flag i)
@@ -20,13 +20,13 @@ def scalarBits (ctx : Scope) (y n : Nat) : Core.Op → Option Block
     let p ← ctx.home dst
     let src ← ctx.home i
     return .assign p (.binary .xor (.load (.outer src)) (FloatingC.signMask prec)) (C.label y)
-  | .scalar dst (.fromBits prec a) => do
+  | .scalar dst op@(.fromBits prec a) => do
     guard (ctx.scalar dst (.fp prec) && Machine.mutable ctx dst)
     let p ← ctx.home dst
     let e ← ctx.words.arg a
-    match prec with
-    | .binary64 => return .assign p e (C.label y)
-    | .binary32 => return .fragment ⟨[],[.branch (FloatingC.overflow e) (C.label n), .assign (.outer p) e],C.label y⟩
+    if ScalarInstr.canTakeFailure op then
+      return .fragment ⟨[],[.branch (FloatingC.overflow e) (C.label n), .assign (.outer p) e],C.label y⟩
+    return .assign p e (C.label y)
   | _ => none
 
 def extra (bounds size : Bool) (ctx : Scope) (y n : Nat) : Block → Core.Op → Prop

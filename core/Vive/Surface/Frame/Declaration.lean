@@ -14,7 +14,7 @@ def slotWord : Parse String := do
   let first ← Surface.peek
   if first.text == "%" then return ← Logical.frameState
   let stops := if first.text == "@" then [",",")"] else [":",",",")"]
-  let name ← typeOperand (parseWord stops)
+  let name ← namedWord stops
   let ty ← Logical.annotation [")"] (physical := true)
   return ty.elim name (fun t => name ++ ":" ++ t)
 

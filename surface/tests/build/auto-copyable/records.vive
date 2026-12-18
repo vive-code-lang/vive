@@ -11,9 +11,9 @@ fn leaf(val value:Mixed):Mixed
 
 static for (name, step) in [(d1, leaf), (d2, d1), (d3, d2), (d4, d3), (d5, d4), (d6, d5), (d7, d6), (d8, d7)]
   fn name(val value:Mixed):Mixed
-    first := step(value)?
-    second := step(value)?
+    first := step(value)
+    second := step(value)
     return Mixed(first.value, second.counter, first.ready)
 
-pub fn shallow(val value:Mixed):Mixed => leaf(value)?
-pub fn deep(val value:Mixed):Mixed => d8(value)?
+pub fn shallow(val value:Mixed):Mixed => leaf(value)
+pub fn deep(val value:Mixed):Mixed => d8(value)

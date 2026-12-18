@@ -1,9 +1,9 @@
 domain Count = 1..=7
 
 fn setup() -> first second third:owner
-  using on fail a := owner.new(1)?
-  using on fail b := owner.new(1)?
-  using on fail c := owner.new(1)?
+  using on fail a := owner.new(1)
+  using on fail b := owner.new(1)
+  using on fail c := owner.new(1)
   a[0] = 0
   b[0] = 1
   c[0] = 2
@@ -13,7 +13,7 @@ fn consume [trap] (take src:owner, read:&owner, x:word):Count
   using src
   guard x < 8
   guard read[0] == 0
-  return Count(x)?
+  return Count(x)
 
 record Pair left right:owner
 frame Packet pair:Pair tail:owner
@@ -31,38 +31,33 @@ signature Row(..slot:Cell)
 signature Last take data:owner
 record Tail data:owner
 
-fragment ReleaseLeaf(place leaf, syntax pick)
-  static expand {pick} in [leaf]
-    using {pick}
-    fault()
-
-fragment GroupedFault(place leaf, place other, syntax previous)
-  static expand {previous} in [other]
-    expand ReleaseLeaf(leaf, {previous})
+fragment GroupedFault(place first, place last)
+  static expand selected in [last, first]
+    using selected
+  fault()
 
 fn grouped(..result:Row, .._frame2:Last, raw:word):word
   using result.slot.item
   if raw == 0
     using held := Tail(move _frame2.data)
     place last = held.data
-    using last
     place first = result.slot.item.left
-    expand GroupedFault(first, last, held)
+    expand GroupedFault(first, last)
   using held := Tail(move _frame2.data)
   guard raw < 8
   return raw
 
 fn probe [trap] (raw mode direct:word):word
   if direct >= 4
-    left, right, tail := setup()?
+    left, right, tail := setup()
     pair := Pair(move left, move right)
     if direct == 5
-      return grouped(move pair, move tail, raw)?
+      return grouped(move pair, move tail, raw)
     using pair
     using tail
     invoke opened(pair, tail, raw, mode)?
     return raw
-  one, two, send := setup()?
+  one, two, send := setup()
   if direct == 2
     if mode == 1
       using one
@@ -84,20 +79,20 @@ fn probe [trap] (raw mode direct:word):word
     if direct == 1
       using on fail send
       guard raw < 8
-      n := Count(raw)?
+      n := Count(raw)
       drop send
       return word(n)
-    n := consume(move send, one, raw)?
+    n := consume(move send, one, raw)
     return word(n)
   using two
   using one
   if direct == 1
     using on fail send
     guard raw < 8
-    n := Count(raw)?
+    n := Count(raw)
     drop send
     return word(n)
-  n := consume(move send, one, raw)?
+  n := consume(move send, one, raw)
   return word(n)
 
 fn stop()
@@ -119,7 +114,7 @@ fn backedge(raw:word):word
 
 pub fn run(raw mode direct:word):word
   if direct == 3
-    return backedge(raw)?
+    return backedge(raw)
   let out:word
   if try invoke probe(raw, mode, direct, out)
     return out

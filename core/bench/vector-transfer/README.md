@@ -1,13 +1,13 @@
 # Vector transfer and relative reserve
 
-`vector_append(edit receiver donor)?` moves every donor element to the end of the receiver in order. The donor stays usable with its original allocation. For example, appending `[c, d]` to `[a, b]` gives `[a, b, c, d]` and `[]`. Splitting the result at index 1 leaves `[a]` in the original allocation and moves `[b, c, d]` to a new vector. Both operations admit elements with mandatory settlement obligations. [Public transfer operations](../../std/vector_transfer.vive)
+`vector_append(edit receiver donor)` moves every donor element to the end of the receiver in order. The donor stays usable with its original allocation. For example, appending `[c, d]` to `[a, b]` gives `[a, b, c, d]` and `[]`. Splitting the result at index 1 leaves `[a]` in the original allocation and moves `[b, c, d]` to a new vector. Both operations admit elements with mandatory settlement obligations. [Public transfer operations](../../std/vector_transfer.vive)
 
 | Operation | Success | Refusal |
 |---|---|---|
-| `vector_append(edit v donor)?` | Returns both vectors. The donor is empty and retains its capacity. | Both vectors retain their original allocations and elements. |
-| `suffix := vector_split_off(edit v, at)?` | Returns the original vector with its prefix and a separately owned suffix. Splitting at the length produces an empty suffix without allocating. | The original vector remains intact and the suffix output stays vacant. |
-| `vector_reserve(edit v, additional)?` | Ensures space for at least `len + additional` elements. Growth starts at four or doubles capacity, and uses the required total when it exceeds that target. | Overflow or refused allocation leaves the vector intact. |
-| `vector_reserve_exact(edit v, additional)?` | Requests the required logical capacity when it exceeds current capacity. A request that already fits leaves the backing intact. | Overflow or refused allocation leaves the vector intact. |
+| `vector_append(edit v donor)` | Returns both vectors. The donor is empty and retains its capacity. | Both vectors retain their original allocations and elements. |
+| `suffix := vector_split_off(edit v, at)` | Returns the original vector with its prefix and a separately owned suffix. Splitting at the length produces an empty suffix without allocating. | The original vector remains intact and the suffix output stays vacant. |
+| `vector_reserve(edit v, additional)` | Ensures space for at least `len + additional` elements. Growth starts at four or doubles capacity, and uses the required total when it exceeds that target. | Overflow or refused allocation leaves the vector intact. |
+| `vector_reserve_exact(edit v, additional)` | Requests the required logical capacity when it exceeds current capacity. A request that already fits leaves the backing intact. | Overflow or refused allocation leaves the vector intact. |
 
 The two transfer procedures reserve all destination space before moving the first element. A single checked compaction loop takes owners from the front and places them in reserved slots. The Lean results establish exactly which source prefix and destination sequence remain. They also prove that the word addition guard accepts precisely representable totals and that a reserved Reference put transfers the original value without changing memory accounting. [Reserve operations](../../std/owned_vector.vive) · [Transfer proofs](Transfer.lean)
 

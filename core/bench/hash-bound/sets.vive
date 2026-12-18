@@ -12,21 +12,21 @@ fn set_history<P> take builder:P, n cap reserve -> result
   let set:PolicySet<word,P>
   size := if reserve == 0 then 0 else cap
   using on fail builder
-    set = policy_set_with_capacity_and_hasher(size, move builder)?
+    set = policy_set_with_capacity_and_hasher(size, move builder)
   using set
   h := 7
   for i in ..n
-    if policy_set_insert_if_absent(edit set, key_at(i))? != 1 then fault()
-    if policy_set_insert_if_absent(edit set, key_at(i))? != 0 then fault()
-  policy_set_reserve(edit set, n + 37)?
+    if policy_set_insert_if_absent(edit set, key_at(i)) != 1 then fault()
+    if policy_set_insert_if_absent(edit set, key_at(i)) != 0 then fault()
+  policy_set_reserve(edit set, n + 37)
 
   on fail fault()
   for i in ..n
     key := key_at(i)
-    h = 33 * h + word(policy_set_get(set, &key)?)
-    h = 33 * h + policy_set_take(edit set, &key)?
+    h = 33 * h + word(policy_set_get(set, &key))
+    h = 33 * h + policy_set_take(edit set, &key)
   last := 23
-  return 33 * h + policy_hash(policy_set_hasher(set)?, &last)?
+  return 33 * h + policy_hash(policy_set_hasher(set), &last)
 
-pub fn rotate_set:History => set_history(rotate_builder(seed)?, ..)?
-pub fn constant_set:History => set_history(constant_builder(seed)?, ..)?
+pub fn rotate_set:History => set_history(rotate_builder(seed), ..)
+pub fn constant_set:History => set_history(constant_builder(seed), ..)

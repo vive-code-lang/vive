@@ -13,8 +13,7 @@ namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
 open FamilyOutput (InstanceScope)
 
-/-- Raw directives in a projected fragment keep the same selector
-    origins as statement fragments, including forwarded operands. -/
+/-- Read each operand of an emitted layout in its supplier's scope. -/
 def fragmentScope (codes : Codes) (source : Expansion)
     (instances : Thunk (Std.HashMap FamilyInstance Source.FileExports) := .pure {}) : Codes :=
   let {declaration?,..} := codes
@@ -65,18 +64,6 @@ def aliasLayout (scope : Thunk Source.Headers.Products) (name : String) :=
   let key := Core.TypeExpr.nominalKey name
   let alias := (calls.layoutScope? shapes).bind (·.alias? key)
   alias.bind (calls.aliasShape? shapes key) <|> shapes.declared? name
-
-private def referencedTypes (bound : List String) : Core.TypeExpr → List String
-  | .integer _ => []
-  | .array _ t => referencedTypes bound t
-  | .app n args => if bound.contains n then [] else
-      Core.TypeExpr.nominalKey n :: args.flatMap (referencedTypes bound)
-
-def aliasInputs? : List String → Option (List String)
-  | ["type",lhs,"=",ty] => do
-    let args ← if lhs.back == '>' then (Core.declaredName lhs).toOption.map Prod.snd else some []
-    return referencedTypes args (← (Core.TypeExpr.read ty).toOption)
-  | _ => none
 
 /-- Resolve each dependency against the declarations in force at this site.
     Only reachable emitted layouts and provider aliases contribute. -/
@@ -178,7 +165,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
     next := {next with region}
     if !header then continue
     if Source.staticTable row.toSubstring then
-      let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
+      let d ← (LiteralTable.capture path lines i (fragmentScope next.groups expanded)).mapError (expanded.locateError (some path))
       let groups := next.groups.includeTable {d with header := expanded.locate d.header}
       next := {next with groups := retain next.groups groups d.header.words[2]!}
       continue
@@ -240,10 +227,6 @@ def Prefix.emitted (p : Prefix) (path : String) (rows : Array ExpandedRow) :=
   else if !p.groups.rendered.isEmpty && Source.codesHead head then
     p.publish path (rows.extract p.stop rows.size) true
   else p
-
-def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
-    Except String Family :=
-  FamilyDirective.loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env codes.fragmentSites
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
@@ -412,96 +395,36 @@ def continuations (rows : List ExpandedRow) : Std.HashSet Nat := Id.run do
 def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
   Substitution.instantiate r.origin r.text (min margin (indent r)) env "  "
 
-/-- Codes and attributes consume an integer's digits. Tables and
-    fragment arguments keep the type for later expressions. -/
-def cellBindings (grouped : Bool) (env : Substitution.Bindings) (call : Bool) :
-    Option Substitution.Bindings :=
-  if call || !grouped || env.isEmpty then none else
+/-- Codes and attributes consume an integer's digits. Tables retain its type. -/
+def cellBindings (grouped : Bool) (env : Substitution.Bindings) : Option Substitution.Bindings :=
+  if !grouped || env.isEmpty then none else
     env.fold (fun cells key value => match primitiveCell? value with
       | none => cells
       | some n => some ((cells.getD env).insert key (toString n))) none
 
 abbrev NumberedCells (grouped : Bool) (env : Substitution.Bindings) :=
-  { cells : Option Substitution.Bindings // cells = cellBindings grouped env false }
-
-/-- The resolved name explicitly selects this column. A protected
-    spelling can also fill an otherwise unbound plain hole. -/
-def selectedAliases (env : Substitution.Bindings) (key name value : String)
-    (aliases : List (String × String)) :=
-  let alias := "{" ++ Family.unbraced value ++ "}"
-  let aliases := if value == name || !env.contains alias then (key,alias) :: aliases else aliases
-  if value.front != '`' then aliases else
-  let plain := Source.memberName value
-  let hole := "{" ++ plain ++ "}"
-  if env.contains hole || env.contains plain then aliases else (key,hole) :: aliases
-
-/-- Resolve the supplied names before entering the row. A selected
-    operand can supply a helper's binder, so distinctness is checked
-    after this selection as well as on the written header. -/
-def columnAliases (sites : Array RowOrigin) (env : Substitution.Bindings) (header : Header) :
-    Option (List (String × String)) := Id.run do
-  if sites.isEmpty then return some []
-  let .loop input := header | return some []
-  let .ok ((b,c),_) := input.get | return some []
-  let mut aliases := []
-  let mut roles : Substitution.Bindings := {}
-  for i in [2:c.pos-1] do
-    let t := c.tokens[i]!
-    let key := ((Family.wholeHole? t).filter b.names.contains).getD t.text
-    let label := Family.unbraced key
-    unless label.startsWith privateStem do continue
-    let some row := sites[t.sourceLine-1]? | continue
-    let some mark := row.mark? (t.sourceColumn+(key.front == '{').toNat) | continue
-    let some name := mark.spelling? | do
-      if let .bound role _ _ := row.token t.sourceColumn then roles := roles.insert key role
-      continue
-    let source := Family.unbraced name
-    let suffix := label.drop mark.width
-    let value := if name.contains '{' && !Family.bracedName name then
-        let arg := row.fragment.bind (·.keys[privateSymbol (label.take mark.width)]?)
-        FamilyFragment.columnName {t with text := name} (arg.getD {}).marks fun part =>
-          (Substitution.interpolation env (part ++ suffix)).getD ("{" ++ part ++ "}")
-      else if name.front == '{' && source.startsWith privateStem then
-        (Substitution.interpolation env (source ++ suffix)).getD name
-      else bindName env name
-    roles := roles.insert key value
-    aliases := selectedAliases env key name value aliases
-  if !roles.isEmpty && b.names.size > 1 then
-    let names := Family.boundNames true (b.names.toList.map fun k => roles.getD k k)
-    unless Vive.allDistinct (names.map Family.roleKey) do return none
-  return some aliases
-
-def aliasValues (names : List (String × String)) (env : Substitution.Bindings) :=
-  names.foldl (fun acc (key,name) => (env[key]?).elim acc (acc.insert name)) env
-
-/-- Both names read the same cell in its supplying module. -/
-def bindAliases (names : List (String × String)) (row : InstanceScope) : InstanceScope :=
-  let keys := names.foldl (fun acc (key,name) => FamilyOutput.bindKey acc name row.keys[key]?) row.keys
-  {row with keys, values := aliasValues names row.values}
+  { cells : Option Substitution.Bindings // cells = cellBindings grouped env }
 
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
-    (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
+    (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : FamilyOutput.Buffer) (previous : Option Bool := none)
     (read := readHeader path lines)
-    (digits : Option (NumberedCells grouped scope.values) := none) : Except String (Array ExpandedRow) := do
+    (digits : Option (NumberedCells grouped scope.values) := none) : Except String FamilyOutput.Buffer := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
   let env := scope.values
   let lexical := if scope.source?.isSome then scope.codes codes else codes
-  match ← action lexical path lines (row.origin.number-1) env previous read with
+  let next ← action lexical path lines (row.origin.number-1) env previous read
+  match next with
   | none =>
-    let bind := fun values => Substitution.instantiate row.origin row.text margin values "  "
-    let head := bind env
-    let invokes := FamilyFragment.invokes head
-    -- Ordinary members share the numbered cells of this scope.
-    -- A fragment call still receives its typed arguments.
-    let digits := if invokes then digits else digits <|> some ⟨cellBindings grouped env false, rfl⟩
-    let cells := if invokes then none else digits.bind (·.val)
-    let bound := cells.elim head bind
-    let call := if cells.isSome then FamilyFragment.invokes bound else invokes
-    let (body,rest) := tail.span (follows sites call margin)
-    let more := body.map (bindMore margin (cells.getD env))
-    let entries := if call then bound::more else members grouped bound more scope codes.fragmentSites
+    if FamilyFragment.invokes row then
+      failAt path site "S_SYNTAX" "write a member row or use 'static for' over a collection"
+    let digits := digits <|> some ⟨cellBindings grouped env, rfl⟩
+    let values := (digits.bind (·.val)).getD env
+    let bound := Substitution.instantiate row.origin row.text margin values "  "
+    let (body,rest) := tail.span (follows sites false margin)
+    let more := body.map (bindMore margin values)
+    let entries := members grouped bound more scope codes.fragmentSites
     emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read digits
   | some (stop, .binding name value) =>
     emit grouped codes path lines sites (scope.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
@@ -510,61 +433,14 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let (body,next) := rest.span (follows sites true margin)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let child := indent first
-    let some names := columnAliases codes.fragmentSites scope.values (read (row.origin.number-1))
-      | failAt path site "S_SYNTAX" "duplicate family parameter"
     let out ← (scope.plan f lines).foldM out fun acc env =>
-      emit grouped codes path lines sites (bindAliases names env) child body acc none read
+      emit grouped codes path lines sites env child body acc none read
     emit grouped codes path lines sites scope margin next out test read digits
 partial_fixpoint
 
-def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := #[]) : List ExpandedRow :=
+def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
   (lines.toList.zipIdx first).filterMap fun (text,number) =>
-    if !FamilyBody.content text then none else
-    let fragment := if sources.isEmpty then none else sources[number-1]?.map fun row =>
-      {source:=text,keys:={},inputs:=row.changes : LocalRow}
-    some {text,origin:={number,fragment}}
-
-/-- Resolve one contribution after substituting its enclosing loop. Project
-    the fragment's own loops over its physical rows, reporting a malformed
-    body at its authored site. Generated members identify their invocation. -/
-def contributed (grouped : Bool) (sites : Array RowOrigin) (line : Nat) (r : ExpandedRow) : ExpandedRow :=
-  let role := if !grouped || r.origin.role matches .columns _ then r.origin.role else cellSites {} sites [r]
-  {text:=r.text,origin:={number:=line,role}}
-
-def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (move : RowOrigin → RowOrigin) (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
-  let invocation := (row :: body).map fun r => {r with origin := move r.origin}
-  let prepared : FamilyPass.Prepared := ⟨families,false,invocation.toArray,Thunk.pure (.ok codes)⟩
-  let some source ← FamilyFragment.finish path prepared false | return #[row]
-  let lines := Source.Rows.fields source.source
-  let rows := bodyRows lines 1 source.sites
-  let read := (headers path lines 0 lines.size).read
-  let scope : InstanceScope := {source? := some (.fragment source.sites,lines)}
-  let members_ ← (emit grouped {codes with fragmentSites := source.sites} path lines (continuations rows) scope 2 rows #[] none read).mapError
-    (source.locateError (some path))
-  return members_.map (contributed grouped source.sites row.origin.number)
-
-/-- A shared name list can emit a row spelled `expand ...`. An
-    invocation, including a bound command, comes from outside such a list. -/
-def calls (lines : Array String) (row : ExpandedRow) :=
-  FamilyFragment.invokes row && lines[row.origin.number-1]!.toSubstring.trimLeft.front != '('
-
-/-- Bind each supplied block to its own invocation after the outer table
-    selectors have run. The ordinary fragment expander owns splicing. -/
-def contribute (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (lines : Array String) (sites : Std.HashSet Nat) (move : RowOrigin → RowOrigin) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  let row :: rest := rows | return out
-  if calls lines row then
-    let (body,next) := rest.span (follows sites true (indent row))
-    let fresh ← contribution grouped path families codes move row body
-    contribute grouped path families codes lines sites move next (out ++ fresh)
-  else contribute grouped path families codes lines sites move rest (out.push row)
-partial_fixpoint
-
-def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
-    (lines : Array String) (sites : Std.HashSet Nat) (move : RowOrigin → RowOrigin) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  unless rows.any (calls lines) do return rows
-  contribute grouped path families codes lines sites move rows.toList #[]
+    if FamilyBody.content text then some {text,origin:={number}} else none
 
 /-- Two operands with the same spelling can select different catalogs.
     Consume their suppliers in order as the row reader reaches each one. -/
@@ -583,7 +459,8 @@ def splicePieces (scope : Codes) (sites : List ByteOperand) (inside : Bool) :
     let input := nextPiece scope sites token
     let piece ← if inside then CodeColumns.projectedPiece input.1 token else pure token
     let active := token == "(" || (inside && token != ")")
-    return piece :: (← splicePieces scope input.2 active rest)
+    let tail ← splicePieces scope input.2 active rest
+    return piece :: tail
 
 /-- Remove quotes from a component only after the enclosing
     columns have selected their names and suppliers. -/
@@ -620,10 +497,10 @@ def spliceRow (scope : Codes) (path : String) (row : ExpandedRow) : Except Strin
 def locate (path : String) (move : RowOrigin → RowOrigin) :=
   LocatedMessage.locate (fun n => some (move {number:=n})) (some path)
 
-def materialize (grouped : Bool) (path : String) (families : TemplateScope) (scope : Codes)
-    (lines : Array String) (sites : Std.HashSet Nat) (move : RowOrigin → RowOrigin) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  let rows ← fragments grouped path families scope lines sites move rows
-  if grouped then (rows.mapM (spliceRow scope path)).mapError (locate path move) else return rows
+def materialize (grouped : Bool) (path : String) (scope : Codes)
+    (move : RowOrigin → RowOrigin) (out : FamilyOutput.Buffer) : Except String FamilyOutput.Buffer :=
+  if grouped then (out.mapM (spliceRow scope path)).mapError (locate path move)
+  else .ok out
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 
@@ -668,7 +545,7 @@ def bindColumns (scope : InstanceScope) (schema : ExpandedRow) :=
   {schema with text := fields.text, origin.role := role}
 
 def expand (path : String) (lines : Array String) (pos : Nat)
-    (previous : Array ExpandedRow) (p : Prefix) (families : TemplateScope)
+    (previous : Array ExpandedRow) (p : Prefix)
     (scope : InstanceScope := {}) (move : RowOrigin → RowOrigin := id) : Except String (Result pos lines.size) := do
   let start := move {number:=pos+1}
   let owner := start.file.getD path
@@ -679,7 +556,6 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let stop := FamilyBody.nextStart lines endAt (pos+1)
   if h : stop ≤ lines.size then
     let exported := Source.RowHead.begins lines[pos]!.toSubstring ["pub"]
-    let header : ExpandedRow := ⟨String.intercalate " " (published raw exported),{number:=pos+1}⟩
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt owner site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
@@ -694,11 +570,12 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let entries := if sorted then body.drop 1 else body
     let read := (headers path lines (pos+1) stop).read
     let sites := continuations entries
-    let expanded ← (emit grouped index.codes path lines sites scope (indent schema) entries #[] none read).mapError (locate path move)
-    let expanded ← materialize grouped path families index.codes lines sites move expanded
+    let out ← (emit grouped index.codes path lines sites scope (indent schema) entries #[] none read).mapError (locate path move)
+    let expanded ← materialize grouped path index.codes move out
     let entries := if sorted then byName expanded else expanded
     let data := if layout.isSome then entries else
       (if attributes then #[columnRow.get] else #[]) ++ entries
+    let header : ExpandedRow := ⟨String.intercalate " " (published raw exported),{number:=pos+1}⟩
     let intro_ ← if ((Source.codeParts raw).1.drop 2).contains "lookup" then do
       let src := #[header] ++ data
       let siteOf := fun n => src[n-1]?.map fun r => move r.origin

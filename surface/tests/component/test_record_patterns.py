@@ -50,7 +50,7 @@ class RecordPatterns(unittest.TestCase):
             ("Produced(prefix, row, tail)", "Produced(row, row, tail)", "duplicate local"),
             ("Produced(prefix, row, tail)", "Produced(row, tail)", "binding for each field"),
             ("Refused(_) => return 100", "Refused(_) => return Wide(row.left)", r"unknown place 'row\.left'"),
-            ("reply(n, flag)?", "reply(row, flag)?", "unknown place 'row'"),
+            ("reply(n, flag)", "reply(row, flag)", "unknown place 'row'"),
             ("row = Left(0, false)", "row = Right(0, false)", "expected Right, found Left"),
             ("      Refused(_) => return 100\n", "", "missing Reply arm 'Refused'"),
         ]:

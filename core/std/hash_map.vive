@@ -48,12 +48,12 @@ namespace map
     pos = (mask + 1) * 2 + group * 16 + (shift >> 2)
 
   fn seek: Probe
-    hash .. ?
+    hash ..
     tag = (hash >> 57) + 128
     group = hash & mask
     while true
       pos = group * 2
-      ctrl = data[pos]?
+      ctrl = data[pos]
       # Test eight fingerprints together. Subtraction can flag a neighbor.
       # Compare the full reversible hash of each candidate.
       bits = ctrl ^ tag * 0x0101010101010101
@@ -61,12 +61,12 @@ namespace map
       while bits != 0
         ctz shift bits
         shift &= 56
-        address .. ?
-        if data[pos]? == hash
+        address ..
+        if data[pos] == hash
           bits = 1
           return
         bits &= bits - 1
-      if data[group * 2 + 1]? == 0 break
+      if data[group * 2 + 1] == 0 break
       group = group + 1 & mask
       # Churn can leave every group with live displaced entries.
       if group == hash & mask break
@@ -78,7 +78,7 @@ namespace map
     group = hash & mask
     while true
       pos = group * 2
-      ctrl = data[pos]?
+      ctrl = data[pos]
       bits = ~ctrl & 0x8080808080808080
       if bits != 0 break
       data[pos + 1] += 1
@@ -87,7 +87,7 @@ namespace map
     shift &= 56
     ctrl ^= tag << shift
     data[pos] = ctrl
-    address .. ?
+    address ..
     data[pos] = hash
     data[pos + 1] = value
 
@@ -105,14 +105,14 @@ namespace map
       release(old)
     scan = 0
     while scan <= mask >> 1
-      lanes = data[scan * 2]? & 0x8080808080808080
+      lanes = data[scan * 2] & 0x8080808080808080
       while lanes != 0
         ctz shift lanes
         shift &= 56
         # The new group count equals the old metadata area in words.
         pos = mask + 1 + scan * 16 + (shift >> 2)
-        hash = data[pos]?
-        value = data[pos + 1]?
+        hash = data[pos]
+        value = data[pos + 1]
         invoke place(.., data: old)?
         lanes &= lanes - 1
       scan++
@@ -136,13 +136,13 @@ namespace map
     invoke seek(..)?
     guard bits != 0
     pos++
-    value = data[pos]?
+    value = data[pos]
 
   pub proc erase(%Map)
     invoke seek(..)?
     guard bits != 0
     pos++
-    value = data[pos]?
+    value = data[pos]
     pos = group * 2
     ctrl ^= tag << shift
     data[pos] = ctrl

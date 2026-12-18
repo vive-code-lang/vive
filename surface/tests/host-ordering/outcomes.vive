@@ -21,7 +21,7 @@ instantiate Checked error_wide_allowed raw.error_wide u32
 
 family Discard name worker
   pub fn name(order:Order):bool
-    ignored := worker(order)?
+    ignored := worker(order)
     return true
 
 instantiate Discard ignore_first7 first7_reply

@@ -65,7 +65,7 @@ theorem Inserted.output (h : Inserted ps) (src : '\n' ∉ ps.flatMap Segment.ori
 theorem interpolated {name : String} (bindings : Environment env)
     (hit : Vive.Surface.Frame.Substitution.interpolation env name embedded = some word) : Single word := by
   obtain ⟨cell,key,rfl⟩ := Diagnostics.Substitution.interpolation_keys hit
-  have one : Single cell := by rcases key with key | key | key <;> exact bindings _ _ key
+  have one : Single cell := bindings _ _ key
   unfold Vive.Surface.Frame.Substitution.spelling
   split
   · cases Vive.Surface.Frame.integerCell? cell <;> first | exact one | exact integer _
@@ -75,14 +75,19 @@ theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Repla
   cases hit with
   | bare _ hit => exact scope _ _ hit
   | quoted _ _ hit =>
-    rcases Diagnostics.Substitution.quoted_keys hit with key | key <;> exact scope _ _ key
-  | braced _ hit => exact interpolated scope hit
+    exact scope _ _ (Diagnostics.Substitution.quoted_keys hit)
+  | braced _ hit =>
+    have clean := interpolated scope hit
+    unfold Vive.Surface.Frame.Substitution.renderHole
+    split
+    · exact (Single.append (by decide) clean).append (by decide)
+    · exact clean
 
 theorem scanned (origin : Vive.Surface.Frame.RowOrigin) (clean : Single s) (scope : Environment env) :
     Single (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text := by
   change '\n' ∉ (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text.data
   rw [Diagnostics.Substitution.scan_eq,Diagnostics.Substitution.fold_text]
-  have terms : Inserted (parts env s.toList .bare origin.fragment s origin.role.label?) := by
+  have terms : Inserted (parts env s.toList .bare origin.fragment origin.role.label?) := by
     intro p mem v eq
     exact replaced scope (parts_symbol _ _ mem eq)
   exact terms.output (by rw [parts_source]; exact clean)

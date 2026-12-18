@@ -5,12 +5,12 @@ pub family Sequence name Container
     on fail
       fault()
     let first:&owner
-    using it := {name}_iter(view)?
-      using second := {name}_iter(view)?
+    using it := {name}_iter(view)
+      using second := {name}_iter(view)
       let item:&owner
       if !try invoke {name}_iter_next view second first
         if try invoke {name}_iter_next_back view it item then fault()
-        return 0, {name}_iter_len(view, it)?, 0xffffffffffffffff
+        return 0, {name}_iter_len(view, it), 0xffffffffffffffff
       using on fail first
       if mode == 2 then fault()
       pos := 0
@@ -20,27 +20,27 @@ pub family Sequence name Container
           if !try invoke {name}_iter_next view it item then break
         else
           if !try invoke {name}_iter_next_back view it item then break
-        remaining := {name}_iter_len(view, it)?
+        remaining := {name}_iter_len(view, it)
         invoke write_owner out pos item remaining ?
         drop item
         rows +%= 1
       if rows < limit
         if try invoke {name}_iter_next view it item then fault()
         if try invoke {name}_iter_next_back view it item then fault()
-      left = {name}_iter_len(view, it)?
+      left = {name}_iter_len(view, it)
     held = first[0]
 
   pub fn {name}_history(n reserve rotation pattern limit mode:word, edit out:mutbytes) -> rows left held:word
-    using q := {name}_init<owner>(reserve)?
+    using q := {name}_init<owner>(reserve)
     on fail
       fault()
     for i in ..n
-      using on fail item := make_item(i)?
-      {name}_push_back(edit q, move item)?
+      using on fail item := make_item(i)
+      {name}_push_back(edit q, move item)
     for i in ..rotation
       if !try invoke {name}_pop_front q item then break
       using on fail item
-      {name}_push_back(edit q, move item)?
+      {name}_push_back(edit q, move item)
     if mode == 1
-      return 0, {name}_len(&q)?, 0xffffffffffffffff
-    return read(&q, pattern, limit, mode, edit out)?
+      return 0, {name}_len(&q), 0xffffffffffffffff
+    return read(&q, pattern, limit, mode, edit out)

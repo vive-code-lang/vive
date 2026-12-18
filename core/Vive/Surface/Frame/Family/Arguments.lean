@@ -14,27 +14,35 @@ def moreParameters (fragment : Bool) : Parse Bool := do
   let next := (← peek).text
   return (!fragment || next != "local") && next != "<eof>"
 
-def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
+def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token)
+    (offset : Nat) (index := false) : LocalKey := Id.run do
+  let written := token.lexical && row.lexical token
   let source := row.token token.column
   let scopes := source.operandUses row token.column
-  let key := {key with parameters := if scopes.isEmpty then key.parameters else (offset,scopes)::key.parameters}
   let refs := source.workers row token.column
-  let key := if refs.isEmpty then key else {key with workers := (offset,refs) :: key.workers}
+  let offsets := row.inputOffsets source token.column token.text.length
+  let key := {key with
+    syntaxOffsets := if written && !index then key.syntaxOffsets else (offset,written)::key.syntaxOffsets
+    target? := if offset == 0 then row.fragmentBinding? token.column <|> key.target? else key.target?
+    workers := if refs.isEmpty then key.workers else (offset,refs)::key.workers
+    parameters := if scopes.isEmpty then key.parameters else (offset,scopes)::key.parameters}
   let marks := row.marksAt token.column token.text fun _ => source.mark? row
-  let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
+  -- An embedded column keeps its issuer through a continued line or a forwarded argument.
+  let owners := fun (k : LocalKey) (i : Nat) => if i == 0 then k.modules else match row.owner? (token.column+i) with
+    | none => k.modules
+    | some site => (offset+i,site) :: k.modules
+  let key := marks.foldl (init := key) fun k (i,m) =>
+    {k with marks := (offset+i,m)::k.marks, modules := owners k i}
   let holes := row.holesAt token.column token.text source
-  let extra := (row.inputOffsets source token.column token.text.length).filterMap fun i =>
+  let extra := offsets.filterMap fun i =>
     if (holes.lookup i).isSome then none else
     let scopes := (row.token (token.column+i)).uses row
     if scopes.isEmpty then none else some (offset+i,scopes)
   let key := {key with parameters := extra.reverse ++ key.parameters}
   let key := holes.foldl (init:=key) fun k (i,m) =>
-    let modules := if i == 0 then k.modules else match row.owner? (token.column+i) with
-      | none => k.modules
-      | some site => (offset+i,site) :: k.modules
     let scopes := if i == 0 then [] else (row.token (token.column+i)).uses row
     let parameters := if scopes.isEmpty then k.parameters else (offset+i,scopes)::k.parameters
-    {k with holes := (offset+i,m)::k.holes,modules,parameters}
+    {k with holes := (offset+i,m)::k.holes,modules := owners k i,parameters}
   let site? := source.owner? (if token.text == ".." then row.rangeSite? path else row.literal?)
   if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}
@@ -117,19 +125,56 @@ def tokenText (s : Cursor) (stop : Nat) :=
   if stop-s.pos == 1 then (atToken s.tokens s.pos).text
   else tokenSpan s stop "" fun text t gap => (if gap then text.push ' ' else text) ++ t.text
 
-def originSpan (row : RowOrigin) (s : Cursor) (stop : Nat) :=
-  tokenSpan s stop (0,({} : LocalKey)) fun (i,key) t gap =>
-    let offset := if gap then i+1 else i
-    (offset+t.text.length,tokenOrigin s.path key row t offset)
+/-- Keep the grammar inside a place's subscript. A literal list supplies
+    individual cells, so its brackets do not confer this authority. -/
+def indexDepth (path : Bool) (depth : Nat) (t : Token) :=
+  if path && t.text == "[" then depth+1 else if t.text == "]" then depth-1 else depth
 
-/-- Parentheses carry syntax through substitution, including its grouping. -/
+def originSpan (row : RowOrigin) (s : Cursor) (stop : Nat) :=
+  let path := placeWord (atToken s.tokens s.pos).text
+  let span := tokenSpan s stop (0,0,({} : LocalKey)) fun (i,depth,key) t gap =>
+    let offset := if gap then i+1 else i
+    (offset+t.text.length,indexDepth path depth t,tokenOrigin s.path key row t offset (depth != 0))
+  (span.1,span.2.2)
+
+/-- Punctuation is grammar. A single template token denotes a name or literal. -/
+def atom (t : Token) :=
+  t.text.front.isDigit || Core.ByteLiterals.quoted t.text || Core.ByteLiterals.packed t.text ||
+    Template.namePart Family.placeCell t
+
+/-- A template input supplies a whole selection. A leading dot can
+    start a constructor or a fractional literal. Vacancy and refusal
+    markers belong to the declaration or instruction that uses them. -/
+def invalidOperand? (s : Cursor) (stop : Nat) : Option Token := Id.run do
+  for i in [s.pos:stop] do
+    let t := s.tokens[i]!
+    let op := t.text
+    if op == "?" then return some t
+    if !(op matches "." | "::" | ":") then continue
+    let next := (atToken s.tokens (i+1)).text
+    if i+1 == stop || (next matches ")" | "]" | ",") then return some t
+    if i == s.pos || (s.tokens[i-1]!.text matches "(" | "[" | ",") then
+      let call := next == "(" || i+2 < stop && (atToken s.tokens (i+2)).text == "("
+      if op != "." || !(call || next.front.isDigit) then return some t
+  return none
+
+/-- Keep the authored grouping of a template operand. -/
 def textual : Parse String := do
   let s ← get
   if ← accept "(" then
     let _ ← Family.series (valueSpan false) (accept ",")
     expect ")"
-  else valueSpan true
-  return tokenText s (← get).pos
+  else
+    valueSpan true
+    let first := atToken s.tokens s.pos
+    if (← get).pos == s.pos+1 && !atom first then
+      syntaxError first "expected a name or literal as a template input"
+  let stop := (← get).pos
+  match invalidOperand? s stop with
+  | some t => syntaxError t <| if t.text == "?" then
+      "remove '?' from this template input. For a vacant slot, pass a signature"
+    else "write the complete selection in one template input"
+  | none => return tokenText s stop
 
 def mode? : String → Option TemplateInput
   | "syntax" => some .text
@@ -138,7 +183,7 @@ def mode? : String → Option TemplateInput
   | _ => none
 
 def mode (runtime : Bool) : Parse (Option TemplateInput) := do
-  if !runtime then return some .text
+  if !runtime then return some (if ← accept "static" then .capture .constant else .text)
   let chosen := mode? (← peek).text
   if chosen.isSome then discard take
   return chosen
@@ -169,10 +214,6 @@ def formalInput (chosen : Option TemplateInput) : Parse TemplateInput := do
 def fallback : Parse (Option String) := do
   if ← accept "=" then return some (← textual)
   return none
-
-/-- Inferred locals accept either spelling of an ordinary place. -/
-def placeKey (name : String) :=
-  if booleanWord name || name.contains '-' then "`" ++ name ++ "`" else name
 
 def formal (runtime : Bool) : Parse TemplateFormal := do
   let chosen ← mode runtime
@@ -227,15 +268,17 @@ def reader (statements assembly exported : Bool) : Parse (Token × Array Templat
   if assembly then expect "asm"
   definition statements assembly
 
-def spelling (capture bare : Bool) : Parse String :=
-  if capture then do
+def spelling (input : TemplateInput) (bare : Bool) : Parse String :=
+  if input.captured then do
+    let s ← get
     valueSpan bare
-    return ""
+    let last ← get
+    return if input matches .capture .constant then tokenText s last.pos else ""
   else textual
 
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
-  let text ← spelling f.input.captured (bare || f.key == "..")
+  let text ← spelling f.input (bare || f.key == "..")
   return ⟨f,text,start,← get,none⟩
 
 /-- One pass over the explicit tail fixes its arity. Commas delimit
@@ -250,40 +293,19 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
     gap :: suffix paren {s with pos:=stop} fuel
 
-/-- A required role uses its place key first, then the other syntax spellings. -/
-@[inline] def supplied? (lookup : String → Option α) (key : String) : Option α :=
-  lookup key <|>
-    let name := Source.memberName key
-    lookup (if name == key then "`" ++ name ++ "`" else name) <|>
-      lookup ("{" ++ name ++ "}") <|> lookup ("{`" ++ name ++ "`}")
-
-/-- A protected column can have a private root even when a syntax
-    input already occupies its bare spelling. -/
-def roleAlias? (lookup : String → Option StatementInput) (name : String) :=
-  supplied? (fun key => do
-    let arg ← lookup key
-    let mark ← arg.marks.lookup 0
-    guard (mark.width == arg.text.length && mark.spelling?.any (fun k => Family.roleKey k == name))
-    return privateSymbol arg.text) name
+/-- A marked private column forwards its selected root. -/
+def roleAlias? (lookup : String → Option StatementInput) (name : String) : Option String := do
+  let arg ← lookup (Family.bindingName name)
+  let mark ← arg.marks.lookup 0
+  guard (mark.width == arg.text.length && mark.spelling?.any (fun k => Family.roleKey k == name))
+  return privateSymbol arg.text
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 
 /-- Keep the marks and file of the argument that supplies the role. -/
-def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : String × LocalKey := Id.run do
-  let formal := placeKey (Family.roleKey formal)
-  let quoted := reserved formal
-  let spelling := if quoted then spellName formal else formal
-  -- A copied marker belongs to the file or fragment that supplied it.
-  if let some row := origin then
-    unless row.token gap.site.column matches .literal do
-      let owner? := row.rangeOwner? gap.begin_.path gap.site.column
-      let found := (owner?.bind (·.roles?)).bind fun scope => supplied? scope.find? formal
-      let some arg := found | return (spelling,{modules := (owner?.map (0,·)).toList})
-      let modules := (List.range arg.text.length).filterMap fun i => (arg.owner? i).map (i,·)
-      let workers := if arg.workers.isEmpty then [] else [(0,arg.workers)]
-      return (arg.text,{marks := arg.marks.reverse,holes := arg.holes,modules,workers,parameters := arg.parameters})
-  let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
-  let (key,text) := supplied.getD (formal,spelling)
+def binding (origin : Option RowOrigin) (key : String) : String × LocalKey :=
+  let supplied := origin.bind fun row => row.caller[key]?
+  let text := supplied.getD key
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
   let role := entry.getD {}
   -- A range passes the input through this body just like an explicit hole.
@@ -298,14 +320,7 @@ def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : Stri
   let modules := if role.declared || supplied.isNone then
       ((origin.bind (·.literal?)).map (0,·)).toList
     else role.modules
-  -- A forwarded place is an operand even if its name can start an expression.
-  let marks := if quoted && role.declared then
-      role.marks.map fun (i,m) => (i,m.atKey spelling)
-    else role.marks
-  -- Use.columnNames keeps the public label of a wrapped column beside
-  -- a protected name. A range selects that column through its hole.
-  let text := if role.declared && text == key then "{" ++ key ++ "}" else text
-  return (text,{role with marks,modules})
+  (text,{role with modules})
 
 /-- A default has no caller tokens. Evaluate its source under the
     preceding bindings after this invocation has its private names. -/
@@ -321,56 +336,28 @@ def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
     if row.fragment.any (fun scope => !scope.workerInputs.isEmpty &&
         scope.workerInputs.contains (scope.positions.suffix (row.column gap.site.column - 1)).bsize) then
       let name := Family.roleKey f.key
-      let label := spellName name
+      let label := f.key
       let alias := (roleAlias? row.input? name).getD label
       roles.offer ⟨label,0,row.file,row.instance?,row.statement?,text.length,some alias⟩
     else roles
 
-/-- A bare range in a statement fragment supplies its own bindings.
-    A marker supplied as syntax keeps the scope of its author. -/
-def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Bool := Id.run do
-  if f.input.captured then return true
-  let some row := origin | return true
-  let some scope := (row.rangeOwner? gap.begin_.path gap.site.column).bind (·.roles?) | return true
-  if scope matches .declaration _ then
-    -- A supplied fragment is selected before the generated procedure
-    -- binds its locals. Forward syntax from the declaring template.
+/-- A fixed target inside a generated procedure sees its lexical names.
+    A supplied fragment target can forward only declared syntax inputs. -/
+def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) :=
+  f.input.captured || origin.all fun row =>
     let ts := gap.begin_.tokens
-    unless ts[0]?.any (·.text == "expand") &&
-        ts[1]?.any (fun t => !(row.token t.column matches .literal)) do return true
-  return (supplied? scope.find? (placeKey (Family.roleKey f.key))).isSome
+    let selected := ts[0]?.any (·.text == "expand") &&
+      ts[1]?.any fun t => !(row.token t.column matches .literal)
+    (row.statement?.isNone && !selected) || row.caller.contains f.key
 
-/-- A range supplies a whole operand. Its selected parts cross the same
-    body as an explicitly written argument. -/
-def rangeKey (origin : Option RowOrigin) (roles : LocalKey) (text : String) (s : Cursor) : LocalKey := Id.run do
-  let selector := text.front == '['
-  if !selector && roles.holes.isEmpty && !text.contains '{' then return roles
-  let some site := origin.bind (·.statement?) | return roles
-  let prior := Std.HashMap.ofList roles.parameters
-  let scopes := fun i => (site,OperandUse.selected none) :: prior.getD i []
-  let mut parameters := prior
-  let first := if selectedPart none 0 text then 0 else 1
-  for t in s.tokens[first:s.pos] do
-    if selector || t.text == "{" then
-      let i := t.column-1
-      parameters := parameters.insert i (scopes i)
-  for (i,m) in roles.holes do
-    if selectedPart (some m) i text then
-      parameters := parameters.insert i (scopes i)
-  return {roles with parameters := parameters.toList}
-
-def rangeText (origin : Option RowOrigin) (roles : LocalKey) : Parse (String × LocalKey) := do
-  let text ← textual
-  return (text,rangeKey origin roles text (← get))
-
-/-- A required name occupies the range marker, including for a capture. -/
+/-- Forward an already bound input with its original lexical roles.
+    An optional formal always takes its own declared default. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   if optional f then return ← defaultOperand gap.begin_ f
   guard (visibleRole origin gap f)
-  let (raw,roles) := binding origin gap f.key
-  let (text,roles) ← (readLine (rangeText origin roles) gap.begin_.path raw gap.site.line).toOption
-  let roles := rangeRoles origin gap f text roles
-  return {gap with toTemplateFormal := f, text, supplied? := some roles}
+  let (text,roles) := binding origin f.key
+  guard (!text.contains '\n')
+  return {gap with toTemplateFormal := f, text, supplied? := some (rangeRoles origin gap f text roles)}
 
 def defaultsHere (paren : Bool) (n : Nat) (f : TemplateFormal) (s : Cursor) :=
   if paren then optional f && (atToken s.tokens s.pos).text == ")" else n == 0
@@ -433,17 +420,13 @@ def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List Template
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 
-/-- Parentheses from a forwarded worker expression still delimit
-    that expression when a fragment takes a single input. -/
-def argumentList (params : Array TemplateFormal) (origin : Option RowOrigin) (first : Token) : Bool :=
-  first.text == "(" && !(params.size == 1 && origin.any fun row =>
-    let src := row.token first.column
-    !(src.workers row first.column).isEmpty || match src with
-      | .bound _ (some key) 0 => !key.workers.isEmpty
-      | _ => false)
+/-- Only a literal opening parenthesis starts a template argument list.
+    A parenthesized input remains one operand. -/
+def argumentList (origin : Option RowOrigin) (first : Token) :=
+  first.text == "(" && origin.all fun row => row.token first.column matches .literal
 
 def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
-  let paren := argumentList params origin (← peek)
+  let paren := argumentList origin (← peek)
   if paren then discard take
   let args ← arguments origin paren params.toList
   if paren then expect ")"

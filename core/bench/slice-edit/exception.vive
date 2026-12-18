@@ -9,9 +9,9 @@ fn choose edit left right:mutslice<owner> index
 
 # The parked slots and remaining buffer prefix keep separate owners.
 fn choose_slots edit vec:buffer<owner> index
-  using slots := slots.init<owner>(3)?
+  using slots := slots.init<owner>(3)
   for i in ..2
-    slots.put(slots, i, buffer.take(vec)?)?
+    slots.put(slots, i, buffer.take(vec))?
   edit.call may_fault slots index ?
 
 # Cleanup visits the last resident at the selected slot of the parked array.
@@ -27,14 +27,14 @@ fn choose_array edit vec:buffer<owner> index
   edit.call may_fault rows index ?
 
 pub fn fault_case kind index -> result
-  using vec := buffer.init<owner>(4)?
+  using vec := buffer.init<owner>(4)
   for i in 1..=4
-    buffer.put(vec, owner.from(i)?)?
+    buffer.put(vec, owner.from(i))?
   on fail return 0
   if kind == 0
     split.call choose vec 1 index ?
   else if kind == 1
-    choose_slots(edit vec, index)?
+    choose_slots(edit vec, index)
   else
-    choose_array(edit vec, index)?
+    choose_array(edit vec, index)
   return 1

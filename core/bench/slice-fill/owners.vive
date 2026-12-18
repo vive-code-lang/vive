@@ -15,19 +15,19 @@ fn generated edit vec:buffer<FillItem> first stop halt -> edge visited
     on fail
       edge = 17
       break
-    if s.slice_fill_remaining(scan)? == 0 break
+    if s.slice_fill_remaining(scan) == 0 break
     guard visited != halt
-    item := make_item(visited + 32)?
+    item := make_item(visited + 32)
     scope
-      on fail discard(move item)?
-      s.slice_fill_replace(edit scan, edit item)?
+      on fail discard(move item)
+      s.slice_fill_replace(edit scan, edit item)
     invoke discard(item) either
     visited++
   invoke s.slice_fill_finish(scan, vec) either
 
 fn assign_seed edit old:FillItem visit:&SliceFillCloneVisit<FillItem> mode visited halt
   guard visited != halt
-  assign_item(edit old, s.slice_fill_seed(visit)?, mode)?
+  assign_item(edit old, s.slice_fill_seed(visit), mode)
 
 fn cloned edit vec:buffer<FillItem> first stop halt mode -> edge visited
   if !try invoke make_item(19, seed) return 17, 0
@@ -60,18 +60,18 @@ fn drain take vec:buffer<FillItem> edit h
 
 pub fn filled n first stop mode halt -> result
   h := 0
-  vec := buffer.init<FillItem>(n)?
+  vec := buffer.init<FillItem>(n)
   scope
-    on fail drain(move vec, edit h)?
+    on fail drain(move vec, edit h)
     for i in ..n
-      item := make_item(i & 3)?
-      on fail discard(move item)?
+      item := make_item(i & 3)
+      on fail discard(move item)
       buffer.put(vec, item)?
     let edge visited
     if mode == 0
-      edge visited = generated(..)?
+      edge visited = generated(..)
     else
-      edge visited = cloned(..)?
+      edge visited = cloned(..)
     h = edge * 33 + visited
-  drain(move vec, edit h)?
+  drain(move vec, edit h)
   return h

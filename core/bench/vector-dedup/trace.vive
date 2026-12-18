@@ -4,14 +4,14 @@ arithmetic wrapping
 # Equal ranks receive separate allocations in the owner case.
 static for kind T owns in [(words, word, false), (owners, owner, true)]
   pub fn dedup_{kind}(input:bytes) -> result:word
-    using vec := buffer.init<T>(input.len)?
+    using vec := buffer.init<T>(input.len)
     for rank in input
       static if owns
-        using on fail item := owner.from(rank, rank ^ 90)?
+        using on fail item := owner.from(rank, rank ^ 90)
         buffer.put(vec, item)?
       static else
         buffer.put(vec, rank)?
-    vector_dedup(edit vec)?
+    vector_dedup(edit vec)
     h := vec.len
     let item:T
     while try buffer.take(vec, item)

@@ -27,7 +27,7 @@ import retire (report)
 pub fn fixture_observe(generation increment:word) -> tag value:word
   using home:buffer<word> := ..0
   slot := home[..]
-  ready := fixture_ready(slot, generation)?
+  ready := fixture_ready(edit slot, generation)
   invoke report(slot, ready, increment, tag, value)?
 """
 
@@ -115,7 +115,7 @@ class OperationUnits(unittest.TestCase):
 
     def test_refusal_must_settle_the_duty(self):
         self.client.write_text(body("""  n:Done := 0
-  return Reply.Ok(n + finish(slot, move ready)?)
+  return Reply.Ok(n + finish(slot, move ready))
 
 fn finish(slot:word[], take ready:Ready@slot):Done
   invoke close_ready(slot, ready)?

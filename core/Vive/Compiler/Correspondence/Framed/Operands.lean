@@ -135,7 +135,6 @@ def encodingPart? (e : Expr) : Read (Option Surface.EncodingPart) := do
 
 def typeFor : Expr → Read String
   | .boolean .. => pure "bool"
-  | .propagate _ e => typeFor e
   | .awaitTask _ arg => do
     let [result] := (← observation arg).results | throw "expected one task result"
     return (← typeOf result).getD "word"

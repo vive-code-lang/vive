@@ -7,24 +7,24 @@ pub domain Code = 0
 
 pub fn header(input:bytes):Header
   if try invoke av1_sized_obu_header(input, span, payload, kind)
-    return Header.Ok(Span(span)?, Payload(payload)?, Kind(kind)?)
+    return Header.Ok(Span(span), Payload(payload), Kind(kind))
   return Header.Err()
 
-fn helper(input:bytes):Header => header(..)?
-pub fn via(input:bytes):Header => helper(..)?
-pub fn window(input:bytes, first last:Index):Header => header(input[first..last])?
+fn helper(input:bytes):Header => header(..)
+pub fn via(input:bytes):Header => helper(..)
+pub fn window(input:bytes, first last:Index):Header => header(input[first..last])
 
 pub fn ignore(input:bytes):Result<Span,Code>
-  match header(..)?
+  match header(..)
     Ok(span, _, _) => return Ok(span)
     Err => return Err(0)
 
 pub fn repeated(input:bytes):Header
-  _ := header(..)?
-  return header(..)?
+  _ := header(..)
+  return header(..)
 
 # Keep the raw word payload at the provider boundary.
 fn av1_sized_obu_header(input:bytes) -> span payload kind:word
-  match av1.header(input)?
+  match av1.header(input)
     Err => fail
     Ok(total, size, k) => return word(total), word(size), word(k)

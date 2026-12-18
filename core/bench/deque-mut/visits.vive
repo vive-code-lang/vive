@@ -24,25 +24,25 @@ fn settle_deque take q:Ring
     if try deque_release_empty(move q) return
 
 fn build n layout -> q:Ring
-  q = deque_init<Ticket>(n)?
+  q = deque_init<Ticket>(n)
   on fail settle_deque(move q)
   for i in ..n
-    item := Ticket(owner.from(i + 1)?)
+    item := Ticket(owner.from(i + 1))
     on fail settle(move item)
     if layout == 1 && i & 1 == 1
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
   if layout == 2
     if try invoke deque_pop_front(edit q, item)
       on fail settle(move item)
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
 
 fn record_ring edit q:Ring edit out:mutbytes edit pos, kind
   while try invoke deque_pop_front(edit q, item)
     unpack item box
     using box
-    emit(edit out pos, kind, box[0])?
+    emit(edit out pos, kind, box[0])
 
 # Refusal leaves the original payload available to put back.
 fn update edit item:Ticket, delta replace -> tag denied
@@ -59,8 +59,8 @@ fn update edit item:Ticket, delta replace -> tag denied
     return id, 0
 
 fn next take iter:Iter, op -> held:DequeIterMutVisit<Ticket> item:Ticket ! iter
-  if op & 1 == 1 return deque_iter_mut_next(move iter)?
-  return deque_iter_mut_next_back(move iter)?
+  if op & 1 == 1 return deque_iter_mut_next(move iter)
+  return deque_iter_mut_next_back(move iter)
 
 fn put_back take held:DequeIterMutVisit<Ticket> take item:Ticket -> iter:Iter
   while !try invoke deque_iter_mut_put(move held, move item, iter)
@@ -79,10 +79,10 @@ fn visits edit q:Ring edit out:mutbytes edit pos, n start stop tape
   let iter:Iter
   left := n
   if start == word.max
-    iter = deque_iter_mut(move q)?
+    iter = deque_iter_mut(move q)
   else
     if !try invoke deque_range_mut(move q, start, stop, iter)
-      emit(edit out pos, 3, 0)?
+      emit(edit out pos, 3, 0)
       return
     left = stop - start
   scope
@@ -91,69 +91,69 @@ fn visits edit q:Ring edit out:mutbytes edit pos, n start stop tape
         continue
     plan := tape
     while true
-      guard deque_iter_mut_len(&iter)? == left
+      guard deque_iter_mut_len(&iter) == left
       op := plan & 15
       if op == 0 break
       plan >>= 4
       if !try invoke next(move iter, op, held, item)
         guard left == 0
-        exhausted(edit iter)?
+        exhausted(edit iter)
         break
       let id denied:word
       scope
         on fail iter = put_back(move held, move item)
-        id, denied = update(edit item, 256 + pos, op > 2)?
-        iter = deque_iter_mut_put(move held, move item)?
+        id, denied = update(edit item, 256 + pos, op > 2)
+        iter = deque_iter_mut_put(move held, move item)
       if denied != 0 break
-      emit(edit out pos, 1, id)?
+      emit(edit out pos, 1, id)
       left -= 1
-    q = deque_iter_mut_close(move iter)?
-  emit(edit out pos, 2, left)?
+    q = deque_iter_mut_close(move iter)
+  emit(edit out pos, 2, left)
 
 pub fn visit_case edit out:mutbytes, n layout start stop tape -> result
-  q := build(n, layout)?
+  q := build(n, layout)
   on fail settle_deque(move q)
   pos := 0
-  visits(edit q out pos, n, start, stop, tape)?
-  record_ring(edit q out pos, 4)?
-  deque_release_empty(move q)?
+  visits(edit q out pos, n, start, stop, tape)
+  record_ring(edit q out pos, 4)
+  deque_release_empty(move q)
   return pos
 
 fn open_side take pair:Pair, side a b -> held:DequeMutSliceVisit<Ticket> item:Ticket ! pair
-  if side == 0 return deque_mut_first_open(move pair, a)?
-  return deque_mut_second_open(move pair, b)?
+  if side == 0 return deque_mut_first_open(move pair, a)
+  return deque_mut_second_open(move pair, b)
 
 fn restore take held:DequeMutSliceVisit<Ticket> take item:Ticket -> pair:Pair
   while !try invoke deque_mut_slices_put(move held, move item, pair)
     continue
 
 fn runs edit q:Ring edit out:mutbytes edit pos, a b mode
-  pair := deque_as_mut_slices(move q)?
+  pair := deque_as_mut_slices(move q)
   on fail
     while !try invoke deque_mut_slices_close(move pair, q)
       continue
-  first, second := deque_mut_slices_lengths(&pair)?
-  emit(edit out pos, 1, first)?
-  emit(edit out pos, 2, second)?
+  first, second := deque_mut_slices_lengths(&pair)
+  emit(edit out pos, 1, first)
+  emit(edit out pos, 2, second)
   for i in ..3
     side := (mode ^ i) & 1
     if !try invoke open_side(move pair, side, a, b, held, item)
-      emit(edit out pos, 4, side)?
+      emit(edit out pos, 4, side)
       continue
     let id denied:word
     scope
       on fail pair = restore(move held, move item)
-      id, denied = update(edit item, 32 + i, mode & 2)?
+      id, denied = update(edit item, 32 + i, mode & 2)
       pair = restore(move held, move item)
     kind := if denied == 0 then 3 else 5
-    emit(edit out pos, kind, id)?
-  q = deque_mut_slices_close(move pair)?
+    emit(edit out pos, kind, id)
+  q = deque_mut_slices_close(move pair)
 
 pub fn runs_case edit out:mutbytes, n layout a b mode -> result
-  q := build(n, layout)?
+  q := build(n, layout)
   on fail settle_deque(move q)
   pos := 0
-  runs(edit q out pos, a, b, mode)?
-  record_ring(edit q out pos, 6)?
-  deque_release_empty(move q)?
+  runs(edit q out pos, a, b, mode)
+  record_ring(edit q out pos, 6)
+  deque_release_empty(move q)
   return pos

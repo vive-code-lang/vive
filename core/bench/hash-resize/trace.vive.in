@@ -1,7 +1,7 @@
 pub fn resize_trace(reserve count holes mode bound:word) -> result:word
-  using table:Table := collection.init(reserve)?
-  fill(edit table, count)?
-  cut(edit table, count, holes)?
+  using table:Table := collection.init(reserve)
+  fill(edit table, count)
+  cut(edit table, count, holes)
   live := collection.len(&table)
   before := collection.capacity(&table)
 

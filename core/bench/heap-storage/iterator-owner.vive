@@ -1,5 +1,5 @@
 import std.binary_heap (BinaryHeap, heap_iter, heap_iter_next)
 
 pub fn wrong(first other:&BinaryHeap<owner>)
-  using it := heap_iter(first)?
-  item := heap_iter_next(other, edit it)?
+  using it := heap_iter(first)
+  item := heap_iter_next(other, edit it)

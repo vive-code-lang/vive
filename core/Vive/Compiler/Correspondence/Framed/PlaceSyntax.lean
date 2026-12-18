@@ -87,20 +87,16 @@ def WrittenStore.ofStatement (parser : SyntaxContext) (header : Phrase)
   | .write target value op => some ⟨header,parser,target,value,op,h⟩
   | _ => none
 
-def requested : Expr → Expr
-  | .propagate _ e => e
-  | e => e
-
 structure ResidentSource extends WrittenStore where
   path : PlacePath
   indexed : 0 < path.coordinates.length
-  located : ∃ slot, PlacePath.parse (requested target) slot = some path
+  located : ∃ slot, PlacePath.parse target slot = some path
 
-theorem ResidentSource.targetAt (s : ResidentSource) : s.path.rebuild = requested s.target :=
+theorem ResidentSource.targetAt (s : ResidentSource) : s.path.rebuild = s.target :=
   s.located.elim fun _ hit => PlacePath.exact hit
 
 def WrittenStore.resident (s : WrittenStore) : Except String ResidentSource :=
-  match h : PlacePath.parse (requested s.target) with
+  match h : PlacePath.parse s.target with
   | some (.index p site coordinate fs) => .ok ⟨s,.index p site coordinate fs,by simp [PlacePath.coordinates],⟨none,h⟩⟩
   | _ => .error "expected a resident path"
 

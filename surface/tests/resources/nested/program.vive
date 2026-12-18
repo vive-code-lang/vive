@@ -12,7 +12,7 @@ fn advance(edit first:Lease, take second:Lease, flow:Flow, value:Value) -> work:
       invoke t.settle(held, ignored) either
     if value == 1
       checked := Small(value + 4)
-    result := read(edit first)?
+    result := read(edit first)
     on fail fail
     if try invoke t.settle(held, reply)
       return result, Ok(Done(reply))
@@ -24,7 +24,7 @@ fn advance(edit first:Lease, take second:Lease, flow:Flow, value:Value) -> work:
   if value == 1
     checked := Small(value + 4)
   on fail fail
-  close := finish(move retained)?
+  close := finish(move retained)
   return Err(cause), close
 
 fn joined(flow:Flow, value:Value, shift:bool):Report
@@ -38,16 +38,16 @@ fn joined(flow:Flow, value:Value, shift:bool):Report
       let work:Reading
       let inner:Closed
       if shift
-        work inner = advance(edit first, move second, flow, value)?
+        work inner = advance(edit first, move second, flow, value)
       else
-        work inner = both(edit first, move second, 0, value)?
+        work inner = both(edit first, move second, 0, value)
       on fail fail
-      outer := finish(move first)?
-      report = combine(work, outer, inner)?
+      outer := finish(move first)
+      report = combine(work, outer, inner)
     else
       issue := Open(refused)
       on fail fail
-      match finish(move first)?
+      match finish(move first)
         Ok(_) => report = OpenInner(issue)
         Err(error) => report = OpenAndCleanup(issue, error)
       if shift return report
@@ -56,5 +56,5 @@ fn joined(flow:Flow, value:Value, shift:bool):Report
     return report
   return OpenOuter(Open(denied))
 
-pub fn join(flow:Flow, value:Value):Report => joined(.., shift: false)?
-pub fn transition(flow:Flow, value:Value):Report => joined(.., shift: true)?
+pub fn join(flow:Flow, value:Value):Report => joined(.., shift: false)
+pub fn transition(flow:Flow, value:Value):Report => joined(.., shift: true)

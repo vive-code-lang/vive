@@ -36,7 +36,7 @@ pub fn run(n:word):word !{spawn}
   total := 0
   for i in 0..n
     scope
-      a := spawn selectDigit(i)?
+      a := spawn selectDigit(i)
       x,y := await a
       if i == 0
         total = x
@@ -45,7 +45,7 @@ pub fn run(n:word):word !{spawn}
       total = total + y
       continue
   scope
-    a := spawn selectDigit(total)?
+    a := spawn selectDigit(total)
     x,y := await a
     if x == 0
       return 99
@@ -66,8 +66,8 @@ pub fn run():word !{spawn}
   data := "abcdefgh"
   pos := 2
   scope
-    a := spawn len(data[..pos])?
-    b := foreground value(tick(edit pos)?)?
+    a := spawn len(data[..pos])
+    b := foreground value(tick(edit pos))
     return (await a) *% 10 +% b
 """)
         self.assertEqual(self.result(), {'status': 'ok', 'result': 23})
@@ -83,8 +83,8 @@ pub fn run():word !{spawn}
   data := "abcdefgh"
   pos := Cut(2)
   scope
-    a := spawn size(data[..pos], next(edit pos)?)?
-    b := foreground size(data[..pos], 0)?
+    a := spawn size(data[..pos], next(edit pos))
+    b := foreground size(data[..pos], 0)
     return (await a) *% 10 +% b
 """)
         self.assertEqual(self.result(), {'status': 'ok', 'result': 23})
@@ -140,7 +140,7 @@ pub fn run():word !{spawn}
             self.native(form, rows, '-DPARTITION')
         packed = source.replace('mutbytes', 'mutbytes<u16be>')
         alias = ('type Part = mutbytes<u16be>\n'
-                 'fn tint(edit part:Part n:word):word => paint(edit part,n)?\n')
+                 'fn tint(edit part:Part n:word):word => paint(edit part,n)\n')
         for form in (packed, alias + packed.replace('middle := spawn paint', 'middle := spawn tint')):
             self.native(form, [((0, 1, 2), 'LLLJJJ 70102038 1 0 111'),
                                ((3, 1, 2), 'LLXJJ 70102008 1 1 0'),
@@ -173,8 +173,8 @@ pub fn run():word !{spawn}
 
     def test_writer_launches_between_readers_at_the_same_cut(self):
         source = (CASES / 'readers.vive').read_text().replace(
-            'fourth := spawn count(data[low..high])?\n    rest := foreground paint(edit data[high..])?',
-            'writer := spawn paint(edit data[high..])?\n    fourth := spawn count(data[low,1])?\n    rest := await writer')
+            'fourth := spawn count(data[low..high])\n    rest := foreground paint(edit data[high..])',
+            'writer := spawn paint(edit data[high..])\n    fourth := spawn count(data[low,1])\n    rest := await writer')
         self.native(source, [
             ((0, 0, 2), 'LLLLLJJJJJ 70000038 1 0 211'),
             ((5, 1, 2), 'LLLLXJJJJ 70000038 1 1 0'),
@@ -190,9 +190,9 @@ pub fn run():word !{spawn}
 
     def test_last_two_cuts_can_run_out_of_address_order(self):
         source = (CASES / 'partition.vive').read_text()
-        source = source.replace('last := spawn paint(edit data[high..],3)?',
-                                'endPart := spawn paint(edit data[5..],4)?\n'
-                                '    last := spawn paint(edit data[high..5],3)?\n'
+        source = source.replace('last := spawn paint(edit data[high..],3)',
+                                'endPart := spawn paint(edit data[5..],4)\n'
+                                '    last := spawn paint(edit data[high..5],3)\n'
                                 '    await endPart')
         self.native(source, [((0, 1, 3), 'LLLLJJJJ 71223348 1 0 122'),
                              ((4, 1, 3), 'LLLXJJJ 71220048 1 1 0')], '-DPARTITION')
@@ -203,7 +203,7 @@ fn issue(src:bytes):Handle
   return Handle(src[1])
 pub fn run(src:bytes) -> tag value:word !{spawn}
   scope
-    child := spawn issue(src)?
+    child := spawn issue(src)
     handle := await child
     unpack handle n
     return 0,n
@@ -211,7 +211,7 @@ pub fn run(src:bytes) -> tag value:word !{spawn}
     return 1,0
 """
         self.native(source, [((0,), 'LJ 1 0 7'), ((1,), 'X 1 1 0')], '-DREADERS=uint8_t')
-        peer = source.replace('    handle :=', '    other := foreground issue(src)?\n    unpack other m\n    handle :=')
+        peer = source.replace('    handle :=', '    other := foreground issue(src)\n    unpack other m\n    handle :=')
         self.reject(peer, 'no implicit disposer')
 
     def test_instantiated_result_types_follow_each_observation(self):
@@ -220,8 +220,8 @@ fn same<T>(x:T):T
   return x
 pub fn run(n d:word) -> tag value high:word !{spawn}
   scope
-    a := spawn same(n)?
-    b := spawn same(u8(d)?)?
+    a := spawn same(n)
+    b := spawn same(u8(d))
     pair := Pair(await a, await b)
     return 0,pair.lo,word(pair.hi)
   else
@@ -255,9 +255,9 @@ pub fn run(n d:word) -> tag value high:word !{spawn}
 
 pub fn run(data:span) -> tag value:word !{spawn}
   scope
-    a := spawn read(data,0)?
-    b := spawn read(data,1)?
-    c := spawn read(data,2)?
+    a := spawn read(data,0)
+    b := spawn read(data,1)
+    c := spawn read(data,2)
     x := await a
     y := await b
     z := await c

@@ -11,7 +11,7 @@ pub fragment IndexedInsertion syntax child syntax compare syntax swap place base
       invoke compare child .. j before order ?
       if order != 0 break
       if probing != 0
-        guard order_repair_credit(i - base)? > moved else stopped
+        guard order_repair_credit(i - base) > moved else stopped
         moved++
       swap child j before ?
       j = before
@@ -49,11 +49,11 @@ pub fragment IndexedQuick syntax child syntax heap syntax insertion syntax parti
     nright := hi - right
     if nleft < nright
       if nleft > 1
-        quick(edit child, .., lo left depth)?
+        quick(edit child, .., lo left depth)
       lo = right
     else
       if nright > 1
-        quick(edit child, .., right hi depth)?
+        quick(edit child, .., right hi depth)
       hi = left
     drop left, right
   invoke heap child .. lo hi ?
@@ -104,4 +104,4 @@ pub fragment IndexedFinish syntax insert_range syntax sort_range syntax child pl
   invoke insert_range child .. zero n 1 complete ?
   guard complete != 1 else done
   expand IndexedDepth ..
-  sort_range(edit child, .., zero n limit)?
+  sort_range(edit child, .., zero n limit)

@@ -49,15 +49,19 @@ open Vive.Surface.Frame renaming Expansion → Image
 open Vive.Surface.Frame.FamilyFragment.Body (align)
 open Vive.Surface.Frame.FamilyBody (padding)
 
-open Vive.Surface.Frame.FamilyFragment (captured indentation bindingHead)
+open Vive.Surface.Frame.FamilyFragment (captured indentation bindingHead captureInputs)
+
+private abbrev argumentSite (r : ExpandedRow) (u : DeclarationFamily.Use) : ExpandedRow :=
+  {r with origin.privateRoots := u.privateRoots}
 
 /-- An initializer inherits the source of its caller. Record the initializer’s
     new edits before the existing row's map, in replay order. -/
 inductive Printed (base : ExpandedRow) : ExpandedRow → List Replacement → Prop
   | same : Printed base base []
   | group (prev : Printed base r edits) (change : Fragment.Adapted r s delta) : Printed base s (delta ++ edits)
-  | argument (prev : Printed base r edits) (env) (v) :
-      Printed base (captured r env v) ((captured r env v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
+  | argument (prev : Printed base r edits) (u : DeclarationFamily.Use) (v) :
+      Printed base (captured (argumentSite r u) (captureInputs u) v)
+        ((captured (argumentSite r u) (captureInputs u) v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
 
 theorem Printed.locations (h : Printed r s edits) :
     s.origin.file = r.origin.file ∧ s.origin.number = r.origin.number ∧ s.origin.changes = edits ++ r.origin.changes := by
@@ -67,7 +71,7 @@ theorem Printed.locations (h : Printed r s edits) :
     rw [change.origin.1,change.origin.2.1,change.origin.2.2,ih.1,ih.2.1,ih.2.2,List.append_assoc]
     exact ⟨rfl,rfl,rfl⟩
   | argument _ n v ih =>
-    cases e : v.supplied? <;> simp [captured,e,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
+    cases e : v.supplied? <;> simp [captured,argumentSite,e,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
 
 private theorem takeLen (s : String) (n : Nat) : (s.take n).length = min n s.length := by
   change (s.take n).toList.length = min n s.toList.length
@@ -152,7 +156,8 @@ theorem Printed.boundary (h : Printed r s edits) (k : Nat) :
   induction h with
   | same => rfl
   | group _ edit ih => exact (groupEnd edit k).trans ih
-  | argument _ n v ih => exact (capturedEnd _ n v k).trans ih
+  | @argument r edits _ u v ih =>
+    exact (capturedEnd (argumentSite r u) (captureInputs u) v k).trans ih
 
 def Displayed (texts : Texts) (path : String) (row : ExpandedRow) :=
   ∃ base edits, Original texts path base ∧ Printed base row edits

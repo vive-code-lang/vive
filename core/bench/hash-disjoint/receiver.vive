@@ -18,10 +18,10 @@ fn swap_pair(edit values)
   let a b:owner
   if !try slots.take(values, 0, a) return
   if try slots.take(values, 1, b)
-    return_item(edit values, 0, move b)?
-    return_item(edit values, 1, move a)?
+    return_item(edit values, 0, move b)
+    return_item(edit values, 1, move a)
   else
-    return_item(edit values, 0, move a)?
+    return_item(edit values, 0, move a)
 
 fn expect_refusal(edit held values)
   if try invoke map_disjoint_close(held, values, unexpected)
@@ -34,18 +34,18 @@ fn refused_shape(edit held values, width mode) -> checked
   for i in ..width
     if !try slots.take(values, i, item) continue
     if mode == 4
-      expect_refusal(..)?
-      return_item(edit values, i, move item)?
+      expect_refusal(..)
+      return_item(edit values, i, move item)
       return 1
     for hole in ..width
       if hole == i continue
       if try slots.has(values, hole) continue
-      return_item(edit values, hole, move item)?
-      expect_refusal(..)?
+      return_item(edit values, hole, move item)
+      expect_refusal(..)
       slots.take values hole item ?
-      return_item(edit values, i, move item)?
+      return_item(edit values, i, move item)
       return 1
-    return_item(edit values, i, move item)?
+    return_item(edit values, i, move item)
     break
   return 0
 
@@ -65,28 +65,28 @@ fn inspect(edit held values, width mode, edit image)
   image[0] = 1
   image[2] = values.len
   if mode >= 4
-    image[1] = refused_shape(..)?
+    image[1] = refused_shape(..)
   for i in ..width
     if try slots.has(values, i)
-      visit(edit values[i], i, mode, edit image)?
+      visit(edit values[i], i, mode, edit image)
   if mode == 2
-    swap_pair(edit values)?
+    swap_pair(edit values)
 
 fn drain take map:HashMap<word,owner>, n width, edit image
   using on fail map
   for i in ..n
-    using item := map_remove(edit map, word_key(i))?
+    using item := map_remove(edit map, word_key(i))
     tag := item[0]
     guard item[1] == tag ^ 90
     image[width + 3 + i] = tag
-  map_release_empty(move map)?
+  map_release_empty(move map)
 
 pub fn disjoint_image n reverse width code mode edit out:mutbytes -> written
-  map list := prepare(..)?
+  map list := prepare(..)
   let image
   using on fail map
     using on fail list
-      image = owner.new(n + width + 3)?
+      image = owner.new(n + width + 3)
   using image
   if try invoke open_batch(map, list, held, values)
     if !try inspect(..)
@@ -94,7 +94,7 @@ pub fn disjoint_image n reverse width code mode edit out:mutbytes -> written
       drop map
       fail
     invoke close_batch(..)?
-  drain(move map, n, width, edit image)?
+  drain(move map, n, width, edit image)
   for i in ..image.len
     out.u64le[i] = image[i]
   return image.len

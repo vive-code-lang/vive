@@ -108,7 +108,9 @@ private theorem read_rows (input : Raw d.body)
   simp only [pure_bind] at h
   split at h
   · exact bound_rows input h
-  · cases h; exact input
+  · split at h
+    · cases h; exact input
+    · simpa using bound_rows input (by simpa using h)
 
 theorem codeHeaders_books : Books (codeHeaders file rows types expansion scope) := by
   unfold codeHeaders
@@ -117,8 +119,6 @@ theorem codeHeaders_books : Books (codeHeaders file rows types expansion scope) 
   intro i codes inv
   generalize rows[i] = row
   dsimp only [Id.run]
-  split
-  · split <;> exact inv
   split <;> try exact inv
   split
   · split

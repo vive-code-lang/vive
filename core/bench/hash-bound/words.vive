@@ -12,29 +12,29 @@ fn map_history<P> take builder:P, n cap reserve -> result
   let map:PolicyMap<word,owner,P>
   size := if reserve == 0 then 0 else cap
   using on fail builder
-    map = policy_map_with_capacity_and_hasher(size, move builder)?
+    map = policy_map_with_capacity_and_hasher(size, move builder)
   using map
   h := 7
   for i in ..n
     key := key_at(i)
-    policy_map_try_insert(edit map, key_at(i), owner.from(i + 100)?)?
-    using other := owner.from(i + 200)?
+    policy_map_try_insert(edit map, key_at(i), owner.from(i + 100))
+    using other := owner.from(i + 200)
     if try invoke policy_map_try_insert(map, key, other, duplicate) then fault()
     on fail fault()
     guard duplicate == 1
     h = 33 * h + other[0]
-  policy_map_reserve(edit map, n + 37)?
+  policy_map_reserve(edit map, n + 37)
 
   on fail fault()
   for i in ..n
     key := key_at(i)
-    resident payload := policy_map_get_key_value(map, &key)?
+    resident payload := policy_map_get_key_value(map, &key)
     h = 33 * h + payload[0]
-    taken old := policy_map_take_entry(edit map, &key)?
+    taken old := policy_map_take_entry(edit map, &key)
     using old
     h = 33 * h + old[0]
   last := 23
-  return 33 * h + policy_hash(policy_map_hasher(map)?, &last)?
+  return 33 * h + policy_hash(policy_map_hasher(map), &last)
 
-pub fn rotate_map:History => map_history(rotate_builder(seed)?, ..)?
-pub fn constant_map:History => map_history(constant_builder(seed)?, ..)?
+pub fn rotate_map:History => map_history(rotate_builder(seed), ..)
+pub fn constant_map:History => map_history(constant_builder(seed), ..)

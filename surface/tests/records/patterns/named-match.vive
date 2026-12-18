@@ -1,7 +1,7 @@
 import replies (Wide, Mark, Left, Right, Reply, reply)
 
 pub fn run(n:Wide, flag:bool):Wide
-  stored := reply(n, flag)?
+  stored := reply(n, flag)
   if flag
     match stored
       Produced(prefix, row, tail) =>

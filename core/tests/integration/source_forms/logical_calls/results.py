@@ -27,7 +27,7 @@ fn bump(edit x:Value):word
 pub fn caller(n:word):word
   a := Value(n)
   b := 0
-  a b = a, bump(edit a)?
+  a b = a, bump(edit a)
   return a.n *% 10 +% b
 """, [WORD])
         assert observe(fn, 2)[0] == 23
@@ -50,7 +50,7 @@ pub fn caller():word
         fn = self.export("""fn suffix(text:bytes) -> view:bytes@text
   return text[1..]
 pub fn caller(text:bytes):word
-  match suffix(text)?
+  match suffix(text)
     "ok" => return 1
     _ => return 2
 """, [BYTE, c.c_size_t])
@@ -61,7 +61,7 @@ pub fn caller(text:bytes):word
 
     def test_leading_type_arguments(self):
         source = """fn next<A:integer,B:integer>(x:A,y:B):B => y +% 1
-fn bump<B:integer>(x:B,y:u8):u8 => next<B>(x,y)?
+fn bump<B:integer>(x:B,y:u8):u8 => next<B>(x,y)
 
 interface View<Item,Tag>
   fn read(self:&Self):Item
@@ -72,10 +72,10 @@ impl View<u8,word> for Drawing
 
 pub fn caller(n:i8,x:u8) -> before after wrapped:word
   d := Drawing(x)
-  pixel := View.read<Drawing>(&d)?
+  pixel := View.read<Drawing>(&d)
   before = pixel
-  after = bump(n,x)?
-  wrapped = next<word>(0,n)?.bits
+  after = bump(n,x)
+  wrapped = next<word>(0,n).bits
 """
         fn = self.export(source, [c.c_int8, c.c_uint8])
         assert observe(fn, 127, 255) == (255, 0, WORD(-128).value)
@@ -100,7 +100,7 @@ fn choose(edit seen:word, key:word):Choice<word>
 pub fn caller(key:word):word
   seen := 0
   on fail return seen
-  match choose(edit seen, key)?
+  match choose(edit seen, key)
     Left(x) => return seen +% x
     Right(x) => return seen +% 2 *% x
 """, [WORD])
@@ -119,8 +119,8 @@ fn read_at(src:bytes, take pos:Pos<word>@src) -> value:word
 pub fn caller(row:bytes, end:word) -> value:word
   if row.len > 1
     src := row[1..]
-    pos := if end == 0 then start(src)? else back(src, u8(1))?
-    return read_at(src, move pos)?
+    pos := if end == 0 then start(src) else back(src, u8(1))
+    return read_at(src, move pos)
   return 0
 """, [BYTE, WORD, WORD])
         row = (c.c_uint8 * 3)(71, 23, 5)
@@ -142,7 +142,7 @@ fn use_at(take p:Pos@src, src:bytes, extra:Maybe<u8>):word
 pub fn caller(row:bytes, which:word):word
   first := which == 0
   extra := if first then .(7) else Byte(0)
-  return use_at(if first then at(row,0)? else at(row,1)?, row, if first then .Some(extra.n) else .Empty())?
+  return use_at(if first then at(row,0) else at(row,1), row, if first then .Some(extra.n) else .Empty())
 """
         fn = self.export(source, [BYTE, WORD, WORD])
         row = (c.c_uint8 * 2)(23, 5)
@@ -161,7 +161,7 @@ fn at_data(part:&Data) -> p:Inner@part
   if part.n == 0 fail
   return Inner(part.n)
 fn nested(root:&Root) -> out:Outer@root
-  return Outer(at_data(&root.data)?)
+  return Outer(at_data(&root.data))
 fn advance(part:&Data, edit p:Inner@part) ! code:word
   p.index = p.index +% 1
   if part.n == 1 || p.index == 4 fail 10
@@ -169,12 +169,12 @@ pub fn caller(n:word) -> value:word
   r := Root(Data(n), Data(99))
   using r
   root := &r
-  p := nested(root)?
+  p := nested(root)
   using p
   match try advance(&root.data, edit p.inner)
     ok =>
       part := &root.data
-      advance(part, edit p.inner)?
+      advance(part, edit p.inner)
       value = p.inner.index
     err(code) => value = p.inner.index +% code
 """
@@ -200,17 +200,17 @@ pub fn caller(which:word):word
   if which < 4
     `true` := "ABCD"
     mark := fn(offset:word) -> p:Pos@`true`
-      return point(`true`, offset)?
+      return point(`true`, offset)
     get := fn(take p:Pos@`true`):word
-      return fetch(`true`, move p)?
+      return fetch(`true`, move p)
     if which == 2
-      return get(.(which))?
+      return get(.(which))
     if which == 3
       `true` := "Z"
       invoke mark(which, p)?
-      return get(move p)?
-    p := if which == 0 then mark(0)? else mark(1)?
-    return get(move p)?
+      return get(move p)
+    p := if which == 0 then mark(0) else mark(1)
+    return get(move p)
   return `true`[0]
 """
         fn = self.export(source, [WORD], outputs=1)
@@ -222,9 +222,9 @@ pub fn caller(which:word):word
 opaque record Pair paired left right left right:Side
 fn pair(a b:bytes, offset:word) -> p:Pair@a&b
   return Pair(Side(offset), Side(0))
-fn chosen(rows other:bytes, end:word) => if end == 0 then pair(rows, other, 0)? else pair(rows, other, 1)?
+fn chosen(rows other:bytes, end:word) => if end == 0 then pair(rows, other, 0) else pair(rows, other, 1)
 pub fn caller(x y:bytes, which:word) -> value:word
-  p := chosen(x, y, which)?
+  p := chosen(x, y, which)
   unpack p l r
   unpack l lo
   unpack r ro
@@ -249,8 +249,8 @@ pub fn read_pair(a b:bytes, take p:Pair@a&b):word
 pub fn caller(which:word):word
   x := "AB"
   y := "C"
-  p := if which == 0 then pair(x, y, 0)? else pair(x, y, 1)?
-  return read_pair(x, y, move p)?
+  p := if which == 0 then pair(x, y, 0) else pair(x, y, 1)
+  return read_pair(x, y, move p)
 """
         fn = self.export(source, [WORD], outputs=1)
         self.assertEqual([observe(fn, i) for i in (0, 1)], [(132,), (133,)])
@@ -282,7 +282,7 @@ fn issue(k:word) -> result:Job, score:word
   return Job(k), k
 pub fn caller(k:word):word
   left rank := match k
-    0 => issue(k)?
+    0 => issue(k)
     _ => Job(8), k
   right := Job(3)
   left right = match rank
@@ -324,16 +324,16 @@ fn tick(edit seen:word):word
   return seen
 pub fn caller(k:word):word
   seen := 0
-  _ base:word := tick(edit seen)?
+  _ base:word := tick(edit seen)
   _ next:word := match k
-    0 => tick(edit seen)?
+    0 => tick(edit seen)
     _ => 7
   _ picked _ := match k
-    0 => triple(10)?
+    0 => triple(10)
     _ => 8, 20, false
   _ later _ := match k
-    0 => u8(8)?, 20, false
-    _ => triple(12)?
+    0 => u8(8), 20, false
+    _ => triple(12)
   return seen *% 100 +% base *% 10 +% next +% picked +% later
 """, [WORD])
         assert [observe(fn, k)[0] for k in (0, 1)] == [242, 149]
@@ -343,7 +343,7 @@ pub fn caller(k:word):word
         fn = self.export("""fn step(n:word):word => 6 / n
 pub fn caller(seed:word):word
   or := seed
-  or = step(or)? or return 9
+  or = step(or) or return 9
   return or
 """, [WORD])
         assert observe(fn, 0)[0] == 9
@@ -358,8 +358,8 @@ pub fn caller(seed:word):word
         fn = self.export(issue + """fn step(n:word):word => 6 / n
 pub fn caller(n:word):word
   on fail return 90
-  using item := issue(n)? or return 80
-  x := step(n -% 1)? or return 70
+  using item := issue(n) or return 80
+  x := step(n -% 1) or return 70
   guard n > 2
   let value:word
   owner.load value item 0 ?
@@ -370,7 +370,7 @@ pub fn caller(n:word):word
 
         fn = self.export(issue + """pub fn caller(n:word):word
   on fail return 90
-  using on fail item := issue(n)? or return 80
+  using on fail item := issue(n) or return 80
   guard n > 1
   drop(item)
   return n
@@ -382,7 +382,7 @@ pub fn caller(n:word):word
   let or fail:word
   or, fail = n, 80
   on fail fail 90
-  using on fail item = issue(or)? or fail fail
+  using on fail item = issue(or) or fail fail
   guard n != 1
 
 pub fn caller(n:word):word
@@ -402,7 +402,7 @@ pub fn caller(n:word):word
   foreground := 0
   scope
     chosen := chosen +% 1
-    using item := issue(chosen)?
+    using item := issue(chosen)
     scope
       foreground = chosen
     scope
@@ -413,7 +413,7 @@ pub fn caller(n:word):word
         assert observe(fn, 4)[0] == 9
         self.check_framed()
         for body in ("scope\n    return 1\n  else\n    return 0",
-                     "scope\n    n := foreground worker()?\n    return n"):
+                     "scope\n    n := foreground worker()\n    return n"):
             self.source.write_text("fn worker():word => 1\npub fn caller():word\n  " + body + "\n")
             self.assert_rejected([VIVE, "check", self.source], "spawn")
 
@@ -422,11 +422,11 @@ pub fn caller(n:word):word
 pub fn caller(n:word):word !{spawn}
   launch := fn(x:word):word !{spawn}
     scope
-      h := spawn in(x)?
-      other := foreground in(x)?
+      h := spawn in(x)
+      other := foreground in(x)
       first := await h
       return first +% other
-  return launch(n)?
+  return launch(n)
 """, [WORD])
         assert observe(fn, 4)[0] == 8
         self.check_framed()
@@ -439,14 +439,14 @@ fn tick(edit seen:word):word
   seen +%= 1
   return seen
 pub fn caller(k:word) -> score:word
-  _ score _ = triple(2)?
+  _ score _ = triple(2)
   on fail return score
   _ score _ = match k
     0 =>
       score := 4
-      yield u8(8)?, score, false
-    _ => triple(k)?
-  _ score = tick(edit score)?, score
+      yield u8(8), score, false
+    _ => triple(k)
+  _ score = tick(edit score), score
 """, [WORD])
         assert [observe(fn, k)[0] for k in (0, 6, 9)] == [5, 7, 2]
         self.check_framed()
@@ -457,7 +457,7 @@ pub fn caller(k:word) -> score:word
 fn issue(x:word) -> item:Job, value:word
   return Job(x), x
 pub fn caller(x:word) -> value:word
-  _ value = issue(x)?
+  _ value = issue(x)
 """)
         self.assert_rejected(export, "must be vacant")
 
@@ -466,7 +466,7 @@ pub fn caller(x:word) -> value:word
   return k, k + 1
 pub fn caller(k:word) -> result:word !{spawn}
   scope
-    child := spawn pair(k)?
+    child := spawn pair(k)
     _ result = await child
     return
   else return 0
@@ -478,8 +478,8 @@ pub fn caller(k:word) -> result:word !{spawn}
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?
 pub fn caller(n:word):word
-  using _ := issue(n)?
-  using _:owner := issue(n)?
+  using _ := issue(n)
+  using _:owner := issue(n)
   return n
 """, [WORD])
         assert observe(fn, 3)[0] == 3
@@ -491,11 +491,11 @@ pub fn caller(n:word):word
   return n
 pub fn caller(k:word):word
   calls := 0
-  x y:word := match bump(edit calls)?
+  x y:word := match bump(edit calls)
     1 => 3
     _ => 9
   x y = match k
-    1 => x, bump(edit x)?
+    1 => x, bump(edit x)
     _ =>
       x := k
       yield x, y
@@ -517,7 +517,7 @@ pub fn caller(k:word):word
   job rank := match k
     0 => Job(2), 6
     _ => Job(7), 3
-  job rank = step(move job, rank)?
+  job rank = step(move job, rank)
   unpack job n
   return n *% 10 +% rank
 """, [WORD])
@@ -581,7 +581,7 @@ fn step(edit x:word):word
 pub fn caller(key:word):word
   cells:Cell[2] := ..0
   x := key
-  cells[x].count = match step(edit x)?
+  cells[x].count = match step(edit x)
     0 => 5
     1 =>
       place keep = cells[1].keep
@@ -678,11 +678,11 @@ pub fn caller(row offset:word):word
   i := row
   on fail return 100 +% i
 """
-        matched = """  match try mark(edit rows[i][offset,2], next(edit i)?)
+        matched = """  match try mark(edit rows[i][offset,2], next(edit i))
     ok(n) => return n
     err => return 10 +% word(rows[row][offset])
 """
-        physical = """  if try invoke mark(edit rows[i][offset,2], next(edit i)?, n)
+        physical = """  if try invoke mark(edit rows[i][offset,2], next(edit i), n)
     return n
   return 10 +% word(rows[row][offset])
 """
@@ -742,7 +742,7 @@ pub fn caller n -> sum accepted refused
       refused += 1
       part = 0
     else accepted += 1
-    sum += amount(item(part))?
+    sum += amount(item(part))
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 5) == (6, 3, 2)
@@ -766,11 +766,11 @@ pub fn caller key -> hits low high
   hits low high = 0 91 92
   on fail return hits low high
   keys:word[2] := .(key key)
-  low high = keys[0].pair()?
+  low high = keys[0].pair()
   hits +%= 1
-  low high = pair(high)?
+  low high = pair(high)
   hits +%= 1
-  low high = pair(high +% 1)?
+  low high = pair(high +% 1)
   hits +%= 1
 """, [WORD])
         assert observe(fn, 1) == (3, 4, 5)
@@ -791,11 +791,11 @@ fn choose k -> low high
   invoke split(0, ..)?
 fn advance(edit row:Pair)
   place row(..)
-  low high = split(high)?
+  low high = split(high)
 fn accumulate(n):word
   sum := 0
   for i in ..n
-    low high := split(i)?
+    low high := split(i)
     high++
     sum += low + high
   return sum
@@ -804,8 +804,8 @@ pub fn caller seed -> first second third
   k := seed +% 1
   invoke choose(..)?
   row := Pair(low high)
-  advance(edit row)?
-  return accumulate(low)?, row.low, row.high
+  advance(edit row)
+  return accumulate(low), row.low, row.high
 """, [WORD])
         assert observe(fn, 2) == (12, 4, 5)
         assert observe(fn, 3) == (0, 1, 2)
@@ -829,13 +829,13 @@ fn borrow p:&Packet -> row:&Packet@p => &p
 fn octet c:&Cell<u8> -> value:u8 => c.low
 
 fn advance_row edit clock, data:bytes -> order byte successor
-  n := digits(clock, advance(edit clock)?.low, clock)?
-  while clock < data.len && advance(edit clock)?.low < data.len
+  n := digits(clock, advance(edit clock).low, clock)
+  while clock < data.len && advance(edit clock).low < data.len
     continue
-  item := lend(data)?[clock & 1]
+  item := lend(data)[clock & 1]
   p := Packet(Cell<u8>(u8(clock)))
-  field := octet(&borrow(&p)?.cell)?
-  next := 1 + saved(field)?.low
+  field := octet(&borrow(&p).cell)
+  next := 1 + saved(field).low
   return n, item, next
 
 pub fn caller val clock, data:bytes -> order byte successor
@@ -865,7 +865,7 @@ fn offer(peak step limit):word
   return peak + step
 
 fn apply(edit m:Meter, limit:word)
-  m.peak .= offer(sample(edit m)?, limit)?
+  m.peak .= offer(sample(edit m), limit)
 
 pub fn caller limit -> peak seen accepted
   m := Meter(7 2)
@@ -894,9 +894,9 @@ pub fn caller initial -> sum other cursor
   buckets[0] = 7
   buckets[1] = 9
   i := initial
-  buckets[i16(next(edit i)?)] .= pair(next(edit i)?)?
+  buckets[i16(next(edit i))] .= pair(next(edit i))
   at := initial
-  buckets[at] .= pair(next(edit at)? + 1)?
+  buckets[at] .= pair(next(edit at) + 1)
   sum other cursor = buckets[0] buckets[1] i
 """, [WORD])
         assert observe(fn, 0) == (9, 9, 2)
@@ -910,8 +910,8 @@ fn packed(a b):word
 fn leading(value):word
   return clz(value)
 pub fn caller a b -> sum zeros physical
-  sum = packed(a,b)?
-  zeros = leading(a)?
+  sum = packed(a,b)
+  zeros = leading(a)
   lane.add(physical,a,b,8)
 """, [WORD, WORD])
         assert observe(fn, 0x1FF, 1) == (0x100, 55, 0x100)
@@ -930,18 +930,18 @@ fn item data:bytes<u16le> pos -> sample ! sample
   sample = data[pos]
 methods load_item
 fn load_item(data:bytes<u16le> pos):word
-  return item(..)?
+  return item(..)
 fn lookup(data:bytes<u16le> pos):word
-  return data.load_item(pos)?
+  return data.load_item(pos)
 fn bounded(value):word
   return min(value, 2000)
 fn pair_of(first last):Row
-  return Row(first, bounded(last)?)
+  return Row(first, bounded(last))
 pub fn caller data:bytes<u16le> pos -> a b c
   if !try invoke lookup(data, pos, value) return ..0
-  pair := row(pos value)?
-  limited := pair_of(pos, last(move pair)?)?
-  return last(move limited)?, pos, 1
+  pair := row(pos value)
+  limited := pair_of(pos, last(move pair))
+  return last(move limited), pos, 1
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD])
         self.check_framed()
@@ -955,7 +955,7 @@ pub fn caller data:bytes<u16le> pos -> a b c
             self.source.write_text(f"pub fn caller(x y:{ty}):{ty}\n  return x + y\n")
             self.check_framed()
         entry = "fn missing(data:bytes<u16le> pos):word\n"
-        for body in ("  item(data pos answer)?", "  invoke item data pos answer ?", "  if pos != 0\n    data[pos]"):
+        for body in ("  item(data pos answer)", "  invoke item data pos answer ?", "  if pos != 0\n    data[pos]"):
             file = self.work / "bad.vive"
             file.write_text(source + entry + body + "\n")
             self.assert_rejected([VIVE, "check", file])
@@ -974,9 +974,9 @@ fn scale():f64
   return static(sqrt(4))
 pub fn caller n -> root_bits linear_bits mask
   x:f64 := f64(n)
-  a:f64 := root(x)?
-  b:f64 := linear(x,scale()?)?
-  return a.bits, b.bits, flags()?
+  a:f64 := root(x)
+  b:f64 := linear(x,scale())
+  return a.bits, b.bits, flags()
 """, [WORD])
         # Binary64 encodings of 3 and 19, followed by the Retry mask.
         assert observe(fn, 9) == (0x4008000000000000, 0x4033000000000000, 64)
@@ -1036,7 +1036,7 @@ pub fn caller i flag -> cell accepted extra
 fn pair(n step:word) -> low high:word
   return n, n +% step
 pub fn caller(n:word) -> first other saved:word
-  a b := pair(n 3)?
+  a b := pair(n 3)
   a b = b a
   return a b n
 """, [WORD])
@@ -1049,7 +1049,7 @@ pub fn caller n target -> position stop, kind=0
   cap := fn(value:word) -> limit:word
     if value > 8 return 8
     return value
-  end := cap(n)?
+  end := cap(n)
   for i in ..end
     match i
       2 => if target == 77 return i, end, 9
@@ -1113,7 +1113,7 @@ pub fn caller(data:bytes, mode) -> a b c
   first second last := 17, ..2
   first second last = ..3, first
   if mode == 1
-    small value mark := mixed(mode)?
+    small value mark := mixed(mode)
     return word(small), value.bits, mark
   if mode == 2 return ..0, data[0]
   if mode == 3
@@ -1127,14 +1127,14 @@ pub fn caller(data:bytes, mode) -> a b c
   if mode == 6
     envelope := Envelope(Pair(25,31))
     first second last = ..envelope.pair, first
-    left, right := unpack(envelope)?
+    left, right := unpack(envelope)
     return first +% left, second +% right, last
   if mode == 7
     envelope := Envelope(Pair(7,11))
     row := Pair(0,0)
     row.first, row.second = ..envelope.pair
     envelope.pair.first, envelope.pair.second = envelope.pair.second, envelope.pair.first
-    row.first, last = unpack(envelope)?
+    row.first, last = unpack(envelope)
     return row.first, row.second, last
   match mode
     4 => return 1, ..9
@@ -1182,20 +1182,20 @@ fn visit edit n, valid -> next
   next = n
 fn revise edit x y count, active
   x y = visit(edit count, each
-    [static for valid in [1 active] => valid])?
+    [static for valid in [1 active] => valid])
 pub fn caller each:bytes active -> x y count
   let p q:word
   p q = each[0], each [1]
-  lo hi := step(each [p q])?
-  lo = step(lo)?
+  lo hi := step(each [p q])
+  lo = step(lo)
   a b := Pair(each [lo hi] each [1 2])
   x y = each [static for item in [a b] => item.lo +% each [a.hi b.hi]]
   x y = each [y x]
   count = 0
   if active == 2
     on fail
-      first := step(count)?
-      count +%= step(first)?
+      first := step(count)
+      count +%= step(first)
       goto again
     again:
     guard y <= count
@@ -1224,7 +1224,7 @@ fn bump edit pos -> result
   pos +%= 1
 pub fn caller val n -> pos result input
   pos = n
-  return pos, bump(edit pos)?, pos
+  return pos, bump(edit pos), pos
 """, [WORD])
         assert observe(fn, 5) == (5, 5, 6)
         self.check_framed()
@@ -1235,7 +1235,7 @@ fn accept n -> next
   guard n != 0
   return n + 1
 fn revise edit x y z, n
-  x y z = z, accept(n)?, x
+  x y z = z, accept(n), x
 pub fn caller n -> a b d
   a b d = 1 2 3
   if !try revise(edit a b d, n) return

@@ -4,12 +4,12 @@ import queue (mkv_queue_push, mkv_queue_pop, mkv_queue_clear)
 # A failed second insertion clears the first node before returning.
 pub fn mkv_packet_pair a b x y:word -> moved:word
   oom := 0xfffffffffffffff4
-  head, tail, status := mkv_queue_push(0, 0, a, oom)?
+  head, tail, status := mkv_queue_push(0, 0, a, oom)
   guard status == 0
-  head, tail, status = mkv_queue_push(head, tail, b, oom)?
+  head, tail, status = mkv_queue_push(head, tail, b, oom)
   if status != 0
     invoke mkv_queue_clear head empty either
     fail
-  front, back, first := mkv_queue_pop(head, tail, x)?
-  _, _, second := mkv_queue_pop(front, back, y)?
+  front, back, first := mkv_queue_pop(head, tail, x)
+  _, _, second := mkv_queue_pop(front, back, y)
   return first +% second

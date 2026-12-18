@@ -11,8 +11,8 @@ pub fn run(work_code:Code):Reply
     return Reply.Err(Code(issue))
   on fail
     invoke unwind held either
-  prior := match make_pair(work_code)?
+  prior := match make_pair(work_code)
     Ok(row) => Reply.Ok(row.value)
     Err(_) => Reply.Err(work_code)
   on fail fail
-  return settle(move held, prior, false)?
+  return settle(move held, prior, false)

@@ -1,6 +1,6 @@
 pub record HostRoot data:owner
 pub opaque record HostPosition anchored HostRoot index:word
 
-pub fn host_root -> root:HostRoot => HostRoot(owner.from(7)?)
+pub fn host_root -> root:HostRoot => HostRoot(owner.from(7))
 
 pub fn host_position view:&HostRoot -> pos:HostPosition@view => HostPosition(0)

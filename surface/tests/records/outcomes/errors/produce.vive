@@ -11,8 +11,8 @@ fn reason(n:Wide):Fault => Fault(0, At(n), n != 0)
 
 pub fn wide(n:Wide, ok:bool):Result<Four,Fault>
   if ok return Ok(Four(Count(n), true, 1, false))
-  return Err(reason(n)?)
+  return Err(reason(n))
 
 pub fn narrow(n:Wide, ok:bool):Result<Count,Fault>
   if ok return Ok(Count(n))
-  return Err(reason(n)?)
+  return Err(reason(n))

@@ -16,7 +16,7 @@ open Header (bind_iff)
 
 def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
   ∃ ws blocks, Words s.blocks.current r ws ∧ Margin s.blocks.current r ws ∧
-    (ctx.bindOperands r s.blocks.current (located ctx.file r ws) >>= fun ln => s.blocks.add ctx.calls.nominals ln (ctx.headerScope r s.blocks.current)) = .ok blocks ∧
+    ctx.bindOperands r s.blocks (located ctx.file r ws) = .ok blocks ∧
       {s with blocks := blocks.dedent r} = t
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
@@ -40,7 +40,7 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
     | .ok roles =>
       let start := roles.start ctx.file r.number d.body
       let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after start
-      Vive.Source.Bodies.instructionSelector? r = none ∧ body.size ≠ start.size ∧
+      (ctx.assemblyPrefix r ["instructions"] = .ok () ∧ Vive.Source.Bodies.instructionSelector? r = none) ∧ body.size ≠ start.size ∧
         t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some (.logical _) => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
@@ -53,7 +53,7 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .metadata => t = s ∧ skip = {}
 
 theorem physical_iff (at_ : Lexed r) (ctx : Context) (s t : State) :
-    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindOperands r s.blocks.current) (ctx.headerScope r s.blocks.current) =
+    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindOperands r) =
       .ok b ∧ {s with blocks := b} = t := by
   constructor
   · rintro ⟨ws,b,lex,margin,run,eq⟩
@@ -105,6 +105,9 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
         exact ⟨view,stop,spans,(),plain,blocks,run,eq,rfl⟩
     | instructions d =>
       simp only [Context.instructions,auth.source]
+      cases ctx.assemblyPrefix r ["instructions"]
+      · cases Vive.Source.AssemblyText.prepare r.slice <;> simp [bind,Except.bind]
+      simp only [Except.ok.injEq,true_and]
       cases Vive.Source.AssemblyText.prepare r.slice with
       | error e => simp [Vive.Surface.failAt,bind,Except.bind]
       | ok roles =>

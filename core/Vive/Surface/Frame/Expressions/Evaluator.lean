@@ -19,8 +19,7 @@ inductive Destination where
 /-- Lowering a value can invoke a procedure. Its operands can themselves
     be values or calls. These two callbacks tie the recursion in Lower. -/
 structure Evaluator where
-  value (e : Expr) (dest : Option String := none) (expected : Option String := none)
-    (checked := false) : Compile String
+  value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String
   callResults (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String)
 
@@ -96,8 +95,10 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
-  if let some n ← (← get).shapes.immediate? resolve nameType e other then return toString n
-  if let some n ← wordPeer? resolve e other (numberType other) then return toString n
+  if let some n ← (← get).shapes.immediate? resolve nameType e other (saved.map placeType) then
+    return toString n
+  if let some n ← wordPeer? resolve e other (numberType other) then
+    return toString n
   -- Keep a direct array field in place when both operands are reads.
   -- An effectful operand still observes the ordinary evaluation order.
   if (e matches .field ..) && !mayEdit other then
@@ -132,6 +133,9 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     return (l, ← eval.numberInput rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
+  if compared then
+    if let some e ← (operandContext (← get)).unresolved? [lhs,rhs] then
+      problem (e.site.token ".") ".(...) needs an expected operand type. Name one type in this comparison"
   if (compared || dest.isNone) && signedLiterals lhs rhs then
     let first ← eval.value lhs (some (← freshSlot "i64"))
     return (first, ← eval.intOperand rhs lhs (some first))
@@ -323,7 +327,7 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
       if (producer matches .window ..) && (writing || (e matches .unary {text := "edit", ..} _)) then
         eval.valuePlace (.unary (producer.site.token "edit") producer)
       else eval.valuePlace producer
-  return selectFrom (.name (producer.site.token slot)) e
+  return selectFrom (.name (first.site.token slot)) e
 
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
   (producer? e).elim (pure e) (fun src => eval.selectProducer e src)
@@ -331,26 +335,16 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
 /-- Use the receiving width for literals. Calls can infer a missing type
     from the conversion, but publish only after producing a value. -/
 def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
-    (dest expected : Option String) (explicit := false) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   unless ← (operandContext (← get)).checkedPayload ty e do
     return ← scalarResult site ty dest expected fun dst =>
       discard <| if booleanSyntax e then eval.booleanValue e (some dst) none true else eval.value e (some dst)
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == ty then return ← eval.value e dest expected
-  let hint := if (e matches .call .. | .propagate ..) && !predicateSyntax e then some ty else none
+  let hint := if (e matches .call ..) && !predicateSyntax e then some ty else none
   let src ← eval.numberInput e false hint
   if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
-  if !explicit then
-    if let some from_ ← floatType? src then
-      problem (site.token ty) s!"expected an integer, found {from_}. Convert explicitly with {ty}(x)?"
   scalarResult site ty dest expected fun dst => castInto site dst src
-
-def Evaluator.payload (eval : Evaluator) (e : Expr) (dest : Option String) (checked : Bool) : Compile String := do
-  let some dst := dest | return ← eval.value e
-  if checked then
-    if let some ty := (← placeType dst).filter (← get).shapes.isInteger then
-      return ← eval.convertInteger e.site e ty (some dst) none
-  eval.value e (some dst)
 
 def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
   if ty == some "word" then return ← eval.word e expected
@@ -367,10 +361,32 @@ private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile Strin
   let dst ← freshSlot (← initialType "bytes" row)
   eval.value row (some dst) (some "bytes")
 
+/-- A written type and a known destination select the same numeric conversion. -/
+def Evaluator.convertNumber (eval : Evaluator) (t : Token) (args : Array Expr) (ty : String)
+    (dest expected : Option String) : Compile String := do
+  let #[a] := args | problem t "numeric conversion expects one argument"
+  let shapes := (← get).shapes
+  let kind := shapes.scalar? ty
+  if kind == some .word then
+    if let some dst := dest then
+      if let some target := (← placeType dst).filter shapes.narrowsWord then
+        let s ← get
+        let arg := (s.writtenOperand? a).getD "value"
+        conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
+  if let some precision := kind.bind shapes.floatSpelling? then
+    return ← scalarResult t.toSite ty dest expected fun dst => do
+      if ← (operandContext (← get)).untypedFloat a then
+        discard <| eval.value a (some dst)
+      else discard <| toFloat t.toSite precision (← eval.numberInput a) (some dst)
+  return ← eval.convertInteger t.toSite a ty dest expected
+
 def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
-    (context dest : Option String) (checked : Bool) : Compile (Option String) := do
+    (context dest : Option String) : Compile (Option String) := do
   let direct := contextualConstructor t.text
   let st ← get
+  if t.text == "." then
+    if let some ty := context.filter (fun ty => (st.shapes.bitType? ty).isSome) then
+      return ← eval.convertNumber t args ty dest context
   let bare? := if direct then none else contextualCase? st.shapes t context
   if bare?.isSome then
     match st.calls.checkCase st.logical.qualifier t (declaresLocal st.localCalls t.text) with
@@ -381,10 +397,10 @@ def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
       let tag := t.text.drop 1
       problem t s!".{spellName tag}(...) needs an expected variant with a '{tag}' case"
     return none
-  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked bare?
+  construct? (eval.value · ·) eval.byteTableRow (bindingHint true) t args context dest bare?
 
 def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
-    (context dest : Option String) (checked : Bool) (target : Option String := none) :
+    (context dest : Option String) (target : Option String := none) :
     Compile (Option String) := do
   if let some call ← resolveCall? t args true target then
     -- A declared destination already contributes its type to inference.
@@ -394,18 +410,16 @@ def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
     | [] => return some ""
     | [result] => return some result
     | _ => problem t "bind the result places together"
-  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked
+  construct? (eval.value · ·) eval.byteTableRow (bindingHint true) t args context dest
 
 /-- An assignment supplies a place. A consuming parameter receives a
     fresh result directly, using its declared type as context. -/
-def Evaluator.application? (eval : Evaluator) (e : Expr) (hint dest : Option String)
-    (checked := false) : Compile (Option String) := do
+def Evaluator.application? (eval : Evaluator) (e : Expr) (hint dest : Option String) : Compile (Option String) := do
   match e with
-  | .propagate _ arg => eval.application? arg hint dest true
   | .call t args =>
     let context := (← dest.mapM placeType).join <|> hint
-    if let some x ← eval.contextual? t args context dest checked then return some x
-    eval.callResult? t args context dest checked
+    if let some x ← eval.contextual? t args context dest then return some x
+    eval.callResult? t args context dest
   | _ => return none
 
 end Vive.Surface.Frame.Expressions

@@ -11,12 +11,15 @@ places: word
 
 places<T,P> child:mutslice<T> policy:&P
 
+fragment ExchangeItems place data place i place j
+  slice.swap data i j ?
+
 namespace child
   fn sift<P,T> edit child, policy base start stop
-    expand IndexedSift child slice_order_code_at slice.swap ..
+    expand IndexedSift child slice_order_code_at ExchangeItems ..
 
   fn heap<P,T> edit child, policy base end
-    expand IndexedHeap slice.swap sift ..
+    expand IndexedHeap ExchangeItems sift ..
 
 namespace child
   arithmetic wrapping
@@ -32,7 +35,7 @@ namespace child
   # a member of the equal band.
   fn partition_at<P,T> edit child, policy base end pivot -> low high
     let last:word
-    expand Partition child slice_order_code_at slice.swap ..
+    expand Partition child slice_order_code_at ExchangeItems ..
 
 namespace child
   fn partition<P,T> edit child, policy base end -> low high
@@ -83,7 +86,7 @@ pub fn slice_sort_unstable_by<P,T> edit child, policy
   if direction == 1
     slice.reverse child ?
     return
-  if child_reverse_candidate(edit child, ..)? != 0
+  if child_reverse_candidate(edit child, ..) != 0
     slice.reverse child ?
   zero := 0
   expand IndexedFinish child_insertion child_quick ..
@@ -117,7 +120,7 @@ pub fn slice_select_nth_unstable_by<P,T> edit child, policy rank
     zero := 0
     budget := n +% n
     budget = if budget < n then word.max else budget
-    child_select_range .. zero n rank budget ?
+    child_select_range .. zero n rank budget
     return
   wanted := if rank == 0 then 0 else 2
   let position

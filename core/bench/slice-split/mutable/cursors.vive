@@ -32,11 +32,11 @@ pub fragment OpenBounded syntax P syntax T syntax data syntax policy syntax kind
 pub fn take_edge<T,V> edit cursor:SliceTakeMut<T>, visitor, val op at
   if op < 3
     let range:SliceOneSided
-    if op == 0 then range = slice_range_to(at)?
-    else if op == 1 then range = slice_range_to_inclusive(at)?
-    else range = slice_range_from(at)?
-    slice_split_off_mut(edit cursor, move range, edit visitor)?
+    if op == 0 then range = slice_range_to(at)
+    else if op == 1 then range = slice_range_to_inclusive(at)
+    else range = slice_range_from(at)
+    slice_split_off_mut(edit cursor, move range, edit visitor)
   else if op == 3
-    slice_split_off_first_mut(edit cursor, edit visitor)?
+    slice_split_off_first_mut(edit cursor, edit visitor)
   else
-    slice_split_off_last_mut(edit cursor, edit visitor)?
+    slice_split_off_last_mut(edit cursor, edit visitor)

@@ -201,7 +201,7 @@ private theorem History.read (h : History ctx.calls.nominals ctx.file seen s) (e
   | done => simpa
   | more step _ ih =>
     simp only [List.forall_mem_cons] at all
-    simpa using ih (h.step all.1 (step.original empty)) all.2
+    simpa using ih (h.step all.1 (step.authored empty)) all.2
 
 theorem named_region (physical : direct text) (cache : Original prepared?)
     (read : Vive.Source.parseCore text file imports prepared? = .ok m)

@@ -8,11 +8,11 @@ places: word
 
 pub fn swap_trace cap n front left right -> result
   h := 13
-  q := deque_init<Resident>(cap)?
+  q := deque_init<Resident>(cap)
   on fail finish_ring(move q, false, edit h)
-  fill(edit q, n, front)?
+  fill(edit q, n, front)
   if try deque_swap(edit q, left, right) then h = 11
-  h = h * 33 + deque_capacity(&q)?
-  h = h * 33 + deque_len(&q)?
+  h = h * 33 + deque_capacity(&q)
+  h = h * 33 + deque_len(&q)
   finish_ring(move q, true, edit h)
   return h

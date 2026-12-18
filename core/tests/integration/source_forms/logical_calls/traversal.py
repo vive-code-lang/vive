@@ -6,6 +6,27 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_traversal_mode_belongs_to_the_loop(self):
+        fragment = """fragment Sum syntax item place dst data
+  for set item in data
+    dst +%= item
+"""
+        body = """pub fn caller(src:bytes) -> total final:word
+  acc last:word := 0
+  expand Sum(last, acc, src)
+  return acc last
+"""
+        fn = self.export(fragment + body, [BYTE, c.c_size_t], outputs=2)
+        self.check_framed("sourceTraversal")
+        assert observe(fn, (c.c_uint8 * 2)(1, 2), 2) == (3, 2)
+        supplied = fragment.replace("syntax item", "syntax mode syntax item").replace("for set", "for mode")
+        for source in (
+            supplied + body.replace("Sum(last", "Sum(set, last"),
+            body.replace("expand Sum(last, acc, src)", "static for tag in [set]\n    for tag last in src\n      acc +%= last"),
+        ):
+            self.source.write_text(source)
+            self.assert_rejected([VIVE, "check", self.source], "S_SYNTAX")
+
     def test_table_template_scope(self):
         bank = self.work / "bank.vive"
         fragment = """pub fragment Read syntax source key place total place tag
@@ -106,7 +127,7 @@ pub fn caller(a b count:word) -> total last done:word
 pub fn caller(count:word) -> visits total calls:word
   visits total calls = ..0
   n := count
-  repeat bound(edit calls, n)?
+  repeat bound(edit calls, n)
     n = 0
     visits +%= 1
     if visits == 2 continue
@@ -150,7 +171,7 @@ fn grow [wrapping] (edit n:word) -> prior:word
 pub fn caller [wrapping] (limit:word) -> count total left:word
   n := limit
   answer := 0
-  for i in ..grow(edit n)?
+  for i in ..grow(edit n)
     answer += i
   row := Bound(n)
   bound := &row
@@ -256,7 +277,7 @@ pub fn caller(size:word) -> total trace ok:word
   a:word[4] := .(2 4 6 8)
   b:Row[4] := [Row(10), Row(20), Row(30), Row(40)]
   on fail goto done
-  for i, x y in a[mark(edit trace, 1)?,size] &b[mark(edit trace, 2)?..]
+  for i, x y in a[mark(edit trace, 1),size] &b[mark(edit trace, 2)..]
     total += (i + 1) * (x + y.value)
   ok = 1
   done:
@@ -267,7 +288,7 @@ pub fn caller(size:word) -> total trace ok:word
         assert observe(fn, 1) == (0, 12, 0)
         assert observe(fn, 4) == (0, 1, 0)
 
-        fn = self.export(source.replace("..]", "..] over ..mark(edit trace, 3)?"), [WORD])
+        fn = self.export(source.replace("..]", "..] over ..mark(edit trace, 3)"), [WORD])
         self.check_framed("sourceTraversal")
         assert observe(fn, 1) == (34, 123, 0)
         assert observe(fn, 3) == (126, 123, 0)
@@ -341,7 +362,7 @@ fn pick(edit calls:word, index:word):word
 pub fn caller edit dst:mutview<Row> src:view<word[2]> first limit:word -> count total done:word
   calls sum := ..0
   on fail return calls sum 0
-  for place v x in edit dst[pick(edit calls, first)?].values src[pick(edit calls, 0)?] over ..limit
+  for place v x in edit dst[pick(edit calls, first)].values src[pick(edit calls, 0)] over ..limit
     v += x
     sum += v
   return calls sum 1
@@ -425,11 +446,11 @@ fn word_next(x:word):word => x + 1
 fn f32_next(x:f32):f32 => x + x
 pub fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f32le> -> a b c:word
   for place tag in tags
-    tag = tag.next()?
+    tag = tag.next()
   for place pair in pairs
-    pair = pair.next()?
+    pair = pair.next()
   for place weight in weights
-    weight = weight.double()?
+    weight = weight.double()
   return tags.len pairs.len weights.len
 """, [BYTE, WORD] * 3)
         self.check_framed()
@@ -502,7 +523,7 @@ pub fn caller(rows:Sample[]) -> sum visited saved:word
   total count := ..0
   for i, row(value) in &rows over ..rows.len
     if i == 1 continue
-    total += observed(row)? + value
+    total += observed(row) + value
   for row(..) in rows
     if value == 0 break
     count += 1
@@ -523,9 +544,9 @@ fn seed(value:word):Row => Row(value)
 pub fn caller(rows:Row[], first limit:word) -> last count result:word
   let row:Row
   if first != 0
-    row = seed(100)?
+    row = seed(100)
   else
-    row = seed(50)?
+    row = seed(50)
   place row(..)
   last count = 0 0
   on fail goto short

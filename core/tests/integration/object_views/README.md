@@ -9,9 +9,11 @@ pub fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
   view.open rows data first count ?
 ```
 
-Use `rows := project<Sample>(data, offset, count)?` to bind the returned
+Use `rows := project<Sample>(data, offset, count)` to bind the returned
 view. Its type comes from the specialized signature. The successful call
 ties `rows` to the actual input, including through a type alias.
+If the region is invalid, `view.open` takes its `?` failure edge.
+The call to `project` passes that refusal to the caller’s active handler.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
@@ -21,7 +23,7 @@ store reads its representation and leaves `item` live. For example, the
 without requiring `copy`.
 
 To sort a mutable view in place, write `import std.view_sort (view_sort_unstable)` and call
-`view_sort_unstable(rows)?`. Equal values may change places. The
+`view_sort_unstable(rows)`. Equal values may change places. The
 sorter keeps the incoming key across comparisons and completes each
 exchange before reading another record. If a field is invalid, the call
 refuses and completed exchanges remain visible.
@@ -34,7 +36,7 @@ their smaller allowance because the point of refusal is observable.
 
 Use [`byte_view<T>` or `byte_view_mut<T>`](../../../std/byte_views.vive)
 to borrow an entire region of complete native objects. For example,
-[`snapshot`](access.vive) calls `set_sample(byte_view_mut(data)?, i)?`.
+[`snapshot`](access.vive) calls `set_sample(byte_view_mut(data), i)`.
 The first parameter of `set_sample` is a `mutview<FrameRow>`, so the
 inner call can infer `FrameRow`. A partial last row refuses. When
 specializing a generic view changes its `stride` literal, the
@@ -53,10 +55,10 @@ import std.byte_views (byte_view)
 fn same_window<T>(a b:view<T>) -> same:word => a == b
 
 pub fn same_samples(data:mutbytes, count first size:word) -> same:word
-  rows := byte_view<i16>(data)?
+  rows := byte_view<i16>(data)
   left := rows[..count]
   right := rows[first, size]
-  return same_window(left, right)?
+  return same_window(left, right)
 ```
 
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
@@ -96,9 +98,9 @@ the zero byte, and the worker's comparison and refusal on short input.
 It covers a single worker without calls or alignment tests. Public entry
 and result publication still need a separate `renderedExport` proof.
 
-In an indented logical call, `shade(edit packet.tags[0,n])?` lends the
+In an indented logical call, `shade(edit packet.tags[0,n])` lends the
 first `n` bytes of an inline byte array. A shared input takes the same
-form without `edit`, as in `scan(data[at,count])?`. Both coordinates
+form without `edit`, as in `scan(data[at,count])`. Both coordinates
 are evaluated in order. All windows must fit before the callee starts.
 See [mark_packet and adjacent](access.vive).
 
@@ -155,11 +157,11 @@ It restores the edited arrays when each loan ends. Run `vive coverage
 access.vive packet_edit` to see the checked capabilities. The full
 rendered C worker for this example is outside the current proof profile.
 
-In [`edit_pairs`](access.vive), `mark_pair(edit tables[1], i)?` lends
+In [`edit_pairs`](access.vive), `mark_pair(edit tables[1], i)` lends
 a two-element array to a `mutview<Pair>` worker. The write to
-`pairs[i].right` survives a later refusal. `item_at(tables[1][0], 0)?`
+`pairs[i].right` survives a later refusal. `item_at(tables[1][0], 0)`
 infers the element type from a copy of the selected `Pair` and lends
-that copy to the reader. An explicit `item_at<Pair>(tables[1][0], 0)?`
+that copy to the reader. An explicit `item_at<Pair>(tables[1][0], 0)`
 lends the resident record directly. `sourceFramed` checks these different
 paths. To keep the array as one object, ask for a
 `view<array<Pair,2>>` instead. Its length is one. Use
@@ -179,7 +181,7 @@ scalar cursor. Both forms check the complete row.
 
 For an array or owned collection in the frame, the cursor may also
 be a scalar field of the same record or of another record. For example,
-`r.rows[r.cursor.at][next(edit r.cursor.at)?]` selects the outer row
+`r.rows[r.cursor.at][next(edit r.cursor.at)]` selects the outer row
 before `next` runs. The row can own a cell that cannot be copied.
 A numeric conversion, `sqrt` or `fma` in the index preserves the loan
 when its operands edit only the cursor.
@@ -188,7 +190,7 @@ an earlier copy if the edit can replace the whole record, reach the
 selected storage through another view, or name an unresolved place.
 
 For a fixed `u8` array, [`read_field`](../../../../proofs/lean/checks/ViewC.lean)
-reads `rows[0].data.u16be[@change(rows,i)?]`. Even if `change` edits the
+reads `rows[0].data.u16be[@change(rows,i)]`. Even if `change` edits the
 original, the read decodes two bytes from the earlier copy or refuses
 if the pair does not fit. The [worker proof](../../../Vive/Core/Native/ObjectC/Arrays/Octets.lean)
 covers every packed integer layout when the C worker checks the dynamic
@@ -196,7 +198,7 @@ byte offset and reads the full field. A precomputed or omitted bounds
 test or a narrower load from the copy is outside this rule. Check
 `renderedWorker` and `renderedExport` for the whole entry.
 
-In [`nested_edit`](access.vive), `rewrite(rows, inner)?` keeps the
+In [`nested_edit`](access.vive), `rewrite(rows, inner)` keeps the
 view descriptor but writes through its `mutview<Batch>`. The guard
 reads the earlier stamp, 42. A subsequent read sees 17.
 
@@ -237,7 +239,7 @@ The row and column select one of four words. A missing row returns
 zero. Its [C reader](../../../Vive/C/Objects/Locals/Parser.lean)
 checks the element indices in every initializer.
 
-In [`window_method`](access.vive), `packets[1..][row].u16(delta)?[0]`
+In [`window_method`](access.vive), `packets[1..][row].u16(delta)[0]`
 calls the edited packet’s method and reads its first result element.
 `packets[1..][row].tags.u16(order)[0]` reads an ordered pair of bytes.
 The receiver type selects the meaning in both cases. The
@@ -267,7 +269,7 @@ If the outer row is invalid, the inner subscript and later call argument
 never run. The framed reader checks these projections in order and
 tracks the completed window through the call.
 
-A [direct read](proofs.py) such as `rows[i].values[next(edit n, j)?]`
+A [direct read](proofs.py) such as `rows[i].values[next(edit n, j)]`
 keeps the projected field live while `next` runs. To prove that its
 backing bytes survive, the framed reader follows the ordinary calls
 from `next`, including recursion. Each body can edit scalar slots.
@@ -309,7 +311,7 @@ let part:bytes
 view.open part rows 2 3 ?
 ```
 
-Use `view_bytes(rows)?` or `view_bytes_mut(rows)?` from
+Use `view_bytes(rows)` or `view_bytes_mut(rows)` from
 [`byte_views.vive`](../../../std/byte_views.vive) for the full range.
 The mutable form needs a mutable parent. The entire element must admit
 every bit pattern and have no padding. Opening checks the range and the
@@ -374,7 +376,7 @@ parts of one allocation in a single call. [`mark_regions`](access.vive)
 uses a table of 32-bit tags followed by a table of 64-bit values.
 
 ```vive
-tags, values := byte_views_mut<u32,word>(data, n, offset, m)?
+tags, values := byte_views_mut<u32,word>(data, n, offset, m)
 ```
 
 `n` and `m` count elements. `offset` is the byte where the second
@@ -401,8 +403,8 @@ can then be split again or borrowed with a different layout.
 edits two fields of the body.
 
 ```vive
-header, body := byte_split_mut(data, size)?
-tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)?
+header, body := byte_split_mut(data, size)
+tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)
 ```
 
 The split accepts offsets from zero through `data.len`, inclusive.
@@ -492,7 +494,7 @@ a byte offset and retains the selected byte order. For a
 `data.Packet.words.stride`, it checks the width of `words`. If the
 access opens a loan, that loan must come from `data`. In a chain of
 layouts, the last selector sets the width and byte order. Each cut
-uses the preceding layout's units. In `view(src, edit calls)?.u16le.BE[1..][@1]`,
+uses the preceding layout's units. In `view(src, edit calls).u16le.BE[1..][@1]`,
 the call runs once. With `type BE = bytes<u16be>`, the cut skips one
 two-byte cell and `[@1]` skips one more byte. The read starts at byte 3
 of the returned view, most significant byte first.

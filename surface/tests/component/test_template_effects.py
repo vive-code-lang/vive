@@ -1,0 +1,281 @@
+"""Declared fragment effects and execution of supplied blocks and operands."""
+import unittest
+
+from surface.tests.native import Diagnostic, request
+
+
+def definition(source, name):
+    return request("api", path="test.vive", source=source)["templates"][name]
+
+
+def result(source):
+    return request("run", path="test.vive", source=source, entry="probe")["observation"]["result"]
+
+
+class TemplateEffects(unittest.TestCase):
+    def test_match_rows_include_the_supplied_arm_before_filling_defaults(self):
+        source = """pub fragment Choose(n:word)
+  return match n
+    1 => 7
+    2 =>
+      ..body
+    _ => 7, 12, 3
+pub fn probe() -> x:word y:word=8 z:word=9
+  expand Choose(%s)
+    yield 3, 4
+"""
+        self.assertEqual([result(source % i) for i in (1, 2, 3)], [[7, 8, 9], [3, 4, 9], [7, 12, 3]])
+
+    def test_each_visit_to_a_supplied_block_keeps_the_hosting_loop(self):
+        source = """fragment Stop()
+  break
+pub fragment Choose(place out)
+  repeat 3
+    out +%= 1
+    repeat 2
+      out +%= 0
+      ..body
+pub fn probe():word
+  count := 0
+  expand Choose(count)
+    static for i in [1 2]
+      expand Stop()
+  return count
+"""
+        for code, expected in ((source, 3), (source.replace("      ..body", "    ..body"), 1)):
+            self.assertIn({"body": ["loop"]}, definition(code, "Choose")["effects"])
+            self.assertEqual(result(code), expected)
+            self.assertEqual(result(code.replace("expand Stop()", "break")), expected)
+
+    def test_a_private_helper_can_exit_the_worker_or_its_caller(self):
+        head = "fragment Leaf()\n  return 9\npub fragment Call(n:word)\n  inner := fn(num:word):word\n"
+        tail = "  return inner(n) +% 3\npub fn probe():word\n  expand Call(1)\n"
+        self.assertEqual(result(head + "    expand Leaf()\n    return num\n" + tail), 12)
+        self.assertEqual(result(head + "    return num\n  expand Leaf()\n" + tail), 9)
+
+    def test_a_refused_instruction_retries_the_selected_block(self):
+        source = """pub fragment Try(place calls, place tries)
+  retry
+    calls +%= 1
+    retry
+      tries +%= 1
+      ..body
+pub fn probe():word
+  calls := 0
+  tries := 0
+  result := 0
+  expand Try(calls,tries)
+    divisor := tries -% 1
+    int.div result tries divisor or retry
+  return calls
+"""
+        self.assertIn({"body": ["retry"]}, definition(source, "Try")["effects"])
+        self.assertEqual(result(source), 1)
+        self.assertEqual(result(source.replace("      ..body", "    ..body")), 2)
+
+    def test_a_supplied_block_reaches_the_selected_match_or_handler(self):
+        head = """pub fragment Route(place out)
+  out = match 1
+    _ =>
+      on fail return 1
+      inner := match 1
+        0 => 0
+        _ =>
+          on fail return 2
+          on fail return 3
+"""
+        tail = """pub fn probe():word
+  count := 0
+  expand Route(count)
+    %s
+  return count
+"""
+        inner = "          ..body\n      yield inner +% 1\n"
+        outer = "          yield 0\n      ..body\n"
+        for action, nested, top in (("yield 5", 6, 5), ("yield fail", 3, 1), ("guard 0 == 1\n    yield 0", 3, 1)):
+            self.assertEqual(result(head + inner + tail % action), nested)
+            self.assertEqual(result(head + outer + tail % action), top)
+
+    def test_a_private_label_keeps_the_selected_public_input(self):
+        source = """fragment Relay(syntax dest)
+  goto dest
+pub fragment Choose(syntax first,syntax second)
+  expand Relay(%s)
+fragment Call()
+  expand Choose(good,bad)
+  good:
+  return 1
+  bad:
+  return 2
+pub fn probe():word
+  expand Call()
+"""
+        for role, value in (("first", 1), ("second", 2)):
+            code = source % role
+            self.assertEqual(result(code), value)
+            self.assertEqual(result(code.replace("good", "chosen")), value)
+
+    def test_core_branches_bind_the_callers_labels_in_order(self):
+        source = """pub variant Flag = Hit | Miss derive copy forget
+pub fragment Edge(syntax v,syntax tag,syntax first,syntax second)
+  %s -> %s
+pub fn probe():word = core(out)
+  locals f:Flag
+  inject f Hit
+  expand Edge(f,Hit,left,right)
+left: set out 3
+  return ok
+right: set out 5
+  return ok
+end
+"""
+        for targets, value in (("first second", 3), ("second first", 5)):
+            for test in ("eq 1 1", "case v {tag}"):
+                code = source % (test, targets)
+                self.assertEqual(result(code), value)
+                self.assertEqual([s["label"] for s in definition(code, "Edge")["effects"]], targets.split())
+        with self.assertRaisesRegex(Diagnostic, "pass the caller label 'left'"):
+            result(source % ("eq 1 1", "left second"))
+
+    def test_an_inline_exit_after_a_selected_condition(self):
+        code = """pub fragment Edge(syntax ready)
+  if {ready} return 3
+pub fn probe():word
+  expand Edge(true)
+  return 5
+"""
+        self.assertEqual(result(code), 3)
+        self.assertIn({"exit": "return"}, definition(code, "Edge")["effects"])
+
+    def test_a_core_return_cannot_take_its_arm_from_an_input(self):
+        code = """pub fragment Exit(syntax arm)
+  return arm
+pub proc probe in out?:word ok out err out
+  set out 7
+  expand Exit(err)
+end
+"""
+        with self.assertRaisesRegex(Diagnostic, "write 'err' directly"):
+            result(code)
+        self.assertEqual(result(code.replace("return arm", "return ok")), 7)
+
+    def test_core_variant_returns_preserve_the_constructor(self):
+        source = """pub variant Answer = Yes n:word | No n:word derive copy forget
+pub fragment Reply(syntax dst,syntax payload)
+  return {dst} %s {payload}
+pub fn probe():Answer = core(out)
+  locals n:word
+  set n 3
+  expand Reply(out,n)
+end
+"""
+        for tag in ("Yes", "No"):
+            self.assertEqual(result(source % tag), {"tag": tag, "payload": [3]})
+
+    def test_an_issued_worker_keeps_its_selected_jump_and_variant(self):
+        source = """pub variant Flag = Yes | No derive copy forget
+fragment Exit(syntax dst,syntax tag)
+  return dst tag
+pub family Pick(name,arm,edge)
+  pub fn name():Flag = core(out)
+    jump edge
+  good:
+    return out arm
+  bad: return out No
+  end
+instantiate Pick(probe,%s,%s)
+"""
+        for arm, edge, tag in (("Yes", "good", "Yes"), ("No", "good", "No"), ("Yes", "bad", "No")):
+            program = source % (arm, edge)
+            self.assertEqual(result(program)["tag"], tag)
+            self.assertEqual(result(program.replace("return out arm", "expand Exit(out,arm)"))["tag"], tag)
+
+    def test_variant_names_are_inputs_and_call_outcomes_are_keywords(self):
+        code = """pub variant Answer = ok | err derive copy forget
+fn step()
+  return
+pub fragment Pick(place value,syntax first,syntax second)
+  match %s
+    first => return 3
+    second => return 13
+pub fn probe():word
+  a := Answer.ok()
+  expand Pick(a,ok,err)
+"""
+        self.assertEqual(result(code % "value"), 3)
+        self.assertEqual(result(code.replace("a,ok,err", "a,err,ok") % "value"), 13)
+        with self.assertRaisesRegex(Diagnostic, "write 'ok' directly"):
+            result(code % "try step()")
+
+    def test_case_extraction_and_opening_retain_the_tag_and_miss(self):
+        source = """pub variant Box = Yes n:word | No n:word derive copy forget
+pub fragment Pick(place box,syntax arm,syntax miss) local n
+  %s
+pub fn probe():word
+  x := Box.Yes(3)
+  expand Pick(x,%s,missed)
+  missed:
+  return 13
+"""
+        for body in ("case(box,arm,n) else miss\n  return n",
+                     "on fail goto miss\n  with edit box as arm(n)?\n    return n"):
+            for tag, expected in (("Yes", 3), ("No", 13)):
+                code = source % (body, tag)
+                self.assertEqual(result(code), expected)
+                self.assertIn({"label": "miss", "use": "goto"}, definition(code, "Pick")["effects"])
+
+    def test_match_as_binds_catalog_members_to_their_inputs(self):
+        source = """pub codes Color
+  Red Blue
+pub fragment Pick(place n,syntax first,syntax second)
+  return match n as Color
+    first => 3
+    second => 13
+    _ => 8
+pub fn probe():word
+  n := 0
+  expand Pick(n,%s,%s)
+"""
+        for a, b, expected in (("Red", "Blue", 3), ("Blue", "Red", 13)):
+            self.assertEqual(result(source % (a, b)), expected)
+
+    def test_indexed_place_binding_precedes_fragment_edits(self):
+        source = """pub fragment Put(%s dst,place i)
+  i = 1
+  dst = 7
+pub fn probe(edit data:mutbytes):word
+  index := 0
+  expand Put(data[index],index)
+  return 0
+"""
+        for mode, written in (("place", [7, 2]), ("syntax", [1, 7])):
+            code = source % mode
+            self.assertEqual(definition(code, "Put")["parameters"][0]["mode"], mode)
+            run = request("run", path="test.vive", source=code, entry="probe", inputs=["hex:0102"])
+            self.assertEqual(run["observation"], dict(status="ok", result=0, mutableBytes=[written]))
+
+    def test_byte_input_is_a_pattern_value(self):
+        source = """pub fragment Pick(place x,syntax key)
+  match x
+    key => return 3
+  return 13
+pub fn probe():word
+  x:bytes := "A"
+  expand Pick(x,%s)
+"""
+        self.assertEqual(result(source % '"_"'), 13)
+        with self.assertRaisesRegex(Diagnostic, "write '_' directly"):
+            result(source % "_")
+
+    def test_a_selected_tag_can_share_a_refusal_marker(self):
+        code = """pub variant Flag = else n:word | Other n:word derive copy forget
+pub fragment Read(place box,syntax arm) local n item
+  n := 3
+  inject(box,arm,n)
+  case(box,arm,item)?
+  return item
+pub fn probe():word
+  let x:Flag
+  expand Read(x,`else`)
+"""
+        self.assertEqual(result(code), 3)

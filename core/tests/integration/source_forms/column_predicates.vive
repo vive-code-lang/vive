@@ -11,6 +11,6 @@ fn choose(any:word[], index:word, first_value:word, b:word, all:word):word
 fn empty(a:Cell, b:Cell):word
   return !any [a b].kind != 0
 pub fn caller(data:word[], index:word, x:word, y:word, both:word) -> flag:word status:word cold:word
-  cold = empty(Cell(x), Cell(y))?
+  cold = empty(Cell(x), Cell(y))
   if try invoke choose(data, index, x, y, both, value) return value, 1, cold
   return 0, 0, cold

@@ -28,6 +28,15 @@ record_codec LogicalCall
 payload_codec LogicalCall
 record_codec Signature
 payload_codec Signature
+private instance {α} [Lean.ToJson α] [Lean.FromJson α] [Roundtrip α] : Roundtrip (Thunk α) where
+  restored x := by
+    change Thunk.pure <$> (fromJson? (toJson x.get) : Except String α) = .ok x
+    rw [Roundtrip.restored]
+    exact congrArg Except.ok (Thunk.ext rfl)
+record_codec WorkerBody
+payload_codec WorkerBody
+record_codec WorkerSite
+payload_codec WorkerSite
 record_codec ScopedPlace
 record_codec Procedure
 payload_codec Procedure

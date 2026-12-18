@@ -13,7 +13,7 @@ def worker(snapshot, name):
 def edit_anonymous_result(tmp):
     source = tmp/'generic.vive'
     source.write_text('fn plus<T>(tag:T, x:word):word => x +% 7\n'
-                      'pub fn main(tag x:word):word => plus(tag,x)?\n')
+                      'pub fn main(tag x:word):word => plus(tag,x)\n')
     captured, changed = tmp/'generic.vir', tmp/'changed.vir'
     opt('repro', source, 'main', '--out', captured)
     frames = json.loads(captured.read_text())['frames']

@@ -5,5 +5,5 @@ fn Value(val report:s.Report):s.N
     Empty => return 0
 
 pub fn run(val n:s.N):s.N
-  n = Value(s.make(n)?)?
+  n = Value(s.make(n))
   return n

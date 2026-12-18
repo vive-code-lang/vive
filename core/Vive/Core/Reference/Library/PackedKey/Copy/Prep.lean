@@ -22,8 +22,8 @@ theorem front (c : Cursor) (s : Slots) (init : c.stage=.enter) : ends c s (route
         · rw [decide_eq_false has]
           change c.x.dest=c.x.front
           rw [Input.front,if_pos (by omega)]
-      change Flow.Site.mk 22 ((saved d s).slots (base .here (var .limit) (var .head))) _=
-        Flow.Site.mk 22 ((saved c s).slots (base k limit (head c.x.short))) _
+      change Flow.Site.mk 20 ((saved d s).slots (base .here (var .limit) (var .head))) _=
+        Flow.Site.mk 20 ((saved c s).slots (base k limit (head c.x.short))) _
       rw [renderBase,renderBase,srcEnd,leading,selected];rfl
     · change 1+(c.x.groups+4)≤potential c;simp only [potential,init];omega
   · rw [if_neg ok]
@@ -39,7 +39,7 @@ theorem segment (c : Cursor) (s : Slots) (init : c.stage=.plan) : ends c s (rout
   rw [route,init]
   refine ⟨node d,rfl,rfl,?_,?_⟩
   · rw [state]
-    have eq : site (route d)=⟨36,packed .here (var .read) (var .groups) (var .tail),0⟩ := rfl
+    have eq : site (route d)=⟨34,packed .here (var .read) (var .groups) (var .tail),0⟩ := rfl
     rw [eq,show values d=saved d s from rfl]
     simp only [Flow.Site.eval,show (values c).withSaved s=saved c s from rfl]
     rw [renderPlan,renderPlan,from_,(planned c).1,(planned c).2,

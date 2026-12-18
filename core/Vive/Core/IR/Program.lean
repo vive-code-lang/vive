@@ -21,6 +21,9 @@ structure CheckedProc where
   occupancy : Array Occupancy := #[]
   /-- Instructions that implicitly discard a value whose permission depends on type arguments. -/
   implicitForgets : List (Nat × Ty) := []
+  /-- The admitted call edge for a foreign driver. Its source declaration
+      keeps the authored callback even when an instance selects an override. -/
+  selectedCallback? : Option (String × List Ty) := none
   deriving Repr, Inhabited
 @[inline] def CheckedProc.unwindAt? (p : CheckedProc) := p.cleanup.at?
 @[inline] def CheckedProc.unwindAt (p : CheckedProc) (pc : Nat) := (p.unwindAt? pc).getD []

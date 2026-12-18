@@ -43,6 +43,10 @@ the selected implementation never launches. The bound leaves both exit masks unc
 | `declarations --snapshot FILE...` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
 | `declarations --sources FILE...` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
 
+A checked interface includes the same public template checks as `vive run`.
+If a report omits a selected input, `--sources` can still return the
+texts for editing.
+
 To run or inspect a re-export, use the name published by the entry file.
 For `pub import "step.vive" (increment as next)`, select `next` with
 `nativeC reference`, `vive run`, `vive ssa` or `vive coverage`. The SSA
@@ -341,8 +345,8 @@ From the repository root, try two alternatives at a [deque read](../bench/sequen
 
 ```sh
 ./dev inspect core/bench/sequence-reads/deque_reads.vive deque_reads_run line:18 \
-  --try 'using last := deque_front(view)?' \
-  --try 'using last := owned_deque.deque_pop_front(edit q)?'
+  --try 'using last := deque_front(view)' \
+  --try 'using last := owned_deque.deque_pop_front(edit q)'
 ```
 
 Find the site where `call.sourceName` is `deque_back` and look in its `slots` array.
@@ -419,12 +423,12 @@ or the first compiler diagnostic for each proposal. For an admitted edit,
 `sameBody` compares the selected procedure’s storage contract, lowered
 instructions, call and task requirements and both exits.
 In [`std.crc32`](../std/crc32.vive), changing
-`crc32_ieee_update_portable(..)?` to
-`crc32_ieee_update_portable(src, edit crc)?` keeps the same body
+`crc32_ieee_update_portable(..)` to
+`crc32_ieee_update_portable(src, edit crc)` keeps the same body
 and the same imported worker. If the
 comparison fails, `difference` explains what changed. For example,
 in [an arm of a match](../tests/integration/source_forms/match_calls.vive),
-changing `1 => tick(edit count)?` to `1 => return tick(edit count)?`
+changing `1 => tick(edit count)` to `1 => return tick(edit count)`
 replaces a jump with a return. Both calls typecheck. Removing an
 isolation requirement changes the contract even if the executable
 instructions stay the same. A local rename can also change the comparison. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
@@ -447,13 +451,13 @@ can become `..row`. Operands from other sources stay outside the range.
 For qualified inputs, the inspector shows the published path in each
 slot's `sourceName`. A `val` input and its private copy share this label.
 Their physical slot names differ. Given `fn width(..bounds:Ends)`, it can shorten
-`width(row.bounds.low, row.bounds.high)?` to `width(..row)?`.
+`width(row.bounds.low, row.bounds.high)` to `width(..row)`.
 In a physical call it can shorten `invoke width(3, 3, result: end)?`
 to `invoke width(..3, result: end)?`, keeping the named destination.
 The tool reads the call with the Surface argument parser. It considers
 adjacent names, fields widened with a conversion and repeated scalar
 literals. In the [method example](../tests/integration/tooling/forward.vive),
-`dst.set(src[i], 11, 11)?` becomes `dst.set(src[i], ..11)?`.
+`dst.set(src[i], 11, 11)` becomes `dst.set(src[i], ..11)`.
 The indexed read stays in place. Each `11` gets its own input type.
 A record field that would shadow a different input rules out the edit.
 Explicit edits, transfers and borrows remain in place.
@@ -599,7 +603,7 @@ granted storage in reverse order. The same
 checks the constructors of tree sets, linked lists, heaps, byte vectors,
 UTF-8 strings and fixed-width row vectors. A list, heap or tree caller
 can put the capacity before the result, as in
-`pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)?`.
+`pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)`.
 
 For a [linked list](../std/linked-list.md), try
 `./vive coverage core/std/linked_list.vive list_iter_mut_next_back`.
@@ -814,6 +818,10 @@ snapshot. If the full check fails, the reader can use checked occupancy
 to propose which pointers need protection at each block. It checks every
 pointer access and call argument. Each transition must preserve the
 needed owners and carry each needed pointer forward or assign it afresh.
+A call can reuse a slot after a loan ends. In the
+[floating-point example](../tests/integration/source_forms/logical_calls/scalars.py),
+`second(x, hold(&x))` reads the second input through a reference.
+The worker can then pass the original `x` slot as the first input.
 These reports cite [`Group.Current.referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Group/States.lean)
 for the protected pointers. Worker execution and return proofs still
 cover the whole group. The proposal changes no generated instructions.
@@ -1036,8 +1044,8 @@ the borrow from `deq` is live.
 ```vive
 import std.deque
 pub fn iter(deq:&deque.Deque<word>):word
-  using it := deque.iter(deq)?
-  return deque.iter_len(deq, it)?
+  using it := deque.iter(deq)
+  return deque.iter_len(deq, it)
 ```
 
 ```sh
@@ -1149,7 +1157,7 @@ A local interface method can have a type parameter absent from every
 slot. The saved program imports the original module so the receiver
 can still select that argument. Keep the module with the saved file.
 
-Saving a call such as `turn(edit rows[..])?` writes a `window.call`
+Saving a call such as `turn(edit rows[..])` writes a `window.call`
 instruction with the offset and count of the mutable child. Regenerate
 earlier exports that contain a line starting with `#window` from the
 original Surface file. The reader treats that line as a comment and
@@ -1242,7 +1250,7 @@ as in [`flushed_products`](../tests/integration/packages/ambient/client.vive).
 
 The [reader for word expressions](../Vive/Compiler/Correspondence/Expression/Framed.lean)
 checks each call in its lexical scope. In a file’s `namespace lane`,
-`offset(x)?` can name a sibling declared there.
+`offset(x)` can name a sibling declared there.
 [Two theorems](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
 show that a matching prefix alone cannot redirect an ordinary call and
 that an explicit import selection keeps its name.
@@ -1330,7 +1338,7 @@ recovers the parameter sites from the substituted header. The
 distinguishes a local parameter, a free name and a type selected in
 another scope.
 
-In [`fan`](../tests/integration/objects/storage.vive), `box_new(move root)?`
+In [`fan`](../tests/integration/objects/storage.vive), `box_new(move root)`
 produces an owner for `box_take`. The `sourceFramed` check includes computed
 inputs and enclosing `using` registrations in the caller’s fault cleanup
 order. The caller skips slots already passed to the callee. An inner
@@ -1394,22 +1402,22 @@ read a field after editing its record in the test and skip a division in
 the unchosen arm.
 
 With the [generic identity function](../tests/integration/source_forms/logical_calls/scalars.py)
-`fn id<T>(x:T):T => x` and `n:i8`, `sourceFramed` reads `-id(n)?` as
+`fn id<T>(x:T):T => x` and `n:i8`, `sourceFramed` reads `-id(n)` as
 signed 8-bit negation and follows its overflow exit.
 
 When a choice returns a loan, `sourceFramed` [infers the lender’s type](../Vive/Compiler/Correspondence/Framed/Values.lean)
 from the supplied values. In the [record example](../tests/integration/source_forms/logical_calls/scalars.py),
-`Item(mark:true,data:owner.from(7)?)` and `Item(false,owner.from(n)?)`
+`Item(mark:true,data:owner.from(7))` and `Item(false,owner.from(n))`
 both have type `Item<bool>`. Each arm lends the `data` field.
 An initializer can select a field or element of a call result. For
 a copyable `old:Box<u8>`, `sourceFramed` reads the addition in
-`Box(value:id(old)?.value +% 1)` as `u8` arithmetic. It wraps 255 to zero.
+`Box(value:id(old).value +% 1)` as `u8` arithmetic. It wraps 255 to zero.
 
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
 [reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)
 and checks the comparisons against the interval. An `if` uses the
-same rule. For `(&n) in (&n)..=tick(edit n)?`, the reader checks
+same rule. For `(&n) in (&n)..=tick(edit n)`, the reader checks
 that the subject and lower bound keep their values across the edit.
 For `x:word`, `x in 0..8` tests `x < 8`. The same rule turns
 `x in 0..=limit` into `x <= limit` when `limit` is a word.
@@ -1519,20 +1527,20 @@ conversion at the same position. Replay retains the original
 forwarding and records the conversion before the call.
 
 An exclusive child such as `right` in a `split.call` has a shared
-backing owner and its own start and count. When `flip(edit right, 1)?`
+backing owner and its own start and count. When `flip(edit right, 1)`
 passes that child to another worker, `Framed.InvocationPlan.Targets.child`
 checks that the first three arguments are the owner and both coordinates
-of `right`. For `flipBoth(edit right, edit left)?`,
+of `right`. For `flipBoth(edit right, edit left)`,
 `Framed.InvocationPlan.Targets.children` checks the shared backing slot
 and both start/count pairs in call order. The
 [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
 maps both child names to that slot and places the remaining inputs and
 results after the four coordinates.
 
-For `flip(edit right[lo..hi], 1)?`, `sourceFramed` checks the adapter's
+For `flip(edit right[lo..hi], 1)`, `sourceFramed` checks the adapter's
 receiver, relative offset, count and remaining operands. The same check
 applies to a window of an owning buffer. For two leading children,
-`visit(edit right[a..b], edit right[c..d])?` checks the common parent
+`visit(edit right[a..b], edit right[c..d])` checks the common parent
 and four relative endpoints in argument order. If a worker also edits
 a word used as a bound, the call passes the captured cut separately.
 An adjacent prefix `[..cut]` and suffix `[cut..]` can use one split
@@ -1560,7 +1568,7 @@ reverse argument order. All other slots and the provider state stay
 unchanged. With no releases, memory also stays unchanged. Consult
 `sourceOwnership` for slot ownership.
 
-When `keys` is an inline array, `at(row.keys, i)?` can lend it from
+When `keys` is an inline array, `at(row.keys, i)` can lend it from
 a read-only record or a shared reference. `sourceFramed` follows the
 [field loan](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
 to the `T[]` argument. With `rows[j].keys`, the caller first checks `j`.
@@ -1577,6 +1585,16 @@ follows the original value across any renewed field loans to its snapshot,
 then follows the snapshot to the comparison. The
 [call proof](../Vive/Compiler/Correspondence/Framed/Staging.lean)
 uses the same operand positions to verify evaluation order.
+For `combine(n, peek(n, depth))`, the
+[reader](../Vive/Compiler/Correspondence/Iteration/Cells/Parents.lean)
+can follow `n` in place through local workers, including recursive
+calls. It checks their instructions and the argument slots receiving
+`n` on each call. A C provider returns an opaque frame. In an ordinary
+result call without a scoped callback, a retained input with copy and
+forget permission crosses that boundary in its own slot. This keeps the
+original value available even when `peek` forwards it to the provider.
+Loans and complete frames keep their storage. Safety still depends on
+the provider honoring its contract.
 
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader
@@ -1601,13 +1619,13 @@ When a window and stored input can both lend the result,
 element loan on an accepted step shares its source’s octets.
 
 In an [indexed update](../tests/integration/source_forms/logical_calls/packed.py)
-such as `rows[i].data[lo..=stop].u16be[shift(edit i)?] +%= 3`,
+such as `rows[i].data[lo..=stop].u16be[shift(edit i)] +%= 3`,
 `sourceFramed` checks that the window opens before the offset runs.
 For an inline array of rows, the [reader](../Vive/Compiler/Correspondence/Framed/Statements.lean)
 checks that the editor uses the original row and both saved cuts.
 
 For a [tuple assignment](../tests/integration/place_values/values.vive)
-such as `pos, part = segment(data, pos)?`, the call can place the borrowed
+such as `pos, part = segment(data, pos)`, the call can place the borrowed
 `part` directly in its destination while staging the new `pos` elsewhere.
 `sourceFramed` checks that the loan stays open until the caller finishes
 publishing the other results. The loan can then end at its last use.
@@ -1617,7 +1635,7 @@ an earlier call may have renewed the field loans. The
 locates each operand after that setup and checks the order and value
 of every publication.
 
-For an unused result such as `unused := if pick then &n else checked(right)?`,
+For an unused result such as `unused := if pick then &n else checked(right)`,
 a generic call can trigger a second check of the concrete graph. The
 [loan planner](../Vive/Core/Check/LoanLiveness.lean) preserves existing
 releases if the refusal edges are unchanged. The checker verifies both arms, and
@@ -1629,7 +1647,7 @@ For `value := right[i]`, `sourceFramed` checks that the [cell loan](../Vive/Comp
 uses the view opened with `right`’s bounds after evaluating `i`.
 For `right[i].count += n` it follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
-on both exits. A call such as `append(edit row.values, &row.count)?`
+on both exits. A call such as `append(edit row.values, &row.count)`
 selects both fields of the same row in its handler.
 When an editor splits a resident field into several windows,
 the [framed reader](../Vive/Compiler/Correspondence/Framed/CallResults.lean)
@@ -1660,17 +1678,17 @@ uses the declaring and issuing files of both the editor and the record.
 Each declaration must be issued in the file where it was authored for
 the grant to apply.
 
-In `set_hi(rows[i].values, edit rows[j].values)?`, the first argument
+In `set_hi(rows[i].values, edit rows[j].values)`, the first argument
 captures the array before the second selects a resident to edit. If
 `set_hi` takes a shared view, the [callback proof](../Vive/Compiler/Correspondence/Framed/EditCall/Serial.lean)
 ties the descriptor to that captured array at the call. The same proof
 covers a reference to a [captured scalar](../tests/integration/source_forms/logical_calls/places.py).
-In `paint(rows[i].a, bump(edit i)?, edit rows[i].b)?`, the shared
+In `paint(rows[i].a, bump(edit i), edit rows[i].b)`, the shared
 `&word` input refers to the saved value of `a`. For
-`set_hi(dst[..n], edit rows[j].values)?`, the reader checks the
+`set_hi(dst[..n], edit rows[j].values)`, the reader checks the
 window opened by the caller before dispatch.
 
-For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
+For `head(xs[first..last])` and `invoke head(xs[first..last], x)?`, a
 `span` parameter receives a range of words. A proved `sourceFramed` report
 ties the [span and its endpoints](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
 to the source storage at the successful opening. If the compiler
@@ -1718,8 +1736,8 @@ a pin and releases it even if `note_page` refuses. The selected row
 stays live on both exits. Neither exit returns the pin.
 
 In the same file, `child` calls
-`state_store(edit roots[0].children, 0, node(0)?)?`. The caller writes
-the index into `children` to a separate slot after `node(0)?` returns.
+`state_store(edit roots[0].children, 0, node(0))`. The caller writes
+the index into `children` to a separate slot after `node(0)` returns.
 The proof that this index is zero is independent of the host reply in `node`.
 Surface also supplies literal bounds and declared inputs just before
 `edit.call`, `split.call` and `ranges.call`. The reader checks each
@@ -1758,11 +1776,11 @@ index before evaluating the column or the next argument. `sourceFramed`
 checks that the saved index survives until the row opens.
 
 In [`copy`](../tests/integration/tooling/forward.vive),
-`joined(src.first, src.second)?` passes a reference to a copy of the
-first field. `joined(..src)?` lends the field itself.
+`joined(src.first, src.second)` passes a reference to a copy of the
+first field. `joined(..src)` lends the field itself.
 `sourceFramed` follows the [captured value and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
 through call preparation. Starting with `x = 3`,
-`joined(x, advance_word(edit x)?)?` supplies a reference to 3 and a
+`joined(x, advance_word(edit x))` supplies a reference to 3 and a
 second argument of 4. In `sampled_float`, the first argument borrows
 the saved `f32` before the second flips the sign of `x`. The bitwise
 XOR of the two encodings is `0x80000000` even for a NaN.
@@ -1806,7 +1824,7 @@ and the incoming value of `b`.
 The graph has one worker for each selected tuple of type arguments.
 A `product<T:float>` can appear twice.
 `sourceProgram` binds its original signature to each requested precision,
-whether the call spells `product<f32>(x, y)?` or infers the precision
+whether the call spells `product<f32>(x, y)` or infers the precision
 from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
@@ -1835,11 +1853,17 @@ places its instructions after the ordinary exits, so a successful path
 spends no Reference fuel jumping past the handler. A propagated refusal in the
 handler reaches the enclosing refusal path.
 
+An ordinary expression propagates refusal to its active handler.
 With `[trap]`, `sourceFramed` checks where a failed integer operation
-goes. In `nonzero(x)? + 1`, a refusal from `nonzero` can reach `on fail`.
+goes. In `nonzero(x) + 1`, a refusal from `nonzero` can reach `on fail`.
 If the addition overflows, the procedure faults even with that handler.
 The same rule applies to narrowing conversions in an
 [imported function](../../surface/tests/inference/public-numeric-schemes/README.md).
+
+For a public record `Tiny` with a field of private integer type
+`Small`, write `Tiny(.(n))`. The field supplies the conversion's
+destination type. This checks the same value under the same arithmetic
+policy as `Tiny(Small(n))` where `Small` is visible.
 
 For `f32(i32.from_bits(x))`, `sourceFramed` checks that the graph
 reinterprets the low 32 bits as a signed integer and rounds that
@@ -1866,7 +1890,7 @@ produces three copies of 2 even if an earlier host call took 2 or 3.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and each range passed to the callee. In the slot pool,
-`order_rows(edit rows[1..], first second)?` lends all of `rows` and passes
+`order_rows(edit rows[1..], first second)` lends all of `rows` and passes
 its last `rows.len - 1` elements. [`split_pairs`](../tests/integration/object_views/access.vive)
 reads a prefix and edits a disjoint suffix through the same full loan.
 The reader checks each cut in elements and the corresponding byte stride.
@@ -2819,7 +2843,7 @@ agreement with the selected Reference graph.
 In a byte worker, the [integer reader](../Vive/Core/Native/ScalarC/Checked.lean)
 matches the operand casts, tests, refusal edge and final store against
 the Core operation at its declared width and signedness. For example,
-`u8(value)?` refuses a word above 255. If you interpret the byte as
+`u8(value)` refuses a word above 255. If you interpret the byte as
 an `i8` with `i8.from_bits`, checked addition refuses a sum below
 −128 or above 127. In the [left shift](../../proofs/lean/checks/ViewC.lean),
 a refused shift leaves the earlier byte edit visible and the result
@@ -2829,7 +2853,7 @@ guarded cast into a narrower interval such as `range<0,1>`, the
 reader checks the source against the bounds before conversion and
 matches the destination’s physical width. For a comparison that produces
 a Boolean, both operand casts must match the declared width and signedness.
-For example, `i8.from_bits(src[index]?) < 0` succeeds with true for a
+For example, `i8.from_bits(src[index]) < 0` succeeds with true for a
 byte of value 255. An unsigned operand cast changes that answer and
 prevents certification.
 
@@ -2883,8 +2907,9 @@ Both bit patterns [fit in 32 bits](../Vive/Core/StoredWord/Transfer/Proof.lean).
 Their XOR returns `0x80000000`.
 The [object worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Singles.lean)
 also checks [imports from raw words](../tests/integration/object_views/proofs.py).
-If `n` exceeds `0xffffffff`, `f32.from_bits(n)?` must branch before writing.
-Every word fits `f64.from_bits(n)?`. Sign reversal preserves all other
+`f32.from_bits(n)` refuses before writing if `n` exceeds `0xffffffff`.
+An in-range literal needs no branch.
+Every word fits `f64.from_bits(n)`. Sign reversal preserves all other
 bits, including a NaN’s payload.
 
 For an [indexed record update](../tests/integration/object_views/access.vive),
@@ -2896,7 +2921,7 @@ rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 The same proof excludes refusal of a checked integer conversion when
 the destination interval covers the full source representation. For
-example, [`word(v)?` on a borrowed `u16`](../tests/integration/source_forms/logical_calls/scalars.py)
+example, [`word(v)` on a borrowed `u16`](../tests/integration/source_forms/logical_calls/scalars.py)
 can lose its refusal label after specialization.
 
 The [`sum_halves` worker](../tests/integration/object_views/proofs.py)
@@ -3345,8 +3370,9 @@ its element type, slot expressions, guard and jumps. At a reachable
 instruction with matching incoming operands, the C transfer agrees with
 the Reference step on refusal, the transferred value, the live regions
 and the backing identity. The model allows arbitrary contents in the
-gap and spare capacity. An omitted guard follows from a prior length
-test, an available hole or exhaustion of the unread region. When the
+gap and spare capacity. Opening at zero needs no length check,
+even for an empty buffer. Other omitted guards follow from a prior
+length test, an available hole or exhaustion of the unread region. When the
 allocation fits the target's `size_t`, the updates avoid wraparound and
 the accessed element fits inside the allocation. The caller supplies
 valid typed storage, disjoint homes for the move and a matching element

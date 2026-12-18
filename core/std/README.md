@@ -32,16 +32,14 @@ wraps to zero. `low_bit(mask)` isolates the lowest set bit,
 `clear_low_bit(mask)` removes it, and `has_single_bit(mask)`
 recognizes a nonzero power of two.
 
-To repeat a bit pattern across a word, select
-[`word_byte_lanes`](word_byte_lanes.vive). This example tests whether
+To repeat a bit pattern across a word, divide `word.max` by the
+lane’s mask and multiply by the pattern. This example tests whether
 any of four packed signed 16-bit integers is negative.
 
 <!-- vive:check -->
 ```vive
-import std.word_byte_lanes (WordSplat)
-
 pub fn any_negative(packed:word):bool
-  expand WordSplat signs i16 i16.msb_mask
+  static signs := word.max / i16.bit_mask * word(i16.msb_mask)
   return (packed & signs) != 0
 ```
 
@@ -112,7 +110,7 @@ The [pixel decoder](../examples/byte_pixels.vive) returns a record this way.
 
 For a table supplied at runtime, use the following byte-view operations.
 
-Call `byte_translate(src, table, dst)?` with two `bytes` inputs and
+Call `byte_translate(src, table, dst)` with two `bytes` inputs and
 a `mutbytes` destination. For each source byte `b`, the result is
 `table[b]`. A table with 256 entries covers every byte. A shorter table
 works until the first missing entry. On a missing entry or a short
@@ -120,12 +118,12 @@ destination, the call refuses and keeps the prefix already written.
 An empty source succeeds. The two inputs may overlap, but neither may
 overlap the destination.
 
-Use `byte_lookup(src, table, width, dst)?` for a table of
+Use `byte_lookup(src, table, width, dst)` for a table of
 little-endian cells. The width is 1, 2, 4 or 8 bytes. Each source byte
 selects one complete cell. The call retains all preceding cells when
 the table or destination ends early.
 
-`byte_lookup_rows(src, table, width, rows, count, pitch, dst)?`
+`byte_lookup_rows(src, table, width, rows, count, pitch, dst)`
 reads `rows` windows of `count` byte indices. The first begins at byte
 zero and each subsequent window starts `pitch` bytes after the previous
 one. A zero pitch reuses the first window. The output packs all rows
@@ -149,18 +147,18 @@ import std.byte_translate (byte_lookup_rows)
 places: word
 pub record Grid repr C width:u8 rows count:u32 pitch derive copy forget
 pub fn decode src table:bytes shape:&Grid dst:mutbytes
-  byte_lookup_rows(src, table, ..shape, dst)?
+  byte_lookup_rows(src, table, ..shape, dst)
 ```
 
 With two three-byte rows and a pitch of five, the call reads indices at
 offsets 0–2 and 5–7. If each table cell is two bytes wide, it writes
 12 contiguous bytes.
 
-You can write `byte_lookup_rows(..shape ..)?` here. For each input,
+You can write `byte_lookup_rows(..shape ..)` here. For each input,
 the compiler first looks for a field on `shape`. The last `..` lets it
 borrow `src`, `table` and `dst` from the caller. If you have a separate
 `limit` for the number of indices per row, write
-`byte_lookup_rows(..shape .., count: limit)?`. That explicit argument
+`byte_lookup_rows(..shape .., count: limit)`. That explicit argument
 wins over `shape.count`.
 
 To decode several windows, borrow each job and name its fields for
@@ -175,7 +173,7 @@ import std.byte_translate (byte_lookup_rows)
 pub record Job repr C origin extent offset capacity:word width:u8 rows count:u32 pitch:word derive copy forget
 pub fn decode src table:bytes dst:mutbytes jobs:Job[]
   for job(..) in &jobs
-    byte_lookup_rows(src[origin,extent], table, .., dst[offset,capacity])?
+    byte_lookup_rows(src[origin,extent], table, .., dst[offset,capacity])
 ```
 
 Jobs run in order. If a later call refuses, the earlier writes remain
@@ -204,7 +202,7 @@ checked lookup as a single span. The root package grants
 Import `channel_step` and `channel_scan` from
 [`std.channel_scan`](channel_scan.vive). Bind `channel_step<P>` to a
 function with `val left above corner:word` and `edit sample:word` inputs.
-Call `channel_scan<P> src row count channels ?` to reconstruct the first
+Call `channel_scan<P>(src, row, count, channels)` to reconstruct the first
 `count` bytes in `row` using the samples from `src`.
 
 The scan visits one channel at a time. `above` is the byte about to be
@@ -216,7 +214,7 @@ See the [rolling and refusing policies](../tests/integration/channel_recurrences
 
 ### Prefetch a later read
 
-Use `prefetch_read(bytes)?` from `native/prefetch` when a batch of
+Use `prefetch_read(bytes)` from `native/prefetch` when a batch of
 lookups computes addresses well before it reads their bytes. With the
 grant `asm:std@1/native/prefetch.vive`, the first byte of a nonempty
 borrow selects a cache line for a read hint on x86-64 and AArch64.
@@ -262,7 +260,7 @@ Select `transpose` for checked cell copies or `native/transpose` for an
 implementation that also uses x86 or AArch64 vector instructions. The native provider
 needs the grant `asm:std@1/native/transpose.vive`.
 
-`transpose_matrix(dst, src, dp, sp, rows, columns, size)?` reads
+`transpose_matrix(dst, src, dp, sp, rows, columns, size)` reads
 a rectangle of 1-, 2-, 4- or 8-byte cells. Source rows begin `sp` bytes
 apart and destination rows begin `dp` bytes apart. Cell `(row,col)` moves
 to `(col,row)`. The operation visits source columns from left to right
@@ -272,14 +270,14 @@ This order also determines the last write for overlapping output rows.
 
 For example, to split an image with four one-byte channels per pixel,
 make each pixel a source row. Call
-`transpose_matrix(channels, pixels, count, 4, count, 4, 1)?`
+`transpose_matrix(channels, pixels, count, 4, count, 4, 1)`
 for `count` pixels. The first `count` bytes of the result hold the
 first channel, and so on. The [installed example](../../python/smoke.py)
 combines this operation with a lookup table.
 
 To pack those planes back into pixels, swap the row and column counts
 and both pitches. Call
-`transpose_matrix(pixels, channels, 4, count, 4, count, 1)?`.
+`transpose_matrix(pixels, channels, 4, count, 4, count, 1)`.
 The native provider can pack 2, 3, 4 or 8 byte planes into consecutive
 records. Set `sp` to the distance in bytes between the starts of the
 planes, including any padding. For two or three byte channels, the
@@ -288,7 +286,7 @@ A single packed row or column copies contiguously for all four cell sizes.
 
 For records with two or four fields, set `sp` to the full record size
 and `columns` to the number of leading fields to copy. For example,
-`transpose_matrix(channels, pixels, count, 4, count, 3, 1)?`
+`transpose_matrix(channels, pixels, count, 4, count, 3, 1)`
 separates the first three of four byte channels. The native provider
 can read complete records in blocks and write just the selected fields.
 The checked path handles a short final record with missing fields.
@@ -331,7 +329,7 @@ all columns. A refusal preserves the entire destination. Use
 `[transpose_strips transpose_bands]` to combine both providers in
 `MatrixTranspose`.
 
-`load_transposed_panel(dst, src, first, layout)?` reads selected
+`load_transposed_panel(dst, src, first, layout)` reads selected
 columns from complete groups of input rows. The window `dst` holds one
 row per selected column. Each row receives as many transposed cells as
 will fit, followed by zeros. A cell contains a square of items in row-major
@@ -396,9 +394,9 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 
 Use `Result<A,E>` when you need to store a tagged value and inspect it
 later. A function can return either `Ok(value)` or `Err(error)` on its
-success exit. A trailing `?` on the call handles the function's refusal
-exit. It leaves the tag intact. Copying or forgetting the variant
-requires the corresponding permission for both payload types.
+success exit. An ordinary call propagates refusal. On success,
+match the tag yourself. Copying or forgetting the variant requires
+the corresponding permission for both payload types.
 
 <!-- vive:check -->
 ```vive
@@ -410,7 +408,7 @@ fn divide(n d:word):Result<word,word>
   return Ok(n / d)
 
 pub fn quotient_or_input(n d:word):word
-  answer := divide(n, d)?
+  answer := divide(n, d)
   match answer
     Ok(q) => return q
     Err(original) => return original
@@ -432,10 +430,10 @@ pub record Counter repr C value:word derive copy forget
 
 pub fn increment(x:word) -> out:word
   using slot:Resident<Counter> := ..0
-  slot.install(Counter(x))?
+  slot.install(Counter(x))
   expand EditResident slot row
     row.value += 1
-  item := slot.remove()?
+  item := slot.remove()
   return item.value
 ```
 
@@ -467,18 +465,21 @@ until the replacement fits.
 ```vive
 import std.indexed_heap (DescendHeap)
 
+fn less(left right:word):bool => left < right
+
 pub fn replace_min edit rows:mutview<word> n value:word
   let i:word
   hole := 1
-  expand DescendHeap 1 n hole i rows[i] child sibling (sibling < child)
+  expand DescendHeap 1 n hole i rows child less
     if value <= child break
     rows[hole] = child
   rows[hole] = value
 ```
 
-Pass `0` for a heap starting at index zero. `n` always counts entries.
-`DescendHeap` reads each child's key with `rows[i]` and evaluates
-`sibling < child` only when both exist. The body sees the chosen
+Both walks take a static root index. Pass `0` for a heap starting at
+index zero. `n` counts entries.
+`DescendHeap` reads each child's key with `rows[i]` and calls
+`less(sibling, child)` only when both exist. The body sees the chosen
 index and key. To walk up, use `expand ClimbHeap 1 hole parent`.
 In either walk, `break` leaves `hole` at its current position.
 
@@ -492,17 +493,17 @@ check their order. The windows can overlap and the elements stay in place.
 import std.slice_compare (slice_equal)
 
 fn same_windows<T>(rows:T[], first second count:word):word
-  return slice_equal(rows[first,count], rows[second,count])?
+  return slice_equal(rows[first,count], rows[second,count])
 ```
 
 The call infers that `T` supports key equality. Lengths must match and
 the first differing pair ends the comparison. Two empty slices are equal.
-`slice_is_sorted(rows[..])?` needs borrowed ordering, which can
+`slice_is_sorted(rows[..])` needs borrowed ordering, which can
 use just the fields marked `order`. Marking a field for ordering does
 not grant key equality. For prefix, suffix and containment tests, import
 [`slice_match`](slice_match.vive), which also exports both queries.
 
-Use `slice_find(rows[..], &key)?` for the first matching position in
+Use `slice_find(rows[..], &key)` for the first matching position in
 an unsorted window. `Some(i)` counts from the window's start. `None`
 means no element matches, including when the window is empty. The
 [duplicate-key example](tests/collections/slice_keys.vive) searches
@@ -523,35 +524,36 @@ windows of two-field keys. The first pair differs. The last two keys match.
 ### Sort rows or indices by one or more keys
 
 Select [`radix_sort`](radix_sort.vive) when each key is an unsigned
-integer and each row is safe to copy. Supply two places indexed by
-the same position. For example, sort a batch of readings by station,
-then time. The last key in the list has highest priority.
+integer and each row is safe to copy. Give the sorter an element type,
+a count and two disjoint windows. The sorter chooses the index.
+Here station comes first, then time. The last key has highest priority.
 
 <!-- vive:check -->
 ```vive
 import std.radix_sort (StableRadixSort)
 
 record Reading repr C station time value:word derive copy forget
-signature Batch rows scratch:mutview<Reading>
+signature Batch edit rows scratch:mutview<Reading>
 fn timestamp(r:Reading):word => r.time
 fn station_id(r:Reading):word => r.station
 
-instantiate StableRadixSort order Batch rows.len i rows[i] scratch[i] [timestamp station_id]
+instantiate StableRadixSort order Batch Reading rows.len rows scratch [timestamp station_id]
 
 fn sort_batch ..Batch
-  order(..)?
+  order(..)
 ```
 
 Equal keys retain their original order. Give `scratch` room for as
-many rows as `rows`. The two places can also be separate fields of
-one table. For example, move row IDs between `table[i].id` and
-`table[i].spare` while a key function reads `table[id].score`.
-The two places must be disjoint, and the score must stay with its
-original ID. Each key function receives the item last. It can take named
-parameters from the signature before the item.
+many rows as `rows`. To sort by moving IDs between two fields of
+one table, import `FieldCell` and pass `[table id]` and `[table spare]`
+in place of the two windows. Supply `FieldCell` after the keys.
+Keep each score at its original ID so the key function can read
+`table[id].score`. See the [index sort](tests/collections/radix.vive).
+Each key function takes the item last and can take named parameters
+from the signature before it.
 
 `order` finds the varying bits itself. If you already accumulated
-a mask while filling the input, use `order_with_mask(.., mask)?`.
+a mask while filling the input, use `order_with_mask(.., mask)`.
 A nonzero mask **must include every varying bit of the first key**
 (`timestamp` here). Zero requests discovery. The sorter finds the varying
 bits of each remaining key.
@@ -619,7 +621,7 @@ uses a temporary vector.
 
 ```vive
 expand WithScratch axes Axis 5 shape.len
-  lay_out(edit axes, shape strides)?
+  lay_out(edit axes, shape strides)
 ```
 
 The local capacity must be a positive literal. The length expression runs
@@ -648,11 +650,11 @@ import std.fold (ViewFold)
 instantiate ViewFold highest i16 i16 max
 
 pub fn update(values:view<i16>, peak:i16):i16
-  return highest(values, peak)?
+  return highest(values, peak)
 ```
 
 The generated private function starts with the supplied state.
-It visits each item in order, updating the state with `combine(state, item)?`.
+It visits each item in order, updating the state with `combine(state, item)`.
 An empty view returns the starting state. The first refusal stops the fold.
 You can pass a checked function of your own and use a different type
 for the state, as in [this record example](../tests/integration/packages/record-client.vive).
@@ -665,7 +667,7 @@ Use this when adjacent values form natural groups of a fixed size.
 instantiate ViewFold peak word word max 8
 ```
 
-`peak(values, seed)?` visits full blocks of eight, then the remaining
+`peak(values, seed)` visits full blocks of eight, then the remaining
 items. It passes the result of each block to the next without changing
 the order of operations. The compiler sees the same item count on
 every full block. Omitting the size or setting it to zero leaves one
@@ -673,44 +675,39 @@ loop over the whole view.
 
 ### Reduce several rows together
 
-Use `FoldRows` from `view_fold` when several reductions visit
-the same positions. List each result next to its source. For example,
-to find the peak byte in each of two streams, start both peaks at zero.
+For streams that share an index, put a static list of accumulator and
+source pairs inside the loop. This example finds the highest byte of
+each stream. With no bytes, each peak stays zero.
 
 <!-- vive:check -->
 ```vive
-import std.view_fold (FoldRows)
-
 pub fn peaks(a b:bytes, n:word) -> left right:word
-  expand FoldRows [x a, y b] 0 n 1 peak row pos 0
-    peak = max(peak, row[pos])
+  x:word := 0
+  y:word := 0
+  for pos in ..n
+    static for (peak, stream) in [(x,a), (y,b)]
+      peak = max(peak, stream[pos])
   return x y
 ```
 
-The arguments after the pairs are the first index, exclusive end and
-stride. The last argument seeds each result once, with `pos` set to
-zero. For each index in the range, the body runs once per pair in
-table order. It sees that pair's accumulator, source and position
-(`index * stride`). The caller's arithmetic and refusal rules apply.
-Here an empty interval returns two zeros.
-
-For sums that start with the first sample, use `RowSums`. This example
-keeps the first sample's sign even when it is negative zero.
+At each position the first pair updates `x`, then the second updates
+`y`. For ordered floating-point sums, start with the first sample.
+A single negative zero then keeps its sign.
 
 <!-- vive:check -->
 ```vive
-import std.view_fold (RowSums)
-
 pub fn sums(a b:bytes, n:word) -> left right:f32
   guard n != 0
-  expand RowSums [x a, y b] n 4 src pos (src.f32le[@pos])
+  x := a.f32le[0]
+  y := b.f32le[0]
+  for i in 1..n
+    static for (total, stream) in [(x,a), (y,b)]
+      total += stream.f32le[i]
   return x y
 ```
 
-`RowSums` reads position zero before it visits indices `1..n`.
-If zero samples are possible, handle that case first or use
-`FoldRows` with an explicit initial value. The sample expression
-can decode a packed cell. [Native examples](../tests/integration/typed_lanes/maps.vive)
+Here `i` counts four-byte little-endian samples. Empty or short
+inputs refuse. See the [packed cell examples](../tests/integration/typed_lanes/maps.vive).
 
 ### Fold columns of a byte matrix
 
@@ -732,7 +729,7 @@ pub fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
   columns := row.len / 4
   expand ColumnSums 32 dst src columns rows start pitch
   for i, bits in dst.u32le over ..columns
-    dst.u32le[i] = f32_bits_canonical(bits)?
+    dst.u32le[i] = f32_bits_canonical(bits)
 ```
 
 The window checks all rows before the first write. Each sum starts
@@ -825,7 +822,7 @@ Give each search in the same scope its own probe name.
 
 ### Mix a SplitMix64 state word
 
-Select the `splitmix64` module and use `bits = splitmix64_mix(state)?` to
+Select the `splitmix64` module and use `bits = splitmix64_mix(state)` to
 apply the 64-bit permutation. For a fixed-increment stream, advance the
 state with `state +%= Golden::Step` before each call. The same constant
 (`0x9e3779b97f4a7c15`) serves as the multiplier for Fibonacci hashing.
@@ -876,7 +873,7 @@ same occupancy, key and binding arguments and omits the full-cycle test.
 ### Generate a Philox4x32-10 block
 
 Select `philox_block` for a stateless permutation. Call
-`a, b, c, d = philox4x32_10(counter_low, counter_high, key)?` with
+`a, b, c, d = philox4x32_10(counter_low, counter_high, key)` with
 four word destinations, each holding one 32-bit lane. The first two
 arguments pack the four counter lanes in low-to-high order. The third
 packs the two 32-bit key
@@ -886,12 +883,12 @@ and the key zero, the output lanes are `0x6627e8d5`, `0xe169c58d`,
 and how many lanes to consume.
 
 The `philox` module also supplies the permutation and fills buffers
-from consecutive counters. `philox4x32_10_blocks(dst, low, high, key)?`
+from consecutive counters. `philox4x32_10_blocks(dst, low, high, key)`
 fills a byte view with four little-endian 32-bit words per block. The length
 must be divisible by 16. Each block advances the 128-bit counter by one,
 carrying from `low` to `high` and wrapping after the all-ones counter.
 
-`philox4x32_10_words(dst, low, high, key, lane)?` begins at lane
+`philox4x32_10_words(dst, low, high, key, lane)` begins at lane
 0–3 in the first block and fills complete 32-bit words. The length must
 be divisible by four. Both methods validate the shape before writing
 and leave the input counter and key available to the caller. The dense
@@ -906,9 +903,9 @@ the state and leaves the final sixteen schedule words in the block.
 
 | Module | Call | State bytes | Block bytes |
 | --- | --- | ---: | ---: |
-| [`std.sha1_rounds`](sha1_rounds.vive) | `sha1_compress_words(state, block)?` | 20 | 64 |
-| [`std.sha256_rounds`](sha256_rounds.vive) | `sha256_compress_words(state, block)?` | 32 | 64 |
-| [`std.sha512_rounds`](sha512_rounds.vive) | `sha512_compress_words(state, block)?` | 64 | 128 |
+| [`std.sha1_rounds`](sha1_rounds.vive) | `sha1_compress_words(state, block)` | 20 | 64 |
+| [`std.sha256_rounds`](sha256_rounds.vive) | `sha256_compress_words(state, block)` | 32 | 64 |
+| [`std.sha512_rounds`](sha512_rounds.vive) | `sha512_compress_words(state, block)` | 64 | 128 |
 
 If the state or block is too short, SHA-2 compression refuses before
 changing either view. For the portable SHA-512 worker’s agreement with
@@ -919,8 +916,8 @@ Initialize the chaining words before the first block and pad the message
 before its last compression. For incremental input, [`ShaStream`](sha_stream.vive)
 keeps a byte count and pending block in the caller's context. The
 [SHA-256 example](../tests/integration/portable_sha/contexts.vive) places
-them at offsets 32 and 40. Call `sha256_update(context, input)?` for
-each chunk, then `sha256_pad(context)?` and `sha256_compress(context)?`.
+them at offsets 32 and 40. Call `sha256_update(context, input)` for
+each chunk, then `sha256_pad(context)` and `sha256_compress(context)`.
 In this example the context needs 104 bytes. An update refuses before
 changing it if the context is too short or the total byte count reaches
 2⁶¹. This keeps the message length in bits within a 64-bit word.

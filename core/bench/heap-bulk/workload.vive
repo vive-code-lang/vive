@@ -38,19 +38,19 @@ static for kind Item owned in Elements
           buffer.put vec item ?
         static else
           buffer.put vec key ?
-      heap = heap_from_vector(move vec)?
+      heap = heap_from_vector(move vec)
 
     h := 0
     if sorted == 0
       using heap
       for i in ..16
         if !try invoke heap_pop(edit heap, item) break
-        observe_{kind}(move item, edit h)?
+        observe_{kind}(move item, edit h)
       return h
 
     if !try invoke heap_into_sorted_vector(move heap, vec) then fault()
     using vec
     let item:Item
     while try buffer.take vec item
-      observe_{kind}(move item, edit h)?
+      observe_{kind}(move item, edit h)
     return h

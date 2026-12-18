@@ -89,7 +89,7 @@ fn fp8_decode_canonical(index:word):u32[256]
   guard index < 4
   exponent_bits := 4 + index / 2
   bias := (1 << (exponent_bits - 1)) - 1
-  return fp8_decode_build(exponent_bits bias, index & 1)?
+  return fp8_decode_build(exponent_bits bias, index & 1)
 
 # Indexed by the original unsigned byte, with binary32 bits for all
 # finite, infinite and NaN codes. Tabulate the usual four encodings.
@@ -100,15 +100,15 @@ pub fn fp8_decode_table(exponent_bits bias extend:word):u32[256]
   if exponent_bits in 4..6 && bias <= 127 - fraction
     index := 2 * (exponent_bits - 4) + (extend != 0)
     nominal := (1 << (exponent_bits - 1)) - 1
-    if bias == nominal return fp8_decode_canonical(index)?
-    cells := fp8_decode_canonical(index)?
+    if bias == nominal return fp8_decode_canonical(index)
+    cells := fp8_decode_canonical(index)
     terminal := if extend != 0 then 127 else 128 - (1 << fraction)
     shift := (u32(nominal) - u32(bias)) << 23
     for i in 1..terminal
       cells[i] += shift
       cells[128 + i] += shift
     return cells
-  return fp8_decode_build(..)?
+  return fp8_decode_build(..)
 
 # Decode one E4M3 or E5M2 byte at its nominal exponent bias.
 pub fn fp8_nominal_bits(raw exponent_bits extend):word
@@ -126,7 +126,7 @@ pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent 
   static for cached in [false true]
     if cached == (length >= 256)
       static if cached
-        codes := fp8_decode_build(width source_bias extended)?
+        codes := fp8_decode_build(width source_bias extended)
       for i in ..length
         static for src bits in inputs
           static if cached
@@ -161,18 +161,18 @@ pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syn
       dst[i] = (sign | (if mag > f32.inf.bits then unordered else rounded)).bits[..8]
   else
     for i in ..count
-      dst[i] = f32_bits_to_fp8_bits(src.u32le[@4 * i], exponent bias extend saturate)?
+      dst[i] = f32_bits_to_fp8_bits(src.u32le[@4 * i], exponent bias extend saturate)
 
-pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syntax unordered code syntax layout
+pub fragment DecodeCompactMagnitude syntax shift syntax sign_bit syntax limit syntax unordered code syntax layout
   let value:word
   raw := code & layout.mask
   if raw & layout.negative != 0 then raw = layout.top + 2 * layout.negative - raw
   mag := raw & (layout.top - 1)
   expand AlignCompactMagnitude 7 layout.offset value mag layout.offset layout.fraction
   if mag == 0 then value = 0
-  if drop != 0
-    bias := ((1 << drop) - 1) >> 1
-    value = (value + bias + value.bits[drop]) >> drop
+  if shift != 0
+    bias := ((1 << shift) - 1) >> 1
+    value = (value + bias + value.bits[shift]) >> shift
   else if value < 128 then value = 0
   if value > limit || mag == layout.infinity then value = limit
   if raw >= layout.top then value |= sign_bit
@@ -187,7 +187,7 @@ pub family CompactFloatCodec Decoder Encoder Read Write
   # Positive and negative overflow and NaNs can have independent results.
   pub record Encoder repr C fraction first top overflow neg_overflow nan neg_nan:u16 derive copy forget
 
-  static for name drop sign_bit limit unordered in [bf16 0 0x8000 0x7f80 0x7fc0, e4m3 4 128 127 127, e5m2 5 128 124 126]
+  static for name shift sign_bit limit unordered in [bf16 0 0x8000 0x7f80 0x7fc0, e4m3 4 128 127 127, e5m2 5 128 124 126]
     pub fn {Read}_{name}(code, layout(..):Decoder) -> bits
       expand DecodeCompactMagnitude ..
 

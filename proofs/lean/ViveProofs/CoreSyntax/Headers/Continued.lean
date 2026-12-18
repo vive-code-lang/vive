@@ -45,7 +45,7 @@ theorem spelling_iff (row : File.Authored text r) :
 theorem tokens_iff (row : File.Authored text r) :
     (ctx : Context).tokens r = .ok ts ↔
       ∃ head full, Grammar.Lexer.Scan ctx.path (.atPosition r.number 1) r.slice.toString.toList (.ok head.toList) ∧
-        Continuation text r head full ∧ ts = if ctx.types.isEmpty then full else dimensionTokens ctx.types full := by
+        Continuation text r head full ∧ ts = if ctx.types.isEmpty then ctx.authored full else dimensionTokens ctx.types (ctx.authored full) := by
   constructor
   · intro run
     obtain ⟨full,read,done⟩ := bind_ok run

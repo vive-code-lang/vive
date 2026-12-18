@@ -89,7 +89,7 @@ theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
       (∃ raw edits, Output.Position Pass.Event.rows es a.index raw ∧ Fragment.Adapted raw a.root edits) ∧
-      Chain path p (Fragment.activeAt (1+a.index)) a.root a.hops a.leaf := by
+      Chain path p (Fragment.activeAt p (1+a.index)) a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track

@@ -27,6 +27,6 @@ namespace sha256
 
   pub fn final(edit context digest:mutbytes)
     guard 32 <= digest.len
-    sha256_pad(..)?
-    sha256_compress(..)?
-    sha256_copy_digest context digest?
+    sha256_pad(..)
+    sha256_compress(..)
+    sha256_copy_digest context digest

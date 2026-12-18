@@ -52,7 +52,7 @@ theorem picked_at (copy : Selection path b out) (row : b.family.rows[i]? = some 
     (span : at_ + n ≤ b.body.rows.size) (live : j < n) :
     ∃ r, (picked b out i at_ n)[j]? = some r ∧ SelectedRow path b v (at_+j) r ∧
       r.origin.number = b.body.first+at_+j+1 := by
-  obtain ⟨r,hit,render⟩ := Parser.Family.Output.Copies.at copy (i:=i) (by simpa using row) (show at_+j < b.body.rows.size by omega)
+  obtain ⟨r,hit,render⟩ := Parser.Family.Output.Copies.at copy (i:=i) (v:=v) (by simpa using row) (show at_+j < b.body.rows.size by omega)
   exact ⟨r,by simpa [picked,slice,live,Nat.add_assoc] using hit,render,by simpa [Nat.add_assoc] using render.origin.2⟩
 
 end ViveProofs.CoreSyntax.Composition.Template

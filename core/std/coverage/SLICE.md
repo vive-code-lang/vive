@@ -27,10 +27,10 @@ The example splits `[10, 20, 30]` at index 1. The left child contains `[10]` and
 
 | To edit | Use | What the visitor receives |
 | --- | --- | --- |
-| One range | `visit(edit data[lo..hi])?` | One leading `mutslice<T>` over the selected residents of a live buffer or child. [Bounds and refusal](../../spec/SPEC.md#editing-and-forwarding-a-mutable-child) |
-| Two halves at a cut | `visit(edit data[..cut], edit data[cut..])?` | One `split.call` lends both children. A second split measures its cut from the selected child's start. `slice.swap`, `slice_reverse_mut` and rotations operate within that child. [Child operations](../mutable_slice.vive) · [Swap checks](../../bench/typed-slice-loans/lexical/check_swap.py) · [Nested splits and rotation](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation) |
+| One range | `visit(edit data[lo..hi])` | One leading `mutslice<T>` over the selected residents of a live buffer or child. [Bounds and refusal](../../spec/SPEC.md#editing-and-forwarding-a-mutable-child) |
+| Two halves at a cut | `visit(edit data[..cut], edit data[cut..])` | One `split.call` lends both children. A second split measures its cut from the selected child's start. `slice.swap`, `slice_reverse_mut` and rotations operate within that child. [Child operations](../mutable_slice.vive) · [Swap checks](../../bench/typed-slice-loans/lexical/check_swap.py) · [Nested splits and rotation](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation) |
 | An endpoint and the rest | `slice_split_first_mut`, `slice_split_last_mut` | The singleton first, then the remainder. The visitor can exchange values in both. [Owning example](../../bench/typed-slice-loans/lexical/end_exchanges.vive) |
-| Two ranges for a named visitor | `visit(edit data[a..b], edit data[c..d])?` | Two leading children of the same parent, in argument order. [Bounds and refusal](../../spec/SPEC.md#editing-and-forwarding-a-mutable-child) |
+| Two ranges for a named visitor | `visit(edit data[a..b], edit data[c..d])` | Two leading children of the same parent, in argument order. [Bounds and refusal](../../spec/SPEC.md#editing-and-forwarding-a-mutable-child) |
 | Two disjoint ranges or indices for a policy | `slice_get_disjoint_mut` and its inclusive and index variants | Bounds and indices are read-only word inputs. The callback receives two children in request order. Invalid bounds or overlap refuse before it runs. [Implementation](../slice_disjoint_mut.vive) · [Checks and costs](../../bench/slice-disjoint/README.md) |
 | One element at a time | `slice_first_mut`, `slice_last_mut`, `slice_get_mut`, `slice_iter_mut` | The original element for a scoped edit. A forward or reverse walk puts the edited element back before propagating a refusal. [Element visits](../../bench/slice-edit/README.md) |
 
@@ -65,13 +65,13 @@ For binary search, compare the probed element or its projected key with the targ
 For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable` use the element type's declared order. A key can exclude fields whose ownership still moves with the whole element. The `_by` forms accept a policy whose comparison borrows two elements and returns `Ordering`. The policy can also check sortedness on a shared slice. End any shared view of a child before writing to it. [Declared order](../slice_natural_order.vive) · [Shared sortedness](../slice_order_by.vive) · [Ordering checks](../../bench/slice-bound-sort/README.md)
 
 For a borrowed `mutview<T>`, import [view_sort.vive](../view_sort.vive)
-and call `view_sort_unstable(rows)?`. It compares the declared order
+and call `view_sort_unstable(rows)`. It compares the declared order
 and swaps whole values without allocating a buffer. It detects ordered and reversed
 ranges, probes insertion and partitions mixed ranges with a heapsort fallback. Worst-case work is
 O(n log n). A refused read can leave an earlier permutation in place.
 
-- `view_swap_at(rows a b)?` and `view_median_index(rows a b c)?` take read-only word indices. Positions may repeat. The swap validates both records before writing. The median breaks ties in argument order.
-- The [order policy](../order_policy.vive) reads its word inputs without changing them. `try order_small_partition(width)` succeeds for widths up to 16. `order_repair_credit(progress)?` returns 8 plus one for each complete group of 16 positions scanned.
+- `view_swap_at(rows a b)` and `view_median_index(rows a b c)` take read-only word indices. Positions may repeat. The swap validates both records before writing. The median breaks ties in argument order.
+- The [order policy](../order_policy.vive) reads its word inputs without changing them. `try order_small_partition(width)` succeeds for widths up to 16. `order_repair_credit(progress)` returns 8 plus one for each complete group of 16 positions scanned.
 - The [policy comparisons](../slice_child_order.vive) `slice_order_code_at` and `slice_view_order_code_at` read both indices as words. The same index can name both elements.
 - Rank selection takes a read-only word and leaves the pivot at the requested child-relative position and keeps the sibling intact. An invalid rank refuses before an edit. A comparator refusal can follow earlier swaps, but every original element remains in the child. [Selection](../slice_unstable_by.vive) · [Ownership checks](../../bench/slice-bound-sort/check_select_owners.py)
 - Stable comparator sorting recognizes ascending and strictly descending runs. For mixed runs it can merge indices and then permute elements. If scratch allocation fails, it merges in place. Equal keys retain encounter order on success and comparator refusal. [Stable sort](../slice_stable_by.vive) · [Comparison checks](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)

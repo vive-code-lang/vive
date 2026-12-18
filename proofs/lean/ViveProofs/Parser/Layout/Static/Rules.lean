@@ -11,6 +11,12 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
 
+def expand := Frame.Logical.Static.expandWith
+
+def walk := Frame.Logical.Static.walkWith
+
+def rowTokens := Frame.Logical.Static.Elements.rowWith
+
 def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 
 def At (ts : Array Token) (i : Nat) :=
@@ -31,7 +37,7 @@ theorem Selected.indented (s : Selected codes path ts i kind first body) (block 
 theorem Selected.bounds (s : Selected codes path ts i kind first body) :
     i < first ∧ first ≤ body.stop ∧ (first < body.stop → body.stop < ts.size) := ⟨s.header.progress,s.interval.bounds⟩
 
-def removed (ts : Array Token) (i : Nat) (levels : List Level) :=
+def removed (_ts : Array Token) (i : Nat) (levels : List Level) :=
   ((scope i levels).head?.map Level.removed).getD 0
 
 def anchor (ts : Array Token) (i : Nat) (levels : List Level) :=
@@ -46,7 +52,7 @@ theorem rowEnd_progress (live : i+1 < ts.size) : i < rowEnd ts i :=
   (complete (ts:=ts) (i:=i) (by omega)).progress live
 
 def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) (test : Option Bool) :=
-  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test none :: scope i levels
+  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test :: scope i levels
 
 def Choice (head : Token) (i : Nat) (levels : List Level) (test : Option Bool) (enabled : Bool) :=
   match test with
@@ -66,31 +72,13 @@ structure Pattern where
   scope : Frame.Family.Scope
   first : Nat
   parent : Outer
-  inputs : List (String × String)
 
 def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (scope : Frame.Family.Scope) : Pattern :=
-  let inputs := Frame.RowBinding.inputSlots scope.sites (pending.elim ts (·.template)) i f.names ts
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for",scope,first,pending.map (·.enter i f.names inputs),inputs⟩
+   f,ts[i+1]!.text != "for",scope,first,pending.map (·.inside i)⟩
 
 def Pattern.raw (p : Pattern) :=
-  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites p.inputs
-
-/-- The number of operands already emitted is the source index. -/
-theorem indexed_copy (xs : Array α) (read : Nat → α → β) :
-    xs.foldl (fun out t => out.push (read out.size t)) (Array.mkEmpty xs.size) = xs.mapIdx read := by
-  have go (items : List α) (acc : Array β) :
-      (items.foldl (fun out t => out.push (read out.size t)) acc).toList =
-        acc.toList ++ items.mapIdx (fun i => read (acc.size + i)) := by
-    induction items generalizing acc with
-    | nil => simp
-    | cons x xs ih =>
-      rw [List.foldl_cons,ih,List.mapIdx_cons]
-      simp [Nat.add_assoc,Nat.add_comm 1]
-  apply Array.toList_inj.mp
-  rw [← Array.foldl_toList,go,Array.toList_mapIdx]
-  change [] ++ xs.toList.mapIdx (fun i => read (0+i)) = _
-  simp
+  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source.size
 
 /-- A singleton visits its row at index zero. -/
 theorem one_row (rows : Array α) (start : β) (step : β → Nat → α → Except String β) :
@@ -104,17 +92,16 @@ theorem one_row (rows : Array α) (start : β) (step : β → Nat → α → Exc
 
 theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
   unfold raw
-  cases p.parent <;>
-    simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy] <;> simp
+  cases p.parent <;> simp [Frame.RowBinding.Context.body]
 
 def Pattern.lexical (p : Pattern) :=
-  Frame.RowBinding.lexical p.parent p.scope p.selection.names p.anchor.line p.inputs
+  Frame.RowBinding.lexical p.parent p.scope p.selection.names p.anchor.line
 
 def Pattern.bind (p : Pattern) (row : Array String × Nat) :=
   Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
-  let selected := p.lexical.boundColumns p.parent p.selection row
+  let selected := Frame.RowBinding.columns p.parent p.selection row
   Template.Substituted selected.1 p.shift p.raw out selected.2 {p.lexical with cells := selected.2}
 
 theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row out :=
@@ -129,7 +116,7 @@ def Pattern.repeated (p : Pattern) :=
 def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
   let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts
   if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token (if p.repeated then "<splice>" else "\n")]
-  else p.anchor.toSite.token "<indent>" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
+  else {p.anchor.toSite.token "<indent>" with role := .iteration n} :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
     (bind : (pattern pending ts i levels f first body codes).Binds values out) :
@@ -181,7 +168,7 @@ theorem boundInputs_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : 
     · rename_i marked
       have positive : tokens.size ≠ 0 := by
         intro empty
-        simp [Array.size_eq_zero_iff.mp empty] at marked
+        simp [Array.size_eq_zero_iff.mp empty,Frame.WorkerSites.instructions,Id.run] at marked
       have live : tokens.size-1 < tokens.size := by omega
       refine ⟨by simp; omega,?_⟩
       rw [←bounds.2]
@@ -203,7 +190,7 @@ inductive Expansion : Outer → Frame.Family.Scope → String → Array Token �
 inductive Walk : Outer → Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk pending codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
-      (read : Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels) = .ok row)
+      (read : rowTokens pending i (removed ts i levels) codes path (copiedRow ts i levels) = .ok row)
       (tail : Walk pending codes path ts (rowEnd ts i) (scope i levels) xs)
       (names : issuedNames pending codes path ts i (rowEnd ts i) = .ok ()) :
       Walk pending codes path ts i levels (row.toList ++ xs)

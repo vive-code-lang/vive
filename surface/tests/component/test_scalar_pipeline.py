@@ -37,7 +37,7 @@ class SourceContracts(unittest.TestCase):
             ("pub fn f(n:N):bool => n < n < n", "grouping"),
             ("pub fn f(n):N => n", "missing type"),
             ("fn f(n):N => 0", "missing type"),
-            ("pub domain Other = 0..=10\nfn id(n:N) => n\npub fn f(n:Other):N => id(n)?",
+            ("pub domain Other = 0..=10\nfn id(n:N) => n\npub fn f(n:Other):N => id(n)",
              "expected N, found Other"),
         ]
         for source, reason in cases:
@@ -58,7 +58,7 @@ pub fn f(a k:word):word
     a := a + 1
     if a < 10
       a := i8(a + 2)
-      result = widen(a)?
+      result = widen(a)
     result += a
   else
     result += a
@@ -120,20 +120,20 @@ pub fn g(n:Other):Other => n
 
     def test_parameter_default_and_inferred_result(self):
         for helper in ("fn id(n:N):N => n", "places n:N\nfn id(n) => n"):
-            source = helper + "\npub fn f(n:N):N => id(n)?"
+            source = helper + "\npub fn f(n:N):N => id(n)"
             self.assertEqual(run(source, 4), ("ok", 4))
         helper = "fn narrow(x:Other) => N(x)\n"
-        entry = "pub fn f(n:Other):N => narrow(n)?\n"
+        entry = "pub fn f(n:Other):N => narrow(n)\n"
         for order in (helper + entry, entry + helper):
             source = "pub domain Other = 0..=20\n" + order
             self.assertEqual(run(source, 5), ("ok", 5))
             self.assertEqual(run(source, 11), ("err", None))
 
     def test_unused_parameter_still_constrains_each_call(self):
-        source = "fn ignore(x:bool):N => 0\npub fn f(n:bool):N => ignore(n)?"
+        source = "fn ignore(x:bool):N => 0\npub fn f(n:bool):N => ignore(n)"
         self.assertEqual(run(source, False), ("ok", 0))
         with self.assertRaisesRegex(Diagnostic, "expected bool, found N"):
-            query("check", source + "\npub fn g(n:N):N => ignore(n)?")
+            query("check", source + "\npub fn g(n:N):N => ignore(n)")
 
     def test_long_alias_chain(self):
         bindings = "".join(f"  x{i} := x{i-1}\n" for i in range(1, 1400))

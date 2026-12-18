@@ -36,10 +36,10 @@ static for (kind, T, make, tag) in [(words, word, scalar, number), (owners, owne
     set = members.filter_close(move scan)
 
   pub fn hash_filter_{kind} n reserve mode operation -> result
-    set := members.init<T>(reserve)?
+    set := members.init<T>(reserve)
     on fail drop(set)
     for i in ..n
-      members.insert_if_absent(edit set, make(i)?)?
+      members.insert_if_absent(edit set, make(i))
     if operation == 2
       result = members.capacity(&set)
       drop(set)

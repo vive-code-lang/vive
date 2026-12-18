@@ -4,34 +4,34 @@ pub family Trace kind prefix Tree Iter Item build encode
 
   namespace {kind}
     fn step root:&Tree edit iter:Iter@root, op:word -> item:&Item@root
-      if (op & 1) == 0 return {prefix}_next(root, edit iter)?
-      return {prefix}_next_back(root, edit iter)?
+      if (op & 1) == 0 return {prefix}_next(root, edit iter)
+      return {prefix}_next_back(root, edit iter)
 
     fn write root:&Tree edit iter:Iter@root edit out:mutbytes, i op:word
       bits := 0
       if try invoke step(root, edit iter, op, item)
         using item
-        bits = 0x8000000000000000 | encode(item)?
-      out.u64le[i + 1] = bits | {prefix}_len(root, iter)?
+        bits = 0x8000000000000000 | encode(item)
+      out.u64le[i + 1] = bits | {prefix}_len(root, iter)
 
     pub fn trace keys plan:bytes val fork:word edit out:mutbytes -> written:word
-      using tree := build(keys)?
+      using tree := build(keys)
       using root := &tree
-      using original := prefix(root)?
+      using original := prefix(root)
       for i in ..fork
-        write(root, edit original out, i, plan[i])?
+        write(root, edit original out, i, plan[i])
       if try invoke {prefix}_try_clone(root, edit original, copy)
         using copy
         out.u64le[0] = 1
         for i in fork..plan.len
           op := plan[i]
           if (op & 2) == 0
-            write(root, edit original out, i, op)?
+            write(root, edit original out, i, op)
           else
-            write(root, edit copy out, i, op)?
+            write(root, edit copy out, i, op)
       else
         # A refused clone leaves the original ready for the entire suffix.
         out.u64le[0] = 0
         for i in fork..plan.len
-          write(root, edit original out, i, plan[i])?
+          write(root, edit original out, i, plan[i])
       return (plan.len + 1) * 8

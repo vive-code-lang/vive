@@ -6,11 +6,11 @@ places: word
 arithmetic wrapping
 
 fn walk edit q:Deque<word>, stride reverse
-  pair := deque_as_mut_slices(move q)?
+  pair := deque_as_mut_slices(move q)
   on fail
     while !try invoke deque_mut_slices_close(move pair, q)
       continue
-  first, second := deque_mut_slices_lengths(&pair)?
+  first, second := deque_mut_slices_lengths(&pair)
   for turn in ..2
     side := turn ^ reverse
     width := if side == 0 then first else second
@@ -18,20 +18,20 @@ fn walk edit q:Deque<word>, stride reverse
     while i < width
       let held:DequeMutSliceVisit<word>, item:word
       if side == 0
-        held, item = deque_mut_first_open(move pair, i)?
+        held, item = deque_mut_first_open(move pair, i)
       else
-        held, item = deque_mut_second_open(move pair, i)?
+        held, item = deque_mut_second_open(move pair, i)
       item += i + 1
       while !try invoke deque_mut_slices_put(move held, move item, pair)
         continue
       i += stride
-  q = deque_mut_slices_close(move pair)?
+  q = deque_mut_slices_close(move pair)
 
 pub fn walk_runs n wrapped stride reverse -> result
-  q := prepare(n, wrapped)?
+  q := prepare(n, wrapped)
   using on fail q
     mark(1)
     on fail mark(0)
-    walk(edit q, stride, reverse)?
+    walk(edit q, stride, reverse)
     mark(0)
   return fold(move q)

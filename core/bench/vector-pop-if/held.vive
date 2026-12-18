@@ -12,9 +12,9 @@ fn fold take item:Duty, h -> sum
 
 # Keep the removed obligation across a refill of the same backing.
 pub fn held_trace first second mode unused -> result
-  vec := buffer.init<Duty>(2)?
-  on fail drain(move vec)?
-  push(edit vec, first)?
+  vec := buffer.init<Duty>(2)
+  on fail drain(move vec)
+  push(edit vec, first)
   if mode != 0
     invoke vector_pop_if(move vec, decision, item)?
     invoke vector_pop_if_keep decision item vec either
@@ -22,11 +22,11 @@ pub fn held_trace first second mode unused -> result
   invoke vector_pop_if_remove decision vec either
   h := 7
   scope
-    on fail settle(move held)?
-    push(edit vec, second)?
+    on fail settle(move held)
+    push(edit vec, second)
     let item:Duty
     buffer.take(vec, item)?
-    h = fold(move item, h)?
-  h = fold(move held, h)?
-  drain(move vec)?
+    h = fold(move item, h)
+  h = fold(move held, h)
+  drain(move vec)
   return h

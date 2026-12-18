@@ -81,9 +81,9 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       let some ty := types[root]? | throw s!"unknown place '{b.target.operandName.text}'"
       let keys := locatedFields fields b.fields b.target.toSite
       match shapes.projectWith Token.text calls.byteFieldType? ty keys with
-      | .ok ty => pure (⟨ty,root,keys,[]⟩ : NamedPlace)
+      | .ok ty => pure {ty,root,fields := keys : NamedPlace}
       | .error _ =>
-        let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ keys | throw s!"unknown field '{b.path}'"
+        let .ok path := selectFields calls shapes {ty,root,fields := []} keys | throw s!"unknown field '{b.path}'"
         pure path
   for idx in indices, (position,fields) in b.items do
     let idx ← if position.bytePosition?.isSome then do

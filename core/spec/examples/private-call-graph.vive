@@ -11,15 +11,15 @@ fn ebml_width:Width
     guard width <= maximum
 
 fn width_step:Width
-  ebml_width(byte, maximum, edit marker, edit width)?
+  ebml_width(byte, maximum, edit marker, edit width)
 
 fn width_route:Width
-  width_step(byte, maximum, edit marker, edit width)?
+  width_step(byte, maximum, edit marker, edit width)
 
 pub fn ebml_width_probe(byte maximum marker_seed width_seed:word) -> marker width:word ! marker width
   marker = marker_seed
   width = width_seed
-  width_route(byte, maximum, edit marker, edit width)?
+  width_route(byte, maximum, edit marker, edit width)
 
 signature Observe(byte maximum marker_seed width_seed:word):word
 

@@ -5,14 +5,14 @@ places: word
 arithmetic wrapping
 
 fn item id -> data:owner
-  return owner.from(id, id ^ 90)?
+  return owner.from(id, id ^ 90)
 
 pub fn wrap_owners_run n mode -> result
-  using q := deque_init<owner>(n)?
+  using q := deque_init<owner>(n)
   for i in ..n
-    deque_push_back(edit q, item(i)?)?
-  wrap_rotate(edit q, n, mode)?
-  deque_push_back(edit q, item(n)?)?
+    deque_push_back(edit q, item(i))
+  wrap_rotate(edit q, n, mode)
+  deque_push_back(edit q, item(n))
   h := 0
   i := 0
   while try invoke wrap_pop(edit q, i, data)

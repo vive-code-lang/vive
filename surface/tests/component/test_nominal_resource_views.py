@@ -14,25 +14,25 @@ pub domain Item = 0..=63
 pub opaque record Queue items:Deque<word>
 pub opaque record Twin items:Deque<word>
 pub fn open(cap:Count) -> queue:Queue
-  items := deque_init<word>(word(cap))?
+  items := deque_init<word>(word(cap))
   pack queue items
 
 pub fn push(edit q:Queue, item:Item)
-  deque_push_back(edit q.items, word(item))?
+  deque_push_back(edit q.items, word(item))
 
-pub fn pop(edit q:Queue):Item => Item(deque_pop_front(edit q.items)?)
+pub fn pop(edit q:Queue):Item => Item(deque_pop_front(edit q.items))
 pub fn borrow(r:&Queue):&Deque<word> => &r.items
-pub fn length(renamed:&Queue):Count => Count(deque_len(borrow(renamed)?)?)
-pub fn capacity(renamed:&Queue):Count => Count(deque_capacity(&renamed.items)?)
-pub fn length_twin(renamed:&Twin):Count => Count(deque_len(&renamed.items)?)
+pub fn length(renamed:&Queue):Count => Count(deque_len(borrow(renamed)))
+pub fn capacity(renamed:&Queue):Count => Count(deque_capacity(&renamed.items))
+pub fn length_twin(renamed:&Twin):Count => Count(deque_len(&renamed.items))
 '''
 CLIENT = '''import queue as q
 pub fn run(cap:q.Count, value:q.Item) -> n:q.Count room:q.Count got:q.Item
-  using queue := q.open(cap)?
-  q.push(edit queue, value)?
-  count := q.length(&queue)?
-  capacity := q.capacity(&queue)?
-  popped := q.pop(edit queue)?
+  using queue := q.open(cap)
+  q.push(edit queue, value)
+  count := q.length(&queue)
+  capacity := q.capacity(&queue)
+  popped := q.pop(edit queue)
   return count, capacity, popped
 '''
 
@@ -98,10 +98,10 @@ class NominalResourceViews(unittest.TestCase):
         self.rejects(self.queue, QUEUE + 'pub fn leak(a b:&Queue) -> out:&Deque<word>@a => &b.items\n',
                      "must derive from 'a'")
         self.rejects(self.queue, QUEUE + '''pub fn leak(cap:Count, r:&Queue) -> out:&Deque<word>@r
-  using local := open(cap)?
+  using local := open(cap)
   return &local.items
 ''', "must derive from 'r'")
-        for operation in ('push(edit r, Item(1))?', '`release`(move r)?'):
+        for operation in ('push(edit r, Item(1))', '`release`(move r)'):
             with self.subTest(operation=operation):
                 source = QUEUE + f'''fn release(take q:Queue)
   drop(q)

@@ -7,7 +7,7 @@ successful mutations. They instantiate the same [policy](policy.vive).
 a queue reader fails because the two owners have different nominal types.
 A read-only owner can grant a shared reference to the deque. A writer or
 a consuming helper needs stronger authority. Trying to call
-`d.clear(edit queue.backing)?` from `inspect` produces an `S_CALL`
+`d.clear(edit queue.backing)` from `inspect` produces an `S_CALL`
 diagnostic. It names `d.clear` and locates the read-only input in
 `policy.vive`, where the family declares `inspect`.
 

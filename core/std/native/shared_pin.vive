@@ -36,80 +36,80 @@ extern region fn measure_pin<T>(shape:&buffer<T>) -> size alignment:word = layou
 
 pub fn reserve_body_with_tail<T>(size alignment:word) -> pending:PendingBody<T>, tail:word
   using shape:buffer<T> := ..0
-  payload natural := measure_pin<T>(&shape)?
+  payload natural := measure_pin<T>(&shape)
   width := max(alignment natural)
   prefix := PinField::*.len * sizeof<word>()
-  stride bytes := pin_layout(payload size width prefix)?
-  id := allocate(bytes)?
+  stride bytes := pin_layout(payload size width prefix)
+  id := allocate(bytes)
   first := id + prefix
   body := first + (-first & (width - 1))
   static for name init in [Strong 1, Weak 1, Address body, Owner body, Dispose 0]
-    initialize(pin_field(id PinField::{name})?, init PinOrder::Relaxed)?
+    initialize(pin_field(id PinField::{name}), init PinOrder::Relaxed)
   return PendingBody<T>(id), if size != 0 then body + stride else 0
 
 pub fn reserve_body<T>(alignment:word=0) -> pending:PendingBody<T>
   let tail:word
-  pending tail = reserve_body_with_tail<T>(0 alignment)?
+  pending tail = reserve_body_with_tail<T>(0 alignment)
 
-fn publish_pin(pin dispose alias=0)
-  if alias != 0 then initialize(pin_field(pin PinField::Address)?, alias PinOrder::Relaxed)?
-  initialize(pin_field(pin PinField::Dispose)?, dispose PinOrder::Relaxed)?
+fn publish_pin(pin dispose alias)
+  if alias != 0 then initialize(pin_field(pin PinField::Address), alias PinOrder::Relaxed)
+  initialize(pin_field(pin PinField::Dispose), dispose PinOrder::Relaxed)
 
 pub fn body_address(pin):word
   if pin == 0 return 0
-  return load_count(pin_field(pin PinField::Address)?, PinOrder::Relaxed)?
+  return load_count(pin_field(pin PinField::Address), PinOrder::Relaxed)
 
 pub fn pin_readers(pin):word
   if pin == 0 return 0
-  return load_count(pin_field(pin PinField::Strong)?, PinOrder::Acquire)?
+  return load_count(pin_field(pin PinField::Strong), PinOrder::Acquire)
 
 fn bump_pin(pin index):word
   let previous:word
-  if pin != 0 then previous = fetch_add(pin_field(pin index)?, 1 PinOrder::Relaxed)?
+  if pin != 0 then previous = fetch_add(pin_field(pin index), 1 PinOrder::Relaxed)
   return pin
 
-pub fn pin_retain pin => bump_pin(pin PinField::Strong)?
-pub fn pin_weaken pin => bump_pin(pin PinField::Weak)?
+pub fn pin_retain pin => bump_pin(pin PinField::Strong)
+pub fn pin_weaken pin => bump_pin(pin PinField::Weak)
 
 # Only a live strong count can be promoted, even during deferred cleanup.
 pub fn pin_promote(pin):word
   if pin == 0 return 0
-  ptr := pin_field(pin PinField::Strong)?
-  old := load_count(ptr PinOrder::Relaxed)?
+  ptr := pin_field(pin PinField::Strong)
+  old := load_count(ptr PinOrder::Relaxed)
   let ok seen:word
   while old != 0
-    ok seen = compare_exchange(ptr old, old + 1, 1 PinOrder::Acquire PinOrder::Relaxed)?
+    ok seen = compare_exchange(ptr old, old + 1, 1 PinOrder::Acquire PinOrder::Relaxed)
     if ok != 0 return pin
     old = seen
   return 0
 
 fn last_pin(pin index):word
-  return fetch_sub(pin_field(pin index)?, 1 PinOrder::AcqRel)? == 1
+  return fetch_sub(pin_field(pin index), 1 PinOrder::AcqRel) == 1
 
 pub fn pin_release_weak pin
   if pin == 0 then return
-  if last_pin(pin PinField::Weak)? != 0 then `release`(pin)?
+  if last_pin(pin PinField::Weak) != 0 then `release`(pin)
 
 # The caller owns finalization if this was the last strong reference.
 pub fn pin_retire(pin):word
   if pin == 0 return 0
-  return last_pin(pin PinField::Strong)?
+  return last_pin(pin PinField::Strong)
 
 pub fn pin_dispose pin
-  action := load_count(pin_field(pin PinField::Dispose)?, PinOrder::Relaxed)?
+  action := load_count(pin_field(pin PinField::Dispose), PinOrder::Relaxed)
   if action != 0
-    owner := load_count(pin_field(pin PinField::Owner)?, PinOrder::Relaxed)?
-    invoke_disposer(action owner)?
+    owner := load_count(pin_field(pin PinField::Owner), PinOrder::Relaxed)
+    invoke_disposer(action owner)
   # The final strong release synchronizes with every earlier strong
   # release. If only its implicit weak remains, nobody else can create
   # a reference, and we can free the header without a second RMW.
-  if load_count(pin_field(pin PinField::Weak)?, PinOrder::Acquire)? == 1
-    `release`(pin)?
-  else pin_release_weak(pin)?
+  if load_count(pin_field(pin PinField::Weak), PinOrder::Acquire) == 1
+    `release`(pin)
+  else pin_release_weak(pin)
 
 pub fn pin_drop pin
   if pin == 0 then return
-  if last_pin(pin PinField::Strong)? != 0 then pin_dispose(pin)?
+  if last_pin(pin PinField::Strong) != 0 then pin_dispose(pin)
 
 extern region fn store_body<T>(address:word, take value:T) -> dispose:word ! value = initialize
 
@@ -134,15 +134,15 @@ extern region fn construct_body<T,B>(address:word, builder:&B) -> disposer:word 
 # until the producer returns its value and the pin receives its disposer.
 pub fn build_body<T,B>(take pending:PendingBody<T>, builder:&B) -> pin:word location:word
   using on fail pending
-  address := body_address(pending.handle)?
-  disposer := construct_body<T,B>(address builder)?
+  address := body_address(pending.handle)
+  disposer := construct_body<T,B>(address builder)
   invoke publish_pin(pending.handle disposer 0) either
   unpack pending pin
   location = address
 
 pub fn new_body<T>(take value:T, alignment:word=0) -> pin:word
   if try invoke reserve_body<T> alignment pending
-    return publish_body(move pending, move value)?
+    return publish_body(move pending, move value)
   drop value
   fail
 
@@ -152,12 +152,12 @@ extern region fn read_pin_address<T>(anchor:&word, address:word) -> value:&T@anc
 pub fn read_body<T>(anchor:&word, pin:word) -> value:&T@anchor
   guard pin != 0
   # Publication fixes the address for the lifetime of this borrow.
-  at := read_pin_address<word>(anchor, pin_field(pin PinField::Address)?)?
+  at := read_pin_address<word>(anchor, pin_field(pin PinField::Address))
   let address:word
   ref.word address at
-  return read_pin_address<T>(anchor address)?
+  return read_pin_address<T>(anchor address)
 
 pub fn shared_body<T>(pin:&word) -> value:&T@pin
   let id:word
   ref.word id pin
-  return read_body<T>(pin id)?
+  return read_body<T>(pin id)

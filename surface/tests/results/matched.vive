@@ -9,56 +9,56 @@ fn choice(flag:bool):Result<bool,bool>
 fn trapping(n:N):Answer => Ok(n + 1)
 
 pub fn arg_trap(n:N):Answer
-  match values.route(n + 1)?
+  match values.route(n + 1)
     Ok(v) => return Ok(v)
     Err(_) => return Ok(0)
 
 pub fn callee_trap(n:N):Answer
-  match trapping(n)?
+  match trapping(n)
     Ok(v) => return Ok(v)
     Err(_) => return Ok(0)
 
 pub fn route(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return Ok(v)
     Err(e) => return Err(e)
 
 pub fn recover(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Err(_) => return Ok(3)
     Ok(v) => return Ok(v)
 
 pub fn remap(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return Ok(v)
     Err(_) => return Err(21)
 
 pub fn increment(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return Ok(v + 1)
     Err(e) => return Err(e)
 
 pub fn else_trap(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return Ok(v)
     Err(e) => return Ok(N(Small(e)))
 
 pub fn ok_trap(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return Ok(v + 10)
     Err(e) => return Err(e)
 
 pub fn fallthrough(n:N):Answer
   out:N := 0
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => out = v
     Err(_) => out = 7
   return Ok(out + 1)
 
 pub fn nested(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(v) =>
-      match values.route(v - 1)?
+      match values.route(v - 1)
         Ok(w) => return Ok(w)
         Err(_) => return Err(21)
     Err(e) => return Err(e)
@@ -67,7 +67,7 @@ pub fn looped(n:N):Answer
   i:N := 0
   while i < n
     i = i + 1
-    match values.route(i)?
+    match values.route(i)
       Ok(v) =>
         if v == 3 break
         continue
@@ -75,7 +75,7 @@ pub fn looped(n:N):Answer
   return Ok(i)
 
 pub fn bool_match(flag:bool):Answer
-  match choice(flag)?
+  match choice(flag)
     Ok(v) =>
       if v return Ok(1)
       return Ok(2)
@@ -84,17 +84,17 @@ pub fn bool_match(flag:bool):Answer
       return Err(20)
 
 pub fn discard(n:N):Answer
-  match values.route(n)?
+  match values.route(n)
     Ok(_) => return Ok(5)
     Err(_) => return Ok(7)
 
 pub fn scalar(n:N):N
-  match values.route(n)?
+  match values.route(n)
     Ok(v) => return v
     Err(_) => return 3
 
-pub fn scalarwrap(n:N):Answer => Ok(scalar(n)?)
+pub fn scalarwrap(n:N):Answer => Ok(scalar(n))
 pub fn constant():Answer
-  match values.constant_error()?
+  match values.constant_error()
     Ok(v) => return Ok(v)
     Err(e) => return Err(e)

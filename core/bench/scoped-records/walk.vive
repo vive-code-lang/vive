@@ -4,7 +4,7 @@ import std.vector_iter (VectorIter, vector_iter, vector_iter_len, vector_iter_ne
 opaque record ScratchWalk<T> anchored buffer<T> path:owner
 
 fn scratch_start<T> view:&buffer<T>, value:word -> cur:ScratchWalk<T>@view
-  return ScratchWalk(owner.from(value)?)
+  return ScratchWalk(owner.from(value))
 
 fn scratch_close<T> view:&buffer<T> take cur:ScratchWalk<T>@view ! cur
   drop cur
@@ -16,18 +16,18 @@ fn inverted_iter<T> view:&buffer<T> ! cur:VectorIter<T>@view
 arithmetic wrapping
 
 pub fn walk n mask fault:word -> result:word
-  using vec := buffer.init<word>(n)?
+  using vec := buffer.init<word>(n)
   for i in ..n
     buffer.put(vec, i + 1)?
   using view := &vec
   h := 7
   let held:&word
   scope
-    iter := vector_iter(view)?
+    iter := vector_iter(view)
     using moved := move iter
     if try invoke inverted_iter view second then fail
     using second
-    scratch := scratch_start(view, n)?
+    scratch := scratch_start(view, n)
     relocated := move scratch
     if fault != 0 then fault()
     if !try invoke scratch_close view relocated then fault()

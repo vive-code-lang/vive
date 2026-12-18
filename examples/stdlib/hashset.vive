@@ -7,13 +7,13 @@ pub variant Report = Ok size:word | InitRefused | Unexpected derive copy forget
 # Taking returns the stored item. Erasing releases it.
 pub fn run():Report
   on fail return Report.InitRefused()
-  using items := set.init<word>(6)?
+  using items := set.init<word>(6)
   on fail return Report.Unexpected()
   for i in 1..=3
-    inserted := set.insert_if_absent(edit items, i * 10)?
+    inserted := set.insert_if_absent(edit items, i * 10)
     guard inserted == 1
   query := 20
-  guard set.take(edit items, &query)? == 20
+  guard set.take(edit items, &query) == 20
   query = 30
-  set.erase(edit items, &query)?
-  return Report.Ok(set.len(&items)?)
+  set.erase(edit items, &query)
+  return Report.Ok(set.len(&items))

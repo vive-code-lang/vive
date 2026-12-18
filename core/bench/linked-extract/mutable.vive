@@ -8,7 +8,7 @@ places: word
 arithmetic wrapping
 
 fn walk edit list:Tickets edit out:mutbytes edit pos, n mask replace limit -> completed
-  iter := list_iter_mut(move list)?
+  iter := list_iter_mut(move list)
   i := 0
   let held:ListIterMutVisit<Ticket>, item:Ticket
   while true
@@ -51,10 +51,10 @@ fn walk edit list:Tickets edit out:mutbytes edit pos, n mask replace limit -> co
 
 pub fn mut_iter_case edit out:mutbytes, n layout mask replace limit -> result
   pos := 0
-  list := build_list(..)?
+  list := build_list(..)
   on fail settle_list(move list)
-  completed := walk(edit list out pos, n, mask, replace, limit)?
-  emit(edit out pos, 2, completed)?
-  survivors(edit list out pos)?
-  list_release_empty(move list)?
+  completed := walk(edit list out pos, n, mask, replace, limit)
+  emit(edit out pos, 2, completed)
+  survivors(edit list out pos)
+  list_release_empty(move list)
   return pos

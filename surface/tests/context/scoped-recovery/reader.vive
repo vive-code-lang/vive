@@ -19,23 +19,23 @@ fn worker(work_code:Wide, recover:bool):Reply
     if try invoke p.read_reader(h,data)
       value := Byte(data)
       on fail fail
-      match close(move h)?
+      match close(move h)
         Ok(_) => return Ok(value)
         Err(code) => return Err(code)
     reason := Code(data)
     if recover && work_code == 0
       on fail fail
-      match close(move h)?
+      match close(move h)
         Ok(_) => return Ok(0)
         Err(code) => return Err(code)
     prior:Reply := Err(Code(work_code))
     on fail fail
-    settled := close(move h)?
+    settled := close(move h)
     return prior
   return Err(Code(opened))
 
 pub fn fallback_trap(wide:Wide):Reply
-  return worker(wide,false)?
+  return worker(wide,false)
 
 pub fn run(work_code:Code):Reply
-  return worker(Wide(work_code),true)?
+  return worker(Wide(work_code),true)

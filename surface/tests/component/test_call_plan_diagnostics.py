@@ -12,6 +12,29 @@ FIXTURE = ROOT / "surface/tests/build/call-planning/source.vive"
 
 
 class CallPlanDiagnostics(unittest.TestCase):
+    def test_propagating_calls_and_local_refusal_tests(self):
+        def program(statement):
+            return f"""fn deny(n:word)
+  guard n == 0
+fn put(edit dst:word, value:word)
+  dst = value
+pub fn run():word
+  n := 7
+  on fail return 9
+  {statement}
+  return n
+"""
+
+        for statement, expected in (("deny(1)", 9), ("invoke deny(1)?", 9),
+                                    ("if !try deny(1) return 3", 3), ("put(edit n, u8(1))", 1)):
+            result = request("run", path="app.vive", source=program(statement), entry="run")
+            self.assertEqual(result["observation"]["result"], expected)
+        for statement in ("deny(1)??", "put(edit n, u8(1)?)", "if try invoke deny(1)? return 3"):
+            with self.assertRaises(Diagnostic) as error:
+                request("check", path="app.vive", source=program(statement))
+            self.assertIn("refusal", error.exception.message)
+            self.assertEqual(error.exception.token.column, 3 + statement.index("?"))
+
     def test_ignored_owner_names_the_call_and_result(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -25,9 +48,9 @@ pub fn pass(..offer:Offer) -> offer.key
 """)
             source = root / "caller.vive"
             for statement, label in [
-                ("depot.reserve(n)?", "result of 'depot.reserve'"),
+                ("depot.reserve(n)", "result of 'depot.reserve'"),
                 ("if try depot.allocate(n) return 1", "result 'lease' of 'depot.allocate'"),
-                ("key := depot.reserve(n)?\n  depot.pass(move key)?", "result 'offer.key' of 'depot.pass'"),
+                ("key := depot.reserve(n)\n  depot.pass(move key)", "result 'offer.key' of 'depot.pass'"),
             ]:
                 source.write_text(f"""import "provider.vive" as depot
 pub fn caller(n:word):word

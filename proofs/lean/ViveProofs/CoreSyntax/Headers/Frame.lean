@@ -19,8 +19,8 @@ theorem spreadOrigin (b : HeaderBindings) (site : Site) (name : String) (caller 
     (found : b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn) = some owner) :
     (b.spread? file site name).getD caller =
       if owner.instance?.any (fun i =>
-        b.issued.codes[name]?.any (fun src => src.call == (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)) ||
-        b.issued.tables[name]?.any (fun src => src.call == (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)))
+        b.issued.codes[name]?.any (fun src => src.call? == some (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)) ||
+        b.issued.tables[name]?.any (fun src => src.call? == some (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)))
       then caller else b.books owner.file := by
   cases pos : owner.instance? <;> by_cases local_ : file = some owner.file <;>
     simp [HeaderBindings.spread?,Vive.Source.Issuers.owns,found,pos,local_,Option.all] <;> split <;> rfl
@@ -325,7 +325,8 @@ def Prepared (text : String) (file : Option String) (families : TemplateScope) (
     (types : HeaderBindings) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
   (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p codes) ∨
     ∃ e raw, expandFrame file text families codes = .ok (some e) ∧
-      Bound e.source file exports (types.expanded e) id raw codes ∧ mapped e raw = p
+      Bound e.source file exports (types.expanded e) id raw codes ∧
+      mapped e raw = p
 
 theorem prepareFrame_iff :
     prepareFrame text file families exports types codes = .ok p ↔ Prepared text file families exports types p codes := by

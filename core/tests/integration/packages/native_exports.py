@@ -34,14 +34,14 @@ places: word
 arithmetic wrapping
 pub record Shelf repr C palette:Palette scale:Scale _t:f64 derive copy forget
 pub fn shelf(seed:word):Shelf
-  return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)
+  return Shelf(dimensions(seed), Scale(3, 1.0), 0.0)
 pub fn labels shelf:Shelf -> sum
   plane := shelf.palette.rows[1]
   return word(plane.width) + plane.signed + plane.field_signed + plane.f0
 pub fn install(edit data:mutbytes, seed)
   let output:mutview<Palette>
   view.open output data 0 1 ?
-  palette := dimensions(seed)?
+  palette := dimensions(seed)
   view.write output 0 palette ?
 """)
     config = '[package]\nlanguage="1"\nname="shelf"\nversion="1"\n[exports]\nshelf="vive_shelf"\nlabels="vive_labels"\ninstall="vive_install"\n'
@@ -119,7 +119,7 @@ pub extern c threadsafe noescape fn thread_swap(next:word) -> previous:word = cu
 pub extern c threadsafe noescape fn global_swap(next:word) -> previous:word = cursor global
 opaque mobile record Ticket dispose via put value:word
 fn put(value:word)
-  old := thread_swap(value)?
+  old := thread_swap(value)
 pub fn remember(x limit:word)
   if x >= limit
     return
@@ -307,7 +307,7 @@ pub fn segment(parts:bytes[], index) -> value
   let row:bytes
   slice.get row parts index ?
   value = row.u32le[0]
-pub fn advance(x) -> y => increment(x)?
+pub fn advance(x) -> y => increment(x)
 pub fn virtual(x) -> y => x
 pub fn first_byte(edit dst:mutbytes, parts:bytes[])
   let row:bytes
@@ -325,7 +325,7 @@ pub fn accumulate(edit dst:Counter, src:&Counter)
 pub record Counters repr C rows:Counter[2] derive copy forget
 pub fn accumulate_at(edit bank:Counters, index:word, src:&Counter)
   edit.call accumulate bank.rows index src ?
-fn first(src:bytes) -> x => src[0]?
+fn first(src:bytes) -> x => src[0]
 pub fn mix(edit dst:mutbytes, src:bytes)
   invoke first(src[1,1],x)?
   dst[0] = dst[0] ^ x
@@ -333,10 +333,10 @@ pub record Multiplier factor:word derive copy forget
 fn multiplier x -> result:Multiplier
   result = Multiplier(x)
 pub fn scale(val x) -> y
-  m := multiplier(x)?
+  m := multiplier(x)
   y = m.factor *% 3
 pub fn ratio(x, d) -> q, r
-  scaled := scale(x)?
+  scaled := scale(x)
   divmod q r scaled d ?
 pub fn typed x y:f32 -> z:f32
   z = x + y
@@ -345,7 +345,7 @@ pub fn ambient_bits a b -> bits
   let x y z:f32
   fp.from_bits x a ?
   fp.from_bits y b ?
-  z = plus(x, y)?
+  z = plus(x, y)
   return z.bits
 """)
     for group, diagnostic in [('procedures = ["main"]', "duplicate exported procedure 'main'"),

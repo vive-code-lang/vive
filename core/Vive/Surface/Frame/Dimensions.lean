@@ -77,8 +77,9 @@ def integer (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Ar
 def evaluate (codes : Codes) (ts : Array Token) :=
   (integer codes ts).map fun (out,n) => (out,toString n)
 
-def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × String) :=
-  match evaluate codes ts with
+def countResult (ts : Array Token) (value : Except (Option SyntaxIssue) (Array Token × String)) :
+    SyntaxResult (Array Token × String) :=
+  match value with
   | .ok result => .ok result
   | .error issue =>
     let text := countText ts
@@ -86,18 +87,27 @@ def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × 
     | some n => .ok (ts,toString n)
     | none => .error (issue.getD ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩)
 
-def required (codes : Codes) (ts : Array Token) := (readCount codes ts).map Prod.snd
+def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × String) :=
+  countResult ts (evaluate codes ts)
+
+def required (codes : Codes) (ts : Array Token) :=
+  (readCount codes ts).map Prod.snd
 
 def readAt (path : String) (codes : Codes) (ts : Array Token) :=
   (SyntaxResult.inFile path (required codes ts)).map some
 
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
 
+/-- A generated row can get every operand from the caller. -/
+def siteBound (codes : Codes) (ts : Array Token) :=
+  codes.fragmentSites[ts[0]!.line-1]?.any (fun r => r.instance?.isSome || r.fragment.isSome || !r.changes.isEmpty) ||
+    ts.any (fun t => (codes.definition? t.toSite).isSome)
+
 /-- A generated count can mix names from the caller and the template.
     Bind it at its own site. Only the file's other counts share a spelling. -/
 def bind (codes : Codes) (known : String → Bool) (types : TypeNames) (ts : Array Token) : TypeNames :=
   let here := fun value => {types with counts := types.counts.insert (location ts) value}
-  if ts.any (fun t => (codes.definition? t.toSite).isSome) then
+  if siteBound codes ts then
     here (Thunk.mk fun _ => required codes ts)
   else
     let name := key ts
@@ -110,7 +120,7 @@ def bind (codes : Codes) (known : String → Bool) (types : TypeNames) (ts : Arr
       if known issue.token.text && (codes.groupAt? issue.token).isNone then types
       else here (Thunk.pure (.error issue))
 
-def bound? (env : TypeNames) (ts : Array Token) :=
+def bound? (env : TypeNames) (ts : Array Token) : Option String :=
   match env.counts[location ts]? with
   | some value => value.get.toOption
   | none => env.bindings[key ts]?
@@ -130,8 +140,9 @@ def bound? (env : TypeNames) (ts : Array Token) :=
     let t := ts[c.first]!
     let marker := c.isPrefix t
     let some value ← if marker then pure (some "prefix") else read (ts.extract c.first c.stop) | continue
-    let role := if marker then .signatureType value else t.role
-    out := (out ++ ts.extract start c.first).push {t.through ts[c.stop-1]! with text := value, role}
+    let role := if marker then .signatureType value else .ordinary
+    let word := t.through ts[c.stop-1]!
+    out := (out ++ ts.extract start c.first).push {word with text := value,role}
     start := c.stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
 

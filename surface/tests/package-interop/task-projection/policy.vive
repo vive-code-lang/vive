@@ -11,25 +11,25 @@ implements choose(x)
     err(reason) => return Other(reason)
 
 fn left(x:Work):Work
-  match choose(x)?
+  match choose(x)
     First(v) => return v + 1
     Other(e) => return 10 + e
 
 fn right(x:Work):Work
-  match choose(x)?
+  match choose(x)
     First(v) => return v + 2
     Other(e) => return 20 + e
 
 implements run(n, m)
   scope
-    child := spawn right(m)?
-    a := foreground left(n)?
+    child := spawn right(m)
+    a := foreground left(n)
     b := await child
     return Ok(a * 2 + b)
   else
     return Err(0)
 
 implements words(n, m)
-  match run(n, m)?
+  match run(n, m)
     Ok(v) => return 0, word(v)
     Err(e) => return 1, word(e)

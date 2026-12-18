@@ -15,21 +15,21 @@ import deque_view (Queue, step)
 
 fn scan(edit q:Queue, first past:word) -> count front back:word
   using parent := &q
-  using cursor := d.deque_range(parent, first, past)?
-  n := d.deque_iter_len(parent, cursor)?
+  using cursor := d.deque_range(parent, first, past)
+  n := d.deque_iter_len(parent, cursor)
   if n == 0
     return 0,0,0
-  value := step(parent, edit cursor)?
-  item := d.deque_iter_next_back(parent, edit cursor)?
+  value := step(parent, edit cursor)
+  item := d.deque_iter_next_back(parent, edit cursor)
   return n, value, item
 
 pub fn run(start:word) -> count first last more second third:word
-  using q := d.deque_init<word>(4)?
-  d.deque_push_back(edit q,7)?
-  d.deque_push_back(edit q,8)?
-  a,b,c := scan(edit q,start,2)?
-  d.deque_push_back(edit q,9)?
-  n,y,z := scan(edit q,1,3)?
+  using q := d.deque_init<word>(4)
+  d.deque_push_back(edit q,7)
+  d.deque_push_back(edit q,8)
+  a,b,c := scan(edit q,start,2)
+  d.deque_push_back(edit q,9)
+  n,y,z := scan(edit q,1,3)
   return a,b,c,n,y,z
 """
 
@@ -73,7 +73,7 @@ pub fn run(x:word):word
       0 => Pos(2)
       _ => Pos(3)
     using pick
-    return at(root, inner)? + at(root, pick)?
+    return at(root, inner) + at(root, pick)
 """
         self.source.write_text(source)
         self.observe(0, 3)
@@ -100,8 +100,8 @@ pub fn run(x:word):word
   using pair:Pair@a&b := Pair(move r, move l)
   with edit pair as rhs lhs
     with edit lhs as point
-      bump(a, edit point)?
-  return peek(a, pair.left.point)? + peek(b, pair.right.point)?
+      bump(a, edit point)
+  return peek(a, pair.left.point) + peek(b, pair.right.point)
 """
         self.source.write_text(source)
         self.observe(8, 12)
@@ -109,7 +109,7 @@ pub fn run(x:word):word
 
     def test_live_cursor_protects_its_parent_and_cannot_be_copied(self):
         for operation, reason in [
-            ('d.deque_push_back(edit q,9)?', "Finish using 'parent'"),
+            ('d.deque_push_back(edit q,9)', "Finish using 'parent'"),
             ('drop q', "Finish using 'parent'"),
             ('drop parent', "Finish using 'cursor'"),
             ('copy := cursor', 'does not permit copying'),
@@ -122,7 +122,7 @@ pub fn run(x:word):word
         imports = 'import deque_view (Queue, Iter)\nimport std.owned_deque as d\n'
         for declaration, reason in [
             ('record Keepsake item:Iter', 'cannot be stored'),
-            ('pub fn escape(q:&Queue):Iter => d.deque_iter(q)?', 'must name its shared view'),
+            ('pub fn escape(q:&Queue):Iter => d.deque_iter(q)', 'must name its shared view'),
             ('pub fn forge(q:&Queue) -> it:Iter@q => Iter(1,2,3)', 'no visible product fields'),
             ('domain Key = word\npub fn wrong(q:&d.Deque<Key>, edit it:Iter@q):word => 0',
              'needs ref<d.Deque<word>>'),
@@ -160,7 +160,7 @@ end
 
     def test_missing_disposer_points_to_the_imported_provider(self):
         provider = self.source.with_name('deque_view.vive')
-        source = provider.read_text() + '\npub fn discard(take q:Queue)\n  d.missing_drop(move q)?\n'
+        source = provider.read_text() + '\npub fn discard(take q:Queue)\n  d.missing_drop(move q)\n'
         provider.write_text(source)
         message = self.reject(SCAN, 'missing_drop')
         self.assertIn(f'{provider.name}:{len(source.splitlines())}:', message)

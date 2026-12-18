@@ -81,7 +81,7 @@ class PackageBoolAuxiliaries(PackageCase):
             client = root / 'client_count/source.vive'
             client.write_text('module client\nimport bool_scheme_library.extrema as e\n'
                 'pub domain Count = 0..=9\n'
-                'pub fn run(a b:Count):Count => e.extreme(a,b,a)?\n'
+                'pub fn run(a b:Count):Count => e.extreme(a,b,a)\n'
                 'pub fn run_private(a b:Count):Count => a\n')
             self.assertEqual(self.invoke(root, 'run', client.parent, '--entry', 'client.run',
                 '--inputs', '2', '5'), {'status': 'ok', 'result': 2})

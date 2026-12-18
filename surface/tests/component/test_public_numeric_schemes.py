@@ -44,8 +44,8 @@ class PublicIntegers(unittest.TestCase):
     def test_the_caller_type_constrains_the_stored_literal(self):
         path = PACKET / 'client_a.vive'
         source = path.read_text() + '\ndomain Positive = 2..=9\n'
-        byte = 'pub fn small(n:Byte):Byte => lib.deferred(n)?\n'
-        positive = 'pub fn positive(n:Positive):Positive => lib.deferred(n)?\n'
+        byte = 'pub fn small(n:Byte):Byte => lib.deferred(n)\n'
+        positive = 'pub fn positive(n:Positive):Positive => lib.deferred(n)\n'
         self.assertEqual(run(path, 'small', [255], source=source + byte), {'status': 'ok', 'result': 1})
         for calls in (byte + positive, positive + byte):
             with self.assertRaisesRegex(Diagnostic, '1.*outside'):
@@ -55,7 +55,7 @@ class PublicIntegers(unittest.TestCase):
         for body, name in (
             ('return typo', 'typo'),
             ('missing = n\n  return n', 'missing'),
-            ('return missing(n)?', 'missing'),
+            ('return missing(n)', 'missing'),
             ('temp:Missing := n\n  return n', 'Missing'),
             ('temp:T := n\n  temp:T := n\n  return temp', 'duplicate'),
             ('if true\n    temp:T := n\n  return temp', 'temp'),
@@ -68,7 +68,7 @@ class PublicIntegers(unittest.TestCase):
     def test_private_name_and_equal_bounds_do_not_unify(self):
         path = PACKET / 'main.vive'
         source = 'import numeric_library as lib\n' + path.read_text().partition('\n')[2]
-        source += 'pub fn mixed(x:a.Count y:b.Twin):a.Count => lib.maximum(x, y)?\n'
+        source += 'pub fn mixed(x:a.Count y:b.Twin):a.Count => lib.maximum(x, y)\n'
         with self.assertRaisesRegex(Diagnostic, 'Count.*Twin'):
             request('check', path=path, source=source)
         source = 'import client_b as b\npub fn inspect(x:b.Hidden):word => word(x)\n'
@@ -77,7 +77,7 @@ class PublicIntegers(unittest.TestCase):
 
     def test_generic_call_can_use_an_imported_checked_helper(self):
         path = PACKET / 'provider-control-adopted.vive'
-        source = path.read_text() + '\npub fn caller(x:N):N => deferred(x)?\n'
+        source = path.read_text() + '\npub fn caller(x:N):N => deferred(x)\n'
         for entry in ('run', 'caller'):
             self.assertEqual(run(path, entry, [2], source=source), {'status': 'ok', 'result': 2})
 
@@ -87,8 +87,8 @@ class PublicIntegers(unittest.TestCase):
             (folder / 'lane.vive').write_text('module lane\npub fn add<T:integer>(x y:T):T => x\n')
             path = folder / 'client.vive'
             path.write_text('import lane as other\n'
-                'fn twice<T:integer>(x:T):T => T(lane.add(word(other.add(x, x)?), word(x), 8))\n'
-                'pub fn run(x:word):word => twice(x)?\n')
+                'fn twice<T:integer>(x:T):T => T(lane.add(word(other.add(x, x)), word(x), 8))\n'
+                'pub fn run(x:word):word => twice(x)\n')
             self.assertEqual(run(path, 'run', [255]), {'status': 'ok', 'result': 254})
 
     def test_an_imported_body_edit_invalidates_a_client_edit(self):

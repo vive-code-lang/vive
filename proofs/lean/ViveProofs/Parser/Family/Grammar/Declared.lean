@@ -75,7 +75,7 @@ private theorem operands (valid : Schema g) (h : Declared.Supplied origin params
     Syntax g (ref "template-arguments") s t := by
   obtain ⟨v,arranged,end_⟩ := h
   obtain ⟨_,_,_,cells⟩ := arranged.raw
-  by_cases left : Declared.paren params origin s = true
+  by_cases left : Declared.paren origin s = true
   · simp [Declared.opening,left,Required] at cells end_
     obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=
@@ -88,7 +88,7 @@ private theorem operands (valid : Schema g) (h : Declared.Supplied origin params
 theorem invocation (valid : Schema g) (h : Declared.Application origin fs kind s out t)
     (source : LabelStream s.tokens) :
     Syntax g (ref (useName kind)) s t := by
-  obtain ⟨tag,_,_,⟨id,_,fields,_⟩,_,_,_,_,args,_⟩ := h
+  obtain ⟨⟨tag,_⟩,_,_,⟨id,_,fields,_⟩,_,_,_,_,args,_⟩ := h
   have name_ := Syntax.lexical (g:=g) (source (advance s) rfl id)
   have tail := CatalogFields.grammar (g:=g) fields source
   have body : Syntax g templateUse (advance s) t := name_.seq (tail.seq (operands valid args))

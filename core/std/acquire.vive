@@ -3,13 +3,13 @@
 # Install cleanup only after construction succeeds. The caller still
 # decides how to consume the owner on success.
 pub fragment AcquireAll syntax init syntax targets syntax arg
-  static expand {owner} in targets
+  static expand owner in targets
     init {owner} arg ?
     using on fail {owner}
 
 # Each typed local selects its own empty initializer.
 pub fragment AcquireEmpty syntax targets
-  static expand {owner} in targets
+  static expand owner in targets
     using on fail {owner} = ..0
 
 pub fragment Acquire syntax init syntax target syntax arg

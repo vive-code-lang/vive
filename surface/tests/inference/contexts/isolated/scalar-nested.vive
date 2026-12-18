@@ -4,4 +4,4 @@ fn Value(val report:s.Report):s.N
     Value(n) => return n
     Empty => return 0
 
-pub fn nested(n:s.N):s.N => Value(s.make(n)?)? + 0
+pub fn nested(n:s.N):s.N => Value(s.make(n)) + 0

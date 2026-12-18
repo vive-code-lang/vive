@@ -12,46 +12,46 @@ domain Small = 0..=7
 
 pub fn length(edit input:mutbytes):Result<Count,Code>
   if try invoke byte_length(input, raw)
-    return Ok(Count(raw)?)
-  return Err(Code(raw)?)
+    return Ok(Count(raw))
+  return Err(Code(raw))
 
 pub fn load(edit input:mutbytes, index:Index):Result<Byte,Code>
-  if try invoke load_byte(input, word(index)?, raw)
-    return Ok(Byte(raw)?)
-  return Err(Code(raw)?)
+  if try invoke load_byte(input, word(index), raw)
+    return Ok(Byte(raw))
+  return Err(Code(raw))
 
 pub fn store(edit input:mutbytes, index:Index, value:Value):Result<Byte,Code>
-  if try invoke store_byte(input, word(index)?, word(value)?, raw)
-    return Ok(Byte(raw)?)
-  return Err(Code(raw)?)
+  if try invoke store_byte(input, word(index), word(value), raw)
+    return Ok(Byte(raw))
+  return Err(Code(raw))
 
 pub fn refuse(edit input:mutbytes, index:Index, value:Value):Result<Byte,Code>
-  if try invoke write_then_refuse(input, word(index)?, word(value)?, raw)
-    return Ok(Byte(raw)?)
-  return Err(Code(raw)?)
+  if try invoke write_then_refuse(input, word(index), word(value), raw)
+    return Ok(Byte(raw))
+  return Err(Code(raw))
 
 pub fn ordered(edit input:mutbytes, a b:Value):Result<Word,Code>
-  left := match store(edit input, 0, a)?
+  left := match store(edit input, 0, a)
     Err(code) => return Err(code)
     Ok(value) => value
-  right := match store(edit input, 0, b)?
+  right := match store(edit input, 0, b)
     Err(code) => return Err(code)
     Ok(value) => value
-  return Ok(Word(left)? * 100 + Word(right)?)
+  return Ok(Word(left) * 100 + Word(right))
 
 pub fn later(edit input:mutbytes, index:Index, value:Value, guard:Guard):Result<Word,Code>
-  stored := match store(edit input, index, value)?
+  stored := match store(edit input, index, value)
     Err(code) => return Err(code)
     Ok(n) => n
-  loaded := match load(edit input, index)?
+  loaded := match load(edit input, index)
     Err(code) => return Err(code)
     Ok(n) => n
-  small := Small(guard)?
-  return Ok(Word(stored)? * 100 + Word(loaded)? + Word(small)?)
+  small := Small(guard)
+  return Ok(Word(stored) * 100 + Word(loaded) + Word(small))
 
 pub fn fill(edit input:mutbytes, count:Count, value:Value):Result<Count,Code>
-  for i in ..word(count)?
-    match store(edit input, Index(i)?, value)?
+  for i in ..word(count)
+    match store(edit input, Index(i), value)
       Err(code) => return Err(code)
       Ok(n) => continue
   return Ok(count)

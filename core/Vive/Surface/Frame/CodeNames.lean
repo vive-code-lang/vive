@@ -88,26 +88,23 @@ def findFamily (book : Token) : Compile CodeGroup := do
   let some g := codes.groupAt? book | problem book (Codes.unknownFamily book.text)
   return g
 
-def memberValue (family : String) (group : CodeGroup) (key : Token) (mask := false) : Compile Nat :=
-  match group.value family key.text mask with
-  | .error msg => problem key msg
-  | .ok n => pure n
-
 /-- A member's assigned code is its bit position, even for sparse families.
     Dynamic members use ordinary word conditions and keep their written order. -/
-def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
+def codeMask (site : Token) (args : Array Expr) (lower : Expr → Compile String) : Compile String := do
   let some book := args[0]?.bind catalogName? | problem site "maskof expects a code family"
   let group ← findFamily book
+  let read := fun key? =>
+    match CodeMask.value group book key? with
+    | .error msg => problem (key?.getD book) msg
+    | .ok n => pure n
   let mut fixed := 0
   let mut choices := #[]
   if args.size == 1 then
-    match CodeMask.whole group book.text with
-    | .error msg => problem book msg
-    | .ok mask => fixed := mask
+    fixed ← read none
   else
     for arg in args[1:] do
       let some (key,condition) := CodeMask.member? arg | problem site "expected a member name in maskof"
-      let mask ← memberValue book.text group key true
+      let mask ← read (some key)
       if let some test := condition then
         choices := choices.push (Expr.call {key with text := "if word"}
           #[test, .literalAt key.toSite mask, .literalAt key.toSite 0])
@@ -116,13 +113,14 @@ def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
   for choice in choices do
     result := if result matches .literal _ 0 then choice
               else .binary {site with text := "|"} result choice
-  return result
+  lower result
 
 /-- Borrow the selected spelling from the usual immutable literal pool.
     The extra final offset gives the length of the last spelling. -/
-def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
+def codeSpelling (site book : Token) (readTag : Compile String) (dest : Option String) : Compile String := do
   let g ← findFamily book
   let s := site.toSite
+  let tag ← readTag
   if let some name := g.spelling? tag then return ← literalName s name dest
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let (index,pool) := g.spellings

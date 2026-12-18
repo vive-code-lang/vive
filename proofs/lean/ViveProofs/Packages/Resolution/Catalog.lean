@@ -216,6 +216,7 @@ theorem coalesced {units : Images} (ok : coalesce units = .ok u) : mergeMethods 
   obtain ⟨_,_,step⟩ := Result.bind_ok step
   obtain ⟨_,_,step⟩ := Result.bind_ok step
   obtain ⟨_,_,step⟩ := Result.bind_ok step
+  obtain ⟨_,_,step⟩ := Result.bind_ok step
   obtain ⟨_,methods,done⟩ := Result.bind_ok step
   cases done
   exact methods

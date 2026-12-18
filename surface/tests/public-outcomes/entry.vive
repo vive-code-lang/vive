@@ -9,17 +9,17 @@ pub fn copied(report:Report):Report
   changed := c.replacement(report)
   return report
 
-pub fn read(report:Report):N => c.fold(report)?
+pub fn read(report:Report):N => c.fold(report)
 
 pub fn pick(left right:Result<N,E>, flag:bool):Result<N,E>
   if flag return left
   return right
 
 pub fn sequence(first:Report, val second:Result<N,E>, marker:N):Report
-  saved := c.fold(first)?
+  saved := c.fold(first)
   match second
-    Ok(value) => return Report.Detail(value, E(saved)?, true)
-    Err(error) => return Report.Pair(error, E(marker)?)
+    Ok(value) => return Report.Detail(value, E(saved), true)
+    Err(error) => return Report.Pair(error, E(marker))
 
 pub fn signal(value:Signal):Signal => value
 

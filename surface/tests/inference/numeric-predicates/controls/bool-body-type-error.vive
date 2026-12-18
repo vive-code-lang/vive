@@ -1,3 +1,3 @@
 pub domain Count = 0..=9
 fn wrong<T:integer>(a:T):bool => a
-pub fn run(a b:Count):bool => wrong(a)?
+pub fn run(a b:Count):bool => wrong(a)

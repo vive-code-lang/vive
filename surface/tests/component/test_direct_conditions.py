@@ -13,7 +13,7 @@ OPS = {"equal": "eq a b", "unequal": "eq a b", "less": "lt a b",
 
 class DirectConditions(unittest.TestCase):
     def test_comparison_edges_and_stored_value(self):
-        words = SOURCE.read_text().replace("a b:N", "a b:word", 1)
+        words = SOURCE.read_text().replace("a b:N):bool", "a b:word):bool")
         *branches, stored = request("export-group", path=SOURCE, source=words,
                                     entries=[*OPS, "stored"])["entries"]
         for row, (entry, op) in zip(branches, OPS.items(), strict=True):

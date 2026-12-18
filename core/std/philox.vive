@@ -23,14 +23,14 @@ pub fn philox4x32_10_blocks(dst, low high key)
   if low + count < low
     start := (0 - low) * 16
     size := dst.len - start
-    philox_run(dst[..start], ..)?
-    philox_run(dst[start,size], 0, high + 1, key)?
+    philox_run(dst[..start], ..)
+    philox_run(dst[start,size], 0, high + 1, key)
     return
-  philox_run(..)?
+  philox_run(..)
 
 # An index before the start of the window wraps and fails the length test.
 fn philox_edge(dst, low high key lane index)
-  counter_low counter_high := philox_counter(..)?
+  counter_low counter_high := philox_counter(..)
   invoke philox4x32_10(..)?
   start := 4 * index - lane
   static for slot sample in [0 a, 1 b, 2 c, 3 d]
@@ -44,12 +44,12 @@ pub fn philox4x32_10_words(dst, low high key lane)
   end := lane + count
   first := word(lane != 0)
   if first != 0
-    philox_edge(.., 0)?
+    philox_edge(.., 0)
     if end <= 4 return
   limit := end >> 2
   if first < limit
     start := 4 * (4 * first - lane)
     size := 16 * (limit - first)
-    left right := philox_counter(.., first)?
-    philox4x32_10_blocks(dst[start,size], left right key)?
-  if end & 3 != 0 then philox_edge(.., limit)?
+    left right := philox_counter(.., first)
+    philox4x32_10_blocks(dst[start,size], left right key)
+  if end & 3 != 0 then philox_edge(.., limit)

@@ -2,8 +2,8 @@
 import "../provider.vive" (report_error)
 pub import "../reader.vive" as r (Read, Result, read as whole_control, read_part as read_window)
 
-pub fn helper_control(xs:span, i:u32):Read => r.read(xs, i)?
-pub fn extreme(xs:span):Read => r.read(xs[word.max..word.max], 0)?
+pub fn helper_control(xs:span, i:u32):Read => r.read(xs, i)
+pub fn extreme(xs:span):Read => r.read(xs[word.max..word.max], 0)
 
 pub fn error_window(xs:span, a b:u32):Result<u8,u8>
   match try report_error(xs[a..b])
@@ -11,22 +11,22 @@ pub fn error_window(xs:span, a b:u32):Result<u8,u8>
     err(n) => return Err(u8(n))
 
 pub fn reuse_parent(xs:span, a b:u32):Result<u8,u8>
-  child := r.count(xs[a..b])?
-  return Ok(u8(child) * 10 + u8(r.count(xs)?))
+  child := r.count(xs[a..b])
+  return Ok(u8(child) * 10 + u8(r.count(xs)))
 
 pub fn ordered(xs:span, a b:u32, mode:u8):Result<u8,u8>
-  part := xs[a..b]?
-  match r.later(mode)?
+  part := xs[a..b]
+  match r.later(mode)
     Err(e) => return Err(e)
     Ok(i) =>
-      match r.read(part, i)?
+      match r.read(part, i)
         Err => return Err(7)
         Ok(n) => return Ok(n)
 
 fn first():Result<u32,u8> => Err(0)
-fn last(xs:span):u32 => u32(r.guarded(xs, 2)?)
+fn last(xs:span):u32 => u32(r.guarded(xs, 2))
 
 pub fn endpoint_order(xs:span):Result<u8,u8>
-  match first()?
+  match first()
     Err(e) => return Err(e)
-    Ok(a) => return ordered(xs, a, last(xs)?, 1)?
+    Ok(a) => return ordered(xs, a, last(xs), 1)

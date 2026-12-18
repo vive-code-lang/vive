@@ -22,7 +22,7 @@ fn argument() -> n
 
 static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidigits, spectral_norm]
   pub fn {run}_main()
-    n := argument()?
+    n := argument()
     invoke os_stdout out error ?
     if try invoke run(out, n)
       invoke os_close out error ?
@@ -32,7 +32,7 @@ static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidi
 
 static for run in [k_nucleotide, regex_redux, reverse_complement]
   pub fn {run}_main()
-    using data := read_input()?
+    using data := read_input()
     invoke os_stdout out error ?
     if try invoke run(out, data)
       invoke os_close out error ?

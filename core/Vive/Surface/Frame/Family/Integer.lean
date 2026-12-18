@@ -33,13 +33,11 @@ private def signedNumeral? (s : String) : Option Int := do
 private def integerText? (s : String) : Option (Option String × Int) := do
   guard (integerCandidate s)
   if s.front == '-' then return (none,← signedNumeral? s)
-  let wrapped := s.front == '('
   let mut content := s.toSubstring
-  if wrapped then
-    for _ in [:s.utf8ByteSize] do
-      content := ((content.drop 1).dropRight 1).trim
-      if content.front != '(' then break
-      guard (s.get (s.prev content.stopPos) == ')')
+  for _ in [:s.utf8ByteSize] do
+    if content.front != '(' then break
+    guard (s.get (s.prev content.stopPos) == ')')
+    content := ((content.drop 1).dropRight 1).trim
   if content.front.isDigit || content.front == '-' then return (none,← signedNumeral? content.toString)
   let ty := content.takeWhile (· != '(')
   let digits := {content with startPos := ty.stopPos}

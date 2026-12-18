@@ -7,14 +7,14 @@ fn digit(n:word):word
 fn optional(n:word):Digit
   if n == 0
     return Missing(0)
-  return Present(digit(n)?)
+  return Present(digit(n))
 
 pub fn run(a b c d:word) -> tag value:word !{spawn}
   scope
-    units := spawn digit(a)?
-    tens := spawn optional(b)?
-    hundreds := spawn digit(c)?
-    thousands := foreground digit(d)?
+    units := spawn digit(a)
+    tens := spawn optional(b)
+    hundreds := spawn digit(c)
+    thousands := foreground digit(d)
     h := await hundreds
     match await tens
       Present(n) =>

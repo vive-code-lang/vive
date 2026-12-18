@@ -76,7 +76,7 @@ private def arrayTaps (path : System.FilePath) : IO Unit := do
 pub fn copied_sample(x:f32):f32
   cells:f32[3] := ..0
   cells[0] = x
-  cells[1] = next_value(x)?
+  cells[1] = next_value(x)
   return cells[0] + cells[1] + cells[2] + cells[0]
 
 pub fn copied_word(x n:word):word
@@ -113,7 +113,7 @@ private def predicates (source : Checked) : IO Unit := do
   mask := size -% 1
   guard size != 0 && (size & mask) == 0
 pub fn sizes()
-  power(4)?
+  power(4)
   if try power(3) fail")
   certified (← IO.ofExcept (lowerKeys sizes "sizes")) "sizes"
   let pair := "paired_headers"
@@ -145,7 +145,7 @@ private def signedLanes : IO Unit := do
 fn total(x:Delta):word
   return lane.reduce_add(x.bits,8)
 pub fn main():word
-  return total(Delta(-7))?")
+  return total(Delta(-7))")
   certified checked "main"
   let plan ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout checked "main")
   let body ← IO.ofExcept (plan.graph.procedure "total")

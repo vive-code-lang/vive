@@ -66,7 +66,7 @@ read and validate  →  update index → append record → sync → fill reply  
 3. The [journal](journal/journal.vive) writes the record and calls `fsync`. The resulting receipt borrows the exact store through its file. `acknowledge` consumes the receipt to put the revision in the reply. The checker rejects a second acknowledgement or a change of revision while the receipt is live.
 4. The service releases the lock before sending the reply. A failed commit stops the service. If the connection drops after the sync, the mutation can persist even though the client missed the reply.
 
-The index uses `..Query` in each operation to take a validated key and borrow its packet. The call `codec.key_bytes(packet, move key)?` consumes the validated key and returns bytes borrowed from the packet. `table.get_bytes` lends the stored row, while `table.remove_bytes` transfers it to the caller. In the service, `..SharedState` gives each worker the store handle and cancellation token as edited inputs.
+The index uses `..Query` in each operation to take a validated key and borrow its packet. The call `codec.key_bytes(packet, move key)` consumes the validated key and returns bytes borrowed from the packet. `table.get_bytes` lends the stored row, while `table.remove_bytes` transfers it to the caller. In the service, `..SharedState` gives each worker the store handle and cancellation token as edited inputs.
 
 If a launch or worker refuses, the `on fail` handler in `workers` requests cancellation. Once the workers rejoin, `listen` releases the shared handle and recovers the store before closing the listener.
 

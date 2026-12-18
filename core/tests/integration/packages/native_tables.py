@@ -22,6 +22,13 @@ pub fragment Accumulate syntax source key place dst
     app = package(work, "reader", """import book (cells as values, Accumulate)
 table starts u8
   0 0 0
+table rates f32
+  1.0
+pub fn tagged_rate() -> out:word
+  let tag:u8
+  value := 255
+  u8.from_word tag value ?
+  out = rates[0].bits | word(tag)
 pub fn total(key:word):word
   sum := 0
   expand Accumulate values key sum
@@ -32,16 +39,21 @@ pub fn total(key:word):word
     invoke(book, cache, "pack", "--no-summaries", "-o", work / "book.vpkg")
     manifest = app / "vive.toml"
     manifest.write_text(manifest.read_text().replace('book="../book"', 'book={artifact="../book.vpkg"}')
-                        + '[exports]\ntotal="vive_total"\n')
+                        + '[exports]\ntotal="vive_total"\ntagged_rate="vive_tagged_rate"\n')
     lib = work / "reader.so"
     invoke(app, work / "cold", "build", "--kind", "shared", "-o", lib)
-    total = ctypes.CDLL(str(lib)).vive_total
+    image = ctypes.CDLL(str(lib))
+    total = image.vive_total
     word = ctypes.c_uint64
     total.argtypes, total.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
     out = word()
     assert total(0, ctypes.byref(out)) and out.value == 3
     assert total(1, ctypes.byref(out)) and out.value == 263
     assert not total(2, ctypes.byref(out)) and out.value == 263
+    # Both the byte conversion and the f32 bit import lose their refusal edge after folding.
+    tagged = image.vive_tagged_rate
+    tagged.argtypes, tagged.restype = [ctypes.POINTER(word)], ctypes.c_bool
+    assert tagged(ctypes.byref(out)) and out.value == 0x3F8000FF
 
 
 def table_domain(work):
@@ -74,10 +86,10 @@ fn palette_row(i):Swatch
   value := Level::value[i]
   return Swatch(bits, u8(value))
 pub fn shade(i):Swatch
-  return palette_row(i)?
+  return palette_row(i)
 pub fn alternate(i:u8):Swatch
   tabulate 256
-  return palette_row(word(i) & 1)?
+  return palette_row(word(i) & 1)
 pub fn tint(i):u8
   tabulate 2
   guard i < Level::*.len
@@ -145,9 +157,9 @@ pub fn convert edit dst:mutbytes src:bytes
   for i in ..dst.len
     n := src[i]
     static for shift in [0 1 2]
-      y := word(coefficient((n & 31) + 3)?)
+      y := word(coefficient((n & 31) + 3))
       n = (y + shift) & 31
-      bias(edit n)?
+      bias(edit n)
     dst[i] = n
 """)
         lib = work / f"ranges-{step}.so"
@@ -197,11 +209,11 @@ fn edge_row(index:word): u8[2]
 pub fn region(index:i32):Region
   tabulate Tile::*.len
   if index == 5 fail
-  return Region(origin(index)?, edge_row(index.bits & 7)?, i64.min)
+  return Region(origin(index), edge_row(index.bits & 7), i64.min)
 
 pub fn edge_pair(left right column:word):u8
-  a := edge_row(left)?
-  b := edge_row(right)?
+  a := edge_row(left)
+  b := edge_row(right)
   b[column] += 8
   return a[column] + b[column]
 """)
@@ -259,7 +271,7 @@ extract = "vive_extract"
         (client / "lib.vive").write_text(f"""import tiles (region)
 pub fn extract(index:i32) -> x:i16
   tabulate 4
-  tile := region(index)?
+  tile := region(index)
   return tile.point.{field}
 """)
         dll = work / f"tile_{field}.so"
@@ -305,7 +317,7 @@ fn sample(edit state mask shift offset:Counter, buffer selected:bytes, index ste
 
 fn observe(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word) -> value:word
   state.n = 777
-  sample(..)?
+  sample(..)
   return state.n
 
 pub fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> total:word
@@ -314,7 +326,7 @@ pub fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> to
   start := bias + word(data[0])
   for i in 0..count
     if callback != 0
-      notify(callback, i)?
+      notify(callback, i)
     if i >= data.len
       sum += 1
       continue
@@ -327,7 +339,7 @@ pub fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> to
 
 pub fn first(data:bytes) -> value:word
   state mask shift offset := Counter(0), Counter(4), Counter(5), Counter(6)
-  return observe(edit state mask shift offset, data, data, 0, 1, 1 + word(data[0]), 2, 3)?
+  return observe(edit state mask shift offset, data, data, 0, 1, 1 + word(data[0]), 2, 3)
 '''
     variant = source.replace("scale, factor,", "scale + i, factor + i,")
     again = "pub fn again(" + variant.split("pub fn walk(", 1)[1].split("pub fn first(", 1)[0]

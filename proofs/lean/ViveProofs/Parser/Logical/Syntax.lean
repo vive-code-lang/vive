@@ -93,7 +93,7 @@ theorem layer_syntax (read : Children g child) (forms : Supplies g shapes)
   unfold Layer at h
   split at h
   · rename_i kw
-    obtain ⟨_,val,_⟩ := h
+    obtain ⟨_,_,val,_⟩ := h
     obtain ⟨span,operand⟩ := read.chain 12 (by decide) scope.advance val
     exact ⟨Span.advance.trans span,Chain.single (Prefix.unary (ownership_op forms kw) operand.only)⟩
   · obtain ⟨_,u,h,rest⟩ := h

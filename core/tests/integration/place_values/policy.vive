@@ -11,9 +11,9 @@ bind policy_hash<LowBits,word> digest
 bind policy_equal<LowBits,word> same_key
 
 pub fn distinct val first next -> result
-  using set:PolicySet<word,LowBits> := policy_set_with_hasher(LowBits())?
-  a := policy_set_insert_if_absent(edit set, move first)?
-  b := policy_set_insert_if_absent(edit set, move next)?
+  using set:PolicySet<word,LowBits> := policy_set_with_hasher(LowBits())
+  a := policy_set_insert_if_absent(edit set, move first)
+  b := policy_set_insert_if_absent(edit set, move next)
   return a + b
 
 # Sparse storage has no structural key operation. Both callbacks use only the ID.
@@ -25,13 +25,13 @@ bind policy_hash<LowBits,StoredKey> key_hash
 bind policy_equal<LowBits,StoredKey> key_equal
 
 pub fn stored_keys a b -> count
-  using set:PolicySet<StoredKey,LowBits> := policy_set_with_hasher(LowBits())?
-  first := policy_set_insert_if_absent(edit set, .(a, ..0))?
-  next := policy_set_insert_if_absent(edit set, .(b, ..0))?
+  using set:PolicySet<StoredKey,LowBits> := policy_set_with_hasher(LowBits())
+  first := policy_set_insert_if_absent(edit set, .(a, ..0))
+  next := policy_set_insert_if_absent(edit set, .(b, ..0))
   return first + next
 
 pub opaque record Structural
 
 pub fn structural_hash a -> out
   using p := Structural()
-  return policy_hash(p, &a)?
+  return policy_hash(p, &a)

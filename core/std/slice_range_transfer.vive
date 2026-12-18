@@ -19,7 +19,7 @@ namespace vector
 
   pub fn swap_with_slice<T> edit left:buffer<T>, a b edit right:buffer<T>, c d
     let lc rc:compact<T>, x y:T
-    count := swap_count(a, b, left.len, c, d, right.len)?
+    count := swap_count(a, b, left.len, c, d, right.len)
     guard count != 0 else done
     compact.open lc left a else invalid
     compact.open rc right c else restore_left
@@ -51,7 +51,7 @@ namespace vector
   # Two ranges of a single owning vector may be swapped only when disjoint.
   pub fn swap_disjoint_slices<T>(edit vec, a b c d)
     n := vec.len
-    count := swap_count(a, b, n, c, d, n)?
+    count := swap_count(a, b, n, c, d, n)
     if count != 0
       if b > c
         guard d <= a

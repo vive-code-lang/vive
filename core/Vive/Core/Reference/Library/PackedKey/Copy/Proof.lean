@@ -23,7 +23,7 @@ private theorem advance_ (c : Cursor) (s : Slots) (h : c.stage=.each) : ends c s
     have last : c.j=c.x.groups := by have:=c.bound;omega
     refine ⟨node d,rfl,rfl,?_,?_⟩
     · rw [state]
-      have eq : site (route d)=⟨71,fixed .here,0⟩ := rfl
+      have eq : site (route d)=⟨69,fixed .here,0⟩ := rfl
       rw [eq,show values d=saved d s from rfl]
       simp only [Flow.Site.eval,show (values c).withSaved s=saved c s from rfl]
       rw [renderFixed,renderFixed,show c.store .here=d.store .here by change c.x.copy c.j=c.x.copy c.x.groups;rw [last]];rfl

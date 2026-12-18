@@ -32,7 +32,8 @@ def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
   | .places | .roles | .results _ | .suffix _ => m = "" ∧ t = s
   | .inputs =>
-    (hasMode s ∧ (token s).text ≠ "read" ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
+    (hasMode s ∧ ((token s).text ≠ "read" ∧ (token s).lexical) ∧ m = (token s).text ∧ t = advance s) ∨
+      (¬hasMode s ∧ m = "" ∧ t = s)
 
 theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
@@ -120,7 +121,7 @@ theorem fieldName_iff : Reads (fieldName part) s n t ↔ FieldName part s n t :=
 
 def Slot (part : HeaderPart) (m : String) (s : Cursor) (entry : String × String) (t : Cursor) :=
   ∃ n u, FieldName part s n u ∧
-    ((part = .inputs ∧ (token u).text = "?" ∧ m.isEmpty ∧ (n,"out") = entry ∧ advance u = t) ∨
+    ((part = .inputs ∧ (token u).text = "?" ∧ (m.isEmpty ∧ (token u).lexical) ∧ (n,"out") = entry ∧ advance u = t) ∨
      (¬ (part = .inputs ∧ (token u).text = "?") ∧ (n,m) = entry ∧ u = t))
 
 theorem namedSlot_iff : Reads (namedSlot part m) s x t ↔ Slot part m s x t := by
@@ -129,7 +130,7 @@ theorem namedSlot_iff : Reads (namedSlot part m) s x t ↔ Slot part m s x t := 
   refine exists_congr fun n => exists_congr fun u => and_congr_right fun _ => ?_
   cases part <;> by_cases q : (token u).text = "?" <;>
     simp [q,reads_ite,and_assoc,exists_and_left]
-  exact fun _ => and_comm
+  exact fun _ _ => and_comm
 
 theorem Slot.span (h : Slot part m s x t) : Span s t := by
   rcases h with ⟨_,_,name,⟨_,_,_,_,rfl⟩ | ⟨_,_,rfl⟩⟩
@@ -188,18 +189,18 @@ theorem TypeWord.span (h : TypeWord stop s ty t physical) : Span s t :=
 
 inductive Annotation (stop : List String) (s : Cursor) : Option String → Cursor → (physical : Bool := false) → Prop
   | inferred (no : (token s).text ≠ ":") : Annotation stop s none s physical
-  | given (op : (token s).text = ":") (read : TypeWord ("," :: stop) (advance s) ty t physical) : Annotation stop s (some ty) t physical
+  | given (op : (token s).text = ":" ∧ (token s).lexical) (read : TypeWord ("," :: stop) (advance s) ty t physical) : Annotation stop s (some ty) t physical
 
 theorem annotation_iff : Reads (annotation stop physical) s ty t ↔ Annotation stop s ty t physical := by
   simp [annotation,accept_bind,typeWord_iff,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,read,rfl⟩)
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,written,_,read,rfl⟩)
     · exact .inferred no
-    · exact .given kw read
+    · exact .given ⟨kw,written⟩ read
   · intro h
     cases h with
     | inferred no => exact .inl ⟨no,rfl,rfl⟩
-    | given kw read => exact .inr ⟨kw,_,read,rfl⟩
+    | given kw read => exact .inr ⟨kw.1,kw.2,_,read,rfl⟩
 
 theorem Annotation.span (h : Annotation stop s ty t physical) : Span s t := by
   cases h with
@@ -220,21 +221,22 @@ theorem named_type (d : PlaceTypes) (name : String) :
 def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
   (supplied <|> part.declaredType? n) <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters)
 
-def typedRole (part : HeaderPart) (supplied : Option String) (n : String) :=
-  if (supplied <|> part.declaredType? n).isNone then some n else none
+abbrev typedParameter (part : HeaderPart) (defaults : PlaceTypes) (ann : Option String)
+    (m n ty : String) : Parameter :=
+  {name := n,ty,mode := inputMode part defaults m ann n,
+   opening? := inheritedOpening part defaults m ann n}
 
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) :
     List (String × String) → List Parameter → Prop
   | nil : Typed part defaults supplied [] []
   | field (found : lookup part defaults supplied n = some ty) (rest : Typed part defaults supplied ns xs) :
-      Typed part defaults supplied ((n,m) :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false,typedRole part supplied n⟩ :: xs)
+      Typed part defaults supplied ((n,m) :: ns) (typedParameter part defaults supplied m n ty :: xs)
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
-    ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false,typedRole part ann n⟩ ∧ s = t := by
-  unfold parameter lookup typedRole Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
+    ∃ ty, lookup part defaults ann n = some ty ∧ p = typedParameter part defaults ann m n ty ∧ s = t := by
+  unfold parameter typedParameter lookup Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
   rw [bound_type]
   dsimp only
-  generalize (if (ann <|> part.declaredType? n).isNone then some n else none) = slot
   cases (ann <|> part.declaredType? n) <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List (String × String)} :

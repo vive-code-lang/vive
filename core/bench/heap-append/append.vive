@@ -1,4 +1,4 @@
 import std.binary_heap (BinaryHeap, heap_append)
 
 pub fn merge_heaps<T:key> edit a b:BinaryHeap<T>
-  heap_append(edit a, edit b)?
+  heap_append(edit a, edit b)

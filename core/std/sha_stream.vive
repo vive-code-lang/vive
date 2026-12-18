@@ -24,7 +24,7 @@ pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
             at += body
             continue
       room := blockSize - used
-      n := byte_copy(input[at,min(available, room)], context[blockAt + used,room])?
+      n := byte_copy(input[at,min(available, room)], context[blockAt + used,room])
       if n < room return
       at += n
       invoke {prefix}_compress context ?

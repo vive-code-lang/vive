@@ -32,15 +32,15 @@ fn walk(limit:Count, mode:Mode, named:bool):Reply
     step := Step(i)
     if named
       picked:Choice := match try probe(step)
-        ok(value) => Choice.Have(Pair(value, safe(9, mode, step)?))
-        err(_) => Choice.Short(safe(7, mode, step)?)
+        ok(value) => Choice.Have(Pair(value, safe(9, mode, step)))
+        err(_) => Choice.Short(safe(7, mode, step))
       match picked
         Short(value) => total += Total(value) * 10 + 3
         Have(pair) => total += Total(pair.left) * 10 + Total(pair.right)
     else
       picked:Pair := match try probe(step)
-        ok(value) => Pair(value, safe(9, mode, step)?)
-        err(_) => Pair(7, safe(3, mode, step)?)
+        ok(value) => Pair(value, safe(9, mode, step))
+        err(_) => Pair(7, safe(3, mode, step))
       total += Total(picked.left) * 10 + Total(picked.right)
     if mode == 5 && i == 1
       return Reply.Err(Code(total))
@@ -60,21 +60,21 @@ fn finish(take lease:Lease, prior:Reply, replace:bool):Reply
 fn with_b(limit:Count, mode:Mode, named replace:bool):Reply
   if try invoke p.open_b(b,data)
     on fail invoke p.finish(b,unused) either
-    prior := walk(limit,mode,named)?
+    prior := walk(limit,mode,named)
     # finish consumes the lease on either exit. Retire its previous handler.
     on fail fail
-    return finish(move b,prior,replace)?
+    return finish(move b,prior,replace)
   return Err(Code(data))
 
 fn with_a(limit:Count, mode:Mode, named replace:bool):Reply
   if try invoke p.open_a(a,data)
     on fail invoke p.finish(a,unused) either
-    prior := with_b(limit,mode,named,replace)?
+    prior := with_b(limit,mode,named,replace)
     on fail fail
-    return finish(move a,prior,replace)?
+    return finish(move a,prior,replace)
   return Err(Code(data))
 
-pub fn record_keep(limit:Count, mode:Mode):Reply => with_a(limit,mode,false,false)?
-pub fn record_replace(limit:Count, mode:Mode):Reply => with_a(limit,mode,false,true)?
-pub fn named_keep(limit:Count, mode:Mode):Reply => with_a(limit,mode,true,false)?
-pub fn named_replace(limit:Count, mode:Mode):Reply => with_a(limit,mode,true,true)?
+pub fn record_keep(limit:Count, mode:Mode):Reply => with_a(limit,mode,false,false)
+pub fn record_replace(limit:Count, mode:Mode):Reply => with_a(limit,mode,false,true)
+pub fn named_keep(limit:Count, mode:Mode):Reply => with_a(limit,mode,true,false)
+pub fn named_replace(limit:Count, mode:Mode):Reply => with_a(limit,mode,true,true)

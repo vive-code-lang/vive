@@ -1,12 +1,12 @@
-import worker_defaults (Pair as Reading, Read)
-signature: row.right:Reading other.left:Reading
+import worker_defaults (Read)
+signature: row:u8
 
-fragment Pass(place dst, syntax value)
-  expand Read(dst, value, other)
+fragment Pass(place dst, digit:word)
+  expand Read(dst, digit, left)
 
 pub fn imported_digits(left:word):word
   dst := 0
   expand Read(dst, left)
-  expand Read(dst, left, row)
+  expand Read(dst, left, right)
   expand Pass(dst, left)
   return dst

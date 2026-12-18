@@ -33,20 +33,18 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let supplied := "family Leaf({Mode}, {Kind}, {Pass}, {Fail}, {Stop})\n  a{Mode}/*λ*/p{Kind} leaf( # )\n" ++
-    ") {Pass} - {Fail} -\n    target x86_64\n    | nop\n  e{Stop}\n  fn helper():word => 3\n" ++
-    "instantiate Leaf(sm, roc, ok, err, nd)\n"
-  discard <| IO.ofExcept (pair.readModule "selected assembly" supplied)
-  if (pair.read "selected assembly" (supplied.replace "p{Kind}" "z{Kind}")).isOk then
-    throw <| IO.userError "accepted an impossible assembly keyword"
-  let clauses := "family Leaf({Section}, {ISA}, {Bit}, {Declaration}, {Mode}, {Writes})\n" ++
-    "  asm fn worker x:word -> out:word\n    t{Section} {ISA} __SSE2__.1.edx.{Bit}\n" ++
-    "    {Declaration} {Mode} x\n    {Writes} rax\n    | movq %[x], %[out]\n  end\n" ++
-    "instantiate Leaf(arget, x86_64, 26, operand, scratch, clobber)\n"
-  discard <| IO.ofExcept (pair.readModule "selected assembly clauses" clauses)
-  if (pair.read "selected assembly clauses" (clauses.replace "t{Section}" "w{Section}")).isOk then
-    throw <| IO.userError "accepted an impossible target keyword"
-  if (pair.readModule "selected assembly clauses" (clauses.replace "64, 26," "64, 32,")).isOk then
+  let supplied := "family Leaf(name)\n  asm/*λ*/proc name( # )\n" ++
+    ") ok - err -\n    target x86_64\n    | nop\n  end\n  fn helper():word => 3\n" ++
+    "instantiate Leaf(leaf)\n"
+  discard <| IO.ofExcept (pair.readModule "generated assembly" supplied)
+  let clauses := "family Leaf(Reg, Bit)\n" ++
+    "  asm fn worker x:word -> out:word\n    target x86_64 __SSE2__.1.{Reg}.{Bit}\n" ++
+    "    operand scratch x\n    clobber rax\n    | movq %[x], %[out]\n  end\n" ++
+    "instantiate Leaf(edx, 26)\n"
+  discard <| IO.ofExcept (pair.readModule "selected CPUID bit" clauses)
+  if (pair.read "generated clause" (clauses.replace "target x86_64" "{Bit} x86_64")).isOk then
+    throw <| IO.userError "a family input supplied a target clause"
+  if (pair.readModule "selected CPUID bit" (clauses.replace "Leaf(edx, 26)" "Leaf(edx, 32)")).isOk then
     throw <| IO.userError "accepted an instantiated CPUID bit outside its register"
   let macro_ := "asm fragment Emit\n  .irpc ch,(\n    .byte 42\n  .endr\npub fn caller():word => 17\n"
   discard <| IO.ofExcept (pair.readModule "native macro" macro_)
@@ -78,55 +76,48 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
       throw <| IO.userError "assembly loop binding escaped into the other arm"
 
 private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let frame := "family Build({Name}, T, op)
+  let frame := "family Build(Name, T)
   frame {Name} value:T
   pub fn read(x:T=3):T = core(out)
-    op out 17
+    set out 17
     return ok
   end
   proc setValue(%{Name})
-    value = read()?
-instantiate Build(State,word,set)
+    value = read()
+instantiate Build(State,word)
 pub fn caller():word
   value := 0
   invoke setValue(%State)?
   return value"
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
-  if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
-    throw <| IO.userError "accepted an invalid instruction in the selected role body"
-  let schema := "family Layout part end
-  pub fr{part} Pair first:word gap:vacant last:word
-    end first last
-    state live first last
-instantiate Layout ame expose"
-  discard <| IO.ofExcept (pair.readModule "bound frame clause" (schema.replace "fr{part}" "frame"))
-  discard <| IO.ofExcept (pair.readModule "selected frame clauses" schema)
-  if (pair.readModule "invalid selected clause" (schema.replace "ame expose" "ame unknown")).isOk then
-    throw <| IO.userError "accepted an invalid frame clause after substitution"
-  let prices := "family Prices verb table index
-  pub {verb} table u16 index starts u8
+  let schema := "family Layout(Name, Slot)
+  pub frame Name first:word gap:vacant {Slot}:word
+    expose first {Slot}
+    state live first {Slot}
+instantiate Layout Pair last"
+  discard <| IO.ofExcept (pair.readModule "bound frame clause" schema)
+  let prices := "family Prices Name index
+  pub table Name u16 offsets index u8
     be\"AB\"
-instantiate Prices table costs offsets
-static for schema in [columns]
+instantiate Prices costs starts
+static for field in [gain]
   table rates
-    schema gain:f32
+    columns {field}:f32
     1/2
 pub fn price():word => word(costs[0])"
-  discard <| IO.ofExcept (pair.readModule "bound table keywords" prices)
-  if (pair.read "unknown table keyword" (prices.replace "schema gain" "{verb} gain")).isOk then
-    throw <| IO.userError "a table keyword escaped its family"
-  let projected := "family Paint(Name, share, stage, kind, verb)
-  share stage kind Name verb color
+  discard <| IO.ofExcept (pair.readModule "selected table names" prices)
+  let projected := "family Paint(Name, worker)
+  pub static codes Name lookup worker
     columns width:u8
     Red 17
-instantiate Paint(Small, pub, static, codes, lookup)
-pub fn caller():word => Small::Red.width + color(\"Red\")?"
+instantiate Paint(Small, color)
+pub fn caller():word => Small::Red.width + color(\"Red\")"
   discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
   let labels := "family Prices(tag, bits, fee)
   codes Cost lookup read by label{tag} columns label{tag}:bytes=.. cents:u{bits}={fee}
     One label{tag}: \"a\"
 instantiate Prices(A,8,7)
-pub fn main():word => read(\"a\")? + Cost::One.cents"
+pub fn main():word => read(\"a\") + Cost::One.cents"
   discard <| IO.ofExcept (pair.readModule "computed columns and named override" labels)
   if (pair.read "unknown column binder" (labels.replace "columns label{tag}" "columns label{missing}")).isOk then
     throw <| IO.userError "a composed column name escaped its binders"
@@ -143,14 +134,14 @@ variant Reply = Row item:slot-box<Amount> | Empty
   discard <| IO.ofExcept (pair.readModule "physical type names" stored)
   if (pair.read "spaced hyphen" (stored.replace "slot-box" "slot - box")).isOk then
     throw <| IO.userError "a physical name cannot cross a space"
-  let supplied := "family Packet kind part flag
-  flag kind Box derive copy forget
+  let supplied := "family Packet(T, R)
+  pub record T derive copy forget
     item:u8
-  pub var{part} Row derive copy forget
+  pub variant R derive copy forget
     None
-    Some payload:Box
-  flag fn code():word => 7
-instantiate Packet record iant pub"
+    Some payload:T
+  pub fn code():word => 7
+instantiate Packet Box Row"
   discard <| IO.ofExcept (pair.readModule "selected indented types" supplied)
   let zeroCall := "pub opaque record Count<T> read n:word derive copy forget zero(n: 17)
 type Alias = Count<word>
@@ -237,21 +228,10 @@ instantiate Build(Flag)"
       throw <| IO.userError "accepted a missing operand in an array extent"
   discard <| IO.ofExcept (pair.readModule "ambient arithmetic"
     "ambient fn adjust = f64.native_expr x0 * 2 + 9.6")
-  let keywords := "fn pass(n:word):word => n
-family Make(bind,mode,head,arrow)
-  pub fn answer():word
-    f bind mode head(x:word):word arrow x
-    static for select choose in [static for]
-      select choose v in [7]
-        return f(pass(select choose j in [v] arrow j)?)?
-instantiate Make(:=,move,fn,=>)"
-  discard <| IO.ofExcept (pair.readModule "local worker keywords" keywords)
-  if (pair.read "unbound arrow" (keywords.replace "arrow x" "other x")).isOk then
-    throw <| IO.userError "an expression body needs a literal or supplied arrow"
   let privateWord := "fragment Read(place dst)
   `fn` := 17
   value := fn(x:word):word => x
-  `scope` := value(`fn`)?
+  `scope` := value(`fn`)
   scope
     dst = scope
 namespace
@@ -260,71 +240,34 @@ namespace
     expand Read(result)
     return result"
   discard <| IO.ofExcept (pair.readModule "private contextual words" privateWord)
-  let bounds := "family Bounds({Name}, high)\n  pub domain {Name} = 0..=high\n" ++
+  let bounds := "family Bounds(Name, high)\n  pub domain {Name} = 0..=high\n" ++
     "instantiate Bounds(Size, 17)\npub fn caller():word => word(Size.max)"
   discard <| IO.ofExcept (pair.readModule "selected domain" bounds)
   if (pair.read "selected domain" (bounds.replace "..=high" "..=free")).isOk then
     throw <| IO.userError "an unbound name supplied a domain limit"
-  let predicate := "family Build({Relation}, Name)\n  static if 4 {Relation} 3\n" ++
-    "    pub fn Name(x:word):word\n      static for (test, value) in [(==, 8), (!=, 11)]\n" ++
-    "        if x test value\n          return 17\n      return 0\ninstantiate Build(>, compare)\n"
-  discard <| IO.ofExcept (pair.readModule "selected comparison" predicate)
-  if (pair.read "selected comparison" (predicate.replace "4 {Relation} 3" "4 Relation 3")).isOk then
-    throw <| IO.userError "a braced formal supplied a bare comparison operator"
-  let update := "pub fn caller():word\n  cells := [5, 1]\n  static for op in [+]\n" ++
-    "    delta_{(1) op 1} := 12\n    if 5 in 1 {op} 2..7\n      cells[0] op = delta_2\n  return cells[0]\n"
-  discard <| IO.ofExcept (pair.readModule "selected numeric operations" update)
-  let text := "fragment Inc(place n)\n  ..body\n  n += 1\n" ++
-    "fragment Run(syntax issue, place n)\n  issue Inc(n)\n    ..body\n" ++
-    "family Build(declare, {op})\n  pub fn caller(n:word):word\n    declare temp:word\n    temp = n\n" ++
-    "    ex{op} Run(expand, temp\n)\n      temp += 2\n    return temp\ninstantiate Build(let, pand)\n"
-  discard <| IO.ofExcept (pair.readModule "selected" text)
-  if (pair.readModule "selected" (text.replace "(let, pand)" "(let, bad)")).isOk then
-    throw <| IO.userError "accepted an invalid statement after expanding its keyword"
-  for (before,after) in [("syntax issue","issue"),("ex{op}","op"),("ex{op}","ex {op}"),("ex{op}","ex{missing}")] do
-    if (pair.read "selected" (text.replace before after)).isOk then
-      throw <| IO.userError s!"accepted unbound statement keyword with '{after}'"
 
 private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let text := "signature Step(x:u8)\nfamily Make(head, Name, Shape, Sig)\n" ++
-    "  head {Name}<{Shape}:integer>:{Sig}:word => word(x) +% sizeof<{Shape}>()\n" ++
-    "instantiate Make(fn, plus, T, Step)\npub fn caller():word\n  n := 0\n" ++
-    "  static for {tail} Sig in [\n    (n, Step)\n  ]\n" ++
-    "    run_{tail} := f{tail}:Sig:word => plus<u16>(x)?\n    n = run_{tail}(8)?\n  return n\n"
-  discard <| IO.ofExcept (pair.readModule "worker" text)
-  let outside := text.replace "  return n" "  g := f{tail}:Step:word => word(x)\n  return n"
-  if (pair.read "worker" outside).isOk then
-    throw <| IO.userError "local worker keyword escaped its loop"
+  let text := "signature Step(x:u8)\nfamily Make(Name, Sig)\n" ++
+    "  fn {Name}<Shape:integer>:{Sig}:word => word(x) +% sizeof<Shape>()\n" ++
+    "instantiate Make(plus, Step)\npub fn caller():word\n  n := 0\n" ++
+    "  static for tail Sig in [\n    (n, Step)\n  ]\n" ++
+    "    run_{tail} := fn:Sig:word => plus<u16>(x)\n    n = run_{tail}(8)\n  return n\n"
+  discard <| IO.ofExcept (pair.readModule "generated worker" text)
 
 private def checkSelectedFrame (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let exits := "family Choose({Visible}, {Cost}, {Input}, {Pass}, {Fail}, {Branch}, {Target})\n" ++
-    "  {Visible} proc read {Cost} {Input} x:word out?:word {Pass} = out {Fail} =\n" ++
-    "    stage {Target}\n    lt x 99 e{Branch} refused\n    dup out x\n    return {Pass}\n" ++
-    "  refused: return {Fail}\n  end\ninstantiate Choose(pub, cold, in, ok, err, lse, results)\n"
-  discard <| IO.ofExcept (pair.readModule "selected continuations" exits)
-  if (pair.read "selected continuations" (exits.replace "e{Branch}" "z{Branch}")).isOk then
-    throw <| IO.userError "accepted an impossible edge keyword"
-  let worker := "family Build({Op}, {Local}, {Stop}, {Trap}, {Plan}, Name)\n" ++
-    "  pub proc Name(x:word out?:word) ok = out err =\n    {Plan} 16\n    {Local} temp:word\n" ++
-    "    lt x 99 else failed\n    a{Op} temp x 1\n    dup out temp\n    return ok\n" ++
-    "  failed:\n    {Trap}\n  e{Stop}\n  fn helper():word => 3\n" ++
-    "instantiate Build(dd, locals, nd, fault, tabulate, read)\npub fn caller():word => read(8)?\n"
-  discard <| IO.ofExcept (pair.readModule "selected operations" worker)
-  for bad in ["zz{Op}","a{Missing}"] do
-    if (pair.read "selected operations" (worker.replace "a{Op}" bad)).isOk then
-      throw <| IO.userError s!"accepted unresolved operation {bad}"
-  if (pair.readModule "selected operations" (worker.replace "Build(dd," "Build(ddd,")).isOk then
-    throw <| IO.userError "accepted the instantiated instruction addd"
-  let text := "family Build({Head}, Kind, Mode, {slot}, {Cell})\n  Kind {Cell} = word\n" ++
-    "  pub Mode read<T>(x:T # )\n    {slot}?:T) ok = {slot} err =\n" ++
-    "  pub pr{Head} worker(x:{Cell} # )\n    {slot}?:{Cell}) ok = {slot} err =\n" ++
+  let text := "family Build(Name, slot, Cell)\n  type {Cell} = word\n" ++
+    "  pub method read<T>(x:T # )\n    {slot}?:T) ok = {slot} err =\n" ++
+    "  pub proc Name(x:{Cell} # )\n    {slot}?:{Cell}) ok = {slot} err =\n" ++
     "    lt x 100 else refused\n    dup {slot} x\n    return ok\n" ++
-    "  refused:\n    return err\n  end\n  bind read<{Cell}> worker\n" ++
-    "instantiate Build(oc, type, method, out, Cell)\npub fn caller():word => read<Cell>(9)?\n"
+    "  refused:\n    return err\n  end\n  bind read<{Cell}> Name\n" ++
+    "instantiate Build(worker, out, Item)\npub fn caller():word => read<Item>(9)\n"
   discard <| IO.ofExcept (pair.readModule "selected frame" text)
-  for (before,after) in [("pr{Head}","pr {Head}"),("x:{Cell}","x:{unknown}")] do
+  let joined := (text.replace "slot" "oc").replace "pub proc" "pub pr{oc}"
+  if (pair.read "generated keyword" joined).isOk then
+    throw <| IO.userError "joined pieces supplied a procedure keyword"
+  for (before,after) in [("dup {slot}","Name {slot}"),("x:{Cell}","x:{unknown}")] do
     if (pair.read "selected frame" (text.replace before after)).isOk then
-      throw <| IO.userError s!"accepted an unbound frame word '{after}'"
+      throw <| IO.userError s!"accepted an invalid generated frame word '{after}'"
 
 private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
@@ -353,7 +296,7 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   let label := "signature Row(left:word)\nfn first(..r:Row) -> out:word = core\n" ++
     "  set out r.left\n  return ok\nend\npub fn test():word\n  n := 0\n" ++
-    "  static for key in [left]\n    n = first(r.{key}\n      : 7)?\n  return n\n"
+    "  static for key in [left]\n    n = first(r.{key}\n      : 7)\n  return n\n"
   discard <| IO.ofExcept (pair.read "bound label" label)
   discard <| IO.ofExcept (pair.prepare "bound label" label)
   let receiver := "pub dynamic `Port`(self)\n  fn `read`():word\n"
@@ -372,9 +315,9 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
     "  return ok\nrefused:\n  return err\nend\n"
   for name in ["`else`","`true`","`false`"] do
     discard <| IO.ofExcept (pair.read "quoted" (quoted.replace "`else`" name))
-  for (directive, arg) in [("{setting}: u8", "places"), ("s{setting}: x:u8", "ignature")] do
-    discard <| IO.ofExcept (pair.readModule "supplied place default" ("family Build setting\n  " ++
-      directive ++ "\n  pub fn worker(x) -> y:word => word(x)\ninstantiate Build " ++ arg))
+  for directive in ["places: T", "signature: x:T"] do
+    discard <| IO.ofExcept (pair.readModule "supplied place default" ("family Build T\n  " ++
+      directive ++ "\n  pub fn worker(x) -> y:word => word(x)\ninstantiate Build u8"))
   let supplied := "family Steps name\n  places: word\n  pub fn name x -> y = core\n" ++
     "instantiate Steps next\n  add y x 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "steps" supplied)

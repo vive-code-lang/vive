@@ -2,7 +2,7 @@
 
 The library swaps equal-length ranges across two exclusive vectors or disjoint ranges within one vector. The checked buffer copy reads the original half-open range and supports word, f32 and f64 elements. An invalid extent returns both original ranges before the first store. Each successful swap retains the original vector backing and transfers its original elements without allocation.
 
-Use `vector_swap_with_slice(edit left, a, b, edit right, c, d)?` to exchange `left[a..b]` with `right[c..d]`. The four bounds are read-only.
+Use `vector_swap_with_slice(edit left, a, b, edit right, c, d)` to exchange `left[a..b]` with `right[c..d]`. The four bounds are read-only.
 
 The [word](word.vive) and [owner](owner.vive) clients instantiate the [same transfer cases](ranges.vive). The [timed word client](../../../benchmarks/cases/stdlib/slices/std_slice_ranges_word/timed.vive) brackets the transfer with two clock calls. The word client adds overlapping copies to the shared swaps. The [mandatory resource client](held.vive) settles each resident explicitly.
 
@@ -24,7 +24,7 @@ Run `python3 bench/slice-range-transforms/fresh.py BEFORE_COST AFTER_COST BEFORE
 
 ## Copying from a disjoint slice
 
-`vector_copy_from(edit dst, first, stop, source)?` replaces the initialized range `dst[first..stop]` with the elements of an equally long shared slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Core/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
+`vector_copy_from(edit dst, first, stop, source)` replaces the initialized range `dst[first..stop]` with the elements of an equally long shared slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Core/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
 
 The [word](scalar/copy_word.vive), [binary32](scalar/copy_f32.vive) and [binary64](scalar/copy_f64.vive) clients share the [bulk append image format](../slice-join/README.md#bulk-word-join). The [timed client](scalar/timed.vive) starts and stops the clock around `vector_copy_from` on both success and refusal.
 

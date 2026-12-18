@@ -17,12 +17,12 @@ fn release_set take tree:Set
     continue
   repeat
     while try invoke btree_set_into_next(edit iter, key)
-      settle(move key)?
+      settle(move key)
   until try btree_set_into_release_empty(move iter)
 
 fn build n base step side reverse -> tree:Set
-  tree = btree_set_init(0)?
-  on fail release_set(move tree)?
+  tree = btree_set_init(0)
+  on fail release_set(move tree)
   for i in ..n
     index := if reverse == 0 then i else n - 1 - i
     rank := base + index * step
@@ -30,8 +30,8 @@ fn build n base step side reverse -> tree:Set
     let payload:owner
     owner.from payload tag ?
     key := AlgebraKey(rank, move payload)
-    on fail settle(move key)?
-    btree_set_try_insert(edit tree, move key)?
+    on fail settle(move key)
+    btree_set_try_insert(edit tree, move key)
 
 fn fold key:&AlgebraKey edit h
   using data := &key.payload
@@ -42,7 +42,7 @@ fn prefix a b:&Set edit pos:Reader@a&b, limit edit h -> count
   while i < limit
     if !try invoke btree_set_algebra_next(edit a b pos, item) break
     using item
-    fold(item, edit h)?
+    fold(item, edit h)
     i += 1
   return i
 
@@ -57,96 +57,96 @@ fn read a b:&Set, op limit retry -> result
   let pos:Reader@a&b
   if !try invoke open_kind(a, b, op, pos)
     guard retry != 0
-    pos = open_kind(a, b, op)?
+    pos = open_kind(a, b, op)
   if limit == 0
     drop(pos)
     return h * 33 + 224
   if !try invoke btree_set_algebra_next(edit a b pos, held)
     using pos
-    fused(a, b, edit pos)?
+    fused(a, b, edit pos)
     return h * 33 + 225
   using held
   using pos
-    fold(held, edit h)?
-    count := prefix(a, b, edit pos, limit - 1, edit h)?
+    fold(held, edit h)
+    count := prefix(a, b, edit pos, limit - 1, edit h)
     if count == limit - 1
       h = h * 33 + 224
     else
-      fused(a, b, edit pos)?
+      fused(a, b, edit pos)
       h = h * 33 + 225
   # The first key is still borrowed after the reader closes.
-  fold(held, edit h)?
+  fold(held, edit h)
   return h
 
 fn drain a b:&Set take pos:Reader@a&b edit h
   using pos
   while try invoke btree_set_algebra_next(edit a b pos, item)
     using item
-    fold(item, edit h)?
+    fold(item, edit h)
 
 fn tails a b:&Set take pos copy:Reader@a&b edit h
   h = h * 33 + 61
   using on fail copy
-    drain(a, b, move pos, edit h)?
+    drain(a, b, move pos, edit h)
   h = h * 33 + 62
-  drain(a, b, move copy, edit h)?
+  drain(a, b, move copy, edit h)
 
 fn read_clone a b:&Set, op limit retry -> result
   h := 7
-  pos := open_kind(a, b, op)?
+  pos := open_kind(a, b, op)
   let copy:Reader@a&b
   using on fail pos
-    prefix(a, b, edit pos, limit, edit h)?
+    prefix(a, b, edit pos, limit, edit h)
     if !try invoke btree_set_algebra_try_clone(edit a b pos, copy)
       guard retry != 0
-      copy = btree_set_algebra_try_clone(edit a b pos)?
+      copy = btree_set_algebra_try_clone(edit a b pos)
   if try invoke btree_set_algebra_next(edit a b copy, held)
     using held
     scope
       using on fail pos
       using on fail copy
-      fold(held, edit h)?
-    tails(a, b, move pos copy, edit h)?
-    fold(held, edit h)?
+      fold(held, edit h)
+    tails(a, b, move pos copy, edit h)
+    fold(held, edit h)
   else
-    tails(a, b, move pos copy, edit h)?
+    tails(a, b, move pos copy, edit h)
   return h
 
 # Fork after every yield. Width zero traverses the same keys without cloning.
 fn forks a b:&Set, op width -> result
   h := 7
-  using pos := open_kind(a, b, op)?
+  using pos := open_kind(a, b, op)
   while try invoke btree_set_algebra_next(edit a b pos, held)
     using held
-    fold(held, edit h)?
+    fold(held, edit h)
     if width != 0
-      using copy := btree_set_algebra_try_clone(edit a b pos)?
-      prefix(a, b, edit copy, width, edit h)?
-    fold(held, edit h)?
+      using copy := btree_set_algebra_try_clone(edit a b pos)
+      prefix(a, b, edit copy, width, edit h)
+    fold(held, edit h)
   return h
 
 fn clone_work a b:&Set, op limit retry -> result
-  if op < 4 return read_clone(a, b, op, limit, retry)?
-  return forks(a, b, op - 4, limit)?
+  if op < 4 return read_clone(a, b, op, limit, retry)
+  return forks(a, b, op - 4, limit)
 
 fn mix_hint a b:&Set edit pos:Reader@a&b edit h
-  lower, upper := btree_set_algebra_size_hint(a, b, edit pos)?
+  lower, upper := btree_set_algebra_size_hint(a, b, edit pos)
   h = (h * 33 + lower) * 33 + upper
 
 fn hint_scan a b:&Set, op each _retry -> result
   h := 7
-  pos := open_kind(a, b, op)?
+  pos := open_kind(a, b, op)
   if each == 0
     using on fail pos
-      mix_hint(a, b, edit pos h)?
-    drain(a, b, move pos, edit h)?
+      mix_hint(a, b, edit pos h)
+    drain(a, b, move pos, edit h)
     return h
   using pos
   while true
-    mix_hint(a, b, edit pos h)?
+    mix_hint(a, b, edit pos h)
     if !try invoke btree_set_algebra_next(edit a b pos, held) break
     using held
-    fold(held, edit h)?
+    fold(held, edit h)
   return h
 
 static table Cases
@@ -156,18 +156,18 @@ static table Cases
 
 static for name run in Cases
   pub fn name n m base_a base_b step_a step_b op flags limit -> result
-    left := build(n, base_a, step_a, 1, flags & 1)?
-    on fail release_set(move left)?
-    right := build(m, base_b, step_b, 2, flags & 2)?
+    left := build(n, base_a, step_a, 1, flags & 1)
+    on fail release_set(move left)
+    right := build(m, base_b, step_b, 2, flags & 2)
     let h:word
     scope
-      on fail release_set(move right)?
+      on fail release_set(move right)
       if (flags & 4) == 0
-        h = run(&left, &right, op, limit, flags & 8)?
+        h = run(&left, &right, op, limit, flags & 8)
       else
-        h = run(&left, &left, op, limit, flags & 8)?
-    release_set(move right)?
-    release_set(move left)?
+        h = run(&left, &left, op, limit, flags & 8)
+    release_set(move right)
+    release_set(move left)
     return h
 
 # Vary the overlap and the size of each operand.
@@ -181,7 +181,7 @@ pub fn algebra_shape n scenario -> size_a size_b base_a base_b step_a step_b
 
 pub fn hint_client_run n mode -> result
   scenario := (mode % 20) >> 2
-  na, nb, a, b, sa, sb := algebra_shape(n, scenario)?
+  na, nb, a, b, sa, sb := algebra_shape(n, scenario)
   if scenario == 4
     b -= 2
-  return algebra_hint(na, nb, a, b, sa, sb, mode & 3, 1, mode / 20)?
+  return algebra_hint(na, nb, a, b, sa, sb, mode & 3, 1, mode / 20)

@@ -9,7 +9,7 @@ fn fetch(table:word[], slot, edit reads:word):word
 
 fn lookup table:word[] key capacity edit reads:word edit slot:word
   let row:word
-  expand FindBucket slot key capacity row row [row] (fetch(table slot, edit reads)?)
+  expand FindBucket slot key capacity row row [row] (fetch(table slot, edit reads))
 
 pub record Entry repr C live key:word derive copy forget
 
@@ -19,7 +19,7 @@ pub fn main()
   table:word[4] := .(7 0 5 2)
   reads := 0
   slot := 0
-  lookup(table[..], 3 4, edit reads, edit slot)?
+  lookup(table[..], 3 4, edit reads, edit slot)
   guard slot == 1, reads == 3
   table[slot] = 3
   expand FindBucket found 3 4 table[found]
@@ -28,7 +28,7 @@ pub fn main()
   guard reads == 7
   if 2 <= table.len
     if try invoke lookup(table[..2], 3 4, edit reads, edit slot) fail
-  lookup(table[..1], 7 1, edit reads, edit slot)?
+  lookup(table[..1], 7 1, edit reads, edit slot)
   guard slot == 0
   if 1 <= table.len
     if try invoke lookup(table[..1], 6 1, edit reads, edit slot) fail

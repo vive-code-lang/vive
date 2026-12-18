@@ -4,9 +4,9 @@ pub domain Temp = 0..=9
 pub domain Word = word
 
 pub fn round(val x:Temp):Temp
-  return Temp(next(word(x))?)
+  return Temp(next(word(x)))
 
 fn next(x:word) -> y:word => x +% 1
 
 pub fn test(x:word) -> answer:word
-  return word(round(Temp(x))?)
+  return word(round(Temp(x)))

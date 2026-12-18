@@ -49,8 +49,8 @@ def reject_live_borrow(tmp):
     source = tmp / "borrow.vive"
     source.write_text("""import std.owned_deque (Deque, deque_front, deque_rotate_left)
 fn bad edit q:Deque<word> count:word
-  using item := deque_front(&q)?
-  deque_rotate_left(edit q, count)?
+  using item := deque_front(&q)
+  deque_rotate_left(edit q, count)
 """)
     result = subprocess.run([BINS / "vive", "check", source], capture_output=True, text=True)
     assert result.returncode and "live read span or reference" in result.stderr + result.stdout, result

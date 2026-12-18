@@ -20,10 +20,10 @@ pub fn main():word
   using data
   if try invoke write_two(edit data[1,3])
     fail
-  seen := cells(data[1,3])?
+  seen := cells(data[1,3])
   plain:view<u8> := data[1,3]
-  guard low(plain, plain[..], seen.bytes)? == 18
-  answer := low(seen, data[1,3], data[1,3])?
+  guard low(plain, plain[..], seen.bytes) == 18
+  answer := low(seen, data[1,3], data[1,3])
   invoke mirror(data[..2], edit data[2,2])?
   guard data[2] == 0x34 && data[3] == 0
   return answer

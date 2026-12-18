@@ -81,7 +81,7 @@ def main(work):
     for name in (table_type, "vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
         raw = f"extern c proc raw = {name} in x:word y?:word ok x y err x"
         source.write_text(PLUGIN.read_text().replace("fn multiply", raw + "\nfn multiply")
-                          .replace("=> s.factor * n", "=> raw(n)?"))
+                          .replace("=> s.factor * n", "=> raw(n)"))
         reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",
                 "--trust-foreign-module", source], f"'{name}' conflicts with a local export")
 
@@ -93,16 +93,16 @@ def main(work):
 
     source.write_text(source.read_text() +
                       "extern c noescape fn raw() -> n:word = vv_value_Cell_loan_bind\n"
-                      "pub fn other() -> n:word\n  return raw()?\n")
+                      "pub fn other() -> n:word\n  return raw()\n")
     reject([NATIVE, "export-local", source, "pair", "vive_pair", "other", "vive_other",
             "--trust-foreign-module", source], "conflicts with a host carrier or helper")
 
     # The public header already declares these functions.
     helpers = ["extern c noescape fn reset(p:word) = vv_word_workspace_dispose(vv_word_workspace*) void\n"
-               "pub fn probe(p:word) -> n:word\n  reset(p)?\n  return 1\n"]
+               "pub fn probe(p:word) -> n:word\n  reset(p)\n  return 1\n"]
     for store in ("slot", "buffer"):
         helpers.append(f"extern c noescape fn link(p:word, q:word) = vv_{store}_loan_bind(vv_{store}_loan*,vv_{store}_state*) void\n"
-                       "pub fn probe(p:word, q:word) -> n:word\n  link(p, q)?\n  return 1\n")
+                       "pub fn probe(p:word, q:word) -> n:word\n  link(p, q)\n  return 1\n")
     for helper in helpers:
         source.write_text(helper)
         subprocess.run([NATIVE, "export-many", source, work, "probe", "vive_probe",
@@ -150,7 +150,7 @@ interface Sink
   fn typeof(self:&Self) -> tag:Port_vtable
 dynamic Port = Sink
 pub fn run(port:&Port, data:bytes) -> sent:bytes@data
-  port.send(Cargo(data.len))?
+  port.send(Cargo(data.len))
   return data[..]
 """)
         subprocess.run([*emit, record, work / entry, "run", "vive_send", "--trust-foreign-module", record], check=True)

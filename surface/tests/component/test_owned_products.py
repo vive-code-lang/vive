@@ -30,7 +30,7 @@ class OwnedProducts(unittest.TestCase):
     def test_scores_distinguish_terminal_status_and_field_order(self):
         text = SOURCE.read_text()
         probes = list(products())
-        terminal = "  conditional_finish(move data)?"
+        terminal = "  conditional_finish(move data)"
         ignored = "  invoke conditional_finish(data) either"
         swapped = (text.replace("first, n, 3", "first, 3, n")
                        .replace("first, 2, 3", "first, 3, 2")

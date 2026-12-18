@@ -47,7 +47,7 @@ run_cmd
     "fn work(val a b:i8):i8
   a += 1
   return b
-pub fn step(n:i8):i8 => work(n, n)?")
+pub fn step(n:i8):i8 => work(n, n)")
   let g ← IO.ofExcept (Objects.specialize r input "step")
   let product ← IO.ofExcept (r.emit input "step")
   let read := fun p => Vive.Compiler.RenderedFloating.Export.read g "step" (.ok p) (r.candidate g "step").graph
@@ -62,8 +62,8 @@ pub fn step(n:i8):i8 => work(n, n)?")
     if (read altered).isOk || (objects altered).isOk then
       throwError "accepted changed scalar copies at {changed}"
   let cast (width : String) := Vive.Compiler.fromSource
-    ("type Limit = range<0,42,u64>\nfn cast<T:integer>(n:word):word => T(n)?.bits\n" ++
-     "pub fn step(n:word):word => cast<" ++ width ++ ">(n)?")
+    ("type Limit = range<0,42,u64>\nfn cast<T:integer>(n:word):word => T(n).bits\n" ++
+     "pub fn step(n:word):word => cast<" ++ width ++ ">(n)")
   let full ← IO.ofExcept (r.emit (← IO.ofExcept (cast "u64")) "step")
   for ty in ["u64","Limit"] do
     let g ← IO.ofExcept (Objects.specialize r (← IO.ofExcept (cast ty)) "step")
@@ -124,7 +124,7 @@ run_cmd
 
 run_cmd
   let source ← IO.FS.readFile "../../surface/spec/examples/checked-division.vive"
-  let text := source ++ "\npub fn divide(x y:word):word => quotient(x,y)?"
+  let text := source ++ "\npub fn divide(x y:word):word => quotient(x,y)"
   let files ← IO.ofExcept ({texts := [("<source>",text)]} : Vive.Source.Files).bindFrameImports
   let t ← IO.ofExcept (Surface.certify files "divide")
   let c ← IO.ofExcept (Exports.certify t.selected {symbol := "vive_divide"})

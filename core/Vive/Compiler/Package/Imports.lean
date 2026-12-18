@@ -13,6 +13,9 @@ import Vive.Compiler.Package.Methods
 namespace Vive.Compiler.Package
 open Core
 
+private def callConflict (d : Proc) :=
+  s!"conflicting checked calls of '{d.origin}::{d.sourceName}'. Use matching builds of the shared dependency."
+
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do
   let n := m.signature.name
@@ -23,17 +26,20 @@ def Member.merge (old m : Member) : Result Member := do
   if let some a := old.body then
     if let some b := m.body then
       unless Normalized.body a == Normalized.body b do throw s!"conflicting checked definitions of '{n}'"
+  -- Opaque workers still supply the call graph used to select linked bodies.
+  unless old.storage == m.storage && old.storageTypes? == m.storageTypes? && old.callTypes? == m.callTypes? &&
+      old.methodSites? == m.methodSites? && old.calls == m.calls do throw (callConflict m.signature)
   if let some a := old.effects then
     if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
   return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
 
 /-- Empty constructors are checked as members. Packed word-table readers
-    call the provider, so their contract is independent of its cell width. -/
+    call the provider. Only a saved table promise pins its width and cells. -/
 def headerContract (h : Source.Module) : Source.Module :=
   {h with declarations := h.declarations.filterMap fun d =>
     if d.emptyValue?.isSome && d.procedure.isSome then none
     else match d.words, d.tableType? with
-      | ["table", _, _], none => some {d with header := {d.header with content := .text d.header.words.dropLast}}
+      | ["table", _, _], none => some {d with header := {d.header with content := .text d.header.words.dropLast}, body := #[]}
       | _, _ => some d}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
@@ -44,9 +50,23 @@ def Member.key (m : Member) : Result String :=
   if m.workerName == n then .ok n
   else .error s!"package member '{n}' contains a checked body named '{m.workerName}'"
 
+/-- A missing route on a shared worker means its original calls stand. -/
+def mergeRoutes (units : List Unit) : Result (List (String × String × List String)) := do
+  let routes ← unionBy (units.flatMap (·.routes?.getD [])) Prod.fst id
+  if routes.isEmpty || units.length < 2 then return routes
+  let redirected := Std.HashSet.ofList (routes.map Prod.fst)
+  for u in units do
+    let own := Std.HashSet.ofList ((u.routes?.getD []).map Prod.fst)
+    for m in u.members do
+      let n := m.signature.name
+      if redirected.contains n && !own.contains n then throw (callConflict m.signature)
+  return routes
+
 def coalesce (units : List Unit) : Result Unit := do
   let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
+  let routes ← mergeRoutes units
   return {
+    routes? := if routes.isEmpty then none else some routes
     headers := ← unionHeaders (units.flatMap (·.headers))
     records := ← unionBy (units.flatMap (·.records)) (·.name) id
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice

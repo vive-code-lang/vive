@@ -4,13 +4,13 @@ pub domain Tiny = 0..=2
 
 pub fn small(xs:span, i:word):u8 => u8(xs[i])
 pub fn wide(xs:span, i:word):word => xs[i]
-pub fn literal(xs:span):u8 => small(xs, 1)?
+pub fn literal(xs:span):u8 => small(xs, 1)
 pub fn positive(xs:span, i:word):Positive => Positive(xs[i])
 pub fn length(xs:span):word => xs.len
 pub fn tiny_length(xs:span):Tiny => Tiny(xs.len)
 pub fn positive_length(xs:span):Positive => Positive(xs.len)
-pub fn window(xs:span, a b i:word):u8 => small(xs[a..b], i)?
-pub fn window_length(xs:span, a b:word):word => length(xs[a..b])?
-pub fn parent_reuse(xs:span, a b i:word):u8 => small(xs[a..b], i)? + u8(xs[0])
-pub fn nested(xs:span, a b c d i:word):u8 => window(xs[a..b], c, d, i)?
+pub fn window(xs:span, a b i:word):u8 => small(xs[a..b], i)
+pub fn window_length(xs:span, a b:word):word => length(xs[a..b])
+pub fn parent_reuse(xs:span, a b i:word):u8 => small(xs[a..b], i) + u8(xs[0])
+pub fn nested(xs:span, a b c d i:word):u8 => window(xs[a..b], c, d, i)
 pub fn sum_pair(xs:span):u8 => u8(xs[0]) + u8(xs[1])

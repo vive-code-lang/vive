@@ -4,9 +4,9 @@ extern c fn tick(i:word) = copy_clock_start
 extern c fn tock(i:word) = copy_clock_stop
 
 pub fn measured<T> edit dst:buffer<T>, first stop:word, src:T[]
-  tick(first)?
+  tick(first)
   if try vector_copy_from(edit dst, first, stop, src)
-    tock(first)?
+    tock(first)
     return
-  tock(first)?
+  tock(first)
   fail

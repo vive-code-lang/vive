@@ -46,12 +46,14 @@ def scalarMember? (resolve : String → Option Core.Ty)
   let n ← member.bound? d.lo d.hi
   return if raw then .encoding (Core.intWord n).toNat else .integer ty n
 
-/-- Declarations can select an integer-valued property of a built-in type
-    before there is a local scope or a typed expression. -/
-def integerMember? (raw : String) : Option Int := do
+/-- A built-in property needs no local scope. Keep its type for bound inputs. -/
+def builtinMember? (raw : String) : Option ScalarEndpoint := do
   let [ty,key] := raw.splitOn "." | none
   let member ← NumericMember.named? key.trim
-  (← scalarMember? Core.TypeExpr.builtinAtom ty.trim member).value?
+  scalarMember? Core.TypeExpr.builtinAtom ty.trim member
+
+def integerMember? (raw : String) : Option Int := do
+  (← builtinMember? raw).value?
 
 /-- Read a literal or built-in property in a code or attribute declaration. -/
 def integerConstant? (raw : String) : Option Int :=

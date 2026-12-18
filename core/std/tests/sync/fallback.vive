@@ -5,7 +5,7 @@ extern c threadsafe fn read_value() -> value:word = may_wait
 pub fn first() -> a:word => 43
 pub fn plain(mode:word) -> b:word => mode +% 5
 pub fn external(mode:word) -> b:word
-  b = read_value()? or return 0
+  b = read_value() or return 0
 
 pub proc dispatch in mode:word a?:word b?:word ok = a b err = !{spawn}
   eq mode 0 -> simple host

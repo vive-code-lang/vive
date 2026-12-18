@@ -23,7 +23,7 @@ pub fn retain_err(take h:Ticket, mode:word) ! h
   fail
 '''
 ENTRY = '''pub fn run(left right:word):word
-  h := issue(left)?
+  h := issue(left)
   if try invoke retain_ok(move h, right, code)
     if try invoke retain_err(move h, left)
       return 1
@@ -79,3 +79,26 @@ class OwnerBindings(unittest.TestCase):
             with self.subTest(reason=reason), self.assertRaises(Diagnostic) as caught:
                 request('check', path=self.path, source=source)
             self.assertIn(reason, caught.exception.message)
+
+    def test_consuming_physical_input_needs_transfer_even_if_refusal_returns_it(self):
+        source = '''proc release<T> in held:T stage:word tag?:word ok stage tag err held stage
+  eq stage 1 -> decline done
+done:
+  drop held
+  set tag 17
+  return ok
+decline:
+  return err
+end
+pub fn run(stage:word):word
+  using on fail held := owner.new(1)
+  '''
+        for call in ('return release(move held, stage)',
+                     'let tag:word\n  invoke release(held, stage, tag)?\n  return tag'):
+            for stage, status, value in [(0, 'ok', 17), (1, 'err', None)]:
+                with self.subTest(call=call, stage=stage):
+                    run = request('run', path=self.path, source=source + call, entry='run', inputs=[stage])
+                    self.assertEqual(run['observation'], dict(status=status, result=value))
+        for operand, reason in [('held', 'copy'), ('edit held', 'move')]:
+            with self.subTest(operand=operand), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=self.path, source=source + f'return release({operand}, stage)')

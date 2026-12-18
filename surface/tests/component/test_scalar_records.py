@@ -22,11 +22,11 @@ pub fn run(n:Wide, flag:bool):Wide
   original := Pair(Count(n), flag)
   copied := original
   original = Pair(0, false)
-  returned := echo(copied)?
+  returned := echo(copied)
   if returned.ready return Wide(returned.left) + 1
   return Wide(returned.left)
 """
-GUARDED = PAIR.replace('Count(n), flag)', 'Count(n), checked_ready(n, flag)?)') + """
+GUARDED = PAIR.replace('Count(n), flag)', 'Count(n), checked_ready(n, flag))') + """
 domain Tiny = 0
 fn checked_ready(n:Wide, flag:bool):bool
   if flag
@@ -36,7 +36,7 @@ fn checked_ready(n:Wide, flag:bool):bool
 QUAD = DOMAINS + """record Quad left:Count ready:bool bonus:Count live:bool derive copy forget
 fn echo(value:Quad):Quad => value
 pub fn run(n:Wide, flag:bool):Wide
-  val := echo(Quad(Count(n), true, 1, flag))?
+  val := echo(Quad(Count(n), true, 1, flag))
   total := Wide(val.left) + Wide(val.bonus) + Wide(val.bonus)
   if val.ready
     total += 1

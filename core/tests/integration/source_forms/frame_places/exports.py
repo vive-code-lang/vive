@@ -27,15 +27,15 @@ fn next(result:word, seed:word=0):word
   return result +% result_
 fn borrow<T>(src:&T):&T => &src
 pub fn adjusted(val x:word) -> err:word
-  r := borrow(&x)?
+  r := borrow(&x)
   dup value r
-  return next(value)?
+  return next(value)
 record Point else:word derive copy forget
 signature Pos v:Point vx:word
 pub fn grouped(input0_:word):word
   worker := fn(..n:Pos, ..m:Pos):word
     return n.v.else *% m.vx +% m.v.else -% n.vx +% input0_
-  return worker(Point(8),2,Point(16),7)?
+  return worker(Point(8),2,Point(16),7)
 """)
     row = subprocess.check_output([BIN/'surfaceCompiler', 'signature', source, '--entry', 'borrow<word>'])
     assert json.loads(row)['signatures'][0]['success'][0]['type'] == '&word@src'
@@ -82,7 +82,7 @@ def emitted_edit(work):
     client = work/'client.vive'
     client.write_text("""import "edited.vive" (bump)
 pub fn test(seed:word):word
-  value := u8(seed)?
+  value := u8(seed)
   invoke bump(true: edit value, else: total)?
   return total +% word(value)
 """)
@@ -97,7 +97,7 @@ proc twice(val x:word, out?:word) -> out
   let y:Word
   invoke step(Word(x), y)?
   return word(y) *% 2
-pub fn main(x:Word):Word => Word(twice(word(x))?)
+pub fn main(x:Word):Word => Word(twice(word(x)))
 """)
     cli = CORE.parent/'surface/vive'
     checked = json.loads(subprocess.check_output([cli,'check',path]))
@@ -124,9 +124,9 @@ def packed_words(work):
 def emitted_unwind(work):
     fixtures = SOURCE.with_suffix('')
     source, projected = fixtures / 'unwind.vive', work / 'projected.vive'
-    before, after = source.read_text().split('one, two, send := setup()?')
+    before, after = source.read_text().split('one, two, send := setup()')
     projected.write_text('record Holder data:owner tag:word\n' + before +
-                         'one, data, send := setup()?\n  two := Holder(move data, 0)\n  two.tag = mode' + after)
+                         'one, data, send := setup()\n  two := Holder(move data, 0)\n  two.tag = mode' + after)
     paths = []
     for path in (source, projected):
         flat = work / (path.stem + '-flat.vive')

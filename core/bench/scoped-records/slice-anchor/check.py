@@ -67,7 +67,7 @@ def misuse_cases(tmp):
     entry = tmp / 'host.vive'
     entry.write_text('import windows (WindowCursor, window_begin)\n'
                      'pub fn boundary view:word[] -> pos:WindowCursor<word>@view\n'
-                     '  return window_begin(view, 0)?\n')
+                     '  return window_begin(view, 0)\n')
     accepted([TOOLS / 'vive', 'check', entry])
     refused = run([TOOLS / 'nativeC', 'export', entry, 'boundary', 'vive_boundary'])
     assert refused.returncode == 1 and not refused.stdout and 'WindowCursor' in refused.stderr, refused.stderr

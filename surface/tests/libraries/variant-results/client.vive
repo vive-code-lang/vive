@@ -3,8 +3,8 @@ pub domain Key = 0..=255
 pub domain Score = 0..=511
 
 pub fn score(first next:Key):Score
-  choice := replace_key(word(first), word(next))?
+  choice := replace_key(word(first), word(next))
   match choice
     Inserted => return 0
-    Displaced(key) => return Score(key)? + 1
-    Refused(key) => return Score(key)? + 256
+    Displaced(key) => return Score(key) + 1
+    Refused(key) => return Score(key) + 256

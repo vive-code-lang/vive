@@ -119,8 +119,14 @@ def Admission.prepareBindings (p : Program) (rechecking : Bool)
     (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.Prepared := do
   (← Admission.bindBodies p rechecking imports memo).check imports memo
 
+/-- Admission visits concrete instances even when their safety checks can
+    share the abstract bodies. Keep their identities for declaration queries. -/
+structure Admission.Selection where
+  initial : List ProcInstance
+  graph? : Option Checked
+
 def Admission.checkBindings (p : Program) (rechecking : Bool)
-    (finish : Admission.Prepared → Option Checked → Requirements.Table → α)
+    (finish : Admission.Prepared → Admission.Selection → Requirements.Table → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none) : Result α := do
   let unit ← Admission.prepareBindings p rechecking imports memo
   let checked := unit.checked
@@ -142,16 +148,19 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   checkTables checked
   Spawn.check checked
   Capabilities.check checked
-  return finish unit (if specialized then some safety else none) requirements
+  return finish unit ⟨initial,if specialized then some safety else none⟩ requirements
 
 /-- Local bodies retain their source names. The selected graph, when
     needed for safety, includes concrete instances across dependencies. -/
 structure Admission.Snapshot where
   checked : Checked
-  selected : Option Checked
+  selection : Admission.Selection
   requirements : Requirements.Table
   rows : List Admission.Row
   slices : List SliceInterface
+
+abbrev Admission.Snapshot.initial (s : Snapshot) := s.selection.initial
+abbrev Admission.Snapshot.selected (s : Snapshot) := s.selection.graph?
 
 /-- Package admission checks local bodies against independently admitted dependencies.
     Global method selection and requirement discharge still see the linked declarations. -/
@@ -165,10 +174,10 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program)
-    (finish : ProcedureScope → MethodTable → Checked → Std.HashMap String String → Requirements.Table → α) :
-    Result α := Admission.checkBindings p false fun unit _ table =>
+    (finish : ProcedureScope → MethodTable → Checked → Std.HashMap String String → Requirements.Table → Admission.Selection → α) :
+    Result α := Admission.checkBindings p false fun unit selected table =>
       let (workers,rows) := unit.project table
-      finish unit.sourceScope unit.sourceMethods unit.checked workers rows
+      finish unit.sourceScope unit.sourceMethods unit.checked workers rows selected
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

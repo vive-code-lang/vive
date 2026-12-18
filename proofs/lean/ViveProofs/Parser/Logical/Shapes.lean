@@ -25,8 +25,8 @@ abbrev args := ref "frame-value-arguments"
 abbrev spec := ref "frame-type-arguments"
 abbrev bound := ref "logical-bound"
 abbrev setItem := ref "logical-set-member"
-def binary := alt (ref "infix-op") (ref "template-keyword") ⋅ pref
-def numeric := alt (ref "numeric-op") (ref "template-keyword") ⋅ pref
+def binary := ref "infix-op" ⋅ pref
+def numeric := ref "numeric-op" ⋅ pref
 def interval := bound ⋅ alt (literal "..") (literal "..=") ⋅ bound
 def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
 def tail := alt binary member
@@ -40,7 +40,7 @@ def window := alt (optional value ⋅ literal ".." ⋅ optional value)
 def position := optional (literal "@") ⋅ value
 def selection := alt (ref "frame-window") (ref "frame-index")
 def index := literal "[" ⋅ selection ⋅ literal "]"
-def suffix := alt call (alt (literal "." ⋅ typedName) (alt index (literal "?")))
+def suffix := alt call (alt (literal "." ⋅ typedName) index)
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
 def zero := literal ".." ⋅ literal "0"
@@ -157,11 +157,11 @@ theorem Rest.operator (h : Chain g (power+1) (advance s) t) (forms : Supplies g 
     have head := base.syntax forms
     have plain : AngleSyntax g (ref "infix-op") s (advance s) :=
       (AngleSyntax.literal rfl).grant (infix_op forms (by omega))
-    refine ⟨Series.single (plain.left.seq head).left,?_,?_⟩
+    refine ⟨Series.single (plain.seq head).left,?_,?_⟩
     · intro bound
       have num : AngleSyntax g (ref "numeric-op") s (advance s) :=
         (AngleSyntax.literal rfl).grant (numeric_op forms (by omega))
-      exact Series.single (num.left.seq head)
+      exact Series.single (num.seq head)
     · have safe : ∀ p ∈ precedences, p.2 < 12 := by decide +kernel
       have small : priority (token s).text < 12 := safe _ (priority_mem (by omega))
       omega

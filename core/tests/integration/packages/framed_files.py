@@ -59,12 +59,12 @@ def framed_call_graph(tmp):
     path = tmp/'chain.vive'
     def definition(i, target):
         return f'pub fn f{i}(x:word):word\n  return {target}\n'
-    bodies = [definition(i, f'f{i+1}(x)?') for i in range(6)]
+    bodies = [definition(i, f'f{i+1}(x)') for i in range(6)]
     path.write_text(''.join(bodies) + definition(6, 'x'))
     compiler = ROOT/'core/.lake/build/bin/vive'
     result = subprocess.check_output([compiler,'run',path,'f0','42'], text=True)
     assert json.loads(result) == {'status':'ok','result':42}
-    terminal = 'fn f6(x:word):word\n  if x == 0\n    return 0\n  return f0(x - 1)? + 2\n'
+    terminal = 'fn f6(x:word):word\n  if x == 0\n    return 0\n  return f0(x - 1) + 2\n'
     path.write_text(''.join(bodies) + terminal)
     result = subprocess.check_output([compiler,'run',path,'f0','3'], text=True)
     assert json.loads(result) == {'status':'ok','result':6}
@@ -98,7 +98,7 @@ def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
     source.write_text('''pub fn inspect(edit src:mutbytes, start stop:word):word
-  return tail(src[start..stop])?
+  return tail(src[start..stop])
 fn tail(part:bytes):word
   return word(part[part.len - 1])
 pub fn scan(val n:word):word

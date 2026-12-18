@@ -14,7 +14,7 @@ fn observe<K:key> take item:K edit h
 pub fn walk<K:key> take vec:buffer<K>, n mode -> result
   let iter:VectorIntoIter<K>
   using on fail vec
-    iter = vector_into_iter(move vec)?
+    iter = vector_into_iter(move vec)
   using on fail iter
   left := n
   if mode >= 3 then left >>= 2
@@ -22,12 +22,12 @@ pub fn walk<K:key> take vec:buffer<K>, n mode -> result
   # Modes 0 and 1 take one end. The others alternate, starting at the front.
   while left != 0
     if mode != 1
-      observe(vector_into_next(edit iter)?, edit h)
+      observe(vector_into_next(edit iter), edit h)
       left--
     if mode != 0 && left != 0
-      observe(vector_into_next_back(edit iter)?, edit h)
+      observe(vector_into_next_back(edit iter), edit h)
       left--
-  h = h * 33 + vector_into_len(&iter)?
+  h = h * 33 + vector_into_len(&iter)
   if mode != 4
     drop iter
     return h
@@ -41,12 +41,12 @@ pub fn walk<K:key> take vec:buffer<K>, n mode -> result
 
 pub family Iteration name Item owns
   pub fn name(n mode:word):word
-    vec := vector_init<Item>(n)?
+    vec := vector_init<Item>(n)
     using on fail vec
       for i in ..n
         id := i *% 2654435761 +% 109
         static if owns
-          vector_push(edit vec, owner.from(id, id ^ 90)?)?
+          vector_push(edit vec, owner.from(id, id ^ 90))
         static else
-          vector_push(edit vec, move id)?
-    return walk(move vec, n, mode)?
+          vector_push(edit vec, move id)
+    return walk(move vec, n, mode)

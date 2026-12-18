@@ -20,17 +20,17 @@ pub fn next_key(stream:bytes, edit pos) -> key:bytes
 
 # A duplicate keeps the first value.
 pub fn packed_build_map ..Build -> table:Map
-  using on fail table = map_init(reserve)?
+  using on fail table = map_init(reserve)
   pos := 0
   id := 0
   while pos < keys.len
-    key := next_key(keys, edit pos)?
-    map_insert_if_absent(edit table, packed_from(key, 0, key.len)?, owner.from(id, id ^ 90)?)?
+    key := next_key(keys, edit pos)
+    map_insert_if_absent(edit table, packed_from(key, 0, key.len), owner.from(id, id ^ 90))
     id++
 
 pub fn packed_build_set ..Build -> table:Set
-  using on fail table = set_init(reserve)?
+  using on fail table = set_init(reserve)
   pos := 0
   while pos < keys.len
-    key := next_key(keys, edit pos)?
-    set_insert_if_absent(edit table, packed_from(key, 0, key.len)?)?
+    key := next_key(keys, edit pos)
+    set_insert_if_absent(edit table, packed_from(key, 0, key.len))

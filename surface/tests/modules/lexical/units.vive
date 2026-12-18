@@ -9,25 +9,25 @@ fn Err(n:N):N => n + 2
 
 fn accept(value:Result<N,E>):Result<N,E> => value
 
-pub fn next(n:N):N => Ok(n)?
+pub fn next(n:N):N => Ok(n)
 
-pub fn later(n:N):N => Err(n)?
+pub fn later(n:N):N => Err(n)
 
-pub fn wrapped(n:N):Result<N,E> => Result.Ok(Ok(n)?)
+pub fn wrapped(n:N):Result<N,E> => Result.Ok(Ok(n))
 
 pub fn failed(n:N):Result<N,E> => Result.Err(0)
 
 pub fn bound(n:N):Result<N,E>
-  r:Result<N,E> := Result.Ok(Ok(n)?)
+  r:Result<N,E> := Result.Ok(Ok(n))
   return r
 
 pub fn assigned(n:N):Result<N,E>
   r:Result<N,E> := Result.Err(0)
-  r = Result.Ok(Ok(n)?)
+  r = Result.Ok(Ok(n))
   return r
 
-pub fn through(n:N):Result<N,E> => accept(Result.Ok(Ok(n)?))?
+pub fn through(n:N):Result<N,E> => accept(Result.Ok(Ok(n)))
 
 pub fn inferred_scalar(n:N):N
-  value := Ok(n)?
+  value := Ok(n)
   return value

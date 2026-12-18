@@ -13,22 +13,22 @@ pub fn direct(n:Input, mode:Mode):Triple
     ok(a, b, c) => return Triple.Ok(Digit(a), Digit(b), Digit(c))
     err => return Triple.Err()
 
-pub fn via(n:Input, mode:Mode):Triple => direct(n, mode)?
+pub fn via(n:Input, mode:Mode):Triple => direct(n, mode)
 
 pub fn repeated(n:Input):Triple
-  ignored := direct(n, 1)?
-  return direct(n, 0)?
+  ignored := direct(n, 1)
+  return direct(n, 0)
 
 pub fn isolation(n:Input):Result<Input,u8>
-  ignored := direct(n, 0)?
+  ignored := direct(n, 0)
   return Result.Ok<Input,u8>(n)
 
 pub fn checksum(n:Input, mode:Mode):Result<Total,u8>
-  match direct(n, mode)?
+  match direct(n, mode)
     Err => return Result.Err<Total,u8>(0)
     Ok(a, b, c) => return Result.Ok<Total,u8>(Total(a)*100 + Total(b)*10 + Total(c))
 
 pub fn ignore(n:Input, mode:Mode):Result<Digit,u8>
-  match direct(n, mode)?
+  match direct(n, mode)
     Err => return Result.Err<Digit,u8>(0)
     Ok(a, _, _) => return Result.Ok<Digit,u8>(a)

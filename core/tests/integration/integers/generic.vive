@@ -15,30 +15,30 @@ fn swap_halves<T:integer>(x:T):word => (x.low <<% (T.bit_width / 2)) | x.high
 fn stored<T:integer>(x:T, start:word):word => x.bits[start,T.bit_width]
 fn earlier<T:integer>(a b:T):bool => a < b
 fn edge<T:integer>(x:T):T => if x == T.min then T.max else T.min
-fn convert<T:integer,U:integer>(x:T):U => U(x)?
+fn convert<T:integer,U:integer>(x:T):U => U(x)
 fn step<T:integer>(edit x:T)
   x += 1
 fn choose<T:integer>(left:bool, a b:T):T => if left then a else b
 type Band = range<20,40,u8>
 pub domain Octet = u8
-pub fn flip_byte(x:Octet):Octet => inverted(x)?
-pub fn flip_word(x:word):word => inverted(x)?
-pub fn raw_byte(x:i8):word => encoding(x)?
-pub fn signed_pattern():i8 => pattern<i8>()?
-pub fn bucket_signed(x:i16):word => bucket(x)?
-pub fn bucket_byte(x:Octet):word => bucket(x)?
-pub fn one32():word => one<f32>()?
-pub fn one64():word => one<f64>()?
-pub fn exponent32(bits:word):word => exponent(f32.from_bits(bits)?)?
-pub fn exponent64(bits:word):word => exponent(f64.from_bits(bits))?
-pub fn sign32(bits:word):word => sign_bit(f32.from_bits(bits)?)?
-pub fn swapped_byte(x:i8):word => swap_halves(x)?
-pub fn swapped_word(x:word):word => swap_halves(x)?
-pub fn stored_byte(x:i8, start:word):word => stored(x, start)?
-pub fn stored_word(x start:word):word => stored(x, start)?
+pub fn flip_byte(x:Octet):Octet => inverted(x)
+pub fn flip_word(x:word):word => inverted(x)
+pub fn raw_byte(x:i8):word => encoding(x)
+pub fn signed_pattern():i8 => pattern<i8>()
+pub fn bucket_signed(x:i16):word => bucket(x)
+pub fn bucket_byte(x:Octet):word => bucket(x)
+pub fn one32():word => one<f32>()
+pub fn one64():word => one<f64>()
+pub fn exponent32(bits:word):word => exponent(f32.from_bits(bits))
+pub fn exponent64(bits:word):word => exponent(f64.from_bits(bits))
+pub fn sign32(bits:word):word => sign_bit(f32.from_bits(bits))
+pub fn swapped_byte(x:i8):word => swap_halves(x)
+pub fn swapped_word(x:word):word => swap_halves(x)
+pub fn stored_byte(x:i8, start:word):word => stored(x, start)
+pub fn stored_word(x start:word):word => stored(x, start)
 
 pub fn rescale<F:float,G:float,T:integer>(raw:word, flag:T):G
-  x := F.from_bits(raw)?
+  x := F.from_bits(raw)
   if flag == T.min
     x *= 0.1
   return G(x)
@@ -60,20 +60,20 @@ proc constant32<F> in large:word bits?:word ok = bits err =
   return ok
 end
 
-pub fn literal32(n:word):word => constant32<f32>(n)?
-pub fn payload64(n:word):word => constant32<f64>(n)?
-pub fn encoded32(a b:word):word => read_encoded<f32,f64>(a, b)?
-pub fn encoded64(a b:word):word => read_encoded<f64,f64>(a, b)?
-pub fn bounded(x:Band):Band => advance(x)?
-pub fn signed(x:i8):i8 => advance(x)?
-pub fn band_edge(x:Band):Band => edge(x)?
-pub fn signed_edge(x:i64):i64 => edge(x)?
-pub fn wide_edge(x:u64):u64 => edge(x)?
-pub fn first(x y:i16):i16 => choose(earlier(x, y)?, x, y)?
+pub fn literal32(n:word):word => constant32<f32>(n)
+pub fn payload64(n:word):word => constant32<f64>(n)
+pub fn encoded32(a b:word):word => read_encoded<f32,f64>(a, b)
+pub fn encoded64(a b:word):word => read_encoded<f64,f64>(a, b)
+pub fn bounded(x:Band):Band => advance(x)
+pub fn signed(x:i8):i8 => advance(x)
+pub fn band_edge(x:Band):Band => edge(x)
+pub fn signed_edge(x:i64):i64 => edge(x)
+pub fn wide_edge(x:u64):u64 => edge(x)
+pub fn first(x y:i16):i16 => choose(earlier(x, y), x, y)
 pub fn change(x:i8):u8
   state := x
-  step(edit state)?
-  return convert<i8,u8>(state)?
+  step(edit state)
+  return convert<i8,u8>(state)
 
 fn shift<T:integer,K:integer>(x:T, k:K):T => x >> k
 fn wrap<T:integer>(x:T, k:word):T => x <<% k
@@ -81,11 +81,11 @@ fn bit<K:integer>(k:K):u8 => 1 << k
 fn large<T:integer>(x:T):T => x >> 256
 
 pub domain Distance = -3..=31
-pub fn shifted(x:i8, k:i16):i8 => shift(x, k)?
-pub fn half(x:Band, k:word):Band => shift(x, k)?
-pub fn wrapped(x:u8, k:word):u8 => wrap(x, k)?
-pub fn bit_at(k:Distance):u8 => bit(k)?
-pub fn oversized_count(x:u8):u8 => large(x)?
+pub fn shifted(x:i8, k:i16):i8 => shift(x, k)
+pub fn half(x:Band, k:word):Band => shift(x, k)
+pub fn wrapped(x:u8, k:word):u8 => wrap(x, k)
+pub fn bit_at(k:Distance):u8 => bit(k)
+pub fn oversized_count(x:u8):u8 => large(x)
 
 pub fn raw_sum(x:u8):word
   static bias := u8.from_bits(-1) +% Octet.max.bits
@@ -109,4 +109,4 @@ fn tagged<T:integer>(val tag:word, payload:T) -> result:word
   value.eq expected tag ?
   return tag +% payload.bits
 
-pub fn tagged_u8(tag:word, payload:u8) -> result:word => tagged(tag, payload)?
+pub fn tagged_u8(tag:word, payload:u8) -> result:word => tagged(tag, payload)

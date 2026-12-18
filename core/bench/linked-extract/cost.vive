@@ -14,11 +14,11 @@ pub family Cost walk
   places: word
 
   pub fn measure_extract n mask limit -> digest
-    using list := list_init<word>(n + 1)?
+    using list := list_init<word>(n + 1)
     for i in ..n
-      list_push_back(edit list, i + 1)?
+      list_push_back(edit list, i + 1)
     sum := 0
-    walk(edit list, mask, limit, edit sum)?
+    walk(edit list, mask, limit, edit sum)
     while try invoke list_pop_front(edit list, item)
       sum = (sum * 33) ^ item
     return sum

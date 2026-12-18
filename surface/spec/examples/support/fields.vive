@@ -26,5 +26,5 @@ pub fn mark(tag:word)
   guard data == 0
 
 pub fn tagged(tag:word, value:Positive, reject:Gate=0):Positive
-  mark(tag)?
-  return checked(value, reject)?
+  mark(tag)
+  return checked(value, reject)

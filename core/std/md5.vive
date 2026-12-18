@@ -65,14 +65,14 @@ namespace md5
     pos := 0
     at := total & 63
     if at != 0
-      fill_pending(.., min(size, 64 - at))?
+      fill_pending(.., min(size, 64 - at))
       if at < 64 return
-      md5_block(pending 0 ..)?
+      md5_block(pending 0 ..)
     while size - pos >= 64
-      md5_block(..)?
+      md5_block(..)
       pos += 64
     at = 0
-    fill_pending(.., size - pos)?
+    fill_pending(.., size - pos)
 
   fn zero dst:mutbytes at stop
     for i in at..stop
@@ -82,19 +82,19 @@ namespace md5
     at := total & 63
     write pending[edit at] u8(128)
     if at > 56
-      zero(pending, at, 64)?
-      md5_block(pending 0 ..)?
+      zero(pending, at, 64)
+      md5_block(pending 0 ..)
       at = 0
-    zero(pending, at, 56)?
+    zero(pending, at, 56)
     pending.u64le[@56] = total << 3
-    md5_block(pending 0 ..)?
+    md5_block(pending 0 ..)
 
   # Four chaining words, the byte count and a partial block.
   pub fn init ctx -> written
     guard 88 <= ctx.len
-    a b c d := seed()?
+    a b c d := seed()
     write ctx[0] u32le(a, b, c, d) u64le(0)
-    zero(ctx, 24, 88)?
+    zero(ctx, 24, 88)
     return 88
 
   pub fn update ctx src -> consumed

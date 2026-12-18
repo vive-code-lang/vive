@@ -35,10 +35,10 @@ pub fn matches(a b:bytes):bool
   return range<0,1>(matched) != 0
 
 pub fn order(a b:bytes):Count
-  return Count(byte_compare(a, b)?)
+  return Count(byte_compare(a, b))
 
 pub fn swapped(a b:bytes):Count
-  return Count(byte_compare(b, a)?)
+  return Count(byte_compare(b, a))
 
 pub fn fill(input:mutbytes, val value:Octet):Count
   n := input.len
@@ -48,11 +48,11 @@ pub fn fill(input:mutbytes, val value:Octet):Count
 
 pub fn fill_word(input:mutbytes, value:word):word
   guard value <= 255
-  return word(fill(input, Octet(value))?)
+  return word(fill(input, Octet(value)))
 
 pub fn hidden_overflow(input:mutbytes, value:word):word
   if 255 < value return 0
-  return word(fill(input, Octet(value))?)
+  return word(fill(input, Octet(value)))
 
 pub fn reverse(input:mutbytes):Count
   n := Count(input.len)
@@ -68,17 +68,17 @@ pub fn reverse(input:mutbytes):Count
   return n
 
 pub fn flip(input:mutbytes):Count
-  return Count(reverse_bytes(input)?)
+  return Count(reverse_bytes(input))
 
 pub fn restored(input:mutbytes):Count
-  reverse_bytes(input)?
-  return Count(reverse_bytes(input)?)
+  reverse_bytes(input)
+  return Count(reverse_bytes(input))
 
 pub fn paint(input:mutbytes, first count:Count, value:word)
-  fill_bytes(input, word(first), word(count), value)?
+  fill_bytes(input, word(first), word(count), value)
 
 pub fn swapped_range(input:mutbytes, first count value:word)
-  fill_bytes(input, count, first, value)?
+  fill_bytes(input, count, first, value)
 
 pub fn ignored_fill(input:mutbytes, first count value:word)
   invoke fill_bytes(input, first, count, value) either

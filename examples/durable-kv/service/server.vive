@@ -19,16 +19,16 @@ fn receive(edit client:Stream, edit stop:Cancellation, edit packet:mutbytes, sta
   at := start
   left := length
   while left != 0
-    cancel_check(edit stop)?
-    if os_wait_readable(edit client, 100)? == 0 continue
-    n := os_read_at(edit client, packet, at, left)?
+    cancel_check(edit stop)
+    if os_wait_readable(edit client, 100) == 0 continue
+    n := os_read_at(edit client, packet, at, left)
     guard n != 0
     left -%= n
     at +%= n
 
 fn finish(edit client:Stream, edit response:mutbytes, status:word)
-  codec.reply(edit response, status)?
-  os_write_all(edit client, response[..12])?
+  codec.reply(edit response, status)
+  os_write_all(edit client, response[..12])
 
 signature SharedState(edit share:Shared<log.Store>, edit stop:Cancellation)
 
@@ -48,7 +48,7 @@ fn exchange(edit client:Stream, ..SharedState, edit packet response:mutbytes) ->
     status, n = 3, 0
   invoke shared_unlock(held,store,share) either
   if n != 0
-    os_write_all(edit client, response[..n])?
+    os_write_all(edit client, response[..n])
     return 1
   invoke cancel_request(stop) either
   invoke finish(..,status)?
@@ -58,18 +58,18 @@ fn exchange(edit client:Stream, ..SharedState, edit packet response:mutbytes) ->
   return 0
 
 fn worker(edit listener:Stream, ..SharedState)
-  using packet := codec.packet()?
+  using packet := codec.packet()
   // A 12-byte response header followed by at most 65,535 bytes of payload.
-  using response := byte_buffer_zeroed(65547)?
+  using response := byte_buffer_zeroed(65547)
   while true
     invoke cancel_requested(stop,done) either
     if done != 0 break
     if try invoke os_accept_timeout(listener,100,client,error)
       while try invoke exchange(..)
         if more == 0 break
-      os_close(move client)?
+      os_close(move client)
     else
-      guard os_timed_out(error)? != 0
+      guard os_timed_out(error) != 0
 
 // Split the requested thread count evenly. All launches rejoin, including
 // partial startup failures. A failing child wakes its siblings before join.
@@ -80,7 +80,7 @@ fn workers(edit listener:Stream, ..SharedState, n:word)
     return
   left := n >> 1
   right := n -% left
-  peer := os_dup(edit listener)?
+  peer := os_dup(edit listener)
   invoke shared_clone(share,other) either
   invoke cancel_clone(stop,token) either
   ok := false
@@ -88,24 +88,24 @@ fn workers(edit listener:Stream, ..SharedState, n:word)
     ok = true
   invoke cancel_release(token) either
   invoke shared_release(other) either
-  os_close(move peer)?
+  os_close(move peer)
   guard ok
 
 fn ready(edit listener:Stream)
   let out:Stream
-  using digits := format_decimal(os_port(edit listener)?)?
-    out = os_stdout()?
+  using digits := format_decimal(os_port(edit listener))
+    out = os_stdout()
     on fail invoke os_close(out, _) either
-    os_write_all(edit out, digits)?
-    os_write_all(edit out, "\n")?
-  os_close(move out)?
+    os_write_all(edit out, digits)
+    os_write_all(edit out, "\n")
+  os_close(move out)
 
 fn listen(edit store:log.Store, port count:word)
-  listener := os_listen(0x7f000001, port)?
+  listener := os_listen(0x7f000001, port)
   ok := false
   scope
     on fail invoke os_close(listener, _) either
-    stop := cancel_new()?
+    stop := cancel_new()
     scope
       on fail invoke cancel_release(stop) either
       invoke shared_new(store,root,share)?
@@ -116,12 +116,12 @@ fn listen(edit store:log.Store, port count:word)
       retry
         invoke shared_close(root,store) or retry
     invoke cancel_release(stop) either
-  os_close(move listener)?
+  os_close(move listener)
   guard ok
 
 fn run(path:bytes, port count:word)
   let store:log.Store
-  using packet := codec.packet()?
+  using packet := codec.packet()
     invoke log.open .. ?
   scope
     on fail invoke log.close(store) either
@@ -129,15 +129,15 @@ fn run(path:bytes, port count:word)
   invoke log.close(store)?
 
 fn number(arg limit:word) -> n:word
-  return ascii_decimal(os_arg(arg)?, limit)?
+  return ascii_decimal(os_arg(arg), limit)
 
 pub fn main() -> status:word !{spawn}
-  argc := os_argc()?
+  argc := os_argc()
   guard argc == 4 else usage
   invoke number(2,65535,port) else usage
   invoke number(3,word.max,count) else usage
   guard count != 0 else usage
-  using path := os_arg(1)?
+  using path := os_arg(1)
     if try invoke run(..) return 0
     return 1
   usage:

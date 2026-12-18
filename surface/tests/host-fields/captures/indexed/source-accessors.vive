@@ -5,11 +5,11 @@ domain Small = 0..=1
 
 pub fn pair(store:Store, n:Wide):Wide
   checked := Small(n)
-  first := read_row(store, n)?
-  second := read_mirror(store, 0)?
+  first := read_row(store, n)
+  second := read_mirror(store, 0)
   return first + second
 
 pub fn called(store:Store, n:Wide):Wide
-  value := read_mirror(store, n)?
-  first := read_child(store)?
+  value := read_mirror(store, n)
+  first := read_child(store)
   return value + first

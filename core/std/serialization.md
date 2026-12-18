@@ -21,7 +21,7 @@ the digit writers and decimal parser. Use `ascii_decimal_suffix` or `ascii_hex_s
 import std.ascii_digits (ascii_hex_suffix)
 
 pub fn write_id(dst:mutbytes, value:word) -> start:word
-  return ascii_hex_suffix(dst, value)?
+  return ascii_hex_suffix(dst, value)
 ```
 
 For 255 and a five-byte view, `start` is 3 and the final two bytes are `ff`. The first three keep their previous values. A short view retains the least significant digits that fit and the call refuses. A 20-byte view fits every decimal word and a 16-byte view fits every hexadecimal word.
@@ -39,13 +39,13 @@ import std.owned_vector (vector_extend_bytes)
 pub record Message data:buffer<u8>
 namespace Message
   pub fn append(edit dst:Message, part:bytes)
-    vector_extend_bytes(edit dst.data, part)?
+    vector_extend_bytes(edit dst.data, part)
   instantiate FormatNumbers Message
 
   pub fn reading(edit dst:Message, id:word, value:i64)
-    dst.hex(id)?
-    dst.append("=")?
-    dst.signed(value)?
+    dst.hex(id)
+    dst.append("=")
+    dst.signed(value)
 ```
 
 With ID 31 and value −9, `reading` appends `1f=-9`. Use `decimal` for an
@@ -64,7 +64,7 @@ only `format_numbers`.
 
 Positions and lengths count bytes. Use `json_quoted_len` when allocating a
 destination. [Quoting and unquoting](json.vive) write through a borrowed
-`dst:mutbytes` descriptor. Call `json_quote(src, dst, at)?` to append a
+`dst:mutbytes` descriptor. Call `json_quote(src, dst, at)` to append a
 token at a byte offset. Use the returned position for the next write.
 
 | Operation | Success | Refusal |
@@ -81,9 +81,9 @@ A frame contains the payload length as canonical unsigned LEB128 followed by exa
 
 | Operation | Result |
 | --- | --- |
-| `next := frame_write(src, dst, at)?` | Borrows `dst:mutbytes` and checks space for the length and entire payload before writing. Returns the first byte position after the frame. |
+| `next := frame_write(src, dst, at)` | Borrows `dst:mutbytes` and checks space for the length and entire payload before writing. Returns the first byte position after the frame. |
 | `frame_read src at → first count next` | Validates the length and presence of all payload bytes. Borrow the original payload as `src[first,count]`, then resume at `next`. |
-| `uleb64_prefix(src, at, bounded=1, minimal=1) → next value ! issue` | Reads an unsigned prefix with optional bounds and precise refusal codes. |
+| `uleb64_prefix(src, offset, bounded=1, minimal=1) → next value ! issue` | Reads an unsigned prefix with optional bounds and precise refusal codes. |
 | `uleb64_read src at → next value` | Reads one canonical unsigned word. Truncated, redundant and overflowing encodings refuse. |
 | `uleb64_write dst at value → next`, `uleb32_write dst at value → next` | Write a number directly. A short destination can retain an encoded prefix. The 32-bit writer checks its value range first. |
 
@@ -91,7 +91,9 @@ For example, `02 68 69 00` contains the bytes of `hi` followed by an empty frame
 
 Use the read-only `leb128_read` module when scanning a byte stream.
 `leb128` also exports `uleb64_prefix`. The defaults require a minimal
-encoding that fits in 64 bits. The reader stops at the first byte with
+encoding that fits in 64 bits. Each flag defaults independently. For
+example, `next value = uleb64_prefix(src, at, minimal: 0)` accepts
+redundant groups and keeps the 64-bit bound. The reader stops at the first byte with
 its high bit clear and returns the position just after it. On refusal,
 `issue` identifies the first problem. [Reader source](leb128_read.vive)
 

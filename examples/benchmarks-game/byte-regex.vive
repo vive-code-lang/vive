@@ -11,20 +11,20 @@ places: word
 
 # Consume a literal, escape, dot, or bracket class.
 fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
-  c := pattern[at]?
+  c := pattern[at]
   i := at + 1
   if c == 46
     for byte in 0..256
       if byte != 10
         masks[byte] |= bit
   else if c == 91
-    negate := word(pattern[i]? == 94)
+    negate := word(pattern[i] == 94)
     if negate != 0
       for byte in 0..256
         masks[byte] |= bit
       i++
     while true
-      member := pattern[i]?
+      member := pattern[i]
       i++
       if member == 93 break
       if negate != 0
@@ -33,25 +33,25 @@ fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
         masks[member] |= bit
   else
     if c == 92
-      c = pattern[i]?
+      c = pattern[i]
       i++
     masks[c] |= bit
   return i
 
 fn compile(pattern:bytes) -> regex:Regex
-  using on fail masks := vector_filled(256,0)?
+  using on fail masks := vector_filled(256,0)
   starts := 1
   let at ends pos stars:word
   at = pos = ends = stars = 0
   while at < pattern.len
     bit := 1 << pos
-    if pattern[at]? == 124
+    if pattern[at] == 124
       ends |= bit
       starts |= bit << 1
       at++
     else
-      at = atom(edit masks,pattern,at,bit)?
-      if at < pattern.len && pattern[at]? == 42
+      at = atom(edit masks,pattern,at,bit)
+      if at < pattern.len && pattern[at] == 42
         stars |= bit
         at++
     pos++
@@ -61,7 +61,7 @@ fn compile(pattern:bytes) -> regex:Regex
 # The nine search patterns contain fixed-width alternatives. Run all
 # candidate starts for ONE pattern in parallel and clear them on a match.
 pub fn regex_count(text pattern:bytes) -> count
-  using regex := compile(pattern)?
+  using regex := compile(pattern)
   let active found:word
   active = found = 0
   for c in text
@@ -79,7 +79,7 @@ fn match_end(regex:&Regex, text:bytes, start) -> stop
   end := start
   active := regex.starts
   for i in start..text.len
-    hit := active & regex.masks[text[i]?]
+    hit := active & regex.masks[text[i]]
     if hit == 0 break
     active = (hit <<% 1) | (hit & regex.stars)
     active |= (active & regex.stars) <<% 1
@@ -88,7 +88,7 @@ fn match_end(regex:&Regex, text:bytes, start) -> stop
   return end
 
 pub fn regex_replace(text pattern replacement:bytes) -> result:buffer<u8>
-  using regex := compile(pattern)?
+  using regex := compile(pattern)
   n := text.len
   buffer.init result n ?
   using on fail result
@@ -96,12 +96,12 @@ pub fn regex_replace(text pattern replacement:bytes) -> result:buffer<u8>
   first = i = 0
   # Attempt a match only where the byte can start an alternative.
   while i < n
-    if regex.starts & regex.masks[text[i]?] != 0
-      end := match_end(&regex,text,i)?
+    if regex.starts & regex.masks[text[i]] != 0
+      end := match_end(&regex,text,i)
       if end > i
-        result.extend_bytes(text[first,i-first])?
-        result.extend_bytes(replacement)?
+        result.extend_bytes(text[first,i-first])
+        result.extend_bytes(replacement)
         first = i = end
         continue
     i++
-  result.extend_bytes(text[first,n-first])?
+  result.extend_bytes(text[first,n-first])

@@ -4,5 +4,5 @@ pub domain N = 0..=100
 
 pub fn run(n:N) -> v0:N
   if try invoke mix(word(n), v)
-    return N(v)?
+    return N(v)
   return 0

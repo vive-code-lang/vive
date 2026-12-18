@@ -20,29 +20,29 @@ fn prepare(edit owner:v.Vector<Item>, n:Wide, flow:Flow):bool
 
 fn read(edit owner:v.Vector<Item>, force:bool):Item
   guard !force
-  return v.vector_pop(edit owner)?
+  return v.vector_pop(edit owner)
 
 fn read_pair(edit owner:v.Vector<Item>, force:bool):Pair
-  return Pair(read(edit owner,force)?,true)
+  return Pair(read(edit owner,force),true)
 
 pub fn keep(n:Wide, force:bool, flow:Flow):Result<Wide,Code>
   state := Pair(0,false)
   saved := state
-  using owner := v.vector_init<Item>(0)?
-  if !prepare(edit owner,n,flow)?
+  using owner := v.vector_init<Item>(0)
+  if !prepare(edit owner,n,flow)
     return Err(0)
   on fail return Err(0)
-  state.left = read(edit owner,force)?
+  state.left = read(edit owner,force)
   return Ok(Wide(state.left) + Wide(saved.left))
 
 pub fn replace(n:Wide, force:bool, flow:Flow):Result<Wide,Code>
   state := State(Pair(0,false),2)
   saved := state
-  using owner := v.vector_init<Item>(0)?
-  if !prepare(edit owner,n,flow)?
+  using owner := v.vector_init<Item>(0)
+  if !prepare(edit owner,n,flow)
     return Err(0)
   on fail return Err(0)
-  state.pair = read_pair(edit owner,force)?
+  state.pair = read_pair(edit owner,force)
   return Ok(Wide(state.pair.left) + Wide(saved.pair.left) + state.stamp - 2)
 
 # Export the two observed words on success. Keep caller storage on refusal.
@@ -53,7 +53,7 @@ fn words(take reply:Result<Wide,Code>) -> tag value:word
 
 pub fn keep_words(n:Wide, force:word, flow:Flow) -> tag value:word
   guard force <= 1
-  return words(keep(n,force != 0,flow)?)?
+  return words(keep(n,force != 0,flow))
 pub fn replace_words(n:Wide, force:word, flow:Flow) -> tag value:word
   guard force <= 1
-  return words(replace(n,force != 0,flow)?)?
+  return words(replace(n,force != 0,flow))

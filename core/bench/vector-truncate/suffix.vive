@@ -5,7 +5,7 @@ arithmetic wrapping
 
 fn fill edit vec:buffer<owner>, first stop
   for i in first..stop
-    using on fail item := owner.from(i, i ^ 90)?
+    using on fail item := owner.from(i, i ^ 90)
     buffer.put vec item ?
 
 # Read the retained length and capacity before refilling and popping the owners.
@@ -14,12 +14,12 @@ pub fn suffix n boundary mode -> result
   cap := n + 3
   buffer.init vec cap ?
   using on fail vec
-  fill(edit vec, 0, n)?
-  if mode != 1 then vector_truncate(edit vec, boundary)?
-  if mode == 1 || mode == 2 then vector_clear(edit vec)?
-  if mode == 3 then vector_truncate(edit vec, boundary)?
+  fill(edit vec, 0, n)
+  if mode != 1 then vector_truncate(edit vec, boundary)
+  if mode == 1 || mode == 2 then vector_clear(edit vec)
+  if mode == 3 then vector_truncate(edit vec, boundary)
   h := (7 * 33 + vec.len) * 33 + vec.capacity
-  fill(edit vec, n, n + 2)?
+  fill(edit vec, n, n + 2)
   let item:owner
   while try buffer.take(vec item)
     using item

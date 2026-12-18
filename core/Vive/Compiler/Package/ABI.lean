@@ -8,6 +8,7 @@ import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
 import Vive.Core.Foreign.Grants
 import Vive.Identifier
+import Vive.Source.Targets
 import Vive.Compiler.Package.Dependencies
 import Vive.Core.StorageInputs.Permissions
 
@@ -74,6 +75,30 @@ def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := []
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
+def callTypes? (q : CheckedProc) : Option (List (List Ty)) := do
+  let sites ← q.callSites.toOption
+  guard (sites.any fun s => !s.2.isEmpty)
+  return sites.map Prod.snd
+
+/-- A closed dispatch may already have replaced the target in the checked
+    instruction. Its lowered row carries the original resolved operands. -/
+def selectedMethod? (q : CheckedProc) (methods : MethodTable) (pc : Nat) (target : String) :
+    Option (String × List Ty) := do
+  let line ← q.decl.body[pc]?
+  let args ← line.resolvedCall
+  let key ← (Source.Targets.ofInstruction line.content).head?
+  guard (key != target && (methods.lookup key).isSome)
+  return (key,args)
+
+/-- Associate each authority role with its index among reachable calls. -/
+def methodSites? (q : CheckedProc) (methods : MethodTable) : Option (List (Nat × String × List Ty)) := do
+  guard (!methods.isEmpty && q.decl.nativeLeaf.isNone)
+  let slots ← (q.filterMapReachable fun ins pc => do
+    let .step (.call target ..) .. := ins | none
+    return selectedMethod? q methods pc target).toOption
+  let sites := slots.zipIdx.filterMap fun (role?,j) => role?.map (j,·)
+  if sites.isEmpty then none else some sites
+
 export Core.CallEnvironment (instructionFlag providerFlags localFlags)
 
 /-- A calling convention includes requirements of all nested calls. -/
@@ -90,10 +115,51 @@ def environment (p : Checked) : Std.HashMap String Nat :=
 
 abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 
+def storageTypes? (d : Proc) : Option (List Ty) := do
+  guard !d.params.isEmpty
+  let types := (d.slots.map (·.ty)).filter (Ty.anyTerm (· matches .var _))
+  guard !types.isEmpty
+  let args := d.args.map (·.ty)
+  return types.eraseDups.filter (!args.contains ·)
+
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   let targets := storage.filterMap (·.2.callee?)
   return ⟨q.decl.name,calls q ++ targets,Analysis.unique (q.providerGrants ++ StorageProvider.hostOrigins storage)⟩
+
+abbrev StorageUses := Std.HashMap String (List String × List (String × Bool))
+
+/-- Preserve cleanup callees and native hooks, including those used only by
+    local slots in a worker whose body will be omitted from the archive. -/
+def storageUses (p graph : Checked) : Result StorageUses := do
+  let some select := StorageProvider.required? p.records | return {}
+  let mut uses : StorageUses := {}
+  let ordered := fun (hooks : List (String × Bool)) =>
+    hooks.mergeSort (fun a b => if a.1 == b.1 then a.2 || !b.2 else a.1 ≤ b.1)
+  for q in graph.procs do
+    let storage ← select (q.decl.slots.map (·.ty))
+    if storage.isEmpty then continue
+    let targets := (storage.filterMap (·.2.callee?)).eraseDups
+    let hooks := storage.filterMap fun (r,s) =>
+      if s.callee?.isSome then none else some (StorageProvider.key r.name s)
+    uses := uses.insert q.decl.name (targets,ordered hooks)
+  -- Closed instances can allocate slots absent from the authored frame.
+  -- Carry their hooks back to the caller that selected the application.
+  let written := p.proceduresByName
+  let closed := fun n => !written.contains n
+  unless uses.keys.any closed do return uses
+  let selected := Dependencies.names.analyze graph.procs fun q =>
+    let n := q.decl.name
+    ⟨n,(calls q).filter closed,if closed n && uses.contains n then [n] else []⟩
+  for (n,children) in selected do
+    if closed n then continue
+    let sites := (n :: children).filterMap (uses[·]?)
+    uses := uses.insert n ((sites.flatMap Prod.fst).eraseDups,ordered (sites.flatMap Prod.snd).eraseDups)
+  return uses
+
+def StorageUses.routes (uses : StorageUses) (routes : List (String × String × List String)) :=
+  if uses.isEmpty then routes else
+    routes.map fun (n,body,children) => (n,body,children ++ (uses.getD body ([],[])).1)
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/

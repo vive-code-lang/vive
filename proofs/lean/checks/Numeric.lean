@@ -187,7 +187,7 @@ private def checkExactEntry (files : Vive.Source.Files) (name : String)
 open ViveProofs.Renderer.Floating in
 run_cmd do
   let generic := "fn same<F:float>(x y:F):bool => x == y\n" ++
-    "pub fn same32(x y:f32):bool => same(x,y)?\n"
+    "pub fn same32(x y:f32):bool => same(x,y)\n"
   let eq ← IO.ofExcept (Hosted.optimizedFile {texts := [("same.vive",generic)]} "same32")
   let some _ := Conversion.Order.certify eq ⟨.eq,false,false⟩
     | throwError "missing strict equality law for a generic comparison"
@@ -208,7 +208,7 @@ run_cmd do
 
 run_cmd do
   let src := "fn below<F:float>(x y:F, invert:bool):bool => (x < y) ^ invert\n" ++
-    "pub fn compare(x y:f32, invert:bool):word => word(below(x,y,invert)?)\n"
+    "pub fn compare(x y:f32, invert:bool):word => word(below(x,y,invert))\n"
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("order.vive",src)]} "compare")
   let unit := c.issued.artifact.unit
   let altered := {unit with definitions := unit.definitions.map (·.replace ")) < ((" ")) <= ((")}
@@ -239,7 +239,7 @@ run_cmd do
     | throwError "missing truncation law for a generic interval conversion"
   checkExactEntry files name (ViveProofs.Arithmetic.Conversion.Truncation.schema cast.precision cast.output cast.domain)
   IO.println "Certified the exact public store for a negated IEEE comparison and a checked interval conversion."
-  let direct := "pub fn byte(x:f32):u8 => u8(x)?\n"
+  let direct := "pub fn byte(x:f32):u8 => u8(x)\n"
   let b ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("cast.vive",direct)]} "byte")
   let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify b
     | throwError "missing truncation law for a concrete octet conversion"
@@ -247,12 +247,12 @@ run_cmd do
   let altered := {unit with definitions := unit.definitions.map (·.replace "UINT64_C(4620693217682128896)" "UINT64_C(4621256167635550208)")}
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
     throwError "accepted a float conversion outside the declared integer range"
-  let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
+  let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x) + n) << k\n" ++
     "pub fn zero(x:f32):f32 => x + f32(7 / 0)\n" ++
     "pub fn residue(x:f32,n:i8):f32 => x + f32(n % 0)\n" ++
     "pub fn divide(x:f32,d:word):f32\n  unused := 7 / d\n  return x + f32(7 / 2)\n" ++
-    "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n" ++
-    "pub fn too_large():u8\n  k:word := 256\n  return u8(k)?\n"
+    "pub fn roundtrip(n:u8):u8 => u8(f32(n))\n" ++
+    "pub fn too_large():u8\n  k:word := 256\n  return u8(k)\n"
   let mixed := {texts := [("mixed.vive",src)] : Vive.Source.Files}
   let exports := ["scaled", "divide", "zero", "residue", "roundtrip"]
   for root in "too_large" :: exports do
@@ -267,7 +267,7 @@ run_cmd do
 open ViveProofs.Exports.Floating in
 run_cmd do
   let src := "type Offset = range<-20,100,i8>\n" ++
-    "pub fn shift(x:f32, n:Offset):i8 => i8(x + f32(n))?\n"
+    "pub fn shift(x:f32, n:Offset):i8 => i8(x + f32(n))\n"
   let f ← IO.ofExcept (certifyFile {texts := [("shift.vive",src)]} "shift" {symbol := "vive_shift"})
   let a := f.artifact
   let caller : Vive.C.Scalar.Store := fun _ => some ⟨a.call.adapter.call.result,some 127,true⟩

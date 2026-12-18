@@ -30,7 +30,7 @@ The [measurement driver](measure.py) runs two Vive arms, Rust and C++. Each arm 
 
 The [fixture](fixture.vive) defines `LookupMap` and `LookupSet` for both the
 [borrowing](borrowed.vive) and [copying](copying.vive) clients. The copying
-client lends a fresh `packed_from(...)?` query to each lookup. The caller
+client lends a fresh `packed_from(...)` query to each lookup. The caller
 frees the copy on either outcome. A hit still borrows the collection.
 The fixture’s `next_key` lends one length-prefixed payload and advances
 the cursor. A truncated input key refuses construction. A truncated final

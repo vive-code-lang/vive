@@ -6,17 +6,17 @@ places: word
 arithmetic wrapping
 
 pub fn clear_region n mode holes -> result
-  list := list_init<owner>(n + 1)?
+  list := list_init<owner>(n + 1)
   using on fail list
   h := n
-  list_fill(edit list, 0, n, mode)?
+  list_fill(edit list, 0, n, mode)
   half := if holes == 0 then 0 else n >> 1
   for i in ..half
-    list_pop_fold(edit list, i & 1, edit h)?
-  list_fill(edit list, n, n + half, mode)?
-  meter(1, 0)?
-  list_clear(edit list)?
-  meter(0, h)?
+    list_pop_fold(edit list, i & 1, edit h)
+  list_fill(edit list, n, n + half, mode)
+  meter(1, 0)
+  list_clear(edit list)
+  meter(0, h)
   empty := list_is_empty(&list)
-  list_release_empty(move list)?
+  list_release_empty(move list)
   return h * 33 + empty

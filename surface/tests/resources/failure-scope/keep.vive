@@ -12,5 +12,5 @@ fn finish(take owner:Box):Result<word,Cleanup>
 pub fn run(n:Number):Result<Code,Code>
   prior:Result<Code,Code> := Err(3)
   held := Box(n)
-  settled := finish(move held)?
+  settled := finish(move held)
   return prior

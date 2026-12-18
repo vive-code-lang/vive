@@ -92,9 +92,9 @@ structure RefusalBody where
 structure State.Control where
   handlers : Array RefusalBody := #[]
   lastClose : Nat := 0
-  loopTargets : List (String × String × Nat) := []
+  loop : Option (String × String × Nat) := none
   failureLabel : String := ""
-  retryLabel : Option Recovery := none
+  retry : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
   faults : Array (Site × String × List Close) := #[]
@@ -176,7 +176,6 @@ structure ChoiceLenders where
   nested : List ((Expr × String) × LenderRow)
 
 def LenderSlot.held : Expr → LenderSlot
-  | .propagate _ src => .receiver src.site
   | e => .receiver e.site
 
 def ChoiceLenders.receives (p : ChoiceLenders) (dst : String) :=
@@ -220,6 +219,8 @@ def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
 
 abbrev Compile := Pass State
 
+
+
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
 def workerPrefix (kind : WorkerKind) (base : String) :=
   "_" ++ kind.label ++ "_" ++ Identifier.workerComponent base ++ "_"
@@ -249,15 +250,15 @@ def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suf
 @[inline] def peekAt (n : Nat) : Compile Token := fun s => .ok (s.cursor.tokenAt (s.cursor.pos+n)) s
 @[inline] def peek : Compile Token := fun s => .ok s.cursor.tokenAt s
 @[inline] def take := syntaxP Surface.take
-@[inline] def expect (s : String) := syntaxP (Surface.expect s)
-@[inline] def accept (s : String) := syntaxP (Surface.accept s)
+@[inline] def expect (s : String) := syntaxP (Surface.expectKeyword s)
+@[inline] def accept (s : String) := syntaxP (Surface.acceptKeyword s)
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
 def State.isScalar (st : State) (ty : String) : Bool :=
   st.shapes.isScalar ty
 
 def State.singleVisit (st : State) : Bool :=
-  !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone
+  !st.pastLabel && st.loop.isNone && st.retry.isNone
 
 /-- The non-source name fixes the physical root across lexical shadows.
     Both paths vanish before Core, including the short name used by frame calls. -/
@@ -278,6 +279,7 @@ def State.missingInput? (s : State) (t : Token) (destination := false) : Option 
   if s.cursor.hasPlace root then
     return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
   guard (destination && Identifier.valid t.text && t.text != "_")
+  if Family.keyword root then return s!"quote the private name as `{root}` where you bind and use it"
   return s!"list '{root}' after local or pass its name as a syntax input"
 
 def State.checkDestination (s : State) (t : Token) : Parse Unit := do

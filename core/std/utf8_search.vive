@@ -1,4 +1,4 @@
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
+import std.word_byte_lanes (word_byte_equal_lanes)
 import std.utf8_view (Utf8Str, utf8_str_as_bytes, utf8_str_byte, utf8_str_find_byte, utf8_str_find_pair, utf8_str_get, utf8_str_len, utf8_str_read_short_word)
 import std.utf8 (Utf8String)
 
@@ -15,15 +15,15 @@ signature Pair text view pattern needle
 fn search_index reverse last pos -> at => if reverse == 0 then pos else last - pos
 
 fn search_byte pat reverse index -> value
-  return word(pat[search_index(reverse, pat.len - 1, index)?])
+  return word(pat[search_index(reverse, pat.len - 1, index)])
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
 fn maximal_suffix pat reverse greater -> cut period
   left, right, offset, p := 0, 1, 0, 1
   while right + offset < pat.len
-    a := search_byte(.., right + offset)?
-    b := search_byte(.., left + offset)?
+    a := search_byte(.., right + offset)
+    b := search_byte(.., left + offset)
     offset++
     if a == b
       if offset != p continue
@@ -42,12 +42,12 @@ fn maximal_suffix pat reverse greater -> cut period
 # larger side of the factorization sets the lower bound on the shift.
 fn search_factor pat reverse -> cut shift memory
   n := pat.len
-  a, ap := maximal_suffix(.., 0)?
-  b, bp := maximal_suffix(.., 1)?
+  a, ap := maximal_suffix(.., 0)
+  b, bp := maximal_suffix(.., 1)
   split := max(a, b)
   period := if b < a then ap else bp
   if period <= n - split
-    pos := search_index(reverse, n - split - period, 0)?
+    pos := search_index(reverse, n - split - period, 0)
     if pat[pos, split] == pat[pos + period, split] return split, period, n - period
   return split, max(split, n - split) + 1, 0
 
@@ -56,7 +56,7 @@ fn triple_key hay pat offset -> key
   byte := pat[offset]
   let hit
   slice.find_byte hit hay byte ?
-  expand WordSplat ones u8 1
+  static ones := word.max / u8.bit_mask
   return word(byte) * ones
 
 # A 66-byte window admits 64 triple starts. The multiplier packs the
@@ -67,54 +67,54 @@ fn triple_mask group:bytes first second third -> result
     k := lane * 8
     wrong := (group.u64le[@k] ^ first) | (group.u64le[@k + 1] ^ second)
     wrong |= group.u64le[@k + 2] ^ third
-    lanes := word_byte_equal_lanes(wrong, 0)?
+    lanes := word_byte_equal_lanes(wrong, 0)
     mask |= ((lanes * 0x0002040810204081) >> 56) << k
   return mask
 
 fn literal_search ..Pair reverse -> result
-  size := utf8_str_len(text, view)?
-  n := utf8_str_len(pattern, needle)?
+  size := utf8_str_len(text, view)
+  n := utf8_str_len(pattern, needle)
   guard n <= size
   if n == 0 return if reverse == 0 then 0 else size
   if n <= 2
-    first := utf8_str_byte(pattern, needle, 0)?
-    if n == 1 return utf8_str_find_byte(.., first, reverse)?
-    second := utf8_str_byte(pattern, needle, 1)?
-    return utf8_str_find_pair(..)?
+    first := utf8_str_byte(pattern, needle, 0)
+    if n == 1 return utf8_str_find_byte(.., first, reverse)
+    second := utf8_str_byte(pattern, needle, 1)
+    return utf8_str_find_pair(..)
 
-  using hay := utf8_str_as_bytes(text, view)?
-  using pat := utf8_str_as_bytes(pattern, needle)?
+  using hay := utf8_str_as_bytes(text, view)
+  using pat := utf8_str_as_bytes(pattern, needle)
   last := size - n
-  edge := search_index(.., 0)?
+  edge := search_index(.., 0)
   if hay[edge, n] == pat return edge
   # A required byte at needle rank k cannot align before its first hit.
   # Prefer one that differs from the edge to skip long runs of one byte.
   pos := 1
-  front := search_byte(hay, reverse, 0)?
+  front := search_byte(hay, reverse, 0)
   for j in ..n
     k := if j == 0 then 0 else n - j
-    key := search_byte(.., k)?
+    key := search_byte(.., k)
     if key == front continue
-    hit := utf8_str_find_byte(text, view, key, reverse)?
-    rank := search_index(reverse, size - 1, hit)?
+    hit := utf8_str_find_byte(text, view, key, reverse)
+    rank := search_index(reverse, size - 1, hit)
     if rank > k
       pos = rank - k
     break
   guard pos <= last
-  probe := search_index(..)?
+  probe := search_index(..)
   if hay[probe, n] == pat return probe
 
   guard pos < last
   pos++
-  cut, shift, saved := search_factor(..)?
+  cut, shift, saved := search_factor(..)
   # Cover the start of the right half of the critical factorization. At a
   # UTF-8 lead, include the preceding byte to distinguish adjacent scalars.
-  center := search_byte(.., cut)? >= 192 && cut != 0
+  center := search_byte(.., cut) >= 192 && cut != 0
   lead := min(cut - word(center), n - 3)
-  offset := search_index(reverse, n - 3, lead)?
-  first := triple_key(..)?
-  second := triple_key(.., offset + 1)?
-  third := triple_key(.., offset + 2)?
+  offset := search_index(reverse, n - 3, lead)
+  first := triple_key(..)
+  second := triple_key(.., offset + 1)
+  third := triple_key(.., offset + 2)
   limit, marks := 0, 0
   while pos <= last
     i := cut
@@ -122,8 +122,8 @@ fn literal_search ..Pair reverse -> result
       if pos >= limit
         # Overlap the last window and ignore already tested starts.
         block := min(pos, last - 63)
-        base := offset + search_index(reverse, last - 63, block)?
-        marks = triple_mask(hay[base, 66], ..)?
+        base := offset + search_index(reverse, last - 63, block)
+        marks = triple_mask(hay[base, 66], ..)
         limit = block + 64
       skip := 64 + pos - limit
       delta := if reverse == 0 then ctz(marks >> skip) else clz(marks << skip)
@@ -137,10 +137,10 @@ fn literal_search ..Pair reverse -> result
     # resume at the period shift without consulting the mask.
     memory := 0
     while pos <= last
-      start := search_index(..)?
+      start := search_index(..)
       static for step format in [8 u64le, 1 u8]
         while n - i >= step
-          j := search_index(reverse, n - step, i)?
+          j := search_index(reverse, n - step, i)
           if hay.{format}[@start + j] != pat.{format}[@j] break
           i += step
       if i < n
@@ -160,12 +160,12 @@ namespace utf8_str
   # Eight-byte literals occupy the whole word and test only the nearer edge.
 
   pub fn short_edge text view width key reverse -> index
-    size := utf8_str_len(text, view)?
+    size := utf8_str_len(text, view)
     guard 0 < width, width <= size
     extra := word(width < 8 && width < size)
     count := width + extra
     start := if reverse == 0 then 0 else size - count
-    sample := utf8_str_read_short_word(text, view, start, count)?
+    sample := utf8_str_read_short_word(text, view, start, count)
     left := sample >> (extra << 3)
     right := sample & (word.max >> ((8 - width) << 3))
     if left == key && (reverse == 0 || right != key) return start
@@ -174,7 +174,7 @@ namespace utf8_str
 
 static for op reverse in [find 0, rfind 1]
   pub fn utf8_str_{op} ..Pair -> at
-    return literal_search(.., reverse)?
+    return literal_search(.., reverse)
 
 pub fn utf8_str_contains ..Pair -> found
   match try utf8_str_find(..)
@@ -186,8 +186,8 @@ pub static table Utf8Splits
 
 static for kind reverse in Utf8Splits
   pub fn utf8_str_{kind}_once ..Pair -> left right:Utf8Str@text
-    at := literal_search(.., reverse)?
-    size := utf8_str_len(text, view)?
-    after := at + utf8_str_len(pattern, needle)?
-    using on fail left = utf8_str_get(text, view, 0, at)?
-    right = utf8_str_get(text, view, after, size)?
+    at := literal_search(.., reverse)
+    size := utf8_str_len(text, view)
+    after := at + utf8_str_len(pattern, needle)
+    using on fail left = utf8_str_get(text, view, 0, at)
+    right = utf8_str_get(text, view, after, size)

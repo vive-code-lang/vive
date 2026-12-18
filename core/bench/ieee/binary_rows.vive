@@ -1,10 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 signature Row(a b:bytes, edit out:mutbytes, count:word)
 
-static for name op in [add +, sub -, mul *, div /]
-  pub fn row_{name}:Row
-    for i in ..count
-      out.f32le[i] = -a.f32le[i] {op} b.f32le[i]
+pub fn row_add:Row
+  for i in ..count
+    out.f32le[i] = -a.f32le[i] + b.f32le[i]
+
+pub fn row_sub:Row
+  for i in ..count
+    out.f32le[i] = -a.f32le[i] - b.f32le[i]
+
+pub fn row_mul:Row
+  for i in ..count
+    out.f32le[i] = -a.f32le[i] * b.f32le[i]
+
+pub fn row_div:Row
+  for i in ..count
+    out.f32le[i] = -a.f32le[i] / b.f32le[i]
 
 pub fn row_chain:Row
   for i in ..count

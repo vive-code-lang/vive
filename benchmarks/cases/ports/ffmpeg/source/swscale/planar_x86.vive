@@ -13,7 +13,7 @@ fn chroma_sample edit mid plan:owner, first col pitch base taps mode -> u v
   src := first * pitch + col
   let both a b second:word
   if mode != 0
-    both = mid[src]?
+    both = mid[src]
     sext a both 16
     b = both >> 16
     sext b b 16
@@ -21,15 +21,15 @@ fn chroma_sample edit mid plan:owner, first col pitch base taps mode -> u v
       sar a a 4 64
       sar b b 4 64
       return a, b
-    second = mid[src + pitch]?
+    second = mid[src + pitch]
     a = (a + second) & 65535
     b = (b + (second >> 16)) & 65535
     return a >> 5, b >> 5
   a = b = 4
   for j in 0..taps
-    c := plan[base + j + 1]?
+    c := plan[base + j + 1]
     if c != 0
-      both = mid[src]?
+      both = mid[src]
       sext du both 16
       dv := both >> 16
       sext dv dv 16
@@ -47,8 +47,8 @@ pub fn sws_x86_chroma_row yplane:bytes edit dst:mutbytes edit mid plan:owner edi
   pairs := width >> 1
   let l pixel pos:word
   for col in 0..pairs
-    u, v := chroma_sample(edit mid, edit plan, first, col, cw, base, taps, mode)?
-    r, g, b := sws_high_chroma(u, v, rv, bu, gu, gv, 1024, 16)?
+    u, v := chroma_sample(edit mid, edit plan, first, col, cw, base, taps, mode)
+    r, g, b := sws_high_chroma(u, v, rv, bu, gu, gv, 1024, 16)
     if layout & 1 != 0
       before := r
       r = b
@@ -60,7 +60,7 @@ pub fn sws_x86_chroma_row yplane:bytes edit dst:mutbytes edit mid plan:owner edi
         l += 4
       l = (l - off) * cy
       sar l l 16 64
-      pixel = sws_pack_rgb(r + l, g + l, b + l)?
+      pixel = sws_pack_rgb(r + l, g + l, b + l)
       pos = dr + (x + lane) * bpp
       if bpp == 3
         dst.u24be[@pos] = pixel

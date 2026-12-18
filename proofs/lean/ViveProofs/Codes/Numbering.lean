@@ -19,16 +19,16 @@ def ScalarValue (raw : String) (n : Int) : Prop :=
 
 theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n := by
   constructor
-  · unfold integerMember?
+  · unfold integerMember? builtinMember?
     split
     · rename_i ty key names
       intro h
-      obtain ⟨member, found, h⟩ := Option.bind_eq_some.mp h
-      obtain ⟨endpoint, selected, value⟩ := Option.bind_eq_some.mp h
+      obtain ⟨endpoint, h, value⟩ := Option.bind_eq_some.mp h
+      obtain ⟨member, found, selected⟩ := Option.bind_eq_some.mp h
       exact ⟨ty, key, member, endpoint, names, found, selected, value⟩
     · simp
   · rintro ⟨ty, key, member, endpoint, names, found, selected, value⟩
-    simp [integerMember?, names, found, selected, value]
+    simp [integerMember?, builtinMember?, names, found, selected, value]
 
 /-- A nonnegative declaration value can come from a literal or built-in member. -/
 def NaturalConstant (raw : String) (n : Nat) : Prop :=

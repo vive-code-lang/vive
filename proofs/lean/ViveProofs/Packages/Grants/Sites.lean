@@ -98,7 +98,8 @@ private theorem edge (h : Equivalent p q) (use_ : (sources p).From p.procs n k) 
 theorem Equivalent.requires (h : Equivalent p q) : Requires p n k ↔ Requires q n k :=
   Dependencies.Inherits.congr (fun _ _ => ⟨edge h,edge h.symm⟩) (fun _ => ⟨seeds h,seeds h.symm⟩)
 
-theorem publication (h : Equivalent p q) (left : Publication.ABI src p n m a) (right : Publication.ABI other q n s b) :
+theorem publication (h : Equivalent (callbackGraph p) (callbackGraph q))
+    (left : Publication.ABI src p n m a) (right : Publication.ABI other q n s b) :
     a.grants = b.grants := (left.equal_grants right).mpr (fun _ => h.requires)
 
 end ViveProofs.Packages.Grants

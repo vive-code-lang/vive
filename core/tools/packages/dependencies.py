@@ -6,6 +6,16 @@ from .images import admission_bodies, method_targets
 from .manifest import encode
 
 
+def visible_entries(package, index):
+    yield from index.items()
+    if package.binary:
+        # Two embedded providers can compile to identical objects even when
+        # their declared widths differ. Source may replace an opaque lookup.
+        for row in index["vocabulary"]:
+            if isinstance(row, list) and row[1][0] == "table":
+                yield "table/" + row[1][1], row
+
+
 class Scope:
     """A postorder interval plus the earlier dependencies shared with other branches."""
 
@@ -101,7 +111,7 @@ class Visibility:
         self.edges[i] = state.get("edges", ())
         if version := state.get("static_version", state["revision"]):
             self.owners["static/" + pkg.identity][i] = [pkg.key, version]
-        for key, value in state["index"].items():
+        for key, value in visible_entries(pkg, state["index"]):
             if key == "bindings":
                 for name, row in value:
                     self.owners["bindings/" + name][i] = row
@@ -162,8 +172,9 @@ class Visibility:
             return next((values[i] for i in matches if values[i][1] is not None), first)
         return first
 
-    def imports(self, scope, keys):
+    def imports(self, scope, keys, reviewed=()):
         pending = [self.scopes[d.key].ordinal for d in self.packages[scope.ordinal].dependencies]
+        pending.extend(self.scopes[key].ordinal for key in reviewed)
         selected = set()
         # A nominal binding belongs to the receiver's defining module. An
         # ordinary specialization or primitive binding belongs to the callee.

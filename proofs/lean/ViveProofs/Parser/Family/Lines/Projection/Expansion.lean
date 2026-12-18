@@ -14,8 +14,8 @@ namespace Projection
 open Parser.Family.Projection (Binds intro row_origin)
 open Diagnostics.Substitution (output)
 
-private theorem projectedBindings grouped env row (ok : Environment env) :
-    Environment ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env row).getD env) := by
+private theorem projectedBindings grouped env (ok : Environment env) :
+    Environment ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env).getD env) := by
   unfold Vive.Surface.Frame.CodeProjection.cellBindings
   split
   · exact ok
@@ -38,22 +38,6 @@ private theorem projectedBindings grouped env row (ok : Environment env) :
         · exact valid.insert _ (integer _)
     exact fold none ok
 
-private theorem copied (names) (ok : Environment env) :
-    Environment (Vive.Surface.Frame.CodeProjection.aliasValues names env) := by
-  unfold Vive.Surface.Frame.CodeProjection.aliasValues
-  suffices ∀ acc, Environment acc → Environment
-      (names.foldl (fun acc (key,name) => (env[key]?).elim acc (acc.insert name)) acc) from this env ok
-  induction names with
-  | nil => exact fun _ h => h
-  | cons p _ ih =>
-    intro acc valid
-    obtain ⟨key,name⟩ := p
-    rw [List.foldl_cons]
-    apply ih
-    cases h : env[key]? with
-    | none => simpa [h] using valid
-    | some v => simpa [h] using valid.insert name (ok key v h)
-
 private theorem binds (books : Books codes) : Binds Environment codes path := by
   refine ⟨projectedBindings, ?_⟩
   intro lines r env prev stop d ok step
@@ -63,12 +47,12 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
   cases step with
   | loop _ capture use_ =>
     intro vs hit
-    exact copied _ (selectedColumns _ (selected use_ capture.2.1 lexical ok vs hit) ok)
+    exact selectedColumns _ (selected use_ capture.2.1 lexical ok vs hit) ok
   | staged _ use_ =>
     have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact lexical)
     cases d with
     | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
-    | rows _ _ => exact fun vs hit => copied _ (selectedColumns _ (valid vs hit) ok)
+    | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
 
 theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
     Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0).header.words := by
@@ -322,7 +306,7 @@ private theorem rewritten {scope : Vive.Surface.Frame.Codes} (known : Books scop
   · have emitted := pieces known (selectedPieces (words src) _ _) joined
     exact Single.append (by decide) (emitted.join (by decide))
 
-theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys outer move)
+theorem file (h : Parser.Family.Projection.Expansion path lines pos previous books index stop ys outer move)
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes)
     (env : Environment outer.values := by intro k v eq; simp at eq) :
     OutputRows ys ∧ Books index.codes := by
@@ -337,23 +321,11 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
     split
     · exact schema rows s
     · exact substituted_text (schema rows s) env
-  · obtain ⟨_,frag,projected⟩ := piece
-    apply rewritten scope projected
-    rcases frag with rfl | ⟨src,ys,plan,y,hit,rfl⟩
-    · rw [mark.text]
-      apply leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
-      rintro _ ⟨i,hi,rfl⟩
-      exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
-    · obtain ⟨r,mem,env,_,env_,_,_,entry,mark⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
-      obtain ⟨i,live,_,rfl⟩ := Parser.Family.Projection.physical_member mem
-      have text : Written (Parser.Family.Projection.physical src.source).toList := by
-        simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src.source '\n').mp rfl).clean
-      change Single y.text
-      rw [mark.text]
-      apply leaf (text _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))) env_ entry
-      intro a hit
-      obtain ⟨j,hj,_,rfl⟩ := Parser.Family.Projection.physical_member hit
-      exact text _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))
+  · apply rewritten scope piece
+    rw [mark.text]
+    apply leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
+    rintro _ ⟨i,hi,rfl⟩
+    exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
 
 end Projection
 

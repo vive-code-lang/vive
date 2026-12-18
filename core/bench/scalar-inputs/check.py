@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as scratch:
   return ok
 end
 pub fn twice_bits(raw:word):word
-  x := f32.from_bits(raw)?
+  x := f32.from_bits(raw)
   invoke sum(x,x,y)?
   return y.bits
 """

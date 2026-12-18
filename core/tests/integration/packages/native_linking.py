@@ -206,7 +206,7 @@ def name_lookup(work):
 places: word
 fn step(x) -> value => x +% 1
 namespace lane
-  pub fn observe(x) -> value => step(x)? +% min(x, 1)
+  pub fn observe(x) -> value => step(x) +% min(x, 1)
 """)
 
     def observe(cache):
@@ -219,7 +219,7 @@ namespace lane
     lib.write_text(lib.read_text() + "pub fn lane_step(x) -> value => x +% 2\npub fn min(x, y) -> value => x\n")
     assert observe(cache) == observe(work/"lane-cold") == 11
     source = caller / "lib.vive"
-    source.write_text(source.read_text().replace("min(x, 1)", "steps.min(x, 1)?"))
+    source.write_text(source.read_text().replace("min(x, 1)", "steps.min(x, 1)"))
     assert observe(cache) == 19
 
     # Edited defaults must reach both an omitted input and a constructed field.
@@ -229,7 +229,7 @@ type Input = Byte
 fn value(inc:Input=1):Byte => inc
 pub fn lane_observe(x):word
   item := Request(payload: x)
-  return bias(item.payload)? +% bias(x, value()?)? +% word(item.fee)
+  return bias(item.payload) +% bias(x, value()) +% word(item.fee)
 """)
     for n, fee in ((3, 2), (7, 2), (7, 5), (3, 2)):
         lib.write_text(f"""places: word
@@ -251,7 +251,7 @@ pub fn bias(x:word, delta:Byte={n}):word => x +% word(delta)
 
     # The declared range is checked even when the caller supplies every input.
     src = caller / "lib.vive"
-    src.write_text(src.read_text().replace("inc:Input=1", "inc:Input=256").replace("value()?", "value(1)?"))
+    src.write_text(src.read_text().replace("inc:Input=1", "inc:Input=256").replace("value()", "value(1)"))
     invoke(caller, cache, "check", error="default 256")
 
 
@@ -276,15 +276,15 @@ pub extern c threadsafe fn open() -> id:word = new_queue effect channel.open@id
 extern c threadsafe fn send(id:word) = put effect channel.select@id
 extern c threadsafe fn recv(id:word) = get effect channel.offer@id
 pub fn sender(tx:word,rx:word)
-  send tx ?
-  send tx ?
-  recv rx ?
-  recv rx ?
+  send tx
+  send tx
+  recv rx
+  recv rx
 pub fn peer(tx:word,rx:word)
-  recv rx ?
-  send tx ?
-  recv rx ?
-  send tx ?
+  recv rx
+  send tx
+  recv rx
+  send tx
 """
     (app/"lib.vive").write_text("""import effects (Pair, public_leaf, protected, open, sender, peer)
 method action<T> in pair:Pair ok = err =
@@ -314,7 +314,7 @@ pub fn network [deadlock_free]() !{spawn}
     for alternative, reason in [
         (original.replace("pair.fd","pair.peer"), "outside the permitted resources"),
         (original.replace("  invoke release(id) either","  return"), "worker returns while holding a lock"),
-        (original[:original.index("fn peer")] + "fn peer(tx:word,rx:word)\n  sender tx rx ?\n", "circular wait"),
+        (original[:original.index("fn peer")] + "fn peer(tx:word,rx:word)\n  sender tx rx\n", "circular wait"),
     ]:
         pack(alternative)
         invoke(app, cache, "check", error=reason)

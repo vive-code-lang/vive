@@ -13,12 +13,12 @@ pub fn direct(..Args):Result<N,Code>
     err(error) => return Err(error)
 
 pub fn after(..Args):Result<N,Code>
-  match direct(..)?
+  match direct(..)
     Ok(x) => return Ok(x + 1)
     Err(error) => return Err(error)
 
 pub fn snapshot(..Args):Result<N,Code>
-  stored := direct(..)?
+  stored := direct(..)
   copy := stored
   let first:N
   match copy
@@ -32,27 +32,27 @@ pub fn snapshot(..Args):Result<N,Code>
     Err(error) => return Err(error)
 
 pub fn converted(..Args):Result<bool,Code>
-  match direct(..)?
+  match direct(..)
     Ok(x) => return Ok(x > 0)
     Err(error) => return Err(error)
 
 pub fn conjunction(..Args):Result<bool,Code>
   if n == 0 return Ok(false)
-  return converted(..)?
+  return converted(..)
 
 pub fn disjunction(..Args):Result<bool,Code>
   if n > 0 return Ok(true)
-  return converted(..)?
+  return converted(..)
 
 pub fn negation(..Args):Result<bool,Code>
-  match converted(..)?
+  match converted(..)
     Ok(flag) => return Ok(!flag)
     Err(error) => return Err(error)
 
 pub fn looped(..Args):Result<N,Code>
   sum:N := 0
   for i in 0..3
-    match direct(ok, N(i), e)?
+    match direct(ok, N(i), e)
       Ok(x) => sum += x
       Err(error) => return Err(error)
   return Ok(sum)
@@ -62,31 +62,31 @@ fn overflow():N
   return edge + 1
 
 pub fn error_first(..Args):Result<N,Code>
-  match direct(false, n, e)?
-    Ok(x) => return Ok(x + overflow()?)
+  match direct(false, n, e)
+    Ok(x) => return Ok(x + overflow())
     Err(error) => return Err(error)
 
 pub fn trap_first(..Args):Result<N,Code>
-  x := overflow()?
-  match direct(false, n, e)?
+  x := overflow()
+  match direct(false, n, e)
     Ok(y) => return Ok(x + y)
     Err(error) => return Err(error)
 
 pub fn two_errors(..Args):Result<N,Code>
-  match direct(false, n, e)?
+  match direct(false, n, e)
     Ok(x) =>
-      match direct(false, n, 7)?
+      match direct(false, n, 7)
         Ok(y) => return Ok(x + y)
         Err(second) => return Err(second)
     Err(first) => return Err(first)
 
 pub fn recovered(..Args):Result<N,Code>
-  match after(..)?
+  match after(..)
     Ok(x) => return Ok(x)
     Err(error) => return Ok(N(error) + 10)
 
 pub fn scalar(..Args):N
-  match after(..)?
+  match after(..)
     Ok(x) => return x
     Err(error) => return N(error) + 10
 

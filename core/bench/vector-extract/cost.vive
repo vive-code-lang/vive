@@ -7,9 +7,9 @@ family Extract kind T owns
     mode := action & 3
     let scan:VectorRetain<T>
     if action < 4
-      scan = vector_extract_if(move vec, first, end)?
+      scan = vector_extract_if(move vec, first, end)
     else
-      scan = vector_retain(move vec)?
+      scan = vector_retain(move vec)
     calls := 0
     removed := 7
     # Only the parity predicate depends on the current tag.
@@ -40,15 +40,15 @@ family Extract kind T owns
     return removed * 33 + calls
 
   pub fn extract_{kind}(n first end action:word) -> result:word
-    using vec := buffer.init<T>(n)?
+    using vec := buffer.init<T>(n)
     for i in ..n
       static if owns
-        using on fail item := owner.from(i, i ^ 90)?
+        using on fail item := owner.from(i, i ^ 90)
         buffer.put(vec, item)?
       static else
         value := i
         buffer.put(vec, value)?
-    h := apply_{kind}(edit vec, first, end, action)?
+    h := apply_{kind}(edit vec, first, end, action)
     let item:T
     while try buffer.take(vec, item)
       using item

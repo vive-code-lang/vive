@@ -101,7 +101,7 @@ pub fn extract_field src:bytes edit dst:mutbytes field width low count
     dst[i] = (src.u32le[@4 *% i] >> shift) & mask
 
 pub fn extract_bit src:bytes edit dst:mutbytes field count
-  extract_field(src, edit dst, field 1 0 count)?
+  extract_field(src, edit dst, field 1 0 count)
 
 pub family FieldCopy(name, cell, ss, ds)
   pub fn {name} src:bytes edit dst:mutbytes origin target first limit
@@ -120,29 +120,40 @@ pub fn checked_reverse src:bytes edit dst:mutbytes origin
   for i in ..dst.len
     dst[i] = src[origin +% 0xffffffffffffffff * i]
 
-static for op in [and or xor]
+static for kind, op in [and or xor]
   static for cell step in [u8 1, u16le 2, u32le 4]
     pub fn running_{op}_{cell}(edit bank:mutbytes, source target count seed mask:word) -> result:word
       state := seed
       for i in ..count
         x := bank.{cell}[@source +% step *% i]
-        op state state x
+        static if kind == 0
+          state &= x
+        static if kind == 1
+          state |= x
+        static if kind == 2
+          state ^= x
         bank.{cell}[@target +% step *% i] = state ^ mask
       return state
 
+codes Prefix = Add Subtract Multiply
 pub static table PrefixCases
-  total +% u8 1 255
-  difference -% u16le 2 65535
-  product *% u32le 4 0xffffffff
-  product64 *% u64le 8 0xffffffffffffffff
-  total64 +% u64le 8 0xffffffffffffffff
+  total Prefix::Add u8 1 255
+  difference Prefix::Subtract u16le 2 65535
+  product Prefix::Multiply u32le 4 0xffffffff
+  product64 Prefix::Multiply u64le 8 0xffffffffffffffff
+  total64 Prefix::Add u64le 8 0xffffffffffffffff
 
 static for name join cell size bits in PrefixCases
   pub fn prefix_{name}(edit bank:mutbytes, src dst first limit seed flip):word
     state := seed
     for i in first..limit
       place x = bank.{cell}[@src +% size *% i]
-      state = if i == 0 then x else (state {join} x) & bits
+      static if join == Prefix::Add
+        state = if i == 0 then x else (state +% x) & bits
+      static if join == Prefix::Subtract
+        state = if i == 0 then x else (state -% x) & bits
+      static if join == Prefix::Multiply
+        state = if i == 0 then x else (state *% x) & bits
       bank.{cell}[@dst +% size *% i] = (state ^ flip) & bits
     return state
 
@@ -175,13 +186,13 @@ fn compare_cell(how prev x):word
   if how == 1 return ~prev & 255
   if how == 5 return (prev +% 37) & 255
   if how == 128 return (prev ^ 128) < (x ^ 128)
-  return shift_cell(..)?
+  return shift_cell(..)
 
 pub fn prefix_compare(edit bank:mutbytes, src dst first limit seed how):word
   state := seed
   for i in first..limit
     x := bank[src +% i]
-    state = if i == 0 then x else compare_cell(how state x)?
+    state = if i == 0 then x else compare_cell(how state x)
     place out = bank[dst +% i]
     out = if seed != 0 then (state ^ how) & 255 else state
   return state

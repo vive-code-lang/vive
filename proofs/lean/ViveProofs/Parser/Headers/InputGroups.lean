@@ -21,11 +21,12 @@ def InputItem (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
   let skip := if prefixed then 3 else 1
   let target := signatureAt ts (i+skip)
   let used := skip+target.2
-  ∃ first selected, ts[i+1]? = some first ∧ (prefixed → i+3 < ts.size) ∧
+  ∃ first selected, ts[i+1]? = some first ∧ (ts[i]!.lexical && (!prefixed || ts[i+2]!.lexical)) ∧ (prefixed → i+3 < ts.size) ∧
     ts[i+1+used]?.any (fun t => t.text == "," || t.text == ")") ∧
     signatureFor? table defaults target.1 = some selected ∧ eligible selected.tokens ∧
     used = count ∧
-    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++ slots selected.tokens
+    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++
+        (slots selected.tokens).modify 1 (capturedAt target.1.toSite)
       else openedAt (slots selected.tokens) target.1.toSite) = out
 
 private theorem if_ok (p : Prop) [Decidable p] (a b : Except String α) :
@@ -43,10 +44,10 @@ private theorem splice_iff : splice path table defaults ts i acc = .ok (n,out) �
   cases ts[i+1]? <;>
     simp [prefixed_row,if_ok,Vive.Surface.failAt,except_bind_ok_iff,selected_iff,pure,Except.pure,Functor.map,Except.map]
   constructor
-  · rintro ⟨room,stop,sig,pick,valid,count,joined⟩
-    exact ⟨_,⟨room,stop,sig,pick,valid,count,rfl⟩,joined⟩
-  · rintro ⟨_,⟨room,stop,sig,pick,valid,count,rfl⟩,joined⟩
-    exact ⟨room,stop,sig,pick,valid,count,joined⟩
+  · rintro ⟨written,room,stop,sig,pick,valid,count,joined⟩
+    exact ⟨_,⟨written,room,stop,sig,pick,valid,count,rfl⟩,joined⟩
+  · rintro ⟨_,⟨written,room,stop,sig,pick,valid,count,rfl⟩,joined⟩
+    exact ⟨written,room,stop,sig,pick,valid,count,joined⟩
 
 /-- The closing delimiter ends substitution. Ordinary tokens retain
     their site and order, even inside nested groups. -/

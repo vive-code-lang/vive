@@ -39,11 +39,11 @@ theorem copied {env : Vive.Surface.Frame.Substitution.Bindings} (empty : env.isE
   rfl
 
 theorem raw (indices : Vive.Source.AssemblyText.Literals rows asm) (marked : indices.val.contains i)
-    (pipe : rows[i]!.toSubstring.trimLeft.front = '|') (plain : PlainRow rows[i]!) :
-    expandLine file o rows[i]! indent (Vive.Surface.Frame.Assembly.bindings indices indent i env) pad =
+    (plain : PlainRow rows[i]!) :
+    expandLine file o rows[i]! indent (Vive.Surface.Frame.Assembly.bindings indices i env) pad =
       .ok (literal o rows[i]! (min indent (spaces rows[i]!).length) pad) := by
   apply copied _ plain
-  simp [Vive.Surface.Frame.Assembly.bindings,marked,pipe]
+  simp [Vive.Surface.Frame.Assembly.bindings,marked]
 
 theorem marked (payload : Payload row input) (read : expandLine file o row n env "" = .ok r) : Pipe r.text := by
   have h := expandLine_iff.mp read

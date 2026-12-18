@@ -7,19 +7,19 @@ import std.native.flushed_f32 as native_flush (FlushedAddRows, FlushedProductRow
 instantiate Sum(family_sum)
 
 pub fn ambient_sum(x y:f32) -> result:f32
-  result = ambient_f32_add(x, y)?
+  result = ambient_f32_add(x, y)
 
 arithmetic checked ambient
 fn twice [checked] (value:f32) -> result:f32 => value + value
 
 pub fn double_sum(x y:f32) -> result:f32
-  value := ambient_sum(x, y)?
-  result = twice(value)?
+  value := ambient_sum(x, y)
+  result = twice(value)
 
 fn bits32(value:f32) -> bits => value.bits
 
 pub fn constants() -> narrow wide tiny invalid
-  a := bits32(static((16777216 + 1) - 16777216))?
+  a := bits32(static((16777216 + 1) - 16777216))
   b := static((16777216 + 1) - 16777216)
   c := static(-1 * 5e-324 / 2)
   d := static(0 / 0)
@@ -30,29 +30,29 @@ pub fn unsigned_sample raw:word -> result:f32
   invoke convert_unsigned raw result ?
 
 pub fn convert_samples left right:word -> signed unsigned:f32
-  return ambient_f32_from_i32(left)?, unsigned_sample(right)?
+  return ambient_f32_from_i32(left), unsigned_sample(right)
 
 pub fn sample(raw:i64):f32 => f32(raw)
 
 pub fn sum_samples(raw:i64, count:word):f32
   total:f32 := 0.0
   for i in ..count
-    total += sample(raw +% i64(i))?
+    total += sample(raw +% i64(i))
   return total
 
 fragment Products place dst place x place y syntax update
   for left place acc place right in x.u32le dst.u32le y.u32le over ..x.u32le.len
-    acc = update(acc, left, right)? & u32.max
+    acc = update(acc, left, right) & u32.max
 
 instantiate FlushedProductRows(flushed_products, Products)
 
 pub fn scalar_products dst:mutbytes x y:bytes
   expand Products dst x y f32_bits_mul_then_add_flush
 
-fragment PairSums step place dst place src syntax add
+fragment PairSums step place dst place src syntax combine
   for i in ..dst.f32le.len
     x y := src.f32le[step * i + each [0 1]]
-    dst.f32le[i] = add(x y)?
+    dst.f32le[i] = combine(x y)
 
 instantiate FlushedAddRows(pair_sums, PairSums, 2)
 

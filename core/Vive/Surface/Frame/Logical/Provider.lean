@@ -14,7 +14,7 @@ structure Provider where
 
 def cPointer (head : Token) : Parse String := do
   let ro := head.text == "const"
-  let base ← if ro then Surface.take else pure head
+  let base ← if ro then Surface.requireLexical head *> Surface.take else pure head
   unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
   Surface.expect "*"
   return (if ro then "cptr<" else "ptr<") ++ base.text ++ ">"
@@ -29,8 +29,11 @@ def cCell : Parse String := do
 
 def cInput : Parse String := do
   let head ← Surface.take
-  if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
+  if head.text == "_" && (← Surface.peek).text != "*" then
+    Surface.requireLexical head
+    return "arg"
   unless ← Surface.accept ":" do return ← cPointer head
+  Surface.requireLexical head
   if head.text == "out" || head.text == "inout" then
     let ty ← cCell
     if ← Surface.accept "." then
@@ -75,6 +78,7 @@ def cABI (address : Bool) : Parse (List String) := do
   if !address && ["via","effect","nowait","<eof>"].contains start.text then return []
   let args ← if start.text == "(" then Parser.parens cInput else pure #[]
   let mode ← Surface.take
+  Surface.requireLexical mode
   unless mode.text == "end" || (Core.Foreign.CResult.ofName? mode.text).isSome do
     Surface.syntaxError mode "expected value, zero, nonzero, nonnull, nullable, nonnegative, end or void"
   let mut inputs := args.toList
@@ -88,9 +92,9 @@ def cABI (address : Bool) : Parse (List String) := do
   return ["abi",mode.text ++ hints]
 
 def callback : Parse (List String × Array Token) := do
-  unless ← Surface.accept "via" do return ([],#[])
+  unless ← Surface.acceptKeyword "via" do return ([],#[])
   let first ← get
-  let target ← parseWord ["(","effect","nowait","<eof>"]
+  let target ← namedWord ["(","effect","nowait","<eof>"]
   let start ← Surface.peek
   let tokens := first.tokens.extract first.pos (← get).pos
   if start.text != "(" then return (["via",target],tokens)
@@ -101,8 +105,8 @@ def callback : Parse (List String × Array Token) := do
 def effect : Parse (List String) := do
   let mark ← Surface.peek
   if ["effect","nowait"].contains mark.text then
-    discard Surface.take
-    return [mark.text,← parseWord ["<eof>"]]
+    Surface.takeKeyword
+    return [mark.text,← namedWord ["<eof>"]]
   Surface.expect "<eof>"
   return []
 
@@ -134,7 +138,7 @@ def providerTarget : Parse (List String × Array Token) := do
     let arg ← Surface.peek
     let result ← Surface.peekAt 1
     match readKind? head.text arg.text result.text with
-    | some op => headerRead op
+    | some op => Surface.requireLexical head *> headerRead op
     | none =>
       unless Identifier.valid head.text do Surface.syntaxError head "expected a C symbol or function address"
       pure head.text
@@ -143,24 +147,26 @@ def providerTarget : Parse (List String × Array Token) := do
   return ([target] ++ via.1 ++ (← effect) ++ abi,via.2)
 
 /-- Singletons have a fixed extent. Initialization has no owner fields. -/
-def singleExtent (address : String) : String :=
-  if address == "initialize" || address == "location" || address == "layout" then "-" else "1"
+def singleExtent (address : Token) : String :=
+  if address.lexical && ["initialize","location","layout"].contains address.text then "-" else "1"
 
 def adapterName (op : String) := if op == "initialize" then "construct" else op
 
 def regionTarget : Parse (List String × Array Token) := do
   let address ← Surface.take
-  unless Identifier.valid address.text do
+  let field := address.unquoted.text
+  unless Identifier.valid field do
     Surface.syntaxError address "expected an address field, initialize, edit, location or layout"
   if address.text ∈ ["edit","initialize"] && (← Surface.peek).text == "via" then
+    Surface.requireLexical address
     let (["via",worker],tokens) ← callback | Surface.syntaxError address "expected via WORKER"
     Surface.expect "<eof>"
     return ([adapterName address.text,"-","via",worker],tokens)
-  if ← Surface.accept "<eof>" then return ([address.text,singleExtent address.text],#[])
-  let extent ← Surface.take
+  if ← Surface.accept "<eof>" then return ([field,singleExtent address],#[])
+  let extent := (← Surface.take).unquoted
   unless Identifier.valid extent.text do Surface.syntaxError extent "expected an extent field"
   Surface.expect "<eof>"
-  return ([address.text,extent.text],#[])
+  return ([field,extent.text],#[])
 
 def providerHead? (ts : Array Token) := ts.findIdx? (fun t => t.text == "fn" || t.text == "proc")
 

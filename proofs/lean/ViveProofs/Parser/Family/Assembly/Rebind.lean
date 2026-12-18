@@ -33,47 +33,36 @@ theorem Parts.rebind (src : Parts false path line env col text (.ok ps)) (bind_ 
       obtain ⟨_,replacement⟩ := bind_ _ _ argument
       exact ⟨_,.parameter hole replacement ok⟩
 
-theorem Plan.rebind (src : Plan path srcOrigin row k env pad ps) (bind_ : Subsumes env dstEnv) :
-    ∃ parts, Plan file dstOrigin row indent dstEnv padding_ parts := by
+theorem Plan.rebind (src : Plan path srcOrigin row k env pad ps payload) (bind_ : Subsumes env dstEnv) :
+    ∃ parts words, Plan file dstOrigin row indent dstEnv padding_ parts words := by
   cases src with
-  | regular plain => exact ⟨_,.regular plain⟩
+  | regular plain => exact ⟨_,[],.regular plain⟩
   | interpolated payload parts =>
     obtain ⟨_,ok⟩ := parts.rebind bind_
-    exact ⟨_,.interpolated payload ok⟩
+    exact ⟨_,_,.interpolated payload ok⟩
 
-/-- The symbolic value of a formal is its identifier in each supported spelling. -/
-def formals (names : Array String) :=
-  HashMap.ofList (names.toList.zip (names.map Vive.Surface.Frame.Family.unbraced).toList)
+/-- A symbolic operand names its lexical slot. -/
+def formals (names : Array String) := HashMap.ofList (names.toList.zip names.toList)
 
 def Supports (names : Array String) (env : HashMap String String) :=
-  ∀ name, ("{" ++ name ++ "}") ∈ names.toList ∨ name ∈ names.toList ∨
-    ("`" ++ name ++ "`") ∈ names.toList → ∃ v, Bound env name v
+  ∀ name, Vive.Surface.Frame.Family.bindingName name ∈ names.toList → ∃ v, Bound env name v
 
 theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodup) :
     Subsumes (formals names) env := by
   intro name value used
-  have key_in (key value : String) (hit : (formals names)[key]? = some value) : key ∈ names.toList := by
-    have same : (names.map Vive.Surface.Frame.Family.unbraced).toList.length = names.toList.length := by simp
-    obtain ⟨_,mem,_⟩ := ((bindings distinct same).2 key value).mp hit
-    exact List.mem_of_getElem? mem
   obtain ⟨raw,hit,_⟩ := Option.map_eq_some.mp used.1
-  cases braced : (formals names)["{" ++ name ++ "}"]? with
-  | some x => exact h name (.inl (key_in _ x braced))
-  | none =>
-    cases bare : (formals names)[name]? with
-    | some x => exact h name (.inr (.inl (key_in name x bare)))
-    | none =>
-      exact h name (.inr (.inr (key_in _ raw (by simpa [braced,Vive.Surface.Frame.Family.explicit?,bare] using hit))))
+  obtain ⟨_,mem,_⟩ := ((bindings distinct rfl).2 _ raw).mp hit
+  exact h name (List.mem_of_getElem? mem)
 
 def Symbolic (names : Array String) (row : String) :=
-  ∃ ps, Plan "" {number:=1} row 0 (formals names) "" ps
+  ∃ ps payload, Plan "" {number:=1} row 0 (formals names) "" ps payload
 
 theorem Symbolic.fills (ok : Symbolic names row) (h : Supports names env) (distinct : names.toList.Nodup)
     (o : RowOrigin) (file pad : String) :
     ∃ out, expandLine file o row indent env pad = .ok out ∧ Rendered file o row indent env pad out := by
-  obtain ⟨_,plan⟩ := ok
-  obtain ⟨parts,spec⟩ := plan.rebind (h.subsumes distinct) (dstOrigin:=o) (file:=file) (indent:=indent) (padding_:=pad)
-  let reading : Rendered file o row indent env pad (parts.foldl Diagnostics.Substitution.emit ⟨"",o⟩) := ⟨parts,spec,rfl⟩
+  obtain ⟨_,_,plan⟩ := ok
+  obtain ⟨_,_,spec⟩ := plan.rebind (h.subsumes distinct) (dstOrigin:=o) (file:=file) (indent:=indent) (padding_:=pad)
+  obtain ⟨_,reading⟩ := spec.rendered
   exact ⟨_,rendered_iff.mpr reading,reading⟩
 
 private theorem symbolic_iff :
@@ -83,12 +72,10 @@ private theorem symbolic_iff :
     cases e : expandLine "" {number:=1} row 0 (formals names) "" with
     | error => rw [e] at ok; cases ok
     | ok out =>
-      obtain ⟨parts,spec,_⟩ := rendered_iff.mp e
-      exact ⟨parts,spec⟩
-  · rintro ⟨parts,h⟩
-    let seed : RowOrigin := {number:=1}
-    let shape : Rendered "" seed row 0 (formals names) "" (parts.foldl Diagnostics.Substitution.emit ⟨"",seed⟩) :=
-      ⟨parts,h,rfl⟩
+      obtain ⟨ps,payload,spec,_⟩ := rendered_iff.mp e
+      exact ⟨ps,payload,spec⟩
+  · rintro ⟨_,_,h⟩
+    obtain ⟨_,shape⟩ := h.rendered
     rw [rendered_iff.mpr shape]
     rfl
 

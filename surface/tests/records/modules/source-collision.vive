@@ -3,7 +3,7 @@ import alpha as a
 import beta as b
 
 pub fn run(n:a.Wide, flag:bool):a.Wide
-  first := a.run(n, flag)?
-  second := b.run(b.Wide(n), flag)?
+  first := a.run(n, flag)
+  second := b.run(b.Wide(n), flag)
   if first == a.Wide(second) return first
   return 0

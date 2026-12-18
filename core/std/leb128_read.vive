@@ -4,7 +4,7 @@ pub codes UlebFault = Short Invalid Noncanonical
 pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose syntax issue=_ syntax bounded=1 syntax minimal=1
   static if diagnose != 0
     issue = UlebFault::Short
-  byte := src[at]?
+  byte := src[at]
   at +%= 1
   if shift == 63
     static if diagnose != 0
@@ -25,7 +25,7 @@ pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagn
 # The tenth byte must terminate. Bounded mode limits it to one payload
 # bit. Otherwise the value retains the low 64 bits. Minimal mode
 # rejects an extra zero group at the high end.
-pub fn uleb64_prefix(src:bytes offset:word bounded minimal:word=1) -> next value:word ! issue:word
+pub fn uleb64_prefix(src:bytes offset:word bounded:word=1 minimal:word=1) -> next value:word ! issue:word
   let acc at:word
   at acc = offset 0
   for i in ..10

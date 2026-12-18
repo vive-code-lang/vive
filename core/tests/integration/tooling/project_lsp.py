@@ -156,7 +156,7 @@ def main(project):
     manifest.write_text('[package]\nlanguage = "1"\nname = "aliases"\nversion = "1"\n' + "".join(
         f'[[module]]\nname = "{name}"\nsources = ["{name}.vive"]\n' for name in modules))
     with (project / "middle.vive").open("a") as src:
-        src.write("pub fn a(x:bool):bool => x\npub fn use_a(x:bool):bool => a(x)?\n")
+        src.write("pub fn a(x:bool):bool => x\npub fn use_a(x:bool):bool => a(x)\n")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
         ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
@@ -183,15 +183,15 @@ pub fn sizes() -> n:word
   t := Row([7,9])
   n = sizeof<t.K[t.K::*.len]>() +% t.K.len +% (
     t).K.len
-  n +%= t.len()? +% sizeof<u8[t::*.len]>() +% t::max
+  n +%= t.len() +% sizeof<u8[t::*.len]>() +% t::max
 codes t = First=u8.max max=3
 codes Book columns cost:u8
   cost 9
 pub fn charge():word
   cost := 1
   return cost +% Book::cost[0] +% Book::cost.cost +% t.Quantity[0]
-static for k head in [1 table]
-  pub {head} Prices
+static for k in [1]
+  pub table Prices
     columns cost{k}:u16
     7
   pub fn read{k}(Prices:word):word => Prices::cost{k}[Prices]
@@ -208,8 +208,8 @@ record Bits mask:word derive copy forget
         ask(5, "references", "arithmetic", 2, 18, context={"includeDeclaration": False}),
         ask(6, "references", "middle", 7, 11, context={"includeDeclaration": False}),
         ask(7, "references", "arithmetic", 3, 7, context={"includeDeclaration": False}),
-        ask(8, "definition", "middle", 12, 30), ask(9, "definition", "middle", 12, 8),
-        ask(10, "definition", "middle", 12, 49),
+        ask(8, "definition", "middle", 12, 29), ask(9, "definition", "middle", 12, 8),
+        ask(10, "definition", "middle", 12, 48),
         ask(11, "references", "middle", 17, 3, context={"includeDeclaration": False}),
         ask(12, "references", "middle", 15, 3, context={"includeDeclaration": False}),
         ask(13, "references", "middle", 23, 17, context={"includeDeclaration": False}),
@@ -233,7 +233,7 @@ record Bits mask:word derive copy forget
         assert [r["range"]["start"] for r in values[12]] == [at(18, 40)]
         assert [r["range"]["start"] for r in values[13]] == [at(23, 54)]
         assert [r["range"]["start"] for r in values[14]] == [at(18, 23), at(18, 45)]
-        assert values[15]["range"]["start"] == at(20, 13)
+        assert values[15]["range"]["start"] == at(20, 12)
         assert values[16]["range"]["start"] == at(21, 12)
         assert values[17]["uri"] == doc("arithmetic")["uri"] and values[17]["range"]["start"] == at(4, 10)
         assert [r["range"]["start"] for r in values[18]] == [at(26, 64)]
@@ -244,11 +244,11 @@ record Bits mask:word derive copy forget
     exits = "pub fn read(x:word) -> value:word ! word:word"
     call = "  if try invoke a.read(x:x, value:value, word:word)"
     member = "  pub fn Box_n{k}(box:Box,pad:word=1,fee:word=2):word => box.n +% fee"
-    shared = "  fn amount{k}(box:a.Box):word => box.n{k}(fee:3)?"
-    second = "fn two(box:a.Box):word => box.n2(fee:2)?"
+    shared = "  fn amount{k}(box:a.Box):word => box.n{k}(fee:3)"
+    second = "fn two(box:a.Box):word => box.n2(fee:2)"
     step = "pub fn step(edit x:word, delta:word):word"
-    first = "  before := rows[1].x[0].inc(delta:1)?"
-    last = "  return rows[0].x[1].inc(delta:3)?"
+    first = "  before := rows[1].x[0].inc(delta:1)"
+    last = "  return rows[0].x[1].inc(delta:3)"
     (project / "arithmetic.vive").write_text(f"module arithmetic\n{exits}\n  if x == 0 fail 9\n  return x\n"
                                              f"pub record Box n:word derive copy forget\nstatic for k in [1 2]\n{member}\n"
                                              f"{step}\n  x +%= delta\n  return x\n")
@@ -290,15 +290,15 @@ record Bits mask:word derive copy forget
     pair = "fn sum(..a.Left, ..tail:a.Right):word => n +% tail.n"
     inputs = "  pub signature Inputs{k}(value{k}:word)"
     worker = "  fn read{k}(..Inputs{k},pad:word=1,extra{k}:word=2):word => value{k} +% extra{k}"
-    relay = "  fn relay{k}<T:integer>(seed:T):word => read{k}(value{k}:word(seed),extra{k}:0)?"
-    pick = "fn pick():word => read2(value2:1,extra2:2)? +% relay1<word>(seed:1)? +% relay2<word>(seed:2)?"
+    relay = "  fn relay{k}<T:integer>(seed:T):word => read{k}(value{k}:word(seed),extra{k}:0)"
+    pick = "fn pick():word => read2(value2:1,extra2:2) +% relay1<word>(seed:1) +% relay2<word>(seed:2)"
     (project / "pages.vive").write_text(f"module pages\nstatic for k in [1 2]\n{page}\n{helper}\n"
                                        f"static for k in [1 2]\n{inputs}\n{worker}\n{relay}\n{pick}\n")
     (project / "arithmetic.vive").write_text("module arithmetic\ntype Cell = bytes<u16be>\n"
                                              "pub signature Read(src.Cell:bytes)\npub signature Use(..Read) -> n:word\n"
                                              "pub import pages (Page1 as Left, Page2 as Right, Inputs2 as Source2)\n"
                                              "pub family Supply\n  signature Bonus(count:word)\n")
-    late = "  fn inc(..`Gain`, ..{Gain}):word => step +% count"
+    late = "  fn inc(..Gain, ..`Extra`):word => step +% count"
     load = "  fn load{k}(..a.Source{k}):word => value{k}"
     (project / "middle.vive").write_text("""import arithmetic as a
 type Cell = bytes<u16le>
@@ -311,7 +311,7 @@ pub fn read(..a.Read):word
 signature: data.Cell:bytes
 pub fn own(data):word => Cell[0]
 pub fn marker [checked]:a.Use => Cell[0]
-""" + pair + f"\nstatic for k in [2]\n{load}\nsignature Gain(step:word)\nfamily Late Gain\n{late}\n"
+""" + pair + f"\nstatic for k in [2]\n{load}\nsignature Gain(step:word)\nfamily Late Extra\n{late}\n"
         "instantiate a.Supply\ninstantiate Late Bonus\n")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("middle"),
@@ -333,7 +333,7 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(17, "references", "middle", 13, load.index("Source"), context={"includeDeclaration": True}),
         ask(19, "signatureHelp", "pages", 7, relay.index(":0") + 1),
         ask(20, "definition", "middle", 16, late.index("Gain")),
-        ask(21, "definition", "middle", 16, late.rindex("Gain")),
+        ask(21, "definition", "middle", 16, late.index("Extra")),
         message("shutdown", id=18), message("exit"),
     ]
     for values in both_modes(stream):
@@ -367,7 +367,7 @@ pub fn marker [checked]:a.Use => Cell[0]
     (project / "arithmetic.vive").write_text(
         f"module arithmetic\nsignature First(x:word)\nsignature Second(y:word)\n{get}\n{frame}\n  state part left\n  expose left\n")
     same = "  fn read{k}: Value => Value"
-    call = "pub fn calculate(n:word):word => a.get(x:n, y:n)? +% read1(Value:n, spare:0)?"
+    call = "pub fn calculate(n:word):word => a.get(x:n, y:n) +% read1(Value:n, spare:0)"
     use = "pub proc use(a:Item, %a.Pair.part, out?:word) ok(a, %a.Pair.part, out) err(a, %a.Pair.part)"
     body = "  out = left +% a.Pair"
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\n"
@@ -409,7 +409,7 @@ pub fn marker [checked]:a.Use => Cell[0]
     # Resolve the same alias from a logical and a physical caller.
     (project / "arithmetic.vive").write_text("module arithmetic\npub fn increment(x:word) -> y:word => x +% 1\n")
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\n"
-                                       "pub fn calculate(x:word) -> y:word\n  return a.increment(x)?\n")
+                                       "pub fn calculate(x:word) -> y:word\n  return a.increment(x)\n")
 
     def check_imports(sites):
         stream = [
@@ -436,7 +436,7 @@ end
     check_imports([at(0, 7), at(0, 21), at(6, 7)])
 
     (project / "arithmetic.vive").write_text("module arithmetic\npub fn add(a:word,b:word,c:word):word => a\n")
-    both = "pub fn both():word => lane.add(6,2,8) +% lane.`add`(6,2,8)?"
+    both = "pub fn both():word => lane.add(6,2,8) +% lane.`add`(6,2,8)"
     (project / "middle.vive").write_text("module middle\nimport arithmetic as lane\n" + both + "\n")
     check_imports([at(1, 7), at(1, 21), at(2, both.rindex("lane"))])
 
@@ -445,14 +445,14 @@ end
         ("T", "<T:float>", "<f32>", "x", "T.`from_bits`"),
         ("word", "", "", "word", "word.from_bits"),
     ]:
-        call = f"  return {place}.bits +% {worker}(n)?"
+        call = f"  return {place}.bits +% {worker}(n)"
         (project / "middle.vive").write_text(f"module middle\nimport arithmetic as {owner}\n"
-            f"fn cast{params}(n:word):word\n  {place} := {owner}.from_bits(n)?\n{call}\n"
-            f"pub fn calculate():word => cast{use}(2)?\n")
+            f"fn cast{params}(n:word):word\n  {place} := {owner}.from_bits(n)\n{call}\n"
+            f"pub fn calculate():word => cast{use}(2)\n")
         check_imports([at(1, 7), at(1, 21), at(4, call.index(worker))])
 
     call = "`my-lib`.`from_bits`"
-    (project / "middle.vive").write_text(f"module middle\nimport arithmetic as `my-lib`\npub fn calculate():word => {call}(2)?\n")
+    (project / "middle.vive").write_text(f"module middle\nimport arithmetic as `my-lib`\npub fn calculate():word => {call}(2)\n")
     for values in both_modes([message("initialize", {"capabilities": {}}, 1), open_file("middle"),
                               ask(2, "completion", "middle", 2, 0), message("shutdown", id=3), message("exit")]):
         worker = next(c for c in values[2] if c["label"] == "my-lib.from_bits")
@@ -460,7 +460,7 @@ end
 
     for selector, formal in [("max", ""), ("bits", "word:word")]:
         (project / "arithmetic.vive").write_text(f"module arithmetic\npub fn {selector}():word => 43\n")
-        both = f"pub fn calculate({formal}):word => word.{selector} +% word.{selector}()?"
+        both = f"pub fn calculate({formal}):word => word.{selector} +% word.{selector}()"
         (project / "middle.vive").write_text("module middle\nimport arithmetic as word\n" + both + "\n")
         check_imports([at(1, 7), at(1, 21), at(2, both.rindex("word."))])
 
@@ -488,7 +488,7 @@ end
     (project / "alias.vive").symlink_to("left.vive")
     right = helper.format(name="right", value=13)
     (project / "right.vive").write_text(right)
-    logical = "module helpers\nfn h(x:bool):bool => x\npub fn logical(x:bool):bool => h(x)?\n"
+    logical = "module helpers\nfn h(x:bool):bool => x\npub fn logical(x:bool):bool => h(x)\n"
     (project / "logical.vive").write_text(logical)
     stream = [
         message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
@@ -517,7 +517,7 @@ end
     manifest.write_text('[package]\nlanguage="1"\nname="headers"\nversion="1"\n[[module]]\nname="headers"\nsources=["headers.vive"]\n')
     headers = """module headers
 pub fn /*😀*/ adjust(x:word):word => x +% 1
-pub fn score(x:word):word => adjust(x)?
+pub fn score(x:word):word => adjust(x)
 """
     (project / "headers.vive").write_text(headers)
     for values in both_modes([
@@ -537,7 +537,7 @@ fn read(n:word) -> good:word ! code:bool
 pub fn choose(value:word):word
   match try read(value)
     ok(value) =>
-      branch := next(value:value)?
+      branch := next(value:value)
       return branch
     err(value) =>
       if value
@@ -564,12 +564,12 @@ signature Step(value:word) -> total:word
 fn step(seed:word):word
   if seed > 0
     next := fn:Step
-      bump := fn(y:word):Score => Score(next(y)? +% seed)
-      answer := bump(value)?.points
+      bump := fn(y:word):Score => Score(next(y) +% seed)
+      answer := bump(value).points
       total = answer
-    applyStep := fn():word => next(value:3)?
-    return applyStep()?
-  return next(0)?
+    applyStep := fn():word => next(value:3)
+    return applyStep()
+  return next(0)
 record Score points:word derive copy forget
 """
     (project / "scopes.vive").write_text(scoped)
@@ -624,39 +624,39 @@ record Score points:word derive copy forget
     names = """fn outer(x:word) -> y:word => x
 namespace alpha
   fn value(value:word) -> y:word => value
-  fn one(value:word) -> y:word => value(value)?
+  fn one(value:word) -> y:word => value(value)
 
-fn two(x:word) -> y:word => alpha_value(x)?
-fn three(x:word) -> y:word => outer(x)?
+fn two(x:word) -> y:word => alpha_value(x)
+fn three(x:word) -> y:word => outer(x)
 namespace numbers
   static for i in [1, 2]
     fn pick{i}(x:word) -> y:word => x
-  fn probe(x:word) -> y:word => pick1(pick2(x)?)?
+  fn probe(x:word) -> y:word => pick1(pick2(x))
 methods word_read as read
-fn last(x:word) -> y:word => numbers_pick2(alpha_one(x)?)?
+fn last(x:word) -> y:word => numbers_pick2(alpha_one(x))
 codes Tags
   namespace alpha
 
-fn plain(x:word) -> y:word => outer(x)?
+fn plain(x:word) -> y:word => outer(x)
 fn word_read(x:word) -> y:word => x
-fn observe(x:word) -> y:word => x.read()?
+fn observe(x:word) -> y:word => x.read()
 namespace alpha
-  fn again(x:word):word => value(outer(x)?)?
+  fn again(x:word):word => value(outer(x))
 places value:word
 namespace alpha
   fn direct(value:word) -> y:word
     if !try invoke one value:value y:y then invoke value value:value y:y ?
   fn word<T:integer>(x:T):T => x +% 1
-  fn combine(x:word):word => word(x)? +% word<word>(x)? +% alpha_word(x)?
+  fn combine(x:word):word => word(x) +% word<word>(x) +% alpha_word(x)
 record Item x:word derive copy forget
 record Holder item:Item derive copy forget
 fn item(x:word):word => x
-fn convert(Item:Item):word => item(Item.x)?
+fn convert(Item:Item):word => item(Item.x)
 type Payload = Item
 fn min(a:word,b:word):word => a +% b
-fn mixed(x:word):word => min(x, 5) +% `min`(x, 5)?
+fn mixed(x:word):word => min(x, 5) +% `min`(x, 5)
 fn sizeof<T>():word => 43
-fn query():word => sizeof<word>() +% `sizeof`<word>()?
+fn query():word => sizeof<word>() +% `sizeof`<word>()
 record Box<T> T:T derive copy forget
 type Items<T> = Box<T>
 static for j in [1, 2]
@@ -669,7 +669,7 @@ namespace blue
   fn lookup(x:word):word => x
 family Select Space Name Target
   namespace Space
-    fn Name(n:word):word => fetch(x:n)? +% Target(x:n)?
+    fn Name(n:word):word => fetch(x:n) +% `Target`(x:n)
 instantiate Select red pick lookup
 instantiate Select blue pick lookup
 family Fixed
@@ -754,7 +754,7 @@ fn alpha_outer(x:word):word => 99
             at(n, names.splitlines()[n].index("fetch")) for n in (48, 54)]
         assert values[46]["range"]["start"] == at(48, 7)
         assert values[42] == values[43] and [r["range"]["start"] for r in values[42]] == [
-            at(48, names.splitlines()[48].index("Target"))]
+            at(48, names.splitlines()[48].index("`Target`"))]
         assert [r["range"]["start"] for r in values[47]] == [
             at(45, names.splitlines()[45].rindex("x")), at(48, names.splitlines()[48].rindex("x:n"))]
         for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
@@ -763,7 +763,7 @@ fn alpha_outer(x:word):word => 99
 
     # The selection names the provider even when the caller has its own api_sum.
     header = "  pub fn sum(a:word=1, `else`:word=2):word => if a == 0 then `else` else a +% else"
-    call = "fn run():word => sum(`else`: n.api_sum()?)?"
+    call = "fn run():word => sum(`else`: n.api_sum())"
     (project / "named.vive").write_text(f"namespace api\n{header}\n")
     (project / "names.vive").write_text(
         f"import named as n (\n  api_sum as sum)\nfn api_sum():word => 0\n{call}\n")
@@ -796,7 +796,7 @@ pub record Second out out2:word derive copy forget
 pub fn Left_read(self:&Left, step:word):First => First(step, step)
 pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
 """
-    call = "    return (xs[1].read(2)?).out +% xs[0].{pick}(3)?.out{k}"
+    call = "    return (xs[1].read(2)).out +% xs[0].{pick}(3).out{k}"
     (project / "named.vive").write_text(provider)
     (project / "names.vive").write_text(
         "import named as n\nrecord Decoy out:word derive copy forget\n"
@@ -821,16 +821,16 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
     manifest.write_text('[package]\nlanguage="1"\nname="issuers"\nversion="1"\n'
                         'sources=["provider.vive","east.vive","west.vive"]\n')
     local = "fn go1(z:word):word => z"
-    original = "pub fn original():word => go1(z:3)?"
+    original = "pub fn original():word => go1(z:3)"
     template = "  fn go{k}(..s:Step{k}):word"
     capture = "    act := fn(pad:word=1,v{V}:word=2):word => s.{V} +% v{V}"
-    result = "    return act(v{V}:3)?"
+    result = "    return act(v{V}:3)"
     (project / "provider.vive").write_text(f"{local}\n{original}\npub family Make k V\n"
                                            "  signature Step{k}({V}:word)\n"
                                            f"{template}\n{capture}\n{result}\n")
     calls = {}
     for file, role in [("east", "alpha"), ("west", "beta")]:
-        calls[file] = f"pub fn {file}():word => go1(s.{role}:2)?"
+        calls[file] = f"pub fn {file}():word => go1(s.{role}:2)"
         (project / (file + ".vive")).write_text(f'import "provider.vive" (Make)\n'
                                                 f'instantiate Make 1 {role}\n{calls[file]}\n')
     values = session([
@@ -854,22 +854,22 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
     # The provider's worker and an unrelated caller label occupy the same row.
     fragment = ["signature Step(item:word)",
                 "pub fragment Pick(place dst, syntax item,", "  syntax K)",
-                "  `f`{K} := fn(..Step,scale:word=3,v{K}:word=2):word",
+                "  act := fn(..Step,scale:word=3,v{K}:word=2):word",
                 "    tmp := item +% v{K} +% {item}", "    return tmp",
-                "  dst = `f`{K}(item:9,v{K}:7)?"]
+                "  dst = act(item:9,v{K}:7)"]
     (project / "provider.vive").write_text("\n".join(fragment) + "\n")
     keep = "  keep := fn(localArg:word):word => n +% localArg"
-    invoke = "  return keep(localArg:2)?"
+    invoke = "  return keep(localArg:2)"
     for n, file in enumerate(("east", "west"), 1):
         (project / f"{file}.vive").write_text(
             'import "provider.vive" (Pick)\nfn spare(n:word):word\n'
             f"{keep}\n{invoke}\nfn go(n:word) -> result:word\n  value := n\n"
-            f"  expand Pick(result,value,{n})\npub fn {file}():word => go(n:3)?\n")
+            f"  expand Pick(result,value,{n})\npub fn {file}():word => go(n:3)\n")
     values = session([
         message("initialize", {"capabilities": {}}, 1),
         open_file("provider"), open_file("east"), open_file("west"),
         ask(2, "definition", "east", 3, invoke.index("localArg")),
-        ask(3, "definition", "provider", 6, fragment[6].index("`f`{K}")),
+        ask(3, "definition", "provider", 6, fragment[6].index("act")),
         ask(4, "references", "provider", 6, fragment[6].index("item"), context={"includeDeclaration": True}),
         ask(5, "definition", "provider", 4, fragment[4].rindex("item")),
         ask(6, "definition", "provider", 6, fragment[6].index("v{K}")),
@@ -878,7 +878,7 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
         message("shutdown", id=9), message("exit"),
     ], "--project", project)
     assert values[2] == location("east", 2, keep, "localArg")
-    assert values[3] == location("provider", 3, fragment[3], "`f`{K}")
+    assert values[3] == location("provider", 3, fragment[3], "act")
     assert values[4] == [location("provider", n, fragment[n], key)
                           for n, key in [(3, "Step"), (4, "item"), (6, "item")]]
     assert values[5] == location("provider", 1, fragment[1], "item")
@@ -886,10 +886,37 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
     assert values[7] == location("provider", 4, fragment[4], "tmp")
     assert values[8]["activeParameter"] == 2
 
-    # A private worker in another file must not supply the caller's places.
+    # Two calls share the worker header. Only the default binds its bare read.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
+    maker = ["pub fragment Make(place item, syntax name, syntax arg=item)",
+             "  name := fn({arg}:word):word", "    chosen := item",
+             "    worker := fn(x:word):word => chosen +% x", "    return worker(0)",
+             "pub fn before():word => first(item:5)", "fn first(item:word):word => item"]
+    rank = ['import "maker.vive" (Make, before)', "pub fn main():word", "  saved := before()",
+            "  expand Make(saved, first)", "  expand Make(saved, second, item)",
+            "  a := first(item:13)", "  return a +% second(item:17)"]
+    (project / "maker.vive").write_text("\n".join(maker) + "\n")
+    (project / "rank.vive").write_text("\n".join(rank) + "\n")
+    refs = {"includeDeclaration": False}
+    values = session([
+        message("initialize", {"capabilities": {}}, 1), open_file("maker"), open_file("rank"),
+        ask(2, "definition", "maker", 5, maker[5].index("first")),
+        ask(3, "definition", "rank", 6, rank[6].index("second")),
+        ask(4, "references", "rank", 5, rank[5].index("item"), context=refs),
+        ask(5, "references", "rank", 6, rank[6].index("item"), context=refs),
+        ask(6, "definition", "maker", 3, maker[3].index("chosen")),
+        message("shutdown", id=7), message("exit"),
+    ], "--project", project)
+    assert values[2] == location("maker", 6, maker[6], "first")
+    assert values[3] == location("maker", 1, maker[1], "name")
+    use = location("maker", 2, maker[2], "item")
+    assert use in values[4] and len(values[4]) == 2
+    assert values[5] == [location("rank", 6, rank[6], "item")]
+    assert values[6] == location("maker", 2, maker[2], "chosen")
+
+    # A private worker in another file must not supply the caller's places.
     (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8\n"
-                                        "  identity := fn(n:u8):u8 => n\n  return identity(Rank)?\n")
+                                        "  identity := fn(n:u8):u8 => n\n  return identity(Rank)\n")
     rank = """import other (ping)
 pub domain Rank = 0..9
 fn same(x:Rank):Rank
@@ -899,7 +926,7 @@ fn same(x:Rank):Rank
   extern := fn(n:Rank):Rank
     kept:Rank := n
     return kept
-  kept := extern(n:x)?
+  kept := extern(n:x)
   return kept
 fn read(Rank:word):Rank
   let r:Rank
@@ -911,7 +938,7 @@ signature Input(value:word)
 fragment Read(place dst, place item, syntax key=item)
   worker := fn(..{key}:Input):word
     return {item}.value +% item.value +% {key}.value
-  dst = worker(23)?
+  dst = worker(23)
 pub fn grouped() -> result:word
   job := Job(11)
   expand Read(result,job,item)
@@ -950,7 +977,7 @@ pub fn grouped() -> result:word
     manifest.write_text('[package]\nlanguage="1"\nname="buffers"\nversion="1"\n'
                         '[[module]]\nname="app"\nsources=["caller.vive"]\n')
     (project / "caller.vive").write_text("fn use(x:word):word => x\n")
-    use = "fn use(x:word):word => plus(x)?"
+    use = "fn use(x:word):word => plus(x)"
     imports = 'import fresh (plus), fresh as a, "fresh.vive" as b'
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1),
@@ -1014,7 +1041,7 @@ pub fn grouped() -> result:word
         assert len(values[12]) == len(colors) and all(site in values[12] for site in colors), values[12]
 
     # The same dotted spelling can name both the callee and its argument.
-    call = "fn pick(d:&d.Cell<word>):word => d.value(d.value +% d.other +% d.word)?"
+    call = "fn pick(d:&d.Cell<word>):word => d.value(d.value +% d.other +% d.word)"
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("west"),
         open_file("caller", "import west as d\n" + call + "\n"),
@@ -1034,7 +1061,7 @@ pub fn grouped() -> result:word
 
     # Three nominal Rows, two aliases and one type known only through a field.
     local = "fn add(a:Row, b:source.Row):word => a.x +% b.item.x"
-    caller = "pub fn sum(c:Row, d:q.Row):word => add(c,d)? +% source.last(d.item,d.item)?"
+    caller = "pub fn sum(c:Row, d:q.Row):word => add(c,d) +% source.last(d.item,d.item)"
     nested = "pub fn read(box:&q.Wrap<q.Row>):word => box.body.item.x"
     child = "pub opaque record Child<T> read score:T read len:word hidden:word"
     resident = "pub fn score(q:&cell<q.Pair<u8>>, n:q.score):word => word(q.score) +% word(q.right.score) +% q[0].len"
@@ -1108,7 +1135,7 @@ pub fn grouped() -> result:word
 
     # A packed qualifier has a name but no source site, even when the
     # caller also uses that name for a parameter.
-    call = "pub fn read(l:&l.Row):word => l.x(l.x)?"
+    call = "pub fn read(l:&l.Row):word => l.x(l.x)"
     values = session([
         message("initialize", {"capabilities": {}}, 1),
         open_file("main", "module main\nimport leaf.leaf as l\n" + call + "\n"),
@@ -1123,7 +1150,7 @@ pub fn grouped() -> result:word
     manifest.write_text(manifest.read_text().replace('leaf="leaf.vpkg"', 'leaf="leaf"'))
     header = "  pub fn read{k}(..Input):word => value"
     provider = (leaf / "leaf.vive").read_text() + "\npub signature Input(value:word)\npub family Read k\n" + header + "\n"
-    call = "pub fn read():word => read1(value:3)? +% l.read1(value:4)?"
+    call = "pub fn read():word => read1(value:3) +% l.read1(value:4)"
     values = session([
         message("initialize", {"capabilities": {}}, 1),
         open_file("leaf/leaf", provider + "instantiate Read 1\n"),
@@ -1159,7 +1186,7 @@ pub fn grouped() -> result:word
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nlanguage = "1"\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
     source = (HERE / "forward.vive").read_text()
-    source += "fn inline_copy(src:&Pair) -> result:word => joined(src.first, src.second)?\n"
+    source += "fn inline_copy(src:&Pair) -> result:word => joined(src.first, src.second)\n"
     inline = len(source.splitlines())
     (project / "forward.vive").write_text(source)
     stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
@@ -1172,7 +1199,7 @@ pub fn grouped() -> result:word
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
     assert "shorter" not in values[13] and "shorter" not in values[inline]
-    assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)?"
+    assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)"
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 

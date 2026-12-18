@@ -60,6 +60,7 @@ private theorem termResult (h : Plain ts) (site : Site) :
   exact Result.finish read.start
 
 private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
+  simp only [value, Frame.StaticWord.parseExpr, Frame.StaticWord.constant]
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   dsimp only
@@ -105,7 +106,8 @@ private def CheckedTokens (path : String) : Except String (List Token) → Prop
   | .error msg => Total.Diagnostic path msg
   | .ok ts => Clean ts
 
-private theorem columnWord (col : ColumnName) (site : Site) : (col.token site).text ≠ "<eof>" := by
+private theorem columnWord (col : ColumnName) (site : Site) :
+    (col.token site).text ≠ "<eof>" := by
   intro h
   have first := congrArg String.toList h
   simp [ColumnName.token,Site.token] at first
@@ -144,8 +146,8 @@ private theorem fragment (scope codes path pre t f m read) :
       dsimp only
       split
       · exact Result.syntaxError (α:=List Token) _ _
-      · rename_i n val
-        obtain ⟨_,_,rfl⟩ := column_iff.mp val
+      · rename_i value read
+        obtain ⟨n,_,rfl⟩ := column_iff.mp read
         simp [CheckedTokens,Clean,digits]
 
 private theorem checkedTokens (h : Codes.RewriteCells (some (unsignedCell codes)) codes path sub pre src r) :
@@ -182,7 +184,7 @@ private theorem located (r : Except Frame.Logical.CodeScope.Issue α) :
 
 theorem namedResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.named books path ts site) := by
-  unfold Frame.StaticWord.named
+  rw [Frame.StaticWord.named]
   dsimp only
   have ok : Plain (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) :=
     Clean.plain (Template.Selector.operands h.clean.delimited)
@@ -197,38 +199,23 @@ theorem namedResult (books path site) (h : Plain ts) :
   · exact (valueResult ok _).bind (by intros; trivial)
 
 theorem atLineResult (books path ts site start) : Result path (Frame.StaticWord.atLine books path ts site start) := by
-  unfold Frame.StaticWord.atLine
+  rw [Frame.StaticWord.atLine]
   exact (namedResult books path site (lineEnd_iff.mp rfl).plain).bind (by intros; trivial)
 
 private theorem initializerResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.initializer books path ts site) := by
-  unfold Frame.StaticWord.initializer
+  rw [Frame.StaticWord.initializer]
   split
   · split <;> first | trivial | exact Result.syntaxError _ _
-  unfold Frame.StaticWord.computed
-  split
-  · rename_i family operand found
-    have plain : Plain operand := by
-      have raw : Plain (Frame.selectOperands ts) := Clean.plain (Template.Selector.operands h.clean)
-      obtain ⟨_,_,_,c,_,slice⟩ := nameOf_iff.mp found
-      split at slice
-      · rw [slice]; exact raw.part _ _
-      · rw [slice.2]; exact raw.part _ _
-    apply (namedResult _ _ _ plain).bind
-    intro n _
-    apply (located _).bind
-    intro g _
-    split <;> try exact Result.syntaxError _ _
-    split <;> first | trivial | exact Result.syntaxError _ _
-  · exact (namedResult _ _ _ h).bind (by intros; trivial)
+  exact (namedResult _ _ _ h).bind (by intros; trivial)
 
 theorem bindingResult (books path ts i) : Result path (Frame.StaticWord.read books path ts i) := by
-  let s : Cursor := {path,tokens:=ts,pos:=Frame.FamilyDirective.binderHead ts i+1}
+  let s : Cursor := {path,tokens:=ts,pos:=i+1}
   have head : After s (Frame.Family.parameter true <* expect ":=") := by
     change After s (Frame.Family.parameter true >>= fun key => expect ":=" >>= fun _ => pure key)
-    unfold Frame.Family.parameter Frame.Family.inputLabel readName
+    unfold Frame.Family.parameter readName
     resolve After.expect
-  unfold Frame.StaticWord.read
+  rw [Frame.StaticWord.read]
   apply (Result.finish head.start).bind
   rintro ⟨key,t⟩ _
   exact (initializerResult _ _ _ (lineEnd_iff.mp rfl).plain).bind (by intros; trivial)

@@ -16,10 +16,9 @@ namespace Vive.Surface.Frame.Interface
     | none => tokens
   (Logical.Rows.depthAfter t.text depth,tokens.push t)
 
-def indented (file : Option String) (source : String) (first : Nat) (scope : HeaderScope)
+def indented (file : Option String) (ts : Array Token) (scope : HeaderScope)
     (typeName? : Option TypeLookup := none) : Except String (Array Source.Declaration) := do
   let path := file.getD "<source>"
-  let ts ← lex path source first
   let tokens := (ts.pop.foldl rowToken (0,#[])).2
   let end_ := ts.back!
   let tokens := (tokens.push (end_.toSite.token "<line>")).push end_

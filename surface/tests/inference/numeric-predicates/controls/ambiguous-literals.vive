@@ -1,2 +1,2 @@
 fn same<T:integer>(a b:T):bool => a == b
-pub fn run():bool => same(1, 2)?
+pub fn run():bool => same(1, 2)

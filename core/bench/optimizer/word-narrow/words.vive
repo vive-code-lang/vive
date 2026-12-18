@@ -217,7 +217,7 @@ pub proc product_literal in data:bytes seed:word mode:word out?:word ok = out er
 end
 
 fn tag_pair(source other:word) -> tag:word full:word
-  bits := tag_payload(source)?
+  bits := tag_payload(source)
   tag = bits | 0x80000000
   full = other
 

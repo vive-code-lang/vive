@@ -19,13 +19,14 @@ class StructuredContracts(unittest.TestCase):
         source = SOURCE.read_text() + """
 variant Test = Empty | Count n:Data derive copy forget
 fn Count(n:Data):Test => Empty()
-pub fn direct(n:Data):Test => Test.Count(n)?
+pub fn direct(n:Data):Test
+  return Test.Count(n)
 pub fn qualified(n:Data):Test => Test.Count(n)
 pub fn typed(n:Data):Test
-  value:Test := Test.Count(n)?
+  value:Test := Test.Count(n)
   return value
 pub fn inferred(n:Data):Test
-  value := Count(n)?
+  value := Count(n)
   return value
 pub fn invoked(n:Data):Test
   invoke Count(n, value)?
@@ -43,14 +44,14 @@ pub fn invoked(n:Data):Test
 pub variant Row = Item a b c:Data result:Result<Data,Data> derive copy forget
 fn make(n:Data):Row
   if n == 0 return Item(1, 2, 3, Ok(4))
-  return make(n - 1)?
+  return make(n - 1)
 pub fn score(val row:Row):Data
   match row
     Item(_, _, third, result) =>
       match result
         Ok(value) => return third + value
         Err(_) => return 0
-pub fn run(n:Data):Data => score(make(n)?)?
+pub fn run(n:Data):Data => score(make(n))
 """
         reply = request("run", path=SOURCE, source=source, entry="run", inputs=[3])
         self.assertEqual(reply["observation"], {"status": "ok", "result": 7})

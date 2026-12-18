@@ -95,13 +95,13 @@ def refusals(tmp):
         ("pub fn bad(take d:HeapDrain<word>)\n  drop d\n", "no implicit disposer"),
         ("""resource Duty order rank:word
 pub fn bad(take d:HeapDrain<Duty>) -> h:BinaryHeap<Duty> ! d
-  return heap_drain_close(move d)?
+  return heap_drain_close(move d)
 """, "no implicit disposer"),
         ("""pub fn bad(take v:VectorDrain<word>) -> d:HeapDrain<word> ! v
   pack d v
 """, "private"),
-        (drain + "  using loan := &h\n  return heap_drain(move h)?\n", "live read span or reference"),
-        (drain + "  d = heap_drain(move h)?\n  n := heap_len(&h)?\n", "not definitely live"),
+        (drain + "  using loan := &h\n  return heap_drain(move h)\n", "live read span or reference"),
+        (drain + "  d = heap_drain(move h)\n  n := heap_len(&h)\n", "not definitely live"),
     ]
     for body, diagnostic in examples:
         path = tmp / "bad.vive"

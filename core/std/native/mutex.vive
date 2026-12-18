@@ -17,37 +17,37 @@ extern c noescape fn pthread_unlock address = pthread_mutex_unlock(pthread_mutex
 extern c noescape fn pthread_destroy address = pthread_mutex_destroy(pthread_mutex_t*) void
 
 pub fn mutex_layout() -> size alignment
-  width := mutex_width()?
-  boundary := mutex_alignment()?
+  width := mutex_width()
+  boundary := mutex_alignment()
   return width boundary
 
 fn make_mutex(handle allocation): Mutex
-  initialize_mutex(handle 0)?
+  initialize_mutex(handle 0)
   return Mutex(handle allocation)
 
 # The caller holds the storage through the initialized mutex's disposal.
 pub fn new_mutex_at(address): Mutex
   guard address != 0
-  return make_mutex(address 0)?
+  return make_mutex(address 0)
 
 pub fn new_mutex(): Mutex
-  handle := mutex_allocate(1, mutex_width()?)?
-  on fail mutex_free(handle)?
-  return make_mutex(handle handle)?
+  handle := mutex_allocate(1, mutex_width())
+  on fail mutex_free(handle)
+  return make_mutex(handle handle)
 
 fn destroy_mutex handle allocation
-  if handle != 0 then pthread_destroy(handle)?
-  if allocation != 0 then mutex_free(allocation)?
+  if handle != 0 then pthread_destroy(handle)
+  if allocation != 0 then mutex_free(allocation)
 
 # A successful token is lent until its matching unlock.
 pub fn lock_mutex(mutex:&Mutex) -> token code
   handle := mutex.handle
   guard handle != 0
-  status := pthread_lock(handle)?
+  status := pthread_lock(handle)
   return handle status
 
 pub fn unlock_mutex token
-  if token != 0 then pthread_unlock(token)?
+  if token != 0 then pthread_unlock(token)
 
 pub opaque mobile record MutexHold dispose via unlock_mutex handle:word
 pub fn adopt_mutex(token): MutexHold => MutexHold(token)
@@ -58,9 +58,9 @@ pub fn end_mutex(edit hold:MutexHold)
 
 pub opaque record MutexGuard anchored Mutex lock:MutexHold
 pub fn hold_mutex(mutex:&Mutex) -> held:MutexGuard@mutex
-  token code := lock_mutex(mutex)?
+  token code := lock_mutex(mutex)
   guard code == 0
-  return MutexGuard(adopt_mutex(token)?)
+  return MutexGuard(adopt_mutex(token))
 
 # Copy the system text before another libc operation can replace it.
 pub opaque record SystemMessage read address size:word
@@ -69,8 +69,8 @@ extern c noescape fn message_address code -> address = strerror nonnull
 extern c noescape fn message_length address -> size = strlen(const char*) value
 
 pub fn system_message(code) -> result:buffer<u8>
-  address := message_address(code)?
-  using text := SystemMessage(address, message_length(address)?)
+  address := message_address(code)
+  using text := SystemMessage(address, message_length(address))
   using on fail copy:buffer<u8> := ..0
-  copy.extend_bytes(system_bytes(&text)?)?
+  copy.extend_bytes(system_bytes(&text))
   return move copy

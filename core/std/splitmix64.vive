@@ -9,13 +9,13 @@ pub codes Golden = Step=0x9e3779b97f4a7c15
 fragment ProbeFrom place slot key mask syntax occupied syntax stored syntax destination syntax candidate static check local home
   static if check
     home := slot
-  static for {row} in destination
+  static for row in destination
     {row} = candidate
   while occupied != 0 && stored != key
     slot = (slot + 1) & mask
     static if check
       guard slot != home
-    static for {row} in destination
+    static for row in destination
       {row} = candidate
 
 # Find a key or vacancy in a power-of-two table.

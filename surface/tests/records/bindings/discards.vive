@@ -6,7 +6,7 @@ pub fn run(n:Wide, flag:bool):Wide
   original := Pair(Count(n), flag)
   copied := original
   original = Pair(0, false)
-  returned := echo(copied)?
+  returned := echo(copied)
   unpack returned left ready
   if ready return Wide(left) + 1
   return Wide(left)

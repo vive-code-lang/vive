@@ -9,15 +9,15 @@ pub fn dedup_rank(i mode:word) -> rank:word
 pub family Runs kind T owns
   arithmetic wrapping
   pub fn dedup_{kind}_run(n mode:word) -> result:word
-    using vec := buffer.init<T>(n)?
+    using vec := buffer.init<T>(n)
     for i in ..n
       rank := dedup_rank(i, mode)
       static if owns
-        using on fail item := owner.from(rank, rank ^ 90)?
+        using on fail item := owner.from(rank, rank ^ 90)
         buffer.put(vec, item)?
       static else
         buffer.put(vec, rank)?
-    vector_dedup(edit vec)?
+    vector_dedup(edit vec)
     h := vec.len
     let item:T
     while try buffer.take(vec, item)

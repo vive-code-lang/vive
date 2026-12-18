@@ -18,7 +18,7 @@ pub fn f16_bits_to_f32_bits bits -> wide
 
 static for canonical, mode nan in [quiet payload, canonical f32.nan.bits]
   pub fn f16_bits_to_{mode}_f32_bits bits -> wide
-    exact := f16_bits_to_f32_bits(bits)?
+    exact := f16_bits_to_f32_bits(bits)
     mag := bits & i16.max.bits
     static if canonical == 0
       payload := exact | 0x400000

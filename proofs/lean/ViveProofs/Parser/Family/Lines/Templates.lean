@@ -11,7 +11,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 
-theorem Environment.scoped_ (h : Environment env) : Environment (Vive.Surface.Frame.Assembly.bindings raw indent i env) := by
+theorem Environment.scoped_ (h : Environment env) : Environment (Vive.Surface.Frame.Assembly.bindings raw i env) := by
   unfold Vive.Surface.Frame.Assembly.bindings
   split
   · intro k v eq; simp at eq
@@ -44,6 +44,13 @@ theorem named (call : Declared.Document (Declared.Application origin fs false) p
   obtain ⟨body_,copy,rfl⟩ := emit
   have out := instance_ copy (defs _ _ call.resolves.1) (arguments call) (by decide : Single "")
   exact ((beginFamily k.line u.family).append out).append (dedent k.line)
+
+theorem indexedRows {xs : List (Array String)} (valid : ∀ x ∈ xs, Written x.toList) :
+    ∀ x ∈ xs.zipIdx, Written x.1.toList := by
+  rintro ⟨v,i⟩ mem
+  obtain ⟨_,_,eq⟩ := List.mem_zipIdx mem
+  rw [eq]
+  exact valid _ (List.getElem_mem _)
 
 private theorem item (copy : Output.Item path b vs out) (template_ : Written b.body.rows.toList)
     (data : Written vs.toList) : OutputRows out := by

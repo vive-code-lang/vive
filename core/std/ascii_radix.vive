@@ -3,7 +3,7 @@
 import std.ascii (ascii_skip_space, ascii_uint, ascii_radix_digit)
 
 fn digit_at src:bytes pos radix:word edit digit:word
-  ascii_radix_digit(src[pos], edit digit)?
+  ascii_radix_digit(src[pos], edit digit)
   guard digit < radix
 
 # Parse a magnitude with separate limits for each sign. The caller
@@ -11,7 +11,7 @@ fn digit_at src:bytes pos radix:word edit digit:word
 pub fragment AsciiMagnitude syntax radix syntax positive syntax negative place src start place pos place n place neg place large
   guard start <= src.len, radix >= 2, radix <= 36
   pos, neg = start, 0
-  ascii_skip_space(src, start, edit pos)?
+  ascii_skip_space(src, start, edit pos)
   if pos == src.len return start, 0, 0
   c := src[pos]
   neg = c == 45
@@ -44,9 +44,9 @@ pub fragment AsciiMagnitude syntax radix syntax positive syntax negative place s
       n = n * radix + digit
     if pos == first return start, 0, 0
 
-pub fragment AsciiUnsignedPrefix syntax radix place src start max
+pub fragment AsciiUnsignedPrefix syntax radix place src start `max`
   let pos n neg large:word
-  expand AsciiMagnitude radix max max ..
+  expand AsciiMagnitude radix `max` `max` ..
   if neg != 0 && large == 0
-    n = (0 - n) & max
+    n = (0 - n) & `max`
   return pos, n, large

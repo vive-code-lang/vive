@@ -1,9 +1,9 @@
 import std.slice (slice_sub)
 
 pub fn choose_window a b:word[], side start end:word -> window:word[]@a|b
-  if side == 0 return slice_sub(a, start, end)?
-  return slice_sub(b, start, end)?
+  if side == 0 return slice_sub(a, start, end)
+  return slice_sub(b, start, end)
 
 pub fn window_item a b:word[], side index:word -> item:&word@a|b
-  using window := choose_window(a, b, side, 0, index +% 1)?
+  using window := choose_window(a, b, side, 0, index +% 1)
   return &window[index]

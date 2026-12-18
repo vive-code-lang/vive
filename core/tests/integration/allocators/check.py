@@ -92,7 +92,7 @@ fn revise(edit ticket:Ticket)
   fault()
 pub fn interrupted(id:word)
   using ticket := Ticket(id)
-  revise(edit ticket)?
+  revise(edit ticket)
 pub fn initialize(id:word)
   row:Envelope := .(Ticket(id), ..0, u8(id))
   drop row
@@ -228,7 +228,7 @@ byte_location = "vive_byte_location"
     valid = pin.read_text()
     pin.write_text(valid.replace('= initialize via make_window', '= initialize via replace_window'))
     refused(build, 'initialize via expects a producer')
-    for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)?'):
+    for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)'):
         pin.write_text(valid.replace('  if write', f'  {conflict}\n  if write'))
         refused(build, "Finish using 'data'")
     pin.write_text(valid.replace('  flags[count - 1]', '  drop keys\n  drop book\n  flags[count - 1]'))
@@ -251,7 +251,7 @@ pub fn key_views(data:bytes) -> flag:view<bool>@data
     pin.write_text(valid + """
 fn dangling_row(take table:PageTable, index:word) -> value:word
   using table
-  rows := page_table(&table)?
+  rows := page_table(&table)
   row := rows[index]
   drop table
   return row[0]

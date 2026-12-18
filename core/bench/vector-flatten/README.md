@@ -8,11 +8,11 @@ returned row and settles its tickets. The [word client](measure.vive) starts
 the meter after the last push and stops it after reading the flattened
 length and capacity.
 
-Use `width_even(width_one()?)?` to build a width of two.
+Use `width_even(width_one())` to build a width of two.
 `width_even`, `width_odd`, `fixed_width` and `fixed_array` borrow
 their width. `row_vector_len`, `row_vector_capacity`,
 `row_vector_width` and `row_vector_row` borrow their table.
-Close any returned loan before `row_vector_push(edit table, move row)?`.
+Close any returned loan before `row_vector_push(edit table, move row)`.
 
 `vector_into_flattened` consumes the table and returns its element vector. Flattening transfers the allocation without visiting or disposing of any element. Width zero supports empty rows and yields an empty flat vector. The representation uses explicit width witnesses and stores elements with Vive's existing `Vector<T>` layout. Rust's native fixed-array ABI and its capacity rules for arbitrary zero-sized element types have separate semantics. [Rust 1.88 implementation](https://doc.rust-lang.org/1.88.0/src/alloc/vec/mod.rs.html) 
 

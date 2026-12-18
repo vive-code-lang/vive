@@ -6,13 +6,13 @@ pub family FormatNumbers Sink
   static for method size in [decimal 20, hex 16]
     pub fn method edit dst:Sink value:word
       digits:u8[size] := ..0
-      first := ascii_{method}_suffix(digits value)?
+      first := ascii_{method}_suffix(digits value)
       suffix := digits[first..size]
-      dst.append(suffix)?
+      dst.append(suffix)
 
   pub fn signed edit dst:Sink value:i64
     magnitude := value.bits
     if value < 0
-      dst.append("-")?
+      dst.append("-")
       magnitude = 0 -% magnitude
-    dst.decimal(magnitude)?
+    dst.decimal(magnitude)

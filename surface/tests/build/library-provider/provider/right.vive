@@ -2,4 +2,4 @@ fn piece():word
   return 31
 
 pub fn right():word
-  return piece()?
+  return piece()

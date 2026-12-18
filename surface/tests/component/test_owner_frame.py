@@ -8,7 +8,7 @@ import unittest
 from surface.tests.fixtures.core import BIN
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'temporary-words/slot-budget'
-SITE = """  match acquire(tag)?
+SITE = """  match acquire(tag)
     Ok(item) => close_it(move item)
     Err(_) => goto next{i}
   next{i}:

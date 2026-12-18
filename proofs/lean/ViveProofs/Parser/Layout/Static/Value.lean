@@ -11,6 +11,7 @@ open Frame.StaticWord (value eval Constant isBoolean expectedBool)
 
 def input (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) : Cursor :=
   {path, tokens := (Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),
+   values? := some {operation? := books.bindCast?},
    typeName? := books.types?, encoding? := books.encoding?, scalarEndpoint? := books.scalarEndpoint?}
 
 def Term (s : Cursor) (e : Expr) :=
@@ -81,6 +82,7 @@ def Value (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (s
     isBoolean e = .ok v.boolean ∧ hint books e = v.hint ∧ Evaluates books path e v.number
 
 theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
+  simp only [value, Frame.StaticWord.parseExpr, Frame.StaticWord.constant]
   change (Pass.finish (expression <* expect "<eof>") (input books path ts site) >>= _) = .ok v ↔ _
   simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input books path ts site),Value]
   refine exists_congr fun e => and_congr_right fun _ => ?_

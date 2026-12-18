@@ -11,30 +11,30 @@ arithmetic wrapping
 fn extend edit q:Deque<word>, cap n mode
   target := cap + 2
   if mode == 0
-    deque_resize_copy(edit q, cap, 1000)?
+    deque_resize_copy(edit q, cap, 1000)
   else if mode == 1
-    deque_resize_copy(edit q, target, 1000)?
+    deque_resize_copy(edit q, target, 1000)
   else if mode == 2
     for i in n..target
       item := 1000
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
   else
-    deque_resize_copy(edit q, cap, 1000)?
-    deque_resize_copy(edit q, n >> 1, 1000)?
-    deque_shrink_to_fit(edit q)?
-    deque_resize_copy(edit q, target, 1001)?
+    deque_resize_copy(edit q, cap, 1000)
+    deque_resize_copy(edit q, n >> 1, 1000)
+    deque_shrink_to_fit(edit q)
+    deque_resize_copy(edit q, target, 1001)
 
 pub fn exact_trace edit out:mutbytes, n cap pivot extra mode -> result
-  using q := deque_init<word>(cap)?
-  seed_words(edit q, n, pivot)?
-  deque_reserve_exact(edit q, extra)?
-  actual := deque_capacity(&q)?
-  extend(edit q, actual, n, mode)?
+  using q := deque_init<word>(cap)
+  seed_words(edit q, n, pivot)
+  deque_reserve_exact(edit q, extra)
+  actual := deque_capacity(&q)
+  extend(edit q, actual, n, mode)
   key := n >> 1
-  pos, found := deque_binary_search(&q, &key)?
+  pos, found := deque_binary_search(&q, &key)
   out.u64le[0] = actual
   out.u64le[1] = (pos << 1) | found
-  size := deque_len(&q)?
+  size := deque_len(&q)
   for i in ..size
-    out.u64le[i + 2] = deque_pop_front(edit q)?
+    out.u64le[i + 2] = deque_pop_front(edit q)
   return (size << 3) | 1

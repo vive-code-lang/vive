@@ -73,10 +73,10 @@ def main():
             ("call acquire mode owned ?", "call acquire mode owned -> joined\njoined:\n  return err",
              "return err", "'owned' at join. The slot is live on one path and vacant on another"),
             ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?",
-             "'owned' must be vacant when '?' returns err from procedure 'work'"),
+             "'owned' must be vacant when procedure 'work' propagates refusal"),
             ("ok = result err =", "ok = result err = result", "call acquire mode owned ?", "'result' is not definitely live"),
-            ("return n +% 1", "guard n != 0\n  return n +% 1", "other := next_entry(n)?",
-             "'left' must be vacant"),
+            ("return n +% 1", "guard n != 0\n  return n +% 1", "other := next_entry(n)",
+             "'left' must be vacant when procedure 'adjacent' propagates refusal"),
             ("move temp out", "move temp out ?", "move temp out ?", "infallible operation cannot branch"),
             ("return ok\nexplode:\n  fault", "return ok\nexplode:\n  lt mode 3 ?", "lt mode 3 ?", "falls off the end"),
         ]:

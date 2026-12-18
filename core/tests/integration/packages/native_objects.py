@@ -16,7 +16,7 @@ places: word
 pub fn total(n) -> result
   sum := 0
   for i in 0..n
-    sum += delta(i)?
+    sum += delta(i)
   return sum
 """)
     for step in (1, 3):
@@ -85,6 +85,7 @@ pub fn second() -> out:word
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
     invoke(app, cache, "pack", "-o", work/"readers.vpkg")
+    old = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
     invoke(data, cache, "pack", "-o", work/"prices.vpkg")
     source.unlink()
     (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
@@ -99,7 +100,32 @@ pub fn second() -> out:word
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     (consumer/"lib.vive").write_text("pub import readers (read, bump, second)\npub import literal (prices)\n")
     source.write_text(f"pub table prices u64\n  {larger[0]}\n")
-    observe("replacement", larger[:1], consumer)
+    current = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
+    assert current["cells"] == [str(larger[0])]
+    manifest, root = consumer / "vive.toml", consumer / "lib.vive"
+    dependency, caller = manifest.read_text(), root.read_text()
+    # Sort the source supplier on either side of the archive carrying its old header.
+    for alias in ("literal", "supplier"):
+        spec = dependency.replace("literal={path=", alias + '={package="literal",path=')
+        if alias == "supplier":
+            spec = spec.replace('prices="vive_prices"\n', '')
+        manifest.write_text(spec.replace("[package]", '[package]\ncontract="prices.json"'))
+        root.write_text(caller.replace("import literal", "import " + alias))
+        pin = consumer / "prices.json"
+        pin.write_text(json.dumps({"prices": {"table": old}}))
+        output = work / "replacement.vpkg"
+        output.write_bytes(b"prior")
+        invoke(consumer, cache, "pack", "-o", output, error="prices.table changed")
+        assert output.read_bytes() == b"prior"
+        reviewed = invoke(consumer, cache, "contract", "--entry", "prices")
+        assert reviewed["prices"]["table"] == current
+        pin.write_text(json.dumps({"prices": {"table": current}}))
+        observe(alias, larger[:1], consumer)
+        invoke(consumer, cache, "pack", "-o", output)
+        with ZipFile(output) as archive:
+            headers = json.loads(archive.read("interface.json"))["headers"]
+        table, = (d for h in headers for d in h["declarations"] if d["header"]["words"][0] == "table")
+        assert table["body"][0]["words"] == current["cells"]
 
 
 def transpose_providers(work):
@@ -116,7 +142,7 @@ import std.transpose_api (ColumnPanelLayout)
 places: word
 pub fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
   layout := ColumnPanelLayout(item, side, sp, dp, group, span)
-  load_transposed_panel(..)?
+  load_transposed_panel(..)
 """)
         manifest = src/"vive.toml"
         cfg = ('[package]\nlanguage="1"\nname="matrix"\nversion="1"\n'
@@ -444,11 +470,11 @@ def emit_selected_supplier(work):
     source = """import supplier (outside)
 method choose<T> in out?:word ok = out err =
 fn local_value() -> out:word => 7
-fn supplied() -> out:word => outside()?
+fn supplied() -> out:word => outside()
 bind choose<i32> local_value
 bind choose<word> supplied
-fn through<P>() -> out:word => choose<P>()?
-pub fn observed() -> out:word => through<{ty}>()?
+fn through<P>() -> out:word => choose<P>()
+pub fn observed() -> out:word => through<{ty}>()
 """
     (app/"lib.vive").write_text(source.format(ty="i32"))
     invoke(app, cache, "emit", "-o", work/"selected")

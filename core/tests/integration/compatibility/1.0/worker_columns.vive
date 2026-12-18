@@ -1,51 +1,48 @@
 record Pair left right:word derive copy forget
 signature Fields(row(left right):Pair)
 
-fragment Digits(place tens, place left)
-  return tens * 10 + left
-
-fragment Append(place dst, place sample, syntax left, syntax column={left}, syntax fields=Fields)
-  outer := fn(..{fields}):word
-    static for column in [right]
-      inner := fn(..{fields}):word
-        expand Digits({left}, ..)
-      return inner(sample)?
-  dst = dst * 100 + outer(Pair(8, 2))?
+fragment Append(place dst, place sample, tens:word)
+  outer := fn(..Fields):word
+    inner := fn(..Fields):word => tens * 10 + left
+    return inner(sample)
+  dst = dst * 100 + outer(Pair(8, 2))
 
 pub fn column_digits(left first second:word):word
   sample := Pair(first, second)
   dst := 0
+  expand Append(dst, sample, sample.right)
   expand Append(dst, sample, left)
-  expand Append(dst, sample, left, right)
-  expand Append(dst, sample, left, right, Fields)
+  expand Append(dst, sample, sample.left)
   return dst
 
-fragment Select(place dst, place left, syntax fields)
+fragment Select(place dst, tens:word)
   outer := fn(left:word):word
-    inner := fn(..{fields}):word => {left} * 10 + left
-    return inner(Pair(9, 6))?
-  dst = outer(2)?
+    inner := fn(..Fields):word => tens * 10 + left
+    return inner(Pair(9, 6))
+  dst = outer(2)
 
 pub fn selected_pair(left:word) -> result:word
-  expand Select(result, left, Fields)
+  expand Select(result, left)
 
 signature: reading.left:Pair
 
-fragment Read(place dst, syntax left)
-  f := fn(&reading):word => {left} * 10 + left
+fragment Read(place dst, tens:word)
+  f := fn(&reading):word => tens * 10 + left
   pair := Pair(9, 6)
-  dst = f(&pair)?
+  dst = f(&pair)
 
 pub fn read_digits(left:word):word
   dst := 0
   expand Read(dst, left)
-  static for left in [3]
-    f := fn(scale:word reading):word => {left} * scale + left
-    return dst * 100 + f(10, Pair(8, 2))?
+  static for factor in [3]
+    f := fn(scale:word reading):word => factor * scale + left
+    return dst * 100 + f(10, Pair(8, 2))
 
-fragment Numbered(place dst, syntax v3, syntax K)
-  f := fn(v{K}:word):word => {v3} * 10 + v3
-  dst = 100 * dst + f(9)?
+record Options v3 v4:word derive copy forget
+
+fragment Numbered(place dst, digit:word, syntax K)
+  f := fn(row:Options):word => digit * 10 + row.v{K}
+  dst = 100 * dst + f(Options(9, digit))
 
 pub fn numbered_digits():word
   n := 0

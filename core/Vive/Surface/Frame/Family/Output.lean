@@ -81,8 +81,7 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
 
 @[inline] def bindKey (keys : LocalKeys) (k : String) : Option LocalKey → LocalKeys
   | some role => keys.insert k role
-  -- An explicit inner key must not inherit the bare outer key’s owner.
-  | none => if k.front == '{' then keys.insert k {} else keys.erase k
+  | none => keys.erase k
 
 /-- Bind each literal cell and the lexical owner of its spelling together. -/
 def InstanceScope.cellRow (s : InstanceScope) (family : Family) (file : RowAuthor) (lines : Array String)
@@ -119,19 +118,16 @@ structure RowSelection where
         ⟨env,keys,source⟩
     | _, _ => bind s.keys⟩
 
-def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
-  s.plan b.family b.body.rows
+def InstanceScope.author? (s : InstanceScope) :=
+  match s.source? with | some (.declaration d _,_) => some d | _ => none
 
 /-- Visit each row in order with its own lexical bindings. -/
 @[inline] abbrev RowSelection.foldM (p : RowSelection) (start : σ) (step : σ → InstanceScope → Except String σ) :=
   Analysis.Indexed.foldlArrayM p.family.rows start fun acc i row => step acc (p.select row i)
 
-def InstanceScope.author? (s : InstanceScope) :=
-  match s.source? with | some (.declaration d _,_) => some d | _ => none
-
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
   let pending := (r.origin.fragment.map (·.pending)).getD []
-  let fragment := LocalRow.authored? src s.keys [] pending
+  let fragment : Option LocalRow := some {source := src,keys := s.keys,pending}
   let instance? := s.author?.bind (·.instance?)
   {r with origin := {r.origin with file := some path, fragment, instance?}}
 

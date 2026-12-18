@@ -12,10 +12,10 @@ fn read(val r:Input):word
 
 pub fn run(a b c d:word) -> tag value:word !{spawn}
   scope
-    u := spawn read(Input(a))?
-    v := spawn read(row(b)?)?
-    w := spawn read(Input(c))?
-    z := foreground read(row(d)?)?
+    u := spawn read(Input(a))
+    v := spawn read(row(b))
+    w := spawn read(Input(c))
+    z := foreground read(row(d))
     x := await u
     y := await v
     q := await w

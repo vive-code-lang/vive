@@ -18,43 +18,27 @@ private theorem invalid_initial {key : String} (bad : ¬ Grammar.Lexical.Initial
     Vive.Identifier.valid key = false :=
   Bool.eq_false_iff.mpr fun valid => bad ((Grammar.Lexical.name_iff _).mp valid).initial
 
-/-- A whole quoted selector sees exactly its protected binding.
-    Decoding its name never selects a bare binder. -/
-theorem quoted_collection {ts : Array Token} {env : Bindings} (quoted : ts[i]!.text.front = '`') :
-    let name := Vive.Source.memberName ts[i]!.text
-    (Frame.Family.Scope.inRows codes (selector sources env ts i).env).collection name =
-      if ts[i+1]?.any (·.text == "<eof>") then (env[ts[i]!.text]?).getD name else name := by
-  have invalid : Vive.Identifier.valid ts[i]!.text = false := by
-    apply invalid_initial
-    rw [quoted]
-    unfold Grammar.Lexical.Initial
-    decide
-  by_cases done : ts[i+1]?.any (·.text == "<eof>") <;>
-    cases given : env[ts[i]!.text]? <;>
-    simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,Frame.Family.inBraces,quoted,done,given]
-
-/-- One whole interpolation supplies a single binding. Its source site
-    survives, and lists retain the key used to slice each cell. -/
+/-- Quoting or interpolating a whole collection preserves the canonical
+    input slot, its decoded catalog spelling and every other token. -/
 theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
-    (live : i < ts.size) (braced : Frame.Family.bracedName ts[i]!.text)
+    (live : i < ts.size) (marked : Frame.Family.bracedName ts[i]!.text || Frame.quotedName ts[i]!.text)
     (done : ts[i+1]?.any (·.text == "<eof>"))
-    (supplied : Frame.Substitution.interpolation env (Frame.Family.unbraced ts[i]!.text) false = some value) :
-    let key := if value.front == '[' then ts[i]!.text else Vive.Source.memberName (Frame.Family.unbraced ts[i]!.text)
+    (supplied : env[Frame.slotName ts[i]!.text]? = some value) :
+    let key := Frame.slotName ts[i]!.text
     let s := selector sources env ts i
     s.tokens[i]? = some {ts[i]! with text := key} ∧ s.env[key]? = some value ∧
-      ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
+      s.env[Vive.Source.memberName key]? = some value ∧ ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
   have invalid : Vive.Identifier.valid ts[i]!.text = false := by
     apply invalid_initial
-    simp only [Frame.Family.bracedName,Frame.Family.inBraces,Bool.and_eq_true,beq_iff_eq] at braced
-    rw [braced.1.1]
-    unfold Grammar.Lexical.Initial
-    decide
-  simp only [selector,invalid,braced,done,supplied,Bool.false_and,Bool.true_and,
-    Bool.false_eq_true,if_false,if_true]
-  split
-  · simp [getElem!_pos ts i live,live]
-  · simp [Array.getElem?_setIfInBounds_self_of_lt live]
-    exact fun j ne => Array.getElem?_setIfInBounds_ne ne
+    simp only [Frame.Family.bracedName,Frame.Family.inBraces,Frame.quotedName,Bool.and_eq_true,
+      Bool.or_eq_true,beq_iff_eq] at marked
+    rcases marked with ⟨⟨brace,_⟩,_⟩ | ⟨quote,_⟩
+    · rw [brace]; unfold Grammar.Lexical.Initial; decide
+    · rw [quote]; unfold Grammar.Lexical.Initial; decide
+  simp only [selector,invalid,marked,done,supplied,Bool.true_and,Bool.false_eq_true,if_false,if_true]
+  refine ⟨Array.getElem?_setIfInBounds_self_of_lt live, ?_, by simp, ?_⟩
+  · simp [Std.HashMap.getElem?_insert,supplied]
+  · exact fun j ne => Array.getElem?_setIfInBounds_ne ne
 
 def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
   if computed || (Vive.Identifier.valid name true || name.front == '`' || Frame.Family.pathCell name true) &&
@@ -65,7 +49,7 @@ theorem selectionScope_iff : selectionScope books env name computed = .ok scope 
   unfold Supply selectionScope Frame.Family.namedSource
   split <;> simp [Layout.bind_result,pure,Except.pure]
 
-theorem protectedScope_iff (root : name.front = '`') (named : (env.getD name name).front ≠ '[') :
+theorem quotedScope_iff (root : name.front = '`') (named : (env.getD name name).front ≠ '[') :
     selectionScope books env name computed = .ok scope ↔
       ∃ codes, books.get = .ok codes ∧ Frame.Family.Scope.inRows codes env = scope := by
   rw [selectionScope_iff]
@@ -130,9 +114,12 @@ def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource)
     (sources : Array Frame.RowOrigin := #[]) : Prop :=
   ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d sources
 
+def directive (path) (input : Except String (Array Token)) (env books previous sources) :=
+  input >>= fun ts => readTokens path (Frame.rowTemplate ts) env books previous sources
+
 theorem read_iff {d : Action} :
-    Frame.FamilyDirective.read path (Vive.Surface.lex path line n) env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
-  unfold Frame.FamilyDirective.read Request
+    directive path (Vive.Surface.lex path line n) env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
+  unfold directive Request
   rw [Layout.bind_result]
   simp only [scanned_iff]
   apply exists_congr

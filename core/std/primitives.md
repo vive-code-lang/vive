@@ -16,6 +16,9 @@
 | Convert strided integer or float rows | [Integer and binary32](#convert-integer-and-binary32-rows) |
 | Match a native caller's rounding mode and exception behavior | [Ambient arithmetic](#use-the-host-floating-point-environment) and [formulas](#choose-a-native-formula) |
 
+Ordinary calls and conversions propagate refusal to the active handler.
+To recover at the call site, see [how to handle refusal](../../docs/agent-guide.md#choose-the-call-form-by-what-happens-on-refusal).
+
 ## Index whole cells
 
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
@@ -64,7 +67,7 @@ pub fn window(src:BEF32, first count:word) -> samples:BEF32@src
   return src[first,count]
 
 pub fn save(src:BEF32, edit dst:mutbytes, first count:word)
-  samples := window(src, first, count)?
+  samples := window(src, first, count)
   guard count <= dst.LEF32.len
   for i, reading in samples
     dst.LEF32[i] = reading
@@ -102,45 +105,41 @@ checking that both bytes fit. The [lookup](byte_translate.vive) and
 [transpose](transpose_api.vive) algorithms use the same rows. They
 bind `cell width _` to skip the mask.
 
-When the size comes from the input, use `LECell` to select the
-layout once. Give the width a name even if your code uses only the
-layout and mask. You can omit the mask with `_`.
+When the size comes from an input, compare it with each width in
+`LECells`. The selected branch uses the row's layout and mask.
 
 <!-- vive:check -->
 ```vive
-import std.byte_layouts (LECell)
+import std.byte_layouts (LECells)
 
 pub fn store(edit dst:mutbytes, offset size value:word)
-  expand LECell size cell width mask
-    dst.{cell}[@offset] = value & mask
-    return
+  static for cell width mask in LECells
+    if size == width
+      dst.{cell}[@offset] = value & mask
+      return
   fail
 ```
 
-The fragment evaluates `size` once. For sizes other than 1, 2, 4
-and 8 it skips the body, so this procedure refuses. An out-of-bounds
-store also refuses.
-
-The filtered form takes a static predicate over the layout. For example,
-`expand LECellWhere size cell width mask (width <= 4)` selects 1-, 2-, and
-4-byte cells. Like `LECell`, it evaluates `size` once before binding `width`.
+The procedure refuses a size other than 1, 2, 4 or 8 or a store
+past the end of `dst`. To generate only the 1-, 2- and 4-byte
+branches, nest the size test under `static if width <= 4`.
 
 ## Parse a packet
 
 Select [`byte_words`](byte_words.vive) for padded reads and the
 `word_identity` map. [`byte_io`](byte_io.vive) also exports both.
 
-`byte_prefix_word(src index)?` reads up to eight
+`byte_prefix_word(src index)` reads up to eight
 bytes starting at `index`, most significant byte first. It fills any
-missing low bytes with zeros. For example, `byte_prefix_word("abcd", 2)?`
+missing low bytes with zeros. For example, `byte_prefix_word("abcd", 2)`
 returns `0x6364000000000000`. It refuses when `index >= src.len`.
 Lend a window of `src` to stop the read before the end of the source.
 The [export proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
 covers padding, refusal and both public calling conventions.
 
-For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(dst, offset, value)?`. The 32-bit procedures take the same arguments. The mutable view permits stores and retains its descriptor. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)?` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
+For a field at a byte offset, use `read_le16(src, offset)` or `write_le16(dst, offset, value)`. The 32-bit procedures take the same arguments. The mutable view permits stores and retains its descriptor. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
 
-If you keep a bit offset `pos`, use `bits_read(src, edit pos, width)?` for most significant bit first or `bits_read_le(src, edit pos, width)?` for least significant bit first. Both can read up to 64 bits from an unaligned offset. A zero-width read returns zero even at the end of the view. A refused read leaves `pos` unchanged.
+If you keep a bit offset `pos`, use `bits_read(src, edit pos, width)` for most significant bit first or `bits_read_le(src, edit pos, width)` for least significant bit first. Both can read up to 64 bits from an unaligned offset. A zero-width read returns zero even at the end of the view. A refused read leaves `pos` unchanged.
 
 To peek at one to eight MSB-first bits without advancing, use `match try bits_peek_u8(src, pos, width)`. If the field is truncated, `err(prefix)` carries the available bits padded with low zeros. For example, peeking at six bits from offset four of `0b00001011` yields `0b101100` on refusal. [Executable peek cases](../bench/bit-reader/check.py)
 
@@ -185,27 +184,27 @@ import std.bit_writer (bits_write, bits_write_unary)
 
 pub fn encode(dst:mutbytes):word
   pos := 1
-  bits_write(dst, edit pos, 3, 5)?
-  bits_write_unary(dst, edit pos, 9)?
+  bits_write(dst, edit pos, 3, 5)
+  bits_write_unary(dst, edit pos, 9)
   return pos
 ```
 
 Starting with `ff ff`, this writes `d0 07` and returns 14.
 To append whole bytes at a bit position, use
-[`bits_copy_bytes(src, dst, edit pos)?`](bit_copy.vive).
+[`bits_copy_bytes(src, dst, edit pos)`](bit_copy.vive).
 
 The [little-endian packer](bit_packer.vive) owns pending bits in a
-writer. Start at a byte offset with `bits_le_begin(at)?`, then use
-`bits_le_append(dst, edit writer, width, value)?` for fields up to
-32 bits. `bits_le_position(writer)?` reads the bit position.
+writer. Start at a byte offset with `bits_le_begin(at)`, then use
+`bits_le_append(dst, edit writer, width, value)` for fields up to
+32 bits. `bits_le_position(writer)` reads the bit position.
 `if try invoke bits_le_finish(dst, writer, used)` consumes the writer
 on success and returns the end offset after padding with high zeros.
-On refusal, retry with enough room or call `bits_le_cancel(move writer)?`.
+On refusal, retry with enough room or call `bits_le_cancel(move writer)`.
 Words written by earlier appends stay in the destination.
 
 ## Copy a byte window
 
-Use `byte_copy(src, dst)?` to copy all of `src` into the prefix of
+Use `byte_copy(src, dst)` to copy all of `src` into the prefix of
 a disjoint `dst:mutbytes`. A short destination stays unchanged. Bind
 the result to get the byte count, or call it as a statement. Both
 views retain their descriptors while `dst` permits writes.
@@ -219,10 +218,10 @@ copies bytes 5 through 12 into the first eight bytes of `dst`.
 import std.byte_copy (byte_copy_range)
 
 pub fn copy_header src:bytes dst:mutbytes
-  byte_copy_range(src, dst, 5, 0, 8)?
+  byte_copy_range(src, dst, 5, 0, 8)
 ```
 
-For a move inside one mutable view, use `byte_move(data, 5, 0, 8)?`
+For a move inside one mutable view, use `byte_move(data, 5, 0, 8)`
 from `byte_ranges`. The destination receives the original source bytes
 even when the ranges overlap. Both functions check the full ranges before
 writing. A zero count permits an offset at the end of either view.
@@ -248,15 +247,15 @@ padding. [Select the provider and grant assembly](../design/packages.md#select-a
 ## Work with strided rows
 
 Import [`byte_views`](byte_views.vive) to borrow whole native objects.
-`rows = byte_view<Row>(data)?` opens immutable rows.
-`byte_view_mut<Row>(data)?` opens writable rows on mutable bytes.
+`rows = byte_view<Row>(data)` opens immutable rows.
+`byte_view_mut<Row>(data)` opens writable rows on mutable bytes.
 Both check alignment and refuse a partial final row. An empty input
 gives zero rows. The compiler supplies the padded size of `Row` as
 `rows.stride`. Reads validate restricted fields as usual.
 [Mutable example](../tests/integration/object_views/README.md)
 
-To lend the bytes of a typed view, use `view_bytes(rows)?` for a read
-or `view_bytes_mut(rows)?` for an edit. These helpers borrow the original
+To lend the bytes of a typed view, use `view_bytes(rows)` for a read
+or `view_bytes_mut(rows)` for an edit. These helpers borrow the original
 storage in native byte order. The element must have no padding and accept
 every bit pattern. For example, a view of `u32` can lend its bytes, while
 a view of `bool` cannot. Use [`view.open`](../tests/integration/object_views/README.md)
@@ -283,7 +282,7 @@ exactly `width` bytes. A zero width yields empty views at the parent
 origin. An invalid layout takes the current failure route before the loop
 writes. Set `on fail goto fallback` inside a block to try another layout.
 
-`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row(data, edit plane, y)?` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut(data, edit plane, y)?`. Each projection temporarily opens the anchored plane and retains the data descriptor. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
+`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row(data, edit plane, y)` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut(data, edit plane, y)`. Each projection temporarily opens the anchored plane and retains the data descriptor. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](tests/storage/layouts.c)
 
@@ -295,8 +294,8 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 | How many slots contain row starts? | `affine_slot_count(origin, count, stride, width)` counts the distinct width-byte slots of the starting addresses. The stride is a signed word. An empty run returns zero. A nonempty run refuses a zero width or an address outside the word range. [Source](strided_range.vive) |
 | Does my allocation fit? | `byte_rows_within(offset, capacity, width, count, stride)` returns a validity flag. Zero rows or zero width touch no bytes. [Source](strided_range.vive) |
 | Do two increasing grids intersect? | `byte_rows_relation` returns 0 for separate envelopes, 1 for overlapping envelopes with disjoint active bytes and 2 for intersecting active bytes. Invalid pitches or endpoints can refuse. [Source](strided_disjoint.vive) · [Independent check](../bench/strided-range/disjoint.c) |
-| Can I copy rows across a gap in the backing? | `byte_rows_readable` checks a prefix and optional suffix without scanning individual rows, even for overlapping or reversed layouts. `byte_copy_rows(prefix, suffix, dst, first, pitch, width, rows, suffix_at)?` packs those rows in display order into `dst:mutbytes`. Only adjacent regions can split a row. Empty copies return zero. Refusal preserves the destination. [Row copy](strided_copy.vive) · [Bulk copy](byte_copy.vive) · [Independent check](../bench/strided-range/copy.c) |
-| Can the destination have a pitch? | `byte_blit_rows(src, dst, source, sstride, target, dstride, width, rows)?` validates both planes before copying. `byte_fill_rows(pattern, dst, start, stride, width, rows)?` restarts the pattern in each row and refuses overlapping rows. Both retain the mutable descriptor and preserve padding. [Rectangle operations](strided_copy.vive) |
+| Can I copy rows across a gap in the backing? | `byte_rows_readable` checks a prefix and optional suffix without scanning individual rows, even for overlapping or reversed layouts. `byte_copy_rows(prefix, suffix, dst, first, pitch, width, rows, suffix_at)` packs those rows in display order into `dst:mutbytes`. Only adjacent regions can split a row. Empty copies return zero. Refusal preserves the destination. [Row copy](strided_copy.vive) · [Bulk copy](byte_copy.vive) · [Independent check](../bench/strided-range/copy.c) |
+| Can the destination have a pitch? | `byte_blit_rows(src, dst, source, sstride, target, dstride, width, rows)` validates both planes before copying. `byte_fill_rows(pattern, dst, start, stride, width, rows)` restarts the pattern in each row and refuses overlapping rows. Both retain the mutable descriptor and preserve padding. [Rectangle operations](strided_copy.vive) |
 
 The [proof of the signed span](../../proofs/lean/ViveProofs/Arithmetic/Axis.lean)
 shows that every element fits and no smaller allocation works.
@@ -309,7 +308,7 @@ both outputs before expanding. Use `MeasureAxis` with three more places
 to keep the stride magnitude, distance between the first and last
 starts, and span before choosing the first offset.
 
-`affine_slot_count(5, 6, 3, 8)?` returns 3. The starting addresses
+`affine_slot_count(5, 6, 3, 8)` returns 3. The starting addresses
 are 5, 8, 11, 14, 17 and 20. They fall in slots 0, 1 and 2. A stride
 of 16 would visit six distinct slots. Either count takes constant
 time and needs no scratch space. A slot can occur in two different
@@ -319,7 +318,7 @@ which slots earlier visits reached. The
 [arithmetic proof](../../proofs/lean/ViveProofs/Arithmetic/Axis.lean)
 covers a single run in either direction and a zero step.
 
-For modular index arithmetic, `wrapping_last_offset(count, stride)?`
+For modular index arithmetic, `wrapping_last_offset(count, stride)`
 computes `(count - 1) * stride` modulo 2⁶⁴. Both operands have type
 `word` or both have type `i64`. Three rows with stride −8 give −16.
 A zero count gives the negated stride modulo 2⁶⁴. Use `byte_rows_envelope`
@@ -357,13 +356,13 @@ pub fn largest_step(width:word, shape strides:i64[]):word
   return largest
 ```
 
-For the shape and strides above, `largest_step(2, [2, 3], [16, -4])?`
+For the shape and strides above, `largest_step(2, [2, 3], [16, -4])`
 gives 16. Changing the shape to `[2, 0]` gives 0.
 
 ### Check whether cells overlap
 
 Import `std/strided_layout.vive` and pass an array of
-`LayoutAxis` to `byte_layout_axes(out, width, shape, strides)?`.
+`LayoutAxis` to `byte_layout_axes(out, width, shape, strides)`.
 It returns `size, first, span` and writes the active axes into `out`.
 Each retained axis has a nonnegative step magnitude and a count above
 one. The output prefix is sorted by step, then count. The prefix is
@@ -372,7 +371,7 @@ per active axis and read only the returned prefix. A refusal or an
 empty shape can leave partial writes in scratch.
 
 Pass the **sorted, normalized** prefix to `layout_relation(out[..size],
-width)?`. It asks whether any two distinct cells share a byte at their
+width)`. It asks whether any two distinct cells share a byte at their
 mathematical offsets. Its results are
 `LayoutRelation::disjoint`, `overlap` and `undecided`. The answer is
 exact through two active axes when the inner span fits in a word.
@@ -400,9 +399,9 @@ Larger tables call `view_sort_unstable` once if an axis arrives out of order.
 | `byte_trim_end` | Returns the prefix length after removing a run of equal trailing bytes. It checks the last byte first and scans longer runs eight bytes at a time. [Source](byte_search.vive) · [Word matching masks and lane selection](word_byte_lanes.vive) |
 | `ascii_prefix_length` | Returns the index of the first byte ≥ 128, or the view length if all bytes are ASCII. [Source](byte_scans.vive) · [Validation](../bench/utf8/README.md) |
 | `byte_common_prefix` | Counts equal bytes from the start of two borrowed views. If one is a prefix of the other, the count is the length of the shorter view. [Source](byte_scans.vive) · [First difference](../Vive/Core/Reference/Library/Bytes/Order/Model.lean) |
-| `byte_difference_bounds(left, right)?`, `byte_unequal_bounds(src, value)?` | Return `first, after` for the smallest range containing every mismatch. Equal inputs return the length twice. The first call requires equal lengths. The second compares against a repeated byte and refuses values above 255. [Source](byte_difference.vive) |
+| `byte_difference_bounds(left, right)`, `byte_unequal_bounds(src, value)` | Return `first, after` for the smallest range containing every mismatch. Equal inputs return the length twice. The first call requires equal lengths. The second compares against a repeated byte and refuses values above 255. [Source](byte_difference.vive) |
 | `byte_compare` | Unsigned lexicographic order, encoded as 0 for less, 1 for equal and 2 for greater. A proper prefix sorts first. The procedure compares borrowed views without allocating. [Source](byte_order.vive) · [Proofs and checks](../bench/byte-order/README.md) |
-| `byte_rows_equal(data, origin, width, rows, pitch)?` | Returns 1 if every row matches the first, otherwise 0. Offsets and widths are in bytes. Pitch is a signed byte displacement encoded as a word. The call refuses zero rows or any out-of-bounds nonempty row before comparing. Empty rows compare equal. Touching or overlapping rows use [one comparison of shifted ranges](../Vive/Core/Reference/Library/Bytes/Order/Model.lean). Gaps are skipped. [Source](byte_order.vive) |
+| `byte_rows_equal(data, origin, width, rows, pitch)` | Returns 1 if every row matches the first, otherwise 0. Offsets and widths are in bytes. Pitch is a signed byte displacement encoded as a word. The call refuses zero rows or any out-of-bounds nonempty row before comparing. Empty rows compare equal. Touching or overlapping rows use [one comparison of shifted ranges](../Vive/Core/Reference/Library/Bytes/Order/Model.lean). Gaps are skipped. [Source](byte_order.vive) |
 | Packed keys | Store eight bytes per word, preserving lexicographic order even for prefixes with trailing zeros. Construct from a borrowed subrange, then inspect individual bytes or prefixes through a scoped reference. [Source](packed_bytes.vive) · [Prefix scans](../bench/packed-bytes/README.md) |
 | `ascii_uint` | Reads from the supplied offset through the last consecutive digit. Returns the next offset, a value clamped to the caller's limit and an overflow flag. An empty digit sequence refuses with vacant outputs. [Source](ascii.vive) |
 | `ascii_uint_exact`, `ascii_decimal` | The first refuses at the first overflowing digit or an empty digit sequence, leaving outputs vacant. The second also requires the digits to occupy the entire view. [Source](ascii.vive) |
@@ -425,14 +424,15 @@ covers the local windows used by each group comparison in both C profiles.
 The [Base64 routines](base64.vive) borrow `dst:mutbytes` and write into
 its prefix. Pass the descriptor without `edit`.
 
+<!-- vive:check -->
 ```vive
 import std.base64 (base64_encode, base64_decode_prefix)
 
 pub fn encode(src:bytes, dst:mutbytes): word
-  return base64_encode(src, dst, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")?
+  return base64_encode(src, dst, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
 
 pub fn decode(src:bytes, dst:mutbytes, table:bytes) -> consumed written:word
-  return base64_decode_prefix(src, dst, table)?
+  return base64_decode_prefix(src, dst, table)
 ```
 
 Encoding uses the first 64 alphabet bytes and pads the last group with
@@ -456,7 +456,7 @@ Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or
 import std.ascii_unsigned (ascii_unsigned)
 
 pub fn read_hex(src:bytes) -> value:word
-  end, n, overflow := ascii_unsigned(src, 0, 16, 0xffffffff)?
+  end, n, overflow := ascii_unsigned(src, 0, 16, 0xffffffff)
   guard end > 0, end == src.len, overflow == 0
   return n
 ```
@@ -486,14 +486,16 @@ refuses.
 
 - [`i64_magnitude(value)`](signed_arithmetic.vive) interprets all 64 bits of a two's-complement word and returns its unsigned absolute value. For −2⁶³ the result is 2⁶³.
 - [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.
-- `word_shift_left_exact(data, count)?` reads both words and returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
+- `word_shift_left_exact(data, count)` reads both words and returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
 - `residue_count(first step count modulus width)` counts indices `0 ≤ i < count` with `(first + i * step) % modulus < width`. `residue_any` takes the same words and returns 1 if any index qualifies and 0 otherwise. Both refuse a zero modulus. They use the full product at the endpoint, reduce the modulus by Euclidean steps, and take logarithmic time. [Source](residue_window.vive) · [Checks](../tests/integration/integers/check.py)
-- `residue_solve(delta step modulus)` solves `step * i ≡ delta (mod modulus)` for signed 64-bit inputs. It returns the smallest nonnegative index and the period. For example, `residue_solve(4 6 10)?` returns `4, 5`, so the indices for `6i ≡ 4 (mod 10)` are 4, 9, 14 and so on. If the gcd of the step and modulus does not divide the offset, the call succeeds with `0, 0`. A nonpositive modulus refuses the call. `residue_mod(value modulus)` gives the remainder in `[0, modulus)` for a positive modulus. [Source](residue_window.vive) · [Checks](../tests/integration/integers/check.py)
-- For repeated offsets, `residue_basis(step modulus)` returns the common factor, the inverse of the reduced step and the period. For a multiple of the factor, `residue_scale(delta basis)` gives the first index. For example, `residue_basis(-6, 10)?` gives factor 2, inverse 3 and period 5. Scaling 4 gives index 1 because −6 ≡ 4 (mod 10). The ordinary queries reduce the full product of the inverse and the divided offset. `wrapping_residue_solve` and `wrapping_residue_scale` reduce its signed low word. [Source](residue_window.vive)
+- `residue_solve(delta step modulus)` solves `step * i ≡ delta (mod modulus)` for signed 64-bit inputs. It returns the smallest nonnegative index and the period. For example, `residue_solve(4 6 10)` returns `4, 5`, so the indices for `6i ≡ 4 (mod 10)` are 4, 9, 14 and so on. If the gcd of the step and modulus does not divide the offset, the call succeeds with `0, 0`. A nonpositive modulus refuses the call. `residue_mod(value modulus)` gives the remainder in `[0, modulus)` for a positive modulus. [Source](residue_window.vive) · [Checks](../tests/integration/integers/check.py)
+- For repeated offsets, `residue_basis(step modulus)` returns the common factor, the inverse of the reduced step and the period. For a multiple of the factor, `residue_scale(delta basis)` gives the first index. For example, `residue_basis(-6, 10)` gives factor 2, inverse 3 and period 5. Scaling 4 gives index 1 because −6 ≡ 4 (mod 10). The ordinary queries reduce the full product of the inverse and the divided offset. `wrapping_residue_solve` and `wrapping_residue_scale` reduce its signed low word. [Source](residue_window.vive)
 - For a nonzero power-of-two modulus, `expand BinaryResidueBasis step modulus shift period inverse` writes three words. The common factor is `1 << shift`. The multiplier `inverse & (period - 1)` inverts the divided step modulo the period. The inverse calculation wraps even in checked code. With step 18 and modulus 256, the factor is 2, the period is 128 and the masked inverse is 57, since 9 × 57 ≡ 1 (mod 128). [Source](residue_window.vive)
-- `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
+- `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero.
+- `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. The [BitCount family](bit_count.vive) evaluates the mask and shift once per instantiation. For example, `instantiate BitCount ones32 u32.max 24` makes the 32-bit counter. Its checked specialization records both values.
+- `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
 ### Bitmaps over borrowed words
 
@@ -543,8 +545,8 @@ It tests the first word, then the last, then the interior. A match in the
 first word finishes the search. An absent last word can cause refusal before
 an interior match. Both operations treat `first >= stop` as empty.
 
-`bitmap_contains(words, bit)?` tests one bit. `bitmap_exchange(words, bit,
-value)?` sets it for nonzero `value` or clears it for zero and returns the
+`bitmap_contains(words, bit)` tests one bit. `bitmap_exchange(words, bit,
+value)` sets it for nonzero `value` or clears it for zero and returns the
 previous bit. An optional last argument `base` selects the first word of a
 bitmap within a larger view. Both calls refuse if `base + bit / 64`
 overflows or that word is absent. An exchange publishes its write after
@@ -553,8 +555,8 @@ bit to charge each match once.
 
 `expand BitmapSet cells index` sets one bit in a word view. Write
 `instantiate WordBitmap Seats 2 occupied share_a_seat` to name a two-word
-array and two operations. `occupied(&row, index)?` reads a bit, returning 0 or
-1. `share_a_seat(&row, wanted)?` succeeds when at least one position
+array and two operations. `occupied(&row, index)` reads a bit, returning 0 or
+1. `share_a_seat(&row, wanted)` succeeds when at least one position
 is set in both arrays. `BitmapSet` and `occupied` refuse if the index
 exceeds the array's last bit. [Integer example](../tests/integration/integers/kernels.vive)
 
@@ -606,17 +608,17 @@ import std.byte_set (byte_set_singleton as singleton, byte_set_contains, byte_se
 methods byte_set_contains as contains, byte_set_cover as cover, byte_set_intersects as intersects
 
 pub fn main()
-  starts := singleton(250)?
-  starts.cover(3, 5)?
-  guard starts.contains(4)? != 0, starts.intersects(254, 3)? != 0
+  starts := singleton(250)
+  starts.cover(3, 5)
+  guard starts.contains(4) != 0, starts.intersects(254, 3) != 0
 ```
 
 The three starts are 250, 255 and 4. The query checks 254, 255 and 0,
 so it hits 255. Start with `ByteSet(..0)` for an empty set.
-`starts.insert(x)?` returns 1 for a new member and 0 for a duplicate.
-`translate(starts, d)?` returns a shifted copy.
+`starts.insert(x)` returns 1 for a new member and 0 for a duplicate.
+`translate(starts, d)` returns a shifted copy.
 
-`starts.cover(n, d)?` unions the copies shifted by 0, d, …, (n−1)d.
+`starts.cover(n, d)` unions the copies shifted by 0, d, …, (n−1)d.
 It doubles the covered prefix until the requested count or a full cycle.
 A count of zero clears the set. `intersects` with length zero misses
 every set. Lengths of at least 256 match every nonempty set.
@@ -625,11 +627,11 @@ every set. Lengths of at least 256 match every nonempty set.
 ### Unsigned limb remainders
 
 Select `word_product` for unsigned integers stored in `view<u32>`, least significant
-limb first. `limb_length(words)?` counts the limbs through the highest nonzero
-one. `limb_remainder(dst, dividend, divisor)?` uses the result span as
+limb first. `limb_length(words)` counts the limbs through the highest nonzero
+one. `limb_remainder(dst, dividend, divisor)` uses the result span as
 working storage and zero-extends the remainder through its end. The span must
 hold the smaller of the two significant lengths. A short span or a zero divisor
-refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
+refuses before the first store. `limb_remainder_u32(dividend, divisor)` takes
 a single `u32` divisor and returns the remainder as a `u32`. [Implementation](word_product.vive)
 
 Here `[0,0,1]` represents 2⁶⁴ and `[1,1]` represents 2³² + 1.
@@ -643,7 +645,7 @@ pub fn main():word
   dividend:u32[3] := [0,0,1]
   divisor:u32[2] := [1,1]
   dst:u32[2] := ..0
-  limb_remainder(dst[..], dividend[..], divisor[..])?
+  limb_remainder(dst[..], dividend[..], divisor[..])
   return (word(dst[1]) << 32) | dst[0]
 ```
 
@@ -660,10 +662,10 @@ Run `./dev check loops --match ieee_bits/order.py` from the repository root to
 build and test these comparisons. Use `--match ieee_bits` for the full
 [IEEE encoding suite](../tests/integration/ieee_bits/check.py).
 
-If either NaN should propagate, use `f32_bits_minimum(x, y)?` or
-`f32_bits_maximum(x, y)?` from [`ieee_bits`](ieee_bits.vive). Either NaN
+If either NaN should propagate, use `f32_bits_minimum(x, y)` or
+`f32_bits_maximum(x, y)` from [`ieee_bits`](ieee_bits.vive). Either NaN
 produces the canonical quiet NaN without raising floating-point exceptions.
-For a runtime choice use `f32_bits_extremum(x, y, minimum)?`. A nonzero
+For a runtime choice use `f32_bits_extremum(x, y, minimum)`. A nonzero
 `minimum` selects the smaller value. All three forms order negative
 zero below positive zero. An ordinary tie keeps the entire right word.
 
@@ -671,7 +673,7 @@ Pass a final `1` to replace a selected subnormal or zero with just its
 sign bit. The comparison still uses the original operands. These
 operations work with the `f16`, `bf16`, `f32` and `f64` prefixes.
 
-For one key per number, use `f32_bits_compare_key(raw, 0xffffffff)?`.
+For one key per number, use `f32_bits_compare_key(raw, 0xffffffff)`.
 It places all NaNs last and ties the two zeros. A third argument of
 `1` orders `-0` just before `+0`. Use the same zero policy for all
 keys in a comparison because it also shifts the negative ranks.
@@ -682,14 +684,14 @@ that whole word unchanged. Use `0` to place NaNs first, or
 can tie a number. Keep the original value alongside the key if you
 need to recover its exact bits.
 
-For sorting, `key := f32_bits_sort_key(raw)?` gives each encoding a
+For sorting, `key := f32_bits_sort_key(raw)` gives each encoding a
 distinct unsigned rank. Negative NaNs precede negative infinity,
 `-0` immediately precedes `+0`, and positive NaNs follow positive
 infinity. The order distinguishes NaN payloads. Use `f32_bits_lt`
 when a NaN must make the comparison false.
 
-After selecting a rank, use `raw := f32_bits_from_sort_key(key)?` or
-`f64_bits_from_sort_key(key)?` to recover the original encoding. Both
+After selecting a rank, use `raw := f32_bits_from_sort_key(key)` or
+`f64_bits_from_sort_key(key)` to recover the original encoding. Both
 directions preserve every bit within the chosen width, including the
 sign of zero and the sign and payload of a NaN.
 [Round-trip proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
@@ -708,9 +710,9 @@ instantiate FloatNumberKey rank u32 f32.inf.bits
 pub fn minimum(values:u32[]):word
   best:u32 := 0
   for x in values
-    best = max(best, rank(x, u32.max)?)
+    best = max(best, rank(x, u32.max))
   if best == 0 return f32.nan.bits
-  return f32_bits_from_sort_key((best ^ u32.max).bits)?
+  return f32_bits_from_sort_key((best ^ u32.max).bits)
 ```
 
 For a maximum, pass zero to `rank` and decode `best.bits` directly.
@@ -743,7 +745,7 @@ Each predicate examines the low bits of its encoding. For example,
 `0x7e00` for binary16 and `0x7fc0` for bfloat16. Each format's
 `_bits_is_finite` returns 1 for finite encodings, including subnormals.
 For a floating-point variable `x`, pass `x.bits`. Call
-`f32_view_finite(data)?` to reject a byte view containing infinity or NaN
+`f32_view_finite(data)` to reject a byte view containing infinity or NaN
 in any complete little-endian binary32 field. It ignores a trailing partial field.
 
 `f32_bits_flush(raw)` maps a subnormal to the zero of the same sign.
@@ -818,7 +820,7 @@ Use `fp8_decode_table` to obtain the entire alphabet for one format.
 import std.compact_float_bits (fp8_decode_table)
 
 pub fn decode_one():u32
-  table := fp8_decode_table(4, 7, 1)?
+  table := fp8_decode_table(4, 7, 1)
   return table[0x38]
 ```
 
@@ -872,8 +874,8 @@ import std.compact_float_bits (
 pub fn round_trip() -> bits code:word
   decoder := CompactFloatDecoder(3, 128, 120, 128, 127, 255, 0)
   encoder := CompactFloatEncoder(3, 121, 128, 126, 254, 127, 255)
-  half := decode_compact_bf16(0x38, decoder)?
-  return half, encode_compact_bf16(half, encoder)?
+  half := decode_compact_bf16(0x38, decoder)
+  return half, encode_compact_bf16(half, encoder)
 ```
 
 Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
@@ -897,8 +899,8 @@ Choose a `Float16Map` member named for its scalar conversion, such as `Float16Ma
 For a source containing the binary32 signaling NaN `0xff800001`, these calls write binary16 `0xfc01` to `retained` and `0x7e00` to `canonical`.
 
 ```text
-convert_float16_rows(retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw_f16_bits)?
-convert_float16_rows(canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)?
+convert_float16_rows(retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw_f16_bits)
+convert_float16_rows(canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)
 ```
 
 The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar conversions to and from binary32 for every input encoding. The [row tests](../tests/integration/ieee_bits/binary16.py) compare direct binary16 to BF16 conversion with exact widening followed by nearest-even rounding on all 65,536 inputs. Choose `float16_rows` to use these operations without an assembly provider.
@@ -911,8 +913,8 @@ The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the ke
 
 The [native/f32_integral_rows](native/f32_integral_rows.vive) module rounds little-endian binary32 words
 with a fixed direction and preserves the caller’s floating-point controls
-and flags. `f32_floor_flush_row(dst, src)?` flushes subnormals to signed zero,
-rounds downward and canonicalizes NaNs. `f32_to_i32_nearest_even_row(dst, src)?`
+and flags. `f32_floor_flush_row(dst, src)` flushes subnormals to signed zero,
+rounds downward and canonicalizes NaNs. `f32_to_i32_nearest_even_row(dst, src)`
 rounds to the nearest signed integer, saturates at the i32 endpoints and
 maps NaNs to zero. Give the worker two views of the same length or
 an empty source to edit the destination in place. A partial cell or
@@ -967,7 +969,7 @@ argument, use `step.bits`. For a backward step of two bytes, use
 checked arithmetic. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
 
 ```text
-convert_int32_rows(dst, src, 2, 17, 34, i64(-2).bits, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
+convert_int32_rows(dst, src, 2, 17, 34, i64(-2).bits, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)
 ```
 
 The [native module](native/int32_rows.vive) offers the same operations. Grant `std@1/native/int32_rows.vive` and `asm:std@1/native/int32_rows.vive` to use `Int32Rounding::Ambient` or its direct forms `ambient_int32_rows` and `ambient_int32_inplace` with the direction argument omitted. These apply the host's rounding and subnormal controls. They can set floating exception flags and trap. For each policy the x86 provider processes 16 smaller cells with AVX-512F or eight wide cells with AVX-512DQ. The [shared traversal](strided_range.vive) checks the source extent and packed output size. It joins adjacent rows and visits a negative stride from its high end. For direct strided binary32 conversion to a 64-bit integer, the provider rounds before checking the range. For the promoted policy a quiet comparison observes the input flags before integral rounding. Every fractional binary32 input has an exactly representable rounded integer, so the provider can round in binary32. With invalid or denormal traps enabled it uses scalar promotion in order. For 64-bit input with precision traps enabled, each conversion publishes its result in order. Other targets use the scalar host operations. A nonempty checked call refuses the ambient direction.
@@ -1011,7 +1013,7 @@ cover every input word. The [row model](../../proofs/lean/ViveProofs/Libraries/A
 uses the same law at each position and leaves the destination unchanged
 when the lengths disagree.
 
-Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
+Use `bf.narrow_finite_row(dst, src)` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row
 refuses if an input is a NaN, an infinity or a finite value that rounds
 to infinity. It checks the largest input magnitude while writing the
@@ -1061,7 +1063,7 @@ import std.bfloat16_rows (f32_to_bf16_flush_pairs)
 
 pub record Grid columns pitch:u32 derive copy forget
 pub fn pack(edit dst:mutbytes, low high:bytes, grid:Grid)
-  f32_to_bf16_flush_pairs(dst, low, high, ..grid)?
+  f32_to_bf16_flush_pairs(dst, low, high, ..grid)
 ```
 
 With three columns and a pitch of 16 bytes, two rows read bytes
@@ -1076,7 +1078,7 @@ Use `f32(x)` or `f64(x)` to round a typed integer once to the nearest representa
 
 From a built `core/` checkout, run `python3 bench/ieee/signed64/check.py --out /tmp/vive-signed64`. The [runner](../bench/ieee/signed64/check.py) checks the [Reference proof](../bench/ieee/signed64/Signed.lean) against the library source and compares Reference and native results to an independent bit oracle. The native probes require Clang 18 and GCC 13.
 
-Use `I(x)?` to truncate a float toward zero and check that the integer fits in `I`. The `float_int` module also supplies two binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Exact result proof](../../proofs/lean/ViveProofs/Arithmetic/Conversion/Unsigned.lean) · [Native checks](../tests/integration/ieee_bits/integer.py)
+Use `I(x)` to truncate a float toward zero and check that the integer fits in `I`. The `float_int` module also supplies two binary64 conversions to unsigned words. `f64_ceil_u64(x)` rounds toward positive infinity and `f64_trunc_u64(x)` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Exact result proof](../../proofs/lean/ViveProofs/Arithmetic/Conversion/Unsigned.lean) · [Native checks](../tests/integration/ieee_bits/integer.py)
 
 To choose a different range policy, use `TruncateFloatWord`. Supply the
 raw bits in the format's width. Magnitudes below one give zero without
@@ -1095,8 +1097,8 @@ fn truncated<F:float>(x:F) -> value:word
   expand TruncateFloatWord F bits negative exp nan value
     guard !nan && exp < 8
 
-pub fn narrow(x:f32):word => truncated(x)?
-pub fn wide(x:f64):word => truncated(x)?
+pub fn narrow(x:f32):word => truncated(x)
+pub fn wide(x:f64):word => truncated(x)
 ```
 
 The same fragment works with a concrete format or a float parameter.
@@ -1117,7 +1119,7 @@ import std.float_int (IntegralFloat, IntegerRounding)
 instantiate IntegralFloat round_bf16 bf16
 
 pub fn ceil_bf16_bits(raw:word) -> result:word
-  return round_bf16(raw, IntegerRounding::Upward)?
+  return round_bf16(raw, IntegerRounding::Upward)
 ```
 
 Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores bits above the encoding width and returns the result in the low bits. It preserves the input sign on zero and preserves infinities. The optional `flush` flag replaces subnormals with signed zero before rounding. The optional `canonical` flag selects a positive quiet NaN with only the quiet bit set. Both flags default to `false`, so the worker rounds subnormals and preserves each NaN encoding, including its sign and payload. Set only the last flag with `instantiate IntegralFloat canonical_bf16 bf16 false true`.
@@ -1146,7 +1148,7 @@ import std.float_int (IntegerRounding, SaturatingCast)
 instantiate SaturatingCast to_byte f32 i8
 
 pub fn pixel(x:f32) -> channel:i8
-  return to_byte(x, IntegerRounding::NearestEven)?
+  return to_byte(x, IntegerRounding::NearestEven)
 ```
 
 In this example 2.5 gives 2 and 200 gives 127. The other directions are `TowardZero`, `Upward` and `Downward`. Each infinity gives the corresponding endpoint. NaN gives zero. Subnormal inputs participate in directed rounding. The calculation uses integer bits and leaves the floating-point environment alone.
@@ -1164,10 +1166,10 @@ import std.float_int (IntegerRounding, SaturatingField)
 instantiate SaturatingField round_field f32 u32 8 1 true true
 
 pub fn signed_byte(bits:word) -> result:word
-  return round_field(bits, IntegerRounding::NearestEven)?
+  return round_field(bits, IntegerRounding::NearestEven)
 ```
 
-To supply a rounding procedure, write `instantiate RoundedInteger store_rounded f32 word round_single true`. Then `store_rounded(raw, width, signed)` calls `round_single(raw)?` once with its declared effects. It interprets the returned bits as binary32, truncates toward zero and clamps to the requested integer range. The last flag maps NaNs to the positive endpoint.
+To supply a rounding procedure, write `instantiate RoundedInteger store_rounded f32 word round_single true`. Then `store_rounded(raw, width, signed)` calls `round_single(raw)` once with its declared effects. It interprets the returned bits as binary32, truncates toward zero and clamps to the requested integer range. The last flag maps NaNs to the positive endpoint.
 
 ## Use the host floating-point environment
 

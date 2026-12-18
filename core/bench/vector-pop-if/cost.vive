@@ -22,11 +22,11 @@ family Pop kind T owns
     invoke vector_pop_if_remove decision vec either
 
   pub fn pop_{kind}(n mode seed spare:word) -> result:word
-    using vec := buffer.init<T>(n + spare)?
+    using vec := buffer.init<T>(n + spare)
     for i in ..n
       tag := seed + i
       static if owns
-        using on fail item := owner.from(tag, tag ^ 90)?
+        using on fail item := owner.from(tag, tag ^ 90)
         buffer.put(vec, item)?
       static else
         buffer.put(vec, tag)?

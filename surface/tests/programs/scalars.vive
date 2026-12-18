@@ -7,7 +7,7 @@ pub domain Positive = 10..=20
 pub fn difference(a b:Tiny):Tiny => a - b
 pub fn product(a b:Wide):Wide => a * b
 pub fn intermediate(n:Tiny):Tiny => (n + 1) - 1
-pub fn narrow(n:Total):Tiny => Tiny(n)?
+pub fn narrow(n:Total):Tiny => Tiny(n)
 pub fn branch(n:Tiny):Tiny
   if n == 0 return 0
   return n - 1
@@ -20,7 +20,7 @@ pub fn shadow(n:Tiny):Tiny
     if x == 9 return x
   return x
 fn bump(n:Tiny):Tiny => n + 1
-pub fn compose(n:Tiny):Tiny => bump(bump(n)?)?
+pub fn compose(n:Tiny):Tiny => bump(bump(n))
 pub fn inferred(n:Tiny):Tiny
   i:Tiny := 0
   while i < n
@@ -43,20 +43,20 @@ fn stall(val n:Tiny):Tiny
     n = n
   return n
 fn first(a b:Tiny):Tiny => a
-pub fn evaluation_order(n:Tiny):Tiny => first(bump(n)?, stall(n)?)?
+pub fn evaluation_order(n:Tiny):Tiny => first(bump(n), stall(n))
 pub fn constant_conversion(n:Tiny):Tiny => Tiny(1 + 2) + n
 places: Tiny
 fn private_bump(n):Tiny => n + 1
-pub fn inferred_compose(n:Tiny):Tiny => private_bump(private_bump(n)?)?
+pub fn inferred_compose(n:Tiny):Tiny => private_bump(private_bump(n))
 fn private_copy(val a, b):Tiny
   a += 1
   return b
-pub fn copied_arguments(n:Tiny):Tiny => private_copy(n, n)?
+pub fn copied_arguments(n:Tiny):Tiny => private_copy(n, n)
 fn private_zero():Tiny => 3
-pub fn with_private_zero(n:Tiny):Tiny => private_zero()? + n
+pub fn with_private_zero(n:Tiny):Tiny => private_zero() + n
 signature: n_total:Total
-fn private_narrow(n_total):Tiny => Tiny(n_total)?
-pub fn inferred_conversion(n:Total):Tiny => private_narrow(n)?
+fn private_narrow(n_total):Tiny => Tiny(n_total)
+pub fn inferred_conversion(n:Total):Tiny => private_narrow(n)
 signature: value:bool
 fn private_not(value):bool => !value
-pub fn inferred_bool(value:bool):bool => private_not(value)?
+pub fn inferred_bool(value:bool):bool => private_not(value)

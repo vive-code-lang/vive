@@ -322,7 +322,7 @@ fn repeat_until(edit rows:buffer<u8>, src:u8[], limit:word)
     buffer.extend_from_slice(rows, src)?
 
 pub fn repeat_slice(edit out:mutbytes, src:u8[], stop:word) -> complete:word
-  using rows := buffer.init<u8>(out.len)?
+  using rows := buffer.init<u8>(out.len)
   buffer.put(rows, u8(7))?
   ok := 0
   if try repeat_until(edit rows, src, stop) then ok = 1
@@ -334,7 +334,7 @@ pub fn repeat_slice(edit out:mutbytes, src:u8[], stop:word) -> complete:word
 pub fn decimal_window(data:bytes, start:word, n:word) -> result:word
   acc := 0
   for i in 0..n
-    acc = acc * 10 + data[start+i]?
+    acc = acc * 10 + data[start+i]
   return acc
 
 # Publish the prefix through the caller's refusal continuation.

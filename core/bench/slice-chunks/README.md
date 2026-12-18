@@ -2,7 +2,7 @@
 
 `slice_chunks` and `slice_rchunks` partition the source from opposite ends. Their position exposes both iteration directions and the remaining count. The exact constructors omit the short part and allow the caller to borrow it before iteration, after exhaustion, or across a later step. Every returned view stays tied to the original slice descriptor. Width zero takes Vive's ordinary refusal exit. Rust panics for each of the four zero-width constructors. [Library](../../std/slice_chunks.vive)
 
-Use `slice_chunks_exact(data, width)?` to open an exact cursor. `slice_chunks_exact_len(data, iter)?` and `slice_chunks_exact_remainder(data, iter)?` read both arguments. To stop at exhaustion, declare a vacant `view` and use `if !try invoke slice_chunks_exact_next(data, edit iter, view) break` inside the loop. Release `view` before reusing the slot. The same grants apply to ordinary chunks and reverse steps.
+Use `slice_chunks_exact(data, width)` to open an exact cursor. `slice_chunks_exact_len(data, iter)` and `slice_chunks_exact_remainder(data, iter)` read both arguments. To stop at exhaustion, declare a vacant `view` and use `if !try invoke slice_chunks_exact_next(data, edit iter, view) break` inside the loop. Release `view` before reusing the slot. The same grants apply to ordinary chunks and reverse steps.
 
 The two opaque cursor types distinguish ordinary chunks from exact chunks. Both exact and ordinary positions use the checked word `divmod` once at construction, then keep the unread count. A reverse chunk iterator produces full chunks starting at the original right edge, with any short chunk on the left. The library stores word positions only. [Proof](Chunks.lean)
 

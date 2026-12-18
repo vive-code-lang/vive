@@ -12,7 +12,7 @@ fn key id -> result:owner
 fn insert edit set, n -> added
   count := 0
   for i in ..n
-    count += members.insert_if_absent(edit set, key(i)?)?
+    count += members.insert_if_absent(edit set, key(i))
   return count
 
 fn mark item:&owner, edit bits -> id
@@ -46,20 +46,20 @@ fn extract edit set, predicate limit -> removed visited
   set = members.filter_close(move scan)
 
 pub fn filter_owner reserve n holes predicate limit refill report -> result
-  set := members.init<owner>(reserve)?
+  set := members.init<owner>(reserve)
   on fail drop(set)
-  insert(edit set, n)?
+  insert(edit set, n)
   if holes != 0
     for i in ..n
       if i & 3 == 2
-        using query := key(i)?
+        using query := key(i)
         on fail
           fault()
-        using old := members.take(edit set, &query)?
+        using old := members.take(edit set, &query)
   removed, visited := extract(edit set, predicate, limit)
   # Refill all holes, offer the retained keys again and add one fresh key.
   added := 0
-  if refill != 0 then added = insert(edit set, n + 1)?
+  if refill != 0 then added = insert(edit set, n + 1)
   remains := 0
   it := members.into_iter(move set)
   while try invoke members.into_next(it, item)

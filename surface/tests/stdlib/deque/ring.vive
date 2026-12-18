@@ -3,20 +3,20 @@ import std.owned_deque as d
 pub type Ring = d.Deque<word>
 
 pub fn at(q:Ring, index:word):word
-  item := d.deque_get(&q, index)?
+  item := d.deque_get(&q, index)
   return item
 
 pub fn size(q:Ring):word
-  return d.deque_len(&q)?
+  return d.deque_len(&q)
 
 pub fn room(q:Ring):word
-  return d.deque_capacity(&q)?
+  return d.deque_capacity(&q)
 
 pub fn push(edit q:Ring, val item:word)
-  d.deque_push_back(edit q, move item)?
+  d.deque_push_back(edit q, move item)
 
 pub fn insert(edit q:Ring, index:word, val item:word)
-  d.deque_insert(edit q, index, move item)?
+  d.deque_insert(edit q, index, move item)
 
 # Each bit identifies one observation in the original history.
 pub fn mark(edit bits:word, mask:word, observed:bool)

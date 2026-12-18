@@ -9,12 +9,12 @@ pub variant Reply = Err | Ok crc:Crc derive copy forget
 fn checksum(input:bytes):Reply
   let length:word
   invoke read_size input length else refused
-  n := Count(length)?
+  n := Count(length)
   state := 0xffffffff
   for i in ..word(n)
     part := input[i, 1]
     if try invoke read_first(part, byte)
-      state ^= word(Byte(byte)?)
+      state ^= word(Byte(byte))
     else
       return Reply.Err()
     for bit in ..8
@@ -22,9 +22,9 @@ fn checksum(input:bytes):Reply
       state >>= 1
       if low == 1
         state ^= 0xedb88320
-  return Reply.Ok(Crc(state ^ 0xffffffff)?)
+  return Reply.Ok(Crc(state ^ 0xffffffff))
   refused:
   return Reply.Err()
 
-pub fn whole(input:bytes):Reply => checksum(..)?
-pub fn window(input:bytes, first last:Count):Reply => checksum(input[first..last])?
+pub fn whole(input:bytes):Reply => checksum(..)
+pub fn window(input:bytes, first last:Count):Reply => checksum(input[first..last])

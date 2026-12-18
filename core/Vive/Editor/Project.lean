@@ -165,7 +165,7 @@ private def fileScopes (r : SourceRequest) (files : Source.Files) : Std.HashMap 
 def check (spec : PackageInput) (deps : List PackageImage) (old : Option PackageImage)
     (texts : Std.HashMap String String) : IO PackageImage := do
   if let some archive := spec.archive then
-    let unit ← IO.ofExcept (fromJson? archive)
+    let unit ← IO.ofExcept (Compiler.Package.decodeImage? archive)
     return {
       unit, api := modules ((archive.getObjVal? "logical").toOption.getD .null)
       templates := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templates").toOption.getD (.arr #[])))

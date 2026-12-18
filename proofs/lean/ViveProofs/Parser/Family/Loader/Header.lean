@@ -46,7 +46,8 @@ theorem Ready.expand (prep : Ready text file deps exports types p codes) :
 
 theorem Ready.selected (prep : Ready text file deps exports types p codes) (hit : p.expansion = some e) :
     ∃ rows headers, Expansion.File file text deps rows codes ∧ Expansion.capturedRows file deps rows = e ∧
-      Bound (joined rows) file exports (types.expanded e) id headers codes ∧ mapped e headers = p := by
+      Bound (joined rows) file exports (types.expanded e) id headers codes ∧
+      mapped e headers = p := by
   cases prep with
   | authored _ headers => simp [headers.unexpanded] at hit
   | generated site hd => cases hit; exact ⟨_,_,site,rfl,hd,rfl⟩

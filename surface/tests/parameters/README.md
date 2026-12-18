@@ -1,9 +1,9 @@
 # Copyable variant parameters
 
 A `val` input gives the callee a private copy. In the
-[checked client](checked.vive), `replace(work)?` changes that copy.
+[checked client](checked.vive), `replace(work)` changes that copy.
 The caller can still pass its original `work` to `join`. In
-`second(work, work)?`, editing the first parameter leaves the second
+`second(work, work)`, editing the first parameter leaves the second
 unchanged. A declared variant input supplies the expected type for
 a bare tag and its payload.
 

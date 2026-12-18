@@ -3,5 +3,5 @@ fn bump:Read
   add(n, n, 1)
 
 pub fn main(n:word):word
-  bump(n)?
+  bump(n)
   return n

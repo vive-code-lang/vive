@@ -9,16 +9,9 @@ import Vive.Surface.Frame.Family.Assembly
     pending row remembers the names on its own enclosing path. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
-/-- Each private scope opens at one row and ends before the next
-enclosing row. All slots of a tuple share the same endpoint. -/
-private def openings (s : FragmentLocals) (size : Nat) :=
-  s.spans.foldl (init := Array.replicate size (0,[])) fun rows (key,spans) =>
-    spans.foldl (fun plan (first,stop) => plan.modify first fun row => (stop,key :: row.2)) rows
-
-/-- A body row inherits the innermost block that has not yet ended.
-The opening row can have a different environment from its children. -/
+/-- A body row inherits the innermost block that has not yet ended. -/
 def blockRows (plan : Array (Nat × List String)) (fixed : α)
-    (enter : α → List String → α × α) : Array α :=
+    (enter : α → List String → α) : Array α :=
   (plan.foldl push ([],Array.emptyWithCapacity plan.size)).2
 where
   push (state : List (Nat × α) × Array α) (site : Nat × List String) :=
@@ -27,94 +20,42 @@ where
     let stack := stack.dropWhile (·.1 <= rows.size)
     let outer := (stack.head?.map Prod.snd).getD fixed
     if keys.isEmpty then (stack,rows.push outer) else
-      let (heading,inner) := enter outer keys
-      ((stop,inner)::stack,rows.push heading)
+      let inner := enter outer keys
+      ((stop,inner)::stack,rows.push inner)
 
-def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
-    (env : Std.HashMap String α) (column : Option α → Option α := id) :=
-  let fixed := env.fold (init := {}) fun (out : Std.HashMap String α) key value =>
-    if slots.contains key then out else out.insert key value
-  blockRows plan fixed fun outer keys =>
-    -- A supplied hole keeps the name chosen on its opening row.
-    let inner := keys.foldl (fun scope key =>
-      let slot := env[key]? <|> if key.front == '{' then column (Family.explicit? outer (Family.unbraced key)) else none
-      slot.elim scope (scope.insert key)) outer
-    -- On the header the slot names the new binder. Its initializer
-    -- still sees an earlier input when the bare name was inactive.
-    let heading := keys.foldl (fun scope key =>
-      if outer.contains key || slots.contains ("`" ++ key ++ "`") then scope else
-        scope["`" ++ key ++ "`"]?.elim scope (scope.insertIfNew ("{" ++ key ++ "}"))) inner
-    (heading,inner)
+abbrev RowBindings := Substitution.Bindings × LocalKeys
 
-/-- A wrapped column can share a spelling with an independent quoted
-    column. Without a bare input, keep the name in its own module and
-    let the wrapped column select it only within the declared scope. -/
-@[inline] def foldColumnLabels (inputs : Substitution.Bindings) (slots : Std.HashSet String)
-    (init : α) (insert : α → String → α) :=
-  slots.fold (init := init) fun env key =>
-    if !inputs.contains key && slots.contains ("`" ++ key ++ "`") &&
-        !inputs.contains ("{" ++ key ++ "}") && Identifier.valid key true then insert env key else env
-
-def Use.columnNames (u : Use) (slots : Std.HashSet String) :=
-  foldColumnLabels u.bindings slots (u.bindings,u.keys) fun env key =>
-    (env.1.insert key key,env.2.insert key {declared := true})
+/-- A slot's value and lexical origin enter and leave the same scope. -/
+def bindingRows (scopes : FragmentScopes) (env : RowBindings) : Array RowBindings :=
+  let fixed := scopes.names.foldl (fun (bs,ks) key => (bs.erase key,ks.erase key)) env
+  blockRows scopes.openings fixed fun outer names =>
+    names.foldl (fun (bs,ks) key =>
+      ((env.1[key]?).elim bs (bs.insert key), (env.2[key]?).elim ks (ks.insert key))) outer
 
 def Use.rows (u : Use) :=
-  let locals := FragmentLocals.atCall u.family u.bindings
-  if locals.spans.isEmpty then (#[],#[]) else
-    let slots := locals.spans.foldl (init := {}) fun (slots : Std.HashSet String) p => slots.insert p.1
-    let plan := openings locals u.family.body.size
-    let (names,keys) := u.columnNames slots
-    -- An inferred hole declares a column. An exact syntax input would
-    -- consume its braces and shadow the literal argument name too.
-    let column := fun (entry : Option LocalKey) => some {entry.getD {} with declared := true}
-    (bindingRows slots plan names,bindingRows slots plan keys column)
+  u.family.locals.scopes?.elim #[] (bindingRows · (u.bindings,u.keys))
 
 /-- The declaration and its nested expansions share the same lexical inputs. -/
 @[inline] def Use.atLine (u : Use) (i : Nat) (scopes := u.rows) :=
-  {u with bindings := scopes.1[i]?.getD u.bindings, keys := scopes.2[i]?.getD u.keys}
+  let row := scopes[i]?.getD (u.bindings,u.keys)
+  {u with bindings := row.1, keys := row.2}
 
-def Use.privateKeys (u : Use) :=
-  let locals := u.family.locals
-  let names := locals.selected?.elim locals.keys fun heads =>
-    -- Only defaults that can contribute to a grammatical head need
-    -- their values before the body receives its private names.
-    let start := u.omitted.head?.elim 0 fun d => u.family.parameters.findIdx (·.key == d.key)
-    let needed := u.omitted.take (heads.stop - start)
-    FragmentLocals.select heads ({u with omitted := needed}.completed.bindings)
-  names ++ u.values.map (·.formal)
+def Use.privateKeys (u : Use) := u.family.locals.keys ++ u.values.map (·.formal)
 
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
-  let heads? := u.family.locals.selected?.filter fun _ => active.statements
   let names := u.privateKeys
-  if names.isEmpty && heads?.isNone then {u with privateRoots := .issue active.privateRoots.symbols none} else
+  if names.isEmpty then {u with privateRoots := active.privateRoots} else
     let stem := privateStem ++ String.intercalate "_" ((active.address first).map toString) ++ "_"
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
-      let spelling? := if active.statements then some (Family.unbraced key) else none
-      let entry := {marks := [(0,{width := value.length,spelling?})],declared := active.statements : LocalKey}
-      let env := bindings.insert key value
-      let local_ := keys.insert key entry
-      if active.statements then (env,local_) else
-        -- Projection substitutes the value later, including inside names.
-        let hole := selectedKey key
-        if hole != key && u.bindings.contains hole then (env,local_) else
-          (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
-    -- Later selections share the first slot after the fixed locals.
-    let selected? := heads?.map fun heads =>
-      let address := privateSymbol (stem ++ toString names.size)
-      -- A known column outside its lifetime keeps its original
-      -- address when it opens. Only new names need delayed slots.
-      -- A selected command still sees the fragment's fixed input places.
-      let captured := u.values.map (·.formal)
-      let select := fun args =>
-        let chosen := (FragmentLocals.select heads args).filter fun key => args.contains key || !bindings.contains key
-        chosen ++ captured
-      {address, names := select, commands := heads.commands : CommandScope}
+      let spelling? := some key
+      let entry : LocalKey :=
+        {marks := [(0,{width := value.length,spelling?})],declared := true,generatedPrefix := u.family.locals.prefixes.contains key}
+      (bindings.insert key value,keys.insert key entry)
     let parent := active.privateRoots
     let symbols := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
-    {u with bindings,keys,privateRoots := .issue symbols selected?}
+    {u with bindings,keys,privateRoots := symbols}
 
 end Vive.Surface.Frame.DeclarationFamily
 
@@ -125,7 +66,7 @@ open DeclarationFamily (Use)
 abbrev Active := DeclarationFamily.Active
 
 def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
-  {active with parents := (u.family.definitionId,r.origin.number)::active.parents, privateRoots := u.privateRoots}
+  {active with parents := (u.family.definitionId,r.origin.number) :: active.parents, privateRoots := u.privateRoots}
 
 abbrev Pending := ExpandedRow × Active
 
@@ -136,22 +77,27 @@ def locate (path : String) (r : ExpandedRow) :=
 
 def indentation (r : ExpandedRow) := r.text.takeWhile Char.isWhitespace
 
-def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (active : Active) :
-    Except String Use := do
+def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (active : Active) : Except String Use := do
   let f := file path row
   let n := row.origin.number
   let use ← (DeclarationFamily.invoke path row fs.families).mapError (locate path row)
+  if use.family.assembly && !active.assembly then
+    let col := row.origin.column ((indentation row).length+1)
+    failAt f (Site.atPosition n col) "S_SYNTAX" "expand an asm fragment inside an assembly declaration"
   if active.parents.any (fun caller => caller.1 == use.family.definitionId) then
     let col := row.origin.column ((indentation row).length+1)
     failAt f (Site.atPosition n col) "S_SYNTAX" s!"recursive statement fragment '{use.name}'"
-  return {(use.scoped n active).completed (!active.statements) with books := fs.books}
+  let issued := use.scoped n active
+  let ready := if DeclarationFamily.immediate use.family then issued else issued.completed
+  let u := {ready with books := fs.books}
+  u.resolveInputs fs.families fs.books f n
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
 def prepend (use : Use) (pad : String) :=
   rows use.rows
 where
-  rows (locals : Array Substitution.Bindings × Array LocalKeys) : Nat → List ExpandedRow → Except String (List ExpandedRow)
+  rows (locals : Array DeclarationFamily.RowBindings) : Nat → List ExpandedRow → Except String (List ExpandedRow)
     | 0, stack => .ok stack
     | k+1, stack => do
       let call := use.atLine k locals
@@ -166,6 +112,7 @@ structure Inputs where
   types : Thunk Substitution.Bindings
   family : DeclarationFamily
   keys : LocalKeys
+  defaulted : Std.HashSet String
 
 def introducer : TemplateBinding → String
   | .place => "place "
@@ -176,7 +123,7 @@ def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   if (env.parameters.get[ty]?).any (fun input => !input.captured) then
     (env.bindings.getD ty ty,env.keys.getD ty {})
   else if Identifier.valid ty then
-    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,none,(fun _ => none),{},true⟩
+    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,(fun _ => none),{},true⟩
     (ty,{modules := [(0,{file := env.family.file,roles?})]})
   else DeclarationFamily.markedText ty env.types.get env.keys env.family .annotation
 
@@ -188,14 +135,17 @@ def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) :
   match v.binding with
   | .value (some ty) =>
     let annotation := env.annotation ty.val
-    let offset := name.length+1
-    (base ++ ":" ++ annotation.1 ++ " := ",
-     { marks := mark :: annotation.2.marks.map fun (i,m) => (offset+i,m)
+    let offset := base.length+1
+    let typed := base ++ ":" ++ annotation.1
+    (typed ++ " := ",
+     { syntaxOffsets := (base.length,true) :: (typed.length+1,true) ::
+         annotation.2.syntaxOffsets.map fun (i,b) => (offset+i,b)
+       marks := mark :: annotation.2.marks.map fun (i,m) => (offset+i,m)
        holes := annotation.2.holes.map fun (i,m) => (offset+i,m)
        modules := annotation.2.modules.map fun (i,s) => (offset+i,s)
        parameters := annotation.2.parameters.map fun (i,u) => (offset+i,u) })
-  | .place => (base ++ " = ",{marks := [mark]})
-  | _ => (base ++ " := ",{marks := [mark]})
+  | .place => (base ++ " = ",{marks := [mark],declared := true})
+  | _ => (base ++ " := ",{marks := [mark],declared := true})
 
 /-- Replace the invocation prefix with a private binding. The expression
     keeps its caller column and any marks from an enclosing expansion. -/
@@ -217,7 +167,9 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
       scope.keys.insert marker roles
   let head := bindingHead name env v
   let marked := {scope with keys := keys.insert key head.2}
-  let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
+  let p := ExpandedRow.mk pad {site.origin with
+    fragment := some marked,
+    defaultInput := env.defaulted.contains v.formal}
   let row := p.replace removed head.1
   let row := match v.supplied? with
     | none => {row with text := row.text ++ expr}
@@ -232,173 +184,12 @@ def captureInputs (u : Use) : Inputs :=
     let names := params.get
     let erase := u.bindings.keys.filter (!names.contains ·)
     erase.foldl (·.erase ·) u.bindings
-  ⟨u.bindings,params,types,u.family,u.keys⟩
+  ⟨u.bindings,params,types,u.family,u.keys,u.defaulted⟩
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u
+  let site := {site with origin := {site.origin with privateRoots := u.privateRoots}}
   u.values.toList.map (captured site env)
-
-structure ColumnSlot where
-  indent : Nat
-  role : String
-  name : String
-  symbol : String
-  literal : Bool
-
-private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
-  let same := Family.unbraced role == s.role
-  -- An inferred column shadows its protected input for this block.
-  role == s.role || s.literal && same ||
-    Family.unbraced value == s.name && (same || s.literal && Family.roleKey role == Family.roleKey s.role)
-
-/-- Issue one declaration per supplied tuple field. Assembled names
-    keep the original sites of their components. -/
-private def tupleColumns (stem value : String) (marks : LocalMarks) (keys : LocalKeys) :
-    LocalMarks × LocalKeys := Id.run do
-  let .ok ts := lex "" value 1 | return (marks,keys)
-  let mut rest := marks
-  let mut fields := []
-  let mut keys := keys
-  for t in rowTemplate ts do
-    let plain := t.text != "_" && Family.inputName t.text
-    unless plain || t.text.contains '{' && !Family.bracedName t.text do continue
-    let start := t.sourceColumn-1
-    let width := t.text.length
-    let (before,tail) := rest.span (·.1 < start)
-    let (parts,after_) := tail.span (·.1 < start + width)
-    if plain then
-      unless parts.isEmpty do continue
-    else
-      if parts.isEmpty then continue
-      let symbol := stem ++ "_" ++ toString start
-      keys := keys.insert (privateSymbol symbol) {marks := parts.map fun (j,m) => (j-start,m)}
-    fields := (start,{width}) :: before.reverse ++ fields
-    rest := after_
-  return (fields.reverse ++ rest, keys)
-
-/-- Rename the supplied columns on the header only.
-    Other operands still use the original names. -/
-def tupleSlots (stem value : String) (entry : LocalKey) (parts : LocalMarks) : String × LocalKey := Id.run do
-  let mut text := ""
-  let mut marks := []
-  let mut start := 0
-  let positions := SourcePositions.build value
-  for (i,m) in parts do
-    text := text ++ sourceSlice value start (i-start) positions
-    let name := sourceSlice value i m.width positions
-    let symbol := stem ++ "_" ++ toString i
-    let spelling := if name.contains '{' || name.front == '`' then name else "{" ++ name ++ "}"
-    marks := (text.length, {width := symbol.length, spelling? := some spelling : LocalMark}) :: marks
-    text := text ++ symbol
-    start := i+m.width
-  return (text ++ value.drop start, {entry with marks})
-
-/-- Record the new slot in the same edits and private marks that carry
-    operands through nested expansions. Earlier inputs keep their sites. -/
-def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
-    (separator := 0) (stem := "") : ExpandedRow := Id.run do
-  let some src := row.origin.fragment | return row
-  if row.origin.changes.isEmpty then return row
-  let positions := SourcePositions.build row.text
-  let mut keys := src.keys
-  let mut copy : ExpandedRow := ⟨"",row.origin.withChanges []⟩
-  let mut start := 0
-  for edit in row.origin.changes.reverse do
-    copy := {copy with text := copy.text ++ sourceSlice row.text start (edit.start-start) positions}
-    let mut value := sourceSlice row.text edit.start edit.inserted positions
-    if let .bound role entry 0 := row.origin.token (edit.start+1) then
-      let roles := if edit.start+1 < separator then inner else outer
-      if edit.start+1 < separator && value.front == '(' then
-        let prefix_ := stem ++ "T" ++ Identifier.component (Family.roleKey role)
-        let arg := entry.getD {}
-        let ordered := arg.marks.mergeSort (fun a b => a.1 < b.1)
-        let columns := tupleColumns prefix_ value ordered keys
-        let (tuple,slots) := tupleSlots prefix_ value arg columns.1
-        value := tuple
-        keys := columns.2.insert role slots
-      else if let some s := roles.find? (·.selects role value) then
-        let wrap := value.front == '{' || role.front == '{'
-        value := if wrap then "{" ++ s.symbol ++ "}" else s.symbol
-        let source := if s.name.startsWith privateStem && entry.any (!·.marks.isEmpty) then
-            "{" ++ s.name ++ "}"
-          else s.name
-        let mark := {width := s.symbol.length, spelling? := if s.literal then none else some source : LocalMark}
-        -- Keep the input's component sites under a key the source cannot
-        -- write. The new private mark identifies the whole column.
-        keys := if edit.start+1 < separator && !s.literal && s.name.contains '{' && !Family.bracedName s.name then
-            keys.insert (privateSymbol s.symbol) (entry.getD {})
-          else keys
-        keys := keys.insert role {entry.getD {} with marks := [(wrap.toNat,mark)]}
-    copy := copy.replace edit.removed value
-    start := edit.start + edit.inserted
-  return {text := copy.text ++ row.text.drop start, origin := {copy.origin with fragment := some {src with keys}}}
-
-/-- Consume each complete marked interpolation once. Unfilled and
-    literal components keep their spelling for the identifier reader. -/
-def columnName (t : Token) (marks : LocalMarks) (select : String → String) :=
-  let ordered := marks.mergeSort (fun a b => a.1 < b.1)
-  let holes := ordered.map fun (i,m) => (i-1,{m with width := m.width+2})
-  (RowBinding.compose t holes id fun _ _ text =>
-    (if Family.inBraces text then select (Family.unbraced text) else text, false)).text
-
-/-- The spelling of a whole supplied column can depend on a selection
-    that has not run yet. Only marked components can defer that name. -/
-private def loopInput (path : String) (sites : Array RowOrigin) (ts : Array Token) :=
-  match FamilyDirective.loopInput path ts with
-  | .ok r => Except.ok r
-  | .error _ => FamilyDirective.loopInput path (ts.map fun (t : Token) => Id.run do
-    unless t.text.contains '{' && !Family.bracedName t.text do return t
-    let some row := sites[t.sourceLine-1]? | return t
-    let .bound _ (some arg) offset := row.token t.sourceColumn | return t
-    let marks := if offset == 0 then arg.marks else (arg.slice offset t.text.length).marks
-    unless Identifier.valid (columnName t marks (fun _ => "X")) true do return t
-    return {t with text := Identifier.privatePrefix ++ t.text})
-
-/-- A projected catalog reads source after the fragment calls expand.
-    Assign each supplied binder before a helper receives the same text
-    as an unrelated operand. The selector still sees the outer scope. -/
-def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List ExpandedRow := Id.run do
-  unless rows.any (fun r => FamilyDirective.control? r.text.toSubstring.trimLeft == some "for") do return rows
-  let src := rows.toArray
-  let lines := src.map (·.text)
-  let sites := src.map (·.origin)
-  let privateKeys := u.privateKeys
-  let stem := privateStem ++ "P_" ++ String.intercalate "_" ((active.address 0).map toString) ++ "_"
-  let mut scope : List ColumnSlot := []
-  let mut out := Array.emptyWithCapacity src.size
-  let mut depth := 0
-  for i in [:src.size] do
-    if i < out.size then continue
-    let row := src[i]!
-    let margin := FamilyBody.padding row.text
-    if depth == 0 && FamilyBody.content row.text then
-      scope := scope.dropWhile (·.indent >= margin)
-      if FamilyDirective.control? row.text.toSubstring.trimLeft == some "for" then
-        let .ok (ts,stop) := StaticBlock.header u.family.file lines i | out := out.push row; continue
-        let .ok (b,c) := loopInput u.family.file sites (rowTemplate ts) | out := out.push row; continue
-        let sep := c.tokens[c.pos-1]!
-        let mut inner := scope
-        for (name,key) in RowBinding.inputSlots sites c.tokens 0 b.names c.tokens do
-          -- An input can also supply the whole tuple, including its punctuation.
-          unless b.names.contains name do continue
-          let literal := privateKeys.contains key
-          if name == "_" then continue
-          let name := if privateName name then name.drop Identifier.privatePrefix.length else name
-          -- The header and its selector can read different roles at the
-          -- same source key. Both occurrences share a mark and its width.
-          let brace := if key.front == '{' then "H" else "N"
-          let quote := if (Family.unbraced key).front == '`' then "Q" else "S"
-          let symbol := stem ++ brace ++ quote ++ Identifier.component (Family.roleKey key)
-          inner := ⟨margin,key,name,symbol,literal⟩ :: inner
-        for j in [i:stop] do
-          let r := src[j]!
-          let split := if j+1 < sep.line then r.text.length+1 else if j+1 == sep.line then sep.column else 0
-          out := out.push (projectRow r scope inner split stem)
-        scope := inner
-        continue
-    depth := Source.Rows.nesting row.text.toSubstring depth
-    out := out.push (if scope.isEmpty then row else projectRow row scope scope)
-  return out.toList
 
 def issuedRows (active : Active) (rows : List ExpandedRow) :=
   let scope := GroupBoundary.fragment active.root active.parents
@@ -408,7 +199,7 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     Except String (List Pending) := do
   let pad := indentation site
   let rows ← if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []
-  let rows := if active.statements then issuedRows active rows else projectInputs u rows active
+  let rows := issuedRows active rows
   let body := Invocation.grouped u.family.file rows (fun _ => false)
   return (initializers u site ++ body).map (·,active) ++ tail
 
@@ -526,7 +317,9 @@ def arrange (path : String) (n : Nat) (stack : List Item)
   match stack with
   | [] => return out
   | (.line _ i note,d)::tail =>
-    if h : i < n then arrange path n tail (out.push ⟨⟨i,h⟩,if note then 0 else d⟩)
+    if h : i < n then
+      let place := (⟨⟨i,h⟩,if note then 0 else d⟩ : Placement n)
+      arrange path n tail (out.push place)
     else throw "invalid statement fragment position"
   | (.call site kids none,d)::tail =>
     if (tail.find? (·.1.content)).any (attached (FamilyBody.padding site.text + d)) then
@@ -549,17 +342,14 @@ partial_fixpoint
 
 end Body
 
-/-- Code members and literal table cells can spell fragment keywords. -/
-def tableMask (p : FamilyPass.Prepared) := Source.Rows.literalRows p.rows ExpandedRow.text
-
-def hidden (p : FamilyPass.Prepared) : Std.HashSet Nat := .ofList (tableMask p)
-
 namespace Body
 
-def read (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Batch × Blocks) :=
+def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
-    let mask := hidden p
-    let rows := (Invocation.grouped path p.rows.toList mask.contains).mapIdx fun i r => (r, ({root := i+1,statements} : Active))
+    let sites := Source.Rows.fragmentSites p.rows ExpandedRow.text
+    let mask := sites.mask
+    let rows := (Invocation.grouped path p.rows.toList mask.contains).mapIdx fun i r =>
+      (r, ({root := i+1,assembly := sites.assembly.contains (i+1)} : Active))
     collect path p rows mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
@@ -607,52 +397,11 @@ def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size)))
 
 end Body
 
-/-- Choose a decimal component beyond the suffixes of the literal names. -/
-def unusedSuffix (literals : List String) : String :=
-  let n := literals.foldl (fun k s => max k ((s.splitOn "_").getLast!.toNat?.getD 0 + 1)) 0
-  "_" ++ toString n
-
-/-- Projection reads the rows as source. Give the marked identifiers a
-    common fresh suffix if a literal uses their prefix. Recording just
-    the insertions preserves the authored columns of every operand. -/
-private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run do
-  let mut literals := []
-  let mut edits := #[]
-  for i in [:rows.size] do
-    let r := rows[i]!
-    unless r.text.contains privateStem.front do continue
-    let mut positions := #[]
-    let .ok ts := lex "" r.text 1 | continue
-    for t in ts do
-      let literal := Source.labelName t.text
-      unless literal.startsWith privateStem do continue
-      if let some m := r.origin.privateMark? t.column t.text then
-        positions := positions.push (t.column - 1 + m.width)
-        -- An input used only as a binder may have no unmarked occurrence.
-        if let some name := m.spelling? then
-          let label := Family.unbraced name
-          if label.startsWith privateStem then literals := label :: literals
-      else literals := literal :: literals
-    if !positions.isEmpty then edits := edits.push (i,positions)
-  if literals.isEmpty then return rows
-  let suffix := unusedSuffix literals
-  let mut out := rows
-  for (i,positions) in edits do
-    let src := rows[i]!
-    let mut row := {src with text := ""}
-    let mut start := 0
-    for stop in positions do
-      row := {row with text := row.text ++ sourceSlice src.text start (stop-start)}
-      row := row.replace 0 suffix
-      start := stop
-    out := out.set! i {row with text := row.text ++ src.text.drop start}
-  return out
-
-def finish (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Option Expansion) := do
-  let (out,tree) ← Body.read path p statements
+def finish (path : String) (p : FamilyPass.Prepared) : Except String (Option Expansion) := do
+  let (out,tree) ← Body.read path p
   if !out.expanded then return none
   let order ← Body.place path out.rows tree
   let rows := Body.render out.rows order
-  return some (Expansion.pack (if statements then rows else projected rows))
+  return some (Expansion.pack rows)
 
 end Vive.Surface.Frame.FamilyFragment

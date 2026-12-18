@@ -12,78 +12,78 @@ fn read(item:&word) -> value:word
 
 fn walk(xs:&Queue, mode:Mode, a b c d:word, edit bits:word)
   if mode == 2
-    mark(edit bits, q.len(xs)? == 4)?
-    using it := q.range(xs, 0, 3)?
-    mark(edit bits, q.iter_len(xs, it)? == 3)?
-    mark(edit bits, read(q.iter_next(xs, edit it)?)? == a)?
-    mark(edit bits, read(q.iter_next_back(xs, edit it)?)? == c)?
-    mark(edit bits, read(q.iter_next(xs, edit it)?)? == b)?
-    mark(edit bits, q.iter_len(xs, it)? == 0)?
+    mark(edit bits, q.len(xs) == 4)
+    using it := q.range(xs, 0, 3)
+    mark(edit bits, q.iter_len(xs, it) == 3)
+    mark(edit bits, read(q.iter_next(xs, edit it)) == a)
+    mark(edit bits, read(q.iter_next_back(xs, edit it)) == c)
+    mark(edit bits, read(q.iter_next(xs, edit it)) == b)
+    mark(edit bits, q.iter_len(xs, it) == 0)
     let extra:&word
     if try invoke q.iter_next xs it extra then fail
-    mark(edit bits, true)?
+    mark(edit bits, true)
     if try invoke q.iter_next_back xs it extra then fail
-    mark(edit bits, true)?
+    mark(edit bits, true)
     return
   if mode == 3
-    mark(edit bits, q.capacity(xs)? == 4)?
-    mark(edit bits, q.len(xs)? == 4)?
-    using it := q.range(xs, 1, 4)?
-    mark(edit bits, q.iter_len(xs, it)? == 3)?
+    mark(edit bits, q.capacity(xs) == 4)
+    mark(edit bits, q.len(xs) == 4)
+    using it := q.range(xs, 1, 4)
+    mark(edit bits, q.iter_len(xs, it) == 3)
     static for expected in [b, c, d]
-      mark(edit bits, read(q.iter_next(xs, edit it)?)? == expected)?
-    mark(edit bits, q.iter_len(xs, it)? == 0)?
+      mark(edit bits, read(q.iter_next(xs, edit it)) == expected)
+    mark(edit bits, q.iter_len(xs, it) == 0)
     return
   if mode == 0
-    mark(edit bits, q.len(xs)? == 4)?
-    mark(edit bits, q.capacity(xs)? == 4)?
-  using it := q.iter(xs)?
-  mark(edit bits, q.iter_len(xs, it)? == 4)?
+    mark(edit bits, q.len(xs) == 4)
+    mark(edit bits, q.capacity(xs) == 4)
+  using it := q.iter(xs)
+  mark(edit bits, q.iter_len(xs, it) == 4)
   static for expected in [a, b]
-    mark(edit bits, read(q.iter_next(xs, edit it)?)? == expected)?
+    mark(edit bits, read(q.iter_next(xs, edit it)) == expected)
   if mode == 1 return
   static for expected in [c, d]
-    mark(edit bits, read(q.iter_next(xs, edit it)?)? == expected)?
+    mark(edit bits, read(q.iter_next(xs, edit it)) == expected)
   if mode == 4
     let extra:&word
     if try invoke q.iter_next xs it extra then fail
-    mark(edit bits, true)?
-  mark(edit bits, q.iter_len(xs, it)? == 0)?
+    mark(edit bits, true)
+  mark(edit bits, q.iter_len(xs, it) == 0)
 
 pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   on fail return 1, 0, 0, 0
-  using xs := q.init<word>(4)?
+  using xs := q.init<word>(4)
   on fail return 2, 0, 0, 0
   guard mode != 5
   # Leave the four residents in physical slots 1, 2, 3 and 0.
   a b c d := second + 12, third + 13, third + 23, fourth + 24
-  q.push_back(edit xs, first + 11)?
-  q.push_back(edit xs, second + 12)?
-  q.push_back(edit xs, third + 13)?
-  guard q.pop_front(edit xs)? == first + 11
-  q.push_back(edit xs, third + 23)?
-  q.push_back(edit xs, fourth + 24)?
+  q.push_back(edit xs, first + 11)
+  q.push_back(edit xs, second + 12)
+  q.push_back(edit xs, third + 13)
+  guard q.pop_front(edit xs) == first + 11
+  q.push_back(edit xs, third + 23)
+  q.push_back(edit xs, fourth + 24)
 
   bits := 0
-  walk(xs, mode, a, b, c, d, edit bits)?
+  walk(xs, mode, a, b, c, d, edit bits)
   if mode == 1
-    q.push_back(edit xs, fourth + 34)?
-    mark(edit bits, true)?
-    mark(edit bits, q.len(xs)? == 5)?
-    mark(edit bits, q.capacity(xs)? == 8)?
+    q.push_back(edit xs, fourth + 34)
+    mark(edit bits, true)
+    mark(edit bits, q.len(xs) == 5)
+    mark(edit bits, q.capacity(xs) == 8)
   else
-    mark(edit bits, q.len(xs)? == 4)?
+    mark(edit bits, q.len(xs) == 4)
     if mode == 2 || mode == 3
-      mark(edit bits, read(q.get(xs, 0)?)? == a)?
+      mark(edit bits, read(q.get(xs, 0)) == a)
       if mode == 2
-        mark(edit bits, read(q.get(xs, 3)?)? == d)?
+        mark(edit bits, read(q.get(xs, 3)) == d)
     else
       if mode == 4
         view := &xs
-        using it := q.iter(view)?
-        mark(edit bits, q.iter_len(view, it)? == 4)?
-        mark(edit bits, read(q.iter_next(view, edit it)?)? == a)?
+        using it := q.iter(view)
+        mark(edit bits, q.iter_len(view, it) == 4)
+        mark(edit bits, read(q.iter_next(view, edit it)) == a)
       if mode == 4
-        mark(edit bits, q.len(xs)? == 4)?
-      mark(edit bits, q.capacity(xs)? == 4)?
-  return 0, q.len(xs)?, q.capacity(xs)?, bits
+        mark(edit bits, q.len(xs) == 4)
+      mark(edit bits, q.capacity(xs) == 4)
+  return 0, q.len(xs), q.capacity(xs), bits

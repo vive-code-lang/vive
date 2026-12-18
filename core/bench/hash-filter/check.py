@@ -113,7 +113,7 @@ negative={
  'held-item':('has a live read span or reference', '''
 fn wrong(take probe:members.Probe<owner>) -> scan:members.Filter<owner>, item:owner ! probe
   loan := members.filter_item(&probe)
-  scan, item = members.filter_take(move probe)?
+  scan, item = members.filter_take(move probe)
   drop loan
 '''),
  'private-position':('private to its module', '''

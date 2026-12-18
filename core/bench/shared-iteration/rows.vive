@@ -9,4 +9,4 @@ pub fn write_owner(edit out:mutbytes, edit pos:word, data:&owner, left:word)
   out.u64le[@pos] = left
   pos +%= 8
 
-pub fn make_item(rank:word) -> data:owner => owner.from(rank, rank ^ 90)?
+pub fn make_item(rank:word) -> data:owner => owner.from(rank, rank ^ 90)

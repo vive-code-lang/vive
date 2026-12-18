@@ -68,6 +68,13 @@ pub fn f(n:Offset):Size => Size(n)
     def test_bound_supplies_an_unconstrained_comparison_domain(self):
         self.assertEqual(outcome("pub fn f():bool => word.max == 18446744073709551615\n"), ("ok", True))
 
+    def test_converted_literals_preserve_word_arithmetic(self):
+        for peer in ("word(1)", "maskof(Bits,Low)"):
+            source = f"codes Bits = Low=0\npub fn f():word => {peer} +% word(255)\n"
+            self.assertEqual(outcome(source), ("ok", 256))
+            with self.assertRaisesRegex(Diagnostic, "requires word"):
+                outcome(source.replace("():word", "():u8"))
+
     def test_imported_bound_and_shadowing_record_path(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)
@@ -86,8 +93,8 @@ pub fn f(n:p.N):p.N
         source = """pub domain Small = 2..=7
 pub domain Negative = -9..=-2
 fn last<Word:integer>(x:Word):bool => x == Word.max
-pub fn small(x:Small):bool => last(x)?
-pub fn negative(x:Negative):bool => last(x)?
+pub fn small(x:Small):bool => last(x)
+pub fn negative(x:Negative):bool => last(x)
 """
         for entry, end in (("small", 7), ("negative", -2)):
             for x in (end - 1, end):

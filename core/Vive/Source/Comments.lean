@@ -171,7 +171,7 @@ private def Section.start (row : Substring) : Section × Bool :=
     if RowHead.firstByte kind == Surface.Lexer.ascii 'a' && AssemblyText.nativeHead kind then
       (.assembly ⟨0,nesting row 0⟩,true)
     else if (RowHead.after? kind "codes").isSome then (.catalog modifier.isNone 0,true)
-    else if (RowHead.after? kind "table").isSome then (.catalog (modifier.isSome && !tableProjection row) 0,true)
+    else if (RowHead.after? kind "table").isSome then (.catalog (!(modifier.isSome && tableProjection row)) 0,true)
     else (Section.group row 0,true)
 
 /-- Classify one visible row and advance to the section containing the next.
@@ -196,9 +196,16 @@ private def Section.start (row : Substring) : Section × Bool :=
     ((next, if header then step s.2 r else s.2), ({} : Extent))
   (visit (m := Id) source add 0 0 (.declarations,init)).2
 
-/-- Ordinary catalog members and continued operands can spell template
-    keywords. Static projections have their own selector. -/
-@[specialize] def literalRows (rows : Array α) (text : α → String) : List Nat := Id.run do
+structure FragmentSites where
+  literals : List Nat
+  assembly : Std.HashSet Nat
+
+def FragmentSites.mask (s : FragmentSites) : Std.HashSet Nat := .ofList s.literals
+
+/-- Index which rows can invoke a fragment and which calls belong to assembly.
+    Catalog members and continued operands can spell template keywords. -/
+@[specialize] def fragmentSites (rows : Array α) (text : α → String) : FragmentSites := Id.run do
+  let mut native : Std.HashSet Nat := {}
   let mut section_ := Section.declarations
   let mut inside := []
   for h : i in [:rows.size] do
@@ -208,12 +215,14 @@ private def Section.start (row : Substring) : Section × Bool :=
         ((section_ matches .procedure) && (Bodies.isPlaceDeclaration row || Bodies.isSignatureDeclaration row)) ||
         ((section_ matches .catalog true _) && !visible) then
       inside := (i+1) :: inside
+    else if (section_ matches .assembly _) && (AssemblyText.kind row matches .call) then
+      native := native.insert (i+1)
     section_ := next
-  return inside
+  return ⟨inside,native⟩
 
 end Rows
 
 def Comments.templateMask (rows : Array String) : Std.HashSet Nat :=
-  .ofList (Rows.literalRows rows id)
+  (Rows.fragmentSites rows id).mask
 
 end Vive.Source

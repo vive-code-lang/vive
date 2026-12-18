@@ -16,4 +16,4 @@ pub fn borrow_key n mode i query -> data:owner
   rank := 2 * ordered_index(n, mode & 1, i)
   hits := if mode < 2 then 3 else 1
   if query != 0 && (i & 3) >= hits then rank += 1
-  return borrow_pair(rank)?
+  return borrow_pair(rank)

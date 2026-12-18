@@ -6,7 +6,7 @@ import std.slice_order_by (compare_by)
 pub opaque record NaturalSliceOrder
 
 fn natural_compare<T:ord>(policy:&NaturalSliceOrder, left right:&T) -> result:Ordering
-  return order_refs(left, right)?
+  return order_refs(left, right)
 bind compare_by<NaturalSliceOrder,_> natural_compare
 
 places<T> child:mutslice<T>
@@ -15,8 +15,8 @@ places<T> child:mutslice<T>
 static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unstable, slice_sort_unstable_by)]
   pub fn operation<T:ord>(edit child)
     using state := NaturalSliceOrder()
-    worker(edit child, &state)?
+    worker(edit child, &state)
 
 pub fn slice_select_nth_unstable<T:ord> edit child, rank:word
   using state := NaturalSliceOrder()
-  slice_select_nth_unstable_by(edit child, &state, rank)?
+  slice_select_nth_unstable_by(edit child, &state, rank)

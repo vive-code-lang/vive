@@ -5,11 +5,11 @@ import "byte-regex.vive" (regex_count, regex_replace)
 places: word
 
 fn report(edit out:Stream, data pattern:bytes)
-  count := regex_count(data,pattern)?
-  write(edit out,pattern)?
-  write(edit out," ")?
-  print_number(edit out,count)?
-  write(edit out,"\n")?
+  count := regex_count(data,pattern)
+  write(edit out,pattern)
+  write(edit out," ")
+  print_number(edit out,count)
+  write(edit out,"\n")
 
 fn replace(edit data:buffer<u8>, pattern value:bytes)
   invoke regex_replace data pattern value updated ?
@@ -18,7 +18,7 @@ fn replace(edit data:buffer<u8>, pattern value:bytes)
 
 pub fn regex_redux(edit out:Stream, input:bytes)
   original := input.len
-  using data := regex_replace(input,">.*\n|\n", "")?
+  using data := regex_replace(input,">.*\n|\n", "")
   cleaned := data.len
 
   static for pattern in [
@@ -32,7 +32,7 @@ pub fn regex_redux(edit out:Stream, input:bytes)
     "agggta[cgt]a|t[acg]taccct",
     "agggtaa[cgt]|[acg]ttaccct",
   ]
-    report(edit out, data, pattern)?
+    report(edit out, data, pattern)
 
   static for (pattern, value) in [
     ("tHa[Nt]", "<4>"),
@@ -41,9 +41,9 @@ pub fn regex_redux(edit out:Stream, input:bytes)
     ("<[^>]*>", "|"),
     ("\\|[^|][^|]*\\|", "-"),
   ]
-    replace(edit data, pattern, value)?
+    replace(edit data, pattern, value)
   final := data.len
-  write(edit out,"\n")?
+  write(edit out,"\n")
   static for length in [original,cleaned,final]
-    print_number(edit out,length)?
-    write(edit out,"\n")?
+    print_number(edit out,length)
+    write(edit out,"\n")

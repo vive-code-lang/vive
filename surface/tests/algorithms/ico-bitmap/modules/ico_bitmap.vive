@@ -5,12 +5,12 @@ import std.le
 
 pub fn rewrite(edit packet:mutbytes, directory:word) -> accepted:word depth:word palette:word
   guard directory <= 0xffff_ffff
-  header := dib.capture(packet[14..54])?
+  header := dib.capture(packet[14..54])
   colors := if header.colors == 0 then directory else header.colors
   if header.depth <= 8 && colors == 0
     colors = 1 << header.depth
-    le.write(packet[46..50], 4, colors)?
+    le.write(packet[46..50], 4, colors)
   if colors > 536870857 return 0, header.depth, colors
-  le.write(packet[10..14], 4, 54 + 4 * colors)?
-  le.write(packet[22..26], 4, header.height >> 1)?
+  le.write(packet[10..14], 4, 54 + 4 * colors)
+  le.write(packet[22..26], 4, header.height >> 1)
   return 1, header.depth, colors

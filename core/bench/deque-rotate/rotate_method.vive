@@ -2,6 +2,6 @@ import std.owned_deque (Deque, deque_rotate_left, deque_rotate_right)
 
 pub fn rotate_method<T> edit q:Deque<T>, count reverse:word
   if reverse == 0
-    deque_rotate_left(edit q, count)?
+    deque_rotate_left(edit q, count)
   else
-    deque_rotate_right(edit q, count)?
+    deque_rotate_right(edit q, count)

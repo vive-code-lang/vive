@@ -18,7 +18,7 @@ module edits
 domain Tiny = 0..=10
 fn inc(n:Tiny):Tiny
   return n + 1
-pub fn twice(n:Tiny):Tiny => inc(inc(n)?)?
+pub fn twice(n:Tiny):Tiny => inc(inc(n))
 '''
 
 
@@ -95,7 +95,7 @@ class CheckedEdits(unittest.TestCase):
         self.assertEqual(self.path.read_text(), text.replace(before['body'], '=> x # 😀'))
 
     def test_unrelated_error_prevents_publication(self):
-        self.path.write_text(SOURCE.replace('inc(inc(n)?)?', 'missing'))
+        self.path.write_text(SOURCE.replace('inc(inc(n))', 'missing'))
         before = self.path.read_bytes()
         with self.assertRaises(Diagnostic):
             self.apply('  return n', edit.revision(before))

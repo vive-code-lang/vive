@@ -87,7 +87,7 @@ theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i
 
 def Control (row rest : List Char) :=
   ∃ k, Pair "static" k row rest ∧ (k = "for" ∨ k ∈ ["let","if","else"] ∨
-    WordAt (row ++ rest) (width row) (if k = "{" then 4 else 2) ":=")
+    WordAt (row ++ rest) (width row) 2 ":=")
 
 theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row) ↔ Control row rest := by
   unfold Vive.Surface.Frame.FamilyDirective.control control? Control
@@ -95,13 +95,12 @@ theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row
   cases keyword? (window src i row) with
   | none => simp
   | some key =>
-    have mark := next_iff (word:=":=") h (width row) (markerIndex key)
+    have mark := next_iff (word:=":=") h (width row) 2
     rw [←unwrapped] at mark
-    simp only [markerIndex,beq_iff_eq] at mark
     by_cases known : key = "for" ∨ key ∈ ["let","if","else"]
     all_goals simp only [List.mem_cons,List.not_mem_nil,or_false,←or_assoc] at known
     · simp [staged,←or_assoc,known]
-    · simpa [staged,←or_assoc,known,window,markerIndex] using mark
+    · simpa [staged,←or_assoc,known,window] using mark
 
 open CoreSyntax.Headers.Prefix (Word)
 

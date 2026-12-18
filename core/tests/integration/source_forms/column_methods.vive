@@ -13,7 +13,7 @@ fn keep(flag other):bool => any [flag other].present()
 
 fn probe(edit left right, bound:Bound):word
   hit := keep(any [static for receiver in [left
-                    right] => receiver].step()? == left, 0)?
+                    right] => receiver].step() == left, 0)
   if all [left right] >= bound.threshold && hit return 7
   if any [left right] == bound.threshold return 2
   return word(hit)

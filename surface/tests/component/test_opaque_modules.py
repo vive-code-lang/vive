@@ -67,6 +67,86 @@ class OpaqueModules(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn('no inline host layout', result.stderr)
 
+    def test_issued_prices_preserve_opaque_storage_through_a_public_relay(self):
+        wallet = """record Purse metal:u8 derive copy forget
+pub opaque record Wallet read count:word secret:Purse derive copy forget
+type WalletRef = Wallet
+codes Rates = Low=3 High=5
+pub family Make name static fee
+  pub fn name(box:&WalletRef):word
+    purse := box.secret
+    return word(purse.metal) +% fee
+instantiate Make(price,Rates::Low)
+pub fn make():Wallet => Wallet(2,Purse(7))
+fn relay(box:&Wallet):word => price(&box)
+pub fn cost(box:&Wallet):word => relay(&box)
+"""
+        buyer = """import lib (Wallet, cost, make)
+family Count name
+  fn name(box:&Wallet):word => box.count
+instantiate Count inspect
+pub fn read():word
+  box := make()
+  return cost(&box) +% inspect(&box)
+"""
+        files = {"lib.vive": wallet}
+        call = dict(path="app.vive", source="pub " + buyer, files=files)
+        api = request("api", **call)
+        self.assertNotIn("secret", str(api))
+        self.assertNotIn("metal", str(api))
+        self.assertEqual([f["name"] for f in api["nominals"][0]["fields"]], ["count"])
+        opened = wallet.replace("box:&WalletRef", "box(..):&WalletRef").replace("box.secret", "secret")
+        for impl, result in ((wallet, 12), (opened, 12), (opened.replace("secret", "coins"), 12),
+                             (wallet.replace("Rates::Low", "Rates::High"), 14)):
+            files["lib.vive"] = impl
+            self.assertEqual(request("run", entry="read", **call)["observation"]["result"], result)
+            self.assertEqual(request("api", **call), api)
+
+    def test_the_buyer_can_issue_a_private_worker_on_its_own_opaque_storage(self):
+        provider = """pub family Make name T static price
+  fn name(box:&T):word => 7 +% price
+"""
+        source = """import lib (Make)
+pub opaque record Wallet coins:u8 derive copy forget
+pub opaque record Vault coins:u8 derive copy forget
+codes Fees = Small=3
+instantiate Make(internal,Wallet,Fees::Small)
+pub fn read():word
+  box := Wallet(7)
+  return internal(&box)
+"""
+        call = dict(path="app.vive", entry="read", files={"lib.vive": provider})
+        base = request("api", source=source, **call)
+        self.assertNotIn("internal", str(base))
+        changed = source.replace("Small=3", "Small=4")
+        other = source.replace(",Wallet,", ",Vault,").replace("Wallet(7)", "Vault(7)")
+        for edited, result in ((source, 10), (changed, 11), (other, 10)):
+            self.assertEqual(request("run", source=edited, **call)["observation"]["result"], result)
+            self.assertEqual(request("api", source=edited, **call), base)
+
+    def test_an_issued_product_can_also_be_stored_in_an_opaque_record(self):
+        source = """pub family Make name
+  record name left right:word derive copy forget
+instantiate Make Pair
+pub opaque record Wallet hidden:Pair derive copy forget
+pub fn read():word
+  wallet := Wallet(Pair(3,8))
+  row := VALUE
+  return wallet.hidden.left +% row.FIELD
+"""
+        for value in ("wallet.hidden", "Pair(3,8)"):
+            offers = []
+            for name, result in (("left", 6), ("right", 11)):
+                text = source.replace("VALUE", value).replace("FIELD", name)
+                call = dict(path="app.vive", entry="read", source=text)
+                self.assertEqual(request("run", **call)["observation"]["result"], result)
+                offer = request("api", **call)
+                self.assertNotIn("hidden", str(offer))
+                inline = text.replace(f"  row := {value}\n", "").replace("row.", f"({value}).")
+                self.assertEqual(request("api", **dict(call, source=inline)), offer)
+                offers.append(offer)
+            self.assertEqual(*offers)
+
     def test_the_closer_is_private_and_consumes_both_exits(self):
         self.refused(self.text.replace('v.release', 'v.discard'), 'v.discard')
         body = self.library.read_text()
@@ -88,7 +168,7 @@ class OpaqueModules(unittest.TestCase):
         for declaration in [
             'fn forge(take inner:bag.Numbers) -> n:v.Numbers\n  pack n inner',
             'fn finish(take n:v.Numbers)\n  let raw:bag.Numbers\n  unpack n raw\n  bag.release(move raw)',
-            'fn alter(edit n:v.Numbers,item:bag.Item)\n  bag.push(edit n.inner,item)?',
+            'fn alter(edit n:v.Numbers,item:bag.Item)\n  bag.push(edit n.inner,item)',
         ]:
             for visibility in ('', 'pub '):
                 with self.subTest(declaration=visibility + declaration):

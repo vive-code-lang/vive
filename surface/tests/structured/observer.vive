@@ -12,20 +12,20 @@ fn publish(val report:Outcome) -> tag x y:word
 
 family Report name target
   pub fn name(flags first last:word) -> tag x y:word
-    return publish(target(Flags(flags), Data(first), Data(last))?)?
+    return publish(target(Flags(flags), Data(first), Data(last)))
 
 instantiate Report combine p.combine
 instantiate Report relay p.relay
 instantiate Report forward p.forward
 
 pub fn inspect(flags first last:word) -> tag x:word
-  match p.inspect(Flags(flags), Data(first), Data(last))?
+  match p.inspect(Flags(flags), Data(first), Data(last))
     Ok(value) => return 0, word(value)
     Err(error) => return 1, word(error)
 
 family Event name target
   pub fn name(n:word) -> tag x y:word
-    match target(Data(n))?
+    match target(Data(n))
       Ready => return 0, 0, 0
       Failed(first, last) => return 1, word(first), word(last)
 
@@ -35,18 +35,18 @@ instantiate Event snapshot p.snapshot
 instantiate Event late_trap later.late_trap
 
 pub fn toggle(flag:word) -> tag:word
-  match p.toggle(Bit(flag) != 0)?
+  match p.toggle(Bit(flag) != 0)
     Off => return 0
     On => return 1
 
 pub fn constant() -> tag:word
-  match later.constant()?
+  match later.constant()
     Done => return 0
 
 pub fn conversion(n:word) -> tag x:word
-  match later.conversion(Data(n))?
+  match later.conversion(Data(n))
     Ok(value) => return 0, word(value)
     Err(code) => return 1, word(code)
 
 pub fn scalar(flag:word) -> tag:word
-  return word(p.scalar(Bit(flag) != 0)?)
+  return word(p.scalar(Bit(flag) != 0))

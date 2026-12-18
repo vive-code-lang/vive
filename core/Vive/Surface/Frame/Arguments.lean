@@ -39,9 +39,19 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
                ok := if p.transfer then ⟨false,fields.dropLast.map (·.name)⟩ else ⟨true,[]⟩,
                logical := some (if p.transfer then { consumed := .ofList ["item"], failure := ["item"] } else {}) } }
 
-/-- Detach an unmarked value when the receiver can overwrite or consume its slot. -/
-@[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal) : Bool :=
-  c.captureMode f == .edit || c.consumesValue f
+/-- Detach a value if the receiver can consume or overwrite it. An ordinary
+    C provider also gets its own copy when its frame is opaque. -/
+@[inline] def Callable.detachesInput (c : Callable) (f : Source.Formal)
+    (complete : Bool) (snapshot : Unit → Bool) : Bool :=
+  c.captureMode f == .edit || c.consumesValue f || (!complete && match c.origin.words with
+    | "extern" :: "c" :: _ | "private" :: "extern" :: "c" :: _ =>
+      (Source.workerOperand? c.origin.words).isNone && c.mode f == .read && snapshot ()
+    | _ => false)
+
+@[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal)
+    (complete : Bool) (calls : Callables) (shapes : RecordShapes) : Bool :=
+  c.detachesInput f complete fun _ =>
+    ((f.type.bind (calls.formalType? c)).bind (calls.snapshotParams? shapes)).any List.isEmpty
 
 private inductive FinalInput where
   | place | offer | value | octet
@@ -70,7 +80,7 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (item : Fin
   let mut path := ""
   for i in [cursor.pos+2:cursor.tokens.size:2] do
     let t := cursor.tokenAt (i-1)
-    let key := t.receiverKey.unquoted.text
+    let key := t.placeKey.unquoted.text
     if booleanWord t.text then return true
     if !path.isEmpty && (key == "extent" || scalarProperty key) then return true
     if path.isEmpty && !cursor.fieldNames.isEmpty &&
@@ -82,7 +92,7 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (item : Fin
       if item != .place && (key.front.isDigit || path != key) then return true
       if item == .offer then return false
       let some ty := scalarRead? v path | return false
-      return item == .place || itemType? v item (cursor.tokenAt (cursor.pos+1)).receiverKey.unquoted.text != some ty
+      return item == .place || itemType? v item (cursor.tokenAt (cursor.pos+1)).placeKey.unquoted.text != some ty
     if next != "," then return true
     if (item == .place || i > cursor.pos+2) && (scalarRead? v path).isSome then return true
     path := ""
@@ -142,7 +152,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
   return (⟨tokens,values.reverse,item == .offer⟩,rest)
 
 def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse String) :
-    Parse ((List String × List Token) ⊕ StorageInputs) := do
+    Parse (Callables.PrimitiveArgs ⊕ StorageInputs) := do
   let some (inputs,rest) := storageInputs? views op operand (← get)
     | return .inl (← views.calls.primitiveArguments op operand)
   set rest
@@ -209,12 +219,11 @@ where
 private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts : Array Token) : Array Token := Id.run do
   let .copiedRange steps := range | return ts
   let bound := steps.foldr (fun step tokens => match step with
-    | .select cells headers supplied =>
+    | .select cells headers =>
       let env := cellBindings cells
       let sites := cellSites cells
-      let lex : RowBinding.Lexical := {rows := calls.bodySites,headers,supplied,cells := sites}
-      let ts := RowBinding.prepared env (rowTemplate tokens) lex
-      (RowBinding.walk ts env 0 [] #[] sites lex).1
+      let lex : RowBinding.Lexical := {rows := calls.bodySites,headers,cells := sites}
+      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites lex).1
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts
@@ -238,6 +247,7 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
     let offset := t.column-1
     let marks := ({marks := arg.marks, holes := arg.holes} : LocalKey).slice offset t.width
     let t := {t with
+      lexical := (arg.syntaxOffsets.lookup offset).getD true
       line := place.line, sourceLine := source.sourceLine, sourceColumn := source.sourceColumn
       part := if copying then .argument source.part arg.key offset else arg.part range.part offset}
     Logical.markedInput t marks.marks marks.holes
@@ -266,14 +276,9 @@ private def rolePath? (calls : Callables) (cursor : Cursor) (codes : Codes) (gro
 /-- A forwarded role denotes a group, a named place or a selected
     path. Resolve code members in the scope of their indices. -/
 def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
-    (groups : Source.InputGroups) (range : Token) (role : ForwardedRole) : Option Expr := do
-  let label := role.place
-  let t := calls.rowRole label
-  let read := rolePath? calls cursor codes groups range
-  if let some value := read t role.source? then return value
-  -- A declaration's own roles shadow the template that generated it.
-  let supplied ← calls.declarationRole? label t
-  read supplied.place supplied.source?
+    (groups : Source.InputGroups) (range : Token) (role : ForwardedRole) : Option Expr :=
+  let chosen := calls.declarationRole role
+  rolePath? calls cursor codes groups range chosen.place chosen.source?
 
 private def State.roleExpr? (s : State) (label : Token) :=
   (s.selectedRole? label (operand := true)).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label)
@@ -333,9 +338,8 @@ def FrameActual.input (e : Expr) : FrameActual := {mode?:=none,value:=.resident 
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
 def frameSource (s : State) (label : Token) (c : Callable) (views : Callables.InputViews)
-    (select : Analysis.NameIndex OperandRange) : Source.Field → Option FrameActual
+    (source : OperandRange) : Source.Field → Option FrameActual
   | .slot f => do
-    let source := select.get f.name
     if let .fill e := source then return .input (filledValue e f.byValue (c.mode f).argument)
     guard (f.live || (source matches .fields _))
     let e ← suppliedOperand s label source
@@ -355,9 +359,10 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
     let select := s.operandSources operand views.fields c.frame.logical
     let at_ := rangeToken operand
     let label := inputLabel (inputLabels c.frame.logical) ∘ frameKey
-    placeOverrides omitted overrides label fun f name =>
-      match frameSource s {at_ with text := name} c views select f with
-      | some input => pure input
+    placeOverrides omitted overrides label fun f name => do
+      let source := select.get (frameKey f)
+      match frameSource s {at_ with text := name} c views source f with
+      | some input => return input
       | none =>
         if f matches .slot {live:=true, ..} then problem at_ (missingPlace name)
         else s.forwardRole at_ name (requiredPlace f) FrameActual.atName
@@ -374,7 +379,9 @@ private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.Inp
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
     guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
-    return .resident <| keys.foldl (fun e k => .field e (origin.toSite.token k)) (cursor.placeExpr {origin with text := root})
+    let mut place := cursor.placeExpr {origin with text := root}
+    for key in keys do place := .field place (origin.toSite.token key)
+    return .resident place
   let scalar ← if c.typeParams.isEmpty then views.calls.storageType? ty
     else views.calls.formalType? c ty
   if scalar == .word then return .place (number.decimal name)
@@ -490,7 +497,8 @@ private def bindFrame (site : Token) (args : List FrameActual) (layout : CallLay
         | .name t => .atName t
         | _ => .input e
       match groupArguments s.logical.inputGroups c.frame.logical args fields (FrameActual.groupTerm site.toSite)
-          (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true) (available := s.calls.placeVisible) with
+          (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true)
+          (available := s.calls.placeVisible) with
       | .ok expanded => pure expanded
       | .error why => problem site why
     else pure args
@@ -577,7 +585,8 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
   let scope := s.logical.inputGroups
   let args ← if scope.widths.isEmpty then pure args else do
     let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
-    match groupArguments scope target args fields id (fun _ e => e) mk key mode (available := s.calls.placeVisible) with
+    match groupArguments scope target args fields id (fun _ e => e) mk key mode
+        (available := s.calls.placeVisible) with
     | .error reason => problem site reason
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do

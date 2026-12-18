@@ -63,9 +63,9 @@ def Contents (scope : Frame.Family.Scope) (key : String) (tuple : Bool) (width :
       if tuple then Frame.CodeColumns.bindings scope.codes group width = .ok rows
       else rows = group.members.map (fun (word,_) => #[word])
 
-theorem contents_iff : Frame.Family.Scope.rows scope name tuple n product = .ok rows ↔
+theorem contents_iff : Frame.Family.Scope.resolveRows scope name tuple n product = .ok rows ↔
     Contents scope name tuple n product rows := by
-  unfold Frame.Family.Scope.rows Contents NamedTable
+  unfold Frame.Family.Scope.resolveRows Contents NamedTable
   cases product
   · cases scope.codes.namedRows? name with
     | none =>

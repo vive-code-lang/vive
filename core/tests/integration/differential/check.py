@@ -67,7 +67,7 @@ pub fn transform(edit data:mutbytes, steps seed:word) -> output:word
   width := ((seed >> 1) & 3) +% 1
   bias := seed & 1
   for i in ..steps
-    byte := data[i]?
+    byte := data[i]
     tmp := state ^ byte
     if tmp < seed
 {render(arms[0])}

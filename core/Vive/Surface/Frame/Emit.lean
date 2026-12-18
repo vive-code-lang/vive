@@ -65,13 +65,13 @@ def recoveryTarget (target : Recovery) : Compile String := do
   modify fun s => {s with cleanupBodies := s.cleanupBodies.push (chain,resume)}
   return entry
 
-private def failureTarget : Compile (Option String) := do
+def refusalTarget : Compile (Option String) := do
   let st ← get
   let target ← recoveryTarget (st.recoveryLabel.getD ⟨st.failureLabel,0⟩)
   return if target.isEmpty then none else some target
 
 def State.refusal? (s : State) : Option String :=
-  ((Pass.finish failureTarget s).toOption.bind (·.1))
+  ((Pass.finish refusalTarget s).toOption.bind (·.1))
 
 /-- Select a fault only for the operation on already evaluated operands.
     Leave the enclosing refusal handler in force for calls and bounds checks. -/
@@ -135,14 +135,14 @@ def State.captureCall (st : State) (c : Callable) (skip : Nat) (args : List Stri
 def lexicalWorker? (target : String) : Compile (Option LocalCall) := do
   let st ← get
   let some fn := st.localCalls[target]? | return none
-  unless st.outer.isEmpty do
+  if !st.outer.isEmpty then
     for (n,mode) in fn.actuals do captureUse n mode
   return some fn
 
 def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
   let st ← get
   let args := binding.operands.getD []
-  unless st.outer.isEmpty do
+  if !st.outer.isEmpty then
     if let some c := st.calls.find? (Source.Targets.name target) then
       st.captureCall c 0 args
   return (← lexicalWorker? target).map fun fn =>
@@ -256,12 +256,12 @@ private def append (site : Site) (content : Source.Instruction) : Compile Unit :
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
   let mut continuation := edge
   if edge matches .propagate then
-    if let some label ← failureTarget then continuation := .otherwise label
+    if let some label ← refusalTarget then continuation := .otherwise label
   append site (.invoke ⟨target,Source.Call.parse (Source.Call.given args),continuation⟩)
 
 def emit (site : Site) (words : List String) : Compile Unit := do
   if words.getLast? == some "?" then
-    if let some label ← failureTarget then return ← append site (.ofWords (words.dropLast ++ ["else",label]))
+    if let some label ← refusalTarget then return ← append site (.ofWords (words.dropLast ++ ["else",label]))
   append site (.ofWords words)
 
 /-- The binary form groups joined refusals and untouched launch refusal.
@@ -354,10 +354,15 @@ private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
   let first := cursor.tokens[0]!
   return (first.line,first.sourceColumn)
 
-def State.scopedName (s : State) (name : Token) (slot : String) (projectionType? : Option String := none)
-    (call? : Option ((Nat × Nat) × Source.Signature) := none) : List Source.ScopedPlace :=
+@[inline] def State.scopedName (s : State) (name : Token) (slot : String) (projectionType? : Option String := none)
+    (call? : Option Source.WorkerSite := none) : List Source.ScopedPlace :=
   let start := lexicalEnd s.cursor
   ⟨name.text,slot,(name.line,name.sourceColumn),start,start,projectionType?,call?⟩ :: s.scopeNames
+
+def nameProjection (name : Token) (path : NamedPlace) : Compile Unit :=
+  modify fun s =>
+    let s := s.bindPlace name.text path
+    {s with scope := s.scope.insert name.text, scopeNames := s.scopedName name path.root (some path.ty)}
 
 /-- Give a slot a lexical name without changing its occupancy.
     At a match join it already holds the selected value. -/
@@ -370,7 +375,7 @@ def nameLocal (name : Token) (n : String) (physical := n) : Compile Unit := do
     bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
     scope := s.scope.insert name.text
     producers := {}
-    scopeNames := if name.text == n then s.scopeNames else s.scopedName name physical
+    scopeNames := if name.text == n && (s.calls.workerOwner? name.toSite).isNone then s.scopeNames else s.scopedName name physical
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
 private def authoredName (n : String) := n != "_" && !privateName n

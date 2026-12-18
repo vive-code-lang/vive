@@ -48,9 +48,9 @@ pub fn settle(take report:w.WriteState, post:bool, gate:Guard):Code
     checked := Tiny(gate)
   on fail fail
   match report
-    Cleaned(owner) => return finish_clean(move owner, post, gate)?
-    DirtyLeft(owner, _) => return finish_dirty(move owner, post, gate)?
-    NoReceipt(owner, _) => return finish_unknown(move owner, post, gate)?
+    Cleaned(owner) => return finish_clean(move owner, post, gate)
+    DirtyLeft(owner, _) => return finish_dirty(move owner, post, gate)
+    NoReceipt(owner, _) => return finish_unknown(move owner, post, gate)
 
 pub fn run(a b:Byte, post:bool, gate:Guard):Code
   match try w.open_writer()
@@ -61,8 +61,8 @@ pub fn run(a b:Byte, post:bool, gate:Guard):Code
           invoke w.close_clean(empty, data) either
           return Code(code)
         ok(dirty) =>
-          report := w.flush_outcome(move dirty)?
-          return settle(move report, post, gate)?
+          report := w.flush_outcome(move dirty)
+          return settle(move report, post, gate)
 
 pub fn surface_export(a b post gate:word):word
-  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate))?)
+  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate)))

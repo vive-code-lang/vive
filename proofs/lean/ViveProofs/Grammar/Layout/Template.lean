@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Template.Reader
 import ViveProofs.Grammar.Layout
 import Vive.Surface.Frame.Family.Header
 
-/-! A syntax input can select a statement or introduce a function.
-    Match all of its tokens at their original columns. -/
+/-! Literal terminals keep their spelling in a template. A bound operand
+    names a formal or a static binding at its authored position. -/
 namespace ViveProofs.Grammar.Layout.Template
 open Vive.Surface
-open Vive.Surface.Frame.Template (entry progress)
-open Parser.Layout.Template (Entry)
 
-structure Loop where
+structure Interval where
   first : Nat
   stop : Nat
   names : Array String
@@ -24,10 +21,16 @@ private def close? (ts : Array Token) (first : Nat) := Id.run do
     | _ => pure ()
   return none
 
-/-- Literal tables can contain their own newlines. The first indent
-    after the selector and its matching dedent delimit the body. -/
-def loop? (ts : Array Token) (i : Nat) : Option Loop := do
+/-- A static local starts after its initializer. A loop starts at
+    the indent following its selector, which can span several lines. -/
+def interval? (ts : Array Token) (i : Nat) : Option Interval := do
   guard (ts[i]?.any (·.text == "static") && (i == 0 || marker ts[i-1]!))
+  if ts[i+2]?.any (·.text == ":=") then
+    let (name,c) ← (Frame.StaticWord.binder "" ts i).toOption
+    for j in [c.pos:ts.size] do
+      if ts[j]!.text == "<newline>" then
+        return ⟨j+1, (close? ts (j+1)).getD ts.size, #[name]⟩
+    none
   guard (ts[i+1]?.any fun t => t.text == "for" || t.text == "expand")
   let (b,s) ← (Pass.finish (Frame.Family.binders true <* expect "in") {path := "",tokens := ts,pos := i+2}).toOption
   let start := if ts[s.pos]?.any (·.text == "[") then Frame.Template.bracketEnd ts s.pos 0 else s.pos
@@ -38,77 +41,35 @@ def loop? (ts : Array Token) (i : Nat) : Option Loop := do
       return ⟨first, ← close? ts first, b.names.filter (· != "_")⟩
   none
 
-def loops (ts : Array Token) := (List.range ts.size).filterMap (loop? ts)
+def intervals (ts : Array Token) := (List.range ts.size).filterMap (interval? ts)
 
-def active (outer : Array String) (scopes : List Loop) (i : Nat) :=
-  outer ++ (scopes.flatMap fun s => if s.first ≤ i ∧ i < s.stop then s.names.toList else []).toArray
-
-theorem active_iff : key ∈ active outer (loops ts) i ↔
-    key ∈ outer ∨ ∃ s, (∃ j < ts.size, loop? ts j = some s) ∧ s.first ≤ i ∧ i < s.stop ∧ key ∈ s.names := by
-  simp only [active,Array.mem_append,Array.mem_toArray,List.mem_flatMap,loops,List.mem_filterMap,List.mem_range]
-  refine or_congr Iff.rfl (exists_congr fun s => and_congr Iff.rfl ?_)
-  simp [and_assoc]
-
-/-- Only an unbraced formal supplies a bare word. Every hole in a
-    joined word must name a visible syntax input. -/
-def Bound (names : Array String) (xs : Array Token) (i j : Nat) :=
-  if j = i+1 then xs[i]!.text ∈ names else
-    ∀ k ∈ List.range' i (j-i), xs[k]!.text = "{" →
-      xs[k+1]!.text ∈ names ∨ ("{" ++ xs[k+1]!.text ++ "}") ∈ names
-
-instance : Decidable (Bound ns xs i j) := by unfold Bound; infer_instance
-
-private def keywords (ns : Nat → Array String) (xs : Array Token) (i : Nat) (acc : List Token) :=
-  if _live : i < xs.size then
-    let p := entry xs i
-    keywords ns xs p.1 (if Bound (ns i) xs i p.1 then p.2 :: acc else acc)
-  else acc
-termination_by xs.size-i
-decreasing_by have := progress _live; omega
-
-private theorem selected (member : w ∈ keywords ns xs i acc) :
-    w ∈ acc ∨ ∃ j k, Entry xs j k w ∧ Bound (ns j) xs j k := by
-  rw [keywords] at member
-  split at member
-  · rename_i live
-    obtain ⟨j,t,e⟩ := Entry.exists_ xs live
-    simp only [e.read] at member
-    obtain mem | sel := selected member
-    · split at mem
-      · rename_i ok
-        rcases List.mem_cons.mp mem with rfl | rest
-        · exact .inr ⟨_,_,e,ok⟩
-        · exact .inl rest
-      · exact .inl mem
-    · exact .inr sel
-  · exact .inl member
-termination_by xs.size-i
-decreasing_by have := e.bounds; omega
-
-def covers (last : Bool) (t w : Token) :=
-  t.line == w.line && w.column ≤ t.column &&
-    (if last then t.endColumn == w.endColumn else t.endColumn < w.endColumn)
+def position? (ts : Array Token) (t : Token) :=
+  ts.findIdx? fun w => w.line == t.line && w.column == t.column && w.text == t.text
 
 def scope (ambient : Option (Array String)) (xs : List Token) (base := vocabulary) : Vocabulary Token :=
   match ambient with
   | none => base
-  | some ns =>
-    let words := keywords (active ns (loops xs.toArray)) xs.toArray 0 []
-    { base with
-      token := fun kind t => match kind with
-        | "KEYWORD-PART" => !marker t && words.any (covers false t)
-        | "KEYWORD-END" => !marker t && words.any (covers true t)
-        | _ => base.token kind t }
+  | some names =>
+    let ts := xs.toArray
+    let scopes := intervals ts
+    { base with token := fun kind t =>
+        if kind != "BOUND-NAME" then base.token kind t else
+          let name := Frame.Family.operandKey t.text
+          names.contains name || (position? ts t).any fun i =>
+            scopes.any fun s => s.first ≤ i && i < s.stop && s.names.contains name }
 
-/-- Locate a keyword token in the same maximal word read by the
-    template lexer and recover the bindings at its first token. -/
-theorem keyword_origin (last : Bool)
-    (h : (scope (some names) xs base).token (if last then "KEYWORD-END" else "KEYWORD-PART") t) :
-    ∃ i j w, Entry xs.toArray i j w ∧ Bound (active names (loops xs.toArray) i) xs.toArray i j ∧ covers last t w := by
-  have found : (keywords (active names (loops xs.toArray)) xs.toArray 0 []).any (covers last t) := by
-    cases last <;> exact (Bool.and_eq_true_iff.mp h).2
-  obtain ⟨w,mem,place⟩ := List.any_eq_true.mp found
-  obtain ⟨i,j,e,b⟩ := (selected mem).resolve_left (by simp)
-  exact ⟨i,j,w,e,b,place⟩
+@[simp] theorem literal : (scope ambient xs base).literal = base.literal := by
+  cases ambient <;> rfl
+
+/-- An inner binding is visible only in its lexical interval.
+    Its selector or initializer still sees the enclosing scope. -/
+theorem bound_iff :
+    (scope (some names) xs base).token "BOUND-NAME" t ↔
+    let key := Frame.Family.operandKey t.text
+    key ∈ names ∨ ∃ i s, position? xs.toArray t = some i ∧
+      (∃ j < xs.length, interval? xs.toArray j = some s) ∧ s.first ≤ i ∧ i < s.stop ∧ key ∈ s.names := by
+  cases h : position? xs.toArray t <;>
+    simp [scope,h,List.any_eq_true,and_assoc]
+  simp [intervals,List.mem_filterMap,List.mem_range]
 
 end ViveProofs.Grammar.Layout.Template

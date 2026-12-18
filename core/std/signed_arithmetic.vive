@@ -6,7 +6,7 @@ pub fn i64_checked_add a b:word -> out:word
 
 pub fn i64_saturating_add a b:word -> out:word
   on fail return i64.max.bits +% a.msb
-  return i64_checked_add(a, b)?
+  return i64_checked_add(a, b)
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
 pub fn word_sign_extend value width:word -> out:word

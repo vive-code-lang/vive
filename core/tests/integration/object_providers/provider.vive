@@ -8,23 +8,23 @@ extern c noescape fn scan(p:&Window, data:i16[], index:u8) -> sample:i32 = scan_
 # The C provider sees the same resident before and after the descriptor moves.
 pub fn twice(seed:i16, data:i16[], index:u8) -> sum:i32
   let first:i32
-  box := box_new(make(seed)?)?
+  box := box_new(make(seed))
   using on fail box
-    first = scan(box_ref(&box)?, ..)?
+    first = scan(box_ref(&box), ..)
   using moved := move box
-  return first + scan(box_ref(&moved)?, ..)?
+  return first + scan(box_ref(&moved), ..)
 
 extern c noescape fn adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
 
 pub fn advance(edit p:Window, accept:word) -> out:word
   tick := 4
-  sample := adjust(edit p, edit tick, accept)?
+  sample := adjust(edit p, edit tick, accept)
   return tick + sample
 
 extern c noescape fn publish(edit rows:mutview<Window> accept:word step:i16=1) -> count:word = publish_windows
 
 pub fn revise(edit rows:mutview<Window>, first size accept:word) -> count:word
-  return publish(edit rows[first,size], accept)?
+  return publish(edit rows[first,size], accept)
 
 pub type Offsets = i64[4]
 pub record Row repr C items:u32[2] flags:u8[3] offsets:Offsets derive copy forget
@@ -35,7 +35,7 @@ fn at<T>(values:view<T>, i:word) -> value:T
   return values[i]
 
 pub fn observe(row:&Row) -> matched:word
-  offset := at(row.offsets, 3)?
+  offset := at(row.offsets, 3)
   guard offset == -7
   matched = 1
   if try invoke inspect_row(row.items, row.flags, row.offsets)
@@ -51,5 +51,5 @@ pub fn split(parts:i64[], width:word) -> matched:word
   return 0
 
 pub fn at_row(rows:Row[], i width:word)
-  inspect_row(rows[i].items, rows[i].flags, rows[i].offsets)?
-  inspect_parts(rows[i].offsets[0,2], rows[i].offsets[2,width])?
+  inspect_row(rows[i].items, rows[i].flags, rows[i].offsets)
+  inspect_parts(rows[i].offsets[0,2], rows[i].offsets[2,width])

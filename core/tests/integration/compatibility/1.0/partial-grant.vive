@@ -1,8 +1,8 @@
 extern c threadsafe fn read_fd(fd:word) = reader effect read@fd
 
 fn read_pair(left:word, right:word)
-  read_fd(left)?
-  read_fd(right)?
+  read_fd(left)
+  read_fd(right)
 
 fn run(left:word, right:word)
   permit[read@left] invoke read_pair(left, right)?

@@ -14,9 +14,9 @@ from surface.tools.core_interface import ProviderSource
 
 FORMATS = ('structured', 'source', 'auto')
 FILES = {
-    'entry.vive': 'module client\nimport units as u\nimport extra\npub fn run(n:u.N):u.N => u.inc(n)?\n',
+    'entry.vive': 'module client\nimport units as u\nimport extra\npub fn run(n:u.N):u.N => u.inc(n)\n',
     'units.vive': 'module units\npub domain N = 0..=7\nfn hidden(n:N):N => N(word(n) + 1)\n'
-                  'pub fn inc(n:N):N => hidden(n)?\n',
+                  'pub fn inc(n:N):N => hidden(n)\n',
     'extra.vive': 'module extra\ndomain Other = 0..=7\nfn unused(n:Other):Other => n # café 🍋\n',
 }
 
@@ -33,9 +33,9 @@ def write_files(root, files=FILES):
     return root/'entry.vive'
 
 
-def review_build(source):
-    return request("api", path="entry.vive", source="pub import owner (Build)",
-                   files={"owner.vive": source})
+def built(owner, *args):
+    source = "import owner (Build)\ninstantiate Build " + " ".join(("worker", *args))
+    return request("api", path="entry.vive", entry="worker", source=source, files={"owner.vive": owner})
 
 
 class ContextFormats(unittest.TestCase):
@@ -55,18 +55,31 @@ class ContextFormats(unittest.TestCase):
 
     def test_in_root_symlink_contents_reconstruct_under_logical_import_names(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as restored:
-            root=Path(directory);path=write_files(root)
+            root = Path(directory)
+            files = {**FILES, 'entry.vive': FILES['entry.vive'].replace(
+                'import units as u', 'pub import units as u (inc as next)')}
+            path = write_files(root, files)
             (root/'units.vive').rename(root/'implementation.vive')
             (root/'units.vive').symlink_to('implementation.vive')
             source=context.inspect(path,'run',output_format='source')
-            self.assertEqual(source['files'],FILES)
+            self.assertEqual(source['files'], files)
             self.assertEqual(source['revision'],edit.inspect(path,'run')['revision'])
             copied = write_files(Path(restored), source['files'])
-            self.assertEqual(public_call(path), public_call(copied))
-            # The returned revision binds the original checkout, including its
-            # canonical paths; materialized copies need not share that revision.
-            self.assertNotEqual(context.inspect(copied,'run')['revision'],source['revision'])
+            original, result = public_call(path)
+            materialized, replay = public_call(copied)
+            self.assertEqual(result, replay)
+            self.assertNotEqual(original['typeOrigins'], materialized['typeOrigins'])
+            self.assertNotEqual(context.inspect(copied, 'run')['revision'], source['revision'])
             self.assertTrue((root/'units.vive').is_symlink())
+            api = request('api', path=path, entry='next')
+            self.assertNotEqual(request('api', path=copied, entry='next'), api)
+            target = source['redirects']['local']['units.vive']
+            unit = copied.with_name('units.vive')
+            unit.rename(unit.with_name(target))
+            unit.symlink_to(target)
+            self.assertEqual(public_call(copied), (original, result))
+            self.assertEqual(request('api', path=copied, entry='next'), api)
+            self.assertEqual(context.inspect(copied, 'run')['revision'], source['revision'])
 
     def test_default_schema_and_both_auto_choices(self):
         for large in (False, True):
@@ -110,9 +123,9 @@ class ContextFormats(unittest.TestCase):
     def test_frame_dependencies_preserve_private_names_in_each_file(self):
         sources = {
             'entry.vive': ('import helper (plus)\nfn add(x:word) -> r:word => x + 3\n'
-                           'fn go(x:word) -> r:word => add(plus(x)?)?\n'),
+                           'fn go(x:word) -> r:word => add(plus(x))\n'),
             'helper.vive': ('fn add(x:word) -> r:word => x + 1\n'
-                            'pub fn plus(x:word) -> r:word => add(x)?\n'),
+                            'pub fn plus(x:word) -> r:word => add(x)\n'),
         }
         with tempfile.TemporaryDirectory() as directory:
             path = write_files(Path(directory), sources)
@@ -150,7 +163,7 @@ class ContextFormats(unittest.TestCase):
 
     def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):
         framed = {
-            'entry.vive': 'import units as u\npub fn run(n:word) -> r:word => u.inc(n)?\n',
+            'entry.vive': 'import units as u\npub fn run(n:word) -> r:word => u.inc(n)\n',
             'units.vive': 'pub fn inc(n:word) -> r:word => n + 1\n',
         }
         for files in (FILES, framed):
@@ -181,7 +194,7 @@ class ContextFormats(unittest.TestCase):
 
     def test_visible_types_follow_public_fields_and_stop_at_opaque_records(self):
         files = {
-            'entry.vive': 'import units as u\npub fn read(hidden:u.Hidden, open:u.Open):word => u.view(hidden, open)?\n',
+            'entry.vive': 'import units as u\npub fn read(hidden:u.Hidden, open:u.Open):word => u.view(hidden, open)\n',
             'units.vive': ('domain Secret = 0..=4\npub domain Public = 10..=20\npub domain Packed = u16\n'
                            'pub opaque record Hidden token:Secret\npub record Open token:Public flags:Packed\n'
                            'pub fn view(hidden:Hidden, open:Open):word => word(open.token)\n'),
@@ -201,24 +214,24 @@ class ContextFormats(unittest.TestCase):
             self.assertEqual(api, request('api', path=path, entry='read'))
 
     def test_erased_field_arguments_change_the_importers_arithmetic_width(self):
-        provider = """type Tag<I> = word
-type Width = Tag<u8>
+        provider = """packed P value:u16le
+type Tag<I,Format> = word
+type Pass<T> = Tag<T,bytes<P>>
+type Width = Pass<u8>
 pub record Row value:Width derive copy forget
 pub fn row():Row => Row(7)
-pub fn next<I:integer>(tag:Tag<I>, n:I):I => n +% 1
+pub fn next<I:integer>(tag:Tag<I,bytes<P>>, n:I):I => n +% 1
 """
         client = """pub import widths (row, next)
 pub fn caller():word
-  r := row()?
-  return next(r.value, 255)?
+  r := row()
+  return next(r.value, 255)
 """
         fingerprints = []
         for ty, result in [('u8', 0), ('u16', 256)]:
             query = dict(path='entry.vive', source=client, files={'widths.vive': provider.replace('u8', ty)})
             self.assertEqual(request('run', entry='caller', **query)['observation']['result'], result)
             api = request('api', entry='row', **query)
-            width = api['nominals'][0]['fieldTypes']['value']
-            self.assertEqual(api['aliases'][width]['target'], f'widths.Tag<{ty}>')
             fingerprints.append(api['fingerprint'])
         self.assertNotEqual(*fingerprints)
 
@@ -230,7 +243,9 @@ pub fn caller():word
             query = dict(path='entry.vive', source=client, files={'rates.vive': rates})
             self.assertEqual(request('run', entry='cost', **query)['observation']['result'], fee)
             api = request('api', **query)
-            self.assertEqual(api['codes'], {'Price': {'members': [{'name': 'Fee', 'value': fee}]}})
+            price = api["codes"]["Price"]
+            self.assertEqual(price["catalog"], "rates.vive#Key")
+            self.assertEqual(price["members"], [{"name": "Fee", "value": fee}])
             fingerprints.append(api['fingerprint'])
         self.assertNotEqual(*fingerprints)
 
@@ -300,8 +315,8 @@ pub fn row():Row => Row(Price(7, 1), Price(9, 2))
         client = """pub import prices (Row, row)
 fn charge(amount:word=5):word => amount
 pub fn pay():word
-  cfg := row()?
-  return charge(..cfg)?
+  cfg := row()
+  return charge(..cfg)
 """
         fingerprints = set()
         for child, field, expected in [('', '', 5), ('left', 'amount', 7),
@@ -408,6 +423,9 @@ pub family Raw name
   end
 """
         def query(name, text):
+            if name in ("Loader", "Raw"):
+                text += f"instantiate {name} Built\n"
+                name = "Built"
             return request('api', path='root.vive', source=f'pub import model ({name})',
                            files={'model.vive': text})
 
@@ -432,7 +450,8 @@ pub family Build name
     return ok
   end
 """
-            return request("api", path="root.vive", source="pub import owner (Build)", files=files)
+            return request("api", path="root.vive", source="import owner (Build)\ninstantiate Build worker",
+                           files=files)
 
         original = review("A", "B", "L", "R")
         for changed in (review("B", "A", "L", "R"), review("A", "B", "R", "L")):
@@ -440,294 +459,127 @@ pub family Build name
             self.assertEqual(changed["aliases"], original["aliases"])
             self.assertNotEqual(changed["fingerprint"], original["fingerprint"])
 
-    def test_family_reviews_the_names_available_to_a_suffix(self):
-        files = {"lib.vive": "pub type Lane = u8\npub frame State n:u8\n"}
+    def test_a_reexported_frame_keeps_its_original_brand(self):
+        cell = "pub frame Cell n:word\n  expose n\n"
+        files = {"east.vive": cell, "west.vive": cell, "via.vive": "pub import east (Cell)\n"}
 
-        def review(slot, scalar, frame):
-            files["owner.vive"] = f"""import lib (Lane as Tag{scalar}, State as Tag{frame})
-pub family Build name suffix
-  pub proc name in {slot} ok = err =
-    return ok
-  end
-"""
-            return request("api", path="root.vive", source="pub import owner (Build)", files=files)
+        def api(supplier):
+            source = f"pub import {supplier} (Cell as Box)\npub proc bump(%Box)\n  n +%= 1"
+            return request("api", path="app.vive", source=source, files=files, entry="bump")
 
-        for slot in ("x:Tag{suffix}", "%Tag{suffix}"):
-            original = review(slot, "Input", "Group")
-            for group, changed in [(False, review(slot, "Other", "Group")),
-                                   (True, review(slot, "Input", "Other"))]:
-                if group == slot.startswith("%"):
-                    self.assertNotEqual(changed["fingerprint"], original["fingerprint"])
-                else:
-                    self.assertEqual(changed, original)
+        east = api("east")
+        self.assertEqual(east["frames"]["Box"]["brand"], {"owner": "east.vive", "frame": "Cell"})
+        self.assertEqual(api("via"), east)
+        self.assertNotEqual(api("west")["fingerprint"], east["fingerprint"])
 
-    def test_generated_layouts_shadow_only_in_the_scope_that_provides_them(self):
-        local = "    frame State count:word\n"
-        one = "  static if i == 0\n" + local
-        both = one + "  static else\n" + local
-        fixed = "  static test := 0\n  static if test == 0\n" + local
-        choice = "  static for field in Rows{i}\n    frame Field{field} count:word\n"
-        counted = """  static last := 2
-  static for p, i in 1..=last
-    frame Slot{i} count:word
-    frame Slot{p}{i} count:word
-"""
-        for rows, slot, lexical in [(one, "State", {"owner.State"}),
-                                    (both, "State", set()),
-                                    (both, "S", {"owner.State"}),
-                                    (fixed, "State", set()),
-                                    (choice, "Fieldleft", {"owner.Fieldleft"}),
-                                    (counted, "Slot{i}", {"owner.Slot3"})]:
-            owner = """frame State count:u8
-frame Slot2 count:u16
-frame Slot12 count:u8
-frame Slot3 count:u32
-record RowsA left:word derive copy forget
-record RowsB right:word derive copy forget
-frame Fieldleft count:u8
-pub family Build(name, i, S=State)
-""" + rows + f"  pub proc name(%{slot}) ok(=) err(=)\n    return\n"
-            api = request("api", path="entry.vive", source="pub import owner (Build)",
-                          files={"owner.vive": owner})
-            self.assertEqual(set(api.get("frames", {})), lexical)
-
-    def test_selected_keywords_keep_field_and_slot_dependencies(self):
+    def test_a_generated_heading_distinguishes_caller_and_provider_types(self):
         owner = """type Lane = u8
-type Wide = u32
-codes ColorsA = red blue
-frame Body local:word
-frame Other remote:u16
-pub family Build name suffix rest verb visible enter hint key
-  places: Wide
-  pub rec{rest} Packet derive copy forget
-    ..Colors{key}:Lane
-    tag
-  static for kind in [frame]
-    kind Body local:Lane
-  pub verb Bytes u8
-    7
-  static verb Sizes
-    3
-  static for size in Sizes
-    visible pr{suffix} name c{hint} {enter} %Body %Other buf:u8[size] ok = err =
-      return ok
-    end
+pub family Build name T
+  pub fn name(x:Lane, y:T):word => word(x)
 """
+        source = "import owner (Build)\ntype Lane = u16\ninstantiate Build worker Lane"
+        api = request("api", path="entry.vive", source=source, files={"owner.vive": owner})
+        frame = api["functions"][0]["frame"]
+        self.assertIn("x:owner.Lane", frame)
+        self.assertIn("y:Lane", frame)
+        self.assertEqual(api["aliases"]["owner.Lane"]["resolved"]["kind"], "u8")
+        self.assertEqual(api["aliases"]["Lane"]["resolved"]["kind"], "u16")
 
-        api = review_build(owner)
-        packet, _, _ = owner.partition("  static for kind")
-        self.assertEqual(set(review_build(packet)["aliases"]), {"owner.Lane", "owner.Wide"})
-        self.assertEqual(set(api["frames"]), {"owner.Other"})
-        for old, new in [("    tag", "    id"), ("red blue", "blue red"),
-                         ("    3", "    4"), ("    7", "    6")]:
-            self.assertNotEqual(api["fingerprint"], review_build(owner.replace(old, new))["fingerprint"])
-
-        # With operand "codes", State in x:State comes from the provider.
-        roles = """type Size = u64
-type State = u8
-pub family Build(name, type)
-  pub type State = Size
-  pub proc name(x:State) ok(=) err(=)
+    def test_an_active_generated_layout_shadows_the_provider(self):
+        owner = """frame State count:u8
+pub family Build(name, i)
+  static if i == 0
+    frame State count:word
+  pub proc name(%State) ok(=) err(=)
     return
 """
-        self.assertEqual(set(review_build(roles)["aliases"]), {"owner.Size", "owner.State"})
+        for i, name, width in [(0, "State", "word"), (1, "owner.State", "u8")]:
+            api = built(owner, str(i))
+            self.assertIn("%" + name, api["functions"][0]["frame"])
+            self.assertEqual(api["frames"][name]["slots"], [width])
 
-        worker = """pub family Build name flag kind x count
-  places: word
-  flag kind name x
-    count := 1
-    return
-"""
-        self.assertEqual(review_build(worker), review_build(worker.replace("count := 1", "count := 2")))
-
-        slots = """type Box<T> = T
-type Lane = u8
-pub family Build kind leave
-  static for (enter, success, failed) in [(in, ok, err)]
-    pub kind worker enter item:Box<Lane> success = failed =
-      leave ok  # item:Box<Lane> stays in its slot
-    end
-"""
-        self.assertEqual(set(review_build(slots)["aliases"]), {"owner.Box", "owner.Lane"})
-        self.assertEqual(review_build(slots), review_build(slots.replace("leave ok", "leave err")))
-
-    def test_selected_heading_reads_its_place_default(self):
-        def changes(heading, setting="places: ", values=("u8", "u16")):
-            def read(value):
-                owner = f"pub family Build name kind slot\n  {setting}{value}\n  pub kind name{heading}\n"
-                return review_build(owner)["fingerprint"]
-            return read(values[0]) != read(values[1])
-
-        self.assertFalse(changes("(x:word):word => x"))
-        self.assertTrue(changes("(x:word) => 0"))
-        for setting in ("signature edit: x:", "signature {slot}: x:"):
-            self.assertFalse(changes("(x:word):word => x", setting))
-            self.assertTrue(changes("(x):word => word(x)", setting))
-        self.assertFalse(changes("(item) ok(=) err(=)\n    return"))
-        out = " cold(item?) -> item\n    item = 0\n    return"
-        self.assertTrue(changes(out))
-        self.assertFalse(changes(out.replace("item?", "item?:word")))
-        self.assertTrue(changes(" x:word {slot}\n    return"))
-        # A caller choosing fn makes derive, copy and forget three untyped inputs.
-        self.assertTrue(changes(" x:word derive copy forget"))
-        self.assertTrue(changes("(x:u8):u8 => x + 1", "signature: x:u16\n  arithmetic ",
-                                ("checked", "wrapping")))
-
-    def test_selected_default_reads_a_fixed_array_count(self):
-        owner = """codes Colors = Red Blue
-pub family Build cmd
-  {cmd}: word[Colors::*.len]
-  pub fn worker(x) -> n:word => 0
-"""
-        grouped = owner.replace("{cmd}: word", "pl{cmd} y x:word")
-        for source in (owner, grouped):
-            api = review_build(source)
-            self.assertEqual(api["templates"]["Build"]["constants"]["Colors::*.len"], 2)
-
-    def test_selected_place_type_keeps_its_lexical_arguments(self):
+    def test_generated_inputs_keep_applied_defaults_and_catalog_sizes(self):
         owner = """type Lane = u8
 type Row<T> = T
-pub family Build setting form
-  {setting}: Row<Lane>
-  pub form worker(x) -> n:word => word(x)
+codes Colors = Red Blue
+pub family Build name
+  signature: v:Row<Lane>
+  pub fn name(v,x:word[Colors::*.len]):word => word(v)
 """
-        named = owner.replace("{setting}: Row<Lane>", "{setting}: x:Row<Lane>")
-        closed = owner.replace("{setting}: Row<Lane>\n  pub",
-                               "static for cmd in [places]\n    cmd y x:Row<Lane>\n    pub")
-        quoted = named.replace("setting form", "Lane").replace("pub form", "pub fn")
-        quoted = quoted.replace("{setting}: x:Row<Lane>", "signature: x:Row<`Lane`>")
-        nested = "type Outer = u32\n" + owner.replace(
-            "  {setting}: Row<Lane>\n  pub", "  places: Outer\n  namespace\n    {setting}: Row<Lane>\n    pub")
-        # Only the inherited input takes the supplied ref constructor.
-        mixed = owner.replace("setting form", "ref=Row").replace("{setting}: Row", "places: ref")
-        mixed = mixed.replace("pub form worker(x)", "pub fn worker(x,y:&Lane)")
-        spaced = owner.replace("  {setting}: Row<Lane>\n", "").replace(
-            "worker(x)", "worker(a:Row<word> x:Lane b:word)")
-        modified = spaced.replace("worker(", "worker [{setting}](")
-        for source in (owner, named, closed, quoted, nested, mixed, spaced, modified):
-            api = review_build(source)
-            self.assertEqual(set(api["aliases"]), {"owner.Lane", "owner.Row"})
+        api = built(owner)
+        self.assertIn("v:owner.Row<owner.Lane>", api["functions"][0]["frame"])
+        self.assertNotEqual(api["fingerprint"], built(owner.replace("u8", "u16"))["fingerprint"])
+        self.assertIn("x:array<word,2>", api["functions"][0]["frame"])
+        longer = built(owner.replace("Blue", "Blue Green"))
+        self.assertIn("x:array<word,3>", longer["functions"][0]["frame"])
+
+        explicit = owner.replace("name(v,", "name(v:word,")
+        self.assertEqual(built(explicit), built(explicit.replace("u8", "u16")))
 
     def test_catalog_cells_and_array_sizes_use_their_own_scope(self):
-        owner = """codes Pick2 = Size=6
-codes Pick3 = Size=8 Fee=6
-codes Prices = Free=2 Fee=5
-pub family Build name index verb suffix
-  static for (tag, width) in [(A,u8)]
-    pub static verb Book
-      c{suffix} fee{tag}:{width}<Prices>=Free
-      static for member in [Fee]
-        Item feeA: member
+        owner = """codes Prices = Free=2 Fee=5
+pub family Build name
+  static for tag in [A]
+    pub static codes Book
+      columns fee{tag}:u8<Prices>=Free
+      Item feeA: Fee
   codes Prices = Fee=3
-  static for n in 1..=2
-    codes Pick{n} = Size=3
-  pub proc name(x:u8[Pick{index}::Size], y:u8[Book::Item.feeA]) ok(=) err(=)
-    return
-pub family Choose label tag option query key marker
-  pub static codes Offer option query read key columns marker columns:bytes {label}A:u8<Prices>=Free {label}B:u8<Pick3>=Size
-    Item "x" fee{tag}:Fee
-  pub proc other(x:u8[Offer::Item.feeA], y:u8[Offer::Item.feeB]) ok(=) err(=)
-    return
+  pub fn name(x:u8[Book::Item.feeA],y:u8[Prices::Fee]):word => 0
 """
-        api = request("api", path="entry.vive", source="pub import owner (Build, Choose)",
-                      files={"owner.vive": owner})
-        self.assertEqual(api["templates"]["Build"]["constants"], {"Pick3::Size": 8, "Prices::Fee": 5})
-        self.assertEqual(api["templates"]["Choose"]["constants"],
-                         {"Prices::Free": 2, "Prices::Fee": 5, "Pick3::Size": 8, "Pick3::Fee": 6})
+        for amount in (5, 6):
+            api = built(owner.replace("Fee=5", f"Fee={amount}"))
+            self.assertIn(f"x:array<u8,{amount}>", api["functions"][0]["frame"])
+            self.assertIn("y:array<u8,3>", api["functions"][0]["frame"])
 
-    def test_catalog_prefix_can_also_supply_the_first_column(self):
-        owner = """codes A = First=2 Paid=3
-codes B = Free=4 Paid=5
-pub family Keyed option
-  pub static codes Book lookup read option key columns key:bytes cost:u8
-    Item "x" B::Paid
-  codes A = First=9
-  pub static codes Tier columns n:u8=A::First
-    static for row in [One]
-      row
-pub family Build prefix label
-  pub static codes Book prefix {label} a:u8<A> b:u8<B>=Free key:bytes
-    static for name in [Item]
-      name First Paid "x"
-  pub proc worker(x:u8[Book::Item.a], y:u8[Book::Item.b]) ok(=) err(=)
-    return
+    def test_published_callbacks_keep_their_declared_width(self):
+        for header, bind, call in [
+                ("interface Current\n  fn get(self:&Self,x:Lane):Lane", "using f:{} := fn", "f.get"),
+                ("signature Current(x:Lane):Lane", "f := fn:{}", "f")]:
+            for supplied in (False, True):
+                with self.subTest(call=call, supplied=supplied):
+                    exports = "pub " if supplied else ""
+                    param = ",syntax Worker" if supplied else ""
+                    selected = ",Current" if supplied else ""
+                    expose = "pub import owner (Current)\n" if supplied else ""
+                    worker = bind.format("Worker" if supplied else "Current")
+                    owner = (f"{exports}type Lane = u8\n{exports}{header}\n"
+                             f"pub fragment Build(place dst{param}) local f\n"
+                             f"  {worker} => x +% 1\n"
+                             f"  dst = word({call}(255))\n")
+                    caller = (f"import owner (Build)\n{expose}type Lane = word\n"
+                              f"pub fn run() -> dst:word\n  expand Build(dst{selected})\n")
+                    files = {}
+                    args = dict(path="entry.vive", source=caller, files=files)
+                    reports = []
+                    for width, value in [("u8", 0), ("u16", 256)]:
+                        files["owner.vive"] = owner.replace("u8", width)
+                        reports.append(request("api", **args))
+                        self.assertEqual(request("run", entry="run", **args)["observation"]["result"], value)
+                    if supplied:
+                        self.assertNotEqual(reports[0]["fingerprint"], reports[1]["fingerprint"])
+                    else:
+                        files["owner.vive"] = owner.replace("Lane", "Hidden")
+                        self.assertEqual(request("api", **args), reports[0])
+
+    def test_a_supplied_interface_keeps_the_callers_method(self):
+        owner = """interface Read
+  fn get(self:&Self,x:u8):u8
+pub fragment Build(place dst,syntax Group) local f
+  using f:Group := fn => x +% 1
+  dst = word(f.get(255))
 """
-        # Both "c columns" and "columns extra" accept the same row.
-        api = request("api", path="entry.vive", source="pub import owner (Build, Keyed)",
-                      files={"owner.vive": owner})
-        self.assertEqual(api["templates"]["Keyed"]["constants"], {"B::Paid": 5})
-        self.assertEqual(api["templates"]["Build"]["constants"],
-                         {"A::First": 2, "A::Paid": 3, "B::Free": 4, "B::Paid": 5})
-
-    def test_local_worker_reads_provider_types_through_fragment_syntax(self):
-        source = '''type Lane = u8
-signature Add(x:Lane):Lane
-fragment Run(place dst, syntax bind, syntax worker, syntax arrow) local f
-  f bind worker arrow x +% 1
-  dst = word(f(255)?)
-pub fragment Build(place dst, syntax bind, syntax arrow, syntax Group=Add, syntax impl=fn:Group)
-  expand Run(dst,bind,impl,arrow)
-'''
-        direct = source.replace('worker arrow', 'worker(x:Lane):Lane arrow').replace('fn:Group', 'fn')
-        assembled = source.replace('Group=Add, syntax impl=fn:Group', 'tail=n, syntax T=Lane, syntax impl=f{tail}(x:T):T')
-        for owner in (source, direct, assembled):
-            api = review_build(owner)
-            self.assertNotEqual(review_build(owner.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
-            self.assertEqual(review_build(owner.replace('x +% 1', 'x +% 2')), api)
-
-    def test_stored_worker_inherits_the_selected_private_method(self):
-        source = '''type Lane = u8
-interface Read_A
+        caller = """import owner (Build)
+interface Read
   fn get(self:&Self,x:word):word
-interface Read_B
-  fn get(self:&Self,x:Lane):Lane
-pub fragment Build(place dst, syntax bind, syntax tag=A) local f
-  using f:Read_{tag} bind fn => x +% 1
-  dst = word(f.get(255)?)
-'''
-        api = review_build(source)
-        methods = api['templates']['Build']['methods']
-        self.assertEqual([m['parameters'][1]['type'] for m in methods], ['word', 'owner.Lane'])
-        named = source.replace('tag=A)', 'tag=A, syntax method=:Read_{tag})').replace('f:Read_{tag}', 'f method')
-        self.assertEqual(review_build(named)['templates']['Build']['methods'], methods)
-        self.assertNotEqual(review_build(source.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
-        self.assertEqual(review_build(source.replace('x +% 1', 'x +% 2')), api)
-
-        for helper in (source, named):
-            fixed = helper.replace('pub fragment Build', 'fragment Run') + """pub fragment Build(place dst, syntax bind)
-  expand Run(dst, bind, A)
+pub fn run() -> dst:word
+  expand Build(dst,Read)
 """
-            offer = review_build(fixed)
-            self.assertEqual(offer['templates']['Build']['methods'], methods[:1])
-            self.assertEqual(review_build(fixed.replace('u8', 'u16')), offer)
-            row = fixed.replace('tag=A', 'key=A, syntax tag=key')
-            row = row.replace('  using f', '  static for key in [B]\n    using f').replace('  dst =', '    dst =')
-            expected = methods[1:] if helper == source else methods[:1]
-            self.assertEqual(review_build(row)['templates']['Build']['methods'], expected)
-            protected = row.replace('tag=key', 'tag={key}')
-            self.assertEqual(review_build(protected)['templates']['Build']['methods'], methods[:1])
-            if helper == source:
-                exported = row.split("pub fragment Build")[0].replace("fragment Run", "pub fragment Build")
-                self.assertEqual(review_build(exported)['templates']['Build']['methods'], methods)
-                whole = row.replace('f:Read_{tag}', 'f:tag').replace('[B]', '[Read_B]')
-                whole = whole.replace('bind, A)', 'bind, Read_A)')
-                self.assertEqual(review_build(whole)['templates']['Build']['methods'], methods[1:])
-            quoted = fixed.replace('bind, A)', 'bind, `B`)')
-            selection = review_build(quoted)
-            self.assertEqual(selection['templates']['Build']['methods'], methods[1:])
-            self.assertNotEqual(review_build(quoted.replace('u8', 'u16'))['fingerprint'],
-                                selection['fingerprint'])
-
-        supplied = named.replace('Build(', 'Run(').replace(':Read_{tag}', ':{tag}')
-        client = """import owner (Run)
-interface Read_B
-  fn get(self:&Self,x:word):word
-pub fragment Build(place dst)
-  expand Run(dst, :=, Read_B)
-"""
-        method, = request("api", path="entry.vive", source=client,
-                          files={"owner.vive": supplied})["templates"]["Build"]["methods"]
-        self.assertEqual(method["parameters"][1]["type"], "word")
+        args = dict(path="entry.vive", entry="run", source=caller)
+        files = {"owner.vive": owner}
+        first = request("api", files=files, **args)
+        self.assertEqual(request("run", files=files, **args)["observation"]["result"], 256)
+        files["owner.vive"] = owner.replace("u8", "u16")
+        self.assertEqual(request("api", files=files, **args), first)
 
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8

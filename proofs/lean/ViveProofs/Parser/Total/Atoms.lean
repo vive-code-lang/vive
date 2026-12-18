@@ -39,8 +39,8 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
   apply After.bind _ _ After.peek
   intro start
   split
-  · apply After.bind _ _ After.take
-    intro gap
+  · apply After.bind _ _ After.takeKeyword
+    intro _
     apply After.bind _ _ After.peek
     intro next
     split
@@ -88,6 +88,10 @@ private theorem After.brackets (term : Terminal base.tokens) (val : After (Parse
     · exact inside
   · intro items; exact After.pure _
 
+private theorem After.acceptKeyword (word) : After base (Vive.Surface.acceptKeyword word) := by
+  unfold Vive.Surface.acceptKeyword
+  resolve After.takeKeyword
+
 theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.advance base))
     (tok word) : After base (Vive.Surface.Parser.primary tok word) := by
   have inside : Terminal (Parser.advance base).tokens := term
@@ -96,7 +100,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   rw [Vive.Surface.Parser.primary.eq_def]
   unfold Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
   split
-  all_goals try solve | resolve leading, pure_bind, After.argument, forward.argument, After.brackets
+  all_goals try solve | resolve leading, leadingKeyword, pure_bind, After.argument, forward.argument, After.brackets
   split
   · resolve After.number
   split
@@ -105,7 +109,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   · resolve After.number
   apply namedStart
   intro _
-  resolve After.application, After.argument, forward.argument
+  resolve After.acceptKeyword, After.application, After.argument, forward.argument
 
 theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
     (tok lhs) : After base (Vive.Surface.Parser.membership tok lhs) := by
@@ -125,11 +129,16 @@ private theorem Shortens.select (word : String) (yes no : Token → Parse (ForIn
     exact term.smaller (by rwa [beq_iff_eq.mp mark]) (eat _ _ _ _ h)
   · exact other s a t term ((reads_bind ..).mpr ⟨_,_,reads_peek.mpr ⟨rfl,rfl⟩,h⟩)
 
+private theorem After.member (term : Terminal base.tokens) (reads : Readers base) (v field) :
+    After base (Vive.Surface.Parser.selectMember v field Vive.Surface.Parser.argument) := by
+  unfold Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
+  resolve After.acceptKeyword, After.application, After.argument, forward.argument, advances_application
+
 theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (value) : After base (Vive.Surface.Parser.postfix value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.subscript Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
-  resolve seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.argument, forward.argument, advances_application
+  unfold Vive.Surface.Parser.subscript Vive.Surface.Parser.windowPrefix?
+  resolve After.member, advances_selected, seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.argument, forward.argument, advances_application
 
 end ViveProofs.Parser.Total

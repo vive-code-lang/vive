@@ -4,7 +4,7 @@ places: word
 arithmetic wrapping
 
 pub fn loops n start stop kind -> result
-  using vec := buffer.init<word>(n)?
+  using vec := buffer.init<word>(n)
   while vec.len < vec.capacity
     value := vec.len + 1
     buffer.put(vec, value)?

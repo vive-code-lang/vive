@@ -479,9 +479,9 @@ literal question marks, quotes and backslashes in the GNU template.
 
 Use `static if` at the same indentation as `target` in an `asm fn` or
 `asm proc` to choose target clauses. To share a selection, put it in
-an `asm fragment` and call it with `expand`. A `static for` repeats its
-indented body over a range, literal list or named table in order. A fragment
-parameter can supply the list or name. A literal `Divisors` in an imported
+an `asm fragment` and call it with `expand` inside assembly.
+A `static for` repeats its indented body over a range, literal list
+or named table in order. A fragment parameter can supply the list or name. A literal `Divisors` in an imported
 fragment selects its own file’s table. Passing `Divisors` as an argument
 selects your file’s table, including in nested selectors. Both `expand WideLane(16, Divisors)`
 and `expand WideLane(16, [4 2])` supply rows to the same

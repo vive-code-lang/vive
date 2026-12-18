@@ -7,8 +7,8 @@ pub fn run(work_code:Code):Reply
     return Reply.Err(Code(issue))
   on fail
     invoke unwind held either
-  prior := match read_reader(edit held)?
+  prior := match read_reader(edit held)
     Ok(byte) => Reply.Ok(byte)
     Err(_) => Reply.Err(work_code)
   on fail fail
-  return settle(move held, prior, false)?
+  return settle(move held, prior, false)

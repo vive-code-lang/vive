@@ -9,9 +9,9 @@ pub fn first(items:owner) -> value:word
   let tmp:owner
   owner.from tmp 0 ?
   on fail drop(tmp)
-  copy_first(items, edit tmp)?
+  copy_first(items, edit tmp)
   owner.load value tmp 0 ?
   drop tmp
 
 pub fn overwrite(edit items:owner, src:owner)
-  copy_first(src, edit items)?
+  copy_first(src, edit items)

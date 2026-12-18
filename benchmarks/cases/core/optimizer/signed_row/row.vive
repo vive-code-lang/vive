@@ -4,5 +4,5 @@ import std.ambient_f32 (ambient_f32_from_i32)
 pub fn row_signed(src:bytes, edit dst:mutbytes, val count:word)
   for i in ..count
     offset := i <<% 2
-    value := ambient_f32_from_i32(sext(src.u32le[@offset], 32))?
+    value := ambient_f32_from_i32(sext(src.u32le[@offset], 32))
     dst.u32le[@offset] = value.bits

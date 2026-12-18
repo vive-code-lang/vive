@@ -6,4 +6,4 @@ fn choose<T:integer>(a b:T):T
     return b
   return a
 
-pub fn run(a:Count, b:Twin):Count => choose(a, b)?
+pub fn run(a:Count, b:Twin):Count => choose(a, b)

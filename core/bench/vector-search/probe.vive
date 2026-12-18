@@ -6,23 +6,23 @@ places: word
 arithmetic wrapping
 
 fn make_key rank -> key:SearchKey
-  return SearchKey(rank >> 2, owner.from(rank, rank ^ 90)?)
+  return SearchKey(rank >> 2, owner.from(rank, rank ^ 90))
 
 fn search_probe<T:key> data:&buffer<T>, first end, needle:&T -> result
-  lo := vector_lower_bound(data, first, end, needle)?
-  hi := vector_upper_bound(data, first, end, needle)?
-  pos found := vector_binary_search(data, first, end, needle)?
+  lo := vector_lower_bound(data, first, end, needle)
+  hi := vector_upper_bound(data, first, end, needle)
+  pos found := vector_binary_search(data, first, end, needle)
   return ((lo * 257 + hi) * 257 + pos) * 2 + found
 
 # Search with a separate key or a loan of a resident in the same vector.
 pub fn probe n first end query mode -> result
-  using vec := buffer.init<SearchKey>(n)?
+  using vec := buffer.init<SearchKey>(n)
   for i in ..n
-    using on fail key := make_key((i / 3) * 2)?
+    using on fail key := make_key((i / 3) * 2)
     buffer.put(vec, key)?
   using data := &vec
   if mode == 0
-    using key := make_key(query)?
-    return search_probe(data, first, end, &key)?
-  using needle := vector_get(data, query)?
-  return search_probe(data, first, end, needle)?
+    using key := make_key(query)
+    return search_probe(data, first, end, &key)
+  using needle := vector_get(data, query)
+  return search_probe(data, first, end, needle)

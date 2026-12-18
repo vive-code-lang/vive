@@ -7,6 +7,9 @@ namespace Vive.Source
 open Lean
 open scoped Compiler.Package.TreeCodec
 
+private instance {α} [ToJson α] : ToJson (Thunk α) := ⟨fun t => toJson t.get⟩
+private instance {α} [FromJson α] : FromJson (Thunk α) := ⟨fun j => Thunk.pure <$> fromJson? j⟩
+
 deriving instance ToJson, FromJson for SlotMode, Formal, Field, Exit
 private instance : ToJson Transfers := ⟨fun t => toJson t.names⟩
 private instance : FromJson Transfers := ⟨fun j => Transfers.ofList <$> fromJson? j⟩
@@ -32,7 +35,7 @@ instance : FromJson ArithmeticMode where
     let some mode := ArithmeticMode.parse? (text.splitOn " ")
       | throw s!"unknown arithmetic mode {text}"
     return mode
-deriving instance ToJson, FromJson for Procedure, TableType, ScopedPlace, TaskObservation, LabelDuties,
+deriving instance ToJson, FromJson for Procedure, TableType, WorkerBody, WorkerSite, ScopedPlace, TaskObservation, LabelDuties,
   Declaration, Module
 
 end Vive.Source

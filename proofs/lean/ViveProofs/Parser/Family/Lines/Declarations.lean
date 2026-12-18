@@ -27,11 +27,20 @@ private theorem iterated (h : Pass.Iteration path lines mask s b (some index)) (
     have books := Projection.advance ok.1 ok.2 read
     refine ⟨composed made defs books ⟨body input part,empty,indexedRows ?_⟩,books⟩
     simp [Vive.Surface.Frame.FamilyOutput.once,Written]
-  obtain ⟨_,_,capture,_,_,_,h⟩ := h
+  obtain ⟨_,_,capture,fields,_,heading,h⟩ := h
   split at h
-  · obtain ⟨_,read,_,sel,_,part,eq⟩ := h; cases eq
+  · obtain ⟨_,read,f,sel,_,part,eq⟩ := h; cases eq
     have books := Projection.advance ok.1 ok.2 read
-    have values := Projection.selected sel capture.2.1 books empty
+    obtain ⟨_,⟨_,source,made_⟩,_⟩ := sel
+    have values : ∀ vs ∈ f.rows.toList, Written vs.toList := by
+      rw [made_.value.2]
+      apply positions fields
+      rcases source.kind with limit | lit | ⟨_,same,name⟩
+      · exact counted limit
+      · have clean := (stream capture.2.1).span heading.span
+        obtain ⟨_,_,_,head,_⟩ := heading
+        exact literal lit head.fields clean
+      · cases same; exact Projection.byName name books
     exact ⟨composed made defs books ⟨body input part,empty,indexedRows values⟩,books⟩
   have books := Projection.advance ok.1 ok.2 h.2.2
   exact ⟨instances h.1 input defs books made,books⟩

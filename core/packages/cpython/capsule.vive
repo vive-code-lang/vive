@@ -10,35 +10,35 @@ extern c noescape fn get_pointer capsule name -> ptr = PyCapsule_GetPointer(PyOb
 extern c noescape fn dispose release ptr = *release(void*) void
 
 # Consumers may change the name, payload or context after publication.
-fn payload owner => get_pointer(owner, get_name(owner)?)?
+fn payload owner => get_pointer(owner, get_name(owner))
 fn drop_payload owner
-  using pending := py_preserve_error()?
-  release := get_context(owner)?
-  if release != 0 then dispose(release, payload(owner)?)?
+  using pending := py_preserve_error()
+  release := get_context(owner)
+  if release != 0 then dispose(release, payload(owner))
 
 extern c noescape fn payload_callback() -> ptr = callback(PyObject*) void via drop_payload
 
 # Only successful construction transfers the payload to the Python owner.
 pub fn py_capsule(pointer release):PyRef
-  owner := new_capsule(pointer 0, payload_callback()?)?
-  set_context(owner release)?
+  owner := new_capsule(pointer 0, payload_callback())
+  set_context(owner release)
   return py_adopt(owner)
 
 # Active access requires the original anonymous capsule.
-pub fn py_capsule_address owner => get_pointer(owner 0)?
+pub fn py_capsule_address owner => get_pointer(owner 0)
 
 extern c noescape fn allocate_storage count size -> ptr = PyMem_Calloc nonnull
 extern c noescape fn free_storage ptr = PyMem_Free(void*) void
 extern c noescape fn no_memory() = PyErr_NoMemory void
 fn drop_storage owner
-  free_storage(payload(owner)?)?
+  free_storage(payload(owner))
 extern c noescape fn storage_callback() -> ptr = callback(PyObject*) void via drop_storage
 
 pub fn py_storage(size):PyRef
   if try invoke allocate_storage 1 size ptr
-    on fail free_storage(ptr)?
-    return py_adopt(new_capsule(ptr 0, storage_callback()?)?)?
-  no_memory()?
+    on fail free_storage(ptr)
+    return py_adopt(new_capsule(ptr 0, storage_callback()))
+  no_memory()
   fail
 
 # The typed payload and its allocation have one owner. Fields are released in
@@ -54,16 +54,16 @@ extern region fn install_payload<T>(ptr:word, take item:T) -> release:word ! ite
 
 fn allocate_payload<T>():CapsuleAllocation
   using witness:buffer<CapsulePayload<T>> := ..0
-  bytes alignment := payload_layout(&witness)?
+  bytes alignment := payload_layout(&witness)
   let ptr:word
-  ptr = if alignment > sizeof<word>() then payload_aligned(alignment bytes)? else payload_malloc(bytes)?
+  ptr = if alignment > sizeof<word>() then payload_aligned(alignment bytes) else payload_malloc(bytes)
   return .(ptr)
 
 # On refusal, the caller keeps the original value.
 pub fn py_move_capsule<T>(take item:T) -> capsule:PyCapsule<T> ! item
-  using on fail memory := allocate_payload<T>()?
+  using on fail memory := allocate_payload<T>()
   address := memory.address
-  raw := new_capsule(address 0, payload_callback()?)?
+  raw := new_capsule(address 0, payload_callback())
   using on fail owner := py_adopt(raw)
   stored:CapsulePayload<T> := .(move memory, move item)
   if try invoke install_payload address stored release
@@ -81,10 +81,10 @@ fn exchange_payload<T>(edit installed:CapsulePayload<T>, edit incoming:T)
 # The capsule still owns its original payload of exactly T.
 pub fn PyCapsule_replace<T>(edit capsule:PyCapsule<T>, take item:T)
   using item
-  address := py_capsule_address(capsule.owner.handle)?
+  address := py_capsule_address(capsule.owner.handle)
   edit region<CapsulePayload<T>>[address] as installed?
-    exchange_payload(edit installed item)?
+    exchange_payload(edit installed item)
 
 pub fn py_detach_capsule<T>(take capsule:PyCapsule<T>) -> raw
   unpack capsule owner
-  return py_detach(move owner)?
+  return py_detach(move owner)

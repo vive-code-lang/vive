@@ -5,7 +5,7 @@ position, declare a prefix function and pass `first` by name.
 
 ```vive
 pub import "../modules/checksum.vive" as crc (whole, window)
-pub fn prefix(input:bytes, last:crc.Count):crc.Reply => crc.window(.., first: 0)?
+pub fn prefix(input:bytes, last:crc.Count):crc.Reply => crc.window(.., first: 0)
 ```
 
 The caller supplies the read-only view and the exclusive end position.

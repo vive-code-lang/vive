@@ -41,7 +41,9 @@ Use `./vive run FILE --entry NAME --inputs VALUE...` to call a checked entry.
 Choose a public name from the `functions` array of `./vive api FILE`. If the file declares
 `pub import "steps.vive" (next as advance)`, use `--entry advance` for
 `run`, `build` or `emit-core-export`. In a library bundle use
-`--entries advance`. Each call reaches `next` in its defining file.
+`--entries advance`. The API row has `name` set to `advance` and
+`definition` set to `steps.vive#next`. Follow `definition` to the original
+worker even if the selection passes through another file.
 The typed `run` command accepts a [package](#call-a-package-function-by-its-declared-types)
 or an archive. Arguments follow the declaration order. For an
 out-of-range integer, the diagnostic gives the bounds and the type name
@@ -401,7 +403,7 @@ another file or `Rate.fee` already names a different worker.
 A signature that uses a local type, alias or named frame also keeps its
 defining file. For example, given `type Key<I> = word`, an exported
 `make():Key<u8>` and `width<T>(x:Key<T>):word` still share the same
-`Key`. Calling `width(make()?)?` infers `T = u8` even though the stored
+`Key`. Calling `width(make())` infers `T = u8` even though the stored
 value is a word. [Executable examples](tests/component/test_named_exports.py)
 
 Keep the defining file for callable exports and launchers if it declares
@@ -496,12 +498,12 @@ call forms. Use `./vive signature` in a checkout.
 Use `api` for a module's public contract. Use `signature` in the caller's
 file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
-Keep the backticks in a call form. For example, `` item = `Value`(amount)? ``
+Keep the backticks in a call form. For example, `` item = `Value`(amount) ``
 calls the inspected procedure even when the type of `item` has a `Value` case.
 For case construction, the hole editor suggests `.Value(amount)`.
 The destination identifies the variant even if its type was inferred
 from a result in another module.
-Likewise, `` `sizeof`<u16>()? `` selects a procedure. The unquoted
+Likewise, `` `sizeof`<u16>() `` selects a procedure. The unquoted
 `sizeof<u16>()` queries the type's size.
 [Executable call forms](tests/component/test_package_signatures.py) ·
 [File query example](README.md#find-how-to-call-a-procedure)
@@ -538,407 +540,31 @@ If you re-export a fragment’s parameter type as `Size`, both queries show `Siz
 A private alias applies to `signature` inside your file.
 [Aliased fragment example](tests/component/test_modules.py)
 
-For a declaration family whose generated inputs omit their types, check
-`roles.default` and `roles.named` on the family’s API entry. These
-types and the `arithmetic` mode come from the family’s defining file.
-In a family with parameter `Lane=Other`, `places x:Lane` gives `x`
-the supplied type. In ``pub fn Use(x, y:`Lane`):word => word(x +% 1)``,
-`y` uses the literal type `Lane`. If `Lane` and `Other` are aliases,
-the [API reply](tests/component/test_modules.py) lists both under `aliases`.
-Check `constants` for code values used in parameter defaults, input
-types and generated catalogs. If a column reads a caller-selected
-member of a private catalog, look here for the available values.
-The same applies to an assignment such as `out = Rates::{key}.cost`.
-For `Rates::{field}[i]`, check `columnTypes`. An entry such as
-`"Rates::cost": "word"` gives the type of the indexed value.
-For bytes or floating-point values selected by member, look for
-an entry such as `"Names::First.label": "bytes"`.
-For a flat table, `"Price_A": "word"` covers indexing. For iteration,
-look for `"Price_A.rows": "word"` in `rowTypes`.
-An indexed default such as `amount:word=Rates::fee[0]` records the
-column type even when its name is fixed.
-If `syntax cell=Rates::fee` supplies `cell[i]`, check `columnTypes`
-where the index occurs, including in a helper’s expansion row.
-Look there too if a syntax default supplies the index. For instance,
-`syntax field=cost[0]` makes `Rates::{field}` an indexed read.
-If both maps contain `T.rows`, check the flat table under
-`columnTypes` and the offset row under `rowTypes`.
-For example, `ViewHeapSort` in `std.view_sort` defaults to
-`HeapTies::KeepEqual`, whose value is 0.
-If a `static codes` declaration uses a loop or fragment, check
-`patterns` for the declaration and `selections` for the rows of
-a named collection. Under `expansions`, a contributing fragment
-shows its member rows and any explicit code selections. A shorthand
-member uses the family’s column, so look for that value on the family.
-Check the order of declarations in that family. An earlier catalog
-can supply a loop’s rows. A cell read before that declaration can
-come from the defining file. An array size can use the later catalog.
-A `u8<Prices>` column reads `Fee` as `Prices::Fee` at that point.
-If the caller supplies `c`, `lookup`, `by` or `columns`, check where
-the schema starts. For example, `c columns` and `columns extra`
-give the same positional cell different columns. The report covers
-both layouts when the row fits both. For `fee{tag}: Paid{tag}`,
-check the members that the column’s catalog supplies for those rows.
-If the caller can select either `feeA` or `feeB`, the report includes
-both columns’ possible members and defaults.
+A fragment or family reports its declared parameters, defaults, arithmetic
+mode and required caller context. A parameter whose role is fixed by
+the definition can name a type, catalog, fragment or field. A reference
+to an earlier input in a default is resolved when that input is bound.
 
-Suppose an instance defines `Pick1` and `Pick2` in a counted loop.
-For `u8[Pick{index}::Size]`, check those declarations in `selections`.
-If the defining file also supplies `Pick3`, check `Pick3::Size` in `constants`.
-For `static for key n in Tint_{shade}`, open `collections` in the
-selection to see each collection’s rows. For `Tint_{shade}::Color` or
-`Tint_{shade}::*.len`, look up the concrete names in `constants`.
-Check the same lengths if a suffix such as `.{property}` can select
-`len` in an array dimension.
-When a fragment receives a literal `shade` or uses its own fixed
-default, inspect the matching catalog in that expansion.
-A key such as `book=Tint_B::Color` identifies a catalog selected
-through the caller’s `book` argument.
-For `static for key in items` with `items=Keys` or `items=[Red]`,
-`rows` shows the default. A caller can still replace it with `[Blue]`.
-In `using f:Pick<{key}> := fn`, the caller’s `[Blue]` uses the
-caller’s type `Blue`. A default list `[Red]` written in the fragment
-uses its module’s type `Red`.
-Check `signatures` for all matches of a splice such as `..Hue_{key}`.
-If a bare family input shares a catalog’s name, check whether the selector
-quotes its root. A quoted root selects the literal catalog.
-In a generated worker’s array size, `` Keys::Start.`mask` ``
-selects a declared column. `Keys::Start.mask` selects the member’s bit.
-For `..Tint_{shade}:u8` in a record, resource or variant case,
-check `fieldGroups` for the labels each available collection supplies.
-For `(Book::Start.text ..Suffix.text)`, check `byteSplices` on the
-family or the fragment that contributes the row. It shows the selected
-bytes, including a whole column in row order for `..Suffix.text`.
-A public fragment with syntax or static inputs can contribute rows
-to a caller’s catalog. Check the fragment’s own `patterns` for member
-names and its `expansions` for rows from nested helpers.
-A family or fragment can use a private signature in a generated
-header or closure. Look under `signatures` for those inputs, defaults
-and exits. This includes a signature passed by name to a nested helper.
-A signature supplied by a caller has no fixed shape here. If the
-caller selects part of a name such as `..Hue_{shade}`, look for
-`name` on each matching signature. Even with `shade=R`, a caller
-that supplies `B` can use the inputs and defaults of `Hue_B`.
-A loop over `[B]` fixes that choice.
-For a stored closure such as `using f:Read_{tag} := fn`, check
-`methods`. A fixed suffix `A` selects `Read_A`. The quoted literal
-`` `B` `` selects `Read_B` and its input and result types. If callers can
-override `tag=A`, the report also includes the other matching interfaces.
-With `syntax copy=tag` and a fixed `tag=A`, a loop `static for tag in [B]`
-selects `Read_B` at `f:Read_{copy}`. An annotation supplied earlier as
-`syntax method=:Read_{copy}` still selects `Read_A`. A byte write through
-`src.Lane_{copy}` in that row selects `Lane_B`. Check it in `aliases`.
-With `static for {tag} in rows` and a public `rows` input, the caller
-can select `Lane_B` through `src.Lane_{tag}` even with `tag=A`.
-The same holds if `static for tag in rows` is nested inside
-`static for tag in [A]`.
-[Closure examples](tests/component/test_context_formats.py)
-In `static for Args in [Blue]`, a worker using `..Args` gets the
-inputs of `Blue`. A private signature called `Args` contributes
-only if the worker uses it. In a fragment with `` syntax `Args`=Blue ``,
-`` ..`Args` `` selects the supplied signature and `..Args` stays lexical.
-[Signature selection examples](tests/component/test_modules.py)
-For a declaration family, `headers` shows worker headings and named
-signatures the reader can resolve before instantiation. A heading such as
-`pub fn {name}(x:word=3):word` shows the placeholder `name` and the
-default for `x`. Query the instantiated worker to see its concrete name.
-For `signature Args(x:word=3)`, look for `..Args` even if the family
-declares no worker. The caller can splice the group into its own worker.
-For `frame Counter n:word x:word`, compare `frames.Counter.names`
-as well as `slots`. Swapping two word slots changes which value a
-positional call receives first.
-`data` lists the family’s readable type and code declarations in order,
-with the same placeholders. For example, `CompactFloatCodec` shows the
-fields of the `Decoder` and `Encoder` records it generates.
-For its readers, open `selections`. The loop over the three formats
-shows one heading named `{Read}_{name}`. Substituting `decode_compact`
-and `bf16` gives `decode_compact_bf16`.
-For a `namespace scale` selection, a heading named `read` gives
-`scale_read`. Its input types reflect the block's `places`. A heading
-with a different policy from the family shows its own `arithmetic`.
-The same view shows the typed inputs and exits of a generated
-`asm fn` or a worker with an `= core` body.
-For conditional assembly, open the worker’s `selections`. If a branch
-calls a guarded `asm fragment`, its `expansions` show the argument
-and condition that decide which instructions the branch can emit.
-An instruction operand such as `v18.{lanes}{cell}` adds no byte layout.
-Check static range bounds as well. An empty range emits nothing.
-The report gives each grouped field its type, so `x y:word`
-appears as `x:word y:word`.
-When a syntax input builds a keyword such as `pub` or `fn`, look
-for the written heading in `patterns`. For `f{tail} name(..Inputs)` with
-`tail=n`, the `signatures` list also describes `Inputs`. For `f bind worker arrow n` with
-`syntax worker=fn:Read`, supplying `:=` and `=>` makes `f` a local
-function. Look for `Read` in `signatures` even across a helper call.
-For `using f:Reader := fn => n`, check the template’s `methods`
-for the inputs and exits that `Reader` supplies.
-For a worker declared as `fn name:Sig`, compare the worker in
-`headers` with `Sig` in `signatures`. If `Sig<T>` uses
-`firm.Item` and you import `Item as T`, both show `firm.Item`
-for the imported type and `T` for the parameter.
-If `fn name<T>(..Row)` splices a group with a field of that
-imported type, look up `firm.Item` in the inventory.
-Check `patterns` for the exact spelling of a generated input or field.
-For example, `{tag}_size:word` becomes `row_size:word` when the caller
-passes `row`. Literal `tag_size:word` keeps its name. In
-`family Build name T` with `static for {T} in [u32]`, the input
-`` n:`T` `` keeps the declared type `T`, `n:T` uses the caller’s
-type and `n:{T}` uses the column. Check `patterns` for the
-quotes or braces that identify the type. This also works for
-indented record fields. If the family gives `T` a private default
-such as `Outer`, the `n:T` field brings `Outer` into the review.
-A change to a private type can change the fingerprint. For
-`n:Size_{tag}` with an overridable `tag=Red`, a caller can also use
-`Size_Blue`. If a loop or a helper fixes `tag` to `Red`, only
-`Size_Red` contributes. The same rule applies to a default like
-`syntax size=Box<Size_{tag}>` used as `n:{size}`. These types stay
-private. If the fragment declares `syntax lib=Ink, n:lib.Item`,
-look for `lib.Item` in its parameters. Its default selects `Item`
-through `Ink`. With the same parameter, `` n:`lib`.Item `` selects
-the import named `lib`. For `Box<lib.Item>`, the
-report can name the defining `Box` and show the argument as
-`{lib}.Item`. If you import `Item as T` and the fragment has
-a `syntax T` input, read `` `T` `` as the imported type and
-`T` as the caller’s operand. With `static Lane`,
-`` v:`Lane`[Lane] `` uses the definition’s type for the element
-and the caller’s count for the length. A single `v:Lane` reads the
-declared type even if a helper fixes `static Lane=2`. The type
-still appears in the inventory.
-If a helper declares `syntax T, n:word=sizeof<T>()` and the caller
-supplies `Lane` for `T`, look for the caller’s `Lane` in the inventory.
-An explicit `n` skips that default for this call. The same rule
-applies to numeric properties such as `Lane.bit_width`.
-If a live record input `Lane` has a field named `max`, `Lane.max` reads
-the field. `sizeof<Lane>()` reads the type in the defining file.
-Given `type Alias<X> = X`, `Alias<Lane>.max` uses that same type.
-In `static if Lane.bit_width == 8`, `Lane` also names the type.
-Inside `` static for `Lane` in [Other] ``, `{Lane}.bit_width`
-still reads the file’s type in that condition.
-For `static if Alias<Lane>.bit_width < 12`, check that the printed
-condition keeps the first `<` next to `Alias`. The second `<`
-compares the width with 12. Both `Alias` and `Lane` are reached.
-If a fragment takes `` syntax `T`=Left `` and loops with
-`` static for {`T`} in Names ``, `` Alias<`T`> `` uses the input
-and `` Alias<{`T`}> `` uses the column. With `Names=[Right]`,
-look for both `Left` and `Right` in the inventory.
-With `static Byte=3`, write `` `Byte`.max `` to select the file’s type.
-Look for `Lane`, `Alias` and `Byte` in the inventory.
-For `place T, syntax Names=[Small]`, a default `sizeof<T>()`
-still reads the file’s `T`. Inside `static for {T} in Names`,
-`Bits{T}.bit_width` can select `BitsWide` when the caller passes
-`[Wide]`. Look for both `BitsSmall` and `BitsWide`.
-With `syntax op=ops.sizeof`, a caller can still pass `sizeof`
-for `op<Lane>()?`. Look for `Lane` in the inventory. A helper
-receiving `ops.{name}` calls a function in `ops`. The module
-prefix excludes the intrinsic. Check the type argument in the
-inventory even for a qualified call. A function selected by
-`ops.{name}` can use that type’s size or require a specific
-width. With `Lane.bit_{part}`, the caller can supply `width`
-directly or in a row collection.
-Check `references` on the template or expansion for the declared
-types behind these queries. Swapping the imports for `L` and `R` in
-`sizeof<L>() + 3*sizeof<R>()` changes their order.
-A fragment that takes a protected input `` `T` `` can bind two
-columns in `` static for (T,`T`) in [(Left,Right)] ``. If a static
-binding adds `` T.bit_width + `T`.bit_width ``, look for both
-`Left` and `Right` in the inventory.
-If the fragment takes `syntax T=First`, check both aliases even
-for `T.bit_width` alone. A caller’s own protected column can make
-the argument select `Right`. The [imported examples](tests/component/test_modules.py)
-also show a repeated slot and a hole inside a longer type name.
-Look for both the literal and the selected type if you pass a bare
-name into a helper that uses it in a hole. For `expand put(dst,Key)`
-with a caller-selected `put`, check `Key` in `aliases`. The caller
-can ask for its size. With `expand put(dst,(Key(1)))`, changing
-`Key` from `u8` to `u32` can invalidate a caller that requires `u8`.
-The same review covers `Key.from_bits(1)` and an explicit type
-argument such as `get<Key>(1)?`. For `expand put(..)`, check
-`forwarded` for the roles available to the caller’s helper. With
-`syntax ty=Key`, a helper can require `ty` and read `Key`. Look
-for `Key` under `aliases` even though the operands show only `(..)`.
-If you pass `(dst,..)` as `syntax tail` to a helper that calls
-`expand put tail`, inspect the nested `expansions` entry. Its
-`forwarded` list uses the bindings visible where you wrote `..`.
-With `syntax tail=(dst,..), syntax args=tail`, the range can request
-inputs declared before `tail`.
-The same scope applies to `syntax gap=..` in `expand put(dst,gap)`.
-A preceding `Key:word=23` can also supply `syntax ty=Key`. When
-the helper asks for `sizeof<{ty}>()`, check the type `Key` in
-`aliases`. For `syntax ty=Box<Box<Key>>` or an explicit argument
-`Box<Box<Key>>`, check both `Box` and `Key`. For
-`Key[Key::Line.cells]`, also check `Key::Line.cells` in `constants`.
-Look on the declaring template for a syntax default and on the
-caller expansion for an explicit argument.
-If `syntax repr=Local` supplies the type in `x:repr := 1.0`,
-`{repr}.fraction_bits` or `{repr}.from_bits(raw)?`, inspect
-`Local` in `aliases`. Check the same alias for
-`syntax op=Local.from_bits` used as `op(raw)?` or offered to a
-caller. An unrelated field label or private calculation stays private.
-Use the same spelling for the input and the annotation. For example,
-`` syntax `repr`=Local `` supplies the type in `` x:`repr` := 1.0 ``.
-With `syntax K=Key`, a loop over `[K]` that reads `v.bit_width`
-for column `v` selects the alias in the file that supplied `K`.
-A default such as `syntax batch=[K]` reads `K` at its declaration.
-Even if a helper binds a column named `Key` before iterating
-`batch`, the API still reports the original alias.
-Inside `static for {K} in [selected]`, pass `[K]` to give the helper
-your input. Pass `[{K}]` to give it the selected column.
-For `syntax stem=A, syntax rows=[{stem}_{Side}]`, a later
-`static for {Side} in [left]` fills the open part of the name.
-Forwarding `rows` there gives the helper `[A_left]`.
-If you leave the first part open in `{Slot}_left` or `[{Slot}_left]`,
-the nearest `{Slot}` column at the read or forwarding call supplies
-that part. Its file determines which type the helper reads.
-For a forwarded list, `expand pick(dst,{t}.from_bits,{p}::Item.cells)`
-can read a type and a catalog from different files. Look for the type
-in `aliases` and the catalog cell in `constants`. A name such as
-`` `batch.0.1` `` refers to row 0, column 1 of the supplied `batch`.
-An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
-and pass either one to another helper. Check `source` for their order.
-When a helper passes `{key}{(1+2)}` to `put` and `key` comes from
-a `static` input, look in the file that captured the evaluated name.
-For `nameof(Keys,1)` selecting `Book`, that file supplies `Book3`.
-If another helper receives the name as `tag` and sets `cells=[tag]`,
-a loop over those cells still reads `{cell}_Cost` from the capturing file.
-The helper can have its own `syntax key=High`. In
-`word({cell}_Cost::Value) + word({key}_Cost::Value)`, the second
-selector reads `High_Cost` in the helper’s file. Both values affect approval.
-With `cells=[tag,key]`, the selector `{cell}_Cost::Value` reads both
-catalogs, even if the capturing file also calls its input `key`.
-In `constants`, a key such as `{key.1}_Cost=Low_Cost::Value` identifies
-another supplier of `key`. The number is part of the approval key.
-If the helper loops over `cells=[(1,tag),(2,key)]` as `(i,cell)`
-and reads the selector only under `static if i == 1`, this call
-selects the first supplier.
-If the guarded call is `expand Read(dst,nameof({cell}_Cost,1))`,
-look in the nested input’s `constants` for the label numbered 1
-in that same supplier’s catalog.
-If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
-type, byte layout or catalog in the entry's contract. A fixed `n=1`
-selects `Lane3`. An open input can select other decimal suffixes.
-For `Book{side}{(i+2)}` over `[(X,1),(Y,2)]`, check for `BookX3`
-and `BookY4`. A private `BookY3` is outside this selection.
-If a helper supplies the quoted literal `` `i` `` for `member` in
-`Index::{member}`, review `Index::i` even when a bare `i` column
-selects a different name.
-`operandLists` shows the roles and reads that came from `tail`.
-If a helper receives two names spelled `Cell`, their `roles` can
-give different types to a worker input. When `argument` is the
-same for both, check `source` for the name before substitution.
-If the call unpacks `tail`, check the helper’s input for `tail` too.
-If the helper reads `{book}::{item}`, either input can keep its
-lexical name while the other selects a column. Check `constants`
-for those prices too.
-A caller’s protected column can supply a label even inside another
-row. If a helper receives the label as `key`, check `constants`
-for `Fees::{key}` and `Toll_{key}::Rate`. For `sizeof<Bytes_{key}>()`,
-look for the matching types in the inventory.
-For `sizeof<{key}>()`, inspect the type
-where the name came from, even after another helper rebinds the input.
-For a private column `T` with value `Right`, forwarding
-`` `T` `` to `syntax {key}` can supply `T` in `{key}::Price`
-and `Right` in `Bytes_{key}`. Inspect both entries.
-For an array input such as `word[Book::{label}]`, check `constants`
-for the size supplied by each known row or syntax default.
-When the caller supplies `label`, the report includes the other
-labels available in that catalog. The same sizes appear when the
-worker inherits the array type from `places` or a signature.
-An argument can also supply the beginning of a catalog name.
-Check the [package report](../core/design/packages.md#compare-standard-library-releases)
-for the widths a column can select by matching the argument or
-the complete name.
-If a caller supplies the default in `x:word=initial`, look under
-`patterns` for the declaration. After instantiation, query the worker
-to see the value and frame.
-For the `EmptyValue` family, `patterns` shows the `bind` that lets a
-generic client use the generated constructor. Also look there for
-table rows, interface members and provider declarations.
+To inspect a generated worker, select its public name. Try both
+queries on the [bit counter](../core/std/bit_count.vive).
 
-A declaration family lists imported types used in generated fields or
-slots under `references`.
-A name starting with `%` identifies an imported frame or state. If the
-heading uses `%L` and `%R`, check these names to see which layout
-each alias selects. For an open pattern like `%Tag{suffix}`,
-`matchedImports` lists pairs of imported names and resolved types.
-If `["TagByte", "%lib.Read"]` appears there, passing `Byte` selects
-the frame `lib.Read`.
+<!-- vive:run -->
+```sh
+./vive signature core/std/bit_count.vive --entry BitCount
+./vive api core/std/bit_count.vive --entry bits_count_ones32
+```
 
-If a caller can select a static arm that omits the local `frame State`,
-check `frames` for the provider’s layout too. A worker using
-`%State` after the test can use either layout. With a default `S=State`,
-`%S` keeps the provider’s layout in both arms.
+The first query shows how to instantiate `BitCount`. It takes a
+worker name and two static inputs, `mask` and `shift`. In the second
+query, `functions[0].frame` shows a word input named `value` and a
+word result named `count`. Both counters in this file have that frame.
+Read the two `instantiate` lines in the source to see which mask
+and shift each one uses.
 
-A declaration keyword can come from a loop or a family operand. If an
-operand selects `record` or `proc`, look in `patterns` for the written
-heading. Check the type and frame inventories even if operands supply
-`in`, `ok` or `err`. An operand can also supply `places` or `signature`.
-For `{setting}: Row<Lane>` with `setting` set to `places`, check both
-`Row` and `Lane` if a field, logical input or result takes that default.
-An inline `pub form worker(x:word) => 0` can inherit the result type. For a
-fixed array, also check the reported count, such as `Colors::*.len`.
-In `proc name(item?) -> item`, the initially vacant result place can
-inherit a type. Writing `item?:word` fixes its type. A bare physical
-slot in `proc name(item) ok(=) err(=)` has no type to inherit.
-For `..Colors:Lane` check the ordered labels
-from `Colors`. A variable collection keyword also keeps its indented rows.
-
-Look under `expansions` for each known nested fragment’s input modes,
-types and names supplied by `..`. For `expand Worker_{key} out`,
-`target` and `operands` identify the caller’s choice and what the
-call passes. If two inputs default to the same name, switching from
-one to the other can change the choice when the caller overrides it.
-Check `name` on each known match for that helper’s inputs and defaults.
-If the caller supplies the helper, even a private constant passed
-through a syntax input can affect whether the client builds. Check
-`constants` on the selected call and forwarded inputs.
-With `syntax {book}=Left` and `static for book in [Right]`,
-`expand Read(dst,x,{book})` passes the public input.
-`expand Read(dst,x,book)` passes `Right`. For a width read
-through that operand, inspect the corresponding catalog in `constants`.
-If another syntax parameter can supply the same column name, check
-the width for each possible selection, including caller overrides.
-Follow an override through later selectors too. If `First` names
-an earlier column with value `Left`, check `Ink_Left` for a catalog
-selected by `Ink_{First}`.
-Run `./vive api FILE` to review a fragment’s static bindings.
-For `Bytes_{S}_{T}.bit_width`, look up the selected type in `aliases`.
-One part can come from the input and the other from a later row. For a catalog
-count like `Ink_{S}_{T}::*.len` or an emitted `word[Pair_{S}_{T}::Size]`,
-check `constants` on the fragment, family or nested call that reads it.
-For `expand op(dst,book::{tag})` with a caller-supplied `op`, the
-call’s `constants` list the catalog and member choices together.
-If the enclosing fragment selects `book::{tag}` in a static binding,
-condition or loop, look for those choices in that fragment’s `constants`.
-If the helper requires `word[N]`
-and the caller supplies `Sizes::*.len`, the type shows that caller’s count.
-If the caller can choose `Ink_{shade}::*.len`, check `constants` in
-the expansion for each matching length. When substitution changes
-an input type, compare `annotation` with `type`. For a default,
-find the original expression by position in `defaults`. If earlier
-arguments change it, the input’s `default` shows the new expression.
-For a change to a type or a default, also check each input’s
-`argument` when present. Two public inputs with the same default
-can give different sizes when callers supply their own values.
-For a typed input, `argument` shows which explicit operand must fit
-the type, including a literal or a place in a generated worker.
-For `x:&T, syntax T=Item`, look for the borrowed `Item` in the type
-inventory even if the fragment’s file declares another type named `T`.
-In `expand Give(dst,sizeof<Pair<{T},u8>>(),..)`, the full query
-appears as one `argument`. Check the expansion’s `references` for
-`Pair` and the type selected by `{T}`.
-For a helper’s `place` or `static` input, look for an `argument`
-that the public template accepted without requiring that mode.
-Check `references` for the declarations behind names like `Item`
-shared by two providers. If a static condition or loop
-controls the requirement, look inside that arm’s `expansions` under
-the fragment or generated worker’s `selections`. For a loop over
-catalogs, each expansion pairs the input types and applied defaults
-from one row. A call such as `expand Read(out,x,menu,menu.Price::Fee)`
-can take the size of `x` from `menu` and pass the fee from the same
-menu. Check `constants` on the fee if the helper uses it in a
-default or requires it to fit a type.
-For a family that declares `fn name(x:T)` with `T=Width`, look up
-the defining file’s `Width` in the module’s type declarations.
+An ordinary worker and a generated worker have the same kind of
+public interface. To keep a specific size or value across upgrades,
+publish it in a type, parameter default, catalog or table.
+[Choose which public declaration to pin](../core/design/packages.md#choose-which-export-to-pin).
 
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or
@@ -948,8 +574,8 @@ files both named `types.vive`. To name either type in a declaration,
 import it explicitly.
 
 Give procedures and local closures names distinct from the types in
-scope. With `type Tick = u16`, use `Tick(n)?` for the conversion
-and a name such as `tick(n)?` for your function. Check types re-exported
+scope. With `type Tick = u16`, use `Tick(n)` for the conversion
+and a name such as `tick(n)` for your function. Check types re-exported
 by other files in the same module too. If an older call selected a
 procedure with a type's name, rename the procedure and its callers
 together.
@@ -982,7 +608,7 @@ A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
 The `binding` form introduces locals with `:=`. Use `assignment` with
-`=` for places already in scope. Both propagate refusal with `?`.
+`=` for places already in scope. Both propagate refusal to the active handler.
 If the procedure returns a taken input, `binding` suggests a fresh
 name and `assignment` puts it back in the original place. To keep a result
 that appears only in `failure`, use the `explicit` form. Try
@@ -1002,19 +628,10 @@ of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint. For
 `signature Load(out,code) ok(out:Value) err(code:Fault)`, the exits
 name both types. Changing either alias from `word` to `u8` changes
-the fingerprint of a file that exports the signature, its implementation
-or a family that writes the same masks. A family generating a Core
-header such as `proc name in out ok out:Value err =` also exposes
-`Value`. A bound type parameter keeps an unrelated private alias
-with the same name out of the inventory.
-For instance, when a worker declares a type parameter called `Site`,
-a literal `static for P in [S]` makes `{P}ite` refer to that parameter.
-With a family input `Tags=[S]` and `static for P in Tags`, the input
-supplies the prefix. Look in the inventory for the defining file's
-declared type `Site`.
-If a family binds a name such as `slice`, look under `patterns` for
-literal dimensions and loans. With `slice=Item`, writing `slice<u8>`
-selects `Item<u8>`. Writing `u8[]` still declares a slice of bytes.
+the fingerprint of a file that exports the signature or its
+implementation. If a family generates that frame, look up the
+issued worker in the consumer. A type parameter keeps an unrelated
+private alias with the same spelling out of the inventory.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.
@@ -1025,7 +642,7 @@ it. Forwarding through a private helper carries the same requirement.
 While editing, `signature FILE --entry raw` shows the written bound in
 `type_bounds` without checking the body.
 `run`, `build` and `emit-core` require a concrete entry. To run `raw`,
-call it from a procedure such as `pub fn read(x:u8):word => raw(x)?`.
+call it from a procedure such as `pub fn read(x:u8):word => raw(x)`.
 Selecting the open procedure for execution reports `S_ENTRY`.
 
 If a call depends on a method or an override, inspect `bindings` too.
@@ -1075,10 +692,12 @@ affect the fingerprint. If a field named `key` has type `Tag<u8>`
 for `type Tag<I> = word`, look in `fieldTypes.key` for `Tag<u8>`.
 Changing the argument can change a caller's arithmetic width.
 Omit `--entry` to see the whole file, including
-its exported types and public `bytefields` in `byteLayouts`. If you
-reexport `Item as T` from `firm` and a whole signature binds `<T>`,
-look for `firm.Item` in roles that use the declared type and in
-the type inventory. A role with type `T` uses the type parameter.
+its exported types and public `bytefields` in `byteLayouts`. After
+`pub import firm (Item as T)`, `typeOrigins.T` names the original
+supplier, such as `firm.vive#Item`. The type inventory keeps the
+visible label `T`. If a signature binds a parameter named `T`, look
+for `firm.Item` in roles that use the declared type and in the type
+inventory. A role with type `T` uses the parameter.
 Vive chooses these labels for each procedure and signature separately.
 If an import uses the current module's name as its qualifier, the
 file review can show `app.vive::T` for a local type and `app.T`
@@ -1087,7 +706,9 @@ for the imported type.
 For `%Deque.capacity`, look in `frames.Deque`. The `slots` array
 gives the storage kind at each position. `exposed` maps visible names
 to zero-based positions. `states.capacity` lists live positions in
-declaration order. If `model.vive` declares a private `frame Deque` and
+declaration order. For an imported layout, `brand.owner` gives the
+original file or installed module and `brand.frame` its declared name.
+If `model.vive` declares a private `frame Deque` and
 publishes `signature Ready(%Deque.capacity)`, a file reexporting just
 `Ready` reports the layout under `frames["model.Deque"]`. A family can
 name this same layout or take a frame from the caller. With `--entry`,
@@ -1096,7 +717,7 @@ the report includes only the layouts that the selected worker uses.
 An exported type can carry methods even if the file offers no free
 functions. If the owner publishes `Item_count` and a facade declares
 `pub import model (Item as Cell)`, look for `count` in `methods.Cell`.
-Write `x.count()?` on a `Cell`. If the facade also exports
+Write `x.count()` on a `Cell`. If the facade also exports
 `Item_count as read_count`, the method’s `entry` points to `read_count`
 in `functions`. If a method lookup fails in an imported file, the
 diagnostic uses a type name visible in that file. Check its imports
@@ -1155,12 +776,12 @@ The suggested calls use only required arguments. `ViewFold` takes
 `requires_body` set. Give it an indented [comparison](../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys).
 Query the file that imports the library to see which names are in scope.
 
-`signature` shows a fragment’s own block placement in `control`.
-For a forwarded block, inspect the helper in the file or package API.
-For example, run `./vive api core/std/byte_layouts.vive`. Under
-`templates.LECell.expansions[0].control`, the test `if size == width`
-encloses `..body`. The [package guide](../core/design/packages.md)
-explains how selection, exit and block entries refer to each other.
+Check `requires_body` and `effects` when supplying a block. For example,
+[EachBit](../core/std/bit_indices.vive) takes a snapshot of its word
+and delegates to `DrainBits`, which removes the current bit before
+running the block. Query the procedure using `EachBit` to see which
+nested calls and exits belong to that use.
+[Review fragment exits and blocks](../core/design/packages.md#review-fragment-exits-and-blocks)
 
 To look up a shared input group, run
 `./vive signature core/std/owned_hash_map.vive --entry ReadMap`.

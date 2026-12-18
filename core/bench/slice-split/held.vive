@@ -8,35 +8,35 @@ places: word
 fn retained(data:Duty[]) -> h
   let held item:&Duty, a b:Duty[], sum
   let scan:SplitScan<Duty,SplitBothEnds>@data, probe:SplitProbe<Duty,SplitBothEnds>@data
-  it := slice_split(data)?
+  it := slice_split(data)
   using on fail it
-    scan = slice_split_next(data, move it)?
+    scan = slice_split_next(data, move it)
   using on fail scan
-    probe, held = slice_split_probe(data, move scan)?
+    probe, held = slice_split_probe(data, move scan)
   using on fail probe
-    scan = slice_split_answer(data, move probe, 0)?
+    scan = slice_split_answer(data, move probe, 0)
   using on fail scan
-    probe, item = slice_split_probe(data, move scan)?
+    probe, item = slice_split_probe(data, move scan)
   using on fail probe
-    sum = observe(item, 7)?
+    sum = observe(item, 7)
     drop item
-    scan = slice_split_answer(data, move probe, 1)?
+    scan = slice_split_answer(data, move probe, 1)
   using on fail scan
-    it, a = slice_split_finish(data, move scan)?
+    it, a = slice_split_finish(data, move scan)
   using on fail it
-    scan = slice_split_next(data, move it)?
+    scan = slice_split_next(data, move it)
   using on fail scan
-    probe, item = slice_split_probe(data, move scan)?
+    probe, item = slice_split_probe(data, move scan)
   drop item
   using on fail probe
-    scan = slice_split_answer(data, move probe, 0)?
+    scan = slice_split_answer(data, move probe, 0)
   using on fail scan
-    it, b = slice_split_finish(data, move scan)?
+    it, b = slice_split_finish(data, move scan)
   drop it
-  sum = observe(&b[0], sum)?
+  sum = observe(&b[0], sum)
   drop b
-  sum = observe(&a[0], sum)?
+  sum = observe(&a[0], sum)
   drop a
-  return observe(held, sum)?
+  return observe(held, sum)
 
 instantiate HeldInput retained

@@ -22,15 +22,15 @@ fn compare<T:ord> item pivot:&T -> code
 
 fn traverse<T:ord> root:&Deque<T>, mode -> result
   h := 7
-  n := deque_len(root)?
+  n := deque_len(root)
   if n == 0 return h
-  using pivot := deque_get(root, n >> 1)?
+  using pivot := deque_get(root, n >> 1)
   op := mode >> 1
   if op == 0
-    using item := deque_get(root, n >> 2)?
+    using item := deque_get(root, n >> 2)
     return h * 33 + compare(item, pivot)
   start, stop := bounds(n, op)
-  using iter := deque_range(root, start, stop)?
+  using iter := deque_range(root, start, stop)
   back := op == 5
   mixed := op == 6
   while try invoke next(root, edit iter, back, item)
@@ -44,20 +44,20 @@ fn drop_ring<T> take q:Deque<T>
 
 static for Item owns in [(word, false), (owner, true)]
   fn make_{Item} n mode -> q:Deque<Item>
-    q = deque_init<Item>(n)?
+    q = deque_init<Item>(n)
     using on fail q
     front := 0
     if mode & 1 != 0 then front = n >> 2
     for i in ..n
       id := source_id(i, front) * 33 + 7
       static if owns
-        using on fail item := owner.from(id, id ^ 90)?
+        using on fail item := owner.from(id, id ^ 90)
       static else
         item := id
-      place(edit q, i, front, move item)?
+      place(edit q, i, front, move item)
 
   pub fn range_{Item} n mode -> result
-    q := make_{Item}(n, mode)?
+    q := make_{Item}(n, mode)
     on fail drop_ring(move q)
-    result = traverse(&q, mode)?
+    result = traverse(&q, mode)
     drop_ring(move q)

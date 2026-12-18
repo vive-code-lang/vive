@@ -51,6 +51,24 @@ theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts)
   rw [show j = 0 by omega,getElem!_def,at_]
   simp [word]
 
+private theorem authored (ctx : Context) (start : Initial ts x) :
+    ∃ y, Initial (ctx.authored ts) y ∧ y.toSite = x.toSite ∧ y.text = x.text := by
+  unfold Context.authored
+  split
+  · exact ⟨x,start,rfl,rfl⟩
+  have marked (f : Vive.Surface.Token → Vive.Surface.Token)
+      (kept : ∀ t, (f t).toSite = t.toSite ∧ (f t).text = t.text) :
+      ∃ y, Initial (ts.map f) y ∧ y.toSite = x.toSite ∧ y.text = x.text := by
+    refine ⟨f x,?_,kept x⟩
+    rcases start with ⟨hit,no⟩ | ⟨pub,hit⟩
+    · exact .inl ⟨by simp [hit],by rwa [(kept x).2]⟩
+    obtain ⟨p,at_,word⟩ := Option.map_eq_some.mp pub
+    exact .inr ⟨by simp [Parser.Headers.Direct.word,at_,(kept p).2,word],by simp [hit]⟩
+  apply marked
+  intro t
+  dsimp only
+  split <;> exact ⟨rfl,rfl⟩
+
 private theorem core_initial (initial : Initial ts x) :
     Initial ((coreBody? ts).elim ts (·.header ts)) x := by
   cases coreBody? ts with
@@ -121,12 +139,17 @@ theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toLis
   cases next_
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lex_ok_iff.mp lex
-  have same : ∀ x, Initial tokens x → Initial (if ctx.types.isEmpty then tokens else dimensionTokens ctx.types tokens) x := by
+  have same : ∀ x, Initial (ctx.authored tokens) x → Initial (ctx.prepareTokens tokens) x := by
     intro x before
+    unfold Context.prepareTokens
+    dsimp only
     split
     · exact before
     · exact Dimensions.initial before
-  have origin := parsed.point scan one (fun x before => first (same x (continued before more)))
+  have origin := parsed.point scan one fun x before => by
+    obtain ⟨y,marked,site,word⟩ := authored ctx (continued before more)
+    obtain ⟨z,start,at_,kind⟩ := first (same y marked)
+    exact ⟨z,start,at_.trans site,by simpa only [Keyword,word] using kind⟩
   obtain ⟨p,has,_⟩ := parsed.procedure
   obtain ⟨first,_,proc⟩ := retained wrap origin has
   simp only [renamed,TypeNames.declaration,proc]

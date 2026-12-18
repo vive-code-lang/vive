@@ -73,7 +73,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (Surface.Frame.Closure.Environment.resolve ctx.calls site · stem name.params))
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let (h,aliases) ← liftM (b.header ctx.origin site ctx.calls reader.typeName?
+  let (h,bindings) ← liftM (b.header ctx.origin site ctx.calls reader.typeName?
     ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
@@ -86,7 +86,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     let ctx := projection.elim ctx fun (env,xs) =>
       let shapes := ctx.source.environment.shapes.add (env.declaration (Surface.Frame.Closure.receiverFields xs))
       {ctx with source.environment.shapes := shapes}
-    let (h,r) := inherited parent ctx b h storage aliases projection
+    let (h,r) := inherited parent ctx b h storage bindings projection
     let h ← if h.needsResultType then do
         let (inner,start) := child ctx h r
         let (ty,_) ← liftM ((expressionType.run inner).run start)
@@ -132,7 +132,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) ||
         ctx.calls.groupCoordinate ctx.writtenEntry parent.uses.outer [] index then
       index ← captureWord sel.index.site index
-    let actual := Surface.Frame.Closure.editorPlace aliases
+    let actual := Surface.Frame.Closure.editorPlace bindings.aliases
     let names := (original.frame.formals.drop 1).map actual
     discard <| freshResults b.key.toSite original.layout names (some (.edit,sel.store))
     let names ← match result? with

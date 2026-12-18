@@ -188,21 +188,21 @@ Getters and static methods return a new Python reference. A setter borrows
 its input. A static method receives its declaring class as `cls`, including
 when called through a subclass. An empty property docstring remains `""`.
 
-`py_project(peer PyProjections::label_value)?` checks the registered class
+`py_project(peer PyProjections::label_value)` checks the registered class
 and lends its initialized store to the projection. The worker returns a word.
 Keep the peer alive while using a borrowed value and retain the value before
 a callback can replace it. Initializing a family already under construction
 refuses. A failed initializer leaves that family available for a retry.
 
-`py_make(cls PyFactories::make_box raw)?` returns a `PyRef` owning a fresh
+`py_make(cls PyFactories::make_box raw)` returns a `PyRef` owning a fresh
 instance of the registered class. The builder borrows `raw` and fills its
 own slot store. Failure during construction or wrapper allocation disposes
 the partial store. The static method in the example can return the original
 `Box` even after a caller reassigns the module's `Box` attribute.
 
 Declare `codes PyGlobals c = DefaultText` and initialize the slot in
-`objects_exec` with `py_set_global(module PyGlobals::DefaultText text)?`.
-The module retains the object. `py_global(cls PyGlobals::DefaultText)?`
+`objects_exec` with `py_set_global(module PyGlobals::DefaultText text)`.
+The module retains the object. `py_global(cls PyGlobals::DefaultText)`
 returns a new `PyRef`. These calls and `py_make` accept the module, one of
 its registered classes or an instance. Every import instance owns its
 [registry](https://docs.python.org/3/howto/isolating-extensions.html), which
@@ -212,8 +212,8 @@ defining classes.
 Use `PyInstanceMethods` to bind the receiver as a Python argument.
 The worker receives `cls args kw`, like a static method. A call through an
 instance supplies it at the front of `args`. A call through the class supplies
-the arguments as written. Include `self` in a `PyArguments` family to
-support a keyword receiver, and project the bound peer to read its store.
+the arguments as written. Include `self` in the `PyArguments` catalog to
+support a keyword receiver, and project `arg_self` to read its store.
 A subclass can save `Label.as_box` under a new name and call the alias
 as a bound method.
 
@@ -234,7 +234,7 @@ Omit `KEY_clear` when disposing the slot store releases all its resources.
 ### Bind a callable to a Python object
 
 Declare an optional `PyCallbacks` catalog and export `PyCallbacks::*`.
-`py_bind(item PyCallbacks::read_item)?` returns a `PyRef` owning a
+`py_bind(item PyCallbacks::read_item)` returns a `PyRef` owning a
 callable. It retains `item` as its Python `__self__`. The worker receives
 `item args kw` and returns a new reference, just like a module function.
 The catalog alone creates no module or class attributes.
@@ -269,6 +269,13 @@ position or keyword. The adapter checks the argument list before
 running any conversion. Invalid calls raise `TypeError`. Conversions
 run in parameter order and preserve exceptions from Python callbacks.
 
+To review `objects.advance`, run
+`vive package contract python/examples/cpython` from the repository
+root. Save `PyFunctions.codes` for the registered names and docstrings,
+`AdvanceArgs.codes` for the ordered keywords, and `advance.frame` for the
+worker’s types. Also save `py_advance` for the adapter’s native permissions.
+If the worker is private, [publish its signature](../../design/packages.md#publish-the-inputs-of-an-adapter).
+
 | Vive type | Python input | Python result |
 | --- | --- | --- |
 | Signed or unsigned 8-, 16-, 32- or 64-bit integer, `word` | Integer or `__index__` value in range. Overflow raises `OverflowError`. | `int` |
@@ -300,7 +307,7 @@ To supply a new conversion for an imported input type, wrap it in a
 local record such as `mobile record Grid pixels:PyNDArray<f32>` and
 bind `py_read<Grid>`. A type alias keeps the original type’s identity.
 
-You can also call `py_read<u16>(handle)?` or `py_box(value)?` in an
+You can also call `py_read<u16>(handle)` or `py_box(value)` in an
 ordinary method. Worker refusal without a pending Python exception
 raises `RuntimeError`.
 
@@ -308,8 +315,8 @@ raises `RuntimeError`.
 
 Add `cpython@1/arguments.vive` to the host's native trust list and set
 its header to `Python.h`, as in the [example manifest](../../../python/examples/cpython/vive.toml).
-For a fixed positional call use `py_positional(args kw count)?`.
-`py_args_item(args i)?` borrows one tuple item after checking its index.
+For a fixed positional call use `py_positional(args kw count)`.
+`py_args_item(args i)` borrows one tuple item after checking its index.
 
 For named arguments, declare the parameter names in order. This call
 accepts `callback` by position or name and `argument` only by name.
@@ -320,26 +327,25 @@ The [extension](../../../python/examples/cpython/extension.vive) imports
 ```vive
 codes ApplyArgs = callback argument
 pub fn apply(edit box, self args kw):word
-  expand PyArguments args kw ApplyArgs 1 1
-  using replacement := py_call(callback, if argument != 0 then argument else self)?
+  expand PyArguments args kw ApplyArgs 1 1 0 bound
+  using replacement := py_call(bound_callback, if bound_argument != 0 then bound_argument else self)
   edit box[0] as item?
-    swap(edit item replacement)?
-  return fetch(..)?
+    swap(edit item replacement)
+  return fetch(..)
 ```
 
 `PyArguments args kw Names` requires every parameter and accepts each by
 position or name. Three optional counts give the number of required
 leading names, the number accepting positional arguments, and the number
-of positional-only names. The defaults are `Names::*.len`, `Names::*.len` and
-zero. Omitted optional values get handle zero. An explicit `None` has a
-nonzero handle.
+of positional-only names. The matcher reads these word inputs once in
+argument order. They default to `Names::*.len`, `Names::*.len` and zero.
+Omitted optional values get handle zero. An explicit `None` has a nonzero
+handle.
 
-A fourth optional argument supplies the slot name for each match.
-`{field}` is the Python name and the default slot. `{i}` is its
-zero-based position. For
-example, `PyArguments args kw Names Names::*.len Names::*.len 0 value{i}`
-binds `value0`, `value1` and so on. Use this when a Python name would
-shadow a local. `PyFunction` uses this form.
+Each match binds a handle named `arg_` followed by the Python name.
+The fourth optional argument changes the prefix. Above, `bound`
+gives the handles `bound_callback` and `bound_argument`. The Python
+keyword names stay `callback` and `argument`.
 
 Matching finishes before you evaluate defaults or convert values.
 Duplicate, missing and unexpected arguments refuse. An exception from a
@@ -360,8 +366,8 @@ other Python threads run during native work, grant
 `packages/cpython/threads.h` under `native.headers`.
 
 ```vive
-using detached := py_allow_threads()?
-  run_native(..)?
+using detached := py_allow_threads()
+  run_native(..)
 ```
 
 The scope saves the calling thread state and restores it on normal
@@ -384,7 +390,7 @@ is still pending before publishing its result. Reentry may have completed
 it or replaced the slot.
 
 Releasing the last `PyRef` can run a finalizer. An implicit drop and
-`py_release(move item)?` both have the floating-point effects of a host
+`py_release(move item)` both have the floating-point effects of a host
 call. When a record or collection is dropped, its references are released
 in order. Their finalizers can observe each other's changes. If the
 caller requires deterministic arithmetic, it recovers its controls
@@ -404,11 +410,11 @@ callback takes the GIL only for its own scope. Its refusal handler can
 call Python again with the pending exception.
 
 ```vive
-using gil := py_ensure_gil()?
+using gil := py_ensure_gil()
   on fail
     expand PyReportError error
-      using reply := py_call(report error)?
-  using reply := py_call(visit item)?
+      using reply := py_call(report error)
+  using reply := py_call(visit item)
 ```
 
 `PyReportError` saves the current exception and clears the error
@@ -417,27 +423,27 @@ restores the original type, value and traceback and refuses. If the
 body raises, its exception takes precedence. With no exception pending
 the fragment refuses without running the body.
 
-To span more than one call, use `using saved := py_save_error()?`,
-pass `saved.value.handle` to Python and end with `saved.raise()?`.
+To span more than one call, use `using saved := py_save_error()`,
+pass `saved.value.handle` to Python and end with `saved.raise()`.
 You can move a saved error into a host frame. Keep it local to the
 invocation that raised it. Disposal releases
 the saved references, so it also requires the GIL. Restoration may
 call Python if a callback changed the exception's class or traceback.
 
 For a saved error that might be dropped while detached, grant both
-`objects.vive` and `threads.vive`. Use `py_share_error(move saved)?`
+`objects.vive` and `threads.vive`. Use `py_share_error(move saved)`
 to move the same three references into a `PySharedError`. Its disposer
 acquires the GIL. If an error is pending, it saves and restores that
 triple using the same normalization as `PyError`. While attached, borrow
-the handle `held.value`, call `held.raise()?`, or recover the triple with
-`py_recover_error(move held)?`. Neither move copies a reference.
+the handle `held.value`, call `held.raise()`, or recover the triple with
+`py_recover_error(move held)`. Neither move copies a reference.
 See [visit_once](../../../python/examples/cpython/lib.vive). Keep the
 error in its invocation. As with `py_ensure_gil()`, the main interpreter
 must still be running when the last owner drops.
 
 ### Preserve the error indicator during cleanup
 
-On CPython 3.12+, `using pending := py_preserve_error()?` clears the
+On CPython 3.12+, `using pending := py_preserve_error()` clears the
 calling thread's error indicator for the scope. Every exit restores
 the same exception instance or the original empty indicator, discarding
 any new exception from cleanup. Changes to the instance, including its
@@ -476,11 +482,12 @@ can clear the exception's traceback after the reader has retained it.
 import cpython (py_call, py_detach, py_item)
 
 pub fn lookup(source key callback:word):word
-  using on fail item := py_item(source key)?
-  using result := py_call(callback item.handle)?
-  return py_detach(move item)?
+  using on fail item := py_item(source key)
+  using result := py_call(callback item.handle)
+  return py_detach(move item)
 ```
 
+These calls propagate refusal to the active handler.
 The input words represent pointers to live objects. The host keeps those
 arguments alive during the call. The lookup returns an owned `PyRef`, so the
 item survives a callback that removes it from `source`. If the call
@@ -492,14 +499,14 @@ to the caller. `using` releases the result of the callback.
 | --- | --- |
 | `py_adopt(raw)` | Takes ownership of an existing new reference. |
 | `py_adopt()` | Creates a vacant owner with handle `0` and no Python reference to release. |
-| `py_retain(raw)?` | Acquires a reference to a live borrowed object. |
+| `py_retain(raw)` | Acquires a reference to a live borrowed object. |
 | `ref.handle` | Borrows the pointer while the owner is alive. |
-| `py_detach(move ref)?` | Transfers the reference to the host, which takes responsibility for releasing it. |
-| `py_text(bytes)?` | Constructs a Unicode object from UTF-8. |
-| `py_item(object key)?`, `py_attr(object key)?` | Use a Python key and return an owned result. |
-| `py_field(object name)?` | Looks up an attribute by its UTF-8 name. |
-| `py_call(function argument)?` | Calls a Python function with one object and owns its result. |
-| `py_replace(list index, move item)?` | Transfers the item to `PyList_SetItem`, which consumes it on both success and refusal. |
+| `py_detach(move ref)` | Transfers the reference to the host, which takes responsibility for releasing it. |
+| `py_text(bytes)` | Constructs a Unicode object from UTF-8. |
+| `py_item(object key)`, `py_attr(object key)` | Use a Python key and return an owned result. |
+| `py_field(object name)` | Looks up an attribute by its UTF-8 name. |
+| `py_call(function argument)` | Calls a Python function with one object and owns its result. |
+| `py_replace(list index, move item)` | Transfers the item to `PyList_SetItem`, which consumes it on both success and refusal. |
 
 If an input is borrowed from a mutable container, retain it before an
 operation that can remove its last reference. A property lookup, item lookup,
@@ -516,21 +523,21 @@ unchanged throughout traversal. Callbacks may replace existing values. The
 dictionary traversal uses the underlying entries, including on subclasses.
 
 The [first-column example](../../../python/examples/cpython/lib.vive) builds
-a dictionary of lists. It checks `py_is_dict(source)?` before traversal.
+a dictionary of lists. It checks `py_is_dict(source)` before traversal.
 
 ```vive
   expand PyEntries key rows source
-    expand Hold values py_list()?
+    expand Hold values py_list()
     expand PyIter entry rows
-      expand Hold item py_at(entry 0)?
-      py_append(values item)?
-    py_dict_set(out.handle key values)?
+      expand Hold item py_at(entry 0)
+      py_append(values item)
+    py_dict_set(out.handle key values)
 ```
 
 `py_list()` and `py_dict()` return new empty containers as `PyRef` owners.
-Both insertion calls borrow the objects they store. `py_at(sequence index)?`
+Both insertion calls borrow the objects they store. `py_at(sequence index)`
 owns the result of integer sequence indexing. Use `py_item` for mapping keys.
-`py_iter(source)?` owns an iterator. `py_next(iterator)?` returns a vacant
+`py_iter(source)` owns an iterator. `py_next(iterator)` returns a vacant
 owner at exhaustion and propagates a Python exception on failure.
 The lower-level `py_dict_next` returns borrowed handles and refuses at the end.
 
@@ -540,7 +547,7 @@ The lower-level `py_dict_next` returns borrowed handles and refuses at the end.
 `PyRef` once. It keeps the owner alive until the current block exits
 and binds `name` to its handle. Use `expand Adopt` when the expression
 itself supplies a new raw reference. For a borrowed pointer, use
-`expand Hold name py_retain(pointer)?`.
+`expand Hold name py_retain(pointer)`.
 
 `expand HoldField name object key` looks up the attribute with UTF-8 name
 `key` on `object`. It binds `name` to the handle and keeps the result
@@ -556,7 +563,7 @@ import cpython (Adopt, Hold, py_call)
 
 pub fn echo(raw callback:word)
   expand Adopt item raw
-  expand Hold reply py_call(callback item)?
+  expand Hold reply py_call(callback item)
   guard reply == item
 ```
 
@@ -570,9 +577,9 @@ transfer it with `py_detach` as in [lookup](#keep-an-object-through-a-callback).
 import cpython (py_call, py_view_utf8)
 
 pub fn count(source callback arg:word):word
-  using held := py_view_utf8(source)?
-  data := held.bytes()?
-  using result := py_call(callback arg)?
+  using held := py_view_utf8(source)
+  data := held.bytes()
+  using result := py_call(callback arg)
   return data.len
 ```
 
@@ -586,14 +593,14 @@ provides the UTF-8 bytes and reports any encoding error.
 
 | Operation | Storage |
 | --- | --- |
-| `py_view_utf8(source)?` | Retains a Unicode object and reads its UTF-8 representation. |
-| `py_view_bytes(source)?` | Retains a bytes object and reads its payload. |
-| `py_adopt_bytes(raw)?` | Takes a new reference, releasing it on conversion failure. `0` creates an empty view. |
-| `py_copy_bytearray(source)?` | Snapshots the current payload into immutable bytes before the caller can resize the array. |
-| `py_copy_bytes(data)?` | Copies a native byte slice, including a slice borrowed from another view, into an immutable Python bytes object. |
+| `py_view_utf8(source)` | Retains a Unicode object and reads its UTF-8 representation. |
+| `py_view_bytes(source)` | Retains a bytes object and reads its payload. |
+| `py_adopt_bytes(raw)` | Takes a new reference, releasing it on conversion failure. `0` creates an empty view. |
+| `py_copy_bytearray(source)` | Snapshots the current payload into immutable bytes before the caller can resize the array. |
+| `py_copy_bytes(data)` | Copies a native byte slice, including a slice borrowed from another view, into an immutable Python bytes object. |
 | `held.owner.handle` | Borrows the object pointer. Compare it with the input handle to tell whether a view kept the source itself. |
-| `held.take_owner()?` | Transfers the object to a `PyRef` and empties the view, ending its byte range. |
-| `py_detach_view(move held)?` | Transfers the object pointer, payload address and size to a native host. Keep the object alive through the last read, then release the reference under the GIL. |
+| `held.take_owner()` | Transfers the object to a `PyRef` and empties the view, ending its byte range. |
+| `py_detach_view(move held)` | Transfers the object pointer, payload address and size to a native host. Keep the object alive through the last read, then release the reference under the GIL. |
 
 The two retaining operations accept subclasses and preserve CPython's
 conversion errors. To let a subclass finalize at the end of a conversion,
@@ -615,8 +622,8 @@ places: word
 record Visitor callback:word
 fn inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
   guard shape.len == 1, strides.len == 1
-  using step := py_box(strides[0])?
-  using reply := py_call(v.callback step.handle)?
+  using step := py_box(strides[0])
+  using reply := py_call(v.callback step.handle)
 extern c noescape fn visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
 ```
 
@@ -640,23 +647,24 @@ import cpython (HoldField, py_begin, py_detach)
 
 pub fn duplicates(source:word):word
   expand HoldField entry source "entry"
-  using row := py_begin(2 1)?
-  row.retain(entry)?
-  row.repeat(0)?
-  return py_detach(row.finish()?)?
+  using row := py_begin(2 1)
+  row.retain(entry)
+  row.repeat(0)
+  return py_detach(row.finish())
 ```
 
-`py_begin(count tuple)?` allocates a private builder. Pass `1` for a tuple
+`py_begin(count tuple)` allocates a private builder. Pass `1` for a tuple
 or `0` for a list. Each insertion fills the next empty slot.
 
-- `row.put(move value)?` consumes a `PyRef` on either exit.
-- `row.adopt(raw)?` takes an existing new reference on either exit.
-- `row.retain(raw)?` acquires the borrowed item for the sequence.
-- `row.repeat(index)?` shares an earlier item at the current position.
-- `row.extend(values)?` appends a slice of signed or unsigned integers.
-  Within a call, equal adjacent values share one Python integer.
-- `row.extend_bools(flags)?` appends a slice of bytes as Python booleans.
-  Zero is false. Use `row.extend(flags)?` for integer bytes instead.
+- `row.put(move value)` consumes a `PyRef` on either exit.
+- `row.adopt(raw)` takes an existing new reference on either exit.
+- `row.retain(raw)` acquires the borrowed item for the sequence.
+- `row.repeat(index)` shares an earlier item at the current position.
+- `PyBuilder_extend(edit row, values[..])` appends signed or unsigned
+  integers. The call edits the builder and borrows the slice. Equal
+  adjacent values share one Python integer.
+- `row.extend_bools(flags)` appends a slice of bytes as Python booleans.
+  Zero is false. Use `PyBuilder_extend(edit row, flags[..])` for integer bytes.
 
 Both operations keep the populated prefix on refusal. An empty slice
 adds nothing. As with `row.adopt`, integer conversion takes place before
@@ -664,15 +672,15 @@ a full row refuses the next item. A failed conversion retains its Python
 exception. The slice is borrowed only for the call.
 
 ```vive
-import cpython (PyRef, py_begin)
+import cpython (PyBuilder_extend, PyRef, py_begin)
 
 pub fn signed_tuple(values:i64[]):PyRef
-  using row := py_begin(values.len 1)?
-  row.extend(values)?
-  return row.finish()?
+  using row := py_begin(values.len 1)
+  PyBuilder_extend(edit row, values[..])
+  return row.finish()
 ```
 
-`row.finish()?` transfers the completed sequence to a `PyRef` and empties
+`row.finish()` transfers the completed sequence to a `PyRef` and empties
 the builder. An early finish leaves the partial builder in its caller's
 scope. Dropping it releases the populated prefix. During construction the
 collector cannot discover a row with empty slots through GC inspection.
@@ -700,16 +708,16 @@ codes Side = Right=32 Left=8
 instantiate PyFieldNames Side make_names side_name
 
 pub fn labels(tags:bytes):PyRef
-  using names := make_names()?
-  using row := py_begin(tags.len 1)?
+  using names := make_names()
+  using row := py_begin(tags.len 1)
   for tag in tags
-    row.put(side_name(names.handle tag)?)?
-  return row.finish()?
+    row.put(side_name(names.handle tag))
+  return row.finish()
 ```
 
 Here the bytes `[32, 8, 32]` produce `("Right", "Left", "Right")`.
 Both occurrences of `"Right"` use the same string object. To reuse
-names across calls, keep the result of `make_names()?` with the
+names across calls, keep the result of `make_names()` with the
 binding and pass its handle to `side_name`.
 A missing tag refuses with no Python exception. A failed tuple read preserves
 the Python exception. Keep the tuple alive through the call and release it
@@ -720,12 +728,12 @@ under the GIL in its creating interpreter.
 Add `cpython@1/capsule.vive` to the grant for `objects.vive` and map the
 capsule module to `Python.h` in `native.headers`. Hold the GIL for
 construction, access and final release.
-`py_storage(size)?` returns a `PyRef` to a capsule owning `size` zeroed bytes.
-`py_capsule_address(owner.handle)?` borrows the pointer while the owner lives.
+`py_storage(size)` returns a `PyRef` to a capsule owning `size` zeroed bytes.
+`py_capsule_address(owner.handle)` borrows the pointer while the owner lives.
 The getter expects an anonymous capsule. The storage destructor uses the
 current name and releases the current pointer with `PyMem_Free`.
 
-On CPython 3.12+, `py_capsule(pointer, release)?` wraps an allocation
+On CPython 3.12+, `py_capsule(pointer, release)` wraps an allocation
 held by the caller. Supply a non-null data pointer and the address of a
 native `void (*)(void *)` function. Success transfers ownership to the
 capsule. On refusal the caller still owns the allocation.
@@ -739,8 +747,8 @@ released. A pending exception survives the call.
 ```vive
 import cpython (py_capsule, py_detach, py_storage)
 
-pub fn allocate_ticket(size:word):word => py_detach(py_storage(size)?)?
-pub fn adoption(pointer release:word):word => py_detach(py_capsule(pointer release)?)?
+pub fn allocate_ticket(size:word):word => py_detach(py_storage(size))
+pub fn adoption(pointer release:word):word => py_detach(py_capsule(pointer release))
 ```
 
 ## Store a mobile Surface value in a capsule
@@ -759,17 +767,17 @@ error indicator intact. CPython reports errors from capsule creation.
 import cpython (py_detach_capsule, py_move_capsule, py_retain)
 
 pub fn own(item:word):word
-  value := py_retain(item)?
+  value := py_retain(item)
   if try invoke py_move_capsule value capsule
-    return py_detach_capsule(move capsule)?
+    return py_detach_capsule(move capsule)
   drop value
   fail
 ```
 
 While the capsule still owns its original payload and the caller has
-exclusive access, `capsule.replace(move incoming)?` replaces it with
+exclusive access, `capsule.replace(move incoming)` replaces it with
 another value of the same type without allocating. The replacement
 becomes visible before the old value is dropped. This call consumes
 `incoming` on both exits. For a borrowed Python handle, use
-`capsule.owner.handle`. `py_detach_capsule(move capsule)?` returns a
+`capsule.owner.handle`. `py_detach_capsule(move capsule)` returns a
 new Python reference with the same lifetime as the native allocation.

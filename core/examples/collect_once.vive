@@ -9,7 +9,7 @@ pub record Job repr C key:Key cost:word derive copy forget
 pub fn collect jobs:Job[] wanted:&Key hits:mutview<word> -> total ! total
   total = 0
   for i, place job in jobs where job.key == wanted
-    if bitmap_exchange(hits, i, 1)? == 0 then total += job.cost
+    if bitmap_exchange(hits, i, 1) == 0 then total += job.cost
 
 pub fn demo():word
   jobs:Job[65] := ..0
@@ -18,7 +18,7 @@ pub fn demo():word
   jobs[63] = Job(target 10)
   jobs[64] = Job(target 32)
   hits := [1 0]
-  first := collect(jobs[..], &target, hits[..])?
-  second := collect(jobs[..], &target, hits[..])?
+  first := collect(jobs[..], &target, hits[..])
+  second := collect(jobs[..], &target, hits[..])
   guard second == 0
   return first

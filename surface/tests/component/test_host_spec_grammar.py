@@ -69,8 +69,8 @@ fn consume(x)
 fn convert(x) -> y
   get := fn() -> out:word
     return x
-  consume x>>1 ?
-  return get()?
+  consume x>>1
+  return get()
 """)
 
     def test_inclusive_static_range_supplies_record_fields(self):
@@ -167,7 +167,7 @@ fn pick(take choice:Choice,n:word) -> out:word
     def test_host_stays_contextual(self):
         self.grammar.accepts("""module names
 import lib.types as host
-pub fn run(x:host.N):host.Reply => host.choose(x)?
+pub fn run(x:host.N):host.Reply => host.choose(x)
 """)
         self.grammar.accepts("domain host = 0..=9\npub fn run(x:host):host => x")
 
@@ -175,7 +175,7 @@ pub fn run(x:host.N):host.Reply => host.choose(x)?
         self.grammar.accepts("pub proc `a\\`b`() ok() err()\n  return ok")
 
     def test_text_and_byte_escapes(self):
-        source = 'pub fn run():word => consume({})?\n'
+        source = 'pub fn run():word => consume({})\n'
         for token in (r'"café\0\\u{d800}"', r'"\u{1f309}"', r'b"\xff"'):
             self.grammar.accepts(source.format(token))
         for token in (r'"\xff"', r'"\u{d800}"', r'b"\u{41}"', r'b"\x1"'):
@@ -185,7 +185,7 @@ pub fn run(x:host.N):host.Reply => host.choose(x)?
     def test_names_in_nested_expressions(self):
         self.grammar.accepts("""fn pass(x:word) -> out:word => x
 pub fn run(view:word, sum:word) -> out:word
-  return pass(pass(if view > 0 then sum else view)?)?
+  return pass(pass(if view > 0 then sum else view))
 """)
 
     def test_statement_and_value_arms(self):

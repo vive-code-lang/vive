@@ -69,7 +69,7 @@ private theorem emittedRow (h : Assembly.Outcome path origin row indent env pad 
       cases eq
       exact joined (begin_ row_.1.1 pad_) (assembled parts row_.2 bindings)
 
-theorem substituted (h : Assembly.Issued delay path origin row indent env pad (.ok out))
+theorem substituted (h : Assembly.Issued delay path origin row indent env pad schema? (.ok out))
     (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) : Single out.text := by
   cases h with
   | @valid raw notes plan _ =>

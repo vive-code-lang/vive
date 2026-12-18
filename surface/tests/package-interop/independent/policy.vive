@@ -6,7 +6,7 @@ implements ordinary(x,refuse)
   return Ok(Small(x))
 
 pub fn observe_ordinary(x:word refuse:bool) -> tag payload:word
-  match ordinary(x,refuse)?
+  match ordinary(x,refuse)
     Ok(n) => return 0,word(n)
     Err(c) => return 1,word(c)
 
@@ -28,8 +28,8 @@ implements accept_small(x)
   return x
 
 implements checked_small(raw)
-  return accept_small(Small(raw))?
+  return accept_small(Small(raw))
 
 implements snapshot(x)
-  got := poke(x,x)?
+  got := poke(x,x)
   return 10 * Score(got) + Score(x)

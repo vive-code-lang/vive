@@ -14,7 +14,7 @@ fn decode_pair(tag value bit:word):Pair
   return Pair.Miss()
 
 pub fn run(which n flag rt rn pt pn pb:word):N
-  return program.run(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn)?, decode_pair(pt, pn, pb)?)?
+  return program.run(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn), decode_pair(pt, pn, pb))
 
 pub fn control(which n flag rt rn pt pn pb:word):N
-  return program.control(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn)?, decode_pair(pt, pn, pb)?)?
+  return program.control(Case(which), N(n), Bit(flag) == 1, decode_read(rt, rn), decode_pair(pt, pn, pb))

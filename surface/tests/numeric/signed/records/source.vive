@@ -20,7 +20,7 @@ pub fn make(value:I, counter:U, ready:bool):Mixed => Mixed(S(value), counter, re
 
 fn step(val value:Mixed, amount:S):Mixed => Mixed(value.value + amount, value.counter, !value.ready)
 
-pub fn helper(val value:Mixed, amount:S):Mixed => step(value, amount)?
+pub fn helper(val value:Mixed, amount:S):Mixed => step(value, amount)
 
 pub fn nested(val value:Bundle):Bundle => Bundle(value.head, value.tail)
 

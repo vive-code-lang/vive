@@ -43,13 +43,13 @@ fn settle take root:buffer<Ticket>
     buffer.release_empty root or retry
 
 pub fn range_case n first end a b c d kind halt -> result
-  root := buffer.init<Ticket>(n)?
+  root := buffer.init<Ticket>(n)
   on fail invoke settle(root) either
   for i in ..n
-    item := Ticket(owner.from(i & 1)?)
+    item := Ticket(owner.from(i & 1))
     on fail invoke release(item) either
     buffer.put(root, item)?
-  state := PairState(Ticket(owner.from(1)?), 0, halt)
+  state := PairState(Ticket(owner.from(1)), 0, halt)
   code := 2
   if kind == 3
     if try ranges.call(visit_disjoint_mut<PairState,Ticket>, root, a, b, c, d, state)

@@ -18,4 +18,4 @@ pub fn insert_entry take vac value -> map ! vac value
   unpack vac map key
   on fail
     vac = Vacant(move map, move key)
-  inserted := map_insert_if_absent(edit map, move key, move value)?
+  inserted := map_insert_if_absent(edit map, move key, move value)

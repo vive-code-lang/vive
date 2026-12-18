@@ -39,7 +39,7 @@ inductive Body (kind : Token) (file : Option String) (defaults : PlaceTypes) (si
   | physical (kw : layout kind s) (style : Kind kind true)
       (states : Physical file site vis name cold (masks kind s) defaults s h t) :
       Body kind file defaults site vis name cold s h t
-  | places (no : ¬layout kind s) (open_ : (token s).text = "(")
+  | places (no : ¬layout kind s) (open_ : (token s).text = "(" ∧ (token s).lexical)
       (slots : Individual kind file site vis name cold defaults (advance s) h t) :
       Body kind file defaults site vis name cold s h t
 
@@ -50,16 +50,16 @@ theorem Body.span (h : Body kind file defaults site vis name cold s val t) : Spa
 
 theorem headerBody_iff : Reads (headerBody file site vis n cold defaults kind) s h t ↔
     Body kind file defaults site vis n cold s h t := by
-  simp only [headerBody,reads_bind,reads_get,reads_expect,kind_iff,reads_ite,pure_bind,bind_pure,
+  simp only [headerBody,reads_bind,reads_get,reads_expectKeyword,kind_iff,reads_ite,pure_bind,bind_pure,
     physical_iff,individual_iff,and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro (⟨yes,style,states⟩ | ⟨no,open_,slots⟩)
+  · rintro (⟨yes,style,states⟩ | ⟨no,open_,written,slots⟩)
     · exact .physical yes style states
-    · exact .places no open_ slots
+    · exact .places no ⟨open_,written⟩ slots
   · intro body
     cases body with
     | physical yes style states => exact .inl ⟨yes,style,states⟩
-    | places no open_ slots => exact .inr ⟨no,open_,slots⟩
+    | places no open_ slots => exact .inr ⟨no,open_.1,open_.2,slots⟩
 
 /-- A written binder has the distinct names and bounds of a Core declaration. -/
 def GenericBinder (name : String) (params : List String) : Prop :=

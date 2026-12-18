@@ -70,8 +70,8 @@ private theorem plain (mem : u ∈ Frame.Selector.plain t) : Selected t u := by
   unfold Frame.Selector.plain at mem
   dsimp only at mem
   split at mem
-  · have parsed (text : String) (role : TokenRole)
-        (hit : u ∈ (if text.front.isDigit then [{t with text, role}] else parts t text role 0 []))
+  · have parsed (text : String) (role : TokenRole) (lexical : Bool)
+        (hit : u ∈ (if text.front.isDigit then [{t with text, role}] else parts {t with lexical} text role 0 []))
         (first : role = t.role ∨ ∃ ty, role = .integer ty) : Selected t u := by
       split at hit
       · obtain rfl := List.mem_singleton.mp hit
@@ -79,53 +79,109 @@ private theorem plain (mem : u ∈ Frame.Selector.plain t) : Selected t u := by
         change text = "<eof>" → _
         rintro rfl
         contradiction
-      · exact selected _ _ _ _ _ first (by simp) _ hit
-    apply parsed _ _ mem
+      · have h := selected {t with lexical} _ _ _ _ first (by simp) _ hit
+        exact ⟨h.site,h.role,h.marker⟩
+    apply parsed _ _ _ mem
     split <;> simp
   · obtain rfl := List.mem_singleton.mp mem
     exact ⟨rfl,.inl rfl,id⟩
 
 /-- The next bracket takes its supplier from the first index site. -/
 theorem next_index (before : ∀ t ∈ pre, t.text ≠ "[") (bracket : b.text = "[") :
-    origins (pre ++ b :: k :: rest) (site :: keys) =
+    origins (pre ++ b :: k :: rest) (site :: keys) [] =
       pre ++ b ::
-        {k with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart k site} ::
-        origins rest keys := by
+        {k with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart k site.toSite} ::
+        origins rest keys (site.components?.getD []) := by
   induction pre with
-  | nil => simp [origins,bracket]
+  | nil => simp [origins,bracket,Frame.Selector.withSite]
   | cons t ts ih =>
     have no := before t (by simp)
     have tail_ := ih (fun k h => before k (by simp [h]))
     cases ts <;> simp_all [origins]
 
-private theorem provenance (mem : u ∈ origins ts keys) :
+private theorem suffix (mem : u ∈ Frame.Selector.suffix ts keys) :
     ∃ v ∈ ts, u = v ∨ ∃ site ∈ keys,
       u = {v with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart v site} := by
-  fun_induction origins ts keys with
-  | case1 t key rest site sites mark ih =>
+  fun_induction Frame.Selector.suffix ts keys with
+  | case1 t ts site sites ih =>
+    rw [Frame.Selector.suffix] at mem
+    rcases List.mem_cons.mp mem with rfl | hit
+    · exact ⟨t,by simp,.inr ⟨site,by simp,rfl⟩⟩
+    obtain ⟨v,hv,rfl | ⟨where_,hs,rfl⟩⟩ := ih hit
+    · exact ⟨_,by simp [hv],.inl rfl⟩
+    · exact ⟨v,by simp [hv],.inr ⟨where_,by simp [hs],rfl⟩⟩
+  | case2 ts keys stop =>
+    rw [Frame.Selector.suffix] at mem <;> try exact stop
+    exact ⟨_,mem,.inl rfl⟩
+
+/-- The first token and its suffix each retain their own site. -/
+def ordinalSites : List Frame.IndexSite → List Site
+  | [] => []
+  | site :: rest => site.toSite :: ((site.components?.getD []) ++ ordinalSites rest)
+
+private theorem provenance (mem : u ∈ origins ts keys pending) :
+    ∃ v ∈ ts, u = v ∨ ∃ site ∈ pending ++ ordinalSites keys,
+      u = {v with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart v site} := by
+  fun_induction origins ts keys pending with
+  | case1 t key rest site sites pending mark ih =>
     rw [origins,if_pos mark] at mem
     simp only [List.mem_cons] at mem
     rcases mem with rfl | rfl | hit
     · exact ⟨_,by simp,.inl rfl⟩
-    · exact ⟨key,by simp,.inr ⟨site,by simp,rfl⟩⟩
+    · exact ⟨key,by simp,.inr ⟨site.toSite,by simp [ordinalSites],rfl⟩⟩
     obtain ⟨v,hv,rfl | ⟨where_,hs,rfl⟩⟩ := ih hit
     · exact ⟨_,by simp [hv],.inl rfl⟩
-    · exact ⟨v,by simp [hv],.inr ⟨where_,by simp [hs],rfl⟩⟩
-  | case2 t key rest site sites no ih =>
+    · refine ⟨v,by simp [hv],.inr ⟨where_,?_,rfl⟩⟩
+      exact List.mem_append_right _ (List.mem_cons_of_mem _ hs)
+  | case2 t key rest site sites pending no ih =>
     rw [origins,if_neg no] at mem
     rcases List.mem_cons.mp mem with rfl | hit
-    · exact ⟨_,by simp,.inl rfl⟩
+    · cases pending with
+      | nil => exact ⟨t,by simp,.inl rfl⟩
+      | cons src rest => exact ⟨t,by simp,.inr ⟨src,by simp,rfl⟩⟩
     obtain ⟨v,hv,ok⟩ := ih hit
-    exact ⟨v,List.mem_cons_of_mem _ hv,ok⟩
-  | case3 ts keys stop =>
+    refine ⟨v,List.mem_cons_of_mem _ hv,?_⟩
+    rcases ok with same | ⟨where_,hs,eq⟩
+    · exact .inl same
+    · refine .inr ⟨where_,?_,eq⟩
+      cases pending with
+      | nil => exact hs
+      | cons src rest => exact List.mem_cons_of_mem _ hs
+  | case3 ts keys pending stop =>
     rw [origins] at mem <;> try exact stop
-    exact ⟨_,mem,.inl rfl⟩
+    obtain ⟨v,hv,same | ⟨site,hs,eq⟩⟩ := suffix mem
+    · exact ⟨v,hv,.inl same⟩
+    · exact ⟨v,hv,.inr ⟨site,List.mem_append_left _ hs,eq⟩⟩
+
+def sites (keys : List Frame.IndexSite) :=
+  (keys.head?.map (·.selector)).getD [] ++ ordinalSites keys
+
+private theorem indexed (mem : u ∈ Frame.Selector.indexed ts keys) :
+    ∃ v ∈ ts, u = v ∨ ∃ site ∈ sites keys,
+      u = {v with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart v site} := by
+  have key (hit : u ∈ origins ts keys []) :
+      ∃ v ∈ ts, u = v ∨ ∃ site ∈ sites keys,
+        u = {v with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart v site} := by
+    obtain ⟨v,hv,rfl | ⟨site,hs,rfl⟩⟩ := provenance hit
+    · exact ⟨_,hv,.inl rfl⟩
+    · exact ⟨v,hv,.inr ⟨site,List.mem_append_right _ hs,rfl⟩⟩
+  unfold Frame.Selector.indexed at mem
+  dsimp only at mem
+  split at mem
+  · exact key mem
+  · rcases List.mem_append.mp mem with before | after
+    · obtain ⟨v,hv,ok⟩ := suffix (List.mem_reverse.mp before)
+      refine ⟨v,List.mem_of_mem_take (List.mem_reverse.mp hv),?_⟩
+      rcases ok with same | ⟨site,hs,eq⟩
+      · exact .inl same
+      · exact .inr ⟨site,List.mem_append_left _ (List.mem_reverse.mp hs),eq⟩
+    · exact key (List.mem_of_mem_drop after)
 
 private theorem restored {t : Token} (clean : ∀ v ∈ ts, Selected {t with role := .ordinary} v)
-    (mem : u ∈ origins ts keys) : ∃ site ∈ t.toSite :: keys,
+    (mem : u ∈ Frame.Selector.indexed ts keys) : ∃ site ∈ t.toSite :: sites keys,
       Selected {t with role := .ordinary, sourceLine := site.sourceLine,
                        sourceColumn := site.sourceColumn, part := indexPart t site} u := by
-  obtain ⟨v,hv,at_⟩ := provenance mem
+  obtain ⟨v,hv,at_⟩ := indexed mem
   have h := clean v hv
   rcases at_ with rfl | ⟨site,at_,rfl⟩
   · refine ⟨t.toSite,by simp,?_⟩
@@ -137,19 +193,17 @@ private theorem restored {t : Token} (clean : ∀ v ∈ ts, Selected {t with rol
       simp only [indexPart,Token.atCell,eq]
     rw [parts,h.site]
 
-/-- An index takes its site from the packed path. A quoted root keeps
-    its alternate place through selection while its fields stay ordinary. -/
+/-- Each index takes its site from the packed path. -/
 theorem part (mem : u ∈ Frame.selectorParts t) :
-    Selected t u ∨ ∃ keys, (t.role = .indexed keys ∨ ∃ place cell, t.role = .catalog place cell keys) ∧
-      ∃ site ∈ t.toSite :: keys,
+    Selected t u ∨ ∃ keys, t.role = .indexed keys ∧
+      ∃ site ∈ t.toSite :: sites keys,
         Selected {t with role := .ordinary, sourceLine := site.sourceLine,
                          sourceColumn := site.sourceColumn, part := indexPart t site} u := by
   have clean := selected {t with role := .ordinary} t.text .ordinary 0 [] (.inl rfl) (by simp)
   unfold Frame.selectorParts at mem
-  split at mem
-  · rename_i keys eq
-    exact .inr ⟨keys,.inl eq,restored clean mem⟩
-  · rename_i place cell keys eq
+  split at mem <;> try exact .inl (plain mem)
+  all_goals
+    rename_i keys eq
     split at mem
     · contradiction
     · rename_i first tail split_
@@ -157,9 +211,7 @@ theorem part (mem : u ∈ Frame.selectorParts t) :
       rcases List.mem_cons.mp mem with rfl | hit
       · have head := clean first (by simp)
         exact .inl ⟨head.site,.inl rfl,head.marker⟩
-      · refine .inr ⟨keys,.inr ⟨place,cell,eq⟩,restored ?_ hit⟩
-        exact fun v hv => clean v (List.mem_cons_of_mem _ hv)
-  · exact .inl (plain mem)
+      · exact .inr ⟨keys,eq,restored (fun v hv => clean v (List.mem_cons_of_mem _ hv)) hit⟩
 
 theorem split_order (ts : Array Token) :
     (Frame.splitOperands ts).toList = ts.toList.foldl

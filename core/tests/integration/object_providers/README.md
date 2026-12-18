@@ -2,9 +2,9 @@
 
 The [`twice` procedure](provider.vive) asks C to create a `Window`, puts the value in a box and lends C a reference to the resident. `using on fail box` frees the box if the first scan refuses. On success, `using moved := move box` transfers the descriptor and arranges to free it after the second scan. Both calls borrow through `box_ref` and forward `data` and `index` with `..`. The procedure adds the two results. The [C client](client.c) checks that both calls receive the same 32-byte-aligned address.
 
-`advance` lends C a writable `Window` and a word with `adjust(edit p, edit tick, accept)?`. It reads `tick` after the call. A direct `extern c noescape` provider can edit a C object that stays live on success and refusal. Both exits preserve the provider’s edits. The provider must leave each value valid and release its pointers before returning. A `mutbytes` input keeps its pointer and byte count.
+`advance` lends C a writable `Window` and a word with `adjust(edit p, edit tick, accept)`. It reads `tick` after the call. A direct `extern c noescape` provider can edit a C object that stays live on success and refusal. Both exits preserve the provider’s edits. The provider must leave each value valid and release its pointers before returning. A `mutbytes` input keeps its pointer and byte count.
 
-`revise` lends a selected range with `publish(edit rows[first,size], accept)?`. The caller supplies the default `step:i16=1`. C receives the pointer, window count, `accept` and `step`, followed by the result pointer. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
+`revise` lends a selected range with `publish(edit rows[first,size], accept)`. The caller supplies the default `step:i16=1`. C receives the pointer, window count, `accept` and `step`, followed by the result pointer. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
 
 Run `./vive coverage core/tests/integration/object_providers/provider.vive revise`
 from the repository root. `renderedObjects` proves the guard and the

@@ -9,17 +9,17 @@ fn report(t a b c:word):api.Report
     return api.Report.Empty()
   if t == 1
     guard b == 0 && c == 0
-    return api.Report.Value(api.N(a)?)
+    return api.Report.Value(api.N(a))
   if t == 2
     guard c == 0
-    return api.Report.Pair(api.E(a)?, api.E(b)?)
+    return api.Report.Pair(api.E(a), api.E(b))
   guard c <= 1
-  return api.Report.Detail(api.N(a)?, api.E(b)?, c == 1)
+  return api.Report.Detail(api.N(a), api.E(b), c == 1)
 
 fn reply(t x:word):Result<api.N,api.E>
   guard t <= 1
-  if t == 0 return Result.Ok(api.N(x)?)
-  return Result.Err(api.E(x)?)
+  if t == 0 return Result.Ok(api.N(x))
+  return Result.Err(api.E(x))
 
 fn words(val value:api.Report) -> tag x y z:word
   match value
@@ -30,31 +30,31 @@ fn words(val value:api.Report) -> tag x y z:word
 
 static for name in [identity copied]
   pub fn name(t a b c:word) -> tag x y z:word
-    return words(api.{name}(report(t,a,b,c)?)?)?
+    return words(api.{name}(report(t,a,b,c)))
 
 static for name in [read constant]
-  pub fn name(t a b c:word):word => word(api.{name}(report(t,a,b,c)?)?)
+  pub fn name(t a b c:word):word => word(api.{name}(report(t,a,b,c)))
 
 static for name in [result forward]
   pub fn name(t a:word) -> tag x y z:word
-    return words(api.{name}(reply(t,a)?)?)?
+    return words(api.{name}(reply(t,a)))
 
 pub fn wrapper(n e flag:word) -> tag x y z:word
   guard flag <= 1
-  return words(api.wrapper(api.N(n)?, api.E(e)?, flag == 1)?)?
+  return words(api.wrapper(api.N(n), api.E(e), flag == 1))
 
 pub fn sequence(t a b c u v marker:word) -> tag x y z:word
-  return words(api.sequence(report(t,a,b,c)?, reply(u,v)?, api.N(marker)?)?)?
+  return words(api.sequence(report(t,a,b,c), reply(u,v), api.N(marker)))
 
 pub fn signal(t:word):word
   guard t <= 1
   input := if t == 0 then api.Signal.Start() else api.Signal.Stop()
-  match api.signal(input)?
+  match api.signal(input)
     Start => return 0
     Stop => return 1
 
 pub fn pick(t a u b flag:word) -> tag x:word
   guard flag <= 1
-  match api.pick(reply(t,a)?, reply(u,b)?, flag == 1)?
+  match api.pick(reply(t,a), reply(u,b), flag == 1)
     Ok(n) => return 0, word(n)
     Err(e) => return 1, word(e)

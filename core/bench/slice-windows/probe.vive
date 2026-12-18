@@ -22,16 +22,16 @@ fn walk data:owner[], width val bits -> h
     using held
       if try invoke slice_windows_next_back data iter w
         using w
-          window_sum(w, edit digest)?
-      window_sum(held, edit digest)?
+          window_sum(w, edit digest)
+      window_sum(held, edit digest)
     while true
-      digest = digest * 33 + slice_windows_len(data, iter)?
+      digest = digest * 33 + slice_windows_len(data, iter)
       if bits & 1 == 0
         if !try invoke slice_windows_next data iter w break
       else
         if !try invoke slice_windows_next_back data iter w break
       using w
-        window_sum(w, edit digest)?
+        window_sum(w, edit digest)
       bits >>= 1
   if try invoke slice_windows_next_back data iter w
     drop w
@@ -39,7 +39,7 @@ fn walk data:owner[], width val bits -> h
   return digest
 
 pub fn windows_trace n first length width pattern -> h
-  using vec := buffer.init<owner>(n)?
+  using vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, owner.from(i, i ^ 90)?)?
-  return walk(vec[first,length], width, pattern)?
+    buffer.put(vec, owner.from(i, i ^ 90))?
+  return walk(vec[first,length], width, pattern)

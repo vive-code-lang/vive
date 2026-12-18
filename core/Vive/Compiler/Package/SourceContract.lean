@@ -22,6 +22,7 @@ private structure View where
   selections : Declarations.MethodSelections
   restrictions : CallPolicies (Std.HashSet String)
   slots : Promises.SlotTypes
+  providers : String → Json
 
 private def View.applications (v : View) (name : String) :=
   (v.declarations.applications name v.selections).filter fun app => v.declarations.methods.contains app.name
@@ -96,8 +97,10 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let name := reference d
   let methods := v.declarations.methods[worker.signature.name]?.map (Promises.methodBindings (v.target name))
   let facts := Promises.offer {m with requirements := []} shape
+  let hosts := v.providers d.name
+  let facts := if hosts == .arr #[] then facts else facts.setObjVal! "providers" hosts
   facts.mergeObj <| Json.mkObj <|
-    v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
+    v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (ProviderContract.public? v.declarations.records d) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName))] ++ callbackFacts m
@@ -126,8 +129,7 @@ private def exports (scope : Surface.Package.Scope) : Source.FileExports :=
 private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
   Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
 
-/-- Numeric tables, including offsets, lower to checked lookup workers.
-    Package headers retain at most the schema of these tables. -/
+/-- The source contract reads numeric cells from the checked lookup. -/
 private def cells (m : Member) : Option WordTable := do
   let .step (.lookup _ table) .. ← (← m.body).code[0]? | none
   return table
@@ -139,6 +141,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let layouts ← namedFrames files u.headers visible.nominals
   let mut frames : Std.HashMap String Source.Declaration := {}
   let mut declarations : Std.HashMap String Source.Declaration := {}
+  let mut frameOwners : Std.HashMap String (Option String) := {}
   let mut catalogs : Std.HashMap String Source.Declaration := {}
   let mut tableHeaders : Std.HashMap String Source.Declaration := {}
   for file in u.headers do
@@ -147,6 +150,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
         frames := frames.insert (Source.Targets.name p.name) (layouts.display (file.file.getD "") d)
       else
         match (Source.recordModifiers d.header.words).2.2 with
+        | "frame" :: key :: _ => frameOwners := frameOwners.insert key file.file
         | "codes" :: key :: _ => catalogs := catalogs.insert key d
         | "table" :: key :: _ | "static" :: "table" :: key :: _ =>
           tableHeaders := tableHeaders.insert key d
@@ -175,8 +179,11 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let shapes := u.records.map (Declarations.nominal u.records none)
   let written := writtenTypes shapes files.publicCalls (Thunk.mk fun _ =>
     declarations.values.foldl Surface.Frame.RecordShapes.declare {})
+    (Core.deferredIndex fun _ => files.exports.values)
   let apps := Promises.slotIndex written exposed
-  let view : View := ⟨duties,members,selections,restrictions,apps⟩
+  let hosts ← Promises.providers [u] u.records u.members files.exports.values u.methods
+    (Thunk.mk fun _ => Surface.Driver.fileFrameRoots layouts files) (Declarations.typeClosure written.edges scope)
+  let view : View := ⟨duties,members,selections,restrictions,apps,hosts.get⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?
@@ -188,7 +195,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
       (key,view.member view.members[name]! frames[symbol]? (some s.source))
   let records := Analysis.toMap u.records fun r => (r.name,r)
   let declaration := fun (headers : Std.HashMap String Source.Declaration) symbol => headers[symbol]?.map fun d =>
-    Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
+    let rows := if d.words.head? == some "table" then #[] else d.body.map (·.words)
+    Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson rows)]
   let effects := DropEffects.headers u.records
   let typeContract := fun symbol =>
     match records[symbol]? with
@@ -202,8 +210,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     return Declarations.procedure key d view.declarations false
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
-  let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
-  let (layouts,slots) := layouts.section exposed roots
+  let (templates,roots) ← Surface.Driver.definitionFacts files visible.templates
+  let (layouts,slots) := layouts.section exposed roots (owner? := fun f => frameOwners.getD f.key none)
   let arguments := apps.values.flatten.flatMap (·.2.names)
   let roots := published.toList ++ roots ++ Surface.Driver.typeRoots slots ++ arguments
   let reachable := api.reachableTypes roots scope written.edges

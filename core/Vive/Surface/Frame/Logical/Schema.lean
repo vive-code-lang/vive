@@ -26,7 +26,7 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Pla
   | some t => some {name := n,ty := t}
   | none =>
     if known.contains n || outputs.contains n then none
-    else (defaults.lookup n).map fun t => {name := n,ty := t,typeRole? := some n}
+    else (defaults.lookup n).map fun t => {name := n,ty := t}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := p.known
@@ -136,4 +136,5 @@ def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   {frame with logical := some logical}
 
 end Schema
+
 end Vive.Surface.Frame.Logical

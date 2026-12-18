@@ -23,8 +23,8 @@ namespace slice
 
   pub fn concat<T> rows -> scan
     let dest
-    count := joined_length(rows, 0)?
-    dest = buffer.init(count)?
+    count := joined_length(rows, 0)
+    dest = buffer.init(count)
     row index := ..0
     pack scan .. count
 
@@ -63,14 +63,14 @@ namespace slice
   # A separator is inserted between adjacent rows, even when either row is empty.
   pub fn join_copy<T> rows sep -> dest
     gap := sep.len
-    size := joined_length(rows, gap)?
+    size := joined_length(rows, gap)
     count := rows.len
     # If the gaps account for the whole result, every row is empty.
     if count != 0
       copies := count -% 1
       if size == copies *% gap
-        return vector_from_slice(sep, copies)?
-    dest = buffer.init(size)?
+        return vector_from_slice(sep, copies)
+    dest = buffer.init(size)
     using on fail dest
     row := 0
     while row < count
@@ -95,8 +95,8 @@ namespace slice
   pub fn join<T> rows sep -> scan
     let left right dest
     gap := sep.len
-    remaining := joined_length(rows, gap)?
-    dest = buffer.init(remaining)?
+    remaining := joined_length(rows, gap)
+    dest = buffer.init(remaining)
     row index offset in_gap := ..0
     pack left ..
     pack right offset

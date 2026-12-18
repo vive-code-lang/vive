@@ -6,5 +6,5 @@ fn Value(val report:s.Report):s.N
 
 pub fn run(n:s.N):s.N
   saved := s.N(0)
-  saved = Value(s.make(n)?)?
+  saved = Value(s.make(n))
   return saved

@@ -11,6 +11,6 @@ pub fn priority id -> rank => (id >> 2) << 1
 
 pub fn place<T> edit ring:Deque<T>, i pivot take item:T ! item
   if i < pivot
-    deque_push_front(edit ring, move item)?
+    deque_push_front(edit ring, move item)
   else
-    deque_push_back(edit ring, move item)?
+    deque_push_back(edit ring, move item)

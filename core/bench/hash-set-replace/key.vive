@@ -1,3 +1,3 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub fn make_key(id:word) -> key:owner => owner.from(id, id ^ 90)?
+pub fn make_key(id:word) -> key:owner => owner.from(id, id ^ 90)

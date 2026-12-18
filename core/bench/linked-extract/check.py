@@ -88,7 +88,7 @@ fn extract_case take item:Ticket
 resource Ticket payload:owner
 fn extract_case take visit:ListVisit<Ticket> -> scan:ListExtractIf<Ticket> ! visit
   using loan := &visit
-  return list_extract_take(move visit)?
+  return list_extract_take(move visit)
 """, "live read span or reference"),
 ):
     path = out/(name+".vive")

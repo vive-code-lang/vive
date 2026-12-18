@@ -23,10 +23,10 @@ fn fill edit heap:Jobs, n seed
     job := HeapJob((i * 13 ^ seed) & 15, i, move data)
     on fail
       invoke release_job job either
-    heap_push(edit heap, move job)?
+    heap_push(edit heap, move job)
 
 fn step edit heap:Jobs, mode i edit h
-  peek := heap_peek_mut(move heap)?
+  peek := heap_peek_mut(move heap)
   while !try invoke heap_peek_mut_get(&peek, member)
     continue
   invoke observe member h either
@@ -57,7 +57,7 @@ fn step edit heap:Jobs, mode i edit h
     continue
 
 pub fn heap_edit_run n steps mode seed -> result
-  heap := heap_init<HeapJob>(n)?
+  heap := heap_init<HeapJob>(n)
   h := 7
   if try fill(edit heap, n, seed)
     for i in ..steps

@@ -26,31 +26,31 @@ fn project(take reply:Result<Pair,Code>, offset:Wide):Wide
       return Wide(saved.left)
 
 pub fn explicit(n:Wide, flag:bool):Wide
-  original := pass<Pair>(make(n, flag)?)?
+  original := pass<Pair>(make(n, flag))
   stored := original
   original = Err(0)
-  return project(move stored, 0)?
+  return project(move stored, 0)
 
 pub fn inferred(n:Wide, flag:bool):Wide
-  original := pass(make(n, flag)?)?
+  original := pass(make(n, flag))
   stored := original
   original = Err(0)
-  return project(move stored, 0)?
+  return project(move stored, 0)
 
 pub fn status(n:Wide, flag:bool):Wide
-  reply := pass(make(n, flag)?)?
-  return project(move reply, 2)?
+  reply := pass(make(n, flag))
+  return project(move reply, 2)
 
 pub fn typed(n:Wide, flag:bool):Wide
-  local:Result<Pair,Code> := pass(make(n, flag)?)?
-  return project(move local, 0)?
+  local:Result<Pair,Code> := pass(make(n, flag))
+  return project(move local, 0)
 
 fn bundle(n:Wide, flag:bool):Result<Bundle,Code>
   if flag return Ok(Bundle(Pair(Count(n), true), 1))
   return Err(0)
 
 pub fn nested(n:Wide, flag:bool):Wide
-  match pass(bundle(n, flag)?)?
+  match pass(bundle(n, flag))
     Err(code) => return Wide(code)
     Ok(row) =>
       saved := row
@@ -64,7 +64,7 @@ fn choose(n:Wide, flag:bool):Reply
   return Refused(0)
 
 fn select(n:Wide, flag:bool, mark:Wide):Wide
-  original := choose(n, flag)?
+  original := choose(n, flag)
   saved := original
   original = Refused(0)
   match saved
@@ -79,5 +79,5 @@ fn select(n:Wide, flag:bool, mark:Wide):Wide
       if ready return value + 1
       return value
 
-pub fn named(n:Wide, flag:bool):Wide => select(n, flag, 0)?
-pub fn named_status(n:Wide, flag:bool):Wide => select(n, flag, 1)?
+pub fn named(n:Wide, flag:bool):Wide => select(n, flag, 0)
+pub fn named_status(n:Wide, flag:bool):Wide => select(n, flag, 1)

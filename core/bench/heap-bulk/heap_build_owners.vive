@@ -1,4 +1,4 @@
 import "workload.vive" (bulk_owners)
 
 pub fn heap_build_owners_run n mode:word -> result:word
-  return bulk_owners(n, mode, 0)?
+  return bulk_owners(n, mode, 0)

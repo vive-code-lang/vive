@@ -74,7 +74,9 @@ python3 benchmarks/studies/core/range_planning/artifact_costs.py --built /tmp/vi
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
 
 Use `--case row-dispatch --phase compiler` to measure a chain of loops
-selected by element width and shift. A bound that holds on a backedge
+selected by element width and shift. `visit` applies `(a[i] >> k) ^ b[i]` to
+each whole cell. The selected byte layout scales the element index `i`.
+A bound that holds on a backedge
 may be missing on entry. Searching the backedges first can make export
 many times slower without proving another access. Compare emitted C
 and proof coverage when changing predecessor order.

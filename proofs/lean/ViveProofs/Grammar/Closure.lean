@@ -8,7 +8,7 @@ namespace ViveProofs.Grammar
 def lexicalClasses : List String :=
   ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "TABLE-WORD", "BE-QUOTED-BYTES",
    "CORE-NAME", "C-BASE", "GROUP-NAME", "GROUP-TAIL", "FRAGMENT-TOKEN",
-   "KEYWORD-PART", "KEYWORD-END", "NEWLINE", "INDENT", "DEDENT"]
+   "BOUND-NAME", "NEWLINE", "INDENT", "DEDENT"]
 
 /-- The entry production and lexical classes of a published grammar. -/
 structure Dialect where

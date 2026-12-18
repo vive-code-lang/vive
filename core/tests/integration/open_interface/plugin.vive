@@ -26,4 +26,4 @@ impl Decode<word> for Scale
   accumulate = accumulate
   fields = fields
 
-pub fn direct(s:&Scale, input:bytes) -> result:word => measure(s,input)?
+pub fn direct(s:&Scale, input:bytes) -> result:word => measure(s,input)

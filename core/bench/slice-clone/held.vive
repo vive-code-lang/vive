@@ -10,38 +10,38 @@ fn settle(take duty:Duty, edit total)
 fn settle_vec(take vec:buffer<Duty>, edit total)
   while true
     if try buffer.take(vec, item)
-      settle(move item, edit total)?
+      settle(move item, edit total)
     else
       if try buffer.release_empty(vec) return
 
 # Keep the original lent while settling every independent clone.
 fn copies(view:Duty[], first:&Duty, limit, edit total)
-  scan := s.slice_to_vec(view)?
+  scan := s.slice_to_vec(view)
   repeat limit
     if !try invoke s.slice_clone_next(view, scan, slot, item) break
     on fail
-      scan = s.slice_clone_cancel(view, move slot)?
+      scan = s.slice_clone_cancel(view, move slot)
       break
-    clone := clone_duty(item)?
+    clone := clone_duty(item)
     drop item
-    on fail settle(move clone, edit total)?
-    scan = s.slice_clone_put(view, move slot, move clone)?
+    on fail settle(move clone, edit total)
+    scan = s.slice_clone_put(view, move slot, move clone)
   if !try invoke s.slice_clone_finish(view, scan, dest)
-    dest = s.slice_clone_into_partial(view, move scan)?
-  settle_vec(move dest, edit total)?
-  total += duty_tag(first)? + 1
+    dest = s.slice_clone_into_partial(view, move scan)
+  settle_vec(move dest, edit total)
+  total += duty_tag(first) + 1
 
 pub fn held n limit -> result
   total := 0
-  src := buffer.init<Duty>(n)?
+  src := buffer.init<Duty>(n)
   scope
-    on fail settle_vec(move src, edit total)?
+    on fail settle_vec(move src, edit total)
     for i in ..n
-      item := open_duty(i)?
-      on fail settle(move item, edit total)?
+      item := open_duty(i)
+      on fail settle(move item, edit total)
       buffer.put src item ?
     using view := src[..]
     if n != 0
-      copies(view, &view[0], limit, edit total)?
-  settle_vec(move src, edit total)?
+      copies(view, &view[0], limit, edit total)
+  settle_vec(move src, edit total)
   return total

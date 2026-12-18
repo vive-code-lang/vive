@@ -13,15 +13,15 @@ fn emit edit out:mutbytes edit pos, value
   pos++
 
 fn geometry q:&Ring edit out:mutbytes edit pos
-  cap := deque_capacity(q)?
-  first, second := deque_runs(q)?
+  cap := deque_capacity(q)
+  first, second := deque_runs(q)
   using first
   using second
-  a := deque_run_len(q, first)?
-  b := deque_run_len(q, second)?
-  emit(edit out pos, cap)?
-  emit(edit out pos, a)?
-  emit(edit out pos, b)?
+  a := deque_run_len(q, first)
+  b := deque_run_len(q, second)
+  emit(edit out pos, cap)
+  emit(edit out pos, a)
+  emit(edit out pos, b)
 
 fn settle take item:Ticket
   unpack item ..
@@ -34,25 +34,25 @@ fn finish take q:Ring
     if try deque_release_empty(move q) return
 
 pub fn contiguous_case edit out:mutbytes, cap n front repeats duplicates -> result
-  q := deque_init<Ticket>(cap)?
+  q := deque_init<Ticket>(cap)
   on fail finish(move q)
   for i in ..n
     tag := if duplicates == 0 then i else i & 3
-    item := Ticket(owner.from(tag + 1)?)
+    item := Ticket(owner.from(tag + 1))
     on fail settle(move item)
     if i < front
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
 
   pos := 0
-  geometry(&q, edit out pos)?
+  geometry(&q, edit out pos)
   repeat repeats
-    deque_make_contiguous(edit q)?
-  geometry(&q, edit out pos)?
+    deque_make_contiguous(edit q)
+  geometry(&q, edit out pos)
   while try invoke deque_pop_front(edit q, item)
     unpack item ..
     using box
-    emit(edit out pos, box[0])?
-  deque_release_empty(move q)?
+    emit(edit out pos, box[0])
+  deque_release_empty(move q)
   return pos

@@ -11,7 +11,7 @@ pub fn choose(view pair:Pair<Count>, first:bool):Count
 pub fn selected(value:Count):Count
   selection := Selected.Found(value)
   match selection
-    Found(result) => return Reader.read(result)?
+    Found(result) => return Reader.read(result)
     Missing => return 0
 
 interface Reader<Item>

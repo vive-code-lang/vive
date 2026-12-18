@@ -10,47 +10,47 @@ fn verify(&set, take key:owner, id expected)
   using key
   on fail fault()
   guard key[0] == id
-  guard set_contains(&set, &key)? == expected
+  guard set_contains(&set, &key) == expected
 
 fn replace_one(edit set, id) -> kind
-  key := make_key(id)?
+  key := make_key(id)
   match try set_replace(edit set, move key)
     ok(displaced) =>
       match displaced
         None => return 1
         Some(old) =>
-          verify(&set, move old, id, 1)?
+          verify(&set, move old, id, 1)
           return 2
     err(key) =>
-      verify(&set, move key, id, 0)?
+      verify(&set, move key, id, 0)
       return 3
 
 fn drain(take set) -> total ! set
-  iter := set_into_iter(move set)?
+  iter := set_into_iter(move set)
   on fail fault()
   total = 0
   while true
     if !try invoke set_into_next(iter, key) break
     using key
     total += key[0]
-  set_into_release_empty(move iter)?
+  set_into_release_empty(move iter)
 
 pub fn set_replace_trace n reserve hole base stride rounds -> h
-  using on fail set:HashSet<owner> := set_init(reserve)?
+  using on fail set:HashSet<owner> := set_init(reserve)
   for i in ..n
-    set_insert_if_absent(edit set, make_key(2 * i)?)?
+    set_insert_if_absent(edit set, make_key(2 * i))
   if hole < n
-    key := make_key(2 * hole)?
+    key := make_key(2 * hole)
     on fail fault()
-    old := set_take(edit set, &key)?
+    old := set_take(edit set, &key)
     drop key
     drop old
 
   result := 7
   id := base
   for _ in ..rounds
-    kind := replace_one(edit set, id)?
+    kind := replace_one(edit set, id)
     result = (result * 33 + kind) * 33 + id
     id += stride
-  result = result * 33 + set_len(&set)?
-  return result * 33 + drain(move set)?
+  result = result * 33 + set_len(&set)
+  return result * 33 + drain(move set)

@@ -5,5 +5,5 @@ pub domain Byte = 0..=u8.max
 
 fn bump<T:integer>(n:T):T => n + 1
 
-pub fn run_count(n:Count):Count => bump(n)?
-pub fn run_byte(n:Byte):Byte => bump(n)?
+pub fn run_count(n:Count):Count => bump(n)
+pub fn run_byte(n:Byte):Byte => bump(n)

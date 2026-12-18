@@ -36,7 +36,13 @@ private theorem imported (p : Precision) (arg : ScalarC.Homes.arg h i = some e)
   have cond : redirect get (branch h no (.fromBits p i)) =
       some (if w.toNat < 2 ^ p.width then none else some no) := by
     cases p with
-    | binary32 => simp only [branch, arg, Option.map_some]; exact redirect_import read
+    | binary32 =>
+      simp only [branch, arg, Option.map_some]
+      by_cases refuse : ScalarInstr.canTakeFailure (.fromBits .binary32 i)
+      · rw [if_pos refuse]
+        exact redirect_import read
+      rw [if_neg refuse,if_pos (import_fits arg read refuse)]
+      rfl
     | binary64 => change some none = some (if w.toNat < 2 ^ 64 then none else some no); rw [if_pos w.toNat_lt]
   unfold fromBits
   split

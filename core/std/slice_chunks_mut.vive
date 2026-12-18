@@ -22,11 +22,11 @@ places<P,T> state:P iter:SliceChunksExactMut<T>
 places<T> data:buffer<T> child:mutslice<T>
 
 fn chunks_mut_new<T> take data, width reverse -> iter:SliceChunksMut<T> ! data
-  bounds, start, length := chunk_bounds(data.len, width, reverse, 0)?
+  bounds, start, length := chunk_bounds(data.len, width, reverse, 0)
   pack iter ..
 
 fn chunks_exact_mut_new<T> take data, width reverse -> iter ! data
-  bounds, start, length := chunk_bounds(data.len, width, reverse, 1)?
+  bounds, start, length := chunk_bounds(data.len, width, reverse, 1)
   let chunks:SliceChunksMut<T>
   pack chunks ..
   pack iter chunks start length
@@ -58,7 +58,7 @@ fn visit_next_chunk<P,T> edit iter:SliceChunksMut<T> back edit state
   let start size
   with edit iter as ..
     invoke next_chunk .. ?
-    slice_visit_mut_range .. ?
+    slice_visit_mut_range ..
 
 static for step reverse in IterSteps
   pub fn slice_chunks_mut_{step}<P,T>(edit iter:SliceChunksMut<T>, edit state)
@@ -92,18 +92,18 @@ namespace slice_chunks
     unpack iter chunks start size
     unpack chunks ..
     drop(bounds)
-    slice_visit_mut_range .. ?
+    slice_visit_mut_range ..
 
 # The pair is lent in source order. A visitor can update both children.
 pub method visit_mut_chunk_pair<P,T>(first second:mutslice<T> state:P) ok = err =
 
 namespace slice
   pub fn first_chunk_mut<P,T> edit child, width edit state
-    visit_mut_chunk(edit child[..width], edit state)?
+    visit_mut_chunk(edit child[..width], edit state)
 
   pub fn last_chunk_mut<P,T> edit child, width edit state
     start := child.len - width
-    visit_mut_chunk(edit child[start..], edit state)?
+    visit_mut_chunk(edit child[start..], edit state)
 
   pub fn split_first_chunk_mut<P,T> edit child, width edit state
     split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?

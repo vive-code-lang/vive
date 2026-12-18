@@ -10,6 +10,6 @@ pub interface Decode<Value>(self:&Self)
 pub dynamic Decoder = Decode<word>
 
 pub fn measure<D>(reader:&D, input:bytes) -> value:word
-  weight:word := Decode.weight(reader, input)?
-  guard Decode.active<D,word>(reader, weight)?
-  return Decode.scale(reader, weight)?
+  weight:word := Decode.weight(reader, input)
+  guard Decode.active<D,word>(reader, weight)
+  return Decode.scale(reader, weight)

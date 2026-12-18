@@ -6,11 +6,11 @@ places: word
 
 static for kind in [lower, upper]
   pub fn vector_{kind}_bound<T> data:&buffer<T> first end, key:&T -> pos
-    using view := vector_slice(..)?
+    using view := vector_slice(..)
     invoke slice_{kind}_bound view .. ?
     pos +%= first
 
 pub fn vector_binary_search<T> data:&buffer<T> first end, key:&T -> pos found
-  using view := vector_slice(..)?
+  using view := vector_slice(..)
   invoke slice_binary_search view .. ?
   pos +%= first

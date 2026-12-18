@@ -44,7 +44,8 @@ theorem positions (b : Frame.Family.Binders) (written : ∀ vs ∈ rows.toList, 
   · exact rest
 
 theorem header (h : Header none s f t) (input : Stream s) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  obtain ⟨_,_,b,_,_,head,_,table,rfl⟩ := h
+  obtain ⟨_,_,b,_,_,head,_,table,made⟩ := h
+  rw [made.value.2]
   apply positions b
   rcases table with limit | ⟨_,lit|⟨_,impossible,_⟩⟩
   · exact counted limit

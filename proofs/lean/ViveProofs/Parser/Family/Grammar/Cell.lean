@@ -3,7 +3,6 @@ import ViveProofs.Parser.Family.Grammar.Number
 import ViveProofs.Parser.Path.Syntax
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
-    Static rows can also contain individual infix operators.
     A dotted path or member selection preserves protected names. -/
 namespace ViveProofs.Parser.Family
 open Grammar (Rule)
@@ -128,15 +127,7 @@ theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Synta
   · rename_i c found
     rw [←h.2.1]
     exact integerCell valid found h.2.2.1
-  split at h
-  · exact (value valid src h).grant (valid.forms _ _ (by simp [named]))
-  · rename_i active
-    rw [power_priority] at active
-    rw [←h.2.2]
-    have ops : Grammar.Supplies g ValueShapes.operators := fun n r mem => valid.forms n r (by simp [named,mem])
-    have op : Syntax g (ref "infix-op") s (advance s) :=
-      (Syntax.literal rfl).grant (ValueShapes.infix_grant ops (Nat.pos_of_ne_zero active))
-    exact op.grant (valid.forms _ _ (by simp [named]))
+  exact (value valid src h).grant (valid.forms _ _ (by simp [named]))
 
 private theorem later {P : Reading String}
     (render : ∀ {s w t}, Input s → P s w t → Syntax g rule s t)

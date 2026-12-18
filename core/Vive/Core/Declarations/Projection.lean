@@ -26,14 +26,14 @@ def Session.create : IO Session := do
   return ⟨← IO.mkRef none⟩
 
 private def project (files : Source.Files) (roots : List System.FilePath) : IO (Thunk (Result Interface)) := do
-  let bound ← IO.ofExcept files.bindFrameImports
-  if roots.length < 2 then return Thunk.mk fun _ => ofFiles bound
-  let dir ← IO.currentDir
-  let redirects := Std.HashMap.ofList files.aliases.toList
-  let names := roots.map fun path =>
-    let key := (dir / path).toString
-    redirects.getD key key
-  return Thunk.mk fun _ => ofFiles bound none names
+  let names ← if roots.length < 2 then pure (files.texts.head?.toList.map Prod.fst) else do
+    let dir ← IO.currentDir
+    let redirects := Std.HashMap.ofList files.aliases.toList
+    pure <| roots.map fun path =>
+      let key := (dir / path).toString
+      redirects.getD key key
+  return Thunk.mk fun _ => do
+    ofFiles (← files.bindEntry false) none names
 
 /-- Resolve every import and read the current files on every request. Identical
     texts can still select different bodies after an import is redirected. -/

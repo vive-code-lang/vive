@@ -1,4 +1,5 @@
 """Link a catalog through source imports and an archived provider."""
+import json
 import subprocess
 
 from check import HERE, invoke, run
@@ -90,7 +91,7 @@ namespace
     next := tag + 1
     static for member in Tokens
       if next == Tokens::{member}
-        return token_{member}()?
+        return token_{member}()
     fail
 pub record Counts cells:array<word,Kind::*.len> marks:array<word,Limit::*.len> derive copy forget
 pub fn mark(edit slot:word)
@@ -122,14 +123,14 @@ fragment) (.. "/" ..Labels.label
 ..{part}.value {part}::{tag}.value)
 static for (member,wire,_,_) in Channel
   fn reported_{member}() -> n:word => wire
-fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]?
-fn reported_channel(row:ref<array<word,Channel::*.len>>) -> value:word => row[1]?
-fn reported_count(rows:ref<array<Counts,Index::*.len>>) -> n:word => rows[2].cells[7]?
+fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]
+fn reported_channel(row:ref<array<word,Channel::*.len>>) -> value:word => row[1]
+fn reported_count(rows:ref<array<Counts,Index::*.len>>) -> n:word => rows[2].cells[7]
 fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n := 0
   static for f in [Large Small]
     label := nameof(row.{f})
-    n = 100 * n + kind_decode(label)?
+    n = 100 * n + kind_decode(label)
   return n
 pub fn reported() -> value:word
   gain := Calibration::value[1]
@@ -137,25 +138,25 @@ pub fn reported() -> value:word
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
   guard Calibration::group[1] == 65535 && Calibration::offset[1] == 32000
   sizes := Sizes<word>(0,0)
-  guard keys<word>(&sizes)? == 3433
+  guard keys<word>(&sizes) == 3433
   low := Limit::a[Limit::Low]
   high := Limit::b[Limit::Floor]
-  guard read_limit("Floor")? == 1 && Limit::id[1] == 7
-  observation := readout(7)?
+  guard read_limit("Floor") == 1 && Limit::id[1] == 7
+  observation := readout(7)
   guard observation.tag == Readout::Sampled && Readout::*.len == 2
   guard Variant::current[0] == Labels::First
   guard Variant::Resume == 1 && Variant::kind[1] == Labels::First
   guard Limit::id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind::*.len == 8 && Index::*.len == 3
-  guard next_token(18446744073709551615)? == 0
-  guard next_token(1)? == 2
-  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens::row[4] == 1
-  guard index_key("ink")? == 0
+  guard next_token(18446744073709551615) == 0
+  guard next_token(1) == 2
+  guard token_key("Black") == 0, token_key("alias_Blue") == 4, Tokens::row[4] == 1
+  guard index_key("ink") == 0
   guard Index::group[0] == 3 && Index::id[0] == 1
-  guard index_key(Index::label[2])? == 2
-  guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
-  guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
-  guard key_reported(b"expand/one\\xffA\\x007\\x007")? == 2
+  guard index_key(Index::label[2]) == 2
+  guard io_key("io/input\\0") == 0, io_key("io/output\\0") == 1
+  guard key_reported(b"second/one\\xffA\\x007\\x007") == 1
+  guard key_reported(b"expand/one\\xffA\\x007\\x007") == 2
   guard Index::group[2] == 17 && Tokens::row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -164,28 +165,28 @@ pub fn reported() -> value:word
   sum := 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
-    guard channel(text)? == Channel::{member}
+    guard channel(text) == Channel::{member}
   empty := Sample::Zero.note
   guard empty.len == 0
-  guard index_key(ColorLight::Yellow.key)? == 2
+  guard index_key(ColorLight::Yellow.key) == 2
   static for (member,wire,fallback,text) in Channel
     guard fallback == Kind::Other
-    guard kind_decode(nameof(Kind, wire))? == wire
-    guard channel(text)? == Channel::{member}
-    guard channel(Channel::{member}.label)? == Channel::{member}
-    guard reported_{member}()? == wire
+    guard kind_decode(nameof(Kind, wire)) == wire
+    guard channel(text) == Channel::{member}
+    guard channel(Channel::{member}.label) == Channel::{member}
+    guard reported_{member}() == wire
     sum = sum * 100 + wire
   let counts:array<Counts,3>, cells:array<word,Kind::*.len>, marks:array<word,Limit::*.len>
   array.fill cells sum
   array.fill marks sum
   item := Counts(move cells, move marks)
-  mark(edit item.marks[Limit::Floor])?
+  mark(edit item.marks[Limit::Floor])
   guard item.marks[1] == 1
   array.fill counts item
-  guard reported_count(counts)? == sum
+  guard reported_count(counts) == sum
   let row:array<word,33>
   array.fill row sum
-  return reported_at_end(row)?
+  return reported_at_end(row)
 """
     catalogs = ("Calibration, adjustment, Channel, ChannelKey, ColorDark, ColorLight, Counts, Groups, "
                 "Index, Kind, Limit, `io-ITEM-result`, Sample, Sizes, Tokens, mark, next_token, kind_decode, read_limit, channel, io_key, index_key, token_key")
@@ -205,7 +206,7 @@ instantiate Select(selected)
       big => return 8
       _ => fail
 instantiate Choose(Kind::Large)
-pub fn read_kind(name:bytes) -> tag:word => kind_decode(name)?
+pub fn read_kind(name:bytes) -> tag:word => kind_decode(name)
 pub fn known(tag:word) -> yes:word => word(tag in Kind::*)
 pub fn subset(tag:word) -> yes:word
   if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
@@ -213,7 +214,7 @@ pub fn subset(tag:word) -> yes:word
   return 0
 pub fn spell(tag:word) -> value:word
   text := nameof(Kind, tag)
-  return kind_decode(text)?
+  return kind_decode(text)
 pub fn rank(tag:word) -> position:word
   i := 0
   static for member in Kind
@@ -221,12 +222,12 @@ pub fn rank(tag:word) -> position:word
       return i
     i = i +% 1
   fail
-pub fn color_id(name:bytes) -> id:word => index_key(name)?
+pub fn color_id(name:bytes) -> id:word => index_key(name)
 pub fn route(name:bytes) -> kind:word
-  id := channel(name)?
+  id := channel(name)
   Channel := nameof(Channel, id)
   guard Channel.len == 5 + id
-  guard channel(book.Channel::label[id])? == id
+  guard channel(book.Channel::label[id]) == id
   return book.Channel::kind[id]
 pub fn sample(id:word) -> gain:word, delay:word
   note := Sample::note[id]
@@ -268,7 +269,7 @@ pub fn sample(id:word) -> gain:word, delay:word
         invoke(app, cache, 'check', error=error)
     source.write_text(valid.replace('nameof(row.{f})', 'nameof(row.Missing)'))
     invoke(app, cache, 'check', error="unknown field 'Missing'")
-    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word => kind_decode(nameof(r.Large))?\n')
+    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word => kind_decode(nameof(r.Large))\n')
     invoke(app, cache, 'check', error="unknown record 'Hidden'")
     source.write_text(valid)
 
@@ -340,6 +341,65 @@ def named_column(tmp):
     assert invoke(rates, tmp / "cache", "run", "--entry", selector, "--inputs", "0")["result"] == 19
 
 
+def spelling_review(tmp):
+    """Saved catalog members constrain the spelling of the provider’s tags."""
+    source = """pub codes Tag = A=7 Z=9
+codes Noise = Private=3
+pub record Row x y:word derive copy forget
+pub fragment Names(place out, i)
+  first := word(nameof(Tag,7)[0])
+  current := nameof(Tag,i)
+  row := Row(2,8)
+  field := nameof(row.x)
+  out = first +% word(current[0]) +% word(field[0])
+"""
+    words = package(tmp, "words", source)
+    app = package(tmp, "names", """import words (Names)
+pub import words (Tag as Events)
+codes Tag = Q=7 W=9
+pub fn read(i:word) -> n:word
+  expand Names(n,i)
+""", "words")
+    cache = tmp / "names-cache"
+    manifest = app / "vive.toml"
+    unpinned = manifest.read_text()
+    pin = invoke(app, cache, "contract", "--entry", "Events")
+    (app / "names.json").write_text(json.dumps(pin))
+    for old, new, total in (("Private=3", "Other=4", 275), ("A=7", "B=7", 276),
+                            ("Z=9", "Y=9", 274), ("row.x", "row.y", 276),
+                            ("nameof(Tag,7)[0]", "Tag::A", 217)):
+        (words / "lib.vive").write_text(source.replace(old, new))
+        manifest.write_text(unpinned)
+        assert invoke(app, cache, "run", "--entry", "read", "--inputs", "9")["result"] == total
+        manifest.write_text(unpinned.replace("[package]", '[package]\ncontract="names.json"'))
+        invoke(app, cache, "check", error="Events.codes changed" if old in ("A=7", "Z=9") else None)
+
+
+def variant_spelling_review(tmp):
+    source = """family Declare(name)
+  pub variant name = A | Later
+instantiate Declare(Choice)
+"""
+    cases = package(tmp, "cases", source)
+    app = package(tmp, "buyer", """pub import cases (Choice)
+pub fn head():word => word(nameof(Choice,0)[0])
+""", "cases")
+    cache = tmp / "cases-cache"
+    manifest = app / "vive.toml"
+    live = manifest.read_text()
+    pin = invoke(app, cache, "contract", "--entry", "Choice")
+    (app / "review.json").write_text(json.dumps(pin))
+    for body, answer, changed in ((source, 65, False), (source.replace(" A |", " B |"), 66, True),
+                                  (source.replace("Declare", "Issue"), 65, False)):
+        (cases / "lib.vive").write_text(body)
+        invoke(cases, cache, "pack", "-o", tmp / "cases.vpkg")
+        for dep in (live, live.replace('"../cases"', '{artifact="../cases.vpkg"}')):
+            manifest.write_text(dep)
+            assert invoke(app, cache, "run", "--entry", "head")["result"] == answer
+            manifest.write_text(dep.replace("[package]", '[package]\ncontract="review.json"'))
+            invoke(app, cache, "check", error="Choice.type changed" if changed else None)
+
+
 def qualified_count(tmp):
     colors = package(tmp, "colors", "import palette as p\n"
                      "pub fn caller(xs:ref<array<u8,p.Color::Blue+1>>) -> n:word => 0\n")
@@ -348,4 +408,4 @@ def qualified_count(tmp):
 
 
 if __name__ == "__main__":
-    run(package_codes, named_column, qualified_count)
+    run(package_codes, named_column, qualified_count, spelling_review, variant_spelling_review)

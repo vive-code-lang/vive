@@ -84,17 +84,17 @@ pub fn compare_samples(i) -> same
   if i == 2
     b.flags[2] = 128
   if i == 3 then b.origin.y = -2
-  guard word_stride(a.values[..])? && !word_stride(a.flags[..])?
-  guard different(a.values[0,0], a.values[1,2])?
+  guard word_stride(a.values[..]) && !word_stride(a.flags[..])
+  guard different(a.values[0,0], a.values[1,2])
   slice.open middle a.values 1 3 ?
-  guard !different(middle, a.values[0,3])?
+  guard !different(middle, a.values[0,3])
   drop(middle)
   whole := word(a == b)
-  guard whole == same_samples(&a, &b)?
+  guard whole == same_samples(&a, &b)
   b.origin.y = -1
   guard a.origin != b.origin
   order := 0
-  guard next_origin(edit order, 1)? != next_origin(edit order, 2)?
+  guard next_origin(edit order, 1) != next_origin(edit order, 2)
   guard order == 12
   return whole
 
@@ -112,7 +112,7 @@ pub fn row_peaks(extra) -> result
   total := 0
   expand Segments(i, row, data, shape)
     if row.len == 0 continue
-    high := highest(row, row[0])?
+    high := highest(row, row[0])
     shape[i] = u32(high)
     total += word(shape[i])
   return total
@@ -130,14 +130,14 @@ pub fn read_digits(count) -> value
   rows[0] = Cell(4)
   rows[1] = Cell(8)
   rows[2] = Cell(17)
-  return digits(rows[0,count], 2)?
+  return digits(rows[0,count], 2)
 
 fn fill<T>(edit rows:mutview<T>, value:T)
   for i in 0..rows.len
     rows[i] = value
 
 fn stamp(edit rows:mutview<Cell>)
-  fill(edit rows[0,rows.len], Cell(9))?
+  fill(edit rows[0,rows.len], Cell(9))
   guard rows.len == 1
 
 pub fn edit_rows(count) -> result
@@ -196,7 +196,7 @@ fn select_rows<T>(mask limit) -> result:Selection<T>
   pack result ..
 
 pub fn selected(mask limit) -> order
-  selection := select_rows<u8>(mask, limit)?
+  selection := select_rows<u8>(mask, limit)
   on fail drop(selection)
   for i in selection.indices
     byte := u8(i)

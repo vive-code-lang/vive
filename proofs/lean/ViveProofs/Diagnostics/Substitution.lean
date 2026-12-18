@@ -11,7 +11,9 @@ open Vive.Surface.Frame.Substitution (Bindings instantiate)
 
 def body (env : Bindings) (xs : Chars) (seed : RowOrigin) :=
   if env.isEmpty then [Segment.mk xs none]
-  else parts env xs seed.role.qualifier seed.fragment (label?:=seed.role.label?)
+  else
+    let start := Vive.Surface.Frame.Substitution.introduction seed (String.mk xs)
+    Segment.mk (xs.take start.1) none :: parts env (xs.drop start.1) start.2 seed.fragment seed.role.label?
 
 def plan (text : String) (indent : Nat) (env : Bindings) (pad : String) (seed : RowOrigin) :=
   Segment.mk (text.data.take indent) (some pad) :: body env (text.data.drop indent) seed
@@ -19,7 +21,7 @@ def plan (text : String) (indent : Nat) (env : Bindings) (pad : String) (seed : 
 theorem originals (text : String) (indent : Nat) (env : Bindings) (pad : String) :
     (plan text indent env pad seed).flatMap Segment.original = text.data := by
   simp only [plan,body,List.flatMap_cons]
-  split <;> simp [parts_source]
+  split <;> simp [parts_source,-List.drop_drop]
 
 theorem binding (member : seg ∈ body env text seed) (inserted : seg.value? = some v) :
     Replaced env seg.original v := by
@@ -28,7 +30,9 @@ theorem binding (member : seg ∈ body env text seed) (inserted : seg.value? = s
   · simp at member
     subst seg
     contradiction
-  · exact parts_symbol _ _ member inserted
+  · rcases List.mem_cons.mp member with rfl|later
+    · contradiction
+    · exact parts_symbol _ _ later inserted
 
 open Vive.Surface Vive.Surface.Frame.Substitution in
 /-- A field or code selector protects the literal name across any
@@ -39,7 +43,7 @@ theorem continued_member {rows : Array String} {i j : Nat}
     (blank : ∀ k, i < k → k < j → ∃ xs, lex "" rows[k]! 1 = .ok xs ∧ xs.pop.back? = none)
     (literal : ¬(locals : Option LocalRow).any (·.supplied remaining)) :
     let q := Qualifier.previous (previousToken? rows j)
-    q.binding? env name label_ locals remaining src = none := by
+    q.binding? env name label_ joins locals remaining = none := by
   have found : previousToken? rows j = some (i,t) := by
     induction j with
     | zero => omega
@@ -68,7 +72,7 @@ theorem instantiate_eq (seed : RowOrigin) (text : String) (indent : Nat) (env : 
   rw [rest]
   split
   · rfl
-  · exact scan_eq _ _ _
+  · exact scan_from _ _ _ _
 
 theorem output (seed : RowOrigin) (text : String) (indent : Nat) (env : Bindings) (pad : String) :
     (instantiate seed text indent env pad).text.data = (plan text indent env pad seed).flatMap Segment.output := by
@@ -134,6 +138,6 @@ theorem situated (clean : seed.changes = [])
 theorem family (d : DeclarationFamily) (j : Nat) (env : Bindings) (pad : String) :
     (d.row j env pad).origin.file = some d.file ∧ (d.row j env pad).origin.number = d.firstLine + j := by
   unfold DeclarationFamily.row
-  exact origin {number := d.firstLine+j,file := some d.file,role := templateRole d.literal j} d.body[j]! _ env pad
+  exact origin {number := d.firstLine+j,file := some d.file,role := d.rowRole j} d.body[j]! _ env pad
 
 end ViveProofs.Diagnostics.Substitution

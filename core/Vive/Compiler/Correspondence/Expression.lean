@@ -47,10 +47,10 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     let x ← expr c a
     let y ← expr c b
     binary c.wrapping op.text x y
-  | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
+  | .index (.name v) _ index =>
     let i ← expr c index
     return .value (← push (.load (← name v.text) i)) 0
-  | .propagate _ (.call token args) | .call token args =>
+  | .call token args =>
     let mut values := []
     for arg in args do
       values := (← expr c arg) :: values

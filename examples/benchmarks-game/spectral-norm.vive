@@ -21,16 +21,16 @@ static for (multiply, offset, extra) in [(forward, i, 1), (transpose, 0, 2)]
       dst[i] = sum
 
 fn normal(src:&buffer<f64>, edit work, edit dst)
-  forward(src, edit work)?
-  transpose(&work, edit dst)?
+  forward(src, edit work)
+  transpose(&work, edit dst)
 
 pub fn spectral_norm(edit out:Stream, n)
   guard n > 0
   static expand dest in [u, v, work]
-    using dest := vector_filled(n,1.0)?
+    using dest := vector_filled(n,1.0)
   for k in 0..10
-    normal(&u, edit work, edit v)?
-    normal(&v, edit work, edit u)?
+    normal(&u, edit work, edit v)
+    normal(&v, edit work, edit u)
 
   uv vv:f64 := 0
   for i in 0..n
@@ -40,4 +40,4 @@ pub fn spectral_norm(edit out:Stream, n)
     vv += y*y
   norm := uv / vv
   fp.sqrt norm norm
-  print_real(edit out, norm)?
+  print_real(edit out, norm)

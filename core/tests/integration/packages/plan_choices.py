@@ -20,16 +20,16 @@ def service_edits(work):
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\npigment="vive_pigment"\n'
                                      '[native]\nseparate=["step.vive#shade"]\n')
     caller = '''import "step.vive" (step, shade)
-pub fn first(n:word) -> x:word => step(n)?
+pub fn first(n:word) -> x:word => step(n)
 pub fn other(n:word) -> x:word => n +% 4
 fn tint(edit key:word)
   tabulate u8 16
   i := key
   if i >= {limit} fail
-  key = shade(i)?
+  key = shade(i)
 pub fn pigment(i:word):word
   v := i
-  tint(edit v)?
+  tint(edit v)
   return v
 '''
     binary = driver.parent / "core/.lake/build/bin/packageCore"
@@ -94,19 +94,19 @@ pub fn pick(bits key):word
   guard key < 64
   return (bits >> key) & 1
 pub fn query(row:&Row, key other):word
-  if other != 0 return pick(row.right, key)?
-  return pick(row.left, key)?
+  if other != 0 return pick(row.right, key)
+  return pick(row.left, key)
 """)
     template = """import "rows.vive" (Row, pick, query)
 places: word
 arithmetic wrapping
 pub fn first(x):word
   row := Row(x, x + 1)
-  a := query(&row, 0, 0)?
-  b := query(&row, 1, 0)?
-  c := query(&row, {args})?
+  a := query(&row, 0, 0)
+  b := query(&row, 1, 0)
+  c := query(&row, {args})
   return a + b * 2 + c * 4
-pub fn other(x):word => pick(x, 0)?
+pub fn other(x):word => pick(x, 0)
 """
     for i, fixed in enumerate((True, False, True)):
         source = template.format(args="2, 1" if fixed else "x, x")
@@ -131,10 +131,10 @@ pub fn invert(edit dst:mutbytes, src:bytes, count)
     dst.u8[i] = src.u8[i] ^ {mask}
 pub fn route(edit dst:mutbytes, {src}, count code)
   if code == 21
-    paint(..)?
+    paint(..)
     return
   if code == 23
-    invert(..)?
+    invert(..)
     return
   fail
 """
@@ -174,14 +174,14 @@ pub fn xor_row cold(edit dst:mutbytes, i a b c d e f)
   dst.u8[i] = a ^ b ^ c ^ d ^ e ^ f
 pub fn choose(edit dst:mutbytes, i code a b c d e f)
   if code == 0
-    add_row(..)?
+    add_row(..)
     return
   if code == 1
-    xor_row(..)?
+    xor_row(..)
     return
 pub fn blend(edit dst:mutbytes, code a b c d e f)
   for i in ..2
-    choose(..)?
+    choose(..)
 """)
     # The repeated call supplies a fresh index and captures the operands.
     blend = ctypes.CDLL(build(work, "captured")["output"]).vive_blend

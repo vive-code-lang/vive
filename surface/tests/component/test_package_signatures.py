@@ -80,7 +80,7 @@ pub fn step(amount:word):word
                                             'sources=["client.vive", "api.vive"]\n')
             (demo / "api.vive").write_text("pub fn twice(x:word):word => x * 2\n")
             (demo / "client.vive").write_text('pub import "api.vive" (twice)\n'
-                                              'pub fn main():word => twice(37)?\n')
+                                              'pub fn main():word => twice(37)\n')
             self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 74)
 
     def test_body_defined_public_helper_can_consume_one_owner_at_a_time(self):
@@ -89,8 +89,8 @@ pub fn step(amount:word):word
 pub fn detach(take cell:Cell) -> raw:word
   unpack cell raw
 pub fn total(take left right:Cell):word
-  return detach(move left)? +% detach(move right)?
-pub fn main():word => total(Cell(19), Cell(23))?
+  return detach(move left) +% detach(move right)
+pub fn main():word => total(Cell(19), Cell(23))
 """)
             self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 42)
 
@@ -188,7 +188,7 @@ pub fn start_step():word
             decl, body = provider / "decl.vive", provider / "impl.vive"
             decl.write_text("pub fn select(x:word, offset:word=1):word\n")
             body.write_text("implements select(here, count)\n  return here + count\n")
-            client = package(root, "client", "import slots.api as m\npub fn run(x y:word):word\n  return m.select(..)?\n",
+            client = package(root, "client", "import slots.api as m\npub fn run(x y:word):word\n  return m.select(..)\n",
                              '[dependencies]\nslots={path="../slots"}\n')
             args = ("run", client, "--entry", "run", "--inputs", "3", "7")
             self.assertEqual(self.invoke(root, *args)["result"], 4)
@@ -231,8 +231,8 @@ pub record Cell other:word derive copy forget
 fn read(cell:Cell):word
   return cell.other
 pub fn run():word
-  own := read(Cell(2))?
-  value := get(Item(3))?
+  own := read(Cell(2))
+  value := get(Item(3))
   return own + value
 """, '[dependencies]\nleaf={path="../leaf"}\n')
             rows = {r["name"]: r for r in self.invoke(root, "signature", app)["signatures"]}
@@ -263,10 +263,10 @@ pub fn same(..first:Row) -> kept:T[]@first.xs
   return first.xs
 signature Read(data:T)
 pub signature Both<T:integer>(..Read, extra:T):word
-pub fn score:Both => word(echo<word>(data)? +% 1) + word(extra)
+pub fn score:Both => word(echo<word>(data) +% 1) + word(extra)
 """
             firm = package(root, "firm", source)
-            app = package(root, "buyer", "pub import firm (score)\npub fn run():word => score<word>(65535,3)?\n",
+            app = package(root, "buyer", "pub import firm (score)\npub fn run():word => score<word>(65535,3)\n",
                           '[dependencies]\nfirm="../firm"\n')
 
             def types(pkg, name):

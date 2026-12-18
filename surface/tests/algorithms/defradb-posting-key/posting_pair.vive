@@ -5,13 +5,13 @@ import std.bytes as octets
 pub variant Pair = InvalidLeft | InvalidRight | Different | Equal left_id right_id:word derive copy forget
 
 pub fn compare(left right:bytes):Pair
-  a := inspect(left)?
+  a := inspect(left)
   match a
     Unsupported => return InvalidLeft()
     Found(left_end, _, left_id) =>
-      b := inspect(right)?
+      b := inspect(right)
       match b
         Unsupported => return InvalidRight()
         Found(right_end, _, right_id) =>
-          if octets.equal(left[9..left_end], right[9..right_end])? == 0 return Different()
+          if octets.equal(left[9..left_end], right[9..right_end]) == 0 return Different()
           return Equal(left_id, right_id)

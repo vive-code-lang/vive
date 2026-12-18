@@ -2,29 +2,29 @@ module client
 import boxes as b
 
 pub fn compute(data:bytes, n:word):b.Reply
-  using first := b.open(-1)?
-  using second := b.open(-2)?
-  using third := b.open(0)?
-  using fourth := b.open(1)?
-  using fifth := b.open(2)?
-  return b.add(data[..n], &first, edit second, n)?
+  using first := b.open(-1)
+  using second := b.open(-2)
+  using third := b.open(0)
+  using fourth := b.open(1)
+  using fifth := b.open(2)
+  return b.add(data[..n], &first, edit second, n)
 
 pub fn consume(n:b.Value):b.Value
-  first := b.open(-1)?
-  second := b.open(-2)?
-  return b.finish(move first, move second, n)?
+  first := b.open(-1)
+  second := b.open(-2)
+  return b.finish(move first, move second, n)
 
 pub fn throughPair(n:b.Value):b.Value
-  first := b.open(-1)?
-  second := b.open(-2)?
-  return b.finishPair(b.packed(move first, move second, n)?, n + 1)?
+  first := b.open(-1)
+  second := b.open(-2)
+  return b.finishPair(b.packed(move first, move second, n), n + 1)
 
 pub fn throughBatch(n:b.Value):b.Value
-  first := b.open(-1)?
-  second := b.open(-2)?
-  return b.settleBatch(b.Returned.BatchReady(b.Batch(b.Inner(n, move first, move second))), n + 1)?
+  first := b.open(-1)
+  second := b.open(-2)
+  return b.settleBatch(b.Returned.BatchReady(b.Batch(b.Inner(n, move first, move second))), n + 1)
 
 pub fn observe(data:bytes, n:word) -> tag:word value:i64
-  match compute(data, n)?
+  match compute(data, n)
     Ok(result) => return 0, i64(result)
     Err(_) => return 1, 0

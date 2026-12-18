@@ -8,11 +8,11 @@ arithmetic wrapping
 
 fn measure_walk edit list:LinkedList<word>, mask limit edit sum
   remaining, visited := limit, 0
-  scan := list_extract_if(move list)?
+  scan := list_extract_if(move list)
   next:
   guard remaining > 0 else close
   invoke list_extract_next<word> scan visit item else close
-  chosen := visit_word(edit item visited, mask)?
+  chosen := visit_word(edit item visited, mask)
   if chosen == 0
     invoke list_extract_keep visit item scan -> next, restore
   invoke list_extract_take visit scan else restore

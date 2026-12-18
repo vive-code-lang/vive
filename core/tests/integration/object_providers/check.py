@@ -22,7 +22,7 @@ def header_examples(root):
         source = root / f'{entry}.vive'
         source.write_text(f'pub record w repr C value:{member} derive copy forget\n'
                           f'extern c fn send(value:{argument}) -> result:word = {provider}\n'
-                          f'pub fn entry(value:{argument}) -> result:word => send(value)?\n')
+                          f'pub fn entry(value:{argument}) -> result:word => send(value)\n')
         subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root / entry,
                         'entry', symbol, '--trust-foreign-module', source], check=True)
 
@@ -179,7 +179,7 @@ fn bump(edit item:Item) -> count:word
   item.x = 9
   return word(item.x)
 extern c noescape fn visit(item:Item) -> count:word = host_visit
-pub fn inspect(item:Item) -> count:word => visit(item)?
+pub fn inspect(item:Item) -> count:word => visit(item)
 """
         cmd = [NATIVE, 'export', bad, 'inspect', 'vive_inspect', '--trust-foreign-module', bad]
         bad.write_text(source)

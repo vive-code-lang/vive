@@ -27,23 +27,23 @@ fn shift_batch<T> edit q:Deque<T>, n mode
     if mode & 8 != 0
       let item:T
       if back == 0
-        item = deque_pop_front(edit q)?
+        item = deque_pop_front(edit q)
       else
-        item = deque_pop_back(edit q)?
+        item = deque_pop_back(edit q)
       using on fail item
-      deque_insert(edit q, index, move item)?
+      deque_insert(edit q, index, move item)
     else
-      using on fail item := deque_remove(edit q, index)?
+      using on fail item := deque_remove(edit q, index)
       if back == 0
-        deque_push_back(edit q, move item)?
+        deque_push_back(edit q, move item)
       else
-        deque_push_front(edit q, move item)?
+        deque_push_front(edit q, move item)
 
 static for T owns in [(word, false), (owner, true)]
   pub fn shift_{T} n mode -> result
-    q := deque_init<T>(n)?
+    q := deque_init<T>(n)
     using on fail q
       front := n >> 2
       expand Fill owns q n front 1
-      shift_batch(edit q, n, mode)?
-    return drain_{T}(move q, 7)?
+      shift_batch(edit q, n, mode)
+    return drain_{T}(move q, 7)

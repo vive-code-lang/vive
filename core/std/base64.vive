@@ -14,13 +14,13 @@ namespace base64
     write dst[0] u8(a, b, c, d)
 
   pub fn write_quad dst at alphabet value
-    write_span(dst[at,4], ..)?
+    write_span(dst[at,4], ..)
 
   # The last three bytes occupy the low 24 bits of the word ending at byte 12.
   pub fn encode_four src dst alphabet
     static for (i, j) in [(0, 0), (3, 4), (6, 8)]
-      write_span(dst[j,4], alphabet, src.u32be[@i] >> 8)?
-    write_span(dst[12,4], alphabet, src.u32be[@8])?
+      write_span(dst[j,4], alphabet, src.u32be[@i] >> 8)
+    write_span(dst[12,4], alphabet, src.u32be[@8])
 
   pub fn encode src dst alphabet -> used
     n := src.len
@@ -29,11 +29,11 @@ namespace base64
     out := 0
     pos := 0
     while n - pos >= 12
-      encode_four(src[pos,12], dst[out,16], alphabet[0,64])?
+      encode_four(src[pos,12], dst[out,16], alphabet[0,64])
       pos += 12
       out += 16
     while n - pos > 3
-      write_quad(dst, out, alphabet, src.u32be[@pos] >> 8)?
+      write_quad(dst, out, alphabet, src.u32be[@pos] >> 8)
       pos += 3
       out += 4
     left := n - pos
@@ -43,7 +43,7 @@ namespace base64
         value |= src[pos + 1] << 8
       if left == 3
         value |= src[pos + 2]
-      write_quad(dst, out, ..)?
+      write_quad(dst, out, ..)
       out += 4
       if left < 3
         dst[out - 1] = 61
@@ -90,7 +90,7 @@ namespace base64
   pub fn decode_four src dst table
     let a b c d
     static for (offset, result) in [(0, a), (4, b), (8, c), (12, d)]
-      result = full_from_bytes(src[offset,4], table)?
+      result = full_from_bytes(src[offset,4], table)
     dst.u64be[@0] = a << 40 | b << 16 | c >> 8
     dst.u32be[@8] = (c << 24 | d) & u32.bit_mask
 
@@ -109,11 +109,11 @@ namespace base64
       while out < dst.len && n - pos >= 4
         value := 0
         count := 0
-        read_quad(table[0,256], src.u32be[@pos], edit value count)?
+        read_quad(table[0,256], src.u32be[@pos], edit value count)
         if count == 4 && dst.len - out >= 3
           write dst[edit out] u16be(value >> 8) u8(value & 255)
         else
-          store_prefix(dst, edit out, ..)?
+          store_prefix(dst, edit out, ..)
         pos += count
         if count < 4 return pos, out
     if out == dst.len
@@ -129,5 +129,5 @@ namespace base64
         value |= part << (18 - count * 6)
         count++
         pos++
-      store_prefix(dst, edit out, ..)?
+      store_prefix(dst, edit out, ..)
     return pos, out

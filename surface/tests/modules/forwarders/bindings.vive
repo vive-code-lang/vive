@@ -3,15 +3,15 @@ import std.result (Result)
 import contracts as c
 import bridge as b
 
-pub fn identity(n:c.Value):c.Value => c.identity(..)?
-pub fn plus(n:c.Value):c.Value => c.add(.., delta:1)?
-pub fn middle(left right:c.Value):c.Value => c.mix(.., delta:0)?
-pub fn reverse(delta:c.Value):c.Value => c.mix(.., left:1, right:2)?
-pub fn zero():c.Value => c.identity(n:3)?
-pub fn refuse(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:false)?
-pub fn accept(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:true)?
-pub fn report():c.Report => c.report(n:2)?
-pub fn chained(n:c.Value):c.Value => b.plus(..)?
-pub fn all_bool():Result<c.Value,c.Code> => c.choose(enabled:true, n:0)?
-fn step(n:c.Value) => c.add(.., delta:2)?
-pub fn hidden_route(n:c.Value):c.Value => step(..)?
+pub fn identity(n:c.Value):c.Value => c.identity(..)
+pub fn plus(n:c.Value):c.Value => c.add(.., delta:1)
+pub fn middle(left right:c.Value):c.Value => c.mix(.., delta:0)
+pub fn reverse(delta:c.Value):c.Value => c.mix(.., left:1, right:2)
+pub fn zero():c.Value => c.identity(n:3)
+pub fn refuse(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:false)
+pub fn accept(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:true)
+pub fn report():c.Report => c.report(n:2)
+pub fn chained(n:c.Value):c.Value => b.plus(..)
+pub fn all_bool():Result<c.Value,c.Code> => c.choose(enabled:true, n:0)
+fn step(n:c.Value) => c.add(.., delta:2)
+pub fn hidden_route(n:c.Value):c.Value => step(..)

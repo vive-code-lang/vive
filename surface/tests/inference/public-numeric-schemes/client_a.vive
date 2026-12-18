@@ -5,8 +5,8 @@ import numeric_library as again
 pub domain Count = 0..=2
 pub domain Byte = 0..=u8.max
 
-pub fn run_count(a b:Count):Count => lib.maximum(a, b)?
-pub fn run_repeat(a b:Count):Count => again.maximum(lib.maximum(a, b)?, b)?
-pub fn run_byte(a b:Byte):Byte => lib.maximum(a, b)?
-pub fn run_choose(flag:bool):Count => lib.choose(flag, 1, 2)?
-pub fn run_adjust(value:Byte extra:lib.Offset):Byte => lib.adjust(value, extra)?
+pub fn run_count(a b:Count):Count => lib.maximum(a, b)
+pub fn run_repeat(a b:Count):Count => again.maximum(lib.maximum(a, b), b)
+pub fn run_byte(a b:Byte):Byte => lib.maximum(a, b)
+pub fn run_choose(flag:bool):Count => lib.choose(flag, 1, 2)
+pub fn run_adjust(value:Byte extra:lib.Offset):Byte => lib.adjust(value, extra)

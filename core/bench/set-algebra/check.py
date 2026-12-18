@@ -101,7 +101,7 @@ def illegal(tmp):
     reject('held', '''
 fn bad(take visit:HashSetVisit<owner>) ! visit
   view := &visit
-  cursor := set_visit_close(move visit)?
+  cursor := set_visit_close(move visit)
   drop view
   drop cursor
 ''', 'live read span or reference')

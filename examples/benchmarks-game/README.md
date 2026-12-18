@@ -56,9 +56,9 @@ In `regex-redux`, `static for` generates one call per pattern, in order. In `n-b
 
 In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing scope. Each [`vector_filled(n,1.0)`](../../core/std/owned-vector.md#start-with-a-repeated-value) call allocates and initializes a vector. The vectors stay live through the power method and are released on exit. If an allocation fails, earlier bindings are released automatically.
 
-The input reader and regex matcher import `vector_extend_bytes` from `std.owned_vector`. The declaration `methods vector_extend_bytes as extend_bytes` lets each file append a byte range with `dst.extend_bytes(src)?`.
+The input reader and regex matcher import `vector_extend_bytes` from `std.owned_vector`. The declaration `methods vector_extend_bytes as extend_bytes` lets each file append a byte range with `dst.extend_bytes(src)`.
 
-In [binary-trees](binary-trees.vive), `Branch` receives the two children from left to right. If the second `grow` refuses, the first tree is dropped. If the parent allocation refuses, both children are dropped. `check(grow(depth)?)?` lends a temporary tree to the traversal and frees it afterward.
+In [binary-trees](binary-trees.vive), `Branch` receives the two children from left to right. If the second `grow` refuses, the first tree is dropped. If the parent allocation refuses, both children are dropped. `check(grow(depth))` lends a temporary tree to the traversal and frees it afterward.
 
 In `reverse-complement`, `i--` moves back one input byte and `used++` advances the output position. In `fannkuch-redux`, `best .= max(f)` updates the running maximum. It means `best = max(best, f)`.
 

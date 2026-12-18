@@ -27,9 +27,9 @@ class ExportGroups(unittest.TestCase):
     def test_single_entry_uses_the_edited_buffer_after_relocation(self):
         (self.base / 'helper.vive').write_text('pub fn plus(n:word):word => n +% 11\n')
         original = ('import "helper.vive" (plus)\npub domain Key = 1..=15\n'
-                    'pub fn get(n:Key):word => plus(word(n))?\n')
+                    'pub fn get(n:Key):word => plus(word(n))\n')
         self.source.write_text(original)
-        edited = original.replace('plus(word(n))?', 'plus(plus(word(n))?)?')
+        edited = original.replace('plus(word(n))', 'plus(plus(word(n)))')
         target = self.base / 'child'
         target.mkdir()
         entry, = request('export-group', entries=['get'], source=edited,
@@ -43,7 +43,7 @@ class ExportGroups(unittest.TestCase):
   set out 14
   return ok
 end
-pub fn ask(n:word):word => price(n)?
+pub fn ask(n:word):word => price(n)
 """
         with self.assertRaisesRegex(Diagnostic, r'\.vive path'):
             request('export-group', path='<source>', source=source, entries=['ask'])

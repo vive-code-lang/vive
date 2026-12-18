@@ -15,18 +15,3 @@ pub codes LECells columns width:u8 mask:u64
   u16le 2 u16.max
   u32le 4 u32.max
   u64le 8 u64.max
-
-# Select one packed layout by its width in bytes. Other widths skip the body.
-pub fragment SelectLECell syntax size syntax cell syntax width syntax mask syntax supported
-  static for cell width mask in LECells
-    static if supported
-      if size == width
-        ..body
-
-pub fragment LECellWhere size syntax cell syntax width syntax mask syntax supported
-  expand SelectLECell ..
-    ..body
-
-pub fragment LECell size syntax cell syntax width syntax mask
-  expand SelectLECell .. true
-    ..body

@@ -37,9 +37,9 @@ success([os.environ["CC"],"-O2","-fsanitize=address,undefined","-fno-sanitize-re
 success([out/"scopes"])
 # The sibling descriptors may cover identical bytes. The pair still names its
 # ordered slot identities; reversing it or releasing either parent is invalid.
-read = "return read_pair(a, b, move pos)?"
+read = "return read_pair(a, b, move pos)"
 cases = {
-    "reversed-call": (read, "return read_pair(b, a, move pos)?",
+    "reversed-call": (read, "return read_pair(b, a, move pos)",
                       "different ordered pair of views"),
     "wrong-field": ("Cursor(move left, Position(0))", "Cursor(Position(0), move left)",
                     "paired field belongs to a different view"),

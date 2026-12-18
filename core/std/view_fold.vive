@@ -2,21 +2,6 @@
 pub import std.fold (FoldItems, ViewFold)
 pub import std.pairwise_sum (PairwiseColumnSums, PairwiseRows, PairwiseSum)
 
-# Seed each named accumulator at offset zero, then visit the rows in order.
-pub fragment FoldRows syntax rows syntax first syntax stop syntax step syntax acc syntax row syntax at syntax seed local {index}
-  static expand at in [0]
-    static expand acc row in rows
-      acc := seed
-  for {index} in first..stop
-    static for acc row in rows
-      at := {index} * step
-      ..body
-
-# Start with the first sample, preserving its sign and payload.
-pub fragment RowSums syntax rows syntax count syntax step syntax row syntax at syntax sample local {acc}
-  expand FoldRows rows 1 count step {acc} row at sample
-    {acc} += sample
-
 # Copy the first row, then visit the remaining cells in row order.
 # A word pitch can encode a negative byte stride.
 pub fragment FoldColumns syntax bits syntax dst syntax src syntax cols syntax rows syntax first syntax pitch syntax base syntax column local row i scale

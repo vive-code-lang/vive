@@ -69,7 +69,7 @@ def check_provider_headers(temp):
     source = temp / "steps.vive"
     source.write_text("""extern c noescape fn ambient(x:word, step:word=5) -> n:word = host_step
 pub extern c noescape proc explicit_step = host_step in x:word step:word n?:word ok = n err =
-pub fn step(x:word):word => ambient(x)?
+pub fn step(x:word):word => ambient(x)
 """)
     code = subprocess.check_output([NATIVE, "export-local", source, "step", "vive_step",
                                     "explicit_step", "vive_explicit", "--trust-foreign-module", source], text=True)
@@ -107,7 +107,7 @@ def check_imported_worker_names(temp):
     source, helper = temp/"caller.vive", temp/"helper.vive"
     source.write_text('import "helper.vive" (input)\n'
                       "extern c fn fetch(x:word):word = vv_p_3\n"
-                      "pub fn run(x:word):word => fetch(input(x)?)?\n")
+                      "pub fn run(x:word):word => fetch(input(x))\n")
     host = """
 bool vv_p_3(uint64_t x, uint64_t *y) { *y = x + 1; return true; }
 int main(void) {
@@ -117,7 +117,7 @@ int main(void) {
 """
     # The unchanged client must still link when the imported module gains a worker.
     for body in ("pub fn input(x:word):word => x\n",
-                 "fn step(x:word):word => x\npub fn input(x:word):word => step(x)?\n"):
+                 "fn step(x:word):word => x\npub fn input(x:word):word => step(x)\n"):
         helper.write_text(body)
         unit = emit(source, "run", [source])
         assert unit.returncode == 0, unit.stderr

@@ -5,6 +5,6 @@ fn zero_window(edit values:mutbytes)
 pub fn zero(edit values:mutbytes) !{spawn}
   cut := values.len / 2
   scope
-    left := spawn zero_window(edit values[..cut])?
-    foreground zero_window(edit values[cut..])?
+    left := spawn zero_window(edit values[..cut])
+    foreground zero_window(edit values[cut..])
     await left

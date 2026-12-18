@@ -95,12 +95,12 @@ def negative(tmp):
         ("discard", """pub fn bad take d:VectorDrain<word>
   drop d""", "no implicit disposer"),
         ("implicit-settlement", """pub fn bad take d:VectorDrain<Duty> -> v:buffer<Duty> ! d
-  return vector_drain_close(move d)?""", "no implicit disposer"),
+  return vector_drain_close(move d)""", "no implicit disposer"),
         ("forge", """pub fn bad take item:VectorIntoIter<word> -> d:VectorDrain<word> ! item
   pack d item""", "private"),
         ("live-vector-loan", """pub fn bad take v:buffer<word>, a b:word -> d:VectorDrain<word> ! v
   using view := &v
-  return vector_drain(move v, a, b)?""", "live read span or reference"),
+  return vector_drain(move v, a, b)""", "live read span or reference"),
     ]
     for name, body, diagnostic in examples:
         source = tmp / (name + ".vive")

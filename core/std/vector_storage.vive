@@ -78,7 +78,7 @@ namespace vector
         compact.close vec cur or retry
 
   pub fn clear<T>(vec)
-    truncate(edit vec, 0)?
+    truncate(edit vec, 0)
 
   pub fn release_empty<T> take vec ! vec
     buffer.release_empty vec ?

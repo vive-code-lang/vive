@@ -10,7 +10,7 @@ pub fn vector(count seed reserve test:word) -> tag total first drained:word
   cap := bag.Count(reserve)
   guard test <= 1
   on fail return 1, 0, 0, 0
-  numbers := bag.acquire(cap)?
+  numbers := bag.acquire(cap)
   on fail
     fault()
   state := 0
@@ -35,13 +35,13 @@ pub fn fifo(count first second test:word) -> tag pair:word
   b := bag.Item(second)
   guard test <= 1
   on fail return 1, 0
-  using queue := q.init<word>(word(cap))?
-  q.push_back(edit queue, word(a))?
-  q.push_back(edit queue, word(b))?
+  using queue := q.init<word>(word(cap))
+  q.push_back(edit queue, word(a))
+  q.push_back(edit queue, word(b))
   if test != 0
     on fail
       fault()
     checked := Small(first)
-  x := q.pop_front(edit queue)?
-  y := q.pop_front(edit queue)?
+  x := q.pop_front(edit queue)
+  y := q.pop_front(edit queue)
   return 0, x + 64 * y

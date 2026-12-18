@@ -28,7 +28,7 @@ private partial def loanInputs (h : OperandHints m Expr)
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let slices : Callables.InputViews := {calls := h.calls}
   if let .window src .. := term then
-    unless src matches .call .. | .propagate .. | .window .. do return acc
+    unless src matches .call .. | .window .. do return acc
     let kind := unanchored (← h.ordinary src)
     unless slices.slice kind do return acc
     return (.held src,kind) :: (← loanInputs h resolve src kind acc)
@@ -52,7 +52,7 @@ private partial def loanInputs (h : OperandHints m Expr)
       grants := (.input arg.site f.name,kind) :: grants
       continue
     let kind := unanchored (← h.ordinary arg)
-    let produced := arg matches .propagate .. | .call ..
+    let produced := arg matches .call ..
     let slice := slices.slice result && f.type.any slices.slice
     if slice && !produced && (repeated || (arg matches .window ..) || !slices.slice kind) then
       let ty := if c.typeParams.isEmpty then f.type.getD kind else if slices.slice kind then kind

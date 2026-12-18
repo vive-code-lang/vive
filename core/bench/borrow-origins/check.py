@@ -26,8 +26,8 @@ def host_boundary(tmp):
     choose = (f'pub import "{os.path.relpath(owners,tmp)}" (HostValue as Item, queue_front, queue_new as create, queue_push)\n'
               'import std.owned_deque (Deque)\n'
               'pub fn choose_host q other:&Deque<Item>, side:word -> item:&Item@q|other\n'
-              '  if side == 0 return queue_front(q)?\n'
-              '  return queue_front(other)?\n')
+              '  if side == 0 return queue_front(q)\n'
+              '  return queue_front(other)\n')
     source.write_text(choose)
     provider = tmp/'provider.o'
     sp.run([os.getenv('RUSTC','rustc'),'--edition=2024','-O','--crate-type=lib','--emit=obj',

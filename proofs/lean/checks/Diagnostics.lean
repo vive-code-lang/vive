@@ -249,7 +249,7 @@ run_cmd
     "  set x 3","  return ok","end"]
   for (source,expected) in [
       (branch,s!"flow.vive:4: {missing} (main/bad: return err)"),
-      (propagated,s!"flow.vive:2: {missing} when '?' returns err from procedure 'main' (main/0: lt v 1 else return err)")] do
+      (propagated,s!"flow.vive:2: {missing} when procedure 'main' propagates refusal (main/0: lt v 1 else return err)")] do
     let files : Vive.Source.Files := {texts := [("flow.vive",String.intercalate "\n" source)]}
     let .error msg := Vive.Compiler.fromFiles files | throwError "accepted a missing result"
     unless msg == expected do throwError "incorrect flow diagnostic {msg}"

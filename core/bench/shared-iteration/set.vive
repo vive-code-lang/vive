@@ -5,12 +5,12 @@ fn set_read(view:&s.Set<owner>, limit mode:word, edit out:mutbytes) -> rows left
   on fail
     fault()
   let first:&owner
-  using it := s.iter(view)?
-    using second := s.iter(view)?
+  using it := s.iter(view)
+    using second := s.iter(view)
     let item:&owner
     if !try invoke s.iter_next view second first
       if try invoke s.iter_next view it item then fault()
-      return 0, s.iter_len(view, it)?, 0xffffffffffffffff
+      return 0, s.iter_len(view, it), 0xffffffffffffffff
     using on fail first
     if mode == 2 then fault()
     pos := 0
@@ -19,24 +19,24 @@ fn set_read(view:&s.Set<owner>, limit mode:word, edit out:mutbytes) -> rows left
       if !try invoke s.iter_next view it item
         if try invoke s.iter_next view it item then fault()
         break
-      remaining := s.iter_len(view, it)?
+      remaining := s.iter_len(view, it)
       invoke write_owner out pos item remaining ?
       drop item
       rows +%= 1
-    left = s.iter_len(view, it)?
+    left = s.iter_len(view, it)
   held = first[0]
 
 pub fn set_history(n reserve prune unused limit mode:word, edit out:mutbytes) -> rows left held:word
-  using table := s.init<owner>(reserve)?
+  using table := s.init<owner>(reserve)
   on fail
     fault()
   for i in ..n
-    using on fail data := make_item(i *% 17 +% 3)?
-    inserted := s.insert_if_absent(edit table, move data)?
+    using on fail data := make_item(i *% 17 +% 3)
+    inserted := s.insert_if_absent(edit table, move data)
   if prune != 0
     for i in ..n
       if i & 3 == 0 then continue
-      using query := make_item(i *% 17 +% 3)?
-      using removed := s.take(edit table, query)?
-  if mode == 1 return 0, s.len(table)?, 0xffffffffffffffff
-  return set_read(table, limit, mode, edit out)?
+      using query := make_item(i *% 17 +% 3)
+      using removed := s.take(edit table, query)
+  if mode == 1 return 0, s.len(table), 0xffffffffffffffff
+  return set_read(table, limit, mode, edit out)

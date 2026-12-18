@@ -61,7 +61,7 @@ theorem replay (h : Eligible r prev) :
   simp only [Vive.Compiler.Package.publicationRows_eq]
   rw [published same]
   apply common
-  rintro ⟨_,_,_⟩ _
+  rintro ⟨⟨_,_,_⟩,_⟩ _
   have refs := depends_eq same
   unfold depends at refs
   simp only [pure,Except.pure,Except.map,result,refs]

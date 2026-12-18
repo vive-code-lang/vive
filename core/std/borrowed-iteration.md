@@ -129,7 +129,7 @@ pub fn fill_cells edit dst:mutbytes first stop:word
 With four bytes, `first = 2` and `stop = 5`, the result is
 `[23, 23, 37, 37]`. The fifth write refuses. For a byte fill that
 checks the entire range before writing, use
-[`byte_fill(dst, first, count, value)?`](byte_ranges.vive).
+[`byte_fill(dst, first, count, value)`](byte_ranges.vive).
 
 Use `Append` from the same module to extend a prefix one cell at a time.
 
@@ -181,16 +181,16 @@ The [`IterSteps` table](iter_steps.vive) pairs `next` with `0` and
 `next_back` with `1`. Each row selects one direction during expansion.
 A step borrows the item before advancing its endpoint. On refusal the position stays unchanged.
 
-Pass the same view to every call. Use `heap_iter_next(view, edit pos)?`
-to advance, `heap_iter_len(view, pos)?` to count and
-`heap_iter_clone(view, pos)?` to open an independent position.
+Pass the same view to every call. Use `heap_iter_next(view, edit pos)`
+to advance, `heap_iter_len(view, pos)` to count and
+`heap_iter_clone(view, pos)` to open an independent position.
 The [vector and heap example](tests/collections/intervals.vive) keeps
 resident loans live across these calls.
 
-For a single loan use `vector_get(view, i)?` or `heap_peek(view)?`.
-The latter lends the maximum. `heap_as_slice(view)?` exposes all items
-in heap order. A root guard lends its item with `heap_peek_mut_get(&guard)?`.
-A retain cursor lends its next candidate with `heap_retain_item(&scan)?`.
+For a single loan use `vector_get(view, i)` or `heap_peek(view)`.
+The latter lends the maximum. `heap_as_slice(view)` exposes all items
+in heap order. A root guard lends its item with `heap_peek_mut_get(&guard)`.
+A retain cursor lends its next candidate with `heap_retain_item(&scan)`.
 End the loan before editing or consuming the guard or scan.
 
 ## Diagnose a loan error

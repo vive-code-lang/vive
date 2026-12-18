@@ -2,7 +2,7 @@ import std.btree_set (BTreeSet, BTreeSetAlgebra, btree_set_difference, btree_set
 
 pub fn open_kind<K> a b:&BTreeSet<K>, op:word -> pos:BTreeSetAlgebra<K>@a&b
   match op
-    0 => return btree_set_union(edit a b)?
-    1 => return btree_set_intersection(edit a b)?
-    2 => return btree_set_difference(edit a b)?
-    _ => return btree_set_symmetric_difference(edit a b)?
+    0 => return btree_set_union(edit a b)
+    1 => return btree_set_intersection(edit a b)
+    2 => return btree_set_difference(edit a b)
+    _ => return btree_set_symmetric_difference(edit a b)

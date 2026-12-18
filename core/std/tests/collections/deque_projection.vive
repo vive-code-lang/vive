@@ -8,7 +8,7 @@ record Policy calls stop:word
 fn project edit policy:Policy, item:&word -> key:Key
   policy.calls += 1
   rank := word(item)
-  return Key(rank, owner.from(rank)?)
+  return Key(rank, owner.from(rank))
 
 fn consume take key:Key
   unpack key ..
@@ -22,15 +22,15 @@ bind project_deque_key<Policy,word,Key> project
 bind settle_deque_key<Policy,Key> settle
 
 pub fn main()
-  using q := deque_init<word>(2)?
-  deque_push_front(edit q, 1)?
-  deque_push_back(edit q, 2)?
+  using q := deque_init<word>(2)
+  deque_push_front(edit q, 1)
+  deque_push_back(edit q, 2)
   using policy := Policy(0, 2)
-  target := Key(2, owner.from(2)?)
+  target := Key(2, owner.from(2))
   on fail consume(move target)
 
   # The first comparison at the wrap is equal.
-  pos found := deque_binary_search_by_key_with_settlement(&q, edit policy, &target)?
+  pos found := deque_binary_search_by_key_with_settlement(&q, edit policy, &target)
   guard pos == 1, found == 1, policy.calls == 1
   # Refusal after consuming the second key preserves the updated policy.
   if try invoke deque_binary_search_by_key_with_settlement(&q, edit policy, &target, index, hit)

@@ -22,7 +22,10 @@ refusal edge.
 
 ## Propagate a refusal or clean up first
 
-A standalone `?` after a fallible instruction continues on success and returns the procedure’s declared error state on refusal. The [work procedure](propagate.vive) uses both forms of the failure edge.
+In [`host`](propagate.vive), the ordinary expression `return work(mode)` sends
+refusal to the active `on fail return 99` handler. Inside `work`, a standalone
+`?` after a fallible instruction propagates refusal. An `else` edge can send
+control to a cleanup label first.
 
 ```vive
 proc work in mode:word result?:word ok = result err =
@@ -39,6 +42,11 @@ end
 ```
 
 If `acquire` refuses, it has produced no owner, so the caller can return immediately. Once acquisition succeeds, `owned` must be transferred or discharged on every ordinary exit. `retain` leaves the owner live even when it refuses, so its failure jumps to `cleanup`. Any argument promised on the error exit must still be live there. The elaborator checks `?` as an ordinary failure edge to `return err`, and the success edge still needs a valid successor. A fault follows the fault path.
+
+Replacing `else cleanup` on `owner.load` with `?` leaves the owner live.
+The checker reports `'owned' must be vacant when procedure 'work' propagates refusal`
+at the load. It also identifies the responsible operation when an ordinary
+expression propagates refusal.
 
 From the repository root, build the interpreter with `./dev build vive` and run the checked fixture.
 

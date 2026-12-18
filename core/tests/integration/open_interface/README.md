@@ -8,7 +8,7 @@ pub dynamic Decoder = Decode<word>
 
 The [plugin](plugin.vive) declares `impl Decode<word> for Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a borrowed `Scale` specializes `measure` for the concrete type. Passing a borrowed `Decoder` dispatches through the table.
 
-The host imports `Decoder` and `measure`. The descriptor carries its binding to `Decode`. The host’s `verify` calls `reader.weight(input)?` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)?`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
+The host imports `Decoder` and `measure`. The descriptor carries its binding to `Decode`. The host’s `verify` calls `reader.weight(input)` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
 
 The [catalog](rows.vive) borrows `bytes[]` from the receiver. In the [C client](rows.c) a method counts labels starting with `X` and a direct `noescape` provider totals the bytes across all labels. Both receive a `const vv_bytes *` and a row count. They borrow the table and each read-only byte range for the duration of the call. `vive_abi.h` defines `vv_bytes`. The generated provider header includes it here.
 
@@ -218,7 +218,7 @@ dynamic Action(self)
 
 fn run_actions(jobs:Action[])
   for job in &jobs
-    job.run()?
+    job.run()
 ```
 
 In C++20 with `VIVE_CPP_SPANS`, borrow a named callable for an
@@ -245,8 +245,8 @@ needs no allocation and neither callable moves. Keep both callables
 and their captures alive at the same addresses for the whole call.
 
 A method can also lend another receiver or a list of them. In the
-same example, `root.child(id)?` returns `&Self@self`. Calling
-`group.actions()?` then lends a `Action[]@self` to the loop.
+same example, `root.child(id)` returns `&Self@self`. Calling
+`group.actions()` then lends an `Action[]@self` to the loop.
 Each loan ends by the time its parent loan ends. Descriptors, tables
 and contexts must remain valid during reentry. Declare any edits to
 Vive's live places as method arguments. A capture must never bypass a

@@ -13,8 +13,8 @@ PROBE = N + '''pub variant Reply = Err size:N | Ok size:N derive copy forget
 
 pub fn run(input:bytes, first last:N):Reply
   if try invoke probe(input, word(first), word(last), size)
-    return Ok(N(size)?)
-  return Err(N(size)?)
+    return Ok(N(size))
+  return Err(N(size))
 '''
 
 
@@ -28,9 +28,9 @@ class ByteSourceProfile(unittest.TestCase):
         variants = {
             'no-provider-root': N + 'pub fn run(input:bytes, first last:N):bool => true\n',
             'no-provider-helper': N + 'fn keep(input:bytes, first last:N):bool => true\n'
-                                      'pub fn run(input:bytes, first last:N):bool => keep(..)?\n',
+                                      'pub fn run(input:bytes, first last:N):bool => keep(..)\n',
             'module-view': 'import reader as lib\n' + N +
-                           'pub fn run(input:bytes, first last:N):bool => lib.keep(input)?\n',
+                           'pub fn run(input:bytes, first last:N):bool => lib.keep(input)\n',
         }
         for name, source in variants.items():
             self.source.write_text(source)
@@ -48,7 +48,7 @@ class ByteSourceProfile(unittest.TestCase):
         provider = (HERE.parent / 'window-outcomes/provider.vive').read_text()
         (self.root / 'library.vive').write_text(PROBE + provider)
         imported = ('import library as lib\n'
-                    'pub fn run(input:bytes, first last:lib.N):lib.Reply => lib.run(..)?\n')
+                    'pub fn run(input:bytes, first last:lib.N):lib.Reply => lib.run(..)\n')
         for source in (PROBE + provider, imported):
             self.source.write_text(source)
             for first, tag in [(0, 'Err'), (1, 'Ok')]:
@@ -77,7 +77,7 @@ pub fn run():N
     if try invoke finish(owner)
       return 7
     return 8
-  return N(code)?
+  return N(code)
 '''
         actual = request('run', path=self.source, source=source, entry=case['entry'], inputs=[])
         self.assertEqual(actual['observation'], dict(status='ok', result=case['expected_output']))

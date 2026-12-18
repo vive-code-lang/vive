@@ -8,6 +8,6 @@ pub fn run(n:s.N):s.N
   saved := s.N(0)
   again := true
   while again
-    saved = Value(s.make(n)?)?
+    saved = Value(s.make(n))
     again = false
   return saved

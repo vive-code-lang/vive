@@ -3,8 +3,8 @@ import std.word_byte_window (WordByteWindow, word_byte_window, word_byte_window_
 
 fn scan(words:word[], view:WordByteWindow@words):word
   if try word_byte_window_prefix(words view, 1 6) fail
-  value := word_byte_window_prefix(words view, 1 5)?
-  at := word_byte_window_find(words view, 0xa0 0)?
+  value := word_byte_window_prefix(words view, 1 5)
+  at := word_byte_window_find(words view, 0xa0 0)
   return (value >> 56) + at
 
 pub fn main -> result:word
@@ -17,7 +17,7 @@ pub fn main -> result:word
   buffer.put data item ?
   using words := data[0,2]
   let child:WordByteWindow@words
-  using parent := word_byte_window(words, 11 1 10)?
-    child = word_byte_window_sub(words parent, 4 6)?
+  using parent := word_byte_window(words, 11 1 10)
+    child = word_byte_window_sub(words parent, 4 6)
   using child
-  return scan(words child)?
+  return scan(words child)

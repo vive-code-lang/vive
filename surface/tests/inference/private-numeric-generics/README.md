@@ -1,7 +1,7 @@
 # Specialize a private integer function
 
 In the [example](candidate.vive), `max<T:integer>(a b:T):T` compares two
-values of the same type. Write `` `max`(a,b)? `` to call this function.
+values of the same type. Write `` `max`(a,b) `` to call this function.
 The calls from `run_count` and `run_twin` use
 different types even though both admit 0 through 2. In `run_literals`, the
 declared result `Byte` supplies the type for the two literals.
@@ -33,9 +33,9 @@ returns `err` and leaves the caller's input unchanged.
 
 ## Read one argument more than once
 
-In [`triple`](repeated-read.vive), `sum(x, x, x)?` supplies the same
+In [`triple`](repeated-read.vive), `sum(x, x, x)` supplies the same
 integer to three read-only inputs. This works while its type is still
-a parameter and through a transparent type alias. In `increment(x, x)?`,
+a parameter and through a transparent type alias. In `increment(x, x)`,
 the second parameter uses `val`, so incrementing it leaves the first
 argument unchanged. Editing two arguments requires distinct places.
 

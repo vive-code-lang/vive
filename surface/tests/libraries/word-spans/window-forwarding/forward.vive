@@ -3,4 +3,4 @@ pub import "../helpers/window.vive" (Read, Reuse, Result, scalar_window, read_wi
 pub import "../reader.vive" (read_part as provider_window)
 pub import "../helpers/unlinked.vive" (run)
 
-pub fn read_one(xs:span):Read => read_window(xs, 1, 3, 0)?
+pub fn read_one(xs:span):Read => read_window(xs, 1, 3, 0)

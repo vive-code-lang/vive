@@ -25,11 +25,11 @@ pub family Take point prefix=false
     derive copy forget
 
   fn acquire(cap:Count):Numbers
-    backing:Vector<word> := vector_init(word(cap))?
+    backing:Vector<word> := vector_init(word(cap))
     return Numbers(move backing)
 
   fn push(edit owner:Numbers, item:Item)
-    vector_push(edit owner.backing, word(item))?
+    vector_push(edit owner.backing, word(item))
 
   fn discard(take owner:Numbers)
     unpack owner backing
@@ -56,16 +56,16 @@ pub family Take point prefix=false
         invoke push(edit older, seed) either
         if try invoke acquire(capacity, newer)
           invoke push(edit newer, seed) either
-          result := finish(move newer, seed, guard)?
+          result := finish(move newer, seed, guard)
           on fail fail
-          match finish(move older, 0, false)?
+          match finish(move older, 0, false)
             Ok(prior) =>
               match result
                 Ok(value) => return Complete(Total(prior) + Total(value), 0, 0)
                 Err(_) => return Refused(Total(prior), 0, 0)
             Err(_) => return ReleaseRefused(0, 0, 0)
         on fail fail
-        discard(move older)?
+        discard(move older)
       return OpenRefused()
   static else
     pub fn run(count:Count, seed:Item, capacity:Count, guard:bool):Report
@@ -83,7 +83,7 @@ pub family Take point prefix=false
             fail
           on fail fail
         static else
-          result := finish(move numbers, seed, guard)?
+          result := finish(move numbers, seed, guard)
         match result
           Ok(value) =>
             if failed return Refused(value, 0, 0)
@@ -92,7 +92,7 @@ pub family Take point prefix=false
       return OpenRefused()
 
   pub fn observe(count seed capacity guard:word) -> tag value a b:word
-    result := run(Count(count), Item(seed), Count(capacity), guard != 0)?
+    result := run(Count(count), Item(seed), Count(capacity), guard != 0)
     ordinal := result.tag
     match result
       Complete(v, x, y) => return ordinal, word(v), word(x), word(y)

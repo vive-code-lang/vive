@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Templates
+import ViveProofs.Parser.Family.Lines.StaticInputs
 import ViveProofs.Parser.Family.Lines.Projection.Expansion
 import ViveProofs.Parser.Family.Composed.Emission
 
@@ -13,7 +14,7 @@ open Composed (Task Piece Child all extend)
 
 private theorem added {v : Array String × Nat} (env : Environment parent.values) (values : Written v.1.toList) :
     Environment (extend b parent v).values := by
-  rw [extend,Vive.Surface.Frame.FamilyOutput.InstanceScope.selection,Composed.row_values]
+  rw [extend,Composed.row_values]
   exact selectedColumns _ values env
 
 def Supplies : Task → Prop
@@ -28,13 +29,6 @@ private theorem values (read : Composed.Action w b env i prev (some (first,d)))
   cases choice with
   | loop _ capture use_ => exact Projection.selected use_ capture.2.1 books scope
   | staged _ use_ => exact directiveValues use_ scope (by intro xs eq; cases eq; exact books)
-
-theorem indexedRows {xs : List (Array String)} (valid : ∀ x ∈ xs, Written x.toList) :
-    ∀ x ∈ xs.zipIdx, Written x.1.toList := by
-  rintro ⟨v,i⟩ mem
-  obtain ⟨_,_,eq⟩ := List.mem_zipIdx mem
-  rw [eq]
-  exact valid _ (List.getElem_mem _)
 
 private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
     (scope : Environment env.values) (valid : DirectiveValues (.rows f test)) : Supplies (all sub env) := by
@@ -85,7 +79,7 @@ open Vive.Surface.Frame.FamilyOutput (State)
 private def StateLines (s : State) :=
   OutputRows s.rows.toList ∧ Projection.Books s.books.codes
 
-private theorem StateLines.entered {body : Vive.Surface.Frame.FamilyBody} (h : StateLines s) (ready : Composed.ReadsPrefix r s body env i p) :
+private theorem StateLines.entered {body : Vive.Surface.Frame.FamilyBody} (h : StateLines s) (ready : Composed.ReadsPrefix r s body i p) :
     StateLines ⟨s.rows,p⟩ := by
   refine ⟨h.1,?_⟩
   unfold Composed.ReadsPrefix State.read at ready
@@ -162,9 +156,15 @@ private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
     (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes path fs u k rows) : OutputRows rows := by
-  obtain ⟨body_,walk,rfl⟩ := h
+  obtain ⟨actual,selected,body_,walk,rfl⟩ := h
+  have same : actual.family = u.family := by rw [Declared.resolved_inputs selected]
+  have available : Projection.Available (.pure (.ok codes)) := by
+    intro c h
+    cases h
+    exact books
+  have valid := resolveInputs selected available (arguments call) (omitted call)
   have center : OutputRows body_ := by
-    apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩
+    apply trace walk books ⟨by rw [same]; exact defs _ _ call.resolves.1,valid⟩
     rintro _ body env i _ xs ⟨r,copy,rfl⟩ _ line scope x hit
     rw [List.mem_singleton.mp hit]
     change Single r.text

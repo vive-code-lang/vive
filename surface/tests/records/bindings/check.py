@@ -40,7 +40,7 @@ def effects(work, actors):
     for i, (source, rows) in enumerate(actors):
         entry = f"actor{i}"
         imports.append(f'import "{os.path.relpath(source, work)}" as m{i}')
-        procedures.append(f"pub fn {entry}(n:Wide, flag:bool):Wide => m{i}.run(n, flag)?")
+        procedures.append(f"pub fn {entry}(n:Wide, flag:bool):Wide => m{i}.run(n, flag)")
         for row in rows:
             n, flag = row["inputs"]
             calls.append({"id": row["id"], "procedure": entry,

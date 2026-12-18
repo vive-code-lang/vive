@@ -10,16 +10,16 @@ from surface.tests.native import request
 HERE = Path(__file__).resolve().parents[1] / 'inference/indices'
 VIVE = HERE.parents[3] / 'vive'
 GRAPHS = {
-    'chain.vive': '''fn first(value) => second(value)?
-fn second(value) => third(value)?
-fn third(value) => anchor(value)?
-pub fn run(n:N):N => first(Result.Ok<Pair,Code>(Pair(n,true)))?
+    'chain.vive': '''fn first(value) => second(value)
+fn second(value) => third(value)
+fn third(value) => anchor(value)
+pub fn run(n:N):N => first(Result.Ok<Pair,Code>(Pair(n,true)))
 ''',
-    'diamond.vive': '''fn top(value) => N(left(value)? + right(value)?)
-fn left(value) => join(value)?
-fn right(value) => join(value)?
-fn join(value) => anchor(value)?
-pub fn run(n:N):N => top(Result.Ok<Pair,Code>(Pair(n,true)))?
+    'diamond.vive': '''fn top(value) => N(left(value) + right(value))
+fn left(value) => join(value)
+fn right(value) => join(value)
+fn join(value) => anchor(value)
+pub fn run(n:N):N => top(Result.Ok<Pair,Code>(Pair(n,true)))
 ''',
 }
 TYPES = '''import std.result (Result)
@@ -69,5 +69,5 @@ class InferenceIndices(unittest.TestCase):
 
     def test_shared_and_explicit_scalar_inputs_need_no_provider(self):
         for declaration in ('fn identity(x:bool) => x', 'places x:bool\nfn identity(x) => x'):
-            arg, result = self.frames(declaration + '\npub fn run(y:bool):bool => identity(y)?\n')['identity']
+            arg, result = self.frames(declaration + '\npub fn run(y:bool):bool => identity(y)\n')['identity']
             self.assertEqual((arg['ty']['kind'], result['ty']['kind']), ('bool', 'bool'))

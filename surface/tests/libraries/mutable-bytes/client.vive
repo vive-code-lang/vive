@@ -6,19 +6,19 @@ places first last:byte_reborrow.Index a b value:byte_reborrow.Value guard:byte_r
 signature edit: input:mutbytes
 
 pub fn whole(input a b):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.whole(edit input, a, b)?
+  return byte_reborrow.whole(edit input, a, b)
 
 pub fn windowed(input first last a b):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.windowed(edit input, first, last, a, b)?
+  return byte_reborrow.windowed(edit input, first, last, a, b)
 
 pub fn nested(input first last a b):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.nested(edit input, first, last, a, b)?
+  return byte_reborrow.nested(edit input, first, last, a, b)
 
 pub fn recover(input first last value):Result<byte_reborrow.Byte,byte_reborrow.Code>
-  return byte_reborrow.recover(edit input, first, last, value)?
+  return byte_reborrow.recover(edit input, first, last, value)
 
 pub fn ordered(input first last value guard):Result<byte_reborrow.Byte,byte_reborrow.Code>
-  return byte_reborrow.ordered(edit input, first, last, value, guard)?
+  return byte_reborrow.ordered(edit input, first, last, value, guard)
 
 pub fn nullary(input):byte_reborrow.First
-  return byte_reborrow.nullary(edit input)?
+  return byte_reborrow.nullary(edit input)

@@ -7,21 +7,21 @@ import std.owned_map_core (
 places: word
 arithmetic wrapping
 
-pub fn payload tag -> item:owner => owner.from(tag, tag ^ 90)?
+pub fn payload tag -> item:owner => owner.from(tag, tag ^ 90)
 pub fn query_rank code i -> rank => (code >> (4 * i)) & 15
 
 # The two receivers preserve identical positions and payloads across key types.
 pub family Fixture K key_of
   fn prepare n reverse width code -> map:HashMap<K,owner>, list:buffer<K>
-    using on fail map = map_init(n)?
+    using on fail map = map_init(n)
     for i in ..n
       rank := if reverse == 0 then i else n - i - 1
-      map_insert_if_absent(edit map, key_of(rank)?, payload(rank + 700)?)?
+      map_insert_if_absent(edit map, key_of(rank), payload(rank + 700))
 
     buffer.init list width ?
     using on fail list
     for i in ..width
-      buffer.put(list, key_of(query_rank(code, i)?)?)?
+      buffer.put(list, key_of(query_rank(code, i)))?
 
 # Release the queries on both exits, before either receiver reads the result.
 pub fn open_batch<K> take map:HashMap<K,owner>, take list:buffer<K> -> held:MapDisjoint<K,owner>, values:slots<owner> ! map

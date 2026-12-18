@@ -10,16 +10,16 @@ places: word
 arithmetic wrapping
 
 fn word_asc policy:&Ascending left right:&word -> order:Ordering
-  return order_refs(left, right)?
+  return order_refs(left, right)
 bind compare_by<Ascending,word> word_asc
 
 fn word_desc policy:&Descending left right:&word -> order:Ordering
-  return order_refs(right, left)?
+  return order_refs(right, left)
 bind compare_by<Descending,word> word_desc
 
 fn sort_half<P> edit left right:mutslice<word> policy:&P which
-  if which == 0 return slice_sort_unstable_by(edit left, policy)?
-  slice_sort_unstable_by(edit right, policy)?
+  if which == 0 return slice_sort_unstable_by(edit left, policy)
+  slice_sort_unstable_by(edit right, policy)
 
 fn sample i n shape -> value
   if shape == 0 return i
@@ -35,9 +35,9 @@ fn sample i n shape -> value
 
 static for (name, timed) in [(words, false), (measured, true)]
   fn {name}_case<P> n cut which shape:word policy:&P -> result
-    using vec := buffer.init<word>(n)?
+    using vec := buffer.init<word>(n)
     for i in ..n
-      buffer.put(vec, sample(i, n, shape)?)?
+      buffer.put(vec, sample(i, n, shape))?
     static if timed
       invoke begin cut either
       if !try split.call(sort_half<P>, vec, cut, policy, which)
@@ -54,4 +54,4 @@ static for (name, timed) in [(words, false), (measured, true)]
 
   static for (direction, P) in [(ascending, Ascending), (descending, Descending)]
     pub fn {name}_{direction} n cut which shape -> result
-      return {name}_case(n, cut, which, shape, P())?
+      return {name}_case(n, cut, which, shape, P())

@@ -11,46 +11,46 @@ places: word
 fn grow(depth) -> tree:Box<Node>
   return box_new(
     if depth == 0 then Leaf()
-    else Branch(grow(depth - 1)?, grow(depth - 1)?)
-  )?
+    else Branch(grow(depth - 1), grow(depth - 1))
+  )
 
 fn check(tree:&Box<Node>) -> size
-  match box_ref(tree)?
+  match box_ref(tree)
     Leaf => return 1
     Branch(..) =>
-      a := check(left)?
-      b := check(right)?
+      a := check(left)
+      b := check(right)
       return 1 + a + b
 
-fn temporary(depth) -> size => check(grow(depth)?)?
+fn temporary(depth) -> size => check(grow(depth))
 
 fn report(edit out:Stream, depth, size)
-  print_number(edit out, depth)?
-  write(edit out, "\t check: ")?
-  print_number(edit out, size)?
-  write(edit out, "\n")?
+  print_number(edit out, depth)
+  write(edit out, "\t check: ")
+  print_number(edit out, size)
+  write(edit out, "\n")
 
 pub fn binary_trees(edit out:Stream, n)
   depth := max(6, n)
   stretch := depth + 1
-  size := temporary(stretch)?
-  write(edit out, "stretch tree of depth ")?
-  report(edit out, stretch, size)?
+  size := temporary(stretch)
+  write(edit out, "stretch tree of depth ")
+  report(edit out, stretch, size)
 
-  using on fail tree := grow(depth)?
+  using on fail tree := grow(depth)
   d := 4
   while d <= depth
     iterations := 1 << (depth - d + 4)
     total := 0
     for i in 0..iterations
-      nodes := temporary(d)?
+      nodes := temporary(d)
       total += nodes
-    print_number(edit out, iterations)?
-    write(edit out, "\t trees of depth ")?
-    report(edit out, d, total)?
+    print_number(edit out, iterations)
+    write(edit out, "\t trees of depth ")
+    report(edit out, d, total)
     d += 2
 
-  size = check(&tree)?
-  write(edit out, "long lived tree of depth ")?
-  report(edit out, depth, size)?
+  size = check(&tree)
+  write(edit out, "long lived tree of depth ")
+  report(edit out, depth, size)
   drop tree

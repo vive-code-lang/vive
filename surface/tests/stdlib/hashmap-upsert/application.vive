@@ -9,45 +9,45 @@ pub fn run(mode a b c d e:word) -> tag first second count:word
   if mode == 3
     reserve = 0
   on fail return 1, 0, 0, 0
-  using map := h.init<word,word>(reserve)?
+  using map := h.init<word,word>(reserve)
   on fail return 3, 0, 0, 0
   if mode == 3
     if try put(edit map,a,b)
       return 3, 0, 0, 0
     if try invoke h.copy map a unexpected
       return 3, 0, 0, 0
-    guard h.len(map)? == 0
-    return 2, h.capacity(map)?, h.len(map)?, 0
+    guard h.len(map) == 0
+    return 2, h.capacity(map), h.len(map), 0
   if mode == 2
-    fill(edit map,a,b)?
-    guard h.len(map)? == 6 && h.capacity(map)? == 6
-    put(edit map,a+2,c)?
-    guard h.copy(map,a+2)? == c && h.len(map)? == 6
+    fill(edit map,a,b)
+    guard h.len(map) == 6 && h.capacity(map) == 6
+    put(edit map,a+2,c)
+    guard h.copy(map,a+2) == c && h.len(map) == 6
     if try put(edit map,a+8,c)
       return 3, 0, 0, 0
-    guard h.copy(map,a+1)? == b+1 && h.copy(map,a+2)? == c
-    guard h.copy(map,a+4)? == b+4 && h.copy(map,a+6)? == b+6
-    guard h.len(map)? == 6
-    return 2, h.capacity(map)?, h.len(map)?, 0
+    guard h.copy(map,a+1) == b+1 && h.copy(map,a+2) == c
+    guard h.copy(map,a+4) == b+4 && h.copy(map,a+6) == b+6
+    guard h.len(map) == 6
+    return 2, h.capacity(map), h.len(map), 0
   if mode == 1
-    put(edit map,d,e)?
-  put(edit map,a,b)?
-  guard insert_if_absent(edit map,a,c)? == 0 && h.copy(map,a)? == b
-  put(edit map,a,c)?
-  guard h.copy(map,a)? == c
+    put(edit map,d,e)
+  put(edit map,a,b)
+  guard insert_if_absent(edit map,a,c) == 0 && h.copy(map,a) == b
+  put(edit map,a,c)
+  guard h.copy(map,a) == c
   if mode == 0
-    guard h.len(map)? == 1
-    put(edit map,d,e)?
-  guard h.copy(map,d)? == e && h.len(map)? == 2 && h.capacity(map)? == 6
+    guard h.len(map) == 1
+    put(edit map,d,e)
+  guard h.copy(map,d) == e && h.len(map) == 2 && h.capacity(map) == 6
   if mode == 0
-    guard h.remove(edit map,d)? == e
+    guard h.remove(edit map,d) == e
     if try invoke h.copy map d gone
       return 3, 0, 0, 0
-    guard h.copy(map,a)? == c
+    guard h.copy(map,a) == c
   else
-    guard h.remove(edit map,a)? == c
+    guard h.remove(edit map,a) == c
     if try invoke h.copy map a missing
       return 3, 0, 0, 0
-    guard h.copy(map,d)? == e
-  guard h.len(map)? == 1
-  return 0, c, e, h.len(map)?
+    guard h.copy(map,d) == e
+  guard h.len(map) == 1
+  return 0, c, e, h.len(map)

@@ -11,25 +11,25 @@ fn fold take item:Duty, h -> sum
   return h * 33 + box[0]
 
 fn remove edit vec:buffer<Duty> -> held:Duty
-  scan := vector_retain(move vec)?
+  scan := vector_retain(move vec)
   on fail
     invoke vector_retain_finish scan vec either
-  held = vector_retain_remove(edit scan)?
+  held = vector_retain_remove(edit scan)
   invoke vector_retain_finish scan vec either
 
 # Keep the removed obligation across a refill of the same backing.
 pub fn held_trace first second mode unused -> result
-  vec := buffer.init<Duty>(2)?
-  on fail drain(move vec)?
-  push(edit vec, first)?
-  held := remove(edit vec)?
+  vec := buffer.init<Duty>(2)
+  on fail drain(move vec)
+  push(edit vec, first)
+  held := remove(edit vec)
   h := 7
   scope
-    on fail settle(move held)?
-    push(edit vec, second)?
+    on fail settle(move held)
+    push(edit vec, second)
     let item:Duty
     buffer.take(vec, item)?
-    h = fold(move item, h)?
-  h = fold(move held, h)?
-  drain(move vec)?
+    h = fold(move item, h)
+  h = fold(move held, h)
+  drain(move vec)
   return h

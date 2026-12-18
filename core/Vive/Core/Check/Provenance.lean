@@ -105,7 +105,7 @@ theorem checked_graph (done : checkBindings p mode finish imports memo = .ok res
     (ready : prepareBindings p mode imports memo = .ok unit) :
     ∃ (g : CheckedGraph unit) (table : Requirements.Table), Requirements.infer g.safety g.visits imports.requirements = .ok table ∧
       Spawn.check unit.checked = .ok () ∧ Capabilities.check unit.checked = .ok () ∧
-      finish unit (if specializes unit.checked then some g.safety else none) table = result := by
+      finish unit ⟨g.instances,if specializes unit.checked then some g.safety else none⟩ table = result := by
   obtain ⟨_,prepared,run⟩ := bind_ok done
   cases Except.ok.inj (prepared.symm.trans ready)
   obtain ⟨_,growth,run⟩ := bind_ok run

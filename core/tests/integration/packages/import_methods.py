@@ -10,9 +10,9 @@ pub record Parcel repr C n:word derive copy forget
 """)
     reader = package(work, "reader", """import tones as tone (lane_shift as shift, LanePacket as Packet)
 import arguments (Relay)
-pub fn relay(..Relay):word => tone.lane_shift(value)?
-pub fn parse(x:Packet):word => shift(tone.lane_shift(x.value)?)?
-pub fn forward(x:tone.LanePacket):word => parse(x)?
+pub fn relay(..Relay):word => tone.lane_shift(value)
+pub fn parse(x:Packet):word => shift(tone.lane_shift(x.value))
+pub fn forward(x:tone.LanePacket):word => parse(x)
 fn Parcel(x:word):word => x
 pub fn project(tone:word):word
   p:tone.Parcel := tone.Parcel(tone)
@@ -30,7 +30,7 @@ pub fn same_path(n:word):word
   x := n
   if !try invoke keep(move x,n)
     fail
-  box := wrap(move x,n)?
+  box := wrap(move x,n)
   return box.n
 """, "tones")
     (reader / "arguments.vive").write_text("pub signature Relay value:word\n")
@@ -41,7 +41,7 @@ def explicit_selections(work):
     base = "pub fn wire_send(x:word):word => x\npub record FrameTag x:word\n"
     provider = package(work, "provider", base) / "lib.vive"
     app = package(work, "local", """import provider (wire_send as send, FrameTag as Tag)
-pub fn scalar(x:word):word => send(x)?
+pub fn scalar(x:word):word => send(x)
 """, "provider")
     invoke(app)
     provider.write_text(base + "pub record send y:word\n")
@@ -80,8 +80,8 @@ pub dynamic Port = Read<word>
 import adapter (View)
 methods adapter.score
 type Counted = Count
-pub fn score_of(n:Counted):word => n.score()?
-pub fn spread(p:&View):word => p.upper()? -% p.lower()?
+pub fn score_of(n:Counted):word => n.score()
+pub fn spread(p:&View):word => p.upper() -% p.lower()
 """, "numbers", "adapter", trust="scoring@1/lib.vive")
     adapter = work / "adapter"
     (adapter / "lib.vive").write_text("import scoring (Read)\n")
@@ -93,7 +93,7 @@ def private_worker_width(work):
   fn get(self:&Self,x:u16):word
 pub fragment Read(place dst) local f
   using f:Measure := fn => word(x -% 1)
-  dst = f.get(0)?
+  dst = f.get(0)
 """
     provider = package(work, "measure", source) / "lib.vive"
     app = package(work, "width", """import measure (Read)
@@ -121,12 +121,12 @@ pub fn Source_value(c:&Count):word => 19
 """
     provider = package(work, "counts", source) / "lib.vive"
     body = """record Stage counter:Count derive copy forget
-fn read_count(src:Source):word => src.value<word>()?
+fn read_count(src:Source):word => src.value<word>()
 pub fn run_stage(x:word):word
   stages:Stage[1] := ..0
   stages[0].counter.value = x
-  stages[0].counter.step()?
-  return read_count(&stages[0].counter)?
+  stages[0].counter.step()
+  return read_count(&stages[0].counter)
 """
     imports = "import counts (Count, Source)\n"
     app = package(work, "stages", imports + "methods counts.step\n" + body, "counts")
@@ -153,8 +153,8 @@ impl Adjust for Counter<word>
 methods counts.step
 pub fn run_stage(x:word):word
   row := Count(x)
-  row.step()?
-  row_step(edit row)?
+  row.step()
+  row_step(edit row)
   return row.value
 """)
     check(10)
@@ -187,7 +187,7 @@ pub fn run_stage(x:word):word
 
 def qualified_receivers(work):
     service = package(work, "measures", "pub fn grade(n:word):word => n +% 1\n")
-    body = "pub fn value(n:word):word => n.score()?\n"
+    body = "pub fn value(n:word):word => n.score()\n"
     imports = "import measures.measures as left\nimport measures.measures as right\nmethods right.grade as score\n"
     app = package(work, "graded", imports + body, "measures")
     for p in (service, app):
@@ -203,14 +203,14 @@ def template_qualifiers(work):
     source = """pub record Box x:word derive copy forget
 pub fn Box_size(box:&Box):word => box.x
 pub family Measure(Name)
-  pub fn Name(box:&Box):word => box.size()?
+  pub fn Name(box:&Box):word => box.size()
 """
     firm = package(work, "firm", source, "rival")
     client = """import firm (Box)
 instantiate firm.Measure(measure)
 pub fn sample():word
   b := Box(7)
-  return measure(&b)?
+  return measure(&b)
 """
     qualifier = "import rival as box\n"
     app = package(work, "observer", qualifier + client, "firm", "rival")
@@ -235,8 +235,8 @@ methods own as bump
 pub fragment Via(place dst, place items, syntax pick=bump)
   expand Use(dst, items, pick)
 fragment Use(place dst, place items, syntax op)
-  dst.x = dst.x . bump()?
-  dst.x = dst.size()? +% items[0].{op}()?
+  dst.x = dst.x . bump()
+  dst.x = dst.size() +% items[0].{op}()
 """
     lib = package(work, "library", owner)
     app = package(work, "client", """import library (Box)
@@ -270,9 +270,9 @@ def projected_inputs(work):
     app = package(work, "rates", """import limits (read_limits)
 fn charge(start:word, rate:word=2) -> n:word => start * rate
 pub fn total(rate:word) -> n:word
-  limits := read_limits()?
-  first := charge(..limits)?
-  return first + charge(..limits, rate: rate)?
+  limits := read_limits()
+  first := charge(..limits)
+  return first + charge(..limits, rate: rate)
 """, "limits")
     args = ("run", "--entry", "total", "--inputs", "7")
     assert invoke(app, *args)["result"] == 27
@@ -286,7 +286,7 @@ def conversion_input(work):
     provider = package(work, "counter", declaration)
     app = package(work, "measurement", """import counter (Counter)
 fn code(first:word, second:Counter) -> r:word => first * 10 + word(second)
-pub fn sample(n:word) -> r:word => code(n, Counter(n))?
+pub fn sample(n:word) -> r:word => code(n, Counter(n))
 """, "counter")
     args = ("run", "--entry", "sample", "--inputs", "3")
     assert invoke(app, *args)["result"] == 33

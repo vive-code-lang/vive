@@ -35,7 +35,7 @@ family Walk name D both
       invoke scan_one data scan mode sum calls it part ?
       using on fail it
       using part
-      read_chunk(part, edit sum)?
+      read_chunk(part, edit sum)
     drop it
     return sum
 
@@ -44,9 +44,9 @@ instantiate Walk visit_limited SplitAtMost false
 
 fn visit data kind limit walk pred stop -> h
   if kind < 2
-    it := if kind == 0 then slice_split(data)? else slice_rsplit(data)?
-    return visit_all(data, move it, pred, walk, stop)?
-  bounded := if kind == 2 then slice_splitn(data, limit)? else slice_rsplitn(data, limit)?
-  return visit_limited(data, move bounded, pred, walk, stop)?
+    it := if kind == 0 then slice_split(data) else slice_rsplit(data)
+    return visit_all(data, move it, pred, walk, stop)
+  bounded := if kind == 2 then slice_splitn(data, limit) else slice_rsplitn(data, limit)
+  return visit_limited(data, move bounded, pred, walk, stop)
 
 instantiate SplitTrace visit

@@ -2,4 +2,4 @@ module client
 import bool_scheme_library.extrema as e
 
 pub domain Byte = 0..=255
-pub fn run(a b:Byte):Byte => e.extreme(a, b, a % 2 == 0)?
+pub fn run(a b:Byte):Byte => e.extreme(a, b, a % 2 == 0)

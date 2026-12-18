@@ -3,7 +3,7 @@
 The bounds use coordinates in the parent. The index uses coordinates in the child. An empty window is valid. A reversed range refuses before the provider runs. See [the client](ordered.vive).
 
 ```vive
-pub fn read_part(xs:span, first last i:u32):Read => read(xs[first..last], i)?
+pub fn read_part(xs:span, first last i:u32):Read => read(xs[first..last], i)
 ```
 
 Run `python3 -m unittest surface.tests.component.test_word_span_windows` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.

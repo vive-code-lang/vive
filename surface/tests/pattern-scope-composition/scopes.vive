@@ -4,9 +4,9 @@ import "../pattern-in-scope/provider.vive" (Reader, Code, open_reader, read_read
 import "providers/word-group.vive" as raw
 
 fn plain(flag:bool):c.Answer
-  return match c.pick(flag)?
+  return match c.pick(flag)
     Yes(n) => c.Answer.Ok(c.Total(n))
-    No => c.fallback()?
+    No => c.fallback()
 
 fn unused(val choice:c.Choice):c.Total
   return match choice
@@ -14,9 +14,9 @@ fn unused(val choice:c.Choice):c.Total
     No => 0
 
 fn read_value(edit held:Reader):c.Answer
-  return match read_reader(edit held)?
+  return match read_reader(edit held)
     Ok(n) => c.Answer.Ok(c.Total(n))
-    Err(_) => c.fallback()?
+    Err(_) => c.fallback()
 
 fragment Acquire syntax held
   let issue:word
@@ -27,15 +27,15 @@ fragment Acquire syntax held
 
 pub fn via_plain(flag replace:bool):c.Answer
   expand Acquire held
-  prior := plain(flag)?
+  prior := plain(flag)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub fn via_read(flag replace:bool):c.Answer
   expand Acquire held
-  prior := read_value(edit held)?
+  prior := read_value(edit held)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub domain Input = 0..=9
 pub domain Mode = 0..=1
@@ -53,7 +53,7 @@ fn triple(n:Input, mode:Mode):Triple
   return Triple.Ok(A(a), B(b), C(c))
 
 fn selected(n:Input, mode:Mode, mismatch:bool):Selected
-  match triple(n, mode)?
+  match triple(n, mode)
     Ok(first, _, _) =>
       if mismatch return Selected.Err(0)
       return Selected.Ok(first)
@@ -63,6 +63,6 @@ fn selected(n:Input, mode:Mode, mismatch:bool):Selected
 
 pub fn via_word(n:Input, mode:Mode, mismatch replace:bool):Selected
   expand Acquire held
-  prior := selected(n, mode, mismatch)?
+  prior := selected(n, mode, mismatch)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)

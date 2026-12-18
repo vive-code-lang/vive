@@ -52,10 +52,6 @@ structure DataRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-def decodeImage? [FromJson α] (json : Json) : Except String α :=
-  (fromJson? json).mapError fun cause =>
-    s!"Cannot decode the compiled package. Repack it from source with `vive package pack DIR -o NAME.vpkg` or obtain an archive built with this compiler.\n{cause}"
-
 def decodeImage [FromJson α] (json : Json) : IO α :=
   IO.ofExcept (decodeImage? json)
 

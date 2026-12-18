@@ -35,7 +35,7 @@ private theorem rendered (entry : Projection.Entry src group {text,origin:={numb
 
 /-- A synthesized row points to a request. An edited member is strictly
     below the header and its edits map back to the original member. -/
-private theorem requested (plan : Projection.Expansion path lines pos prev fs books index stop ys scope move)
+private theorem requested (plan : Projection.Expansion path lines pos prev books index stop ys scope move)
     (live : pos < lines.size) (mem : r ∈ ys) :
     (scope.source?.isSome = false → r.origin.file = none) ∧
       ∃ j, ∃ hj : j < lines.size, r.origin.number = j+1 ∧
@@ -47,7 +47,7 @@ private theorem requested (plan : Projection.Expansion path lines pos prev fs bo
     obtain ⟨_,at_⟩ := at_
     rw [at_]; exact ⟨fun _ => rfl,i,hi,rfl,.inl rfl⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := by
-    refine ⟨fun _ _ _ _ => True.intro, ?_⟩
+    refine ⟨fun _ _ _ => True.intro, ?_⟩
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
   rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,s,sch,eq⟩ | ⟨i,hi,later,env,k,_,_,_,entry,mark,derived⟩
@@ -61,20 +61,21 @@ private theorem requested (plan : Projection.Expansion path lines pos prev fs bo
     · dsimp only; rw [site]; exact ⟨_,rfl⟩
   · obtain ⟨file,loc,edits⟩ := rendered entry
     rcases derived.site.symm with generated|rfl
-    · exact synthetic hi (by simpa only [mark.number,loc] using generated)
+    · obtain ⟨role,found⟩ := generated
+      exact synthetic hi ⟨role,by simpa only [mark.number,loc] using found⟩
     refine ⟨fun h => by rw [mark.bare h,file],i,hi,mark.number.trans loc,?_⟩
     rcases edits with clear|mapped
     · exact .inl (mark.changes.trans clear)
     · exact .inr ⟨later,remap mapped rfl mark.text mark.changes⟩
 
-theorem projected (plan : Projection.Expansion path lines pos prev fs books index stop ys) (live : pos < lines.size)
+theorem projected (plan : Projection.Expansion path lines pos prev books index stop ys) (live : pos < lines.size)
     (src : (path,text) ∈ texts) (read : CoreSyntax.Comments.Input text lines) : All texts path ys := by
   intro r mem
   obtain ⟨owner,i,hi,no,orig⟩ := requested plan live mem
   obtain ⟨raw,hit,len⟩ := authored read hi
   refine ⟨text,raw,by rw [owner rfl]; exact src,no.symm ▸ hit,?_⟩
   rcases orig with clear | ⟨_,mapped⟩
-  · exact .inr (.inr (.inr ⟨clear,.inl ⟨lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩⟩))
+  · exact .inr (.inr (.inr ⟨clear,.inl ⟨lines,pos,prev,books,index,stop,ys,read,plan,mem⟩⟩))
   · exact .inl (remap mapped len rfl rfl)
 
 theorem Captured.copy {body : FamilyBody} (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
@@ -86,16 +87,17 @@ theorem Captured.copy {body : FamilyBody} (h : Captured text body) (live : i < b
   exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
 
 theorem Captured.stamped {body : FamilyBody} (src : Captured text body) (live : i < body.rows.size)
-    (copy : Composed.Stamped file body env i x) (home : (file,text) ∈ texts) : Original texts path x := by
+    (copy : Composed.Stamped file body env i x) (home : (file,text) ∈ texts)
+    (boundary := x.origin.boundary) : Original texts path {x with origin.boundary := boundary} := by
   obtain ⟨r,read,rfl⟩ := copy
   obtain ⟨raw,ps,pos,len,no,_,map⟩ := src.copy live read
-  let out := env.record file body.rows[i]! r
+  let out := {(env.record file body.rows[i]! r) with origin.boundary := boundary}
   have stamped : Output.Located text body.rows[i]
       {number:=Composed.line body i, file:=some file, fragment:=out.origin.fragment} out :=
     ⟨raw,ps,pos,len,no,rfl,⟨rfl,map.source,map.output,map.column⟩⟩
   exact located stamped (Nat.zero_lt_succ _) rfl home
 
-theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : catalogDirective (w.catalogView body env i).head)
+theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : catalogDirective (Vive.Surface.Frame.FamilyOutput.directive body w.mask i))
     (ok : w.catalog body env i (catalogEnd body i) = .ok out)
     (source : Captured text body) (home : (w.path,text) ∈ texts) : All texts path out.toList := by
   rcases Composed.catalog ok with generated | ⟨title,members,labels,_,read,_,output⟩

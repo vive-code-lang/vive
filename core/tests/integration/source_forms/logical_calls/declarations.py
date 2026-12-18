@@ -74,11 +74,11 @@ fn add(..cost:Rate, edit total:word, factor:u8=2)
   {call}
 pub fn caller(seed:word) -> a b c:word
   a = 0
-  `add`(seed, total: edit a)?
+  `add`(seed, total: edit a)
   b = 1
-  `add`(seed, 0, edit b)?
+  `add`(seed, 0, edit b)
   c = 2
-  client(seed, 9, edit c)?
+  client(seed, 9, edit c)
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 5) == (16, 11, 18)
@@ -89,24 +89,24 @@ pub fn caller(seed:word) -> a b c:word
     def test_private_expression_widths_in_each_scope(self):
         (self.work / "helpers.vive").write_text("""fn step<T>(n:T) => n
 pub family Helper(T)
-  fn generated(n:T) => step(n)?
+  fn generated(n:T) => step(n)
 """)
         fn = self.export("""import helpers (Helper)
 fn step(n:u8):word => 999
 instantiate Helper(u8)
-fn relay(n:u8) => generated(n)? +% 3
-fn next(n:u8) => widen(n)? +% 1
+fn relay(n:u8) => generated(n) +% 3
+fn next(n:u8) => widen(n) +% 1
 namespace
   places: word
   fn widen(n:u8) => n
 pub fn caller(n:u8) -> a b c:word
   twice := fn(x:u8) => x +% n
-  return word(relay(n)?), next(n)?, word(twice(n)?)
+  return word(relay(n)), next(n), word(twice(n))
 """, [c.c_uint8])
         assert observe(fn, 255) == (2, 256, 254)
         self.check_framed()
-        self.source.write_text("""fn first(n:u8) => second(n)?
-fn second(n:u8) => first(n)?
+        self.source.write_text("""fn first(n:u8) => second(n)
+fn second(n:u8) => first(n)
 """)
         self.assert_rejected([VIVE, "check", self.source], "S_INFERENCE")
 
@@ -119,9 +119,9 @@ pub fn caller(i:word):word
       drop item.data
       return i
     using item.data
-    return readAt(item.data,i)?
-  data := owner.from(7)?
-  return readRow(move data)?
+    return readAt(item.data,i)
+  data := owner.from(7)
+  return readRow(move data)
 """, [WORD], outputs=1)
         self.check_framed()
         assert observe(fn, 0) == (7,)
@@ -134,10 +134,10 @@ type Span = bytes
 proc tail(dst?:bytes@src, view src:bytes) ok(=,dst:Span) err(=)
   dst = src[1..]
 fn view(src:bytes):bytes => src
-fn pick(..items:Pair, choose:bool) => if choose then tail(items.l)? else items.r[0..]
-fn swap(left right:bytes, choose:bool) => view(pick(right, left, choose)?)?
+fn pick(..items:Pair, choose:bool) => if choose then tail(items.l) else items.r[0..]
+fn swap(left right:bytes, choose:bool) => view(pick(right, left, choose))
 pub fn caller(left right:bytes, side:word) -> a b c:word
-  window := swap(left, right, side != 0)?
+  window := swap(left, right, side != 0)
   return window[0], window[1], window.len
 """, [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD])
         left, right = (c.c_uint8 * 3)(11, 12, 13), (c.c_uint8 * 3)(21, 22, 23)
@@ -149,7 +149,7 @@ pub fn caller(left right:bytes, side:word) -> a b c:word
         assert self.signature("swap")["success"][0]["type"] == "bytes@right|left"
         self.check_framed("sourceContract")
         self.source.write_text("""fn tail<T>(a:T[], b:u8[]):bytes => b[1..]
-fn relay(x y:u8[]) => tail<u8>(x, y)?
+fn relay(x y:u8[]) => tail<u8>(x, y)
 """)
         assert self.signature("relay")["success"][0]["type"] == "bytes@y"
 
@@ -161,7 +161,7 @@ pub fn caller(first:bool):word
     return part[0]
   left:word[2] := [11,13]
   right:word[2] := [29,31]
-  return pick(left[..], right[..])?
+  return pick(left[..], right[..])
 """, [c.c_bool], outputs=1)
         self.check_framed()
         assert observe(fn, True) == (11,)
@@ -173,7 +173,7 @@ pub fn caller(first:bool):word
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
     def test_long_index_edit_keeps_the_earlier_value(self):
-        index = "0 +% " * 65536 + "reset(edit p, edit row)?"
+        index = "0 +% " * 65536 + "reset(edit p, edit row)"
         self.source.write_text(f"""record Item n:word derive copy forget
 fn reset(edit p:Item, edit row:u8[2]):word
   p.n = 1
@@ -183,7 +183,7 @@ fn combine(val value:Item, n:word):word => value.n +% n
 pub fn caller():word
   p := Item(7)
   row:u8[2] := [7 8]
-  n := combine(p, row.u16be[{index}])?
+  n := combine(p, row.u16be[{index}])
   return n +% p.n +% word(row[0])
 """)
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "--fuel", "131072"])
@@ -202,7 +202,7 @@ pub fn caller():word
         self.source.write_text(f"""type Label<P> = word
 fn factor<P:float>(ratio:P,n:Label<P>):P => if n == 0 then ratio else 0.0
 pub fn caller(x:Label<f32>) -> result:word
-  y := factor(2.0, {value})? + 1.0
+  y := factor(2.0, {value}) + 1.0
   return y.bits
 """)
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "131072", "--fuel", "262144"])
@@ -236,7 +236,7 @@ pub fn caller(x:Label<f32>) -> result:word
         names = [f"x{i}" for i in range(8192)]
         frame = f"({' '.join(names)}:word):word"
         self.source.write_text(f"fn worker{frame} => {names[-1]}\n"
-                               f"pub fn caller{frame} => worker({','.join(names)})?\n")
+                               f"pub fn caller{frame} => worker({','.join(names)})\n")
         self.check_framed("referenceFrame", "renderedWorker")
 
     def test_wide_explicit_exit(self):
@@ -313,7 +313,7 @@ pub fn main():word
 
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
-pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
+pub fn caller x:word -> a b c:word => x, next(x), x +% 2
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
@@ -327,7 +327,7 @@ pub proc exchange(total?:word, ..job:Job, fee:word=7) -> job.pair.right total jo
 
 signature Step value:word amount:word=1
 fn bumped(..step:Step):word => step.value +% step.amount
-pub fn increment(result:word):word => bumped(result)?
+pub fn increment(result:word):word => bumped(result)
 """)
         target = self.work / "saved.vive"
         subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "exchange",
@@ -338,7 +338,7 @@ pub fn caller(go:word) -> a b c:word
   y := 17
   match try restored(job.pair.left: move x, job.pair.right: move y, job.go: go != 0)
     ok(u,v,w) => return u, v, w
-    err(u,v) => return u, v, increment(v)?
+    err(u,v) => return u, v, increment(v)
 """, [WORD])
         assert observe(fn, 1) == (17, 18, 11)
         assert observe(fn, 0) == (11, 17, 18)
@@ -364,7 +364,7 @@ fn sum(..src:Source):word
   return src.value.`else` +% x
 pub fn caller(n:word):word
   c := Cell(n)
-  return sum(&c)?
+  return sum(&c)
 """)
         self.check_framed()
         target = self.work / "saved.vive"
@@ -380,7 +380,7 @@ pub fn caller(n:word):word
                         "--export-name", "saved", "-o", target], check=True)
         fn = self.export("""import numbers (saved)
 pub fn caller(n:i8) -> a b c:word
-  return word(saved()?), word(saved(n)?), word(saved(n: -13)?)
+  return word(saved()), word(saved(n)), word(saved(n: -13))
 """, [c.c_int8], "--trust-foreign-module", target)
         assert observe(fn, -128) == (7, 128, 13)
         assert self.signature("saved")["success"] == [{"name": "", "type": "u8"}]
@@ -391,7 +391,7 @@ pub fn caller(n:i8) -> a b c:word
         subprocess.run([SURFACE, "emit-core-export", sample, "--entry", "exact", "-o", target], check=True)
         fn = self.export("""import reader (exact)
 pub fn caller(fp:word, src:bytes) -> first last n:word
-  exact(reader.fp: fp, reader.src: src)?
+  exact(reader.fp: fp, reader.src: src)
   return src[0], src[src.len - 1], src.len
 """, [WORD, BYTE, c.c_size_t], "--trust-foreign-module", target)
         advance = c.CFUNCTYPE(c.c_void_p, c.c_void_p)(lambda addr: addr + 2)
@@ -405,8 +405,8 @@ pub fn caller(fp:word, src:bytes) -> first last n:word
 extern c threadsafe fn open() -> id:word = create effect channel.open@id
 extern c threadsafe fn send(..task:Send) = publish effect channel.send@task.id:task.wait
 pub fn caller()
-  id := open()?
-  send(0, id)?
+  id := open()
+  send(0, id)
 """)
         proof = json.loads(subprocess.check_output([VIVE, "coverage", self.source, "caller", "--waits"]))
         assert proof["status"] == "proved", proof["firstUnsupported"]
@@ -441,7 +441,7 @@ pub fn caller(n:word) -> a b c:word
 fn step(n:word=u8.max):word => n
 pub fn caller() -> a b c:word
   meter := Meter()
-  return step()?, step(3)?, meter.initial
+  return step(), step(3), meter.initial
 """
         assert observe(self.export(source, [])) == (255, 3, 65535)
 
@@ -474,17 +474,17 @@ fn consume(take state):word
 
 pub fn caller n -> a b c
   state := Counter(n)
-  step := initial(byte(3)?)?
-  advance(edit state, edit step)?
-  current := read_count(state)?
-  last := advance_from(step)?
-  return consume(move state)?, current, last
+  step := initial(byte(3))
+  advance(edit state, edit step)
+  current := read_count(state)
+  last := advance_from(step)
+  return consume(move state), current, last
 """
         fn = self.export(source, [WORD])
         self.check_framed()
         assert observe(fn, 14) == (17, 17, 4)
         signature = self.signature("advance")
-        assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)?"
+        assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)"
         for old, new, diagnostic in (
             ("advance(edit state", "advance(state", "declares 'edit state:Counter'"),
             ("advance state(..) step", "advance state(..) step:word", "requires an edit parameter"),
@@ -505,14 +505,14 @@ fn current(dst:mutview<word>, i):word => dst[i]
 
 fn pair(..a:Region, ..b:Region):word
   update := fn() -> n
-    return bump(..a, i: 0)?
-  before := update()?
-  after := bump(..b)?
+    return bump(..a, i: 0)
+  before := update()
+  after := bump(..b)
   return before + after
 
 pub fn caller ..left:Region ..right:Region -> total first second
-  x := pair(..left, ..right)?
-  y := current(..left, i: 0)?
+  x := pair(..left, ..right)
+  y := current(..left, i: 0)
   return x y, right.dst[right.i]
 """
         region = [OUT, c.c_size_t, WORD, OUT, c.c_size_t]
@@ -550,18 +550,18 @@ fn compare ..a:Row ..b:Row -> choice:Position@a.data
   pick := fn(..a:Row) -> selected:Position@a.data
     index := if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
     pack selected index
-  return pick(..a)?
+  return pick(..a)
 fn pair ..a:Row ..b:Row -> both:Pair@a.data&b.data
   merge := fn(..a:Row) -> selected:Pair@a.data&b.data
-    using on fail pa := place_at(a.data a.spot.index)?
-    pb := place_at(b.data b.spot.index)?
+    using on fail pa := place_at(a.data a.spot.index)
+    pb := place_at(b.data b.spot.index)
     pack selected pa pb
-  return merge(..a)?
+  return merge(..a)
 pub fn caller src:bytes peer:bytes -> x y z
-  using here := place_at(src 1)?
-  using there := place_at(peer 0)?
-  using p := compare(src here peer there)?
-  using both := pair(src here peer there)?
+  using here := place_at(src 1)
+  using there := place_at(peer 0)
+  using p := compare(src here peer there)
+  using both := pair(src here peer there)
   return src[p.index], peer[both.y.index], both.x.index
 """
         run = self.export(anchored, [BYTE, c.c_size_t] * 2)
@@ -571,7 +571,7 @@ pub fn caller src:bytes peer:bytes -> x y z
         info = self.signature("compare")
         assert info["parameters"][-1] == {"name": "b.spot", "mode": "read", "type": "Position@b.data"}
         assert info["success"][0]["type"] == "Position@a.data"
-        assert info["calls"][0]["text"] == "choice := compare(..a, ..b)?"
+        assert info["calls"][0]["text"] == "choice := compare(..a, ..b)"
 
         borrowed = """type View = bytes
 signature Input data:View
@@ -580,7 +580,7 @@ fn partial ..row:Input -> left right:View
   using on fail left
   right = row.data[1,2]
 pub fn caller src:bytes -> x y z:word
-  a, b := partial(src)?
+  a, b := partial(src)
   return a[0], b[0], b[1]
 """
         fn = self.export(borrowed, [BYTE, c.c_size_t])
@@ -616,9 +616,9 @@ pub fn caller n -> count echoed err
   let plan:Plan
   let reason:word
   invoke make(n, plan, reason) else invalid
-  return plan.count, named(n)?, size(n)?
+  return plan.count, named(n), size(n)
   invalid:
-  return 0, named(n)?, reason
+  return 0, named(n), reason
 """
         fn = self.export(source, [WORD])
         self.check_framed()
@@ -659,7 +659,7 @@ pub fn caller(read:word) -> a b c:word
   spare +%= err
 
 pub fn caller(seed:word) -> a b flag:word
-  n := u8(seed)?
+  n := u8(seed)
   spare := 2
   marker := 1
   if try invoke choose(byte, b, n, spare, marker)
@@ -680,7 +680,7 @@ proc exchange:Exchange
   if n == 0
     a = 7
     fail
-  a, b = b, u8(n)?
+  a, b = b, u8(n)
 
 pub fn caller(n:word) -> x y flag:word
   a:u8 := 11
@@ -705,7 +705,7 @@ namespace counter
     next := word(scratch)
     drop scratch
     return next
-pub fn caller(n:u16):word => counter_advance(n)?
+pub fn caller(n:u16):word => counter_advance(n)
 """, [WORD])
         assert observe(fn, 65535)[0] == 0
         assert observe(fn, 5)[0] == 6
@@ -733,10 +733,10 @@ pub fn caller(seed:word) -> old incremented ok:word
   guard item[0] != 0
 fn open(n:word):owner
   guard n < 8
-  return grant(owner.from(n)?)?
+  return grant(owner.from(n))
 pub fn caller n:word -> accepted size tag:word
   on fail return 0, 0, n
-  using ticket := open(n)?
+  using ticket := open(n)
   return 1, ticket.len, ticket[0]
 """
         fn = self.export(source, [WORD])
@@ -751,12 +751,12 @@ signature Input result
 signature Classify(..Input):word ! code:word
 fn keep(..Input):u32 => result
 fn echo(result):u32
-  return keep(..)?
+  return keep(..)
 fn classify: Classify
   if result == 0 fail 27
   return word(result)
 pub fn caller n -> a b c:word
-  result := echo(n)?
+  result := echo(n)
   if try invoke classify(.., answer, reason)
     return word(result), answer, 1
   return word(result), reason, 0
@@ -766,7 +766,7 @@ pub fn caller n -> a b c:word
         assert observe(fn, 0) == (0, 27, 0)
         assert observe(fn, 0xffffffff) == (0xffffffff, 0xffffffff, 1)
         example = self.signature("keep")["calls"][0]["text"]
-        assert example == "result_ := keep(result)?", example
+        assert example == "result_ := keep(result)", example
         bad = self.work / "bad.vive"
         for old, new, diagnostic in (
             (".., answer, reason", ".., reason", "anonymous result positionally"),
@@ -806,17 +806,17 @@ fn change(edit _frame0)
 pub fn caller(val x) -> v
   place original = x
   read := fn(x) -> n
-    change(..)?
+    change(..)
     return original + x
-  return read(2)?
+  return read(2)
 """
         path = self.work / "scope.vive"
-        for call in ["change(..)", "invoke change(..)", "invoke change(_frame 0)"]:
+        for call in ["change(..)", "invoke change(..)?", "invoke change(_frame 0)?"]:
             path.write_text(source.replace("change(..)", call))
             diagnostic = "no visible place" if ".." in call else "unknown place '_frame'"
             self.assert_rejected([VIVE, "check", path], diagnostic)
         vacant = source.replace("change(edit _frame0)", "change() -> _frame0")
-        path.write_text(vacant.replace("change(..)", "invoke change(..)"))
+        path.write_text(vacant.replace("change(..)", "invoke change(..)?"))
         result = subprocess.check_output([VIVE, "run", path, "caller", "3"])
         assert json.loads(result) == {"status": "ok", "result": 5}
 
@@ -834,7 +834,7 @@ pub fn caller(n) -> result
   let ..item
   invoke claim(..)?
   pack(item,..)
-  result = read_value(item)? + n
+  result = read_value(item) + n
 """)
         result = subprocess.check_output([VIVE, "run", path, "caller", "9"])
         assert json.loads(result) == {"status": "ok", "result": 12}
@@ -845,17 +845,17 @@ pub fn caller(n) -> result
         fn = self.export("""places: word
 record Field repr C width derive copy forget
 fn successor(x):word => x + 1
-fragment Measure(x, place a, place b) local {width} row extra
+fragment Measure(x, place a, place b) local width row extra
   row := Field(0)
   clz row.width x
-  ctz {width} x
+  ctz width x
   let extra:word
-  if x != 0 then invoke successor {width} extra ?
-  else {width} = extra = 0
+  if x != 0 then invoke successor width extra ?
+  else width = extra = 0
   if x != 0
     extra := 2
     guard extra == 2
-  a b = successor(each [row.width extra])?
+  a b = successor(each [row.width extra])
 pub fn caller extra -> first second original
   expand Measure extra first second
   return first, second, extra
@@ -871,14 +871,14 @@ fn swap()
   return
 fragment Read(src, place dst)
   dst = src
-fragment Exchange(place x, place y) local {saved} spare restore
+fragment Exchange(place x, place y) local saved spare restore
   static expand i src in [0 x, 1 y]
     {saved}{i} := src
   spare := fn => {saved}1
   restore := fn()
     guard {saved}0 != 0
     expand Read {saved}0 y
-    x = spare()?
+    x = spare()
   if !try restore()
     x y = 7 11
 pub fn caller value -> result
@@ -906,9 +906,9 @@ pub fn caller x:word
         self.assert_rejected([VIVE, "check", path], "reachable fault")
 
         # The generated fragment slot can share a spelling with a parameter.
-        path.write_text("""fragment Bump(place slot, n) local {value}
-  {value} := 7
-  slot = n +% {value}
+        path.write_text("""fragment Bump(place slot, n) local value
+  value := 7
+  slot = n +% value
 pub fn caller(vvlocal_5_3_0:word) -> y:word
   expand Bump(y, vvlocal_5_3_0)
 """)
@@ -957,7 +957,7 @@ fn break(edit count:word)
 pub fn caller(n:word) -> a b c:word
   count := 0
   while (count < n)
-    break(edit count)?
+    break(edit count)
     if count == 2
       break
   total := count
@@ -999,7 +999,7 @@ pub fn make(n:word):Row => Row(n,7,19,93)
 record Page bounds(`read` `derive`):Row derive copy forget
 variant Choice = Skip | Pick `derive` bonus:word=19 derive copy forget
 pub fn caller(n:word) -> delta bonus:word
-  bounds := make(n)?
+  bounds := make(n)
   page := Page(bounds)
   choice := Choice.Pick(page.`read`)
   match choice
@@ -1012,13 +1012,13 @@ pub fn caller(n:word) -> delta bonus:word
     def test_grouped_initializer(self):
         fn = self.export("""fn bump(edit n:word) -> value:u8
   n +%= 1
-  return u8(n)?
+  return u8(n)
 
 pub fn caller(val n:word) -> a b c:word
-  left right:u8 := bump(edit n)?
+  left right:u8 := bump(edit n)
   left -%= 1
   on fail return word(left), word(right), n
-  left = right = bump(edit n)?
+  left = right = bump(edit n)
   return word(left), word(right), n
 """, [WORD])
         assert observe(fn, 3) == (5, 5, 5)
@@ -1038,20 +1038,20 @@ pub fn caller(val n:word) -> a b c:word
         source = """fn read(n:word):word => n
 fn small():u8 => 7
 pub fn caller(n:word) -> a b c:word
-  width:word := small()?
-  x y:u32 := u32(read(n)?)
+  width:word := small()
+  x y:u32 := u32(read(n))
   return width x y
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 42) == (7, 42, 42)
         assert not fn(1 << 32, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
-        self.source.write_text(source.replace("u32(read(n)?)", "read(n)?"))
+        self.source.write_text(source.replace("u32(read(n))", "read(n)"))
         self.assert_rejected([VIVE, "check", self.source],
                              "'x' expects u32", "'read' returns word", "u32(value)")
         self.source.write_text("""fn read(n:word):word => n
 pub fn caller(n:word) -> a b:u32
-  return read(n)?, 0
+  return read(n), 0
 """)
         self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
 
@@ -1069,8 +1069,8 @@ pub fn lane(x:word) -> result:Header
   box:LaneBox<word> := LaneBox(x)
   packet := Packet(box.field)
   result = Header(packet)
-  result.packet.next()?
-pub fn unwrap(x:ref<Header>) -> y:word => x.packet.offset(0)?
+  result.packet.next()
+pub fn unwrap(x:ref<Header>) -> y:word => x.packet.offset(0)
 """)
         (self.work / "ring.vive").write_text("""type Packet<T> = RingPacket<T>
 pub record RingPacket<T> first second:T derive copy forget
@@ -1078,9 +1078,9 @@ pub fn ring(x:word) -> result:Packet<word> => Packet(x, x +% 1)
 """)
         imports = "import lane (LaneHeader as Header, LanePacket, unwrap)\nimport ring (RingPacket)\n"
         fn = self.export(imports + """pub fn caller(x:word) -> a b c:word
-  left:Header := lane.lane(x)?
-  right:RingPacket<word> := ring.ring(x)?
-  return unwrap(&left)?, right.first, right.second
+  left:Header := lane.lane(x)
+  right:RingPacket<word> := ring.ring(x)
+  return unwrap(&left), right.first, right.second
 """, [WORD])
         assert observe(fn, 19) == (20, 19, 20)
         self.check_framed()
@@ -1088,7 +1088,7 @@ pub fn ring(x:word) -> result:Packet<word> => Packet(x, x +% 1)
         path = self.work / "bad.vive"
         lane = (self.work / "lane.vive").read_text()
         for place in ["packet", "result.packet"]:
-            path.write_text(lane.replace("result.packet.next()?", f"{place}.offset({place}.next()?)?"))
+            path.write_text(lane.replace("result.packet.next()", f"{place}.offset({place}.next())"))
             self.assert_rejected([VIVE, "check", path], "live read span or reference")
         for source, message in [
             ("fn f(x:Packet) -> y:Packet => x\n", "unknown"),
@@ -1114,13 +1114,13 @@ pub fn reveal(value:Hidden) -> x:word => value.field
         fn = self.export(imports + """record Item repr C exact:word derive copy forget
 pub fn caller(Key:word) -> a b c:word
   empty:Hidden := ..0
-  guard reveal(empty)? == word.max
-  hidden:Hidden := hide(Key)?
+  guard reveal(empty) == word.max
+  hidden:Hidden := hide(Key)
   signal := SignalKey(Key +% 1)
   local := Key(signal.count)
   item := Item(local.value +% 1)
   box := Box<Item>(item)
-  return reveal(hidden)?, local.value, box.value.exact
+  return reveal(hidden), local.value, box.value.exact
 """, [WORD])
         assert observe(fn, 7) == (7, 8, 9)
         self.check_framed()
@@ -1140,9 +1140,9 @@ pub fn caller(..left:Base) -> observed original other:word
     return &left.box.data
   fn:word := 3
   m := fn +% left.box
-  using borrowed := pick.get(&left.box, &m)?
+  using borrowed := pick.get(&left.box, &m)
   expand Init(second)
-  using alternate := second.get(&m, &left.box)?
+  using alternate := second.get(&m, &left.box)
   return word(borrowed), left.box, word(alternate)
 """
         for header in ("fn", "fn(..Pair):&word@left.box.data"):
@@ -1161,7 +1161,7 @@ fragment Build(syntax target, place alt)
     using on fail target:Reader := fn => item *% 10 +% {item}
 pub fn caller(n:word):word
   expand Build(ask,n)
-  total := ask.read(3)?
+  total := ask.read(3)
   drop(ask)
   return total
 """, [WORD], outputs=1)
@@ -1174,9 +1174,9 @@ pub fn caller(n:word):word
   other := n
   read := fn():&word@amount|other => &amount
   frozen := move fn => &amount
-  using first := frozen()?
+  using first := frozen()
   amount = 100
-  using second := read()?
+  using second := read()
   return first, second, other
 """
         fn = self.export(source, [WORD])
@@ -1189,11 +1189,11 @@ pub fn caller(n:word):word
         fn = self.export("""pub fn caller(n:word):word
   `else` := n
   read := fn => &`else`
-  relay := fn => read()?
+  relay := fn => read()
   if true
     `else` := 7
-    final := fn => relay()?
-    using value := final()?
+    final := fn => relay()
+    using value := final()
     return value +% `else`
   fail
 """, [WORD])
@@ -1209,13 +1209,13 @@ pub fn caller(n:word) -> saved current again:word
   using early:Read := fn
     relay := fn():word
       using inner:Read := fn => row.amount
-      return inner.get()?
-    return relay()?
+      return inner.get()
+    return relay()
   late := fn():word
     using inner:Read := fn => row.amount
-    return inner.get()?
+    return inner.get()
   row.amount = 100
-  return early.get()?, late()?, early.get()?
+  return early.get(), late(), early.get()
 """, [WORD])
         assert observe(fn, 7) == (7, 100, 7)
         self.check_framed()
@@ -1226,7 +1226,7 @@ pub fn caller(n:word) -> saved current again:word
 pub fn caller(n:word) -> observed original other:word
   using pick:Pick := fn(x, y) => &x
   m := n +% 3
-  borrowed := pick.get(&n, &m)?
+  borrowed := pick.get(&n, &m)
   ref.word(observed, borrowed)
   drop(borrowed)
   return observed n m
@@ -1255,12 +1255,12 @@ namespace lane
   fn tip(n:word):word
     Read_get := fn():word => 1
     using f:Read := fn => n
-    return Read.get(&f)? +% Read_get()?
-  fn bare(n:word):word => plain(n)?
-  fn read(n:word):word => tip(n)?
+    return Read.get(&f) +% Read_get()
+  fn bare(n:word):word => plain(n)
+  fn read(n:word):word => tip(n)
 fn lane_plain(n:word):word => 51
 pub fn caller(n:word) -> a b c:word
-  return lane_bare(n)?, lane_read(n)?, lane_tip(n)?
+  return lane_bare(n), lane_read(n), lane_tip(n)
 """
         assert observe(self.export(source, [WORD]), 5) == (5, 10, 6)
         self.check_framed()
@@ -1271,7 +1271,7 @@ pub fn caller(n:word) -> a b c:word
         (self.work / "lane.vive").write_text("""pub record LanePacket repr C value:word derive copy forget
 namespace lane
   fn `step-by`(x:word) -> n:word => x +% 2
-  pub fn `advance`(x:word) -> n:word => `step-by`(x)?
+  pub fn `advance`(x:word) -> n:word => `step-by`(x)
 pub fn lane_echo<T>(x:T) -> value:T => x
 pub fn lane_apply(x:word) -> n:word => 17
 pub fn lane_pack(x:word) -> n:word => 42
@@ -1280,23 +1280,23 @@ pub fn other_advance(x:word) -> n:word => 50
         imports = "import lane (LanePacket as Packet, lane_advance as advance, lane_echo as echo)\n"
         fn = self.export(imports + """namespace other
   fn lane_advance(x:word) -> n:word => 100
-  fn apply(x:word) -> n:word => advance(x)?
-  fn choose(x:word) -> n:word => apply(x)?
+  fn apply(x:word) -> n:word => advance(x)
+  fn choose(x:word) -> n:word => apply(x)
 pub fn caller(x:word) -> a b c:word
-  first := other_choose(x)?
+  first := other_choose(x)
   let second:word
   invoke advance first second ?
   let packet:Packet
   pack packet second
-  copy := echo<Packet>(packet)?
-  return first, copy.value, lane.lane_advance(first)?
+  copy := echo<Packet>(packet)
+  return first, copy.value, lane.lane_advance(first)
 """, [WORD])
         assert observe(fn, 19) == (21, 23, 23)
         self.check_framed()
 
         path = self.work / "invalid.vive"
         for source, message in [
-            ("pub fn caller(x:word) -> n:word => `step-by`(x)?\n", "unknown"),
+            ("pub fn caller(x:word) -> n:word => `step-by`(x)\n", "unknown"),
             ("import lane (lane_advance as advance)\n", "duplicate import selection"),
             ("import lane (`lane_step-by` as adjust)\n", "does not export 'lane_step-by'"),
             ("namespace app\n  fn `2bad`(x:word):word => x\n", "invalid name"),
@@ -1314,15 +1314,15 @@ fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x
 namespace scope
-  pub fn read(x) -> y => clear(x)?
+  pub fn read(x) -> y => clear(x)
 """)
         src = self.work / "client.vive"
         header = "import provider\nplaces: word\npub fn client(val x) -> a b\n"
         cmd = [VIVE, "check", src]
         for name, statement, line, remedy in [
-            ("pair", "a, b = pair(x)?", 2, "public wrapper"),
-            ("field", "a = field(x)?", 3, "pub extern c"),
-            ("update", "update(edit x)?", 4, "public wrapper"),
+            ("pair", "a, b = pair(x)", 2, "public wrapper"),
+            ("field", "a = field(x)", 3, "pub extern c"),
+            ("update", "update(edit x)", 4, "public wrapper"),
         ]:
             src.write_text(header + f"  {statement}\n  return 0, 0\n")
             expected = ["client.vive:4", f"'{name}' is private", f"provider.vive:{line}", remedy]
@@ -1353,7 +1353,7 @@ namespace scope
             else:
                 text = """import reader
 import provider (choose)
-pub fn caller(x:word) -> a b c:word => reader.caller(x)?
+pub fn caller(x:word) -> a b c:word => reader.caller(x)
 """
                 reader = self.work / "reader.vive"
                 reader.write_text(body)

@@ -6,71 +6,71 @@ pub fn run(mode a b c d extra:word) -> tag n cap evidence:word
   if mode > 4
     return 2, 0, 0, 0
   on fail return 1, 0, 0, 0
-  using map := h.init<word,word>(6)?
+  using map := h.init<word,word>(6)
   on fail return 2, 0, 0, 0
   bits := 0
   if mode == 1
-    guard insert_if_absent(edit map,a,b)? == 1
-    guard insert_if_absent(edit map,a+1,b+1)? == 1
-    mark(edit bits,1,h.len(map)? == 2)?
+    guard insert_if_absent(edit map,a,b) == 1
+    guard insert_if_absent(edit map,a+1,b+1) == 1
+    mark(edit bits,1,h.len(map) == 2)
     if try h.reserve(edit map,extra)
       return 2, 0, 0, 0
     bits |= 2
-    mark(edit bits,4,h.len(map)? == 2)?
-    mark(edit bits,8,h.contains(map,a)? == 1)?
-    guard h.copy(map,a)? == b && h.copy(map,a+1)? == b+1
-    mark(edit bits,16,h.capacity(map)? == 6)?
+    mark(edit bits,4,h.len(map) == 2)
+    mark(edit bits,8,h.contains(map,a) == 1)
+    guard h.copy(map,a) == b && h.copy(map,a+1) == b+1
+    mark(edit bits,16,h.capacity(map) == 6)
   else if mode == 4
     for i in 1..5
-      guard insert_if_absent(edit map,a+i,b+i)? == 1
-    guard h.len(map)? == 4
-    mark(edit bits,1,h.capacity(map)? == 6)?
-    h.shrink_to(edit map,extra)?
+      guard insert_if_absent(edit map,a+i,b+i) == 1
+    guard h.len(map) == 4
+    mark(edit bits,1,h.capacity(map) == 6)
+    h.shrink_to(edit map,extra)
     bits |= 2
-    mark(edit bits,4,h.contains(map,a+1)? == 1)?
-    room := h.capacity(map)?
-    h.shrink_to(edit map,room)?
+    mark(edit bits,4,h.contains(map,a+1) == 1)
+    room := h.capacity(map)
+    h.shrink_to(edit map,room)
     bits |= 8
-    guard h.len(map)? == 4 && h.capacity(map)? == 6
+    guard h.len(map) == 4 && h.capacity(map) == 6
   else
-    fill(edit map,a,b)?
+    fill(edit map,a,b)
     if mode == 0
-      mark(edit bits,1,h.len(map)? == 6)?
-      mark(edit bits,2,h.capacity(map)? == 6)?
-      h.reserve(edit map,extra)?
+      mark(edit bits,1,h.len(map) == 6)
+      mark(edit bits,2,h.capacity(map) == 6)
+      h.reserve(edit map,extra)
       bits |= 4
-      mark(edit bits,8,h.contains(map,a+1)? == 1)?
-      mark(edit bits,16,h.copy(map,a+4)? == b+4)?
-      guard h.capacity(map)? == 12
-      put(edit map,a+7,b+7)?
+      mark(edit bits,8,h.contains(map,a+1) == 1)
+      mark(edit bits,16,h.copy(map,a+4) == b+4)
+      guard h.capacity(map) == 12
+      put(edit map,a+7,b+7)
       bits |= 32
-      guard h.len(map)? == 7
+      guard h.len(map) == 7
     else if mode == 2
-      mark(edit bits,1,insert_if_absent(edit map,a+7,b+7)? == 1)?
-      guard h.len(map)? == 7
-      mark(edit bits,2,h.capacity(map)? == 12)?
-      mark(edit bits,4,h.contains(map,a+7)? == 1)?
-      guard h.remove(edit map,a+3)? == b+3
+      mark(edit bits,1,insert_if_absent(edit map,a+7,b+7) == 1)
+      guard h.len(map) == 7
+      mark(edit bits,2,h.capacity(map) == 12)
+      mark(edit bits,4,h.contains(map,a+7) == 1)
+      guard h.remove(edit map,a+3) == b+3
       for i in 4..8
-        removed := h.remove(edit map,a+i)?
-      guard h.len(map)? == 2 && h.capacity(map)? == 12
-      h.shrink_to_fit(edit map)?
+        removed := h.remove(edit map,a+i)
+      guard h.len(map) == 2 && h.capacity(map) == 12
+      h.shrink_to_fit(edit map)
       bits |= 8
-      mark(edit bits,16,h.contains(map,a+1)? == 1)?
-      guard h.copy(map,a+1)? == b+1 && h.len(map)? == 2
-      mark(edit bits,32,h.contains(map,a+3)? == 0)?
-      mark(edit bits,64,h.capacity(map)? == 6)?
+      mark(edit bits,16,h.contains(map,a+1) == 1)
+      guard h.copy(map,a+1) == b+1 && h.len(map) == 2
+      mark(edit bits,32,h.contains(map,a+3) == 0)
+      mark(edit bits,64,h.capacity(map) == 6)
     else
-      h.reserve(edit map,1)?
+      h.reserve(edit map,1)
       bits |= 1
-      guard h.len(map)? == 6
-      mark(edit bits,2,h.capacity(map)? == 12)?
-      mark(edit bits,4,h.contains(map,a+3)? == 1)?
+      guard h.len(map) == 6
+      mark(edit bits,2,h.capacity(map) == 12)
+      mark(edit bits,4,h.contains(map,a+3) == 1)
       if try h.shrink_to_fit(edit map)
         return 2, 0, 0, 0
       bits |= 8
-      mark(edit bits,16,h.len(map)? == 6)?
-      mark(edit bits,32,h.contains(map,a+1)? == 1)?
-      guard h.copy(map,a+1)? == b+1
-      mark(edit bits,64,h.capacity(map)? == 12)?
-  return 0, h.len(map)?, h.capacity(map)?, bits
+      mark(edit bits,16,h.len(map) == 6)
+      mark(edit bits,32,h.contains(map,a+1) == 1)
+      guard h.copy(map,a+1) == b+1
+      mark(edit bits,64,h.capacity(map) == 12)
+  return 0, h.len(map), h.capacity(map), bits

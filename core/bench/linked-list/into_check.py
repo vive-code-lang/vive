@@ -34,7 +34,7 @@ def rejected(tmp):
         ("pending", "resource P data:owner\nfn bad take iter:ListIntoIter<P>\n  drop iter\n",
          "no implicit disposer"),
         ("borrow", "fn bad take q:LinkedList<word> ! q\n  using view := &q\n"
-         "  using iter := list_into_iter(move q)?\n  n := list_len(view)?\n",
+         "  using iter := list_into_iter(move q)\n  n := list_len(view)\n",
          "live read span or reference"),
     ]
     for name,source,diagnostic in cases:

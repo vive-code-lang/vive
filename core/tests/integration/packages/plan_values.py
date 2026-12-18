@@ -23,8 +23,8 @@ pub proc wrap in x:word out?:word ok = out err =
   return ok
 end
 pub fn scale(x) -> y => x *% {factor}
-pub fn first(x) -> y => wrap(x)? ^ scale(x)?
-pub fn other(x) -> y => wrap(x)? +% scale(x)?
+pub fn first(x) -> y => wrap(x) ^ scale(x)
+pub fn other(x) -> y => wrap(x) +% scale(x)
 """
     # A named constant costs no arithmetic. One extra copy fits in the
     # result store budget, while two copies need their shared worker.
@@ -56,7 +56,7 @@ pub fn decimal(n) -> value ! error
     out = 10 * out + digit
   drop error
   return out
-pub fn other(n):word => decimal(n)?
+pub fn other(n):word => decimal(n)
 pub fn first(n):word
   sum := 0
   for i in ..n
@@ -80,7 +80,7 @@ def length_expressions(work):
 pub fn zero(data:view<word>):bool => {value} == 0
 pub fn first(n):word
   row:word[4] := ..0
-  guard zero(row[..n])?
+  guard zero(row[..n])
   return n
 """
     for i, access in enumerate(("data.len", "data[0]", "data.len")):
@@ -101,11 +101,11 @@ pub fn advance(n:u16) -> next:u16 => n + {step}
 pub fn compact(n) -> value:u8
   u8.from_word value n ?
 pub fn first(n) -> out
-  next := advance(u16(n))?
-  return word(compact(word(next))?)
+  next := advance(u16(n))
+  return word(compact(word(next)))
 pub fn other(n) -> out
-  next := advance(u16(n))?
-  return word(compact(word(next))?) + 1
+  next := advance(u16(n))
+  return word(compact(word(next))) + 1
 """
     for i, step in enumerate((1, 2, 1)):
         (work / "lib.vive").write_text(body.format(step=step))
@@ -129,11 +129,11 @@ pub fn split(n) -> lo hi
   if n < 128 return n, 0
   return n & 127, n >> 7
 pub fn first(n) -> x
-  valid(n)?
-  x x = split(n)?
+  valid(n)
+  x x = split(n)
 pub fn other(n) -> x
-  valid(n)?
-  lo hi := split(n)?
+  valid(n)
+  lo hi := split(n)
   return lo ^ hi
 """
     # Distinct destinations can receive the results in place. A repeated
@@ -160,9 +160,9 @@ pub fn choose(edit n) -> result
   else
     {arm}
 pub fn first(val n) -> out
-  chosen := choose(edit n)?
+  chosen := choose(edit n)
   return n +% chosen
-pub fn other(val n) -> out => choose(edit n)?
+pub fn other(val n) -> out => choose(edit n)
 """
     (work / "out").mkdir()
     user_file = "unit_" + "0" * 64 + ".c"
@@ -203,7 +203,7 @@ pub fn first(n) -> out
   if bit != 0 return n
   return 42
 pub fn other(n) -> out
-  value := marked(n)?
+  value := marked(n)
   select.eq out value 0 n 7
 """
     # Test the joined result of a total call and an ordinary success
@@ -228,7 +228,7 @@ fn marked(x) -> value
   select.eq value {bits} 0 {choice} x
 pub fn stamp(edit dst:mutbytes, src:bytes)
   for i, x in src.u16be
-    x = marked(x)?
+    x = marked(x)
     dst.u16le[@i * 2] = x
 """
     # A same-size edit changes whether the result fits. Earlier stores
@@ -314,12 +314,12 @@ def nested_outcomes(work):
     (work / "lib.vive").write_text("""import "step.vive" (step)
 places: word
 pub record Span repr C start stop derive copy forget
-pub fn advance(input) -> next => step(input)?
+pub fn advance(input) -> next => step(input)
 pub fn pair(input) -> left right:Span
   left = .(0 input)
-  right = .(input, advance(input)?)
+  right = .(input, advance(input))
 """)
-    (work / "step.vive").write_text("import arithmetic (bump)\npub fn step(n:word) -> next:word => bump(n)?\n")
+    (work / "step.vive").write_text("import arithmetic (bump)\npub fn step(n:word) -> next:word => bump(n)\n")
     leaf = provider / "lib.vive"
     original = "pub fn bump(n:word) -> next:word => n +% 1\n"
     leaf.write_text(original)
@@ -346,8 +346,8 @@ pub fn spread(src:bytes, edit dst:mutbytes, count)
   guard count <= src.len / 8 && count <= dst.len / 8
   for i in ..count
     x := src.u64le[@8 * i]
-    dst.u64le[@8 * i] = bits_spread_lanes(x 5)?
-pub fn lookup(x width):word => bits_spread_lanes(x width)?
+    dst.u64le[@8 * i] = bits_spread_lanes(x 5)
+pub fn lookup(x width):word => bits_spread_lanes(x width)
 """)
     info = build(work, "bits")
     report = json.loads(subprocess.check_output(
@@ -376,7 +376,7 @@ pub fn repeating(key fallback) -> result
   period := (1 << (width *% 2)) -% 1
   mask := (word.max / period) *% ((1 << width) -% 1)
   return mask & INPUT
-pub fn both(n) -> result => (n & repeating(1, n)?) ^ repeating(2, n)?
+pub fn both(n) -> result => (n & repeating(1, n)) ^ repeating(2, n)
 """
     # The second actual can select a zero divisor, an out-of-range shift,
     # or a dynamic field. Keep their ordinary placement and error output.

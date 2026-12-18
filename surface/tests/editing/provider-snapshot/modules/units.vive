@@ -1,4 +1,4 @@
 pub domain Digit = 0..=9
 
 fn step(n:Digit):Digit => n
-pub fn select(n:Digit):Digit => step(n)?
+pub fn select(n:Digit):Digit => step(n)

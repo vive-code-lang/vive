@@ -68,6 +68,19 @@ inductive TableType where
   | rows (offsets width : String)
   | codeColumn (ty : String)
 
+/-- Lexical operands in the original expansion, before source locations are projected. -/
+structure WorkerBody where
+  site : Nat × Nat
+  parent : Nat × Nat
+  through : Nat
+  operands : Thunk (Array ((Nat × Nat) × String))
+
+/-- The authored header and its resolved arguments, before adding captures. -/
+structure WorkerSite where
+  keyword : Nat × Nat
+  frame : Signature
+  body? : Option WorkerBody
+
 /-- A local name selects a slot, projection or callable for a half-open interval. -/
 structure ScopedPlace where
   name : String
@@ -77,7 +90,7 @@ structure ScopedPlace where
   stop : Nat × Nat
   projectionType? : Option String := none
   /-- The worker keyword and its frame before lifting adds captures. -/
-  call? : Option ((Nat × Nat) × Signature) := none
+  call? : Option WorkerSite := none
   deriving Inhabited
 
 /-- One complete top-level declaration. Block bodies retain their lexical

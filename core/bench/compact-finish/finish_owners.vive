@@ -1,10 +1,10 @@
 import workload (remove_prefix)
 
 pub fn finish_owners_run n mode:word -> result:word
-  using vec := buffer.init<owner>(n)?
+  using vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, owner.from(i, i ^ 90)?)?
-  remove_prefix(edit vec, ..)?
+    buffer.put(vec, owner.from(i, i ^ 90))?
+  remove_prefix(edit vec, ..)
   h := vec.len
   while try buffer.take(vec, data)
     using data

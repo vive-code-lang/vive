@@ -14,13 +14,15 @@ open Vive.Source in
 theorem physical_stages (read : (ctx : Context).physical s r words body = .ok t)
     (ordinary : RowHead.begins r.slice Bodies.ambientWords = false)
     (expands : ctx.sites.isEmpty = false) (localFile : ctx.exportedOnly = false) :
+    Rows.Physical.readContract ctx.sites ctx.path r words = .ok () ∧
     ∃ pair, Vive.Source.Headers.physicalProcedure ctx.typeName? r ⟨r.number,visibleHeader words,ctx.file,1⟩ words = .ok pair ∧
       t.procedures = s.procedures.insert r.number pair := by
   simp only [Context.physical,ordinary,expands,localFile,Bool.false_or,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at read
+  obtain ⟨⟨⟩,checked,read⟩ := bind_iff.mp read
   obtain ⟨⟨header,proc⟩,raw,read⟩ := bind_iff.mp read
   obtain ⟨⟨n,c⟩,_,read⟩ := bind_iff.mp read
   cases read
-  refine ⟨(header,proc),raw,?_⟩
+  refine ⟨checked,(header,proc),raw,?_⟩
   simp only [Scope.annotateSlots]
   split <;> rfl
 

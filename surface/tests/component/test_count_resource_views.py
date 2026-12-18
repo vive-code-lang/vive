@@ -49,15 +49,15 @@ class CountResourceViews(unittest.TestCase):
                                  [row["expected"] for row in rows])
 
     def test_loan_cannot_be_used_to_mutate_or_move_the_owner(self):
-        for call, why in (("vector_push(edit vec, 1)?", "ref<buffer"), ("drop vec", "borrowed")):
+        for call, why in (("vector_push(edit vec, 1)", "ref<buffer"), ("drop vec", "borrowed")):
             source = SOURCE.replace("    match try vector_copy_at", "    " + call + "\n    match try vector_copy_at")
             with self.subTest(call=call), self.assertRaisesRegex(Diagnostic, why):
                 request("check", path=str(PACKET / "current.vive"), source=source)
 
     def test_nested_reads_keep_the_same_owner(self):
-        lines = ["fn read0(vec:&Vector<word>, i:word):word => vector_copy_at(vec, i)?"]
+        lines = ["fn read0(vec:&Vector<word>, i:word):word => vector_copy_at(vec, i)"]
         for depth in range(1, 12):
-            lines.append(f"fn read{depth}(vec:&Vector<word>, i:word):word => read{depth - 1}(vec, i)?")
+            lines.append(f"fn read{depth}(vec:&Vector<word>, i:word):word => read{depth - 1}(vec, i)")
         source = SOURCE.replace("match try vector_copy_at", "match try read11") + "\n".join(lines)
         result = request("run", path=str(PACKET / "current.vive"), source=source,
                          entry="run", inputs=[7, 11, "18446744073709551615", 11])

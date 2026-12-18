@@ -39,7 +39,7 @@ pub fn slice_as_rchunks<T> data width -> rest, rows
 pub fn slice_chunk_rows_len<T> data rows -> n => rows.shape.count
 
 pub fn slice_chunk_row<T> data rows index -> row:T[]
-  start, width := row_offset(&rows.shape, index)?
+  start, width := row_offset(&rows.shape, index)
   row = data[rows.base +% start,width]
 
 # The full rows and the remainder are disjoint children of the input.
@@ -63,5 +63,5 @@ namespace slice
 
   pub fn mut_chunk_row<P,T> edit rows:mutslice<T>, shape index edit state
     let start width
-    start, width = row_offset(..)?
+    start, width = row_offset(..)
     invoke slice_visit_mut_child_range rows start width state ?

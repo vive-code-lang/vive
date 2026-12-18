@@ -84,7 +84,7 @@ def session(work):
     ask(10, "definition", "middle", 3, col)
     open_file("arithmetic")
     open_file("another", "module another\nimport arithmetic as math\n"
-              "pub fn again(x:math.Word):math.Word => math.increment(x)?")
+              "pub fn again(x:math.Word):math.Word => math.increment(x)")
     ask(40, "references", "arithmetic", 0, 7, context={"includeDeclaration": False})
     ask(41, "definition", "middle", 1, 7)
     physical = "raw:7: α"
@@ -125,7 +125,7 @@ def session(work):
     ask(22, "completion", "read", 2, len(check))
     provider = "fn borrow(row:bytes<Page>) -> same:bytes<Page>@row\n  return row[..]\n"
     check = "  guard raw[1..6].Packet.marker == 5\n"
-    select = "  return borrow(page)?."
+    select = "  return borrow(page)."
     change("read", 3, header + check + select + "samples[0]\n" + provider)
     ask(23, "definition", "read", 3, len(select))
     ask(24, "hover", "read", 2, check.index("marker"))
@@ -142,20 +142,20 @@ def session(work):
                "fn count(acc, step limit:word) -> n:word\n"
                "  acc += step\n  n = acc +% limit\n"
                "fn probe(edit acc:word, step x:word) -> n:word\n"
-               "  y := count(.. limit: x)?\n  z := count(edit acc, step y)?\n  invoke count(.. limit: z)?\n")
+               "  y := count(.. limit: x)\n  z := count(edit acc, step y)\n  invoke count(.. limit: z)?\n")
     open_file("counter", counter)
     ask(27, "signatureHelp", "counter", 5, len("  y := count(.. limit: "))
     ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
-    rate = "fn probe(x) => rate(x, fee: 5)?"
-    open_file("rates", "places: word\nfn rate(x, base fee=2) => x +% base +% fee\n" + rate)
+    rate = "fn probe(x) => rate(x, fee: 5)"
+    open_file("rates", "places: word\nfn rate(x, base=2, fee=2) => x +% base +% fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
-    qualified = "fn probe(..left:Pair, ..right:Pair) => score(.., right.y: 5)?"
+    qualified = "fn probe(..left:Pair, ..right:Pair) => score(.., right.y: 5)"
     frame = "  invoke score(seed 2 3, right.y: 4, value: result, code: why)?"
-    bundle = "fn bundle(..a:Pair, ..b:Pair) => score(..a, ..b, y: 6, 5)?"
+    bundle = "fn bundle(..a:Pair, ..b:Pair) => score(..a, ..b, y: 6, 5)"
     method = "  if try invoke Box_n(task.item, value: v, code: why)"
-    indexed = "  fn get{k}(boxes:Box[1],step{k}:word):word => step{k} +% step{k} +% boxes[0].n(3)?"
+    indexed = "  fn get{k}(boxes:Box[1],step{k}:word):word => step{k} +% step{k} +% boxes[0].n(3)"
     open_file("groups", "places: word\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if left.x == 0 fail 9\n  return left.x +% right.y +% fee\n"
@@ -164,7 +164,7 @@ def session(work):
               "fn Box_n(box:Box, fee=2) -> value ! code\n"
               "  if box.n == 0 fail 8\n  return box.n +% fee\n"
               f"fn fetch(..task:Work):word\n{method}\n"
-              "    boxes:Box[1] := [task.item]\n    return boxes[0].n(3)?\n  return why\n"
+              "    boxes:Box[1] := [task.item]\n    return boxes[0].n(3)\n  return why\n"
               f"static for k in [1 2]\n{indexed}\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
@@ -179,7 +179,7 @@ def session(work):
     ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
     ask(97, "references", "groups", 12, len("fn "), context={"includeDeclaration": False})
     ask(116, "signatureHelp", "groups", 21, indexed.index("3"))
-    row = "  return id.read_id()? +% x.read()?"
+    row = "  return id.read_id() +% x.read()"
     open_file("ids", "places: word\ndomain ID = word\n"
               "fn ID_read(x:ID):word => word(x) +% 3\nfn word_read(x:word) => x +% 7\n"
               f"methods ID_read as read_id, word_read as read\nfn result(x):word\n  id := ID(x)\n{row}\n")
@@ -208,8 +208,8 @@ def session(work):
     ask("group-stream", "definition", "cells", 7, grouped.index("samples"))
     open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n"
               "pub fn BE(n:word):word => n\n")
-    selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)?"
-    inspect = "fn inspect(data:bytes<Packet>):word => data.BE.u16le.BE[0] ^ data.BE(2)?"
+    selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)"
+    inspect = "fn inspect(data:bytes<Packet>):word => data.BE.u16le.BE[0] ^ data.BE(2)"
     open_file("layout", "import formats as data\ntype u16le = bytes<u32be>\npacked Packet cell:u16le\n"
               "fn read(src:u16le, data:bytes<\n  u16le\n" + selections + "\ntype BE = bytes<u16be>\n" + inspect + "\n")
     ask("layout-uses", "references", "layout", 1, 5, context={"includeDeclaration": False})
@@ -225,7 +225,7 @@ def session(work):
     ask("formats", "references", "sequence", 0, 5, context={"includeDeclaration": False})
     ask("payload", "references", "sequence", 3, payload.rindex("u16le"), context={"includeDeclaration": False})
     open_file("wire_methods", "pub fn tag(n:word):word => n\npub bytefields row 8 kind:u8@0\n")
-    wire_call = "  return Header.tag +% x +% Header.tag(0)?\n"
+    wire_call = "  return Header.tag +% x +% Header.tag(0)\n"
     open_file("named_wire", "import wire_methods as Header\nbytefields Header 2 tag:u16le@0\n"
               "record Local tag:word extent:word derive copy forget\n"
               "pub fn read(edit raw:mutbytes, tag:word):word\n  set n Header.extent\n  Header:Local := ..0\n"
@@ -261,11 +261,11 @@ def session(work):
               "pub record Pair n:word derive copy forget\n"
               "pub fn first(item:&Pair) -> y:word => item.n\n"
               "pub fn `my-id`(`true`:word):word\n  guard true\n  return `true`\n")
-    keep = "pub fn run(x:bool):bool !{spawn} => h.keep(x)?"
-    copy = "pub fn copy(item:&longer.Pair) -> y:word => h.first(item)?"
-    total = "fn sum(data:span):word => words.total(data)?"
+    keep = "pub fn run(x:bool):bool !{spawn} => h.keep(x)"
+    copy = "pub fn copy(item:&longer.Pair) -> y:word => h.first(item)"
+    total = "fn sum(data:span):word => words.total(data)"
     callee = "h. /* 🍋 */ `my-id`"
-    quoted = f"fn identity(x:word):word => {callee}(`true`:x)?"
+    quoted = f"fn identity(x:word):word => {callee}(`true`:x)"
     open_file("mixed", "module mixed\nimport helper as h\nimport helper as longer\nimport std.words\n"
               f"{keep}\n{copy}\n{total}\n{quoted}\n")
     target = utf16(quoted[:quoted.index("my-id") + 3])
@@ -288,7 +288,7 @@ def session(work):
     (work / "grants.vive").write_text(provider)
     open_file("grants", provider.replace("apply(x", "apply(edit x"))
     head = "fn run(edit `return`:Item):word => /* 🍋 */ g.apply("
-    field = "import grants as g\nrecord Item n:word derive copy forget\n" + head + "`return`.n)?\n"
+    field = "import grants as g\nrecord Item n:word derive copy forget\n" + head + "`return`.n)\n"
     cursor = at(2, utf16(head))
     point = dict(start=cursor, end=cursor)
 
@@ -301,7 +301,7 @@ def session(work):
     change("repair", 2, "edit ", range=point)
     fixes("fixed", point)
     change("grants", 2, provider.replace("apply(x", "apply(take x"))
-    scalar = "import grants as g\nfn run(take x:word):word => g.apply(edit x)?\n"
+    scalar = "import grants as g\nfn run(take x:word):word => g.apply(edit x)\n"
     start = scalar.splitlines()[1].index("edit x")
     marker = dict(start=at(1, start), end=at(1, start + len("edit")))
     change("repair", 3, scalar)
@@ -346,8 +346,8 @@ pub fn caller(prefix:word) -> n:word
 fragment Sum(place out, place i3, syntax K=3)
   f := fn(i3:word, row(v3):Row):word
     g := fn(i3:word, row(v3):Row):word => {i3} +% i3 +% i{K} +% v{K}
-    return g(i{K}:9,row:Row(1))? +% v{K}
-  out = f(i{K}:2,row:Row(3))?
+    return g(i{K}:9,row:Row(1)) +% v{K}
+  out = f(i{K}:2,row:Row(3))
 pub fn main(i3:word,other:word):word
   out := 0
   expand Sum(out, other)
@@ -373,7 +373,7 @@ pub fn caller():word
   src := "ABC"
   loan := "D"
   expand Bind(src, saved, loan)
-  return saved(loan)?
+  return saved(loan)
 """)
     ask("loanOrder", "signatureHelp", "lenders", 7, 17)
     ask("loanHover", "hover", "lenders", 7, 12)
@@ -381,7 +381,7 @@ pub fn caller():word
 record Row n:word derive copy forget
 fragment Pick(place out, place i, syntax key, syntax n=2)
   f := fn({key}(n):Row):word => {key}.n +% i.n +% {i}.n +% n +% {n}
-  out = f({key}:Row(9))?
+  out = f({key}:Row(9))
 pub fn main():word
   src := Sample(5)
   out := 0
@@ -394,11 +394,11 @@ pub fn main():word
     ask("operandField", "definition", "selected", 3, 54)
     ask("opened", "references", "selected", 3, 16, context={"includeDeclaration": False})
     defaulted = """record Row n:word derive copy forget
-fragment Pick(place dst, place `item`, syntax first=`item`, syntax key=`item`)
-  f := fn({first}:word):word
-    g := fn({key}:word):word => {item}.n +% `item` +% {first}
-    return g(9)?
-  dst = f(2)?
+fragment Pick(place dst, place src, syntax item=item, syntax key=item)
+  f := fn({item}:word):word
+    g := fn({key}:word):word => src.n +% item +% {item}
+    return g(9)
+  dst = f(2)
 pub fn main():word
   src := Row(5)
   dst := 0
@@ -407,11 +407,11 @@ pub fn main():word
 """
     open_file("defaulted", defaulted)
     ask("defaultInput", "references", "defaulted", 3, 13, context={"includeDeclaration": False})
-    ask("capturedField", "definition", "defaulted", 3, 39)
-    supplied = defaulted.replace("first=`item`, syntax key=`item`", "key, syntax first=`item`")
-    open_file("supplied", supplied.replace("Pick(dst, src)", "Pick(dst, src, item)"))
+    body = defaulted.splitlines()[3]
+    ask("capturedField", "definition", "defaulted", 3, body.index("src.n") + 4)
+    open_file("supplied", defaulted.replace("Pick(dst, src)", "Pick(dst, src, item, other)"))
     ask("outerInput", "references", "supplied", 2, 11, context={"includeDeclaration": False})
-    source = "fn read(self:word):word => self.value()?"
+    source = "fn read(self:word):word => self.value()"
     open_file("keyword", "fn fn(x:word):word => x\nmethods fn as value\n" + source)
     ask("keyword", "definition", "keyword", 2, source.index("value"))
     # Unknown notifications consume their entire frame before the next request.
@@ -432,8 +432,8 @@ pub fn main():word
     assert [r["range"]["start"] for r in values[114]] == [at(1, 26), at(3, 22), at(12, 21)]
     assert [r["range"]["start"] for r in values[115]] == [at(12, 48)]
     assert [r["range"]["start"] for r in values["outer"]] == [at(5, 10)]
-    assert [r["range"]["start"] for r in values["inner"]] == [at(3, 50), at(3, 56), at(4, 13)]
-    assert [r["range"]["start"] for r in values["outerField"]] == [at(4, 36)]
+    assert [r["range"]["start"] for r in values["inner"]] == [at(3, 42), at(3, 50), at(3, 56), at(4, 13)]
+    assert [r["range"]["start"] for r in values["outerField"]] == [at(4, 35)]
     sig = values["loanOrder"]["signatures"][0]
     assert "Pair@loan.blob&loan.blob" in sig["label"]
     note = sig["documentation"]
@@ -445,7 +445,7 @@ pub fn main():word
     assert values["operandField"]["range"]["start"] == at(0, 14)
     assert [r["range"]["start"] for r in values["opened"]] == [at(3, 59)]
     for key in ("defaultInput", "outerInput"):
-        assert [r["range"]["start"] for r in values[key]] == [at(3, 44), at(3, 54)]
+        assert [r["range"]["start"] for r in values[key]] == [at(3, body.index("item")), at(3, body.index("{item}"))]
     assert values["capturedField"]["range"]["start"] == at(0, 11)
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]
@@ -583,7 +583,7 @@ def provider_session(work, explicit):
     library, leaf, client = [work / (name + ".vive") for name in ("library", "leaf", "client")]
     library.write_text("pub import leaf (read)\n")
     leaf.write_text("pub fn read(n:word):word\n  return n\n")
-    body = "pub fn run(n:word):word\n  return read(n)?\n"
+    body = "pub fn run(n:word):word\n  return read(n)\n"
     source = ("import proc read\n" if explicit else "import library (read)\n") + body
     changed = ("import proc read\nimport proc preview\n" if explicit else "import library (read, preview)\n") + body
 
@@ -602,7 +602,7 @@ def provider_session(work, explicit):
                  contentChanges=[dict(text=changed)])),
              message("vive/inspect", dict(textDocument=dict(uri=client.as_uri(), version=2),
                  entry="run", position=at(3 if explicit else 2, 2),
-                 trials=["return read(n)?", "return preview(n)?"]), 3),
+                 trials=["return read(n)", "return preview(n)"]), 3),
              message("shutdown", id=2), message("exit")]
     options = ["--core-library", library] if explicit else []
     out = subprocess.run([SERVER, *options], input=b"".join(calls), capture_output=True, check=True)

@@ -1,4 +1,4 @@
 import "jobs.vive" (heap_edit_run)
 
 pub fn heap_edit_clock n mode:word -> result:word
-  return heap_edit_run(n, if mode == 5 then 0 else n, mode, 7)?
+  return heap_edit_run(n, if mode == 5 then 0 else n, mode, 7)

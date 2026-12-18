@@ -2,7 +2,7 @@ import std.slice_iter (SliceIter, slice_iter_next, slice_iter_next_back, slice_i
 
 pub fn advance<T>(data:T[], edit iter:SliceIter<T>@data, skip:word, jump back:bool) -> item:&T@data
   if jump
-    if back return slice_iter_nth_back(data, edit iter, skip)?
-    return slice_iter_nth(data, edit iter, skip)?
-  if back return slice_iter_next_back(data, edit iter)?
-  return slice_iter_next(data, edit iter)?
+    if back return slice_iter_nth_back(data, edit iter, skip)
+    return slice_iter_nth(data, edit iter, skip)
+  if back return slice_iter_next_back(data, edit iter)
+  return slice_iter_next(data, edit iter)

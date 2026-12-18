@@ -4,10 +4,10 @@ namespace deque
   # Keep the half-capacity threshold after exact reservations too.
   pub fn shrink_to<T>(edit deq:Deque<T>, minimum:word)
     root := &deq
-    cap := deque_capacity(root)?
-    target := max(deque_len(root)?, minimum)
+    cap := deque_capacity(root)
+    target := max(deque_len(root), minimum)
     if cap == 0 || target > (cap >> 1) return
-    fresh := deque_init<T>(target)?
+    fresh := deque_init<T>(target)
     if !try deque_append(edit fresh deq)
       retry
         invoke deque_release_empty(move fresh) or retry
@@ -17,4 +17,4 @@ namespace deque
     move fresh deq
 
   pub fn shrink_to_fit<T>(edit deq:Deque<T>)
-    shrink_to(edit deq, 0)?
+    shrink_to(edit deq, 0)

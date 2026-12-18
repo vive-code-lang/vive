@@ -2,7 +2,11 @@
 import Vive.Core.ByteLiterals.Decode
 import Vive.Source.TypeGroups
 import Vive.Surface.Syntax.Cursor
-import Vive.Surface.Frame.Family.Template
+import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Intrinsic
+import Vive.Surface.Intrinsic.Values
+import Vive.Source.LayoutQuery
+import Vive.Source.StorageOps
 import Vive.Surface.Frame.Family.Integer
 
 /-! Read template names, place paths and literal rows. Calls and table
@@ -71,8 +75,8 @@ def indices (stem : String) (bare : Bool) : Parse String := do
     path ← cellFields (path ++ "[" ++ i ++ "]")
   return path
 
-/-- A field or index selects storage. A lone name can still supply
-    grammar, and a qualified code keeps its lexical family. -/
+/-- A field or index selects storage. A lone name can select a
+    declaration, and a qualified code keeps its lexical family. -/
 def placePath (root : Token) (path : String) :=
   match root.role with
   | .privateWord key _ => if path == root.text then path else key ++ path.drop root.text.length
@@ -124,8 +128,7 @@ def NumberCell.admits (v : NumberCell) (s : Cursor) :=
 
 /-- Recognize an integer stored as one cell, including its outer
     parentheses when a table or fragment is read back from source. -/
-@[inline] def readNumeral? (s : Cursor) (digits? : Token → Option α)
-    (finish : Nat → Option Nat → Bool → α → β) : Option β := do
+def numberCell? (s : Cursor) : Option NumberCell := do
   let text := fun i => (s.tokenAt (s.pos+i)).text
   let wrapped := text 0 == "("
   let first := wrapped.toNat
@@ -135,15 +138,11 @@ def NumberCell.admits (v : NumberCell) (s : Cursor) :=
   let value := if typed then first+2 else first
   let neg := text value == "-"
   let digits := value+neg.toNat
-  let n ← digits? (s.tokenAt (s.pos+digits))
+  let n ← (number.value? (text digits)).map Int.ofNat
   let last := digits+typed.toNat+wrapped.toNat
   if typed then guard (text (digits+1) == ")")
   if wrapped then guard (text last == ")")
-  return finish last (if typed then some first else none) neg n
-
-def numberCell? (s : Cursor) : Option NumberCell :=
-  readNumeral? s (fun t => (number.value? t.text).map Int.ofNat) fun last kind neg n =>
-    ⟨last,kind,if neg then -n else n⟩
+  return ⟨last,if typed then some first else none,if neg then -n else n⟩
 
 def tupleRow (s : Cursor) := s.tokenAt.text == "(" && (numberCell? s).isNone
 
@@ -154,17 +153,7 @@ def isolated (s : Cursor) (last : Nat) :=
     [",","]",")","<eof>"].contains (s.tokenAt (s.pos+last+1)).text
   left && right
 
-/-- A supplied numeral still has one column, an issuer and a sign. -/
-def openNumber? (s : Cursor) (supplied : Token → Bool) : Option (Nat × Token) := do
-  let (last,kind,neg,t) ← readNumeral? s (fun t => if supplied t then some t else none)
-    fun last kind neg t => (last,kind,neg,t)
-  let ty := kind.map fun i => (s.tokenAt (s.pos+i)).text
-  guard (ty.all (fun name => (StaticWord.integer? name).isSome) && isolated s last)
-  let value := (if neg then "-" else "") ++ t.text
-  let value := ty.elim value fun name => name ++ "(" ++ value ++ ")"
-  return (last,{t with text := "(" ++ value ++ ")"})
-
-/-- Static rows also admit single infix tokens. Call payloads keep the value grammar. -/
+/-- A static row contains values and typed integers. -/
 def rowValue : Parse String := do
   let s ← get
   let t := s.tokenAt
@@ -181,9 +170,7 @@ def rowValue : Parse String := do
         else s!"expected a primitive integer type, found '{name.text}'"
     modify fun c => {c with pos := c.pos+v.last+1}
     return v.spelling s
-  if Parser.power t.text == 0 then value
-  else if isolated s 0 then return (← take).text
-  else syntaxError t "expected a standalone infix operator"
+  value
 
 def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
   let mut out := #[]
@@ -223,109 +210,52 @@ def tableName : Parse (Bool × Token) := do
 
 def roleKey (key : String) := Source.memberName (unbraced key)
 
-/-- A protected parameter keeps its spelling for substitution, including
-    when its name is also a Boolean literal. -/
-def inputName (word : String) :=
-  !booleanWord word && Identifier.valid (Source.memberName word) true
+/-- A compile-time name must never replace an unquoted grammar word. -/
+def keyword (word : String) :=
+  Logical.contextual word || (word matches "val" | "pack" | "unpack" | "inject" | "dup" | "release") ||
+    (Source.StorageOp.group? word matches some .word) ||
+    valueIntrinsic word || (Intrinsic.integer? word).isSome || (Source.LayoutQuery.fromCall? word).isSome
 
-def inputLabel := readName (fun _ => inputName)
+def inputName (word : String) :=
+  !keyword word && Identifier.valid (Source.memberName word) true
 
 def inBraces (key : String) := key.front == '{' && key.back == '}'
 
 def bracedName (key : String) := inBraces key && inputName (unbraced key)
 
-/-- An enclosing expansion can join a braced name into one token
-    or supply the private symbol of a statement fragment. -/
-def joinedName (key : String) :=
-  privateName key || bracedName key
+/-- Quoting an ordinary identifier preserves its identity.
+    Keywords and hyphenated names keep their escape in a lexical slot. -/
+def bindingName (name : String) :=
+  if privateName name then name else
+  let key := Source.memberName name
+  if Identifier.valid key && !keyword key then key else "`" ++ key ++ "`"
 
-/-- A mark covering an entire hole keeps the braced key
-    independent from its bare spelling. A selected place can mark an
-    already braced name. A pending input retains its own layer. -/
-def wholeHole? (t : Token) : Option String :=
-  if let .composed [(0,m)] := t.role then
-    if (privateName t.text || m.spelling?.isSome) && m.width == t.text.length then
-      some (if m.pending?.isNone && inBraces t.text then t.text else "{" ++ t.text ++ "}")
-    else none
-  else none
+/-- An escaped word can name the same binding. Bare keywords
+    keep the meaning given by their grammatical position. -/
+@[inline] def operandKey (word : String) :=
+  if word.front == '`' then bindingName word else word
 
-/-- A bare input or an explicit use of this name in an earlier
-    invocation still identifies its operand. A differently named
-    hole can relay the literal. -/
-def earlierOperand (name : String) (site? : Option (String × Nat))
-    (uses : List ((String × Nat) × String)) :=
-  uses.any fun (owner,key) =>
-    site?.all (· != owner) && (key.front != '{' || roleKey key == roleKey name)
-
-/-- A column shadowing an inherited role binds the name written in the body. -/
-def parameterKey (t : Token) : String := Id.run do
-  if t.role matches .privateWord _ (some _) then return t.text
-  -- A marker received through a relay still identifies an operand.
-  -- A bare binder gives the supplied literal its own column name.
-  if t.text.front == '`' then
-    if let .composed [(0,m)] := t.role then
-      if let some (.via _ ((site,key)::prior)) := m.pending? then
-        if m.width == t.text.length && key.front != '{' && !earlierOperand t.text (some site) prior then
-          return t.text
-  return (wholeHole? t).getD t.placeKey.text
+def parameterKey (t : Token) :=
+  if t.role matches .privateWord _ (some _) then t.text else bindingName t.placeKey.text
 
 def parameter (joined : Bool) : Parse String := do
-  let t ← peek
-  if t.text == "{" then
-    let _ ← take
-    let name ← inputLabel
-    expect "}"
-    return parameterKey {t with text := "{" ++ name.text ++ "}"}
-  if joined && joinedName t.text then return parameterKey (← take)
-  return parameterKey (← inputLabel)
+  let t ← readName fun _ word => inputName word || joined && privateName word
+  return parameterKey t
 
-def boundNames (selection : Bool) (names : List String) : List String :=
-  if selection then names.filter (· != "_") else names
+def boundNames (names : List String) := names.filter (· != "_")
 
-/-- Commas separate parenthesized names. A plain static header ends at
-    'in', so it can bind several names without punctuation. -/
-def moreNames (tuple selection : Bool) : Parse Bool := do
+/-- A tuple separates names with commas. A plain header ends at 'in'. -/
+def moreNames (tuple : Bool) : Parse Bool := do
   if tuple then return ← accept ","
-  if selection then
-    let next := (← peek).text
-    return next != "in" && next != "<eof>"
-  return false
+  let next := (← peek).text
+  return next != "in" && next != "<eof>"
 
-/-- A projected identifier still names its private root and any
-    supplied suffix. Read those spellings once across the header. -/
-def columnRoots (s : Cursor) (count : Nat) : Std.HashMap String String := Id.run do
-  let mut roots : Std.HashMap String String := {}
-  let mut left := count
-  for i in [:s.pos] do
-    let t := s.tokens[s.pos-1-i]!
-    if t.text matches "," | ")" | "{" | "}" then continue
-    if privateName t.text then
-      let written := match t.role with
-        | .composed ((0,m)::_) => m.spelling?.map (· ++ t.text.drop m.width)
-        | _ => t.privateSpelling? t.text
-      if let some name := written then roots := roots.insert t.text (roleKey name)
-    left := left-1
-    if left == 0 then break
-  return roots
-
-def columnRole (roots : Std.HashMap String String) (name : String) :=
-  let key := roleKey name
-  if key.front == '{' then roleKey key else roots.getD key key
-
-def parameters (tuple : Bool) (joined selection written := false)
-    (index? : Option String := none) : Parse (Array String) := do
-  let names ← series (parameter joined) (moreNames tuple selection)
+def parameters (tuple joined : Bool) (index? : Option String) : Parse (Array String) := do
+  let names ← series (parameter joined) (moreNames tuple)
   if tuple then expect ")"
-  -- Establish shadowing before checking the resolved column names.
-  if written then pure names else do
-    let s ← get
-    let columns := boundNames selection (index?.toList ++ names.toList)
-    let key := if selection && joined && !columns.tail.isEmpty then
-        columnRole (columnRoots s (names.size + index?.isSome.toNat))
-      else roleKey
-    unless Vive.allDistinct (columns.map key) do
-      syntaxError (← peek) "duplicate family parameter"
-    return names
+  unless Vive.allDistinct (boundNames (index?.toList ++ names.toList)) do
+    syntaxError (← peek) "duplicate family parameter"
+  return names
 
 def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Parse (Array α) :=
   match arity with
@@ -362,12 +292,21 @@ def readLiteral (cell : Parse α) (arity : Nat) : Parse (Array (Array α)) := do
 abbrev literal := readLiteral rowValue
 
 /-- A supplied key and a private array can belong to different modules. -/
-def indexSites (s : Cursor) (stop : Nat) : List Site := Id.run do
+def indexSites (s : Cursor) (stop : Nat) : List IndexSite := Id.run do
   let mut keys := []
   for i in [s.pos+1:stop] do
     if s.tokens[i]!.text == "[" then
       let j := i+1 + (s.tokens[i+1]!.text == "@").toNat
-      keys := s.tokens[j]!.toSite :: keys
+      let selector := if i == s.pos+1 || i >= s.pos+3 && s.tokens[i-2]!.text == "::" then
+          ((s.tokens.extract (s.pos+1) (i+1)).toList.map (·.toSite))
+        else []
+      let mut terms := []
+      for k in [j+1:stop] do
+        let t := s.tokens[k]!
+        if t.text matches "[" | "]" then break
+        terms := t.toSite :: terms
+      let components? := if terms.isEmpty then none else some terms.reverse
+      keys := {toSite := s.tokens[j]!.toSite, selector, components?} :: keys
   return keys.reverse
 
 def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
@@ -376,13 +315,20 @@ def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
     | .privateWord key formal => if first.text == value then .privateWord key formal else .ordinary
     | .spelling _ | .composed _ =>
       if first.text == value then (first.privateSpelling? value).elim .ordinary .spelling else .ordinary
-    | .catalog place cell _ => .catalog place cell
     | _ => .ordinary
   let inherited := match first.role with
-    | .indexed keys | .catalog _ _ keys => keys
+    | .indexed keys => keys
     | _ => []
   let indices := if stop ≤ s.pos+1 then inherited else inherited ++ indexSites s stop
-  {toSite := first.toSite, role, indices? := if indices.isEmpty then none else some indices}
+  -- A qualifier owns the name. Keep the suffix's assembly when they
+  -- become one selected column.
+  let part := if stop > s.pos+2 && s.tokens[s.pos+1]!.text == "." &&
+      indices.isEmpty && (first.part matches .whole) then
+    match s.tokens[stop-1]!.part with
+    | .assembled file line _ => SourcePart.assembled file line first.ordinal
+    | _ => first.part
+  else first.part
+  {toSite := {first.toSite with part}, role, indices? := if indices.isEmpty then none else some indices}
 
 def locatedValue : Parse (String × CellSite) := do
   let start ← get

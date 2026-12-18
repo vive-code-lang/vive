@@ -13,8 +13,8 @@ pub host Root
   text:str ready:bool count:word
   leaf:Leaf texts:str[] children:Root[]
 pub fn inspect(val root:Root):word
-  child := root.children[0]?
-  name := child.texts[0]?
+  child := root.children[0]
+  name := child.texts[0]
   guard child.ready, name == root.text
   return child.leaf.parent.count
 """
@@ -58,10 +58,10 @@ pub fn choose(value:N):Reply => Reply.Ok(value)
             source = """import "order.vive" as host
 domain Order = 0..=9
 pub fn count(val input:host.Order, scalar:Order):word
-  cond := input.conditions[0]?
+  cond := input.conditions[0]
   guard cond.desc
   return cond.fields.len +% word(scalar)
-pub fn ordinary(value:host.N):host.Reply => host.choose(value)?
+pub fn ordinary(value:host.N):host.Reply => host.choose(value)
 """
             path.write_text(source)
             signature, = request('signature', path=path, entry='count')['signatures']
@@ -75,7 +75,7 @@ pub fn ordinary(value:host.N):host.Reply => host.choose(value)?
 
     def test_host_can_name_a_domain_or_function(self):
         for source in ('domain host = 0..=9\npub fn run(x:host):host => x',
-                       'fn host(x:word):word => x\npub fn run(x:word):word => host(x)?'):
+                       'fn host(x:word):word => x\npub fn run(x:word):word => host(x)'):
             with self.subTest(source=source):
                 observed = request('run', path='<source>', source=source, entry='run', inputs=[8])
                 self.assertEqual(observed['observation']['result'], 8)

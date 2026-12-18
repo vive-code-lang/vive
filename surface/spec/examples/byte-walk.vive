@@ -5,4 +5,4 @@ fn visit(edit cell:mutbytes, logical stop:word)
 pub fn walk(edit input:mutbytes, first count stop:word)
   for offset in ..count
     logical := first + offset
-    visit(edit input[logical,1], logical, stop)?
+    visit(edit input[logical,1], logical, stop)

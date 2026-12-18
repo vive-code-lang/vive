@@ -5,20 +5,11 @@ import Vive.Surface.Lexer.ASCII
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
 namespace Vive.Surface
 
-/-- A selected column is scoped to an invocation or to the statement
-    whose syntax input wrote this interpolation. -/
-inductive Frame.MarkScope where
-  | delayed (address name : String)
-  | syntaxInput (definition : String × Nat)
-  | via (issuer? : Option (String × Nat)) (roles : List ((String × Nat) × String))
-  deriving Repr, DecidableEq
-
 /-- A private root can also name a literal role, type or procedure. -/
 structure Frame.LocalMark where
   width : Nat
   /-- A private place keeps its authored spelling for roles and types. -/
   spelling? : Option String := none
-  pending? : Option MarkScope := none
   deriving Repr, DecidableEq
 
 abbrev Frame.LocalMarks := List (Nat × Frame.LocalMark)
@@ -71,12 +62,18 @@ inductive Frame.CellRole where
   | ordinary
   | privateWord (place : String) (formal : Option Frame.WorkerRead := none)
   | spelling (name : String)
-  | catalog (place : String) (cell : Site)
+  deriving Repr, DecidableEq
+
+/-- A packed index retains the worker’s selector and the sites
+    of the key and any components that complete it. -/
+structure Frame.IndexSite extends Site where
+  selector : List Site := []
+  components? : Option (List Site) := none
   deriving Repr, DecidableEq
 
 structure Frame.CellSite extends Site where
   role : Frame.CellRole := .ordinary
-  indices? : Option (List Site) := none
+  indices? : Option (List Frame.IndexSite) := none
   deriving Repr, DecidableEq
 
 def Frame.CellSite.place (s : Frame.CellSite) (value : String) :=
@@ -88,12 +85,11 @@ abbrev Frame.RangeCells := List (String × String × Option Frame.CellSite)
 
 /-- Column names and the printed line of their binder, innermost first. -/
 abbrev Frame.RowHeaders := List (Array String × Nat)
-abbrev Frame.RowSlots := List (Nat × List (String × String))
 
 /-- A range chooses its operands after static row expansion. Keep the
     selections and renamings in the order a written name sees them. -/
 inductive RangeStep where
-  | select (cells : Frame.RangeCells) (headers : Frame.RowHeaders) (supplied : Frame.RowSlots)
+  | select (cells : Frame.RangeCells) (headers : Frame.RowHeaders)
   | copy (line : Nat) (stamp : String)
   deriving Repr, DecidableEq
 
@@ -109,15 +105,17 @@ inductive TokenRole where
   | composed (holes : Frame.LocalMarks)
   /-- A place selected by a checked operand or an explicit template input. -/
   | forwarded
+  /-- A resident coordinate and its field selection have already been read. -/
+  | savedIndex
   | copiedRange (steps : List RangeStep)
   /-- Each index of a packed path can come from a different input. -/
-  | indexed (indices : List Site)
+  | indexed (indices : List Frame.IndexSite)
   | spelling (name : String)
   /-- A projected alias keeps its own use site and the selector's lexical origin. -/
   | fieldAlias (name : String) (site : Site) (nominal? : Option String)
-  | column (name : ColumnName)
-  /-- A constructor selected in a template’s defining scope. -/
-  | constructor
+  | column (ref : ColumnName)
+  /-- A lexical constructor. A static conversion keeps its bound scalar type. -/
+  | constructor (type? : Option String := none)
   /-- A scalar's bit constructor keeps the type resolved at its use site. -/
   | fromBits (name : String)
   /-- A built-in operation chosen before procedure lookup. -/
@@ -142,14 +140,14 @@ inductive TokenRole where
   /-- A contextual word retains its syntax until a reader selects a place.
       A formal belongs to its worker's frame across static copies. -/
   | privateWord (name : String) (formal : Option Frame.WorkerRead := none)
-  /-- A quoted row key keeps its catalog here and its place in the selecting cell. -/
-  | catalog (place : String) (cell : Site) (indices : List Site)
-  /-- A computed name has a place site without a separate lexical key. -/
-  | rowPlace (key? : Option String) (cell : Site)
+  /-- A computed place keeps the site of its selection. -/
+  | rowPlace (cell : Site)
   /-- A quoted callee selects a lexical declaration. A template may bind it to a type. -/
   | declared (name : String) (nominal : Bool)
   /-- Implicit punctuation for a whitespace-separated operand group. -/
   | operandDelimiter
+  /-- A loop enclosure keeps its binding index independently of its authored site. -/
+  | iteration (row : Nat)
   deriving Inhabited, Repr, DecidableEq
 
 /-- Both `..` and the shorthand `place row.x` can select a role by name. -/
@@ -164,8 +162,10 @@ structure Token extends Site where
   role : TokenRole := .ordinary
   /-- Width of the authored spelling before substitution. -/
   width : Nat := text.length
-  /-- Exclusive end of a spelling folded across physical lines. -/
+  /-- Exclusive end when the spelling crosses a physical line. -/
   continuation? : Option (Nat × Nat) := none
+  /-- A substituted operand cannot supply a surrounding keyword or delimiter. -/
+  lexical : Bool := true
   deriving Inhabited, Repr
 
 @[inline] def Token.isDelimiter (t : Token) := t.role matches .operandDelimiter
@@ -175,7 +175,7 @@ structure Token extends Site where
 
 @[inline] def Token.isReceiver (t : Token) := t.role matches .receiver _
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
-@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _ | .declared _ true
+@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor _ | .integer _ | .fromBits _ | .declared _ true
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
@@ -183,8 +183,10 @@ def Site.delimiter (s : Site) (text : String) : Token := {s with text,role := .o
 
 def Site.forwarded (s : Site) (text : String) : Token := {s with text, role := .forwarded}
 
+/-- Keep one identifier at the operand site. The column retains the full family path. -/
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
-  {site.token ("`" ++ SourceSlots.spelling col.family ++ "`") with role := .column col}
+  let name := SourceSlots.spelling (Identifier.short col.family)
+  {site.token ("`" ++ name ++ "`") with role := .column col}
 
 /-- Exclusive end of a single-line spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
@@ -215,7 +217,6 @@ def Token.through (t last : Token) : Token :=
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
   | .spelling name | .fieldAlias name .. | .sumTag name | .declared name _ => some name
-  | .rowPlace name? _ => name?
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
@@ -291,7 +292,9 @@ def callName (root : Token) (fields : Array Token) : Token :=
     let spelling := match root.role with
       | .composed _ => root.privateSpelling? (root.text.takeWhile (· != '<'))
       | _ => root.constructorName
-    {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
-               role := .qualified fields.back!.toSite spelling}
+    let lexical := root.lexical && fields.all (·.lexical)
+    let token := if lexical then root else root.through fields.back!
+    {token with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
+                lexical, role := .qualified fields.back!.toSite spelling}
 
 end Vive.Surface

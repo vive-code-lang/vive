@@ -32,12 +32,12 @@ class PublicOwningConsumers(unittest.TestCase):
 
     def test_resource_modes_stay_closed_across_public_calls(self):
         for body, reason in [
-            ("fn bad(take owner:w.Clean):w.WriteState => p.flush(move owner)?", "expected p.Dirty, found w.Clean"),
-            ("fn bad(take owner:w.Dirty):w.WriteState => p.flush(owner)?", "Pass 'move owner'"),
+            ("fn bad(take owner:w.Clean):w.WriteState => p.flush(move owner)", "expected p.Dirty, found w.Clean"),
+            ("fn bad(take owner:w.Dirty):w.WriteState => p.flush(owner)", "Pass 'move owner'"),
             ("fn bad(take owner:w.Dirty):w.WriteState\n"
-             "  report := p.flush(move owner)?\n  return p.flush(move owner)?", "not definitely live"),
+             "  report := p.flush(move owner)\n  return p.flush(move owner)", "not definitely live"),
             ("fn bad(take report:w.WriteState)\n  drop report", "no implicit disposer"),
-            ("fn bad(take owner:w.Dirty):w.Dirty => p.flush(move owner)?", "requires p.WriteState"),
+            ("fn bad(take owner:w.Dirty):w.Dirty => p.flush(move owner)", "requires p.WriteState"),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
                 request("check", path=SOURCE, source=SOURCE.read_text() + "\n" + body + "\n")
@@ -48,7 +48,7 @@ class PublicOwningConsumers(unittest.TestCase):
             shutil.copy(WRITER / "writer.vive", provider)
             client.with_name("twin.vive").write_text("pub resource Dirty handle:word\n")
             source = ('import "twin.vive" as twin\n' + client.read_text()
-                      + "\nfn bad(take owner:twin.Dirty):w.WriteState => p.flush(move owner)?\n")
+                      + "\nfn bad(take owner:twin.Dirty):w.WriteState => p.flush(move owner)\n")
             with self.assertRaisesRegex(Diagnostic, "expected p.Dirty, found twin.Dirty"):
                 request("check", path=client, source=source)
 

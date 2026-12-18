@@ -41,7 +41,8 @@ def parameterMode : HeaderPart → Parse String
     if parameterModifier lead (← Surface.peekAt 1) then
       if lead.text == "read" then
         Surface.syntaxError lead "use 'view' for read-only access or `read` to name the input"
-      return (← Surface.take).text
+      Surface.takeKeyword
+      return lead.text
     return ""
 
 def slotMode (role : String) (readOnly : Bool) : Source.SlotMode :=
@@ -80,12 +81,12 @@ def namedSlot (part : HeaderPart) (mode : String) : Parse (String × String) := 
     let marker ← Surface.peek
     if marker.text == "?" then
       unless mode.isEmpty do Surface.syntaxError marker s!"{mode} input '{name}' must be live"
-      discard Surface.take
+      Surface.takeKeyword
       return (name,"out")
   return (name,mode)
 
 @[inline] def annotation (stop : List String) (physical := false) : Parse (Option String) := do
-  if ← Surface.accept ":" then return some (← typeWord ("," :: stop) physical)
+  if ← Surface.acceptKeyword ":" then return some (← typeWord ("," :: stop) physical)
   return none
 
 /-- A role carries its input mode when both its type and mode come
@@ -101,7 +102,7 @@ def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : 
   let own := ty <|> part.declaredType? n
   let some t := own <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   let opening? := inheritedOpening part defaults mode ty n
-  return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?, typeRole? := if own.isNone then some n else none}
+  return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
 
 def openingField : Parse (String × Token) := do
   let t ← Surface.peek
@@ -168,10 +169,9 @@ structure WorkerNames where
 /-- Locate worker roles before specialization. A projection binds its
     root and opened names. Types, signature names and defaults may still
     be template arguments. A lender refers to a role. -/
-private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) : WorkerNames := Id.run do
+def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
   let mut inherits := ts[first]?.any (fun t => t.text matches ":" | "=>" | "<eof>")
   let mut names := []
-  let mut groups := []
   let mut annotations := []
   let mut lenders := []
   let mut refusal := false
@@ -181,14 +181,12 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
     if i < stop then continue
     let t := ts[i]!
     if t.text == "=>" then break
-    if defaults && (t.text matches "," | ")" | "->" | "!" | "=") then groups := names
     if t.text == "!" then
       inputs := false
       refusal := true
     if refusal && t.text != ":" then continue
     let prev := if i == first then "" else ts[i-1]!.text
-    if prev == "." || (defaults && prev == "::") then continue
-    if defaults && inputs && t.text == "&" && (i == first || prev == "(" || prev == ",") then continue
+    if prev == "." then continue
     if t.text == "->" then inputs := false
     if t.text == ".." then inherits := true
     if inputs && (i == stop || prev == "(" || prev == ",") then
@@ -196,7 +194,6 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
     else if t.text == ":" then
-      if defaults then names := groups
       -- Find the next parameter where signature normalization would
       -- insert a comma. The annotation may still contain syntax inputs.
       let mut g : Direct.Group := {kind := if inputs then .bare else .exits, closed := true}
@@ -215,21 +212,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
       if (inputs && implicitRole ts i) || (t.text.front != '{' && t.text.contains '{') then
         inherits := true
       names := t :: names
-      if defaults && inputs && prev == "&" then groups := names
       if ts[i+1]?.any startsSelector then
-        if defaults then
-          -- Indexes and field names can still be syntax inputs. Follow
-          -- the signature's group boundaries before resolving them.
-          let mut g : Direct.Group := {kind := .parenthesized,nesting := 1}
-          for j in [i+1:ts.size] do
-            let prior := ts[j-1]!
-            let u := ts[j]!
-            if g.nesting == g.level && !startsSelector u && prior.text != "." then
-              if ts[j+1]?.any (fun next => Direct.startsGroup g prior u next true) then groups := names
-              break
-            g := Direct.consume g prior u
-            stop := j+1
-          continue
         if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
           stop := end_.pos
           match binding.names with
@@ -240,16 +223,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
           | .remaining _ => pure ()
   return ⟨names,annotations,inherits,lenders⟩
 
-def workerNames (ts : Array Token) (first : Nat := 0) :=
-  readWorkerNames ts first false
-
-/-- A shared type applies to the whole group. An opening inherits its
-    root's type only. The field names are introduced by the opening. -/
-def workerDefaults (ts : Array Token) (first : Nat) :=
-  (readWorkerNames ts first true).roles
-
-/-- An initializer can call a procedure literally named `fn`. Use the
-    same body test when a template supplies the keyword. -/
+/-- An initializer can also call a procedure named `fn`. -/
 def workerHeader? (row : Array Token) (head : Nat) (nested : Bool) : Option WorkerNames := do
   guard (Layout.Line.headerBody row (head+1) (nested && !row[row.size-2]?.any (·.text == "?")))
   return workerNames row (head+1)
@@ -290,19 +264,22 @@ def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (de
   let binding ← selection (marker.toSite.token n) none
   let suffix ← Surface.peek
   if suffix.text == "?" then Surface.syntaxError suffix s!"cannot open fields of vacant parameter '{n}'"
-  let p ← parameter part {defaults with defaultType := none} mode (← annotation stop) n
+  let ty ← annotation stop
+  let p ← parameter part {defaults with defaultType := none} mode ty n
   return {p with opening? := some (formalOpening binding)}
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
-  unless ← Surface.accept "=" do return none
+  unless ← Surface.acceptKeyword "=" do return none
   let site ← Surface.peek
   return some (site,← Parser.declaredInteger)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless part matches .inputs | .suffix _ do return ps
   let some (site,v) ← integerDefault? | return ps
+  if (part matches .inputs) && ps.length != 1 then
+    Surface.syntaxError site "an input default needs one name. End the preceding group with a comma or a type"
   unless ps.all Parameter.acceptsDefault do
     Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}
@@ -325,11 +302,11 @@ def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) 
 /-- A loan names one typed input role. Its selection stays with the
     owner, and the ordinary reference type supplies read permission. -/
 def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
-  Surface.expect "&"
+  Surface.expectKeyword "&"
   let atName ← Surface.peek
   let n ← symbol
   let some ty := defaults.named? n | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
-  return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?, typeRole? := some n}
+  return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?}
 
 def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "&" then return [← borrowedParameter defaults]
@@ -408,7 +385,7 @@ def parameterSequence (part : HeaderPart) (defaults : PlaceTypes) (stop : List S
       | .error why => Surface.syntaxError (← Surface.peek) why
       | .ok names => pure names
     let fields := fields ++ entry.2
-    if ← Surface.accept "," then parameterSequence part (afterReceiver defaults) stop fields names
+    if ← Surface.acceptKeyword "," then parameterSequence part (afterReceiver defaults) stop fields names
     else return fields.toList
 partial_fixpoint
 
@@ -481,14 +458,14 @@ def roleParameters : Parse Unit := do
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "signature"
   roleParameters
-  let edit ← Surface.accept "edit"
-  Surface.expect ":"
+  let edit ← Surface.acceptKeyword "edit"
+  Surface.expectKeyword ":"
   namedDefaults known .roles edit
 
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"
   roleParameters
-  if ← Surface.accept ":" then
+  if ← Surface.acceptKeyword ":" then
     if known.defaultHere then
       Surface.syntaxError (← Surface.peek) "duplicate places default. Use a namespace block to change the type."
     let ty ← typeWord ["<eof>"]

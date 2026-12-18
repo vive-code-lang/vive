@@ -20,7 +20,7 @@ pub fn row_ratio(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     rhs := b.u64le[@offset]
     fp.from_bits x lhs
     fp.from_bits y rhs
-    x = ambient_f64_div(x, y)?
+    x = ambient_f64_div(x, y)
     out.u64be[@offset] = x.bits
 
 pub fn evaluate64 op a b c d -> out
@@ -29,14 +29,14 @@ pub fn evaluate64 op a b c d -> out
   static for code src dst in [34 i64 f64, 35 word f64, 36 f32 f64, 37 f64 f32]
     if op == code
       with ambient
-        number := src.from_bits(a)?
+        number := src.from_bits(a)
         converted := dst(number)
         return converted.bits
   static for code F order in [38 f64 max, 39 f64 min, 40 f32 max, 41 f32 min]
     if op == code
       with ambient
-        left := F.from_bits(a)?
-        right := F.from_bits(b)?
+        left := F.from_bits(a)
+        right := F.from_bits(b)
         chosen := order(left right)
         return chosen.bits
   static for (code, leaf) in [(0, ambient_f64_from_i32), (1, ambient_f64_from_u32), (2, ambient_f64_from_i64), (3, ambient_f64_from_u64)]
@@ -80,7 +80,7 @@ pub fn evaluate64 op a b c d -> out
     invoke ambient_f64_trunc_i32 w out ?
     return
   if op == 18
-    w = add_values(w,w)?
+    w = add_values(w,w)
     return w.bits
   if op == 19
     invoke ambient_f64_trunc_u64 w out ?
@@ -145,48 +145,48 @@ pub fn row_discarded(a:bytes, mode:word)
   let row:u8[256]
   row = ..0
   if mode == 0
-    double_raw(a, edit row, 32)?
+    double_raw(a, edit row, 32)
   else if mode == 2
-    double_paired(a, edit row, 8)?
+    double_paired(a, edit row, 8)
   else
-    double_canonical(a, edit row, 32)?
+    double_canonical(a, edit row, 32)
 
 pub fn row_cost(a:bytes, edit out:mutbytes, count:word)
   let units divisor price:f64
   for i in 0..count
     offset := i <<% 3
     raw := a.u64le[@offset]
-    units = ambient_f64_from_u64(raw & 0xfffffffffffff)?
+    units = ambient_f64_from_u64(raw & 0xfffffffffffff)
     fp.from_bits divisor raw
-    price = ambient_f64_add(units, 0.25)?
-    price = ambient_f64_div(price, divisor)?
+    price = ambient_f64_add(units, 0.25)
+    price = ambient_f64_div(price, divisor)
     out.u64le[@offset] = price.bits
 
 pub fn row_cell_cast(a:bytes, edit out:mutbytes, count:word)
   for i in ..count
-    x := ambient_f64_from_u64(a.u32le[@i *% 4])?
+    x := ambient_f64_from_u64(a.u32le[@i *% 4])
     out.u64le[@i *% 8] = x.bits
 
 pub fn row_word_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset := i <<% 3
-    x y := ambient_f64_from_u64(each [a b].u64le[@offset])?
+    x y := ambient_f64_from_u64(each [a b].u64le[@offset])
     out.u64le[@offset] = x.bits ^ y.bits
 
 pub fn quotient(lhs rhs:word) -> value
-  x y := ambient_f64_from_u64(each [lhs rhs])?
-  q := ambient_f64_div(x y)?
-  return ambient_f64_trunc_u64(q)?
+  x y := ambient_f64_from_u64(each [lhs rhs])
+  q := ambient_f64_div(x y)
+  return ambient_f64_trunc_u64(q)
 
 pub fn row_quotient(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset := i <<% 3
-    out.u64le[@offset] = quotient(a.u64le[@offset] b.u64le[@offset])?
+    out.u64le[@offset] = quotient(a.u64le[@offset] b.u64le[@offset])
 
 pub fn row_quotient_shifted(a:bytes, edit bank:mutbytes, origin count:word)
   for i in 0..count
     offset := i <<% 3
-    bank.u64le[@origin +% offset] = quotient(a.u64le[@offset] bank.u64le[@offset])?
+    bank.u64le[@origin +% offset] = quotient(a.u64le[@offset] bank.u64le[@offset])
 
 pub fn row_trial(a:bytes, b:bytes, edit out:mutbytes, count:word)
   with ambient
@@ -196,7 +196,7 @@ pub fn row_trial(a:bytes, b:bytes, edit out:mutbytes, count:word)
       select.lt drop d 0x100000 0 16
       inv := 1.0 / f64(d.bits[drop,48])
       digit := a.u64le[@offset] & 0xfffffffffffff
-      out.u64le[@offset] = ambient_f64_trunc_u64(f64(digit) * inv + 0.5)?
+      out.u64le[@offset] = ambient_f64_trunc_u64(f64(digit) * inv + 0.5)
 
 pub fn row_digit_pair(a:bytes, b:bytes, edit out:mutbytes, count:word)
   let d n:word
@@ -205,17 +205,17 @@ pub fn row_digit_pair(a:bytes, b:bytes, edit out:mutbytes, count:word)
       offset := i <<% 3
       n d = each [a b].u64le[@offset]
       inv := 1.0 / f64(d)
-      high := ambient_f64_trunc_i64(f64(n >>% 16) * inv - 0.5)?
+      high := ambient_f64_trunc_i64(f64(n >>% 16) * inv - 0.5)
       tail := n -% (high <<% 16) *% d
       if d < 4 then tail &= u32.max
-      out.u64le[@offset] = ambient_f64_trunc_i64(f64(tail) * inv - 0.5)?
+      out.u64le[@offset] = ambient_f64_trunc_i64(f64(tail) * inv - 0.5)
 
 pub fn row_signed_quotient(a:bytes, b:bytes, edit out:mutbytes, count:word)
   with ambient
     for i in 0..count
       offset := i <<% 3
       x y := i32.from_bits(each [a b].u64le[@offset])
-      out.u64le[@offset] = ambient_f64_trunc_i64(f64(x) / f64(y))?
+      out.u64le[@offset] = ambient_f64_trunc_i64(f64(x) / f64(y))
 
 pub fn row_wide_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
@@ -230,19 +230,19 @@ pub fn row_wide_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
 pub fn row_signed_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset := i <<% 3
-    out.u64le[@offset] = ambient_f64_trunc_i64(a.f64le[@offset])?
+    out.u64le[@offset] = ambient_f64_trunc_i64(a.f64le[@offset])
 
 pub fn row_signed_shifted(edit bank:mutbytes, dst count:word)
   for i in 0..count
     offset := i <<% 3
-    bank.u64le[@dst +% offset] = ambient_f64_trunc_i64(bank.f64le[@offset])?
+    bank.u64le[@dst +% offset] = ambient_f64_trunc_i64(bank.f64le[@offset])
 
 pub fn row_mixed_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset := i <<% 3
     x := a.f64le[@offset]
-    left := ambient_f64_trunc_i64(x)?
-    right := ambient_f64_trunc_u64(x)?
+    left := ambient_f64_trunc_i64(x)
+    right := ambient_f64_trunc_u64(x)
     out.u64le[@offset] = left +% right
 
 pub fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
@@ -251,11 +251,11 @@ pub fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
     offset := i <<% 3
     raw := a.u64le[@offset]
     change := b.u64le[@offset]
-    units = ambient_f64_from_u64(raw)?
+    units = ambient_f64_from_u64(raw)
     fp.from_bits delta change
-    value = ambient_f64_add(units, delta)?
-    rounded := ambient_f64_trunc_u64(value)?
-    whole := ambient_f64_trunc_i32(delta)?
+    value = ambient_f64_add(units, delta)
+    rounded := ambient_f64_trunc_u64(value)
+    whole := ambient_f64_trunc_i32(delta)
     combined := whole ^ rounded
     select.eq selected raw 3 raw combined
     out.u64le[@offset] = selected
@@ -268,9 +268,9 @@ static for rep in [i32, u32]
       offset := i <<% 3
       raw := a.u64le[@offset]
       bits := b.u64le[@offset]
-      number = ambient_f32_from_{rep}(raw)?
+      number = ambient_f32_from_{rep}(raw)
       fp.from_bits fraction bits
-      whole := ambient_f64_trunc_{rep}(fraction)?
+      whole := ambient_f64_trunc_{rep}(fraction)
       out.u64le[@offset] = whole ^ number.bits
 
 fn choose(mode, bits) -> result
@@ -278,13 +278,13 @@ fn choose(mode, bits) -> result
   fp.from_bits x bits
   if mode != 0
     if mode == 1
-      y = ambient_f64_div(1.0, x)?
+      y = ambient_f64_div(1.0, x)
       result = y.bits ^ x.bits
     else
       let narrow:f32
       high := bits >> 32
       fp.from_bits narrow high ?
-      whole := ambient_f32_trunc_i32(narrow)?
+      whole := ambient_f32_trunc_i32(narrow)
       result = whole ^ x.bits
   else
     result = bits
@@ -294,5 +294,5 @@ pub fn row_choice(a:bytes, b:bytes, edit out:mutbytes, count:word)
     offset := i <<% 3
     mode := a.u64le[@offset]
     bits := b.u64le[@offset]
-    result := choose(mode, bits)?
+    result := choose(mode, bits)
     out.u64le[@offset] = result

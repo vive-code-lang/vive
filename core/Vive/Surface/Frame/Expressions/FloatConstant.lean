@@ -27,8 +27,8 @@ def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
   let some precisions := (← placeType out).bind (← get).shapes.floatPrecisions?
     | problem t "decimal literal requires f32 or f64"
-  let values ← precisions.mapM fun p => do return toString (← constantBits p e).toNat
-  emit t.toSite ("fp.from_bits" :: out :: values)
+  let values ← precisions.mapM fun p => do return (← constantBits p e).toNat
+  emit t.toSite ("fp.from_bits" :: out :: values.map toString)
   return out
 
 end Vive.Surface.Frame.Expressions

@@ -130,7 +130,7 @@ def cases(implicit):
 def rejects(tmp):
     prefix = "import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_next_back), std.deque_storage (Deque)\n"
     programs = [
-        ("loan", "fn bad take q:Deque<word> ! q\n  using v := &q\n  using it := deque_into_iter(move q)?",
+        ("loan", "fn bad take q:Deque<word> ! q\n  using v := &q\n  using it := deque_into_iter(move q)",
          "live read span or reference"),
         ("occupied", "fn bad edit it:DequeIntoIter<owner> edit item:owner\n"
          "  invoke deque_into_next_back(edit it, item) ?", "vacant"),

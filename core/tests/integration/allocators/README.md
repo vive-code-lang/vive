@@ -75,7 +75,7 @@ tables and borrows one result again for reading. The Vive caller must
 end both loans before releasing the book.
 [Return views of an owned region](../../../design/packages.md#return-views-of-an-owned-region)
 
-In `inspect_table`, the same grant lets `page_table(&table)?` lend
+In `inspect_table`, the same grant lets `page_table(&table)` lend
 an immutable table of `vv_bytes` descriptors. The outer count is in
 rows. Each row has its own byte count. Both the table and those bytes
 stay pinned through the last read.

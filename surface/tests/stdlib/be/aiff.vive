@@ -13,7 +13,7 @@ pub fn parse(input:bytes):Form
   return Invalid()
 
 pub fn observe(input:bytes) -> found:word kind:word size:word
-  form := parse(input)?
+  form := parse(input)
   match form
     Invalid => return 0, 0, 0
     Header(format, payload) => return 1, word(format), payload

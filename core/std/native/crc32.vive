@@ -202,4 +202,4 @@ pub fn crc32_ieee_update src:bytes edit crc:word
       size -%= used
       invoke crc32_ieee_update_portable src[used,size] crc ?
   else
-    crc32_ieee_update_portable(..)?
+    crc32_ieee_update_portable(..)

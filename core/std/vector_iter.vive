@@ -7,7 +7,7 @@ pub family BufferIter prefix Position Store parent length get
   places<T> {parent}:&Store<T> iter:Position<T>@{parent}
   namespace prefix
     arithmetic wrapping
-    pub fn iter<T> parent -> iter => .(0, length(parent)?)
+    pub fn iter<T> parent -> iter => .(0, length(parent))
 
     pub fn iter_len<T> parent iter -> n:word => iter.back - iter.front
     pub fn iter_clone<T> parent iter -> copy:Position<T>@{parent} => .(iter.front, iter.back)
@@ -17,11 +17,11 @@ pub family BufferIter prefix Position Store parent length get
         with edit iter as first end
           guard first < end
           static if reverse == 0
-            item = get(parent, first)?
+            item = get(parent, first)
             first += 1
           static else
             index := end - 1
-            item = get(parent, index)?
+            item = get(parent, index)
             end = index
 
 instantiate BufferIter vector VectorIter buffer vec vector_len vector_get

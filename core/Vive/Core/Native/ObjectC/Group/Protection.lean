@@ -110,7 +110,11 @@ def Plan.restrict (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope
   let mut narrow := q.decl.args.any fun a => !a.live && a.ty.isLoanResult
   for ins in q.code, pc in [:q.code.size] do
     if let .step op .. := ins then
-      if (Machine.writesSlot op).any ((guards t pc).contains ·) then
+      let homes := guards t pc
+      let mayWrite := match op with
+        | .call _ _ args _ => args.any homes.contains
+        | _ => (Machine.writesSlot op).any homes.contains
+      if mayWrite then
         narrow := true
         break
   unless narrow do return t

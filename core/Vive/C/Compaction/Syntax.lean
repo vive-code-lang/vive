@@ -41,6 +41,7 @@ def Transfer.test (t : Transfer) : Expr :=
   | .last .. => .binary .ne kept (.literal .int 0)
 
 def Move.acceptsGuard : Move → Bool → Bool
+  | .start index, guarded => guarded || index == .literal .u64 0
   | .stop exhausted, guarded => !exhausted == guarded
   | .next .., _ | .keep .., _ => true
   | _, guarded => guarded

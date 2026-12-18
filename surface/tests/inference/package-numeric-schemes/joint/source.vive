@@ -2,4 +2,4 @@ module joint
 import count_client.client as c
 import byte_client.client as b
 
-pub fn run():word => word(c.run(2, 5)?) + word(b.run(255, 1)?)
+pub fn run():word => word(c.run(2, 5)) + word(b.run(255, 1))

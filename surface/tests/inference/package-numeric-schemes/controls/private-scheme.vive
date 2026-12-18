@@ -3,4 +3,4 @@ module extrema
 fn maximum<T:integer>(a b:T):T => max(a, b)
 
 pub domain N = 0..=255
-pub fn used(a b:N):N => maximum(a, b)?
+pub fn used(a b:N):N => maximum(a, b)

@@ -6,7 +6,7 @@ arithmetic wrapping
 
 # Open the selected row of each byte layout in the supplied order.
 pub fragment ByteWindows syntax rows syntax index
-  static expand {View} {child} {parent} {first} {width} {pitch} in [
+  static expand View child parent first width pitch in [
     ..body
   ]
     let {child}:{View}
@@ -62,7 +62,7 @@ namespace byte
   pub fn is_filled(src:bytes, value):word
     guard value < 256
     if src.len == 0 return 1
-    return src[0] == value && is_periodic(src, 1)? != 0
+    return src[0] == value && is_periodic(src, 1) != 0
 
   fn fill_view data value
     n := data.len
@@ -77,7 +77,7 @@ namespace byte
   # bytes untouched. The implementation does not read the existing contents.
   pub fn fill data first count value
     guard value <= 255
-    fill_view data[first,count] value ?
+    fill_view(data[first,count], value)
 
   # Fill a view by repeating its initialized prefix, including a final partial copy.
   pub fn repeat_prefix data prefix

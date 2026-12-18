@@ -1,6 +1,6 @@
 # Call an effectful worker in a field update
 
-The assignment `state.pair = tick(edit buf, Item(n), flag)?` pushes once.
+The assignment `state.pair = tick(edit buf, Item(n), flag)` pushes once.
 Draining the buffer distinguishes one call from two. The second entry
 moves the buffer into `finish`. Using it in another update fails checking. See [the current source](owners.vive).
 

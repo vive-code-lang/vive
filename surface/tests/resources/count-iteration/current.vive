@@ -58,17 +58,17 @@ fn finish(take h:Reader, work:Work):Report
 pub fn run(limit:Count, mode:Mode, value:Byte):Report
   if try invoke p.open_reader(h,reason)
     on fail invoke p.close_reader(h,unused) either
-    work := scan(edit h,limit,mode,value)?
+    work := scan(edit h,limit,mode,value)
     on fail fail
-    return finish(move h,work)?
+    return finish(move h,work)
   return Report.Open(Code(reason))
 
 pub fn bound(limit:Count, mode:BoundMode, value:Byte):Report
   if try invoke p.open_reader(h,reason)
     on fail invoke p.close_reader(h,unused) either
-    work := scan_bound(edit h,mode)?
+    work := scan_bound(edit h,mode)
     on fail fail
-    return finish(move h,work)?
+    return finish(move h,work)
   return Report.Open(Code(reason))
 
 pub fn early(limit:Count, mode:Mode, value:Byte):Report
@@ -76,8 +76,8 @@ pub fn early(limit:Count, mode:Mode, value:Byte):Report
     on fail invoke p.close_reader(h,unused) either
     for i in ..word(limit)
       on fail fail
-      return finish(move h,Work.Ok(0))?
+      return finish(move h,Work.Ok(0))
     checked := Total(Count(value))
     on fail fail
-    return finish(move h,Work.Ok(checked))?
+    return finish(move h,Work.Ok(checked))
   return Report.Open(Code(reason))

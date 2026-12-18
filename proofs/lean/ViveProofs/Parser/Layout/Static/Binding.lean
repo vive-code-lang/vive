@@ -22,13 +22,14 @@ def LineValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token
 
 theorem atLine_iff :
     Frame.StaticWord.atLine books path ts site start = .ok (n,stop) ↔ LineValue books path ts site start n stop := by
-  simp [Frame.StaticWord.atLine,bind_result,named_iff,LineValue,←lineEnd_iff,pure,Except.pure,and_assoc]
+  rw [Frame.StaticWord.atLine]
+  simp [bind_result,named_iff,LineValue,←lineEnd_iff,pure,Except.pure,and_assoc]
   constructor
   · rintro ⟨_,v,rfl,rfl⟩; exact ⟨rfl,v⟩
   · rintro ⟨rfl,v⟩; exact ⟨_,v,rfl,rfl⟩
 
 def BindingPrefix (path : String) (ts : Array Token) (i : Nat) (key : String) (u : Cursor) :=
-  ∃ t, Family.Binder true {path,tokens:=ts,pos:=Frame.FamilyDirective.binderHead ts i+1} key t ∧ (token t).text = ":=" ∧ advance t = u
+  ∃ t, Family.Binder true {path,tokens:=ts,pos:=i+1} key t ∧ (token t).text = ":=" ∧ advance t = u
 
 theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i key u := by
   unfold binder BindingPrefix
@@ -45,16 +46,13 @@ def Binding (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) 
 
 theorem Binding.progress (h : Binding books path ts i key text stop) : i < stop := by
   obtain ⟨_,⟨t,name,_,rfl⟩,run,_⟩ := h
-  have pos : Frame.FamilyDirective.binderHead ts i+1 < t.pos := name.span.2
-  have begin_ : i ≤ Frame.FamilyDirective.binderHead ts i := by
-    unfold Frame.FamilyDirective.binderHead
-    dsimp only
-    split <;> omega
+  have pos : i+1 < t.pos := name.span.2
   have last : t.pos+1 ≤ stop := run.forward
   omega
 
 theorem binding_iff : Frame.StaticWord.read books path ts i = .ok (key,text,stop) ↔ Binding books path ts i key text stop := by
-  unfold Frame.StaticWord.read Binding
+  rw [Frame.StaticWord.read]
+  unfold Binding
   simp only [bind_result,Prod.exists,binder_iff,initializer_iff,←lineEnd_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
   · rintro ⟨_,t,name,_,value,rfl,rfl,rfl⟩

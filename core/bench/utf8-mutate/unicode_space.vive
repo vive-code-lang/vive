@@ -63,9 +63,9 @@ end
 
 # Methods 4 and 5 select the deprecated Rust names for methods 1 and 2.
 fn choose_trim text:&Utf8String view:Utf8Str@text method:word -> part:Utf8Str@text
-  if method in [1, 4] return utf8_str_trim_start(..)?
-  if method == 3 return utf8_str_trim(..)?
-  return utf8_str_trim_end(..)?
+  if method in [1, 4] return utf8_str_trim_start(..)
+  if method == 3 return utf8_str_trim(..)
+  return utf8_str_trim_end(..)
 
 proc measure_whitespace in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word fork:word rank:word count:word tag:word n:word

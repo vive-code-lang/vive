@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.TypeNames
+import Vive.Core.Declarations.Routes
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.FrameBindings
 import Vive.Surface.Driver.FrameData
@@ -11,7 +12,8 @@ import Vive.Surface.Driver.Fingerprint
 import Vive.Compiler.HostCall.Typed
 import Vive.Compiler.FrameFacts
 import Vive.Compiler.LoopProfile
-import Vive.Compiler.ProviderFacts
+import Vive.Compiler.ProviderAuthorities
+import Vive.Compiler.Package.Admission
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Driver.ScalarMain
@@ -81,6 +83,36 @@ private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source
     logical := logical.setObjVal! "defaults" (json (defaults.map fun (n,v) => (n,toJson (toString v))))
   return frame.setObjVal! "logical" logical
 
+private def Input.selectionNames (i : Input) : SelectionNames :=
+  let installed := Core.deferredIndex fun _ => i.files.installedModules
+  let dir := (_root_.System.FilePath.mk (i.root.file.getD "")).parent.getD "."
+  let origin := fun path => installed.get.getD path (Source.relativeImport path dir)
+  SelectionNames.ofFiles i.files origin
+
+private def Input.authorities (i : Input) (links : SelectionNames) (metadata : FrameMetadata) (frames : Compiler.FrameNames) :
+    Except String (String → Json) := do
+  let resident := i.checked.records.any Core.StorageProvider.has
+  unless resident || i.checked.procs.any (·.decl.nativeLeaf.isSome) do return fun _ => .arr #[]
+  let routes ← if i.checked.methods.isEmpty then pure []
+    else i.selection.routes i.checked (i.checked.procs.map (·.decl.name))
+  let exposed := i.files.exports.values
+  let storage ← if resident then do
+    let selected ← Compiler.Package.publicationGraph i.checked i.selection.graph?
+    Compiler.Package.storageUses i.checked (Compiler.Package.callbackGraph selected)
+  else pure {}
+  let sites := i.checked.procs.map fun q =>
+    let hooks := storage.getD q.decl.name ([],[])
+    Compiler.ProviderContract.Site.mk q.decl (Compiler.Package.calls q ++ hooks.1) hooks.2
+      (Compiler.Package.callTypes? q) (Compiler.Package.methodSites? q i.checked.methods)
+      (Compiler.Package.storageTypes? q.decl)
+  let routes := Compiler.Package.StorageUses.routes storage routes
+  let types ← fileFrameRoots frames i.files
+  let (names,roles) := links.authorityNames exposed (Thunk.mk fun _ => sites.map (·.worker))
+    (fun roots => metadata.closure (types ++ roots))
+  let hosts := Compiler.ProviderContract.authorities i.checked.records sites routes i.checked.methods links.origin names roles
+  let publicWorkers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
+  return fun n => hosts.get (publicWorkers.getD n n)
+
 /-- Project the checked requirements into the same vocabulary as the frame.
     Include types that appear only in a forwarded method or property. -/
 private def apiFunction (i : Input) (types : Frame.TypeNames) (qualified : Thunk Frame.TypeBindings) (metadata : FrameMetadata)
@@ -94,9 +126,9 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) (qualified : Thunk
     let params := if let some p := checked? then p.params else Frame.TypeNames.parameters proc.name
     let (types,used) := frameBindings params proc.frame metadata.aliases? types (some (i.name,qualified))
     let row := apiDeclaration (types.under params) (method?.elim name Prod.snd) d.publicLabels
-    let some p := checked? | return (row,[])
+    let some p := checked? | return (row,used)
     let row := (body p.name).foldl (fun row (key,value) => row.setObjVal! key value) row
-    let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
+    let row := (Compiler.ProviderContract.public? i.checked.records p).elim row (row.setObjVal! "provider")
     let used := used ++ Core.Declarations.typeReferences (p.args.map (·.ty))
     if p.params.isEmpty then return (row,used)
     let selected := method?.elim name fun (receiver,member) => receiver ++ "." ++ member
@@ -149,11 +181,17 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
   let frames ← Compiler.namedFrames i.files (i.root :: i.dependencies) names.nominals (types.bindings.insertMany i.typeNames.bindings)
-  let (data,roots) ← if whole then exportedData i types hidden.bindings else pure ([],[])
-  let metadata := frameMetadata i types whole roots hidden.bindings
+  let links := i.selectionNames
+  let (data,roots) ← if whole then exportedData i links types hidden.bindings else pure ([],[])
+  let metadata := frameMetadata i types whole roots hidden.bindings links.spell
+  let providers ← i.authorities links metadata frames
   let selections := i.requirements.get.2.checkedSelections i.checked i.workerNames
   let body ← i.bodyFields selections
-  let describe := apiFunction i types (.pure hidden.bindings) metadata body
+  let describe := apiFunction i types (.pure hidden.bindings) metadata fun n =>
+    let reached := providers n
+    let fields := if reached == .arr #[] then body n else ("providers",reached) :: body n
+    let definition := links.target n
+    if definition == n then fields else ("definition",.str definition) :: fields
   let (symbols,view) := i.requirements.get
   let display := if frames.layouts.isEmpty then id else fun (d : Source.Declaration) =>
     let key := Source.Targets.name d.procedure.get!.name
@@ -163,10 +201,12 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   return fun ds =>
     let shown := if frames.layouts.isEmpty then ds else ds.map display
     let entries := shown.map (describe none)
-    let (layouts,slots) := frames.section (headers ++ shown.toList) roots whole types.resolve
+    let selected := used ++ entries.toList.flatMap Prod.snd
+    let (layouts,slots) := frames.section (headers ++ shown.toList) (roots ++ selected) whole types.resolve
+      (owner? := fun f => if f.origin == file then none else some (links.origin f.origin))
     let bindings := apiBindings i types whole ds selections body
     let stored := (typeRoots slots).map Core.TypeExpr.nominalKey
-    let extra := metadata.fields (some bindings) (stored ++ used ++ entries.toList.flatMap Prod.snd)
+    let extra := metadata.fields (some bindings) (stored ++ selected)
     let contract := json <| layouts ++ data ++ methods ++ extra ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))

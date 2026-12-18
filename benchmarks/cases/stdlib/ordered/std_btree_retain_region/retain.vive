@@ -5,5 +5,5 @@ import "../../queues/std_queue_common/region.vive" (queue_mark)
 instantiate RetainCases queue_mark
 
 pub fn retain_region n mask kind:word -> result:word
-  if kind == 0 return measure_map(n, mask, 0)?
-  return measure_set(n, mask, 0)?
+  if kind == 0 return measure_map(n, mask, 0)
+  return measure_set(n, mask, 0)

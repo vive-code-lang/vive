@@ -2,13 +2,13 @@ pub domain Count = 0..=9
 type Alias<U> = U
 
 fn sum<T:integer>(a b c:T):T => a + b + c
-fn triple<U:integer>(x:Alias<U>):U => sum(x, x, x)?
+fn triple<U:integer>(x:Alias<U>):U => sum(x, x, x)
 
 fn increment<T:integer>(original:T val copy:T):T
   copy += 1
   return copy - original
 
-fn delta<U:integer>(x:U):U => increment(x, x)?
+fn delta<U:integer>(x:U):U => increment(x, x)
 
-pub fn times_three(n:Count):Count => triple(n)?
-pub fn difference(n:Count):Count => delta(n)?
+pub fn times_three(n:Count):Count => triple(n)
+pub fn difference(n:Count):Count => delta(n)

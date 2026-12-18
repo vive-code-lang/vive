@@ -11,21 +11,21 @@ fn exchange_end<T> edit one rest:mutslice<T>, ..Items, edit status:word
   status = 0
 
 fn exchange_last<T> edit rest one:mutslice<T>, ..Items, edit status:word
-  exchange_end(..)?
+  exchange_end(..)
 
 fn edit_end<T> edit child:mutslice<T>, ..Select
   status = 2
   if last == 0
-    exchange_end(edit child[..1], edit child[1..], ..)?
+    exchange_end(edit child[..1], edit child[1..], ..)
   else
     cut := child.len - 1
-    exchange_last(edit child[..cut], edit child[cut..], ..)?
+    exchange_last(edit child[..cut], edit child[cut..], ..)
 
 fn choose_end<T> edit left right:mutslice<T>, side:word, ..Select
-  if side == 0 then edit_end(edit left, ..)?
-  else edit_end(edit right, ..)?
+  if side == 0 then edit_end(edit left, ..)
+  else edit_end(edit right, ..)
 
 pub fn edit_child_end<T> edit root:buffer<T>, outer side:word, ..Items, last:word -> status:word
   status = 1
   on fail return
-  choose_end(edit root[..outer], edit root[outer..], ..)?
+  choose_end(edit root[..outer], edit root[outer..], ..)

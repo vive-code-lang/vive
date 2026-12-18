@@ -38,7 +38,7 @@ private def Snapshot.source (s : Snapshot) : Result Root := do
     texts, sourceTexts
     dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
-  Root.read (← files.bindFrameImports) s.root
+  Root.read (← files.bindEntry false) s.root
 
 /-- The checked module images and the frames they issue before any block edits. -/
 structure Snapshot.Linked where

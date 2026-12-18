@@ -29,7 +29,7 @@ def adapter(entry, arity, api="api", target=None):
     args = ", ".join(f"{api}.N({slot})" for slot in names)
     if entry in ("bool_input", "bool_local", "bool_match", "disjoint"):
         args = "Flag(p0) != 0"
-    call = f"{api}.{target or entry}({args})?"
+    call = f"{api}.{target or entry}({args})"
     if entry == "scalar":
         return f"pub fn scalar({params}) -> score:word\n  return word({call})\n"
     return f"""pub fn {entry}({params}) -> tag payload:word

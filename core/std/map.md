@@ -17,10 +17,10 @@ owns its allocation, so borrow it to read a word while the table holds it.
 import std.map as table
 
 pub fn count_for(counts:&table.Map<word,word>, key:word) -> count:word
-  return table.copy(counts, &key)?
+  return table.copy(counts, &key)
 
 pub fn first_word(rows:&table.Map<word,buffer<word>>, key:word) -> first:word
-  words := table.get(rows, &key)?
+  words := table.get(rows, &key)
   return words[0]
 ```
 
@@ -68,26 +68,26 @@ pub record Item<T> revision:word payload:T
 pub type Index<T> = table.Map<PackedBytes,Item<T>>
 
 pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
-  using row := table.get_bytes(map, query)?
+  using row := table.get_bytes(map, query)
   return &row.payload
 ```
 
 `@map` ties the returned reference to the incoming map view. The caller can
 release the query immediately and must keep the map available for shared
-reads through the last use of the payload. The `?` propagates a miss to the
+reads through the last use of the payload. A missing key takes the
 caller's refusal exit.
 
 A consumer imports `store as db` and can name `db.Index<owner>` and
 `db.Item<owner>`. The declaring module determines the identity of each record,
 even if another module uses the same name. With `type Rows = db.Index<owner>`,
-the destination in `using map:Rows := db.init(1)?` supplies the type argument.
+the destination in `using map:Rows := db.init(1)` supplies the type argument.
 The consumer passes a fresh key and item directly to `db.replace`. If preparing
 the item refuses, the caller releases the key.
 [Consumer source](../tests/integration/typed_modules/consumer.vive)
 
 ## Choose a write or lookup
 
-The table lists logical inputs. For example, `table.init<K,V>(reserve)?`
+The table lists logical inputs. For example, `table.init<K,V>(reserve)`
 returns the map. The explicit frame is `invoke table.init map reserve ?`.
 On an ordinary refusal, an edited map stays with the caller. A signature such
 as `! key,value` names the additional owned inputs returned on that exit.
@@ -171,12 +171,12 @@ impl table.ByteQuery<Code> for Region
   matches = matches
 
 pub fn price products:&table.Map<Code,word> region:&Region query:bytes -> value:&word@products
-  key cost := table.get_key_value_by(products, region, query)?
+  key cost := table.get_key_value_by(products, region, query)
   return &cost
 ```
 
 Only the map must outlive the returned price. To take both fields of an
-entry, use `code amount := table.remove_entry_by(edit products, region, query)?`.
+entry, use `code amount := table.remove_entry_by(edit products, region, query)`.
 If either policy method refuses, the entry stays in the map.
 
 For a packed key, use `get_key_value_bytes` or `remove_entry_bytes` to
@@ -223,7 +223,7 @@ branches before using the table again.
 | `Vacant(ticket)` | The `VacantEntry<K,V>` keeps the candidate and its cached hash. | `vacant_insert` stores a value. If growth fails, you keep the ticket and value. `vacant_close` returns the map and candidate. |
 
 If you only want an existing entry, use
-`ticket value := table.occupied_open(move map, query)?` with a
+`ticket value := table.occupied_open(move map, query)` with a
 shared `query:&K`. A hit transfers the occupied ticket and its value.
 A miss refuses and keeps the map. The query remains yours on either
 exit. [Lookup with a retained key](../bench/map-entry/composed.vive)
@@ -242,18 +242,18 @@ release the table.
 import std.map as table
 
 pub fn count_twice(rank:word) -> n:word
-  counts := table.init<word,word>(1)?
+  counts := table.init<word,word>(1)
   for i in ..2
     candidate := rank
-    match table.entry(move counts candidate)?
+    match table.entry(move counts candidate)
       Occupied(ticket, old) =>
         using on fail ticket
-        counts = table.occupied_close(move ticket, old +% 1)?
+        counts = table.occupied_close(move ticket, old +% 1)
       Vacant(ticket) =>
         using on fail ticket
-        counts = table.vacant_insert(move ticket, 1)?
+        counts = table.vacant_insert(move ticket, 1)
   using counts
-  return table.copy(&counts, &rank)?
+  return table.copy(&counts, &rank)
 ```
 
 ### Check the ticket after selection
@@ -298,7 +298,7 @@ returns 0. `replace` installs the offer and returns `Some(old)` on a hit or
 import std.set as members
 
 pub fn mark(edit seen:members.Set<word>, take key:word) -> inserted:word ! key
-  return members.insert_if_absent(edit seen, move key)?
+  return members.insert_if_absent(edit seen, move key)
 ```
 
 `get` lends the resident. To remove it, use `take` to own the original key
@@ -346,7 +346,7 @@ pub fn sum_union(take left right:members.Set<word>) -> total:word
   while try invoke members.algebra_next(iter, visit)
     sum +%= visit.item.key
     on fail drop(visit)
-    iter = members.algebra_visit_close(move visit)?
+    iter = members.algebra_visit_close(move visit)
   drop iter
   return sum
 ```
@@ -405,8 +405,8 @@ and stays live when the local copy goes out of scope.
 import std.map as table
 
 pub fn peek<K,V>(map:&table.Map<K,V>, it:table.Values<K,V>@map) -> value:&V@map
-  using copy := table.projection_clone(map,it)?
-  value = table.values_next(map,edit copy)?
+  using copy := table.projection_clone(map,it)
+  value = table.values_next(map,edit copy)
 ```
 
 ## Consume pairs, keys or values
@@ -433,7 +433,7 @@ each remaining pair. On exhaustion it returns the original projection.
 import std.map as table
 
 pub fn first_value<V>(take entries:table.IntoValues<word,V>) -> value:V, tail:table.IntoIter<word,V> ! entries
-  value = table.into_values_next(edit entries)?
+  value = table.into_values_next(edit entries)
   tail = table.into_projection_pairs(move entries)
 ```
 
@@ -474,7 +474,7 @@ pub fn measure<V>(
   take visit:table.PairVisit<owner,V>, take value:V
 ) -> it:table.IterMut<owner,V>, size:word ! visit value
   n := table.iter_mut_key(&visit).len
-  it = table.iter_mut_put(move visit value)?
+  it = table.iter_mut_put(move visit value)
   size = n
 ```
 
@@ -1162,7 +1162,7 @@ pub sealed variant Search<T> anchored Index<T> = Found row:Hit<T> | Missing
 On a hit, the provider writes `return Found(Hit(&row.payload, row.revision))`.
 The result declaration `Search<T>@map` gives the fresh `Hit<T>` the same view.
 On a miss, the provider returns `Missing()`. In the consumer's `Found(hit)`
-arm, `field version := db.read_hit(view, move hit)?` unpacks the record.
+arm, `field version := db.read_hit(view, move hit)` unpacks the record.
 The field stays tied to `view` after the query closes. The checker traces
 each packed loan back to the declared view. The anchor occupies no runtime
 storage. A match on an owned variant transfers the fields bound in that arm.
@@ -1234,7 +1234,7 @@ On a hit, `byte_index_intern` skips the builder and returns the old ordinal with
 `Retained(initial)`. On a miss it returns the new ordinal and `Published()` after
 the append succeeds.
 
-Use `byte_index_get(&index, &names, "one")?` to look up an ordinal. To skip repeated hashing,
+Use `byte_index_get(&index, &names, "one")` to look up an ordinal. To skip repeated hashing,
 pass the raw `ByteQuery.digest` result to `byte_index_get_hashed` or
 `byte_index_intern_hashed`. Recompute it if the spelling or hashing policy
 changes. Both calls still compare keys. The example retries a refused append with
@@ -1251,12 +1251,12 @@ one. `byte_table_put` replaces and disposes of the old payload on a hit. Both
 return the incoming payload on refusal.
 
 You can call these operations on the table. For example,
-`value := fields.get_hashed("tag" digest)?` borrows the value and
-`fields.put_hashed("tag" digest, move next)?` replaces it.
+`value := fields.get_hashed("tag" digest)` borrows the value and
+`fields.put_hashed("tag" digest, move next)` replaces it.
 The full names below also work, including when a local function uses
 the same short name.
 
-If you read or replace a key repeatedly, compute `digest = byte_key_digest(key)?`
+If you read or replace a key repeatedly, compute `digest = byte_key_digest(key)`
 once. Pass `key digest` together to `byte_table_intern_hashed`, `byte_table_get_hashed`
 or `byte_table_put_hashed`. The table can grow between calls. If the bytes of
 the key change, compute a fresh digest. End the borrow before replacing
@@ -1269,7 +1269,7 @@ of type `A`. `byte_table_edit` lends that payload to the procedure. Both exits
 preserve its edits. The table owns its index and keys privately.
 
 `byte_table_finish` consumes the table, releases its index and returns the
-ordered `BytePool<P>`. Use `key value := rows.at(id)?` to
+ordered `BytePool<P>`. Use `key value := rows.at(id)` to
 borrow both from one row. An index at or beyond `byte_pool_len(&rows)`
 refuses. Use `byte_pool_key` or `byte_pool_value` for one field at a time.
 `byte_pool_replace` updates the value in place and disposes of the old one.
@@ -1346,9 +1346,9 @@ For a shared scan, keep one named view of the map.
 
 ```vive
 view := &map
-using cursor := table.iter(view)?
-left := table.iter_len(view, cursor)?
-key value := table.iter_next(view, edit cursor)?
+using cursor := table.iter(view)
+left := table.iter_len(view, cursor)
+key value := table.iter_next(view, edit cursor)
 ```
 
 Reading the remaining length leaves the cursor unchanged. Advancing edits
@@ -1358,15 +1358,15 @@ editing the map. For a positional scan, initialize a word to zero and use
 `invoke table.scan_next view pos key value ?`. Scan order depends on the
 table layout. [Shared iteration guide](borrowed-iteration.md)
 
-To consume a map, call `table.into_iter(move map)?`. Each successful
+To consume a map, call `table.into_iter(move map)`. Each successful
 `invoke table.into_next iter key value ?` transfers both owners.
-`table.into_len(iter)?` counts unread pairs and also accepts an existing
+`table.into_len(iter)` counts unread pairs and also accepts an existing
 shared reference. `into_release_empty` consumes an exhausted iterator and
 returns a nonempty one on refusal. You can drop an iterator early if its
 contents permit disposal. The same operations on `std.set` transfer one key
 per step.
 
-To reuse the backing, acquire `held := table.drain(move map)?`. Each
+To reuse the backing, acquire `held := table.drain(move map)`. Each
 successful `invoke table.drain_next held key value ?` transfers both owners.
 Choose how to handle unread pairs.
 

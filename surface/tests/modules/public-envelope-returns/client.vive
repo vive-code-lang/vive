@@ -4,7 +4,7 @@ import "policy.vive" as p (Byte, Guard)
 domain Tiny = 0
 
 fn local_relay(take report:WriteState, gate:Guard):WriteState
-  return p.relay(move report, gate)?
+  return p.relay(move report, gate)
 
 fn forward(take report:WriteState, post:bool, gate:Guard, local:bool):WriteState
   prefix inner:Guard := 0
@@ -13,9 +13,9 @@ fn forward(take report:WriteState, post:bool, gate:Guard, local:bool):WriteState
   if post && gate == 0
     inner = 1
   if local
-    checked := p.relay(move report, prefix)?
-    return local_relay(move checked, inner)?
-  return p.forward(move report, prefix, inner)?
+    checked := p.relay(move report, prefix)
+    return local_relay(move checked, inner)
+  return p.forward(move report, prefix, inner)
 
 fn later(post:bool, gate:Guard):Guard
   if post return Guard(Tiny(gate))
@@ -23,18 +23,18 @@ fn later(post:bool, gate:Guard):Guard
 
 fn observe(take report:WriteState, post:bool, gate:Guard, chain local:bool):Code
   if chain
-    returned := forward(move report, post, gate, local)?
+    returned := forward(move report, post, gate, local)
     on fail
       invoke p.discard(returned) either
       fail
-    match try p.finish(move returned, later(post, gate)?, false)
+    match try p.finish(move returned, later(post, gate), false)
       ok(code) => return code
       err => fail
   if local
-    returned := local_relay(move report, gate)?
-    return p.finish(move returned, 0, post)?
-  returned := p.relay(move report, gate)?
-  return p.finish(move returned, 0, post)?
+    returned := local_relay(move report, gate)
+    return p.finish(move returned, 0, post)
+  returned := p.relay(move report, gate)
+  return p.finish(move returned, 0, post)
 
 fn run(a b:Byte, post:bool, gate:Guard, chain local:bool):Code
   match try w.open_writer()
@@ -45,21 +45,21 @@ fn run(a b:Byte, post:bool, gate:Guard, chain local:bool):Code
           invoke w.close_clean(empty, ignored) either
           return Code(code)
         ok(dirty) =>
-          report := w.flush_outcome(move dirty)?
-          return observe(move report, post, gate, chain, local)?
+          report := w.flush_outcome(move dirty)
+          return observe(move report, post, gate, chain, local)
 
 pub fn direct_a(a b post gate:word):word
-  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), false, false)?)
+  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), false, false))
 
 pub fn direct_b(a b post gate:word):word
-  code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), false, true)?
+  code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), false, true)
   if code == 0 return 1
   return 0
 
 pub fn chain_a(a b post gate:word):word
-  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), true, false)?)
+  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), true, false))
 
 pub fn chain_b(a b post gate:word):word
-  code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), true, true)?
+  code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), true, true)
   if code == 0 return 1
   return 0

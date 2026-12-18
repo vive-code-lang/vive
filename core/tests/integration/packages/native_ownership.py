@@ -152,7 +152,7 @@ pub fn observe(n) -> first second count
   count = n
   first, second = 3, 5
   on fail return
-  first, second = step(edit count)?
+  first, second = step(edit count)
 """)
     manifest = '[package]\nlanguage="1"\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
     invoke(provider, cache, "pack", "-o", work/"update.vpkg")
@@ -208,6 +208,27 @@ end
     result = invoke(user,cache,"check")
     public = invoke(user,cache,"interface")["modules"]["lend@1/"]["core"]
     assert public["split_reader"] in result["checked"]
+
+
+def empty_cursor(work):
+    project = work / "cursor"
+    project.mkdir()
+    (project / "vive.toml").write_text('[package]\nlanguage="1"\nname="empty"\nversion="1"\n[bin]\ncursor="main"\n')
+    (project / "lib.vive").write_text("""pub fn main():word
+  cells := buffer.init<word>(0)
+  if try compact.open(cur,cells,1)
+    drop cur
+    return 2
+  start := 0
+  if !try compact.open(cur,cells,start)
+    drop cells
+    return 1
+  drop cur
+  return 0
+""")
+    exe = work / "empty"
+    invoke(project, work / "cursor-cache", "build", "--bin", "cursor", "-o", exe)
+    subprocess.run([exe], check=True)
 
 
 def resident_queue(work):
@@ -277,8 +298,8 @@ end
 
 pub fn rotate(a b:f32) -> result:f32
   let x y:f32
-  x, y = swap(a, b)?
-  x, y = swap(x, y)?
+  x, y = swap(a, b)
+  x, y = swap(x, y)
   result = x
 """)
     report = invoke(src, work/"banks-cache", "emit", "-o", work/"rotated")
@@ -344,4 +365,4 @@ pub fn rotate(take src:Item) -> dst:Item
 
 
 if __name__ == "__main__":
-    run(ownership, partial_write, logical_results, split_frames, saved_move, resident_queue)
+    run(ownership, partial_write, logical_results, split_frames, saved_move, empty_cursor, resident_queue)

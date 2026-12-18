@@ -12,30 +12,30 @@ def src : Slot := .object (.ref (.tuple [.atom .source,.word (.ref (var .src))])
 def row (s : Store) : Frame := #[dest s,src,num at_,num start,num n]
 
 def base (s : Store) (limit_ h : F) : Frame :=
-  (Template.privateSlots 57).set! 0 .vacant |>.set! 1 src |>.set! 2 (num at_) |>.set! 3 (num start)
+  (Template.privateSlots 54).set! 0 .vacant |>.set! 1 src |>.set! 2 (num at_) |>.set! 3 (num start)
     |>.set! 4 (num n) |>.set! 5 owner |>.set! 9 (store s) |>.set! 10 (num (var .dst))
-    |>.set! 12 (num limit_) |>.set! 14 (num h) |>.set! 55 .vacant |>.set! 56 (num 0)
+    |>.set! 12 (num limit_) |>.set! 14 (num h) |>.set! 52 .vacant |>.set! 53 (num 0)
 def packed (s : Store) (read_ size_ left : F) :=
-  (base s (var .limit) (var .head)).set! 21 (num read_) |>.set! 22 (num size_) |>.set! 24 (num left)
+  (base s (var .limit) (var .head)).set! 19 (num read_) |>.set! 20 (num size_) |>.set! 22 (num left)
 def ready (s : Store) (a b k : F) :=
-  (packed s (var .read) (var .groups) (var .tail)).set! 29 (num a) |>.set! 30 (num b) |>.set! 32 (num k)
+  (packed s (var .read) (var .groups) (var .tail)).set! 27 (num a) |>.set! 28 (num b) |>.set! 30 (num k)
 def fixed (s : Store) := ready s (var .source) (var .target) (var .amount)
 def loop (shift_ : Bool) (f : Frame) (carry pos : F) : Flow.Site Frame Nat :=
-  if shift_ then ⟨46,(f.set! 34 (num carry)).set! 37 (num pos),0⟩ else ⟨63,f.set! 48 (num pos),0⟩
+  if shift_ then ⟨44,(f.set! 32 (num carry)).set! 35 (num pos),0⟩ else ⟨61,f.set! 46 (num pos),0⟩
 def site : Phase → Flow.Site Frame Nat
-  | .refuse | .head .. => ⟨0,(row .dest).enter 52,0⟩
-  | .plan _=>⟨22,base .here (var .limit) (var .head),0⟩
-  | .setup _=>⟨36,packed .here (var .read) (var .groups) (var .tail),0⟩
+  | .refuse | .head .. => ⟨0,(row .dest).enter 49,0⟩
+  | .plan _=>⟨20,base .here (var .limit) (var .head),0⟩
+  | .setup _=>⟨34,packed .here (var .read) (var .groups) (var .tail),0⟩
   | .each shift_ _=>loop shift_ (fixed .here) (var .left) j
-  | .tail _=>⟨71,fixed .here,0⟩
+  | .tail _=>⟨69,fixed .here,0⟩
 
 def target : Phase → Flow.Target Frame Nat
   | .refuse=>.done ⟨false,row .dest,0⟩
-  | .head short has=>.more ⟨22,base (if has then .front else .dest) limit (head short),0⟩
-  | .plan pad=>.more ⟨36,packed .here read (groups pad) (tail pad),0⟩
+  | .head short has=>.more ⟨20,base (if has then .front else .dest) limit (head short),0⟩
+  | .plan pad=>.more ⟨34,packed .here read (groups pad) (tail pad),0⟩
   | .setup shift_=>.more (loop shift_ (ready .here readSlot putSlot amount) (var .left) 0)
   | .each shift_ true=>.more (loop shift_ (fixed .after) (var .right) (j+1))
-  | .each _ false=>.more ⟨71,fixed .here,0⟩
+  | .each _ false=>.more ⟨69,fixed .here,0⟩
   | .tail has=>.done ⟨true,row (if has then .result else .here),0⟩
 
 def potential (c : Cursor) : Nat := match c.stage with

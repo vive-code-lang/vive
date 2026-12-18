@@ -6,10 +6,10 @@ fn prefix n mode:word -> count:word
   count *%= mode
 
 pub fn remove_prefix<T> edit vec:buffer<T>, n mode:word
-  left := prefix(n, mode)?
+  left := prefix(n, mode)
   compact.open(cur, vec)
   while left != 0
     if !try compact.next(cur, item) break
     drop item
     left -%= 1
-  vec = compact_finish(move cur)?
+  vec = compact_finish(move cur)

@@ -27,11 +27,11 @@ pub fn edit_owned_halves<T> edit root:Vector<T>, mid li ri:word, edit first seco
 # Independent suffix owners can be interchanged between same-shaped roots.
 pub fn mix_owned_halves<T> edit a b:Vector<T>, mid:word
   guard a.len == b.len
-  ar := vector_split_off(edit a, mid)?
+  ar := vector_split_off(edit a, mid)
   on fail
     expand Append a ar
     expand Close ar
-  br := vector_split_off(edit b, mid)?
+  br := vector_split_off(edit b, mid)
   expand Append b ar
   expand Append a br
   expand Close ar

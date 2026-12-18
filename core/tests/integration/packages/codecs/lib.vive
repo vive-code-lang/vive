@@ -23,7 +23,7 @@ pub fn number signed value:word edit dst:mutbytes -> size:word
 
 pub fn digest(src:bytes, seed:word) -> result:word
   crc := seed ^ 0xffffffff
-  crc32_ieee_update(src, edit crc)?
+  crc32_ieee_update(src, edit crc)
   return crc ^ 0xffffffff
 
 # Host callers receive zero on success or the one-based refusal code.
@@ -43,8 +43,8 @@ namespace Label
 
 pub fn preview id:word value:i64 -> fits bits:word
   label:Label := ..0
-  label.hex(id)?
-  label.append(":")?
+  label.hex(id)
+  label.append(":")
   if try label.signed(value)
     return 1, label.octets.u64le[@0]
   return 0, label.octets.u64le[@0]

@@ -323,7 +323,7 @@ fn hm_disjoint_plan<K,V> &map, queries:K[] edit positions:owner
     if try invoke hm_lookup(map, &queries[i], ..)
       marker = pos +% 1
       for j in ..i
-        guard positions[j]? != marker
+        guard positions[j] != marker
     positions[i] = marker
 
 namespace map
@@ -332,8 +332,8 @@ namespace map
   pub fn get_disjoint_mut<K,V> take map edit queries:K[] -> held values ! map
     let keys:slots<HmDisjointKey<K>>, ticket:HmDisjointKey<K>
     n := queries.len
-    using positions := owner.new(n)?
-    hm_disjoint_plan .. ?
+    using positions := owner.new(n)
+    hm_disjoint_plan ..
     slots.init keys n ?
     on fail
       retry

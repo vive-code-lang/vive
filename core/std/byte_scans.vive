@@ -23,7 +23,7 @@ pub fn ascii_prefix_length data:bytes -> count:word
       i +%= 8
   static for width in [256, 64]
     while n -% i >= width
-      if ascii_bits(data[i, width])? & high != 0 break
+      if ascii_bits(data[i, width]) & high != 0 break
       i +%= width
   while i < n
     # The last word may overlap bytes already known to be ASCII.

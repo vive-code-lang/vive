@@ -49,8 +49,8 @@ pub fn accept(val packet:Result<Result<word,word>,word>):word
     Err(e) => return e + 2
 pub fn run(flag:word):word
   if flag == 0
-    return accept(Ok(Err(7)))?
-  return accept(Err(4))?
+    return accept(Ok(Err(7)))
+  return accept(Err(4))
 """)
             check_probes(path, [Probe('run', [Word], Word, [(0, 8), (1, 6)])])
 

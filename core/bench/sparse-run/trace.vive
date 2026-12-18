@@ -16,7 +16,7 @@ pub fn shift_trace edit out:mutbytes, cap mask first stop dest -> result
   for i in ..cap
     if mask >> i & 1 != 0
       tag := i + 1
-      item := Held(tag, owner.from(tag, tag ^ 90)?)
+      item := Held(tag, owner.from(tag, tag ^ 90))
       on fail
         unpack item ..
         drop payload

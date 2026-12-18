@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import guarded as v, guarded as second
 fn roundtrip(edit owner:v.Numbers, seed:word):word
-  second.push(edit owner, seed)?
-  return v.pop(edit owner)?
+  second.push(edit owner, seed)
+  return v.pop(edit owner)
 
 pub fn run(seed capacity:word):word
-  numbers := v.acquire(capacity)?
+  numbers := v.acquire(capacity)
   on fail
     invoke v.release numbers either
     fail
-  result := roundtrip(edit numbers, seed)?
+  result := roundtrip(edit numbers, seed)
   invoke v.release numbers either
   return result

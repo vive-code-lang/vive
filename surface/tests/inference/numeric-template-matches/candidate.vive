@@ -13,10 +13,10 @@ fn decide(flag:Flag):Result<Flag,Flag>
 
 fn pick<T:integer>(a b:T, flag:Flag):T
   let picked:T
-  match decide(flag)?
+  match decide(flag)
     Ok(value) => picked = a
     Err(error) => picked = b
   return picked
 
-pub fn run_value(a b:Value, flag:Flag):Value => pick(a, b, flag)?
-pub fn run_twin(a b:Twin, flag:Flag):Twin => pick(a, b, flag)?
+pub fn run_value(a b:Value, flag:Flag):Value => pick(a, b, flag)
+pub fn run_twin(a b:Twin, flag:Flag):Twin => pick(a, b, flag)

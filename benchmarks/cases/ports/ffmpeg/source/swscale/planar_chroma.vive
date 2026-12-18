@@ -42,11 +42,11 @@ namespace
       x := 0
       while x < dw
         base := x * pitch
-        first := plan[base]?
+        first := plan[base]
         cell := base + 1
         sv = su = j = 0
         while j < taps
-          c := plan[cell]?
+          c := plan[cell]
           if c != 0
             pos := first + j
             a := pos + ru
@@ -109,16 +109,16 @@ fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layou
     dr := y *% ds
     dr +%= d0
     base := y *% pitch
-    first := plan[base]?
+    first := plan[base]
     # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
     alpha := 0
     select.le bias taps 2 0 512
     guard taps == 2 else start
     cell := base +% 2
-    c := plan[cell]?
+    c := plan[cell]
     guard c <= 4096 else general
     cell = base +% 1
-    a := plan[cell]?
+    a := plan[cell]
     a +%= c
     guard a == 4096 else general
     alpha = c
@@ -147,12 +147,12 @@ fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layou
       j = sv = su = 0
       cell = base +% 1
       while j < taps
-        c = plan[cell]?
+        c = plan[cell]
         if c != 0
           pos = first +% j
           pos *%= cw
           pos +%= col
-          both = mid[pos]?
+          both = mid[pos]
           sext a both 16
           b = both >> 16
           sext b b 16
@@ -181,7 +181,7 @@ fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layou
       invoke sws_yuv_rgb kind luma su sv .. ?
       pos = x *% bpp
       pos +%= dr
-      sws_rgb_write .. ?
+      sws_rgb_write ..
       drop(rgb)
       x +%= 1
     next_row:

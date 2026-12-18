@@ -9,10 +9,10 @@ fn increment edit state:Counter edit item:word
 bind edit_mut_item<Counter,word> increment
 
 fn right edit left child:mutslice<word> edit state:Counter
-  slice_iter_mut(edit child, edit state)?
+  slice_iter_mut(edit child, edit state)
 
 pub fn visit_probe():word
-  using vec := buffer.init<word>(3)?
+  using vec := buffer.init<word>(3)
   for i in 1..=3
     buffer.put(vec, 10 * i)?
   using state := Counter(0)

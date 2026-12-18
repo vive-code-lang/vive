@@ -5,4 +5,4 @@ pub fn digit(n:word):Digit => Digit(n)
 
 pub fn even(n:Digit):bool
   if n == 0 return true
-  return odd(word(n) - 1)?
+  return odd(word(n) - 1)

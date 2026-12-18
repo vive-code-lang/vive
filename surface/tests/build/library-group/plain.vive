@@ -4,7 +4,7 @@ pub domain N = 0..=20
 pub domain Code = 0..=2
 
 pub fn increase(n:N) -> v0:N
-  return N(word(n) + 3)?
+  return N(word(n) + 3)
 
 fn hidden(n:N):Result<N,Code>
   if n == 0 return Err(0)
@@ -12,9 +12,9 @@ fn hidden(n:N):Result<N,Code>
   return Ok(n)
 
 pub fn choose(n:N) -> v0:word v1:word
-  match hidden(n)?
+  match hidden(n)
     Ok(value) => return 0, word(value)
     Err(code) => return 1, word(code)
 
 pub fn at(input:bytes, index:N) -> v0:u8
-  return u8(input[index])?
+  return u8(input[index])

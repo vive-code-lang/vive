@@ -165,9 +165,9 @@ namespace sha256
     invoke sha256_rounds_isa context data ?
 
   pub fn resident(context)
-    instruction_blocks(context[..104], context[104,0])?
+    instruction_blocks(context[..104], context[104,0])
 
   pub fn blocks(context, data:bytes)
     n := data.len
     guard 0 < n, (n & 63) == 0
-    instruction_blocks(context[..104], data)?
+    instruction_blocks(context[..104], data)

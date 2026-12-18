@@ -6,11 +6,11 @@ fn paint(edit xs:mutbytes<u16be>):word
   return xs.len
 pub fn run(edit data:mutbytes<u16be> low high:word) -> tag value:word !{spawn}
   scope
-    first := spawn count(data[..low])?
-    second := spawn count(data[..low])?
-    third := spawn count(data[low..high])?
-    fourth := spawn count(data[low..high])?
-    rest := foreground paint(edit data[high..])?
+    first := spawn count(data[..low])
+    second := spawn count(data[..low])
+    third := spawn count(data[low..high])
+    fourth := spawn count(data[low..high])
+    rest := foreground paint(edit data[high..])
     a := await first
     b := await second
     c := await third

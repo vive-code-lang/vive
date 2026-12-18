@@ -5,7 +5,7 @@ The alias uses the original parameter order. The function supplies a fixed index
 ```vive
 pub import "../reader.vive" as r (Read, read as at_index)
 
-pub fn at_one(xs:span):Read => r.read(xs, 1)?
+pub fn at_one(xs:span):Read => r.read(xs, 1)
 ```
 
 Run `python3 -m unittest surface.tests.component.test_word_span_forwarding` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.

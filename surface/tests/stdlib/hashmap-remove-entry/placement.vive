@@ -10,5 +10,5 @@ pub fn placement(take first second third:word) -> key7 home7 key0 home0 key1 hom
   static for i in [7 0 1]
     if !try slots.borrow(bucket table.cells i) then fault()
     key{i} = bucket.key
-    home{i} = hm_home<word>(table.mask bucket.hash)?
+    home{i} = hm_home<word>(table.mask bucket.hash)
   drop table

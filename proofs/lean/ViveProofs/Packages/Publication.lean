@@ -30,22 +30,22 @@ def markBody (hidden : Bool) (q : CheckedProc) := {q with decl := mark hidden q.
 structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : LinkedWorker) : Prop where
   symbol : a.symbol = workerSymbol producer.records q ⟨n,[]⟩
   ordered : Grants.Ordered a.grants
-  grants : ∀ k, k ∈ a.grants ↔ Grants.Requires selected n k
-  banks : a.banks ↔ Environment.Requires selected n 0
+  grants : ∀ k, k ∈ a.grants ↔ Grants.Requires (callbackGraph selected) n k
+  banks : a.banks ↔ Environment.Requires (callbackGraph selected) n 0
   writes : ∀ i, i ∈ a.byteBankWrites ↔ BankWrites.Required selected selected.proceduresByName
-    (fun k => ((environment selected).getD k 0).testBit 0) n i
-  fp : a.fp ↔ Environment.Requires selected n 1
-  clobbersFP : a.clobbersFP ↔ Environment.Requires selected n 4
-  parallel : a.parallel ↔ Environment.Requires selected n 2
+    (fun k => ((environment (callbackGraph selected)).getD k 0).testBit 0) n i
+  fp : a.fp ↔ Environment.Requires (callbackGraph selected) n 1
+  clobbersFP : a.clobbersFP ↔ Environment.Requires (callbackGraph selected) n 4
+  parallel : a.parallel ↔ Environment.Requires (callbackGraph selected) n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
   readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]! a.retained
   ownerReads : a.ownerReads = StorageInputs.permissions ({} : StorageInputs.Reader selected) selected.proceduresByName[n]!
   withoutDestinations : a.withoutDestinations =
     StorageInputs.requirements selected.proceduresByName[n]! ({} : StorageInputs.Reader selected).loans
   conditionalReads : a.conditionalReads? = ({} : StorageInputs.Reader selected).reviews.get[n]?
-  mayFault : ∃ r, selected.callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
-  safe : ∃ r, selected.callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
-  isolated : ∃ r, selected.callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n
+  mayFault : ∃ r, (callbackGraph selected).callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
+  safe : ∃ r, (callbackGraph selected).callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
+  isolated : ∃ r, (callbackGraph selected).callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n
 
 /-- Each advertised owner permission comes from the checked input and
     the same whole-place review that admits an explicit read. -/
@@ -80,12 +80,16 @@ structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Pro
   refusal : m.withoutRefusal = without
   requirements : m.requirements = needs
   effect : m.effects = some ((effects g deps).published source.name m.abi.symbol)
-  calls : ∃ cleanup, cleanupCalls p = .ok cleanup ∧ m.calls = calls q ++ cleanup.getD source.name []
+  calls : ∃ storage, storageUses p (callbackGraph g) = .ok storage ∧
+    m.calls = calls q ++ (storage.getD source.name ([],[])).1 ∧ m.storage = (storage.getD source.name ([],[])).2 ∧
+    m.storageTypes? = storageTypes? q.decl ∧
+    m.callTypes? = (if m.abi.grants.isEmpty && source.params.isEmpty then none else callTypes? q) ∧
+    m.methodSites? = if m.abi.grants.isEmpty then none else methodSites? q p.methods
   retained : m.retained = m.abi.retained
   fault : m.mayFault = m.abi.mayFault
   safe : m.workerSafe = m.abi.workerSafe
 
-theorem described {get : DescribeMember} (ran : describeMember p deps names = .ok get) :
+theorem described {get : DescribeMember} (ran : describeMember p deps names = .ok (storage,get)) :
     ∃ selected, publicationGraph p = .ok selected ∧ ∀ source q without needs,
       Describes p selected deps false source q without needs (get source q without needs (SavedFrame.capture q)) := by
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
@@ -95,7 +99,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   obtain ⟨policies,permitted,done⟩ := Result.bind_ok more
   obtain ⟨faults,safety,isolation⟩ := Checked.callPolicies_ok permitted
   cases done
-  refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl⟩,rfl,rfl,rfl⟩⟩
+  refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
     Environment.environment_iff _ _ _,rfl,rfl,rfl,rfl,rfl,⟨policies.faults,faults,rfl⟩,
@@ -133,7 +137,7 @@ structure Published (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.Ha
   toImage : ∀ row ∈ s.rows, ∃ m ∈ members, FromRow s g deps hidden row m
 
 theorem published {get : DescribeMember} (checked : checkPackage program env memo = .ok s)
-    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) s.selected = .ok get) :
+    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) s.selected = .ok (storage,get)) :
     ∃ g, Published s g deps hidden (s.rows.map (publishRow get hidden s.requirements)) := by
   unfold describeMember at ok
   rw [selected_graph checked] at ok
@@ -276,7 +280,7 @@ private theorem resolved (ran : link (unit :: deps) = .ok p) (hit : m ∈ unit.m
 
 theorem refreshed (ran : refresh unit deps = .ok result) : ∃ p g, Refreshed unit result deps p g := by
   obtain ⟨p,linked,more⟩ := Result.bind_ok ran
-  obtain ⟨describe,marked,done⟩ := Result.bind_ok more
+  obtain ⟨⟨_,describe⟩,marked,done⟩ := Result.bind_ok more
   obtain ⟨g,selected,good⟩ := described marked
   let updated := fun (m : Member) =>
     let q := p.proceduresByName[m.signature.name]!

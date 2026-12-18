@@ -43,7 +43,7 @@ class RecordBindings(unittest.TestCase):
             ("unpack row x y\nunpack row u v", "not definitely live"),
             ("if row.ready\n  unpack row x y\nreturn word(x)", "unknown place 'x'"),
             ("box := Bundle(row, 0)\nlet other:Bundle\nunpack box other _", "expected Pair, found Bundle"),
-            ("copy := shapes.hidden(row)?", "shapes.hidden"),
+            ("copy := shapes.hidden(row)", "shapes.hidden"),
         ]
         for body, reason in probes:
             source = prefix + "  " + body.replace("\n", "\n  ") + "\n  return 0\n"

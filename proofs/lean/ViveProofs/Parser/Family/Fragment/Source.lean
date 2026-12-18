@@ -79,7 +79,7 @@ theorem Edge.fragment (h : Edge path fs a x) :
 def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x : Hop) :=
   ∃ ts raw, Scanned path x.caller.text x.caller.origin.number ts ∧
     Whole (Declared.Application (Declared.origin x.caller) fs.families true) path ts raw ∧
-    x.use = scopedIn fs raw x.caller.origin.number a ∧
+    selectedIn path fs x.caller a raw = .ok x.use ∧
     Derives g vocabulary (.ref (Form.useName true)) ts.toList.dropLast
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by

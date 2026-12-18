@@ -83,7 +83,7 @@ namespace set
     on fail
       if meta.len == 0 fail
       fault()
-    link := meta[at]?
+    link := meta[at]
     if link == 0 fail
     slot = link - 1
     if !try slots.borrow(key cells slot) then fault()
@@ -95,7 +95,7 @@ namespace set
   # Prepend one resident to the chain selected by its hash.
   fn link edit meta, mask dirs hash slot
     head := hash & mask
-    previous := meta[head]?
+    previous := meta[head]
     meta[head] = slot + 1
     meta[dirs + slot] = previous
 
@@ -147,8 +147,8 @@ namespace set
       need := live + additional
       guard need >= live
       cap := cells.capacity
-      chained_capacity_for .. ?
-      rehash .. cap ?
+      chained_capacity_for ..
+      rehash .. cap
 
   pub fn shrink_to<K> edit set, minimum
     with edit set as ..
@@ -156,8 +156,8 @@ namespace set
         live := cells.len
         need := max(live, minimum)
         cap := 0
-        chained_capacity_for .. ?
-        rehash .. cap ?
+        chained_capacity_for ..
+        rehash .. cap
 
   pub fn shrink_to_fit<K> edit set
     invoke shrink_to set 0 ?
@@ -168,7 +168,7 @@ namespace set
     follow := word(0)
     if free != 0
       i = free - 1
-      free = meta[mask + 1 + i]?
+      free = meta[mask + 1 + i]
     else
       cap := cells.capacity
       if top >= cap
@@ -176,7 +176,7 @@ namespace set
         invoke chained_capacity_grow cap growth ?
         invoke rehash .. cap ?
         pred = hash & mask
-        follow = meta[pred]?
+        follow = meta[pred]
       i = top
       top++
     meta[mask + 1 + i] = follow
@@ -213,7 +213,7 @@ namespace set
   # its successor, then put the vacant slot on the free list.
   fn unlink_at<K> edit cells meta free, pred slot link_cell -> key
     on fail fault()
-    meta[pred] = meta[link_cell]?
+    meta[pred] = meta[link_cell]
     meta[link_cell] = free
     free = slot + 1
     slots.take cells slot key ?
@@ -327,7 +327,7 @@ namespace set_algebra
 
   pub fn visit_close<K> take visit -> iter ! visit
     with move visit as ..
-      active := set_visit_close(move item)?
+      active := set_visit_close(move item)
       pack iter ..
 
   pub fn close<K> take iter -> left right ! iter
@@ -394,20 +394,20 @@ namespace set
     invoke take_at .. idx stored ?
 
   pub fn erase<K> edit set, query
-    stored := take(edit set,query)?
+    stored := take(edit set,query)
     drop(stored)
 
 namespace set
   places set:HashSet<PackedBytes> query:bytes stored:PackedBytes
 
   fn lookup_bytes &set query -> pred idx, key:&PackedBytes
-    hash := packed_bytes_hash(query)?
+    hash := packed_bytes_hash(query)
     invoke parts(set cells meta mask)?
     let at
     expand ProbeChain matches at key ..
       using on fail key
       using on fail idx
-      matches = packed_eq_bytes(key query)?
+      matches = packed_eq_bytes(key query)
     pred = at
 
   pub fn get_bytes &set query -> key:&PackedBytes
@@ -418,7 +418,7 @@ namespace set
     invoke take_at .. idx stored ?
 
   pub fn erase_bytes edit set, query
-    stored := take_bytes(edit set,query)?
+    stored := take_bytes(edit set,query)
     drop(stored)
 
 namespace set

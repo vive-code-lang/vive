@@ -21,8 +21,8 @@ bind compare_by<HostOrder,word> by_direction
 fn by_tag_rank policy:&TaggedOrder left right:&word -> order:Ordering
   a := left >> 32
   b := right >> 32
-  if policy.reverse == 0 return order_words(a, b)?
-  return order_words(b, a)?
+  if policy.reverse == 0 return order_words(a, b)
+  return order_words(b, a)
 bind compare_by<TaggedOrder,word> by_tag_rank
 
 fn tagged_key policy:&TaggedOrder item:&word -> key
@@ -32,7 +32,7 @@ fn tagged_key policy:&TaggedOrder item:&word -> key
 bind cache_key<TaggedOrder,word,word> tagged_key
 
 fn sort_cached edit child:mutslice<word> policy:&TaggedOrder
-  slice_sort_by_cached_key<TaggedOrder,word,word>(edit child, policy)?
+  slice_sort_by_cached_key<TaggedOrder,word,word>(edit child, policy)
 
 static for (op, P, sort) in [
   (sort, HostOrder, slice_sort_unstable_by),
@@ -40,8 +40,8 @@ static for (op, P, sort) in [
   (cached, TaggedOrder, sort_cached)
 ]
   fn {op}_words edit left right:mutslice<word> policy:&P which
-    if which == 0 return sort(edit left, policy)?
-    sort(edit right, policy)?
+    if which == 0 return sort(edit left, policy)
+    sort(edit right, policy)
 
   pub fn words_{op}_child edit data:buffer<word> cut which reverse
     using order := P(reverse)
@@ -49,8 +49,8 @@ static for (op, P, sort) in [
     split.call {op}_words data cut policy which ?
 
 fn select_words edit left right:mutslice<word> policy:&HostOrder which rank
-  if which == 0 return slice_select_nth_unstable_by(edit left, policy, rank)?
-  slice_select_nth_unstable_by(edit right, policy, rank)?
+  if which == 0 return slice_select_nth_unstable_by(edit left, policy, rank)
+  slice_select_nth_unstable_by(edit right, policy, rank)
 
 pub fn words_select_child edit data:buffer<word> cut which reverse rank
   using order := HostOrder(reverse)

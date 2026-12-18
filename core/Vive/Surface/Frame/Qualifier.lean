@@ -38,10 +38,6 @@ def Qualifier.embedded (q : Qualifier) := q matches .attached | .procedure | .na
   else if (c == 'f' || c == 'p' || c == 's') && procedureHead (word ()) then .procedure
   else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
 
-/-- A family can supply the declaration keyword itself. -/
-@[inline] def Qualifier.replaced (q : Qualifier) (value : String) :=
-  if (q matches .attached) && procedureHead value then .procedure else q
-
 /-- A single colon marks a name. A code qualifier or initializer
     marker belongs to the surrounding expression. -/
 def labelAt (s : String) (i : String.Pos) : Bool :=

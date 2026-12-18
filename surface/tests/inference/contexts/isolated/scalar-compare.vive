@@ -4,4 +4,4 @@ fn Value(val report:s.Report):s.N
     Value(n) => return n
     Empty => return 0
 
-pub fn compare(n:s.N):bool => Value(s.make(n)?)? == n
+pub fn compare(n:s.N):bool => Value(s.make(n)) == n

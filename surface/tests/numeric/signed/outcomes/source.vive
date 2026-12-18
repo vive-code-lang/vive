@@ -22,8 +22,8 @@ fn save(val reply:Result<S,Code>):Result<S,Code>
   return saved
 
 pub fn snapshot(value:S, ok:bool):Result<S,Code>
-  original := produce(value, ok)?
-  saved := save(original)?
+  original := produce(value, ok)
+  saved := save(original)
   original = Result.Err<S,Code>(0)
   match saved
     Ok(v) => return Result.Ok<S,Code>(v)
@@ -37,7 +37,7 @@ pub fn named(value:S, mode:Mode):Report
   return Report.Failure(Code(value), false)
 
 pub fn propagate(value:S, ok:bool):Result<S,Code>
-  match produce(value, ok)?
+  match produce(value, ok)
     Ok(item) => return Result.Ok<S,Code>(item + 1)
     Err(issue) => return Result.Err<S,Code>(issue)
 
@@ -48,7 +48,7 @@ fn record_make(value:S, ok:bool):Result<Pair,Code>
 
 fn record_project(value:S, ok:bool):Result<S,Code>
   let row:Pair
-  match record_make(value, ok)?
+  match record_make(value, ok)
     Ok(saved_row) => row = saved_row
     Err(issue) => return Result.Err<S,Code>(issue)
   saved := row
@@ -58,8 +58,8 @@ fn record_project(value:S, ok:bool):Result<S,Code>
   return Result.Ok<S,Code>(0)
 
 pub fn record_wrapper(value:S, ok:bool):S
-  match record_project(value, ok)?
+  match record_project(value, ok)
     Ok(v) => return v
     Err(e) => return S(e)
 
-pub fn record_boundary(value:S, ok:bool):Result<Pair,Code> => record_make(value, ok)?
+pub fn record_boundary(value:S, ok:bool):Result<Pair,Code> => record_make(value, ok)

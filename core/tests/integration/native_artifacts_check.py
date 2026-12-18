@@ -37,7 +37,7 @@ class NativeArtifacts(unittest.TestCase):
             project, library = root / "project", root / "library"
             project.mkdir()
             (project / "main.vive").write_text(
-                "import std.value\npub fn run(x:word):word => value.score(x)?\n")
+                "import std.value\npub fn run(x:word):word => value.score(x)\n")
             (project / "std").mkdir()
             (project / "local").mkdir()
             (project / "std/value.vive").symlink_to("../local/std/value.vive")

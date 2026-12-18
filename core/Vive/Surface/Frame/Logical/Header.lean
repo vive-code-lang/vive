@@ -98,7 +98,7 @@ where
 
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) :
     Except String (Array Token × Option (SignatureTemplate × Nat)) := do
-  unless tokens[i]?.any (·.text == ":") do return (tokens,none)
+  unless tokens[i]?.any (fun t => t.lexical && t.text == ":") do return (tokens,none)
   let (site,suffix) := signatureAt tokens (i+1)
   let contract ← selectSignature path table defaults site
   let sig := contract.tokens
@@ -130,9 +130,7 @@ def eligible (sig : Array Token) : Bool :=
 def declared (h : Header) : List Parameter :=
   let params := h.headers.defaults.parameters
   if params.isEmpty then h.inputs else
-    let mark := TypeNames.mapConstructors fun n raw =>
-      if params.contains n then Core.TypeExpr.parameterPrefix ++ n else raw
-    h.inputs.map fun p => {p with ty := mark p.ty}
+    h.inputs.map fun p => {p with ty := TypeNames.markParameters params p.ty}
 
 def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
@@ -140,14 +138,19 @@ def contents (sig : Array Token) : Array Token :=
 
 /-- Only the synthetic opener moves to the caller. The next token
     still selects the defining signature. -/
+def capturedAt (site : Site) (t : Token) :=
+  if t.text == "<captured>" then site.token t.text else t
+
 def openedAt (sig : Array Token) (site : Site) : Array Token :=
-  (contents sig).modify 0 fun t => if t.text == "<captured>" then site.token t.text else t
+  (contents sig).modify 0 (capturedAt site)
 
 /-- Append a flat or prefixed input group. Count the tokens consumed after `..`. -/
 def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
     (i : Nat) (out : Array Token) : Except String (Nat × Array Token) := do
   let some first := ts[i+1]? | failAt path ts[i]!.toSite "S_SIGNATURE" "expected an input signature"
   let prefixed := ts[i+2]?.any (·.text == ":")
+  unless ts[i]!.lexical && (!prefixed || ts[i+2]!.lexical) do
+    failAt path ts[i]!.toSite "S_SYNTAX" "write the input group markers directly here"
   if prefixed && i+3 >= ts.size then
     failAt path first.toSite "S_SIGNATURE" "expected an input signature after the prefix"
   let skip := if prefixed then 3 else 1
@@ -159,7 +162,8 @@ def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Ar
   unless eligible sig do
     failAt path site.toSite "S_SIGNATURE" InputGroup.expected
   let sig := slots sig
-  let joined := if prefixed then (out.push (ts[i]!.toSite.token "<inputs>")).push first ++ sig
+  let joined := if prefixed then
+      (out.push (ts[i]!.toSite.token "<inputs>")).push first ++ sig.modify 1 (capturedAt site.toSite)
     else out ++ openedAt sig site.toSite
   return (count,joined)
 
@@ -254,7 +258,7 @@ def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes)
     failAt path tokens[1]!.toSite "S_SIGNATURE" InputGroup.expected
   let h ← readSignature path tokens defaults typeName?
   PublishedInputs.check <| (InputGroup.declared h).map fun p => if p.captured then p else
-    {p with ty := resolve p.ty, captured := true, typeRole? := none, opening? := p.opening?.map (captureOpening typeName? resolve)}
+    {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (captureOpening typeName? resolve)}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     (typeName? : Option TypeLookup := none) : Except String HeaderScope := do
@@ -320,22 +324,8 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
-/-- A complete worker role belongs to its supplier. When a supplied
-    heading leaves it unset, its lexical receiver can provide it. -/
-def roleSupplier? (name : String) (author : String × Nat) (receiver? : Option (String × Nat))
-    (get? : String × Nat → Option (Except String HeaderRoles)) :
-    Except String (Option ((String × Nat) × HeaderRoles)) := do
-  for site in author :: (receiver?.filter (· != author)).toList do
-    if let some source := get? site then
-      let roles ← source
-      if (roles.lookup name).isSome then return some (site,roles)
-  return none
-
-/-- Type, edit permission and field selection belong to the same role. -/
-def bindRole (roles : HeaderRoles) (d : PlaceTypes) (name : String) :=
-  match roles.lookup name with
-  | none => d
-  | some ty =>
+def bindRole (roles : HeaderRoles) (d : PlaceTypes) (name : String) : PlaceTypes :=
+  (roles.lookup name).elim d fun ty =>
     let editInputs := if roles.editInputs.contains name then d.editInputs.insert name else d.editInputs.erase name
     let inputOpenings := match roles.inputOpenings[name]? with
       | some op => d.inputOpenings.insert name op

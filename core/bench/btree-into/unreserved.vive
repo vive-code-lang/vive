@@ -27,40 +27,40 @@ static for end step in Ends
 
 # Exercise each open on unreserved and partially grown storage.
 fn empty_shared tree:&Map, query direction
-  guard btree_len(tree)? == 0
+  guard btree_len(tree) == 0
   if try invoke btree_bound(tree, &query, 1, direction, pair)
     drop(pair)
     fail
-  empty_reader(tree, btree_read_start(tree, direction)?)?
-  empty_reader(tree, btree_read_from(tree, &query, 1, direction)?)?
-  empty_front(tree, btree_range_all(tree)?)?
-  empty_back(tree, btree_range_from(tree, &query, 1)?)?
-  empty_front(tree, btree_range_to(tree, &query, 1)?)?
+  empty_reader(tree, btree_read_start(tree, direction))
+  empty_reader(tree, btree_read_from(tree, &query, 1, direction))
+  empty_front(tree, btree_range_all(tree))
+  empty_back(tree, btree_range_from(tree, &query, 1))
+  empty_front(tree, btree_range_to(tree, &query, 1))
   upper := query
-  empty_back(tree, btree_range(tree, &query, 1, &upper, 1)?)?
+  empty_back(tree, btree_range(tree, &query, 1, &upper, 1))
 
 fn close_cursor take cursor:Cursor -> tree:Map
   if try invoke btree_cursor_next(move cursor, visit, value) then fault()
   if !try invoke btree_cursor_close(move cursor, tree) then fault()
 
 fn empty_owned edit tree:Map val query, direction
-  empty_shared(&tree, query, direction)?
-  guard btree_contains(&tree, &query)? == 0
+  empty_shared(&tree, query, direction)
+  guard btree_contains(&tree, &query) == 0
   let cursor:Cursor
   if direction == 0
-    cursor = btree_cursor_start(move tree)?
+    cursor = btree_cursor_start(move tree)
   else
-    cursor = btree_cursor_last(move tree)?
-  tree = close_cursor(move cursor)?
+    cursor = btree_cursor_last(move tree)
+  tree = close_cursor(move cursor)
   if direction == 0
-    cursor = btree_cursor_seek(move tree, edit query, 1)?
+    cursor = btree_cursor_seek(move tree, edit query, 1)
   else
-    cursor = btree_cursor_seek_back(move tree, edit query, 1)?
-  tree = close_cursor(move cursor)?
+    cursor = btree_cursor_seek_back(move tree, edit query, 1)
+  tree = close_cursor(move cursor)
 
 fn insert edit tree:Map take key value, via_entry ! key value
   if via_entry == 0
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
     return
   if try invoke btree_entry_recover_key(move tree, move key, occupied, prior, vacant) then fault()
   if try invoke btree_vacant_insert(move vacant, move value, tree) return
@@ -71,27 +71,27 @@ fn recover take tree:Map -> tree
   if !try invoke btree_into_iter(move tree, iter)
     drop(tree)
     fail
-  on fail btree_into_drop(move iter)?
-  tree = btree_into_reuse_empty(move iter)?
+  on fail btree_into_drop(move iter)
+  tree = btree_into_reuse_empty(move iter)
 
 # Both insertion paths must return the original candidate on first-growth refusal.
 pub fn first_after_clear key mode -> result
-  tree:Map := btree_init(4)?
+  tree:Map := btree_init(4)
   scope
     using on fail tree
-    btree_try_insert(edit tree, 1, 7)?
-    btree_clear(edit tree)?
+    btree_try_insert(edit tree, 1, 7)
+    btree_clear(edit tree)
   attempts := 0
   while true
     scope
       using on fail tree
-      empty_owned(edit tree, key, (mode >> 1) ^ attempts)?
+      empty_owned(edit tree, key, (mode >> 1) ^ attempts)
       candidate, value := key, key ^ 23
       if try insert(edit tree, move candidate, move value, mode & 1) break
       guard attempts == 0 && candidate == key && value == key ^ 23
-    tree = recover(move tree)?
+    tree = recover(move tree)
     attempts = 1
   using tree
-  using pair := btree_remove_entry(edit tree, &key)?
+  using pair := btree_remove_entry(edit tree, &key)
   guard pair.key == key && pair.value == key ^ 23
   return key * 33 + pair.value + attempts

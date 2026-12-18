@@ -19,43 +19,43 @@ arithmetic wrapping
 
 static for kind Tree Scan Item prefix pairs in Trees
   fn {kind}_open n order -> scan:Scan
-    using on fail tree:Tree := {prefix}_init(n + 2)?
+    using on fail tree:Tree := {prefix}_init(n + 2)
     for i in ..n
-      key := insertion_key(n, order, i)?
+      key := insertion_key(n, order, i)
       static if pairs
         value := key * 3
-        btree_try_insert(edit tree, move key, move value)?
+        btree_try_insert(edit tree, move key, move value)
       static else
-        btree_set_try_insert(edit tree, move key)?
-    return {prefix}_retain(move tree)?
+        btree_set_try_insert(edit tree, move key)
+    return {prefix}_retain(move tree)
 
   fn {kind}_pop edit tree:Tree, turn -> item:Item
-    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)?
-    return {prefix}_pop_last(edit tree)?
+    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)
+    return {prefix}_pop_last(edit tree)
 
   pub fn {kind}_case edit out:mutbytes, n order mask halt -> result
     pos, ordinal := 0, 0
-    scan := {kind}_open(n, order)?
+    scan := {kind}_open(n, order)
     while try invoke {prefix}_retain_next(move scan, ..)
       let key:word, id:word
       changed := 0
       scope
         using on fail visit
         scope
-          using resident := {prefix}_retain_key(&visit)?
+          using resident := {prefix}_retain_key(&visit)
           ref.word id resident
         static if pairs
           value += 100000 + ordinal
           changed = value
-        note(edit out, edit pos, 1, id, changed)?
+        note(edit out, edit pos, 1, id, changed)
         if ordinal == halt || (mask & (1 << (id & 7))) != 0
           invoke {prefix}_retain_keep .. ?
           if ordinal == halt break
           ordinal += 1
           continue
-        key scan = {prefix}_retain_remove(move visit)?
+        key scan = {prefix}_retain_remove(move visit)
       using on fail scan
-      note(edit out, edit pos, 2, key, changed)?
+      note(edit out, edit pos, 2, key, changed)
       ordinal += 1
     if !try invoke {prefix}_retain_finish(move scan, tree)
       drop(scan)
@@ -64,25 +64,25 @@ static for kind Tree Scan Item prefix pairs in Trees
     for j in ..2
       key := n + 17 + j
       static if pairs
-        btree_try_insert(edit tree, move key, 71 + j)?
+        btree_try_insert(edit tree, move key, 71 + j)
       static else
-        btree_set_try_insert(edit tree, move key)?
+        btree_set_try_insert(edit tree, move key)
     static if pairs
       for q in 1..=n
         if try invoke btree_copy(&tree, &q, found)
-          note(edit out, edit pos, 3, q, found)?
+          note(edit out, edit pos, 3, q, found)
         else
-          note(edit out, edit pos, 4, q, 0)?
+          note(edit out, edit pos, 4, q, 0)
     turn := 0
     while try invoke {kind}_pop(edit tree, turn, item)
       static if pairs
         unpack item key value
-        note(edit out, edit pos, 5, key, value)?
+        note(edit out, edit pos, 5, key, value)
       static else
-        note(edit out, edit pos, 5, item, 0)?
+        note(edit out, edit pos, 5, item, 0)
       turn += 1
     static if pairs
-      btree_release_empty(move tree)?
+      btree_release_empty(move tree)
     static else
       drop(tree)
     return pos

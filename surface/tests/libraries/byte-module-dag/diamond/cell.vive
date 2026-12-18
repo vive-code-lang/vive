@@ -1,8 +1,8 @@
 import "types.vive" (Byte)
 
 pub fn bump(edit input:mutbytes):Byte
-  value := Byte(word(input[0]) + 1)?
+  value := Byte(word(input[0]) + 1)
   input[0] = word(value)
   return value
 
-pub fn observe(input:bytes):Byte => Byte(word(input[0]))?
+pub fn observe(input:bytes):Byte => Byte(word(input[0]))

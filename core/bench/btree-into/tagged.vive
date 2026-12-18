@@ -15,13 +15,13 @@ fn token id -> data:owner
 
 # Even allocation tags identify keys, odd tags identify values.
 fn insert_map edit tree:Map, rank
-  using on fail key := IntoKey(rank, token(rank * 2)?)
-  using on fail value := token(rank * 2 + 1)?
-  btree_try_insert(edit tree, move key, move value)?
+  using on fail key := IntoKey(rank, token(rank * 2))
+  using on fail value := token(rank * 2 + 1)
+  btree_try_insert(edit tree, move key, move value)
 
 fn insert_set edit tree:Set, rank
-  using on fail key := IntoKey(rank, token(rank * 2)?)
-  btree_set_try_insert(edit tree, move key)?
+  using on fail key := IntoKey(rank, token(rank * 2))
+  btree_set_try_insert(edit tree, move key)
 
 fn fold_map take pair:Pair edit h
   unpack pair key value
@@ -39,10 +39,10 @@ static table Collections
 
 static for kind prefix Tree Item in Collections
   pub fn tagged_{kind} n cap mask limit -> result
-    tree:Tree := {prefix}_init(cap)?
+    tree:Tree := {prefix}_init(cap)
     for i in ..n
       using on fail tree
-      insert_{kind}(edit tree, n - 1 - i)?
+      insert_{kind}(edit tree, n - 1 - i)
     if !try invoke {prefix}_into_iter(move tree, iter)
       drop(tree)
       fail
@@ -53,7 +53,7 @@ static for kind prefix Tree Item in Collections
         if !try invoke {prefix}_into_next(edit iter, item) break
       else
         if !try invoke {prefix}_into_next_back(edit iter, item) break
-      on fail {prefix}_into_drop(move iter)?
-      fold_{kind}(move item, edit h)?
-    {prefix}_into_drop(move iter)?
+      on fail {prefix}_into_drop(move iter)
+      fold_{kind}(move item, edit h)
+    {prefix}_into_drop(move iter)
     return h

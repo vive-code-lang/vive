@@ -17,6 +17,7 @@ structure Pick (u : Use) where
   indent : Nat
   env : InstanceScope
   fits : indent ≤ FamilyBody.padding u.family.body[slot.val]!
+  consumed : Bool
 
 /-- Instruction blocks and supplied fragment bodies retain their margins
     while the scheduler consumes any selectors inside them. -/
@@ -90,12 +91,12 @@ decreasing_by have := resume_gt d live; omega
 def books (u : Use) (env : InstanceScope) :=
   u.books.map fun loaded => loaded.map env.codes
 
-def request (block : Bool) (u : Use) (env : InstanceScope) (i : Nat) (previous : Option Bool) :=
-  if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
-  else FamilyDirective.read u.family.file (u.family.selector i).2 env.values (books u env) previous
+def request (block : Bool) (u : Use) (env : InstanceScope) (i : Nat) (previous : Option Bool) :
+    Except String FamilyDirective.Action := do
+  if block then return .rows (FamilyDirective.whenEnabled true) none
+  let ts := rowTemplate (← (u.family.selector i).2)
+  FamilyDirective.readTokens u.family.file ts env.values (books u env) previous #[]
 
-/-- Traverse the declared intervals in source order. An inactive body
-    contributes no picks and evaluates no nested directive. -/
 def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
     (out : Array (Pick u)) (previous : Option Bool := none) (keep : Margin := {}) : Except String (Array (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
@@ -103,7 +104,7 @@ def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := (family.head i).padding
-    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..,false⟩
     let block := opens family i keep
     let staged := !family.literal.val.operands.contains i && directive (family.head i) indent keep
     if !block && !staged then
@@ -111,7 +112,9 @@ def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
     else if !block && pad != indent then
       failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "inconsistent assembly selection indentation"
     else
-      match ← FamilyAssembly.request block u bindings i previous with
+      let action ← FamilyAssembly.request block u bindings i previous
+      let out := out.push {p with consumed := !block}
+      match action with
       | .binding key value =>
         plan u (bindings.insert key value) (resume family i) stop indent out none keep
       | .rows selection test =>
@@ -120,7 +123,7 @@ def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
         if first >= stop || width <= pad then
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
-        let next ← (bindings.plan selection family.body).foldM (if block then out.push p else out) fun acc scope =>
+        let next ← (bindings.plan selection family.body).foldM out fun acc scope =>
           plan u scope (if block then i+1 else first) limit width acc none (if block then keep.enter line (width-indent) else keep)
         plan u bindings limit stop indent next test keep
   else return out
@@ -137,7 +140,7 @@ decreasing_by
     first | omega | split <;> omega
 
 def start (u : Use) : InstanceScope :=
-  ⟨u.bindings,u.keys,u.author?.map fun owner => (.declaration owner u.family.firstLine,u.family.body)⟩
+  {values := u.bindings,keys := u.keys,source? := u.author?.map fun owner => (.declaration owner u.family.firstLine,u.family.body)}
 
 def schedule (u : Use) := plan u (start u) 0 u.family.body.size u.family.indent #[]
 
@@ -154,10 +157,11 @@ def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
     FamilyBody.content line &&
       !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 
-def Pick.line (pad : String) {u : Use} (p : Pick u) :=
+def Pick.line (pad : String) {u : Use} (p : Pick u) : Except String ExpandedRow :=
   let d := u.family
   let j := p.slot.val
-  if instruction u.family j then d.expandLiteral j p.env.values pad p.env.keys p.indent
+  if p.consumed then .ok (d.selectionRow j p.env.keys)
+  else if instruction u.family j then d.expandLiteral j p.env.values pad p.env.keys p.indent
   else d.expandRow j p.env.values pad p.env.keys (instance? := u.author?.bind (·.instance?)) (indent := p.indent)
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do

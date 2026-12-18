@@ -7,14 +7,14 @@ fn key id -> data:owner
   owner.from data id ?
 
 pub fn set_lookup n target -> result
-  using set := btree_set_init<owner>(n)?
+  using set := btree_set_init<owner>(n)
   for i in ..n
-    btree_set_try_insert(edit set, key(i * 2)?)?
+    btree_set_try_insert(edit set, key(i * 2))
   using view := &set
   let stored:&owner
-  using query := key(target)?
+  using query := key(target)
     if !try invoke btree_set_get(view, &query, stored) return 31
   # The equal query is gone. Look up the resident using its own borrowed key.
   using stored
-  using again := btree_set_get(view, stored)?
+  using again := btree_set_get(view, stored)
   return again[0]

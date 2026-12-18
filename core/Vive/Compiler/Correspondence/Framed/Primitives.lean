@@ -140,7 +140,10 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
       let frame ← CallFrame.prepare site callee args.val.row none none []
       pure {frame with inputs := .ofList row}
     | some outputs => CallFrame.physical site callee row outputs
-  args.val.dispatch site edge (callee.directCall site args.val frame · kind outputs?.isSome writes)
+  let success? := if outputs?.isNone && !callee.signature.logical && args.val.owners.any (!·.onSuccess) then
+      some (do releaseInputs (← frame.remaining args.val true))
+    else none
+  args.val.dispatch site edge (callee.directCall site args.val frame · kind outputs?.isSome writes) success?
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
     (arg : Surface.Frame.CallOperand) :=
@@ -280,6 +283,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts site target op.operands op.range?
   let args ← liftM (arguments c (← get).scope.names target xs)
+  let args := if target matches "case" | "inject" then args.modify 1 SourceSlots.operandName else args
   if ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]
   else effect site target args edge
@@ -300,16 +304,20 @@ structure FrameInputs where
     The ordinary, tested and joined forms use the same role mapping. -/
 def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
     (worker := false) : Read (Option FrameInputs) := do
-  unless op.invokes && (worker || op.selections?.isSome) do return none
+  unless op.invokes do return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
   let ctx ← read
   let calls := ctx.calls
   let original := c.signature
+  if !worker && op.selections?.isNone && !original.logical then return none
   let actual := original.writtenFrame op.operands
   let bound := if calls.frames.isEmpty then actual else (actual.layout.atCut calls 0 op.operands).callee
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (bound.frame.entry.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
+  let overlap := Surface.Frame.InputEdits.frameConflict bound xs id (← get).scope.names.place
+    ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
+  unless worker || op.selections?.isSome || overlap do return none
   let grouped := (worker || !original.typeParams.isEmpty) && !calls.frames.isEmpty &&
     xs.any (fun x => Source.hasMarker (Windows.key x) '%')
   let (bound,xs) ← if grouped then do
@@ -341,7 +349,7 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let slots := fs.zip xs
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
   let env ← get
-  unless separate || Windows.mayEdit xs do
+  unless separate || overlap || Windows.mayEdit xs do
     let selected ← slots.anyM fun (field,x) => do
       if x matches .resident .. then return true
       let .window root .. := x | return false
@@ -373,7 +381,7 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
     return ← args.val.dispatch site edge fun continuation => do
       let tokens ← inputs.supply op.target (args.val.inputs.map (·.slot)) (fun x => captureWord site x)
       let operands ← liftM ((← read).calls.fieldArgs op.target tokens)
-      perform site {op with operands,actuals? := none} continuation
+      perform site {op with operands := operands.words,actuals? := none} continuation
   let some p ← op.frameInputs? site edge | return ← perform site op edge
   if ← p.callee.selectsResident p.inputs then
     unless op.policy matches .invoke do throw "an indexed edit requires an ordinary call"

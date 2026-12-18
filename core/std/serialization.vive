@@ -15,12 +15,12 @@ namespace frame
       remaining >>= 7
     stop := at + prefix + size
     guard stop <= dst.len
-    first := uleb64_write(dst, at, size)?
-    byte_copy(src, dst[first,size])?
+    first := uleb64_write(dst, at, size)
+    byte_copy(src, dst[first,size])
     return stop
 
   # Return coordinates in the original input without allocating a copy.
   pub fn read src:bytes at -> first count next
-    start size := uleb64_read(src, at)?
+    start size := uleb64_read(src, at)
     guard size <= src.len -% start
     return start, size, start +% size

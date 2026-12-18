@@ -4,20 +4,20 @@ import "../../spec/examples/independent-scalar-match.vive" as helper
 import "../../spec/examples/scalar-match-after-settlement.vive" as settled
 
 pub fn named(gate reject:snapshots.Gate) -> tag left right:word
-  match snapshots.produce(gate, reject)?
+  match snapshots.produce(gate, reject)
     Empty => return 0, 0, 0
     Have(pair) => return 1, word(pair.left), word(pair.right)
 
 pub fn result(gate reject:snapshots.Gate) -> tag left right:word
-  match snapshots.result(gate, reject)?
+  match snapshots.result(gate, reject)
     Ok(pair) => return 0, word(pair.left), word(pair.right)
     Err(error) => return 1, word(error), 0
 
 static for (name, client) in [(before, direct), (inside, helper), (after, settled)]
   pub fn name(gate:direct.Gate) -> tag payload:word
-    match client.run(gate)?
+    match client.run(gate)
       Ok(done) => return 0, word(done)
       Err(error) => return 1, word(error)
 
-pub fn run(gate reject:snapshots.Gate):snapshots.Score => snapshots.run(gate, reject)?
-pub fn value(gate reject:snapshots.Gate):snapshots.Score => snapshots.value(gate, reject)?
+pub fn run(gate reject:snapshots.Gate):snapshots.Score => snapshots.run(gate, reject)
+pub fn value(gate reject:snapshots.Gate):snapshots.Score => snapshots.value(gate, reject)

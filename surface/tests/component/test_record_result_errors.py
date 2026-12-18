@@ -17,9 +17,9 @@ class RecordResultErrors(unittest.TestCase):
     def test_error_payload_must_retain_its_nominal_type(self):
         source = '''import "produce.vive" as f (Count, Result, Wide)
 record Other code:f.Code at:f.At retry:bool derive copy forget
-fn changed(n:Wide):Result<Count,Other> => f.narrow(n, false)?
+fn changed(n:Wide):Result<Count,Other> => f.narrow(n, false)
 pub fn read(n:Wide):Wide
-  match changed(n)?
+  match changed(n)
     Err(e) => return Wide(e.at)
     Ok(k) => return Wide(k)
 '''

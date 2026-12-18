@@ -4,13 +4,13 @@ import "posting_pair.vive" (Pair, compare)
 
 # Keep the scalar protocols of the original key and pair observers.
 pub fn key_fields(key:bytes) -> found:word end:word length:word id:word
-  posting := inspect(key)?
+  posting := inspect(key)
   match posting
     Unsupported => return 0, 0, 0, 0
     Found(stop, n, doc) => return 1, stop, n, doc
 
 pub fn pair_fields(left right:bytes) -> kind:word left_id:word right_id:word
-  pair := compare(left, right)?
+  pair := compare(left, right)
   match pair
     InvalidLeft => return 0, 0, 0
     InvalidRight => return 1, 0, 0

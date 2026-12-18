@@ -2,4 +2,4 @@ import std.map as h
 
 pub fn find(map:&h.Map<word,word>, query low:word) -> value:&word@map
   guard low <= query
-  return h.get(map, &query)?
+  return h.get(map, &query)

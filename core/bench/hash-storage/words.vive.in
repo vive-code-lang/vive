@@ -2,22 +2,22 @@ fn observe(table:&Table, h:word) -> result:word
   return (h * 33 + collection.is_empty(table)) * 33 + collection.len(table)
 
 pub fn word_trace(reserve count holes refill:word) -> result:word
-  using table:Table := collection.init(reserve)?
+  using table:Table := collection.init(reserve)
   h := 7 * 33 + word(collection.capacity(&table) >= reserve)
-  fill(edit table, count)?
-  cut(edit table, count, holes)?
+  fill(edit table, count)
+  cut(edit table, count, holes)
   h = observe(&table, h)
   before := collection.capacity(&table)
-  collection.clear(edit table)?
-  collection.clear(edit table)?
+  collection.clear(edit table)
+  collection.clear(edit table)
   h = h * 33 + word(collection.capacity(&table) >= before)
   h = observe(&table, h)
-  fill(edit table, refill)?
+  fill(edit table, refill)
   h = observe(&table, h)
   for i in 0..max(count, refill) + 1
     h = h * 33 + collection.contains(&table, &i)
   return h
 
 pub fn capacity_only(reserve:word) -> result:word
-  using table:Table := collection.init(reserve)?
+  using table:Table := collection.init(reserve)
   return collection.capacity(&table)

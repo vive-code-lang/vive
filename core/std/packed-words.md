@@ -17,8 +17,8 @@ Save this program as `nibbles.vive` and run `./vive run nibbles.vive`.
 import std.bit_unpack (bits_gather_lanes, bits_spread_lanes)
 
 pub fn main():word
-  packed := bits_gather_lanes(0x1716151413121110, 4)?
-  return bits_spread_lanes(packed, 4)?
+  packed := bits_gather_lanes(0x1716151413121110, 4)
+  return bits_spread_lanes(packed, 4)
 ```
 
 Here `packed` is `0x76543210`. The result is

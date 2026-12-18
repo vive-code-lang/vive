@@ -13,51 +13,51 @@ bind policy_hash<BandBuilder,word> band_hash
 
 places<P> map:PolicyMap<word,word,P>
 fn insert_word<P>(edit map, val rank)
-  policy_map_try_insert(edit map, move rank, 17 * rank + 39)?
+  policy_map_try_insert(edit map, move rank, 17 * rank + 39)
 
 fn take_word<P>(edit map, rank, edit h)
-  resident data := policy_map_get_key_value(map, &rank)?
+  resident data := policy_map_get_key_value(map, &rank)
   seen := word(data)
-  key value := policy_map_take_entry(edit map, &rank)?
+  key value := policy_map_take_entry(edit map, &rank)
   guard key == rank && value == seen
   h = (33 * h + key) * 33 + value
 
 # A refused reserve still leaves the holes available.
 fn grow_once<P>(edit map)
-  extra := policy_map_capacity(map)? + 1
+  extra := policy_map_capacity(map) + 1
   if try policy_map_reserve(edit map, extra) return
 
 # Refill every alternating hole, then drain the n survivors.
 fn churn<P> n rounds grow take builder:P -> result
   let map
   using on fail builder
-    map = policy_map_with_hasher(move builder)?
+    map = policy_map_with_hasher(move builder)
   using map
-  policy_map_reserve(edit map, n)?
-  guard n <= policy_map_capacity(map)?
+  policy_map_reserve(edit map, n)
+  guard n <= policy_map_capacity(map)
   h := 7
   holes := (n + 1) >> 1
   base := 0
-  mark(1)?
-  on fail mark(2)?
+  mark(1)
+  on fail mark(2)
   for round in ..rounds
     for i in ..n
-      insert_word(edit map, base + i)?
+      insert_word(edit map, base + i)
     for i in ..holes
-      take_word(edit map, base + 2 * i, edit h)?
+      take_word(edit map, base + 2 * i, edit h)
     if grow != 0 && round == 0
-      grow_once(edit map)?
+      grow_once(edit map)
     for i in ..holes
-      insert_word(edit map, base + n + 2 * i)?
+      insert_word(edit map, base + n + 2 * i)
     for i in ..n
       rank := if i & 1 == 0 then base + i + n else base + i
-      take_word(edit map, rank, edit h)?
+      take_word(edit map, rank, edit h)
     base += 2 * n + 1
-  mark(2)?
+  mark(2)
   return h
 
 signature Churn n rounds seed -> result
-pub fn rotate_churn:Churn => churn(n, rounds, 0, rotate_builder(seed)?)?
-pub fn constant_churn:Churn => churn(n, rounds, 0, constant_builder(seed)?)?
-pub fn band_churn:Churn => churn(n, rounds, 0, BandBuilder(3))?
-pub fn band_growth:Churn => churn(n, rounds, 1, BandBuilder(3))?
+pub fn rotate_churn:Churn => churn(n, rounds, 0, rotate_builder(seed))
+pub fn constant_churn:Churn => churn(n, rounds, 0, constant_builder(seed))
+pub fn band_churn:Churn => churn(n, rounds, 0, BandBuilder(3))
+pub fn band_growth:Churn => churn(n, rounds, 1, BandBuilder(3))

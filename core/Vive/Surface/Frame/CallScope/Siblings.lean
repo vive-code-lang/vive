@@ -78,7 +78,7 @@ structure Sibling.Row where
 /-- A word already held in a temporary, or untouched by later arguments,
     needs no copy. Unresolved calls can edit any named place. -/
 def Sibling.Row.after (row : Row) (edits : InputEdits) (i : Nat) : Row :=
-  {row with changes := fun place => edits.contains none || edits.changesAfter i place}
+  {row with changes := fun place => edits.direct.contains none || edits.changesAfter i place}
 
 structure Sibling.Rows where
   indices : List (Expr × String) := []

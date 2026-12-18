@@ -8,9 +8,9 @@ arithmetic wrapping
 fn walk edit q:Deque<word>, first stop interior direction
   let iter:DequeIterMut<word>
   if interior == 0
-    iter = deque_iter_mut(move q)?
+    iter = deque_iter_mut(move q)
   else
-    iter = deque_range_mut(move q, first, stop)?
+    iter = deque_range_mut(move q, first, stop)
   i := 0
   while true
     let held:DequeIterMutVisit<word>, item:word
@@ -26,12 +26,12 @@ fn walk edit q:Deque<word>, first stop interior direction
     continue
 
 pub fn walk_words n wrapped interior direction -> result
-  q := prepare(n, wrapped)?
+  q := prepare(n, wrapped)
   using on fail q
     first := n >> 2
     stop := n - first
     mark(1)
     on fail mark(0)
-    walk(edit q, first, stop, interior, direction)?
+    walk(edit q, first, stop, interior, direction)
     mark(0)
   return fold(move q)

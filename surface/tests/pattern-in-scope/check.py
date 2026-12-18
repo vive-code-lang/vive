@@ -50,7 +50,7 @@ def observe(imports, call, payload="word(value)"):
     return f'''{imports}
 
 pub fn observed(arg spare policy:word) -> tag primary secondary:word
-  match {call}?
+  match {call}
     Ok(value) => return 0, {payload}, 0
     Err(code) => return 1, word(code), 0
 '''

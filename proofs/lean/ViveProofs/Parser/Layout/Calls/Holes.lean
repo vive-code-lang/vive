@@ -12,8 +12,8 @@ open Vive.Surface.Frame.Logical.Calls
 theorem starts (h : Template.Hole ts i) : Symbol ts i ∧ Atom ts i :=
   ⟨.inr h,.inl (.inr h)⟩
 
-theorem links (h : Template.Hole ts i) :
-    selector ts (i+1) ∧ selector ts (i+2) ∧ attached ts (i+1) ∧ attached ts (i+2) := by
+theorem links (h : Template.Hole ts i) (types : Option (Nat × Nat) := none) :
+    selector ts types (i+1) ∧ selector ts types (i+2) ∧ attached ts (i+1) ∧ attached ts (i+2) := by
   let punctuation := ["?","->",";",":=","=","{","}","("]
   have bad : ∀ n ∈ punctuation, ¬Frame.Template.holeName n = true := by decide +kernel
   have name : ts[i+1]!.text ∉ punctuation := fun hn => bad _ hn h.named
@@ -31,9 +31,9 @@ private theorem keeps (r : Run limit p start_ stop_) (open_ : k < stop_) (fits :
     have right : stop_ ≠ k+2 := by intro eq; rw [eq,b] at no; cases no
     omega
 
-theorem Run.callee_hole (r : Run limit (selector ts) start_ stop_) (h : Template.Hole ts k)
+theorem Run.callee_hole (r : Run limit (selector ts types) start_ stop_) (h : Template.Hole ts k)
     (opened : k < stop_) (fits : k+2 < limit) : k+3 ≤ stop_ :=
-  keeps r opened fits (links h).1 (links h).2.1
+  keeps r opened fits (links h types).1 (links h types).2.1
 
 theorem Run.argument_hole (r : Run limit (attachedOperand ts call i) start_ stop_) (h : Template.Hole ts k)
     (opened : k < stop_) (fits : k+2 < limit) : k+3 ≤ stop_ :=
@@ -61,8 +61,12 @@ theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k
       unfold Frame.Template.holeName at key
       split at key
       · rename_i quoted
-        simp [namePart,symbol,Frame.placeWord,quoted]
-      · simp [namePart,symbol,Frame.placeWord,Frame.placeName,key]
+        unfold Vive.Source.memberName at key
+        split at key
+        · simp [namePart,symbol,Frame.Template.namePart,Frame.placeWord,Frame.quotedName,quoted,key]
+        · have first : ts[k+1]!.text.get 0 = '`' := beq_iff_eq.mp quoted
+          simp +decide [Vive.Identifier.valid,Vive.Identifier.prefixEnd?,first] at key
+      · simp [namePart,symbol,Frame.Template.namePart,Frame.placeWord,Frame.placeName,key]
     have two : namePart ts (k+2) := by simp [namePart,h.right,Template.hole_iff.mpr h]
     exact keeps n.names opened fits one two
 

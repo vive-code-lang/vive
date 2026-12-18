@@ -90,7 +90,7 @@ theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w :
   have prefix_ : Vive.Core.ByteLiterals.packed raw = raw.startsWith "be\"" :=
     Bool.eq_iff_iff.mpr ((CoreSyntax.Physical.Tables.prefix_iff raw).trans (Text.startsWith_iff raw "be\"").symm)
   rw [cell_ok]
-  unfold cellValue Unsigned
+  unfold cellValue checkWidth Unsigned
   dsimp only
   rw [prefix_]
   by_cases pre : raw.startsWith "be\""

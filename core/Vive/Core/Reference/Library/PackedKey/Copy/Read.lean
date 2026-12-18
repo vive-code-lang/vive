@@ -21,17 +21,17 @@ def paths (p : Checked) : Flow.Flexible scheme p where
   reader:=reader p
   sound:=sound
 
-private theorem initial (x : Input) (h : VacantLocals q 52) :
+private theorem initial (x : Input) (h : VacantLocals q 49) :
     scheme.invariant.state (node (first x))=⟨0,entrySlots q (x.args x.dest),x.mem⟩ := by
   rw [state]
-  have op : site (route (first x))=⟨0,(row .dest).enter 52,0⟩ := by
+  have op : site (route (first x))=⟨0,(row .dest).enter 49,0⟩ := by
     simp only [route,first];split <;>rfl
   rw [op]
-  change Flow.Site.mk 0 ((values (first x)).slots ((row .dest).enter 52)) x.mem=_
+  change Flow.Site.mk 0 ((values (first x)).slots ((row .dest).enter 49)) x.mem=_
   rw [Env.enter _ _ h];rfl
 
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
-  if h : VacantLocals q 52 then
+  if h : VacantLocals q 49 then
     let c ← (paths p).certify? q
     return c.implementation h 5 fun x => by
       refine ⟨node (first x),rfl,rfl,?_,rfl⟩

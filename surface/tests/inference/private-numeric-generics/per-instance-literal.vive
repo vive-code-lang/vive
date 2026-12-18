@@ -3,5 +3,5 @@ pub domain Byte = 0..=u8.max
 
 fn fixed<T:integer>(a b:T):T => 255
 
-pub fn run_byte(a b:Byte):Byte => fixed(a, b)?
-pub fn run_count(a b:Count):Count => fixed(a, b)?
+pub fn run_byte(a b:Byte):Byte => fixed(a, b)
+pub fn run_count(a b:Count):Count => fixed(a, b)

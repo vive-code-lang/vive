@@ -17,13 +17,13 @@ places<T> iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@
 
 namespace deque
   arithmetic wrapping
-  pub fn front<T> ..Reader -> item:&T => deque_get(deq, 0)?
+  pub fn front<T> ..Reader -> item:&T => deque_get(deq, 0)
 
   pub fn back<T> ..Reader -> item:&T
-    index := deque_len(deq)?
+    index := deque_len(deq)
     guard index != 0
     index--
-    return deque_get(deq, index)?
+    return deque_get(deq, index)
 
   # Stop each move at the first wrap of either interval. Both can wrap
   # once, so even a one-slot gap needs at most three overlapping moves.
@@ -78,11 +78,11 @@ namespace deque
           head = dst
           right--
       else
-        head = rotate_parts(..)?
+        head = rotate_parts(..)
 
   static for kind value in [left 0, right 1]
     pub fn rotate_{kind}<T> deq, count
-      rotate .. value ?
+      rotate .. value
 
   # Preserve logical order and capacity. Afterwards the first physical run
   # contains every resident and the second is empty.
@@ -212,10 +212,10 @@ namespace deque
   # Fill the missing logical suffix directly, including a wrapped tail.
   pub fn resize_copy<T>(deq, target, value:T)
     let pos, cells:slots<T>, head
-    len := deque_len(deq)?
+    len := deque_len(deq)
     if len < target
       need := target - len
-      deque_reserve(edit deq, need)?
+      deque_reserve(edit deq, need)
       with edit deq as cells head
         cap := cells.capacity
         expand RingPosition pos head len cap
@@ -227,7 +227,7 @@ namespace deque
           need--
           if need == 0 return
           expand RingAdvance pos cap
-    else if len != target then deque_truncate(edit deq, target)?
+    else if len != target then deque_truncate(edit deq, target)
 
   # Replace the requested resident with an endpoint and return the original item.
   fn swap_remove_end<T> deq(..), index front -> item

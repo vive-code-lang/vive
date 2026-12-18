@@ -64,6 +64,7 @@ def physicalHeader (file : Option String) (site : Token) (vis : List String) (n 
 
 def expressionTail : Parse (Array Token) := do
   let marker ← Surface.take
+  Surface.requireLexical marker
   if marker.text == "<eof>" then return #[]
   unless bodyMarkers.contains marker.text do
     Surface.syntaxError marker "expected an indented body or '=> expression'"
@@ -98,7 +99,7 @@ def headerBody (file : Option String) (site : Token) (vis : List String) (n : St
   if masked || c.tokens.any (·.text == "%") (c.pos+1) (after.getD (c.pos+2)) then
     checkKind kind true
     return ← physicalHeader file site vis n cold masked defaults
-  Surface.expect "("
+  Surface.expectKeyword "("
   portHeader file site vis n cold defaults kind
 
 @[inline] def declaredParams (path : String) (site : Token) (name : String) : Except String (List String) :=

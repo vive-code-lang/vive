@@ -11,15 +11,15 @@ pub proc queue_new(queue?, cap:word) -> queue
   invoke deque_init queue cap ?
 
 pub fn queue_push(queue, take item) ! item
-  deque_push_back(edit queue, move item)?
+  deque_push_back(edit queue, move item)
 
-pub fn queue_pop(queue) -> item => deque_pop_front(edit queue)?
+pub fn queue_pop(queue) -> item => deque_pop_front(edit queue)
 
-pub fn queue_front(queue:&Deque<HostValue>) -> item:&HostValue => deque_front(queue)?
+pub fn queue_front(queue:&Deque<HostValue>) -> item:&HostValue => deque_front(queue)
 
-pub fn pair_new() -> pair => pair_prepare()?
+pub fn pair_new() -> pair => pair_prepare()
 
 pub fn pair_insert(pair, take first second) ! second
-  pair_fill(edit pair, move first, move second)?
+  pair_fill(edit pair, move first, move second)
 
-pub fn pair_take(pair) -> item => pair_take_first(edit pair)?
+pub fn pair_take(pair) -> item => pair_take_first(edit pair)

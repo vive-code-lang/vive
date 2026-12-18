@@ -5,42 +5,42 @@ import std.slot_state (EnsureState, state_install)
 pub record Queue items:Deque<owner>
 
 pub fn new_queue() -> q:Queue
-  items := deque_init<owner>(0)?
+  items := deque_init<owner>(0)
   pack q items
 
 pub fn operate(edit q:Queue, push value:word) -> out:word
   let item:owner
   if push == 0
-    item = deque_pop_front(edit q.items)?
+    item = deque_pop_front(edit q.items)
     on fail drop(item)
     owner.load out item 0 ?
     drop(item)
     return
   owner.from item value ?
   on fail drop(item)
-  deque_push_back(edit q.items, move item)?
+  deque_push_back(edit q.items, move item)
   return value
 
 pub fn queue(edit state:slots<Queue>, push value:word) -> out:word
-  expand EnsureState state (new_queue()?)
+  expand EnsureState state (new_queue())
   edit.call operate state 0 push value out ?
 
-pub fn pop(edit state:slots<Queue>) -> out:word => queue(edit state, 0, 0)?
+pub fn pop(edit state:slots<Queue>) -> out:word => queue(edit state, 0, 0)
 
 pub fn queue_capacity(state:&slots<Queue>) -> room:word
   let row:&Queue
   slots.borrow row state 0 ?
-  return deque_capacity(&row.items)?
+  return deque_capacity(&row.items)
 
 fn queue_length(edit state:slots<Queue>) -> out:word
   let row:&Queue
   slots.borrow row state 0 ?
-  return deque_len(&row.items)?
+  return deque_len(&row.items)
 
 pub fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   if mode == 2
     fault()
-  if mode != 0 return queue_length(edit state)?
+  if mode != 0 return queue_length(edit state)
   return 0
 
 pub record Request repr C mode:word derive copy forget
@@ -59,7 +59,7 @@ pub dynamic Visits = Visitor
 
 pub fn visit_queue(v:&Visits, ..Queues) -> added:word
   before := state.len
-  v.visit(..)?
+  v.visit(..)
   return state.len - before
 
 pub interface Painter
@@ -70,13 +70,13 @@ pub fn paint_rows(brush:&Brush, edit pixels:buffer<u32>, count:word) -> added:wo
   if count == 0
     fault()
   before := pixels.len
-  brush.paint(..)?
+  brush.paint(..)
   return pixels.len - before
 
 pub fn retry_paint(brush:&Brush, edit pixels:buffer<u32>, count retry:word) -> added:word
   on fail
-    return paint_rows(brush, edit pixels, retry)?
-  return paint_rows(brush, edit pixels, count)?
+    return paint_rows(brush, edit pixels, retry)
+  return paint_rows(brush, edit pixels, count)
 
 pub interface Work
   fn run(self:&Self)
@@ -89,11 +89,11 @@ pub dynamic Group = Groups
 
 pub fn run_actions(jobs:Action[])
   for job in &jobs
-    job.run()?
+    job.run()
 
 pub fn run_group(root:&Group, id:word)
-  group := root.child(id)?
-  run_actions(group.actions()?)?
+  group := root.child(id)
+  run_actions(group.actions())
 
 pub interface Directory
   fn lookup(self:&Self) -> store:&slots<Queue>@self
@@ -101,8 +101,8 @@ pub interface Directory
 pub dynamic Source = Directory
 
 pub fn queue_label(source:&Source) -> name:u8[]@source
-  store := source.lookup()?
-  name = source.label()?
+  store := source.lookup()
+  name = source.label()
   on fail drop(name)
   guard store.len > 0
 
@@ -112,9 +112,9 @@ pub fn reserve(edit state:slots<Other>, count:word)
 
 pub fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<word>, edit right:slots<Queue>) -> out:word
   note := value
-  state_install(edit notes, move note)?
-  a := queue(edit left, 1, value)?
-  b := queue(edit right, 1, value + 1)?
+  state_install(edit notes, move note)
+  a := queue(edit left, 1, value)
+  b := queue(edit right, 1, value + 1)
   if mode == 1 fail
   if mode == 2
     fault()
@@ -128,7 +128,7 @@ pub interface Writer
 pub dynamic Sink = Writer
 
 pub fn forward(sink:&Sink, ..Update)
-  sink.put(..)?
+  sink.put(..)
 
 pub fn put(..Update, key:&Key)
   dst.mode = src[offset].mode + word(key.index)
@@ -151,16 +151,16 @@ pub interface Updates(self:&Self)
 pub dynamic Editor = Updates
 
 pub fn update_with(port:&Editor, edit first:Request, ..Rows)
-  i := port.choose()?
-  port.put(edit first, i, src)?
-  port.copy_row(edit dst[i,1], src[i,1])?
+  i := port.choose()
+  port.put(edit first, i, src)
+  port.copy_row(edit dst[i,1], src[i,1])
 
 pub fn copy_byte(edit dst:mutbytes, src:bytes, key:&Key) -> out:word
   let i:word
   index := key.index
   int.cast i index ?
   if dst.len == 0 return i
-  value := src[i]?
+  value := src[i]
   dst[0] = value
   if i == 4
     fault()

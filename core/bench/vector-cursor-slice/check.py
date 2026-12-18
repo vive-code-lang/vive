@@ -105,9 +105,9 @@ def negative(tmp):
     examples = {
         "drop-drain-parent": ("""pub fn bad edit d:VectorDrain<word> -> x:word
   r := &d
-  using s := vector_drain_slice(r)?
+  using s := vector_drain_slice(r)
   drop r
-  return vector_drain_next(edit d)?""", "'r' has a live read span or reference"),
+  return vector_drain_next(edit d)""", "'r' has a live read span or reference"),
         "drop-slice-parent": ("""pub fn bad edit c:compact<word> -> x:word
   s := c[..1]
   using r := &s[0]
@@ -115,8 +115,8 @@ def negative(tmp):
   compact.next_back c x ?""", "'s' has a live read span or reference"),
         "drain-advance": ("""pub fn bad edit d:VectorDrain<word> -> x:word
   using r := &d
-  using s := vector_drain_slice(r)?
-  return vector_drain_next(edit d)?""", "'d' has a live read span or reference"),
+  using s := vector_drain_slice(r)
+  return vector_drain_next(edit d)""", "'d' has a live read span or reference"),
         "cursor-backed-element": ("""pub fn bad edit c:compact<word> -> x:word
   using s := c[..1]
   using r := &s[0]

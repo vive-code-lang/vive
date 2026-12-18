@@ -30,9 +30,9 @@ pub fn run(limit:Count, mode:Mode):Reply
   for i in 0..word(limit)
     if try invoke p.iteration_open(i,h,opened)
       on fail invoke p.iteration_close(h,ignored) either
-      kind := kind_for(i,mode)?
+      kind := kind_for(i,mode)
       on fail fail
-      selected := step(move h,kind)?
+      selected := step(move h,kind)
       match selected
         Data(next,value) =>
           on fail invoke p.iteration_close(next,ignored) either
@@ -40,16 +40,16 @@ pub fn run(limit:Count, mode:Mode):Reply
           if mode == 3 && i == 1
             checked := Zero(i)
           on fail fail
-          match settle(move next)?
+          match settle(move next)
             Err(code) => return Err(code)
             Ok(_) => total = updated
           if i == 0 continue
         End(next) =>
-          match settle(move next)?
+          match settle(move next)
             Err(code) => return Err(code)
             Ok(_) => break
         Fault(next,reason) =>
-          settled := settle(move next)?
+          settled := settle(move next)
           return Err(Code(reason))
     else
       return Err(Code(opened))

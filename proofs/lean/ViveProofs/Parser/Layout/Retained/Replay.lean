@@ -46,7 +46,9 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections ctx.lexical) row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
     ctx.logical row s (headerAt ctx row) = run ctx s row h body := by
-  have parsed := (body_iff h).mpr source.parsed
+  have parsed : h.body ctx.path (indented (row.through h.trailing)).1 ((row.through h.trailing).number+1)
+      (h.collections ctx.lexical) capturedText.sites = .ok body.tokens :=
+    (body_iff h).mpr source.parsed
   unfold Context.logical
   rw [selected]
   simp only [beq_iff_eq,source.ordinary.1,source.ordinary.2,Bool.false_eq_true,if_false,pure_bind]

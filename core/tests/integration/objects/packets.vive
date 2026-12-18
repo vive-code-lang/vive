@@ -32,7 +32,7 @@ pub fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
 
 pub fn sample(p:&Packet, index:word) -> value:i16 => p.values[index]
 pub fn lookup(packets:Packet[], row:word, index:word) -> result:i16
-  return sample(&packets[row], index)?
+  return sample(&packets[row], index)
 
 pub fn fill_prefix(edit dst:mutview<word>, n:word)
   last := dst[n -% 1]
@@ -48,7 +48,7 @@ pub fn mark(edit p:Packet, other:&Packet, index:word) -> value:i16
 
 pub fn make(x:i16) -> packet:Packet
   p := Packet(3, [x, x + 1, x + 2], 12345678)
-  center(edit p, 1)?
+  center(edit p, 1)
   return move p
 
 pub fn read_first<T>(items:&T[3]) -> value:T
@@ -56,19 +56,19 @@ pub fn read_first<T>(items:&T[3]) -> value:T
   return view[0]
 
 pub fn roundtrip(x:i16) -> result:i16
-  boxed := box_new(make(x)?)?
+  boxed := box_new(make(x))
   using moved := move boxed
-  view := box_ref(&moved)?
-  return read_first(&view.values)?
+  view := box_ref(&moved)
+  return read_first(&view.values)
 
 pub fn reserve(x:i16, count:word) -> result:i16
-  row := make(x)?
-  using rows := slots.init<Packet>(1)?
+  row := make(x)
+  using rows := slots.init<Packet>(1)
   slots.put(rows, 0, row)?
   # Even a refused reserve leaves the occupied slot readable.
   slots.reserve(rows, count) else inspect
   inspect:
-  return sample(&rows[0], 0)?
+  return sample(&rows[0], 0)
 
 pub fn copied_array(x:word) -> result:word
   let data:word[2]
@@ -81,7 +81,7 @@ pub fn copied_array(x:word) -> result:word
   return view[0] +% second
 
 pub fn owners(x:word) -> result:word
-  using cells:owner[2] := [owner.from(x)?, owner.from(18)?]
+  using cells:owner[2] := [owner.from(x), owner.from(18)]
   return cells[0][0]
 
 pub record PacketPair repr C rows:Packet[2] derive copy forget
@@ -92,14 +92,14 @@ fn page_geometry<T>() -> size alignment:word
   return sizeof<Page<T>>(), alignof<Page<T>>()
 
 pub fn packet_page() -> size alignment:word
-  size, alignment = page_geometry<Packet[2]>()?
+  size, alignment = page_geometry<Packet[2]>()
 
 pub record Tagged<T,Label> repr C tag:u8 item:T derive copy forget
 
 fn plain_rows<T,Label>() -> plain:word => all_bits_valid<Tagged<T,Label>[2]>()
 
 pub fn row_patterns() -> padded restricted:word
-  return plain_rows<word,owner>()?, plain_rows<Packet,owner>()?
+  return plain_rows<word,owner>(), plain_rows<Packet,owner>()
 
 pub fn descriptor_geometry() -> row_size slice_size view_align ref_size:word
   return sizeof<bytes>(), sizeof<bytes[]>(), alignof<mutview<Packet>>(), sizeof<&Packet>()
@@ -136,14 +136,14 @@ pub fn images(index accept:word) -> result:word
   on fail drop(a)
   slots.init b 2 ?
   on fail drop(b)
-  install(edit a)?
-  install(edit b)?
+  install(edit a)
+  install(edit b)
   total := 0
   if try slots.has(b, index)
     if try invoke pair(edit a[0].left, edit b[index].right, ..)
       total = sum
-  x := pair(edit a[0].left, edit a[0].right, 1)?
-  y := pair(edit b[0].left, edit b[0].right, 1)?
+  x := pair(edit a[0].left, edit a[0].right, 1)
+  y := pair(edit b[0].left, edit b[0].right, 1)
   drop a, b
   return total *% 100 +% x *% 10 +% y
 
@@ -152,12 +152,12 @@ pub fn exchange_image(i:word) -> value:word
   slots.init books 1 ?
   using books
   slots.init rows 1 ?
-  state_insert(edit books, 0, move rows)?
-  install(edit books[0])?
+  state_insert(edit books, 0, move rows)
+  install(edit books[0])
   books[0][0].left[0] = 7
   books[0][0].right[0] = 9
   on fail return books[0][0].left[0]
-  swap(edit books[0][i].left books[0][i].right)?
+  swap(edit books[0][i].left books[0][i].right)
   swapped := books[0][i].left[0]
-  swap(edit books[0][i].left[0] books[0][i].right[0])?
+  swap(edit books[0][i].left[0] books[0][i].right[0])
   return swapped *% 10 +% books[0][i].left[0]

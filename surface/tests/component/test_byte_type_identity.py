@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Provider, export, load
+from surface.tests.native import Provider, load
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'surface/tests/libraries/borrowed-bytes/admission/compatibility.json'
@@ -23,7 +23,7 @@ class ByteTypeIdentity(unittest.TestCase):
             root = Path(directory)
             source, provider = root / 'source.vive', root / 'provider.vive'
             provider.write_text('')
-            selected = Provider(provider, output_directory=root)
+            selected = Provider(provider)
             for row in cases['cases']:
                 with self.subTest(case=row['id']):
                     source.write_text(TYPES[row['id']] + f'\npub fn {entry}(value:Bytes):Bytes => value\n')
@@ -32,7 +32,8 @@ class ByteTypeIdentity(unittest.TestCase):
                     self.assertEqual(contextual.api(entry), ordinary.api(entry))
                     for program in (ordinary, contextual):
                         emitted = root / 'client.vive'
-                        emitted.write_text(export(program, entry)[0])
+                        core, _ = program.generate('emit-core-export', entry=entry, outputDir=str(root))
+                        emitted.write_text(core)
                         declarations = subprocess.check_output([ROOT / 'core/.lake/build/bin/declarations', emitted])
                         identity, = json.loads(declarations)['procedures']
                         value, result = (arg['ty'] for arg in identity['formals'])

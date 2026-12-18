@@ -15,15 +15,15 @@ inductive Header (word : Relation String) : Relation String
       (read : word (advance s) suffix t) : Header word s ("cold" ++ suffix) t
 
 def Placement (u : Cursor) (cold : Bool) (t : Cursor) :=
-  ((token u).text = "cold" ∧ cold = true ∧ advance u = t) ∨
+  (((token u).text = "cold" ∧ (token u).lexical) ∧ cold = true ∧ advance u = t) ∨
   ((token u).text ≠ "cold" ∧ cold = false ∧ u = t)
 
 private theorem placement (u : Cursor) :
-    Reads (accept "cold") u cold t ↔ Placement u cold t := by
-  cases cold <;> simp [Placement]
+    Reads (acceptKeyword "cold") u cold t ↔ Placement u cold t := by
+  cases cold <;> simp [Placement,and_assoc]
 
 private theorem hint (n : String) :
-    Reads (accept "cold" >>= fun flag => pure (n,flag)) s (name,cold) t ↔ n = name ∧ Placement s cold t := by
+    Reads (acceptKeyword "cold" >>= fun flag => pure (n,flag)) s (name,cold) t ↔ n = name ∧ Placement s cold t := by
   rw [reads_bind]
   simp only [reads_pure, Prod.mk.injEq]
   constructor

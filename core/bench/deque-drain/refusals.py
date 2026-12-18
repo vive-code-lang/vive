@@ -13,10 +13,10 @@ clients = {
     'implicit-mandatory': ('disposer', '''resource Item payload:owner
 
 fn bad take d:DequeDrain<Item> -> q:Deque<Item> ! d
-  return deque_drain_close(move d)?'''),
+  return deque_drain_close(move d)'''),
     'borrowed-end': ('live read span or reference', '''fn bad edit d:DequeDrain<word> -> item:word
   using view := &d
-  item = deque_drain_next_back(edit d)?'''),
+  item = deque_drain_next_back(edit d)'''),
 }
 observations = {}
 for label, (reason, body) in clients.items():

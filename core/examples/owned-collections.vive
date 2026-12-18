@@ -8,35 +8,35 @@ pub record Packet id:word data:owner
 fn queue_edit(take packet:Packet) -> packet
   let queue:deque.Deque<Packet>, slot:deque.Entry<Packet>
   using on fail packet
-    using on fail queue = deque.init(0)?
-    deque.push_back(edit queue, move packet)?
+    using on fail queue = deque.init(0)
+    deque.push_back(edit queue, move packet)
   using on fail queue
-    slot, packet = deque.open(move queue, 0)?
+    slot, packet = deque.open(move queue, 0)
   # The slot owns the queue until close returns it.
   scope
     on fail drop(packet, slot)
     packet.data[0] +%= packet.id
-    queue = deque.close(move slot packet)?
+    queue = deque.close(move slot packet)
   using queue
-  packet = deque.pop_front(edit queue)?
+  packet = deque.pop_front(edit queue)
 
 fn record_id(take member:word)
-  using seen := members.init<word>(1)?
-  _ := members.insert_if_absent(edit seen, move member)?
+  using seen := members.init<word>(1)
+  _ := members.insert_if_absent(edit seen, move member)
 
 pub fn main() -> result:word
   # Each insertion takes a word copy. Keep id for the lookup.
   id := 7
-  packet := queue_edit(Packet(id, owner.from(35)?))?
+  packet := queue_edit(Packet(id, owner.from(35)))
   let map:table.Map<word,Packet>
   using on fail packet
-    using on fail map = table.init(1)?
-    table.put(edit map, word(id), move packet)?
+    using on fail map = table.init(1)
+    table.put(edit map, word(id), move packet)
   let entry:table.OccupiedEntry<word,Packet>
   using on fail map
-    record_id(word(id))?
-    entry, packet = table.occupied_open(move map, &id)?
+    record_id(word(id))
+    entry, packet = table.occupied_open(move map, &id)
   on fail drop(packet, entry)
   value := packet.data[0]
-  using map = table.occupied_close(move entry packet)?
+  using map = table.occupied_close(move entry packet)
   return value

@@ -4,20 +4,20 @@
 places: word
 
 pub fn sequence_bounds(data:bytes, start) -> first, stop
-  marker := data[start]?
+  marker := data[start]
   guard marker == 62
   i := start + 1
   let c:word
   while i < data.len
-    c = data[i]?
+    c = data[i]
     i++
     if c == 10 break
   begin := i
   while i < data.len
-    c = data[i]?
+    c = data[i]
     if c == 62 break
     while i < data.len
-      c = data[i]?
+      c = data[i]
       i++
       if c == 10 break
   return begin,i

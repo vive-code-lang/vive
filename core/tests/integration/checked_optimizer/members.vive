@@ -9,5 +9,5 @@ pub fn inspect(group:Fallback, groups:Group[], needle:str, index:word) -> result
   else
     row = groups[0].rows[index]
   guard row.label == needle
-  result = checked_amount(row.detail)?
+  result = checked_amount(row.detail)
   return result +% row.visits

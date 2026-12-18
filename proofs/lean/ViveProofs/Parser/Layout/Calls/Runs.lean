@@ -75,9 +75,10 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
     split <;> omega
   · by_cases h : ts[i]!.text = "isolated" <;> simp only [h, ↓reduceIte] at c <;> rw [c] <;> split <;> omega
 
-def Symbol (ts : Array Token) (i : Nat) := (Vive.Surface.Frame.placeName ts[i]!.text ∨ ts[i]!.text.front = '`') ∨ Template.Hole ts i
+def Symbol (ts : Array Token) (i : Nat) :=
+  Frame.Template.namePart Frame.placeWord ts[i]! ∨ Template.Hole ts i
 
-theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Frame.placeWord,Template.hole_iff]
+theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
 
 def Target (ts : Array Token) (i limit head : Nat) :=
   head < limit ∧ Symbol ts head ∧
@@ -87,8 +88,10 @@ def Target (ts : Array Token) (i limit head : Nat) :=
 
 def Initial (word : String) := suffix word = false ∧ word ∉ ["in","then"]
 
+abbrev targetPart (ts : Array Token) (head limit : Nat) := selector ts (invokedTypes? ts head limit)
+
 structure Candidate (ts : Array Token) (i limit first : Nat) : Prop where
-  lead : ∃ head, Callee ts i limit head ∧ Target ts i limit head ∧ Run limit (selector ts) (head+1) first
+  lead : ∃ head, Callee ts i limit head ∧ Target ts i limit head ∧ Run limit (targetPart ts head limit) (head+1) first
   before : first < limit
   value : Initial ts[first]!.text
 
@@ -100,11 +103,11 @@ private theorem guarded {p : Prop} [Decidable p] {x : Option α} :
 
 private theorem attempt : first? ts i limit = some j ↔
     Target ts i limit (callee ts i limit) ∧
-      through limit (selector ts) (callee ts i limit + 1) = j ∧ j < limit ∧ Initial ts[j]!.text := by
+      through limit (targetPart ts (callee ts i limit) limit) (callee ts i limit + 1) = j ∧ j < limit ∧ Initial ts[j]!.text := by
   simp only [first?,guarded,Option.pure_def,Option.some.injEq]
   by_cases bare : callee ts i limit = i <;>
-    by_cases hit : through limit (selector ts) (callee ts i limit + 1) = j <;>
-    simp_all [Target,Initial,nameHead,symbol_iff,and_assoc]
+    by_cases hit : through limit (targetPart ts (callee ts i limit) limit) (callee ts i limit + 1) = j <;>
+    simp_all [targetPart,Target,Initial,nameHead,symbol_iff,and_assoc]
 
 theorem first_iff (fit : i ≤ limit) : first? ts i limit = some j ↔ Candidate ts i limit j := by
   rw [attempt]
@@ -120,6 +123,14 @@ theorem Candidate.positive (c : Candidate ts i limit j) : i < j := by
   have n := head.start
   have p := run.start
   omega
+
+theorem Candidate.after_types (c : Candidate ts i limit j)
+    (types : invokedTypes? ts (callee ts i limit) limit = some (opener,stop)) : stop ≤ j := by
+  obtain ⟨head,policy,_,run⟩ := c.lead
+  rw [(callee_iff (Nat.le_of_lt (Nat.lt_trans c.positive c.before))).mpr policy] at types
+  have skipped := run.stop.resolve_left (Nat.ne_of_lt c.before)
+  simp [targetPart,selector,types] at skipped
+  exact skipped.1
 
 structure Names (ts : Array Token) (i limit stop : Nat) : Prop where
   first : Symbol ts i

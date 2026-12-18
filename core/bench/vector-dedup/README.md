@@ -1,6 +1,6 @@
 # Adjacent deduplication
 
-Use `dedup(edit vec)?` from `std.vector` to keep the first resident
+Use `dedup(edit vec)` from `std.vector` to keep the first resident
 of each run of equal keys. Equal residents separated by a different
 key both survive. The scan compares adjacent residents in place.
 The first match opens compaction at the earlier resident and releases
@@ -12,7 +12,7 @@ payload. Equal owners can have different addresses. Twelve samples
 produce eight runs. Ignoring the lane would leave six.
 
 The [typed trace](trace.vive) builds a vector from input bytes and calls
-the exported worker, `vector_dedup(edit vec)?`. The [workload](workload.vive) defines
+the exported worker, `vector_dedup(edit vec)`. The [workload](workload.vive) defines
 one `Runs` family for the word and owner clients. The owner client
 allocates a fresh payload for each input and reads both words of every
 survivor before releasing it.

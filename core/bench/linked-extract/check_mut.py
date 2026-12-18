@@ -110,7 +110,7 @@ rejects = [
 """, "not definitely live"),
     ("borrow", """fn bad take list:LinkedList<word> -> iter:ListIterMut<word> ! list
   using loan := &list
-  return list_iter_mut(move list)?
+  return list_iter_mut(move list)
 """, "live read span or reference"),
 ]
 for name,body,reason in rejects:

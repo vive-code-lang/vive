@@ -14,7 +14,7 @@ pub fragment AxisReach width count stride place first place span
   expand MeasureAxis ..
 
 pub fragment MeasureAxis width count stride place first place span place magnitude place travel place extent
-  magnitude = i64_magnitude(stride)?
+  magnitude = i64_magnitude(stride)
   travel = (count -% 1) * magnitude
   extent = travel + width
   select.lt first stride i64.msb_mask 0 travel
@@ -54,10 +54,10 @@ pub fragment PackedTraversal unit size rows count pitch step available place dst
 # Lend the active bytes to each line.
 pub fragment PackedLines syntax worker place dst place src rows count pitch step columns total advance first length needed offset origin span syntax direction syntax fill syntax size
   if columns == total
-    worker(dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
+    worker(dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)
   else
     for row in ..rows
-      worker(dst[row *% length,length], src[origin +% row *% pitch,span], ..)?
+      worker(dst[row *% length,length], src[origin +% row *% pitch,span], ..)
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
@@ -116,7 +116,7 @@ pub fn byte_rows_within offset capacity width count stride:word -> valid:word
   if count == 0 || width == 0
     return 1
   on fail return 0
-  first span := byte_rows_envelope(width, count, stride)?
+  first span := byte_rows_envelope(width, count, stride)
   guard first <= offset, span <= capacity
   guard (offset -% first) <= (capacity -% span)
   return 1
@@ -143,7 +143,7 @@ pub fragment IndexedRowRuns place offsets origin rows pitch width run syntax row
     groups := (width - 1) / run + 1
     regular initial advance := ..0
     if rows > 1 || indexed == 0
-      regular initial advance = offset_progression(offsets width run indexed stride)?
+      regular initial advance = offset_progression(offsets width run indexed stride)
     static for affine in [1 0]
       if regular == affine
         for row in ..rows

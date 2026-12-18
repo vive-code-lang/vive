@@ -18,18 +18,18 @@ pub fn read_join x y z side:word -> result:word
   using ax := OriginBox(OriginItem(x))
   using bx := OriginBox(OriginItem(y))
   using cx := OriginBox(OriginItem(z))
-  using v := joined(&ax, &bx, &cx, side)?
+  using v := joined(&ax, &bx, &cx, side)
   return v.bits
 
 fn two_words base:word -> data:buffer<word>
-  using on fail data = buffer.init(2)?
+  using on fail data = buffer.init(2)
   buffer.put(data, word(base))?
   buffer.put(data, base +% 1)?
 
 pub fn read_windows x y side argument joined:word -> result:word
-  using left := two_words(x)?
-  using right := two_words(y)?
+  using left := two_words(x)
+  using right := two_words(y)
   using a := left[..]
   using b := right[..]
-  using item := if joined == 0 then window_item(a, b, side, argument)? else joined_slice(a, b, side, argument)?
+  using item := if joined == 0 then window_item(a, b, side, argument) else joined_slice(a, b, side, argument)
   return item.bits

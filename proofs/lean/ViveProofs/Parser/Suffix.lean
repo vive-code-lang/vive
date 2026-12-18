@@ -3,7 +3,7 @@ import ViveProofs.Parser.Arguments
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Region
 
-/-! Field selectors, indices, windows and propagation compose from left to right. -/
+/-! Field selectors, indices and windows compose from left to right. -/
 namespace ViveProofs.Parser
 
 open Vive.Surface
@@ -122,8 +122,7 @@ theorem bracket_iff :
 
 /-- A single postfix operation retains the field name or the opening bracket. -/
 inductive Selector (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
-  | mark (op : (token s).text = "?") : Selector child base s (.yield (.propagate (token s) base)) (advance s)
-  | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[" ∧ (token s).text ≠ "?") :
+  | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[") :
       Selector child base s (.done base) s
   | field (dot : (token s).text = ".")
       (name : Named (advance s) (token (advance s)).text)
@@ -139,7 +138,6 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
   intro s x t h
   cases h with
   | stop end_ => exact .known .refl (.stop end_)
-  | mark op => exact .known .advance (.mark op)
   | field dot name pick =>
     exact (((Applications.selection_lifts f pick).before .advance).lead).map (.field dot name ·)
   | bracket left part => exact (f.bracket part).lead.map (.bracket left ·)
@@ -165,14 +163,12 @@ private theorem loopSpec :
     constructor
     · rintro (⟨dot,name,_,pick,rfl⟩ | ⟨noDot,rest⟩)
       · exact .field dot name pick
-      rcases rest with ⟨bracket,_,part,rfl⟩ | ⟨end_,⟨op,rfl,rfl⟩ | ⟨done_,rfl,rfl⟩⟩
+      rcases rest with ⟨bracket,_,part,rfl⟩ | ⟨end_,rfl,rfl⟩
       · exact .bracket bracket part
-      · exact .mark op
-      · exact .stop ⟨noDot,end_,done_⟩
+      · exact .stop ⟨noDot,end_⟩
     · intro h
       cases h with
-      | mark op => simp [op]
-      | stop stop => simp [stop.1,stop.2.1,stop.2.2]
+      | stop stop => simp [stop.1,stop.2]
       | field dot name pick => exact .inl ⟨dot,name,_,pick,rfl⟩
       | bracket left part => exact .inr ⟨by simp [left],.inl ⟨left,_,part,rfl⟩⟩
 

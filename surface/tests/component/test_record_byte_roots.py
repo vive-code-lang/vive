@@ -22,7 +22,7 @@ class RecordByteRoots(unittest.TestCase):
         for text, reason in (
             (self.text.replace('snapshot(edit input:mutbytes)', 'snapshot(input:bytes)'), 'mutbytes'),
             (self.text + 'record Other first second:u8 derive copy forget\n'
-                         'fn bad(other:Other):word => pack(other)?\n', 'expected Header, found Other'),
+                         'fn bad(other:Other):word => pack(other)\n', 'expected Header, found Other'),
         ):
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
                 load(self.path, source=text)

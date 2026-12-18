@@ -165,30 +165,26 @@ refuses a pair of binary64 samples if either is NaN. It returns `true` if
 exactly one sample is below zero. Both signed zeros are nonnegative.
 
 The [meter caller](../../core/tests/integration/compatibility/1.0/readings.vive)
-passes the same field by value, by forwarding and by name. A later
-argument resets the meter to 2. Both ordinary reads see 2, and the
-saved value retains the original count.
+checks value inputs, spreads and named arguments. In `readings`, the
+caller saves the original field, resets the meter to 2 and passes both
+the saved and current values. In `ordered_readings`, the last operand
+performs the reset. All three earlier inputs see the original count.
+Given 7, the two procedures return 729 and 784 respectively.
 
 The [nested workers](../../core/tests/integration/compatibility/1.0/worker_columns.vive)
-inherit two opened fields. In each call, `..` forwards the inner worker’s
-`left`. The template argument `{left}` selects `right` through a static
-column in the first call. Changing the column name exposes the caller’s
-`left`. Supplying `Fields` explicitly binds that name in the inner worker.
-With caller value 6 and inner pair (7, 5), the three calls append 57, 67 and 77.
-In `selected_pair`, `{left}` retains the caller’s `place` operand.
-Bare `left` reads 9 from the inner pair even though the outer worker binds 2.
-In `read_digits`, both `&reading` and `reading` inherit the selection
-`reading.left`. With caller value 5 the borrowed worker returns 59.
-The next worker combines column 3 with field 8 to return 38.
-In `numbered_digits`, the generated role `v{K}` shadows bare `v3`
-only for `K=3`. Both calls read 5 through `{v3}`.
+open the fields of each worker's `Pair` through `Fields`.
+The caller supplies the tens digit. The inner worker takes the units
+digit from its own `left` field. Given 6 and the pair (7, 5),
+`column_digits` appends 57, 67 and 77. In `selected_pair`, the
+outer worker's `left` is 2 and the inner worker's is 9.
+`read_digits` opens `reading.left` on both borrowed and value inputs.
+`numbered_digits` selects fields `v3` and `v4`.
 
 The [importing caller](../../core/tests/integration/compatibility/1.0/worker_client.vive)
-and its [provider](../../core/tests/integration/compatibility/1.0/worker_defaults.vive)
-open different fields for `row`. With caller value 5, the provider’s
-default selects `left` and gives 59. Passing `row` opens `right`
-and leaves both reads of `left` at 5. The helper passes `other`, which
-opens `left` again. The final result is 595559.
+declares `row:u8`. The [provider](../../core/tests/integration/compatibility/1.0/worker_defaults.vive)
+declares `row:Pair`, so its worker borrows a `Pair`. Given 5, the
+default field `left`, explicit `right` and forwarded `left` produce
+59, 55 and 59. The result is 595559.
 
 The [status reader](../../core/tests/integration/compatibility/1.0/status.vive) imports two renamed declarations. It relies on the private layout’s byte order and the table’s row boundaries, including an empty row.
 

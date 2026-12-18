@@ -19,17 +19,17 @@ fn drain take q:Deque<owner> edit h
 
 pub fn suffix_trace n pivot limit mode -> result
   h := 7
-  q := deque_init<owner>(n + 2)?
+  q := deque_init<owner>(n + 2)
   on fail drain(move q, edit h)
-  seed_owners(edit q, n, pivot)?
-  if mode != 1 then deque_truncate(edit q, limit)?
-  if mode == 1 || mode == 2 then deque_clear(edit q)?
-  if mode == 3 then deque_truncate(edit q, limit)?
-  h = h * 33 + deque_len(&q)?
-  using on fail back := owner.from(n, n ^ 90)?
-    deque_push_back(edit q, move back)?
+  seed_owners(edit q, n, pivot)
+  if mode != 1 then deque_truncate(edit q, limit)
+  if mode == 1 || mode == 2 then deque_clear(edit q)
+  if mode == 3 then deque_truncate(edit q, limit)
+  h = h * 33 + deque_len(&q)
+  using on fail back := owner.from(n, n ^ 90)
+    deque_push_back(edit q, move back)
   next := n + 1
-  using on fail front := owner.from(next, next ^ 90)?
-    deque_push_front(edit q, move front)?
+  using on fail front := owner.from(next, next ^ 90)
+    deque_push_front(edit q, move front)
   drain(move q, edit h)
   return h

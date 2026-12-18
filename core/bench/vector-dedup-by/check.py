@@ -79,7 +79,7 @@ def negative_cases(bins,out):
   drop pair'''),
         'borrowed-source': ('live read span or reference', '''fn bad edit vec:buffer<word>
   using resident := &vec[0]
-  scan := vector_dedup_by(move vec)?
+  scan := vector_dedup_by(move vec)
   let observed:word
   ref.eq observed resident resident
   invoke vector_dedup_finish scan vec either'''),

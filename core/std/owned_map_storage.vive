@@ -30,7 +30,7 @@ namespace map
   pub fn len<K,V> &map -> size => map.cells.len
 
   # The map grows before inserting a new key into a three-quarters-full table.
-  pub fn capacity<K,V> &map -> count => hm_live_capacity(map.cells.capacity)?
+  pub fn capacity<K,V> &map -> count => hm_live_capacity(map.cells.capacity)
 
   pub fn clear<K,V> edit map
     with edit map
@@ -66,17 +66,17 @@ namespace map
     with edit map as ..
       need := cells.len + additional
       cap := mask +% 1
-      hm_buckets .. ?
-      hm_rehash .. cap ?
+      hm_buckets ..
+      hm_rehash .. cap
 
   pub fn shrink_to<K,V> edit map, minimum
     with edit map as ..
       cap := mask +% 1
-      if hm_live_capacity(cap)? > minimum
+      if hm_live_capacity(cap) > minimum
         need := max(cells.len, minimum)
         cap = 0
-        hm_buckets .. ?
-        hm_rehash .. cap ?
+        hm_buckets ..
+        hm_rehash .. cap
 
   pub fn shrink_to_fit<K,V> edit map
     invoke shrink_to map 0 ?
@@ -86,7 +86,7 @@ namespace hm
   # A grow relocates the table but retains the key hash and both incoming owners.
 
   fn insert_at<K,V> open in owned_map_core.vive edit cells mask pos take hash key value ! hash key value
-    hm_reserve_at .. ?
+    hm_reserve_at ..
     let bucket:HmBucket<K,V>
     pack bucket ..
     if try slots.put(cells, pos, bucket) return
@@ -143,7 +143,7 @@ pub fragment UpdateMapValue syntax table syntax key syntax initial syntax update
   else
     using on fail query
     using on fail fresh := initial
-    update(edit fresh, ..)?
+    update(edit fresh, ..)
     invoke map_insert_if_absent table query fresh inserted ?
 
 pub fragment ProbeBucket syntax offered place map place key place selected syntax cells syntax mask syntax bucket syntax hash syntax pos
@@ -172,7 +172,7 @@ pub fragment ClaimRow syntax offered place map place key place selected syntax c
   expand ProbeBucket offered ..
     position = value = cells.len
     # A prefilled row already has its storage.
-    if position == rows.len then hm_room(edit rows)?
+    if position == rows.len then hm_room(edit rows)
     ..body
 
 namespace map
@@ -193,9 +193,9 @@ namespace map
   pub fn intern_empty_row<K,T> edit map take key edit rows -> selected ! key
     let position value:word
     expand ClaimRow [key] ..
-      hm_reserve_at .. ?
+      hm_reserve_at ..
       if position == rows.len
-        initial := EmptyValue<T>()?
+        initial := EmptyValue<T>()
         if !try buffer.put rows initial then fault()
       let fresh:HmBucket<K,word>
       pack fresh ..
@@ -298,12 +298,12 @@ namespace map
 
   # Querying an ordinary map requires the same digest as its resident key.
   pub fn get_key_value_by<P,K,V> &map ..ByteSearch -> key:&K@map, value:&V@map
-    hash := ByteQuery.digest<P,K>(..)?
+    hash := ByteQuery.digest<P,K>(..)
     invoke hm_probe_by map.cells map.mask .. ?
     return &bucket.key, &bucket.value
 
   pub fn remove_entry_by<P,K,V> edit map ..ByteSearch -> stored value
-    hash := ByteQuery.digest<P,K>(..)?
+    hash := ByteQuery.digest<P,K>(..)
     invoke hm_position_by .. ?
     invoke hm_take_at .. ?
 

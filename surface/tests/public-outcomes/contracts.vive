@@ -18,10 +18,10 @@ pub fn fold(val report:Report):N
   match report
     Empty => return 0
     Value(value) => return value
-    Pair(a, b) => return N(word(a) + word(b))?
+    Pair(a, b) => return N(word(a) + word(b))
     Detail(value, error, flag) =>
       if flag return value
-      return N(error)?
+      return N(error)
 
 pub fn replacement(val report:Report):Report
   report = Report.Empty()

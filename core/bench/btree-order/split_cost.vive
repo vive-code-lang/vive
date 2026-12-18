@@ -9,12 +9,12 @@ extern c fn split_end(mark:word) = split_clock_end
 arithmetic wrapping
 static for kind Tree prefix in WordTrees
   pub fn split_word_{kind} n q shape:word -> result:word
-    using on fail tree:Tree := {prefix}_init(n)?
+    using on fail tree:Tree := {prefix}_init(n)
     for i in ..n
-      put_{kind}(edit tree, split_rank(n, shape, i)?, 2000000)?
+      put_{kind}(edit tree, split_rank(n, shape, i), 2000000)
     query := &q
     invoke split_begin shape either
-    upper := {prefix}_split_off(edit tree, edit query)?
+    upper := {prefix}_split_off(edit tree, edit query)
     invoke split_end shape either
     drop(query)
     result = 7

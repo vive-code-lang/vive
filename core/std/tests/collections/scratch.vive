@@ -10,7 +10,7 @@ fn measured(edit dst:mutview<word>, count:word):word
   return count
 
 pub fn store(edit dst:mutview<word>, count refuse:word)
-  expand WithScratch cells Cell 3 (measured(edit dst, count)?)
+  expand WithScratch cells Cell 3 (measured(edit dst, count))
     guard cells.len == count
     for i, place cell in cells
       guard cell.count == 0, cell.index == 0
@@ -21,8 +21,8 @@ pub fn store(edit dst:mutview<word>, count refuse:word)
 
 pub fn verify(denied:word)
   dst:word[2] := ..0
-  `store`(edit dst[..], 0 0)?
-  `store`(edit dst[..], 3 0)?
+  `store`(edit dst[..], 0 0)
+  `store`(edit dst[..], 3 0)
   if try invoke store(edit dst[..], 4 1)
     guard false
   if try invoke store(edit dst[..], 4 0)

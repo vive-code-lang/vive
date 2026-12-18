@@ -21,8 +21,8 @@ open Vive.Surface.Parser (primary)
 open Grammar.Lexical (Integer)
 
 def Choose (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  ∃ cond u, child 1 (advance s) cond u ∧ (token u).text = "then" ∧
-    ∃ yes v, child 1 (advance u) yes v ∧ (token v).text = "else" ∧
+  ∃ cond u, child 1 (advance s) cond u ∧ ((token u).text = "then" ∧ (token u).lexical) ∧
+    ∃ yes v, child 1 (advance u) yes v ∧ ((token v).text = "else" ∧ (token v).lexical) ∧
       ∃ no, child 1 (advance v) no t ∧
         e = .call {token s with text := "if word"} #[cond,yes,no]
 
@@ -35,15 +35,15 @@ theorem choose_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (ad
 def Head (child : ExprRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
   | "." => Applications.Contextual child s e t
-  | ".." => (token (advance s)).text = "0" ∧
+  | ".." => (token s).lexical ∧ (token (advance s)).text = "0" ∧
       e = .unary (token s) (.literal (token (advance s)) 0) ∧ t = advance (advance s)
-  | "if" => Choose child s e t
+  | "if" => (token s).lexical ∧ Choose child s e t
   | "match" | "spawn" => False
   | "[" => Bracket child s e t
-  | "!" | "-" | "~" => ∃ a, child 12 (advance s) a t ∧ e = .unary (token s) a
-  | "await" => ∃ a, child 12 (advance s) a t ∧ e = .awaitTask (token s) a
+  | "!" | "-" | "~" => (token s).lexical ∧ ∃ a, child 12 (advance s) a t ∧ e = .unary (token s) a
+  | "await" => (token s).lexical ∧ ∃ a, child 12 (advance s) a t ∧ e = .awaitTask (token s) a
   | "true" | "false" => e = .boolean (token s).toSite ((token s).text == "true") ∧ t = advance s
-  | "(" => ∃ u, child 1 (advance s) e u ∧ (token u).text = ")" ∧ t = advance u
+  | "(" => ∃ v u, child 1 (advance s) v u ∧ (token u).text = ")" ∧ e = v.grouped ∧ t = advance u
   | _ => if Vive.Core.ByteLiterals.quoted (token s).text then e = .name (token s) ∧ t = advance s
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then
@@ -59,18 +59,18 @@ theorem head_lifts (f : Substitution child other lo hi) (word) :
   unfold Head at h ⊢
   split at h
   · exact Applications.contextual_lifts (f 1) h
-  · obtain ⟨zero,eq,rfl⟩ := h
-    exact .known (Span.advance.trans .advance) ⟨zero,eq,rfl⟩
-  · exact choose_lifts (f 1) h
+  · obtain ⟨op,zero,eq,rfl⟩ := h
+    exact .known (Span.advance.trans .advance) ⟨op,zero,eq,rfl⟩
+  · exact (choose_lifts (f 1) h.2).map (And.intro h.1)
   all_goals try contradiction
   · exact bracket_lifts (f 1) h
   all_goals try solve
-    | obtain ⟨a,read,eq⟩ := h
-      exact (f 12 read).lead.map fun v => ⟨a,v,eq⟩
+    | obtain ⟨op,a,read,eq⟩ := h
+      exact (f 12 read).lead.map fun v => ⟨op,a,v,eq⟩
     | obtain ⟨eq,rfl⟩ := h
       exact .known .advance ⟨eq,rfl⟩
-  · obtain ⟨u,read,close,rfl⟩ := h
-    exact ((f 1 read).after .advance).lead.map fun v => ⟨u,v,close,rfl⟩
+  · obtain ⟨value,u,read,close,eq,rfl⟩ := h
+    exact ((f 1 read).after .advance).lead.map fun v => ⟨value,u,v,close,eq,rfl⟩
   by_cases quoted : Vive.Core.ByteLiterals.quoted (token s).text = true
   · simp only [quoted,↓reduceIte] at h ⊢
     obtain ⟨eq,rfl⟩ := h
@@ -100,8 +100,8 @@ theorem head_iff : Reads (primary (token s) word) s e t ↔ Head ReadExpr word s
   all_goals try exact bracket_iff
   all_goals try solve
     | rw [primary]
-      simp [Choose,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm] <;>
-        simp [and_comm,and_assoc,and_left_comm]
+      simp [Choose,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left] <;>
+        simp only [eq_comm,and_comm,and_assoc,and_left_comm] <;> simp
   split
   · rename_i quoted
     rw [primary] <;> try assumption
@@ -115,7 +115,7 @@ theorem head_iff : Reads (primary (token s) word) s e t ↔ Head ReadExpr word s
     · rename_i digit
       rw [primary] <;> try assumption
       simp [quoted,decimal,digit,reads_bind,reads_discard,integer_read,and_assoc,exists_and_left,eq_comm] <;>
-        simp [and_comm,and_assoc,and_left_comm]
+        simp only [eq_comm,and_comm,and_assoc,and_left_comm] <;> simp
     · exact Applications.qualified_iff (by simp_all [headWords]) (by simp_all) (by simp_all)
 
 end Logical

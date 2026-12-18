@@ -20,32 +20,32 @@ fn key i count base mode pattern -> tag
 
 fn query<T:key>(data pat:T[], mode) -> h
   if mode == 0 return 7
-  if mode == 1 return 13 + slice_contains(data, &pat[0])?
-  if mode == 3 return 13 + slice_ends_with(data, pat)?
+  if mode == 1 return 13 + slice_contains(data, &pat[0])
+  if mode == 3 return 13 + slice_ends_with(data, pat)
   if mode == 5
     if try invoke slice_strip_prefix(data, pat, rest) return rest.len + 97
     return 47
-  if mode > 5 return 13 + slice_is_sorted(data)?
-  return 13 + slice_starts_with(data, pat)?
+  if mode > 5 return 13 + slice_is_sorted(data)
+  return 13 + slice_starts_with(data, pat)
 
 fn word_key id -> tag => id
 
 family Lifecycle K key_of element
   fn build_{K} count base mode pattern -> vec:buffer<K>
-    using on fail vec = buffer.init(count)?
+    using on fail vec = buffer.init(count)
     for i in ..count
-      buffer.put(vec, key_of(key(..)?)?)?
+      buffer.put(vec, key_of(key(..)))?
 
   pub fn match_{K} n mode -> result
-    k base := dimensions(..)?
-    using vec := build_{K}(n, 0, mode, 0)?
-    using other := build_{K}(k, base, mode, 1)?
+    k base := dimensions(..)
+    using vec := build_{K}(n, 0, mode, 0)
+    using other := build_{K}(k, base, mode, 1)
     data:K[] := vec[..]
     pat:K[] := other[..]
     total := 0
     for i in ..data.len
       total += element
-    return total * 33 + query(..)?
+    return total * 33 + query(..)
 
 instantiate Lifecycle word word_key data[i]
 instantiate Lifecycle owner make_key data[i][0]

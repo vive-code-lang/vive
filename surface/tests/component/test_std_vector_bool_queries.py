@@ -16,7 +16,7 @@ class StandardVectorBooleanQueries(VectorCases):
         normal = STDLIB / 'vector/queries.vive'
         with tempfile.TemporaryDirectory() as directory:
             refused = Path(directory) / 'refused.vive'
-            refused.write_text(normal.read_text().replace('return v.len(vec)?', 'fail'))
+            refused.write_text(normal.read_text().replace('return v.len(vec)', 'fail'))
             for row in json.loads(controls.read_text())['rows']:
                 path = normal if row['provider'] == 'normal' else refused
                 with self.subTest(case=row['id']):

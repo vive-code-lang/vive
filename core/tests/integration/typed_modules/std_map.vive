@@ -7,7 +7,7 @@ import std.utf8 (utf8_string_from_bytes)
 pub record Row data:owner
 
 pub fn run(val x:word) -> result:word
-  using map := table.init<PackedBytes,Row>(0)?
+  using map := table.init<PackedBytes,Row>(0)
   let data:owner
   owner.from data x ?
   row := Row(move data)
@@ -20,14 +20,14 @@ pub fn run(val x:word) -> result:word
   invoke table.get_text map query found else missing
   drop query
   payload := &found.data
-  return payload[0]?
+  return payload[0]
   missing:
   drop query
   fail
 
 pub fn copy(val x:word) -> result:word
-  using map := table.init<PackedBytes,word>(0)?
-  table.put_bytes(edit map, b"bytes\x00", word(x))?
+  using map := table.init<PackedBytes,word>(0)
+  table.put_bytes(edit map, b"bytes\x00", word(x))
   if try invoke table.copy_bytes(map, "bytes", prefix)
     fail
-  return table.copy_bytes(&map, b"bytes\x00")?
+  return table.copy_bytes(&map, b"bytes\x00")

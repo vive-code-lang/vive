@@ -12,7 +12,7 @@ import zlib
 from .contracts import worker_label
 from .images import declarations, shared_rows
 
-FORMAT = "vive-core-package-2"
+FORMAT = "vive-core-package-3"
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +51,8 @@ def read(path):
     with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
         image = json.loads(archive.read("interface.json"))
+        if any(None in h["declarations"] for h in image["headers"]):
+            raise ValueError(f"Missing declaration in {path}. Repack the dependency from source.")
         names = set(archive.namelist())
         summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
         for i, m in enumerate(image["members"]):
@@ -79,7 +81,7 @@ def share_imports(unit, body_keys, encoded_body):
     """Compact shared declarations and remap the ZIP body indices."""
     for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
                          ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
-                         ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
+                         ("routes", itemgetter(0)), ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
         if unit.get(field):
             unit[field] = list(shared_rows(unit[field], label))
     unit["methods"] = shared_methods(unit["methods"])
@@ -143,6 +145,11 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
                          "List public names with 'vive package signature ROOT'. "
                          "An archive dependency must already include the body.")
     if any(p.binary for p in project.packages):
+        # Admission compared every shared interface. Keep the replacement's
+        # public table data with its worker when packing this graph again.
+        source = {h["file"]: h for p, image in zip(project.packages, images)
+                  if not p.binary for h in image["headers"]}
+        unit["headers"] = [source.get(h["file"], h) for h in unit["headers"]]
         body_keys = share_imports(unit, body_keys, project.images.encoded_body)
     info = dict(format=FORMAT, name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})

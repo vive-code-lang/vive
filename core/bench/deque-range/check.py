@@ -58,13 +58,13 @@ def expected(case, denied):
 def negative(tmp):
     lib = "std.owned_deque (Deque, DequeIter, deque_iter_next, deque_iter_next_back, deque_pop_front, deque_range)"
     local = ("fn bad edit q:Deque<word> start stop:word\n"
-             "  root := &q\n  using on fail root\n  it := deque_range(root, start, stop)?\n  using on fail it\n")
+             "  root := &q\n  using on fail root\n  it := deque_range(root, start, stop)\n  using on fail it\n")
     other = ("fn bad a b:&Deque<word> start stop:word\n"
-             "  using it := deque_range(a, start, stop)?\n")
+             "  using it := deque_range(a, start, stop)\n")
     for source, message in (
-        (other + "  using item := deque_iter_next(b, edit it)?", "different view"),
-        (local + "  moved := deque_pop_front(edit q)?\n  drop it\n  drop root", "live read span or reference"),
-        (local + "  item := deque_iter_next_back(root, edit it)?\n"
+        (other + "  using item := deque_iter_next(b, edit it)", "different view"),
+        (local + "  moved := deque_pop_front(edit q)\n  drop it\n  drop root", "live read span or reference"),
+        (local + "  item := deque_iter_next_back(root, edit it)\n"
                  "  drop it\n  drop root\n  drop item", "live read span or reference"),
     ):
         path = tmp / "bad.vive"

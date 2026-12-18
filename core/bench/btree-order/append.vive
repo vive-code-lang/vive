@@ -33,14 +33,14 @@ static for kind Tree prefix pairs in Collections
   fn fill_{kind} edit tree:Tree, n side shape backwards
     for i in ..n
       index := if backwards == 0 then i else n - 1 - i
-      rank := source_rank(index, side, shape)?
+      rank := source_rank(index, side, shape)
       tag := (side + 1) * 1000000 + rank
-      using on fail key := AppendKey(rank, tagged(tag)?)
+      using on fail key := AppendKey(rank, tagged(tag))
       static if pairs
-        using on fail value := tagged(tag + 2000000)?
-        btree_try_insert(edit tree, move key, move value)?
+        using on fail value := tagged(tag + 2000000)
+        btree_try_insert(edit tree, move key, move value)
       static else
-        btree_set_try_insert(edit tree, move key)?
+        btree_set_try_insert(edit tree, move key)
 
   fn drain_{kind} take tree:Tree edit h
     using tree
@@ -48,25 +48,25 @@ static for kind Tree prefix pairs in Collections
       static if pairs
         unpack item key value
         using value
-        fold_key(move key, edit h)?
+        fold_key(move key, edit h)
         h = h * 33 + value[0]
       static else
-        fold_key(move item, edit h)?
+        fold_key(move item, edit h)
 
   # On refusal, observe both original trees, including payload identity.
   pub fn append_{kind} n m shape backwards -> out
-    tree:Tree := {prefix}_init(n)?
+    tree:Tree := {prefix}_init(n)
     let other:Tree
     using on fail tree
-      other = {prefix}_init(m)?
+      other = {prefix}_init(m)
       using on fail other
-      fill_{kind}(edit tree, n, 0, shape, backwards)?
-      fill_{kind}(edit other, m, 1, shape, backwards)?
+      fill_{kind}(edit tree, n, 0, shape, backwards)
+      fill_{kind}(edit other, m, 1, shape, backwards)
     h := 7
     if !try {prefix}_append(edit tree other)
       h = 23
     using on fail other
-      drain_{kind}(move tree, edit h)?
+      drain_{kind}(move tree, edit h)
     h = h * 33 + 65261
-    drain_{kind}(move other, edit h)?
+    drain_{kind}(move other, edit h)
     return h

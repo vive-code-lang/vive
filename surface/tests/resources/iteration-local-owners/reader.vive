@@ -40,7 +40,7 @@ pub fn report(limit:Count, mode:Mode):Report
   return Ok(total)
 
 pub fn run(limit:Count, mode:Mode):Result<Total,Code>
-  match report(limit,mode)?
+  match report(limit,mode)
     Ok(value) => return Ok(value)
     Read(code) => return Err(code)
     Cleanup(code) => return Err(code)

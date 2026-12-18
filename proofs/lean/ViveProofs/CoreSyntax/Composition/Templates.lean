@@ -15,21 +15,21 @@ open Vive.Surface.Frame.Collection (bodyMarker)
 
 def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
-def FrameBlock (cg : Rules) (lines : List String) (scope? : Option (Rules × Array String) := none) : Prop :=
-  let read := scope?.elim (fun _ : Bool => words false) (fun scope => Template.frameWords scope.1 scope.2)
+def FrameBlock (cg : Rules) (lines : List String) (names : Array String := #[]) : Prop :=
+  let read := Template.frameWords names
   match lines with
   | [] => False
   | hd::xs =>
-    let ws := read true hd
+    let ws := read hd
     let visible := ws.head? == some "pub"
     match if visible then ws.tail else ws with
     | "frame"::n::fs =>
       let clauses := active false xs
       (∀ line ∈ clauses, depth hd < depth line) ∧
-        Accepts cg (.ref "frame") ((if visible then ["pub"] else []) ++ Ebnf.FrameRules.text n fs (clauses.map (read false)))
+        Accepts cg (.ref "frame") ((if visible then ["pub"] else []) ++ Ebnf.FrameRules.text n fs (clauses.map read))
     | _ => False
 
-instance : Decidable (FrameBlock cg xs scope?) := by
+instance : Decidable (FrameBlock cg xs names) := by
   unfold FrameBlock
   dsimp only
   split
@@ -92,62 +92,53 @@ def localName? (path line : String) : Option String := do
 private def range (names : Array String) (s : String) : Bool := Id.run do
   let [bank,tail] := s.splitOn "[" | return false
   let [a,b] := (tail.dropRight 1).splitOn ".." | return false
-  let bound (x : String) := names.any (fun n => Frame.Family.unbraced n == x)
+  let bound (x : String) := names.any (fun n => Frame.Family.unbraced n == x || Template.operand n == x)
   return Vive.Identifier.valid (Vive.Core.Assembly.registerBase bank) && tail.endsWith "]" && (bound a || bound b) &&
     (bound a || a.toNat?.isSome) && (bound b || b.toNat?.isSome)
 
-/-- A formal may select part of a feature probe. Keep the fixed digits
-    and name pieces in place and check a possible spelling with the
-    same feature reader used for concrete targets. -/
-private def probe (sg : Rules) (names : Array String) (kind raw : String) : Bool :=
+/-- Each bound feature field has one fixed position. Use a value
+    of its field type when deriving the original probe. Instantiation
+    checks the supplier's concrete value with the same reader. -/
+private def probe (names : Array String) (kind raw : String) : Bool :=
   let form := Template.form names
-  match kind with
-  | "X86-FEATURE" => match raw.splitOn "." with
-    | [name,leaf,reg,bit] =>
-      let digits := Std.HashMap.ofList (names.toList.map fun n => (n,"0"))
-      let num (s : String) := Frame.Substitution.text s digits
-      ["eax","ebx","ecx","edx"].any fun r =>
-        decide (Template.Spells sg names reg r) &&
-          Ebnf.vocabulary.token kind (String.intercalate "." [form name,num leaf,r,num bit])
-    | _ => false
-  | "ARM-FEATURE" => match raw.splitOn "." with
-    | [name,flag,ext] =>
-      ["HWCAP_","HWCAP2_"].any fun prefix_ =>
-        let gate := prefix_ ++ form flag
-        decide (Template.Spells sg names flag gate) &&
-          Ebnf.vocabulary.token kind (String.intercalate "." [form name,gate,form ext])
-    | _ => false
-  | _ => false
+  let field (word value : String) :=
+    if names.any (fun n => word == "{" ++ Frame.Family.unbraced n ++ "}") then value else form word
+  match kind, raw.splitOn "." with
+  | "X86-FEATURE", [name,leaf,reg,bit] =>
+    Ebnf.vocabulary.token kind (String.intercalate "." [form name,field leaf "0",field reg "eax",field bit "0"])
+  | "ARM-FEATURE", [name,flag,ext] =>
+    Ebnf.vocabulary.token kind (String.intercalate "." [form name,field flag "HWCAP_ASIMD",form ext])
+  | _,_ => false
 
 /-- Derive the authored keywords directly. Read names and range
     endpoints with their formal bindings. Keep pipe text literal. -/
-def vocabulary (sg : Rules) (names : Array String) : Grammar.Vocabulary String :=
+def vocabulary (names : Array String) : Grammar.Vocabulary String :=
   let form := Template.form names
-  { literal := fun key raw => decide (Template.Spells sg names raw key)
+  { literal := Ebnf.vocabulary.literal
     token := fun kind raw =>
       let word := if kind == "ASM-TEXT" then raw else form raw
-      Ebnf.vocabulary.token kind word || kind == "ASM-CLOBBER" && range names word || probe sg names kind raw }
+      Ebnf.vocabulary.token kind word || kind == "ASM-CLOBBER" && range names word || probe names kind raw }
 
-def TargetRow (sg cg : Rules) (names : Array String) (row : String) :=
-  Grammar.Derives cg (vocabulary sg names) (.seq (.literal "target") (.ref "assembly-target")) (words true row)
+def TargetRow (cg : Rules) (names : Array String) (row : String) :=
+  Grammar.Derives cg (vocabulary names) (.seq (.literal "target") (.ref "assembly-target")) (words true row)
 
-instance : Decidable (TargetRow sg cg names row) := by unfold TargetRow; infer_instance
+instance : Decidable (TargetRow cg names row) := by unfold TargetRow; infer_instance
 
-theorem TargetRow.original (h : TargetRow sg cg names row) :
-    ∃ key args, words true row = key::args ∧ Template.Spells sg names key "target" ∧
-      Grammar.Derives cg (vocabulary sg names) (.ref "assembly-target") args := by
+theorem TargetRow.original (h : TargetRow cg names row) :
+    ∃ args, words true row = "target"::args ∧
+      Grammar.Derives cg (vocabulary names) (.ref "assembly-target") args := by
   unfold TargetRow at h
   generalize words true row = xs at h ⊢
   cases h with
   | seq first args =>
     cases first with
-    | literal hit => exact ⟨_,_,rfl,of_decide_eq_true hit,args⟩
+    | literal hit => exact ⟨_,by simp [beq_iff_eq.mp hit],args⟩
 
-def Clause (sg cg : Rules) (names : Array String) (row : String) :=
+def Clause (cg : Rules) (names : Array String) (row : String) :=
   Symbolic names row ∧
-    (Grammar.Derives cg (vocabulary sg names) (.ref "assembly-member") (words true row) ∨ TargetRow sg cg names row)
+    (Grammar.Derives cg (vocabulary names) (.ref "assembly-member") (words true row) ∨ TargetRow cg names row)
 
-instance : Decidable (Clause sg cg names row) := by unfold Clause; infer_instance
+instance : Decidable (Clause cg names row) := by unfold Clause; infer_instance
 
 def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → Prop
   | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)
@@ -157,7 +148,7 @@ def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → 
   | .local_ s => if bodyMarker s then Sentence sg "logical-line" path s .logical
                  else Sentence sg "static-binding" path s (.mixed (some names))
   | .call s => Sentence sg "fragment-call" path s .mixed
-  | .member s => Clause sg cg names s
+  | .member s => Clause cg names s
 
 def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (k : Command) : Decidable (Syntax sg cg path names k) := by
   cases k <;> unfold Syntax

@@ -24,7 +24,7 @@ bind visit_mut_chunk_pair<ChunkSwap,Ticket> exchange_pair
 fn visit_owned_rows edit rows rest:mutslice<Ticket> edit shape:ChunkRowShape edit probe:RowProbe
   with edit probe as ..
     using meta := &shape
-      count := chunk_row_count(meta)?
+      count := chunk_row_count(meta)
       if choice != 4
         index := 0
         if choice == 1 then index = count - 1
@@ -94,13 +94,13 @@ instantiate Owned owner_short SliceChunksMut slice_chunks_mut slice_rchunks_mut 
 instantiate Owned owner_fixed SliceChunksExactMut slice_chunks_exact_mut slice_rchunks_exact_mut true
 
 pub fn owner_chunks n width kind back rest halt -> result
-  data := buffer.init<Ticket>(n)?
+  data := buffer.init<Ticket>(n)
   on fail invoke settle(data) either
   for i in ..n
-    item := Ticket(owner.from(i & 1)?)
+    item := Ticket(owner.from(i & 1))
     on fail invoke release(item) either
     buffer.put(data, item)?
-  state := ChunkSwap(Ticket(owner.from(1)?), 0, halt)
+  state := ChunkSwap(Ticket(owner.from(1)), 0, halt)
   reverse := kind & 1
   code := 0
   if kind < 2 then invoke owner_short .. either

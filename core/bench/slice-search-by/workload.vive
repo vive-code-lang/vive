@@ -17,13 +17,13 @@ fn compare raw needle mode step -> order
 
 # Report the result and one comparison so the caller can recover the whole trace.
 pub fn search_trace n needle mode wanted -> out
-  using cells := buffer.init<owner>(n)?
+  using cells := buffer.init<owner>(n)
   for i in ..n
     raw := (i >> 2) << 1
     if mode == 1 then raw = word.max - raw
-    buffer.put(cells, owner.from(raw, i)?)?
+    buffer.put(cells, owner.from(raw, i))?
   using data:owner[] := cells[..]
-  scan := slice_binary_search_by(data)?
+  scan := slice_binary_search_by(data)
   step token := ..0
   while try invoke slice_search_probe .. pending item
     using item
@@ -35,7 +35,7 @@ pub fn search_trace n needle mode wanted -> out
     using on fail pending
     raw := item[0]
     id := item[1]
-    order := compare(raw, needle, mode, step)?
+    order := compare(raw, needle, mode, step)
     if step == wanted then token = (id << 2) + order + 1
     step++
     if mode == 2

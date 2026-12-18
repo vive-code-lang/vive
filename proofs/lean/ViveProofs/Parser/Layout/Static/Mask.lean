@@ -39,9 +39,23 @@ def Selected (group : CodeGroup) (item : Expr) (condition : Int → Prop) (mask 
     if test.isSome then ∃ w, condition w ∧ (if w = 0 then 0 else 1 <<< n) = mask
     else 1 <<< n = mask
 
+private def price (path : String) (group : CodeGroup) (book : Token) (item? : Option Token) :=
+  atPath path ((CodeMask.value group book item?).mapError ((item?.getD book).toSite,·))
+
+private theorem member_iff :
+    price path group book (some key) = .ok bit ↔
+      ∃ n, group.byName[key.text]? = some n ∧ n < 64 ∧ 1 <<< n = bit := by
+  unfold price
+  rw [located]
+  cases h : group.byName[key.text]? with
+  | none => simp [CodeMask.value,CodeGroup.value,h,throw,bind,Except.bind]
+  | some n =>
+    by_cases fit : n < 64 <;> simp [CodeMask.value,CodeGroup.value,h,CodeGroup.bit,fit,bind,Except.bind]
+
 private theorem selected_iff {read : Unit → Except String Int} {condition : Int → Prop}
     (val : ∀ w, read () = .ok w ↔ condition w) :
-    memberMask path family op group item read = .ok mask ↔ Selected group item condition mask := by
+    memberMask path op (price path group book) item read = .ok mask ↔
+      Selected group item condition mask := by
   unfold memberMask Selected
   cases CodeMask.member? item with
   | none => simp [failAt]
@@ -49,19 +63,17 @@ private theorem selected_iff {read : Unit → Except String Int} {condition : In
     obtain ⟨key,test⟩ := pair
     simp only [Option.some.injEq,Prod.mk.injEq,and_assoc,exists_eq_left']
     rw [bind_result]
-    simp only [located]
-    cases h : group.byName[key.text]? with
-    | none => simp [CodeGroup.value,h,throw]
+    simp only [member_iff]
+    cases price_ : group.byName[key.text]? with
+    | none => simp [price_]
     | some n =>
-      by_cases fit : n < 64
-      · simp only [CodeGroup.value,h,CodeGroup.bit,fit,↓reduceIte,Except.ok.injEq,exists_eq_left']
-        cases test with
-        | none => simp [pure,Except.pure,bind,Except.bind,h,fit]
-        | some t =>
-          simp only [←val]
-          cases read () <;> simp [bind,Except.bind,pure,Except.pure,h,fit]
-          split <;> simp_all
-      · simp [CodeGroup.value,h,CodeGroup.bit,fit]
+      simp only [price_,Option.some.injEq,exists_eq_left']
+      cases test with
+      | none => simp [pure,Except.pure,bind,Except.bind,price_]
+      | some t =>
+        simp only [←val]
+        cases read () <;> simp [bind,Except.bind,pure,Except.pure]
+        split <;> simp_all [and_assoc]
 
 def join (parts : List Nat) := parts.foldl (· ||| ·) 0
 
@@ -83,15 +95,17 @@ private theorem fold_iff {R : α → Nat → Prop} {read : α → Except String 
       cases each with
       | cons hit tail => exact ⟨_,hit,_,tail,eq⟩
 
-theorem whole_iff : CodeMask.whole group family = .ok n ↔
+theorem whole_iff : CodeMask.value group book none = .ok n ↔
     ∃ parts, Each Assigned group.members.toList parts ∧ join parts = n := by
-  unfold CodeMask.whole
+  let read := fun (row : String × Nat) => CodeGroup.bit book.text row.1 row.2
+  change group.members.foldlM (fun a p => do return a ||| (← read p)) 0 = .ok n ↔ _
   rw [←Array.foldlM_toList]
-  apply fold_iff (read := fun (row : String × Nat) => CodeGroup.bit family row.1 row.2)
+  apply fold_iff (read := read)
   rintro ⟨key,x⟩ m
-  by_cases fit : x < 64 <;> simp [Assigned,CodeGroup.bit,fit,eq_comm]
+  by_cases fit : x < 64 <;> simp [read,CodeGroup.bit,Assigned,fit,eq_comm]
 
-def Parts (group : CodeGroup) (args : Array Expr) (child : Fin args.size → Int → Prop) (parts : List Nat) :=
+def Parts (group : CodeGroup) (args : Array Expr)
+    (child : Fin args.size → Int → Prop) (parts : List Nat) :=
   if args.size = 1 then Each Assigned group.members.toList parts
   else Each (fun i => Selected group args[i.val] (child i)) (List.finRange args.size).tail parts
 
@@ -116,9 +130,10 @@ theorem value_iff {args : Array Expr} {read : Fin args.size → Except String In
     | some group =>
       simp only [Option.some.injEq,exists_eq_left']
       have choices (m : Nat) := fold_iff (n:=m)
-        (fun (i : Fin args.size) n => selected_iff (path:=path) (family:=book.text)
+        (fun (i : Fin args.size) n => selected_iff (path:=path) (book:=book)
           (op:=op) (group:=group) (item:=args[i.val]) (mask:=n) (read:=fun _ => read i) (val i))
         (List.finRange args.size).tail 0
+      unfold price at choices
       unfold Parts
       simp only [beq_iff_eq]
       split <;> simp only [bind_result,located,whole_iff,choices]
@@ -166,7 +181,7 @@ theorem join_bits (parts : List Nat) (i : Nat) :
   simpa [join] using all_ 0
 
 private theorem memberResult {read : Unit → Except String Int} (ok : Result path (read ())) :
-    Result path (memberMask path family op group item read) := by
+    Result path (memberMask path op (price path group book) item read) := by
   unfold memberMask
   split <;> try exact Result.syntaxError _ _
   apply (locatedResult _).bind
@@ -191,7 +206,7 @@ theorem result {args : Array Expr} {read : Fin args.size → Except String Int}
   rename_i group _
   have all_ (xs : List (Fin args.size)) (start : Nat) :
       Result path (xs.foldlM (fun mask i => do
-        return mask ||| (← memberMask path book.text op group args[i.val] (fun _ => read i))) start) := by
+        return mask ||| (← memberMask path op (price path group book) args[i.val] (fun _ => read i))) start) := by
     induction xs generalizing start with
     | nil => trivial
     | cons i xs ih =>

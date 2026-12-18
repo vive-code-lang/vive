@@ -16,7 +16,7 @@ pub fn run(count:o.Count, seed:o.Item, capacity:o.Count, guard:bool):Report
         continue
       failed = true
       break
-    match o.finish(move numbers, seed, guard)?
+    match o.finish(move numbers, seed, guard)
       Ok(value) =>
         if failed return Refused(value, 0, 0)
         return Complete(value, 0, 0)
@@ -24,7 +24,7 @@ pub fn run(count:o.Count, seed:o.Item, capacity:o.Count, guard:bool):Report
   return OpenRefused()
 
 pub fn observe(count seed capacity guard:word) -> tag value a b:word
-  result := run(o.Count(count), o.Item(seed), o.Count(capacity), guard != 0)?
+  result := run(o.Count(count), o.Item(seed), o.Count(capacity), guard != 0)
   ordinal := result.tag
   match result
     Complete(v, x, y) => return ordinal, word(v), word(x), word(y)

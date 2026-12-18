@@ -2,8 +2,8 @@ import parity (digit, even)
 
 pub fn odd(n:word):bool
   if n == 0 return false
-  return even(digit(n - 1)?)?
+  return even(digit(n - 1))
 
 pub fn even_digit(n:word):word
-  d := digit(n)?
-  return if even(d)? then 1 else 0
+  d := digit(n)
+  return if even(d) then 1 else 0

@@ -10,7 +10,7 @@ arithmetic wrapping
 places<P> map:PolicyMap<owner,owner,P> set:PolicySet<owner,P>
 extern c fn observe(phase opened) = bound_marker
 
-fn box v -> result:owner => owner.from(v, v ^ 90)?
+fn box v -> result:owner => owner.from(v, v ^ 90)
 
 fn scenario mode -> n rank
   n = if mode == 2 then 16 else 6
@@ -19,17 +19,17 @@ fn scenario mode -> n rank
 # A rejected map offer returns both objects and the duplicate bit.
 fn offer_map<P>(edit map, rank) -> status h
   let value:owner
-  key := box(rank)?
+  key := box(rank)
   using on fail key
-    value = box(rank + 700)?
+    value = box(rank + 700)
   on fail fault()
-  observe(1, 0)?
+  observe(1, 0)
   if try invoke policy_map_try_insert(map, key, value, duplicate)
     on fail fault()
-    observe(2, 1)?
+    observe(2, 1)
     return 1, 7
-  observe(2, 0)?
-  observe(3, 0)?
+  observe(2, 0)
+  observe(3, 0)
   h = ((7 * 33 + key[0]) * 33 + value[0]) * 33 + duplicate
   drop key, value
   return 0, h
@@ -37,32 +37,32 @@ fn offer_map<P>(edit map, rank) -> status h
 fn map_case<P> take builder:P, mode -> result
   let map
   using on fail builder
-    map = policy_map_with_hasher(move builder)?
+    map = policy_map_with_hasher(move builder)
   using map
-  n rank := scenario(mode)?
+  n rank := scenario(mode)
   for i in ..n
-    policy_map_try_insert(edit map, box(i)?, box(i + 100)?)?
-  status h := offer_map(edit map, rank)?
-  observe(5, status)?
+    policy_map_try_insert(edit map, box(i), box(i + 100))
+  status h := offer_map(edit map, rank)
+  observe(5, status)
   for i in ..(n + status)
     # The query must be gone before the retained resident loans are read.
-    key value := policy_map_get_key_value(map, box(i)?)?
+    key value := policy_map_get_key_value(map, box(i))
     on fail fault()
     h = (33 * h + key[0]) * 33 + value[0]
-  observe(4, status)?
+  observe(4, status)
   return 33 * h + status
 
 # A duplicate set offer succeeds without insertion. A refusal returns the key.
 fn offer_set<P>(edit set, rank) -> status h
-  key := box(rank)?
+  key := box(rank)
   on fail fault()
-  observe(1, 0)?
+  observe(1, 0)
   if try invoke policy_set_insert_if_absent(set, key, inserted)
     on fail fault()
-    observe(2, inserted)?
+    observe(2, inserted)
     return inserted, 7
-  observe(2, 0)?
-  observe(3, 0)?
+  observe(2, 0)
+  observe(3, 0)
   h = key[0]
   drop key
   return 0, h
@@ -70,29 +70,29 @@ fn offer_set<P>(edit set, rank) -> status h
 fn set_case<P> take builder:P, mode -> result
   let set
   using on fail builder
-    set = policy_set_with_hasher(move builder)?
+    set = policy_set_with_hasher(move builder)
   using set
-  n rank := scenario(mode)?
+  n rank := scenario(mode)
   for i in ..n
-    if policy_set_insert_if_absent(edit set, box(i)?)? != 1 then fault()
-  status h := offer_set(edit set, rank)?
-  observe(5, status)?
+    if policy_set_insert_if_absent(edit set, box(i)) != 1 then fault()
+  status h := offer_set(edit set, rank)
+  observe(5, status)
   for i in ..(n + status)
-    key := policy_set_get(set, box(i)?)?
+    key := policy_set_get(set, box(i))
     on fail fault()
     h = 33 * h + key[0]
 
-  using taken := policy_set_take(edit set, box(3)?)?
+  using taken := policy_set_take(edit set, box(3))
     on fail fault()
     h = 33 * h + taken[0]
-    observe(6, 0)?
-  observe(4, status)?
+    observe(6, 0)
+  observe(4, status)
   return 33 * h + status
 
 signature Offer seed mode -> result
-pub fn rotated_owners:Offer => map_case(rotate_builder(seed)?, mode)?
-pub fn collision_owners:Offer => map_case(constant_builder(seed)?, mode)?
-pub fn refusing_owners:Offer => map_case(refusing_builder(seed)?, mode)?
-pub fn rotated_set_owners:Offer => set_case(rotate_builder(seed)?, mode)?
-pub fn collision_set_owners:Offer => set_case(constant_builder(seed)?, mode)?
-pub fn refusing_set_owners:Offer => set_case(refusing_builder(seed)?, mode)?
+pub fn rotated_owners:Offer => map_case(rotate_builder(seed), mode)
+pub fn collision_owners:Offer => map_case(constant_builder(seed), mode)
+pub fn refusing_owners:Offer => map_case(refusing_builder(seed), mode)
+pub fn rotated_set_owners:Offer => set_case(rotate_builder(seed), mode)
+pub fn collision_set_owners:Offer => set_case(constant_builder(seed), mode)
+pub fn refusing_set_owners:Offer => set_case(refusing_builder(seed), mode)

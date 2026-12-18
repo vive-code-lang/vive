@@ -11,7 +11,7 @@ pub fn tick(edit owner:Vector<word>, item:Item, flag:bool):Pair
   return Pair(item, flag)
 
 pub fn tick_reply(edit owner:Vector<word>, item:Item, flag:bool):Reply
-  return Reply.Ok(tick(edit owner, item, flag)?)
+  return Reply.Ok(tick(edit owner, item, flag))
 
 pub fn score(edit owner:Vector<word>, left:Item, ready:bool):Wide
   length:Item := 0

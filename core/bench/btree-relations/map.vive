@@ -6,17 +6,17 @@ places: word
 # Hold the first binding across the lookup of the last. Each points to its
 # original value owner, even when both refer to the same entry.
 pub fn map_ends n -> result
-  using tree := btree_init<word,owner>(4)?
+  using tree := btree_init<word,owner>(4)
   for i in ..n
     key := n - i
-    btree_try_insert(edit tree, move key, borrow_pair(key)?)?
+    btree_try_insert(edit tree, move key, borrow_pair(key))
   using view := &tree
   guard btree_len(view) == n
   guard btree_is_empty(view) == (if n == 0 then 1 else 0)
   h := 7
   if !try invoke btree_first_key_value(view, first) return h
   using first
-  using last := btree_last_key_value(view)?
+  using last := btree_last_key_value(view)
   using payload := &first.value
     borrow_fold(payload, edit h)
   borrow_fold(&last.value, edit h)

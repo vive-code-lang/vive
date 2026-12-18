@@ -34,10 +34,13 @@ pub family BinaryOrder fp sign mask
     yes = if a == b then ordered else zeros
 
   # A NaN on the left sorts above every number, and one on the right below every number.
-  static for order test in [lt <, le <=]
-    pub fn {fp}_bits_{order} left right -> yes
-      a b := {fp}_bits_compare_key(each [left right], each [mask 0])?
-      yes = a {test} b
+  pub fn {fp}_bits_lt left right -> yes
+    a b := {fp}_bits_compare_key(each [left right], each [mask 0])
+    yes = a < b
+
+  pub fn {fp}_bits_le left right -> yes
+    a b := {fp}_bits_compare_key(each [left right], each [mask 0])
+    yes = a <= b
 
   # A single NaN yields the numeric operand. Two NaNs yield the canonical quiet NaN.
   static for kind minimum in [min 1, max 0]

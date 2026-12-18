@@ -7,13 +7,13 @@ pub type Parcel = Result<Bundle,word>
 
 pub fn make(n:word):Parcel
   if n == 0 return Parcel.Err(3)
-  using on fail data := vector.init<word>(1)?
+  using on fail data := vector.init<word>(1)
   stamp := Stamp(Meta(n))
-  vector.push(edit data, word(stamp.value))?
+  vector.push(edit data, word(stamp.value))
   return Parcel.Ok(Bundle(move data, stamp))
 
 pub fn finish(take row:Bundle):word
   unpack row data stamp
   using data
-  stored := vector.pop(edit data)?
+  stored := vector.pop(edit data)
   return stored + word(stamp.value)

@@ -2,6 +2,6 @@
 import "../../../../../core/bench/hash-bound/sets.vive" (rotate_set, constant_set)
 
 pub fn history mode n seed cap reserve:word -> result:word
-  if mode == 2 return rotate_set(..)?
+  if mode == 2 return rotate_set(..)
   guard mode == 3
-  return constant_set(..)?
+  return constant_set(..)

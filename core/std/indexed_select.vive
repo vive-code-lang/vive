@@ -34,7 +34,7 @@ pub fragment IndexedSelect syntax store syntax insertion syntax partition syntax
       budget = 0
       invoke group_medians store .. lo hi prefix ?
       middle := (prefix -% lo >> 1) +% lo
-      select_range(edit store, .., lo prefix middle zero)?
+      select_range(edit store, .., lo prefix middle zero)
       invoke partition_at store .. lo hi middle left right ?
       drop(prefix)
     if rank < left

@@ -9,15 +9,15 @@ fn capture<T>(val original:T, reset:T):T
   saved := original
   original = reset
   return saved
-fn echo(value:Pair) => capture(value, Pair(0, false))?
-fn snapshot(value:Bundle) => capture(value, Bundle(Pair(0, false), 0))?
+fn echo(value:Pair) => capture(value, Pair(0, false))
+fn snapshot(value:Bundle) => capture(value, Bundle(Pair(0, false), 0))
 fn extract(value:Bundle) => value.item
 
 pub fn scalar(n:Wide, flag:bool):Wide
   original := Pair(Count(n), flag)
   copied := original
   original = Pair(0,false)
-  returned := echo(copied)?
+  returned := echo(copied)
   if returned.ready
     return Wide(returned.left) + 1
   return Wide(returned.left)
@@ -29,19 +29,19 @@ pub fn nested(n:Wide, flag:bool):Wide
   leaf = Pair(0,false)
   copied := original
   original = Bundle(leaf,0)
-  returned := snapshot(copied)?
+  returned := snapshot(copied)
   copied = original
-  child := extract(returned)?
+  child := extract(returned)
   total:Wide := Wide(projected.left) + Wide(child.left) + Wide(returned.bonus)
   if returned.item.ready
     return total + 1
   return total
 
 pub fn anchors(n:Wide, flag:bool):Wide
-  returned := echo(Pair(Count(n), flag))?
-  exact:Pair := identity(returned)?
+  returned := echo(Pair(Count(n), flag))
+  exact:Pair := identity(returned)
   if returned.ready
-    return Wide(field(exact)?) + 1
-  return Wide(field(exact)?)
+    return Wide(field(exact)) + 1
+  return Wide(field(exact))
 fn identity(value:Pair) => value
 fn field(value:Pair) => value.left

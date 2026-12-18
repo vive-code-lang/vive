@@ -7,4 +7,4 @@ fn add_weight(weights:bytes, edit dst:mutbytes, part:bytes) -> value:word
 extern c noescape fn walk_weights(weights:bytes, edit dst:mutbytes, lines:bytes) -> sum:word = visit_lines via add_weight(weights, dst)
 
 pub fn score_weights(edit dst:mutbytes, weights:bytes, lines:bytes) -> sum:word
-  return walk_weights(weights, edit dst, lines)?
+  return walk_weights(weights, edit dst, lines)

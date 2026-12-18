@@ -7,7 +7,7 @@ fn split(slot, take both, take notice) -> data late ! both
   invoke target_first(.., value: 0)?
 
 fn sample(edit data, edit observed)
-  swap(edit data[0], edit observed)?
+  swap(edit data[0], edit observed)
 
 pub fn fixture_finish(slot, take both, take notice) -> observed late ! both
   invoke split(..)?

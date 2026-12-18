@@ -96,7 +96,7 @@ fn replace(edit ctx:Resource):word
   ctx.fd = 99
   return 1
 fn send(edit ctx:Resource)
-  permit[sync@ctx.fd] invoke sync(ctx.fd, replace(edit ctx)?)?
+  permit[sync@ctx.fd] invoke sync(ctx.fd, replace(edit ctx))?
 pub fn outer(edit ctx:Resource)
   permit[sync@ctx.fd] invoke send(ctx)?
 """

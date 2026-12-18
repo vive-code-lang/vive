@@ -11,7 +11,7 @@ pub variant Report
 pub fn run(count:b.Count, seed:b.Item, capacity:b.Count, check:bool):Report
   if try invoke b.acquire(capacity,numbers)
     on fail invoke b.release(numbers) either
-    complete := p.fill(edit numbers,count,seed,check)?
+    complete := p.fill(edit numbers,count,seed,check)
     total:Total := 0
     first:b.Item := 0
     drained:b.Count := 0
@@ -28,7 +28,7 @@ pub fn run(count:b.Count, seed:b.Item, capacity:b.Count, check:bool):Report
 
 pub fn observe(count seed capacity check:word) -> tag sum head size:word
   guard check <= 1
-  reply := run(b.Count(count),b.Item(seed),b.Count(capacity),check != 0)?
+  reply := run(b.Count(count),b.Item(seed),b.Count(capacity),check != 0)
   match reply
     Complete(total,first,drained) => return 0,word(total),word(first),word(drained)
     OpenRefused => return 1,0,0,0

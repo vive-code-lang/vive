@@ -26,46 +26,46 @@ fn observe resident:&Scheduled edit h
   h = h * 33 + data[0]
 
 fn put_task edit tree:TaskSet, rank tag edit h
-  key := task(rank, tag)?
+  key := task(rank, tag)
   on fail
     invoke finish key h either
-  btree_set_try_insert(edit tree, move key)?
+  btree_set_try_insert(edit tree, move key)
 
 fn put_pair edit tree:TaskMap, rank key_tag value_rank value_tag edit h
-  key := task(rank, key_tag)?
+  key := task(rank, key_tag)
   on fail
     invoke finish key h either
-  value := task(value_rank, value_tag)?
+  value := task(value_rank, value_tag)
   on fail
     invoke finish value h either
-  btree_try_insert(edit tree, move key, move value)?
+  btree_try_insert(edit tree, move key, move value)
 
 # Equal priorities compare alike even though each query and key owns a distinct payload.
 pub fn scheduled_set n query -> result
   h := 7
-  tree := btree_set_init<Scheduled>(0)?
+  tree := btree_set_init<Scheduled>(0)
   on fail
     invoke drain_set tree h either
   i := n
   while i != 0
     i -= 1
-    put_task(edit tree, i, i + 100, edit h)?
-  extra := task(query, query + 1000)?
+    put_task(edit tree, i, i + 100, edit h)
+  extra := task(query, query + 1000)
   if !try btree_set_try_insert(edit tree, move extra)
-    finish(move extra, edit h)?
-  q := task(query, query + 9000)?
+    finish(move extra, edit h)
+  q := task(query, query + 9000)
   scope
     on fail
       invoke finish q h either
-    using hit := btree_set_get(&tree, &q)?
-    observe(hit, edit h)?
-  finish(move q, edit h)?
+    using hit := btree_set_get(&tree, &q)
+    observe(hit, edit h)
+  finish(move q, edit h)
   invoke drain_set tree h either
   return h
 
 fn finish_pair take pair:KeyValue<Scheduled,word> edit h
   unpack pair key value
-  finish(move key, edit h)?
+  finish(move key, edit h)
   h = h * 33 + value
 
 fn pop_map take tree:BTreeMap<Scheduled,word> edit h
@@ -75,33 +75,33 @@ fn pop_map take tree:BTreeMap<Scheduled,word> edit h
 
 pub fn scheduled_map n query -> result
   h := 7
-  tree := btree_init<Scheduled,word>(0)?
+  tree := btree_init<Scheduled,word>(0)
   on fail
     invoke pop_map tree h either
   i := n
   while i != 0
     i -= 1
-    key := task(i, i + 100)?
+    key := task(i, i + 100)
     on fail
       invoke finish key h either
-    btree_try_insert(edit tree, move key, i + 10000)?
-  q := task(query, query + 9000)?
+    btree_try_insert(edit tree, move key, i + 10000)
+  q := task(query, query + 9000)
   scope
     on fail
       invoke finish q h either
     if try invoke btree_get_key_value(&tree, &q, pair)
       scope
         using pair
-        observe(&pair.key, edit h)?
-      finish_pair(btree_remove_entry(edit tree, &q)?, edit h)?
-  finish(move q, edit h)?
+        observe(&pair.key, edit h)
+      finish_pair(btree_remove_entry(edit tree, &q), edit h)
+  finish(move q, edit h)
   invoke pop_map tree h either
   return h
 
 fn recover_fill edit map:TaskMap, n shape edit h
   for i in ..n
     rank := if (shape & 1) == 0 then i else n - i - 1
-    put_pair(edit map, rank, rank + 100, rank, rank + 200, edit h)?
+    put_pair(edit map, rank, rank + 100, rank, rank + 200, edit h)
 
 # Closing a vacant ticket returns the candidate along with the original map.
 fn cancel take ticket:BTreeVacant<Scheduled,Scheduled> edit h -> map:TaskMap
@@ -112,7 +112,7 @@ fn cancel take ticket:BTreeVacant<Scheduled,Scheduled> edit h -> map:TaskMap
 # On a hit, observe the resident before settling the returned candidate.
 # Restore the resident value even if allocating its replacement fails.
 fn recover_visit edit map:TaskMap, query mode edit h
-  key := task(query, query + 1000)?
+  key := task(query, query + 1000)
   if try invoke btree_entry_recover_key(move map, move key, occupied, old, vacant)
     read_hit:
     invoke btree_occupied_key(&occupied, resident) else read_hit
@@ -139,13 +139,13 @@ fn recover_visit edit map:TaskMap, query mode edit h
     return
   on fail
     map = cancel(move vacant, edit h)
-  value := task(query + 1, query + 2000)?
+  value := task(query + 1, query + 2000)
   on fail
     invoke finish value h either
   if try invoke btree_vacant_insert(move vacant, move value, map)
     return
   guard (mode & 2) != 0
-  map = btree_vacant_insert(move vacant, move value)?
+  map = btree_vacant_insert(move vacant, move value)
 
 fn pop_pairs take map:TaskMap edit h
   drain:
@@ -157,11 +157,11 @@ fn pop_pairs take map:TaskMap edit h
 
 pub fn recovered_entry n query mode shape -> result
   h := 7
-  map := btree_init<Scheduled,Scheduled>(if (shape & 2) == 0 then 0 else n)?
+  map := btree_init<Scheduled,Scheduled>(if (shape & 2) == 0 then 0 else n)
   on fail
     invoke pop_pairs map h either
-  recover_fill(edit map, n, shape, edit h)?
-  recover_visit(edit map, query, mode, edit h)?
+  recover_fill(edit map, n, shape, edit h)
+  recover_visit(edit map, query, mode, edit h)
   invoke pop_pairs map h either
   return h
 
@@ -170,10 +170,10 @@ pub fn recovered_many n mode -> result
   h := 7
   shape := mode & 1
   scenario := mode >> 1
-  map := btree_init<Scheduled,Scheduled>(0)?
+  map := btree_init<Scheduled,Scheduled>(0)
   on fail
     invoke pop_pairs map h either
-  recover_fill(edit map, n, shape, edit h)?
+  recover_fill(edit map, n, shape, edit h)
   if scenario != 0
     q := if shape == 0 then 0 else 109
     step := if shape == 0 then 1 else 2654435761
@@ -181,7 +181,7 @@ pub fn recovered_many n mode -> result
       rank := q & (n - 1)
       if scenario == 2 || (scenario > 2 && (i & 1) != 0)
         rank += n
-      recover_visit(edit map, rank, 1, edit h)?
+      recover_visit(edit map, rank, 1, edit h)
       q += step
   invoke pop_pairs map h either
   return h
@@ -202,18 +202,18 @@ fn replace_key edit tree:TaskSet take key:Scheduled, retry reverse edit h
           restore:
           invoke btree_set_try_insert tree held else restore
       h = h * 33 + 1
-      finish(move old, edit h)?
+      finish(move old, edit h)
 
 pub fn scheduled_replace n q rounds reverse -> result
   h := 7
-  tree := btree_set_init<Scheduled>(4)?
+  tree := btree_set_init<Scheduled>(4)
   on fail
     invoke drain_set tree h either
   for i in ..n
     rank := if (reverse & 1) == 0 then i else n - i - 1
-    put_task(edit tree, rank, rank + 100, edit h)?
+    put_task(edit tree, rank, rank + 100, edit h)
   for i in ..rounds
-    replace_key(edit tree, task(q, i + 9000)?, 1, reverse, edit h)?
+    replace_key(edit tree, task(q, i + 9000), 1, reverse, edit h)
   invoke drain_set tree h either
   return h
 
@@ -224,33 +224,33 @@ fn replace_query n i scenario -> q
 
 fn replace_one edit tree:TaskSet take key:Scheduled, composed edit h
   if composed == 0
-    return replace_key(edit tree, move key, 0, 0, edit h)?
+    return replace_key(edit tree, move key, 0, 0, edit h)
   on fail
     invoke finish key h either
   if try invoke btree_set_take(edit tree, key, old)
     h = h * 33 + 1
-    finish(move old, edit h)?
-    btree_set_try_insert(edit tree, move key)?
+    finish(move old, edit h)
+    btree_set_try_insert(edit tree, move key)
   else
-    btree_set_try_insert(edit tree, move key)?
+    btree_set_try_insert(edit tree, move key)
     h *= 33
 
 # Time alternating-end construction, replacements and ordered disposal.
 # Add eight to time take followed by insertion.
 pub fn replace_clock n mode -> result
   h := 7
-  tree := btree_set_init<Scheduled>(4)?
+  tree := btree_set_init<Scheduled>(4)
   on fail
     invoke drain_set tree h either
   for i in ..n
     half := i >> 1
     rank := if (i & 1) == 0 then half else n - half - 1
-    put_task(edit tree, rank, rank + 100, edit h)?
+    put_task(edit tree, rank, rank + 100, edit h)
   scenario := mode & 7
   if scenario != 0
     for i in ..n
-      rank := replace_query(n, i, scenario)?
-      replace_one(edit tree, task(rank, i + 90000)?, mode >> 3, edit h)?
+      rank := replace_query(n, i, scenario)
+      replace_one(edit tree, task(rank, i + 90000), mode >> 3, edit h)
   invoke drain_set tree h either
   return h
 
@@ -267,19 +267,19 @@ fn drain_pairs take tree:TaskMap edit h
 # Both key and value require settlement. Only the equal key can change.
 pub fn replace_resource_map rank query payload mode -> result
   h := 7
-  tree := btree_init<Scheduled,Scheduled>(4)?
+  tree := btree_init<Scheduled,Scheduled>(4)
   on fail
     invoke drain_pairs tree h either
-  put_pair(edit tree, rank, 101, rank ^ 93, payload, edit h)?
-  key := task(query, 202)?
+  put_pair(edit tree, rank, 101, rank ^ 93, payload, edit h)
+  key := task(query, 202)
   if try invoke btree_replace_or_vacant(move tree, move key, resident, vacant)
     h = h * 33 + 1
-    finish(move resident, edit h)?
+    finish(move resident, edit h)
   else
     close:
     invoke btree_vacant_close vacant tree key else close
     h *= 33
-    finish(move key, edit h)?
+    finish(move key, edit h)
   invoke drain_pairs tree h either
   return h
 
@@ -299,16 +299,16 @@ static table ScheduledTrees
 static for kind Tree prefix drain pairs in ScheduledTrees
   pub fn split_off_{kind} n q shape reverse -> result
     h := 7
-    tree:Tree := {prefix}_init(n)?
+    tree:Tree := {prefix}_init(n)
     on fail
       invoke {drain} tree h either
     for i in ..n
-      rank := split_rank(n, shape, i)?
+      rank := split_rank(n, shape, i)
       static if pairs
-        put_pair(edit tree, rank, rank + 1000000, rank, rank + 2000000, edit h)?
+        put_pair(edit tree, rank, rank + 1000000, rank, rank + 2000000, edit h)
       static else
-        put_task(edit tree, rank, rank + 1000000, edit h)?
-    key := task(q, q + 3000000)?
+        put_task(edit tree, rank, rank + 1000000, edit h)
+    key := task(q, q + 3000000)
     if try invoke {prefix}_split_off(edit tree, &key, upper)
       invoke finish key h either
       if reverse != 0

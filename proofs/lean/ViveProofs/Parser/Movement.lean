@@ -57,6 +57,16 @@ theorem peekAt (n : Nat) : Advances (peekAt n) := by
   obtain ⟨_, rfl⟩ := reads_peekAt.mp h
   exact .refl
 
+theorem takeKeyword : Advances takeKeyword := by
+  intro s a t h
+  obtain ⟨_,rfl⟩ := reads_takeKeyword.mp h
+  exact .advance
+
+theorem expectKeyword (word) : Advances (expectKeyword word) := by
+  intro s a t h
+  obtain ⟨_,_,rfl⟩ := reads_expectKeyword.mp h
+  exact .advance
+
 theorem take : Advances take := by
   intro s a t h
   obtain ⟨_, rfl⟩ := reads_take.mp h
@@ -110,7 +120,7 @@ end Advances
 scoped macro "cursor_motion" extra:term,* : tactic =>
   `(tactic| simp (config := { maxDischargeDepth := 64 }) only
     [*, Advances.bind, Advances.cond, Advances.loop, Advances.pure, Advances.lift, Advances.get,
-      Advances.peek, Advances.peekAt, Advances.take, Advances.accept, Advances.expect, Advances.identifier, Advances.declaredName,
+      Advances.peek, Advances.peekAt, Advances.take, Advances.takeKeyword, Advances.expectKeyword, Advances.accept, Advances.expect, Advances.identifier, Advances.declaredName,
       Advances.error, Advances.syntaxError, Advances.discard, implies_true, $[$extra:term],*])
 
 theorem advances_number (t : Token) : Advances (number t) := by

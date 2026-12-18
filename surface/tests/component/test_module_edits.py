@@ -70,14 +70,14 @@ class ModuleEdits(unittest.TestCase):
         a.symlink_to(left)
         b.symlink_to(right)
         self.path.write_text('import "a.vive" as a\nimport "b.vive" as b\n'
-                             'pub fn run():word\n  return a.step()?\n')
+                             'pub fn run():word\n  return a.step()\n')
         revision = context.inspect(self.path, 'run')['revision']
         a.unlink()
         b.unlink()
         a.symlink_to(right)
         b.symlink_to(left)
         with self.assertRaises(edit.EditError) as caught:
-            edit.apply(self.path, 'run', revision, '  return b.step()?\n')
+            edit.apply(self.path, 'run', revision, '  return b.step()\n')
         self.assertEqual(caught.exception.code, 'E_STALE')
         self.assertEqual(request('run', path=self.path, entry='run')['observation']['result'], 9)
 
@@ -102,7 +102,7 @@ class ModuleEdits(unittest.TestCase):
                 alias.symlink_to('left.vive')
 
         with patch.object(edit, 'Graph', partial(Graph, query=redirected)), self.assertRaises(Diagnostic) as error:
-            edit.apply(self.path, 'run', revision, '=> alias.step()?\n')
+            edit.apply(self.path, 'run', revision, '=> alias.step()\n')
         self.assertEqual(error.exception.code, 'S_STALE')
         self.assertEqual(self.path.read_text(), original)
 
@@ -111,7 +111,7 @@ class ModuleEdits(unittest.TestCase):
         local.parent.mkdir()
         for path in ('std/words.vive', './std/words.vive', 'std/../std/words.vive'):
             self.path.write_text(f'import "{path}" as mine\nimport std.words\n'
-                                 'pub fn run(data:span):word => mine.total()? + words.total(data)?\n')
+                                 'pub fn run(data:span):word => mine.total() + words.total(data)\n')
             local.write_text('pub fn total():word => 7\n')
             selected = context.inspect(self.path, 'run', dependencies=True)
             calls = selected['functions']['run']['calls']
@@ -155,9 +155,9 @@ class ModuleEdits(unittest.TestCase):
 
     def test_edit_checks_the_bundled_byte_library_and_its_provider(self):
         self.path.write_text('import std.byte_copy (byte_copy)\n'
-                             'pub fn copy(src:bytes, dst:mutbytes):word => byte_copy(src, dst)?\n')
+                             'pub fn copy(src:bytes, dst:mutbytes):word => byte_copy(src, dst)\n')
         inspected = edit.inspect(self.path, 'copy')
-        body = '=> byte_copy(src[..], dst)?'
+        body = '=> byte_copy(src[..], dst)'
         edit.apply(self.path, 'copy', inspected['revision'], body)
         self.assertEqual(edit.inspect(self.path, 'copy')['body'], body)
 

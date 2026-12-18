@@ -34,6 +34,16 @@ theorem discard (p : Parse α) (h : Consumes p) : Consumes (discard p) := by
   obtain ⟨a,read⟩ := (reads_discard p).mp d
   exact h _ _ _ read
 
+theorem takeKeyword : Consumes takeKeyword := by
+  intro s a t h
+  obtain ⟨_,rfl⟩ := reads_takeKeyword.mp h
+  exact .refl
+
+theorem expectKeyword (word) : Consumes (expectKeyword word) := by
+  intro s a t h
+  obtain ⟨_,_,rfl⟩ := reads_expectKeyword.mp h
+  exact .refl
+
 theorem take : Consumes take := by
   intro s x t h
   obtain ⟨_,rfl⟩ := reads_take.mp h
@@ -63,7 +73,7 @@ theorem syntaxError (t : Token) (msg : String) : Consumes (Vive.Surface.syntaxEr
 end Consumes
 
 local macro "consuming" extra:term,* : tactic =>
-  `(tactic| parser_motion [Consumes.first, Consumes.next, Consumes.cond, Consumes.discard, Consumes.take,
+  `(tactic| parser_motion [Consumes.first, Consumes.next, Consumes.cond, Consumes.discard, Consumes.take, Consumes.takeKeyword, Consumes.expectKeyword,
     Consumes.expect, Consumes.identifier, Consumes.declaredName, Consumes.error, Consumes.syntaxError, forward.expression, forward.argument,
     forward.operators, forward.postfixes, $[$extra:term],*])
 

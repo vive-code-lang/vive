@@ -3,20 +3,19 @@ import ViveProofs.Parser.Family.Assembly.Parameter
 import ViveProofs.Diagnostics.Substitution.Columns
 
 /-! Interpolated assembly has a unique lexical action at each scalar
-    position. A placeholder requires a bound identifier or a value
-    beginning with a decimal digit. Failed lookup or invalid value
+    position. A placeholder must supply one nonempty word of letters,
+    digits or underscores. Failed lookup or invalid value
     is reported at the opening brace in the original source. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface (failAt Site)
 open Vive.Surface.Frame.Assembly (value)
 open Vive.Surface.Frame.Substitution (interpolation)
-open Grammar.Lexical (Name name_iff)
 open Diagnostics.Substitution (Segment)
 open Std (HashMap)
 
 namespace Assembly
 
-def Usable (word : String) := Name word ∨ word.front.isDigit
+def Usable (word : String) := word ≠ "" ∧ ∀ c ∈ word.toList, c.isAlphanum ∨ c = '_'
 
 def Bound (env : HashMap String String) (name word : String) := interpolation env name = some word ∧ Usable word
 
@@ -25,8 +24,9 @@ inductive Fault (env : HashMap String String) (name : String) : String → Prop
   | invalid (got : interpolation env name = some word) (bad : ¬Usable word) :
       Fault env name s!"assembly parameter '{name}' needs an integer or identifier"
 
-private theorem usable_iff : (Vive.Identifier.valid word || word.front.isDigit) ↔ Usable word := by
-  simp only [Usable,←name_iff,Bool.or_eq_true]
+private theorem usable_iff :
+    (word != "" && Vive.Text.scan word Vive.Surface.Frame.Template.nameChar == word.utf8ByteSize) ↔ Usable word := by
+  simp [Usable,(Text.Suffix.start word).scan_all,Vive.Surface.Frame.Template.nameChar]
 
 theorem Bound.result (h : Bound env name word) : value path site name (interpolation env name) = .ok word := by
   simp [value,h.1,usable_iff.mpr h.2,pure,Except.pure]; rfl

@@ -5,6 +5,6 @@ pub variant Choice = Left value:Count | Right value:Count derive copy forget
 
 pub fn run(val input:Choice limit:Count):bool
   answer := match input
-    Left(value) => less(value, limit)?
-    Right(value) => same(value, limit)?
+    Left(value) => less(value, limit)
+    Right(value) => same(value, limit)
   return answer

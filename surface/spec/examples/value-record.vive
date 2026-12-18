@@ -2,4 +2,4 @@ pub record Interval lo hi:u8 derive copy forget
 
 pub fn contains(x:u8, val limits:Interval):bool => limits.lo <= x && x <= limits.hi
 
-pub fn between(x lo hi:u8):bool => contains(x, Interval(lo, hi))?
+pub fn between(x lo hi:u8):bool => contains(x, Interval(lo, hi))

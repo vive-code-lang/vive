@@ -28,11 +28,11 @@ pub fn run(limit:Count):Reply
       else
         cause := Code(data)
         on fail fail
-        match close(move h)?
+        match close(move h)
           Ok(_) => return Err(cause)
           Err(refusal) => return Err(refusal)
     on fail fail
-    match close(move h)?
+    match close(move h)
       Ok(_) => return Ok(total)
       Err(code) => return Err(code)
   return Err(Code(opened))

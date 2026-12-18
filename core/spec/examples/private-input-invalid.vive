@@ -1,4 +1,4 @@
 fn identity(n):word
   return n
 
-pub fn main(n:word):word => identity(n)?
+pub fn main(n:word):word => identity(n)

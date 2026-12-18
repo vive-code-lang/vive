@@ -25,6 +25,7 @@ theorem Publishes.unique (h : Publishes path lines stmt state a) (k : Publishes 
   have roles := h.roles.trans k.roles.symm
   have staged : a.assembly = b.assembly := by rw [h.toDefinition.marker,k.toDefinition.marker,at_]
   have exported : a.exported = b.exported := by rw [h.toDefinition.visibility,k.toDefinition.visibility,at_]
+  have text : a.headerText = b.headerText := by rw [h.text,k.text,at_]
   cases a; cases b
   simp_all
 

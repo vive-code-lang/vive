@@ -201,10 +201,7 @@ def suffixAt (s : Cursor) (stop : Nat) :=
 
 def nameAt (root : Token) (suffix : String) :=
   let key := root.callKey
-  let role := match key.role with
-    | .rowPlace (some name) site => TokenRole.rowPlace (some (name ++ suffix)) site
-    | other => other
-  {key with text := key.text ++ suffix,role}
+  {key with text := key.text ++ suffix}
 
 /-- Only a captured specialization can change the key. Its type names
     all come from the token that supplied it, and binding preserves its role. -/
@@ -230,7 +227,8 @@ def plainName (root : Token) (s : Cursor) :=
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
   | same (absent : ¬∃ stop, Candidate root s stop) (bound : plainName root s = .ok key) : Applied root s key s
   | typed (args : Candidate root s stop) (whole : WholeWords s.tokens s.pos stop)
-      (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
+      (bound : suffixAt s stop = .ok suffix) :
+      Applied root s (nameAt root suffix) {s with pos := stop}
 
 theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
   unfold Candidate applicationEnd Vive.Surface.Parser.applicationStart Token.insertedBefore

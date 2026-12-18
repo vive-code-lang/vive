@@ -93,55 +93,159 @@ def pack_dependency(lib, app):
     shutil.rmtree(lib)
 
 
+def fixed_defaults(work):
+    body = """import left (Up as Step), left (Fees as Price)
+codes Extra = Charge=3 Credit=255
+type FeeWord = u16
+pub fragment Add(place x, syntax action=Step, syntax book=Price, static fee=FeeWord(Extra::Charge), bonus:u8=(Extra::Credit +% 1))
+  expand action(x)
+  x += book::Base
+  x += word(fee)
+  x += word(bonus)
+"""
+    lib = package(work, "defaults", body)
+    for name in ("left", "right"):
+        (lib / f"{name}.vive").write_text("pub fragment Up(place x)\n  x += 1\npub codes Fees = Base=2\n")
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "Add")))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    source = lib / "lib.vive"
+    source.write_text(body.replace("Step", "Raise").replace("Price", "Cost").replace("Extra", "Tip"))
+    invoke(lib)
+    for key in ("Up", "Fees"):
+        source.write_text(body.replace("left (" + key, "right (" + key))
+        invoke(lib, error="Add.template changed")
+    for old, new in (("Charge=3", "Charge=4"), ("u16", "u8"), ("Credit=255", "Credit=7"), ("+% 1", "+ 1")):
+        source.write_text(body.replace(old, new))
+        invoke(lib, error="Add.template changed")
+
+
+def dimension_defaults(work):
+    body = """codes Secret = A=1 B=2
+pub fragment Read(place dst, x:T, syntax K, syntax bias=0,
+                  syntax N=(Secret::A + bias), syntax T=word[N+Secret::B+K::*.len])
+  dst = x.len
+pub fn size() -> n:word
+  expand Read(n,[3,4,5,6,7],Secret)
+"""
+    lib = package(work, "counts", body)
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "Read")))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    source = lib / "lib.vive"
+    literal = body.replace("Secret::A", "1").replace("Secret::B", "2")
+    for equivalent in (body.replace("Secret", "Prices"), literal):
+        source.write_text(equivalent)
+        assert invoke(lib, "run", "--entry", "size")["result"] == 5
+    # Even a swap that preserves the default length changes the type when N is supplied.
+    for a, b in ((2, 1), (3, 2), (1, 3)):
+        source.write_text(body.replace("A=1 B=2", f"A={a} B={b}").replace("[3,4,5,6,7]", str([0] * (a + b + 2))))
+        invoke(lib, error="Read.template changed")
+
+
+def packed_callback_grant(work):
+    lib = package(work, "dispatch", """import hooks (tick)
+fn pick<T>(x:f64):f64
+  fault()
+fn alternate(x:f64):f64 => tick(x) + x
+bind pick<u16> alternate
+fn visit<T>(row:&word,x:f64):f64 => pick<T>(x)
+extern c threadsafe noescape fn drive(row:&word,x:f64) -> n:f64 = drive_row via visit<u16>
+pub fn price(row:&word,x:f64):f64 => drive(row,x)
+""")
+    (lib / "hooks.vive").write_text("pub extern c threadsafe fn tick(x:f64) -> n:f64 = tick_row effect pure\n")
+    with (lib / "vive.toml").open("a") as manifest:
+        manifest.write('[native]\ntrust=["dispatch@1/lib.vive","dispatch@1/hooks.vive"]\n')
+    app = package(work, "client", "import dispatch (price)\npub fn read(row:&word,x:f64):f64 => price(row,x)\n", lib.name)
+    with (app / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\nread="vive_price"\n[native]\ntrust=["dispatch@1/lib.vive"]\n')
+    pack_dependency(lib, app)
+    assert invoke(app, "interface")["requires_default_fp"] == ["read"]
+    promises = invoke(app, "contract", "--entry", "read")["read"]["ensures"]
+    assert "faultFree" in promises and "workerSafe" in promises
+    target = work / "dispatch.so"
+    invoke(app, "build", "-o", target, error="requires host grant 'dispatch@1/hooks.vive'")
+    assert not target.exists()
+
+
+def packed_selection(work):
+    lib = package(work, "steps", """pub fragment Up(place x)
+  x += 3
+pub fragment Down(place x)
+  x += 7
+""")
+    source = """pub import steps (Up as First)
+pub fn main():word
+  x := 0
+  expand First(x)
+  return x
+"""
+    app = package(work, "buyer", source, lib.name)
+    (app / "api.json").write_text(json.dumps(invoke(app, "contract", "--entry", "First")))
+    pack_dependency(lib, app)
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+
+    archive = work / "steps.vpkg"
+    data = archive_files(archive)
+    api = json.loads(data["interface.json"])
+    (_, first), (_, second) = api["templates"]
+    second["firstLine"] = first["firstLine"]
+    replace_interface(archive, data, api)
+    assert invoke(app, "run", "--entry", "main")["result"] == 3
+    (app / "lib.vive").write_text(source.replace("Up as First", "Down as First"))
+    invoke(app, "run", "--entry", "main", error="First.template changed")
+
+
 def archive_fragments(work):
     lib = package(work, "counter", """pub fragment Update(place dst, syntax operation=Increment)
   expand operation dst
 fragment Increment(place dst)
-  dst = step(dst)?
+  dst = step(dst)
 fn step(n:word) -> answer:word
   return n +% 1
 fn read_0():word => 11
 fn read_1():word => 12
 fragment Add(place dst, syntax operation)
-  dst +%= operation()?
-pub fragment Pair(place dst, syntax callback, syntax each=for, syntax sep=in)
-  static each op sep [read callback]
+  dst +%= operation()
+pub fragment Pair(place dst, syntax callback)
+  static for op in [read callback]
     static for index in [0 1]
       static part := u8(index)
       expand Add(dst, {op}_{part})
 codes pick = Low=5
 codes Fees = Low=6
-pub fragment Cost(place dst, syntax use, syntax `pick`=Fees, syntax mode=for)
-  dst = {pick}::Low
+pub fragment Cost(place dst, syntax use, syntax pick=Fees)
+  dst = pick::Low
   static for i in [1]
-    static pick := {pick}::Low + 5
-    dst +%= {pick}
-  static mode pick in [2]
-    dst +%= {pick}
+    static price := pick::Low + 5
+    dst +%= price
+  static for increment in [2]
+    dst +%= increment
   if dst != 0
-    pick := 10
-    dst +%= pick
-  expand use(dst, {pick})
-pub fragment AddCost(place dst, syntax use, syntax {catalog}=Fees)
+    bonus := 10
+    dst +%= bonus
+  expand use(dst, pick)
+pub fragment AddCost(place dst, syntax use, syntax catalog=Fees)
   if dst != 0
-    catalog := 2
-    dst +%= catalog
+    bonus := 2
+    dst +%= bonus
   expand use(..)
 type Lane = u8
 type `byte-lane` = Lane
 type Id<P> = P
-pub fragment PairSum(place dst, syntax {T}, left:`byte-lane`[], right:Id<{T}>[])
+pub fragment PairSum(place dst, syntax T, left:`byte-lane`[], right:Id<T>[])
   dst = word(left[0]) + word(right[0])
-pub fragment Bind(place Lane, syntax {T}, syntax f, syntax y=0)
-  f := fn(Lane:Id<Lane>, y:Id<{T}>) -> score:word
+pub fragment Bind(place Lane, syntax T, syntax f, syntax y=0)
+  f := fn(Lane:Id<Lane>, y:Id<T>) -> score:word
     score = word(Lane +% 1) +% word(y)
 pub fragment UpdateRow(place rows, place dst)
   Lane:Lane := 255
-  edit rows[0] as n -> val:Lane?
+  edit rows[0] as n -> bonus:Lane?
     if n == 2 return 9
     n +%= 2
     yield 255 +% 1
-  dst = word(Lane +% 1) +% word(val)
+  dst = word(Lane +% 1) +% word(bonus)
 pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
   static for label operation in jobs
     static for kind apply in [selected operation, own Increment]
@@ -155,7 +259,7 @@ type Lane = u16
 type `byte-lane` = Lane
 type Id<P> = u8
 fragment Increment(place dst)
-  dst = step(dst)?
+  dst = step(dst)
 fn step(n:word) -> answer:word
   return n +% 10
 fragment Charge(place dst, syntax catalog)
@@ -164,8 +268,8 @@ instantiate counter.Steps(Increment)
 fn read_0():word => 31
 fn read_1():word => 32
 pub fn main() -> result:word
-  guard step_literal_selected()? == 1, step_omitted_selected()? == 1
-  guard step_supplied_selected()? == 10, step_supplied_own()? == 1
+  guard step_literal_selected() == 1, step_omitted_selected() == 1
+  guard step_supplied_selected() == 10, step_supplied_own() == 1
   total := 0
   expand counter.Update(total)
   expand counter.Update(total, Increment)
@@ -183,16 +287,47 @@ pub fn main() -> result:word
   expand counter.PairSum(sum, Lane, left[..], right[..])
   guard sum == 265
   expand counter.Bind(total, Lane, calculate)
-  guard calculate(255,258)? == 258
+  guard calculate(255,258) == 258
   rows:word[2] := [3,4]
-  val := 42
+  bonus := 42
   expand counter.UpdateRow(rows, sum)
-  guard sum == 0, rows[0] == 5, val == 42
+  guard sum == 0, rows[0] == 5, bonus == 42
   return total
 """, lib.name)
     assert invoke(app, "run", "--entry", "main")["result"] == 11
     pack_dependency(lib, app)
     assert invoke(app, "run", "--entry", "main", cache="cold")["result"] == 11
+
+
+def archive_placements(work):
+    header = """type Cell = bytes<u16be>
+pub fragment Pair(place data, static first, static last, syntax format=Cell)
+"""
+    first = "  data.{format}[@first] = 513\n"
+    last = "  data.{format}[@last] = 513\n"
+    lib = package(work, "writer", header + first + last)
+    app = package(work, "reader", """pub import writer (Pair)
+pub fn stamp(edit data:mutbytes):word
+  expand Pair(data, 0, 2)
+  return 0
+""", lib.name)
+    (app / "api.json").write_text(json.dumps(invoke(app, "contract")))
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    args = ("run", "--entry", "stamp", "--inputs", "hex:abab")
+    # With Pair and stamp pinned, the trusted archive still controls write order.
+    (lib / "lib.vive").write_text(header + last + first)
+    pack_dependency(lib, app)
+    observed = invoke(app, *args)
+    assert observed["status"] == "err" and observed["mutableBytes"] == [[171, 171]]
+    relay = """  expand Put(data, format, first)
+  expand Put(data, format, last)
+fragment Put(place dst, syntax layout, static offset)
+  dst.{layout}[@offset] = 513
+"""
+    pack_dependency(package(work, lib.name, header + relay), app)
+    observed = invoke(app, *args)
+    assert observed["status"] == "err" and observed["mutableBytes"] == [[2, 1]]
 
 
 def handler_scope(work):
@@ -236,7 +371,7 @@ pub fragment Touch(place vec, place size, syntax caller)
   edit.call caller vec 0 ?
   split.call visit vec 1 .. ?
   ranges.call(visit, vec, 0, 1, 1, 2, ..) ?
-  size = score(size)?
+  size = score(size)
 """
     app = package(work, "gather", client)
     (app / "recipes.vive").write_text(recipes)
@@ -261,6 +396,19 @@ pub fragment Touch(place vec, place size, syntax caller)
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, total, change)",
                                                  "split.call recipes.visit vec 1 total ?"))
     invoke(app, error="recipes.visit")
+
+
+def private_domain_diagnostic(work):
+    provider = package(work, "limits", """domain Tiny = -7..=-2
+pub fragment Read(place dst, n:Tiny=-2)
+  dst = word.from_bits(n)
+""")
+    app = package(work, "measure", """import limits (Read)
+domain Tiny = 0..=3
+pub fn probe() -> out:word
+  expand Read(out)
+""", provider.name)
+    invoke(app, error="limits@1/lib.vive::Tiny' has no bit width")
 
 
 def private_constructor_lookup(work):
@@ -298,7 +446,7 @@ fn select ..Pair -> data:bytes@right.data
   return right.data[..]
 pub fn run() -> result:word
   state := Remote(7)
-  return word(update(edit state)?)
+  return word(update(edit state))
 """
     lib = package(work, "groups", f"import left ({names}), right\n" + client)
     owner = lib / "owner.vive"
@@ -353,6 +501,24 @@ pub fn run() -> result:word
         invoke(archive, "signature", "--entry", "Read", error=problem)
         invoke(app, error=problem)
 
+    # Review the effect of the packed definition's current rows.
+    api = json.loads(payload["interface.json"])
+    definition = next(f for _, f in api["templates"] if f["statements"])
+    definition["body"] = ["  return 15"]
+    replace_interface(archive, payload, api)
+    changed, = invoke(archive, "signature", "--entry", "ReadTotal")["templates"]
+    assert changed["effects"] == [{"exit": "return"}]
+
+    for header, body, problem in [
+        (definition["headerText"], "  expand Read_{item}(dst)", "complete fragment name"),
+        ("pub fragment ReadTotal(place dst, syntax mark=::)", "  dst = 3", "expected a name or literal"),
+        ("pub fragment ReadTotal(place dst, static n=3??)", "  dst = 3", "remove '?' from this template input"),
+    ]:
+        definition.update(headerText=header, body=[body])
+        replace_interface(archive, payload, api)
+        invoke(archive, "signature", "--entry", "ReadTotal", error=problem)
+        invoke(app, error=problem)
+
     # Both files import each other. The groups first form an acyclic chain.
     files = package(work, "mutual_groups", "import a (First)\npub fn read ..First -> result:word\n  return value\n")
     (files / "a.vive").write_text("import b (Second)\npub signature First ..Second\npub signature Base value:word\n")
@@ -369,18 +535,26 @@ pub fn run() -> result:word
 packed Packet items:u16be
 pub signature Input(src(Cell):bytes)
 pub signature Read(src.Packet.items:bytes) -> n:word
+pub type Lane = u8
+pub signature Next(x:Lane):Lane
 """)
     app = package(work, "reader", """import wire (Input, Read)
+pub import wire (Next as Step)
 type Cell = bytes<u16le>
 fn group(..Input):word => Cell[0]
 fn whole:Read => items[0]
 pub fn read(data:bytes):word
-  return group(data)? *% 1000000 +% whole(data)? *% 1000 +% data.Cell[0]
+  return group(data) *% 1000000 +% whole(data) *% 1000 +% data.Cell[0]
 """, "wire")
     args = ("run", "--entry", "read", "--inputs", "hex:0102")
     assert invoke(app, *args)["result"] == 258258513
+    signature = invoke(app, "contract", "--entry", "Step")["Step"]["signature"]
+    lane, = signature["referencedTypes"]
+    assert signature["parameters"][0]["type"] == signature["success"][0]["type"] == lane
+    assert signature["frame"]["entry"] == ["x:" + lane, "?:" + lane]
     pack_dependency(lib, app)
     assert invoke(app, *args)["result"] == 258258513
+    assert invoke(app, "contract", "--entry", "Step")["Step"]["signature"] == signature
 
 
 def grouped_imports(work):
@@ -597,10 +771,10 @@ fn copy:q.Generic => data
 signature Slots(n y?:word)
 proc pick:Slots ok(n,y) err(n)
   y = n
-pub fn typed():word => pick(copy<word>(70000)?)?
+pub fn typed():word => pick(copy<word>(70000))
 pub fn run():word
-  count, fee := add()?
-  return word(count) + word(fee) + word(choose(echo<q.Code>(q.Code(7)?)?)?)
+  count, fee := add()
+  return word(count) + word(fee) + word(choose(echo<q.Code>(q.Code(7))))
 """
     app = package(work, "use_contracts", client, "contracts")
     assert invoke(app, "run", "--entry", "run")["result"] == 17
@@ -637,10 +811,10 @@ pub family Build worker
   signature Increment<T>(value:T):T
   pub fn bump<T:integer>():word
     f := fn:Increment => value +% 1
-    return word(f(255)?)
+    return word(f(255))
 pub fragment Read(place out, syntax arg)
   f := fn:Whole => word(item) +% n
-  out = f(arg)?
+  out = f(arg)
 """
     lib = package(work, "factory", source)
     (lib / "items.vive").write_text("""pub record Cell item:u8 derive copy forget
@@ -653,10 +827,10 @@ type T = u8
 signature Whole(n:word=7) -> result:word
 instantiate Build picked
 pub fn run() -> direct nested lifted:word
-  step := bump<word>()?
+  step := bump<word>()
   cell := Base(5)
   expand Read(nested, cell)
-  return picked(cell)?, nested, step
+  return picked(cell), nested, step
 """
     app = package(work, "use_factory", client, "factory")
     entry = ("run", "--entry", "run")
@@ -683,10 +857,10 @@ static table Keys
 static table Fields
   offered 0
 codes `Labels` = refused=7
-pub family Declare Labels
+pub family Declare Incoming
   codes `Original-labels` columns slot:u8<`Labels`>
     Entry refused
-  record Cell ..Fields:word ..{Labels}:word derive copy forget
+  record Cell ..Fields:word ..{Incoming}:word derive copy forget
   static for source in [Cell]
     static table `Fields` =
       static for label i in source(..)
@@ -696,7 +870,7 @@ pub family Declare Labels
       label=i
   variant Reply
     Accept ..Keys:word
-    Decline ..{Labels}:word
+    Decline ..{Incoming}:word
     derive copy forget
 pub family Measure number product
   static codes Own
@@ -723,9 +897,9 @@ instantiate Declare Keys
 instantiate Measure Width Cell
 type Layout = Identity<Cell>
 static for field in Layout(..)
-  fn read_{field}():word => size<word,word>()?
+  fn read_{field}():word => size<word,word>()
 pub fn test():word
-  value := Reply.Decline(read_refused()?)
+  value := Reply.Decline(read_refused())
   match value
     Accept(..) => return offered
     Decline(..) => return refused +% Labels::refused +% `Original-labels`::Entry.slot
@@ -760,7 +934,7 @@ pub family Grid(Name,Width)
 Lane::First +
 Width::First)>
   pub fn extent():word => sizeof<u8[Lane::*.len + Width::*.len + Issued::*.len]>()
-  pub fn agree_fields(row:Name):word => shape(row.source,row.reply)?
+  pub fn agree_fields(row:Name):word => shape(row.source,row.reply)
   proc shape(
     x:array<Issued,Lane::*.len>
     y:array<u8,Width::*.len> n?:word) ok = n err =
@@ -780,7 +954,7 @@ type Issued = u16
 type Local = u8[Lane::*.len]
 instantiate Grid(Row,Lane)
 pub fn size() -> row member total octets:word
-  return sizeof<Row>(), sizeof<RowSize>(), extent()?, physical()?
+  return sizeof<Row>(), sizeof<RowSize>(), extent(), physical()
 """, lib.name)
     assert invoke(app, "run", "--entry", "size")["result"] == [5, 9, 6, 6]
     definition = lib / "lib.vive"
@@ -798,11 +972,6 @@ codes Kind = Low=8 High=9
 codes Glyph columns text:bytes
   Prefix "-"
   Mark "a"
-fragment Pair(syntax Source, syntax Letter)
-  static for book in [Ink]
-    static for {book} in [Source]
-      (Red Blue) (.. ..Glyph.text Letter::Mark.text) book::Red {book}::Blue
-      Solo (Letter::Mark.text `Glyph`::Mark.text ..`Glyph`.text) book::Red {book}::Blue
 pub family Swatch turn Name Book Letter
   static if turn == 0
     variant Kind = Low | High derive copy forget
@@ -810,7 +979,10 @@ pub family Swatch turn Name Book Letter
     pub codes Name columns left:u8<`Ink`>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<`Kind`>
       (Red Blue) Blue High
     pub static codes Pairs columns text:bytes source:u8 arg:u8 empty:u8=`Ink`::[]
-      expand Pair(Book, Letter)
+      static for book in [Ink]
+        static for offered in [Book]
+          (Red Blue) (.. ..Glyph.text Letter::Mark.text) book::Red offered::Blue
+          Solo (Letter::Mark.text `Glyph`::Mark.text ..`Glyph`.text) book::Red offered::Blue
   static else
     codes Provider columns n:u8<Kind>
       Key High
@@ -827,13 +999,13 @@ static for turn in [0 1]
 static for (name,l,r,a,b,k) in Shade
   fn cost_{name}():word => l + r + a + b + k
 pub fn selected() -> size runtime staticValue pair spelling:word
-  guard provider_rank()? == 9 && Provider::Key.n == 9 && sizeof<Banner>() == 9
+  guard provider_rank() == 9 && Provider::Key.n == 9 && sizeof<Banner>() == 9
   colors := Pairs::Red.source * 100 + Pairs::Blue.arg
   guard Pairs::Solo.source * 100 + Pairs::Solo.arg == colors
   guard sizeof<Legend>() == 2 && Pairs::Solo.text[2] == 97
   guard Pairs::Solo.text[3] == Pairs::Blue.text[4] && Pairs::Solo.empty == 0
   letters := Pairs::Red.text.len * 100 + Pairs::Blue.text[4]
-  return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors, letters
+  return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue(), colors, letters
 """, lib.name)
     assert invoke(app, "run", "--entry", "selected")["result"] == [5, 10, 29, 211, 745]
     definition = lib / "lib.vive"
@@ -848,85 +1020,50 @@ pub fn selected() -> size runtime staticValue pair spelling:word
 
 
 def supplied_columns(work):
-    lib = package(work, "writer", """import rows (Pair)
+    header = """import rows (Index as Peer)
 codes Index = A=2
-pub family Make(name,book)
+pub family Make(name,book,earlier=book)
   static codes Cell columns x y z:u8
-    expand Pair({book}, Index)
-  static for (_,u,v,w) in Cell
+"""
+    nested = """    static for catalog in [Peer]
+      static for mine in [catalog]
+        First book::A Index::A mine::A
+"""
+    worker = """  static for (_,u,v,w) in Cell
     pub fn {name}(edit out:mutbytes,i:word):word
       out.u8[@u] = 71
       out.u8[@v] = 83
       out.u8[@w] = 97
       return 100 *% Cell::x[i] +% 10 *% Cell::y[i] +% Cell::z[i]
-""")
-    (lib / "rows.vive").write_text("""codes Index = A=3
-pub fragment Pair(syntax a,syntax b)
-  static for {a} in [Index]
-    static for {a} in [{a}]
-      expand Row(a::A,{b}::A,{a}::A)
-fragment Row(syntax x,syntax y,syntax z)
-  First x y z
-""")
+"""
+    source = header + nested + worker
+    lib = package(work, "writer", source)
+    (lib / "rows.vive").write_text("pub codes Index = A=3\n")
     app = package(work, "client", "import writer (Make)\ncodes Index = A=1\ninstantiate Make(probe, Index)\n", lib.name)
     args = ("run", "--entry", "probe", "--inputs", "hex:aabbccdd", "0")
     expected = {"status": "ok", "result": 123, "mutableBytes": [[170, 71, 83, 97]]}
     assert invoke(app, *args) == expected
-    # The helper receives the outer selection and binds its resolved name.
-    rows = lib / "rows.vive"
-    repeated = rows.read_text()
-    resolved = """codes Catalog = A=0
-codes Index = A=3
-pub fragment Pair(syntax a,syntax b)
-  static for {a} in [Catalog]
-    expand Row(a,{b},{Index},Tail)
-fragment Row(syntax x,syntax y,syntax z,syntax q)
-  static for ({z},{q}) in [(Index,Catalog)]
-    First x::A {y}::A {Catalog}::A
-"""
+    rows = lib / "lib.vive"
+    rows.write_text(source.replace("First book::A", "First earlier::A"))
+    assert invoke(app, *args) == expected
+
+    # One tuple supplies two catalogs from different files.
+    resolved = header + """    static for (middle,last) in [(Index,Peer)]
+      First book::A middle::A last::A
+""" + worker
     rows.write_text(resolved)
     assert invoke(app, *args) == expected
-    rows.write_text(resolved.replace(",Tail)", ",Catalog)"))
-    invoke(app, error="duplicate family parameter")
-    rows.write_text("""codes Index = A=3
-pub fragment Pair(syntax {a},syntax b,syntax earlier={a})
-  static for a in [Index]
-    First earlier::A {b}::A {a}::A
-""")
-    assert invoke(app, *args) == expected
-    # The same selection supplies one tuple slot and an earlier operand.
-    rows.write_text("""codes Catalog = A=0
-codes Index = A=3
-pub fragment Pair(syntax a,syntax b)
-  static for a in [Catalog]
-    expand Row(a,{b},(a,Tail))
-fragment Row(syntax x,syntax y,syntax pair)
-  static for pair in [(Index,Catalog)]
-    First x::A {y}::A {Catalog}::A
-""")
+    rows.write_text(resolved.replace("codes Index", "codes Catalog = A=0\ncodes Index")
+                    .replace("First book::A", "First Catalog::A"))
     assert invoke(app, *args) == {"status": "ok", "result": 23, "mutableBytes": [[71, 187, 83, 97]]}
-    assembled = """codes Base = A=0
-codes Base_Tag = A=1
-codes Index = A=3
-pub fragment Pair(syntax a,syntax b)
-  static for {a} in [Base]
-    expand Row({a}_Tag,{b},Tail)
-fragment Row(syntax key,syntax y,syntax other)
-  static for ({key},{other}) in [(Index,Base)]
-    First key::A {y}::A {Base_Tag}::A
-"""
-    rows.write_text(assembled)
-    assert invoke(app, *args) == expected
-    pair = assembled.replace("Row({a}_Tag,{b},Tail)", "Row({a}_Tag,{b},({a}_Tag,Tail))")
-    pair = pair.replace("for ({key},{other})", "for other")
-    for name in ("{a}_Tag", "Base_Tag", "`Base_Tag`"):
-        rows.write_text(pair.replace("{a}_Tag", name))
+    assembled = resolved.replace("codes Index", "codes Base_Tag = A=1\ncodes Index").replace(
+        "      First book::A", "      static for prefix in [Base]\n        First {prefix}_Tag::A")
+    for name in ("{prefix}_Tag", "Base_Tag", "`Base_Tag`"):
+        rows.write_text(assembled.replace("{prefix}_Tag", name))
         assert invoke(app, *args) == expected
-    rows.write_text(assembled.replace(",Tail)", ",Base_Tag)"))
-    invoke(app, error="duplicate family parameter")
-    # Both occurrences on the inner header must keep their private
-    # marks even when the two line numbers have different widths.
-    rows.write_text(repeated.replace("    static for", "\n" * 10 + "    static for"))
+    rows.write_text(resolved.replace("(middle,last)", "(middle,middle)"))
+    invoke(app, error="expected distinct static columns")
+    rows.write_text(source.replace("    static for catalog", "\n" * 10 + "    static for catalog"))
     pack_dependency(lib, app)
     assert invoke(app, *args, cache="cold") == expected
     caller = app / "lib.vive"
@@ -947,11 +1084,11 @@ codes Shape columns cells:u8
   Pair 3
   fn 0
 instantiate Reader pick
-fn through(..Args):word => pick(v)?
+fn through(..Args):word => pick(v)
 pub fn count():word
   Shape:u8[1] := [5]
   data:u8[Shape::Pair.cells] := [4,5,6]
-  return through([7,42])? + sizeof<u8[Shape::Pair.cells]>() + Shape::fn + word(data[Shape.len])
+  return through([7,42]) + sizeof<u8[Shape::Pair.cells]>() + Shape::fn + word(data[Shape.len])
 """, lib.name)
     # The provider supplies two cells, the client supplies three and
     # the final index reads the local array's length, one.
@@ -969,7 +1106,7 @@ def first_publication(work):
     api = package(work, "shelf", "", provider.name)
     body = """import helpers (Options), shelf
 fn picked(..Options):word => n
-pub fn read():word => picked()?
+pub fn read():word => picked()
 """
     app = package(work, "reader_client", body, api.name)
     (app / "helpers.vive").write_text("pub import fallback (Options)\n")
@@ -983,21 +1120,51 @@ pub fn read():word => picked()?
     assert invoke(app, "run", "--entry", "read")["result"] == 8
 
 
+def issued_workers(work):
+    source = """pub family Make(name,amount)
+  pub fn {name}(fee:word=amount):word => fee
+instantiate Make(Left,4)
+instantiate Make(Right,4)
+"""
+    lib = package(work, "issuer", source)
+    app = package(work, "buyer", "pub import issuer (Left)\npub fn probe():word => Left()\n", "issuer")
+    (app / "api.json").write_text(json.dumps(invoke(app, "contract", "--entry", "Left")))
+    manifest = app / "vive.toml"
+    config = manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
+    manifest.write_text(config.replace('"../issuer"', '{artifact="../issuer.vpkg"}'))
+    image = work / "issuer.vpkg"
+    for worker in ("Right", "Left"):
+        (lib / "lib.vive").write_text(source.replace(f"{worker},4", f"{worker},3"))
+        invoke(lib, "pack", "--body", "*", "-o", image)
+        payload = archive_files(image)
+        api = json.loads(payload["interface.json"])
+        # Declaration order cannot change which default belongs to Left.
+        api["headers"][0]["declarations"].reverse()
+        replace_interface(image, payload, api)
+        if worker == "Right":
+            assert invoke(app, "run", "--entry", "probe")["result"] == 4
+            api["headers"][0]["declarations"][0] = None
+            replace_interface(image, payload, api)
+            invoke(app, "run", "--entry", "probe", error="Missing declaration")
+        else:
+            invoke(app, "run", "--entry", "probe", error="Left.frame changed")
+
+
 def table_dependencies(work):
     color = """fn bias(i:word) -> n:word
   guard i < {limit}
   return i
-pub fn shade(i:word):word => bias(i)?
+pub fn shade(i:word):word => bias(i)
 pub fn spare(i:word):word => i +% {offset}
 """
     provider = package(work, "shades", color.format(limit=8, offset=1))
     app = package(work, "paint", """import shades (shade, spare)
 fragment Tint k
-  return shade(k)?
+  return shade(k)
 pub fn paint(i:word) -> n:word
   tabulate 4
   expand Tint i
-fn trim(i:word):word => spare(i)?
+fn trim(i:word):word => spare(i)
 """, provider.name)
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('[exports]\npaint="vive_paint"\n')
@@ -1017,7 +1184,9 @@ fn trim(i:word):word => spare(i)?
 
 
 if __name__ == "__main__":
-    run(static_types)
-    run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
+    run(archive_placements)
+    run(static_types, packed_callback_grant)
+    run(public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
+        private_constructor_lookup, public_signatures,
         grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
-        generated_columns, supplied_columns, column_dimensions, first_publication, table_dependencies)
+        generated_columns, supplied_columns, column_dimensions, first_publication, issued_workers, fixed_defaults, dimension_defaults, table_dependencies)

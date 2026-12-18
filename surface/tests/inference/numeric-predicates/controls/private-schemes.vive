@@ -7,9 +7,9 @@ pub domain Byte = 0..=u8.max
 pub domain Bit = 0..=1
 domain Secret = 0..=9
 
-fn relay(a b:Byte) => less(a, b)?
+fn relay(a b:Byte) => less(a, b)
 
-pub fn run_same(a b:Count):Bit => Bit(same(a, b)?)
-pub fn run_less(a b:Byte):Bit => Bit(relay(a, b)?)
-pub fn run_within(value upper:Count):Bit => Bit(within(value, 1, upper)?)
-pub fn run_private(a b:Count):Bit => Bit(same(Secret(a), Secret(b))?)
+pub fn run_same(a b:Count):Bit => Bit(same(a, b))
+pub fn run_less(a b:Byte):Bit => Bit(relay(a, b))
+pub fn run_within(value upper:Count):Bit => Bit(within(value, 1, upper))
+pub fn run_private(a b:Count):Bit => Bit(same(Secret(a), Secret(b)))

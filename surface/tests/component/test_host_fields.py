@@ -60,6 +60,21 @@ class HostFields(unittest.TestCase):
                 self.assertEqual(error.exception.code, 'S_INPUT')
                 self.assertIn(field, error.exception.message)
 
+    def test_nested_host_reads_keep_the_issued_element_type(self):
+        source = """family Issue name
+  pub host name x:word
+  pub host Store rows:name[]
+instantiate Issue Entry
+pub fn first(store:Store):word => store.rows[0].x
+"""
+        for name in ("Entry", "Item"):
+            case = dict(path="<source>", entry="first", source=source.replace("Issue Entry", f"Issue {name}"))
+            rows = request("run", inputs=[{"rows": [{"x": 13}]}], **case)
+            self.assertEqual(rows["observation"], {"status": "ok", "result": 13})
+            fields = {n["name"]: n["fields"] for n in request("api", **case)["nominals"]}
+            self.assertEqual(fields["Store"][0]["ty"]["element"]["name"], name)
+            self.assertEqual(fields[name][0]["name"], "x")
+
     def test_len_is_also_a_host_field_name(self):
         source = """pub host Counts len:word names:str[]
 pub fn count(row:Counts):word => row.len + row.names.len

@@ -30,7 +30,7 @@ pub fn pick(n:i16, b:bool):Result<i16,i16>
             source.write_text("""import "choice.vive" as c (pick)
 pub fn change(edit count:i16, b:bool) -> yes:i16 ! no:i16
   count = count +% 1
-  match pick(count, b)?
+  match pick(count, b)
     Ok(x) =>
       return x
     Err(e) =>
@@ -113,7 +113,7 @@ pub fn other():word
             program = src.with_name("call")
             provider.write_text("pub fn adjust(v:word):word\n  return v + 1\n")
             src.with_name("via.vive").write_text('pub import "provider.vive" (adjust)\n')
-            src.write_text('import "via.vive" (adjust)\npub fn run(n:word):word\n  return adjust(n)?\n')
+            src.write_text('import "via.vive" (adjust)\npub fn run(n:word):word\n  return adjust(n)\n')
             call = dict(operation="run", path=str(src), entry="run", inputs=[2], observationOnly=True)
             requests = [dict(call, files={str(provider): provider.read_text().replace("v + 1", "modul")}),
                         dict(call, operation="build", output=str(program),

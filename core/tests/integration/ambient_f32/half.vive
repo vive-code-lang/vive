@@ -9,4 +9,4 @@ pub fn half_bits direction bits -> encoding
     invoke widen bits value ?
     return value.bits
   fp.from_bits value bits ?
-  return narrow(value)?
+  return narrow(value)

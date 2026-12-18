@@ -5,7 +5,7 @@
 pub fn vector_from_slice<T>(src:T[], copies:word=1) -> vec:buffer<T>
   width := src.len
   total := width * copies
-  using on fail vec = buffer.init(total)?
+  using on fail vec = buffer.init(total)
   if total == 0 return
   if width == 1
     while vec.len < total

@@ -3,13 +3,13 @@ import std.le as little
 
 static for order in [big little]
   pub fn read_{order}(input:bytes, count:word) -> tag:word value:word
-    width := Width(count)?
+    width := Width(count)
     match try order.read(input, width)
       ok(field) => return 0, field
       err => return 1, 0
 
   pub fn write_{order}(edit output:mutbytes, count value:word) -> tag:word payload:word
-    width := Width(count)?
+    width := Width(count)
     match try order.write(output, width, value)
       ok(used) => return 0, word(used)
       err(reason) =>
@@ -18,7 +18,7 @@ static for order in [big little]
           Overflow => return 1, 1
 
   pub fn window_read_{order}(input:bytes, first last count:word) -> tag:word value:word
-    return read_{order}(input[first..last], count)?
+    return read_{order}(input[first..last], count)
 
   pub fn window_write_{order}(edit output:mutbytes, first last count value:word) -> tag:word payload:word
-    return write_{order}(edit output[first..last], count, value)?
+    return write_{order}(edit output[first..last], count, value)

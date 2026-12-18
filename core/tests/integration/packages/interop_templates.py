@@ -22,9 +22,8 @@ Operation::{member}.lane)
     static else
       static if (lane ==
 Lane::Pair)
-        static span := nameof(Lane, lane)
-        (lo_{member}_{span} # )
-hi_{member}_{span})
+        (lo_{member}_Pair # )
+hi_{member}_Pair)
 
 family PairEnd(name)
   static position := (
@@ -38,7 +37,7 @@ static for key in Operation
   static else
     fn end_{key}():word => 0
 
-pub fn last():word => end_Scale()? + end_Move()?
+pub fn last():word => end_Scale() + end_Move()
 pub fn route():word
   static selected := Route::Pair.lane + Route::Single.lane
   return selected
@@ -200,7 +199,7 @@ edit_rows = "vive_edit_rows"
         assert edit(count, ctypes.byref(result)) and result.value == value
         assert invoke(app, cache, 'run', '--entry', 'edit_rows', '--inputs', str(count))['result'] == value
     with (app / 'lib.vive').open('a') as source:
-        source.write('\nfn float_difference(a b:slice<f32>):bool => different(a,b)?\n')
+        source.write('\nfn float_difference(a b:slice<f32>):bool => different(a,b)\n')
     invoke(app, cache, 'check', error="'f32' is not an integer type")
 
 
@@ -248,8 +247,8 @@ pub family Sizes(rows)
       return 10 * sizeof<T>() + widths[0]
 pub static table Client
   Width Width
-pub family PairSize(name, Client, {rows}=[Width Client])
-  static for L R in {rows}
+pub family PairSize(name, Client, rows=[Width Client])
+  static for L R in rows
     pub fn name():word => 10 * sizeof<L>() + sizeof<R>()
 pub family Scorer(name, collection, ordinal)
   pub fn name(left) -> result
@@ -279,7 +278,7 @@ instantiate Sizes(`Widths`)
 instantiate PairSize(mixed, Width)
 instantiate PairSize(qualified, Width, r.Client)
 instantiate PairSize(short, Width, Client)
-pub fn widths():word => wide(200)? - narrow(200)?
+pub fn widths():word => wide(200) - narrow(200)
 static codes Ordinal
   static for rows in Groups
     static for name _ in rows

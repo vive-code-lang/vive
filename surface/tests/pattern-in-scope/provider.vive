@@ -44,11 +44,11 @@ fn finish<T,E>(val prior:Result<T,E>, val closed:Result<Done,E>, replace:bool):R
         Err(first) => Result.Err(first)
 
 pub fn settle<T>(take reader:Reader, val prior:Result<T,Code>, replace:bool):Result<T,Code>
-  closed := close_reader(move reader)?
-  return finish(prior, closed, replace)?
+  closed := close_reader(move reader)
+  return finish(prior, closed, replace)
 
 pub fn settle_broad(take reader:Reader, val prior:Broad, replace:bool):Broad
   closed:Result<Done,Wide> := match try raw.close_reader(move reader)
     ok(value) => Result.Ok(Done(value))
     err(error) => Result.Err(Wide(error))
-  return finish(prior, closed, replace)?
+  return finish(prior, closed, replace)

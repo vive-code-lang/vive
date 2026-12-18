@@ -8,9 +8,9 @@ pub opaque record RefusingBuilder salt:owner
 places: word
 arithmetic wrapping
 
-pub fn rotate_builder seed -> builder:RotateBuilder => .(owner.from(seed, Fnv64::Prime)?)
-pub fn constant_builder seed -> builder:ConstantBuilder => .(owner.from(seed, Fnv64::Prime)?)
-pub fn refusing_builder seed -> builder:RefusingBuilder => .(owner.from(seed, Fnv64::Prime)?)
+pub fn rotate_builder seed -> builder:RotateBuilder => .(owner.from(seed, Fnv64::Prime))
+pub fn constant_builder seed -> builder:ConstantBuilder => .(owner.from(seed, Fnv64::Prime))
+pub fn refusing_builder seed -> builder:RefusingBuilder => .(owner.from(seed, Fnv64::Prime))
 
 # Rust's u64::hash supplies the eight little-endian bytes on this target.
 fn fold_word(value, edit digest, factor)
@@ -23,14 +23,14 @@ fn fold_word(value, edit digest, factor)
 fn rotating policy:&RotateBuilder key:&word -> digest
   on fail fault()
   digest = policy.salt[0]
-  fold_word(word(key), edit digest, policy.salt[1])?
+  fold_word(word(key), edit digest, policy.salt[1])
 
 fn rotating_owner policy:&RotateBuilder key:&owner -> digest
   on fail fault()
   digest = policy.salt[0]
   factor := policy.salt[1]
   for i in ..key.len
-    fold_word(key[i], edit digest, factor)?
+    fold_word(key[i], edit digest, factor)
 
 fn collision policy:&ConstantBuilder key:&word -> digest => 31
 fn collision_owner policy:&ConstantBuilder key:&owner -> digest => 31

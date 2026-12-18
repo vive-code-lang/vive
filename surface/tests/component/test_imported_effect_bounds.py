@@ -8,13 +8,13 @@ from surface.tests.native import Diagnostic, request
 
 CASES = json.loads((Path(__file__).resolve().parents[1] / 'effects/imported-bounds/CASES.json').read_text())['cases']
 LEAF = 'pub domain N = 0..=7\npub fn leaf(x:N):N !{spawn} => x\n'
-RELAY = 'pub fn relay(x:N):N !{spawn} => leaf(x)?\n'
-ENTRY = 'import lib\npub fn run(x:lib.N):lib.N !{spawn} => lib.relay(x)?\n'
+RELAY = 'pub fn relay(x:N):N !{spawn} => leaf(x)\n'
+ENTRY = 'import lib\npub fn run(x:lib.N):lib.N !{spawn} => lib.relay(x)\n'
 
 
 class ImportedEffectBounds(unittest.TestCase):
     def test_public_and_private_bounds_survive_import(self):
-        private = 'fn relay(x:N):N => leaf(x)?\npub fn wrapper(x:N):N !{spawn} => relay(x)?\n'
+        private = 'fn relay(x:N):N => leaf(x)\npub fn wrapper(x:N):N !{spawn} => relay(x)\n'
         clients = [
             (RELAY.replace(' !{spawn}', ''), ENTRY),
             (RELAY, ENTRY),

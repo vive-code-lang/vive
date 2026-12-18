@@ -1,4 +1,4 @@
 module application
 import alpha as a
 
-pub fn run(n:a.Wide, flag:bool):a.Wide => a.run(n, flag)?
+pub fn run(n:a.Wide, flag:bool):a.Wide => a.run(n, flag)

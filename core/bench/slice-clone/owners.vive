@@ -4,10 +4,10 @@ places: word
 arithmetic wrapping
 
 fn build count base -> vec:buffer<owner>
-  using on fail vec = buffer.init(count)?
+  using on fail vec = buffer.init(count)
   for i in ..count
     tag := base + i
-    buffer.put(vec, owner.from(tag, tag ^ 90)?)?
+    buffer.put(vec, owner.from(tag, tag ^ 90))?
 
 fn collect(view:owner[], take scan:s.SliceClone<owner>@view, limit retry) -> dest:buffer<owner> completed
   completed = 0
@@ -16,33 +16,33 @@ fn collect(view:owner[], take scan:s.SliceClone<owner>@view, limit retry) -> des
     if completed >= limit break
     if !try invoke s.slice_clone_next(view, scan, slot, item) break
     on fail
-      scan = s.slice_clone_cancel(view, move slot)?
+      scan = s.slice_clone_cancel(view, move slot)
       break
     if retry != 0
       old := item[0]
       drop item
-      scan = s.slice_clone_cancel(view, move slot)?
+      scan = s.slice_clone_cancel(view, move slot)
       if !try invoke s.slice_clone_next(view, scan, slot, item) break
       guard item[0] == old
-    using on fail clone := owner.from(item[0], item[1])?
+    using on fail clone := owner.from(item[0], item[1])
       drop item
-      scan = s.slice_clone_put(view, move slot, move clone)?
+      scan = s.slice_clone_put(view, move slot, move clone)
     completed++
-  dest = s.slice_clone_into_partial(view, move scan)?
+  dest = s.slice_clone_into_partial(view, move scan)
 
 # Drop the originals before reading the independently allocated clones.
 pub fn owners n first stop extend prefix limit retry report -> result
   let dest:buffer<owner>, copied
   scope
-    using src := build(n, 0)?
+    using src := build(n, 0)
     using view := src[first..stop]
     let scan:s.SliceClone<owner>@view
     if extend == 0
-      scan = s.slice_to_vec(view)?
+      scan = s.slice_to_vec(view)
     else
-      using on fail initial := build(prefix, 64)?
-        scan = s.vector_extend_from_slice(view, move initial)?
-    dest copied = collect(view, move scan, limit, retry)?
+      using on fail initial := build(prefix, 64)
+        scan = s.vector_extend_from_slice(view, move initial)
+    dest copied = collect(view, move scan, limit, retry)
   using dest
   length := dest.len
   h := length

@@ -41,18 +41,18 @@ def json_values(directory):
 def scalar(directory):
     root = directory/'main.vive'
     helper = directory/'helper.vive'
-    root.write_text('import helper\npub fn go(x:helper.N):helper.N => helper.step(x)?\n')
+    root.write_text('import helper\npub fn go(x:helper.N):helper.N => helper.step(x)\n')
     helper.write_text('pub domain N = 0..=255\npub fn step(x:N):N => x\n')
     plan = batch.inspect(root, ['step', 'go'])
     plan['edits']['helper.vive::step']['declaration'] = 'pub fn step(x y:N):N => x + y'
     failure = rejected(root, 'E_ADMISSION', plan)
     assert failure['phase'] == 'proposed' and failure['diagnostic']['source'].endswith('main.vive')
     # An intervening helper calls the original signature.
-    helper.write_text(helper.read_text().replace('pub fn step', 'fn aside(x:N):N => step(x)?\npub fn step'))
-    plan['edits']['main.vive::go']['body'] = '=> helper.step(x, 2)?'
+    helper.write_text(helper.read_text().replace('pub fn step', 'fn aside(x:N):N => step(x)\npub fn step'))
+    plan['edits']['main.vive::go']['body'] = '=> helper.step(x, 2)'
     failure = rejected(root, 'E_ADMISSION', plan)
     assert failure['diagnostic']['source'].endswith('helper.vive')
-    helper.write_text(helper.read_text().replace('=> step(x)?', '=> x'))
+    helper.write_text(helper.read_text().replace('=> step(x)', '=> x'))
     plan['checks'] = [case('go', [3], 6)]
     failure = rejected(root, 'E_REFERENCE', plan, coverage=False)
     assert failure['proofs'] is None
@@ -73,7 +73,7 @@ def applied_result(directory):
     root = directory/'sizes.vive'
     root.write_text('type Key<I> = word\npub fn pick():Key<u8> => 1\n'
                     'fn measure<I>(x:Key<I>,n:I):word => sizeof<I>()\n'
-                    'pub fn main():word => measure(pick()?,0)?\n')
+                    'pub fn main():word => measure(pick(),0)\n')
     plan = batch.inspect(root, ['pick'])
     plan['edits']['sizes.vive::pick']['declaration'] = 'pub fn pick():Key<u16> => 1'
     plan['checks'] = [case('main', [], 2)]
@@ -84,24 +84,24 @@ def applied_result(directory):
 def logical_bodies(directory):
     root = directory/'defaults.vive'
     root.write_text('places: word\nfn step(x:word, bump:word=1) -> r:word\n'
-                    '  return x + bump\npub fn go x => step(x)?\n')
+                    '  return x + bump\npub fn go x => step(x)\n')
     plan = batch.inspect(root, ['step', 'go'])
     plan['edits']['defaults.vive::step']['body'] = '  return x + bump + 1'
     assert plan['edits']['defaults.vive::go']['expect']['header'] == 'pub fn go x '
-    plan['edits']['defaults.vive::go']['body'] = '=> step(x + 2)?'
+    plan['edits']['defaults.vive::go']['body'] = '=> step(x + 2)'
     plan['checks'] = [case('go', [3], 7)]
     batch.apply(root, plan)
     root.write_text('fn step(x:word, bump:word=1) -> r:word => x + bump\n'
-                    'pub fn go(x:word) -> y:word => step(x)?\n'
-                    'pub fn run(x:word):word\n  return go(x)?\n')
+                    'pub fn go(x:word) -> y:word => step(x)\n'
+                    'pub fn run(x:word):word\n  return go(x)\n')
     plan = batch.inspect(root, ['step', 'run'])
     plan['edits']['defaults.vive::step']['body'] = '=> x + bump + 1'
-    plan['edits']['defaults.vive::run']['body'] = '  return go(x + 1)?'
+    plan['edits']['defaults.vive::run']['body'] = '  return go(x + 1)'
     plan['checks'] = [case('go', [3], 5), case('run', [3], 6)]
     batch.apply(root, plan)
     for default, result in [('5', 9), ('u8.max', 259)]:
         root.write_text(f'places: word\nfn count tag -> len, flags={default} => tag\n'
-                        'pub fn go x -> result\n  n, flags := count(x)?\n  return n + flags\n')
+                        'pub fn go x -> result\n  n, flags := count(x)\n  return n + flags\n')
         plan = batch.inspect(root, ['count'])
         plan['edits']['defaults.vive::count']['body'] = '=> tag + 1'
         plan['checks'] = [case('go', [3], result)]
@@ -148,7 +148,7 @@ def movement(directory):
     a, b = directory/'a.vive', directory/'b.vive'
     a.write_text('arithmetic wrapping\npub fn plus(val x:word) -> y:word\n  return x + 1\n')
     b.write_text('pub fn less(val x:word) -> y:word => x - 1\n')
-    (directory/'c.vive').write_text('import proc plus\npub fn go() -> y:word => plus(0xffffffffffffffff)?\n')
+    (directory/'c.vive').write_text('import proc plus\npub fn go() -> y:word => plus(0xffffffffffffffff)\n')
     snapshot = batch.inspect(manifest, ['plus', 'less'])
     checks = dict(edits={}, checks=[case('plus', [2**64-2], 2**64-1)])
     current = batch.apply(manifest, snapshot, checks, preview=True)
@@ -198,11 +198,11 @@ def packages(directory):
             manifest += '[dependencies]\nprovider="../provider"\n'
         (package/'vive.toml').write_text(manifest)
     (provider/'lib.vive').write_text('pub fn read(x:word) -> y:word => x\n')
-    (client/'lib.vive').write_text('import provider (read)\npub fn go() -> result:word => read(4)?\n')
+    (client/'lib.vive').write_text('import provider (read)\npub fn go() -> result:word => read(4)\n')
     plan = batch.inspect(client, ['go', 'read'])
     plan['edits']['../provider/lib.vive::read']['declaration'] = 'pub fn read(x y:word) -> z:word => x + y'
-    plan['edits']['lib.vive::go']['body'] = '=> both()?'
-    plan['edits']['lib.vive::both'] = dict(expect=None, declaration='fn both() -> x:word => read(4,5)?')
+    plan['edits']['lib.vive::go']['body'] = '=> both()'
+    plan['edits']['lib.vive::both'] = dict(expect=None, declaration='fn both() -> x:word => read(4,5)')
     plan['checks'] = [case('go', [], 9)]
     result = batch.apply(client, plan)
     assert result['changed_calls']['lib.vive::go']['after'] == ['lib.vive::both']
@@ -217,7 +217,7 @@ def moved_provider(directory):
     order.symlink_to('first.vive')
     root.write_text('import order as o\npub fn pick(a b:word):word => a\n')
     plan = batch.inspect(root, ['pick'])
-    plan['edits']['choose.vive::pick']['body'] = '=> o.highest(a, b)?'
+    plan['edits']['choose.vive::pick']['body'] = '=> o.highest(a, b)'
     plan['checks'] = [case('pick', [3, 4], 4)]
     stage = edit.stage
 

@@ -35,14 +35,14 @@ namespace record
     with edit span as ..
       guard i < count, j < count
       if i != j
-        exchange(..)?
+        exchange(..)
 
   pub fn span_row data span(..) i -> row:bytes@data
     guard i < count
     return data[base + i * width, width]
 
   pub fn span_u32le data span i field -> value
-    return span_row(..)?.u32le[@field]
+    return span_row(..).u32le[@field]
 
 # A rising or strictly falling run needs only one comparison per gap.
 # At an inversion, small tables use insertion and larger ones use a heap.
@@ -58,7 +58,7 @@ namespace record
     while lo < count
       count--
       if lo == count return
-      exchange(.., lo count)?
+      exchange(.., lo count)
       lo++
 
   pub fn sort_begin data take span -> order ! span
@@ -75,7 +75,7 @@ namespace record
             left, right = next - 1, next
             goto request
           if step == Phase::Falling
-            reverse(..)?
+            reverse(..)
         else if step == Phase::Insert
           while next < count
             if root != 0
@@ -95,7 +95,7 @@ namespace record
               root = next
             else
               guard limit > 1 else complete
-              exchange(.., 0, limit - 1)?
+              exchange(.., 0, limit - 1)
               limit--
               root = 0
             step = Phase::Children
@@ -128,14 +128,14 @@ namespace record
           else if count > 16
             next, step = count >> 1, Phase::Root
           else if step == Phase::Falling
-            reverse(.., next)?
+            reverse(.., next)
             root, step = next, Phase::Insert
           else
-            exchange(.., left right)?
+            exchange(.., left right)
             root, step = left, Phase::Insert
         else if step == Phase::Insert
           if relation == 2
-            exchange(.., left right)?
+            exchange(.., left right)
             root = left
           else
             next++
@@ -144,7 +144,7 @@ namespace record
           best = if relation == 0 then right else left
           step = Phase::Parent
         else if relation == 0
-          exchange(.., left right)?
+          exchange(.., left right)
           root, step = right, Phase::Children
         else
           step = Phase::Root
@@ -154,7 +154,7 @@ signature sort_signature data take order -> span ! order
 namespace record
   pub fn sort_finish: sort_signature
     guard order.progress.step == Phase::Done
-    return sort_cancel(data, move order)?
+    return sort_cancel(data, move order)
 
   pub fn sort_cancel: sort_signature
     unpack order ..

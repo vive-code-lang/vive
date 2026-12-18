@@ -7,7 +7,7 @@ fn choose(n:N):Result<N,Small>
   return Ok(n)
 
 pub fn snapshot(n:N):Result<N,Small>
-  r := choose(n)?
+  r := choose(n)
   out:N := 0
   match r
     Ok(value) =>

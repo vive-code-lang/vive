@@ -39,7 +39,7 @@ private theorem projected (layout : Materialization.Layout base size pairs xs) (
     | direct | loan => exact .carry
 
 theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
-    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c.decl original) c.op := by
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c original) c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨⟨key,ts⟩,picked,rest⟩ := Result.bind_ok ok
@@ -76,19 +76,20 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
-    ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩,?_⟩
-  change Issued (stream b) (stream out) (annotated callee original) (operation target tys filled.actuals.toList)
+  let c : Choice p scope methods d ln ⟨spec,src,edge⟩ :=
+    ⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
+     ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩
+  refine ⟨c,?_⟩
   rw [←last]
   cases Except.ok.inj done
-  have notes : metadata (annotated callee ln) = metadata (annotated callee original) :=
-    congrArg (annotated callee) same
-  exact put final (annotated callee ln) notes orig_ _ _
+  have notes : metadata (annotated c ln) = metadata (annotated c original) :=
+    congrArg (annotated c) same
+  exact put final (annotated c ln) notes orig_ _ c.op
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/
 theorem invocation {frames : Frames visible d} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
-    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c.decl {ln with content := .invoke inv}) c.op :=
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c {ln with content := .invoke inv}) c.op :=
   invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 
 end ViveProofs.CoreSyntax.Policy.Transport

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeSyntax
 import Vive.Source.Delimited
+import Vive.Source.TypeGroups
 
 /-! A place annotation pairs a type application with an optional loan origin.
     Specialization changes the type, forwarding changes the origin. -/
@@ -58,5 +59,29 @@ def typeArityError (name : String) (params : List String) (count : Nat) :=
 def bindTypeArguments (name : String) (params args : List String) : Except String (List (String × String)) := do
   unless args.length == params.length do throw (typeArityError name params args.length)
   return params.zip args
+
+/-- Read the selected type arguments, excluding array lengths and packed formats. -/
+def typeRoots (types : List String) : List String :=
+  types.flatMap fun t => names t.length (unanchored t)
+where
+  names : Nat → String → List String
+    | 0, _ => []
+    | fuel+1, t => Id.run do
+      if t.front == '&' then return names fuel (t.drop 1)
+      if t.back == ']' then
+        let item := (t.toSubstring.dropRightWhile (· != '[')).dropRight 1
+        return names fuel item.toString
+      let head := Text.before t '<'
+      if head == t then return [head.trim]
+      let args := (Core.TypeExpr.applicationArgs t head).toOption.getD []
+      let name := head.trim
+      if let [layout] := args then
+        if name == "ref" then return names fuel layout
+        if (Core.TypeExpr.packed? name [.app layout []]).isSome then return []
+      let kind := Source.memberName name
+      if kind == "array" then
+        if let [item,_] := args then return names fuel item
+      if kind == "range" then return []
+      return name :: args.flatMap (names fuel)
 
 end Vive.Surface.Frame

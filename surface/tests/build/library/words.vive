@@ -1,4 +1,4 @@
 import std.words
 
 pub fn run(input:span) -> v0:word
-  return words.total(input)?
+  return words.total(input)

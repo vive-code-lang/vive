@@ -43,12 +43,12 @@ def replay(test, programs, rows):
 
 class IterationLocalTransitions(unittest.TestCase):
     def test_stored_transfer_and_taking_relay_select_the_same_owner(self):
-        direct = READER.replace('selected := step(move h,kind)?', 'invoke p.iteration_step h kind selected ?')
+        direct = READER.replace('selected := step(move h,kind)', 'invoke p.iteration_step h kind selected ?')
         replay(self, [('direct', direct), *forms(READER, 3)], list(histories()))
 
     def test_old_and_selected_owners_cannot_be_interchanged(self):
         end = '''End(next) =>
-          match settle(move next)?
+          match settle(move next)
             Err(code) => return Err(code)
             Ok(_) => break'''
         for before, after, reason in [
@@ -73,7 +73,7 @@ fn split(take owner:Reader, kind:word):Step
   return Fault(move owner,data)
 
 fn stored(take owner:Reader, kind:word):Step
-  match step(move owner,kind)?
+  match step(move owner,kind)
     Data(next,value) => return Data(move next,value)
     End(next) => return End(move next)
     Fault(next,code) => return Fault(move next,code)

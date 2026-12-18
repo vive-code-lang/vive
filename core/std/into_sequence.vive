@@ -16,7 +16,7 @@ pub family IntoSequence Iter Collection source prefix
     with edit iter as source
       invoke {prefix}_pop_back .. ?
 
-  pub fn into_len<T> iter:&Iter<T> -> n:word => {prefix}_len(&iter.rest)?
+  pub fn into_len<T> iter:&Iter<T> -> n:word => {prefix}_len(&iter.rest)
 
   pub fn into_remaining<T> take iter -> {source}:Collection<T> ! source
     unpack iter source

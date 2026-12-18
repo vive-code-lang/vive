@@ -31,15 +31,12 @@ structure OrderedField where
     ordered field. Keep the receiver and selector separate until evaluation. -/
 def orderedField? (e : Expr) : Option OrderedField := do
   let .call t args := e | none
-  if let #[src,order] := args then
-    let width ← t.indexedMethod?
-    return ⟨src,{t with text := width},← PackedLayout.parse? width true,order⟩
-  let #[order] := args | none
-  let root :: fields := t.text.splitOn "." | none
-  let width ← fields.getLast?
-  let fmt ← PackedLayout.parse? width true
-  let src := fields.dropLast.foldl (fun e f => Expr.field e {t with text := f}) (.name {t with text := root})
-  return ⟨src,{t with text := width},fmt,order⟩
+  if let #[order] := args then
+    let (name,width) ← Identifier.qualified t.text
+    return ⟨.name {t with text := name},t.selectorSite.token width,← PackedLayout.parse? width true,order⟩
+  let #[src,order] := args | none
+  let width ← t.indexedMethod?
+  return ⟨src,{t with text := width},← PackedLayout.parse? width true,order⟩
 
 def PackedLayout.access? : Expr → Option PackedLayout
   | .field _ tag => parse? tag.text

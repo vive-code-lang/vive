@@ -46,7 +46,7 @@ class MutableBytes(ByteCalls):
 
     def test_readonly_borrows_cannot_gain_edit_authority(self):
         for operand in ('src', 'src[0..1]'):
-            call = f'pub fn caller(src:bytes):Result<Byte,Code> => store(edit {operand},0,1)?\n'
+            call = f'pub fn caller(src:bytes):Result<Byte,Code> => store(edit {operand},0,1)\n'
             self.rejects(self.project(SOURCE + call), 'expected mutbytes')
         self.rejects(self.project('pub fn escape(src:bytes) -> out:mutbytes@src => src\n'),
                      'compatible incoming view')

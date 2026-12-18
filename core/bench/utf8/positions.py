@@ -68,8 +68,8 @@ end
 """),
         'sibling': ('scoped record belongs to a different view', """
 fn bad a b:bytes, i:word -> result:word
-  using pos := utf8_bytes(a)?
-  return utf8_byte(b, pos, i)?
+  using pos := utf8_bytes(a)
+  return utf8_byte(b, pos, i)
 """),
         'mutable-root': ('needs bytes', """
 fn bad data:mutbytes -> result:word

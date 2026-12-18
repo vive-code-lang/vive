@@ -12,7 +12,7 @@ class NativeValues(Caller):
   return x, y, x +% y
 pub fn caller(n:word) -> left right count:word
   return pair(static for i in [3 8] => word(n in [i
-    8]))?
+    8]))
 """, [WORD])
         self.assertEqual([observe(fn, n) for n in (0, 3, 8)], [(0, 0, 0), (1, 0, 1), (1, 1, 2)])
         self.check_framed()
@@ -23,7 +23,7 @@ pub fn caller(n:word) -> left right count:word
   return n
 pub fn caller(seed other:word) -> outcome row quotient:word
   n := seed
-  pos := if advance(edit n)? > other then n else word.min
+  pos := if advance(edit n) > other then n else word.min
   n = if pos == 1 then other else n
   top := if n < other then word.max else n
   return pos, top, if pos == 0 then n else n / pos
@@ -42,16 +42,16 @@ places: word
 places p:Pair
 places q:&Pair
 fn pick edit p(..), limit -> chosen
-  chosen = if tick(edit p)? < limit then first else last
+  chosen = if tick(edit p) < limit then first else last
   chosen = if chosen == 0 then last else chosen
 fn peek q(..), index -> chosen
   chosen = if index == 0 then first else last
 pub fn caller(x y:word) -> chosen viewed other:word
   p := Pair(x,y)
-  chosen = pick(edit p,y)?
+  chosen = pick(edit p,y)
   opposite := fn(n) -> value
     value = if n == 0 then p.last else p.first
-  return chosen, peek(&p,x)?, opposite(x)?
+  return chosen, peek(&p,x), opposite(x)
 
 """, [WORD, WORD])
         assert observe(fn, 0, 9) == (1, 1, 9)
@@ -76,7 +76,7 @@ pub fn caller(ready:bool, n:word) -> value flag required:word
         self.check_framed("renderedWorker")
         for expr in ("true", "ready", "x == 0", "x + false", "true + 1"):
             self.source.write_text(f"domain Code = u8\nfn caller(ready:bool, x:Code):Code => {expr}\n")
-            self.assert_rejected([VIVE, "check", self.source], "expects Code", "bool", "Use Code(")
+            self.assert_rejected([VIVE, "check", self.source], "expects Code", "bool", "Use .(")
 
     def test_boolean_promotion(self):
         fn = self.export("""type Bit = range<0,1,i16>
@@ -84,8 +84,8 @@ fn echo(x:bool):bool => x
 fn sum(a b:u8):u8 => a + b
 pub fn caller(ready flip:bool) -> total echoed saved:word
   x:u8 := ready ^ flip
-  y:u8 := echo(ready)?
-  total = word(sum(ready, x)?)
+  y:u8 := echo(ready)
+  total = word(sum(ready, x))
   echoed = word(y)
   bit:Bit := ready
   saved = word(bit)
@@ -129,10 +129,10 @@ fn check(edit count:word):bool
   return true
 pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
   count := 0
-  ready := identity(x < 0)?
+  ready := identity(x < 0)
   selected := if ready then allowed else false
-  a := if !(selected && check(edit count)?) then 3 else 7
-  b := if check(edit count)? ^ selected then 1 else 0
+  a := if !(selected && check(edit count)) then 3 else 7
+  b := if check(edit count) ^ selected then 1 else 0
   return count, a, b
 """
         fn = self.export(source, [c.c_int16, c.c_bool])
@@ -169,7 +169,7 @@ fn flip(edit p:Cell, permitted:bool):bool
 pub fn caller(initial allow:bool, n:i8) -> xor chosen after:word
   row := Cell(initial, n)
   on fail return 71, 72, row.bit
-  xor = (&row.bit) ^ flip(edit row,allow)?
+  xor = (&row.bit) ^ flip(edit row,allow)
   v:i16 := if (&row.bit) then &row.n else 0
   return xor, v.bits, row.bit
 """, [c.c_bool, c.c_bool, c.c_int8])
@@ -187,7 +187,7 @@ pub fn caller(a b pick:bool) -> refused calls after:word
   bit := a
   hits := 0
   on fail return 1, hits, bit
-  if (if pick then &bit else check(edit hits, &b)?)
+  if (if pick then &bit else check(edit hits, &b))
     bit = !bit
   return 0, hits, bit
 """, [c.c_bool] * 3)
@@ -213,14 +213,14 @@ fn bump(edit x:u8):u8
   return x
 pub fn caller(a b:u8, pick:bool) -> same total current:word
   x := a
-  same = (if pick then hold(&x)? else hold(&b)?) == b
-  total = (if pick then hold(&x)? else hold(&b)?) +% bump(edit x)?
+  same = (if pick then hold(&x) else hold(&b)) == b
+  total = (if pick then hold(&x) else hold(&b)) +% bump(edit x)
   return same, total, x
 """, [c.c_uint8, c.c_uint8, c.c_bool])
         assert observe(fn, 255, 5, True) == (0, 255, 0)
         assert observe(fn, 128, 128, True) == (1, 1, 129)
         assert observe(fn, 254, 3, False) == (1, 2, 255)
-        self.check_framed("sourceProgram")
+        self.check_framed("sourceProgram", "renderedWorker", "renderedExport")
 
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
@@ -337,7 +337,7 @@ pub fn caller(x pattern:word) -> selected visits dynamic:word
   return n
 pub fn caller(name:bytes, n:word) -> visits category chosen:word
   visits = 0
-  match count(edit visits, n)?
+  match count(edit visits, n)
     2 | 5 | 6 => chosen = 1
     6 | 9 => chosen = 2
     _ => chosen = 0
@@ -362,7 +362,7 @@ pub fn caller(x:word) -> calls value accepted:word
   calls = 0
   value = 91
   on fail goto refused
-  value = 10 +% (if x != 0 then (if x == 1 then tick(edit calls, 2)? else tick(edit calls, x)?) else 3)
+  value = 10 +% (if x != 0 then (if x == 1 then tick(edit calls, 2) else tick(edit calls, x)) else 3)
   if (if x != 0 then x == 1 else true) return calls, value, 1
   return calls, value, 2
   refused:
@@ -378,7 +378,7 @@ pub fn caller(x:word) -> calls value accepted:word
   return visits
 pub fn caller(edit visits:word, ready:bool) -> first second third:word
   if ready return visits, 7, 1
-  guard tick(edit visits)? in [] && tick(edit visits)? == 2
+  guard tick(edit visits) in [] && tick(edit visits) == 2
 """, [c.POINTER(WORD), c.c_bool])
         visits = WORD(0)
         assert observe(fn, c.byref(visits), True) == (0, 7, 1)
@@ -396,8 +396,8 @@ pub fn caller(x:word) -> calls value accepted:word
   calls = 0
   value = x
   on fail goto rejected
-  guard observed(edit calls, x)? in 1..9
-  guard observed(edit calls, x)? in [2, 3, 8]
+  guard observed(edit calls, x) in 1..9
+  guard observed(edit calls, x) in [2, 3, 8]
   return calls, value, 1
   rejected:
   return calls, value, 0
@@ -416,7 +416,7 @@ pub fn caller(x:word) -> calls value accepted:word
   return x
 pub fn caller(x:word) -> calls present other:word
   calls = 0
-  present = counted(edit calls, x)? in b"\0\x3fA\x80\xffA"
+  present = counted(edit calls, x) in b"\0\x3fA\x80\xffA"
   other = 1
   guard !(x in b"\x80\xff") else done
   other = 0
@@ -447,7 +447,7 @@ pub fn caller(x:word) -> calls present other:word
         source = os.path.relpath(SOURCE, self.work)
         fn = self.export(f"""import "{source}" (wrap_lanes, checked_increment)
 pub fn caller(x k:word) -> a b accepted:word
-  a, b = wrap_lanes(x, k)?
+  a, b = wrap_lanes(x, k)
   if try checked_increment(x) return a, b, 1
   return a, b, 0
 """, [WORD, WORD])

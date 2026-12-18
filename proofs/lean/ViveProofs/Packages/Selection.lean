@@ -57,13 +57,22 @@ end Vive.Core.AdmissionInstances
 namespace Vive.Compiler.Package
 open Core
 
+/-- A saved declaration query starts with exactly the instances visited
+    during the same successful package admission. -/
+theorem initial_instances (ran : Core.checkPackage p env memo = .ok s) :
+    s.checked.methodInstances = .ok s.initial := by
+  unfold checkPackage at ran
+  obtain ⟨unit,_,_,ready,_⟩ := Admission.prepared_output ran
+  obtain ⟨g,_,_,_,_,rfl⟩ := Admission.checked_graph ran ready
+  exact g.methods
+
 /-- Reusing the graph selected during admission gives the same publication
     result as selecting instances again from the checked declarations. -/
 theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
     publicationGraph s.checked s.selected = publicationGraph s.checked := by
   unfold checkPackage at ran
   obtain ⟨unit,_,_,ready,_⟩ := Admission.prepared_output ran
-  obtain ⟨safe,visits,_,h,_,rfl⟩ := Admission.checked_inference ran ready
+  obtain ⟨safe,visits,_,_,h,_,rfl⟩ := Admission.checked_inference ran ready
   change publicationGraph unit.checked (if Admission.specializes unit.checked then some safe else none) =
     publicationGraph unit.checked
   cases extra : optionalReads? unit.checked

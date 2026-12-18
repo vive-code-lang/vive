@@ -116,7 +116,7 @@ def check():
         bad.write_text("""fn visit<T,K>(edit child:mutslice<T>)
   return
 pub fn caller<T>(edit child:mutslice<T>)
-  visit(edit child)?
+  visit(edit child)
 """)
         failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
         assert failure.returncode == 1 and "'visit'" in failure.stderr and "'K'" in failure.stderr

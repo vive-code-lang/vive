@@ -2,7 +2,7 @@
 pub family Cost entry T owns apply
   arithmetic wrapping
   pub fn entry(n shape method spare:word) -> result:word
-    using on fail vec := buffer.init<T>(n + spare)?
+    using on fail vec := buffer.init<T>(n + spare)
     for i in ..n
       alt := i & 1
       tag := i >> 2
@@ -12,11 +12,11 @@ pub family Cost entry T owns apply
       alt = i * 256
       select.eq tag shape 4 alt tag
       static if owns
-        using on fail item := owner.from(tag, tag ^ 90)?
+        using on fail item := owner.from(tag, tag ^ 90)
         buffer.put(vec, item)?
       static else
         buffer.put(vec, tag)?
-    h := apply(edit vec, method)? + 231
+    h := apply(edit vec, method) + 231
     let item:T
     while try buffer.take(vec, item)
       using item

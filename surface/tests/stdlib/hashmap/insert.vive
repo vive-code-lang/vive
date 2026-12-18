@@ -4,22 +4,22 @@ import table (insert_if_absent)
 
 pub fn run(reserve key value next:word) -> tag first duplicate count:word
   on fail return 2, 0, 0, 0
-  using map := h.init<word,word>(reserve)?
+  using map := h.init<word,word>(reserve)
   on fail return 3, 0, 0, 0
-  guard h.len(map)? == 0
-  before := h.capacity(map)?
+  guard h.len(map) == 0
+  before := h.capacity(map)
   k, v, w := key, value, next
   if !try invoke insert_if_absent map key value added
     guard key == k && value == v
-    n := h.len(map)?
-    cap := h.capacity(map)?
+    n := h.len(map)
+    cap := h.capacity(map)
     guard n == 0 && cap == before
     return 1, n, cap, 0
   guard key == k && value == v
-  room := h.capacity(map)?
-  again := insert_if_absent(edit map, key, next)?
-  size := h.len(map)?
+  room := h.capacity(map)
+  again := insert_if_absent(edit map, key, next)
+  size := h.len(map)
   guard added == 1 && again == 0 && size == 1
-  guard room == h.capacity(map)? && room >= size
+  guard room == h.capacity(map) && room >= size
   guard key == k && value == v && next == w
   return 0, added, again, size

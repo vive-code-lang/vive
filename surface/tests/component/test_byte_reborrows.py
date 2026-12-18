@@ -31,7 +31,7 @@ class ByteReborrows(ByteCalls):
             """fn touch(edit x:mutbytes)
   x[0] = 3
 pub fn peek(x:bytes)
-  touch(edit x)?
+  touch(edit x)
 """,
             """pub fn save(edit x:mutbytes)
   saved := x[..]
@@ -92,7 +92,7 @@ pub fn peek(x:bytes)
 pub fn run(edit src:mutbytes, i:word):word
   local := src
   local[0] = 3
-  returned := same(edit src)?
+  returned := same(edit src)
   returned[i] = 4
   return src[0]
 """

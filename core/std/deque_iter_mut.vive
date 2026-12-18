@@ -9,14 +9,14 @@ places: word
 
 namespace deque
   pub fn range_mut<T> take deq:Deque<T>, start stop -> iter:DequeIterMut<T> ! deq
-    guard start <= stop && stop <= deque_len(deq)?
+    guard start <= stop && stop <= deque_len(deq)
     return .(move deq, start, stop)
 
 places<T> iter:DequeIterMut<T> held:DequeIterMutVisit<T> item:T
 
 namespace deque
   pub fn iter_mut<T>(take deq:Deque<T>) -> iter ! deq
-    end := deque_len(deq)?
+    end := deque_len(deq)
     return .(move deq, 0, end)
 
   pub fn iter_mut_len<T>(iter:&DequeIterMut<T>) -> n => iter.end -% iter.first
@@ -29,7 +29,7 @@ namespace deque
       guard first < end
       last := end -% 1
       pos := if reverse != 0 then last else first
-      entry, item = deque_open(move deq, pos)?
+      entry, item = deque_open(move deq, pos)
       if reverse == 0 then first +%= 1
       else end = last
       pack held ..
@@ -41,7 +41,7 @@ static for step reverse in IterSteps
 namespace deque_iter_mut
   pub fn put<T> take held item -> iter ! held item
     with move held as ..
-      deq := deque_close(move entry, move item)?
+      deq := deque_close(move entry, move item)
       pack iter ..
 
   pub fn close<T> take iter -> deq:Deque<T> ! iter

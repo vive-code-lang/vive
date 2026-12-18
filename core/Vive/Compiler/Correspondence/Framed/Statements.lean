@@ -33,6 +33,8 @@ def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.T
   for n in rest do discard <| initialValue n ty (.name (key.toSite.token slot))
 
 def initialHint (e : Expr) (projecting := false) : Read String := do
+  if (← (operandContext (← read) (← get)).unresolved? [e]).isSome then
+    throw "anonymous constructor needs an expected type"
   let ty ← (term e).toInput.typeHint projecting
   return (operandContext (← read) (← get)).boundType e ty
 
@@ -105,7 +107,7 @@ private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest
     select fun fmt => publishOctets site origin dest.row dest.coordinates dest.first dest.count offset fmt value
 
 def write (site : Site) (origin : WrittenStore) (block? : Option (String → Read Unit) := none) : Read Unit := do
-  let target := requested origin.target
+  let target := origin.target
   let e := origin.value
   let path := if (Surface.Frame.Expressions.indexedWindow? target).isSome then (term target).resultPath? else none
   let opened ← path.elim (pure none) (·.acquire true)

@@ -49,7 +49,7 @@ private def checkTables (grammar : Grammar.Rules) : IO Unit := do
   let members := fun binder rows => Grammar.recognize grammar "generated-row" "member list"
     ("static for " ++ binder ++ " in " ++ rows ++ "\n  X") .logical
   for rows in ["[a\n  b]", "[\n  a b]", "[a b\n]"] do
-    for binder in ["key","{in}","i, in"] do
+    for binder in ["key","`in`","i, `in`"] do
       discard <| IO.ofExcept (members binder rows)
   if (members "key" "[a b,\n]").isOk then throw (IO.userError "a trailing comma needs both line breaks")
   for header in ["static for i in Wire.Fields", "static for field i in Wire.Fields(..)",
@@ -93,14 +93,14 @@ fn Cell_bump(edit c:Cell, delta:word)
   c.n += delta
 fn score(limit:word=15, x:word,):word
   items:Cell[2] := [Cell(0),Cell(0)]
-  items[0].bump(2)?
+  items[0].bump(2)
   n := match x
     (1 | 4) =>
       if limit == 0 yield fail
       yield items[0].n +% limit
     _ => 9
   return n
-pub fn caller():word => score(x:5)? or return 0"
+pub fn caller():word => score(x:5) or return 0"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "computed arm" computed .logical)
   let arms := "fn f(x:word):word\n  return match x\n    0 => 9\n    _ => x"
   discard <| IO.ofExcept (Grammar.recognize grammar "program" "selected value" arms .logical)
@@ -126,7 +126,7 @@ pub fn caller():word => score(x:5)? or return 0"
       throwError "accepted ambiguous result defaults '{fields}'"
   for decl in ["pub dynamic Operation = Accumulate<word>", "variant Operation = Sum state:Total | Max state:Largest"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dispatch" decl .logical)
-  for source in ["on fail mutex_free(handle)?", "invoke f(mode => edges) ?", "invoke f mode=>edges ?",
+  for source in ["on fail mutex_free(handle)", "invoke f(mode => edges) ?", "invoke f mode=>edges ?",
       "invoke f(input: mode => flags.edges, out: value)?", "permit[read@input] invoke f(input, 1 => status) ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
   for source in ["invoke f(mode =>) ?", "invoke f(mode, =>, edges) ?"] do
@@ -142,23 +142,27 @@ pub fn caller():word => score(x:5)? or return 0"
       throwError "accepted an incomplete or mixed-separator set '{expr}'"
   for expr in ["first<word,word>(x,y)", "x in [u8(255) +% 1, 7]", "x in y +% 1 .. z", "x in y..=z", "first<word,Item<word>>(x,y)", "x < y >> (z)",
       "limits.Second<u8,Sample<f32>>.inf.bits",
-      "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
-      ".(.(..), 7)?", ".([3 5])", "[next(edit i)?, n]?", "if ready then await job else rows[@offset]"] do
+      "Row(1, ..recorded.header, offset: advance(edit state), 2)", "read(.., count: limit)", "Row(..0, count: width)",
+      ".(.(..), 7)", "Tiny(.(n))", ".([3 5])", "[next(edit i), n]", "if ready then await job else rows[@offset]"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
-  for expr in ["xs[..]", "xs[..0]", "xs[i..]", "xs[i..n]", "rows[i].data[..next(edit i)?]", "xs[0, n]"] do
+  for expr in ["n??", "f(x)?", "Tiny(n)?", "rows[..next(edit i)?]"] do
+    if (Parser.Logical.certify schema.down "postfix" expr).isOk then
+      throwError "accepted an ordinary expression with a stray postfix '{expr}'"
+
+  for expr in ["xs[..]", "xs[..0]", "xs[i..]", "xs[i..n]", "rows[i].data[..next(edit i)]", "xs[0, n]"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "window" expr)
   for expr in ["xs[..,n]", "xs[..n,1]", "xs[i..n,1]", "xs[..n"] do
     if (Parser.Logical.certify schema.down "window" expr).isOk then
       throwError "accepted an incomplete or overlong window '{expr}'"
-  for source in ["invoke use(edit rows[..n], src[..next(edit i)?]) ?", "invoke use rows[i..n] ?"] do
+  for source in ["invoke use(edit rows[..n], src[..next(edit i)]) ?", "invoke use rows[i..n] ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call window" source .logical)
 
   for source in ["a, b := ..7", "a, b, c = 1, ..-2", "return ..true, x", "if ok fail x, ..0"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "tuple" source .logical)
 
-  for (rule, source) in [("logical-line", "using item := issue(n)? or return 80"),
-      ("logical-line", "x := step(n)? or return 70"), ("value-arm", "0 => 6 / n or return 9")] do
+  for (rule, source) in [("logical-line", "using item := issue(n) or return 80"),
+      ("logical-line", "x := step(n) or return 70"), ("value-arm", "0 => 6 / n or return 9")] do
     discard <| IO.ofExcept (Grammar.recognize grammar rule "inline refusal" source .logical)
 
   unless decide (Parser.Layout.Emission.Inline.Declared grammar) do
@@ -167,10 +171,10 @@ pub fn caller():word => score(x:5)? or return 0"
     throwError "the inline alternative must introduce one logical line"
   for source in ["else xs[i].count +%= 1", "else invoke write(x) else refused"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-alternate" "alternate" source .logical)
-  for source in ["if p then xs[i].count +%= 1", "else if p then xs[i] = f(x)?",
-      "if p then set xs[i](start: f(x)?, count)",
+  for source in ["if p then xs[i].count +%= 1", "else if p then xs[i] = f(x)",
+      "if p then set xs[i](start: f(x), count)",
       "if p then y = if q then a else b", "if p then invoke write(x) else refused",
-      "if p then guard x else refused", "if p then y = f(x)? or return 1",
+      "if p then guard x else refused", "if p then y = f(x) or return 1",
       "if p then invoke set x ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-inline" "branch" source .logical)
   for source in ["if p then", "if p then xs[] = 1", "if p then x +="] do
@@ -211,14 +215,15 @@ run_cmd
   checkTables grammar
   let family := "codes Palette
   Dark=7
-fragment Write_dark(value)
-  out = value
-fragment Select(op, group, member)
-  expand Write_{op}({group}::{member})
+fragment Write_dark(place dst, value)
+  dst = value
+fragment Select(place dst, syntax deliver, syntax group, syntax member)
+  expand deliver(dst, {group}::{member})
 family Probe()
-  fn probe() -> out:word
-    expand Select(dark, Palette, Dark)
+  pub fn main() -> out:word
+    expand Select(out, Write_dark, Palette, Dark)
 instantiate Probe()"
+  discard <| IO.ofExcept (Vive.Source.parse family)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
   for name in ["scratch","indexed_sort","view_fold","set","byte_translate","tests/collections/scratch"] do
     let path := s!"../../core/std/{name}.vive"
@@ -243,10 +248,9 @@ fn cost() -> total:word
 
   let labels := "codes Glyph columns text:bytes
   Mark \"Apply\"
-fragment Labels static suffix=\" patch\"
-  FIX fix (`Glyph`::Mark.text suffix)
 static codes Actions columns label:bytes help:bytes empty:u8=`Glyph`::[]
-  expand Labels"
+  static suffix := \" patch\"
+  FIX fix (`Glyph`::Mark.text suffix)"
   discard <| IO.ofExcept (Vive.Source.parse labels)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "projected byte groups" labels .logical)
 
@@ -267,32 +271,24 @@ fn score a b:word -> total:word
   discard <| IO.ofExcept (Vive.Source.parse measures)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
 
-  let rules := "static table Rules
-  < +% 1
-  == *% 2
+  let sizes := "static for `tag` base in [Low 6, High 254]
+  static top := base + 1
+  domain Size_{tag} = 0..=top"
+  discard <| IO.ofExcept (Vive.Source.parse sizes)
+  discard <| IO.ofExcept (Grammar.recognize grammar "program" "local domains" sizes (.logical (some #[])))
+  let escaped := sizes ++ "\ndomain Last = 0..=top"
+  if (Grammar.recognize grammar "program" "outer domain" escaped (.logical (some #[]))).isOk then
+    throwError "a static local remained bound after dedent"
 
-fn score n:word -> points:word
-  points = 5
-  static for {test} update amount in Rules
-    if 4 {test} n
-      points update= amount
-  return points"
-  discard <| IO.ofExcept (Vive.Source.parse rules)
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "operator rows" rules (.logical (some #[])))
-
-  let supplied := "fragment Items
-  ..body
-static table Labels =
-  expand Items
-    left 3
-    right 5
+  let names := "static table Labels
+  left 3
+  right 5
 static codes Item
   static for stem _ in Labels
-    expand Items
-      {stem}_small
+    {stem}_small
 fn last() -> result:word => Item::right_small"
-  discard <| IO.ofExcept (Vive.Source.parse supplied)
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "supplied catalog rows" supplied .logical)
+  discard <| IO.ofExcept (Vive.Source.parse names)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "generated catalog names" names .logical)
 
   let factors := "static table `field-factors` =
   static for key coefficient in [left 3, right 5]

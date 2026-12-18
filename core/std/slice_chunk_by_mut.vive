@@ -36,7 +36,7 @@ fn chunk_mut_length<P,T> view:T[], edit policy, first end back -> size
   select.nz stop back first end
   select.nz step back word.max 1
   while cut != stop
-    if adjacent_at(view, edit policy, cut)? == 0
+    if adjacent_at(view, edit policy, cut) == 0
       front := cut - first
       rear := end - cut
       select.nz size back rear front
@@ -84,7 +84,7 @@ fn visit_child_groups<P,T,V> edit child policy visitor, back
     scope
       using view := child[..]
       invoke chunk_mut_length .. ?
-    start = advance_group(..)?
+    start = advance_group(..)
     invoke slice_visit_mut_child_range .. visitor ?
     drop start, size
 

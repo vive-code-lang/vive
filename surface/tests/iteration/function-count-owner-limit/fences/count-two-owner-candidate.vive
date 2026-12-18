@@ -7,6 +7,6 @@ pub fn run(original:&Vector<word>, limit:Count):Count
   using second
   count:Count := 0
   for i in 0..word(limit)
-    seen := count_empty(&second, 0)?
+    seen := count_empty(&second, 0)
     count += 1
   return count

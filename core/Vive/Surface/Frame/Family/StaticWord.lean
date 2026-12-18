@@ -76,12 +76,15 @@ def Scope.encoding? (s : Scope) (token : Token) (owner : String) (_ : Bool) :=
 def Scope.types? (s : Scope) : Option TypeLookup :=
   s.lexical?.map fun f => {name? := fun site name => f site name .annotation}
 
-def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :=
-  scalarMember? scope.shapes.scalar? ty key fun name => do
-    let name ← if let some t := origin? then scope.atToken? t name .annotation else some name
-    -- A static floating endpoint only supplies its representation.
-    if key matches .infinity | .nan then return (← scope.shapes.scalar? name).spelling
-    return name
+def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :
+    Option ScalarEndpoint := do
+  let read ← scalarMember? scope.shapes.scalar? ty key fun name =>
+    if let some t := origin? then scope.atToken? t name .annotation else some name
+  -- Static floating endpoints supply their representation.
+  if key matches .infinity | .nan then
+    if let .typed name field := read then
+      return .typed (← scope.shapes.scalar? name).spelling field
+  return read
 
 def property (owner : Expr) (key : Token) : Core.Result Int := do
   let some n ← byteLiteralProperty? owner key.text | throw "expected a constant word expression"
@@ -105,9 +108,19 @@ def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
     if op.text == "word" then return ⟨⟨"word",.word,.word,false⟩,false⟩
   else if let some (name,ty) := scope.shapes.bitConstructor? op then
     return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,true⟩
-  let name ← if selected then some op.text else scope.atToken? op op.text .conversion
+  let name ← match op.role with
+    | .constructor (some key) => some key
+    | .integer _ => some op.text
+    | _ => scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
   return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,false⟩
+
+/-- Both arms of a static choice can supply the integer width. Bind the
+    declared conversion when the expression parser selects the target. -/
+def Scope.bindCast? (scope : Scope) (op : Token) : Option Token := do
+  let c ← scope.conversion? op
+  guard (!op.lexical || !Core.reservedTypeName (Source.Targets.name c.target.name))
+  return {op with role := .constructor (some c.target.name)}
 
 def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
 
@@ -264,10 +277,10 @@ theorem operand_size (op : Token) (e : Expr) : sizeOf (callOperand op e) ≤ siz
     · simp
   · exact Nat.le_refl _
 
-def memberMask (path family : String) (op : Token) (group : CodeGroup)
+def memberMask (path : String) (op : Token) (read : Option Token → Except String Nat)
     (item : Expr) (value : Unit → Except String Int) : Except String Nat := do
   let some (key,test) := CodeMask.member? item | failAt path op.toSite "S_SYNTAX" "expected a member name in maskof"
-  let bit ← Logical.CodeScope.atPath path ((group.value family key.text true).mapError (key.toSite,·))
+  let bit ← read (some key)
   if test.isSome then
     if (← value ()) == 0 then return 0
   return bit
@@ -277,11 +290,11 @@ def applyMask (scope : Scope) (path : String) (op : Token) (args : Array Expr)
   let some book := args[0]?.bind catalogName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError (book.toSite,·))
   let some group := codes.groupAt? book | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
-  let bits ← if args.size == 1 then
-    Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
-  else
+  let read := fun key? =>
+    Logical.CodeScope.atPath path ((CodeMask.value group book key?).mapError ((key?.getD book).toSite,·))
+  let bits ← if args.size == 1 then read none else
     (List.finRange args.size).tail.foldlM (fun mask i => do
-      return mask ||| (← memberMask path book.text op group args[i.val] (fun _ => arg i))) 0
+      return mask ||| (← memberMask path op read args[i.val] (fun _ => arg i))) 0
   return .ofNat bits
 
 def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
@@ -305,7 +318,7 @@ def callContext (op : Token) (t : Integer) (i : Nat) : Option Integer :=
 /-- A set uses its subject's full carrier. A choice stores its selected
     arm in the result domain, which can be a restricted range. -/
 def argumentLimit (path : String) (op : Token) (i : Nat) (e : Expr) (r : Integer) (value : Except String Int) :=
-  if op.text == "in []" || choiceArm op i then value >>= r.check path e.site else value
+  if op.text == "in []" || choiceArm op i then value >>= fun n => r.check path e.site n else value
 
 abbrev Finish := Int → Except String Int
 abbrev Reader := Option Integer → Except String Int
@@ -368,6 +381,13 @@ def Conversion.widthless? (c : Conversion) (h : Hint) : Option Core.Ty := do
   guard (encodingWindow? .bits t.ty).isNone
   return t.ty
 
+def applyInputs (scope : Scope) (path : String) (op : Token) (args : Array Expr)
+    (inputs : Vector Plan args.size) (h : Hint) (ctx : Option Integer) : Except String Int := do
+  let hints := fun i => (inputs.get i).hint
+  let r ← (inputHint scope op args hints h).resolve path op ctx
+  applyCall scope path op args fun i =>
+    argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))
+
 def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
   match scope.conversion? op with
@@ -377,16 +397,13 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
       Plan.value (.fixed c.target) fun _ =>
         match c.widthless? x.hint with
         | some ty => failAt path op.toSite "S_SYNTAX" (Core.Requirements.noWidth ty)
-        | none => x.run (if c.raw then none else some c.target) >>= c.apply path op
+        | none => x.run (if c.raw then none else some c.target) >>= fun n => c.apply path op n
     else Plan.value (.fixed c.target) fun _ => failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
   | none =>
     let inputs := Vector.ofFn children
     let hints := fun i => (inputs.get i).hint
     let h := callHint op args.size hints
-    Plan.value h fun ctx => do
-      let r ← (inputHint scope op args hints h).resolve path op ctx
-      applyCall scope path op args fun i =>
-        argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))
+    Plan.value h (applyInputs scope path op args inputs h)
 
 def Hint.stored? : Hint → Option Core.Ty
   | .fixed t => some t.ty
@@ -409,7 +426,8 @@ def project (path : String) (key : Token) (part : EncodingPart) (owner : Expr) (
     return (n / Core.IntegerBounds.pow2 offset) % Core.IntegerBounds.pow2 width
 
 def plan (scope : Scope) (path : String) : Expr → Plan
-  | .literal t n => Plan.value (.literal false) fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
+  | .literal t n => Plan.value (.literal false) fun ctx =>
+    checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
   | .boolean _ b => Plan.value .boolean fun _ => pure (if b then 1 else 0)
   | .unary op x => unary scope path op x (plan scope path x)
   | .binary op x y =>
@@ -504,11 +522,11 @@ where
 private def closedWindow? (payload first count : Expr) : Option Expr := do
   let .field _ field := payload | none
   guard (field.text == "bits")
-  let .literal _ width ← (bitCount count).toOption | none
+  let .literal bound width ← (bitCount count).toOption | none
   let op := fun symbol => Expr.binary (field.toSite.token symbol)
   let selected := if first matches .literal _ 0 then payload else op ">>" payload first
   if width == 64 then return selected
-  return op "&" selected (.literalAt field.toSite (2^width-1))
+  return op "&" selected (.literal bound (2^width-1))
 
 /-- Resolve windows on the bits of a constant integer. -/
 private def resolveWindows : Expr → Expr
@@ -554,22 +572,27 @@ def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := 
     eval path e.site (plan scope path e)
 
 /-- Read the same expression grammar used for a logical procedure. -/
-def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
+def parseExpr (scope : Scope) (path : String) (tokens : Array Token) (site : Site) : Except String (Expr × Cursor) :=
   let eof := (tokens.back?.map Token.toSite).getD site
-  let (e,_) ← Pass.finish (expression <* expect "<eof>")
+  Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), typeName? := scope.types?,
+     values? := some {operation? := scope.bindCast?},
      encoding? := scope.encoding?, scalarEndpoint? := scope.scalarEndpoint?}
-  let e := selections e
+
+def constant (scope : Scope) (path : String) (e : Expr) : Except String Constant := do
   match isBoolean e with
   | .ok b =>
     let p := plan scope path e
     return ⟨← eval path e.site p,b,p.hint⟩
   | .error at_ => expectedBool path at_
 
+def value (scope : Scope) (path : String) (ts : Array Token) (site : Site) : Except String Constant := do
+  let (terms,_) ← parseExpr scope path ts site
+  constant scope path (selections terms)
+
 /-- Resolve names with the same reader as a runtime expression.
     Qualified reads and selected family lengths use the enclosing vocabulary. -/
-def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
-    Except String Constant := do
+def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) : Except String Constant := do
   let ts := selectOperands (Logical.SetList.delimit ts)
   unless ts.any (·.text.contains ':') do return ← value scope path ts site
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
@@ -577,45 +600,30 @@ def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
   value scope path words site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
-  Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=FamilyDirective.binderHead ts i+1}
+  Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=i+1}
 
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
 
-def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Constant × Nat) := do
+def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) (start : Nat) :
+    Except String (Constant × Nat) := do
   let stop := lineEnd tokens site.line start
-  return (← named scope path (tokens.extract start stop) site,stop)
-
-/-- A whole `nameof` initializer supplies a code member's spelling. -/
-def nameOf? (ts : Array Token) : Option (Token × Array Token) := do
-  guard (ts[0]?.any (·.operandName.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
-  let ts := selectOperands ts
-  let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
-  let comma := ts[c.pos]?.any (·.text == ",")
-  guard (comma || !Template.adjacent ts (c.pos-1))
-  return (family,ts.extract (if comma then c.pos+1 else c.pos) (ts.size-1))
-
-def computed (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
-    Except String String := do
-  let some (family,operand) := nameOf? ts | return (← named scope path ts site).spelling scope
-  let n := (← named scope path operand site).number
-  let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
-  let some g := codes.groupAt? family | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
-  let some spelling := g.spelling? (toString n)
-    | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
-  return spelling
+  let n ← named scope path (tokens.extract start stop) site
+  return (n,stop)
 
 /-- Preserve the token spelling, including escapes, at every substituted
     use. An unused binding still checks the literal. -/
-def initializer (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
-    Except String String :=
+def initializer (scope : Scope) (path : String) (ts : Array Token) (site : Site) : Except String String :=
   if ts.size == 1 && Core.ByteLiterals.quoted ts[0]!.text then
     match Core.ByteLiterals.measure ts[0]!.text with
     | .ok _ => .ok ts[0]!.text
     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg
-  else computed scope path ts site
+  else do
+    let n ← named scope path ts site
+    return n.spelling scope
 
-def read (scope : Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
+def read (scope : Scope) (path : String) (tokens : Array Token) (i : Nat) :
+    Except String (String × String × Nat) := do
   let (key,c) ← binder path tokens i
   let stop := lineEnd tokens tokens[i]!.line c.pos
   let val ← initializer scope path (tokens.extract c.pos stop) tokens[i]!.toSite

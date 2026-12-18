@@ -47,6 +47,6 @@ theorem bound (run : bindSources r deps inputs snapshot editor retain = .ok load
   obtain ⟨modules,read,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run
-  exact ⟨rfl,read,files,initial,bound_⟩
+  exact ⟨rfl,Vive.Core.Result.of_mapError read,files,initial,bound_⟩
 
 end ViveProofs.Packages.Loader

@@ -29,11 +29,11 @@ fn inspect view:&buffer<owner>, index:word -> result:word
   return h
 
 pub fn projections n index mode:word -> result:word
-  using on fail vec := buffer.init<owner>(n)?
+  using on fail vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, owner.from(i, i ^ 90)?)?
-  h := inspect(&vec, index)?
-  using heap := heap_from_vector(move vec)?
+    buffer.put(vec, owner.from(i, i ^ 90))?
+  h := inspect(&vec, index)
+  using heap := heap_from_vector(move vec)
   scope
     using view := &heap
     if !try invoke heap_peek(view, first) return h

@@ -1,6 +1,6 @@
 # Positioned compaction custody
 
-`if try compact.open(cur, vec, start)` starts a cursor at any position from zero through `vec.len`. The cursor keeps the prefix, allocation and capacity. `compact.next(cur)?` removes the next unread resident and opens a vacancy. `compact.next_back(cur)?` removes the last unread resident. An invalid start leaves the complete vector live and the cursor vacant. Omit `start` to open at zero.
+`if try compact.open(cur, vec, start)` starts a cursor at any position from zero through `vec.len`. The cursor keeps the prefix, allocation and capacity. `compact.next(cur)` removes the next unread resident and opens a vacancy. `compact.next_back(cur)` removes the last unread resident. An invalid start leaves the complete vector live and the cursor vacant. Omit `start` to open at zero.
 
 The two [probes](probe.vive) use the same positions and read from neither end, the front, the back or both. One drops ordinary owners. The other must settle each `Pending` resource, including on allocation refusal. `compact_finish` closes the cursor before the survivors are drained.
 

@@ -6,7 +6,7 @@ places: word
 arithmetic wrapping
 
 pub fn held_mut n limit replace -> result
-  table := build(n)?
+  table := build(n)
   it := map_values_mut(move table)
   total := 0
   seen := 0

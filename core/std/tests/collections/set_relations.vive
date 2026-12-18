@@ -2,18 +2,18 @@
 import std.set as members
 
 pub fn main()
-  using a := members.init<word>(3)?
-  using b := members.init<word>(3)?
+  using a := members.init<word>(3)
+  using b := members.init<word>(3)
   for i in ..3
-    members.try_insert(edit a, i + 7)?
-    members.try_insert(edit b, i + 7)?
+    members.try_insert(edit a, i + 7)
+    members.try_insert(edit b, i + 7)
   removed := 8
-  members.erase(edit a, &removed)?
+  members.erase(edit a, &removed)
 
   using left := &a
   using right := &b
   key := 9
-  using held := members.get(left, &key)?
+  using held := members.get(left, &key)
   guard members.is_subset(left, right) == 1
   guard members.is_superset(left, right) == 0
   guard members.is_disjoint(left, right) == 0

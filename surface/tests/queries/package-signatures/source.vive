@@ -5,4 +5,4 @@ pub fn maximum<T:integer>(a b:T):T
   return a
 
 pub fn choose(a b:Count):Count
-  return maximum(a,b)?
+  return maximum(a,b)

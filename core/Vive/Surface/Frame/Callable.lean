@@ -103,10 +103,11 @@ private def AliasScope.refinesScalar (s : AliasScope) (params : List String) (ol
   let .ok t := scope.resolve params actual.spelling | return false
   return (t.isScalar || t matches .var _) && (t == old || (scope.resolve params old.spelling).toOption.any (· == t))
 
-/-- A fixed operand wins. Otherwise a decimal defaults to f64,
-    a negative integer literal to i64, and other integers to word. -/
+/-- A fixed operand supplies its type. An anonymous constructor needs
+    a receiver. A decimal defaults to f64, a negative integer to i64,
+    and other integer literals to word. -/
 inductive Evidence where
-  | typed | floating | signed | digits
+  | typed | floating | signed | digits | contextual
 
 structure OperandType where
   spelling? : Option String
@@ -124,7 +125,8 @@ private def declarationError (origin : Source.Line) (code message : String) : Ex
 def checkName (origin : Source.Line) (name : String) : Except String Unit := do
   if let .error reason := Core.checkProcedureName name then declarationError origin "S_NAME" reason
 
-def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
+def ofProcedure (origin : Source.Line) (proc : Source.Procedure) :
+    Except String (String × Callable) := do
   let d ← match Core.declaredProc proc.name with
     | .ok d => pure d
     | .error reason => declarationError origin "S_TYPE" reason
@@ -335,8 +337,8 @@ private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.Type
       let some retained := known.lookup p | continue
       let same := fun x => x == t || (scope.resolve params (captured.spelling x)).toOption == some t
       let lexical : Option Core.Ty := if same retained then some retained else do
-        let f ← (({} : Core.TypeScope).resolve c.typeParams raw).toOption
-        let a ← (({} : Core.TypeScope).resolve params actual).toOption
+        let f ← (writtenType aliases.resolved c.typeParams raw).toOption
+        let a ← (writtenType aliases.resolved params actual).toOption
         let a := if f matches .ref _ then aliases.asLoan scope a else a
         ((bindInput [] f a (some aliases) params).lookup p).filter same
       chosen := (p,lexical.getD t) :: chosen
@@ -351,6 +353,7 @@ def inputBindings (c : Callable) (evidence defaults : TypeEvidence)
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
   let deferred := if c.frame.member.isNone then aliases else none
+  let read := deferred.elim scope.resolve fun s => writtenType s.resolved
   let typeOf := c.frame.withTypes id
   let mut bindings := []
   let mut erased := false
@@ -365,8 +368,8 @@ def inputBindings (c : Callable) (evidence defaults : TypeEvidence)
     let some declared := typeOf formal | continue
     if matched.any (fun (k,v) => k == declared && v == actual) then continue
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
-      else scope.resolve c.typeParams (unanchored declared) | continue
-    let .ok a := scope.resolve params (unanchored actual) | continue
+      else read c.typeParams (unanchored declared) | continue
+    let .ok a := read params (unanchored actual) | continue
     let a ← match f, a, deferred with
       | .ref _, .named .., some aliases => pure (aliases.asLoan (← aliases.get) a)
       | _, _, _ => pure a

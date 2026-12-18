@@ -5,7 +5,7 @@ pub fn mask(edit data:mutbytes, key:word) -> count:word
   using rotate:Transform<word> := fn
     n = n +% 1
     return (item ^ (key +% n)) & 255
-  transform_bytes(edit rotate, data)?
+  transform_bytes(edit rotate, data)
   count = rotate.n
 
 interface Reader<Value>
@@ -13,8 +13,8 @@ interface Reader<Value>
 
 pub fn read_twice(n:word) -> result:word
   using c:Reader<word> := fn => n
-  a := Reader.read(&c)?
-  b := c.read()?
+  a := Reader.read(&c)
+  b := c.read()
   result = a +% b
 
 record Bounds low high:word derive copy forget
@@ -29,7 +29,7 @@ pub fn choose(seed choice:word):word
     if i == 1 return &bounds.high
     return &bounds.low
   bounds.low = 100
-  using selected := lookup.pick(&bounds.low, choice)?
+  using selected := lookup.pick(&bounds.low, choice)
   return selected
 
 interface Finish<Value>
@@ -38,11 +38,11 @@ interface Finish<Value>
 resource Work id:word
 
 fn finish_job<C>(take item:C) -> value:word
-  return Finish.finish(move item)?
+  return Finish.finish(move item)
 
 pub fn settle(n:word) -> result:word
   pending:Work := Work(n)
   release:Finish<word> := fn
     with move pending
       return pending.id
-  return finish_job(move release)?
+  return finish_job(move release)

@@ -35,11 +35,28 @@ fn peek(y:&word) -> value:word
   ref.word value y
 fn sum(x:Lot, a b:word):word => a +% b
 fn quote(.._frame3:Row):word
-  return sum(Lot(Offer(Bid(73))), _frame3.offer.bid.else, peek(&_frame3.offer.bid.else)?)?
-pub fn run(n:word):word => quote(Bid(n))?
+  return sum(Lot(Offer(Bid(73))), _frame3.offer.bid.else, peek(&_frame3.offer.bid.else))
+pub fn run(n:word):word => quote(Bid(n))
 """)
         unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
         self.assertEqual(self.replay(unit, 7)['result'], 14)
+
+    def test_reexport_fingerprint_follows_the_defining_worker(self):
+        worker = 'fn hidden():word => 7\npub fn stamp():word => hidden()'
+        files = {'north.vive': worker, 'south.vive': worker,
+                 'via.vive': 'pub import north (stamp as relay)'}
+        fields = dict(path=self.base / 'app.vive', files=files,
+                      source='pub import north (stamp as first)\npub import via (relay as second)')
+        selected = request('api', entry='second', **fields)
+        files['north.vive'] = worker.replace('hidden', 'renamed')
+        self.assertEqual(request('api', entry='second', **fields), selected)
+        files['via.vive'] = 'pub import south (stamp as relay)'
+        changed = request('api', entry='second', **fields)
+        self.assertNotEqual(changed['fingerprint'], selected['fingerprint'])
+        first, second = request('api', **fields)['functions']
+        self.assertEqual(changed['functions'], [second])
+        self.assertEqual((first['definition'], second['definition']),
+                         ('north.vive#stamp', 'south.vive#stamp'))
 
     def test_reexport_resolves_import_labels_before_alias_checks(self):
         (self.base / 'rates.vive').write_text('pub fn `unit-cost`(n:word):word => n +% 3\n'
@@ -49,7 +66,7 @@ pub fn run(n:word):word => quote(Bid(n))?
         path = self.base / 'client.vive'
         path.write_text("""import shelf (price as `item-cost`, Rate)
 pub fn run(i:word):word
-  charge := `item-cost`(i)?
+  charge := `item-cost`(i)
   item := Rate.Paid(charge)
   match item
     Paid(n) => return n +% Rate::Free
@@ -93,7 +110,7 @@ pub fn run():word
                            exportName='rate', outputDir=self.base)
             self.output.write_text(unit['core'])
             result = request('run', path=self.base / 'caller.vive',
-                             source='import "unit.vive" (rate)\npub fn main():word => rate(1)?\n')
+                             source='import "unit.vive" (rate)\npub fn main():word => rate(1)\n')
             self.assertEqual(result['observation']['result'], 13)
 
     def test_renamed_row_table_keeps_its_offsets(self):
@@ -148,8 +165,8 @@ fn pick(take `with`:Choice):word = core(out)
   return ok
 end
 pub fn run(x:word):word
-  if x == 0 return pick(Choice.Empty())?
-  return pick(Choice.One(x))?
+  if x == 0 return pick(Choice.Empty())
+  return pick(Choice.One(x))
 """
         unit = request('emit-core-export', path='match.vive', source=source, entry='run',
                        outputDir=self.base)
@@ -170,7 +187,7 @@ fn pick(n:word):word = core(`else`)
   empty: set `else` 123
   return ok
 end
-pub fn run(x:word):word => pick(x)?
+pub fn run(x:word):word => pick(x)
 """
         unit = request('emit-core-export', path='tag.vive', source=source, entry='run',
                        outputDir=self.base)
@@ -189,7 +206,7 @@ impl `read-key`<word> for Row
   `get-item` = pick
 pub fn run(x:word):word
   using p := Row(x)
-  return p.`read-item`()?
+  return p.`read-item`()
 """
         unit = request('emit-core-export', path='selected.vive', source=source, entry='run',
                        outputDir=self.base)
@@ -215,7 +232,7 @@ pub fn run(n:word):word
 pub fn get<T>():hue.Item
   return ..0
 pub fn run():word
-  item := get<u8>()?
+  item := get<u8>()
   return item.n
 """)
         for provider, expected in [
@@ -243,8 +260,8 @@ fn physical<Box,Kid>():Item<Kid> = core(result)
   return ok
 end
 pub fn run():word
-  a := make<u8>()?
-  b := physical<u16,u32>()?
+  a := make<u8>()
+  b := physical<u16,u32>()
   return a.n +% b.n
 """)
             unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
@@ -259,7 +276,7 @@ fn phase(n:word):Phase
   if n == 0 return ..0
   return Phase.`derive`()
 pub fn run(n:word):word
-  item := phase(n)?
+  item := phase(n)
   match item
     `derive`(v) => return v
     Done => return 0
@@ -282,8 +299,8 @@ pub fn run(x:word):word
 
     def test_private_window_bound_keeps_the_literal_bytes(self):
         source = """fn first(xs:bytes):word => xs[0]
-fn nth(`else`:word):word => first("@`else`"[`else`,1])?
-pub fn run(n:word):word => nth(n)?
+fn nth(`else`:word):word => first("@`else`"[`else`,1])
+pub fn run(n:word):word => nth(n)
 """
         unit = request('emit-core-export', path='window.vive', source=source, entry='run',
                        outputDir=self.base)
@@ -301,8 +318,8 @@ fn read(`true`:&word):word = core(`false`)
 end
 pub fn pick(`false`:word):word
   if false return 0
-  ptr := lend(&`false`)?
-  return read(ptr)?
+  ptr := lend(&`false`)
+  return read(ptr)
 """
         unit = request('emit-core-export', path='loan.vive', source=source, entry='pick', outputDir=self.base)
         self.assertEqual(self.replay(unit, 19)['result'], 19)
@@ -318,8 +335,8 @@ pub fn extract(x:&word):word = core(`else`)
 end
 pub fn run(x:word):word
   row := Row(x)
-  ptr := get(&row)?
-  return extract(ptr)?
+  ptr := get(&row)
+  return extract(ptr)
 """
         unit = request('emit-core-export', path='run.vive', source=source, entry='run',
                        outputDir=self.base)
@@ -343,8 +360,8 @@ pub fn run(x:word):word
     def test_export_name_can_displace_a_generated_worker(self):
         source = """pub fn run(n:word):word
   step := fn(k:word):word => k +% 1
-  return step(n)?
-pub fn client(n:word):word => run(n)? +% 2
+  return step(n)
+pub fn client(n:word):word => run(n) +% 2
 """
         unit = request('emit-core-export', path='math.vive', source=source,
                        entry='run', exportName='_closure_3_run_0')
@@ -411,10 +428,10 @@ pub fn client(n:word):word => run(n)? +% 2
 
     def test_local_aliases_respect_selected_imports(self):
         (self.base / 'dep.vive').write_text('fn hidden(x:word):word\n  return x + 1\n'
-                                            'pub fn step(x:word):word\n  return hidden(x)?\n')
+                                            'pub fn step(x:word):word\n  return hidden(x)\n')
         path = self.base / 'main.vive'
         path.write_text('import "dep.vive" (step as advance)\n'
-                        'pub fn go(x:word):word\n  return advance(x)?\n')
+                        'pub fn go(x:word):word\n  return advance(x)\n')
         def emit(name):
             return request('emit-core-export', path=path, entry='go', exportName=name, outputDir=self.base)
         with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
@@ -428,7 +445,7 @@ pub fn client(n:word):word => run(n)? +% 2
         client.parent.mkdir()
         client.write_text('import "../dep.vive" (reply)\n'
                           'pub fn go(x:word):word\n'
-                          '  match reply(x)?\n'
+                          '  match reply(x)\n'
                           '    Ok(value) => return value\n'
                           '    Err(error) => return error\n')
         unit = request('emit-core-export', path=client, entry='go', outputDir=self.base)
@@ -447,7 +464,7 @@ pub fn client(n:word):word => run(n)? +% 2
 
     def test_generic_alias_renames_local_calls_and_keeps_bounds(self):
         source = ('pub fn pass<K:key>(x:word):word\n  return x\n'
-                  'pub fn go(x:word):word\n  return pass<word>(x)?\n')
+                  'pub fn go(x:word):word\n  return pass<word>(x)\n')
         entry = dict(path='app.vive', source=source, entry='pass')
         unit = request('emit-core-export', exportName='keep', **entry)
         row, = request('api', path=self.output, source=unit['core'], entry=unit['core_entry'])['functions']
@@ -472,7 +489,7 @@ pub fn client(n:word):word => run(n)? +% 2
 
     def test_bound_frame_keeps_generic_main_under_a_fresh_name(self):
         source = ('fn main<T>(x:T):T\n  return x\n'
-                  'pub fn go(x:word):word\n  return main<word>(x)?\n'
+                  'pub fn go(x:word):word\n  return main<word>(x)\n'
                   'fn _frame_main(x:word):word\n  return x + 1\n')
         unit = request('emit-core', path='app.vive', entry='go', inputs=[8], source=source)
         self.assertEqual(self.replay(unit)['result'], 8)
@@ -501,7 +518,7 @@ impl Accumulate<word> for Total
   current = current
 pub fn sum(x:word):word
   state := Total(x)
-  fold(edit state, "A")?
+  fold(edit state, "A")
   return state.n
 """
         result = request('run', path=self.output, source=client, entry='sum', inputs=[7])
@@ -524,7 +541,7 @@ end
                              exportName='quote', outputDir=self.base)
             (self.base / 'saved.vive').write_text(result['core'])
             owner = 'import ops (price)\n' + override if modifier else 'import ops (Box)\n'
-            client = 'import saved (quote)\n' + owner + 'pub fn ask(n:word):word => quote(Box(n))?\n'
+            client = 'import saved (quote)\n' + owner + 'pub fn ask(n:word):word => quote(Box(n))\n'
             run = request('run', path=self.output, source=client, entry='ask', inputs=[11])
             self.assertEqual(run['observation']['result'], 30)
 
@@ -551,8 +568,8 @@ import extent (extent)
 fn rank<T>(x:T):word => 13
 fn price(x:Box):word => x.n +% 19
 bind rank<Box> price
-pub fn cost(n:word):word => rank(build(n)?)?
-pub fn width(n:word):word => extent(key(n)?, 0)?
+pub fn cost(n:word):word => rank(build(n))
+pub fn width(n:word):word => extent(key(n), 0)
 """
         for entry, expected in [('cost', 30), ('width', 1)]:
             with self.subTest(entry=entry):
@@ -590,8 +607,8 @@ end
         path = self.base / 'issuer.vive'
         path.write_text("""import policy (rank)
 pub record Box n:word derive copy forget
-fn quote<T>(x:T):word => rank(x, Box(19))?
-pub fn ask<T>(x:T):word => quote(x)?
+fn quote<T>(x:T):word => rank(x, Box(19))
+pub fn ask<T>(x:T):word => quote(x)
 """)
         unit = request('emit-core-export', path=path, entry='ask', outputDir=self.base)
         (self.base / 'saved.vive').write_text(unit['core'])
@@ -601,7 +618,7 @@ import saved (ask)
 record Item n:word derive copy forget
 fn chosen(a:Item, b:Box):word => a.n +% b.n
 bind rank<Item,Box> chosen
-pub fn cost(n:word):word => ask(Item(n))?
+pub fn cost(n:word):word => ask(Item(n))
 """
         result = request('run', path=self.output, source=client, entry='cost', inputs=[11])
         self.assertEqual(result['observation']['result'], 30)
@@ -610,8 +627,8 @@ pub fn cost(n:word):word => ask(Item(n))?
         issuer = self.base / 'issuer.vive'
         issuer.write_text("""import rates (rank)
 pub record Box n:word
-fn inside<T>(n:word):word => rank<T>(n)?
-pub fn ask(n:word):word => inside<Box>(n)?
+fn inside<T>(n:word):word => rank<T>(n)
+pub fn ask(n:word):word => inside<Box>(n)
 """)
         (self.base / 'rates.vive').write_text("""import issuer (Box)
 pub fn rank<T>(n:word):word => 13
@@ -625,7 +642,7 @@ bind rank<Box> chosen
         owner = self.base / 'owner.vive'
         owner.write_text('fn adjust open in peer.vive(x:word):word\n  return x + 1\n')
         peer = self.base / 'peer.vive'
-        peer.write_text('import "owner.vive"\npub fn bridge(n:word):word\n  return adjust(n)?\n')
+        peer.write_text('import "owner.vive"\npub fn bridge(n:word):word\n  return adjust(n)\n')
         unit = request('emit-core-export', path=peer, entry='bridge', exportName='visit', outputDir=self.base)
         self.assertEqual(self.replay(unit, 8)['result'], 9)
         with self.assertRaisesRegex(Diagnostic, 'adjust'):
@@ -641,10 +658,10 @@ pub fn start(s:&Store<word>) -> it:Cursor<word>@s => Cursor<word>(s.value)
         peer.write_text("""import dense as d
 pub fn size<K>(s:&d.Store<K>, it:d.Cursor<K>@s):word => it.left
 pub fn run(n:word):word
-  using store := d.new(n)?
+  using store := d.new(n)
   using parent := &store
-  using it := d.start(parent)?
-  return size(parent, it)?
+  using it := d.start(parent)
+  return size(parent, it)
 """)
         unit = request('emit-core-export', path=peer, entry='run', exportName='visit', outputDir=self.base)
         self.assertEqual(self.replay(unit, 19)['result'], 19)
@@ -659,7 +676,7 @@ pub fn run(n:word):word
         source.write_text("""import proc adjust
 pub interface run
   fn value(self:Self):word
-pub fn run(n:word):word => adjust(n)?
+pub fn run(n:word):word => adjust(n)
 """)
         moved = self.base / 'moved'
         moved.mkdir()

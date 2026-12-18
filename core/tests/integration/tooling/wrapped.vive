@@ -14,11 +14,11 @@ pub fn window(q:&Queue, val start stop:Count):Result<Count,word>
   match try ring.range(q, word(start), word(stop))
     ok(it) =>
       using it
-      return Ok(Count(ring.iter_len(q,it)?))
+      return Ok(Count(ring.iter_len(q,it)))
     err => return Err(0)
 
 pub fn reversed(q:&Queue, val start stop:Count):Result<Count,word>
-  return window(q,stop,start)?
+  return window(q,stop,start)
 
 pub fn join(edit left right:Batch):Result<word,word>
   if try v.append(edit left.data,edit right.data) return Ok(0)
@@ -31,19 +31,19 @@ pub fn index_of(batch:&Batch, val key:Count):Search
   n := Count(batch.data.len)
   i:Count := 0
   while i < n
-    cell := batch.data[word(i)]?
+    cell := batch.data[word(i)]
     if Count(cell) == key return Found(i)
     i = i + 1
   return Missing()
 
 pub fn member(batch:&Batch, val key:Count):Result<bool,word>
-  match index_of(batch,key)?
+  match index_of(batch,key)
     Found(_) => return Ok(true)
     Missing => return Ok(false)
     ReadRefused => return Err(0)
 
 pub fn zero(batch:&Batch, val key:Count):Search
-  return index_of(batch,0)?
+  return index_of(batch,0)
 
 pub fn quote(view prices:Prices, val key:Count):Result<Count,word>
   k := word(key)
@@ -52,16 +52,16 @@ pub fn quote(view prices:Prices, val key:Count):Result<Count,word>
     err => return Err(0)
 
 pub fn discard_price(view prices:Prices, val key:Count):Result<Count,word>
-  match quote(prices,key)?
+  match quote(prices,key)
     Ok(_) => return Ok(0)
     Err(code) => return Err(code)
 
 pub fn backwards(edit left right:Batch):Result<word,word>
-  return join(edit right,edit left)?
+  return join(edit right,edit left)
 
 pub fn insert_at(edit xs:v.Vector<word>, val i:Count):word
   if try v.insert(edit xs, word(i), 5) return 1
   return 0
 
 pub fn insert_first(edit xs:v.Vector<word>):word
-  return insert_at(edit xs, 0)?
+  return insert_at(edit xs, 0)

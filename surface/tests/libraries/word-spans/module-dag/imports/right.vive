@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import types (Byte, Index)
 pub import cell (pick)
-pub fn small(xs:span, a b:Index):Byte => cell.small(xs[a..b])?
+pub fn small(xs:span, a b:Index):Byte => cell.small(xs[a..b])

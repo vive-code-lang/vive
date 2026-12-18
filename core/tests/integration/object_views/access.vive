@@ -16,11 +16,11 @@ fn write_reading(edit data:mutbytes<u24be>, take pos:ReadingPos@data, value:word
   data[index] = value
 
 pub fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previous:word
-  prior := reading(data[start,count], i, 0)?
+  prior := reading(data[start,count], i, 0)
   let pos:ReadingPos@data
   index := start + i
   pack pos index
-  write_reading(edit data, move pos, value)?
+  write_reading(edit data, move pos, value)
   return prior
 
 pub fn readings_total(data:mutbytes) -> n:word
@@ -65,14 +65,14 @@ pub fn label_mask(label:mutbytes) -> mask:word
   return flags
 
 pub fn same_samples(data:mutbytes, count first size:word) -> same:word
-  rows := byte_view<i16>(data)?
+  rows := byte_view<i16>(data)
   left := rows[..count]
   right := rows[first, size]
-  return same_window(left, right)?
+  return same_window(left, right)
 
 pub fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   let old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
-  rows := project<Sample>(data, offset, count)?
+  rows := project<Sample>(data, offset, count)
   old = rows[0]
   int.cast reading x ?
   array.fill samples x
@@ -91,7 +91,7 @@ pub fn latest(n:word) -> result:word
     drop row
     slice.open row values i 1 ?
   if row.len == 0 return 17
-  return word(item_at(row, 0)?)
+  return word(item_at(row, 0))
 
 pub fn lookup_pair(i:word):word
   rows := [[11 17], [31 37]]
@@ -106,29 +106,29 @@ pub fn read_pair(i:word) -> result:word
   slice.open pair values 1 2 ?
   if try invoke item_at(pair, i, result)
     return
-  first := matching_row(pair[1..], pair[..1], 0)?
+  first := matching_row(pair[1..], pair[..1], 0)
   return first[0]
 
 pub fn increment(data:mutview<i32>, index:word) -> result:i32
-  previous := item_at(data, index)?
+  previous := item_at(data, index)
   value := previous + 1
   data[index] = value
   return value
 
 fn matching_row<T>(keys values:view<T>, i:word) -> row:view<T>@values
   guard keys.len == values.len
-  return values[i,1]?
+  return values[i,1]
 
 pub fn advance_row(data:mutbytes) -> result:i32
-  rows := project<i32>(data, 0, 2)?
-  item := matching_row(rows, rows, word(increment(rows, 0)?))?
+  rows := project<i32>(data, 0, 2)
+  item := matching_row(rows, rows, word(increment(rows, 0)))
   value := item[0]
   drop item
   rows[1] = 0
   return value
 
 pub fn copy_cell(edit data:mutbytes, i:word):i16
-  cells := project<i16>(data, 0, 2)?
+  cells := project<i16>(data, 0, 2)
   tail := cells[i..]
   cells[0] = tail[0]
   return cells[0]
@@ -145,7 +145,7 @@ fn first_to<T>(src:view<T>, edit dst:mutview<T>)
   guard dst.len > 1
 
 pub fn copy_entry(edit data:mutbytes, cut:word):word
-  rows := byte_view_mut<Entry>(data)?
+  rows := byte_view_mut<Entry>(data)
   if try invoke first_to(rows[..cut], edit rows[cut..])
     return rows.len
   return 10 +% rows.len
@@ -157,7 +157,7 @@ fn shift_both<T>(edit xs:mutview<T>, cut:word) !{spawn}
   invoke parallel shift_one(edit xs[..cut]) | shift_one(edit xs[cut..])?
 
 pub fn shift_entries(edit data:mutbytes, cut:word):word !{spawn}
-  rows := byte_view_mut<Entry>(data)?
+  rows := byte_view_mut<Entry>(data)
   invoke shift_both(edit rows, cut)?
   return rows.len
 
@@ -191,7 +191,7 @@ fn save_first(edit rows:mutview<Entry>, column:word)
   rows[0].row.history[column] = rows[0].row.history[0]
 
 pub fn save_history(edit data:mutbytes, cut column:word):word !{spawn}
-  rows := byte_view_mut<Entry>(data)?
+  rows := byte_view_mut<Entry>(data)
   invoke parallel save_first(edit rows[..cut], column) | save_first(edit rows[cut..], 1)?
   return rows.len
 
@@ -200,22 +200,22 @@ fn Entry_advance(edit item:Entry, delta:word):word
   return item.stamp
 
 pub fn advance_stamp(edit data:mutbytes, index delta:word):word
-  entries := byte_view_mut<Entry>(data)?
-  return entries[index].advance(delta)?
+  entries := byte_view_mut<Entry>(data)
+  return entries[index].advance(delta)
 
 fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
   return rows[index].stamp
 
 fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
-  guard row_stamp(rows, index)? == 0
+  guard row_stamp(rows, index) == 0
   index = index + 1
   stamp = 42
 
 pub fn field_edit(data:mutbytes, val index:word) -> out:word
   let rows:mutview<Entry>
   view.open rows data 0 2 ?
-  rows[index].stamp = touch(rows, edit index)?
+  rows[index].stamp = touch(rows, edit index)
   out = index
 
 pub record Batch repr C entries:array<Entry,2> derive copy forget
@@ -238,20 +238,20 @@ pub fn history_read(data:mutbytes, row inner:word) -> result:word
   view.open batches data 0 1 ?
   steps := 0
   on fail return steps
-  value := item_at(batches[column(edit steps, row)?].entries[column(edit steps, inner)?].row.history[..], column(edit steps, 1)?)?
+  value := item_at(batches[column(edit steps, row)].entries[column(edit steps, inner)].row.history[..], column(edit steps, 1))
   return steps + word(value == -2)
 
 pub fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
   let rows:mutview<Batch>
   view.open rows data 0 1 ?
-  rows[index].entries[column(edit index, inner)?].stamp = change(rows, edit index)?
-  guard rows[0].entries[rewrite(rows, inner)?].stamp == 42
+  rows[index].entries[column(edit index, inner)].stamp = change(rows, edit index)
+  guard rows[0].entries[rewrite(rows, inner)].stamp == 42
   out = index +% rows[0].entries[inner].stamp
 
 pub fn accumulate(data:mutbytes, val index:word, inner:word) -> out:word
   let rows:mutview<Batch>
   view.open rows data 0 1 ?
-  rows[index].entries[column(edit index, inner)?].stamp += change(rows, edit index)?
+  rows[index].entries[column(edit index, inner)].stamp += change(rows, edit index)
   rows[0].entries[inner].row.history[1] += 1
   out = index
 
@@ -289,18 +289,18 @@ pub type Row = Event
 pub fn order_rows(edit data:mutbytes, count:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
-  view_sort_unstable(rows)?
+  view_sort_unstable(rows)
   return rows.len
 
 pub fn middle_key(edit data:mutbytes, first mid last:word):word
   let rows:view<Row>
   view.open rows data 0 3 ?
-  return view_median_index(rows first mid last)?
+  return view_median_index(rows first mid last)
 
 pub fn order_ties(edit data:mutbytes, count first end:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
-  view_heap_move_equal(rows[first, end -% first])?
+  view_heap_move_equal(rows[first, end -% first])
   return rows.len
 
 fn copy_pair(edit dst:mutbytes, src:bytes)
@@ -318,7 +318,7 @@ pub fn mirror(edit data:mutbytes, i:word) -> count:word
 
 pub record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
 
-pub fn snapshot(edit data:mutbytes, i:word) -> sample:i16 => set_sample(byte_view_mut(data)?, i)?
+pub fn snapshot(edit data:mutbytes, i:word) -> sample:i16 => set_sample(byte_view_mut(data), i)
 
 fn set_sample(rows:mutview<FrameRow>, i:word) -> sample:i16
   before := rows[i]
@@ -358,13 +358,13 @@ fn swap_first(edit rows:mutview<Pair>)
   rows[0] = Pair(row.right, row.left)
 
 pub fn swap_pairs(edit data:mutbytes, i cut:word):word !{spawn}
-  tables := byte_view_mut<PairRow>(data)?
+  tables := byte_view_mut<PairRow>(data)
   pairs := edit tables[i][..]
   invoke parallel swap_first(edit pairs[..cut]) | swap_first(edit pairs[cut..])?
   return pairs.len
 
 fn edit_table(edit tables:array<PairRow,2>, i:word)
-  mark_pair(edit tables[1], i)?
+  mark_pair(edit tables[1], i)
 
 pub fn edit_pairs(i:word) -> result:word
   let row:PairRow, tables:array<PairRow,2>
@@ -372,10 +372,10 @@ pub fn edit_pairs(i:word) -> result:word
   array.fill row item
   array.fill tables row
   if try invoke edit_table(tables, i)
-    chosen := item_at(tables[1][0], 0)?
+    chosen := item_at(tables[1][0], 0)
     return word(chosen.right)
-  first := item_at(row, 1)?
-  last := item_at<PairRow>(tables[1], 0)?
+  first := item_at(row, 1)
+  last := item_at<PairRow>(tables[1], 0)
   return word(first.right) + word(last[1].right)
 
 pub fn copy_pairs(dst:mutview<Pair>, src:slice<Pair>, first stop:word)
@@ -436,7 +436,7 @@ fn write_both(edit xs:mutview<u32>, edit tags:mutview<u8>)
   tags[0] = 22
 
 pub fn fork_fields(edit raw:mutbytes, first second:word):word !{spawn}
-  rows := byte_view_mut<Envelope>(raw)?
+  rows := byte_view_mut<Envelope>(raw)
   invoke parallel set_data(edit rows[first].packet.data[..]) | set_tags(edit rows[second].packet.tags[..])?
   return rows.len
 
@@ -447,31 +447,31 @@ fn mark_sides(edit xs ys:mutview<u32>) !{spawn}
   invoke parallel set_data(edit xs) | set_data(edit ys)?
 
 pub fn fork_sides(edit raw:mutbytes, cut:word):word !{spawn}
-  rows := byte_view_mut<Envelope>(raw)?
-  lo hi := split_rows(edit rows, cut)?
+  rows := byte_view_mut<Envelope>(raw)
+  lo hi := split_rows(edit rows, cut)
   front := edit lo[..]
-  mark_sides(edit front[0].packet.data[..], edit hi[0].packet.data[..])?
+  mark_sides(edit front[0].packet.data[..], edit hi[0].packet.data[..])
   return rows.len
 
 fn three_windows<T>(edit rows:mutview<T>) -> lo middle hi:mutview<T>
   return rows[..2], rows[2..3], rows[3..]
 
 pub fn fork_edges(edit raw:mutbytes):word !{spawn}
-  rows := byte_view_mut<u32>(raw)?
-  lo middle hi := three_windows(edit rows)?
+  rows := byte_view_mut<u32>(raw)
+  lo middle hi := three_windows(edit rows)
   size := middle.len
   invoke parallel set_data(edit hi) | set_data(edit lo)?
   return size
 
 fn middle_pair<T>(edit rows:mutview<T>, start pivot count:word) -> lo hi:mutview<T>
-  front back := split_rows(edit rows, pivot)?
+  front back := split_rows(edit rows, pivot)
   prefix left := edit front[..start], edit front[start..]
-  right suffix := split_rows(edit back, count)?
+  right suffix := split_rows(edit back, count)
   return left, right
 
 pub fn fork_middle(edit raw:mutbytes, start pivot count:word):word !{spawn}
-  rows := byte_view_mut<u32>(raw)?
-  lo hi := middle_pair(edit rows, start, pivot, count)?
+  rows := byte_view_mut<u32>(raw)
+  lo hi := middle_pair(edit rows, start, pivot, count)
   invoke parallel set_data(edit lo) | set_data(edit hi)?
   return lo.len
 
@@ -481,20 +481,20 @@ fn mark_fields(edit xs:mutview<u32>, edit tags:mutview<u8>) !{spawn}
 record Bundle repr C pair:Envelope[2] derive copy forget
 
 pub fn relay_fields(edit raw:mutbytes, start index:word):word !{spawn}
-  rows := byte_view_mut<Bundle>(raw)?
+  rows := byte_view_mut<Bundle>(raw)
   suffix := edit rows[start..]
   pair := edit suffix[0].pair[..]
   steps := 0
-  mark_fields(edit pair[column(edit steps, 0)?].packet.data[..],
-              edit pair[column(edit steps, index)?].packet.tags[..])?
+  mark_fields(edit pair[column(edit steps, 0)].packet.data[..],
+              edit pair[column(edit steps, index)].packet.tags[..])
   return steps
 
 pub fn edit_fields(edit raw:mutbytes, first second:word):word
-  rows := byte_view_mut<Envelope>(raw)?
+  rows := byte_view_mut<Envelope>(raw)
   steps := 0
   on fail return steps
-  write_both(edit rows[column(edit steps, first)?].packet.data[..],
-             edit rows[column(edit steps, second)?].packet.tags[..])?
+  write_both(edit rows[column(edit steps, first)].packet.data[..],
+             edit rows[column(edit steps, second)].packet.tags[..])
   return 10 + steps
 
 fn byte_size(data:bytes) -> n:word => data.len
@@ -512,28 +512,28 @@ pub fn shift_packet(edit raw:mutbytes, offset:word) -> result:word
   return word(first.data[0])
 
 pub fn byte_windows(edit data:mutbytes, first count:word) -> size:word
-  rows := byte_view_mut<Packet>(data)?
-  n := byte_size(view_bytes(rows)?)?
+  rows := byte_view_mut<Packet>(data)
+  n := byte_size(view_bytes(rows))
   let part:mutbytes
   view.open part rows first count ?
   if part.len > 0
     part[part.len -% 1] = 19
   drop part
-  whole := view_bytes_mut(rows)?
+  whole := view_bytes_mut(rows)
   if whole.len > 0
     whole[0] = 5
   return n
 
 fn data_tags(data:mutbytes, offset:word) -> xs:mutview<u32>, tags:mutview<u8>
-  xs, tags = byte_views_mut<u32,u8>(data, 3, offset, 2)?
+  xs, tags = byte_views_mut<u32,u8>(data, 3, offset, 2)
 
 pub fn fork_regions(edit raw:mutbytes, offset:word):word !{spawn}
-  xs, tags := data_tags(raw, offset)?
+  xs, tags := data_tags(raw, offset)
   invoke parallel set_data(edit xs) | set_tags(edit tags)?
   return xs.len + tags.len
 
 pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
-  tags, values := byte_views_mut<u32,word>(data, n, offset, m)?
+  tags, values := byte_views_mut<u32,word>(data, n, offset, m)
   if tags.len > 0
     tags[tags.len - 1] = 17
   if values.len > 0
@@ -541,22 +541,22 @@ pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
   return tags.len + values.len
 
 pub fn mirror_cut(edit data:mutbytes, cut:word):word
-  rows := byte_view_mut<u32>(data)?
+  rows := byte_view_mut<u32>(data)
   left right := rows[..cut], edit rows[cut..]
   if left.len > 0 && right.len > 0
     right[0] = left[left.len - 1]
   return right.len
 
 pub fn mark_payload(edit data:mutbytes, size:word) -> count:word
-  header, body := byte_split_mut(data, size)?
-  tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)?
+  header, body := byte_split_mut(data, size)
+  tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)
   header[0] = 23
   tags[0] = 7
   values[0] = 5
   return header.len
 
 pub fn spread_rows(edit data:mutbytes, width pitch:word):word
-  src dst := byte_split_mut(data, data.len / 2)?
+  src dst := byte_split_mut(data, data.len / 2)
   expand ByteRows packed src 0 width width 3
   expand ByteRowsMut row dst 0 width pitch 3
   for i in ..width
@@ -591,28 +591,28 @@ pub fn field_windows(edit raw:mutbytes, row i:word) -> result:word
   view.open packets raw 0 2 ?
   values := edit packets[row].data[..]
   values[1] = u32(8)
-  shade(edit packets[row].tags[..])?
-  fill_field(edit packets[row].data[..], i)?
+  shade(edit packets[row].tags[..])
+  fill_field(edit packets[row].data[..], i)
   data := packets[row].data[..]
   return word(data[i])
 
 pub fn cut_width(data:mutbytes, start count i:word):word
-  typed := byte_view<u8>(data)?
+  typed := byte_view<u8>(data)
   steps := 0
   on fail return steps
-  narrow := typed[start,count][column(edit steps, i)?]
+  narrow := typed[start,count][column(edit steps, i)]
   wide := data[start,count][i] +% 1
   return wide + word(narrow +% 1)
 
 pub fn cut_update(edit raw:mutbytes, start count i:word):word
-  cells := byte_view_mut<u8>(raw)?
+  cells := byte_view_mut<u8>(raw)
   steps := 0
   on fail return steps
-  cells[start,count][column(edit steps, i)?] +%= u8(column(edit steps, 1)?)
+  cells[start,count][column(edit steps, i)] +%= u8(column(edit steps, 1))
   return 10 + steps
 
 pub fn cut_store(edit raw:mutbytes, i cut:word):word
-  packets := byte_view_mut<Packet>(raw)?
+  packets := byte_view_mut<Packet>(raw)
   packets[1..][i].data[1] = u32(42)
   packets[1..][i].tags[cut..].u16be[@0] += 1
   return 1
@@ -625,15 +625,15 @@ fn Packet_u16(edit p:Packet, delta:word) -> tags:u8[2]
   return current
 
 pub fn window_method(edit raw:mutbytes, row order delta:word):word
-  packets := byte_view_mut<Packet>(raw)?
-  saved := packets[1..][row].u16(delta)?[0]
+  packets := byte_view_mut<Packet>(raw)
+  saved := packets[1..][row].u16(delta)[0]
   packets[1..][row].tags.u16(order)[0] += 1
   return word(saved) + packets[1..][row].tags.u16(order)[0]
 
 pub fn window_fields(edit raw:mutbytes, lo hi row:word):word
-  packets := byte_view_mut<Packet>(raw)?
-  n := byte_size(packets[lo..hi][row].tags[..1])?
-  fill_field(edit packets[lo..hi][row].data[n..], 0)?
+  packets := byte_view_mut<Packet>(raw)
+  n := byte_size(packets[lo..hi][row].tags[..1])
+  fill_field(edit packets[lo..hi][row].data[n..], 0)
   return n
 
 pub fn field_suffix(edit raw:mutbytes, row cut:word):word
@@ -641,8 +641,8 @@ pub fn field_suffix(edit raw:mutbytes, row cut:word):word
   view.open packets raw 0 2 ?
   src := if row == 0 then packets[0].data[..] else packets[row - 1].data[..]
   prior := word(src[cut])
-  shade(edit packets[row].tags[1..])?
-  fill_field(edit packets[row].data[1..], 0)?
+  shade(edit packets[row].tags[1..])
+  fill_field(edit packets[row].data[1..], 0)
   return prior
 
 pub fn field_choice(edit raw:mutbytes, row cut:word):word
@@ -652,24 +652,24 @@ pub fn field_choice(edit raw:mutbytes, row cut:word):word
   old := word(data[0])
   data[0] = u32(81)
   tags:mutbytes := if row == 0 then packets[0].tags[..1] else packets[row].tags[1..]
-  shade(edit tags)?
+  shade(edit tags)
   return old
 
 pub fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?
-  fill_field(edit packets[row].data, i)?
+  fill_field(edit packets[row].data, i)
   return 0
 
 pub fn mark_split(edit raw:mutbytes, i:word) -> result:word
-  a, b := byte_views_mut<Packet,Packet>(raw, 1, sizeof<Packet>()?, 1)?
-  mark(edit a[0].data[..], edit b[0].tags, i)?
+  a, b := byte_views_mut<Packet,Packet>(raw, 1, sizeof<Packet>(), 1)
+  mark(edit a[0].data[..], edit b[0].tags, i)
   return word(a[0].data[i])
 
 fn mark_packet(edit packet:Packet, i n:word)
-  mark(edit packet.data, edit packet.tags, i)?
-  marked(packet.data, packet.tags, i)?
-  shade(edit packet.tags[0,n])?
+  mark(edit packet.data, edit packet.tags, i)
+  marked(packet.data, packet.tags, i)
+  shade(edit packet.tags[0,n])
 
 pub fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
   let packets:mutview<Packet>
@@ -691,7 +691,7 @@ fn copy_first(before:word, left:bytes, edit right:mutbytes)
 
 pub fn adjacent(edit data:mutbytes, n:word) -> next:word
   cut := n
-  copy_first(cut, data[0..cut], edit data[cut,advance_cut(edit cut)?])?
+  copy_first(cut, data[0..cut], edit data[cut,advance_cut(edit cut)])
   return cut
 
 fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)
@@ -701,12 +701,12 @@ fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)
 pub fn append_reading(edit data:mutbytes<u24be>, n:word) -> next:word
   values := "abcdef".u24be
   cut := n
-  copy_last(data[..cut], edit data[cut,advance_cut(edit cut)?], values[..cut])?
+  copy_last(data[..cut], edit data[cut,advance_cut(edit cut)], values[..cut])
   return cut
 
 pub fn bump_reading(edit data:mutbytes<u24be>) -> advances:word
   cut := 0
-  data[advance_cut(edit cut)?,2][cut] += advance_cut(edit cut)?
+  data[advance_cut(edit cut),2][cut] += advance_cut(edit cut)
   return cut
 
 pub type PacketBytes = mutbytes
@@ -718,5 +718,5 @@ fn mark_last(edit words:mutbytes<u24be>) -> size:word
 
 pub fn mark_readings(edit data:PacketBytes, include_tail:word) -> size:word
   if include_tail != 0
-    return mark_last(edit data.u24be)?
-  return mark_last(edit data.u24be[..])?
+    return mark_last(edit data.u24be)
+  return mark_last(edit data.u24be[..])

@@ -9,7 +9,7 @@ fn observe data:&owner, left edit h
   h = ((h * 33 + data[0]) * 33 + data[1]) * 33 + left
 
 fn read_pass view:&LinkedList<owner>, mixed edit h
-  using iter := list_iter(view)?
+  using iter := list_iter(view)
   i := 0
   while true
     let item:&owner
@@ -19,7 +19,7 @@ fn read_pass view:&LinkedList<owner>, mixed edit h
       if !try invoke list_iter_next_back(view, edit iter, item) break
     using item
     on fail fault()
-    observe(item, list_iter_len(view, iter), edit h)?
+    observe(item, list_iter_len(view, iter), edit h)
     i += 1
 
 fn consume take list:LinkedList<owner>, n mode edit h
@@ -29,25 +29,25 @@ fn consume take list:LinkedList<owner>, n mode edit h
     for i in ..count
       let item:owner
       if (i & 1) == 0
-        item = list_into_next(edit iter)?
+        item = list_into_next(edit iter)
       else
-        item = list_into_next_back(edit iter)?
+        item = list_into_next_back(edit iter)
       using item
-      observe(&item, list_into_len(&iter), edit h)?
+      observe(&item, list_into_len(&iter), edit h)
   if mode == 6
     using rest := list_into_remaining(move iter)
     while try invoke list_pop_back(edit rest, item)
       using item
-      observe(&item, list_len(&rest), edit h)?
+      observe(&item, list_len(&rest), edit h)
   else
     drop iter
 
 pub fn list_iterate_run n mode -> result
-  list := list_init<owner>(n)?
+  list := list_init<owner>(n)
   using on fail list
-    list_fill(edit list, 0, n, 0)?
+    list_fill(edit list, 0, n, 0)
     repeat n >> 2
-      list_push_back(edit list, list_pop_front(edit list)?)?
+      list_push_back(edit list, list_pop_front(edit list))
   h := 7
   if mode < 4
     using list
@@ -55,7 +55,7 @@ pub fn list_iterate_run n mode -> result
     using view := &list
     mixed := if mode == 3 then 1 else 0
     repeat if mode == 1 then 1 else 16
-      read_pass(view, mixed, edit h)?
+      read_pass(view, mixed, edit h)
   else
-    consume(move list, n, mode, edit h)?
+    consume(move list, n, mode, edit h)
   return h

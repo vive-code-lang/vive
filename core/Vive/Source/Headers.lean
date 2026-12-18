@@ -6,7 +6,7 @@ import Vive.Source.FrameSource
 import Vive.Source.Procedure
 import Vive.Source.Ambient
 import Vive.Source.Headers.CoreBody
-import Vive.Source.Rows.Tokens
+import Vive.Source.Rows.Physical
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CodeColumns
@@ -155,7 +155,10 @@ def Context.catalog (ctx : Context) (s : Scope) (r : Row) (stop : Cursor) (d : D
   if d.header.words[1]?.any (·.contains '-') &&
       !(RowHead.after? (RowHead.bare r.slice) "codes").any (·.front == '`') then
     Frame.invalidCodeRow d.header "expected a code family name in backticks when it contains a hyphen"
-  let scope := {ctx.imported with issued := .pure ctx.issued}
+  let home := ctx.file.elim ctx.imported ctx.books
+  let scope := {ctx.imported with
+    issued := .pure ctx.issued
+    indirect := some fun n => ctx.catalogMember? s ctx.catalogNames.codes Frame.Codes.group? n <|> home.group? n}
   ctx.codes s (← Frame.FamilyColumns.read scope ctx.sites r stop d)
 
 /-- One declaration reader supplies the lexical name and physical header,
@@ -191,6 +194,15 @@ def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except St
     return {s with privateCases := add s.privateCases}
   return {s with codes := add s.codes, shapes := s.shapes.declare d}
 
+/-- Header continuation keeps a token's permissions on its own physical row. -/
+def Context.authored (ctx : Context) (ts : Array Token) :=
+  if ctx.sites.isEmpty then ts else ts.map fun t =>
+    if ctx.sites[t.line-1]?.all (·.lexical t) then t else {t with lexical := false}
+
+@[inline] def Context.prepareTokens (ctx : Context) (input : Array Token) :=
+  let ts := ctx.authored input
+  if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
+
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
@@ -201,7 +213,11 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     let (_,d) := codeBody text r.after (Blocks.declaration {line with content := .text (line.words.map slot)})
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
-    let d ← Frame.LiteralTable.read ctx.file text first (fun n => ctx.catalogNames.tables.getD n n)
+    let owner? := Frame.ownerAt? ctx.sites
+    let definition? := fun t => (owner? t).bind fun issuer => ctx.imported.declaration? issuer.file
+    let indirect := some (ctx.catalogMember? s ctx.catalogNames.codes Frame.Codes.group?)
+    let scope := {ctx.imported with owner?, definition?, indirect, issued := .pure ctx.issued}
+    let d ← Frame.LiteralTable.read ctx.file text first (fun n => ctx.catalogNames.tables.getD n n) scope
     let name := d.header.words[2]!
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
       failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
@@ -209,13 +225,15 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       else {s with privateCases := s.privateCases.includeTable d}
     return (next,#[d])
   let ds ← if Frame.Interface.starts row then
-      Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩ ctx.typeName?
+      let tokens := ctx.prepareTokens (← lex ctx.path text first)
+      Frame.Interface.indented ctx.file tokens ⟨s.signatures, s.defaults⟩ ctx.typeName?
     else
       let codes := {s.codes with
         inheritedRows? := ctx.catalogMember? s ctx.catalogNames.tables Frame.Codes.namedRows?
         indirect := some (ctx.catalogMember? s ctx.catalogNames.codes Frame.Codes.group?)}
-      pure #[← indentedProduct ctx.file text first s.defaults codes
-        (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
+      let d ← indentedProduct ctx.file text first s.defaults codes
+        (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)
+      pure #[d]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map fun raw =>
     let d := ctx.types.declaration raw
@@ -235,11 +253,8 @@ def Context.spelling (ctx : Context) (r : Row) : Except String (Array Token) := 
   let first ← lex ctx.path r.slice.toString r.number
   Rows.continued ctx.path r first
 
-@[inline] def Context.dimensions (ctx : Context) (ts : Array Token) :=
-  if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
-
 def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
-  return ctx.dimensions (← ctx.spelling r)
+  return ctx.prepareTokens (← ctx.spelling r)
 
 def checkAssemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Unit := do
   let d := h.declaration
@@ -338,7 +353,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
 def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
   let ts ← ctx.tokens r
   let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts (ctx.toHeaderBindings.roleTypes s.calls.knowsType)
-  return ({s with signatures := hdr.signatures,defaults := hdr.defaults},ts.back!.line-r.number)
+  return ({s with signatures := hdr.signatures,defaults := hdr.defaults}, ts.back!.line-r.number)
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
@@ -435,6 +450,7 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
     let frame := {frame with logical := some {success := frame.ok.fields}}
     let (n,c) ← Frame.Callable.ofProcedure line ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
+  Rows.Physical.readContract ctx.sites ctx.path r words
   let (header,proc) ← physicalProcedure ctx.typeName? r line words
   let s := s.annotateSlots (Frame.TypeNames.hasSlotNotation r.slice)
   let types := {ctx.types with annotatedSlots := s.calls.nominals.annotatedSlots}
@@ -473,7 +489,7 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) (proc : Bool) : Except S
   else
     let ts ← ctx.spelling r
     match physicalSlots? r roles ts with
-    | none => ctx.worker s r fun _ => ctx.tokenHeader s r (ctx.dimensions ts)
+    | none => ctx.worker s r fun _ => ctx.tokenHeader s r (ctx.prepareTokens ts)
     | some (view,words) => return (← ctx.physical s view words proc,.continued (ts.back!.line-r.number))
 
 @[inline] def Entry.collected (stop : Cursor) (rows : Scope × Array Declaration) : Scope × Entry :=

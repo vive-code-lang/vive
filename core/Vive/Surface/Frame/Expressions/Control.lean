@@ -14,13 +14,15 @@ def condition (yes no : String) : Compile Unit := do
   let i := if negated then 1 else 0
   if (← peekAt i).text == "try" then
     if testedOperation (← peekAt (i+1)) negated then
-      if negated then discard take
-      discard take
+      if negated then syntaxP takeKeyword
+      syntaxP takeKeyword
       let (accepted,refused) := if negated then (no,yes) else (yes,no)
-      if let some call ← logicalCall? true then
+      if let some call ← logicalCall? then
         discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
-        return
-      return ← (← evaluator.operationHead).branch accepted refused
+      else (← evaluator.operationHead).branch accepted refused
+      let t ← peek
+      if t.text == "?" then problem t "remove '?' because 'try' already handles refusal"
+      return
   let e ← syntaxP valueExpression
   -- Structured statements place the true arm immediately after the test.
   if let .boolean site b := e then
@@ -34,7 +36,7 @@ private def guardPredicate (e : Expr) (target : Option String) : Compile Unit :=
     let st ← get
     -- Several branches of one predicate can need the same cleanup.
     if st.recoveryLabel.isSome || (compound && !st.closing.isEmpty) then
-      some <$> recoveryTarget (st.recoveryLabel.getD ⟨st.failureLabel,0⟩)
+      refusalTarget
     else pure none
   let branch := fun (site : Site) (test : String → String → Compile Unit) => do
     let yes ← freshLabel
@@ -86,10 +88,10 @@ def guardEdges : Compile Unit := do
   for e in conditions do guardPredicate e target
 
 private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit := do
-  let outer := (← get).loopTargets
-  modify fun s => {s with loopTargets := (stop,next,s.mark) :: outer}
+  let outer := (← get).loop
+  modify fun s => {s with loop := some (stop,next,s.mark)}
   block
-  modify fun s => {s with loopTargets := outer}
+  modify fun s => {s with loop := outer}
 
 private abbrev Visits := RangeSeed (Compile Unit)
 
@@ -268,6 +270,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
   return no
 
 def refreshSelections : Compile Unit := do
+  -- Repeated static rows share source positions, even when their operands differ.
   unless (← get).producers.isEmpty do modify fun s => {s with producers := {}}
   if (← get).cursor.values?.any (·.selected?.isSome) then
     modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames}}
@@ -285,7 +288,7 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
   let s := tok.toSite
   match tok.text with
   | "if" =>
-    discard take
+    syntaxP takeKeyword
     let no ← conditionalBody s block
     if ← accept "else" then
       let fall ← fallsThrough
@@ -298,7 +301,7 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
     else mark s no
   | "repeat" | "for" =>
     if tok.text == "repeat" && (← peekAt 1).text == "<indent>" then
-      discard take
+      syntaxP takeKeyword
       let body ← freshLabel
       let test ← freshLabel
       let stop ← freshLabel
@@ -313,7 +316,7 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
       let inputs ← syntaxP Logical.traversalHead
       counted s inputs (if inputs.extent matches .count then block else itemBody inputs.fields)
   | "while" =>
-    discard take
+    syntaxP takeKeyword
     let test ← freshLabel
     let body ← freshLabel
     let stop ← freshLabel
@@ -326,8 +329,8 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
     mark s stop
   | "break" | "continue" =>
     unless (← peekAt 1).text == ";" do return false
-    discard take
-    let (stop,test,keep)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"
+    syntaxP takeKeyword
+    let some (stop,test,keep) := (← get).loop | problem tok "loop transfer outside a loop"
     expect ";"
     closeTo keep
     jump s (if tok.text == "break" then stop else test)

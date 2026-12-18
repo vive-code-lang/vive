@@ -42,7 +42,7 @@ pub fn read_cell(rows:view<Cell>, i:word) -> value:Cell ! original:view<Cell>
 
 pub fn initialize(edit rows:mutview<Cell>, i:word):u16
   rows[0] = Cell(true, 258)
-  return score(rows, i)?
+  return score(rows, i)
 
 type BE16 = bytes<u16be>
 
@@ -82,7 +82,7 @@ pub fn suffix(src:&u16[4], i:word) -> body:u16[] ! all:u16[]
 
 fn flag_at(xs:bool[], i:word):bool => xs[i]
 
-pub fn enabled(packet:Packet):bool => flag_at(packet.flags, packet.count)?
+pub fn enabled(packet:Packet):bool => flag_at(packet.flags, packet.count)
 
 pub fn row_flags(rows:Packet[], i:word):bool[]@rows => rows[i].flags
 

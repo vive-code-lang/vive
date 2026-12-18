@@ -82,8 +82,8 @@ def all (b : StaticBlock) (env : InstanceScope) := Task.copies b env b.family.ro
 
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 
-def ReadsPrefix (r : Rules) (s : State) (body : FamilyBody) (env : InstanceScope) (i : Nat) (p : Prefix) :=
-  s.read r.writer.root (r.writer.catalogView body env i).head (Vive.Surface.Frame.FamilyOutput.bodyView r.writer body) i = .ok p
+def ReadsPrefix (r : Rules) (s : State) (body : FamilyBody) (i : Nat) (p : Prefix) :=
+  s.read r.writer.root (directive body r.writer.mask i) (Vive.Surface.Frame.FamilyOutput.bodyView r.writer body) i = .ok p
 
 def endBlock (group : Bool) (n : Nat) (s : State) :=
   if group then s.push (dedent n) else s
@@ -102,31 +102,31 @@ inductive Walk (r : Rules) : Task → State → State → List ExpandedRow → P
       Walk r (.group body env) s (mid.boundary (closeCopy (r.writer.site.getD (body.first+1)) (s.rows.size+1)))
         (enclosed (r.writer.site.getD (body.first+1)) xs)
   | end_ (outside : i ≥ body.rows.size) : Walk r (.rows body env i prev) s s []
-  | assembly (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body env i p)
+  | assembly (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (plain : Action (r.writer.atBooks p) body env i prev none)
       (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)
       (written : Staged.Output ((r.writer.atBooks p).assembly body env i stop) "" xs)
       (rest : Walk r (.rows body env stop none) ⟨xs.foldl Array.push s.rows,p⟩ t ys) :
       Walk r (.rows body env i prev) s t (xs++ys)
-  | project (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body env i p)
+  | project (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (yes : catalogDirective (r.writer.catalogView body env i).head)
+      (yes : catalogDirective (directive body r.writer.mask i))
       (made : (r.writer.atBooks p).catalog body env i (catalogEnd body i) = .ok xs)
       (rest : Walk r (.rows body env (catalogEnd body i) none) ⟨s.rows ++ xs,p.publish r.writer.root xs⟩ t ys) :
       Walk r (.rows body env i prev) s t (xs.toList ++ ys)
-  | emit (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body env i p)
+  | emit (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (ordinary : ¬catalogDirective (r.writer.catalogView body env i).head) (written : r.piece p.codes body env i s.rows.size xs)
+      (ordinary : ¬catalogDirective (directive body r.writer.mask i)) (written : r.piece p.codes body env i s.rows.size xs)
       (append : Output.Flow s.rows xs out)
       (rest : Walk r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ⟨out,p.emitted r.writer.root out⟩ t ys) :
       Walk r (.rows body env i prev) s t (xs++ys)
-  | local_ (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body env i p)
+  | local_ (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (read : Action (r.writer.atBooks p) body env i prev (some (stop,.binding name value)))
       (rest : Walk r (.rows body (env.insert name value) stop none) ⟨s.rows,p⟩ t xs) :
       Walk r (.rows body env i prev) s t xs
-  | nest (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body env i p)
+  | nest (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (yes : Action (r.writer.atBooks p) body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)
       (allowed : r.accepts sub.body)

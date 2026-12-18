@@ -11,14 +11,14 @@ arithmetic wrapping
 
 fn build n pivot mode -> ring:Ring
   guard pivot <= n
-  ring = deque_init<SearchItem>(n)?
+  ring = deque_init<SearchItem>(n)
   using on fail ring
   for i in ..n
     id := source_id(i, pivot)
     key := priority(id)
     if mode == 1 then key = word.max - key
-    using on fail item := SearchItem(key, owner.from(id, id ^ 90)?)
-    place(edit ring, i, pivot, move item)?
+    using on fail item := SearchItem(key, owner.from(id, id ^ 90))
+    place(edit ring, i, pivot, move item)
 
 fn compare raw needle mode step -> order
   if mode == 5
@@ -35,7 +35,7 @@ fn compare raw needle mode step -> order
   return 2
 
 fn probe data:&Ring edit out:mutbytes, needle mode -> result
-  scan := deque_binary_search_by(data)?
+  scan := deque_binary_search_by(data)
   step := 0
   while try invoke deque_search_probe(data, move scan, pending, item)
     using on fail pending
@@ -51,16 +51,16 @@ fn probe data:&Ring edit out:mutbytes, needle mode -> result
         fail
     if mode == 3
       before := order == 0
-      scan = deque_partition_answer(data, move pending, before)?
+      scan = deque_partition_answer(data, move pending, before)
     else
-      scan = deque_search_answer(data, move pending, order)?
+      scan = deque_search_answer(data, move pending, order)
   using on fail scan
-  pos, found := deque_search_result(data, move scan)?
+  pos, found := deque_search_result(data, move scan)
   return (((pos << 1) | found) << 16) | step
 
 pub fn by_trace edit out:mutbytes, n pivot needle mode -> result
-  using ring := build(n, pivot, mode)?
-  return probe(&ring, edit out, needle, mode)?
+  using ring := build(n, pivot, mode)
+  return probe(&ring, edit out, needle, mode)
 
 pub opaque record CountedQuery visited:word
 
@@ -71,7 +71,7 @@ fn project_word edit policy:CountedQuery, item:&SearchItem -> key
 bind project_deque_key<CountedQuery,SearchItem,word> project_word
 
 pub fn simple_queries n pivot needle -> result
-  using ring := build(n, pivot, 0)?
+  using ring := build(n, pivot, 0)
   using policy := CountedQuery(0)
-  pos, found := deque_binary_search_by_key(&ring, edit policy, &needle)?
+  pos, found := deque_binary_search_by_key(&ring, edit policy, &needle)
   return (((pos << 1) | found) << 16) | policy.visited

@@ -56,6 +56,8 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root),
                   **selected.get('authority', {}), **selected.get('source_context', {}))
+    if graph.redirects:
+        source['redirects'] = graph.redirects
     if output_format == 'source':
         return source
     return source if len(serialized(source).encode('utf-8')) < len(serialized(result).encode('utf-8')) else result

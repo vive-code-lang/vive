@@ -60,11 +60,11 @@ theorem CheckedGraph.selection (g : CheckedGraph unit) : Safety unit g.safety g.
 
 theorem checked_inference (ok : checkBindings p mode finish imports memo = .ok result)
     (chosen : prepareBindings p mode imports memo = .ok unit) :
-    ∃ safety visits table, Safety unit safety visits ∧
+    ∃ safety visits table initial, Safety unit safety visits ∧
       Requirements.infer safety visits imports.requirements = .ok table ∧
-      finish unit (if specializes unit.checked then some safety else none) table = result := by
+      finish unit ⟨initial,if specializes unit.checked then some safety else none⟩ table = result := by
   obtain ⟨g,table,hit,_,_,eq⟩ := checked_graph ok chosen
-  exact ⟨g.safety,g.visits,table,g.selection,hit,eq⟩
+  exact ⟨g.safety,g.visits,table,g.instances,g.selection,hit,eq⟩
 
 def Authorized (p : Checked) (visits : List ProcInstance) (seed : List Requirements.Fact) :=
   ∃ table, Requirements.infer p visits seed = .ok table ∧

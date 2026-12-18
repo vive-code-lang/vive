@@ -237,7 +237,7 @@ private def forwardingGuard : IO Unit := do
 private def specializedCase : IO Unit := do
   let compile := fun (actual : String) => do
     let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
-      "pub fn outer(edit n, mode)\n  guard mode == 1\n  spend(" ++ actual ++ ", edit n)?\n"
+      "pub fn outer(edit n, mode)\n  guard mode == 1\n  spend(" ++ actual ++ ", edit n)\n"
     let raw ← Vive.Compiler.fromSource text
     let (g,_) ← raw.prepareRoots "outer"
     -- Keep the branch in the worker so the interval checker must justify it.

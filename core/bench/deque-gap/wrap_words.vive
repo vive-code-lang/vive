@@ -5,4 +5,4 @@ fn untimed(phase boundary:word)
 
 instantiate WrappedWords untimed
 
-pub fn wrap_words_run(n mode:word):word => wrap_words_phase(n, mode, 0)?
+pub fn wrap_words_run(n mode:word):word => wrap_words_phase(n, mode, 0)

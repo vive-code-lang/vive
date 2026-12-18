@@ -25,13 +25,13 @@ fn walk(edit a b c d:Lease, limit:Count, mode:Mode):Reply
       break
     let sample:Sample
     if i == 0
-      sample = read(edit a)?
+      sample = read(edit a)
     else if i == 1
-      sample = read(edit b)?
+      sample = read(edit b)
     else if i == 2
-      sample = read(edit c)?
+      sample = read(edit c)
     else
-      sample = read(edit d)?
+      sample = read(edit d)
     match sample
       Err(error) => return Reply.Err(error)
       Ok(value) =>
@@ -52,31 +52,31 @@ fn finish(take lease:Lease, prior:Reply):Reply
 fn with_d(edit a b c:Lease, limit:Count, mode:Mode):Reply
   if try invoke p.open_d(d, data)
     on fail invoke p.finish(d, unused) either
-    prior := walk(edit a, edit b, edit c, edit d, limit, mode)?
+    prior := walk(edit a, edit b, edit c, edit d, limit, mode)
     on fail fail
-    return finish(move d, prior)?
+    return finish(move d, prior)
   return Reply.Err(Code(data))
 
 fn with_c(edit a b:Lease, limit:Count, mode:Mode):Reply
   if try invoke p.open_c(c, data)
     on fail invoke p.finish(c, unused) either
-    prior := with_d(edit a, edit b, edit c, limit, mode)?
+    prior := with_d(edit a, edit b, edit c, limit, mode)
     on fail fail
-    return finish(move c, prior)?
+    return finish(move c, prior)
   return Reply.Err(Code(data))
 
 fn with_b(edit a:Lease, limit:Count, mode:Mode):Reply
   if try invoke p.open_b(b, data)
     on fail invoke p.finish(b, unused) either
-    prior := with_c(edit a, edit b, limit, mode)?
+    prior := with_c(edit a, edit b, limit, mode)
     on fail fail
-    return finish(move b, prior)?
+    return finish(move b, prior)
   return Reply.Err(Code(data))
 
 pub fn run(limit:Count, mode:Mode):Reply
   if try invoke p.open_a(a, data)
     on fail invoke p.finish(a, unused) either
-    prior := with_b(edit a, limit, mode)?
+    prior := with_b(edit a, limit, mode)
     on fail fail
-    return finish(move a, prior)?
+    return finish(move a, prior)
   return Reply.Err(Code(data))

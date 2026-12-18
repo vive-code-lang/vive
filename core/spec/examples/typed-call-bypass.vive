@@ -5,5 +5,5 @@ fn change(edit xs:mutview<u8>):word
 
 fn held(edit xs:mutbytes):word
   child:bytes := xs[..1]
-  i := change(edit xs)?
+  i := change(edit xs)
   return child[i]

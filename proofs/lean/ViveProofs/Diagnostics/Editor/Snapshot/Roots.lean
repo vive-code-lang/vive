@@ -88,12 +88,17 @@ theorem capture (ok : Returned (captureRoots paths supplied_ choices) u out v) :
   obtain ⟨dir,start,located,loaded,view,_⟩ := capture_all ok
   exact ⟨dir,start,located,loaded,view⟩
 
+private theorem boundEntry (ok : Files.bindEntry base false seed name types = .ok out) :
+    out.sourceTexts = base.sourceTexts ∧ out.texts = base.texts := by
+  exact ⟨Captured.bound_source ok,Captured.bound ok⟩
+
 theorem loadRoots (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v) :
     ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) choices dir ps files.sourceTexts ∧
       files.texts = rendered files.sourceTexts := by
   obtain ⟨base,_,roots,finish⟩ := then_.mp ok
   obtain ⟨dir,start,directory,inputs⟩ := capture roots
-  rw [Captured.bound_source (lifted.mp finish).1,Captured.bound (lifted.mp finish).1]
+  obtain ⟨raw,view⟩ := boundEntry (lifted.mp finish).1
+  rw [raw,view]
   exact ⟨dir,start,directory,inputs⟩
 
 theorem loadEntry (ok : Returned (Vive.Source.loadEntry path texts providers) u files v) :
@@ -105,7 +110,8 @@ theorem loadEntry (ok : Returned (Vive.Source.loadEntry path texts providers) u 
   obtain ⟨s,_,scan,ret⟩ := then_.mp run
   cases (given.mp ret).1
   obtain ⟨valid,_,roots⟩ := walk scan (Recorded.empty rfl rfl rfl)
-  rw [Captured.bound_source (lifted.mp finish).1,Captured.bound (lifted.mp finish).1]
+  obtain ⟨raw,view⟩ := boundEntry (lifted.mp finish).1
+  rw [raw,view]
   exact ⟨_,_,directory,publish valid roots,valid.published⟩
 
 end Capture

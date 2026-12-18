@@ -4,4 +4,4 @@ fn helper(x:N):N
   return x
 
 pub fn twice(x:N):N
-  return N(word(helper(x)?) + word(helper(x)?))?
+  return N(word(helper(x)) + word(helper(x)))

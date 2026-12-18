@@ -102,10 +102,10 @@ private def serviceProgram := String.intercalate "\n" [
   "ambient fn pair = f64.native_expr [x0 + 1.0, sin(x0)]",
   "pub fn observe key -> result",
   "  let value a b:f64",
-  "  pattern := load(key)?",
+  "  pattern := load(key)",
   "  fp.from_bits value pattern",
   "  invoke pair value a b ?",
-  "  result = save(a.bits, b.bits)?"]
+  "  result = save(a.bits, b.bits)"]
 
 run_cmd do
   let files : Vive.Source.Files := { texts := [("mixed.vive", serviceProgram)] }
@@ -229,7 +229,7 @@ run_cmd do
     "extern c fn load key -> bits = load_bits",
     "pub fn pair n -> first second",
     "  let x y z:f32",
-    "  pattern := load(n)?",
+    "  pattern := load(n)",
     "  fp.from_bits x pattern ?",
     "  invoke add x x y ?",
     "  fp.add z y x",

@@ -19,7 +19,7 @@ class ScopeOriginProducer(unittest.TestCase):
             self.assertEqual(inner['type'], 'Code')
             self.assertNotEqual(inner['name'], outer['name'])
             self.assertIn(inner['name'], site['instruction'])
-            call = next(s for s in inspect(path, line_of(path, 'match close(move h)?')) if s['call'])
+            call = next(s for s in inspect(path, line_of(path, 'match close(move h)')) if s['call'])
             self.assertIn(outer['name'], call['instruction'])
             self.assertNotIn(inner['name'], call['instruction'])
 

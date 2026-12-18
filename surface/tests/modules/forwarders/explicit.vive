@@ -2,15 +2,15 @@ module bindings
 import std.result (Result)
 import contracts as c
 
-pub fn identity(n:c.Value):c.Value => c.identity(n)?
-pub fn plus(n:c.Value):c.Value => c.add(n, 1)?
-pub fn middle(left right:c.Value):c.Value => c.mix(left, 0, right)?
-pub fn reverse(delta:c.Value):c.Value => c.mix(1, delta, 2)?
-pub fn zero():c.Value => c.identity(3)?
-pub fn refuse(n:c.Value):Result<c.Value,c.Code> => c.choose(false, n)?
-pub fn accept(n:c.Value):Result<c.Value,c.Code> => c.choose(true, n)?
-pub fn report():c.Report => c.report(2)?
-pub fn chained(n:c.Value):c.Value => c.add(n, 1)?
-pub fn all_bool():Result<c.Value,c.Code> => c.choose(true, 0)?
-fn step(n:c.Value) => c.add(n, 2)?
-pub fn hidden_route(n:c.Value):c.Value => step(n)?
+pub fn identity(n:c.Value):c.Value => c.identity(n)
+pub fn plus(n:c.Value):c.Value => c.add(n, 1)
+pub fn middle(left right:c.Value):c.Value => c.mix(left, 0, right)
+pub fn reverse(delta:c.Value):c.Value => c.mix(1, delta, 2)
+pub fn zero():c.Value => c.identity(3)
+pub fn refuse(n:c.Value):Result<c.Value,c.Code> => c.choose(false, n)
+pub fn accept(n:c.Value):Result<c.Value,c.Code> => c.choose(true, n)
+pub fn report():c.Report => c.report(2)
+pub fn chained(n:c.Value):c.Value => c.add(n, 1)
+pub fn all_bool():Result<c.Value,c.Code> => c.choose(true, 0)
+fn step(n:c.Value) => c.add(n, 2)
+pub fn hidden_route(n:c.Value):c.Value => step(n)

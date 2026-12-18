@@ -192,7 +192,6 @@ def producer? (e : Surface.Expr) : Option (Surface.Token × List String) :=
 where
   go (fields : List String) : Surface.Expr → Option (Surface.Token × List String)
     | .call t _ => some (t,fields)
-    | .propagate _ call => go fields call
     | .field root key => go (key.text :: fields) root
     | _ => none
 

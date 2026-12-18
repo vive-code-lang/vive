@@ -35,7 +35,7 @@ theorem Direct.active (src : Direct ln) : ln.content.call? ≠ .ok none := by
 
 def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (ln : Line) (atCall : Line → Op → Prop) :=
   ∃ inv, ln.content.call? = .ok (some inv) ∧
-    ∃ c : Choice p scope methods d ln inv, atCall (annotated c.decl ln) c.op
+    ∃ c : Choice p scope methods d ln inv, atCall (annotated c ln) c.op
 
 theorem line {frames : Frames visible d} (ok : prepareLine p scope methods d visible names b pc site frames = .ok out) :
     Extends (stream b) (stream out) ∧

@@ -1,7 +1,7 @@
 # Checked host slice lengths and indexed scalar reads
 
 In [reads.vive](../reads.vive), `slices_words` evaluates `store.rows`
-before it calls `position(n)?`. A failed conversion or index stops the
+before it calls `position(n)`. A failed conversion or index stops the
 function before it reads a field of the element.
 Use the [current replay commands](../README.md) for fixed inputs and native
 callback traces.

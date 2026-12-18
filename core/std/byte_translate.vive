@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_layouts (LECell, LECells)
+import std.byte_layouts (LECells)
 import std.byte_lookup_api (ByteLookups, LookupCells)
 import std.byte_ranges (ByteWindows)
 
@@ -13,15 +13,16 @@ pub fn byte_translate src table:bytes dst:mutbytes
 fn translate_row_blocks src table:bytes width rows count pitch:word dst:mutbytes
   guard rows > 1, pitch != count
   let size:word
-  expand LECell width cell n _
-    guard table.len >= 256 * n
-    size = count * n
-    for row in ..rows
-      expand ByteWindows rows row
-        bytes lane src 0 count pitch,
-        mutbytes out dst 0 size size
-      expand LookupCells(lane, table, out, ..)
-    return
+  static for cell n _ in LECells
+    if width == n
+      guard table.len >= 256 * n
+      size = count * n
+      for row in ..rows
+        expand ByteWindows rows row
+          bytes lane src 0 count pitch,
+          mutbytes out dst 0 size size
+        expand LookupCells(lane, table, out, ..)
+      return
   fail
 
 instantiate ByteLookups(false, ..)

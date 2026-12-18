@@ -23,19 +23,19 @@ pub fn queue(take owner:Clean, a b:word) -> next:Dirty ! owner data:word
 
 pub fn flush_outcome(take owner:Dirty):WriteState
   unpack owner handle
-  tag, code := outcome(handle)?
+  tag, code := outcome(handle)
   if tag == 0 return Cleaned(Clean(handle))
   if tag == 1 return DirtyLeft(Dirty(handle),code)
   return NoReceipt(Uncertain(handle),code)
 
 pub fn close_clean(take owner:Clean) -> data:word ! data
   unpack owner handle
-  return close(handle)?
+  return close(handle)
 
 pub fn discard_dirty(take owner:Dirty) -> data:word ! data
   unpack owner handle
-  return discard(handle)?
+  return discard(handle)
 
 pub fn release_unknown(take owner:Uncertain) -> data:word ! data
   unpack owner handle
-  return release(handle)?
+  return release(handle)

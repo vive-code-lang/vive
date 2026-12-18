@@ -10,7 +10,7 @@ pub family RangeCases T words timed begin finish
       static if words
         buffer.put(vec, head)?
       static else
-        buffer.put(vec, owner.from(head, head ^ 90)?)?
+        buffer.put(vec, owner.from(head, head ^ 90))?
 
   fn drain take vec:buffer<T> edit h:word
     using vec
@@ -32,10 +32,10 @@ pub family RangeCases T words timed begin finish
     invoke vector_swap_disjoint_slices left .. ?
 
   pub fn ranges n m a b c d mode same:word -> result:word
-    using on fail left := buffer.init<T>(n)?
-    fill(edit left, n, 0, same)?
-    using on fail right := buffer.init<T>(m)?
-    fill(edit right, m, 32, same)?
+    using on fail left := buffer.init<T>(n)
+    fill(edit left, n, 0, same)
+    using on fail right := buffer.init<T>(m)
+    fill(edit right, m, 32, same)
     h := 231
     static if timed
       invoke begin 0 either

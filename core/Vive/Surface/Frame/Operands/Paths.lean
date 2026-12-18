@@ -62,7 +62,6 @@ namespace Expressions
 
 private def isProducer : Expr → Bool
   | .awaitTask .. | .call .. => true
-  | .propagate _ arg => isProducer arg
   | _ => false
 
 private def windowIndex (src : Expr × Expr) := src matches (.window .., .index ..)
@@ -161,13 +160,20 @@ def selectedPath (symbols : Option ValueNames) (path : String) : String :=
 def tupleRole (name : Token) : String :=
   if let some (_,key) := Identifier.qualified name.text then key else name.operandName.unquoted.text
 
+structure ResultSpread where
+  position : Nat
+  fill : Bool
+  supply : String → Expr
+
 /-- At the declared width, each typed zero already occupies one place. -/
-def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=
-  if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none
-  else es.findSome? fun e => match operandRange? e with
-    | some (.fill value) => some fun _ => value
-    | some (.fields source) => some fun key => .field source (e.site.token key)
-    | _ => none
+def resultRange? (es : Array Expr) (width : Nat) : Option ResultSpread := Id.run do
+  if es.size == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then return none
+  for e in es, i in [:es.size] do
+    match operandRange? e with
+    | some (.fill value) => return some ⟨i,true,fun _ => value⟩
+    | some (.fields source) => return some ⟨i,false,fun key => .field source (e.site.token key)⟩
+    | _ => continue
+  return none
 
 inductive CallOperand where
   | place (name : String)

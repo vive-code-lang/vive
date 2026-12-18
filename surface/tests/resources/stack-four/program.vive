@@ -19,9 +19,9 @@ fn next(edit owner:Lease, val prior:Reply):Reply
       return Err(Code(data))
 
 fn minimum(edit a b c:Lease):Reply
-  first := next(edit a, Ok(63))?
-  second := next(edit b, first)?
-  return next(edit c, second)?
+  first := next(edit a, Ok(63))
+  second := next(edit b, first)
+  return next(edit c, second)
 
 fn finish(take lease:Lease, prior:Reply):Reply
   if try invoke p.finish(lease, data)
@@ -36,10 +36,10 @@ fn with_d(edit a b c:Lease, flow:Flow, value:Byte):Reply
     on fail invoke p.finish(d, unused) either
     if flow == 1
       check := Small(value)
-    first := minimum(edit a, edit b, edit c)?
-    prior := next(edit d, first)?
+    first := minimum(edit a, edit b, edit c)
+    prior := next(edit d, first)
     on fail fail
-    return finish(move d, prior)?
+    return finish(move d, prior)
   return Err(Code(data))
 
 fn with_c(edit a b:Lease, flow:Flow, value:Byte, four:bool):Reply
@@ -47,13 +47,13 @@ fn with_c(edit a b:Lease, flow:Flow, value:Byte, four:bool):Reply
     on fail invoke p.finish(c, unused) either
     let prior:Reply
     if four
-      prior = with_d(edit a, edit b, edit c, flow, value)?
+      prior = with_d(edit a, edit b, edit c, flow, value)
       if flow == 2 && prior.tag == 0
         check := Small(value)
     else
-      prior = minimum(edit a, edit b, edit c)?
+      prior = minimum(edit a, edit b, edit c)
     on fail fail
-    closed := finish(move c, prior)?
+    closed := finish(move c, prior)
     if four && flow == 3 && closed.tag == 0
       check := Small(value)
     return closed
@@ -62,18 +62,18 @@ fn with_c(edit a b:Lease, flow:Flow, value:Byte, four:bool):Reply
 fn with_b(edit a:Lease, flow:Flow, value:Byte, four:bool):Reply
   if try invoke p.open_b(b, data)
     on fail invoke p.finish(b, unused) either
-    prior := with_c(edit a, edit b, flow, value, four)?
+    prior := with_c(edit a, edit b, flow, value, four)
     on fail fail
-    return finish(move b, prior)?
+    return finish(move b, prior)
   return Err(Code(data))
 
 fn scan(flow:Flow, value:Byte, four:bool):Reply
   if try invoke p.open_a(a, data)
     on fail invoke p.finish(a, unused) either
-    prior := with_b(edit a, flow, value, four)?
+    prior := with_b(edit a, flow, value, four)
     on fail fail
-    return finish(move a, prior)?
+    return finish(move a, prior)
   return Err(Code(data))
 
-pub fn run3(flow:Flow, value:Byte):Reply => scan(.., four: false)?
-pub fn run4(flow:Flow, value:Byte):Reply => scan(.., four: true)?
+pub fn run3(flow:Flow, value:Byte):Reply => scan(.., four: false)
+pub fn run4(flow:Flow, value:Byte):Reply => scan(.., four: true)

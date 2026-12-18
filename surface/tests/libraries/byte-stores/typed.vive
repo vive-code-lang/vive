@@ -9,28 +9,28 @@ signature edit: input:mutbytes
 
 pub fn put(input, index value):Byte
   input[word(index)] = word(value)
-  return Byte(input[word(index)])?
+  return Byte(input[word(index)])
 
 pub fn literal(input):Byte
   input[0] = 255
-  return Byte(input[0])?
+  return Byte(input[0])
 
 pub fn snapshot(input):Byte
-  before := Byte(input[0])?
+  before := Byte(input[0])
   input[0] = 7
   return before
 
 pub fn partial(input, index value):Byte
   input[0] = 9
   input[word(index)] = word(value)
-  return Byte(input[0])?
+  return Byte(input[0])
 
 pub fn narrow(input, value):Nibble
   input[0] = word(value)
-  return Nibble(input[0])?
+  return Nibble(input[0])
 
 pub fn window(input, first last index value):Byte
-  return put(edit input[first..last], index, value)?
+  return put(edit input[first..last], index, value)
 
 fn position(input, index):Index
   input[0] = input[0] + 1
@@ -41,16 +41,16 @@ fn rhs(input, value):Wide
   return value
 
 pub fn ordered(input, index value):Byte
-  input[word(position(..)?)] = word(rhs(..)?)
-  return Byte(input[0])?
+  input[word(position(..))] = word(rhs(..))
+  return Byte(input[0])
 
 fn index_trap(input):Nibble
   input[0] = 3
-  return Nibble(input[1])?
+  return Nibble(input[1])
 
 pub fn index_guard(input, value):Byte
-  input[index_trap(..)?] = word(rhs(..)?)
-  return Byte(input[0])?
+  input[index_trap(..)] = word(rhs(..))
+  return Byte(input[0])
 
 pub fn fill(input, count value):Index
   for i in ..word(count)

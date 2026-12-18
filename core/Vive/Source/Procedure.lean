@@ -82,21 +82,33 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   let (abi,sig) := ForeignBinding.readABI sig
   return ⟨← read sig,target,mode,callback,effect,abi⟩
 
-/-- The target operand of a mapper, callback or `dispose via` clause.
-    The same positions apply to raw and visibility-normalized rows. -/
-def workerOperand? (words : List String) : Option Nat := do
+structure HeaderTarget where
+  position : Nat
+  disposer? : Option Nat := none
+  native : Bool := false
+
+/-- Locate the selected worker or C disposer on a written or normalized row. -/
+def headerTarget? (words : List String) : Option HeaderTarget := do
   let start := (words.head?.any (["pub","private"].contains ·)).toNat
   let head := words[start]?
   if head == some "map" then
-    return start + 4 + (words[start+2]? == some "reverse").toNat
-  let via ← if head == some "extern" then
-    pure (words.idxOf "proc" + 4 + (words[start+1]? == some "region").toNat)
-  else do
-    let (_,_, "record" :: _ :: attrs) := recordModifiers (nominalHeader words).2 | none
-    let rest := (layoutOptions attrs).2
-    let "dispose" :: mode :: _ := rest | none
-    pure (words.length - rest.length + 1 + (mode == "clobbers_fp").toNat)
-  if words[via]? == some "via" then some (via+1) else none
+    return {position := start + 4 + (words[start+2]? == some "reverse").toNat}
+  if head == some "extern" then
+    let via := words.idxOf "proc" + 4 + (words[start+1]? == some "region").toNat
+    if words[via]? == some "via" then return {position := via+1}
+    none
+  let (_,_, "record" :: _ :: attrs) := recordModifiers (nominalHeader words).2 | none
+  let rest := (layoutOptions attrs).2
+  let "dispose" :: mode :: _ := rest | none
+  let first := words.length - rest.length
+  let via := first + 1 + (mode == "clobbers_fp").toNat
+  let native := words[via]? == some "c"
+  unless native || words[via]? == some "via" do none
+  return {position := via+1,disposer? := some first,native}
+
+def workerOperand? (words : List String) : Option Nat := do
+  let target ← headerTarget? words
+  if target.native then none else some target.position
 
 def Declaration.mapCallback [Monad m] (d : Declaration) (resolve : String → m String) : m Declaration := do
   let words := d.header.words

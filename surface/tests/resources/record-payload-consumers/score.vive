@@ -47,28 +47,28 @@ fn inner(gate:Gate, mode:Mode, named:bool):Reply
     on fail invoke p.finish(b, unused) either
     let total:Score
     if named
-      picked:Score := match named_value(gate)?
-        Have(pair) => left(pair, mode)?
-        Short(code) => right(Score(code)*10 + 3, mode)?
+      picked:Score := match named_value(gate)
+        Have(pair) => left(pair, mode)
+        Short(code) => right(Score(code)*10 + 3, mode)
       total = picked
     else
-      picked:Score := match result_value(gate)?
-        Ok(pair) => left(pair, mode)?
-        Err(code) => right(17 + Score(code), mode)?
+      picked:Score := match result_value(gate)
+        Ok(pair) => left(pair, mode)
+        Err(code) => right(17 + Score(code), mode)
       total = picked
     prior:Reply := Ok(total)
     on fail fail
-    return close(move b, prior)?
+    return close(move b, prior)
   return Err(Code(data))
 
 pub fn run(gate:Gate, mode:Mode, named manual:bool):Reply
   if try invoke p.open_a(a, data)
     on fail invoke p.finish(a, unused) either
-    prior := inner(gate, mode, named)?
+    prior := inner(gate, mode, named)
     on fail fail
     if manual
-      last := close(move a, Ok(0))?
+      last := close(move a, Ok(0))
       if prior.tag == 0 && last.tag != 0 return last
       return prior
-    return close(move a, prior)?
+    return close(move a, prior)
   return Err(Code(data))

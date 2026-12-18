@@ -46,5 +46,5 @@ pub fn f64_bits_ge left right -> yes => f64.from_bits(left) >= f64.from_bits(rig
 pub fn f32_view_finite(data:bytes)
   finite := 1
   for x in data.u32le
-    finite &= f32_bits_is_finite(x)?
+    finite &= f32_bits_is_finite(x)
   guard finite != 0

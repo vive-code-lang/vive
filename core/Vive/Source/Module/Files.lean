@@ -92,14 +92,16 @@ def FileSymbols.plain : FileSymbols := ⟨fun _ => ⟨id⟩⟩
 
 /-- A file imported through a dotted standard name keeps that name
     when the SDK moves. Other imported files use relative paths. -/
+def Files.installedModules (files : Files) : Symbols := Id.run do
+  let mut names := {}
+  unless files.localImports do
+    for (path,src) in files.texts do
+      for (dep,file) in files.importsAt path src do
+        if dep.standard then names := names.insertIfNew file dep.name
+  return names
+
 def Files.modulePrefixes (files : Files) (dir : System.FilePath) : Analysis.NameIndex String :=
-  let installed : Symbols := Id.run do
-    let mut names := {}
-    unless files.localImports do
-      for (path,src) in files.texts do
-        for (dep,file) in files.importsAt path src do
-          if dep.standard then names := names.insertIfNew file dep.name
-    return names
+  let installed := files.installedModules
   ⟨fun file => match installed[file]? with
     | some name => "#`module_std_" ++ Identifier.component (name.drop 4) ++ "_"
     | none => FileNames.modulePrefix (relativeImport file dir)⟩
@@ -362,13 +364,17 @@ def Files.templateScopes (files : Files) (available : FamilyMap)
     let own := (files.names.getD file {}).own.templates
     defs.fold (fun acc name row => acc.insert (own.getD name name) row) index) external
   let bind := fun (names : Symbols) => names.filterMap fun _ target => registry[target]?
-  let definitions := files.templateBindings.map fun _ names => bind names.templates
-  let scopes := files.names.map fun _ names => bind names.templates
+  let live := files.names
+  let archived := files.templateBindings
+  let keys := fun file => (live[file]?.map (·.templates)) <|> (archived[file]?.map (·.templates))
+  let definitions := archived.map fun _ names => bind names.templates
+  let scopes := live.map fun _ names => bind names.templates
   let definitions := definitions.insertMany scopes
   ⟨fun file =>
     let own := available.getD file {}
     let direct := (scopes.getD file {}).filter fun name _ => !own.contains name
-    {direct,definitions}⟩
+    {direct,definitions, target := fun supplier name =>
+      ((keys (supplier.getD file)).bind (·[name]?)).getD name}⟩
 
 /-- Keep the original order of re-exports inside each dependency batch. -/
 def ImportPlan.byBatch (p : ImportPlan) (groups : List (List String)) : Std.HashMap String ImportPlan :=

@@ -9,6 +9,6 @@ fn choose(n:N):Result<N,Code>
   return Ok(n)
 
 pub fn run(n:N, mode:Mode):Out
-  match choose(n)?
+  match choose(n)
     Ok(value) => return Out(value) + Out(mode)
     Err(error) => return (Out(10) + Out(error)) / (Out(1) - Out(mode))

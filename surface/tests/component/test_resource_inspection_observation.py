@@ -15,7 +15,7 @@ SOURCE = '''module inspection
 domain Count = 0..=9
 fn choose(n:Count):Count => n
 fn unused(n:Count):Count => n
-pub fn run(n:Count):Count => choose(n)?
+pub fn run(n:Count):Count => choose(n)
 '''
 
 

@@ -24,7 +24,7 @@ def Cause.text (d : Proc) : Cause → String
   | .anchor _ name => s!"cannot end a named lender of live window '{name}'"
   | .window _ name note => s!"'{name}' has a live mutable window{note}"
   | .preflight e => "window preflight and call refusal: " ++ e
-  | .propagated e => s!"{e} when '?' returns err from procedure '{d.sourceName}'"
+  | .propagated e => s!"{e} when procedure '{d.sourceName}' propagates refusal"
 
 def label (d : Proc) (pc : Nat) := (d.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
 

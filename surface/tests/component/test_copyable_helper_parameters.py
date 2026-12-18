@@ -6,17 +6,17 @@ from surface.tests.fixtures.lease_snapshots import PAYLOADS, check, client, repl
 SELECTION = """
 fn leaf(val value:Payload, trip:bool):Score
   saved := value
-  value = replace()?
+  value = replace()
   guard !trip
-  return score(saved)?
+  return score(saved)
 fn relay(value:Payload, trip:bool):Score
-  first := leaf(value,false)?
-  second := leaf(value,trip)?
+  first := leaf(value,false)
+  second := leaf(value,trip)
   return first + second
 fn selected(saved:Payload, gate:Gate, mode:Mode):Score
   return match try leases.probe(gate)
-    ok(_) => relay(saved,mode == 1)?
-    err(_) => relay(other()?,mode == 2)?
+    ok(_) => relay(saved,mode == 1)
+    err(_) => relay(other(),mode == 2)
 """
 
 

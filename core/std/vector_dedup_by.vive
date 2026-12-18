@@ -120,18 +120,18 @@ namespace vector_dedup
     invoke compact_finish cursor vec?
 
   pub fn by_with_settlement<P,S,T> edit vec policy settlement
-    adjacent<MutableDedupComparison,P,S,T,word>(..) ?
+    adjacent<MutableDedupComparison,P,S,T,word>(..)
 
   pub fn by_with<P,T> edit vec policy
     using settlement := ImplicitDedupSettlement()
-    by_with_settlement(edit vec policy settlement)?
+    by_with_settlement(edit vec policy settlement)
 
   pub fn by_key_with_policy<P,S,T,K> edit vec policy settlement
-    adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
+    adjacent<ProjectedDedupComparison,P,S,T,K>(..)
 
   pub fn by_key<P,T,K:key> edit vec policy
     using settlement := ImplicitDedupSettlement()
-    by_key_with_policy<P,ImplicitDedupSettlement,T,K>(edit vec policy settlement)?
+    by_key_with_policy<P,ImplicitDedupSettlement,T,K>(edit vec policy settlement)
 
 # Alternate loans so each comparison borrows just one new resident.
 # Exhaustion returns the length. Predicate refusal propagates to the caller.
@@ -160,7 +160,7 @@ fn first_shared_duplicate<P,T> data:&buffer<T> edit policy -> start
 # settlement and check up to two more residents on each iteration.
 pub fn vector_dedup_by_ref<P,T> edit vec policy
   let same, cursor:compact<T>, earlier later
-  start := first_shared_duplicate(&vec, edit policy)?
+  start := first_shared_duplicate(&vec, edit policy)
   if start < vec.len
     compact.open cursor vec start ?
     if try compact.next(cursor, earlier)

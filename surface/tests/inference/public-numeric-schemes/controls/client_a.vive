@@ -9,8 +9,8 @@ fn larger(a b:Count):Count
     return a
   return b
 
-pub fn run_count(a b:Count):Count => larger(a, b)?
-pub fn run_repeat(a b:Count):Count => larger(larger(a, b)?, b)?
+pub fn run_count(a b:Count):Count => larger(a, b)
+pub fn run_repeat(a b:Count):Count => larger(larger(a, b), b)
 
 pub fn run_byte(a b:Byte):Byte
   if a > b

@@ -19,13 +19,8 @@ private theorem closing_file (read : Blocks.finishBlock m d = .ok unit) : unit.f
     cases read; rfl
   · cases read; rfl
 
-private theorem step_file (ok : Block ctx r s t) : t.result.file = s.result.file := by
-  obtain ⟨b,run,rfl⟩ := ((issueRow_iff s).mp ok).2
-  have keep : (b.dedent r).result.file = b.result.file := by
-    unfold Blocks.State.dedent
-    split <;> first | rfl | (split <;> rfl)
-  rw [keep]
-  obtain ⟨ln,_,ok⟩ := bind_iff.mp run
+private theorem add_file (ok : (s : Blocks.State).add types ln capture = .ok t) :
+    t.result.file = s.result.file := by
   unfold Blocks.State.add at ok
   by_cases empty : ln.words.isEmpty <;> simp only [empty,if_true,if_false,Bool.false_eq_true,pure_bind,bind_pure] at ok
   · cases ok; rfl
@@ -38,6 +33,19 @@ private theorem step_file (ok : Block ctx r s t) : t.result.file = s.result.file
       exact closing_file last
     · cases ok; rfl
   · exact opening_file ok
+
+private theorem step_file (ok : Block ctx r s t) : t.result.file = s.result.file := by
+  obtain ⟨b,run,rfl⟩ := ((issueRow_iff s).mp ok).2
+  have keep : (b.dedent r).result.file = b.result.file := by
+    unfold Blocks.State.dedent
+    split <;> first | rfl | (split <;> rfl)
+  rw [keep]
+  unfold Bodies.Context.bindOperands Bodies.Context.issuedOperands at run
+  split at run
+  · split at run
+    · exact add_file run
+    · exact add_file (bind_iff.mp run).choose_spec.2
+  · exact add_file (bind_iff.mp run).choose_spec.2
 
 private theorem rows_file (h : Read (Block ctx) rows s t) : t.result.file = s.result.file := by
   induction h with

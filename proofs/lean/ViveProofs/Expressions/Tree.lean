@@ -121,13 +121,5 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
     exact Simulates.bind (run size binds) fun next val =>
       Simulates.bind (runMore next.size (Binds.emitted binds pre next)) fun more rhs =>
         finish more.size (more.holds val) rhs
-  | @propagate token args mark call ih =>
-    have direct : (Expression.expr c (.call token args)).run s = .ok (sym, st) := by
-      simpa only [Expression.expr] using built
-    obtain ⟨actions, emitted, run⟩ := ih direct
-    refine ⟨actions, emitted, ?_⟩
-    intro env vars size binds
-    rw [eval]
-    exact run size binds
 
 end ViveProofs.Expressions

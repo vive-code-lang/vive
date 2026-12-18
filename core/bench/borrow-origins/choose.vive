@@ -7,7 +7,7 @@ pub fn choose_inner a b:&OriginBox, side:word -> inner:&OriginItem@a|b
 # The intermediate is a choice. Its field can outlive it while both original
 # views remain live.
 pub fn choose a b:&OriginBox, side:word -> item:&word@a|b
-  using inner := choose_inner(a, b, side)?
+  using inner := choose_inner(a, b, side)
   return &inner.value
 
 pub fn on_error a b:&OriginBox, side:word ! item:&word@b|a

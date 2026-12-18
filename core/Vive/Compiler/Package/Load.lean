@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.JsonInput
-import Vive.Compiler.Diagnostic
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Sources
@@ -36,24 +35,28 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
-/-- A pinned dispatch reads every provider of the selected method,
-    including the absence of overrides and layouts reached only by a key. -/
-private def dispatchReads (identity : String) (modules : List Surface.Package.Interface)
-    (published : List Promises.Published) (expected : Json) : List String :=
+/-- A saved worker reads layouts from its slots and dispatch keys,
+    including methods with no current override. -/
+private def promiseReads (identity : String) (modules : List Surface.Package.Interface)
+    (units : List Unit) (published : List Promises.Published) (expected : Json) : List String :=
+  -- The promise names suppliers. Dependency reads use linked record keys.
+  let records := Core.deferredIndex fun _ => Std.HashMap.ofList <|
+    units.flatMap fun u => u.records.map fun r => (Surface.Driver.SelectionNames.spell {} r.name,r.name)
   let get := fun (row : Json) k => (row.getObjVal? k).toOption.getD .null
+  let layouts := fun (row : Json) =>
+    let types := (Surface.Package.jsonPairs (get row "referencedTypes")).toOption.getD []
+    types.filterMap fun (name,_) => (records.get[name]?).map ("type/" ++ ·)
   let reads := fun (row : Json) symbol =>
     match row.getObjVal? "bindings" with
-    | .error _ => []
-    | .ok b =>
-      let types := (Surface.Package.jsonPairs (get b "referencedTypes")).toOption.getD []
-      ("bindings/" ++ symbol) :: types.map (fun (n,_) => "type/" ++ n)
+    | .error _ => layouts row
+    | .ok b => ("bindings/" ++ symbol) :: layouts b ++ layouts row
   let workers := published.flatMap fun w => reads (get expected w.name) w.worker.signature.name
   let types := Surface.Package.exportedNames identity modules (·.nominals)
   workers ++ types.flatMap fun e =>
     let methods := get (get expected e.name) "methods"
     (e.source.exports.inherent.getD e.symbol {}).toList.flatMap fun (label,key) => reads (get methods label) key
 
-/-- Reads added to the captured source by a successful dispatch review. -/
+/-- Reads added to the captured source by a successful promise review. -/
 def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (result : Product)
     (deps : List Unit) (expected : Json) : Result (List String) := do
   let units := result.image :: deps
@@ -62,33 +65,7 @@ def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (res
   let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
   let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
   Promises.check published expected shapes
-  return dispatchReads r.identity interfaces published expected
-
-/-- Display the defining member or, if its interface wasn't imported,
-    a public name that selects the same declaration. -/
-private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
-    (deps : List Unit) (message : String) : String := Id.run do
-  let mut names : Source.Symbols := {}
-  let mut aliases : Source.Symbols := {}
-  for (_,m) in scope.modules do
-    let owner := if m.name.isEmpty then m.origin else m.origin ++ "."
-    for members in [m.nominals,m.core,m.exports.tables] do
-      for (name,id) in members do
-        let label := owner ++ name
-        if id == Surface.Package.memberName m.package m.name name then
-          names := names.insert id label
-        else
-          aliases := aliases.insert id (Source.preferredSpelling label aliases[id]?)
-  names := Diagnostic.localNominals files {} (aliases.insertMany names)
-  -- An imported signature can contain a type no public name selects.
-  for dep in deps do
-    for h in dep.headers do
-      for d in h.declarations do
-        let some key := Surface.Frame.TypeNames.declared? d | continue
-        let some name := d.sourceName? | continue
-        unless names.contains key do
-          names := names.insert key (h.file.elim name (· ++ "::" ++ name))
-  return Diagnostic.render names message
+  return promiseReads r.identity interfaces units published expected
 
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/
@@ -108,7 +85,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
       let wanted := (tableImports source.program dep).toOption.getD []
       let dep ← if wanted.isEmpty then pure dep else do
         let more ← supply wanted
-        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
+        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[],dep.routes?⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
   let mut prepared := prepared
   if let some contract := r.contract then

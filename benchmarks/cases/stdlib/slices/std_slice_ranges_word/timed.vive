@@ -4,5 +4,5 @@ import "../std_slice_common/clock.vive" (slice_begin, slice_end, slice_elapsed)
 instantiate RangeCases word true true slice_begin slice_end
 
 pub fn timed_case n m a b c d mode same:word -> result:word
-  if n == 18446744073709551615 then return slice_elapsed(m)?
-  return ranges(n, m, a, b, c, d, mode, same)?
+  if n == 18446744073709551615 then return slice_elapsed(m)
+  return ranges(n, m, a, b, c, d, mode, same)

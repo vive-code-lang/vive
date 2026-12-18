@@ -9,7 +9,7 @@ import time
 from . import contracts, dependencies
 from .cache import file_stamps, files_current, stamp
 from .compiler import write
-from .images import Images, SavedFrames
+from .images import Images, SavedFrames, supplier_order
 from .manifest import SDK_ROOT, closure, encode
 
 INDEX_SOURCES = (__file__, contracts.__file__, dependencies.__file__)
@@ -103,7 +103,7 @@ def source_request(p, deps, project, *, full):
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
                 templateBindings=[s for d in deps for s in images.header(d).get("templateBindings", ())],
                 logicalImports=list(images.logical_interfaces(deps).values()),
-                imports=[images.admission_path(d, full) for d in deps])
+                imports=[images.admission_path(d, full) for d in supplier_order(deps)])
 
 
 def source_inputs(pkg, driver):
@@ -187,7 +187,11 @@ class CheckedPackages:
                 self._archive_generations.clear()
             install(self.installed, package, restored=bool(self._archive_generations))
         self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
-        self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
+        # structure tracks each archive revision. Track the live body separately
+        # when the same worker arrives through a packed reader.
+        for name, version in row["versions"].items():
+            if not package.binary or name not in self.body_versions:
+                self.body_versions[name] = [package.key, version]
 
 
 def attach_metadata(image, source):
@@ -229,6 +233,19 @@ class PackageReader:
         self.images.put(pkg, image)
         return state
 
+    def reviewed(self, image=None):
+        pkg = self.package
+        if not pkg.contract or not pkg.dependencies:
+            return {}
+        if image is None:
+            own = contracts.selection_index(self.images, pkg)
+            logical = self.images.logical_interfaces([pkg])
+        else:
+            own = contracts.selection_inputs(image)
+            logical = image.get("logical", {})
+        imports = {p.key: contracts.selection_index(self.images, p) for p in closure(pkg)}
+        return {k: self.store.expected("header", k) for k in contracts.reviewed_imports(logical, own, imports)}
+
     def source(self, old, inputs):
         pkg = self.package
         manifest = str(pkg.path)
@@ -243,13 +260,18 @@ class PackageReader:
                     current = True
         uses, observed = old.get("uses", {}), old.get("native_uses", {})
         same_admission = current and all(self.lookup(k) == v for k, v in uses.items())
+        reviewed = {}
+        if same_admission and pkg.contract:
+            # An unchanged opaque frame can delegate to another host.
+            reviewed = self.reviewed()
+            same_admission = reviewed == old["reviewed"]
         if same_admission and all(self.lookup("native/" + n) == v for n, v in observed.items()):
             if moved is not None and self.store.seed_status != "read":
                 self.store.save("admission", pkg.key, encode(old))
             return old, {}
 
         queries = uses.keys() | {"native/" + n for n in observed}
-        deps = self.visibility.imports(self.scope, queries)
+        deps = self.visibility.imports(self.scope, queries, reviewed)
         if same_admission:
             image = self.refresh(deps)
             state = dict(old, native_uses={n: self.lookup("native/" + n) for n in observed})
@@ -316,24 +338,26 @@ class PackageReader:
                 key = "static/" + dep.identity
                 if version := self.lookup(key):
                     uses[key] = version
-            # Open definitions can depend on another scoped provider.
-            if missing := uses.keys() - queries:
+            image = result["image"]
+            attach_metadata(image, result)
+            reviewed = self.reviewed(image)
+            missing = uses.keys() - queries
+            missing_headers = reviewed and reviewed.keys() - {p.key for p in deps}
+            if missing or missing_headers:
                 queries.update(missing)
-                selected = self.visibility.imports(self.scope, queries)
-                if len(selected) > len(deps):
+                selected = self.visibility.imports(self.scope, queries, reviewed)
+                if missing_headers or len(selected) > len(deps):
                     deps = selected
                     continue
             files = file_stamps(result["files"])
             if all(st[4] <= start for st in files.values()):
                 break
 
-        image = result["image"]
-        attach_metadata(image, result)
         cached = set(result.get("cachedBodies", ()))
         frames.save(dest, image["members"], result["memoRecords"], cached)
         self.images.put(pkg, image, cached_bodies=cached)
         state = dict(files=files, aliases=source_aliases(files, pkg.path.parent), local_files=result.get("localFiles", False),
-                     edges=edges, uses=uses, native_uses=observed)
+                     edges=edges, uses=uses, native_uses=observed, reviewed=reviewed)
         report = dict(checked=result["checked"], reused=result["reused"], admitted_packages=[pkg.identity])
         return image, state, report
 

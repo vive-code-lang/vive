@@ -122,7 +122,7 @@ theorem readCount_iff : Frame.Dimension.readCount codes ts = .ok (out,size) ↔
     (∀ ws s, ¬ ComputedSize codes ts ws s) ∧ ts = out ∧
       ∃ n, Family.PrimitiveNumber (String.join (ts.toList.map (·.text))) n ∧ toString n = size := by
   simp only [← computed_size_iff, ← Family.primitive_iff]
-  unfold Frame.Dimension.readCount
+  unfold Frame.Dimension.readCount Frame.Dimension.countResult
   cases Frame.Dimension.evaluate codes ts with
   | ok pair => cases pair; simp
   | error issue =>
@@ -140,7 +140,7 @@ theorem required_code_issue (bad : (Frame.Dimension.readCount codes ts).toOption
     Frame.Dimension.required codes ts = .error issue := by
   have ev : Frame.Dimension.evaluate codes ts = .error (some issue) := by
     simp [Frame.Dimension.evaluate,Frame.Dimension.integer,Except.map,failed,Except.mapError,Bind.bind,Except.bind]
-  simp only [Frame.Dimension.required,Frame.Dimension.readCount,ev] at bad ⊢
+  simp only [Frame.Dimension.required,Frame.Dimension.readCount,Frame.Dimension.countResult,ev] at bad ⊢
   split <;> simp_all [Except.map,Except.toOption]
 
 theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
@@ -152,23 +152,22 @@ theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
 
 /-- A generated count updates only its own position, even on failure. -/
 theorem generated_count {ts probe : Array Token}
-    (generated : ts.any (fun t => (codes.definition? t.toSite).isSome)) :
+    (generated : Frame.Dimension.siteBound codes ts) :
     let site := fun (xs : Array Token) => (xs[0]!.sourceLine,xs[0]!.sourceColumn)
     Frame.Dimension.bound? (Frame.Dimension.bind codes known types ts) probe =
-      if site ts = site probe then (Frame.Dimension.readCount codes ts).toOption.map Prod.snd
+      if site ts = site probe then (Frame.Dimension.required codes ts).toOption
       else Frame.Dimension.bound? types probe := by
   intro site
   simp only [Frame.Dimension.bind,generated,↓reduceIte,pure,Bind.bind,Id.run,
     Frame.Dimension.bound?,Std.HashMap.getElem?_insert,beq_iff_eq]
   by_cases same : site ts = site probe
-  · erw [if_pos same,if_pos same]
-    exact required_size
+  · erw [if_pos same,if_pos same]; rfl
   · erw [if_neg same,if_neg same]
 
 /-- Successful ordinary counts preserve every site. An unresolved count
     can record its issue only at its own position. -/
 theorem ordinary_count {ts : Array Token}
-    (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false) :
+    (ordinary : Frame.Dimension.siteBound codes ts = false) :
     let next := (Frame.Dimension.bind codes known types ts).counts
     next = types.counts ∨ ((Frame.Dimension.readCount codes ts).toOption = none ∧
       ∀ p, (next[p]?).map Thunk.get =
@@ -190,9 +189,18 @@ theorem ordinary_count {ts : Array Token}
     · erw [if_pos same,if_pos same]; simp [Frame.Dimension.required,r,Except.map]; rfl
     · erw [if_neg same,if_neg same]
 
+/-- Ordinary occurrences share the resolved size under both spellings. -/
+theorem ordinary_spelling {ts : Array Token}
+    (ordinary : Frame.Dimension.siteBound codes ts = false)
+    (fresh : types.bindings.contains (Frame.Dimension.key ts) = false)
+    (read : Frame.Dimension.readCount codes ts = .ok (out,size)) :
+    Frame.Dimension.bind codes known types ts =
+      (types.insert (Frame.Dimension.key ts) size).insert (Frame.Dimension.key out) size := by
+  simp [Frame.Dimension.bind,ordinary,fresh,read]
+
 /-- The defining file can diagnose an invalid catalog before a
     dependent count reports that its known supplier is missing. -/
-theorem unavailable_catalog (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false)
+theorem unavailable_catalog (ordinary : Frame.Dimension.siteBound codes ts = false)
     (failed : Frame.Dimension.readCount codes ts = .error issue)
     (named : known issue.token.text = true) (missing : codes.groupAt? issue.token = none) :
     Frame.Dimension.bind codes known types ts = types := by

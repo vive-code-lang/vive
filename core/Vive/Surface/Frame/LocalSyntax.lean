@@ -72,51 +72,48 @@ def localNames (key : Parse Token) : Parse (Token × List Token) := do
   while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
   return (first,rest.reverse)
 
-open scoped Vive.Surface.Pass.Recursion in
-private def groupLabel (i : Nat) : Parse Bool := do
-  repeat
-    discard <| localNames Surface.take
-    if (← get).pos == i+1 then return true
-    discard localAnnotation
-    unless ← Surface.accept "," do return false
-  return false
+private def groupLabels (ts : Array Token) (start : Nat) : List Nat := Id.run do
+  let mut c : Cursor := {path := "", tokens := ts, pos := start}
+  let mut names := []
+  for _ in [start:ts.size] do
+    let .ok _ next := localNames Surface.take c | break
+    names := (next.pos-1) :: names
+    let .ok true after_ := (localAnnotation *> Surface.accept ",") next | break
+    c := after_
+  return names
 
-/-- A legal header can start with a composed word even inside an
-    initializer. Replay the header context across complete words. -/
-private def headerAt (ts : Array Token) (i : Nat) (pick : Nat → Nat × String) : Bool := Id.run do
-  if i == 0 then return false
-  if ts[i-1]!.text == ":=" then return true
-  -- Opening the inputs ends any preceding header.
-  let marker := ts[:i].findRev? (fun t => t.text matches "(" | "{")
-  let composed := marker.any (·.text == "{")
-  let mut first := if composed then 0 else i-2
-  let mut q := Substitution.Qualifier.bare
-  let mut assigned := false
-  for j in [first:i] do
-    if j < first then continue
-    let (next,word) := pick j
-    first := next
-    if next == i && (word == ":=" || assigned && word == "move") then return true
-    assigned := word == ":="
-    if composed then
-      q := q.after word.front fun _ => word
-      if !Template.adjacent ts (next-1) then q := q.after ' ' fun _ => ""
-  return q.headerName
+/-- The enclosing match marks only statement arms, before a static
+    selection can separate those rows from their header. -/
+def statementArrow? (ts : Array Token) :=
+  ts.findIdx? fun t => t.isIntrinsic && t.text == "=>"
+
+def declarationHead (ts : Array Token) :=
+  Logical.Calls.inlineStart ts ((statementArrow? ts).elim 0 (·+1)) (ts.size-1)
 
 /-- A colon can type an initializer or the final name of a declaration group.
-    Read the groups before substituting names so an operand label in the
-    same row keeps its literal spelling. -/
-def localLabel (ts : Array Token) (i : Nat) (keyword : Nat → Nat × String) : Bool := Id.run do
-  if headerAt ts i keyword then return true
-  let (next,op) := keyword (Logical.Calls.inlineStart ts 0 (ts.size-1))
-  let start ← match op with
-    | "let" => pure next
+    Find them once so argument labels in the same row stay literal. -/
+def localLabels (ts : Array Token) : List Nat := Id.run do
+  unless ts.any (·.text == ":") do return []
+  let head := declarationHead ts
+  let next := head+1
+  let group? := match ts[head]!.text with
+    | "let" => some (groupLabels ts next)
     | "edit" =>
-      let some arrow := (ts.extract next i).findIdx? (·.text == "->") | return false
-      pure (next+arrow+1)
-    | "using" => return i == Logical.Layout.Line.usingName ts (next-1)
-    | _ => return ts.any (·.text == ":=") (i+2) && (Logical.typedInitializer? ts i).isSome
-  return groupLabel i {path := "",tokens := ts,pos := start} matches .ok true _
+      let arrow := Logical.Calls.through ts.size (fun i => ts[i]!.text != "->") next
+      some (groupLabels ts (arrow+1))
+    | "using" => some [Logical.Layout.Line.usingName ts head]
+    | _ => none
+  let mut labels := group?.getD []
+  let mut initialized := false
+  for j in [:ts.size] do
+    let i := ts.size-1-j
+    if ts[i]!.text == ":=" then
+      initialized := true
+      labels := (i+1) :: labels
+      if ts[i+1]?.any (·.text == "move") then labels := (i+2) :: labels
+    else if initialized && group?.isNone && (Logical.typedInitializer? ts i).isSome then
+      labels := i :: labels
+  return labels.filter fun i => ts[i+1]?.any (·.text == ":")
 
 /-- Names sharing an annotation copy a single initializer. An
     unannotated tuple uses the ordered operands of its own head. -/
@@ -125,21 +122,21 @@ def matchDestination : Parse (Token × List Token × Option String × Bool) := d
       pure (← parseName,[])
     else localNames parseName
   let ty ← localAnnotation
-  let fresh ← Surface.accept ":="
-  unless fresh do Surface.expect "="
+  let fresh ← acceptKeyword ":="
+  unless fresh do expectKeyword "="
   return (first,rest,ty,fresh)
 
 def localGroup (compact : Bool) : Parse LocalGroup := do
   let c ← get
   if compact && (Logical.viewInitializer? c.tokens c.pos).isSome then
-    discard Surface.take
+    takeKeyword
     let name ← parseName
     let ty ← localAnnotation
-    Surface.expect ":="
+    expectKeyword ":="
     return ⟨name,[],ty,some (← valueExpression),true⟩
   let (first,rest) ← localNames parseName
   let ty ← localAnnotation
-  let initial ← if compact then Surface.expect ":=" *> (some <$> valueExpression) else pure none
+  let initial ← if compact then expectKeyword ":=" *> (some <$> valueExpression) else pure none
   return ⟨first,rest,ty,initial,false⟩
 
 end Vive.Surface.Frame

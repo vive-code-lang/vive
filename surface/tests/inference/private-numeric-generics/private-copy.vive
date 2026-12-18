@@ -4,4 +4,4 @@ fn next<T:integer>(val x:T):T
   x += 1
   return x
 
-pub fn delta(n:Count):Count => next(n)? - n
+pub fn delta(n:Count):Count => next(n) - n

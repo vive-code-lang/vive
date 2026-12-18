@@ -20,7 +20,7 @@ class ProviderEditContext(ProviderFiles):
         revision = self.inspect('run')['revision']
         self.apply('run', revision, (HERE / 'resource.body').read_text().rstrip())
         selected = self.inspect('run', include_context=True)['context']['functions']
-        self.assertIn('Done(seed)?', selected['run']['body'])
+        self.assertIn('Done(seed)', selected['run']['body'])
         close = 'provider.vive::close_ticket'
         self.assertIn(close, selected['run']['calls'])
         self.assertEqual(selected[close]['parameters'], [['owner', 'provider.Ticket', 'take']])

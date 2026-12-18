@@ -110,10 +110,10 @@ pub fn dispatch mode x -> out
   invoke checked x out ?
 
 pub fn select mode x -> out
-  a := dispatch(2 3)?
-  b := dispatch(2 x)?
-  c := dispatch(mode x)?
-  d := dispatch(0 x)?
+  a := dispatch(2 3)
+  b := dispatch(2 x)
+  c := dispatch(mode x)
+  d := dispatch(0 x)
   return (a + b) ^ c ^ d")
   let plan := ContextCalls.prepare checked "select" (InputPlan.analyze checked)
   let caller ← IO.ofExcept (plan.graph.procedure "select")

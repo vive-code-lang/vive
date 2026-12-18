@@ -1,5 +1,5 @@
 pub import "channels.vive" (channel_difference, channel_dot_difference, split_ratio)
-import std.view_fold (ColumnSums, PairwiseColumnSums, PairwiseSum, RowSums)
+import std.view_fold (ColumnSums, PairwiseColumnSums, PairwiseSum)
 import std.byte_views (byte_split_mut)
 import "../../fixtures/media/planar.vive" (sws_planar_rgb)
 
@@ -121,7 +121,7 @@ pub fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
     dst.u16le[@offset +% 2 *% i] = value >> 16
 
 pub fn split_views(src:bytes, edit dst:mutbytes, offset first count:word)
-  low high := byte_split_mut(dst, offset)?
+  low high := byte_split_mut(dst, offset)
   for i in first..count
     x := src.u32le[@4 *% i]
     low.u16le[@2 *% i] = x & 65535
@@ -164,7 +164,7 @@ pub fn selected_square(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     pos := 4 *% i
     raw := if src.len != 0 then src.u32le[@pos] else dst.u32le[@pos]
-    x := f32.from_bits(raw)?
+    x := f32.from_bits(raw)
     bits := (x * x).bits
     magnitude := bits & 0x7fffffff
     select.lt result f32.inf.bits magnitude 0x7fc00000 bits
@@ -178,8 +178,12 @@ pub fn shared_product(src:bytes, edit dst:mutbytes, n:word)
     select.lt value u32.max wide adjusted 23
     dst.u32le[@4 * i] = value.low
 
-fragment WriteSums syntax rows place dst n local pos src
-  expand RowSums rows n 4 src pos (src.f32le[@pos])
+fragment WriteSums syntax rows place dst n local pos
+  static expand value row in rows
+    value := row.f32le[@0]
+  for pos in 1..n
+    static for value row in rows
+      value += row.f32le[@4 * pos]
   static for j, value row in rows
     dst.f32le[@4 * j] = value
 
@@ -212,8 +216,8 @@ pub fn subtract_broadcast(src:bytes, edit dst:mutbytes, n:word)
   offset := src.u32be[@0]
   for i in ..n
     delta := dst.u32le[@4 *% i]
-    x := f32.from_bits(delta)?
-    y := f32.from_bits(offset)?
+    x := f32.from_bits(delta)
+    y := f32.from_bits(offset)
     dst.u32le[@4 *% i] = (x - y).bits
 
 # Every row subtracts from the same columns. The last lane can stop the loop.
@@ -341,7 +345,7 @@ fn payload_word(src:bytes, i narrow:word) -> value:word
 static for (name, changing) in [(payload_width, 0), (alternating_width, 1)]
   pub fn name(src:bytes, edit dst:mutbytes, val narrow:word)
     for i in ..(dst.len / 4)
-      dst.u32le[@4 *% i] = payload_word(src i narrow)?
+      dst.u32le[@4 *% i] = payload_word(src i narrow)
       if changing != 0 then narrow ^= 1
 
 pub fn selected_inputs(src other:bytes, edit dst:mutbytes, left right pitch offset:word)
@@ -360,8 +364,8 @@ pub fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
   for i in ..(dst.len / 4)
     at := 4 *% i
     bits := if held != 0 then dst.u32le[@at] else src.u32le[@at]
-    a := f32.from_bits(bits)?
-    b := f32.from_bits(other.u32le[@at])?
+    a := f32.from_bits(bits)
+    b := f32.from_bits(other.u32le[@at])
     bits = (a + b).bits
     magnitude := bits & i32.max.bits
     select.lt bits f32.inf.bits magnitude f32.nan.bits bits
@@ -624,13 +628,13 @@ fn shifted_mix(raw:word) -> out:word
 pub fn mix_fields(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     raw := src.u64le[@i *% 8]
-    mixed := shifted_mix(raw)?
+    mixed := shifted_mix(raw)
     dst.u32le[@i *% 4] = mixed
 
 pub fn maximum_square(src:bytes, edit dst:mutbytes)
   best := 0
   for raw in src.u64le
-    mixed := shifted_mix(raw)?
+    mixed := shifted_mix(raw)
     best = max(best mixed)
   dst.u64le[@0] = best *% best
 
@@ -652,7 +656,7 @@ pub fn typed_peak(src:bytes, edit dst:mutbytes, backward shift:word)
   best := u32(0)
   for i in ..length
     offset := if backward != 0 then last -% i *% 4 else i *% 4
-    candidate := shifted_score(u32(src.u32le[@offset]), distance)?
+    candidate := shifted_score(u32(src.u32le[@offset]), distance)
     best = max(best, candidate)
     dst.u32le[@4 *% i] = best.bits
 
@@ -698,7 +702,7 @@ pub fn mark_rows(edit dst:mutbytes, first:word, width:word, pitch:word, rows:wor
     dst[0] = i & 255
     let row:mutbytes
     bytes.window row dst first width pitch rows i ?
-    advance_row(edit row)?
+    advance_row(edit row)
     drop(row)
 
 pub fn add_ratio(edit dst:mutbytes)
@@ -842,8 +846,8 @@ pub fn indexed_sum src:bytes edit dst:mutbytes first stop:word -> last:word
   for i in first..stop
     mulhi high i 4
     at := i *% 4
-    x := f32.from_bits(dst.u32le[@at])?
-    y := f32.from_bits(src.u32le[@at])?
+    x := f32.from_bits(dst.u32le[@at])
+    y := f32.from_bits(src.u32le[@at])
     dst.u32le[@at] = (x + y).bits
   return high
 
@@ -882,7 +886,7 @@ pub fn lookup_scale src table:bytes edit dst:mutbytes
     raw := table.u32be[@index]
     let x:f32
     fp.from_bits x raw ?
-    x = add_samples(x, x)?
+    x = add_samples(x, x)
     dst.u32le[@i *% 4] = x.bits
 
 # Both operations contribute exceptions even when only the square is stored.

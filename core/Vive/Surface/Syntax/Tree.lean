@@ -14,7 +14,6 @@ inductive Expr where
   | field (root : Expr) (name : Token)
   | index (root : Expr) (site : Site) (position : Expr)
   | window (root : Expr) (site : Site) (first stop : Expr)
-  | propagate (token : Token) (arg : Expr)
   | awaitTask (token : Token) (arg : Expr)
   deriving Inhabited, Repr
 
@@ -65,7 +64,7 @@ def Expr.site : Expr → Site
   | .literal t _ => t.toSite
   | .boolean s _ | .index _ s _ | .window _ s .. => s
   | .name t | .unary t _ | .binary t .. | .call t _ | .field _ t |
-    .propagate t _ | .awaitTask t _ => t.toSite
+    .awaitTask t _ => t.toSite
 
 /-- Recover a bare spelling when a place alias is also a code name. An
     explicitly dotted field has no such spelling. -/
@@ -135,7 +134,7 @@ def Expr.methodCandidate (base : Expr) (next : Token) : Bool :=
   (next.text == "(" || next.text == "<") && base.afterIndex
 
 def Expr.indexedMethodCall : Expr → Bool
-  | .call t _ | .propagate _ (.call t _) => t.indexedMethod?.isSome
+  | .call t _ => t.indexedMethod?.isSome
   | _ => false
 
 def Token.methodSuffix (method : Token) : Token := {method with text := "." ++ method.text}

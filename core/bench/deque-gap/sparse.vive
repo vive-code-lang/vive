@@ -10,11 +10,11 @@ static table Cases
 
 static for name grow in Cases
   pub fn name cap next cut mask -> result
-    using on fail cells := slots.init<owner>(cap)?
+    using on fail cells := slots.init<owner>(cap)
     bits := mask
     for i in ..cap
       if bits & 1 != 0
-        slots.put(cells, i, owner.from(i + 10)?)?
+        slots.put(cells, i, owner.from(i + 10)) ?
       bits >>= 1
 
     count := next

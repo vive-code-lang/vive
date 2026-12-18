@@ -8,20 +8,20 @@ import std.owned_deque (
 pub variant Report = Ok size first:word | InitRefused | Unexpected derive copy forget
 
 fn read_first(root:&Deque<word>):word
-  using walk := deque_iter(root)?
-  using item := deque_iter_next(root, edit walk)?
+  using walk := deque_iter(root)
+  using item := deque_iter_next(root, edit walk)
   return item
 
 # Close the iterator before changing the deque.
 pub fn run():Report
   on fail return Report.InitRefused()
-  using queue := deque_init<word>(4)?
+  using queue := deque_init<word>(4)
   on fail return Report.Unexpected()
-  deque_push_back(edit queue, 10)?
-  deque_push_back(edit queue, 20)?
-  deque_push_front(edit queue, 5)?
-  first := read_first(&queue)?
-  guard deque_remove(edit queue, 1)? == 10
-  deque_rotate_left(edit queue, 1)?
-  guard deque_pop_front(edit queue)? == 20
-  return Report.Ok(deque_len(&queue)?, first)
+  deque_push_back(edit queue, 10)
+  deque_push_back(edit queue, 20)
+  deque_push_front(edit queue, 5)
+  first := read_first(&queue)
+  guard deque_remove(edit queue, 1) == 10
+  deque_rotate_left(edit queue, 1)
+  guard deque_pop_front(edit queue) == 20
+  return Report.Ok(deque_len(&queue), first)

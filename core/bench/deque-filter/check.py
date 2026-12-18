@@ -173,7 +173,7 @@ failures={
     fail
   drop anchor
   using value
-  deque_filter_keep_current(edit scan)?'''),
+  deque_filter_keep_current(edit scan)'''),
 }
 diagnostics={}
 for label,(reason,body) in failures.items():

@@ -16,11 +16,11 @@ class StandardDequeGet(unittest.TestCase):
         source = """import std.owned_deque as d
 type Ring = d.Deque<word>
 pub fn push(edit q:Ring)
-  d.deque_push_back(edit q,7)?
+  d.deque_push_back(edit q,7)
 pub fn run():word
-  using q := d.deque_init<word>(1)?
-  push(edit q)?
-  return d.deque_len(&q)?
+  using q := d.deque_init<word>(1)
+  push(edit q)
+  return d.deque_len(&q)
 """
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / 'push.vive'
@@ -30,7 +30,7 @@ pub fn run():word
             readonly = source.replace('push(edit q', 'push(q')
             for body, reason in [
                 (readonly, "'q' is read-only"),
-                (readonly.replace('d.deque_push_back(edit q,7)?', 'k := 7\n  invoke d.deque_push_back q k ?'),
+                (readonly.replace('d.deque_push_back(edit q,7)', 'k := 7\n  invoke d.deque_push_back q k ?'),
                  "input 'q' requires edit"),
             ]:
                 file.write_text(body)
@@ -45,7 +45,7 @@ pub fn run():word
         source = """import std.owned_deque as d
 type Ring = d.Deque<word>
 pub fn lend(left:&Ring, right:&Ring, index:word) -> item:&word@left
-  return d.deque_get(left,index)?
+  return d.deque_get(left,index)
 """
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / 'borrow.vive'

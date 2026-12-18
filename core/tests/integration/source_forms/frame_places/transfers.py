@@ -96,7 +96,7 @@ def nested_recovery(work):
       8 => return n +% 80
       16 => return n +% 160
       _ => return 102
-  using on fail item := owner.from(n)?
+  using on fail item := owner.from(n)
   guard item[0] == 64
   drop item
   return 42

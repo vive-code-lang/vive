@@ -13,12 +13,12 @@ fn tick(edit buf:Vector<word>, item:Item, flag:bool):Pair
   return Pair(item, flag)
 
 pub fn run(n:Wide, flag:bool, flow:Flow):Wide
-  using buf := v.init<word>(0)?
+  using buf := v.init<word>(0)
   state := State(Pair(0, false), 2)
   saved := state
-  state.pair = tick(edit buf, Item(n), flag)?
+  state.pair = tick(edit buf, Item(n), flag)
   if flow == 1
-    checked := Small(state.pair.left)?
+    checked := Small(state.pair.left)
   length:Wide := 0
   while try invoke v.pop<word>(edit buf, part)
     length += 1
@@ -30,8 +30,8 @@ fn finish(take buf:Vector<word>, item:Item, flag:bool):Pair
   return Pair(item, flag)
 
 pub fn consumed(n:Wide, flag:bool):Wide
-  item := Item(n)?
-  buf := v.init<word>(0)?
+  item := Item(n)
+  buf := v.init<word>(0)
   state := State(Pair(0, false), 2)
-  state.pair = finish(move buf, item, flag)?
+  state.pair = finish(move buf, item, flag)
   return Wide(state.pair.left)

@@ -1,6 +1,6 @@
 import std.deque_iter_mut (DequeIterMut, DequeIterMutVisit, deque_iter_mut_next, deque_iter_mut_next_back)
 
 fn reuse edit iter:DequeIterMut<owner>
-  held, item := deque_iter_mut_next(move iter)?
-  other, second := deque_iter_mut_next_back(move iter)?
+  held, item := deque_iter_mut_next(move iter)
+  other, second := deque_iter_mut_next_back(move iter)
   fail

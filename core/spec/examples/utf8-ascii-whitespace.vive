@@ -4,13 +4,13 @@ import std.utf8_view (utf8_as_str, utf8_ascii_words_clone, utf8_ascii_words_next
 
 # The cursors share the remaining word, including a two-byte nonbreaking space.
 pub fn main():word
-  using body := utf8_string_from_bytes("  red blue\u{a0} ")?
+  using body := utf8_string_from_bytes("  red blue\u{a0} ")
   using text := &body
-  using whole := utf8_as_str(text)?
-  using trimmed := utf8_str_trim_ascii(text, whole)?
-  using iter := utf8_str_split_ascii_whitespace(text, trimmed)?
-  using first := utf8_ascii_words_next(text, edit iter)?
-  using copy := utf8_ascii_words_clone(text, iter)?
-  using last := utf8_ascii_words_next_back(text, edit iter)?
-  using second := utf8_ascii_words_next(text, edit copy)?
-  return utf8_str_len(text, first)? * 10 + utf8_str_len(text, second)?
+  using whole := utf8_as_str(text)
+  using trimmed := utf8_str_trim_ascii(text, whole)
+  using iter := utf8_str_split_ascii_whitespace(text, trimmed)
+  using first := utf8_ascii_words_next(text, edit iter)
+  using copy := utf8_ascii_words_clone(text, iter)
+  using last := utf8_ascii_words_next_back(text, edit iter)
+  using second := utf8_ascii_words_next(text, edit copy)
+  return utf8_str_len(text, first) * 10 + utf8_str_len(text, second)

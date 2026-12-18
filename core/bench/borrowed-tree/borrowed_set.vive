@@ -5,15 +5,15 @@ places: word
 arithmetic wrapping
 
 pub fn borrowed_set_run n mode -> result
-  using set := btree_set_init<owner>(0)?
+  using set := btree_set_init<owner>(0)
   for i in ..n
-    btree_set_try_insert(edit set, borrow_key(n, mode, i, 0)?)?
+    btree_set_try_insert(edit set, borrow_key(n, mode, i, 0))
   using view := &set
   h := 0
   for i in ..n
     h *= 33
     let resident:&owner
-    using query := borrow_key(n, mode, i, 1)?
+    using query := borrow_key(n, mode, i, 1)
       if !try invoke btree_set_get(view, &query, resident) continue
     using resident
     h += 1

@@ -31,7 +31,7 @@ class ModuleTake(unittest.TestCase):
         for body, reason in [
             ('let backing:Vector<word>\n  unpack x backing\n  drop backing', 'private to its module'),
             ('drop x', 'no implicit disposer'),
-            ('o.finish(move x, 0, false)?\n  o.finish(move x, 0, false)?', 'not definitely live'),
+            ('o.finish(move x, 0, false)\n  o.finish(move x, 0, false)', 'not definitely live'),
         ]:
             code = source + '\nfn misuse(take x:o.Numbers)\n  ' + body + '\n'
             with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):

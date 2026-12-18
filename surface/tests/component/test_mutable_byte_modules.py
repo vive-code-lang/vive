@@ -14,14 +14,14 @@ class MutableByteModules(ReborrowClient):
         source = self.source + """
 domain Value = 0..=511
 pub fn bad(input, local:Value):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.whole(edit input, local, 0)?
+  return byte_reborrow.whole(edit input, local, 0)
 """
         self.rejects(self.client(source), 'expected byte_reborrow.Value, found Value')
 
     def test_private_helpers_and_unselected_workers_stay_private(self):
         for name in ('read_value', 'observe', 'store', 'store_byte'):
             with self.subTest(name=name):
-                source = self.source + f'pub fn bad(data:bytes):word => byte_reborrow.{name}(data)?\n'
+                source = self.source + f'pub fn bad(data:bytes):word => byte_reborrow.{name}(data)\n'
                 self.rejects(self.client(source), f"unknown procedure 'byte_reborrow.{name}'")
 
     def test_an_imported_edit_requires_a_mutable_borrow_and_an_edit_argument(self):
@@ -29,6 +29,6 @@ pub fn bad(input, local:Value):Result<byte_reborrow.Word,byte_reborrow.Code>
         self.rejects(self.client(source), 'edit input:mutbytes')
         source = self.source + """
 pub fn bad(data:bytes):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.whole(edit data, 0, 0)?
+  return byte_reborrow.whole(edit data, 0, 0)
 """
         self.rejects(self.client(source), 'expected mutbytes, found bytes')

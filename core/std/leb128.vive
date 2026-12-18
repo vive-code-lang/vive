@@ -13,7 +13,7 @@ pub fn uleb64_write dst:mutbytes offset value:word -> next:word
 
 pub fn uleb32_write dst:mutbytes offset value:word -> next:word
   guard value <= u32.max
-  return uleb64_write(..)?
+  return uleb64_write(..)
 
 # The tenth group has one significant bit. Reject redundant high zero groups.
 pub fn uleb64_read src:bytes offset:word -> next value:word

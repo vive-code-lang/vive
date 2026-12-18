@@ -87,13 +87,35 @@ theorem accept_bind (f : Bool → Parse α) :
   rw [reads_bind]
   simp
 
+@[simp] theorem reads_requireLexical {u : Unit} :
+    Reads (requireLexical a) s u t ↔ a.lexical ∧ s = t := by
+  cases u
+  simp [requireLexical,reads_ite]
+
+@[simp] theorem reads_takeKeyword {u : Unit} :
+    Reads takeKeyword s u t ↔ (token s).lexical ∧ advance s = t := by
+  simp [takeKeyword,reads_bind,and_assoc]
+
+@[simp] theorem reads_acceptKeyword_yes :
+    Reads (acceptKeyword word) s true t ↔ (token s).text = word ∧ (token s).lexical ∧ advance s = t := by
+  simp [acceptKeyword,reads_bind,reads_ite,and_assoc]
+
+@[simp] theorem reads_acceptKeyword_no :
+    Reads (acceptKeyword word) s false t ↔ (token s).text ≠ word ∧ s = t := by
+  simp [acceptKeyword,reads_bind,reads_ite,and_assoc]
+
+@[simp] theorem reads_expectKeyword {u : Unit} :
+    Reads (expectKeyword word) s u t ↔ (token s).text = word ∧ (token s).lexical ∧ advance s = t := by
+  simp [expectKeyword,reads_bind,and_assoc]
+
 /-- Logical fields and fresh places use the physical identifier alphabet.
     Expansion can mark a name before its declaration. -/
 def Named (s : Cursor) (n : String) : Prop :=
-  Vive.Identifier.valid n ∨ n.front = '`' ∨ s.hasPlace n ∨ Vive.Identifier.privateName n
+  Vive.Identifier.valid n ∨ (n.front = '`' ∧ Vive.Identifier.valid (Vive.Identifier.inside n) true) ∨
+    s.hasPlace n ∨ Vive.Identifier.privateName n
 
 theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
-  simp [Cursor.acceptsName,Named,or_assoc]
+  simp [Cursor.acceptsName,Frame.placeWord,Frame.quotedName,Frame.placeName,Frame.privateName,Named,or_left_comm,or_assoc,or_comm]
 
 @[simp] theorem named_eof : Named s "<eof>" ↔ s.hasPlace "<eof>" := by
   have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
@@ -115,7 +137,7 @@ theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
   simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
   by_cases eq : token s = n <;> split <;> simp_all
 
-/-- A read preserves every cursor field except its position. -/
+/-- Reading advances only the stream position. -/
 def context (s : Cursor) := {s with pos := 0}
 
 structure Span (s t : Cursor) : Prop where

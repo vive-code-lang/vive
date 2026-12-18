@@ -8,14 +8,14 @@ signature<T> edit: vec:buffer<T>
 
 namespace vector
   pub fn extend<T>(vec, src:T[])
-    vector_reserve(edit vec, src.len)?
+    vector_reserve(edit vec, src.len)
     buffer.extend_from_slice vec src ?
 
   # Establish room for the entire view before changing the live prefix.
   static for (append, grow) in [(extend_bytes, true), (extend_bytes_reserved, false)]
     pub fn append(edit vec:buffer<u8>, src:bytes)
       static if grow
-        vector_reserve(edit vec, src.len)?
+        vector_reserve(edit vec, src.len)
       static else
         guard src.len <= vec.capacity -% vec.len
       for b in src
@@ -31,7 +31,7 @@ namespace vector
   pub fn write_reserved<T>(vec, at, src:T[])
     stop := at + src.len
     if stop > vec.len
-      prepare_write(edit vec, at stop)?
+      prepare_write(edit vec, at stop)
       buffer.extend_from_slice vec src ?
     else
       buffer.copy_from_slice vec at stop src ?
@@ -39,10 +39,10 @@ namespace vector
   pub fn write_bytes_reserved(edit vec:buffer<u8>, at, src:bytes)
     stop := at + src.len
     if stop > vec.len
-      prepare_write(edit vec, at stop)?
-      extend_bytes_reserved(edit vec, src)?
+      prepare_write(edit vec, at stop)
+      extend_bytes_reserved(edit vec, src)
     else
-      byte_copy(src, vec[at,src.len])?
+      byte_copy(src, vec[at,src.len])
 
   # Initialize the reserved tail up to stop. Never shrink or reallocate.
   pub fn extend_to<T>(vec, stop, value:T)
@@ -52,39 +52,39 @@ namespace vector
 pub fragment EnsureLength syntax dst stop:word syntax seed=0 local vec
   place vec = dst
   if vec.len < stop
-    vector_reserve(edit vec, stop - vec.len)?
-    vector_extend_to(edit vec, stop, seed)?
+    vector_reserve(edit vec, stop - vec.len)
+    vector_extend_to(edit vec, stop, seed)
 
 namespace vector
   # Reserve the exact total when needed, then initialize the suffix.
   pub fn grow_to<T>(vec, stop, value:T)
     buffer.reserve vec stop ?
-    extend_to(edit vec, stop, value)?
+    extend_to(edit vec, stop, value)
 
   # Reserve once with the ordinary growth policy before copying the seed.
   pub fn resize_copy<T>(vec, target, value:T)
     len := vec.len
     if len < target
-      vector_reserve(edit vec, target -% len)?
-      extend_to(edit vec, target, value)?
-    else if target < len then vector_truncate(edit vec, target)?
+      vector_reserve(edit vec, target -% len)
+      extend_to(edit vec, target, value)
+    else if target < len then vector_truncate(edit vec, target)
 
   # Request exact growth only when more storage is needed.
   pub fn resize_exact<T>(vec, stop, value:T)
-    if stop < vec.len then vector_truncate(edit vec, stop)?
-    else grow_to(edit vec, stop, value)?
+    if stop < vec.len then vector_truncate(edit vec, stop)
+    else grow_to(edit vec, stop, value)
 
   # Write count copies at an initialized position, growing the live prefix
   # within its reserved capacity. A surviving suffix stays in place.
   pub fn fill_reserved<T>(vec, at count, value:T)
     stop := at + count
-    if stop > vec.len then prepare_write(edit vec, at stop)?
+    if stop > vec.len then prepare_write(edit vec, at stop)
     buffer.fill vec at stop value ?
 
   # Retain a borrowed row beyond the source's lifetime. A failed push
   # returns the fresh row for cleanup and leaves earlier rows intact.
   pub fn push_slice<T>(edit rows:buffer<buffer<T>>, src:T[])
-    vector_push(edit rows, vector_from_slice(src)?)?
+    vector_push(edit rows, vector_from_slice(src))
 
   # Establish capacity before replacing any live items.
   pub fn assign<T>(vec, src:T[])
@@ -93,5 +93,5 @@ namespace vector
       buffer.copy_from_slice vec 0 n src ?
       return
     buffer.reserve vec n ?
-    vector_clear(edit vec)?
+    vector_clear(edit vec)
     buffer.extend_from_slice vec src ?

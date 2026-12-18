@@ -9,7 +9,7 @@ from surface.tools.native_frontend import Diagnostic, request
 
 SOURCE = ROOT / 'surface/tests/records/field-resources/owners.vive'
 CASES = json.loads(SOURCE.with_name('CASES.json').read_text())
-UPDATE = 'state.pair = tick(edit buf, Item(n), flag)?'
+UPDATE = 'state.pair = tick(edit buf, Item(n), flag)'
 
 
 def inputs(row):
@@ -38,13 +38,13 @@ class RecordFieldResources(unittest.TestCase):
         row = next(r for r in CASES['histories'] if r['id'] == fault['case'])
         with workspace() as work:
             path = work / SOURCE.name
-            text = SOURCE.read_text().replace(UPDATE, 'extra := tick(edit buf, Item(n), flag)?\n  ' + UPDATE)
+            text = SOURCE.read_text().replace(UPDATE, 'extra := tick(edit buf, Item(n), flag)\n  ' + UPDATE)
             path.write_text(text)
             lib = workers(work, path, ['run'])
             check_exports(self, lib, 'run', inputs(row), fault['manual_fault_words'])
 
     def test_consumed_owner_cannot_supply_a_later_update(self):
-        source = SOURCE.read_text().replace('state.pair = finish(move buf, item, flag)?',
-                                           'state.pair = finish(move buf, item, flag)?\n  ' + UPDATE)
+        source = SOURCE.read_text().replace('state.pair = finish(move buf, item, flag)',
+                                           'state.pair = finish(move buf, item, flag)\n  ' + UPDATE)
         with self.assertRaisesRegex(Diagnostic, 'buf'):
             request('check', path=SOURCE, source=source)

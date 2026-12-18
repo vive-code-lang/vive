@@ -3,12 +3,12 @@ import "doc_stream_action.vive" (Event, doc_stream_action)
 
 fn decode(tag:word):Event
   static for (member, value) in Event
-    if tag == value return Event.member()
+    if tag == value return Event.{member}()
   fail
 
 pub fn pair(expected nullable actual wrapped empty event inner:word) -> a:word b:word
   guard nullable <= 1 && wrapped <= 1 && empty <= 1
-  fits := array_compatible(Kind(expected)?, nullable == 1, Kind(actual)?, wrapped == 1, empty == 1)?
+  fits := array_compatible(Kind(expected), nullable == 1, Kind(actual), wrapped == 1, empty == 1)
   guard inner <= 1
-  action := doc_stream_action(decode(event)?, inner == 1)?
+  action := doc_stream_action(decode(event), inner == 1)
   return word(fits), action.tag

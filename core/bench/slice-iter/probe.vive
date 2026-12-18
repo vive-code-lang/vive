@@ -12,41 +12,41 @@ fn read_borrow(item:&owner, h) -> sum => (h * 33 + item[0]) * 33 + item[1]
 fn clone_read(data:owner[], iter:SliceIter<owner>@data, h) -> sum
   let held:&owner
   scope
-    using copy := slice_iter_clone(data, iter)?
+    using copy := slice_iter_clone(data, iter)
     if !try invoke slice_iter_next(data, edit copy, held) return h
     if try invoke slice_iter_next_back(data, edit copy, last) then drop last
-  return read_borrow(held, h)?
+  return read_borrow(held, h)
 
 fn walk(data:owner[], skip mode) -> h
   let initial rest:owner[]
   sum := 7
   scope
-    using iter := slice_iter(data)?
-    sum = clone_read(data, iter, sum)?
-    initial = slice_iter_as_slice(data, iter)?
+    using iter := slice_iter(data)
+    sum = clone_read(data, iter, sum)
+    initial = slice_iter_as_slice(data, iter)
     jump:bool := true
     back := mode & 1 != 0
     while true
-      remaining := slice_iter_len(data, iter)?
-      view := slice_iter_as_slice(data, iter)?
+      remaining := slice_iter_len(data, iter)
+      view := slice_iter_as_slice(data, iter)
       guard view.len == remaining
       drop view
       sum = sum * 33 + remaining
       if !try invoke advance(data, edit iter, skip, jump, back, item) break
-      sum = read_borrow(item, sum)?
+      sum = read_borrow(item, sum)
       drop item
       jump = false
       if mode >= 2 then back = !back
-    guard slice_iter_len(data, iter)? == 0
+    guard slice_iter_len(data, iter) == 0
     if try invoke slice_iter_next(data, edit iter, extra) fail
     if try invoke slice_iter_next_back(data, edit iter, extra) fail
-    rest = slice_iter_as_slice(data, iter)?
+    rest = slice_iter_as_slice(data, iter)
   guard rest.len == 0
   return sum * 33 + initial.len
 
 pub fn iter_trace n first amount skip mode -> result
-  using vec := buffer.init<owner>(n)?
+  using vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, make_key(i)?)?
-  if try slice.open(data, vec, first, amount) return walk(data, skip, mode)?
+    buffer.put(vec, make_key(i))?
+  if try slice.open(data, vec, first, amount) return walk(data, skip, mode)
   return 23

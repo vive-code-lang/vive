@@ -103,6 +103,10 @@ private theorem resolve {go : List Expr → Compile (List Expr)}
     · simp [refused] at ok
     · exact ⟨_,by assumption,ok⟩
 
+private theorem returned {a : α} (h : Reads (pure a) u x v) : v = u ∧ some a = some x := by
+  obtain ⟨rfl,rfl⟩ := (reads_pure a).mp h
+  exact ⟨rfl,rfl⟩
+
 /-- After input groups expand, each override of the remaining range keeps its
     expression and declaration order. Filling the range leaves the state unchanged. -/
 theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List β)
@@ -130,7 +134,7 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
       ((s.operandSources gap s.inputViews.fields target).get (key f)) = choice at h ⊢
     cases choice with
     | none => exact (refused h).elim
-    | some _ => cases h; exact ⟨rfl,rfl⟩)
+    | some _ => exact returned h)
   refine ⟨rfl,?_,_,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]
@@ -154,7 +158,7 @@ def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callab
     (s : State) (f : Vive.Source.Field) : Option FrameActual :=
   let name := inputLabel (inputLabels c.frame.logical) (frameKey f)
   match frameSource s (rangeLabel (gap.operand site.toSite) name) c views
-      (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f with
+      ((s.operandSources (gap.operand site.toSite) views.fields c.frame.logical).get (frameKey f)) f with
   | some input => some input
   | none =>
     match s.role? (rangeLabel (gap.operand site.toSite) name) with
@@ -182,9 +186,9 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     simp only [rangeLabel] at h ⊢
     generalize frameSource s {rangeToken (gap.operand site.toSite) with
       text := inputLabel (inputLabels c.frame.logical) (frameKey f)} c views
-      (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f = value at h ⊢
+      ((s.operandSources (gap.operand site.toSite) views.fields c.frame.logical).get (frameKey f)) f = value at h ⊢
     cases value with
-    | some n => cases h; exact ⟨rfl,rfl⟩
+    | some n => exact returned h
     | none =>
       simp only at h
       split at h <;> try exact (refused h).elim

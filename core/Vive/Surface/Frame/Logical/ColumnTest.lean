@@ -13,7 +13,6 @@ def suffix : Parse Nat := do
   let path ← dottedFields identifier ""
   if !path.isEmpty && (← accept "(") then
     expect ")"
-    discard (accept "?")
   let op ← peek
   if ["==","!=","<","<=",">",">="].contains op.text then
     discard take
@@ -22,7 +21,8 @@ def suffix : Parse Nat := do
       discard (accept "-")
       discard (number (← take))
   let after ← peek
-  if Parser.power after.text > 2 || ["in","[","(",".","?"].contains after.text then
+  if after.text == "?" then syntaxError after "remove '?' because a predicate already propagates refusal"
+  if Parser.power after.text > 2 || ["in","[","(","."].contains after.text then
     syntaxError after "parenthesize a complete predicate list before another operator"
   return (← get).pos
 

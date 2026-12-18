@@ -4,6 +4,6 @@ import "../pair.vive" (Vector, Count, vector_len)
 pub fn count_empty(vec:&Vector<word>, limit:Count):Count
   empty:Count := 0
   for i in 0..word(limit)
-    if vector_len(vec)? == 0
+    if vector_len(vec) == 0
       empty += 1
   return empty

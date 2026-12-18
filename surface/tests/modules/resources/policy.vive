@@ -33,7 +33,7 @@ pub family LeasePolicy entry
 
   fn inspect(edit owner:Lease, value:Value):Reading
     checked := Small(value)
-    return read(edit owner)?
+    return read(edit owner)
 
   fn finish(take owner:Lease):Closed
     unpack owner backing
@@ -70,11 +70,11 @@ pub family LeasePolicy entry
       checked := Small(value)
     let result:Reading
     if flow == 3
-      result = inspect(edit first, value)?
+      result = inspect(edit first, value)
     else
-      result = read(edit first)?
+      result = read(edit first)
     on fail fail
-    closed := finish(move second)?
+    closed := finish(move second)
     if flow == 2
       checked := Small(value)
     return result, closed
@@ -86,13 +86,13 @@ pub family LeasePolicy entry
         invoke finish(move first, ignored) either
       if try invoke p.open_inner(raw_second, refused)
         second := Lease(move raw_second)
-        work inner := both(edit first, move second, flow, value)?
+        work inner := both(edit first, move second, flow, value)
         on fail fail
-        outer := finish(move first)?
-        return combine(work, outer, inner)?
+        outer := finish(move first)
+        return combine(work, outer, inner)
       issue := Open(refused)
       on fail fail
-      match finish(move first)?
+      match finish(move first)
         Ok(_) => return OpenInner(issue)
         Err(error) => return OpenAndCleanup(issue, error)
     return OpenOuter(Open(denied))

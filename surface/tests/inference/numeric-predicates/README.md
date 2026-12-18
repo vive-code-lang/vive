@@ -31,7 +31,7 @@ that input before the call.
 The predicate’s result gives no evidence about `T`. The
 [untyped integer literals](controls/ambiguous-literals.vive) 1 and 2
 default to `word`. When [no input supplies a type](controls/only-bool-auxiliary.vive),
-supply it explicitly, as in `flag<u8>(true)?`.
+supply it explicitly, as in `flag<u8>(true)`.
 
 In the [width example](controls/lexical-width.vive), a domain and a
 type parameter share the name `Bool`. The two conversions to `i16`

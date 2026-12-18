@@ -39,7 +39,7 @@ family History name Cursor front rear exact
       bytes.write out 0 u64le 1 ?
       i := 0
       while true
-        remaining := {front}_len(&iter)?
+        remaining := {front}_len(&iter)
         if i == steps
           bytes.write out 32 u64le remaining ?
           break
@@ -48,7 +48,7 @@ family History name Cursor front rear exact
           if try invoke {front}_next iter state then status = 1
         else if try invoke {front}_next_back iter state then status = 1
         pattern >>= 1
-        event(out, i, remaining, status)?
+        event(out, i, remaining, status)
         i++
     static if exact
       if with_rest != 0
@@ -64,7 +64,7 @@ instantiate History short_history SliceChunksMut slice_chunks_mut slice_rchunks_
 instantiate History exact_history SliceChunksExactMut slice_chunks_exact_mut slice_rchunks_exact_mut true
 
 pub fn chunk_history out n width kind pattern steps fail with_rest -> result
-  using data := buffer.init<word>(n)?
+  using data := buffer.init<word>(n)
   for i in ..n
     buffer.put(data, i * 5 + 11)?
   state := ChunkTrace(0, fail, 7)

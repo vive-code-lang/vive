@@ -5,7 +5,7 @@ pub fn count_empty(vec:&Vector<word>, limit:Count):Count
   empty:Count := 0
   i:Count := 0
   while i < limit
-    if vector_len(vec)? == 0
+    if vector_len(vec) == 0
       empty += 1
     i += 1
   return empty

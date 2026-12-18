@@ -3,6 +3,7 @@ import Vive.Source.Exports
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Operands.Wire
 
 namespace Vive.Source
@@ -135,6 +136,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   if d.words.head? == some "frame" then return names.linkFrame d
   let resolve := fun (site : Line) (n : String) => do
     if let some (worker,_) := privateTarget? calls n then return worker
+    let n := (calls.memberTarget? n).getD n
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
   let caller := Thunk.mk fun _ => d.procedure.elim calls fun p => (calls.enter p.name {}).1

@@ -26,4 +26,4 @@ namespace swf
       v -= (12 * b + 48 * c) * d
       v += (8 * b + 24 * c) << 30
     let rem:word
-    value, rem = signed_divmod(v, divisor)?
+    value, rem = signed_divmod(v, divisor)

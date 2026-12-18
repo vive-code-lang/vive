@@ -7,26 +7,26 @@ places: word
 pub type Fields = ByteTable<buffer<u8>>
 
 fn read_first fields:&Fields digest
-  value := fields.get_hashed("tag" digest)?
+  value := fields.get_hashed("tag" digest)
   guard value[..] == "blue"
 
 fn collect() -> fields:Fields
-  fields = byte_table_new<buffer<u8>>()?
+  fields = byte_table_new<buffer<u8>>()
   using on fail fields
-  byte_table_put(edit fields, "tag", byte_buffer_copy("blue")?)?
-  byte_table_put(edit fields, "size", byte_buffer_copy("large")?)?
+  byte_table_put(edit fields, "tag", byte_buffer_copy("blue"))
+  byte_table_put(edit fields, "size", byte_buffer_copy("large"))
   # Intern disposes of "red" because "tag" already has a value.
-  digest := byte_key_digest("tag")?
-  id := byte_table_intern_hashed(edit fields, "tag" digest, byte_buffer_copy("red")?)?
+  digest := byte_key_digest("tag")
+  id := byte_table_intern_hashed(edit fields, "tag" digest, byte_buffer_copy("red"))
   guard id == 0
-  read_first(&fields, digest)?
-  fields.put_hashed("tag" digest, byte_buffer_copy("green")?)?
+  read_first(&fields, digest)
+  fields.put_hashed("tag" digest, byte_buffer_copy("green"))
 
 pub fn ordered_fields():word
-  using rows := byte_table_finish(collect()?)?
-  guard byte_pool_len(&rows)? == 2
-  name value := rows.at(0)?
+  using rows := byte_table_finish(collect())
+  guard byte_pool_len(&rows) == 2
+  name value := rows.at(0)
   guard name == "tag", value[..] == "green"
-  second := byte_pool_key(&rows, 1)?
+  second := byte_pool_key(&rows, 1)
   guard second == "size"
   return 1

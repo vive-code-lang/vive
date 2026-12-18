@@ -3,4 +3,4 @@ pub domain Byte = 0..=u8.max
 
 fn adjust<T:integer>(value:T, extra:Count):T => value + T(extra)
 
-pub fn bad(value extra:Byte):Byte => adjust(value, extra)?
+pub fn bad(value extra:Byte):Byte => adjust(value, extra)

@@ -22,18 +22,18 @@ fn drain take vec edit h
 
 fn filled n -> vec
   h := 0
-  vec = vector_init(n + 3)?
+  vec = vector_init(n + 3)
   on fail drain(move vec, edit h)
   for i in ..n
-    item := IterPending(owner.from(i, i ^ 90)?)
+    item := IterPending(owner.from(i, i ^ 90))
     on fail settle(move item, edit h)
-    vector_push(edit vec, move item)?
+    vector_push(edit vec, move item)
 
 fn start n -> iter
   h := 0
-  vec := filled(n)?
+  vec := filled(n)
   on fail drain(move vec, edit h)
-  return vector_into_iter(move vec)?
+  return vector_into_iter(move vec)
 
 fn recover take iter -> vec
   invoke vector_into_remaining iter vec either
@@ -43,23 +43,23 @@ fn abandon take iter edit h
   drain(move vec, edit h)
 
 fn choose edit iter, bits -> item
-  if bits & 1 == 0 return vector_into_next(edit iter)?
-  return vector_into_next_back(edit iter)?
+  if bits & 1 == 0 return vector_into_next(edit iter)
+  return vector_into_next_back(edit iter)
 
 # Observe exhaustion, then recover the unread interval or settle it forwards.
 pub fn iterator_trace n steps pattern mode -> result
   h := 7
-  iter := start(n)?
+  iter := start(n)
   on fail abandon(move iter, edit h)
   bits := pattern
   repeat steps
-    h = h * 33 + vector_into_len(&iter)?
+    h = h * 33 + vector_into_len(&iter)
     if try invoke choose(edit iter, bits, item)
       settle(move item, edit h)
     else
       h = h * 33 + 255
     bits >>= 1
-  left := vector_into_len(&iter)?
+  left := vector_into_len(&iter)
   h = h * 33 + left
   if mode == 0
     vec := recover(move iter)
@@ -75,7 +75,7 @@ pub fn iterator_trace n steps pattern mode -> result
       settle(move item, edit h)
       abandon(move iter, edit h)
       fail
-  vector_into_release_empty(move iter)?
+  vector_into_release_empty(move iter)
   return h
 
 fn advance edit cur, code -> item
@@ -101,7 +101,7 @@ fn finish take cur, mode edit h -> vec
 
 # A back step can fill a front vacancy. Keeping without a vacancy refuses.
 pub fn compact_trace n steps pattern mode -> result
-  vec := filled(n)?
+  vec := filled(n)
   let cur
   compact.open cur vec
   h := 13

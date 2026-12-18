@@ -61,21 +61,19 @@ private structure CallInputs where
   types : List (String × Ty)
   indices : Array Nat
   operands : Array String
-  borrowed : List (Ty × Nat)
   copies : Array (Nat × Ty)
   shared : Bool
 
 private structure CallOperand where
   name : String
   position : Nat
-  formal : Slot
   input : Source.Formal
   loan : Bool
 
 private structure Reuse where
   position : Nat
   first : Surface.Frame.CallMode
-  taken : Option Nat
+  changes : Bool
 
 /-- A fresh loan gets its own place. Only direct uses of the same input
     count toward the snapshots Surface inserts. -/
@@ -83,16 +81,15 @@ private def occurrences (c : Surface.Frame.Callable) (indices : Array Nat) (boun
   let uses := Analysis.groupRows (bound.toList.filter (!·.loan)) fun a => (indices[a.position]!,a.position,c.mode a.input)
   uses.filterMap fun _ rows => do
     let (k,mode) :: _ :: _ := rows | none
-    return Reuse.mk k mode ((rows.find? (·.2 == .take)).map Prod.fst)
+    return Reuse.mk k mode (c.logical && rows.any fun (_,m) => m matches .edit | .take)
 
-/-- Surface saves a scalar before a later move. Subsequent shared
-    aggregate reads and references get private operands at entry. -/
+/-- Dispatch follows argument evaluation. Save a value when another
+    operand can change its place, regardless of their written order. -/
 private def Frame.snapshot (f : Frame) (ty : Ty) (k : Nat) (kind : Surface.Frame.CallMode)
     (roles : Reuse) : Bool := Id.run do
-  let ⟨pos,first,moved?⟩ := roles
+  let ⟨pos,first,changes⟩ := roles
   unless kind matches .read | .value do return false
-  if let some moved := moved? then
-    return k < moved && ScalarInputs.scalarType f.body ty
+  if changes && !ty.isLoan then return true
   if pos == k || !(first matches .read | .value) then return false
   if ty matches .ref _ then return first == .read && kind == .read
   return ty.requiresUniqueActual && (ty.useParams f.src.records .duplicate).isSome &&
@@ -133,7 +130,6 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
   let labels := Surface.Frame.inputLabels c.frame.logical
   let mut forward := !labels.isEmpty
   let inputs := c.inputs
-  let mut borrowed := []
   let mut copies := #[]
   let mut shared := false
   let mut bound : Array CallOperand := #[]
@@ -153,12 +149,12 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
     shared := shared || indices.contains i
     let loan := direct.isNone
     forward := forward && !loan && name == label && slots[i]!.name == formal.name
-    bound := bound.push ⟨name,k,formal,a,loan⟩
+    bound := bound.push ⟨name,k,a,loan⟩
     indices := indices.push i
     types := bindings
   -- A later argument can change how Surface prepares the first one.
   let uses := if shared then occurrences c indices bound else {}
-  for ⟨name,k,formal,a,loan⟩ in bound do
+  for ⟨name,k,a,loan⟩ in bound do
     let i := indices[k]!
     let reuse := if shared then uses[i]? else none
     let kind := c.mode a
@@ -176,21 +172,16 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
       copies := copies.push (k,Ty.ref slot.ty)
       args := args.push ("&" ++ text)
       continue
-    -- A physical worker can edit a private copy of a known scalar.
-    -- A potentially owned input still lends its storage.
-    let value := !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
-    let mode := if value && (readOnly || reuse.isSome) then "" else kind.argument
-    -- Retained, unborrowed scalars have identical live states in either place.
-    let fresh := reuse.any fun roles => if c.logical then f.snapshot slot.ty k kind roles
-      else value && slot.ty.requiresUniqueActual
-    if fresh || (value && mode.isEmpty && c.captureMode a == .edit &&
-        (!q.decl.liveOnExit true formal || !q.decl.liveOnExit false formal || SlotState.hasLoan f.live i)) then
-      copies := copies.push (k,slot.ty)
+    let mode := if !c.logical && (readOnly || reuse.isSome) then "" else kind.argument
     guard (!readOnly || mode.isEmpty || (slot.ty.isLoan && kind == .edit))
-    if readOnly && !value && kind == .frame then
-      borrowed := (slot.ty,k) :: borrowed
+    let detach := mode.isEmpty && c.detachesInput a false (fun _ =>
+      let ty := q.decl.args[k]!.ty
+      (ty.useParams f.src.records .duplicate).any List.isEmpty &&
+        (ty.useParams f.src.records .forget).any List.isEmpty)
+    if detach then guard ((slot.ty.useParams f.src.records .duplicate).isSome)
+    if detach || reuse.any (f.snapshot slot.ty k kind) then copies := copies.push (k,slot.ty)
     args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
-  return ⟨dst,types,indices,if forward then #[".."] else args,borrowed,copies,shared⟩
+  return ⟨dst,types,indices,if forward then #[".."] else args,copies,shared⟩
 
 private def Frame.expectedTag (f : Frame) (name : String) :=
   f.destinations.any fun i => match f.slots[i]!.ty with
@@ -329,7 +320,7 @@ private def canFault (ctx : Context) (f : Frame) : Bool := Id.run do
 
 /-- Keep the source indices for obligations and reports. The transfer
     uses private indices for values and newly borrowed references. -/
-private def Frame.callFrame (f : Frame) (indices : Array Nat) (copies : Array (Nat × Ty)) (logical : Bool) :
+private def Frame.callFrame (f : Frame) (indices : Array Nat) (copies : Array (Nat × Ty)) :
     Option (Frame × Array Nat × List Ty) := do
   if copies.isEmpty then return (f,indices,[])
   let mut physical := indices
@@ -339,14 +330,13 @@ private def Frame.callFrame (f : Frame) (indices : Array Nat) (copies : Array (N
     let i := indices[k]!
     physical := physical.set! k (f.slots.size + inputs.size)
     inputs := inputs.push (i,ty)
-    if logical && !ty.isLoan && !TypeGrowth.isGround ty then captured := ty :: captured
+    if !ty.isLoan && !TypeGrowth.isGround ty then captured := ty :: captured
   return (← f.stageInputs? inputs,physical,captured.reverse)
 
 private def preservesLoans (ctx : Context) (q : CheckedProc) (ts : List Ty)
-    (borrowed : List (Ty × Nat)) (loans : Thunk (List TypeBindings.Env)) :=
-  ctx.effects.preservesStorage q ts borrowed && loans.get.all fun bs =>
+    (loans : Thunk (List TypeBindings.Env)) :=
+  ctx.effects.preservesStorage q ts && loans.get.all fun bs =>
     ctx.effects.preservesStorage q (TypeBindings.substTuple ts bs)
-      (borrowed.map fun (ty,k) => (ty.subst bs,k))
 
 private def sharedInputs (ctx : Context) (f : Frame) (logical : Bool) (target : CheckedProc)
     (ts : List Ty) (indices : List Nat) (reads : Thunk ScalarReads) : Bool := Id.run do
@@ -376,10 +366,10 @@ private def Frame.checkExits? (frame : Frame) (q : CheckedProc)
 /-- Validate the selected call, its residual obligations and both exits. -/
 private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env)) (fault : Thunk Bool)
     (peer : Peer) : Option Suggestion := do
-  let ⟨dst,types,indices,args,borrowed,copies,shared⟩ ← bindCall ctx f peer
+  let ⟨dst,types,indices,args,copies,shared⟩ ← bindCall ctx f peer
   let q := peer.worker
   let slots := f.slots
-  let (frame,physical,captured) ← f.callFrame indices copies peer.call.logical
+  let (frame,physical,captured) ← f.callFrame indices copies
   let actuals := physical.toList.map fun i => (i,none)
   let methods := ctx.requirements.methods.get.read
   let caller := Check.Caller.indexed frame.body frame.slots
@@ -396,14 +386,14 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
     guard (!(ctx.pending.get.getD worker []).any (canSelect ctx.requirements f.body ts))
   let reads := ctx.effects.selectedReads target ts
   if shared then guard (sharedInputs ctx frame peer.call.logical target ts physical.toList reads)
-  guard (preservesLoans ctx target ts borrowed loans)
+  guard (preservesLoans ctx target ts loans)
   guard (!ctx.effects.faults.blocked.contains worker || fault.get)
   guard (respectsCallers ctx f op)
   frame.checkExits? q dst indices physicalOp (ctx.effects.withoutErr.contains worker)
   let obligations ← obligations? ctx f op impl captured
   let text := if peer.emptyValue then "..0" else
     let name := Surface.Driver.quotedWorker? peer.spelling args.isEmpty (f.expectedTag peer.spelling)
-    name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+    name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.effects target ts bindings impl reads

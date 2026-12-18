@@ -53,7 +53,8 @@ def probe := readName false none
 def resolve := readName true none
 
 def resolveOperand (t : Token) (required := true) : Compile String := do
-  if let some why := (← get).missingInput? t then
+  let s ← get
+  if let some why := s.missingInput? t then
     syntaxP <| Surface.parseError t "S_NAME" why
   readName required (some t) t.text
 
@@ -76,14 +77,41 @@ def declarationSite (d : Source.Line) : Compile String := do
   let path := d.file.getD (← get).cursor.path
   return s!"{path}:{d.number}:{d.column}"
 
+private def State.slotNames (s : State) (slot : String) :=
+  let path := (s.signature.logical.bind (·.inputPaths?)).bind (·.lookup slot)
+  let labels := path.getD [(s.slotLabels.lookup slot).getD slot]
+  labels.map (Surface.spellName ∘ SourceSlots.operandLabel)
+
+private def State.expandedOperand? (s : State) (site : Site) : Option String := do
+  let row ← s.calls.bodySites[site.line-1]?
+  let .bound name _ _ := row.token site.sourceColumn | none
+  return name
+
+/-- A template input can supply a single key or an entire path.
+    A conversion hint names the input where it was written. -/
+def State.writtenOperand? (s : State) (e : Expr) : Option String := do
+  let key? := s.expandedOperand? e.site
+  match e with
+  | .name t =>
+      if let some key := key? then return key
+      guard (s.reserved.contains t.text)
+      return ".".intercalate (s.slotNames t.tagName)
+  | .literal _ n => return key?.getD (toString n)
+  | .field base f =>
+      if let some key := key? then
+        if s.expandedOperand? base.site == some key then return key
+      return (← s.writtenOperand? base) ++ "." ++ key?.getD (spellName f.tagName)
+  | .index base _ i =>
+      if let some key := key? then return key
+      return (← s.writtenOperand? base) ++ "[" ++ (← s.writtenOperand? i) ++ "]"
+  | _ => none
+
 def readOnlyReason? (name : String) (consume := false) : Compile (Option String) := do
   let s ← get
   let l := s.logical
   let slot := name.takeWhile (· != '.')
   unless l.readOnly.contains slot do return none
-  let path := (s.signature.logical.bind (·.inputPaths?)).bind (·.lookup slot)
-  let labels := path.getD [(s.slotLabels.lookup slot).getD slot]
-  let names := labels.map (Surface.spellName ∘ SourceSlots.operandLabel)
+  let names := s.slotNames slot
   let name := names.getLast?.getD slot
   let display := ".".intercalate names
   let row := s.calls.bodySites[l.declaration.number-1]?
@@ -92,7 +120,7 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
   return some s!"'{display}' is read-only at {← declarationSite origin}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
-  let place ← resolveOperand n (required := false)
+  let place ← resolveOperand n false
   let s ← get
   unless s.cursor.hasPlace n.text || s.types.contains (place.takeWhile (· != '.')) do
     unknownPlace n
@@ -154,10 +182,6 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
   if calls.parameters.isEmpty && calls.definitions.isEmpty && calls.instances.get.isEmpty then Option.none
   else some {
     operation? := fun t => do
-      if let .catalog _ cell _ := t.role then
-        let chosen := t.receiverName
-        if localWorker chosen.text && t.text.back != '>' && calls.placeVisible chosen then
-          return chosen.atCell cell
       guard (!t.isIntrinsic && !t.isConstructor)
       if shapes.scalarParam t.text then
         let decl? := do

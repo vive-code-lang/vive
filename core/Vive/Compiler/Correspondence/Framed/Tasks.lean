@@ -36,7 +36,7 @@ private structure Job where
 
 private def launch (row : Phrase) : Read Job := do
   let some (keys,spawn,words) := header? row | throw "missing scoped worker"
-  let .propagate _ (.call t raw) ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
+  let .call t raw ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
     | throw "expected a checked scoped call"
   return ⟨keys,spawn,t,raw⟩
 

@@ -51,9 +51,9 @@ pub fn capture(edit map:h.Map<word,Ticket>, take key:word, take ticket:Ticket) !
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'ticket.vive'
             check = [BIN / 'vive', 'check', path]
-            path.write_text(signature + '  h.try_insert(edit map, move key, move ticket)?\n')
+            path.write_text(signature + '  h.try_insert(edit map, move key, move ticket)\n')
             subprocess.run(check, check=True, capture_output=True)
-            path.write_text(signature + '  added := h.insert_if_absent(edit map, move key, move ticket)?\n')
+            path.write_text(signature + '  added := h.insert_if_absent(edit map, move key, move ticket)\n')
             refused = subprocess.run(check, capture_output=True, text=True)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn("'Ticket' has no implicit disposer", refused.stderr)

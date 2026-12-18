@@ -79,9 +79,9 @@ def main():
         source = 'std.binary_heap (BinaryHeap, HeapPeekMut, HeapRootEdit, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get)'
         held = """pub fn bad(take g:HeapPeekMut<word>) -> e:HeapRootEdit<word>, x:word ! g
   view := &g
-  using item := heap_peek_mut_get(view)?
+  using item := heap_peek_mut_get(view)
 """
-        edit = "  return heap_peek_mut_edit(move g)?\n"
+        edit = "  return heap_peek_mut_edit(move g)\n"
         blocked = "live read span or reference"
         for body, reason in (
             ("pub fn bad(take g:HeapPeekMut<word>)\n  drop g\n", "no implicit disposer"),
@@ -90,7 +90,7 @@ def main():
             (held + edit, blocked),
             ("""pub fn bad(take heap:BinaryHeap<word>) -> g:HeapPeekMut<word> ! heap
   using view := &heap
-  return heap_peek_mut(move heap)?
+  return heap_peek_mut(move heap)
 """, blocked),
         ):
             path = out / "bad.vive"

@@ -3,7 +3,7 @@ pub domain N = 0..=255
 arithmetic trap
 
 fn leaf(x:N):N => x + 1
-fn f0(x:N):N => leaf(x)?
+fn f0(x:N):N => leaf(x)
 static for (name, step) in [(f1, f0), (f2, f1), (f3, f2), (f4, f3), (f5, f4), (f6, f5), (f7, f6)]
-  fn name(x:N):N => step(x)? + step(0)?
-pub fn run(x:N):N => f7(x)?
+  fn name(x:N):N => step(x) + step(0)
+pub fn run(x:N):N => f7(x)

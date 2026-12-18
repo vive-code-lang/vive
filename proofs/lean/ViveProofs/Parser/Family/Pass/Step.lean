@@ -45,7 +45,12 @@ open Vive.Surface
 
 /-- Only the selector after the complete binder can request a catalog. -/
 def Scoped (ts : Array Token) (c : Cursor) :=
-  Frame.Family.namedSource c.tokenAt.text || Frame.Family.Range.computed ts c.pos
+  Frame.Family.namedSource c.tokenAt.text || Frame.Family.Range.computed ts c.pos || ts.any (·.text == "::") c.pos
+
+def Direct (codes : Frame.Codes) (fields : Frame.Family.Binders) (c : Cursor) (f : Frame.Family) :=
+  let scope := some (Frame.Family.Scope.inRows codes {})
+  ∃ t, (∃ rows, HeaderRows scope fields.tuple fields.fields.size c rows t ∧ Delivered scope fields c t rows f) ∧
+    (token t).text = "<eof>"
 
 def Iteration (path : String) (lines : Array String) (mask : Nat → Bool) (s : State)
     (b : StaticBlock) (p : Option Frame.CodeProjection.Prefix) :=
@@ -55,7 +60,7 @@ def Iteration (path : String) (lines : Array String) (mask : Nat → Bool) (s : 
   else ∃ ts first, Block.Capture path lines s.pos ts first ∧
     ∃ fields c, LoopHead false false {path,tokens:=ts} fields c ∧
     if Scoped ts c then
-      ∃ books, s.books.advance path s.output = .ok books ∧ ∃ f, Projection.Selected books.codes path ts {} f ∧
+      ∃ books, s.books.advance path s.output = .ok books ∧ ∃ f, Direct books.codes fields c f ∧
         ∃ body, Body lines first body ∧ (⟨f,body⟩,some books) = (b,p)
     else Block path lines s.pos b ∧ match p with
       | none => ¬ Composed.Needed mask b
@@ -78,8 +83,13 @@ theorem iteration_iff (live : s.pos < lines.size) :
   refine exists_congr fun fields => exists_congr fun c => and_congr_right fun head => ?_
   by_cases wants : Scoped ts c <;> unfold Scoped at wants ⊢ <;>
     simp only [wants,↓reduceIte,bind_assoc,pure_bind]
-  · simp only [Layout.bind_result,Body.read_iff,Projection.selected_iff,pure,Except.pure,Except.ok.injEq,
+  · simp only [Layout.bind_result,Body.read_iff,Prod.exists,Direct,end_check,delivered_iff,pure,Except.pure,Except.ok.injEq,
       exists_eq_left',exists_and_left,bind_assoc]
+    constructor
+    · rintro ⟨books,ok,f,_,⟨t,rows,eof,_⟩,body⟩
+      exact ⟨books,ok,f,⟨t,rows,eof⟩,body⟩
+    · rintro ⟨books,ok,f,⟨t,rows,eof⟩,body⟩
+      exact ⟨books,ok,f,_,⟨t,rows,eof,rfl⟩,body⟩
   simp only [← Block.read_iff live,StaticBlock.read,(Block.capture_iff live).mpr cap,bind,Except.bind,remaining head]
   cases picked : Vive.Surface.Pass.finish (fields.select none <* expect "<eof>") c <;>
     cases body : Frame.FamilyBody.read path lines first <;> simp [picked,body,pure,Except.pure]
@@ -153,7 +163,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,s.pos+1,.lookup rows,rows.map (original (s.pos+1))⟩
         ⟨s.pos+1,append s.output (rows.map (original (s.pos+1))),true,s.books⟩
   | project (at_ : route mask lines s.pos = .project)
-      (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .ok group) :
+      (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books = .ok group) :
       Step path lines mask fs s ⟨s.pos,group.next,.project,group.rows.toList⟩
         ⟨group.next,s.output ++ group.rows,true,group.books⟩
   | definition (at_ : route mask lines s.pos = .definition)
@@ -163,7 +173,8 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)
       (flat : ¬ Composed.Loops u)
       (emit : Output.Named u {line := s.pos+1} rows) (state : Output.Flow s.output rows b) :
-      Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.instance_ u,rows⟩ ⟨(FamilyBody.group lines s.pos).1,b,true,s.books⟩
+      Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.instance_ u,rows⟩
+        ⟨(FamilyBody.group lines s.pos).1,b,true,s.books⟩
   | repeated (at_ : route mask lines s.pos = .instance_)
       (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)
       (loops : Composed.Loops u) (indexed : s.books.advance path s.output = .ok books)
@@ -188,7 +199,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
 
 /-- A projection event carries a derivation of its rows and any requested lookup. -/
 theorem Step.projected (step : Step path lines mask fs s e t) (cause : e.cause = .project) :
-    Projection.Expansion path lines s.pos s.output fs s.books t.books e.stop e.rows := by
+    Projection.Expansion path lines s.pos s.output s.books t.books e.stop e.rows := by
   cases step <;> try contradiction
   exact Projection.expanded (by assumption)
 

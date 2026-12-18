@@ -3,34 +3,34 @@ import std.owned_deque as d
 import deque_view (Queue, Iter, step)
 
 pub fn read(q:&Queue, other:&Queue, edit a:Iter@q, edit b:Iter@q):word
-  return step(q,edit a)? + step(q,edit b)?
+  return step(q,edit a) + step(q,edit b)
 
 fn make(q:&Queue):Queue
-  using cursor := d.deque_iter(q)?
-  size := step(q,edit cursor)?
-  return d.deque_init<word>(size)?
+  using cursor := d.deque_iter(q)
+  size := step(q,edit cursor)
+  return d.deque_init<word>(size)
 
 fn inspect(q:&Queue, take other:Queue, x:word):word
   using other
-  using outer := d.deque_iter(q)?
-  using inner := d.deque_range(q,1,2)?
+  using outer := d.deque_iter(q)
+  using inner := d.deque_range(q,1,2)
   using spare := &other
-  total := read(q,spare,edit outer,edit inner)?
+  total := read(q,spare,edit outer,edit inner)
   match try make(q)
     err => return 0
     ok(scratch) =>
       using scratch
       if x == 5
         return 0
-      return total + step(q,edit outer)? + step(q,edit inner)? + x
+      return total + step(q,edit outer) + step(q,edit inner) + x
 
 pub fn run(x:word):word
   on fail return 0
-  using q := d.deque_init<word>(2)?
-  d.deque_push_back(edit q,7)?
-  d.deque_push_back(edit q,8)?
+  using q := d.deque_init<word>(2)
+  d.deque_push_back(edit q,7)
+  d.deque_push_back(edit q,8)
   using data := &q
-  other := d.deque_init<word>(0)?
+  other := d.deque_init<word>(0)
   match try inspect(data,move other,x)
     ok(n) => return n
     err => fail

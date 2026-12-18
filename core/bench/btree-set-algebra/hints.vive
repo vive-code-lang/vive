@@ -6,25 +6,25 @@ places: word
 arithmetic wrapping
 
 fn make_set n base step descending mask -> tree:Set
-  tree = btree_set_init(0)?
+  tree = btree_set_init(0)
   using on fail tree
   stride := if mask == 0 then step else 1
   for i in ..n
     rank := if descending == 0 then i else n - 1 - i
     if mask != 0 && ((step >> rank) & 1) == 0 continue
-    btree_set_try_insert(edit tree, base + rank * stride)?
+    btree_set_try_insert(edit tree, base + rank * stride)
 
 fn hint_at a b:&Set, op prefix clone -> result
-  using pos := open_kind(a, b, op)?
+  using pos := open_kind(a, b, op)
   for _ in ..prefix
     if !try invoke btree_set_algebra_next(edit a b pos, item) break
     drop(item)
-  lower, upper := btree_set_algebra_size_hint(a, b, edit pos)?
+  lower, upper := btree_set_algebra_size_hint(a, b, edit pos)
   if clone != 0
-    copy := btree_set_algebra_try_clone(edit a b pos)?
+    copy := btree_set_algebra_try_clone(edit a b pos)
     drop(pos)
     pos = move copy
-  lo, hi := btree_set_algebra_size_hint(a, b, edit pos)?
+  lo, hi := btree_set_algebra_size_hint(a, b, edit pos)
   guard lower == lo && upper == hi
   count := 0
   while try invoke btree_set_algebra_next(edit a b pos, item)
@@ -34,8 +34,8 @@ fn hint_at a b:&Set, op prefix clone -> result
 
 pub fn hint_probe n m base_a base_b step_a step_b op flags prefix -> result
   mask := flags & 16
-  using left := make_set(n, base_a, step_a, flags & 1, mask)?
-  using right := make_set(m, base_b, step_b, flags & 2, mask)?
+  using left := make_set(n, base_a, step_a, flags & 1, mask)
+  using right := make_set(m, base_b, step_b, flags & 2, mask)
   clone := flags & 8
-  if (flags & 4) != 0 return hint_at(&left, &left, op, prefix, clone)?
-  return hint_at(&left, &right, op, prefix, clone)?
+  if (flags & 4) != 0 return hint_at(&left, &left, op, prefix, clone)
+  return hint_at(&left, &right, op, prefix, clone)

@@ -8,22 +8,22 @@ import other
 pub domain Wide = 0..=15
 
 pub fn run(n:u.N):Result<u.N,u.E>
-  return u.bump(n)?
+  return u.bump(n)
 
-pub fn alias(n:u.N):Result<again.N,again.E> => again.bump(n)?
+pub fn alias(n:u.N):Result<again.N,again.E> => again.bump(n)
 
 pub fn diamond(n:u.N):Result<u.N,u.E>
   if n == 0
-    return left.forward(n)?
-  return right.forward(n)?
+    return left.forward(n)
+  return right.forward(n)
 
 pub fn twins(n:u.N):Result<u.N,u.E>
   if n < 4
-    return left.adjust(n)?
-  return right.adjust(n)?
+    return left.adjust(n)
+  return right.adjust(n)
 
-pub fn converted(n:Wide):Result<u.N,u.E> => u.bump(u.N(n))?
+pub fn converted(n:Wide):Result<u.N,u.E> => u.bump(u.N(n))
 
-pub fn narrowed(n:u.N):Result<u.N,u.E> => Ok(u.narrow(n)?)
+pub fn narrowed(n:u.N):Result<u.N,u.E> => Ok(u.narrow(n))
 
-pub fn other_run(n:other.N):Result<other.N,other.E> => other.bump(n)?
+pub fn other_run(n:other.N):Result<other.N,other.E> => other.bump(n)

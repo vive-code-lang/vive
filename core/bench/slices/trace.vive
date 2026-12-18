@@ -15,7 +15,7 @@ fn settle(take vec:buffer<SliceDebt>)
   let item:SliceDebt
   while true
     if try buffer.take(vec, item)
-      release_item(move item)?
+      release_item(move item)
     else
       if try buffer.release_empty(vec) return
 
@@ -38,22 +38,22 @@ fn windows(vec:&buffer<SliceDebt>, start count inner length index) -> result
   if try invoke inverted_slice(outer, inner, length, child) return h * 33 + 89
   h = h * 33 + child.len
   if !try invoke nested_item(outer, inner, length, index, a) return h * 33 + 77
-  b := slice_get(child, index)?
-  c := slice_get(sibling, start + inner + index)?
-  h = observe(a, h)?
-  h = observe(b, h)?
-  return observe(c, h)?
+  b := slice_get(child, index)
+  c := slice_get(sibling, start + inner + index)
+  h = observe(a, h)
+  h = observe(b, h)
+  return observe(c, h)
 
 pub fn trace n start count inner length index -> result
-  vec := buffer.init<SliceDebt>(n)?
+  vec := buffer.init<SliceDebt>(n)
   scope
-    on fail settle(move vec)?
+    on fail settle(move vec)
     for i in ..n
-      item := SliceDebt(make_key(i)?)
-      on fail release_item(move item)?
+      item := SliceDebt(make_key(i))
+      on fail release_item(move item)
       buffer.put vec item ?
-    result = windows(..)?
-  settle(move vec)?
+    result = windows(..)
+  settle(move vec)
 
 fn edge(part:word[], first:bool, h) -> result
   let item:&word, rest:word[]
@@ -65,23 +65,23 @@ fn edge(part:word[], first:bool, h) -> result
   return (h * 33 + item) * 33 + rest.len
 
 pub fn splits n start end mid -> result
-  using vec := buffer.init<word>(n)?
+  using vec := buffer.init<word>(n)
   for i in ..n
     buffer.put(vec, i * 29 + 5)?
-  src := vector_slice(&vec, start, end)?
-  left right := slice_split_at(src, mid)?
+  src := vector_slice(&vec, start, end)
+  left right := slice_split_at(src, mid)
   h := left.len * 33 + right.len
-  h = edge(left, false, h)?
-  h = edge(right, true, h)?
+  h = edge(left, false, h)
+  h = edge(right, true, h)
   key := mid * 29 + 5
-  pos found := slice_binary_search(src, &key)?
+  pos found := slice_binary_search(src, &key)
   return (h * 33 + pos) * 33 + found
 
 # Exercise fault unwinding after borrowing the first element through a slice.
 pub fn slice_fault n -> result
-  using vec := buffer.init<owner>(n)?
+  using vec := buffer.init<owner>(n)
   for i in ..n
-    buffer.put(vec, make_key(i)?)?
+    buffer.put(vec, make_key(i))?
   view:owner[] := vec[..n]
   on fail return 0
   element := &view[0]

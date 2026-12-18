@@ -7,36 +7,36 @@ arithmetic wrapping
 # Equal candidates use distinct allocations. Observe which one is returned
 # by a vacant cancellation and by both occupied removal paths.
 pub fn key_identity rank mode -> result
-  using map := map_init<owner,word>(1)?
-  match map_entry(move map, borrow_pair(rank)?)?
+  using map := map_init<owner,word>(1)
+  match map_entry(move map, borrow_pair(rank))
     Occupied(ticket, old) => fault()
     Vacant(ticket) =>
       on fail fault()
       if mode == 1
         let key:owner
-        map key = map_vacant_close(move ticket)?
+        map key = map_vacant_close(move ticket)
         using key
         on fail fault()
         return key[0]
-      map = map_vacant_insert(move ticket, 13)?
+      map = map_vacant_insert(move ticket, 13)
 
   h := 0
-  match map_entry(move map, borrow_pair(rank)?)?
+  match map_entry(move map, borrow_pair(rank))
     Vacant(ticket) => fault()
     Occupied(ticket, old) =>
       on fail fault()
-      using original := map_occupied_key(&ticket)?
+      using original := map_occupied_key(&ticket)
         h = original[0] * 33 + old
       if mode == 0
         let stored:owner
-        map stored = map_occupied_remove(move ticket)?
+        map stored = map_occupied_remove(move ticket)
         drop stored
         return h
-      map = map_close(move ticket, 17)?
+      map = map_close(move ticket, 17)
 
-  query := borrow_pair(rank)?
+  query := borrow_pair(rank)
   on fail fault()
-  stored value := map_remove_entry(edit map, &query)?
+  stored value := map_remove_entry(edit map, &query)
   drop query
   drop stored
   return h * 33 + value

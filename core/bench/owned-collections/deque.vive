@@ -4,19 +4,19 @@ import std.owned_deque (deque_init, deque_pop_back, deque_pop_front, deque_push_
 # std::deque has no reserve operation. All three use this same growing trace.
 arithmetic wrapping
 pub fn deque_run n reserved:word -> result:word
-  using queue := deque_init<Value>(4)?
+  using queue := deque_init<Value>(4)
   for i in ..n
-    deque_push_back(edit queue, make_value(i, 0)?)?
+    deque_push_back(edit queue, make_value(i, 0))
   digest := 0
   for _ in ..(n >> 1)
-    fold_value(edit digest, deque_pop_front(edit queue)?)?
+    fold_value(edit digest, deque_pop_front(edit queue))
   for i in ..n
-    using on fail item := make_value(n + i, 0)?
+    using on fail item := make_value(n + i, 0)
     if (i & 1) == 0
-      deque_push_front(edit queue, move item)?
+      deque_push_front(edit queue, move item)
     else
-      deque_push_back(edit queue, move item)?
+      deque_push_back(edit queue, move item)
   for i in ..n
-    item := if (i & 1) == 0 then deque_pop_back(edit queue)? else deque_pop_front(edit queue)?
-    fold_value(edit digest, move item)?
+    item := if (i & 1) == 0 then deque_pop_back(edit queue) else deque_pop_front(edit queue)
+    fold_value(edit digest, move item)
   return digest

@@ -19,15 +19,15 @@ fn max_twin(a b:Twin):Twin
     return b
   return a
 
-pub fn run_count(a b:Count):Count => max_count(a, b)?
-pub fn run_byte(a b:Byte):Byte => max_byte(a, b)?
-pub fn run_twin(a b:Twin):Twin => max_twin(a, b)?
+pub fn run_count(a b:Count):Count => max_count(a, b)
+pub fn run_byte(a b:Byte):Byte => max_byte(a, b)
+pub fn run_twin(a b:Twin):Twin => max_twin(a, b)
 
 pub fn run_repeated(a b:Byte):Byte
-  first := max_byte(a, b)?
-  second := max_byte(a, b)?
+  first := max_byte(a, b)
+  second := max_byte(a, b)
   if first == second
     return first
   return second
 
-pub fn run_literals():Byte => max_byte(17, 33)?
+pub fn run_literals():Byte => max_byte(17, 33)

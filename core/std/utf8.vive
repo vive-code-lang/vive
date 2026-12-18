@@ -14,40 +14,40 @@ signature StringRead text(..):&Utf8String
 namespace utf8_string
   arithmetic wrapping
   pub fn with_capacity capacity -> text
-    return Utf8String(byte_vector_with_capacity(capacity)?)
+    return Utf8String(byte_vector_with_capacity(capacity))
 
   pub fn new() -> text
-    return with_capacity(0)?
+    return with_capacity(0)
 
   pub fn from_bytes src -> text
-    _ := utf8_validate(src)?
-    encoded := byte_vector_from_bytes(src)?
+    _ := utf8_validate(src)
+    encoded := byte_vector_from_bytes(src)
     pack text encoded
 
   pub fn is_empty ..StringRead -> result
-    return utf8_string_len(..)? == 0
+    return utf8_string_len(..) == 0
 
   pub fn is_char_boundary ..StringRead, index -> result
-    size := utf8_string_len(..)?
+    size := utf8_string_len(..)
     if index >= size return index == size
-    return (byte_vector_get(&encoded, index)? & 192) != 128
+    return (byte_vector_get(&encoded, index) & 192) != 128
 
   pub fn write ..StringRead, out:mutbytes, offset
-    byte_vector_write(&encoded, out, offset)?
+    byte_vector_write(&encoded, out, offset)
 
   pub fn find_octets ..StringRead first count wanted second width reverse -> at
-    return byte_vector_find_octets(&encoded, ..)?
+    return byte_vector_find_octets(&encoded, ..)
 
   pub fn find_byte ..StringRead first count wanted reverse -> at
-    return find_octets(.., second: 0, width: 1)?
+    return find_octets(.., second: 0, width: 1)
 
   # Read one byte without exposing the private packing or an unchecked pointer.
   pub fn byte ..StringRead, index -> value
-    return byte_vector_get(&encoded, index)?
+    return byte_vector_get(&encoded, index)
 
   fn validate_byte_vector vec:&ByteVector -> valid ! valid, error:word
     on fail fail 0, 0
-    using data := byte_vector_slice(vec, 0, byte_vector_len(vec)?)?
+    using data := byte_vector_slice(vec, 0, byte_vector_len(vec))
     if try invoke utf8_validate(data, valid, error) return
     fail
 
@@ -61,76 +61,76 @@ namespace utf8_string
     unpack text vec
 
   pub fn capacity ..StringRead -> capacity
-    return byte_vector_capacity(&encoded)?
+    return byte_vector_capacity(&encoded)
 
   pub fn clear edit text(..)
-    byte_vector_truncate(edit encoded, 0)?
+    byte_vector_truncate(edit encoded, 0)
 
   pub fn truncate edit text(..), length
-    if length >= utf8_string_len(&text)? return
-    guard is_char_boundary(&text, length)? == 1
-    byte_vector_truncate(edit encoded, length)?
+    if length >= utf8_string_len(&text) return
+    guard is_char_boundary(&text, length) == 1
+    byte_vector_truncate(edit encoded, length)
 
   static for op in [reserve, reserve_exact]
     pub fn op edit text(..), additional
-      byte_vector_{op}(edit encoded, additional)?
+      byte_vector_{op}(edit encoded, additional)
 
   pub fn shrink_to edit text(..), minimum
-    cap := capacity(&text)?
-    if cap > minimum && utf8_string_len(&text)? < cap
-      byte_vector_shrink_to(edit encoded, minimum)?
+    cap := capacity(&text)
+    if cap > minimum && utf8_string_len(&text) < cap
+      byte_vector_shrink_to(edit encoded, minimum)
 
   pub fn shrink_to_fit edit text
-    shrink_to(edit text, 0)?
+    shrink_to(edit text, 0)
 
   pub fn push edit text(..), scalar:Utf8Scalar
-    wire, count := utf8_scalar_encode(scalar)?
-    byte_vector_append_word(edit encoded, wire, count)?
+    wire, count := utf8_scalar_encode(scalar)
+    byte_vector_append_word(edit encoded, wire, count)
 
   pub fn insert edit text(..), at, scalar:Utf8Scalar
-    guard is_char_boundary(&text, at)? == 1
-    wire, count := utf8_scalar_encode(scalar)?
-    byte_vector_insert_word(edit encoded, at, wire, count)?
+    guard is_char_boundary(&text, at) == 1
+    wire, count := utf8_scalar_encode(scalar)
+    byte_vector_insert_word(edit encoded, at, wire, count)
 
   fn boundary_range ..StringRead first stop
     guard first <= stop
-    guard is_char_boundary(text, first)? == 1
-    guard is_char_boundary(text, stop)? == 1
+    guard is_char_boundary(text, first) == 1
+    guard is_char_boundary(text, stop) == 1
 
   pub fn delete_range edit text(..), first stop
-    boundary_range(&text, first, stop)?
-    byte_vector_delete_range(edit encoded, first, stop)?
+    boundary_range(&text, first, stop)
+    byte_vector_delete_range(edit encoded, first, stop)
 
   pub fn replace_from edit text(..), first stop, source:&Utf8String, from limit
-    boundary_range(&text, first, stop)?
-    boundary_range(source, from, limit)?
-    using part := byte_vector_slice(&source.encoded, from, limit - from)?
-    byte_vector_replace_range(edit encoded, first, stop, part)?
+    boundary_range(&text, first, stop)
+    boundary_range(source, from, limit)
+    using part := byte_vector_slice(&source.encoded, from, limit - from)
+    byte_vector_replace_range(edit encoded, first, stop, part)
 
   pub fn extend_from_within edit text(..), first stop
-    boundary_range(&text, first, stop)?
-    byte_vector_extend_within(edit encoded, first, stop)?
+    boundary_range(&text, first, stop)
+    byte_vector_extend_within(edit encoded, first, stop)
 
   pub fn append_range edit text(..), source:&Utf8String, first stop
-    boundary_range(source, first, stop)?
-    byte_vector_extend_range(edit encoded, &source.encoded, first, stop - first)?
+    boundary_range(source, first, stop)
+    byte_vector_extend_range(edit encoded, &source.encoded, first, stop - first)
 
   # Put the suffix in its own exactly sized string. The original keeps its
   # allocation and changes length only after the complete suffix is ready.
   pub fn split_off edit text(..), at -> tail:Utf8String
-    guard is_char_boundary(&text, at)? == 1
-    size := utf8_string_len(&text)?
-    using on fail tail = with_capacity(size - at)?
-    append_range(edit tail, &text, at, size)?
-    byte_vector_truncate(edit encoded, at)?
+    guard is_char_boundary(&text, at) == 1
+    size := utf8_string_len(&text)
+    using on fail tail = with_capacity(size - at)
+    append_range(edit tail, &text, at, size)
+    byte_vector_truncate(edit encoded, at)
 
   # The logical prefix contains at most eight live bytes, left aligned.
   pub fn prefix_word ..StringRead from -> value
-    return byte_vector_prefix_word(&encoded, from)?
+    return byte_vector_prefix_word(&encoded, from)
 
   # Byte comparison can start inside a scalar without making a string view.
   pub fn equal_bytes ..StringRead start, pattern:&Utf8String, from count -> equal
-    return byte_vector_equal_range(&encoded, start, &pattern.encoded, from, count)?
+    return byte_vector_equal_range(&encoded, start, &pattern.encoded, from, count)
 
 # A checked mutable range holds the original string exclusively until finish.
 pub resource Utf8StrMut text:Utf8String first stop:word
@@ -138,11 +138,11 @@ pub resource Utf8StrMut text:Utf8String first stop:word
 namespace utf8_string
   arithmetic wrapping
   pub fn get_mut take text, lo hi -> view ! text
-    boundary_range(&text, lo, hi)?
+    boundary_range(&text, lo, hi)
     return Utf8StrMut(move text, lo, hi)
 
   pub fn as_mut_str take text -> view ! text
-    stop := utf8_string_len(&text)?
+    stop := utf8_string_len(&text)
     return Utf8StrMut(move text, 0, stop)
 
 namespace utf8_mut_str
@@ -151,4 +151,4 @@ namespace utf8_mut_str
 
   static for kind upper in [lowercase 0, uppercase 1]
     pub fn make_ascii_{kind} edit view(..)
-      byte_vector_make_ascii_case_range(edit text.encoded, first, stop, upper)?
+      byte_vector_make_ascii_case_range(edit text.encoded, first, stop, upper)

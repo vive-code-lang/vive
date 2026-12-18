@@ -3,10 +3,10 @@ import std.slice_natural_order (slice_sort)
 record SortItem order rank:word identity:word
 
 fn order_items edit child spare:mutslice<SortItem>
-  slice_sort(edit child)?
+  slice_sort(edit child)
 
 pub fn main():word
-  using buf := buffer.init<SortItem>(3)?
+  using buf := buffer.init<SortItem>(3)
   static for rank id in [2 9, 1 7, 2 8]
     buffer.put(buf, SortItem(rank, id))?
   split.call order_items buf 3 ?

@@ -3,26 +3,26 @@ pub fn @KIND@(n mode:word) -> h:word
   if mode == 1 then reserve = 0
   if mode == 3 || mode == 4 then reserve = n * 4
   holes := word(mode >= 2 && mode <= 4)
-  using table:Table := collection.init(reserve)?
-  if mode == 1 then collection.reserve(edit table, n)?
-  fill(edit table, n)?
-  cut(edit table, n, holes)?
+  using table:Table := collection.init(reserve)
+  if mode == 1 then collection.reserve(edit table, n)
+  fill(edit table, n)
+  cut(edit table, n, holes)
   before := collection.capacity(&table)
   live := collection.len(&table)
   expected := live
   if mode == 2
     additional := n * 2
     expected = live + additional
-    collection.reserve(edit table, additional)?
+    collection.reserve(edit table, additional)
   else if mode == 3
-    collection.shrink_to_fit(edit table)?
+    collection.shrink_to_fit(edit table)
   else if mode == 4
     expected = n
-    collection.shrink_to(edit table, n)?
+    collection.shrink_to(edit table, n)
   else if mode == 5
-    collection.reserve(edit table, 0)?
+    collection.reserve(edit table, 0)
   else if mode == 6
-    collection.shrink_to(edit table, 18446744073709551615)?
+    collection.shrink_to(edit table, 18446744073709551615)
   after := collection.capacity(&table)
   valid := after >= expected
   return ((7 * 33 + live) * 33 + valid) * 33 + collection.len(&table)

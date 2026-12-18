@@ -40,6 +40,22 @@ where
     else 0
   termination_by n
 
+/-- Raw instructions can end a type application before a place or
+    successor. Use their target slots, leaving place subscripts alone. -/
+private def targetCounts? (r : Row) (ts : Array Token) : Option (Array Frame.Dimension.Count) := do
+  guard (ts.any (·.text == "<"))
+  let words := lineTokens r.slice
+  let (label,body) := statement words
+  let targets := Targets.indices body
+  guard (!targets.isEmpty)
+  let ranges := Id.run <| Rows.foldWords r words false [] fun spans i _ col w =>
+    pure <| if targets.contains (i-label.isSome.toNat) && w.endsWith ">" then
+      (col,col+w.length) :: spans else spans
+  guard (!ranges.isEmpty)
+  return (Frame.Dimension.uses ts).filter fun c =>
+    let t := ts[c.owner]!
+    t.line == r.number && ranges.any fun (start,stop) => start ≤ t.column && t.column < stop
+
 /-- Read complete groups even when a count continues past the last
     opening delimiter. Resume after the lexer's last row. -/
 def dimensions (src : String) (catalog : Thunk Frame.Codes) (known : String → Bool) : Frame.TypeNames :=
@@ -48,7 +64,8 @@ where
   collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames × Rows.Extent := Id.run do
     unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return (counts,{})
     let .ok (ts,last) := Rows.tokens "" r | return (counts,{})
-    let deeper := !Rows.topLevel r.slice
+    -- An indented interface member has the same header positions as a function.
+    let deeper := !Rows.topLevel r.slice && !ts[0]?.any (·.text == "fn")
     let header := if !deeper then (Frame.Logical.bodyMarker? ts).getD ts.size
       else if (ts.find? (fun t => t.text matches ":" | "(")).any (·.text == ":") then
         (ts.findIdx? (·.text == ":=")).getD ts.size
@@ -57,7 +74,8 @@ where
     -- introduce counts after an inline arrow.
     let candidates := if !deeper && header < ts.size && !ts.any (fun t => t.text matches "<" | ":" | ":=") header &&
         (Frame.RowBinding.layoutTypes ts .statement).isEmpty then ts.extract 0 header else ts
-    let uses := Frame.RowBinding.typedCounts candidates deeper header
+    let targets? := if deeper && header == 0 then targetCounts? r ts else none
+    let uses := targets?.getD (Frame.RowBinding.typedCounts candidates deeper header)
     let next := uses.foldl (fun env c =>
       if c.isPrefix ts[c.first]! then env else Frame.Dimension.bind catalog.get known env (ts.extract c.first c.stop)) counts
     return (next,r.after.extent last)

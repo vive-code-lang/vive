@@ -23,10 +23,10 @@ namespace heap
   arithmetic wrapping
   pub fn drain<T> take heap -> drain ! heap
     with move heap as ..
-      inner := vector_drain(move cells, 0, cells.len)?
+      inner := vector_drain(move cells, 0, cells.len)
       pack drain inner
 
-  pub fn drain_len<T> drain:&HeapDrain<T> -> count => vector_drain_len(&drain.inner)?
+  pub fn drain_len<T> drain:&HeapDrain<T> -> count => vector_drain_len(&drain.inner)
 
   static for step _ in IterSteps
     pub fn drain_{step}<T> edit drain -> item
@@ -36,7 +36,7 @@ namespace heap
   static for operation in [finish_empty close]
     pub fn drain_{operation}<T> take drain -> heap ! drain
       with move drain as ..
-        cells := vector_drain_{operation}(move inner)?
+        cells := vector_drain_{operation}(move inner)
         pack heap cells
 
 # The prefix [0,left) is unvisited. Removing its last item can move
@@ -71,14 +71,14 @@ namespace heap
       left = pos
 
   pub fn retain_discard<T> edit scan
-    item := retain_remove(edit scan)?
+    item := retain_remove(edit scan)
     drop item
 
   # Unvisited residents are kept when the caller closes early. Removing
   # leaves from the end preserves heap order and avoids a rebuild.
   pub fn retain_close<T> take scan -> heap ! scan
     with move scan as ..
-      if repair != 0 then heap_build_range(edit cells, 0, cells.len)?
+      if repair != 0 then heap_build_range(edit cells, 0, cells.len)
       pack heap cells
 
   # Reserve before taking the first element so refusal preserves both heaps.
@@ -119,7 +119,7 @@ namespace heap
 
   # Bottom-up construction takes linear work and adopts the allocation.
   pub fn from_vector<T> take vec -> heap ! vec
-    heap_build_range(edit vec, 0, vec.len)?
+    heap_build_range(edit vec, 0, vec.len)
     pack heap vec
 
   pub fn into_vector<T> take heap -> vec ! heap
@@ -140,7 +140,7 @@ namespace heap
     guard heap.cells.len != 0
     pack guard heap
 
-  pub fn peek_mut_get<T> guard:&HeapPeekMut<T> -> item:&T => heap_peek(&guard.heap)?
+  pub fn peek_mut_get<T> guard:&HeapPeekMut<T> -> item:&T => heap_peek(&guard.heap)
 
   pub fn peek_mut_release<T> take guard -> heap ! guard
     unpack guard heap

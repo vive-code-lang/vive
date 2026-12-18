@@ -22,12 +22,12 @@ static for I input in U32Order
 
 # D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
 fn daud_encode(edit sample)
-  bits_reverse16(edit sample)?
+  bits_reverse16(edit sample)
   sample <<%= 4
 
 fn daud_decode(edit sample)
   sample >>= 4
-  bits_reverse16(edit sample)?
+  bits_reverse16(edit sample)
 
 static for I input in U16Order
   pub map daud_encode_{I} input u24be daud_encode

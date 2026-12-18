@@ -40,19 +40,19 @@ fn walk(edit input:mutbytes, first count stop refuse flow level:word) -> tag val
   for offset in ..count
     logical := first +% offset
     if logical >= input.len return 1, 7
-    status result := visit(edit input[logical,1], logical, stop, refuse)?
+    status result := visit(edit input[logical,1], logical, stop, refuse)
     if status != 0 return 1, result
     if flow == 2
       guard level <= 2
   return 0, count
 
 pub fn run(edit input:mutbytes, first count stop refuse flow level:word) -> tag value:word
-  status result := walk(edit input, first, count, stop, refuse, flow, level)?
+  status result := walk(edit input, first, count, stop, refuse, flow, level)
   if status == 0 return 0, result
   if flow == 1
     match try store_byte(edit input, 0, 201)
       err(code) => return 1, code
       ok(written) =>
-        length := byte_length(edit input)?
+        length := byte_length(edit input)
         return 0, length *% 100 +% result
   return 1, result

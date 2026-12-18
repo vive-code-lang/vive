@@ -4,7 +4,7 @@ places: word
 places vec:buffer<owner> tail:owner
 arithmetic wrapping
 
-fn make tag -> item:owner => owner.from(tag, tag ^ 90)?
+fn make tag -> item:owner => owner.from(tag, tag ^ 90)
 
 fn mutate edit tail -> tag
   next := tail[0] ^ 256
@@ -47,15 +47,15 @@ fn decide edit vec, mode steps -> digest
   return h
 
 pub fn pop_trace n mode steps shape -> result
-  using on fail vec := buffer.init<owner>(n + 2)?
+  using on fail vec := buffer.init<owner>(n + 2)
   for i in ..n
     tag := i
     if shape != 0 then tag = i & 3
-    using on fail item := make(tag)?
+    using on fail item := make(tag)
     buffer.put(vec, item)?
   if !try snapshot(&vec, n) then fault()
 
-  h := decide(edit vec, mode, steps)?
+  h := decide(edit vec, mode, steps)
   size := vec.len
   if !try snapshot(&vec, size) then fault()
   h = (h * 33 + size) * 33 + vec.capacity

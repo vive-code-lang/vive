@@ -47,7 +47,7 @@ packets={path="../lib"}
 "app.test"="vive_app_test"
 '''
     (consumer/'main.vive').write_text('import packets.packet as wire\n'
-        'pub fn test(input:bytes, i:word):bool => wire.valid(input, index:i)?\n')
+        'pub fn test(input:bytes, i:word):bool => wire.valid(input, index:i)\n')
     (consumer/'vive.toml').write_text(app_manifest)
     for name,config in [('surface',original),('core',core)]:
         manifest.write_text(config)
@@ -123,7 +123,7 @@ def two_versions(tmp):
         'new = {package="codec", version="2", path="../2"}\n')
     (app / "lib.vive").write_text(
         "import old (pick as left)\npub import new (pick as right)\n"
-        "pub fn delta(x:word):word => right(x)? - left(x)?\n")
+        "pub fn delta(x:word):word => right(x) - left(x)\n")
     cache = tmp / "cache"
     artifact = tmp / "app.vpkg"
     invoke(app, cache, "pack", "--body", "*", "-o", artifact)
@@ -149,7 +149,7 @@ fn Box_secret(row:Box):word => 72
 fn Cell_read(row:Cell):word => 17
 pub fn receive(..Params):word
   row:Cell := Cell(x)
-  return row.read()?
+  return row.read()
 """
     app = package(tmp, "receiver", source, "bridge")
     cache = tmp / "cache"
@@ -179,7 +179,7 @@ proc relay in row:p.Row ok = err =
   return ok
 end
 pub fn inspect(row:p.Row):word
-  return p.read(row)?
+  return p.read(row)
 """
     app = package(tmp, 'inspect', source, 'rows')
     cache, body = tmp/'rows-cache', app/'lib.vive'

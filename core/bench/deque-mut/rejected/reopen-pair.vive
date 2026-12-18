@@ -1,7 +1,7 @@
 import std.deque_mut_slices (DequeMutSliceVisit, DequeMutSlices, deque_mut_first_open, deque_mut_second_open, deque_mut_slices_put)
 
 fn wrong edit pair:DequeMutSlices<word>
-  a, x := deque_mut_first_open(move pair, 0)?
-  b, y := deque_mut_second_open(move pair, 0)?
-  pair = deque_mut_slices_put(move b, move y)?
-  pair = deque_mut_slices_put(move a, move x)?
+  a, x := deque_mut_first_open(move pair, 0)
+  b, y := deque_mut_second_open(move pair, 0)
+  pair = deque_mut_slices_put(move b, move y)
+  pair = deque_mut_slices_put(move a, move x)

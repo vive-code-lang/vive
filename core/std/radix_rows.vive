@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector_filled (vector_filled)
-pub import std.radix_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy,
+pub import std.radix_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, SortBy,
                            RadixOrder, RadixPasses, RadixProbe, StableRadixSort)
 
 # Large inputs reach the first descent before any insertion writes.
-pub fragment RadixRows place rows syntax columns local change pos scratch
-  let pos:word
+pub fragment RadixRows place rows syntax columns local change scratch
   change := 0
-  expand RadixProbe rows.len pos rows[pos] columns change `..`
-  using scratch := vector_filled(rows.len, rows[0])?
-  expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change `..`
+  expand RadixProbe rows.len rows columns change
+  using scratch := vector_filled(rows.len, rows[0])
+  expand RadixPasses rows.len rows scratch columns change
 
 pub interface Radix
   fn key(self:Self):word
@@ -29,5 +28,5 @@ pub family StableRadixFields name Item columns
   fn name edit rows:mutview<Item>
     if rows.len > 1
       static expand field in columns
-        field := fn(item:Item) => Radix.key(item.{field})?
+        field := fn(item:Item) => Radix.key(item.{field})
       expand RadixRows rows columns

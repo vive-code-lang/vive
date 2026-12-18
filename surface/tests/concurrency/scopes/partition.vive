@@ -5,9 +5,9 @@ fn paint(edit part:mutbytes value:word):word
   return part.len
 pub fn run(edit data:mutbytes low high:word) -> tag:word value:word !{spawn}
   scope
-    first := spawn paint(edit data[..low],1)?
-    middle := spawn paint(edit data[low..high],2)?
-    last := spawn paint(edit data[high..],3)?
+    first := spawn paint(edit data[..low],1)
+    middle := spawn paint(edit data[low..high],2)
+    last := spawn paint(edit data[high..],3)
     a := await first
     b := await middle
     c := await last

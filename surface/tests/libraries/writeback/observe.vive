@@ -24,6 +24,6 @@ pub fn repeated(n:N):Snapshot
 
 pub fn nested(n:N, flag:Flag):Snapshot
   staged := n
-  match helper(edit staged, flag)?
+  match helper(edit staged, flag)
     Ok(v) => return Passed(n, v)
     Err(e) => return Refused(n, e)

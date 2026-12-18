@@ -6,29 +6,29 @@ places: word
 arithmetic wrapping
 
 pub fn entry_work n mode hits -> h
-  tree := btree_init<owner,owner>(0)?
+  tree := btree_init<owner,owner>(0)
   on fail fault()
   h = 0
   for i in ..n
-    key := borrow_pair(ordered_index(n, mode, i))?
+    key := borrow_pair(ordered_index(n, mode, i))
     if try invoke btree_entry(move tree, move key, occupied, old, vacant)
       fault()
     on fail fault()
-    tree = btree_vacant_insert(move vacant, borrow_pair(i)?)?
+    tree = btree_vacant_insert(move vacant, borrow_pair(i))
 
   for i in ..n
     rank := ordered_index(n, mode, i)
     if (i & 3) >= hits then rank += n
-    key := borrow_pair(rank)?
+    key := borrow_pair(rank)
     if try invoke btree_entry(move tree, move key, occupied, old, vacant)
       on fail fault()
       borrow_fold(&occupied.key, edit h)
       borrow_fold(&old, edit h)
-      tree = btree_occupied_close(move occupied, borrow_pair(n + i)?)?
+      tree = btree_occupied_close(move occupied, borrow_pair(n + i))
       drop old
     else
       on fail fault()
-      tree key = btree_vacant_close(move vacant)?
+      tree key = btree_vacant_close(move vacant)
       borrow_fold(&key, edit h)
       drop key
 

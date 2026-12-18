@@ -7,7 +7,7 @@ The caller recovers edit access when the helper returns.
 fn sample(data:bytes):word => data[0]
 
 pub fn replace(edit input:mutbytes, first last value:word):word
-  before := sample(input[first..last])?
+  before := sample(input[first..last])
   input[first] = value
   return before
 ```

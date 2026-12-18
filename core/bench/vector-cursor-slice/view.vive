@@ -21,12 +21,12 @@ fn finish take vec edit h
 
 fn fill n cap -> vec
   h := 0
-  vec = vector_init(cap)?
+  vec = vector_init(cap)
   on fail finish(move vec, edit h)
   for id in ..n
-    item := Member(id, owner.from(id, id ^ 90)?)
+    item := Member(id, owner.from(id, id ^ 90))
     on fail settle(move item, edit h)
-    vector_push(edit vec, move item)?
+    vector_push(edit vec, move item)
 
 # Keep the child slice and both loans live through each payload read.
 fn scan view:Member[] edit h
@@ -37,13 +37,13 @@ fn scan view:Member[] edit h
     h = h * 33 + data[0]
 
 fn inspect view:&VectorDrain<Member> edit h
-  using unread := vector_drain_slice(view)?
-  scan(unread, edit h)?
+  using unread := vector_drain_slice(view)
+  scan(unread, edit h)
 
 fn next edit drain, mode step -> item
   side := if mode < 2 then mode else mode ^ step
-  if side & 1 == 0 return vector_drain_next(edit drain)?
-  return vector_drain_next_back(edit drain)?
+  if side & 1 == 0 return vector_drain_next(edit drain)
+  return vector_drain_next_back(edit drain)
 
 fn visit take drain, mode edit h -> vec
   step := 0
@@ -58,7 +58,7 @@ fn visit take drain, mode edit h -> vec
 # Inspect before each transfer and after exhaustion. Then settle the survivors.
 pub fn drain_view n first end mode -> result
   h := 7
-  vec := fill(n, n + 2)?
+  vec := fill(n, n + 2)
   if try invoke vector_drain(move vec, first, end, drain)
     h = h * 33 + 1
     vec = visit(move drain, mode, edit h)
@@ -69,7 +69,7 @@ pub fn drain_view n first end mode -> result
 
 pub fn into_view n front back unused -> result
   h := 7
-  vec := fill(n, n + 2)?
+  vec := fill(n, n + 2)
   if !try invoke vector_into_iter(move vec, iter)
     finish(move vec, edit h)
     fail
@@ -103,7 +103,7 @@ fn windows cursor:compact<Member>, start count edit h
 
 pub fn raw_view n position start count -> result
   cap := if n == 0 then 0 else n + 2
-  vec := fill(n, cap)?
+  vec := fill(n, cap)
   h := 7
   let cursor:compact<Member>, item
   if try compact.open(cursor vec position)

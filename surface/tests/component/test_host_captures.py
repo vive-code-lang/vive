@@ -75,7 +75,7 @@ pub fn run(store:Store):word
     view first := earlier[0]
     saved := first
     first = root.child
-    return accept(saved)? + first.value
+    return accept(saved) + first.value
   return 0
 """
         host = cases(HERE)["behaviors"][0]["host"]

@@ -16,7 +16,7 @@ namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate bindName)
 open Vive.Surface.Frame.RowBinding (bound?)
-open Vive.Surface.Frame.FamilyDirective (bindToken expressionGroup expressionParts operands selector)
+open Vive.Surface.Frame.FamilyDirective (bindToken operands selector)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
 
@@ -86,6 +86,16 @@ theorem bindToken_eq (sources env ts i t) : bindToken sources env ts i t =
   unfold bindToken
   cases bound? env t <;> simp
 
+private theorem selectedToken {t : Token} (clean : SingleToken t) (lexical := false) (part := t.part) : SingleToken {t with lexical,part} := by
+  refine ⟨clean.text,?_,?_⟩
+  · cases role : t.role <;> simpa [Token.placeKey,role] using clean.place
+  · intro s hs
+    have kept := clean.member s hs
+    have aligned : ({t with text := s, lexical,part} : Token).privateSpelling? s =
+        ({t with text := s} : Token).privateSpelling? s := rfl
+    cases spelling : ({t with text := s} : Token).privateSpelling? s <;>
+      simp_all [Token.operandName] <;> split <;> simp_all
+
 theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
     SingleToken (bindToken sources env ts i t) := by
   rw [bindToken_eq]
@@ -104,7 +114,7 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
   dsimp only
   split
   · exact clean
-  apply clean.rename
+  apply (selectedToken clean).rename
   change Single (bindName env t.text)
   unfold bindName
   split
@@ -112,21 +122,6 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
   split
   · exact (clean.1.takeWhile _).append (substituted_text (clean.1.drop _) h)
   · exact substituted_text clean.1 h
-
-/-- The generated parts keep the operand's site. Their ordinals select
-    positions in the completed text, where each supplier was recorded. -/
-theorem expressionOrigin (mem : t ∈ expressionParts source) :
-    t = source ∨ ∃ (ts : Array Token) (v : Token), Vive.Surface.lex "" source.text source.line = .ok ts ∧
-      v ∈ ts.pop ∧ t.text = v.text ∧ t.role = source.role ∧
-        t.toSite = {source.toSite with part := .grouped (v.column-1)} := by
-  unfold expressionParts at mem
-  split at mem
-  · exact .inl (by simpa using mem)
-  split at mem
-  · exact .inl (by simpa using mem)
-  · rename_i ts scan
-    obtain ⟨v,hit,rfl⟩ := Array.mem_map.mp mem
-    exact .inr ⟨ts,v,scan,hit,rfl,rfl,rfl⟩
 
 /-- Looking up an ordinal reads the supplier of that one-character slice. -/
 theorem supplierAt (k : Vive.Surface.Frame.LocalKey) (offset : Nat) :
@@ -143,21 +138,6 @@ theorem supplierAt (k : Vive.Surface.Frame.LocalKey) (offset : Nat) :
     · have outside : ¬(offset ≤ i ∧ i < offset+1) := by omega
       have diff : (offset == i) = false := by simp [Ne.symm same]
       simpa [List.lookup,outside,diff] using ih
-
-private theorem partLine (clean : Single s.text) (mem : t ∈ expressionParts s) : Single t.text := by
-  rcases expressionOrigin mem with rfl | ⟨ts,v,scan,body,text,_⟩
-  · exact clean
-  rw [text]
-  have hit : v ∈ ts.toList.dropLast := by simpa using Array.mem_toList_iff.mpr body
-  have form := ((ViveProofs.Grammar.Lexer.lex_located scan).tokens.2 v hit).2.form
-  exact fun bad => form.line _ bad rfl
-
-private theorem singleGroups {bound : Array Token} (clean : ∀ v ∈ bound, Single v.text)
-    (mem : t ∈ (if bound.any expressionGroup then bound.flatMap expressionParts else bound)) : Single t.text := by
-  split at mem
-  · obtain ⟨v,index,part⟩ := Array.mem_flatMap.mp mem
-    exact partLine (clean _ index) part
-  · exact clean _ mem
 
 section
 open Vive.Surface Vive.Surface.Frame
@@ -210,8 +190,6 @@ end
 theorem operand (s : Scanned path line n ts) (h : Environment env)
     (mem : t ∈ operands sources env (rowTemplate ts) start) : Single t.text := by
   unfold operands at mem
-  apply singleGroups _ mem
-  intro v mem
   simp only [←Array.mem_toList_iff,Array.toList_mapIdx,Array.toList_extract,
     List.extract_eq_drop_take] at mem
   obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
@@ -225,6 +203,37 @@ private theorem supplied {nm : String} (s : Staged.Supply src env nm computed co
   · rw [s]
     exact init
 
+open Vive.Surface.Frame in
+private theorem slotText (line : Single text) : Single (slotName text) := by
+  have bound (s : String) (h : Single s) : Single (Family.bindingName s) := by
+    unfold Family.bindingName
+    split
+    · exact h
+    dsimp only
+    split
+    · exact h.memberName
+    · exact ((by decide : Single "`").append h.memberName).append (by decide)
+  unfold slotName Family.operandKey
+  split
+  · apply bound
+    unfold Family.unbraced
+    split
+    · exact line.extract _ _
+    · exact line
+  split
+  · exact bound _ line
+  · exact line
+
+private theorem boundCell (ready : SingleToken (bindToken sources env ts i t)) (cell : Bool) :
+    SingleToken (bindToken sources env ts i t cell) := by
+  unfold bindToken at ready ⊢
+  cases hit : bound? env t <;> simp [hit] at ready ⊢
+  · exact ready
+  split <;> simp_all
+  split
+  · exact selectedToken ready _ _
+  · exact ready
+
 private theorem prepared (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
     Stream {path,tokens := (selector sources env (rowTemplate ts) start).tokens} := by
   have all_ := rejoined (scanned_iff.mpr s)
@@ -233,19 +242,13 @@ private theorem prepared (s : Scanned path line n ts) (h : Environment env) (sta
   split
   · exact whole all_
   split
-  · next braced =>
-    split
-    · exact whole all_
-    split
+  · split
     · exact whole all_
     apply whole
     intro x mem
     rcases Array.mem_or_eq_of_mem_setIfInBounds (Array.mem_toList_iff.mp mem) with old | rfl
     · exact all_ _ (Array.mem_toList_iff.mpr old)
-    simp only [Vive.Surface.Frame.Family.bracedName,Vive.Surface.Frame.Family.inputName,Bool.and_eq_true] at braced
-    exact (indexed all_ start).rename (name ((Grammar.Lexical.name_iff _ true).mp braced.1.2.2))
-  split
-  · exact whole all_
+    exact (indexed all_ start).rename (slotText (indexed all_ start).text)
   apply whole
   rw [Array.toList_mapIdx]
   intro x mem
@@ -254,6 +257,7 @@ private theorem prepared (s : Scanned path line n ts) (h : Environment env) (sta
   split
   · exact clean
   · have ready := boundToken (sources := sources) (ts := rowTemplate ts) (i := i) h clean
+    have ready := boundCell ready (sources.isEmpty && (rowTemplate ts)[start]!.text == "[")
     unfold Vive.Surface.Frame.FamilyDirective.rowNumber
     split
     · exact ready.rename (((by decide : Single "(").append ready.1).append (by decide : Single ")"))

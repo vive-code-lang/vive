@@ -16,21 +16,21 @@ def field_locations(work):
 fn helper(n) -> y
   return n
 pub record Part repr C index:word derive copy forget
-pub fn first(n) -> y => helper(n)?
+pub fn first(n) -> y => helper(n)
 pub fn other(p:ref<Part>) -> x => p.index +% 1
 """
     source.write_text(body)
     emit(work, "warm")
     emit(work, "warm", "--debug-info")
     source.write_text(body.replace("helper(n) -> y\n  return n", "helper(n base) -> y\n  v := n +% base\n  return v")
-                      .replace("helper(n)?", "helper(n, 5)?"))
+                      .replace("helper(n)", "helper(n, 5)"))
     planned, files = emit(work, "warm")
     assert planned == ["vive_first"] and files == emit(work, "cold")[1]
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
 
     # The helper now needs the bound worker's ordinary source entry.
-    source.write_text(source.read_text().replace("  return v", "  return relay(v)?") +
-                      "fn relay(n) -> y\n  row := Part(n)\n  return other(&row)?\n")
+    source.write_text(source.read_text().replace("  return v", "  return relay(v)") +
+                      "fn relay(n) -> y\n  row := Part(n)\n  return other(&row)\n")
     lib = work / "linked.so"
     subprocess.check_output([driver, "build", work, "--cache", work / "warm", "-o", lib])
     assert value(ctypes.CDLL(str(lib)), "first", 7) == (True, 13)
@@ -48,7 +48,7 @@ def layout_only(work):
                                     '[exports]\ncharge="vive_charge"\n')
     (work / "lib.vive").write_text("""import "entries.vive" (Entry)
 fn stride<T>() -> size:word => sizeof<Entry<T>>()
-pub fn charge(n:word) -> total:word => n * stride<slots<u16>>()?
+pub fn charge(n:word) -> total:word => n * stride<slots<u16>>()
 """)
     # Neither the signatures nor the symbolic width of Entry<T> changes.
     # Only the concrete layout gains padding before and after the descriptor.
@@ -76,11 +76,11 @@ pub record Store repr C first:Item others:Item[2] derive copy forget
 pub fn charge(item:&Item, i):word
   if i == 0 return 7
   return item.values[i - 1] +% i
-pub fn pick(source:&Store, i):word => charge(&source.{field}, i)?
+pub fn pick(source:&Store, i):word => charge(&source.{field}, i)
 pub fn scan(source:&Store, indices:word[]) -> total ! total
   total = 0
   for i in indices
-    total +%= pick(source, i)?
+    total +%= pick(source, i)
 """)
         fixed = field == "first"
         plan = build(work, "projected" if fixed else "indexed")
@@ -106,13 +106,13 @@ def transparent_transfers(work):
     (work / "lib.vive").write_text("""import "box.vive" (wrap, read_box)
 import std.swap (swap)
 pub fn first(x:word) -> y:word
-  b := wrap(x)?
-  return read_box(&b)?
+  b := wrap(x)
+  return read_box(&b)
 pub fn second(x:word) -> y:word
-  b := wrap(x)?
-  next := wrap(x +% 1)?
-  swap(edit b, edit next)?
-  return read_box(&b)?
+  b := wrap(x)
+  next := wrap(x +% 1)
+  swap(edit b, edit next)
+  return read_box(&b)
 pub fn idle(x:word) -> y:word => x +% 2
 """)
     # Preserve the signature and effects as the field computation crosses
@@ -142,10 +142,10 @@ def literal_transfers(work):
     header = "pub opaque record Pair lo hi:word derive copy forget\npub fn pair():Pair\n"
     body = """  return .(13 29)
 pub fn first(x:word) -> n:word
-  p := pair()?
+  p := pair()
   return x +% p.lo
 pub fn second(x:word) -> n:word
-  p := pair()?
+  p := pair()
   return x +% p.hi
 """
     for i, size in enumerate((None, 1, 2**64 - 1, None)):
@@ -166,11 +166,11 @@ def separate_view(work):
                                     '[native]\nseparate=["read.vive"]\n')
     (work / "lib.vive").write_text("""import "read.vive" (byte_test)
 places: word
-pub fn a(n):word => first(n)?
-pub fn b(n):word => first(n)?
+pub fn a(n):word => first(n)
+pub fn b(n):word => first(n)
 pub fn first(n):word
   row:u8[2] := ..0
-  return byte_test(row[..n])?
+  return byte_test(row[..n])
 """)
     for i, expr in enumerate(("row[0] +% 1", "row[0] +% 2", "row.len")):
         (work / "read.vive").write_text(f"places: word\npub fn byte_test(row:bytes):word => {expr}\n")
@@ -195,8 +195,8 @@ pub fn total(n:word, values:view<word>):word
 pub fn first(n):word
   let row:word[4]
   array.fill row n
-  if n == 1 return total(n, row[..2])?
-  return total(n, row[..{width}])?
+  if n == 1 return total(n, row[..2])
+  return total(n, row[..{width}])
 """
     edits = [("values.len", "4"), ("n", "4"), ("values.len", "n"), ("values.len", "4")]
     for i, (limit, width) in enumerate(edits):
@@ -245,8 +245,8 @@ def store_workers(work):
     body = """pub fn amount(n:word) -> out:word => n + 1
 fn adjust(edit rows:slots<word>, n:word) -> out:word
   slots.reserve rows n ?
-  return amount(n)?
-pub fn use(edit rows:slots<word>, n:word) -> out:word => adjust(edit rows, n)?
+  return amount(n)
+pub fn use(edit rows:slots<word>, n:word) -> out:word => adjust(edit rows, n)
 """
     src.write_text(body)
     emit(work, "warm")
@@ -293,7 +293,7 @@ pub fn probe(i:word) -> rank:word
   seed:Row := ..0
   buffer.repeat rows 2 seed ?
   using rows
-  first(edit rows)?
+  first(edit rows)
   rows[i].rank = 8
   return rows[0].rank
 """)

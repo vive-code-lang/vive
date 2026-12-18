@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'TABLE-WORD', 'BE-QUOTED-BYTES',
             'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT',
-            'KEYWORD-PART', 'KEYWORD-END'}  # Supplied by the paired reader inside a template.
+            'BOUND-NAME'}  # The paired reader resolves this class in the lexical scope.
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 C_BASE_EXCLUDED = {
     'auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extern',

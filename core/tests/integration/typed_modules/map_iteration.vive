@@ -3,27 +3,27 @@ module examples
 import std.map as table
 
 fn inspect(view:&table.Map<word,owner>, val x:word)
-  using cursor := table.iter(view)?
-  guard table.iter_len(view, cursor)? == 2
-  key value := table.iter_next(view, edit cursor)?
+  using cursor := table.iter(view)
+  guard table.iter_len(view, cursor) == 2
+  key value := table.iter_next(view, edit cursor)
   guard value[0] == x
 
 pub fn run(val x:word) -> answer:word
   let held:table.Drain<word,owner>, out:word
-  using on fail map := table.init<word,owner>(1)?
+  using on fail map := table.init<word,owner>(1)
     for i in ..2
-      table.put(edit map, word(17 +% 12 *% i), owner.from(x)?)?
-    inspect(&map,x)?
-    held = table.drain(move map)?
+      table.put(edit map, word(17 +% 12 *% i), owner.from(x))
+    inspect(&map,x)
+    held = table.drain(move map)
   if try invoke table.drain_finish_empty held map
     drop(map)
     fail
   scope
     on fail table.drain_discard(move held)
-    key item := table.drain_next(edit held)?
+    key item := table.drain_next(edit held)
     using item
-      out = item[0]?
-    map = table.drain_close(move held)?
+      out = item[0]
+    map = table.drain_close(move held)
   using map
-  guard table.len(&map)? == 0
+  guard table.len(&map) == 0
   return out

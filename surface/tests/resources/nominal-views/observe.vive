@@ -2,7 +2,7 @@
 import "candidate.vive" as q
 
 pub fn observe(mode cap first second:word) -> tag history capacity contents:word
-  result := q.run(q.Mode(mode), q.Count(cap), q.Item(first), q.Item(second))?
+  result := q.run(q.Mode(mode), q.Count(cap), q.Item(first), q.Item(second))
   ordinal := result.tag
   match result
     Complete(h, c, x) => return ordinal, word(h), word(c), word(x)

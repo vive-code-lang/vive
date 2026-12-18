@@ -12,7 +12,7 @@ pub fn score(data:bytes, limit:word) -> result:word
   on fail
     drop(measure)
     fail
-  total := walk(edit measure, data)?
+  total := walk(edit measure, data)
   result = total +% measure.rows
   drop(measure)
 
@@ -22,6 +22,6 @@ pub fn cancel(data:bytes) -> result:word
   on fail
     drop(stop)
     return 1
-  total := walk(edit stop, data)?
+  total := walk(edit stop, data)
   drop(stop)
   return total

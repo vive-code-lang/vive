@@ -7,16 +7,16 @@ pub fn main()
   rows := [Key(2, 4), Key(3, 8), Key(3, 8), Key(3, 9)]
   using values := rows[..]
   using key := &values[1]
-  using rest := slice_strip_prefix(values, values[0,1])?
-  guard slice_is_sorted(values)? == 1
-  guard slice_contains(rest, key)? == 1
-  pos found := slice_binary_search(values, key)?
-  guard pos == 1, found == 1, slice_upper_bound(rest, key)? == 2
+  using rest := slice_strip_prefix(values, values[0,1])
+  guard slice_is_sorted(values) == 1
+  guard slice_contains(rest, key) == 1
+  pos found := slice_binary_search(values, key)
+  guard pos == 1, found == 1, slice_upper_bound(rest, key) == 2
 
   # Query the second copy. Positions are relative to the borrowed window.
-  match slice_find(rest, &values[2])?
+  match slice_find(rest, &values[2])
     Some(at) => guard at == 0
     None => fail
-  match slice_find(rest, &values[0])?
+  match slice_find(rest, &values[0])
     Some(_) => fail
     None => return

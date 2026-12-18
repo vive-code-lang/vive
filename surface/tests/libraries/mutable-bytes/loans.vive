@@ -5,57 +5,57 @@ import typed as base (Byte, Code, Count, Index, Value, Word, Guard, length, stor
 domain Small = 0..=7
 
 pub fn direct(edit input:mutbytes, first last index:Index, value:Value):Result<Byte,Code>
-  return store(edit input[first..last], index, value)?
+  return store(edit input[first..last], index, value)
 
 pub fn measure(edit input:mutbytes, first last:Index):Result<Count,Code>
-  return length(edit input[first..last])?
+  return length(edit input[first..last])
 
 fn child(edit input:mutbytes, value:Value):Result<Byte,Code>
-  return store(edit input[1..3], 0, value)?
+  return store(edit input[1..3], 0, value)
 
 pub fn nested(edit input:mutbytes, first last:Index, value:Value):Result<Count,Code>
-  match child(edit input[first..last], value)?
+  match child(edit input[first..last], value)
     Err(code) => return Err(code)
-    Ok(n) => return length(edit input)?
+    Ok(n) => return length(edit input)
 
 pub fn repeat(edit input:mutbytes, a b:Value):Result<Word,Code>
-  left := match store(edit input[1..3], 0, a)?
+  left := match store(edit input[1..3], 0, a)
     Err(code) => return Err(code)
     Ok(n) => n
-  right := match store(edit input[3..5], 1, b)?
+  right := match store(edit input[3..5], 1, b)
     Err(code) => return Err(code)
     Ok(n) => n
-  return Ok(Word(left)? * 100 + Word(right)? + Word(input.len)?)
+  return Ok(Word(left) * 100 + Word(right) + Word(input.len))
 
 fn refusing(edit input:mutbytes, value:Value):Result<Byte,Code>
-  return base.refuse(edit input[1..3], 0, value)?
+  return base.refuse(edit input[1..3], 0, value)
 
 pub fn recovered(edit input:mutbytes, first last:Index, value:Value):Result<Word,Code>
-  match refusing(edit input[first..last], value)?
-    Ok(n) => return Ok(Word(n)?)
-    Err(code) => return Ok(Word(input.len)? * 100 + Word(code)?)
+  match refusing(edit input[first..last], value)
+    Ok(n) => return Ok(Word(n))
+    Err(code) => return Ok(Word(input.len) * 100 + Word(code))
 
 fn mark(edit input:mutbytes, i n:word, position:Index):word
   input[i] = n
-  return word(position)?
+  return word(position)
 
 fn late_value(edit input:mutbytes, value:Value):Value
   input[0] = 103
   return value
 
 pub fn ordered(edit input:mutbytes, first last:Index, value:Value):Result<Word,Code>
-  match store(edit input[mark(edit input, 0, 101, first)?..mark(edit input, 1, 102, last)?],
-              0, late_value(edit input, value)?)?
+  match store(edit input[mark(edit input, 0, 101, first)..mark(edit input, 1, 102, last)],
+              0, late_value(edit input, value))
     Err(code) => return Err(code)
-    Ok(n) => return Ok(Word(n)?)
+    Ok(n) => return Ok(Word(n))
 
 pub fn later(edit input:mutbytes, first last:Index, value:Value, guard:Guard):Result<Word,Code>
-  match store(edit input[first..last], 0, value)?
+  match store(edit input[first..last], 0, value)
     Err(code) => return Err(code)
-    Ok(n) => return Ok(Word(n)? + Word(Small(guard)?)?)
+    Ok(n) => return Ok(Word(n) + Word(Small(guard)))
 
 pub fn refuse(edit input:mutbytes, first last index:Index, value:Value):Result<Byte,Code>
-  return base.refuse(edit input[first..last], index, value)?
+  return base.refuse(edit input[first..last], index, value)
 
 pub fn loop_window(edit input:mutbytes, first last:Index, count:Count, value:Value):Result<Count,Code>
-  return fill(edit input[first..last], count, value)?
+  return fill(edit input[first..last], count, value)

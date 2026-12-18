@@ -13,18 +13,9 @@ def writesPlace (cursor : Cursor) (target : Token) (next : String) : Bool :=
   if next == "=" then cursor.fieldNames[target.receiverName.text]?.any (·.projected)
   else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && (IntegerOp.parse? next).isSome
 
-/-- Generated writes can prefix their right side with this single token.
-    The source spelling `checked field` lexes as two identifiers. -/
-def checkedField := "checked field"
-
-private def initializer : Parse Expr := do
-  let marker ← Surface.peek
-  if ← Surface.accept checkedField then return .unary marker (← valueExpression)
-  valueExpression
-
 def writeValue : Parse (Option Token × Expr) := do
   let op ← Surface.Parser.assignmentOp
-  return (op,← initializer)
+  return (op,← valueExpression)
 
 structure Span where
   start : Nat
@@ -55,7 +46,6 @@ structure Fields where
   target : Span
   indices : List Span
   members : List (Nat × Span)
-  checked : Bool
 
 /-- Retain the receiver spelling and identify each dynamic index. -/
 private def receiver (stop : Option Nat := none) : Parse (Span × List Span) := do
@@ -88,9 +78,8 @@ def read : Parse Fields := do
     fields := (pos,value) :: fields
     unless ← Surface.accept "," do break
   Surface.expect ")"
-  let checked ← Surface.accept "?"
   Surface.expect ";"
-  return ⟨target,indices,fields.reverse,checked⟩
+  return ⟨target,indices,fields.reverse⟩
 
 /-- Like the cursor, use the final marker at the end of the stream. -/
 def tokenAt (ts : Array Token) (i : Nat) := if h : i < ts.size then ts[i] else ts.back!
@@ -107,17 +96,16 @@ def capture (ts : Array Token) (target : Span) (dest out : Array Token) :
     let dest := (dest ++ ts.extract target.start index.start).push slot
     capture ts {target with start := index.stop} dest out more
 
-def assign (path : String) (ts dest out : Array Token) (checked : Bool) :
+def assign (path : String) (ts dest out : Array Token) :
     List (Nat × Span) → Except String (Array Token)
   | [] => .ok out
   | (pos,value) :: more => do
     let key := tokenAt ts pos
     let at_ := key.toSite.token
-    let marker := if checked then #[at_ checkedField] else #[]
-    let row ← Layout.emit path (dest ++ #[at_ ".",key,at_ "="] ++ marker ++ ts.extract value.start value.stop) false
+    let row ← Layout.emit path (dest ++ #[at_ ".",key,at_ "="] ++ ts.extract value.start value.stop) false
     let written := out ++ row.tokens
     let out := if row.ending matches .semi _ then written.push (at_ ";") else written
-    assign path ts dest out checked more
+    assign path ts dest out more
 
 private def atHead (ts : Array Token) (i : Nat) :=
   i == 0 || ["<indent>","<dedent>",";"].contains ts[i-1]!.text
@@ -136,7 +124,6 @@ private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := 
   let args := (← get).pos
   unless (← Surface.peek).text == ")" do discard <| operand [")"]
   Surface.expect ")"
-  discard <| Surface.accept "?"
   Surface.expect ";"
   -- The assignment reader retains named indices across intervening edits.
   -- Save every dynamic index if a later index may itself change an earlier one.
@@ -164,7 +151,7 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
       | .error e _ => .error e
       | .ok fields c => do
         let (dest,initial) := capture ts fields.target #[] (out ++ ts.extract copied i) fields.indices
-        let more ← assign path ts dest initial fields.checked fields.members
+        let more ← assign path ts dest initial fields.members
         scan path ts (max (i+1) c.pos) c.pos more
     else scan path ts (i+1) copied out
   else .ok (if copied == 0 then ts else out ++ ts.extract copied ts.size)

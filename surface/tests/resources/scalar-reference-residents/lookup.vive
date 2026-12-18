@@ -3,10 +3,10 @@ import std.map as h
 import "../../stdlib/hashmap/table.vive" (Map, insert_if_absent)
 
 pub fn resident(query:word, map:&Map) -> value:&word@map
-  return h.get(map, &query)?
+  return h.get(map, &query)
 
 fn read(map:&Map, key:word):word
-  item := resident(key, map)?
+  item := resident(key, map)
   return item
 
 fn missing(map:&Map, key:word)
@@ -14,27 +14,27 @@ fn missing(map:&Map, key:word)
 
 pub fn run(reserve key value next:word) -> tag first duplicate count:word
   on fail return 2, 0, 0, 0
-  using map := h.init<word,word>(reserve)?
+  using map := h.init<word,word>(reserve)
   on fail return 3, 0, 0, 0
-  before := h.capacity(map)?
-  guard h.len(map)? == 0
-  missing(map, key)?
-  missing(map, word.max)?
+  before := h.capacity(map)
+  guard h.len(map) == 0
+  missing(map, key)
+  missing(map, word.max)
   if !try invoke insert_if_absent map key value added
-    missing(map, key)?
-    missing(map, word.max)?
-    n := h.len(map)?
-    room := h.capacity(map)?
+    missing(map, key)
+    missing(map, word.max)
+    n := h.len(map)
+    room := h.capacity(map)
     guard room == before && n == 0
     return 1, n, room, 0
-  guard read(map, key)? == value
+  guard read(map, key) == value
   other := key +% 1
-  missing(map, other)?
-  if key != word.max then missing(map, word.max)?
-  room := h.capacity(map)?
-  again := insert_if_absent(edit map, key, next)?
-  guard read(map, key)? == value
-  missing(map, other)?
-  size := h.len(map)?
-  guard room == h.capacity(map)? && room >= size
+  missing(map, other)
+  if key != word.max then missing(map, word.max)
+  room := h.capacity(map)
+  again := insert_if_absent(edit map, key, next)
+  guard read(map, key) == value
+  missing(map, other)
+  size := h.len(map)
+  guard room == h.capacity(map) && room >= size
   return 0, added, again, size

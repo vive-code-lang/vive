@@ -9,7 +9,7 @@ import ViveProofs.Parser.Lists.Syntax
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame.Logical (cPointer cCell cInput functionHint inputLabel cABI callback effect providerTarget)
-open Operands (Operand)
+open Operands (TypeOperand)
 open Grammar.Lexical (Name)
 
 def Pointer (s : Cursor) (kind word : String) (t : Cursor) :=
@@ -17,12 +17,12 @@ def Pointer (s : Cursor) (kind word : String) (t : Cursor) :=
     advance (advance s) = t ∧ kind ++ (token s).text ++ ">" = word
 
 def CPointer (s : Cursor) (word : String) (t : Cursor) :=
-  if (token s).text = "const" then Pointer (advance s) "cptr<" word t
+  if (token s).text = "const" then (token s).lexical ∧ Pointer (advance s) "cptr<" word t
   else Pointer s "ptr<" word t
 
 private theorem pointer_iff : Reads (cPointer (token s)) (advance s) word t ↔ CPointer s word t := by
   by_cases ro : (token s).text = "const" <;>
-    simp [cPointer,reads_ite,CPointer,Pointer,ro,and_assoc,exists_and_left]
+    simp [cPointer,seqRight_eq_bind,reads_ite,CPointer,Pointer,ro,and_assoc,exists_and_left]
 
 def Cell (s : Cursor) (word : String) (t : Cursor) :=
   ∃ ptr u, CPointer s ptr u ∧
@@ -33,19 +33,20 @@ private theorem cell_iff : Reads cCell s word t ↔ Cell s word t := by
   simp [cCell,Cell,accept_bind,reads_ite,pointer_iff,and_assoc,exists_and_left]
 
 def Input (s : Cursor) (word : String) (t : Cursor) :=
-  if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
+  if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then (token s).lexical ∧ advance s = t ∧ "arg" = word
   else if (token (advance s)).text ≠ ":" then CPointer s word t
-  else if (token s).text = "out" ∨ (token s).text = "inout" then
-    ∃ cell u, Cell (advance (advance s)) cell u ∧
-      ((token u).text ≠ "." ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word ∧ u = t ∨
-       (token u).text = "." ∧ (token s).text = "out" ∧
-         Vive.Core.Foreign.isCSymbol cell ∧ Vive.Core.Foreign.isCSymbol (token (advance u)).text ∧
-         "outmember<" ++ cell ++ "," ++ (token (advance u)).text ++ ">" = word ∧ advance (advance u) = t)
-  else if (token s).text = "fn" then
-    let name := advance (advance s)
-    Vive.Core.Foreign.isCSymbol (token name).text ∧ "fnptr<" ++ (token name).text ++ ">" = word ∧ advance name = t
-  else if (token s).text = "len" then Pointer (advance (advance s)) "lenptr<" word t
-  else (token s).text = "data" ∧ ∃ ptr, CPointer (advance (advance s)) ptr t ∧ "data<" ++ ptr ++ ">" = word
+  else (token s).lexical ∧
+    if (token s).text = "out" ∨ (token s).text = "inout" then
+      ∃ cell u, Cell (advance (advance s)) cell u ∧
+        ((token u).text ≠ "." ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word ∧ u = t ∨
+         (token u).text = "." ∧ (token s).text = "out" ∧
+           Vive.Core.Foreign.isCSymbol cell ∧ Vive.Core.Foreign.isCSymbol (token (advance u)).text ∧
+           "outmember<" ++ cell ++ "," ++ (token (advance u)).text ++ ">" = word ∧ advance (advance u) = t)
+    else if (token s).text = "fn" then
+      let name := advance (advance s)
+      Vive.Core.Foreign.isCSymbol (token name).text ∧ "fnptr<" ++ (token name).text ++ ">" = word ∧ advance name = t
+    else if (token s).text = "len" then Pointer (advance (advance s)) "lenptr<" word t
+    else (token s).text = "data" ∧ ∃ ptr, CPointer (advance (advance s)) ptr t ∧ "data<" ++ ptr ++ ">" = word
 
 theorem input_iff : Reads cInput s word t ↔ Input s word t := by
   simp [cInput,Input,accept_bind,reads_ite,pointer_iff,cell_iff,Pointer,and_assoc,exists_and_left,-not_or]
@@ -92,7 +93,7 @@ def ResultHint (mode : String) (inputs : List String) (s : Cursor) (words : List
 
 def ABI (address : Bool) (s : Cursor) (words : List String) (t : Cursor) :=
   if !address ∧ (token s).text ∈ ["via","effect","nowait","<eof>"] then [] = words ∧ s = t
-  else ∃ args u, Hints s args u ∧
+  else ∃ args u, Hints s args u ∧ (token u).lexical ∧
     (token u).text ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void","thread_local","global"] ∧
     if address then ∃ ptr v, FunctionHint (token u).text (advance u) ptr v ∧
       ResultHint (token u).text (ptr :: args.toList) v words t
@@ -114,44 +115,45 @@ theorem abi_iff : Reads (cABI address) s words t ↔ ABI address s words t := by
 
 inductive Callback (s : Cursor) : List String × Array Token → Cursor → Prop
   | none_ (no : (token s).text ≠ "via") : Callback s ([],#[]) s
-  | named (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n t)
+  | named (kw : (token s).text = "via" ∧ (token s).lexical) (cb : TypeOperand ["(","effect","nowait","<eof>"] (advance s) n t)
       (no : (token t).text ≠ "(") : Callback s (["via",n],s.tokens.extract (s.pos+1) t.pos) t
-  | bound (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n u)
+  | bound (kw : (token s).text = "via" ∧ (token s).lexical) (cb : TypeOperand ["(","effect","nowait","<eof>"] (advance s) n u)
       (args : Parens Capture u names t) (some_ : names ≠ []) :
       Callback s (["via",n,"bind",String.intercalate "," names],s.tokens.extract (s.pos+1) u.pos) t
 
 theorem callback_iff : Reads callback s words t ↔ Callback s words t := by
-  simp [callback,accept_bind,reads_ite,Operands.operand_iff,parens_iff,capture_iff,
+  simp [callback,reads_ite,Operands.typeOperand_iff,parens_iff,capture_iff,
     and_assoc,exists_and_left]
   constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,cb,rest⟩)
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,lex,_,_,cb,rest⟩)
     · exact .none_ no
     rcases rest with ⟨_,names,_,args,some_,rfl,rfl⟩ | ⟨no,rfl,rfl⟩
-    · exact .bound kw cb args (by simpa using some_)
-    · exact .named kw cb no
+    · exact .bound ⟨kw,lex⟩ cb args (by simpa using some_)
+    · exact .named ⟨kw,lex⟩ cb no
   · intro h
     cases h with
     | none_ no => exact .inl ⟨no,rfl,rfl⟩
-    | named kw cb no => exact .inr ⟨kw,_,_,cb,.inr ⟨no,rfl,rfl⟩⟩
+    | named kw cb no => exact .inr ⟨kw.1,kw.2,_,_,cb,.inr ⟨no,rfl,rfl⟩⟩
     | @bound name u names t kw cb args some_ =>
       have op : (token u).text = "(" := by cases args <;> assumption
-      exact .inr ⟨kw,_,_,cb,.inl ⟨op,names.toArray,_,args,by simpa using some_,rfl,rfl⟩⟩
+      exact .inr ⟨kw.1,kw.2,_,_,cb,.inl ⟨op,names.toArray,_,args,by simpa using some_,rfl,rfl⟩⟩
 
 inductive Effect (s : Cursor) : List String → Cursor → Prop
   | absent (end_ : (token s).text = "<eof>") : Effect s [] (advance s)
-  | given (kind : (token s).text = "effect" ∨ (token s).text = "nowait") (area : Operand ["<eof>"] (advance s) cap t) :
+  | given (kind : (token s).text = "effect" ∨ (token s).text = "nowait") (lex : (token s).lexical)
+      (area : TypeOperand ["<eof>"] (advance s) cap t) :
       Effect s [(token s).text,cap] t
 
 theorem effect_iff : Reads effect s words t ↔ Effect s words t := by
-  simp [effect,reads_ite,Operands.operand_iff,and_assoc,exists_and_left]
+  simp [effect,reads_ite,Operands.typeOperand_iff,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨kind,_,area,rfl⟩ | ⟨_,_,end_,rfl,rfl⟩)
-    · exact .given kind area
+  · rintro (⟨kind,lex,_,area,rfl⟩ | ⟨_,_,end_,rfl,rfl⟩)
+    · exact .given kind lex area
     · exact .absent end_
   · intro h
     cases h with
     | absent end_ => exact .inr ⟨by simp [end_],by simp [end_],end_,rfl,rfl⟩
-    | given kind area => exact .inl ⟨kind,_,area,rfl⟩
+    | given kind lex area => exact .inl ⟨kind,lex,_,area,rfl⟩
 
 open Vive.Core.Foreign (HeaderRead)
 open Vive.Surface.Frame.Logical (readKind? headerRead)
@@ -174,7 +176,7 @@ def Target (s : Cursor) (out : List String × Array Token) (t : Cursor) :=
   let kind := readKind? (token head).text (token arg).text (token arg 1).text
   ∃ name next, (if address then Capture head name next else match kind with
     | none => Name (token head).text false ∧ (token head).text = name ∧ arg = next
-    | some op => ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
+    | some op => (token head).lexical ∧ ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
     ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧
       ([name] ++ cb.1 ++ mark ++ abi,cb.2) = out
 
@@ -182,7 +184,7 @@ theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
   by_cases addr : (token s).text = "*" <;>
     simp [providerTarget,Target,addr,accept_bind,reads_ite,capture_iff,←Grammar.Lexical.name_iff,
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
-  split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
+  split <;> simp_all [seqRight_eq_bind,readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 
 open Vive.Surface.Frame.Logical (assignment?)
 

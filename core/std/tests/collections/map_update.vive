@@ -9,27 +9,27 @@ instantiate EmptyValue Count
 
 fn start(edit made:word) -> items:Items
   made++
-  return vector_filled(1, 7)?
+  return vector_filled(1, 7)
 
 fn append(take items:Items, accept:word) -> items ! items
-  items.vector_push(9)?
+  items.vector_push(9)
   guard accept != 0
 
 fn change(edit table:HashMap<word,Items>, keys:view<word>, at:word, edit made:word, accept:word)
   update := fn(edit item:Items)
-    item = append(move item, accept)?
-  expand UpdateMapValue table (keys[at]) (start(edit made)?) update
+    item = append(move item, accept)
+  expand UpdateMapValue table (keys[at]) (start(edit made)) update
 
 pub fn main()
-  using table := map_init<word,Items>(0)?
+  using table := map_init<word,Items>(0)
   keys:word[2] := .(7 8)
   made := 0
-  change(edit table, keys[..], 0, edit made, 1)?
+  change(edit table, keys[..], 0, edit made, 1)
   if try invoke change(edit table, keys[..], 0, edit made, 0) then guard false
   if try invoke change(edit table, keys[..], 1, edit made, 0) then guard false
-  guard made == 2, map_len(&table)? == 1
+  guard made == 2, map_len(&table) == 1
   key := 7
-  row := map_get(&table, &key)?
+  row := map_get(&table, &key)
   guard row.len == 3, row[2] == 9
 
   expand Zero initial Count
@@ -37,11 +37,11 @@ pub fn main()
   drop initial
   guard marker == 7
 
-  using ids := map_init<word,word>(0)?
-  using rows := vector_init<Count>(1)?
-  rows.push_reserved(Count(42, vector_filled(1, 11)?))?
-  guard ids.intern_empty_row(9, edit rows)? == 0
-  guard ids.intern_empty_row(3, edit rows)? == 1
-  guard ids.intern_empty_row(9, edit rows)? == 0
+  using ids := map_init<word,word>(0)
+  using rows := vector_init<Count>(1)
+  rows.push_reserved(Count(42, vector_filled(1, 11)))
+  guard ids.intern_empty_row(9, edit rows) == 0
+  guard ids.intern_empty_row(3, edit rows) == 1
+  guard ids.intern_empty_row(9, edit rows) == 0
   guard rows.len == 2, rows[0].value == 42, rows[0].history[0] == 11
   guard rows[1].value == 7, rows[1].history.len == 0

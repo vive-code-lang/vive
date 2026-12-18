@@ -5,15 +5,15 @@ places: word
 arithmetic wrapping
 
 fn build n base step reverse shrink -> set:Set
-  set = btree_set_init<word>(4)?
+  set = btree_set_init<word>(4)
   using on fail set
   for i in ..n
     rank := if reverse == 0 then i else n - i - 1
-    btree_set_try_insert(edit set, rank * step + base)?
+    btree_set_try_insert(edit set, rank * step + base)
   if shrink != 0 && n > 2
     for i in ..n - 2
       key := i * step + base
-      removed := btree_set_take(edit set, &key)?
+      removed := btree_set_take(edit set, &key)
 
 # Hold first across the lookup of last, including a singleton's two aliases.
 fn ends set:&Set edit h
@@ -21,7 +21,7 @@ fn ends set:&Set edit h
     h *= 33
     return
   using first
-  using last := btree_set_last(set)?
+  using last := btree_set_last(set)
   let low high
   ref.word low first
   ref.word high last
@@ -32,25 +32,25 @@ fn observe a b alias:&Set, op -> out
     0 => return 7
     1 =>
       h := 7
-      ends(a, edit h)?
-      ends(b, edit h)?
+      ends(a, edit h)
+      ends(b, edit h)
       return h
-    2 => return btree_set_is_subset(a, b)?
-    3 => return btree_set_is_superset(a, b)?
-    4 => return btree_set_is_disjoint(a, b)?
-    5 => return btree_set_is_subset(a, alias)?
-    6 => return btree_set_is_disjoint(a, alias)?
+    2 => return btree_set_is_subset(a, b)
+    3 => return btree_set_is_superset(a, b)
+    4 => return btree_set_is_disjoint(a, b)
+    5 => return btree_set_is_subset(a, alias)
+    6 => return btree_set_is_disjoint(a, alias)
     _ => return (btree_set_len(a) * 33 + btree_set_len(b)) * 2 + btree_set_is_empty(a)
 
 pub fn relations n m a0 b0 step_a step_b flags op retry -> out
-  using left := build(n, a0, step_a, flags & 1, flags & 4)?
-  using right := build(m, b0, step_b, flags & 2, flags & 8)?
+  using left := build(n, a0, step_a, flags & 1, flags & 4)
+  using right := build(m, b0, step_b, flags & 2, flags & 8)
   using a := &left
   using alias := &left
   using b := &right
   if try invoke observe(a, b, alias, op, out) return
   guard retry != 0
-  return observe(a, b, alias, op)?
+  return observe(a, b, alias, op)
 
 # Even modes build and drop the same inputs as the adjacent odd query mode.
 pub fn set_relations_run n mode -> result
@@ -62,20 +62,20 @@ pub fn set_relations_run n mode -> result
     step = 64
   base_a := if scenario == 4 then 4 * n else 0
   base_b := if scenario == 1 then 1 else if scenario == 2 then 2 * n else 0
-  using left := build(size, base_a, step, 1, 0)?
-  using right := build(n, base_b, 2, 0, 0)?
+  using left := build(size, base_a, step, 1, 0)
+  using right := build(n, base_b, 2, 0, 0)
   using a := &left
   using b := &right
   h := size + n + 7
   if mode & 1 == 0 return h
   if scenario == 5
     repeat 128
-      ends(a, edit h)?
-      ends(b, edit h)?
+      ends(a, edit h)
+      ends(b, edit h)
   else if scenario == 0 || scenario == 3
     repeat 8
-      h = h * 33 + btree_set_is_subset(a, b)?
+      h = h * 33 + btree_set_is_subset(a, b)
   else
     repeat 8
-      h = h * 33 + btree_set_is_disjoint(a, b)?
+      h = h * 33 + btree_set_is_disjoint(a, b)
   return h

@@ -5,13 +5,13 @@ methods vector_grow_to
 places: word
 
 fn change a:bytes edit b:mutbytes -> n
-  x := a[0]?
+  x := a[0]
   b[0] = x +% 4
   b[1] = 120
   return x
 
 fn first src:bytes -> n
-  return src[0]?
+  return src[0]
 
 fn head edit src:mutbytes -> out:mutbytes@src
   bytes.window out src 0 1 ?
@@ -21,11 +21,11 @@ pub mobile record Packet chunk:Chunk
 
 fn compare(a b:bytes, items:u8[])
   guard a[1] == b[0]
-  byte := first(items)?
+  byte := first(items)
   guard byte == a[1]
 
 fn probe(p:&Packet, size:word)
-  compare(p.chunk.payload, p.chunk.payload[1,size], p.chunk.payload[1,1])?
+  compare(p.chunk.payload, p.chunk.payload[1,size], p.chunk.payload[1,1])
 
 pub fn run val size -> answer
   let data:buffer<u8>, part:u8[]
@@ -49,27 +49,27 @@ pub fn run val size -> answer
     if try invoke change(data[0,1],data[1,size],x)
       guard x == 97
   slice.open part data 1 2 ?
-  one := first(part)?
+  one := first(part)
   refdata := &data
   invoke first refdata[2,1] two ?
   invoke head data window ?
   window[0] = 42
-  written := first(data)?
+  written := first(data)
   guard written == 42
   buffer.reserve data 8 ?
   seed := u8(99)
-  using filled := vector_filled(2, seed)?
+  using filled := vector_filled(2, seed)
   filled[0] = 42
-  filled.vector_grow_to(5, u8(50))?
-  filled.vector_grow_to(1, seed)?
+  filled.vector_grow_to(5, u8(50))
+  filled.vector_grow_to(1, seed)
   guard filled.len == 5 && filled.capacity == 5
   guard filled[0] == 42 && filled[1] == seed && filled[2] == 50 && filled[4] == 50
   if try invoke vector_extend_to(data,9,seed)
     drop(data)
     fail
   guard data.len == 4
-  vector_extend_to(edit data,6,seed)?
-  vector_extend_to(edit data,3,seed)?
+  vector_extend_to(edit data,6,seed)
+  vector_extend_to(edit data,3,seed)
   if try invoke vector_extend_bytes_reserved(data,"xyz")
     drop(data)
     fail
@@ -77,30 +77,30 @@ pub fn run val size -> answer
     drop(data)
     fail
   guard data.len == 6, data[3] == 100, data[4] == 99, data[5] == 99
-  vector_extend_bytes_reserved(edit data, "yz")?
+  vector_extend_bytes_reserved(edit data, "yz")
   guard data.len == 8, data[5] == 99, data[6] == 121, data[7] == 122
-  vector_extend_bytes(edit data, "!")?
+  vector_extend_bytes(edit data, "!")
   guard data.len == 9, data[8] == 33
-  copy := vector_from_slice(data[5,3])?
+  copy := vector_from_slice(data[5,3])
   on fail drop(copy)
-  vector_extend(edit copy, data[0,1])?
+  vector_extend(edit copy, data[0,1])
   guard copy.len == 4, copy[0] == 99, copy[3] == 42
-  vector_assign(edit copy, data[6,2])?
+  vector_assign(edit copy, data[6,2])
   guard copy.len == 2, copy[1] == 122
-  vector_write_reserved(edit copy, 1, data[6,3])?
-  vector_write_bytes_reserved(edit copy, 1, "Z")?
+  vector_write_reserved(edit copy, 1, data[6,3])
+  vector_write_bytes_reserved(edit copy, 1, "Z")
   guard copy.len == 4, copy[0] == 121, copy[1] == 90, copy[2] == 122, copy[3] == 33
-  vector_fill_reserved(edit copy, 1, 2, u8(50))?
+  vector_fill_reserved(edit copy, 1, 2, u8(50))
   guard copy.len == 4, copy[0] == 121, copy[1] == 50, copy[2] == 50, copy[3] == 33
   let rows:buffer<buffer<u8>>
   buffer.init rows 0 ?
   on fail drop(rows)
-  vector_push_slice(edit rows, copy[0,2])?
-  vector_assign(edit copy, data[0,2])?
+  vector_push_slice(edit rows, copy[0,2])
+  vector_assign(edit copy, data[0,2])
   guard copy.len == 2, copy[0] == 42
-  vector_fill_reserved(edit copy, 1, 3, u8(50))?
+  vector_fill_reserved(edit copy, 1, 3, u8(50))
   guard copy.len == 4, copy[0] == 42, copy[1] == 50, copy[3] == 50
-  row := vector_get(&rows, 0)?
+  row := vector_get(&rows, 0)
   guard row[0] == 121
   drop(rows)
   drop(copy)

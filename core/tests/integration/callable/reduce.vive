@@ -1,8 +1,8 @@
 import std.accumulate (Accumulate, accumulate_bytes)
 
 fn fold_pair<A,T>(edit state:A, left:T, right:T)
-  Accumulate.push(edit state,left)?
-  Accumulate.push(edit state,right)?
+  Accumulate.push(edit state,left)
+  Accumulate.push(edit state,right)
 
 record Total total:word
 record Largest largest:word
@@ -40,8 +40,8 @@ pub fn dynamic_fold(choice left right:word) -> result:word
   on fail
     drop(state)
     fail
-  fold_pair(edit state,left,right)?
-  current := Accumulate.current(&state)?
+  fold_pair(edit state,left,right)
+  current := Accumulate.current(&state)
   ref.word(result,current)
   drop(current)
   drop(state)
@@ -51,8 +51,8 @@ pub fn static_fold(left right:word) -> result:word
   on fail
     drop(state)
     fail
-  fold_pair(edit state,left,right)?
-  current := Accumulate.current(&state)?
+  fold_pair(edit state,left,right)
+  current := Accumulate.current(&state)
   ref.word(result,current)
   drop(current)
   drop(state)
@@ -62,8 +62,8 @@ pub fn sum_bytes(input:bytes) -> result:word
   on fail
     drop(state)
     fail
-  accumulate_bytes(edit state,input)?
-  current := Accumulate.current(&state)?
+  accumulate_bytes(edit state,input)
+  current := Accumulate.current(&state)
   ref.word(result,current)
   drop(current)
   drop(state)

@@ -59,7 +59,8 @@ def rhs (h : Homes) (domain : Bool) : ScalarInstr → Option Formula
   | _ => none
 
 def branch (h : Homes) (no : String) : ScalarInstr → Option (Expr × String)
-  | .fromBits .binary32 x => (h.arg x).map fun e => (overflow e, no)
+  | op@(.fromBits .binary32 x) =>
+    if ScalarInstr.canTakeFailure op then (h.arg x).map fun e => (overflow e, no) else none
   | _ => none
 
 abbrev Match (h : Homes) (dst : Nat) (op : ScalarInstr) (yes no : String) (f : Fragment) :=

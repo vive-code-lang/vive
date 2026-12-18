@@ -9,67 +9,67 @@ record Row tag:u8 derive copy
 
 pub fn main()
   using rows := [Row(3), Row(11)]
-  using tiled := vec.from_slice(rows[..], 3)?
-  using one := vec.from_slice(rows[1,1], 5)?
+  using tiled := vec.from_slice(rows[..], 3)
+  using one := vec.from_slice(rows[1,1], 5)
   guard tiled.len == 6, tiled[4].tag == 3, tiled[5].tag == 11, one[4].tag == 11
 
-  vec.rotate(edit tiled, 1, 2, 5)?
-  vec.reverse(edit tiled, 2, 4)?
+  vec.rotate(edit tiled, 1, 2, 5)
+  vec.reverse(edit tiled, 2, 4)
   guard tiled[1].tag == 3, tiled[2].tag == 3, tiled[3].tag == 11, tiled[4].tag == 11
 
-  using nested := vec.init<vec.Vector<Row>>(3)?
-  vec.push_slice(edit nested, rows[0,0])?
-  vec.push_slice(edit nested, rows[0,0])?
-  using gaps := slice_join_copy(nested[..], rows[..])?
-  vec.push_slice(edit nested, rows[..])?
-  using joined := slice_join_copy(nested[..], rows[1,1])?
+  using nested := vec.init<vec.Vector<Row>>(3)
+  vec.push_slice(edit nested, rows[0,0])
+  vec.push_slice(edit nested, rows[0,0])
+  using gaps := slice_join_copy(nested[..], rows[..])
+  vec.push_slice(edit nested, rows[..])
+  using joined := slice_join_copy(nested[..], rows[1,1])
   guard gaps[1].tag == 11, joined.len == 4, joined[1].tag == 11, joined[2].tag == 3
 
-  using saved := vec.copy_at(&joined, 2)?
-  using old := vec.replace(edit joined, 1, saved)?
+  using saved := vec.copy_at(&joined, 2)
+  using old := vec.replace(edit joined, 1, saved)
   let missing:Row
   if try invoke vec.replace joined 4 old missing
     drop(missing)
     fail
   guard old.tag == 11, saved.tag == 3, joined[1].tag == 3, joined.len == 4
 
-  vec.resize_exact(edit joined, 5, old)?
-  vec.resize_copy(edit joined, 6, saved)?
+  vec.resize_exact(edit joined, 5, old)
+  vec.resize_copy(edit joined, 6, saved)
   guard joined.capacity == 10, joined[4].tag == 11, joined[5].tag == 3
-  vec.resize_copy(edit joined, 4, saved)?
+  vec.resize_copy(edit joined, 4, saved)
   guard joined.capacity == 10, joined.len == 4
 
-  using ring := deque.init<Row>(4)?
-  deque.resize_copy(edit ring, 3, old)?
-  using front := deque.pop_front(edit ring)?
-  deque.resize_copy(edit ring, 4, saved)?
-  deque.resize_copy(edit ring, 3, old)?
-  using back := deque.get(&ring, 2)?
+  using ring := deque.init<Row>(4)
+  deque.resize_copy(edit ring, 3, old)
+  using front := deque.pop_front(edit ring)
+  deque.resize_copy(edit ring, 4, saved)
+  deque.resize_copy(edit ring, 3, old)
+  using back := deque.get(&ring, 2)
   guard front.tag == 11, back.tag == 3
 
-  using xs := vec.init<Score>(2)?
-  vec.push(edit xs, Score(3))?
-  vec.push(edit xs, Score(11))?
+  using xs := vec.init<Score>(2)
+  vec.push(edit xs, Score(3))
+  vec.push(edit xs, Score(11))
   using view := &xs
-  using position := vec.iter(view)?
-  using first := vec.iter_next(view, edit position)?
-  using other := vec.iter_clone(view, position)?
-  using last := vec.iter_next_back(view, edit other)?
-  guard vec.compare_at(view, 1, 0)? == 2
-  guard first.rank == 3, last.rank == 11, vec.iter_len(view, position)? == 1
+  using position := vec.iter(view)
+  using first := vec.iter_next(view, edit position)
+  using other := vec.iter_clone(view, position)
+  using last := vec.iter_next_back(view, edit other)
+  guard vec.compare_at(view, 1, 0) == 2
+  guard first.rank == 3, last.rank == 11, vec.iter_len(view, position) == 1
 
-  using heap := heap_init<Score>(2)?
-  heap_push(edit heap, Score(3))?
-  heap_push(edit heap, Score(11))?
+  using heap := heap_init<Score>(2)
+  heap_push(edit heap, Score(3))
+  heap_push(edit heap, Score(11))
   using root := &heap
-  using top := heap_peek(root)?
-  using walk := heap_iter(root)?
-  using copy := heap_iter_clone(root, walk)?
-  using lower := heap_iter_next_back(root, edit walk)?
-  guard lower.rank == 3, top.rank == 11, heap_iter_len(root, copy)? == 2
+  using top := heap_peek(root)
+  using walk := heap_iter(root)
+  using copy := heap_iter_clone(root, walk)
+  using lower := heap_iter_next_back(root, edit walk)
+  guard lower.rank == 3, top.rank == 11, heap_iter_len(root, copy) == 2
 
-  using items := vec.into_iter(vec.filled(3, Score(7))?)?
-  taken := vec.into_next(edit items)?
+  using items := vec.into_iter(vec.filled(3, Score(7)))
+  taken := vec.into_next(edit items)
   using unread := &items
-  using rest := vec.into_slice(unread)?
-  guard taken.rank == 7, vec.into_len(unread)? == 2, rest[1].rank == 7
+  using rest := vec.into_slice(unread)
+  guard taken.rank == 7, vec.into_len(unread) == 2, rest[1].rank == 7

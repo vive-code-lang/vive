@@ -10,11 +10,11 @@ domain Tiny = 0..=0
 pub resource Numbers backing:Vector<word>
 
 pub fn acquire(cap:Count):Numbers
-  backing:Vector<word> := vector_init(word(cap))?
+  backing:Vector<word> := vector_init(word(cap))
   return Numbers(move backing)
 
 pub fn push(edit owner:Numbers, item:Item)
-  vector_push(edit owner.backing, word(item))?
+  vector_push(edit owner.backing, word(item))
 
 pub fn finish(take owner:Numbers, seed:Item, guard:bool):Result<Item,Code>
   unpack owner backing

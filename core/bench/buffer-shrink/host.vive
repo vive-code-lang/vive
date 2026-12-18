@@ -18,4 +18,4 @@ pub fn trim edit vec, floor
 
 pub fn room &vec -> result => vec.capacity
 
-pub fn pop edit vec -> item => buffer.take(vec)?
+pub fn pop edit vec -> item => buffer.take(vec)

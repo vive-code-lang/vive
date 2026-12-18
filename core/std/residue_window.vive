@@ -51,7 +51,7 @@ static for operation probe in [residue_count false, residue_any true]
       if hi == 0 && last < m return hits
       static if probe
         if w >= d return 1
-      q r := wide_divmod(hi last m)?
+      q r := wide_divmod(hi last m)
 
       # Each wrap begins a run with w/d whole hits. Trim visits
       # past the endpoint from the last run.
@@ -92,7 +92,7 @@ pub fn residue_basis(step modulus):ResidueBasis
   # negates a*y - b*x, initially modulus. The alternating signs
   # keep both coefficients in [-modulus, modulus]. At b = 0, a is the gcd
   # and abs(y) is the period. At b = 1, y is already an inverse.
-  a b := modulus, residue_mod(step modulus)?
+  a b := modulus, residue_mod(step modulus)
   x:i64 := 0
   y:i64 := 1
   while b > 1
@@ -111,17 +111,17 @@ static for prefix low_word in [residue false, wrapping_residue true]
       return i64(bits & (period.bits - 1))
     reduced := if factor > 1 then offset / factor else offset
     static if low_word
-      return residue_mod(reduced * inverse, period)?
+      return residue_mod(reduced * inverse, period)
     static else
-      normalized := residue_mod(reduced period)?
+      normalized := residue_mod(reduced period)
       hi lo := product(normalized.bits inverse.bits)
-      _ rest := wide_divmod(hi lo period.bits)?
+      _ rest := wide_divmod(hi lo period.bits)
       return i64(rest)
 
   pub fn {prefix}_solve delta step modulus -> index period
     guard modulus > 0
     if modulus == 1 return 0 1
     if ctz(delta.bits) < ctz(step.bits | modulus.bits) return ..0
-    basis := residue_basis(step modulus)?
+    basis := residue_basis(step modulus)
     if basis.shift == 64 && basis.factor > 1 && delta % basis.factor != 0 return ..0
-    return {prefix}_scale(delta basis)?, basis.period
+    return {prefix}_scale(delta basis), basis.period

@@ -3,4 +3,4 @@ import scheme_library.extrema as e
 
 pub domain Byte = 0..=u8.max
 
-pub fn run(a b:Byte):Byte => e.maximum(a, b)?
+pub fn run(a b:Byte):Byte => e.maximum(a, b)

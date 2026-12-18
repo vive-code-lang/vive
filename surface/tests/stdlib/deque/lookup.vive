@@ -6,7 +6,7 @@ pub domain Mode = 0..=7
 pub domain Item = 0..=127
 
 fn prepend(edit q:Ring, val item:word)
-  d.deque_push_front(edit q, move item)?
+  d.deque_push_front(edit q, move item)
 
 # Reading both endpoints copies their values and closes both loans.
 fn lookup(edit q:Ring, length first last:word)
@@ -16,60 +16,60 @@ fn lookup(edit q:Ring, length first last:word)
     fail
   if length == 0
     return
-  saved := at(q, 0)?
+  saved := at(q, 0)
   guard saved == first
-  guard at(q, length - 1)? == last
-  guard d.deque_pop_front(edit q)? == first
-  prepend(edit q, 99)?
-  guard at(q, 0)? == 99
+  guard at(q, length - 1) == last
+  guard d.deque_pop_front(edit q) == first
+  prepend(edit q, 99)
+  guard at(q, 0) == 99
   guard saved == first
-  guard d.deque_pop_front(edit q)? == 99
-  prepend(edit q, saved)?
+  guard d.deque_pop_front(edit q) == 99
+  prepend(edit q, saved)
 
 pub fn run(mode:Mode, first second:Item, item:word) -> tag n cap contents:word
   capacity := if mode == 0 then 0 else if mode <= 2 then 3 else if mode == 7 then 2 else 4
   on fail return 2, 0, 0, 0
-  using q := d.deque_init<word>(capacity)?
+  using q := d.deque_init<word>(capacity)
   on fail return 3, 0, 0, 0
   front := word(first)
   back := item
   growth := 0
   if mode >= 2
-    push(edit q, word(first))?
+    push(edit q, word(first))
     if mode == 2
-      prepend(edit q, word(second))?
+      prepend(edit q, word(second))
       front = word(second)
     else
-      push(edit q, word(second))?
+      push(edit q, word(second))
     tail := if mode == 2 || mode == 6 then item else 33
-    push(edit q, tail)?
+    push(edit q, tail)
   if mode >= 3 && mode <= 5
-    guard d.deque_pop_front(edit q)? == word(first)
-    guard d.deque_pop_front(edit q)? == word(second)
-    push(edit q, 44)?
-    push(edit q, 55)?
+    guard d.deque_pop_front(edit q) == word(first)
+    guard d.deque_pop_front(edit q) == word(second)
+    push(edit q, 44)
+    push(edit q, 55)
     front = 33
     back = 55
   if mode == 4 || mode == 5
-    push(edit q, 66)?
+    push(edit q, 66)
     if try push(edit q, item)
       back = item
     else
       back = 66
       growth = 1
-  length := size(q)?
-  allocated := room(q)?
+  length := size(q)
+  allocated := room(q)
   on fail return 4, 0, 0, 0
   expected := if mode == 2 || mode == 6 then 33 else 77
   guard item == expected
-  lookup(edit q, length, front, back)?
+  lookup(edit q, length, front, back)
   digest := 1
   for _ in ..length
     let x:word
     if mode == 6
-      x = d.deque_pop_back(edit q)?
+      x = d.deque_pop_back(edit q)
     else
-      x = d.deque_pop_front(edit q)?
+      x = d.deque_pop_front(edit q)
     digest = digest*257 + x
-  guard size(q)? == 0
+  guard size(q) == 0
   return growth, length, allocated, digest

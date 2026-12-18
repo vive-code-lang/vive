@@ -11,23 +11,23 @@ fn copy_one edit dst:mutslice<word> src:word[] index halt
   edit.call assign dst index sample halt ?
 
 fn nested edit left right:mutslice<word> src:word[] index halt
-  copy_one(edit right, src, index, halt)?
+  copy_one(edit right, src, index, halt)
 
 fn copy_sibling edit left right:mutslice<word> dir index halt
   static action := Action::Edit
-  static for (op, src, dst) in [(==, left, right), (!=, right, left)]
-    if dir op 0
+  static for (side, src, dst) in [(0, left, right), (1, right, left)]
+    if (dir != 0) == side
       using source := src[..]
       static if action == Action::Reverse
         slice.reverse dst ?
       static if action == Action::Nested
         split.call nested dst 1 source index halt ?
       static else
-        copy_one(edit dst, source, index, halt)?
+        copy_one(edit dst, source, index, halt)
       return
 
 pub fn sibling_case cut dir index halt -> out
-  using data := buffer.init<word>(4)?
+  using data := buffer.init<word>(4)
   static for w in [9 11 3 4]
     buffer.put(data, w)?
   image := 0

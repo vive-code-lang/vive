@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Comments.Rows
 namespace ViveProofs.Parser.Family.Directive
 open Vive.Source (familyHead expandFrame)
 open Vive.Source.Rows (Row)
-open Vive.Surface.Frame (hasCodeLookup expandFamilies)
+open Vive.Surface.Frame
 open CoreSyntax.File (Authored Document Stream)
 open Text (Suffix window width)
 

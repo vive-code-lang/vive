@@ -1,6 +1,6 @@
 # Indexed host captures
 
-In [run](candidate.vive), `view row := store.rows[position(n)?]` selects one
+In [run](candidate.vive), `view row := store.rows[position(n)]` selects one
 row. Two later reads of `row.value` both call the host. The changing getter
 returns 2 and 7, and the ready bit adds 1, giving 10. If the index fails, the
 worker stops before reading either leaf.

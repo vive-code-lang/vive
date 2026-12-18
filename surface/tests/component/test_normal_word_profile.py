@@ -21,7 +21,7 @@ fn deliver(n:N):Answer
   if try invoke p.{callee}({args})
     return Answer.Ok({yes})
   return Answer.Err({no})
-pub fn run(n:N):Answer => deliver(n)?
+pub fn run(n:N):Answer => deliver(n)
 """
 
 

@@ -15,7 +15,7 @@ pub fn weighted(n:word) -> value:word
   on fail
     drop(bias)
     fail
-  value = apply(&bias)?
+  value = apply(&bias)
   drop(bias)
 
 fn shifted(row:&Row, shift:word) -> value:word
@@ -26,8 +26,8 @@ extern c noescape fn request(row:&Row) -> value:word = visit_row via shifted
 
 pub fn distance(n:word) -> result:word
   row := Row(n, i16(0))
-  plain := shifted(&row, 0)?
-  changed := request(&row)?
+  plain := shifted(&row, 0)
+  changed := request(&row)
   return changed -% plain
 
 fn line_word(row:&Row, part:bytes) -> value:word
@@ -38,5 +38,5 @@ extern c noescape fn read_line(row:&Row, data:bytes) -> value:word = visit_lines
 pub fn high_bits(data:bytes) -> result:word
   guard data.len == 8
   row := Row(0, i16(0))
-  low := line_word(&row, data)? & 255
-  return read_line(&row, data)? ^ low
+  low := line_word(&row, data) & 255
+  return read_line(&row, data) ^ low

@@ -59,6 +59,7 @@ private abbrev fixedType (ty : String) : OperandType := ⟨some ty,.typed⟩
 private def Evidence.join : Evidence → Evidence → Evidence
   | .typed, _ | _, .typed => .typed
   | .floating, _ | _, .floating => .floating
+  | .contextual, _ | _, .contextual => .contextual
   | .signed, _ | _, .signed => .signed
   | _, _ => .digits
 
@@ -464,7 +465,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       let some ty := selected <|> openElem | return unknown k
       let .ok item := Core.parseTy h.calls.parameters ty | return unknown k
       return ⟨some (h.calls.spelling (.array args.length item)),k⟩
-  let some source ← h.writtenSource? t args expected | return unknown (if t.text == "." then .digits else .typed)
+  let some source ← h.writtenSource? t args expected | return unknown (if t.text == "." then .contextual else .typed)
   if let .inl item := source then return item
   let .inr (c,receiver) := source | return unknown .typed
   let [out] := c.successResults | return unknown .typed
@@ -538,7 +539,7 @@ private def OperandContext.declaredStorage? (e : Expr) :=
 /-- A producer supplies its written arguments and the kind of any
     untyped operands before a receiving slot supplies their defaults. -/
 private def OperandContext.inspect (h : OperandContext m) (expected : Option String) : Expr → m OperandType
-  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x | .propagate _ x => h.inspect expected x
+  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
   | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
     h.writtenCall t xs expected <| do
       let item ← h.writtenChoice x y (fun ctx => h.inspect (ctx <|> expected) x)
@@ -591,8 +592,9 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     let v ← h.inspect none parent
     let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
     return ⟨h.projectedType? expected ty,.typed⟩
-  | .call t xs@⟨args⟩ => h.writtenCall t xs expected <|
-    h.writtenInput? t args expected fun context x => h.inspect context x.val
+  | .call t xs@⟨args⟩ =>
+    if t.text == "." && expected.isNone then pure ⟨none,.contextual⟩
+    else h.writtenCall t xs expected <| h.writtenInput? t args expected fun context x => h.inspect context x.val
   | e => pure ⟨h.declared e,.typed⟩
 termination_by e => sizeOf e
 decreasing_by
@@ -612,37 +614,60 @@ private def OperandContext.evidence (e : Expr) : m Evidence := do
     if fixedPlace a || fixedPlace b then return .typed
   return (← h.inspect none e).kind
 
+private def contextualOperand : Expr → Bool
+  | .call t args => Id.run do
+    if t.text == "." then return true
+    for x in args do if contextualOperand x then return true
+    return false
+  | .unary _ x => contextualOperand x
+  | .binary _ x y => contextualOperand y || contextualOperand x
+  | _ => false
+
+/-- Integral literal defaults cannot supply a missing constructor type. -/
+def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
+  if xs.any fixedPlace || !xs.any contextualOperand then return none
+  let mut first := none
+  for e in xs do
+    match ← h.evidence e with
+    | .typed | .floating => return none
+    | .contextual => first := first <|> some e
+    | _ => pure ()
+  return first
+
 /-- An ordinary call accepts an expected result type directly. A
     compound expression needs a receiving place to carry that width. -/
 def resultCall : Expr → Bool
-  | .call t _ | .propagate _ (.call t _) =>
+  | .call t _ =>
     t.text != "if word" && !t.isIntrinsic && !t.isConstructor
   | _ => false
 
-/-- Calls can still inherit a peer's type through arithmetic or a
-    choice. Pure integer expressions already have a literal rule. -/
-private def OperandContext.callEvidence (e : Expr) : m Evidence := do
-  match e with
-  | .unary .. | .binary .. | .call {text := "if word", ..} _ =>
-    if contextualInteger e then return .typed
-    return ← h.evidence e
-  | .call t _ | .propagate _ (.call t _) =>
-    unless resultCall e || t.floatIntrinsic?.isSome do return .typed
-    return ← h.evidence e
-  | _ => return .typed
+private def fixedHead : Expr → Bool
+  | .binary _ a _ | .unary _ a => fixedHead a
+  | e => fixedPlace e || (e matches .boolean ..)
 
-private def Evidence.floatContext (k : Evidence) (e : Expr) : Bool :=
-  match k with
-  | .typed => false
-  | .floating => true
-  | _ => resultCall e
+structure OperandWidth where
+  kind : Evidence
+  literalData : Bool
 
-private def Evidence.integer (k : Evidence) := k matches .signed | .digits
+private def OperandContext.width (e : Expr) : m OperandWidth := do
+  if fixedHead e then return ⟨.typed,false⟩
+  if let some signed := literalSign? e then return ⟨if signed then .signed else .digits,true⟩
+  return ⟨← h.evidence e,false⟩
+
+private def Evidence.takesFloat (k : Evidence) := k matches .floating | .contextual
+private def Evidence.integer (k : Evidence) := k matches .signed | .digits | .contextual
 
 private def Evidence.width (k : Evidence) := if k matches .signed then "i64" else "word"
 
-@[inline] def OperandContext.contextualCall (e : Expr) : m Bool := do
-  return (← h.callEvidence e).floatContext e
+private def OperandWidth.needsLoanType (w : OperandWidth) := !w.literalData && !(w.kind matches .typed)
+
+private def selectionPrefix : Expr → Bool
+  | .binary op .. => extremum op.text
+  | _ => false
+
+private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
+  w.kind.takesFloat || (decimalAtom? e).isSome ||
+    (w.kind.integer && ((e matches .call ..) || selectionPrefix e))
 
 /-- Select a slot type and an expected result. An open scalar producer
     computes the value before the callee borrows its temporary. -/
@@ -650,12 +675,12 @@ private def Evidence.width (k : Evidence) := if k matches .signed then "i64" els
     (hint : Option String) : m (Option String × Option String) := do
   let ty := c.inputType? h.calls h.shapes e f hint
   let choice := e matches .call {text := "if word", ..} _
-  if arithmeticInput e || (e matches .call .. | .propagate ..) then
+  if arithmeticInput e || (e matches .call ..) then
     if let some target := ty <|> hint then
       let loan := h.scalarLoan? target
       if choice && h.shapes.isWord (loan.getD target) then return (some "word",hint)
       if let some scalar := loan then
-        unless (← h.callEvidence e) matches .typed do
+        if (← h.width e).needsLoanType then
           if arithmeticInput e || choice then return (some scalar,hint)
           if h.shapes.fixedInteger scalar || (h.shapes.floatName? scalar).isSome then
             return (some scalar,some scalar)
@@ -667,38 +692,23 @@ private def Evidence.width (k : Evidence) := if k matches .signed then "i64" els
   let some carrier := h.shapes.scalar? ty | return false
   if carrier == .boolean || h.shapes.integerCarrier carrier false then return !(e matches .name _)
   if arithmeticInput e && h.calls.erasesArguments && h.calls.hasArguments ty then return true
-  if carrier == .word then return false
-  if (decimalAtom? e).isSome || contextualFloat e then return true
-  if resultCall e then return false
-  h.contextualCall e
+  if carrier == .word || resultCall e then return false
+  return (← h.width e).floatContext e
 
-private def firstOperand : Expr → Expr
-  | .unary _ x | .binary _ x _ | .propagate _ x => firstOperand x
-  | x => x
-
-private def contextualHead (e : Expr) :=
-  match firstOperand e with
-  | .name t => t.isBase10
-  | .literal .. | .call .. => true
-  | _ => false
-
-/-- A fixed producer settles every arithmetic prefix starting with it.
-    Look up its result once before selecting receivers along the chain. -/
-@[inline] def openPrecision (e : Expr) (context : m (OperandContext m)) : m Bool := do
-  unless e matches .binary .. do return false
-  let first := firstOperand e
-  if first matches .call .. then
-    if contextualFloat first || contextualInteger first then return true
-    return !((← (← context).evidence first) matches .typed)
-  return contextualHead first
-
-/-- Check the last operand before traversing the chain. A shift
-    count cannot fix the width of the value being shifted. -/
-private def takesPrecision : Expr → Bool
-  | .binary op x y =>
-    let fixed := fixedPlace y || booleanSyntax y
-    (!fixed || (IntegerOp.shift? op.text).isSome) && contextualHead x
-  | e => contextualHead e
+/-- A fixed first operand settles every prefix. Otherwise compute the
+    literal form and type evidence once in source order for each prefix. -/
+def infixWidths (e : Expr) (context : m (OperandContext m)) : m (List OperandWidth) := do
+  let .binary op x y := e | return []
+  if fixedHead x then return []
+  let h ← context
+  let seed := fun a => do
+    let w ← h.width a
+    return if w.kind matches .typed then [] else [w]
+  Expr.foldInfix arithmeticOperator op x y (fun a _ => seed a) fun t _ b prev _ => do
+    let left :: _ := prev | return []
+    if (left.kind matches .typed) || (IntegerOp.shift? t.text).isSome then return left :: prev
+    let r ← h.width b
+    return ⟨left.kind.join r.kind,left.literalData && r.literalData⟩ :: prev
 
 /-- A call may spell the literal default with an applied alias such as Same<word>. -/
 private def OperandContext.defaultInteger (ty : String) :=
@@ -708,12 +718,10 @@ private def OperandContext.defaultInteger (ty : String) :=
 /-- A float target can receive a bare decimal or floating arithmetic whose
     precision is still open. Integer subexpressions keep their own domain. -/
 @[inline] def OperandContext.untypedFloat (e : Expr) : m Bool := do
-  return (decimalAtom? e).isSome || ((← h.evidence e) matches .floating)
+  return (decimalAtom? e).isSome || (← h.evidence e).takesFloat
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
-  unless takesPrecision e do return false
-  if contextualInteger e then return true
-  return (← h.callEvidence e).integer
+  return (← h.width e).kind.integer
 
 /-- A checked conversion evaluates typed operands at their own width.
     Predicates and literal arithmetic can use the receiving slot. -/
@@ -729,52 +737,38 @@ def OperandContext.booleanType? (other : Expr) (peer : m String) (target : m (Op
   if booleanSyntax other then return ← target
   let ty ← peer
   if ty == "bool" then return ← target
-  if takesPrecision other && h.defaultInteger ty then
-    if (← h.callEvidence other).integer then return (← target) <|> some ty
+  if h.defaultInteger ty then
+    if (← h.width other).kind.integer then return (← target) <|> some ty
   return some ty
 
-private def OperandContext.integerWidth? (k : Evidence)
+private def OperandContext.integerWidth? (w : OperandWidth)
     (other : Expr) (peer : String) (target : Option String) : m (Option String) := do
-  if h.shapes.boolean peer then
-    return target.filter h.shapes.isInteger <|> some k.width
-  unless h.shapes.isInteger peer do return none
-  if !takesPrecision other || !h.defaultInteger peer then return some peer
-  let otherKind ← h.evidence other
-  if otherKind matches .typed then return some peer
-  return target.filter h.shapes.isInteger <|> some (k.join otherKind).width
+  if !w.literalData && h.shapes.boolean peer then
+    return target.filter h.shapes.isInteger <|> some w.kind.width
+  let accept := if w.literalData then h.shapes.fixedInteger else h.shapes.isInteger
+  let fixed := (some peer).filter accept
+  if target == some peer || !h.defaultInteger peer || (w.literalData && target.isNone) then return fixed
+  let k := (← h.width other).kind
+  if w.literalData then return if k.integer then target.filter accept else fixed
+  if k matches .typed then return fixed
+  return target.filter accept <|> some (w.kind.join k).width
 
-/-- A fixed integer operand wins over the receiver. A decimal can use
-    the receiver's precision while pure integer arithmetic keeps its domain. -/
+/-- An open operand can receive its peer's integer width or floating
+    precision. A floating result supplies precision to floating arithmetic. -/
 def OperandContext.peerType? (e other : Expr)
-    (peer : m String) (target : m (Option String)) : m (Option String) := do
-  unless takesPrecision e do return none
-  let k ← h.callEvidence e
-  let explicit := contextualFloat e || k.floatContext e
-  if explicit || k.integer || (decimalAtom? e).isSome then
-    let dst ← target
-    let fp := dst.bind h.shapes.floatName?
+    (peer : m String) (target : m (Option String)) (width : Option OperandWidth := none) : m (Option String) := do
+  let w ← width.elim (h.width e) pure
+  if w.kind matches .typed then return none
+  let dst ← target
+  let fp := dst.bind h.shapes.floatName?
+  if w.kind.takesFloat && fp.isSome then return fp
+  let y ← peer
+  if w.floatContext e then
+    if let some ty := h.shapes.floatName? y then return fp <|> some ty
     if fp.isSome then
-      if explicit then return fp
-      if (decimalAtom? e).isSome && (← h.callEvidence other) matches .floating then return fp
-    let y ← peer
-    if let some ty := h.shapes.floatName? y then
-      return if explicit || (decimalAtom? e).isSome then some (fp.getD ty) else none
-    if k.integer then return ← h.integerWidth? k other y dst
-  if !integerAtom e && contextualInteger e then
-    let ty ← peer
-    if h.defaultInteger ty then
-      if let some dst ← target then
-        if ← h.untypedInteger other then return (some dst).filter h.shapes.fixedInteger
-    return (some ty).filter h.shapes.fixedInteger
+      if (← h.width other).kind.takesFloat then return fp
+  if w.kind.integer && !integerAtom e then return ← h.integerWidth? w other y dst
   return none
-
-/-- A trailing integer atom preserves contextual width when it
-    introduces neither signedness nor a restriction on float precision. -/
-private def sameWidth (lhs rhs : Expr) :=
-  integerAtom rhs && ((decimalAtom? rhs).isSome || !contextualFloat lhs) &&
-    (!negativeAtom rhs || match lhs with
-      | .binary op _ last => negativeAtom last && commonArithmetic op.text
-      | _ => false)
 
 /-- Collect right operands of one numeric width, innermost stage first.
     A terminal literal can inherit its peer's width. An interior literal
@@ -801,21 +795,12 @@ where
       guard (width == ty)
       return (y,pending)
 
-private def selectionPrefix : Expr → Bool
-  | .binary op .. => extremum op.text
-  | _ => false
-
-private def widthSource : Expr → Expr
-  | e@(.binary op a@(.binary ..) b) =>
-    if sameWidth a b && arithmeticOperator op.text then widthSource a else e
-  | e => e
-
 private def OperandContext.integerContext?
     (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
   for (e, other, ty, peer) in [(a,b,x,y), (b,a,y,x)] do
-    if takesPrecision e && h.defaultInteger ty then
-      let k ← h.callEvidence e
-      if k.integer then return ← h.integerWidth? k other peer target
+    if h.defaultInteger ty then
+      let w ← h.width e
+      if !w.literalData && w.kind.integer then return ← h.integerWidth? w other peer target
   return none
 
 def OperandContext.selection?
@@ -832,29 +817,27 @@ def OperandContext.selection?
   if let some ty ← h.integerContext? a b x y target then return (some ty).filter h.shapes.fixedInteger
   return h.shapes.selectionType? a b x y target
 
-/-- A shift's count has its own width. Carry a width through a
-    literal suffix only while the prefix keeps the same domain. -/
-@[inline] def OperandContext.infixReceiver (width : Option Expr) (op : Token) (lhs rhs : Expr)
+@[inline] def OperandContext.infixReceiver (width : OperandWidth) (op : Token) (lhs rhs : Expr)
     (left right : m String) (target : m (Option String))
-    (expected : Option String := none) : m (Option String × Option Expr) := do
+    (expected : Option String) : m (Option String) := do
   if extremum op.text then
     let receiver := (← target) <|> expected
-    -- Preserve the arithmetic input's own receiver before selection or widening.
-    if !selectionPrefix lhs then
-      unless takesPrecision lhs do return (none,none)
-      let some ty ← h.selection? lhs rhs left right receiver | return (none,none)
-      if (h.shapes.floatName? ty).isSome then
-        return (if ← h.needsInputSlot lhs ty then some ty else none,none)
-      return (← h.peerType? lhs rhs right (pure (some ty)),none)
-    -- Adjacent float selections pass their precision through open calls.
-    if let some ty := receiver.bind h.shapes.floatName? then return (some ty,none)
-    let y ← right
-    if (h.shapes.floatName? y).isSome then return (h.shapes.floatPair? (← left) y,none)
-  let source := match width with | some e => e | none => widthSource lhs
-  let (other,peer) := if (IntegerOp.shift? op.text).isSome then (lhs,left) else (rhs,right)
-  let ty ← h.peerType? source other peer target
-  let keep := match lhs with | .binary _ a b => sameWidth a b | _ => false
-  return (ty,if keep then some source else none)
+    if selectionPrefix lhs then
+      if let some ty := receiver.bind h.shapes.floatName? then return some ty
+      let y ← right
+      if (h.shapes.floatName? y).isSome then return h.shapes.floatPair? (← left) y
+    else
+      if width.kind matches .typed then return none
+      if width.kind.integer && receiver.any h.shapes.fixedInteger then
+        if (← h.width rhs).kind.integer then return receiver
+      let some ty ← h.selection? lhs rhs left right receiver | return none
+      if (h.shapes.floatName? ty).isSome then return if width.kind.takesFloat then some ty else none
+      return ← h.peerType? lhs rhs right (pure (some ty)) width
+  if (IntegerOp.shift? op.text).isSome then
+    if width.kind.integer then
+      if let some ty := (← target).filter h.shapes.fixedInteger then return some ty
+    return ← h.peerType? lhs lhs left target width
+  h.peerType? lhs rhs right target width
 
 @[inline] def OperandContext.binaryType (op : String) (a b : Expr) (x y : String) : m String := do
   -- Matching hints or a plain literal need no widening, even for min and max.
@@ -885,7 +868,7 @@ def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Optio
   -- An individual arm can need an erased argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>
-    (e matches .call .. | .propagate ..) && !(h.declared peer).any h.shapes.isScalar
+    (e matches .call ..) && !(h.declared peer).any h.shapes.isScalar
   if candidate a b || candidate b a then
     let x ← h.inspect none a
     unless x.spelling?.any h.shapes.isScalar do
@@ -918,7 +901,7 @@ def OperandHints.floatInputType (args : List α) : m String := do
   let source := h.toOperandContext
   let item ← source.floatOperands args fun x => do
     let arg := h.term x
-    if contextualFloat arg || (← source.contextualCall arg) then return ⟨none,.floating⟩
+    if (← source.width arg).floatContext arg then return ⟨none,.floating⟩
     return fixedType (← h.ordinary x)
   return item.spelling?.getD "f64"
 
@@ -927,7 +910,7 @@ private def OperandHints.addPeer (p : Peers β) (x : α) (v : β) : m (Peers β)
   | .typed => return {p with typed := p.typed.push v}
   | .floating => return {p with floats := p.floats.push v}
   | .signed => return {p with signed := p.signed.push v}
-  | .digits => return {p with literals := p.literals.push v}
+  | .digits | .contextual => return {p with literals := p.literals.push v}
 
 variable [MonadLiftT (Except String) m]
 
@@ -984,7 +967,7 @@ private def residentLoan (t : Token) : Bool :=
 /-- A scalar receiver reads through a place or a loan of a resident. -/
 def scalarPlaceRead : Expr → Bool
   | .name .. | .field .. | .index .. | .unary {text := "&", ..} _ => true
-  | .call t _ | .propagate _ (.call t _) => residentLoan t
+  | .call t _ => residentLoan t
   | _ => false
 
 private def OperandContext.lendsResult (h : OperandContext m) :
@@ -993,7 +976,7 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     if ← h.lendsResult a then return ← h.lendsResult b
     return false
   | .unary {text := "&", ..} _ => pure true
-  | e@(.call t ⟨args⟩) | e@(.propagate _ (.call t ⟨args⟩)) => do
+  | e@(.call t ⟨args⟩) => do
     if residentLoan t then return true
     unless resultCall e do return false
     let some (c,_) ← h.lexicalCallee? t args | return false
@@ -1009,7 +992,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
   if let .unary op _ := e then
     unless arithmeticInput e || (op.text == "&" && formal.isScalar) do return none
   let arith := arithmeticInput e && h.calls.erasesArguments
-  let computed := e matches .call .. | .propagate .. | .field .. | .index ..
+  let computed := e matches .call .. | .field .. | .index ..
   if let .ref t := formal then
     if (arith && scalarRead t) || (computed && t.isScalar && h.calls.erasesArguments) then
       if let some ty ← h.typedPeer? x then
@@ -1122,6 +1105,8 @@ private def OperandHints.commonTypes (param : String) (values : List α) (floati
     elements. Shared octet views make a local table of byte descriptors. -/
 def OperandHints.arrayType (values : List α) : m String := do
   let h := h.valuePeers
+  if (← h.toOperandContext.unresolved? (values.map h.term)).isSome then
+    liftM (.error ".(...) needs an expected array element type" : Except String Unit)
   let types ← h.commonTypes "array element" values
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
@@ -1266,6 +1251,9 @@ private def OperandHints.arguments (proc : Callable) (values : List α) : m (Typ
 private def NamedConstructor.infer (c : NamedConstructor) (h : OperandHints m α)
     (fields : List (String × String)) (values : List α) : m (List Core.Ty) := do
   let proc := c.signature h.calls fields
+  for (p,peers) in h.calls.peerGroups proc (proc.inputs.zip values) do
+    if (← h.toOperandContext.unresolved? (peers.map (h.term ∘ Prod.snd))).isSome then
+      liftM (.error s!".(...) needs an expected type for '{p}' in '{c.spelling}'" : Except String Unit)
   let (selected,defaults) ← h.arguments proc values
   let (bindings,_) ← liftM <| proc.inputBindings selected defaults
     h.calls.captured h.calls.parameters h.calls.aliasScope false

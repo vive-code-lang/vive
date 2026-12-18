@@ -26,11 +26,11 @@ Use `utf8_as_str` to borrow a view of an owned string. Check its byte length or 
 
 For a byte consumer, `utf8_string_as_bytes` lends the string's entire initialized prefix and `utf8_str_as_bytes` lends the selected range. Even an empty slice retains its owner. [Byte-slice example](../../bench/owned-octets/real_string.vive)
 
-[Byte vector queries](../byte_vector.vive) take a shared reference. For example, `byte_vector_len(&vec)?` reads the byte count. To append bytes from another owner, call `byte_vector_extend_range(edit dst, &src, start, count)?`. Pass an existing reference or slice directly. Only the destination needs `edit`.
+[Byte vector queries](../byte_vector.vive) take a shared reference. For example, `byte_vector_len(&vec)` reads the byte count. To append bytes from another owner, call `byte_vector_extend_range(edit dst, &src, start, count)`. Pass an existing reference or slice directly. Only the destination needs `edit`.
 
 Byte vectors and owned strings read their capacities, range bounds,
 search keys and split limits as shared words. You can reuse them after
-an edit. `byte_vector_append_word(edit dst, wire, count)?` appends the
+an edit. `byte_vector_append_word(edit dst, wire, count)` appends the
 first `count` bytes of `wire`, most significant byte first. It shifts
 a local copy and leaves your word unchanged.
 
@@ -45,7 +45,7 @@ without loading the operations that allocate or edit a string.
 - **Find a literal.** Test for membership, find the first or last occurrence, or split once at that occurrence. A missing position takes the ordinary failure exit. An empty pattern matches the start in forward search and the end in reverse search. Both split results borrow the searched text. Prefix and suffix tests and stripping work without allocating, even when the pattern comes from another string. [Literal search](../utf8_search.vive) · [Prefix and suffix comparisons](../../bench/utf8-mutate/README.md#split-and-literal-edges)
 - **Iterate over matches.** Open a cursor with `utf8_str_matches` or `utf8_str_rmatches`. Use `utf8_matches_next` for a view or `utf8_match_indices_next` for its byte offset and view. The cursor retains both the text and pattern views. Each match borrows the text alone. A scan picks disjoint matches in its direction, so searching `"aaa"` for `"aa"` starts at byte 0 going forward and byte 1 going backward. An empty pattern visits every scalar boundary, including the end. [Match iterator](../utf8_matches.vive) · [Rust sequence comparisons](../../bench/utf8-mutate/README.md#borrowed-literal-match-iterators)
 - **Split on a literal.** Choose forward or reverse traversal, a result limit, omission of a trailing empty segment, or inclusion of the separator. Each segment borrows the text. A limit of zero yields no segments and a limit of one yields the remaining view. An empty pattern separates scalars at their byte boundaries. [Split iterator](../utf8_split.vive) · [Traversal comparisons](../../bench/utf8-mutate/README.md#borrowed-literal-split-iterators)
-- **Split or trim whitespace.** Unicode splitting recognizes the 25 whitespace scalars used by Rust 1.88, including vertical tab, NEL and nonbreaking space. ASCII splitting recognizes tab, LF, form feed, CR and space. Both cursors store the unread byte range. Call `utf8_ascii_words_clone(text, iter)?` or `utf8_whitespace_clone(text, iter)?` to advance two independent cursors from the same position. Each can read from either end. Words and trimmed ranges borrow the original string. On an all-whitespace view, trimming the start alone leaves an empty range at the end. Trimming both ends leaves that range at the end for ASCII and at the start for Unicode. [Unicode example](../../spec/examples/unicode-whitespace.vive) · [ASCII example](../../spec/examples/utf8-ascii-whitespace.vive)
+- **Split or trim whitespace.** Unicode splitting recognizes the 25 whitespace scalars used by Rust 1.88, including vertical tab, NEL and nonbreaking space. ASCII splitting recognizes tab, LF, form feed, CR and space. Both cursors store the unread byte range. Bind a shared reference once with `using text := &backing` and pass `text` to each operation. Call `utf8_ascii_words_clone(text, iter)` or `utf8_whitespace_clone(text, iter)` to advance two independent cursors from the same position. Each can read from either end. Words and trimmed ranges borrow the original string. On an all-whitespace view, trimming the start alone leaves an empty range at the end. Trimming both ends leaves that range at the end for ASCII and at the start for Unicode. [Unicode example](../../spec/examples/unicode-whitespace.vive) · [ASCII example](../../spec/examples/utf8-ascii-whitespace.vive)
 
 ## Edit an owned string
 
@@ -57,14 +57,14 @@ For ASCII case conversion in place, transfer the string to an exclusive view of 
 
 ## Convert UTF-16
 
-[`utf16_unit_from_word(value)?`](../utf16_unit.vive) accepts every
+[`utf16_unit_from_word(value)`](../utf16_unit.vive) accepts every
 16-bit code unit, including surrogates.
-[`utf8_scalar_from_word(value)?`](../utf8_scalar.vive) accepts values
+[`utf8_scalar_from_word(value)`](../utf8_scalar.vive) accepts values
 through U+10FFFF except U+D800 through U+DFFF. Both read `value` as a
 shared word.
 
-Pass a shared `Utf16Unit[]` to `utf8_string_from_utf16(units)?` or
-`utf8_string_from_utf16_lossy(units)?`. You can keep using the slice
+Pass a shared `Utf16Unit[]` to `utf8_string_from_utf16(units)` or
+`utf8_string_from_utf16_lossy(units)`. You can keep using the slice
 after either call.
 
 The strict constructor reads shared 16-bit code units and refuses an unpaired surrogate. The lossy constructor emits U+FFFD for it and retains the following unit if it starts another character. Allocation refusal leaves the result vacant for either constructor. To encode, stream units from a UTF-8 view using a cloneable cursor tied to its backing string. The comparisons with Rust cover each Unicode scalar and each raw code unit. [Transcoding source](../utf16.vive) · [UTF-16 checks](../../bench/utf16/README.md)

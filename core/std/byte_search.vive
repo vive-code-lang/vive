@@ -48,7 +48,7 @@ pub fn byte_rfind src value -> at
       repeated := value * 0x0101010101010101
       while true
         if end >= 8
-          hits := word_byte_equal_lanes(src.u64le[@(end - 8)], repeated)?
+          hits := word_byte_equal_lanes(src.u64le[@(end - 8)], repeated)
           if hits != 0
             found = end - 1 - (clz(hits) >> 3)
             break

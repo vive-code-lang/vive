@@ -9,10 +9,10 @@ pub fn key rank -> data:owner
   owner.from data rank tail?
 
 pub fn offer edit set, rank
-  members.insert_if_absent(edit set, key(rank)?)?
+  members.insert_if_absent(edit set, key(rank))
 
 pub fn open take left right, op -> iter ! left right
-  if op == 0 return members.union(move left, move right)?
-  if op == 1 return members.intersection(move left, move right)?
-  if op == 2 return members.difference(move left, move right)?
-  return members.symmetric_difference(move left, move right)?
+  if op == 0 return members.union(move left, move right)
+  if op == 1 return members.intersection(move left, move right)
+  if op == 2 return members.difference(move left, move right)
+  return members.symmetric_difference(move left, move right)

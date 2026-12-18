@@ -1,21 +1,21 @@
 import windows (WindowCursor, window_begin, window_next, window_inverted)
 
 pub fn probe start size index:word -> out:word
-  using buf := buffer.init<word>(4)?
+  using buf := buffer.init<word>(4)
   for i in ..4
     buffer.put(buf, i +% 10)?
   using parent := buf[..]
   using view := parent[start,size]
   using sibling := parent[start,size]
-  pos := window_begin(view, index)?
+  pos := window_begin(view, index)
   using on fail moved:WindowCursor<word>@view := move pos
-  using item := window_next(view, edit moved)?
+  using item := window_next(view, edit moved)
   drop moved
   return item
 
 # Drop the cursor returned on refusal and reopen the same descriptor at EOF.
 pub fn reopen -> out:word
-  using buf := buffer.init<word>(1)?
+  using buf := buffer.init<word>(1)
   buffer.put(buf, 71)?
   view := buf[..]
   if try invoke window_inverted(view, pos)
@@ -24,7 +24,7 @@ pub fn reopen -> out:word
   drop pos
   drop view
   using view = buf[1,0]
-  using pos = window_begin(view, 0)?
+  using pos = window_begin(view, 0)
   if try window_next(view, edit pos) fail
   return 71
 
@@ -32,10 +32,10 @@ fn chosen left right:word[], side:word -> out:word
   using view := if side == 0 then left[..1] else right[..1]
   if try invoke window_inverted(view, pos) fail
   using pos
-  return window_next(view, edit pos)?
+  return window_next(view, edit pos)
 
 pub fn branch side:word -> out:word
-  using buf := buffer.init<word>(2)?
+  using buf := buffer.init<word>(2)
   buffer.put(buf, 12)?
   buffer.put(buf, 21)?
-  return chosen(buf[0,1], buf[1,1], side)?
+  return chosen(buf[0,1], buf[1,1], side)

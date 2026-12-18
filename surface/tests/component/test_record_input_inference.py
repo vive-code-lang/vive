@@ -39,7 +39,7 @@ class RecordInputs(unittest.TestCase):
                 text = explicit_results(original) if row['id'].endswith('explicit') else original
                 if '-module-' in row['id']:
                     self.path.with_name('alpha.vive').write_text(text)
-                    text = 'import alpha as a\npub fn run(n:a.Wide, flag:bool):a.Wide => a.scalar(n,flag)?\n'
+                    text = 'import alpha as a\npub fn run(n:a.Wide, flag:bool):a.Wide => a.scalar(n,flag)\n'
                     name = 'run'
                 elif '-nested-' in row['id']:
                     name = 'nested'
@@ -62,7 +62,7 @@ class RecordInputs(unittest.TestCase):
                        'fn field(edit x):word => x.n'):
             self.refuses(types + header + '\n', "missing type for 'x'")
         helper = 'fn field(x:A) => x.n\n'
-        caller = 'pub fn run():word => field(A(1))? + field(B(2))?\n'
+        caller = 'pub fn run():word => field(A(1)) + field(B(2))\n'
         for body in (helper + caller, caller + helper):
             self.refuses(types + body, 'expected A, found B')
 

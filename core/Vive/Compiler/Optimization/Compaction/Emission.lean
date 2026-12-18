@@ -14,6 +14,7 @@ open C.Scalar (Expr)
 
 def Request.skips (q : Request) (w : Optimizer.Procedure) (pc : Nat) : Bool :=
   match q.kind with
+  | .start _ => !q.op.canTakeFailure
   | .next => w.cursors.admits pc q.cursor
   | .keep => w.vacancies.admits pc q.cursor
   | .stop => CursorClose.admits w.proc pc q.cursor

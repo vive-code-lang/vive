@@ -11,22 +11,22 @@ pub fn utf8_byte data:bytes, view:Utf8Bytes@data, index:word -> value:word
   return data[index]
 
 pub fn raw_first data:bytes -> result:word
-  using view := utf8_bytes(data)?
-  return utf8_byte(data, view, 0)?
+  using view := utf8_bytes(data)
+  return utf8_byte(data, view, 0)
 
 pub fn raw_window data:bytes, at count:word -> result:word
-  return raw_first(data[at,count])?
+  return raw_first(data[at,count])
 
 # A shared window on another argument does not change the witnessed root.
 fn first_with_sample input sample:bytes, pos:Utf8Bytes@input -> value:word
-  return utf8_byte(input, pos, 0)? +% sample.len
+  return utf8_byte(input, pos, 0) +% sample.len
 
 pub fn raw_related_window data:bytes, at count:word -> result:word
-  using pos := utf8_bytes(data)?
-  return first_with_sample(data, data[at,count], pos)?
+  using pos := utf8_bytes(data)
+  return first_with_sample(data, data[at,count], pos)
 
 pub fn raw_mutable_input data:mutbytes -> result:word
-  return raw_first(data)?
+  return raw_first(data)
 
 # Return the witness on refusal so a caller can use the same view on that exit.
 pub fn inverted_view data:bytes ! pos:Utf8Bytes@data
@@ -35,4 +35,4 @@ pub fn inverted_view data:bytes ! pos:Utf8Bytes@data
 pub fn refusal_first data:bytes -> result:word
   if try invoke inverted_view data pos then fail
   using pos
-  return utf8_byte(data, pos, 0)?
+  return utf8_byte(data, pos, 0)

@@ -48,7 +48,7 @@ run_cmd
     ("client.vive","import \"ops.vive\" as lane\npub fn step(n:word):word => " ++ target),
     ("ops.vive","pub fn avg(a b bits:word):word\n  guard a != 0\n  return a")]
   let packed ← IO.ofExcept (WordProcedure.certifyFile (← IO.ofExcept (files "lane.avg(n,3,8)")) "step")
-  let quoted ← IO.ofExcept (ViveProofs.Surface.certify (← IO.ofExcept (files "lane.`avg`(n,3,8)?")) "step")
+  let quoted ← IO.ofExcept (ViveProofs.Surface.certify (← IO.ofExcept (files "lane.`avg`(n,3,8)")) "step")
   let source ← IO.ofExcept (WordProcedure.authored quoted)
   unless packed.checked.answer #[some (.word 17),none] == some 10 do
     throwError "wrong packed average"

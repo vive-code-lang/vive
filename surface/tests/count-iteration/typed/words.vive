@@ -3,10 +3,10 @@ pub import word_counts (Count, Value, total, nonzero, first, captured, narrow)
 pub fn window [trap] (input:span, first last limit:Count):Value
   on fail
     fault()
-  return total(input[word(first)..word(last)], limit)?
+  return total(input[word(first)..word(last)], limit)
 
 pub fn reuse [trap] (input:span, first last limit:Count):Count
   on fail
     fault()
-  _ := total(input[word(first)..word(last)], limit)?
+  _ := total(input[word(first)..word(last)], limit)
   return Count(input.len)

@@ -48,7 +48,8 @@ theorem Inline.nonempty (i : Inline ts deep pos) : 0 < (ts.extract (pos+1) ts.si
 
 def Alternate (ts : Array Token) (deep : Bool) :=
   deep = false ∧ Has ts 0 "else" ∧ ∃ t, ts[1]? = some t ∧ t.text ≠ "if" ∧
-    ((Grammar.Lexical.Name t.text false ∨ Frame.privateName t.text) ∨ t.text.front = '`')
+    ((Grammar.Lexical.Name t.text false ∨ Frame.privateName t.text) ∨
+        (t.text.front = '`' ∧ Grammar.Lexical.Name (Vive.Identifier.inside t.text) true))
 
 def Child (ts : Array Token) (deep : Bool) (pos : Nat) :=
   (Alternate ts deep ∧ pos = 0) ∨ (¬Alternate ts deep ∧ Inline ts deep pos)
@@ -56,7 +57,7 @@ def Child (ts : Array Token) (deep : Bool) (pos : Nat) :=
 theorem child_iff : Frame.Logical.Layout.inlineStatement? ts deep = some pos ↔ Child ts deep pos := by
   have test : (!deep && word ts 0 "else" && ts[1]?.any (fun t => t.text != "if" && Frame.placeWord t.text)) = true ↔
       Alternate ts deep := by
-    cases h : ts[1]? <;> simp [Alternate,h,word_iff,Frame.placeWord,Frame.placeName,Grammar.Lexical.name_iff,and_assoc]
+    cases h : ts[1]? <;> simp [Alternate,h,word_iff,Frame.placeWord,Frame.quotedName,Frame.placeName,Grammar.Lexical.name_iff,and_assoc]
   by_cases h : Alternate ts deep
   · simp only [Frame.Logical.Layout.inlineStatement?,test,h,if_true,Option.some.injEq,Child,true_and,not_true_eq_false,
       false_and,or_false]
@@ -92,12 +93,12 @@ theorem inlineHead_eq : (Frame.Logical.Layout.inlineHeader ts pos).toList = inli
     its condition or leading 'else'. Both enclose the entire child. -/
 def Enclosed (ts : Array Token) (pos : Nat) (child e : Emission) :=
   let site := ts[0]!.toSite
-  e.ending = .complete ∧ ∃ tail, Closed child.ending tail ∧
+  e.ending = .complete ∧ ts[pos]!.lexical ∧ ∃ tail, Closed child.ending tail ∧
     e.tokens.toList = inlineHead ts pos ++ [site.token "<indent>"] ++ child.tokens.toList ++ tail ++ [site.token "<dedent>"]
 
 theorem enclose_iff : encloseStatement path ts pos child = .ok e ↔ Enclosed ts pos child e := by
   unfold encloseStatement Enclosed
-  cases h : child.ending <;> cases e <;>
-    simp [Closed,Emission.write,h,Vive.Surface.failAt,inlineHead_eq,←Array.toList_inj,and_comm,eq_comm]
+  cases lexical : ts[pos]!.lexical <;> cases h : child.ending <;> cases e <;>
+    simp [Closed,Emission.write,h,lexical,Vive.Surface.failAt,inlineHead_eq,←Array.toList_inj,and_comm,eq_comm]
 
 end ViveProofs.Parser.Layout.Emission

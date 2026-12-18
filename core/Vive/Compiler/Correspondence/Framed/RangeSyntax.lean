@@ -12,7 +12,7 @@ abbrev Predicate := Surface.Site × Phrase
 def predicate? (header : Phrase) (endOfInputs : Nat) : Core.Result (Option Predicate) := do
   if endOfInputs == header.length then return none
   let key :: test := header.drop endOfInputs | throw "expected a traversal clause"
-  unless key.val.text == "where" do throw "expected where before a traversal predicate"
+  unless key.val.lexical && key.val.text == "where" do throw "expected where before a traversal predicate"
   return some (key.val.toSite,test)
 
 structure RangeSource where

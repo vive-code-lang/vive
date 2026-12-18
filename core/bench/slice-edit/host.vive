@@ -11,7 +11,7 @@ fn change_word edit state:HostEdit edit item:word
 bind edit_mut_item<HostEdit,word> change_word
 
 fn visit_right edit left right:mutslice<word> edit state:HostEdit
-  slice_iter_mut(edit right, edit state)?
+  slice_iter_mut(edit right, edit state)
 
 pub fn words_edit_child edit data:buffer<word> cut stop:word
   using state := HostEdit(0, stop)

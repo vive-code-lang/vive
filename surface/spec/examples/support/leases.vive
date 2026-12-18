@@ -42,7 +42,7 @@ pub fn check_gate(gate:Gate):Done
     err(_) => Done(gate)
 
 pub fn settle(take held:Lease, val prior:Reply, replace:bool):Reply
-  match finish(move held)?
+  match finish(move held)
     Ok(_) => return prior
     Err(error) =>
       if replace

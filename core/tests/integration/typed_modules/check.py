@@ -52,10 +52,10 @@ signature Base(
 pub fn next(
   ..Base
 ) -> y:word => add(x,
-                   1)?
+                   1)
 """)
     caller = work / 'step.vive'
-    caller.write_text("import util.steps as s\npub fn increment(x:word):word => s.next(x)?\n")
+    caller.write_text("import util.steps as s\npub fn increment(x:word):word => s.next(x)\n")
     run_native_and_reference(work, caller, 'increment', [(4, 5)])
     report = subprocess.check_output([BIN / 'vive', 'coverage', util / 'steps.vive', 'add'])
     row, = json.loads(report)['exports']
@@ -63,11 +63,11 @@ pub fn next(
     assert row['proofs']['sourceProgram']['status'] == 'proved', row
 
     (util / 'bits.vive').write_text("module util.bits\npub fn flip(x:word):word => x == 0\n")
-    (util / 'flag.vive').write_text("module util.flag\nimport util.bits\npub fn set():word => bits.flip(0)?\n")
+    (util / 'flag.vive').write_text("module util.flag\nimport util.bits\npub fn set():word => bits.flip(0)\n")
     caller.write_text("""module step
 import util.flag
-fn enabled():word => flag.set()?
-pub fn plus(x:word):word => enabled()? +% x
+fn enabled():word => flag.set()
+pub fn plus(x:word):word => enabled() +% x
 """)
     run_native_and_reference(work, caller, 'plus', [(4, 5)])
 
@@ -113,7 +113,7 @@ pub family Both Key callback
     invoke parallel trusted(x,a) | callback(x,b)?
     return a +% b
   bind operation<Key> callback
-  pub fn picked(x:word):word => operation<Key>(x)?
+  pub fn picked(x:word):word => operation<Key>(x)
   pub fn paired(x:word):word !{spawn}
     invoke parallel right(x,a) | callback(x,b)?
     return a +% b
@@ -160,7 +160,7 @@ type Point = T
 signature Echo(take x:T) -> x ! x
 fn echo<T:key>:Echo
   return x
-fn middle() => echo<word>(.(65535))?
+fn middle() => echo<word>(.(65535))
 record Sample<X> point:T value:X derive copy forget
 variant Reading = Here point:T | Missing derive copy forget
 type View<X> = &Sample<X>
@@ -172,22 +172,22 @@ domain N = u16
 type Limits = N[1]
 fn bump<N:integer>(edit n:u16, step:N)
   limits:Limits := [65535]
-  n = n +% u16(word(limits[0] +% 1) + word(step))?
+  n = n +% u16(word(limits[0] +% 1) + word(step))
 fn score<T:integer>(sample(..):View<T>):word
   fixed:Fixed := Sample(.(65535), .(point.n))
-  first := unwrap(fixed)?
-  rows:Points := [clone(.(first.n))?, fixed.point]
-  bump<word>(edit rows[1].n, 1)?
+  first := unwrap(fixed)
+  rows:Points := [clone(.(first.n)), fixed.point]
+  bump<word>(edit rows[1].n, 1)
   xs := rows[..]
   event := Reading.Here(xs[0])
   wide := fn(x:T):T => x +% 1
   match event
-    Here(p) => return word(p.n +% 1) + word(rows[1].n) + word(wide(value)?)
+    Here(p) => return word(p.n +% 1) + word(rows[1].n) + word(wide(value))
     Missing => return 0
 fn read<T:integer>(row(..):Point, extra:T):word
   sample := Sample<T>(.(n), extra)
-  return score<T>(&sample)?
-pub fn fixed_row(seed:word):word => read<word>(middle()?, seed)?
+  return score<T>(&sample)
+pub fn fixed_row(seed:word):word => read<word>(middle(), seed)
 """)
     run_native_and_reference(work, source, "fixed_row", [(9, 10), (65535, 65536)])
     result = subprocess.check_output([BIN / "vive", "coverage", source, "fixed_row"])
@@ -215,11 +215,11 @@ pub fn inc(x:word):word => x +% 1
 pub record module_12_firm_2e_vive_Elem repr C raw:u8 derive copy forget
 fn module_12_firm_2e_vive_inc(x:word):word => x +% 9
 pub fn combine(a:&firm.Elem, b:&module_12_firm_2e_vive_Elem):word
-  return firm.inc(a.raw)? +% module_12_firm_2e_vive_inc(word(b.raw))?
+  return firm.inc(a.raw) +% module_12_firm_2e_vive_inc(word(b.raw))
 pub fn linked(x:word):word
   a := firm.Elem(x)
   b := module_12_firm_2e_vive_Elem(u8.from_bits(x))
-  return combine(&a, &b)?
+  return combine(&a, &b)
 """)
     def roundtrip(entry, expected, standalone=False):
         run_native_and_reference(work, client, entry, [(257, expected)])
@@ -235,8 +235,8 @@ pub fn linked(x:word):word
     assert mismatch.returncode == 1 and "firm.Elem" in mismatch.stderr and "module_12_firm_2e_vive_Elem" in mismatch.stderr
     client.write_text("""import firm
 pub fn received(x:word):word
-  obj := firm.issue(x)?
-  return firm.read(&obj)?
+  obj := firm.issue(x)
+  return firm.read(&obj)
 """)
     roundtrip("received", 257)
     client.write_text("""import firm (Measure)
@@ -248,8 +248,8 @@ pub fn measured(x:word):word
     roundtrip("measured", 8)
     client.write_text("""import firm
 pub fn selected(x:word):word
-  a := firm.mark()?
-  return x +% firm.size(a +% a)?
+  a := firm.mark()
+  return x +% firm.size(a +% a)
 """)
     roundtrip("selected", 261, standalone=True)
     secret = "module_12_firm_2e_vive_Secret"
@@ -262,7 +262,7 @@ pub fn selected(x:word):word
     provider.write_text("pub fn read(n:Count):word => word(n)\n")
     client.write_text("""import firm
 pub type Count = u16
-pub fn counted(n:word):word => firm.read(Count(n))?
+pub fn counted(n:word):word => firm.read(Count(n))
 """)
     missing = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
     assert missing.returncode == 1 and "'Count'" in missing.stderr, missing
@@ -275,7 +275,7 @@ type Index = u8
 fn read:q.Read => word(xs[0])
 pub fn sliced_index(n:word):word
   values:q.Index[2] := [q.Index(n), 3]
-  return read(values[0..2])?
+  return read(values[0..2])
 """)
     roundtrip("sliced_index", 257)
     provider.write_text(provider.read_text().replace("Index[]", "q.Index[]"))
@@ -303,8 +303,8 @@ fn secret() -> out:word
   get as left
 ), "h\u{69}gh.vive" as h
 pub fn choose(x:word) -> result:word
-  first:Item := left(x)?
-  next := h.make(first.a)?
+  first:Item := left(x)
+  next := h.make(first.a)
   return next.b +% min(8, 5)
 """
     app = work / "client.vive"
@@ -329,7 +329,7 @@ end
     observed = subprocess.check_output([BIN / "vive", "run", app, "choose", "1"])
     assert json.loads(observed) == {"status": "ok", "result": 15}
     app.write_text("import bridge (get)\nimport proc get\n"
-                   "pub fn amount(i:word):word\n  c := get(i)?\n  return c.a\n")
+                   "pub fn amount(i:word):word\n  c := get(i)\n  return c.a\n")
     run_native_and_reference(work, app, "amount", [(1, 3)])
     (work / "probe.vive").write_text("import proc get\nfn get(i:word):word => 13\n")
     for row, error in [
@@ -359,7 +359,7 @@ pub fn select_item(x:word):word
   invoke build x supplied ?
   slots.put cells 0 supplied ?
   slots.take cells 0 taken ?
-  second := build(taken.a)?
+  second := build(taken.a)
   return second.b
 """)
     run_native_and_reference(work, app, "select_item", [(33, 42)])
@@ -417,7 +417,7 @@ pub fn read(..Params) -> result:Box
     (work / "client.vive").write_text("""import reader (Options as Params, Box)
 instantiate reader.Options(Local)
 pub fn answer(..Params) -> result:word
-  data:Box := reader.read(n)?
+  data:Box := reader.read(n)
   x := Local(data.value)
   return x.value
 """)
@@ -443,10 +443,10 @@ pub fragment Add(place item, syntax worker=step)
 pub record Mark n:word derive copy forget
 fragment Both(place dst, syntax f) local cell
   cell := Mark(dst)
-  dst = step(f(cell.n)?)?
+  dst = step(f(cell.n))
 pub family Snap
   fn keep(x:word):word => x
-  pub fn read(x:word):word => keep(x)?
+  pub fn read(x:word):word => keep(x)
 """)
     (work / "bridge.vive").write_text("pub import provider (Add as Go, Snap)\n")
     client = work / "client.vive"
@@ -457,7 +457,7 @@ namespace snap
 fn step(n:word) -> result:word
   return n +% 8
 pub fn score(n:word) -> answer:word
-  x := snap_read(n)?
+  x := snap_read(n)
   expand Go(x)
   expand Go(x, step)
   return x
@@ -477,16 +477,16 @@ fn step<T>(item:Mark<T>) -> out:T
   return item.n
 pub fragment Read(place dst, syntax Arg) local cell
   cell:Mark<Arg> := Mark<Arg>(dst)
-  dst = step<Arg>(cell)?
-  dst = cell.read<Arg>()?
+  dst = step<Arg>(cell)
+  dst = cell.read<Arg>()
   dst = dst +% word(Unit.from_bits(dst))
 pub family Declare Arg
   fn item<Unit>(x:Mark<Unit>):Unit => x.n
   signature: x:Mark<Arg>
   signature Marked x
   pub signature Visible ..Marked
-  fn first(..Marked):Arg => item<Arg>(x)?
-  pub fn extract(..Visible):Arg => first(x)?
+  fn first(..Marked):Arg => item<Arg>(x)
+  pub fn extract(..Visible):Arg => first(x)
 """)
     client = work / "mix.vive"
     client.write_text("""import firm (Read)
@@ -497,7 +497,7 @@ instantiate firm.Declare Unit
 pub fn mix(x:word):word
   n := x
   expand Read(n, Unit)
-  return extract(firm.Mark<Unit>(n))?
+  return extract(firm.Mark<Unit>(n))
 """)
     run_native_and_reference(work, client, "mix", [(258, 260)])
     source = provider.read_text()
@@ -530,7 +530,7 @@ pub fn make(n:word):Reading => Row(u16(n))
 """)
     client.write_text("""import sensor (Reading, make)
 pub fn read(n:word):word
-  row:Reading := make(n)?
+  row:Reading := make(n)
   return word(row.value)
 """)
     run_native_and_reference(work, client, "read", [(257, 257)])
@@ -579,11 +579,11 @@ pub family Declare
   pub fn own(x:word):word
     using task:Read := fn
       return x
-    return task.get()?
+    return task.get()
 pub fragment Observe(place dst) local task
   using task:Read := fn
     return u8.from_bits(dst)
-  dst = word(task.get()?)
+  dst = word(task.get())
 """)
     client = work / "read.vive"
     client.write_text("""import firm (Declare, Observe)
@@ -592,7 +592,7 @@ fn adjust(n:&word):word => 9
 pub fn exercise(x:word):word
   value := x
   expand Observe(value)
-  return value +% own(x)? +% Read.get(&x)?
+  return value +% own(x) +% Read.get(&x)
 """)
     run_native_and_reference(work, client, "exercise", [(257, 263)])
     source = provider.read_text()
@@ -623,7 +623,7 @@ pub family Bind Key Open
     Item row:Key
     Other row:Key
   impl Hidden<word> for Choice
-  pub fn hidden_alt(r:&Choice):word => Hidden.get(r)?
+  pub fn hidden_alt(r:&Choice):word => Hidden.get(r)
 """)
     (work / "model.vive").write_text("""import firm (Bind)
 interface Read<Tag>(self:&Self)
@@ -638,8 +638,8 @@ import model (Box, Bound, Choice, hidden_alt)
 pub fn generated(x:word):word
   r := Box(x)
   using alt:Choice := Item(Box(x))
-  return Original.get(&r)? + hidden_alt(&alt)?
-pub fn indirect(row:&Bound):word => row.get()?
+  return Original.get(&r) + hidden_alt(&alt)
+pub fn indirect(row:&Bound):word => row.get()
 """)
     run_native_and_reference(work, client, "generated", [(256, 512)])
     subprocess.run([BIN / "nativeC", "export-vtable", client, "Bound", "Box", "vive_table", work], check=True)
@@ -652,12 +652,12 @@ def typed_instance_scopes(work):
     (work / "firm.vive").write_text("""pub record Mark old:word derive copy forget
 fn bump(n:word):word => n +% 1
 pub family Declare
-  pub fn score(x:Mark):word => bump(x.fresh)?
+  pub fn score(x:Mark):word => bump(x.fresh)
   fn bump(n:word):word => n +% 9
   pub record Mark fresh:word derive copy forget
 pub fragment Read(place dst) local cell
   cell := Mark(dst)
-  dst = bump(cell.old)?
+  dst = bump(cell.old)
 """)
     client = work / "client.vive"
     client.write_text("""import firm (Declare, Read)
@@ -665,7 +665,7 @@ instantiate Declare
 pub fn total(x:word):word
   value := x
   expand Read(value)
-  return score(Mark(value))?
+  return score(Mark(value))
 """)
     run_native_and_reference(work, client, "total", [(42, 52)])
 
@@ -690,7 +690,7 @@ pub record Mark<T> other:T derive copy forget
 instantiate firm.Build Unit
 pub fn probe(n:word):word
   r := Row(n)
-  return Exact.run(&r, firm.Mark<Unit>(n), u8(2), u8(3))?
+  return Exact.run(&r, firm.Mark<Unit>(n), u8(2), u8(3))
 """)
     run_native_and_reference(work, client, "probe", [(256, 261)])
 
@@ -710,7 +710,7 @@ fn Cell_read(row:Cell) -> n:word
   return 17
 pub fn receiver(x:word) -> n:word
   row:MyCell := Cell(x)
-  return row.read()?
+  return row.read()
 """
     app = work / "receiver.vive"
     app.write_text(source)
@@ -757,7 +757,7 @@ fn hidden(x:word):word => x
     (work / 'bridge.vive').write_text('pub import alpha (value)\n')
     app = work / 'caller.vive'
     app.write_text("""import bridge (value), alpha, "beta.vive" as right
-pub fn mixed(x:word):word => value(x)? +% alpha.value(x)? *% 10 +% right.value(x)?
+pub fn mixed(x:word):word => value(x) +% alpha.value(x) *% 10 +% right.value(x)
 """)
     output = work / 'moved' / 'caller.vive'
     output.parent.mkdir()
@@ -771,8 +771,8 @@ import std.utf8 as text, std.byte_order (byte_equal)
 pub fn utf8_validate(src:bytes):word
   if try invoke text.utf8_validate(src, valid, error) return 1
   return 0
-pub fn same(a b:bytes):word => utf8_validate(a)? != 0 && byte_equal(a, b)? != 0
-pub fn present(x:word):word => same("é", "é")? +% x
+pub fn same(a b:bytes):word => utf8_validate(a) != 0 && byte_equal(a, b) != 0
+pub fn present(x:word):word => same("é", "é") +% x
 """)
     run_native_and_reference(work, app, 'present', [(4, 5)])
     subprocess.run([CORE.parent / 'surface/vive', 'emit-core-exports', app,
@@ -818,7 +818,7 @@ pub fn stored(x:word):word
 
     for alias in ('left', 'right'):
         app.write_text(f"""import alpha as left, beta as right
-pub fn mixed(x:word):word => {alias}.hidden(x)?
+pub fn mixed(x:word):word => {alias}.hidden(x)
 """)
         refused = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
         assert refused.returncode == 1 and f"'{alias}.hidden'" in refused.stderr, refused.stderr
@@ -851,23 +851,23 @@ end
 
 def relayed_fields(work):
     (work / 'packet.vive').write_text("""pub bytefields Packet 8 marker:u16le@1 tag:u8@4
-pub fragment Stage(place data, syntax next, syntax {K}, syntax target)
-  static for {K} in [marker]
-    expand next(data,Packet.{K},Packet.{target})
+pub fragment Stage(place data, syntax next, syntax target)
+  static for field in [marker]
+    expand next(data,Packet.{field},Packet.{target})
 """)
     app, saved = work / 'mark.vive', work / 'saved-mark.vive'
     source = """import packet (Stage)
 fragment Put(place data, syntax first, syntax second)
-  static for {tag} in [unused]
+  static for tag in [unused]
     bytes.write data first 513 ?
     bytes.write data second 45 ?
 pub fn put(edit data:mutbytes):word
-  expand Stage(data,Put,tag,TARGET)
+  expand Stage(data,Put,TARGET)
   return 1
 """
     for actual, expected in [
         ('tag', dict(status='err', result=None, mutableBytes=[[255, 1, 2]])),
-        ('{tag}', dict(status='ok', result=1, mutableBytes=[[255, 45, 0]])),
+        ('marker', dict(status='ok', result=1, mutableBytes=[[255, 45, 0]])),
     ]:
         app.write_text(source.replace('TARGET', actual))
         subprocess.run([BIN / 'surfaceCompiler', 'emit-core-export', app, '--entry', 'put',
@@ -886,7 +886,7 @@ pub fn updated(x:word):word
   page := Cell(Cell(x))
   old := page.else.else
   page.else.else = x +% 1
-  item := lend(&page)?
+  item := lend(&page)
   return old +% item.else
 pub proc copied in val x:word result?:word ok = result err =
   locals p:Cell<word> q:Cell<word>
@@ -920,7 +920,7 @@ def selected_providers(work):
     (work / 'right.vive').write_text('pub import alternate (present)\n')
     app = work / 'joint.vive'
     for order in ('left, right', 'right, left'):
-        app.write_text(f'import {order}\npub fn both(x:word):word => left.present(x)? *% 10 +% right.present(x)?\n')
+        app.write_text(f'import {order}\npub fn both(x:word):word => left.present(x) *% 10 +% right.present(x)\n')
         run_native_and_reference(work, app, 'both', [(4, 54)])
 
     moved = work / 'moved' / 'explicit.vive'
@@ -966,7 +966,7 @@ def iteration(work):
     bad.write_text("""import std.map as table
 pub fn stale(edit map:table.Map<word,word>) -> left:word
   view := &map
-  using cursor := table.iter(view)?
+  using cursor := table.iter(view)
   drop view
   view = &map
   invoke table.iter_len view cursor left ?
@@ -1038,12 +1038,12 @@ def ordinary(work):
     bad.write_text(source + """
 fn invalidate(edit map:Index<owner>, query:&Utf8String) -> value:word
   view := &map
-  result := search(view, query)?
+  result := search(view, query)
   match result
     Missing => fail
     Found(hit) =>
-      field version := read_hit(view, move hit)?
-      table.clear(edit map)?
+      field version := read_hit(view, move hit)
+      table.clear(edit map)
       return field[0]
 """)
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)

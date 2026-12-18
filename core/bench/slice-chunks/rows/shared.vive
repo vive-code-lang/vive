@@ -12,25 +12,25 @@ fn emit_view view:word[], out base
 
 fn inspect_rows data:word[], out n width index reverse
   let rows:SliceChunkRows<word>@data, rest:word[]
-  if reverse == 0 then rows, rest = slice_as_chunks(data, width)?
-  else rest, rows = slice_as_rchunks(data, width)?
+  if reverse == 0 then rows, rest = slice_as_chunks(data, width)
+  else rest, rows = slice_as_rchunks(data, width)
   using rows
   using rest
-  count := slice_chunk_rows_len(data, rows)?
+  count := slice_chunk_rows_len(data, rows)
   bytes.write out 0 u64le count ?
   bytes.write out 32 u64le 1 ?
   size := rest.len
   bytes.write out 24 u64le size ?
-  emit_view(rest, out, 5 + n)?
+  emit_view(rest, out, 5 + n)
   if try invoke slice_chunk_row(data, rows, index, row)
     using row
     bytes.write out 8 u64le 1 ?
     size = row.len
     bytes.write out 16 u64le size ?
-    emit_view(row, out, 5)?
+    emit_view(row, out, 5)
 
 pub fn chunk_history out n width reverse first unused index end -> result
-  using data := buffer.init<word>(n)?
+  using data := buffer.init<word>(n)
   for i in ..n
     buffer.put(data, i * 5 + 11)?
   using view:word[] := data[first..end] or return 0

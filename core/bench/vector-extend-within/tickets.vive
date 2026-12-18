@@ -5,7 +5,7 @@ places: word
 places item:Ticket vec:buffer<Ticket>
 arithmetic wrapping
 
-fn ticket tag -> item => Ticket(owner.from(tag, tag ^ 90)?)
+fn ticket tag -> item => Ticket(owner.from(tag, tag ^ 90))
 
 fn pay take item -> tag
   using raw := move item.payload
@@ -21,7 +21,7 @@ fn close take vec val code -> result
   return code
 
 fn read view:&VectorExtendWithin<Ticket> -> id
-  using src := vector_extend_within_source(view)?
+  using src := vector_extend_within_source(view)
   return src.payload[0]
 
 fn extend edit vec, mode -> code
@@ -53,6 +53,6 @@ fn extend edit vec, mode -> code
   return status
 
 pub fn ticket_within mode -> result
-  vec := buffer.init<Ticket>(1)?
+  vec := buffer.init<Ticket>(1)
   code := extend(edit vec, mode)
   return close(move vec, code)

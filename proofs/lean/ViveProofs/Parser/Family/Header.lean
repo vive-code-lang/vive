@@ -8,7 +8,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame.Family (Binders)
 
-def noOrdinal (tuple : Bool) (s : Cursor) := tuple || (token s (if (token s).text == "{" then 3 else 1)).text != ","
+def noOrdinal (tuple : Bool) (s : Cursor) := tuple || (token s 1).text != ","
 
 def Ordinal (tuple joined : Bool) (s : Cursor) (index : Option String) (t : Cursor) :=
   if noOrdinal tuple s then none = index ∧ s = t
@@ -30,7 +30,7 @@ theorem Ordinal.span (h : Ordinal tuple joined s index t) : Span s t := by
 
 def Head (joined : Bool) (s : Cursor) (b : Binders) (t : Cursor) :=
   ∃ u v, Probe true "(" s b.tuple u ∧ Ordinal b.tuple joined u b.index? v ∧
-    Parameters b.tuple v b.fields.toList t joined true b.index?
+    Parameters b.tuple v b.fields.toList t joined b.index?
 
 theorem head_iff : Reads (Frame.Family.binders joined) s b t ↔ Head joined s b t := by
   have op : ∀ {a b c}, Reads (accept "(") a b c ↔ Probe true "(" a b c := by
@@ -55,7 +55,7 @@ theorem Head.names (h : Head joined s b t) : (b.names.toList.filter (· != "_"))
   have pos := h.fields
   obtain ⟨_,_,_,_,p⟩ := h
   constructor
-  · cases i : b.index? <;> simpa [Binders.names,i,Frame.Family.boundNames] using p.distinct
+  · cases i : b.index? <;> simpa [Binders.names,i,Frame.Family.boundNames] using p.1
   · cases i : b.index? <;> simp [Binders.names,i] <;> omega
 
 theorem row_position (b : Binders) (picked : row ∈ (b.family rows).rows.toList) :
@@ -68,20 +68,24 @@ theorem row_position (b : Binders) (picked : row ∈ (b.family rows).rows.toList
   · obtain ⟨i,live,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp picked)
     exact ⟨i,live,eq.symm⟩
 
+/-- The delimiter closes the lexical portion of a selection. -/
+def LoopSeparator (start last : Cursor) :=
+  (token last).text = "in" ∧ start.tokens.all (·.lexical) start.pos (last.pos+1)
+
 def LoopHead (joined splice : Bool) (s : Cursor) (b : Binders) (t : Cursor) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
-    ∃ u, Head joined (advance (advance s)) b u ∧ (token u).text = "in" ∧ advance u = t
+    ∃ u, Head joined (advance (advance s)) b u ∧ LoopSeparator s u ∧ advance u = t
 
 theorem LoopHead.span (h : LoopHead joined splice s b t) : Span s t := by
   obtain ⟨_,_,_,head,_,rfl⟩ := h
   exact Span.advance.trans (Span.advance.trans (head.span.1.trans Span.advance))
 
 theorem loopHead_iff : Reads (Frame.Family.loopHead joined splice) s b t ↔ LoopHead joined splice s b t := by
-  simp [Frame.Family.loopHead,head_iff,LoopHead,and_assoc,exists_and_left]
+  simp [Frame.Family.loopHead,head_iff,LoopHead,LoopSeparator,reads_ite,advance,and_assoc,exists_and_left]
   intro _ _
   constructor
-  · rintro ⟨_,u,head,mark,next_,rfl⟩; exact ⟨u,head,mark,next_⟩
-  · rintro ⟨u,head,mark,next_⟩; exact ⟨b,u,head,mark,next_,rfl⟩
+  · rintro ⟨_,u,head,mark,ok,rfl,next_⟩; exact ⟨u,head,mark,ok,next_⟩
+  · rintro ⟨u,head,mark,ok,next_⟩; exact ⟨b,u,head,mark,ok,rfl,next_⟩
 
 def capture (scope : Option Frame.Family.Scope) (s : Cursor) :=
   scope.any (fun env => env.bindings?.isSome || !env.sites.isEmpty) && (token s).text == "["
@@ -180,7 +184,7 @@ theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔
 
 def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
-    ∃ b v rows, Head scope.isSome (advance (advance s)) b v ∧ (token v).text = "in" ∧
+    ∃ b v rows, Head scope.isSome (advance (advance s)) b v ∧ LoopSeparator s v ∧
       HeaderRows scope b.tuple b.fields.size (advance v) rows t ∧ Delivered scope b (advance v) t rows f
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by

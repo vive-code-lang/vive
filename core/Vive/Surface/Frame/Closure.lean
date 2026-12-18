@@ -8,7 +8,7 @@ import Vive.Surface.Frame.Statements.Bindings
 namespace Vive.Surface.Frame.Closure
 
 private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens : Array Token) (storage : List String)
-    (editor? : Option EditTarget) (aliases : List (String × NamedPlace))
+    (editor? : Option EditTarget) (bindings : WorkerBindings)
     (pass : CapturePass)
     (receiver? : Option (Environment × List Capture) := none) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
@@ -16,7 +16,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let inputs := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry) b.spec.isSome
+  let inputs := enclosing.inputs shadow storage bindings.aliases (b.groups? s.calls s.signature.entry) b.spec.isSome
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := inputs
@@ -26,7 +26,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let types := sig.formals.foldl (fun ts f => ts.insert f.name (f.type.getD "word"))
     (Std.HashMap.emptyWithCapacity captures.all.size)
   let types := captureTypes types captures.all
-  let calls := workerCalls s.calls b h shapes shadow aliases
+  let calls := workerCalls s.calls b h shapes shadow bindings
   let bind := calls.workerTokens s.cursor.placeNames
   let tokens := bind tokens
   let tokens ← if !h.expression.isEmpty then
@@ -66,8 +66,33 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,borrowedCaptures addresses (captures.inOrder used))
 
+/-- At this point the worker has resolved private slots and aliases. Its
+    original body positions are still available before closure lifting. -/
+private def fragmentBody? (parent s : State) (site : Site) (nested : List Source.ScopedPlace) : Option Source.WorkerBody := do
+  guard (s.calls.workerOwner? site).isSome
+  let tokens := s.cursor.tokens
+  let operands := Thunk.mk fun _ => Id.run do
+    let hidden := Std.HashMap.ofList <| nested.filterMap fun x =>
+      x.call?.map fun c => (c.keyword,x.start)
+    let mut until_ := (0,0)
+    let mut uses := #[]
+    for t in tokens do
+      let pos := (t.line,t.sourceColumn)
+      if pos.1 < until_.1 || (pos.1 == until_.1 && pos.2 < until_.2) then continue
+      if let some stop := hidden[pos]? then
+        until_ := stop
+        continue
+      if t.text matches "<indent>" | "return" | ";" | "<dedent>" | "<eof>" then continue
+      let key := match t.role with
+        | .groupInput path => Text.before path '.'
+        | _ => t.placeKey.unquoted.text
+      uses := uses.push (pos,key)
+    return uses
+  let point := fun s : State => (s.logical.declaration.number,s.logical.declaration.column)
+  return ⟨point s,point parent,site.line,operands⟩
+
 private def lexical (b : Binding) (target : String) (c : Callable) (frame : Source.Signature)
-    (captures : List Capture) : Compile Unit := do
+    (captures : List Capture) (body? : Option Source.WorkerBody) : Compile Unit := do
   let t := b.key
   let mut actuals := #[]
   for cap in captures do
@@ -86,7 +111,7 @@ private def lexical (b : Binding) (target : String) (c : Callable) (frame : Sour
     let places := s.cursor.placeNames
     let placeNames := if privateName t.text then places.insert t.text else places
     {s with scope := s.scope.insert t.text, calls, localCalls
-            scopeNames := s.scopedName t target (call? := some ((b.fn.line,b.fn.sourceColumn),c.frame))
+            scopeNames := s.scopedName t target (call? := some ⟨(b.fn.line,b.fn.sourceColumn),c.frame,body?⟩)
             cursor := {s.cursor with values?, placeNames}}
 
 private def wrap (r : EditResult) (compiled : State) : State :=
@@ -131,7 +156,7 @@ def read (run : Compile Unit) : Compile Token := do
       problem t s!"closure '{t.text}' conflicts with a type. Rename the closure."
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?
+  let (h,bindings) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?
     parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then syntaxP (readBlock t.text) else pure #[]
   discard <| accept ";"
@@ -140,7 +165,7 @@ def read (run : Compile Unit) : Compile Token := do
     | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
   let pass := parent.capturePass.child (env.any (·.shared))
-  let (h,compiled,captures) ← body run b h tokens storage editor? aliases pass
+  let (h,compiled,captures) ← body run b h tokens storage editor? bindings pass
   if let some e := env then e.checkCaptures t captures
   -- The lexical pass fixes the stored fields. A worker that reads through
   -- the receiver resolves those places again against the resulting record.
@@ -149,7 +174,7 @@ def read (run : Compile Unit) : Compile Token := do
   if pending && parent.capturePass != .body then
     modify fun s => {s with capturePass := .deferred}
   let (h,compiled,extra) ← if pending && parent.capturePass == .body then
-      body run b h tokens storage editor? aliases .body (receiver?.map (·,captures))
+      body run b h tokens storage editor? bindings .body (receiver?.map (·,captures))
     else pure (h,compiled,captures)
   let decl := h.declaration
   let proc := decl.procedure.get!
@@ -187,7 +212,7 @@ def read (run : Compile Unit) : Compile Token := do
         parent.calls.groupCoordinate parent.signature.entry parent.outer [] index then
       index ← captureWord sel.index.site index
     let fs := original.frame.formals.drop 1
-    let actual := editorPlace aliases
+    let actual := editorPlace bindings.aliases
     let names := fs.map actual
     declareCallOutputs t original fs names b.params
     let names ← match result? with
@@ -213,7 +238,9 @@ def read (run : Compile Unit) : Compile Token := do
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll receiver?.isSome
-  | none => lexical b target {(writtenLabels h c captures) with typeParams := []} lifted.procedure.get!.frame captures
+  | none =>
+    lexical b target {(writtenLabels h c captures) with typeParams := []} lifted.procedure.get!.frame captures
+      (fragmentBody? parent compiled b.fn.toSite nested)
   return t
 
 end Vive.Surface.Frame.Closure

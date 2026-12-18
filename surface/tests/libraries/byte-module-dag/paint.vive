@@ -1,4 +1,4 @@
 import std.bytes as octets
 
 pub fn paint(edit input:mutbytes)
-  octets.fill(input, 0, input.len, 170)?
+  octets.fill(input, 0, input.len, 170)

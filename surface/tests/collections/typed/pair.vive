@@ -15,24 +15,24 @@ pub fn run(n m spare test:word) -> tag appended receiver_code donor_code:word
   room := Count(spare)
   guard test <= 1
   on fail return 1, 0, 0, 0
-  using vec := open(word(count) + word(room))?
-  using donor := open(word(incoming))?
+  using vec := open(word(count) + word(room))
+  using donor := open(word(incoming))
   on fail return 2, 0, 0, 0
   for i in ..n
-    push(edit vec, i + 1)?
+    push(edit vec, i + 1)
   for i in ..m
-    push(edit donor, i + 101)?
+    push(edit donor, i + 101)
   moved := 0
   if try invoke join vec donor
     moved = 1
   if test != 0
     on fail fail
     checked := Tiny(m)
-  left := drain(edit vec)?
-  right := drain(edit donor)?
+  left := drain(edit vec)
+  right := drain(edit donor)
   on fail return 3, 0, 0, 0
   if m != 0
-    push(edit donor, 7)?
-    value := pop(edit donor)?
+    push(edit donor, 7)
+    value := pop(edit donor)
     guard value == 7
   return 0, moved, left, right

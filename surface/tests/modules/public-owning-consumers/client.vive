@@ -12,7 +12,7 @@ fn before(take dirty:w.Dirty, gate:Guard, post:bool):Code
     err => fail
 
 fn after(take dirty:w.Dirty, gate:Guard, post:bool):Code
-  report := p.flush(move dirty)?
+  report := p.flush(move dirty)
   on fail
     invoke p.discard(report) either
     fail
@@ -29,12 +29,12 @@ fn run(a b:Byte, post:bool, gate:Guard, early:bool):Code
           invoke w.close_clean(empty, ignored) either
           return Code(code)
         ok(dirty) =>
-          if early return before(move dirty, gate, post)?
-          return after(move dirty, gate, post)?
+          if early return before(move dirty, gate, post)
+          return after(move dirty, gate, post)
 
 family Observer name early success
   pub fn name(a b post gate:word):word
-    code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), early)?
+    code := run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate), early)
     if !success return word(code)
     if code == 0 return 1
     return 0

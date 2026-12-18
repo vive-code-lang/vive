@@ -27,13 +27,13 @@ def sdk_package(work):
     lib.mkdir(parents=True)
     (lib / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "adjust"\nversion = "1"\nsources = ["adjust.vive"]\n')
     source = ("extern c noescape fn offset x:word -> y:word = offset_value value\n"
-              "pub fn adjust x:word -> y:word => offset(x)? + 1\n")
+              "pub fn adjust x:word -> y:word => offset(x) + 1\n")
     header = "static inline uint64_t offset_value(uint64_t x) { return x + 2; }\n"
     (lib / "adjust.vive").write_text(source)
     (lib / "offset.h").write_text(header)
     client = work / "adjusted"
     client.mkdir()
-    (client / "client.vive").write_text("import offsets (adjust)\npub fn number():word => adjust(3)?\n")
+    (client / "client.vive").write_text("import offsets (adjust)\npub fn number():word => adjust(3)\n")
     (client / "vive.toml").write_text('''[package]
 language = "1"
 name = "adjusted"
@@ -266,11 +266,11 @@ def check_std_import(work):
     info = signature(draft, "byte_lookup_rows")
     assert signature("std.byte_translate", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
-    assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, dst)?"
+    assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, dst)"
 
     values = work / "values.vive"
     values.write_text("import std.byte_order (byte_compare as compare)\n"
-                      "pub fn greatest(x y:bytes):word => max(compare(x, y)?, 1)\n")
+                      "pub fn greatest(x y:bytes):word => max(compare(x, y), 1)\n")
     assert signature(values, "greatest")["success"][0]["type"] == "word"
     subprocess.run([*cli, "check", values], cwd=work, check=True)
     policies = work / "map.vive"
@@ -301,12 +301,12 @@ def check_std_import(work):
 places: word
 pub record Grid width:u8 rows count:u32 pitch
 pub fn decode src table:bytes shape:&Grid dst:mutbytes
-  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)?
+  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)
 """)
     def shorten():
         return json.loads(subprocess.check_output(
             [sys.executable, "-I", "-m", "vive", "inspect", draft, "decode", "line:5", "--shorten"]))
-    line = "byte_lookup_rows(src, table, ..shape, dst)?"
+    line = "byte_lookup_rows(src, table, ..shape, dst)"
     assert shorten()["shorter"]["trial"]["line"].strip() == line
     # The same edit would typecheck but read the wrong pitch.
     draft.write_text(draft.read_text().replace("shape:&Grid", "shape:&Grid pitch:word")
@@ -315,7 +315,7 @@ pub fn decode src table:bytes shape:&Grid dst:mutbytes
     assert other is None or other["trial"]["line"].strip() != line
 
     path = work / "bitmap.vive"
-    path.write_text("import std.bit_unpack (bits_expand_msb8)\npub fn main():word => bits_expand_msb8(128)?\n")
+    path.write_text("import std.bit_unpack (bits_expand_msb8)\npub fn main():word => bits_expand_msb8(128)\n")
 
     def run(module="std.bit_unpack"):
         cli = [sys.executable, "-I", "-m", "vive"]
@@ -331,7 +331,7 @@ pub fn decode src table:bytes shape:&Grid dst:mutbytes
     if sys.platform.startswith("linux"):
         # A native library follows a sibling file's bundled SDK import.
         reader = work / "read.vive"
-        reader.write_text('import "bitmap.vive" (main)\npub fn get() -> bits:word => main()?\n')
+        reader.write_text('import "bitmap.vive" (main)\npub fn get() -> bits:word => main()\n')
         library = work / "lib"
         subprocess.run([sys.executable, "-I", "-m", "vive", "build-lib", reader, "--entry", "get",
                         "-o", library], check=True)
@@ -371,10 +371,10 @@ join_planes = "vive_join"
 import std.native.transpose (transpose_matrix)
 import std.native.bfloat16_rows (f32_to_bf16_flush_pairs)
 pub fn separate(src table:bytes, tmp dst:mutbytes, pixels channels:word)
-  byte_lookup_rows(src, table, 1, pixels, channels, channels, tmp)?
-  transpose_matrix(dst, tmp, pixels, channels, pixels, channels, 1)?
+  byte_lookup_rows(src, table, 1, pixels, channels, channels, tmp)
+  transpose_matrix(dst, tmp, pixels, channels, pixels, channels, 1)
 pub fn join_planes low high:bytes dst:mutbytes
-  f32_to_bf16_flush_pairs(dst, low high 32 160)?
+  f32_to_bf16_flush_pairs(dst, low high 32 160)
 """)
     path = work / "channels.so"
     vive.build(src, path, cc=CC, cache=work / "cache")
@@ -463,7 +463,7 @@ def retype_export(work):
                                   "pub fn same(port:&Port, x:Pair) -> result:Pair\n"
                                   "  let data:buffer<Pair>\n"
                                   "  buffer.init data 1 ?\n"
-                                  "  return port.apply(x, move data)?\n")
+                                  "  return port.apply(x, move data)\n")
     product = work / "transform.so"
     vive.build(src, product, cc=CC, cache=work / "cache")
     api = Bindings(C.CDLL(str(product)), "identity_api")
@@ -587,7 +587,7 @@ pub fn match_size(take s:Summary, expected:word) ! s
   drop(s)
 pub fn create() -> p:Palette => .(..0)
 pub fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors.data, move color)?
+  vector_push(edit p.colors.data, move color)
 pub fn borrow(p:&Palette) -> c:&Colors@p => &p.colors
 pub fn count(c:&Colors) -> n:word => c.data.len
 pub fn retire(take p:Palette, expected:word) ! p
@@ -630,7 +630,7 @@ def package_cleanup(work):
 opaque record Ticket dispose via finish callback:word
 extern c noescape fn notify callback tag = *callback(_) void
 fn finish callback
-  notify(callback {tag})?
+  notify(callback {tag})
 pub fn run callback
   using ticket := Ticket(callback)
 """)
@@ -670,7 +670,7 @@ def stage_native(work, package, trial, src):
     override.symlink_to(rounded)
     rows.write_text("""import "rounding.vive" (narrow_row)
 pub fn convert(dst:mutbytes, src:bytes)
-  narrow_row(dst, src)?
+  narrow_row(dst, src)
 """)
     stage("rows", rows, "convert=vive_convert")
     ieee = FIXTURES.parents[1] / "bench/ieee"

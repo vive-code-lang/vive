@@ -6,42 +6,42 @@ domain Small = 0..=1
 domain Step = 0..=2
 domain Length = 0..=2
 
-pub fn read_row(store:Store, n:Wide):Wide => Wide(Item(row_value(store, word(n))?))
-pub fn read_mirror(store:Store, n:Wide):Wide => Wide(Item(mirror_value(store, word(n))?))
-pub fn read_child(store:Store):Wide => Wide(Item(child_value(store)?))
+pub fn read_row(store:Store, n:Wide):Wide => Wide(Item(row_value(store, word(n))))
+pub fn read_mirror(store:Store, n:Wide):Wide => Wide(Item(mirror_value(store, word(n))))
+pub fn read_child(store:Store):Wide => Wide(Item(child_value(store)))
 
 pub fn run(store:Store, n:Wide):Wide
-  first := read_row(store, n)?
-  second := read_row(store, n)?
-  if row_ready(store, word(n))? == 1 return first + second + 1
+  first := read_row(store, n)
+  second := read_row(store, n)
+  if row_ready(store, word(n)) == 1 return first + second + 1
   return first + second
 
 pub fn pair(store:Store, n:Wide):Wide
   checked := Small(n)
-  first := read_row(store, 0)?
-  second := read_mirror(store, 0)?
+  first := read_row(store, 0)
+  second := read_mirror(store, 0)
   return first + second
 
 pub fn iterated(store:Store, n:Wide):Wide
   total:Wide := 0
   for i in 0..word(Step(n))
     if i == 0 continue
-    value := read_row(store, 0)?
+    value := read_row(store, 0)
     total = total + value
     break
-  return total + Wide(Length(row_count(store)?))
+  return total + Wide(Length(row_count(store)))
 
 pub fn called(store:Store, n:Wide):Wide
-  value := read_mirror(store, 0)?
-  first := read_row(store, 0)?
+  value := read_mirror(store, 0)
+  first := read_row(store, 0)
   return value + first
 
 pub fn child(store:Store, n:Wide):Wide
-  first := read_child(store)?
-  if child_ready(store)? == 1 return first + 1
+  first := read_child(store)
+  if child_ready(store) == 1 return first + 1
   return first
 
 pub fn selected(store:Store, n:Wide):Wide
-  later := read_row(store, 0)?
-  earlier := read_row(store, 0)?
+  later := read_row(store, 0)
+  earlier := read_row(store, 0)
   return later + later + earlier

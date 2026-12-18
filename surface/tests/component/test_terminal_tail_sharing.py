@@ -3,12 +3,12 @@ import unittest
 
 from surface.tests.fixtures.loop_cleanup import READER, loop, replay
 
-TAIL = 'return finish(move h,Ok(total),replace)?'
+TAIL = 'return finish(move h,Ok(total),replace)'
 
 
 class TerminalTailSharing(unittest.TestCase):
     def test_close_refusal_skips_later_narrowing(self):
-        source = READER.replace(TAIL, 'return narrow(finish(move h,Ok(total),replace)?,value)?') + '''
+        source = READER.replace(TAIL, 'return narrow(finish(move h,Ok(total),replace),value)') + '''
 fn narrow(take reply:Reply, value:Byte):Reply
   match reply
     Ok(_) => return Ok(Total(Small(value)))

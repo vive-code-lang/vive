@@ -12,14 +12,14 @@ fn decide(flag:Flag):Result<Flag,Flag>
   return Result.Err<Flag,Flag>(flag)
 
 fn pick_value(a b:Value, flag:Flag):Value
-  match decide(flag)?
+  match decide(flag)
     Ok(value) => return a
     Err(error) => return b
 
 fn pick_twin(a b:Twin, flag:Flag):Twin
-  match decide(flag)?
+  match decide(flag)
     Ok(value) => return a
     Err(error) => return b
 
-pub fn run_value(a b:Value, flag:Flag):Value => pick_value(a, b, flag)?
-pub fn run_twin(a b:Twin, flag:Flag):Twin => pick_twin(a, b, flag)?
+pub fn run_value(a b:Value, flag:Flag):Value => pick_value(a, b, flag)
+pub fn run_twin(a b:Twin, flag:Flag):Twin => pick_twin(a, b, flag)

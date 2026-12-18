@@ -9,10 +9,10 @@ pub fn slot_extent<T>(rows:&buffer<T>, count:word):word => max(1 rows.len) + cou
 # this chain as prior. Preparation keeps the rows available for retry.
 pub family SlotPool Entry Id Prefix Fresh=(Entry(..0))
   fn {Prefix}_prepare(edit rows:buffer<Entry>, prior:word):Id
-    if rows.len == 0 then vector_push(edit rows, Fresh)?
+    if rows.len == 0 then vector_push(edit rows, Fresh)
     if rows[prior].next == 0
       id := Id(rows.len)
-      vector_push(edit rows, Fresh)?
+      vector_push(edit rows, Fresh)
       rows[prior].next = id
     return rows[prior].next
 
@@ -22,8 +22,8 @@ pub family SlotPool Entry Id Prefix Fresh=(Entry(..0))
     rows[0].next = rows[slot].next
 
   fn {Prefix}_take(edit rows:buffer<Entry>):Id
-    slot := {Prefix}_prepare(.., 0)?
-    {Prefix}_claim(..)?
+    slot := {Prefix}_prepare(.., 0)
+    {Prefix}_claim(..)
     return slot
 
   fn {Prefix}_recycle(edit rows:buffer<Entry>, slot:Id)

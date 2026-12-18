@@ -7,7 +7,7 @@ fragment ReadBack(place dst, place src)
   using task:Read := fn
     guard saved != 0
     return src
-  dst = task.get()?
+  dst = task.get()
 
 pub fn capture(n:word) -> result:word
   let observed:word
@@ -19,6 +19,6 @@ pub fn capture(n:word) -> result:word
 fn fn(x:word) -> n:word => x +% 1
 pub fn ordinary(fn:word) -> result:word
   value:word := fn
-  called := fn(value)?
+  called := fn(value)
   saved:word := value
   return called +% saved

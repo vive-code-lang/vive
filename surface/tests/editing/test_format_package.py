@@ -25,15 +25,15 @@ ORIGINAL = b'''module lib
 import "pair.vive" ( pair )
 import leaf ( inc )
 pub fn compute( x:word ):word
-  base:=inc( x )? # leave (a,b)
-  return pair( x ,base )?
+  base:=inc( x ) # leave (a,b)
+  return pair( x ,base )
 '''
 EXPECTED = b'''module lib
 import "pair.vive" (pair)
 import leaf (inc)
 pub fn compute(x:word):word
-  base := inc(x)? # leave (a,b)
-  return pair(x, base)?
+  base := inc(x) # leave (a,b)
+  return pair(x, base)
 '''
 
 

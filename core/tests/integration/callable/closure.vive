@@ -4,14 +4,14 @@ pub fn sum(seed:word, n:word) -> result:word
     count = count +% x
     return count
   twice := fn(count:word) -> value:word
-    partial := add(count)?
-    return add(partial)?
+    partial := add(count)
+    return add(partial)
   bias := fn() -> value:word
     return count +% seed
   if true
     count:word := 9
-    twice(count)?
-  return add(n)? +% bias()?
+    twice(count)
+  return add(n) +% bias()
 
 resource Job sequence:word
 
@@ -20,14 +20,14 @@ pub fn run_job(n:word) -> result:word
   finish := fn() -> value:word
     with move job
       return job.sequence
-  return finish()?
+  return finish()
 
 pub fn borrowed(n:word) -> result:word
   task:Job := Job(n)
   view:&Job := &task
   read_job := fn() -> current:&word@view
     return &view.sequence
-  current := read_job()?
+  current := read_job()
   ref.word(result,current)
   drop(current)
   with move task
@@ -41,5 +41,5 @@ pub fn suffix(i:word):word
     tail := edit row.cells[i..]
     tail[0] = 42
     return tail.len
-  n := change()?
+  n := change()
   return n +% row.cells[i]

@@ -2,4 +2,4 @@
 import "policy.vive" as p
 
 pub fn run(a b confirm gate:word):word
-  return word(p.run(p.Byte(a), p.Byte(b), p.Guard(confirm) != 0, p.Guard(gate))?)
+  return word(p.run(p.Byte(a), p.Byte(b), p.Guard(confirm) != 0, p.Guard(gate)))

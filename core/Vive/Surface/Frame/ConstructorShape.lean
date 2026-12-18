@@ -94,7 +94,7 @@ inductive ConstructorFields where
 /-- The sole child of `anchored Root via field` uses the call's field borrow. -/
 def ConstructorFields.positionResult (layout : ConstructorFields) (arg : Expr) : Bool :=
   (layout matches .named { shape := { anchor := .single (some _), .. }, .. }) &&
-    (arg matches .call .. | .propagate ..)
+    (arg matches .call ..)
 
 def NamedConstructor.needsInference (c : NamedConstructor) :=
   c.args.isEmpty && !c.shape.parameters.isEmpty
@@ -147,10 +147,10 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     guard (name == ".")
   let ty ← expected
   let storage ← calls.storageType? ty
-  -- Construct each cell with its supplied arguments.
+  -- A cell initializer needs its linked type for contextual conversions
+  -- even when the type erases no arguments.
   let elements := fun count elem => Id.run do
     let written := do
-      guard calls.erasesArguments
       let (_,name) ← calls.indexedElement? shapes ty
       (Core.parseTy calls.parameters name).toOption
     return (ty,ConstructorFields.elements count (written.getD elem))
@@ -182,7 +182,6 @@ def choiceHome? (shapes : RecordShapes) (calls : Callables) (context dest : Opti
   return ty
 where
   rows : Expr → Option (Token × Option Nat)
-    | .propagate _ x => rows x
     | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
       let (t,n) ← rows yes
       let (_,m) ← rows no

@@ -53,9 +53,9 @@ private def job? (mode : String) : Compile (Option Job) := do
   unless cursor.tokens[cursor.pos]!.text == mode do return none
   modify fun st => {st with cursor}
   let op ← take
+  syntaxP (requireLexical op)
   if mode == "spawn" && names.size != 1 then problem op "bind one observation per child"
-  let .propagate _ expr ← syntaxP valueExpression
-    | problem op "a scoped worker needs a call followed by '?'"
+  let expr ← syntaxP valueExpression
   expect ";"
   let some call ← expressionCall? expr false | problem op "expected a worker call"
   let c := call.callee
@@ -141,7 +141,7 @@ private def observe (binding : Token) (arm : Arm) (ty : String) : Compile Unit :
                           slotLabels := (ticket,"await " ++ spellName binding.text) :: s.slotLabels}
 
 def await (t : Token) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   let obs ← observation t (.name (← name))
   expect ";"
   for slot in ← consumeObservation obs t do emit t.toSite ["drop",slot]
@@ -158,7 +158,7 @@ private def handlesDenial (c : Cursor) : Bool := Id.run do
   return false
 
 def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   let c := (← get).cursor
   if (jobHead? {c with pos := c.pos+1}).isNone then
     block

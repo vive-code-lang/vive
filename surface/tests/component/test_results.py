@@ -43,7 +43,7 @@ class ResultSourceContracts(unittest.TestCase):
         source = """import returned (N, Answer)
 fn Ok(n:N):N => n + 1
 fn Err(n:N):N => n + 1
-pub fn named(n:N):Answer => Answer.Ok(Ok(Err(n)?)?)
+pub fn named(n:N):Answer => Answer.Ok(Ok(Err(n)))
 """
         reply = request("run", path=HERE / "named.vive", source=source, entry="named", inputs=[1])
         self.assertEqual(reply["observation"], {"status": "ok", "result": {"tag": "Ok", "payload": [3]}})

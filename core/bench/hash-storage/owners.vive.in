@@ -1,11 +1,11 @@
 pub fn owner_trace(reserve count holes refill:word) -> result:word
-  using table:Table := collection.init(reserve)?
-  fill(edit table, count)?
-  cut(edit table, count, holes)?
+  using table:Table := collection.init(reserve)
+  fill(edit table, count)
+  cut(edit table, count, holes)
   before := collection.len(&table)
-  collection.clear(edit table)?
+  collection.clear(edit table)
   empty := collection.len(&table)
-  fill(edit table, refill)?
+  fill(edit table, refill)
   again := collection.len(&table)
-  collection.clear(edit table)?
+  collection.clear(edit table)
   return (before * 33 + empty) * 33 + again

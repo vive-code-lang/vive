@@ -39,10 +39,11 @@ def splice (codes : Codes) (ts : Array Token) (i : Nat) : Except String Spelling
   let some (name,start) := head? ts i | return .keep
   let stop := Calls.through ts.size (fun j => ts[j]!.text != "}") start
   unless stop < ts.size do throw "expected a word expression and a closing '}'"
-  let .ok (_,n) := Dimension.integer codes (ts.extract start stop) |
-    throw "expected constant arithmetic in a computed name"
-  unless 0 ≤ n && n < UInt64.size do throw "computed name needs an unsigned word"
-  return .join (name ++ toString n) (stop-i)
+  match Dimension.integer codes (ts.extract start stop) with
+  | .error issue? => throw (issue?.elim "expected constant arithmetic in a computed name" (·.message))
+  | .ok (_,n) =>
+    unless 0 ≤ n && n < UInt64.size do throw "computed name needs an unsigned word"
+    return .join (name ++ toString n) (stop-i)
 
 end Formula
 
@@ -56,8 +57,11 @@ def spell (codes : Codes) (ts : Array Token) (i : Nat) (out : Array Token) (dept
       if Rows.reaches ts i (i+extra) depth then
         -- The prefix chooses nominal scope. The suffix can belong to
         -- a fragment that never received the assembled caller place.
-        let role := if t.text == "{" then .ordinary else TokenRole.rowPlace none ts[i+1]!.toSite
-        let computed := {t with text := word,role}
+        let role := if t.text == "{" then .ordinary else TokenRole.rowPlace ts[i+1]!.toSite
+        let owner? := if t.text == "{" || !(t.part matches .whole | .grouped _) then none else
+          ((ownerAt? codes.fragmentSites t.toSite).bind (·.inputs?)).map (·.definition)
+        let part := owner?.elim t.part fun (file,line) => SourcePart.assembled file line t.ordinal
+        let computed := {t with text := word,role,part}
         spell codes ts (i+1+extra) (out.push (computed.through ts[i+extra]!)) depth
       else .error (t.toSite,"keep the line break in the computed word inside parentheses")
   else .ok (out.push ts.back!)

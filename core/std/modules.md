@@ -7,8 +7,8 @@ Use the same import in a source file, a package and the installed Python wheel. 
 import std.be as wire (Width)
 
 pub fn prefix(src:bytes, n:word):word
-  width := Width(n)?
-  return wire.read(src, width)?
+  width := Width(n)
+  return wire.read(src, width)
 ```
 
 In a package, add the module to `vive.toml`.
@@ -45,7 +45,7 @@ write leaves the suffix untouched.
 
 A caller can accept a word count and publish a tag and payload.
 Run `./vive coverage surface/tests/stdlib/wire.vive write_big` to
-check all widths. The conversion `Width(count)?` refuses outside
+check all widths. The conversion `Width(count)` refuses outside
 1 through 8 before any byte edit or result publication. For an
 admitted width, tag 0 carries the number of bytes written. Tag 1
 carries 0 for a short view or 1 for overflow.
@@ -93,7 +93,7 @@ the refusal loses the guarantee.
 
 Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 
-Pass a subspan as `words.total(data[first..last])?`. The interval includes
+Pass a subspan as `words.total(data[first..last])`. The interval includes
 `first` and excludes `last`. Reversed or out-of-bounds endpoints refuse.
 
 Run `./vive coverage core/std/words.vive find` to see the reference proof
@@ -111,14 +111,14 @@ Queries borrow the owner. Here `using` releases it when the function exits.
 import std.utf8 (utf8_string_from_bytes, utf8_string_len)
 
 pub fn length(input:bytes):word
-  using text := utf8_string_from_bytes(input)?
-  return utf8_string_len(&text)?
+  using text := utf8_string_from_bytes(input)
+  return utf8_string_len(&text)
 ```
 
-Use `utf8_string_write(&text, dst, offset)?` to copy the encoded bytes into
+Use `utf8_string_write(&text, dst, offset)` to copy the encoded bytes into
 `dst:mutbytes`. [Byte vectors](byte_vector.vive) and
-[packed keys](packed_bytes.vive) use `byte_vector_write(&vec, dst, offset)?`
-and `packed_write(&key, dst, offset)?` respectively. Each checks the whole
+[packed keys](packed_bytes.vive) use `byte_vector_write(&vec, dst, offset)`
+and `packed_write(&key, dst, offset)` respectively. Each checks the whole
 destination range before writing and keeps the owner available.
 
 To iterate, keep the same named reference alive for the view and cursor.
@@ -132,15 +132,15 @@ import std.utf8_view (utf8_as_str, utf8_str_chars, utf8_chars_next)
 import std.utf8_scalar (utf8_scalar_value)
 
 pub fn first_scalar(data:bytes):word
-  using text := utf8_string_from_bytes(data)?
+  using text := utf8_string_from_bytes(data)
   using root := &text
-  using view := utf8_as_str(root)?
-  using chars := utf8_str_chars(root, view)?
-  using scalar := utf8_chars_next(root, edit chars)?
-  return utf8_scalar_value(scalar)?
+  using view := utf8_as_str(root)
+  using chars := utf8_str_chars(root, view)
+  using scalar := utf8_chars_next(root, edit chars)
+  return utf8_scalar_value(scalar)
 ```
 
-For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)?` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
+For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
 
 The [scalar client](tests/scalars/lib.vive) writes a little-endian field, checks it by reading it back and leaves the fourth byte untouched.
 

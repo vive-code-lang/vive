@@ -9,10 +9,10 @@ pub domain N = 0..=3
 fn scan(n:Index):Total
   seen:Total := 0
   for i in ..word(n)
-    seen += Total(identity(Index(i))?)
+    seen += Total(identity(Index(i)))
   return seen
 
-pub fn body():Total => scan(3)?
+pub fn body():Total => scan(3)
 
 pub fn caller(n:Index):Total
   seen:Total := 0
@@ -28,7 +28,7 @@ pub fn singleton(n:Z):Z
 pub fn imported(n:Index):Index
   last:Index := 0
   for i in ..word(n)
-    last = identity(Index(i))?
+    last = identity(Index(i))
   return last
 
 pub fn nominal(n:Bytes, m:Words):Bytes

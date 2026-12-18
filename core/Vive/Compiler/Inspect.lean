@@ -152,7 +152,7 @@ def atSite (files : Source.Files) (p : Checked) (name selector : String)
     let changed ← Source.Comments.read path changed
     let texts := files.texts.map fun (f,t) => (f, if f == path then changed else t)
     let input : Source.Files := {texts, dependencies := files.dependencies}
-    fromFiles (← input.bindFrameImports)
+    fromFiles (← input.bindEntry false)
   let site := if shorten then Id.run (site.shorten p admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 

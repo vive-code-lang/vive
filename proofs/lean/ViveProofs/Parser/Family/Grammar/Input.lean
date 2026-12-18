@@ -130,8 +130,8 @@ private theorem digitStart {word : String} (atom : word = "<eof>" ∨ Lexeme wor
 
 private theorem physical {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList)
     (name : Frame.placeWord word) : Lexical.PhysicalName word := by
-  simp [Frame.placeWord,Frame.placeName,private_inaccessible atom] at name
-  rcases name with id | quote
+  simp [Frame.placeWord,Frame.quotedName,Frame.placeName,private_inaccessible atom] at name
+  rcases name with id | ⟨quote,_⟩
   · exact .inl (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp id))
   rcases atom with rfl | lit
   · contradiction
@@ -159,8 +159,12 @@ theorem Input.labels (input : Input s) : LabelStream s.tokens := by
   by_cases name : Frame.placeWord (token t).text
   · exact (input.at_ eq).name (by simp [Frame.Family.placeCell,name])
   have plain : ¬Vive.Identifier.privateName (token t).text ∧ (token t).text.front ≠ '`' := by
-    simp [Frame.placeWord,Frame.placeName,Frame.privateName] at name
-    exact ⟨Bool.eq_false_iff.mp name.1.2,name.2⟩
+    simp [Frame.placeWord,Frame.quotedName,Frame.placeName,Frame.privateName] at name
+    have written := Bool.eq_false_iff.mp name.1.2
+    refine ⟨written,?_⟩
+    intro quote
+    have value := (Grammar.Lexical.name_iff _ _).mpr id
+    simp [operandName_self _ written,Token.unquoted,quote,name.2 quote] at value
   apply (Lexical.core_name_iff _).mpr
   left
   simpa [CatalogLabel,operandName_self _ plain.1,Token.unquoted,plain.2] using id

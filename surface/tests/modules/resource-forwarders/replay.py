@@ -39,8 +39,8 @@ def controls(work):
     client.write_text(original)
 
     policy = work / CORPUS['dependencies'] / 'policy.vive'
-    policy.write_text(policy.read_text().replace('result = read(edit first)?',
-                                                 'result = read(edit second)?'))
+    policy.write_text(policy.read_text().replace('result = read(edit first)',
+                                                 'result = read(edit second)'))
     case = cases['ordinary-0-distinct']
     events = list(case['expected']['events'])
     events[2] = 'read:inner:ok:9'

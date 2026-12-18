@@ -153,7 +153,7 @@ open Frame.StaticWord (applyWord includes inputHint argumentLimit)
 def InputFits (op : Token) (i : Nat) (r : Integer) (v : Int) : Prop :=
   op.text = "in []" ∨ (op.text = "if word" ∧ i ≠ 0) → r.domain.contains v
 
-private theorem argumentLimit_iff : argumentLimit path op i e r value = .ok v ↔
+private theorem argumentLimit_iff {value : Except String Int} : argumentLimit path op i e r value = .ok v ↔
     value = .ok v ∧ InputFits op i r v := by
   unfold argumentLimit Frame.StaticWord.choiceArm InputFits
   simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,bne_iff_ne]
@@ -375,7 +375,7 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
         cases h : c.widthless? (hint books (callOperand op (args[0]'(by omega)))) <;>
           simp [one, h, bind_result, value, converted_iff, failAt]
       · simp [one, failAt]
-    simp only [value_run]
+    simp only [value_run,Frame.StaticWord.applyInputs,child,plan_hint]
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
     have input (i : Fin args.size) (z : Int) :
@@ -471,7 +471,7 @@ private theorem callResult {args : Array Expr} {read : Fin args.size → Except 
 
 theorem evalInResult (books path ctx e) : Result path ((plan books path e).run ctx) := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx with
-  | case1 => simp only [plan,value_run,checkRepResult]
+  | case1 => rw [plan]; exact checkRepResult ..
   | case2 => rw [plan]; trivial
   | case3 _ _ arg =>
     rw [plan]
@@ -517,7 +517,7 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
           unfold Frame.StaticWord.Conversion.apply
           split <;> first | exact outputResult .. | exact checkResult ..
       · exact Result.syntaxError _ _
-    simp only
+    simp only [value_run,Frame.StaticWord.applyInputs,child]
     apply (resolveResult ..).bind
     intro r _
     have input (i : Fin args.size) :

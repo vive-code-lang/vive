@@ -24,7 +24,7 @@ theorem label_caller_iff (cs : Codes) (owner : ModuleSite) (before : Nat) (name 
     (provider : cs.declaration? owner.file = some ns) :
     cs.labelReader (some owner) (some before) name = none ↔
       ∃ i src, owner.instance? = some i ∧ cs.issued.get.codes[name]? = some src ∧
-        src.call = (owner.file,i) ∧ src.line < before := by
+        src.call? = some (owner.file,i) ∧ src.line < before := by
   cases inst : owner.instance? <;> cases known : cs.issued.get.codes[name]? <;>
     simp [Codes.labelReader,provider,Codes.sibling,Vive.Source.Issuers.owns,inst,known]
 

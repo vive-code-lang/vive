@@ -3,7 +3,7 @@ places: word
 arithmetic wrapping
 
 fn scoped(view:&Deque<word>, mixed, edit h)
-  using it := deque_iter(view)?
+  using it := deque_iter(view)
   i := 0
   let item:&word
   while true
@@ -11,7 +11,7 @@ fn scoped(view:&Deque<word>, mixed, edit h)
       if !try invoke deque_iter_next view it item then break
     else
       if !try invoke deque_iter_next_back view it item then break
-    h = h * 33 + item + deque_iter_len(view, it)?
+    h = h * 33 + item + deque_iter_len(view, it)
     drop item
     i += 1
 
@@ -26,24 +26,24 @@ fn indexed(view:&Deque<word>, n mixed, edit h)
     else
       hi -= 1
       index = hi
-    using item := deque_get(view, index)?
+    using item := deque_get(view, index)
     h = h * 33 + item + (hi - lo)
 
 pub fn perf_deque n mixed passes old -> h
-  using q := deque_init<word>(n)?
+  using q := deque_init<word>(n)
   on fail
     fault()
   for i in ..n
     item := i * 2654435761 + 109
-    deque_push_back(edit q, move item)?
+    deque_push_back(edit q, move item)
   if mixed != 0
     repeat n >> 2
-      item := deque_pop_front(edit q)?
-      deque_push_back(edit q, move item)?
+      item := deque_pop_front(edit q)
+      deque_push_back(edit q, move item)
   h = 7
   view := &q
   repeat passes
     if old == 0
-      scoped(view, mixed, edit h)?
+      scoped(view, mixed, edit h)
     else
-      indexed(view, n, mixed, edit h)?
+      indexed(view, n, mixed, edit h)

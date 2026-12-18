@@ -20,7 +20,7 @@ fn shrink(val value:Result<Four,Fault>):Result<Wide,Fault>
   saved := value
   value = Err(Fault(0, 0, false))
   match saved
-    Ok(row) => return Ok(score(row, 10)?)
+    Ok(row) => return Ok(score(row, 10))
     Err(error) => return Err(error)
 
 fn expand(val value:Result<Count,Fault>):Result<Four,Fault>
@@ -31,11 +31,11 @@ fn expand(val value:Result<Count,Fault>):Result<Four,Fault>
     Err(error) => return Err(error)
 
 pub fn down(n:Wide, ok:bool):Wide
-  match shrink(f.wide(n, ok)?)?
+  match shrink(f.wide(n, ok))
     Ok(v) => return v
-    Err(error) => return fault_score(error)?
+    Err(error) => return fault_score(error)
 
 pub fn up(n:Wide, ok:bool):Wide
-  match expand(f.narrow(n, ok)?)?
-    Ok(row) => return score(row, 20)?
-    Err(error) => return fault_score(error)?
+  match expand(f.narrow(n, ok))
+    Ok(row) => return score(row, 20)
+    Err(error) => return fault_score(error)

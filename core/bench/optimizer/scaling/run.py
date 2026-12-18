@@ -35,7 +35,7 @@ def catalog(kind, n, work):
   columns weight:u32
   static for (member,wire) in Steps
     member wire
-pub fn read_weight(index:word) -> result:word => Weights::weight[index]?
+pub fn read_weight(index:word) -> result:word => Weights::weight[index]
 """)
     return ["export", source, "read_weight", "vive_weight"]
 
@@ -125,7 +125,7 @@ fn sample<T> image:&Image keys:u32[{n}] width x y:word colors:T[] -> color:T
   color = colors[index]
 
 pub fn lookup image:&Image keys:u32[{n}] width x y:word colors:u32[] -> color:u32
-  return sample<u32>(..)?
+  return sample<u32>(..)
 """)
     return ["export", source, "lookup", "vive_pixel"]
 

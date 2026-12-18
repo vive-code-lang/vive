@@ -9,15 +9,15 @@ fn max<T:integer>(a b:T):T
     return b
   return a
 
-pub fn run_count(a b:Count):Count => `max`(a, b)?
-pub fn run_byte(a b:Byte):Byte => `max`(a, b)?
-pub fn run_twin(a b:Twin):Twin => `max`(a, b)?
+pub fn run_count(a b:Count):Count => `max`(a, b)
+pub fn run_byte(a b:Byte):Byte => `max`(a, b)
+pub fn run_twin(a b:Twin):Twin => `max`(a, b)
 
 pub fn run_repeated(a b:Byte):Byte
-  first := `max`(a, b)?
-  second := `max`(a, b)?
+  first := `max`(a, b)
+  second := `max`(a, b)
   if first == second
     return first
   return second
 
-pub fn run_literals():Byte => `max`(17, 33)?
+pub fn run_literals():Byte => `max`(17, 33)

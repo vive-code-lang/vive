@@ -9,19 +9,19 @@ fn visit(number last:leases.Port, flow:Flow, gate:Gate):Reply
     fail
   let pending:Reply
   if number < last
-    pending = visit(number + 1, last, flow, gate)?
+    pending = visit(number + 1, last, flow, gate)
   else
     pending = Reply.Ok(0)
     if flow < 2
-      checked := leases.check_gate(gate)?
+      checked := leases.check_gate(gate)
 
   on fail fail
-  match leases.settle(move held, pending, false)?
+  match leases.settle(move held, pending, false)
     Err(error) => return Reply.Err(error)
     Ok(done) =>
       if flow == 2 && number == last || flow == 3 && number == 1
-        checked := leases.check_gate(gate)?
+        checked := leases.check_gate(gate)
       return Reply.Ok(done)
 
-pub fn run2(flow:Flow, gate:Gate):Reply => visit(1, 2, flow, gate)?
-pub fn run3(flow:Flow, gate:Gate):Reply => visit(1, 3, flow, gate)?
+pub fn run2(flow:Flow, gate:Gate):Reply => visit(1, 2, flow, gate)
+pub fn run3(flow:Flow, gate:Gate):Reply => visit(1, 3, flow, gate)

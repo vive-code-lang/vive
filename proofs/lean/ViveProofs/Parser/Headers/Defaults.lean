@@ -70,7 +70,8 @@ theorem Extension.distinct (h : Extension a xs b) : (xs.map Parameter.name).Nodu
 
 def AddedDefaults (d : PlaceTypes) (edit : Bool) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
   ∃ xs table, Groups ["<eof>"] .roles {} (declarationGroups s) xs t ∧
-    Extension (shadow d xs).named xs table ∧ addDefaults (shadow d xs) xs table edit = out
+    Extension (shadow d xs).named xs table ∧
+      addDefaults (shadow d xs) xs table edit = out
 
 theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ AddedDefaults d edit s out t := by
   simp [namedDefaults,AddedDefaults,parameters_iff,extension_iff,and_assoc,exists_and_left]
@@ -132,15 +133,15 @@ theorem roleParameters_iff : Reads Logical.roleParameters s v t ↔ v = () ∧ R
 
 def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
   (token s).text = "signature" ∧ ∃ u, RoleParameters (advance s) u ∧
-    ((token u).text ≠ "edit" ∧ (token u).text = ":" ∧ AddedDefaults d false (advance u) out t ∨
-     (token u).text = "edit" ∧ (token (advance u)).text = ":" ∧ AddedDefaults d true (advance (advance u)) out t)
+    ((token u).text ≠ "edit" ∧ (token u).text = ":" ∧ (token u).lexical ∧ AddedDefaults d false (advance u) out t ∨
+     (token u).text = "edit" ∧ (token u).lexical ∧ (token (advance u)).text = ":" ∧ (token (advance u)).lexical ∧ AddedDefaults d true (advance (advance u)) out t)
 
 theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
   simp [signatureDefaults,SignatureDefaults,accept_bind,roleParameters_iff,named_defaults_iff,and_assoc,exists_and_left]
 
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (roles : RoleParameters (advance s) u)
-      (colon : (token u).text = ":") (fresh : known.defaultHere = false)
+      (colon : (token u).text = ":" ∧ (token u).lexical) (fresh : known.defaultHere = false)
       (ty : TypeWord ["<eof>"] (advance u) type_ t) :
       Places known s {known with defaultType := some type_,defaultHere := true} t
   | named (kw : (token s).text = "places") (roles : RoleParameters (advance s) u)
@@ -152,12 +153,12 @@ inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → P
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
   simp [placeDefaults,roleParameters_iff,namedDefaults,addDefaults,reads_ite,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨kw,u,roles,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,fresh,_,ty,rfl⟩)⟩
+  · rintro ⟨kw,u,roles,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,written,fresh,_,ty,rfl⟩)⟩
     · exact .named kw roles no fields add
-    · exact .fallback kw roles colon fresh ty
+    · exact .fallback kw roles ⟨colon,written⟩ fresh ty
   · intro h
     cases h with
-    | fallback kw roles colon fresh ty => exact ⟨kw,_,roles,.inr ⟨colon,fresh,_,ty,rfl⟩⟩
+    | fallback kw roles colon fresh ty => exact ⟨kw,_,roles,.inr ⟨colon.1,colon.2,fresh,_,ty,rfl⟩⟩
     | named kw roles no fields add => exact ⟨kw,_,roles,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
 
 def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=

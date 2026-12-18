@@ -72,7 +72,7 @@ theorem published (known : Saved old) (ok : Returned (Project.check spec deps ol
     obtain ⟨_,_,ok⟩ := before.mp ok
     obtain ⟨_,_,ok⟩ := before.mp ok
     cases (given.mp ok).1
-    exact .archive ar read rfl rfl
+    exact .archive ar (Result.of_mapError read) rfl rfl
 
 end Projects
 

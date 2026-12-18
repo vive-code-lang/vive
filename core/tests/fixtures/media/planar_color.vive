@@ -124,7 +124,7 @@ namespace
     y -= off
     y *= cy
     sar y y bits 64
-    r, g, b = sws_high_chroma(u, v, rv, bu, gu, gv, center, bits)?
+    r, g, b = sws_high_chroma(u, v, rv, bu, gu, gv, center, bits)
     select.eq shift kind 3 0 1
     y += shift
     static for field in [r, g, b]
@@ -143,7 +143,7 @@ namespace
     clip:
     static for field in [r, g, b]
       sar field field shift 64
-    return sws_pack_rgb(r, g, b)?
+    return sws_pack_rgb(r, g, b)
 
 pub fn sws_rgb_write dst:mutbytes layout pos edit rgb
   if layout & 1 != 0

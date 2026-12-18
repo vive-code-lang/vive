@@ -4,8 +4,8 @@ Use the [Rust 1.88 method table](rust-collections-1.88.tsv) to find the Vive pro
 
 ## Read a row against its source
 
-For heap length and capacity in the current SDK, use `heap_len(&heap)?`
-and `heap_capacity(&heap)?`. The dated table keeps its original names.
+For heap length and capacity in the current SDK, use `heap_len(&heap)`
+and `heap_capacity(&heap)`. The dated table keeps its original names.
 
 For `HashMap::get_disjoint_mut`, the row names two Vive operations. `map_get_disjoint_mut` opens a batch of edits. `map_disjoint_close` returns the edited map. The `vive_definitions` line numbers refer to the commit in that row’s `vive_source` column. From the repository root with the cited commit available, print both declarations.
 

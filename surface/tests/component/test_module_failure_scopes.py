@@ -48,7 +48,7 @@ pub fn held(flow:word) -> tag payload:word
   let local:owner
   owner.from local 12 ?
   using local
-  kind value := replace(0, 1, 7, 11, flow)?
+  kind value := replace(0, 1, 7, 11, flow)
   return kind, value + local[0]
 """)
         check_calls(self.observer, [Call('held', (0,), [0, 1822], attempts=3, owners=1),

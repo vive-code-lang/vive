@@ -7,5 +7,5 @@ pub variant Report = Bounds first:word stop:word | Inserted index:word derive co
 # A hit spans every duplicate. A miss returns the insertion point.
 pub fn run(input:span, key:word):Report
   match try binary_search(input, key)
-    ok(first) => return Report.Bounds(first, upper_bound(input, key)?)
+    ok(first) => return Report.Bounds(first, upper_bound(input, key))
     err(pos) => return Report.Inserted(pos)

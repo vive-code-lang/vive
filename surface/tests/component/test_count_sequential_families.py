@@ -16,13 +16,13 @@ pub type Reply = Result<Total, Failure>
 
 pub fn run(first:a.Count, second:b.Count, seed:a.Item, capacity:a.Count, check:bool):Reply
   total:Total := 0
-  left := a.run(first,seed,capacity,false)?
+  left := a.run(first,seed,capacity,false)
   match left
     Complete(amount,_,_) => total = Total(amount)
     OpenRefused => return Reply.Err(0)
     PushRefused(_,_,_) => return Reply.Err(1)
     ReleaseRefused(_,_,_) => return Reply.Err(2)
-  right := b.run(second,b.Item(seed),b.Count(capacity),check)?
+  right := b.run(second,b.Item(seed),b.Count(capacity),check)
   match right
     Complete(amount,_,_) => return Reply.Ok(total + Total(amount))
     OpenRefused => return Reply.Err(3)
@@ -31,7 +31,7 @@ pub fn run(first:a.Count, second:b.Count, seed:a.Item, capacity:a.Count, check:b
 
 pub fn observe(first second seed capacity check:word) -> tag value:word
   guard check <= 1
-  reply := run(a.Count(first),b.Count(second),a.Item(seed),a.Count(capacity),check != 0)?
+  reply := run(a.Count(first),b.Count(second),a.Item(seed),a.Count(capacity),check != 0)
   match reply
     Ok(amount) => return 0,word(amount)
     Err(code) => return 1,word(code)
@@ -76,15 +76,15 @@ class CountSequentialFamilies(unittest.TestCase):
             path = work / 'entry.vive'
             source = 'import gamma as c\n' + SOURCE + """
 pub fn together():word
-  using x := a.acquire(a.Count(0))?
-  using y := b.acquire(b.Count(0))?
-  using z := c.acquire(c.Count(0))?
-  guard a.fill(edit x,a.Count(1),a.Item(2),false)?
-  guard b.fill(edit y,b.Count(1),b.Item(3),false)?
-  guard c.fill(edit z,c.Count(1),c.Item(4),false)?
-  first := a.pop(edit x)?
-  second := b.pop(edit y)?
-  third := c.pop(edit z)?
+  using x := a.acquire(a.Count(0))
+  using y := b.acquire(b.Count(0))
+  using z := c.acquire(c.Count(0))
+  guard a.fill(edit x,a.Count(1),a.Item(2),false)
+  guard b.fill(edit y,b.Count(1),b.Item(3),false)
+  guard c.fill(edit z,c.Count(1),c.Item(4),false)
+  first := a.pop(edit x)
+  second := b.pop(edit y)
+  third := c.pop(edit z)
   return word(first)*100 + word(second)*10 + word(third)
 """
             path.write_text(source)

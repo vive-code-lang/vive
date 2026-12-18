@@ -13,7 +13,7 @@ pub proc read_size in answer?:word val source:Container ok = answer err =
 end
 """
 CLIENT = """import "provider.vive" (Container, read_size)
-pub fn observe(input:Container):word => read_size(input)?
+pub fn observe(input:Container):word => read_size(input)
 """
 
 

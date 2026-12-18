@@ -4,13 +4,13 @@ import std.linked_list (list_init, list_push_back, list_iter, list_iter_next, li
 record Key region id:word derive copy forget
 
 pub fn main()
-  using list := list_init<Key>(2)?
-  list_push_back(edit list, Key(3, 7))?
-  list_push_back(edit list, Key(3, 9))?
+  using list := list_init<Key>(2)
+  list_push_back(edit list, Key(3, 7))
+  list_push_back(edit list, Key(3, 9))
   using view := &list
-  using walk := list_iter(view)?
-  using resident := list_iter_next(view, edit walk)?
+  using walk := list_iter(view)
+  using resident := list_iter_next(view, edit walk)
   missing := Key(3, 8)
-  guard list_contains(view, resident)? == 1
-  guard list_contains(view, &missing)? == 0
-  guard list_iter_len(view, walk)? == 1
+  guard list_contains(view, resident) == 1
+  guard list_contains(view, &missing) == 0
+  guard list_iter_len(view, walk) == 1

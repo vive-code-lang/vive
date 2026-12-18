@@ -114,9 +114,9 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-def construct? (evalField : Expr → Option String → Bool → Compile String) (row hint : Expr → Compile String)
+def construct? (evalField : Expr → Option String → Compile String) (row hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String) (checked : Bool) (bare? : Option (String × NamedConstructor) := none) :
+    (dest : Option String) (bare? : Option (String × NamedConstructor) := none) :
     Compile (Option String) := do
   let ctx ← get
   let cached := if expected.isNone then producerType? ctx t args else none
@@ -125,7 +125,7 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
     else pure expected
   let known := bare?.map fun (ty,k) => (ty, ConstructorFields.named k)
   let some (ty,layout) := known <|> constructorType? ctx.shapes ctx.calls t expected | do
-    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "." then problem t ".(...) needs an expected numeric, record or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array or a shared sequence type"
     return none
   let (ty,tag,items) ← match layout with
@@ -150,9 +150,9 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
       return some dst
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? ctx.path arg then return ← resolveOperand src
-    if layout.positionResult arg then return ← evalField arg none checked
+    if layout.positionResult arg then return ← evalField arg none
     let field ← freshSlot fieldType
-    discard <| evalField arg (some field) checked
+    discard <| evalField arg (some field)
     retainField arg.site fieldType field
   let moves := items.any fun (arg,_) => (movedField? ctx.path arg).isSome
   let target := layout.destination? ty expected dest moves

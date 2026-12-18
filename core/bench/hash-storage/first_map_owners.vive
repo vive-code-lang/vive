@@ -9,9 +9,9 @@ arithmetic wrapping
 
 fn offer(edit map:HashMap<owner,owner>, take key value:owner, via) ! key value
   if via == 0
-    map_insert_if_absent(edit map, move key value)?
+    map_insert_if_absent(edit map, move key value)
     return
-  match map_entry(move map key)?
+  match map_entry(move map key)
     Occupied(ticket, old) => fault()
     Vacant(ticket) =>
       if try invoke map_vacant_insert(ticket, value, map) return
@@ -19,14 +19,14 @@ fn offer(edit map:HashMap<owner,owner>, take key value:owner, via) ! key value
       fail
 
 pub fn first_owned_map key_tag value_tag via retry -> result
-  using map := map_init<owner,owner>(0)?
-  using on fail key := owner.from(key_tag, key_tag ^ 90)?
-  using on fail value := owner.from(value_tag, value_tag ^ 90)?
+  using map := map_init<owner,owner>(0)
+  using on fail key := owner.from(key_tag, key_tag ^ 90)
+  using on fail value := owner.from(value_tag, value_tag ^ 90)
   if try offer(edit map, move key value, via) return 1
-  pair := (13 * 33 + key[0]?) * 33 + value[0]?
+  pair := (13 * 33 + key[0]) * 33 + value[0]
   h := ((pair * 33 + map_capacity(&map)) * 33 + map_len(&map)) * 33
   if retry == 0
     drop key, value
     return h
-  offer(edit map, move key value, via)?
+  offer(edit map, move key value, via)
   return h + 1

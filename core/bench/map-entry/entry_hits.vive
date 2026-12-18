@@ -1,3 +1,3 @@
 import "entry.vive" (entry_work)
 
-pub fn entry_hits_run(n mode:word):word => entry_work(n, mode, 3)?
+pub fn entry_hits_run(n mode:word):word => entry_work(n, mode, 3)

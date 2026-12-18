@@ -10,9 +10,9 @@ from surface.tools.native_frontend import Diagnostic, request
 SOURCE = PRIVATE / "receive.vive"
 CLIENT = """import "provider.vive" as p
 pub fn run(mode:p.Mode, n:p.Value, reason:word, later:bool) -> tag payload:word
-  held := p.issue(mode, n, reason)?
-  if later return p.after(move held, n)?
-  return p.before(move held, n)?
+  held := p.issue(mode, n, reason)
+  if later return p.after(move held, n)
+  return p.before(move held, n)
 """
 
 
@@ -35,7 +35,7 @@ class OptionalConsumers(unittest.TestCase):
             ], CORE)
             for source, reason in [
                 (CLIENT.replace("  if later", "  again := held\n  if later"), "does not permit copying"),
-                (CLIENT.replace("p.issue(mode, n, reason)?", "p.Delivery.Empty()"), "private to its module"),
+                (CLIENT.replace("p.issue(mode, n, reason)", "p.Delivery.Empty()"), "private to its module"),
                 (CLIENT + "\nfn bad(take held:p.Delivery)\n  match held\n"
                           "    Empty => return\n    Granted(_) => return\n    Denied(_) => return\n",
                  "no implicit disposer"),

@@ -79,7 +79,7 @@ theorem end_eq (out : body.rows.size ≤ i) : walk r (.rows body env i prev) s =
 
 theorem step_eq {r : Rules} (live : i < body.rows.size) :
     walk r (.rows body env i prev) s = (do
-      let books ← s.read r.writer.root (r.writer.catalogView body env i).head (Vive.Surface.Frame.FamilyOutput.bodyView r.writer body) i
+      let books ← s.read r.writer.root (directive body r.writer.mask i) (Vive.Surface.Frame.FamilyOutput.bodyView r.writer body) i
       let scope := r.writer.atBooks books
       match ← scope.action (directive body scope.mask i) body env i prev with
       | none =>
@@ -88,7 +88,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
           let rows ← Vive.Surface.Frame.FamilyAssembly.render (scope.assembly body env i stop) ""
           walk r (.rows body env stop none) ⟨rows.foldl Array.push s.rows,books⟩
         | none =>
-          if catalogDirective (r.writer.catalogView body env i).head then
+          if catalogDirective (directive body r.writer.mask i) then
             let stop := catalogEnd body i
             let rows ← scope.catalog body env i stop
             walk r (.rows body env stop none) ⟨s.rows ++ rows,books.publish r.writer.root rows⟩

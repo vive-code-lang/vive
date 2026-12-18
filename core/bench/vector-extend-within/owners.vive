@@ -4,10 +4,10 @@ import std.vector_storage (vector_push)
 places: word
 arithmetic wrapping
 
-fn make tag -> item:owner => owner.from(tag, tag ^ 90)?
+fn make tag -> item:owner => owner.from(tag, tag ^ 90)
 
 fn read view:&VectorExtendWithin<owner> -> id
-  using src := vector_extend_within_source(view)?
+  using src := vector_extend_within_source(view)
   return src[0]
 
 # A failed clone leaves its predecessors in the vector.
@@ -26,10 +26,10 @@ fn extend edit vec:buffer<owner>, first stop interrupt -> status
   return (calls << 3) | 2
 
 pub fn within out:mutbytes, n cap first stop interrupt -> result
-  using vec := buffer.init<owner>(cap)?
+  using vec := buffer.init<owner>(cap)
   for i in ..n
-    vector_push(edit vec, make(i)?)?
-  status := extend(edit vec, first, stop, interrupt)?
+    vector_push(edit vec, make(i))
+  status := extend(edit vec, first, stop, interrupt)
   size := vec.len
   let item:owner
   left := size

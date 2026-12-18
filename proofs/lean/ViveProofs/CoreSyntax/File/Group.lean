@@ -67,12 +67,12 @@ def Margin (owner : Option Declaration) (r : Row) (words : List String) :=
   owner = none → r.slice.front.isWhitespace → words = []
 
 theorem issueRow_iff (s : Blocks.State) :
-    s.read types file r issue capture = .ok t ↔
+    s.read types file r issue = .ok t ↔
       Margin s.current r (Blocks.instruction s.current file r).words ∧
-        ∃ b, (issue (Blocks.instruction s.current file r) >>= fun ln => s.add types ln capture) = .ok b ∧ b.dedent r = t := by
+        ∃ b, issue s (Blocks.instruction s.current file r) = .ok b ∧ b.dedent r = t := by
   unfold Blocks.State.read Margin
   generalize Blocks.instruction s.current file r = line
-  cases run : (issue line >>= fun ln => s.add types ln capture) <;>
+  cases run : issue s line <;>
     by_cases h : s.current = none <;> by_cases ind : r.slice.front.isWhitespace <;>
       by_cases empty : line.words = [] <;> simp [h,ind,empty,Line.problem,Except.map,run]
 

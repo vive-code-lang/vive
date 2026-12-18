@@ -4,8 +4,8 @@ pub import "../resources/worker.vive" as w (run)
 pub import "../resources/mirror.vive" as m (run as mirrored)
 pub import "bridge-alias.vive" as b (ordinary as chained)
 
-pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)?
-pub fn inspected(value:w.Value):w.Report => w.run(.., flow: 3)?
+pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)
+pub fn inspected(value:w.Value):w.Report => w.run(.., flow: 3)
 
 fn finish(n:w.Value):w.Value => 0
 fn read(n:w.Value):w.Value => 0

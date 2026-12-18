@@ -4,7 +4,7 @@ places: word
 arithmetic wrapping
 
 pub fn within out:mutbytes, n cap first stop salt -> result
-  using on fail vec := buffer.init<word>(cap)?
+  using on fail vec := buffer.init<word>(cap)
   for i in ..n
     item := i ^ salt
     buffer.put(vec, item)?

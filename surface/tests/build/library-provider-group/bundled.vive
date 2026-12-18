@@ -3,4 +3,4 @@ pub import "../library-provider/utf8.vive" (valid)
 import std.bytes (equal as bytes_equal)
 
 pub fn equal(left right:bytes) -> v0:bool
-  return bytes_equal(left, right)? != 0
+  return bytes_equal(left, right) != 0

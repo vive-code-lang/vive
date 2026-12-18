@@ -12,15 +12,15 @@ instantiate DutyBuffer Duty
 fn held_tag(data:Duty[], skip back) -> id
   let held:&Duty
   scope
-    using iter := slice_iter(data)?
+    using iter := slice_iter(data)
     if !try invoke advance(data, edit iter, skip, true, back != 0, held) return 17
   return held.payload[0]
 
 pub fn held_trace a b skip back -> result
-  vec := buffer.init<Duty>(2)?
+  vec := buffer.init<Duty>(2)
   scope
-    on fail drain(move vec)?
-    push(edit vec, a)?
-    push(edit vec, b)?
-    result = 7 * 33 + held_tag(vec[..], skip, back)?
-  drain(move vec)?
+    on fail drain(move vec)
+    push(edit vec, a)
+    push(edit vec, b)
+    result = 7 * 33 + held_tag(vec[..], skip, back)
+  drain(move vec)

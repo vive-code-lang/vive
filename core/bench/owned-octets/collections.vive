@@ -14,21 +14,21 @@ instantiate Lookup tree_value BTreeMap btree_get
 arithmetic wrapping
 
 pub fn collections keys queries:bytes, out:mutbytes -> written:word
-  using map := map_init<u8,word>(keys.len)?
-  using tree := btree_init<u8,word>(keys.len)?
+  using map := map_init<u8,word>(keys.len)
+  using tree := btree_init<u8,word>(keys.len)
   offset := 0
   for i, raw in keys
-    inserted := map_insert_if_absent(edit map, u8(raw)?, word(i))?
+    inserted := map_insert_if_absent(edit map, u8(raw), word(i))
     ordered := 0
-    if try btree_try_insert(edit tree, u8(raw)?, word(i)) then ordered = 1
+    if try btree_try_insert(edit tree, u8(raw), word(i)) then ordered = 1
     out[offset] = inserted
     out[offset + 1] = ordered
     offset += 2
   for raw in queries
-    key := u8(raw)?
-    out.u64le[@offset] = hash_value(&map, &key)?
+    key := u8(raw)
+    out.u64le[@offset] = hash_value(&map, &key)
     offset += 8
-    out.u64le[@offset] = tree_value(&tree, &key)?
+    out.u64le[@offset] = tree_value(&tree, &key)
     offset += 8
   while try invoke btree_pop_first tree pair
     unpack pair key value

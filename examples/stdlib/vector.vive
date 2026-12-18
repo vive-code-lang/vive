@@ -7,12 +7,12 @@ pub variant Report = Ok size first:word | InitRefused | Unexpected derive copy f
 # Build [5, 10, 20], remove the middle value and pop the tail.
 pub fn run():Report
   on fail return Report.InitRefused()
-  using vec := vector_init<word>(4)?
+  using vec := vector_init<word>(4)
   on fail return Report.Unexpected()
-  vector_push(edit vec, 10)?
-  vector_push(edit vec, 20)?
-  vector_insert(edit vec, 0, 5)?
-  middle := vector_remove(edit vec, 1)?
-  last := vector_pop(edit vec)?
+  vector_push(edit vec, 10)
+  vector_push(edit vec, 20)
+  vector_insert(edit vec, 0, 5)
+  middle := vector_remove(edit vec, 1)
+  last := vector_pop(edit vec)
   guard middle == 10, last == 20
   return Report.Ok(vec.len, vec[0])

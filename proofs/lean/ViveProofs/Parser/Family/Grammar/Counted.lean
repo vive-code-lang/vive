@@ -33,35 +33,30 @@ theorem probe (h : Probe flag sym s b t) (safe : sym ≠ "[") (tail : NoOpening 
     exact tail.head (by rw [eq_of_beq (Bool.and_eq_true_iff.mp yes).2]; exact safe)
   next => rw [h.2]; exact tail
 
-private theorem more (h : MoreNames tuple true s b t) (tail : NoOpening t) : NoOpening s := by
+private theorem more (h : MoreNames tuple s b t) (tail : NoOpening t) : NoOpening s := by
   cases tuple
   · rw [h.same]; exact tail
   · exact probe h (by decide) tail
 
 private theorem valid (v : InputName x) : x ≠ "[" := by
   rintro rfl
-  exact (by decide +kernel : ¬Frame.Family.inputName "[") (inputName_iff.mpr v)
+  exact (by decide +kernel : ¬Vive.Identifier.valid "[" true)
+    ((Grammar.Lexical.name_iff _ _).mpr v.2)
 
 private theorem param (h : Binder false s name t) (tail : NoOpening t) : NoOpening s := by
   have good := h.1
   rw [←h.2.2] at tail
-  unfold binderEnd at tail
-  split at tail
-  next mark =>
-    simp only [mark,↓reduceIte] at good
-    exact ((tail.head (by simp [good.2])).head (valid good.1)).head (by simp [mark])
-  next normal =>
-    simp [normal] at good
-    exact tail.head (valid good)
+  simp at good
+  exact tail.head (valid good)
 
-private theorem names (h : Series (Binder false) (MoreNames tuple true) s ns t)
+private theorem names (h : Series (Binder false) (MoreNames tuple) s ns t)
     (tail : NoOpening t) : NoOpening s := by
   induction h with
   | last x cap => exact param x (more cap tail)
   | next x cap _ ih =>
     exact param x (more cap (ih tail))
 
-theorem params (h : Parameters tuple s ns t false true index?) (tail : NoOpening t) : NoOpening s := by
+theorem params (h : Parameters tuple s ns t false index?) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨_,u,items,mark⟩ := h
   apply names items
   cases tuple

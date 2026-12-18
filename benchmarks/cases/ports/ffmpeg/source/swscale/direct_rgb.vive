@@ -38,11 +38,11 @@ fn store_rgb edit dst:mutbytes r g b
 pub fragment WriteDirectRows(syntax step, syntax bias, place at, place b, place blue, place bu, place col, place cy, place dst, place g, place green, place gu, place gv, place offset, place r, place red, place rv, place u, place up, place v, place vp, place width, place y, place yp) local x
   for x in 0..width
     col = x >> 1
-    u = up[col]?
-    v = vp[col]?
-    red, green, blue = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 16 - bias)?
-    y = yp[x]?
-    r, g, b = sws_direct_pixel(y, offset, cy, bias, red, green, blue)?
+    u = up[col]
+    v = vp[col]
+    red, green, blue = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 16 - bias)
+    y = yp[x]
+    r, g, b = sws_direct_pixel(y, offset, cy, bias, red, green, blue)
     at = x * step
     invoke store_rgb dst[at,step] r g b ?
 

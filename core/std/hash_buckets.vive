@@ -15,7 +15,7 @@ pub fragment AllocateBuckets syntax Buckets syntax reserve place cells place mas
 # Each matching bucket lends its key to the block under the supplied name.
 # Keep mask and hash in their original slots throughout the probe.
 pub fragment ScanBuckets syntax held syntax home syntax same place cells place mask place hash place pos syntax bucket syntax K
-  pos = home<K>(mask hash)?
+  pos = home<K>(mask hash)
   if try slots.borrow bucket cells pos
     repeat
       if bucket.hash == hash
@@ -47,7 +47,7 @@ pub family HashBuckets prefix Cell
     fn buckets edit cap, need
       static max_start := word.max >> 1
       while true
-        if live_capacity(cap)? >= need return
+        if live_capacity(cap) >= need return
         guard cap <= max_start
         cap +%= cap
         cap .= max(8)
@@ -72,19 +72,19 @@ pub family HashBuckets prefix Cell
       fail
 
     fn gap<K,V> edit cells, mask hash -> pos ! pos
-      pos = home<K>(mask hash)?
+      pos = home<K>(mask hash)
       while try slots.has(cells, pos)
         pos = pos +% 1 & mask
 
     # Reuse the vacancy unless growth relocates every bucket.
     fn reserve_at<K,V> edit cells mask pos, hash
-      if live_capacity(mask +% 1)? <= cells.len then grow_at(..)?
+      if live_capacity(mask +% 1) <= cells.len then grow_at(..)
 
     fn grow_at<K,V> edit cells mask pos, hash
       n := cells.len +% 1
       cap := mask +% 1
-      buckets .. n ?
-      rehash .. cap ?
+      buckets .. n
+      rehash .. cap
       drop(pos)
       invoke gap .. ?
 
@@ -100,7 +100,7 @@ pub family HashBuckets prefix Cell
           i := 0
           while i < cap
             if try slots.borrow bucket cells i
-              dest := home<K>(next_mask bucket.hash)?
+              dest := home<K>(next_mask bucket.hash)
               while !try slots.move cells i next dest
                 dest = dest +% 1 & next_mask
             i +%= 1

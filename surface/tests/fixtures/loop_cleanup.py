@@ -39,7 +39,7 @@ def native(work, entry, policy):
     path = work / 'entry.vive'
     path.write_text(f'''import "reader.vive" as reader
 pub fn observe(limit:reader.Count, mode:reader.Mode, value:reader.Byte) -> tag payload:word
-  reply := reader.{entry}(limit,mode,value,{'true' if policy == 'replace' else 'false'})?
+  reply := reader.{entry}(limit,mode,value,{'true' if policy == 'replace' else 'false'})
   match reply
     Ok(v) => return 0,word(v)
     Err(code) => return 1,word(code)

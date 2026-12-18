@@ -37,24 +37,25 @@ private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single (
       decide
     all_goals simp
 
+theorem initializerSingle (value : Layout.Static.Initializer {codes := books} path tokens site text)
+    (_available : Projection.Available books) (written : ∀ t ∈ tokens, Single t.text) : Single text := by
+  unfold Layout.Static.Initializer at value
+  split at value
+  · rename_i literal
+    simp only [Bool.and_eq_true,beq_iff_eq] at literal
+    have live : 0 < tokens.size := by rw [literal.1]; decide
+    rw [value.1,getElem!_pos tokens 0 live]
+    exact written _ (Array.getElem_mem live)
+  obtain ⟨v,_,_,rfl⟩ := value
+  exact constant _
+
 theorem directiveValues (read : Staged.Request path line n env books previous d sources) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨ts,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
   · obtain ⟨_,t,text,_,value,rfl⟩ := start
     change Single text
-    unfold Layout.Static.Initializer at value
-    split at value
-    · rename_i literal
-      simp only [Bool.and_eq_true,beq_iff_eq] at literal
-      have live : 0 < (operands sources env (rowTemplate ts) t.pos).size := by rw [literal.1]; decide
-      rw [value.1,getElem!_pos (operands sources env (rowTemplate ts) t.pos) 0 live]
-      exact Projection.operand scan h (Array.getElem_mem live)
-    obtain ⟨v,_,assigned⟩ := value
-    cases assigned with
-    | word => exact constant _
-    | name _ tag loaded scope lookup =>
-      exact (((available _ loaded).atSite _).1 _ _ scope).names _ (Layout.Static.namedMember _ _ lookup)
+    exact initializerSingle value available (fun _ mem => Projection.operand scan h mem)
   · obtain ⟨v,_,_,rfl⟩ := start
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start
@@ -113,6 +114,9 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
             exact original
       cases d with
       | binding key value =>
+        apply join (a := .ok [_])
+        · intro ps eq; cases eq
+          exact List.forall_mem_cons.mpr ⟨valid,by simp⟩
         apply ih1 key value
         exact many (xs := [(key,value)]) valid (List.forall_mem_cons.mpr ⟨good,by simp⟩)
       | rows f test =>
@@ -121,7 +125,7 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
         · intro ps eq; cases eq
         · apply join (a := .ok _) ?_ ?_
           · intro ps eq; cases eq
-            split <;> simp [valid]
+            simp [valid]
           apply join _ (ih3 test valid)
           apply copies
           intro row mem
@@ -130,10 +134,10 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
           rw [Composed.row_values]
           exact selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid
 
-open Vive.Surface.Frame.DeclarationFamily (Use blockRows bindingRows)
+open Vive.Surface.Frame.DeclarationFamily (Use RowBindings blockRows bindingRows)
 
-private theorem blockRows_all {enter : α → List String → α × α} (ok : α → Prop) (initial : ok fixed)
-    (open_ : ∀ env, ok env → ∀ ks, ok (enter env ks).1 ∧ ok (enter env ks).2) :
+private theorem blockRows_all {enter : α → List String → α} (ok : α → Prop) (initial : ok fixed)
+    (open_ : ∀ env, ok env → ∀ ks, ok (enter env ks)) :
     ∀ env ∈ blockRows plan fixed enter, ok env := by
   let valid (s : List (Nat × α) × Array α) := (∀ x ∈ s.1, ok x.2) ∧ ∀ x ∈ s.2, ok x
   have all : valid (plan.foldl (blockRows.push fixed enter) ([],Array.emptyWithCapacity plan.size)) := by
@@ -158,81 +162,41 @@ private theorem blockRows_all {enter : α → List String → α × α} (ok : α
     dsimp only
     split
     · exact ⟨still,append parent allowed⟩
-    obtain ⟨head,inner⟩ := open_ parent allowed keys
-    exact ⟨List.forall_mem_cons.mpr ⟨inner,still⟩,append _ head⟩
+    have inner := open_ parent allowed keys
+    exact ⟨List.forall_mem_cons.mpr ⟨inner,still⟩,append _ inner⟩
   exact all.2
 
-open Vive.Surface.Frame.Family (explicit? unbraced) in
-private theorem Environment.row (h : Environment env) :
-    ∀ line ∈ bindingRows slots plan env, Environment line := by
+private theorem Environment.row {env : RowBindings} (h : Environment env.1) :
+    ∀ line ∈ bindingRows scopes env, Environment line.1 := by
   unfold bindingRows
-  apply blockRows_all Environment
-  · rw [Std.HashMap.fold_eq_foldl_toList]
-    apply List.foldlRecOn (motive := Environment)
-    · intro k v hit; simp at hit
-    rintro out old ⟨k,v⟩ mem
-    dsimp only
-    split
-    · exact old
-    · exact old.insert k (h k v (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem))
-  intro outer valid ks
-  have inner : Environment (ks.foldl (fun scope key =>
-      let slot := env[key]? <|> if key.front == '{' then explicit? outer (unbraced key) else none
-      slot.elim scope (scope.insert key)) outer) := by
-    apply List.foldlRecOn (motive := Environment) _ _ valid
-    intro scope good key _
-    cases hit : env[key]? with
-    | some v => exact good.insert key (h _ _ hit)
-    | none =>
-      split
-      · unfold explicit?
-        cases bare : outer[unbraced key]? with
-        | some v => exact good.insert key (valid _ _ bare)
-        | none =>
-          cases quoted : outer["`" ++ unbraced key ++ "`"]? with
-          | some v => exact good.insert key (valid _ _ quoted)
-          | none => exact good
-      · exact good
-  refine ⟨?_,inner⟩
-  apply List.foldlRecOn (motive := Environment) _ _ inner
-  intro scope good key _
-  split
-  · exact good
-  cases hit : scope["`" ++ key ++ "`"]? with
-  | none => exact good
-  | some v =>
-    intro k w found
-    dsimp only [Option.elim] at found
-    rw [Std.HashMap.getElem?_insertIfNew] at found
-    split at found
-    · cases Option.some.inj found; exact good _ _ hit
-    · exact good _ _ found
-
-private theorem Environment.columnNames {u : Use} (h : Environment u.bindings) (slots) :
-    Environment (u.columnNames slots).1 := by
-  unfold Use.columnNames Vive.Surface.Frame.DeclarationFamily.foldColumnLabels
-  rw [Std.HashSet.fold_eq_foldl_toList]
-  apply List.foldlRecOn (motive := fun (env : Vive.Surface.Frame.Substitution.Bindings × Vive.Surface.Frame.LocalKeys) => Environment env.1)
-  · exact h
-  intro env good k _
-  split
-  · rename_i bare
-    simp only [Bool.and_eq_true] at bare
-    exact good.insert k (name ((Grammar.Lexical.name_iff k true).mp bare.2))
-  · exact good
+  let valid := fun row : RowBindings => Environment row.1
+  apply blockRows_all valid
+  · rw [← Array.foldl_toList]
+    apply List.foldlRecOn (motive := valid) _ _ h
+    rintro ⟨bs,ks⟩ good key _ name v hit
+    dsimp only at hit
+    rw [Std.HashMap.getElem?_erase] at hit
+    split at hit
+    · contradiction
+    · exact good _ _ hit
+  intro outer good names
+  apply List.foldlRecOn (motive := valid) _ _ good
+  rintro ⟨bs,ks⟩ prev key _
+  cases hit : env.1[key]? with
+  | some v => exact Environment.insert prev key (h _ _ hit)
+  | none => exact prev
 
 theorem Environment.atLine {u : Use} (h : Environment u.bindings) (i : Nat) :
     Environment (u.atLine i).bindings := by
-  change Environment (u.rows.1[i]?.getD u.bindings)
-  cases hit : u.rows.1[i]? with
+  change Environment (u.rows[i]?.getD (u.bindings,u.keys)).1
+  cases hit : u.rows[i]? with
   | none => exact h
-  | some env =>
+  | some row =>
     have mem := Array.mem_of_getElem? hit
     unfold Use.rows at mem
-    dsimp only at mem
-    split at mem
+    cases scopes : u.family.locals.scopes? <;> simp only [scopes,Option.elim] at mem
     · simp at mem
-    · exact (h.columnNames _).row env mem
+    · exact Environment.row (env := (u.bindings,u.keys)) h row mem
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
@@ -244,6 +208,8 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     obtain ⟨p,hit,emits⟩ := lines.member at_
     have valid := chosen u available (Vive.Surface.Frame.FamilyAssembly.start u) _ _ _ none {} bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
+    split at emits
+    · cases emits; exact (by decide : Single "")
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid
     · exact substituted emits (template_.at_ _) padding_ valid.scoped_

@@ -52,14 +52,14 @@ fn extract edit vec, first end limit mode stop -> digest
   return h
 
 pub fn extract_range n first end limit mode stop shape -> result
-  using on fail vec := buffer.init<owner>(n + 3)?
+  using on fail vec := buffer.init<owner>(n + 3)
   for i in ..n
     tag := i
     if shape != 0 then tag = i & 3
-    using on fail box := owner.from(tag, tag ^ 90)?
+    using on fail box := owner.from(tag, tag ^ 90)
     buffer.put(vec, box)?
   if !try snapshot(&vec, n) then fault()
-  h := extract(edit vec, first, end, limit, mode, stop)?
+  h := extract(edit vec, first, end, limit, mode, stop)
   size := vec.len
   if !try snapshot(&vec, size) then fault()
   h = (h * 33 + size) * 33 + vec.capacity

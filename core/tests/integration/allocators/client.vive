@@ -2,14 +2,14 @@
 import pool
 
 pub fn inspect(seed:word) -> answer:word
-  using table := pool.make(seed)?
+  using table := pool.make(seed)
   slots.reserve(table, 7) either
   row := &table[1].value
   return row[0].value +% table.capacity +% row.capacity
 
-pub fn temp(count:word) -> n:word => pool.hidden(count)?
-pub fn control(count:word) -> n:word => pool.plain(count)?
-pub fn tree(depth:word) -> remaining:word => pool.chain(depth)?
+pub fn temp(count:word) -> n:word => pool.hidden(count)
+pub fn control(count:word) -> n:word => pool.plain(count)
+pub fn tree(depth:word) -> remaining:word => pool.chain(depth)
 
 pub fn put(edit cells:slots<pool.Cell<word>>, count index:word) -> size:word
   slots.reserve(cells, count)?

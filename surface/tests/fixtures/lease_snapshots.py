@@ -23,7 +23,7 @@ fn start() => Pair(2,9)
 fn other() => Pair(7,3)
 fn replace() => Pair(9,2)
 fn after() => Pair(3,7)
-fn score(p:Payload) => number(p)?
+fn score(p:Payload) => number(p)
 """,
     "named": """variant Payload = Have pair:Pair | Short code:Positive derive copy forget
 fn start() => Payload.Have(Pair(2,9))
@@ -32,19 +32,19 @@ fn replace() => Payload.Short(9)
 fn after() => Payload.Short(3)
 fn score(val p:Payload):Score
   match p
-    Have(pair) => return number(pair)?
+    Have(pair) => return number(pair)
     Short(code) => return Score(code)*10 + 3
 """,
 }
 
 COMPUTE = """fn compute(gate:Gate, mode:Mode):Score
-  current := start()?
+  current := start()
   saved := current
-  current = replace()?
-  picked := selected(saved,gate,mode)?
-  original := score(saved)?
-  saved = after()?
-  return picked + original + score(saved)? + score(current)?
+  current = replace()
+  picked := selected(saved,gate,mode)
+  original := score(saved)
+  saved = after()
+  return picked + original + score(saved) + score(current)
 
 """
 
@@ -56,27 +56,27 @@ VISIT = """fn visit(number:leases.Port, gate:Gate, mode:Mode, keep:bool):Answer
     fail
   let pending:Answer
   if number == 1
-    pending = visit(2,gate,mode,keep)?
+    pending = visit(2,gate,mode,keep)
   else
-    pending = Answer.Ok(compute(gate,mode)?)
+    pending = Answer.Ok(compute(gate,mode))
   if keep
     copy := pending
     prior:leases.Reply := match copy
       Ok(_) => leases.Reply.Ok(0)
       Err(code) => leases.Reply.Err(code)
     on fail fail
-    return match leases.settle(move held, prior, false)?
+    return match leases.settle(move held, prior, false)
       Ok(_) => pending
       Err(error) => Answer.Err(error)
   on fail fail
-  match leases.finish(move held)?
+  match leases.finish(move held)
     Ok(_) => return pending
     Err(error) =>
       return match pending
         Ok(_) => Answer.Err(error)
         Err(first) => Answer.Err(first)
-pub fn run_plain(gate:Gate, mode:Mode):Answer => visit(1,gate,mode,false)?
-pub fn run_keep(gate:Gate, mode:Mode):Answer => visit(1,gate,mode,true)?
+pub fn run_plain(gate:Gate, mode:Mode):Answer => visit(1,gate,mode,false)
+pub fn run_keep(gate:Gate, mode:Mode):Answer => visit(1,gate,mode,true)
 """
 
 

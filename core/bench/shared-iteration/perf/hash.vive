@@ -8,7 +8,7 @@ pub family HashScan name Table pair
   static for advance scoped in Paths
     fn {advance}(view:&Table, live, edit h)
       static if scoped
-        using pos := {name}_iter(view)?
+        using pos := {name}_iter(view)
       static else
         pos := 0
       left := live
@@ -21,7 +21,7 @@ pub family HashScan name Table pair
           if !try invoke {name}_{advance}_next view pos k then break
           weight:word := k
         static if scoped
-          left = {name}_iter_len(view, pos)?
+          left = {name}_iter_len(view, pos)
         static else
           left -= 1
         h += weight + left
@@ -30,32 +30,32 @@ pub family HashScan name Table pair
   pub fn perf_{name} n sparse passes old -> h
     cap := if sparse == 0 then n else n * 8
     static if pair
-      using table := {name}_init<word,word>(cap)?
+      using table := {name}_init<word,word>(cap)
     static else
-      using table := {name}_init<word>(cap)?
+      using table := {name}_init<word>(cap)
     on fail
       fault()
     for i in ..n
       k := i * 2654435761 + 109
       static if pair
         v := k ^ 90
-        {name}_put(edit table, move k, move v)?
+        {name}_put(edit table, move k, move v)
       static else
-        inserted := {name}_insert_if_absent(edit table, move k)?
+        inserted := {name}_insert_if_absent(edit table, move k)
     live := n
     if sparse != 0
       for i in ..n
         if i & 3 == 0 then continue
         k := i * 2654435761 + 109
         static if pair
-          v := {name}_remove(edit table, k)?
+          v := {name}_remove(edit table, k)
         static else
-          stored := {name}_take(edit table, k)?
+          stored := {name}_take(edit table, k)
         live -= 1
     h = 7
     view := &table
     repeat passes
       if old == 0
-        iter(view, live, edit h)?
+        iter(view, live, edit h)
       else
-        scan(view, live, edit h)?
+        scan(view, live, edit h)

@@ -16,12 +16,12 @@ class ResourceOutcomeSites(unittest.TestCase):
         with workspace() as work:
             path, provider = packet.stage(work, 'result-candidate.vive')
             module, _, body = path.read_text().partition('\n')
-            body = body.replace('reply := run(flow,gate)?', 'reply := nested(flow,gate)?')
+            body = body.replace('reply := run(flow,gate)', 'reply := nested(flow,gate)')
             path.write_text(module + '\nimport provider as p\n' + body + """
 fn nested(gate fail:Gate):Reply
   if try invoke p.open_b(older, denied)
     on fail invoke p.finish(older, unused) either
-    reply := run(..)?
+    reply := run(..)
     on fail fail
     invoke p.finish(older, ignored) either
     return reply

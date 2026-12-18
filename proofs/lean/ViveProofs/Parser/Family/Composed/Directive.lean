@@ -8,7 +8,7 @@ import ViveProofs.Text.Prefix
     bindings. Composition requires a witness at a real row. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (catalogDirective suppliedCatalog Buffer)
+open Vive.Surface.Frame.FamilyOutput (catalogDirective Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Vive.Surface.Frame.FamilyDirective (starts applies control)
@@ -90,15 +90,13 @@ private theorem check_iff (test : Nat → Bool) (xs : List Nat) :
 
 /-- The selected leaf is the same interval consumed by the declaration
     writer, including a selection in a supplied fragment body. -/
-def Selected (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) (bound : String → Bool) :=
+def Selected (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) :=
   ∃ i, i < body.rows.size ∧ ((applications ∧ Apply body mask i) ∨ grouped body mask i ∨ Select body mask i ∨ projected body mask i ∨
-    suppliedCatalog (directive body mask i) bound ∨
     ∃ stop, leafEnd? body.rows i (directive body mask i) = some stop)
 
-theorem selection_iff : needsSelection body mask applications bound ↔ Selected body mask applications bound := by
+theorem selection_iff : needsSelection body mask applications ↔ Selected body mask applications := by
   let test i := (applications && applies (directive body mask i)) || grouped body mask i ||
     control (directive body mask i) || projected body mask i ||
-    suppliedCatalog (directive body mask i) bound ||
     (leafEnd? body.rows i (directive body mask i)).isSome
   let n := body.rows.size
   unfold needsSelection
@@ -109,11 +107,12 @@ theorem selection_iff : needsSelection body mask applications bound ↔ Selected
   simp [Selected,n,test,apply_iff,select_iff,Option.isSome_iff_exists,or_assoc,←List.range_eq_range']
 
 def Loops (u : Vive.Surface.Frame.DeclarationFamily.Use) :=
-  Selected (declarationBody u.family) (fun _ => false) false u.bindings.contains
+  u.family.immediate ∨ Selected (declarationBody u.family) (fun _ => false) false
 
-theorem loops_iff : needsCollections u ↔ Loops u := selection_iff
+theorem loops_iff : needsCollections u ↔ Loops u := by
+  simp only [needsCollections, Loops, Bool.or_eq_true,selection_iff]
 
-def Needed (mask : Nat → Bool) (b : StaticBlock) := Selected b.body mask true b.family.names.contains
+def Needed (mask : Nat → Bool) (b : StaticBlock) := Selected b.body mask true
 
 theorem needed_iff : composed mask b ↔ Needed mask b := selection_iff
 

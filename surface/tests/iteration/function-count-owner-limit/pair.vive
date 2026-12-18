@@ -42,10 +42,10 @@ pub fragment Exercise syntax count_empty place n place m place spare place check
     appended = true
   if check
     guarded := Tiny(m)
-  receiver_code := drain(edit vec)?
-  donor_code := drain(edit donor)?
+  receiver_code := drain(edit vec)
+  donor_code := drain(edit donor)
   if m > 0
-    if !reuse(edit donor)? return Report.InvariantFailed()
-  if count_empty(&vec, n)? != n return Report.InvariantFailed()
-  if count_empty(&donor, m)? != m return Report.InvariantFailed()
+    if !reuse(edit donor) return Report.InvariantFailed()
+  if count_empty(&vec, n) != n return Report.InvariantFailed()
+  if count_empty(&donor, m) != m return Report.InvariantFailed()
   return Report.Complete(appended, receiver_code, donor_code)

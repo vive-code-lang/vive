@@ -54,9 +54,9 @@ class OwnedRecords(unittest.TestCase):
             for original, replacement, reason in [
                 ("make, finish", "make, finish, Bundle", "does not export 'Bundle'"),
                 ("match move result", "alias := result\n  match move alias", "does not permit copying"),
-                ("return finish(move row)?", "\n      let data:buffer<word>\n      unpack row data _\n      drop data\n      return 0",
+                ("return finish(move row)", "\n      let data:buffer<word>\n      unpack row data _\n      drop data\n      return 0",
                  "private to its module"),
-                ("return finish(move row)?", "\n      owned.discard(move row)?\n      return 0",
+                ("return finish(move row)", "\n      owned.discard(move row)\n      return 0",
                  "expected Spare, found Bundle"),
             ]:
                 with self.subTest(reason=reason):

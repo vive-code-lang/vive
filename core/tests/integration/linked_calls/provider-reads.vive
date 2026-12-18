@@ -2,12 +2,12 @@
 extern c fn poll(input:word) -> reply:word = poll_value
 
 pub fn required(input:word):word
-  reply := poll(input)?
+  reply := poll(input)
   snapshot := reply
   return snapshot +% 1
 
 pub fn optional(input flag:word):word
-  reply := poll(input)?
+  reply := poll(input)
   snapshot := reply
   return if flag == 1 then snapshot else 0
 
@@ -18,16 +18,16 @@ fn get(packet:&Packet):word
   return field
 
 pub fn observed(input:word):word
-  value := poll(input)?
+  value := poll(input)
   packet := Packet(value)
   return get(&packet)
 
 pub fn identity(input:word):word
-  reply := poll(input)?
+  reply := poll(input)
   return reply +% 0
 
 pub fn transferred(src:bytes, edit dst:mutbytes, input:word)
-  position := poll(input)?
+  position := poll(input)
   offset := position
   value := src.u64le[@offset]
   snapshot := value

@@ -1,6 +1,6 @@
 # Appending binary heaps
 
-[`heap_append(edit heap, edit donor)?`](append.vive) transfers every element into the first heap and leaves the donor usable and empty. If neither backing has room, it reserves once before moving the first element. A normal allocation refusal returns both original heaps. Empty receivers adopt the donor allocation directly. When just one backing can hold the result, that backing is used. When both or neither have room, the larger heap receives the smaller one.
+[`heap_append(edit heap, edit donor)`](append.vive) transfers every element into the first heap and leaves the donor usable and empty. If neither backing has room, it reserves once before moving the first element. A normal allocation refusal returns both original heaps. Empty receivers adopt the donor allocation directly. When just one backing can hold the result, that backing is used. When both or neither have room, the larger heap receives the smaller one.
 
 Appending a small tail sifts its new positions up. When the tail exceeds one eighth of the base length, append rebuilds bottom-up. The heap's structural ordering includes all fields of an ordinary record. A language `resource` is outside the existing `key` bound. The owner fixture uses ordinary move-only records and checks the identity, contents and release order of every backing payload.
 

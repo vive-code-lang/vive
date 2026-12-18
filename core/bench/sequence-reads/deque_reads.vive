@@ -6,18 +6,18 @@ import "../ordered/order.vive" (ordered_index)
 places: word
 
 pub fn deque_reads_run n mode -> result
-  using q := deque_init<owner>(n)?
+  using q := deque_init<owner>(n)
   for i in ..n
-    deque_push_back(edit q, borrow_pair(i)?)?
-  wrap_rotate(edit q, n, 1)?
+    deque_push_back(edit q, borrow_pair(i))
+  wrap_rotate(edit q, n, 1)
   using view := &q
-  result = deque_len(view)?
+  result = deque_len(view)
   if !try invoke deque_front(view, first) return
   on fail fault()
   using first
-  using last := deque_back(view)?
+  using last := deque_back(view)
   borrow_fold(first, edit result)
   borrow_fold(last, edit result)
   for i in ..n
-    using here := deque_get(view, ordered_index(n, mode, i))?
+    using here := deque_get(view, ordered_index(n, mode, i))
     borrow_fold(here, edit result)

@@ -95,12 +95,12 @@ def locals (direct : Bool) : Method → List Variable
     [local_ "vv_buffer" "s1",local_ "vv_compact" "s2",local_ "uint64_t" "s3"]
   | _ => [local_ "vv_compact" "s2"]
 
-def beginBlock : Block := ⟨⟨.start zero,tmp,src⟩,"L1",some "L1"⟩
+def beginBlock : Block := ⟨⟨.start zero,tmp,src⟩,"L1",none⟩
 def takeBlock (t : Types) (back : Bool) (home : Place) : Block :=
   let op := if back then Move.nextBack t.element t.copy else Move.next t.element t.copy
   ⟨⟨op,home,dst⟩,"L2",some "L4"⟩
 def closeBlock : Block := ⟨⟨.stop false,tmp,backing⟩,"L4",some "L9"⟩
-def restoreBlock : Block := ⟨⟨.start zero,tmp,backing⟩,"L7",some "L7"⟩
+def restoreBlock : Block := ⟨⟨.start zero,tmp,backing⟩,"L7",none⟩
 
 def blocks (t : Types) (m : Method) (direct : Bool) : List (String × Instruction) :=
   let read := Instruction.test (.copy tmp resident) "L1" "L1"

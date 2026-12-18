@@ -8,7 +8,7 @@ from scoped_imports import invoke, package
 
 def sibling_files(work):
     body = ('import "next-row.vive" (next)\n'
-            'pub fn client(x:word):word => next(read(x)?)?\n')
+            'pub fn client(x:word):word => next(read(x))\n')
     pkg = package(work, "siblings", 'pub import "channel.vive" (read, size)\n' + body)
     # Catalog members and instruction labels can spell header directives.
     (pkg / "channel.vive").write_text("""codes Width = echo
@@ -67,7 +67,7 @@ def indexed_sibling(work):
         (pkg / "user.vive").write_text(local + """pub fn item(i:word):word
   row := rate[i]
   amount := i
-  rate(edit amount)?
+  rate(edit amount)
   return row +% amount
 """)
         args = ("run", "--entry", "book.item", "--inputs")
@@ -124,13 +124,13 @@ def layout_peer(work):
     read = "pub fn row_read(item:&Row):word => item.value\n"
     pkg = package(work, "peers", """import "edit-row.vive" (row_create, advance, row_read)
 pub fn probe(n:word):word
-  using item := row_create(n)?
-  advance(edit item)?
-  return row_read(&item)?
+  using item := row_create(n)
+  advance(edit item)
+  return row_read(&item)
 """)
     owner, peer = pkg / "row.vive", pkg / "edit-row.vive"
     peer.write_text("pub import row (Row, row_create)\npub fn advance(edit item:Row)\n"
-                    "  with edit item as v\n    v = adjust(v)?\n"
+                    "  with edit item as v\n    v = adjust(v)\n"
                     "static for field in Row(..)\n  pub fn row_read(item:&Row):word => item.{field}\n")
     owner.write_text(header + create)
     assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
@@ -150,8 +150,8 @@ pub fn probe(n:word):word
 
 def callable_peer(work):
     owner = "fn pick<T> open in edit-row.vive (x:T):T => x\n"
-    read = "pub fn selected(x:word):word => pick(x)?\n"
-    client = 'import "edit-row.vive" (selected)\npub fn probe(x:word):word => selected(x)? +% 1\n'
+    read = "pub fn selected(x:word):word => pick(x)\n"
+    client = 'import "edit-row.vive" (selected)\npub fn probe(x:word):word => selected(x) +% 1\n'
     pkg = package(work, "callable-peer", client)
     source, peer = pkg / "row.vive", pkg / "edit-row.vive"
     source.write_text(owner)
@@ -166,7 +166,7 @@ def callable_peer(work):
     invoke(pkg, error="'pick' is private")
     (pkg / "lib.vive").write_text(exports)
     other = package(work, "unrelated", 'import "edit-row.vive" as outsider\n', pkg.name)
-    (other / peer.name).write_text("pub fn outside(x:word):word => pick(x)?\n")
+    (other / peer.name).write_text("pub fn outside(x:word):word => pick(x)\n")
     invoke(other, error="'pick' is private")
 
 
@@ -200,7 +200,7 @@ def layout_origins(work):
 def public_imports(work):
     pkg = package(work, "steps", """import facade (step, lane_next)
 namespace lane
-  pub fn run():word => step()? +% lane_next()?
+  pub fn run():word => step() +% lane_next()
 """)
     (pkg / "detail").mkdir()
     (pkg / "facade.vive").write_text('pub import "detail/steps.vive" (step)\npub import values (lane_next, make)\n')
@@ -213,7 +213,7 @@ namespace lane
     for target, total in [("lane_next", 4), ("next", 3), ("lane_next", 4)]:
         (pkg / "detail/steps.vive").write_text(f'pub import "../values.vive" ({target} as step)\n')
         assert invoke(pkg, "run", "--entry", "lane_run")["result"] == total
-    (pkg / "lib.vive").write_text("import facade (make)\nnamespace lane\n  pub fn run():word => make(9)?.value\n")
+    (pkg / "lib.vive").write_text("import facade (make)\nnamespace lane\n  pub fn run():word => make(9).value\n")
     invoke(pkg, error="private to its module")
 
 

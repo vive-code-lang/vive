@@ -8,7 +8,7 @@ pub proc pair(low?,
   guard x < 8
 
 pub fn observe(val x) -> first second ! first second
-  first, second = pair(..)?
+  first, second = pair(..)
 
 pub fn observe_choice(val x) -> first second ! first second
   if try invoke pair(first, x, second)
@@ -35,7 +35,7 @@ pub fn recover_owned(val x:word) -> result:word
   invoke bump(..)?
   view := &pair
   let field:&word
-  field = first_field(view)?
+  field = first_field(view)
   ref.word(a, field)
   drop(field, view, pair)
   return (a <<% 4) | marker
@@ -46,7 +46,7 @@ pub fn exchange(take left right:word) -> right left
 pub fn observe_exchange(val x:word) -> action:word
   left := x
   right := 3
-  left, right = exchange(move left right)?
+  left, right = exchange(move left right)
   return left *% 10 +% right
 
 

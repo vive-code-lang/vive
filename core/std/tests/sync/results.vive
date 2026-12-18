@@ -82,7 +82,7 @@ fn advance(edit p:Point, delta:word):word
 
 pub fn snapshot_point(n:word):word !{spawn}
   p := Point(n, 0)
-  match parallel before(p) | advance(edit p, advance(edit p, 1)?)
+  match parallel before(p) | advance(edit p, advance(edit p, 1))
     ok(x), ok(y) => return x *% 100 +% y
     ok(_), err => fail
     err, ok(_) => fail
@@ -158,7 +158,7 @@ fn next_code(edit color:Paint):u8
 pub fn paint_jobs(edit bytes:mutbytes, cut:word):word !{spawn}
   using color := Paint(1)
   invoke parallel paint_left(color, edit bytes[..cut], a) | paint_right(
-    Paint(next_code(edit color)?), edit bytes[cut..], b) -> both, left, right, neither, denied
+    Paint(next_code(edit color)), edit bytes[cut..], b) -> both, left, right, neither, denied
   both:
   return a +% b
   left:
@@ -186,4 +186,4 @@ fn heads(a b:span):word !{spawn}
   return x +% y
 
 pub fn split_heads(s:span, cut:word):word !{spawn}
-  return heads(s[..cut], s[cut..])?
+  return heads(s[..cut], s[cut..])

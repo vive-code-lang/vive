@@ -3,55 +3,55 @@ import std.map as h
 import "../hashmap/table.vive" (Map, fill, insert_if_absent, put, visit)
 
 fn empty(map:&Map, room:word)
-  guard h.is_empty(map)? == 1 && h.len(map)? == 0
-  guard h.capacity(map)? == room
+  guard h.is_empty(map) == 1 && h.len(map) == 0
+  guard h.capacity(map) == room
 
 pub fn run(mode a b c d e:word) -> tag hits misses capacity:word
   if mode > 4
     return 2, 0, 0, 0
   on fail return 1, 0, 0, 0
-  using map := h.init<word,word>(6)?
+  using map := h.init<word,word>(6)
   on fail return 2, 0, 0, 0
   found, absent, room := 0, 0, 6
   k, value, peer, other := a, b, d, e
   if mode == 0
-    guard insert_if_absent(edit map,a,b)? == 1
-    guard insert_if_absent(edit map,a+1,c)? == 1
-    guard insert_if_absent(edit map,d,e)? == 1
-    visit(map,a,1,edit found)?
+    guard insert_if_absent(edit map,a,b) == 1
+    guard insert_if_absent(edit map,a+1,c) == 1
+    guard insert_if_absent(edit map,d,e) == 1
+    visit(map,a,1,edit found)
   else if mode == 1
-    fill(edit map,a,b)?
+    fill(edit map,a,b)
     k, value, peer, other = a+1, b+1, a+7, b+7
-    put(edit map,peer,other)?
+    put(edit map,peer,other)
     room = 12
   else if mode == 2
-    empty(map,room)?
+    empty(map,room)
   else if mode == 3
     return 2, 0, 0, 0
   else
-    put(edit map,a,b)?
-    put(edit map,d,e)?
-    visit(map,a,1,edit found)?
-    visit(map,d,1,edit found)?
-    visit(map,1,0,edit absent)?
-  h.clear(edit map)?
-  empty(map,room)?
-  visit(map,k,0,edit absent)?
+    put(edit map,a,b)
+    put(edit map,d,e)
+    visit(map,a,1,edit found)
+    visit(map,d,1,edit found)
+    visit(map,1,0,edit absent)
+  h.clear(edit map)
+  empty(map,room)
+  visit(map,k,0,edit absent)
   if mode == 2
-    guard insert_if_absent(edit map,k,value)? == 1
-    visit(map,k,1,edit found)?
-    guard h.len(map)? == 1
+    guard insert_if_absent(edit map,k,value) == 1
+    visit(map,k,1,edit found)
+    guard h.len(map) == 1
     return 0, found, absent, room
-  visit(map,peer,0,edit absent)?
+  visit(map,peer,0,edit absent)
   if mode == 0
-    guard insert_if_absent(edit map,k,value)? == 1
-    guard insert_if_absent(edit map,peer,other)? == 1
+    guard insert_if_absent(edit map,k,value) == 1
+    guard insert_if_absent(edit map,peer,other) == 1
   else
-    put(edit map,k,value)?
-    put(edit map,peer,other)?
-  visit(map,k,1,edit found)?
-  visit(map,peer,1,edit found)?
-  guard h.len(map)? == 2
+    put(edit map,k,value)
+    put(edit map,peer,other)
+  visit(map,k,1,edit found)
+  visit(map,peer,1,edit found)
+  guard h.len(map) == 2
   if mode == 1
-    guard h.capacity(map)? == room
+    guard h.capacity(map) == room
   return 0, found, absent, room

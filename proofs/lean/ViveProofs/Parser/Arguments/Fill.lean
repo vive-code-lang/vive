@@ -112,14 +112,14 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   rcases h with digit | ⟨_,yes|no⟩
   · intro projected_
     have allowed := (Bool.and_eq_true_iff.mp projected_).1
-    simp only [Frame.placeWord,Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
+    simp only [Frame.placeWord,Frame.quotedName,Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
     obtain (valid | key) | quote := allowed
     · have initial := ((Grammar.Lexical.name_iff _ _).mp valid).initial
       simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
       exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr initial)
     · rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp key).1] at digit
       contradiction
-    · rw [quote] at digit
+    · rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp quote).1] at digit
       contradiction
   · simp [projected,booleanWord,yes]
   · simp [projected,booleanWord,no]
@@ -128,15 +128,15 @@ theorem fieldLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel s
     Vive.Identifier.valid (spelling (token s)).text ∧ spelling (token s) = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
-def LabelName (name : String) := Vive.Identifier.valid name ∨ name.front = '`'
+def LabelName (name : String) :=
+  Vive.Identifier.valid name ∨ (name.front = '`' ∧ Vive.Identifier.valid (Vive.Identifier.inside name) true)
 
 theorem LabelName.named (h : LabelName name) : Named s name := h.imp_right Or.inl
 
 theorem callLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling true) s x t ↔
     LabelName (spelling (token s)).text ∧ (spelling (token s)).unquoted = x ∧ advance s = t := by
-  by_cases quote : (spelling (token s)).text.front = '`' <;>
-    simp [Parser.fieldLabel,LabelName,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,
-      Token.unquoted,quote,and_assoc]
+  simp [Parser.fieldLabel,Frame.quotedName,LabelName,reads_bind,reads_take,reads_ite,reads_pure,
+    reads_syntaxError,and_assoc]
 
 /-- Labels describe the callee. Every component uses field-name
     authority without consulting the caller's visible places. -/
@@ -192,7 +192,7 @@ theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s 
 def CallActual (child : ExprRule) : ExprRule := fun m s e t =>
   if s.hasOperandLabel then
     ∃ key u, OperandLabel s key u ∧ ∃ value, child m u value t ∧ e = .binary key.2 (.name key.1) value
-  else if (token s).text == ".." then Remaining s e t else child m s e t
+  else if (token s).text == ".." then (token s).lexical ∧ Remaining s e t else child m s e t
 
 theorem argument_iff : Reads Parser.argument s e t ↔ CallActual ReadExpr 1 s e t := by
   rw [Parser.argument]
@@ -203,7 +203,9 @@ theorem argument_iff : Reads Parser.argument s e t ↔ CallActual ReadExpr 1 s e
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
   · rename_i dots
-    simp only [pure_bind, reads_bind, reads_take, reads_peek, and_assoc, exists_and_left, exists_eq_left']
+    simp only [pure_bind, reads_bind, reads_takeKeyword, reads_peek, and_assoc, exists_const,exists_and_left, exists_eq_left']
+    apply and_congr_right
+    intro _
     rw [reads_ite, reads_ite, accept_bind]
     simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,projectedArgument_iff,bind_pure,
       and_assoc,exists_and_left,exists_eq_left',false_and,exists_false,and_false,or_false,↓reduceIte,Bool.false_eq_true]

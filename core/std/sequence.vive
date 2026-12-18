@@ -21,7 +21,7 @@ namespace seq
     while index > slot
       guard slot < 0x1000_0000_0000_0000
       slot *= 2
-    data = owner.new(slot)?
+    data = owner.new(slot)
     mask = slot - 1
     cursor = slot = head = length = index = value = 0
 

@@ -2,24 +2,24 @@ import "../../../../../core/bench/btree-order/map_drain.vive" (bulk_drain_map)
 import std.btree (BTreeMap, btree_init, btree_try_insert, btree_split_off, btree_append)
 
 fn fill n offset base:word -> tree:BTreeMap<word,word>
-  tree = btree_init<word,word>(n)?
+  tree = btree_init<word,word>(n)
   using on fail tree
   for i in 0..n
     key := i *% 2 +% offset
     value := key +% base
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
 
 pub fn lifecycle n mode:word -> h:word
-  left := fill(n, 0, 2000000)?
+  left := fill(n, 0, 2000000)
   using on fail left
   let right:BTreeMap<word,word>
   if mode == 0
-    right = btree_split_off(edit left, &n)?
+    right = btree_split_off(edit left, &n)
   else
     offset := if mode == 1 then 1 else 0
-    right = fill(n, offset, 3000000)?
+    right = fill(n, offset, 3000000)
     using on fail right
-    btree_append(edit left, edit right)?
+    btree_append(edit left, edit right)
   h = 7
   invoke bulk_drain_map left h either
   h = h *% 33 +% 0xfeed

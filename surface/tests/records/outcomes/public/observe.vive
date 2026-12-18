@@ -8,24 +8,24 @@ fn score(val row:Pair):Wide
   return Wide(saved.left)
 
 pub fn bridge(n:Wide, flag:bool):Result<Wide,Code>
-  original := m.make(n, flag)?
+  original := m.make(n, flag)
   saved := original
   original = Err(0)
-  match m.keep(saved)?
-    Ok(row) => return Ok(score(row)?)
+  match m.keep(saved)
+    Ok(row) => return Ok(score(row))
     Err(code) => return Err(code)
 
 pub fn result(n:Wide, flag:bool):Wide
-  match bridge(n, flag)?
+  match bridge(n, flag)
     Ok(value) => return value
     Err(code) => return Wide(code) + 2
 
 pub fn named(n:Wide, flag:bool):Wide
-  original := m.choose(n, flag)?
+  original := m.choose(n, flag)
   saved := original
   original = Refused(0)
-  match m.retain(saved)?
-    Have(row) => return score(row)? + 8
+  match m.retain(saved)
+    Have(row) => return score(row) + 8
     Refused(code) => return Wide(code) + 3
     Empty => return 2
     Legacy(item, ready, _) =>
@@ -33,6 +33,6 @@ pub fn named(n:Wide, flag:bool):Wide
       return Wide(item) + 5
 
 pub fn scalars(n:Wide, flag:bool) -> tag value:word
-  match bridge(n, flag)?
+  match bridge(n, flag)
     Ok(item) => return 0, word(item)
     Err(code) => return 1, word(code)

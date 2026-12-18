@@ -18,7 +18,7 @@ def Payload (s t : Cursor) :=
 def Content (g : Group) (s t : Cursor) :=
   if (token s).text = ".." then
     if g.named s.tokens (s.pos+1) then advance s = t
-    else ¬s.hasOperandLabel ∧ ∃ e, Remaining s e t
+    else ¬s.hasOperandLabel ∧ (token s).lexical ∧ ∃ e, Remaining s e t
   else if g.named s.tokens s.pos then ∃ key u, OperandLabel s key u ∧ Payload u t
   else Payload s t
 
@@ -59,7 +59,7 @@ theorem Content.span (h : Content g s t) : Span s t ∧ s.pos < t.pos := by
   · have rest : Span (advance s) t := by
       split at h
       · subst t; exact .refl
-      · obtain ⟨_,_,value⟩ := h; exact value.afterHead
+      · obtain ⟨_,_,_,value⟩ := h; exact value.afterHead
     exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
   · split at h
     · obtain ⟨_,_,label,payload⟩ := h

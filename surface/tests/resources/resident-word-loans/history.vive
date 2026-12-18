@@ -9,7 +9,7 @@ pub domain Flag = 0..=1
 pub domain Projection = 0..=2
 
 fn push(edit vec:Words, val item:word)
-  v.push(edit vec, move item)?
+  v.push(edit vec, move item)
 
 fn drain(edit vec:Words):word
   contents:Code := 1
@@ -18,7 +18,7 @@ fn drain(edit vec:Words):word
   return word(contents)
 
 fn replace(edit vec:Words, i was:word, val next:word):word
-  v.exchange(edit vec, i, edit next)?
+  v.exchange(edit vec, i, edit next)
   guard next == was
   return vec[i]
 
@@ -34,39 +34,39 @@ fn local_snapshot(vec:&Words, i cap:word) -> missing saved:word
 static for (entry, get) in [(local, local_snapshot), (imported, snapshot)]
   pub fn entry(cap item index replacement:word) -> tag saved after contents:word
     on fail return 2, 0, 0, 0
-    using vec := v.init<word>(cap)?
+    using vec := v.init<word>(cap)
     on fail return 3, 0, 0, 0
-    if cap != 0 then push(edit vec, item)?
+    if cap != 0 then push(edit vec, item)
     on fail fail
-    missing, old := get(&vec, index, cap)?
-    if missing != 0 then return 1, drain(edit vec)?, 0, 0
+    missing, old := get(&vec, index, cap)
+    if missing != 0 then return 1, drain(edit vec), 0, 0
     guard old == item
     if cap == 4 then guard word(Small(old)) == old
-    new := replace(edit vec, index, old, replacement)?
-    return 0, old, new, drain(edit vec)?
+    new := replace(edit vec, index, old, replacement)
+    return 0, old, new, drain(edit vec)
 
-static for (entry, read) in [(prefix, scan), (counted, count)]
+static for (entry, reader) in [(prefix, scan), (counted, count)]
   pub fn entry(cap item limit replacement:word) -> tag total after contents:word
     on fail return 2, 0, 0, 0
-    using vec := v.init<word>(cap)?
+    using vec := v.init<word>(cap)
     for i in 0..cap
-      push(edit vec, item + i)?
+      push(edit vec, item + i)
     on fail fail
-    missing, sum := read(&vec, limit, cap)?
+    missing, sum := reader(&vec, limit, cap)
     new := 0
-    if cap != 0 then new = replace(edit vec, 0, item, replacement)?
-    return missing, sum, new, drain(edit vec)?
+    if cap != 0 then new = replace(edit vec, 0, item, replacement)
+    return missing, sum, new, drain(edit vec)
 
 pub fn records(cap item:word, mode:Projection, replacement:word) -> tag score after contents:word
   on fail return 1, 0, 0, 0
-  using vec := v.init<word>(cap)?
-  push(edit vec, item)?
+  using vec := v.init<word>(cap)
+  push(edit vec, item)
   on fail fail
-  a := pair(&vec, mode == 1)?
-  b := envelope(&vec, mode == 2)?
-  new := replace(edit vec, 0, item, replacement)?
+  a := pair(&vec, mode == 1)
+  b := envelope(&vec, mode == 2)
+  new := replace(edit vec, 0, item, replacement)
   sum := word(a.narrow) + a.full + word(b.pair.narrow) + b.pair.full + b.mirror + word(b.selected)
-  return 0, sum, new, drain(edit vec)?
+  return 0, sum, new, drain(edit vec)
 
 pub fn search(mode:Mode, key first second:word) -> tag position length observed:word
   cap := 3
@@ -74,16 +74,16 @@ pub fn search(mode:Mode, key first second:word) -> tag position length observed:
   if mode == 1 then cap = 4
   if mode == 6 then cap = 2
   on fail return 3, 0, 0, 0
-  using vec := v.init<word>(cap)?
+  using vec := v.init<word>(cap)
   on fail return 4, 0, 0, 0
   third := if mode == 4 then first else 33
   if mode >= 2
-    push(edit vec, first)?
-    push(edit vec, second)?
-    if mode <= 5 then push(edit vec, third)?
+    push(edit vec, first)
+    push(edit vec, second)
+    if mode <= 5 then push(edit vec, third)
   on fail return 2, 0, 0, 0
   n := vec.len
-  answer := find(&vec, key)?
+  answer := find(&vec, key)
   guard vec.len == n
   pos, value := 0, 0
   match answer
@@ -92,24 +92,24 @@ pub fn search(mode:Mode, key first second:word) -> tag position length observed:
       value = vec[i]
       guard value == key
     Missing => pos = n
-  match slice_find(vec[..], &key)?
+  match slice_find(vec[..], &key)
     Some(i) => guard i == pos, pos < n
     None => guard pos == n
-  guard slice_contains(vec[..], &key)? == word(pos < n)
-  guard v.is_empty(&vec)? == word(n == 0)
-  if mode == 7 then push(edit vec, 33)?
+  guard slice_contains(vec[..], &key) == word(pos < n)
+  guard v.is_empty(&vec) == word(n == 0)
+  if mode == 7 then push(edit vec, 33)
   if mode >= 2
-    if mode != 6 then guard v.pop(edit vec)? == third
-    guard v.pop(edit vec)? == second, v.pop(edit vec)? == first
+    if mode != 6 then guard v.pop(edit vec) == third
+    guard v.pop(edit vec) == second, v.pop(edit vec) == first
   guard vec.len == 0
   if pos != n then return 0, pos, n, value
   return 1, n, key, 0
 
 pub fn conditional(cap item:word, selected:Flag, replacement:word) -> tag saved after contents:word
   on fail return 1, 0, 0, 0
-  using vec := v.init<word>(cap)?
-  push(edit vec, item)?
+  using vec := v.init<word>(cap)
+  push(edit vec, item)
   on fail fail
-  n := guarded(&vec, selected == 1)?
-  new := replace(edit vec, 0, item, replacement)?
-  return 0, word(n), new, drain(edit vec)?
+  n := guarded(&vec, selected == 1)
+  new := replace(edit vec, 0, item, replacement)
+  return 0, word(n), new, drain(edit vec)

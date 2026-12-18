@@ -11,10 +11,10 @@ static for seed Item owns in Cases
       id := i
       if i < pivot then id = pivot -% i -% 1
       static if owns
-        using on fail item := owner.from(id, id ^ 90)?
+        using on fail item := owner.from(id, id ^ 90)
       static else
         item := id
       if i < pivot
-        deque_push_front(edit q, move item)?
+        deque_push_front(edit q, move item)
       else
-        deque_push_back(edit q, move item)?
+        deque_push_back(edit q, move item)

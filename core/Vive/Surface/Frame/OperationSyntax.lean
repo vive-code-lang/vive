@@ -181,17 +181,17 @@ def CallPrefix.parse (worker := false) : Parse CallPrefix := do
   if worker then return .invoke
   let first := (← Surface.peek).text
   if first == "permit" && (← Surface.peekAt 1).text == "[" then
-    discard Surface.take
-    Surface.expect "["
-    let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> parseWord ["]"]
-    Surface.expect "]"
-    Surface.expect "invoke"
+    Surface.takeKeyword
+    Surface.expectKeyword "["
+    let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> namedWord ["]"]
+    Surface.expectKeyword "]"
+    Surface.expectKeyword "invoke"
     return .permit items
   if first == "isolated" && placeName (← Surface.peekAt 1).text then
-    discard Surface.take
-    Surface.expect "invoke"
+    Surface.takeKeyword
+    Surface.expectKeyword "invoke"
     return .isolated
-  return if ← Surface.accept "invoke" then .invoke else .primitive
+  return if ← Surface.acceptKeyword "invoke" then .invoke else .primitive
 
 /-- One invocation supplies both physical frames. Parentheses immediately
     after `parallel` instead belong to a procedure with that name. -/
@@ -201,8 +201,10 @@ def parallelHead : Parse (Option Site) := do
     Surface.syntaxError t "use 'match parallel' for exit patterns or 'invoke parallel' for physical frames"
   unless t.text == "invoke" && (← Surface.peekAt 1).text == "parallel" &&
       placeWord (← Surface.peekAt 2).text do return none
-  discard Surface.take
-  return some (← Surface.take).toSite
+  Surface.takeKeyword
+  let head ← Surface.take
+  Surface.requireLexical head
+  return some head.toSite
 
 /-- Core treats a missing worker list as a positional caller prefix.
     Surface always selects the list, including an empty one. -/
@@ -244,6 +246,11 @@ def CallHead.read (worker := false) : Parse CallHead := do
   let t ← Surface.peek
   let c ← get
   let name ← typeWord ["("] true
+  let stop := (← get).pos
+  let picked? := Id.run do
+    for input in c.tokens[c.pos:stop] do
+      if !input.lexical then return some input
+    return none
   if policy matches .primitive then
     let quoted := t.text.front == '`' || ((c.tokenAt (c.pos+1)).text == "." && (c.tokenAt (c.pos+2)).text.front == '`')
     if spacedOnly name then
@@ -255,9 +262,7 @@ def CallHead.read (worker := false) : Parse CallHead := do
   -- A fragment's private worker can share its spelling with a file procedure.
   let target := if (worker || !(policy matches .primitive)) && t.privateSpelling? t.text == some name
     then t else {t with text := name}
-  let target := if (target.role matches .catalog ..) && !(policy matches .primitive) && (c.tokenAt (c.pos+1)).text == "(" then
-    (c.values?.bind (·.operation? target)).getD target
-    else target
+  let target := picked?.elim target fun input => {target.through input with lexical := false}
   return ⟨start, policy, target⟩
 
 /-- Index physical inputs before value staging. An explicit operand
@@ -288,7 +293,7 @@ private def permitInputs (calls : Callables) (file : Option String) (entry : Lis
 /-- A joined operand may start with a private root and still name a field
     or index. Only the complete simple name can introduce a slot. -/
 def simpleDestination (dst : String) : Bool :=
-  Identifier.valid dst || (privateName dst &&
+  Identifier.valid dst true || (privateName dst &&
     (dst.toSubstring.drop privateStem.length).all (fun c => c.isAlphanum || c == '_'))
 
 def referenceQuery (op : String) := op == "ref.cmp" || op == "ref.eq" || op == "ref.hash"

@@ -19,7 +19,7 @@ pub fn settle take item, edit total
     total += payload[0] + 1
 
 pub fn offer edit table, tag, edit total
-  item := make_duty(tag)?
+  item := make_duty(tag)
   key := tag
   if try map_try_insert(edit table, move key item) return
   invoke settle item total either
@@ -34,10 +34,10 @@ pub fn settle_table take table, edit total
   until try invoke map_into_release_empty(it)
 
 pub fn build n -> table
-  table = map_init<word,Duty>(0)?
+  table = map_init<word,Duty>(0)
   total := 0
   on fail
     settle_table(move table, edit total)
     fail
   for i in ..n
-    offer(edit table, i, edit total)?
+    offer(edit table, i, edit total)

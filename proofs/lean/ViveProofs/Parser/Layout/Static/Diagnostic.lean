@@ -27,8 +27,13 @@ theorem selector_marker (term : EndMarker ts) (i) : EndMarker (Frame.Logical.sel
   unfold EndMarker at *
   simp_all
 
-theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static.read codes path ts i) := by
-  unfold Frame.Logical.Static.read
+theorem checked_header (term : EndMarker ts) : Result path (read codes path ts i) := by
+  rw [read, Frame.Logical.Static.read]
+  apply Total.Result.bind
+  · unfold Frame.FamilyDirective.requireLexical
+    dsimp only
+    split <;> split <;> first | trivial | exact Total.Result.syntaxError _ _
+  intro _ _
   dsimp only
   split
   · exact (bindingResult _ path (Frame.Logical.selectorView ts i).tokens (Frame.Logical.selectorView ts i).start).bind (by rintro ⟨_,_,_⟩ _; trivial)

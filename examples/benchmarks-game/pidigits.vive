@@ -36,7 +36,7 @@ fn extract(z:&Fraction, endpoint) -> digit
   hi := 10
   while hi - lo > 1
     mid := (lo + hi) / 2
-    fits := at_least(z, endpoint, mid)?
+    fits := at_least(z, endpoint, mid)
     if fits != 0
       lo = mid
     else
@@ -62,7 +62,7 @@ fn consume(edit z:Fraction, k)
     a >>= 32
     b >>= 32
     t >>= 32
-  carry(edit z,a,b,t)?
+  carry(edit z,a,b,t)
 
 # Compose on the left with x -> 10*(x-d). The carry may be negative
 # inside a subtraction, so propagate its sign across limb boundaries.
@@ -78,7 +78,7 @@ fn produce(edit z:Fraction, d)
     z[i] = move next
     a = sext(a >> 32,32)
     b = sext(b >> 32,32)
-  carry(edit z,a,b,0)?
+  carry(edit z,a,b,0)
 
 fn emit_digit(edit out:Stream, edit row:mutbytes, d, count, n)
   col := (count - 1) % 10
@@ -86,10 +86,10 @@ fn emit_digit(edit out:Stream, edit row:mutbytes, d, count, n)
   if col == 9 || count == n
     for i in col+1..10
       row[i] = 32
-    write(edit out,row)?
-    write(edit out,"\t:")?
-    print_number(edit out,count)?
-    write(edit out,"\n")?
+    write(edit out,row)
+    write(edit out,"\t:")
+    print_number(edit out,count)
+    write(edit out,"\n")
 
 pub fn pidigits(edit out:Stream, n)
   let z:Fraction
@@ -97,17 +97,17 @@ pub fn pidigits(edit out:Stream, n)
   using on fail z
   initial := Limb(3,4,1)
   buffer.put z initial ?
-  using on fail row := byte_buffer_zeroed(10)?
+  using on fail row := byte_buffer_zeroed(10)
   k := 1
   count := 0
   while count < n
-    d := extract(&z, 3)?
-    other := extract(&z, 4)?
+    d := extract(&z, 3)
+    other := extract(&z, 4)
     if d == other
       count++
       invoke emit_digit out row d count n ?
-      produce(edit z, d)?
+      produce(edit z, d)
     else
-      consume(edit z, k)?
+      consume(edit z, k)
       k++
   drop row, z

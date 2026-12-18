@@ -18,7 +18,7 @@ class ViewModuleLengths(unittest.TestCase):
         self.library.write_text('pub domain N = 0..=255\npub domain Bytes = 0..=255\n'
                                 f'pub fn size({mode} input:{family}):N => N({field})\n')
         ty = 'lib.Bytes' if family == 'Bytes' else family
-        entry = body or f'pub fn size({mode} input:{ty}):lib.N => lib.size({argument})?'
+        entry = body or f'pub fn size({mode} input:{ty}):lib.N => lib.size({argument})'
         self.client.write_text(f'import "library.vive" as lib\n{entry}\n')
 
     def observe(self, actual):

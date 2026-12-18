@@ -5,7 +5,7 @@ to restrict the result.
 
 ```vive
 pub domain Nibble = 0..=15
-pub fn read(input:bytes, index:word):Nibble => Nibble(input[index])?
+pub fn read(input:bytes, index:word):Nibble => Nibble(input[index])
 pub fn length(input:bytes):word => input.len
 ```
 

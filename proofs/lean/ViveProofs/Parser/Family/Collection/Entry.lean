@@ -17,66 +17,51 @@ open Declared (Document)
 namespace Collection
 
 open Vive.Surface.Frame.FragmentLocals
-  (resolve infer targets declared logicalRows privateKey readHead prepareHead suppliedHead commandNames)
+  (resolve infer targets declared logicalRows privateKey)
 
-/-- Selection keeps only non-discarded place names from the binding
-    heads and excludes every reserved parameter and explicit local. -/
-theorem inferred_iff (seen : Std.HashMap String Bool) :
-    k ∈ infer seen names ↔ k ∈ names ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ seen := by
+/-- A discard never introduces a whole name. Only a generated
+    name such as `_{i}` can declare that prefix. -/
+theorem discard_prefix (row : Array Token) :
+    "_" ∈ (targets row).1 ↔ "_" ∈ (targets row).2 := by
+  unfold targets
+  dsimp only
+  apply Array.foldl_induction (fun _ (p : Array String × Array String) => "_" ∈ p.1 ↔ "_" ∈ p.2)
+  · simp
+  · rintro i ⟨names,prefixes⟩ prev
+    dsimp only at *
+    split
+    · simp [prev]
+    · split <;> simp_all
+      rename_i ne
+      exact fun eq => (ne eq.symm).elim
+
+/-- Private names exclude the reserved parameters and explicit locals. -/
+theorem inferred_iff (seen : Std.HashSet String) :
+    k ∈ infer seen names ↔ k ∈ names ∧ privateKey k ∧ k ∉ seen := by
   induction names generalizing seen with
   | nil => simp [infer]
   | cons n rest ih =>
     rw [infer]
     by_cases same : k = n
     · subst k
-      split <;> simp_all [Std.HashMap.mem_iff_contains]
-    · split <;> simp_all [Std.HashMap.mem_insert,Ne.symm same]
+      split <;> simp_all [Std.HashSet.mem_iff_contains]
+    · split <;> simp_all [Std.HashSet.mem_insert,Ne.symm same]
 
-theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String) :
+theorem inferred_distinct (seen : Std.HashSet String) (names : List String) :
     (infer seen names).Nodup := by
   induction names generalizing seen with
   | nil => simp [infer]
   | cons n rest ih =>
     rw [infer]
-    split <;> simp [ih,inferred_iff,Std.HashMap.mem_insert]
-
-private theorem read_prepared (reserved commands : Std.HashMap String Bool) (row : Array Token)
-    (env : Vive.Surface.Frame.Substitution.Bindings) :
-    readHead reserved env (prepareHead reserved commands (row,targets reserved row)) =
-      targets reserved row (if suppliedHead reserved commands row (targets reserved row) then some env else none) := by
-  have pick (b : Bool) (q : Array Token → Option Vive.Surface.Frame.Substitution.Bindings → Array String) :
-      (if b then some row else none).elim (q row none) (fun ts => q ts (some env)) =
-        q row (if b then some env else none) := by cases b <;> rfl
-  exact pick (suppliedHead reserved commands row (targets reserved row)) (fun ts e => targets reserved ts e)
+    split <;> simp [ih,inferred_iff,Std.HashSet.mem_insert]
 
 theorem private_iff :
-    let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
+    let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList
     k ∈ (resolve true false ps rows written).keys ↔
       k ∈ written.getD #[] ∨
-      (∃ row ∈ logicalRows rows, k ∈ targets (declared ps (written.getD #[])) row) ∧ privateKey k ∧ k ≠ "_" ∧
+      (∃ row ∈ logicalRows rows, k ∈ (targets row).1) ∧ privateKey k ∧
         k ∉ names := by
-  simp [resolve,Array.flatMap_map,prepareHead,declared,inferred_iff,Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
-
-/-- Fixed rows keep their lexical targets. Supplied heads use the
-    invocation's syntax without making any reserved input private. -/
-theorem selected_iff (picked : (resolve true false ps rows written).selected? = some heads)
-    (env : Vive.Surface.Frame.Substitution.Bindings) :
-    let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
-    let reserved := declared ps (written.getD #[])
-    let commands := commandNames reserved ((logicalRows rows).map (fun ts => (ts,targets reserved ts)))
-    let words := Vive.Surface.Frame.FragmentLocals.commandInputs heads env
-    k ∈ Vive.Surface.Frame.FragmentLocals.select heads env ↔
-      k ∈ written.getD #[] ∨
-      (∃ row ∈ logicalRows rows, k ∈ targets reserved row
-        (if suppliedHead reserved commands row (targets reserved row) then some words else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
-  unfold resolve at picked
-  simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at picked
-  split at picked
-  · injection picked with eq
-    rw [←eq]
-    simp [Vive.Surface.Frame.FragmentLocals.select,Array.flatMap_map,read_prepared,declared,inferred_iff,
-      Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
-  · contradiction
+  simp [resolve,Array.flatMap_map,declared,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 structure Entry where
   index : Nat
@@ -89,13 +74,15 @@ structure Entry where
   assembly : Bool
   exported : Bool
   roles : Vive.Surface.Frame.RoleDirectives
+  headerText : String
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  { parameters := e.params, body := e.body.rows, file := path, firstLine := e.body.first+1,
+  { headerText := e.headerText, parameters := e.params, body := e.body.rows, file := path, firstLine := e.body.first+1,
     sourceSite? := if e.body.first == e.index+1 then none else some (path,e.index+1,1),
-    indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal.forMode e.assembly,
+    indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic,
     locals := resolve e.statements e.assembly e.params e.body.rows e.locals?,
-    assembly := e.assembly, exported := e.exported, roles := e.roles }
+    assembly := e.assembly, exported := e.exported, roles := e.roles,
+    operandData := ⟨.pure (Vive.Surface.Frame.operandRoles e.params (logicalRows e.body.rows)),rfl⟩ }
 
 theorem Entry.site (e : Entry) (path : String) : (e.family path).declarationSite = (path,e.index+1,1) := by
   by_cases same : e.body.first = e.index+1 <;> simp [DeclarationFamily.declarationSite,Entry.family,same]
@@ -136,6 +123,10 @@ structure Definition (path : String) (lines : Array String) (e : Entry) : Prop w
   header : Document (Declared.Definition e.statements e.assembly e.exported) path (FamilyBody.group lines e.index).2 (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (FamilyBody.group lines e.index).1 e.body (Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring)
   allowed : Clean e.body e.assembly
+  lexical : (Vive.Surface.Frame.directiveRows (logicalRows e.body.rows)).findSome?
+    (Vive.Surface.Frame.FragmentLocals.invalidHead? (e.params.map (Vive.Surface.Frame.Family.roleKey ·.key))) = none
+  targets : (Vive.Surface.Frame.operandRoles e.params (logicalRows e.body.rows)).error? = none
+  text : e.headerText = (FamilyBody.group lines e.index).2
 
 theorem Definition.marker (h : Definition path lines e) :
     e.assembly = Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring :=

@@ -9,13 +9,13 @@ fn insert edit heap:Heap, id
   tail := id ^ 90
   owner.from item id tail ?
   using on fail item
-  heap_push(edit heap, move item)?
+  heap_push(edit heap, move item)
 
 # Check each parent against its children. The sum is independent of heap layout.
 fn observe heap:&Heap edit h
   count := heap_len(heap)
   guard count <= heap_capacity(heap)
-  using items := heap_as_slice(heap)?
+  using items := heap_as_slice(heap)
   guard items.len == count
   using view := items[..count]
   first, sum := 0, 0
@@ -33,29 +33,29 @@ fn observe heap:&Heap edit h
   h = ((h * 33 + count) * 33 + first) * 33 + sum
 
 fn reserve_more edit heap:Heap, count mode
-  if mode & 1 == 0 then heap_reserve(edit heap, count)?
-  else heap_reserve_exact(edit heap, count)?
+  if mode & 1 == 0 then heap_reserve(edit heap, count)
+  else heap_reserve_exact(edit heap, count)
 
 pub fn heap_storage_trace n cap extra mode -> result
-  using heap := heap_init<owner>(cap)?
+  using heap := heap_init<owner>(cap)
   for i in ..n
-    insert(edit heap, i)?
+    insert(edit heap, i)
   h := 7
-  observe(&heap, edit h)?
-  if mode >= 2 then heap_clear(edit heap)?
+  observe(&heap, edit h)
+  if mode >= 2 then heap_clear(edit heap)
   h *= 33
   if try reserve_more(edit heap, extra, mode) then h += 1
-  observe(&heap, edit h)?
-  insert(edit heap, n)?
-  observe(&heap, edit h)?
+  observe(&heap, edit h)
+  insert(edit heap, n)
+  observe(&heap, edit h)
   while try invoke heap_pop(edit heap, item)
     using item
     h = h * 33 + item[0]
   return h
 
 fn next_at root:&Heap edit iter:HeapIter<owner>@root, code -> item:&owner@root
-  if code & 1 == 0 return heap_iter_next(root, edit iter)?
-  return heap_iter_next_back(root, edit iter)?
+  if code & 1 == 0 return heap_iter_next(root, edit iter)
+  return heap_iter_next_back(root, edit iter)
 
 # Presence, resident ID and exact remaining length from either end.
 fn heap_frame root:&Heap edit iter:HeapIter<owner>@root, code -> frame
@@ -66,23 +66,23 @@ fn heap_frame root:&Heap edit iter:HeapIter<owner>@root, code -> frame
   return bits | heap_iter_len(root, iter)
 
 pub fn heap_iter_trace n plan fork rank -> result
-  using heap := heap_init<owner>(n)?
+  using heap := heap_init<owner>(n)
   for i in ..n
-    insert(edit heap, (i * 37 + 19) & 255)?
+    insert(edit heap, (i * 37 + 19) & 255)
   using root := &heap
   guard heap_is_empty(root) == word(n == 0)
-  using iter := heap_iter(root)?
+  using iter := heap_iter(root)
   for i in ..fork
     code := plan >> ((i & 31) * 2)
-    frame := heap_frame(root, edit iter, code)?
+    frame := heap_frame(root, edit iter, code)
     if i == rank return frame
 
-  using copy := heap_iter_clone(root, iter)?
+  using copy := heap_iter_clone(root, iter)
   i := fork
   while true
     code := plan >> ((i & 31) * 2)
     let frame
-    if code & 2 == 0 then frame = heap_frame(root, edit iter, code)?
-    else frame = heap_frame(root, edit copy, code)?
+    if code & 2 == 0 then frame = heap_frame(root, edit iter, code)
+    else frame = heap_frame(root, edit copy, code)
     if i == rank return frame
     i += 1

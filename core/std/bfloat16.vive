@@ -13,4 +13,4 @@ static for name source target in [
   widen_bits bf16 f32, widen_canonical bf16 canonical_f32, widen_flush bf16 f32_flush,
   narrow f32 bf16, narrow_flush f32 bf16_flush
 ]
-  pub fn name(bits:word) -> result:word => raw.{source}_bits_to_{target}_bits(bits)?
+  pub fn name(bits:word) -> result:word => raw.{source}_bits_to_{target}_bits(bits)

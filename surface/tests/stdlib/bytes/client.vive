@@ -2,11 +2,11 @@ pub import std.bytes as raw (reverse)
 
 pub fn fill(edit data:mutbytes, value:word):word
   size := data.len
-  raw.fill(data, 0, size, value)?
+  raw.fill(data, 0, size, value)
   return size
 
 pub fn window_fill(edit data:mutbytes, first last value:word):word
-  return fill(edit data[first..last], value)?
+  return fill(edit data[first..last], value)
 
 pub fn window_reverse(edit data:mutbytes, first last:word):word
-  return reverse(data[first..last])?
+  return reverse(data[first..last])

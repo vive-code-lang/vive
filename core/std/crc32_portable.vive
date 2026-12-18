@@ -6,5 +6,5 @@ pub fn crc32_ieee_update_portable src:bytes edit crc:word
   crc &= 0xffffffff
   for octet in src
     index := (crc ^ octet) & 255
-    crc32_ieee_step8(edit index)?
+    crc32_ieee_step8(edit index)
     crc = (crc >> 8) ^ index

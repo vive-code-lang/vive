@@ -7,7 +7,9 @@ import ViveProofs.Parser.Layout.Static.Diagnostic
     The usual expression reader interprets each resulting operand. -/
 namespace ViveProofs.Parser.Layout.Static.Elements
 open Vive.Surface
-open Frame.Logical.Static.Elements (pending walk)
+open Frame.Logical.Static.Elements (pending)
+
+def walk := Frame.Logical.Static.Elements.walkWith
 
 theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
     let view := Frame.Logical.selectorView ts i
@@ -43,8 +45,7 @@ def operand (outer : Outer) (ts : Array Token) (i first stop : Nat) (f : Frame.F
     (scope : Frame.Family.Scope) (column : Bool) : Pattern :=
   let site := ts[i]!.toSite
   let opening := if column then site.delimiter "(" else site.token "("
-  let inputs := Frame.RowBinding.inputSlots scope.sites (outer.elim ts (·.template)) i f.names ts
-  ⟨ts.extract first stop,ts.back!,opening,0,f,false,scope,first,outer.map (·.enter i f.names inputs),inputs⟩
+  ⟨ts.extract first stop,ts.back!,opening,0,f,false,scope,first,outer.map (·.inside i)⟩
 
 def expand (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (bound : Array Token) :=
   if pending bound then walk (some (p.bind row).2) codes path (bound.push p.marker) 0 #[] else .ok bound
@@ -111,12 +112,20 @@ private theorem step (outer codes path ts i acc) :
         let cells ← emit codes path (operand outer ts (i+1) first stop f codes column)
         walk outer codes path ts (max (i+1) stop) (acc.push (bracket column ts[i]) ++ cells)
     else .ok acc := by
-  rw [Frame.Logical.Static.Elements.walk.eq_1]
+  unfold walk
+  rw [Vive.Surface.Frame.Logical.Static.Elements.walkWith.eq_1]
   split
   · rename_i h
     simp (config := {zeta := false}) only [operand,getElem!_pos ts (i+1) h,Frame.RowBinding.foldM,one_row]
     rfl
   · rfl
+
+private theorem row_eq (outer first removed codes path ts) :
+    rowTokens outer first removed codes path ts =
+      if pending ts then
+        walk (outer.map (Frame.Logical.Static.Elements.window first ts.size removed)) codes path
+          (ts.push (ts.back!.toSite.token "<eof>")) 0 #[] else .ok ts := by
+  rfl
 
 private theorem smaller (read : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,stop))
     (bind : (operand outer ts i first stop f sources column).Binds row bound) :
@@ -197,9 +206,9 @@ decreasing_by all_goals first | exact Prod.Lex.left _ _ small | (apply Prod.Lex.
 
 theorem sites (live : i+1 < ts.size) (src : Sourced roots outer ts)
     (prior : Traced roots (copiedRow ts i levels).toList)
-    (ok : Frame.Logical.Static.Elements.row outer i (removed ts i levels) codes path (copiedRow ts i levels) = .ok out) :
+    (ok : rowTokens outer i (removed ts i levels) codes path (copiedRow ts i levels) = .ok out) :
     Traced roots out.toList := by
-  unfold Frame.Logical.Static.Elements.row at ok
+  rw [row_eq] at ok
   split at ok
   · apply copied _ 0 #[] (by simp [Traced]) ok
     refine ⟨by simpa using prior,?_⟩
@@ -262,8 +271,8 @@ termination_by (ts.size,ts.size-i)
 decreasing_by all_goals first | exact Prod.Lex.left _ _ small | (apply Prod.Lex.right; omega)
 
 theorem outcomes (outer first removed codes path ts) :
-    Result path (Frame.Logical.Static.Elements.row outer first removed codes path ts) := by
-  unfold Frame.Logical.Static.Elements.row
+    Result path (rowTokens outer first removed codes path ts) := by
+  rw [row_eq]
   split
   · exact checked (by simp [EndMarker,Site.token]) 0 #[]
   · trivial

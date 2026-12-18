@@ -23,7 +23,7 @@ def trace(directory,family,owned,program="trace",*,resize=False):
     operations = dict(
         RET="key value" if map_ else "key", TAG=tag, DROP="drop key\n    drop value" if map_ else "drop key",
         OBSERVE=seen if program=="trace" else "digest += tag",
-        BEFORE_DRAIN="resize_code := resize_before_drain(edit table, holes)?" if resize else "",
+        BEFORE_DRAIN="resize_code := resize_before_drain(edit table, holes)" if resize else "",
         RECORD_RESIZE="h = h * 33 + resize_code" if resize else "")
     prepare_resize=(HERE/"resize.vive.in").read_text() if resize else ""
     template=(HERE/"read.vive.in").read_text() + prepare_resize + (HERE/(program+".vive.in")).read_text()

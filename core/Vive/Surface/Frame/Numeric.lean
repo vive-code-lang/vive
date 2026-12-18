@@ -201,19 +201,21 @@ def RecordShapes.constantBounds? {m : Type → Type} [Monad m] (shapes : RecordS
   let some hi := bound high | return none
   return if (← subject) == "word" then some (lo,hi) else none
 
-/-- A primitive constant can stay immediate if its peer already fixes
-    the common width. Resolve both names in the reader's lexical scope. -/
+/-- A named peer fixes the common width. An already materialized
+    expression can carry a literal in its own domain as well. -/
 @[inline] def RecordShapes.immediate? {m : Type → Type} [Monad m] (shapes : RecordShapes)
     (constructor : Token → m (Option String)) (peerType : String → m (Option String))
-    (e other : Expr) : m (Option Nat) := do
-  let (.call t ⟨[.literal _ n]⟩, .name peer) := (e, other) | return none
+    (e other : Expr) (saved : Option (m (Option String))) : m (Option Nat) := do
+  let .call t ⟨[.literal _ n]⟩ := e | return none
+  let reader? := if let .name peer := other then some (peerType peer.text) else saved
+  let some reader := reader? | return none
   let some rep := StaticWord.integer? t.text | return none
   unless n ≤ (Core.IntDomain.full rep).hi do return none
   let known := match t.role with | .integer ty => ty == t.text | _ => false
   unless known do
     unless (← constructor t) == some t.text do return none
-  let some ty ← peerType peer.text | return none
-  return if t.text == ty || (shapes.widening? t.text ty).isSome then some n else none
+  let some ty ← reader | return none
+  return if t.text == ty || ((other matches .name ..) && (shapes.widening? t.text ty).isSome) then some n else none
 
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
@@ -336,7 +338,6 @@ where
         guard (commonArithmetic op.text)
         sign x signed
     | .call {text := "if word", ..} ⟨[_,x,y]⟩, signed => do sign y (← sign x signed)
-    | .propagate _ x, signed => sign x signed
     | _, _ => none
 
 def contextualInteger (e : Expr) := (literalSign? e).isSome
@@ -357,22 +358,6 @@ def contextualInteger (e : Expr) := (literalSign? e).isSome
 /-- Default for an integer literal expression before a peer or receiver supplies a width. -/
 def integerDefault? (e : Expr) :=
   (literalSign? e).map fun signed => if signed then "i64" else "word"
-
-/-- A decimal expression without a typed operand can take a peer's precision. -/
-def contextualFloat : Expr → Bool
-  | .name t => t.isDecimal
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ =>
-    ((decimalAtom? a).isSome || contextualFloat a) && ((decimalAtom? b).isSome || contextualFloat b)
-  | .call t ⟨args⟩ => t.intrinsic "static" || t.floatIntrinsic?.isSome &&
-      args.attach.all (fun arg => (decimalAtom? arg.val).isSome || contextualFloat arg.val)
-  | .unary _ e => contextualFloat e
-  | .binary op a b =>
-    if (extremum op.text && (decimalAtom? b).isSome) || contextualFloat b then
-      (decimalAtom? a).isSome || contextualFloat a
-    else (decimalAtom? b).isSome && contextualFloat a
-  | _ => false
-decreasing_by
-  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 inductive InfixReceiver where
   | number (dest expected : Option String)

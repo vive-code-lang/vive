@@ -8,13 +8,13 @@ pub fn bf16_bits_to_f32_bits bits -> wide => (bits & 65535) << 16
 
 # Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
 pub fn bf16_bits_to_canonical_f32_bits bits -> wide
-  exact := bf16_bits_to_f32_bits(bits)?
+  exact := bf16_bits_to_f32_bits(bits)
   magnitude := bits & i16.max.bits
   wide = if magnitude > 0x7f80 then f32.nan.bits else exact
 
 # Widen with canonical NaNs and signed zero for subnormals.
 pub fn bf16_bits_to_f32_flush_bits bits -> wide
-  raw := bf16_bits_to_f32_bits(bits)?
+  raw := bf16_bits_to_f32_bits(bits)
   mag := raw & i32.max.bits
   sign := raw & f32.msb_mask
   clean := if mag < 0x800000 then sign else raw
@@ -34,13 +34,13 @@ pub fn f32_bits_to_bf16_bits bits -> narrow
 
 # Keep the sign of a NaN while canonicalizing its payload.
 pub fn f32_bits_to_signed_nan_bf16_bits bits -> narrow
-  narrow = f32_bits_to_bf16_bits(bits)?
+  narrow = f32_bits_to_bf16_bits(bits)
   narrow |= (bits >> 16) & 0x8000
 
 # Flush a subnormal binary32 input to a BF16 zero of the same sign.
 pub fn f32_bits_to_bf16_flush_bits bits -> narrow
   if (bits & f32.inf.bits) == 0 return (bits >> 16) & 0x8000
-  return f32_bits_to_bf16_bits(bits)?
+  return f32_bits_to_bf16_bits(bits)
 
 # Complete rows have one dword for every halfword.
 pub fragment BfloatExtent syntax wide syntax narrow place count
@@ -53,7 +53,7 @@ pub family BfloatWiden operation convert
     expand BfloatExtent dst src count
     for i in ..count
       bits := src.u16le[@i << 1]
-      dst.u32le[@i << 2] = convert(bits)?
+      dst.u32le[@i << 2] = convert(bits)
 
 pub family BfloatNarrow operation convert
   pub fn operation dst:mutbytes src:bytes
@@ -61,7 +61,7 @@ pub family BfloatNarrow operation convert
     expand BfloatExtent src dst count
     for i in ..count
       bits := src.u32le[@i << 2]
-      dst.u16le[@i << 1] = convert(bits)?
+      dst.u16le[@i << 1] = convert(bits)
 
 static for kind in [f32 canonical_f32 f32_flush]
   instantiate BfloatWiden bf16_to_{kind}_row bf16_bits_to_{kind}_bits

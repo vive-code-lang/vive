@@ -6,6 +6,6 @@ fn Value(val report:s.Report):Result<s.N,s.N>
     Empty => return Err(0)
 
 pub fn run(n:s.N):Result<s.N,s.N>
-  match Value(s.make(n)?)?
+  match Value(s.make(n))
     Ok(saved) => return Ok(saved)
     Err(error) => return Err(error)

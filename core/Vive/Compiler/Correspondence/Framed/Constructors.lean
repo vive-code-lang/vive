@@ -54,10 +54,10 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   return out
 termination_by sizeOf layout
 
-private def payload (arg : Input) (ty : String) (checked : Bool) : Read String := do
+private def payload (arg : Input) (ty : String) : Read String := do
   if let some src := Surface.Frame.movedField? (← get).scope.names.place arg.term then return ← name src.text
   let out ← temporary ty
-  discard <| arg.payload out checked
+  discard <| arg.readAs (some out)
   retainField arg.term.site ty out
 
 def arrayType (args : List Input) : Read String := do
@@ -90,7 +90,7 @@ private def byteTableRow (t : Term) : Read String := do
   t.toInput.readAs (some dst)
 
 def construct? (token : Surface.Token) (terms : List Term)
-    (expected dst : Option String) (checked := false) : Read (Option String) := do
+    (expected dst : Option String) : Read (Option String) := do
   let args := terms.map Term.toInput
   let site := token.toSite
   let key := token.text
@@ -122,7 +122,7 @@ def construct? (token : Surface.Token) (terms : List Term)
       effect site "slice.table" ([table,home] ++ rows)
       return some table
   let places ← stageOperands <| items.mapM fun (arg, element) =>
-    if layout.positionResult arg.term then arg.readAs none else payload arg element checked
+    if layout.positionResult arg.term then arg.readAs none else payload arg element
   let placesAt := (← get).scope.names.place
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? placesAt arg.term).isSome
   let target := layout.destination? ty expected dst moves

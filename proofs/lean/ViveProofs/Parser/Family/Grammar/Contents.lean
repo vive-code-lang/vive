@@ -46,7 +46,7 @@ private theorem extracted (valid : StaticSchema g) (src : Input s) (h : Literal 
 
 theorem pieces (valid : StaticSchema g) (src : Input s) (h : Header none s f t) :
     Syntax g bare s t ∨ (NoOpening t → NoOpening s) := by
-  obtain ⟨a,b,_,v,_,params,mark,table_,_⟩ := h
+  obtain ⟨a,b,_,v,_,params,⟨mark,_⟩,table_,_⟩ := h
   rcases table_ with counted | ⟨_,lit | ⟨_,bad,_⟩⟩
   · right
     intro tail

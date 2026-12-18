@@ -6,7 +6,7 @@ places: word
 arithmetic wrapping
 
 fn make_pending id -> item:RingPending
-  return RingPending(owner.from(id, id ^ 90)?)
+  return RingPending(owner.from(id, id ^ 90))
 
 fn settle take item:RingPending edit h
   unpack item data
@@ -22,40 +22,40 @@ fn drain take q:Ring edit h
 
 fn fill edit q:Ring, n edit h
   for i in ..n
-    item := make_pending(i)?
+    item := make_pending(i)
     on fail settle(move item, edit h)
-    deque_push_back(edit q, move item)?
+    deque_push_back(edit q, move item)
 
 # Advance the head without changing the length or the owners.
 fn spin edit q:Ring, steps edit h
   repeat steps
-    item := deque_pop_front(edit q)?
+    item := deque_pop_front(edit q)
     on fail settle(move item, edit h)
-    deque_push_back(edit q, move item)?
+    deque_push_back(edit q, move item)
 
 fn push edit q:Ring take item:RingPending, front ! item
   if front == 0
-    deque_push_back(edit q, move item)?
+    deque_push_back(edit q, move item)
   else
-    deque_push_front(edit q, move item)?
+    deque_push_front(edit q, move item)
 
 # On refused growth either retry with the returned item or settle it.
 pub fn ring_trace cap steps front retry -> result
-  q := deque_init<RingPending>(cap)?
+  q := deque_init<RingPending>(cap)
   h := 7
   on fail drain(move q, edit h)
-  fill(edit q, cap, edit h)?
+  fill(edit q, cap, edit h)
   if cap != 0
     if try deque_release_empty(move q) fail
-    spin(edit q, steps, edit h)?
-  item := make_pending(cap + 70)?
+    spin(edit q, steps, edit h)
+  item := make_pending(cap + 70)
   if !try push(edit q, move item, front)
     h = 11
     if retry == 0
       settle(move item, edit h)
     else
       on fail settle(move item, edit h)
-      push(edit q, move item, front)?
+      push(edit q, move item, front)
   drain(move q, edit h)
   return h
 
@@ -75,40 +75,40 @@ fn inspect view:&Ring, index edit h
     h = h * 33 + 251
     return
   using first
-  using last := deque_back(view)?
-  fold(first, edit h)?
-  fold(last, edit h)?
+  using last := deque_back(view)
+  fold(first, edit h)
+  fold(last, edit h)
   if try invoke deque_get(view, index, chosen)
     using chosen
-    fold(chosen, edit h)?
+    fold(chosen, edit h)
   else
     h = h * 33 + 255
 
 pub fn ring_reads n steps index front -> result
-  q := deque_init<RingPending>(n)?
+  q := deque_init<RingPending>(n)
   h := 7
   on fail drain(move q, edit h)
-  fill(edit q, n, edit h)?
-  if n != 0 then spin(edit q, steps, edit h)?
-  inspect(&q, index, edit h)?
-  item := make_pending(n + 70)?
+  fill(edit q, n, edit h)
+  if n != 0 then spin(edit q, steps, edit h)
+  inspect(&q, index, edit h)
+  item := make_pending(n + 70)
   if try push(edit q, move item, front)
     h = h * 33 + 1
-    inspect(&q, index, edit h)?
+    inspect(&q, index, edit h)
   else
     on fail settle(move item, edit h)
     h = h * 33 + 11
-    inspect(&q, index, edit h)?
+    inspect(&q, index, edit h)
     settle(move item, edit h)
   drain(move q, edit h)
   return h
 
 pub fn ring_rotate n steps count reverse -> result
-  q := deque_init<RingPending>(n)?
+  q := deque_init<RingPending>(n)
   h := 0
   on fail drain(move q, edit h)
-  fill(edit q, n, edit h)?
-  if n != 0 then spin(edit q, steps, edit h)?
+  fill(edit q, n, edit h)
+  if n != 0 then spin(edit q, steps, edit h)
   h = 11
   if reverse == 0
     if try deque_rotate_left(edit q, count) then h = 7

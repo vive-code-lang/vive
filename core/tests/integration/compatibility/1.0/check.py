@@ -67,7 +67,9 @@ if __name__ == "__main__":
               HERE / "crossed.vive"),
         # The saved meter precedes the reset. Both ordinary reads see 2 at entry.
         Probe("readings", [Word], Word, [(0, 22), (7, 729), (2**64 - 1, None)], HERE / "readings.vive"),
-        # The tens come from the selected field, the caller and the supplied group, in that order.
+        # All three fields precede the reset. It returns the seed, so the result is 112 × seed.
+        Probe("ordered_readings", [Word], Word, [(0, 0), (7, 784)], HERE / "readings.vive"),
+        # The tens come from the right field, the caller and the left field.
         Probe("column_digits", [Word, Word, Word], Word,
               [(6, 7, 5, 576777), (4, 1, 9, 914111), (2**64 - 1, 7, 5, None)],
               HERE / "worker_columns.vive"),

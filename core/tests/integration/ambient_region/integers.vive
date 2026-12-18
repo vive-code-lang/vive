@@ -6,7 +6,7 @@ ambient fn signed_sample = f64.region_expr from_i32(x0)
 pub fn integer_projection(input:bytes, edit output:mutbytes, first unsigned base divisor count:word)
   for i in 0..count
     let x y:f32
-    raw := input.u32le[i]?
+    raw := input.u32le[i]
     fp.from_bits x raw ?
     signed_index := first +% i
     unsigned_index := unsigned +% i
@@ -18,7 +18,7 @@ pub fn integer_projection(input:bytes, edit output:mutbytes, first unsigned base
 pub fn signed_samples(input:bytes, edit output:mutbytes, count:word)
   for i in 0..count
     let y:f64
-    raw := input.u32le[i]?
+    raw := input.u32le[i]
     invoke signed_sample raw y ?
     output.u64le[i] = y.bits
     drop y
@@ -28,8 +28,8 @@ ambient fn below = f32.region_expr x0 < x1
 pub fn less_row(a b:bytes, edit out:mutbytes, first count:word)
   for i in 0..count
     let x y:f32
-    left := a.u32le[first +% i]?
-    right := b.u32le[i]?
+    left := a.u32le[first +% i]
+    right := b.u32le[i]
     fp.from_bits x left ?
     fp.from_bits y right ?
     let yes:word

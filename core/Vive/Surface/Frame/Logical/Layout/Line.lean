@@ -2,7 +2,6 @@
 import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family.Private
-import Vive.Surface.IntegerOp
 
 /-! Classify one logical line in context and mark its boundaries.
     A complete form carries its own terminators. An ordinary statement
@@ -32,8 +31,6 @@ def Emission.write (e : Emission) (out : Array Token) :=
   | .block first => (out ++ e.tokens).push (first.toSite.token "<indent>")
   | .binding first => ((out.push (first.toSite.token "<indent>")) ++ e.tokens).push (first.toSite.token ";")
 
-abbrev insertedBefore := Token.insertedBefore
-
 namespace Line
 
 def exitWord (text : String) := text == "return" || text == "fail"
@@ -46,8 +43,7 @@ def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text
 def functionHead (line : Array Token) (i : Nat) :=
   word line i "fn" || (word line i "move" && word line (i+1) "fn")
 
-/-- The body distinguishes a worker from a call even when a template
-    supplies its keyword. Scan past grouped inputs and results. -/
+/-- Scan past grouped inputs and results to find a worker body. -/
 def headerBody (ts : Array Token) (first : Nat) (bodyFollows : Bool) : Bool := Id.run do
   let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
   let mut depth := 0
@@ -146,7 +142,7 @@ def classify (line : Array Token) (indented : Bool) : Form := Id.run do
 
 def handler (line : Array Token) (i : Nat) :=
   let site := line[i]!.toSite
-  #[site.token "or",site.token "<indent>"] ++ line.extract (i+1) line.size ++
+  #[line[i]!,site.token "<indent>"] ++ line.extract (i+1) line.size ++
     #[site.token ";"] ++ line.extract 0 i ++ #[site.token ";",site.token "<dedent>"]
 
 def exit (line : Array Token) (i : Nat) :=
@@ -154,25 +150,6 @@ def exit (line : Array Token) (i : Nat) :=
   line.extract 0 i ++ #[site.token "<indent>"] ++ line.extract i line.size ++ #[site.token ";",site.token "<dedent>"]
 
 def caseHead (line : Array Token) (i : Nat) := #[line[0]!.toSite.token "case"] ++ line.extract 0 (i+1)
-
-/-- A table binder can look like a second destination until it becomes an
-    operator. Remove only the inserted separator and let the place writer
-    read the operator and its operand in either layout. -/
-def tableUpdate (line : Array Token) :=
-  if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! &&
-      line[3]!.text == "=" && (IntegerOp.parse? line[2]!.text).isSome then
-    #[line[0]!] ++ line.extract 2 line.size
-  else line
-
-/-- A static selector can turn a compact operation into a declaration.
-    Only delimiters inserted for the apparent operand group disappear. -/
-def selectedDeclaration (line : Array Token) :=
-  line[1]?.any (fun t => t.isDelimiter && t.text == "(") &&
-    (word line 0 "let" || word line 0 "using" || word line 0 "edit" && line.any (·.text == "as"))
-
-def statement (line : Array Token) :=
-  if selectedDeclaration line then line.filter fun t => !t.isDelimiter
-  else tableUpdate line
 
 def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
@@ -183,7 +160,7 @@ def ending (line : Array Token) (opens : Bool) : Ending :=
 def spell (line : Array Token) : Form → Emission
   | .handler i => ⟨handler line i,.complete⟩
   | .transfer i => ⟨exit line i,.complete⟩
-  | .plain opens => ⟨statement line,ending line opens⟩
+  | .plain opens => ⟨line,ending line opens⟩
 
 def read (line : Array Token) (indented : Bool) :=
   spell line (classify line indented)
@@ -214,7 +191,9 @@ def inlineHeader (line : Array Token) (pos : Nat) :=
   else line.extract 0 (max pos 1)
 
 def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : Emission) : Except String Emission :=
-  match child.ending with
+  let marker := line[pos]!
+  if !marker.lexical then failAt path marker.toSite "S_SYNTAX" s!"write '{marker.text}' directly here"
+  else match child.ending with
   | .block t | .binding t => failAt path t.toSite "S_SYNTAX" s!"expected a complete statement after {line[pos]!.text}"
   | _ =>
     let site := line[0]!.toSite

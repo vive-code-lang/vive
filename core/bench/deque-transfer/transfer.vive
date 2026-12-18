@@ -16,12 +16,12 @@ fn settle take item:Held edit h
 fn fill edit q:Ring, n front base edit h
   for i in ..n
     tag := base + i
-    item := Held(tag, owner.from(tag, tag ^ 90)?)
+    item := Held(tag, owner.from(tag, tag ^ 90))
     on fail settle(move item, edit h)
     if i < front
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
 
 fn consume take q:Ring edit h
   if try invoke deque_len(&q, size) then h = h * 33 + size
@@ -41,26 +41,26 @@ fn transfer edit a b:Ring, n mode arg edit h
   if mode == 0 || mode == 3
     if !try deque_append(edit a b) return
     if mode == 3
-      item := deque_pop_back(edit a)?
+      item := deque_pop_back(edit a)
       on fail settle(move item, edit h)
-      deque_push_back(edit b, move item)?
+      deque_push_back(edit b, move item)
   else
     if mode == 4
       if !try deque_reserve_exact(edit a, arg) return
     else
       if !try deque_reserve(edit a, arg) return
-    guard n + arg <= deque_capacity(&a)?
+    guard n + arg <= deque_capacity(&a)
   h += 1
 
 pub fn transfer_trace cap n m front_a front_b mode arg -> result
   h := 7
-  a := deque_init<Held>(cap)?
+  a := deque_init<Held>(cap)
   on fail consume(move a, edit h)
-  fill(edit a, n, front_a, 0, edit h)?
-  b := deque_init<Held>(m)?
+  fill(edit a, n, front_a, 0, edit h)
+  b := deque_init<Held>(m)
   on fail consume(move b, edit h)
-  fill(edit b, m, front_b, 100, edit h)?
-  transfer(edit a b, n, mode, arg, edit h)?
+  fill(edit b, m, front_b, 100, edit h)
+  transfer(edit a b, n, mode, arg, edit h)
   consume(move b, edit h)
   consume(move a, edit h)
   return h

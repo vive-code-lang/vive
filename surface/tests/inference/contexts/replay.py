@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def adapter(source, entry, width):
-    call = f'{entry}(s.N(input))?'
+    call = f'{entry}(s.N(input))'
     if width == 1:
         return f'pub fn expose(input:word):word => word({call})\n'
     if source.startswith('boxed'):

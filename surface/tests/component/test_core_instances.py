@@ -19,13 +19,13 @@ pub fn release<T>(take h:buffer<T>)
 CLIENT = '''import ticket (Ticket, issue, finish, release)
 pub fn id(x:word):word
   copy := x
-  t := issue<word>(move copy)?
-  return finish<word>(move t)?
+  t := issue<word>(move copy)
+  return finish<word>(move t)
 '''
 BUFFER = '''pub fn hold(take b:buffer<word>)
-  t := issue<buffer<word>>(move b)?
-  payload := finish<buffer<word>>(move t)?
-  release<word>(move payload)?
+  t := issue<buffer<word>>(move b)
+  payload := finish<buffer<word>>(move t)
+  release<word>(move payload)
 '''
 
 
@@ -74,7 +74,7 @@ class CoreInstances(unittest.TestCase):
                 self.assertIn('buffer<word>', caught.exception.message)
 
     def test_finite_float_parameter_cannot_be_replaced_by_word(self):
-        src = 'fn id<F:float>(x:F):F => x\npub fn use(x:f32):f32 => id<f32>(x)?\n'
+        src = 'fn id<F:float>(x:F):F => x\npub fn use(x:f32):f32 => id<f32>(x)\n'
         self.client.write_text(src)
         self.assertEqual(self.selected(self.client, 'id')['finiteDomains'], {'F': ['f32', 'f64']})
         with self.assertRaises(Diagnostic):

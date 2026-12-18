@@ -7,16 +7,16 @@ signature Comparison ..previous:Run ..current:Run page_size
 pub record Sample repr C before after derive copy forget
 
 pub fn pages ..Comparison -> before after
-  return affine_slot_count(..previous, page_size)?, affine_slot_count(..current, page_size)?
+  return affine_slot_count(..previous, page_size), affine_slot_count(..current, page_size)
 
 pub fn measure edit log:slots<Sample>, i ..Comparison
   edit log[i] as sample(..) ?
-    before, after = pages(..)?
+    before, after = pages(..)
 
 pub fn demo():word
   using log:slots<Sample> := ..0
   slots.reserve log 1 ?
   start := Sample(..0)
   slots.put log 0 start ?
-  measure(edit log, 0, 0 128 512, 8192 128 1536, 4096)?
+  measure(edit log, 0, 0 128 512, 8192 128 1536, 4096)
   return log[0].after - log[0].before

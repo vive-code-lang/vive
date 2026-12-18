@@ -54,7 +54,7 @@ namespace list
 
   pub fn reserve<T>(edit list, capacity)
     with edit list as ..
-      storage .. ?
+      storage ..
 
   # Join adjacent handles, updating the head or tail when a neighbor is absent.
   fn connect edit links first last, left right
@@ -63,7 +63,7 @@ namespace list
     if right != 0 then links[right - 1 << 1] = left
     else last = left
 
-  fn neighbor links, node direction -> other => links[(node - 1 << 1) + direction]?
+  fn neighbor links, node direction -> other => links[(node - 1 << 1) + direction]
 
   fn insert_between<T> edit entries links first last top free, left right take item ! item
     let node
@@ -71,13 +71,13 @@ namespace list
     if free == 0
       if top >= entries.capacity
         next := top + 1
-        storage .. next ?
+        storage .. next
       node = top + 1
     else
       node = free
-      next_free = neighbor(.., 1)?
-    connect .. node ?
-    connect .. node right ?
+      next_free = neighbor(.., 1)
+    connect .. node
+    connect .. node right
     index := node - 1
     slots.put entries index item ?
     select.eq top free 0 node top
@@ -103,14 +103,14 @@ namespace list
   fn unlink edit links first last, free node edit right
     guard node != 0
     at := (node -% 1) <<% 1
-    left := links[at]?
+    left := links[at]
     at +%= 1
-    right = links[at]?
-    connect .. ?
+    right = links[at]
+    connect ..
     links[at] = free
 
   fn extract<T> edit entries links first last free, node edit right -> item
-    unlink .. ?
+    unlink ..
     index := node -% 1
     slots.take entries index item ?
     free = node
@@ -144,7 +144,7 @@ namespace list
     with edit cur as ..
       guard node != 0
       with edit list as ..
-        node = neighbor(.., word(reverse == 0))?
+        node = neighbor(.., word(reverse == 0))
       guard node != 0
 
   # At an exhausted cursor, inserting before appends and inserting after
@@ -157,11 +157,11 @@ namespace list
           left = if before != 0 then last else 0
           right = if before != 0 then 0 else first
         else if before != 0
-          left = neighbor(.., 0)?
+          left = neighbor(.., 0)
           right = node
         else
           left = node
-          right = neighbor(.., 1)?
+          right = neighbor(.., 1)
         invoke insert_between .. ?
 
   pub fn cursor_remove<T> edit cur -> item
@@ -207,7 +207,7 @@ namespace list
     let cur right
     with move visit as ..
       with edit list as ..
-        right = neighbor(.., 1)?
+        right = neighbor(.., 1)
         index := node -% 1
         slots.put entries index item ?
       pack cur list right
@@ -248,7 +248,7 @@ namespace list
   fn transfer<T>(edit src dst:LinkedList<T>, count reverse)
     remaining := count
     while remaining != 0
-      transfer_one .. ?
+      transfer_one ..
       remaining -%= 1
 
   # Keep the larger arena's live sequence. Moving the receiver in reverse
@@ -305,10 +305,10 @@ namespace
       ref.eq(equal, &entries[index], query)
       if equal == 1 return 1
       # Each occupied index has two links. The capacity is at most i64.max.
-      node = links[index *% 2 +% 1]?
+      node = links[index *% 2 +% 1]
     return 0
 
-  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty => list_len(list)? == 0
+  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty => list_len(list) == 0
 
   fn list_read_node<T> list:&LinkedList<T> node -> item:&T
     guard node != 0
@@ -316,11 +316,11 @@ namespace
 
   static for kind _ variant in SequenceEnds
     pub fn list_{kind}<T>(list:&LinkedList<T>) -> item:&T
-      return list_read_node(list, list.{variant})?
+      return list_read_node(list, list.{variant})
 
 namespace list
   pub fn cursor_current<T>(cur:&ListCursor<T>) -> item:&T
-    return list_read_node(&cur.list, cur.node)?
+    return list_read_node(&cur.list, cur.node)
 
 # A shared walk follows list links even when freed arena slots have been reused.
 pub opaque record ListIter<T> anchored LinkedList<T> front back left:word
@@ -338,7 +338,7 @@ namespace list
       guard left != 0
       node := if reverse != 0 then back else front
       links := &list.links
-      next := links[(node - 1 << 1) + word(reverse == 0)]?
+      next := links[(node - 1 << 1) + word(reverse == 0)]
       invoke list_read_node .. ?
       if reverse != 0
         back = next
@@ -371,7 +371,7 @@ fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
     guard left != 0
     node := if reverse != 0 then back else front
     with edit list as ..
-      next = list_neighbor(.., word(reverse == 0))?
+      next = list_neighbor(.., word(reverse == 0))
       index := node - 1
       slots.take entries index item ?
     pack visit ..

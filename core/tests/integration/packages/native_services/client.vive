@@ -21,11 +21,11 @@ arithmetic wrapping
 
 extern c noescape fn notify_fp mode = vv_test_fp
 pub fn observe_fp mode
-  notify_fp(mode)?
+  notify_fp(mode)
 
 pub fn run_fp mode
   expand WithDefaultFP
-    observe_fp(mode)?
+    observe_fp(mode)
     # Half an ulp at one distinguishes nearest from the observer's upward mode.
     x:f64 := f64(mode)
     sum:f64 := x + 1.1102230246251565e-16
@@ -35,20 +35,20 @@ extern c noescape fn raise_mode() = vv_raise_mode
 extern c noescape fn check_mode expected = vv_check_mode
 
 fn change_and_check(expected:word)
-  raise_mode()?
-  check_mode(expected)?
+  raise_mode()
+  check_mode(expected)
 
 record Mode value:word derive copy forget
 
 fn sum_nearest(edit mode:Mode)
   expand WithSavedFP
-    change_and_check(1)?
-  check_mode(0)?
+    change_and_check(1)
+  check_mode(0)
   # This inner scope has no arithmetic. Its host calls share one environment.
   expand WithDefaultFP
-    change_and_check(1)?
-  check_mode(0)?
-  change_and_check(0)?
+    change_and_check(1)
+  check_mode(0)
+  change_and_check(0)
   x:f64 := f64(mode.value)
   sum:f64 := x + 1.1102230246251565e-16
   guard x.bits == sum.bits
@@ -58,19 +58,19 @@ impl DefaultFPWorker for Mode
 
 record Sample expected:word derive copy forget
 fn observe_saved(edit s:Sample)
-  check_mode(s.expected)?
-  raise_mode()?
+  check_mode(s.expected)
+  raise_mode()
 
 impl DefaultFPWorker for Sample
   apply = observe_saved
 
 pub fn check_scope mode
   current := Mode(mode)
-  with_default_fp(edit current)?
+  with_default_fp(edit current)
   sample := Sample(2)
-  with_saved_fp(edit sample)?
-  check_mode(2)?
-  change_and_check(1)?
+  with_saved_fp(edit sample)
+  check_mode(2)
+  change_and_check(1)
 
 # Both disposers decline after settling the obligation.
 extern c noescape fn retired() = vv_retired
@@ -80,71 +80,71 @@ opaque mobile record Observable dispose clobbers_fp via release_ambient value:wo
 opaque mobile record Strict dispose via release_strict value:word
 
 fn release_ambient value
-  raise_mode()?
-  settle(value)?
+  raise_mode()
+  settle(value)
 
 fn release_strict value
   mode := Mode(value)
-  sum_nearest(edit mode)?
-  settle(mode.value)?
+  sum_nearest(edit mode)
+  settle(mode.value)
 
 pub fn check_cleanup mode
   if mode == 0
     changed := Observable(1)
     drop changed
-    retired()?
+    retired()
     return
   using first := Ambient(mode)
   using second := Strict(mode)
 
 pub fn check_pages()
-  size := system_page_size()?
-  using pages := map_anonymous(2 * size)?
-  trim_pages(edit pages, size)?
-  data := mapped_bytes_mut(edit pages)?
+  size := system_page_size()
+  using pages := map_anonymous(2 * size)
+  trim_pages(edit pages, size)
+  data := mapped_bytes_mut(edit pages)
   guard data.len == size
   data[0] = 1
-  if host_linux()? != 0
-    discard_pages(data, 0)?
+  if host_linux() != 0
+    discard_pages(data, 0)
     guard data[0] == 0
 
 pub fn map_path(path:bytes) -> result:FileMapping
-  using file := open_descriptor_z(path)?
-  size regular := regular_size(&file)?
+  using file := open_descriptor_z(path)
+  size regular := regular_size(&file)
   guard regular != 0
-  return map_descriptor(&file, size)?
+  return map_descriptor(&file, size)
 
 pub fn read_path(file:&FileMapping)
-  data := file_bytes(file)?
+  data := file_bytes(file)
   guard data[..] == "payload"
 
 record Source mode derive copy forget
 extern c noescape fn note_read() = vv_test_read
 fn read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
-  note_read()?
+  note_read()
   if source.mode == 0 return
-  using stream := open_binary_z(path[..])?
-  seek_end(&stream)?
-  size := stream_position(&stream)?
-  using bytes := allocate_bytes(size)?
-  output := edit_bytes(edit bytes)?
-  read_from_start(&stream, output)?
+  using stream := open_binary_z(path[..])
+  seek_end(&stream)
+  size := stream_position(&stream)
+  using bytes := allocate_bytes(size)
+  output := edit_bytes(edit bytes)
+  read_from_start(&stream, output)
   guard source.mode != 1
-  if source.mode == 2 then shrink_bytes(edit bytes, 0)?
-  publish_bytes(writer, edit bytes)?
+  if source.mode == 2 then shrink_bytes(edit bytes, 0)
+  publish_bytes(writer, edit bytes)
 
 impl ByteSource<buffer<u8>> for Source
   load = read_payload
 
-pub fn new_table() -> table:OnceBytes => make_once_bytes(2)?
+pub fn new_table() -> table:OnceBytes => make_once_bytes(2)
 
 pub fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
   source := Source(mode)
-  using name := vector_filled(path.len, u8(0))?
-  byte_copy(path, name[..])?
-  using publication := load_once(table, i, &source, &name)?
+  using name := vector_filled(path.len, u8(0))
+  byte_copy(path, name[..])
+  using publication := load_once(table, i, &source, &name)
   if publication.region.address == 0 return 0
-  data := published_bytes(&publication.region)?
+  data := published_bytes(&publication.region)
   if data.len == 0 return 2
   guard data[..] == "payload"
   return 3
@@ -152,17 +152,17 @@ pub fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
 extern c noescape fn increment() = vv_test_increment
 pub fn locked_increment(mutex:&Mutex, mode)
   if mode == 0
-    using held := hold_mutex(mutex)?
-    increment()?
+    using held := hold_mutex(mutex)
+    increment()
     fail
-  token code := lock_mutex(mutex)?
+  token code := lock_mutex(mutex)
   guard code == 0
-  using hold := adopt_mutex(token)?
-  increment()?
-  if mode == 2 then end_mutex(edit hold)?
+  using hold := adopt_mutex(token)
+  increment()
+  if mode == 2 then end_mutex(edit hold)
 
 pub fn check_reason(code, expected:bytes)
-  using reason := system_message(code)?
+  using reason := system_message(code)
   guard reason[..] == expected
 
 opaque mobile record PinHold dispose via pin_drop handle:word
@@ -183,36 +183,36 @@ fn bump_serial(address finish:word):word
   return delta + 1
 
 pub fn check_pins()
-  pending tail := reserve_body_with_tail<ResidentRow>(19 64)?
+  pending tail := reserve_body_with_tail<ResidentRow>(19 64)
   using on fail pending
-  address := body_address(pending.handle)?
+  address := body_address(pending.handle)
   guard (address % 64) == 0, (tail % 64) == 0, tail >= address + sizeof<ResidentRow>()
   serial:word := 5
   builder:BodyBuilder<ResidentRow> := fn
     page:Page := ..0
     cells := edit page.words[..]
-    write_page(cells serial)?
+    write_page(cells serial)
     return ResidentRow(serial, ..0, edited: page)
   using builder
   on fail fail
-  id location := build_body(move pending, &builder)?
+  id location := build_body(move pending, &builder)
   using initial := PinHold(id)
-  guard body_address(id)? == address, location == address
-  guard bump_serial(address 1)? == 9, bump_serial(address 0)? == 14
+  guard body_address(id) == address, location == address
+  guard bump_serial(address 1) == 9, bump_serial(address 0) == 14
 
   # The second pin lends the same value and owns one reference to the first.
   # Retiring it expires promotion before its lease is finally released.
-  using on fail wrapper := reserve_body<PinHold>()?
-  lease := PinHold(pin_retain(id)?)
+  using on fail wrapper := reserve_body<PinHold>()
+  lease := PinHold(pin_retain(id))
   on fail fail
-  alias := publish_body(move wrapper, move lease, address)?
-  using observer := PinWatch(pin_weaken(alias)?)
-  guard pin_promote(observer.handle)? == alias
-  pin_drop(alias)?
-  borrowed := shared_body<ResidentRow>(&alias)?
+  alias := publish_body(move wrapper, move lease, address)
+  using observer := PinWatch(pin_weaken(alias))
+  guard pin_promote(observer.handle) == alias
+  pin_drop(alias)
+  borrowed := shared_body<ResidentRow>(&alias)
   guard borrowed.fresh.words[7] == 0, borrowed.edited.words[7] == 5
-  guard borrowed.serial == 13, body_address(alias)? == address
-  guard pin_retire(alias)? != 0
-  guard pin_promote(observer.handle)? == 0, pin_readers(id)? == 2
-  pin_dispose(alias)?
-  guard pin_readers(id)? == 1
+  guard borrowed.serial == 13, body_address(alias) == address
+  guard pin_retire(alias) != 0
+  guard pin_promote(observer.handle) == 0, pin_readers(id) == 2
+  pin_dispose(alias)
+  guard pin_readers(id) == 1

@@ -21,7 +21,7 @@ run_cmd
 fn matching<T:integer>(val left right:T) -> result:T
   value.eq left right ?
   return left
-pub fn matched_word(left right:word) -> result:word => matching(left, right)?
+pub fn matched_word(left right:word) -> result:word => matching(left, right)
 record Stamped tag:i16 kind:u8
 pub fn stamp(edit x y:Stamped) -> order hash:word ! order hash
   value.cmp order x y

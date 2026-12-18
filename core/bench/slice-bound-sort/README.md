@@ -2,11 +2,11 @@
 
 `slice_sort_unstable_by<P,T>` sorts either child lent by `split.call`. The caller supplies a shared policy. Its comparison method borrows both residents and returns an opaque `Ordering`. A comparator may refuse after some swaps. Every original element stays in the selected child, and its sibling retains its original order. A read view of the child must end before a swap and cannot escape the callback. [Algorithm](../../std/slice_unstable_by.vive) · [Ordering](../../std/ordering.vive) · [Owning receiver](owners.vive)
 
-In a logical callback, call `slice_sort_unstable_by(edit child, policy)?`
-or `slice_sort_by(edit child, policy)?`. Both take `child:mutslice<T>`
+In a logical callback, call `slice_sort_unstable_by(edit child, policy)`
+or `slice_sort_by(edit child, policy)`. Both take `child:mutslice<T>`
 and a shared `policy:&P`. Rank selection and cached key sorting use
 the same input modes. To compare a pair without sorting, use
-`slice_view_order_code_at(data, policy, i, j)?` with a shared `data:T[]`.
+`slice_view_order_code_at(data, policy, i, j)` with a shared `data:T[]`.
 The codes for less, equal and greater are 0, 1 and 2.
 
 For example, a descending comparator can reverse the shared inputs to
@@ -20,11 +20,11 @@ import std.slice_stable_by (slice_sort_by)
 
 record Descending
 fn compare(policy:&Descending, left right:&word) -> result:Ordering
-  return order_refs(right, left)?
+  return order_refs(right, left)
 bind compare_by<Descending,word> compare
 
 fn reorder(edit child sibling:mutslice<word>, policy:&Descending)
-  slice_sort_by(edit child, policy)?
+  slice_sort_by(edit child, policy)
 ```
 
 Pass `reorder` to `split.call(reorder, vec, 3, policy)?` to sort the
@@ -103,7 +103,7 @@ The adaptive sorter at `5f78bd93` also ran on one Xeon Platinum 8573C core using
 
 `slice_sort_by<P,T>` keeps equal residents in encounter order. It recognizes one monotone run or merges two natural runs directly. To preserve ties, it reverses a descending run only when every adjacent comparison is strict. For longer disordered inputs, two word arrays hold original indices. All comparator calls finish before the algorithm applies that permutation to the residents. For up to 16 residents, or if either allocation fails, the sort merges in place.
 
-The merge skips empty runs and already ordered boundaries. Two out-of-order singleton runs need one swap. If the entire right run precedes the left run, the merge rotates the two runs. Otherwise it splits the longer run at its midpoint and finds the other cut by binary search. Equal residents from the left run always precede those from the right. To rotate two adjacent blocks, the algorithm reverses each block and then their union. A block of two or three needs one endpoint swap. Longer reversals use `slice_reverse_mut(edit child[first,count])?`. These rotations can precede a comparator refusal. [Checked sort](../../std/slice_stable_by.vive)
+The merge skips empty runs and already ordered boundaries. Two out-of-order singleton runs need one swap. If the entire right run precedes the left run, the merge rotates the two runs. Otherwise it splits the longer run at its midpoint and finds the other cut by binary search. Equal residents from the left run always precede those from the right. To rotate two adjacent blocks, the algorithm reverses each block and then their union. A block of two or three needs one endpoint swap. Longer reversals use `slice_reverse_mut(edit child[first,count])`. These rotations can precede a comparator refusal. [Checked sort](../../std/slice_stable_by.vive)
 
 The safe Rust client at `af53ac17` compared all tagged elements and their equal-key order in 780 histories on each of the optimized and sanitized providers. The owning receiver at `5031318a` added an input with one rising and one falling run. It covered 4,080 histories, 810 comparator refusals and 880 invalid cuts, accounting for 140,320 original allocations. The native allocator then refused each scratch allocation across 104 additional histories. Those included 20 two-run sorts, 20 comparator refusals and 9,260 original owners. The Reference machine matched all 128 ordinary and 16 injected histories, including the native allocation attempt and the final observed order. [Owning receiver](check_owners.py) · [Rust client](host_client.rs)
 
@@ -125,7 +125,7 @@ The table counts Callgrind instructions during the generated owning call, in mil
 The child determines the element type `T` and the policy determines `P`.
 Neither slot determines the projected key type `K`, so give the generic
 sorter all three type arguments. For word keys, call
-`slice_sort_by_cached_word_key(..)?` with places named `child` and `policy`.
+`slice_sort_by_cached_word_key(..)` with places named `child` and `policy`.
 That wrapper supplies `word` and infers both other types.
 
 `slice_sort_by_cached_key_with_settlement<P,T,K>` supports a projected key with a mandatory disposal duty. Both outcomes of the policy’s settlement method consume its key. Vive settles every acquired key before applying the permutation. If settlement declines, it still settles the remaining keys and returns the original residents in their original order. The implicit-disposal path rejects the same mandatory key during checking and native export. [Owning receiver](owners.vive) · [Rejected implicit disposal](cached-key-rejection.vive)

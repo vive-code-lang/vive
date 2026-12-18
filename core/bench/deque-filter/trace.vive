@@ -15,8 +15,8 @@ pub family Filter T owned fill finish_ring dispose_item
       return word(item) & 7
 
   fn current scan:&DequeFilter<T> -> tag
-    using item := deque_filter_probe(scan)?
-    return read_tag(item)?
+    using item := deque_filter_probe(scan)
+    return read_tag(item)
 
   fn revise edit item:T, mode edit tag
     static if owned
@@ -24,7 +24,7 @@ pub family Filter T owned fill finish_ring dispose_item
         tag ^= 1
         tail := tag ^ 90
         if mode == 2
-          replacement := owner.from(tag, tail)?
+          replacement := owner.from(tag, tail)
           drop payload
           payload = move replacement
         else
@@ -38,7 +38,7 @@ pub family Filter T owned fill finish_ring dispose_item
     # Each original tag and its low-bit revision lie in 0..3. The masks
     # keep every tag, none, even tags, or every tag except 1.
     mask := if predicate == 0 then 0b1111 else if predicate == 1 then 0 else if predicate == 2 then 0b0101 else 0b1101
-    scan := deque_filter(move q)?
+    scan := deque_filter(move q)
     seen := 0
     while seen < limit
       if !try invoke current(&scan, tag) break
@@ -66,12 +66,12 @@ pub family Filter T owned fill finish_ring dispose_item
     h = 33 * h + seen
 
   pub fn retained cap n front limit predicate mode -> result
-    q := deque_init<T>(0)?
+    q := deque_init<T>(0)
     h := 11
     on fail finish_ring(move q, false, edit h)
-    deque_reserve_exact(edit q, cap)?
-    fill(edit q, n, front)?
-    filter_trace(edit q, limit, predicate, mode, edit h)?
-    h = 33 * h + deque_len(&q)?
+    deque_reserve_exact(edit q, cap)
+    fill(edit q, n, front)
+    filter_trace(edit q, limit, predicate, mode, edit h)
+    h = 33 * h + deque_len(&q)
     finish_ring(move q, true, edit h)
     return h

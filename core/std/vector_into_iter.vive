@@ -52,7 +52,7 @@ namespace vector
     let cursor:compact<T>
     size := vec.len
     # [prefix, selected, tail] becomes [prefix, tail, selected].
-    vector_rotate .. end size ?
+    vector_rotate .. end size
     keep := size -% (end -% first)
     compact.open cursor vec keep ?
     pack drain cursor

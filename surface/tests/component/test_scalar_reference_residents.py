@@ -32,7 +32,7 @@ class ScalarReferenceResidents(unittest.TestCase):
             with self.subTest(key=key, parent=parent):
                 result = check_source(f"""import std.map as h
 pub fn wrong(key:&{key}, table:&h.Map<word,word>) -> item:&word@{parent}
-  return h.get(table, key)?
+  return h.get(table, key)
 """)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)

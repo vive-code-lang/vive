@@ -41,7 +41,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
   let head := Vive.Surface.Frame.FamilyBody.group lines s.pos
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
-  | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .error msg
+  | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books = .error msg
   | .selection => Vive.Surface.Frame.FamilyPass.iteration path lines (masked mask) s = .error msg ∨
       ∃ b scope, Iteration path lines (masked mask) s b scope ∧
         match scope with

@@ -14,9 +14,9 @@ fn put take tree:Store take key:AuxKey take payload:PackedBytes -> store:Store
   if try invoke btree_entry(move tree, move key, occupied, prior, vacant)
     drop(prior)
     using on fail occupied
-    return btree_occupied_close(move occupied, move payload)?
+    return btree_occupied_close(move occupied, move payload)
   using on fail vacant
-  return btree_vacant_insert(move vacant, move payload)?
+  return btree_vacant_insert(move vacant, move payload)
 
 # Each row starts with the kind byte and the two byte counts.
 fn row rows:bytes edit at -> key:AuxKey, value:PackedBytes
@@ -24,51 +24,51 @@ fn row rows:bytes edit at -> key:AuxKey, value:PackedBytes
   key_len := rows[at + 1]
   value_len := rows[at + 2]
   at += 3
-  using on fail text := packed_from(rows, at, key_len)?
+  using on fail text := packed_from(rows, at, key_len)
   at += key_len
-  value = packed_from(rows, at, value_len)?
+  value = packed_from(rows, at, value_len)
   at += value_len
   key = AuxKey(kind, move text)
 
 pub fn aux_load rows:bytes -> tree:Store
-  tree = btree_init(4)?
+  tree = btree_init(4)
   at := 0
   while at < rows.len
     if !try invoke row(rows, edit at, key, value)
       drop(tree)
       fail
-    tree = put(move tree, move key, move value)?
+    tree = put(move tree, move key, move value)
 
 fn matches key:&AuxKey probe:&AuxKey -> found
   if key.kind != probe.kind return 0
-  return packed_starts_with(&key.text, &probe.text)?
+  return packed_starts_with(&key.text, &probe.text)
 
 fn emit pair:&Pair edit out:mutbytes -> written
   using text := &pair.key.text
   using value := &pair.value
-  key_len := packed_len(text)?
-  value_len := packed_len(value)?
+  key_len := packed_len(text)
+  value_len := packed_len(value)
   size := 2 + key_len + value_len
   guard size <= out.len
   out[0] = key_len
   out[1] = value_len
-  packed_write(text, out, 2)?
-  packed_write(value, out, 2 + key_len)?
+  packed_write(text, out, 2)
+  packed_write(value, out, 2 + key_len)
   return size
 
 pub fn aux_first rows prefix:bytes edit out:mutbytes, kind -> written
   guard kind <= 255
-  using tree := aux_load(rows)?
-  using query := AuxKey(kind, packed_from(prefix, 0, prefix.len)?)
+  using tree := aux_load(rows)
+  using query := AuxKey(kind, packed_from(prefix, 0, prefix.len))
   if !try invoke btree_bound(&tree, &query, 0, 0, pair) return 0
   using pair
-  if matches(&pair.key, &query)? == 0 return 0
-  return emit(pair, edit out)?
+  if matches(&pair.key, &query) == 0 return 0
+  return emit(pair, edit out)
 
 # A short destination (2) counts the terminal callback without writing its row.
 # Requested cancellation (1) counts the same callback and keeps its whole row.
 fn visit pair:&Pair probe:&AuxKey edit out:mutbytes, fail_at edit status written calls -> stop
-  if matches(&pair.key, probe)? == 0 return 1
+  if matches(&pair.key, probe) == 0 return 1
   callback := calls
   calls += 1
   if !try invoke emit(pair, edit out[written,out.len - written], size)
@@ -87,20 +87,20 @@ static table Readers
 static for path entry directional in Readers
   fn walk_{path} view:&Store probe:&AuxKey edit out:mutbytes, fail_at -> status written calls
     static if directional
-      using scan := btree_read_from(view, edit probe, 0, 0)?
+      using scan := btree_read_from(view, edit probe, 0, 0)
     static else
-      using scan := btree_range_from(view, edit probe, 0)?
+      using scan := btree_range_from(view, edit probe, 0)
     code, size, count := 0, 0, 0
     while try invoke btree_{path}_next(view, edit scan, pair)
       using pair
-      if visit(pair, probe, edit out, fail_at, edit code size count)? != 0 break
+      if visit(pair, probe, edit out, fail_at, edit code size count) != 0 break
     return code, size, count
 
   pub fn {entry} rows prefix:bytes edit out:mutbytes, kind fail_at -> status written calls
     guard kind <= 255
-    using tree := aux_load(rows)?
-    using query := AuxKey(kind, packed_from(prefix, 0, prefix.len)?)
-    return walk_{path}(&tree, &query, edit out, fail_at)?
+    using tree := aux_load(rows)
+    using query := AuxKey(kind, packed_from(prefix, 0, prefix.len))
+    return walk_{path}(&tree, &query, edit out, fail_at)
 
 # Alternate two loans to seek from each resident key before releasing it.
 fn reseek view:&Store probe:&AuxKey edit out:mutbytes, fail_at -> status written calls
@@ -110,11 +110,11 @@ fn reseek view:&Store probe:&AuxKey edit out:mutbytes, fail_at -> status written
     while true
       scope
         using left
-        if visit(left, probe, edit out, fail_at, edit code size count)? != 0 break
+        if visit(left, probe, edit out, fail_at, edit code size count) != 0 break
         if !try invoke btree_bound(view, &left.key, 1, 0, right) break
       scope
         using right
-        if visit(right, probe, edit out, fail_at, edit code size count)? != 0 break
+        if visit(right, probe, edit out, fail_at, edit code size count) != 0 break
         if !try invoke btree_bound(view, &right.key, 1, 0, left) break
   return code, size, count
 
@@ -122,16 +122,16 @@ fn sweep_query view:&Store probe:&AuxKey edit scratch:mutbytes, mode edit h
   let status written calls:word
   never := 0xffffffffffffffff
   match mode
-    0 => status written calls = walk_range(view, probe, edit scratch, never)?
-    2 => status written calls = walk_read(view, probe, edit scratch, never)?
-    _ => status written calls = reseek(view, probe, edit scratch, never)?
+    0 => status written calls = walk_range(view, probe, edit scratch, never)
+    2 => status written calls = walk_read(view, probe, edit scratch, never)
+    _ => status written calls = reseek(view, probe, edit scratch, never)
   guard status == 0
   h = (h * 33 + calls) * 33 + written
   for i in ..written
     h = h * 33 + scratch[i]
 
 pub fn aux_sweep rows queries:bytes edit scratch:mutbytes, passes reseek -> result
-  using tree := aux_load(rows)?
+  using tree := aux_load(rows)
   using view := &tree
   h := 7
   for _ in ..passes
@@ -139,7 +139,7 @@ pub fn aux_sweep rows queries:bytes edit scratch:mutbytes, passes reseek -> resu
     while at < queries.len
       kind := queries[at]
       len := queries[at + 1]
-      using query := AuxKey(kind, packed_from(queries, at + 2, len)?)
+      using query := AuxKey(kind, packed_from(queries, at + 2, len))
       at += 2 + len
-      sweep_query(view, &query, edit scratch, reseek, edit h)?
+      sweep_query(view, &query, edit scratch, reseek, edit h)
   return h

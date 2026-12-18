@@ -1,2 +1,2 @@
 fn zero<T:integer>():bool => true
-pub fn run():bool => zero()?
+pub fn run():bool => zero()

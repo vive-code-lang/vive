@@ -53,7 +53,7 @@ static for path overwrite in Forwarding
     fail
 
   fn {path}_value mode -> value
-    item := ticket(11)?
+    item := ticket(11)
     let spare:owner
     using on fail item
       owner.new spare 5 ?
@@ -62,23 +62,23 @@ static for path overwrite in Forwarding
       using spare
       on fail fault()
       return spare[0] + 100
-    return 200 + read_ticket(move item)?
+    return 200 + read_ticket(move item)
 
 pub fn forwarded_owner -> result
-  first := forward_ticket_value(0)?
+  first := forward_ticket_value(0)
   on fail fault()
-  return first + forward_ticket_value(1)? + reuse_local_value(2)?
+  return first + forward_ticket_value(1) + reuse_local_value(2)
 
 pub fn identity -> result
   let actual
-  using keys := members.init<Ticket>(0)?
-  guard members.insert_if_absent(edit keys, ticket(73)?)? == 1
-  guard members.insert_if_absent(edit keys, ticket(73)?)? == 0
-  using query := ticket(73)?
+  using keys := members.init<Ticket>(0)
+  guard members.insert_if_absent(edit keys, ticket(73)) == 1
+  guard members.insert_if_absent(edit keys, ticket(73)) == 0
+  using query := ticket(73)
     guard members.contains(&keys, &query) == 1
-    actual = read_ticket(members.take(edit keys, &query)?)?
+    actual = read_ticket(members.take(edit keys, &query))
     guard actual == 73
-  using query := ticket(73)?
+  using query := ticket(73)
     guard members.contains(&keys, &query) == 0
     if try invoke members.take(edit keys, &query, unexpected)
       drop unexpected
@@ -89,25 +89,25 @@ pub fn identity -> result
 fn read_pair take key:Ticket take value:Parcel -> a b
   let id
   using on fail value
-    id = read_ticket(move key)?
-  return id, read_parcel(move value)?
+    id = read_ticket(move key)
+  return id, read_parcel(move value)
 
 # Replacing a value keeps the original key. Remove both resident owners
 # using a new query, which itself stays live until after both reads.
 pub fn replacement -> result
-  using map := map_init<Ticket,Parcel>(0)?
-  map_put(edit map, ticket(41)?, parcel(11)?)?
-  map_put(edit map, ticket(41)?, parcel(29)?)?
-  using query := ticket(41)?
-  key value := map_remove_entry(edit map, &query)?
-  a b := read_pair(move key, move value)?
+  using map := map_init<Ticket,Parcel>(0)
+  map_put(edit map, ticket(41), parcel(11))
+  map_put(edit map, ticket(41), parcel(29))
+  using query := ticket(41)
+  key value := map_remove_entry(edit map, &query)
+  a b := read_pair(move key, move value)
   return a * 100 + b
 
 # Find distinct keys whose probe chains wrap through zero.
 fn collide edit id -> item:Ticket
   while true
     id += 1
-    item = ticket(id)?
+    item = ticket(id)
     let h
     value.hash h item
     if h & 7 == 7 return
@@ -124,26 +124,26 @@ fn collision_ticket variant -> item:Ticket
   return Ticket(move data)
 
 pub fn full_collision -> result
-  using keys := members.init<Ticket>(0)?
-  a := collision_ticket(0)?
+  using keys := members.init<Ticket>(0)
+  a := collision_ticket(0)
   let b:Ticket
   let added
   using on fail a
-    b = collision_ticket(1)?
+    b = collision_ticket(1)
     using on fail b
     let left right
     value.hash left a
     value.hash right b
     guard left == right
-    added = members.insert_if_absent(edit keys, move a)?
+    added = members.insert_if_absent(edit keys, move a)
   using on fail b
     guard added == 1
-    added = members.insert_if_absent(edit keys, move b)?
+    added = members.insert_if_absent(edit keys, move b)
   guard added == 1
-  using query := collision_ticket(0)?
-    members.erase(edit keys, &query)?
-  using query := collision_ticket(1)?
-  return read_ticket(members.take(edit keys, &query)?)?
+  using query := collision_ticket(0)
+    members.erase(edit keys, &query)
+  using query := collision_ticket(1)
+  return read_ticket(members.take(edit keys, &query))
 
 fn present keys:&Tickets, query:&Ticket -> found
   if try invoke members.get(keys, query, resident)
@@ -152,35 +152,35 @@ fn present keys:&Tickets, query:&Ticket -> found
   return 0
 
 pub fn cluster -> result
-  using keys := members.init<Ticket>(0)?
+  using keys := members.init<Ticket>(0)
   pos := 0
   first := 0
   second := 0
   for i in ..6
-    guard members.insert_if_absent(edit keys, collide(edit pos)?)? == 1
+    guard members.insert_if_absent(edit keys, collide(edit pos)) == 1
     if i == 0 then first = pos
     if i == 1 then second = pos
 
-  extra := collide(edit pos)?
+  extra := collide(edit pos)
   if !try invoke members.insert_if_absent(edit keys, move extra, added)
-    guard read_ticket(move extra)? == pos
+    guard read_ticket(move extra) == pos
     pos = 0
     for i in ..6
-      using query := collide(edit pos)?
+      using query := collide(edit pos)
       guard present(&keys, &query) == 1
     n := members.len(&keys)
     guard n == 6
     return 6000 + n
 
   guard added == 1 && members.len(&keys) == 7
-  item := ticket(first)?
+  item := ticket(first)
   using on fail item
-    members.erase(edit keys, &item)?
+    members.erase(edit keys, &item)
     guard present(&keys, &item) == 0
-    added = members.insert_if_absent(edit keys, move item)?
+    added = members.insert_if_absent(edit keys, move item)
   guard added == 1
-  using query := ticket(second)?
-    guard read_ticket(members.take(edit keys, &query)?)? == second
+  using query := ticket(second)
+    guard read_ticket(members.take(edit keys, &query)) == second
   n := members.len(&keys)
   guard n == 6
   return 7000 + n
@@ -189,65 +189,65 @@ pub fn cluster -> result
 # Then verify each old pair through an immutable loan and after removal.
 fn populate edit map:Pairs -> count
   for i in 1..7
-    guard map_insert_if_absent(edit map, ticket(i)?, parcel(1000 + i)?)? == 1
-  key := ticket(7)?
+    guard map_insert_if_absent(edit map, ticket(i), parcel(1000 + i)) == 1
+  key := ticket(7)
   let value:Parcel
   using on fail key
-    value = parcel(1007)?
+    value = parcel(1007)
   if try invoke map_insert_if_absent(edit map, move key, move value, added)
     guard added == 1
     return 7
-  a b := read_pair(move key, move value)?
+  a b := read_pair(move key, move value)
   guard a == 7 && b == 1007
   return 6
 
 pub fn map_growth -> result
-  using map := map_init<Ticket,Parcel>(0)?
-  count := populate(edit map)?
+  using map := map_init<Ticket,Parcel>(0)
+  count := populate(edit map)
   guard map_len(&map) == count
   digest := 0
   for i in 1..=count
     expected := 1000 + i
-    using query := ticket(i)?
-    using resident := map_get(&map, &query)?
+    using query := ticket(i)
+    using resident := map_get(&map, &query)
       using data := &resident.payload
       guard data[0] == expected
-    key value := map_remove_entry(edit map, &query)?
-    a b := read_pair(move key, move value)?
+    key value := map_remove_entry(edit map, &query)
+    a b := read_pair(move key, move value)
     guard a == i && b == expected
     digest += a + b
   guard map_len(&map) == 0
   return digest
 
 pub fn ring -> result
-  using q := deque_init<Ticket>(2)?
+  using q := deque_init<Ticket>(2)
   if try invoke deque_pop_back(edit q, unexpected)
     drop unexpected
     fail
-  deque_push_back(edit q, ticket(1)?)?
-  deque_push_back(edit q, ticket(2)?)?
-  first := read_ticket(deque_pop_front(edit q)?)?
-  deque_push_back(edit q, ticket(3)?)?
-  extra := ticket(4)?
+  deque_push_back(edit q, ticket(1))
+  deque_push_back(edit q, ticket(2))
+  first := read_ticket(deque_pop_front(edit q))
+  deque_push_back(edit q, ticket(3))
+  extra := ticket(4)
   if try deque_push_front(edit q, move extra)
-    back := read_ticket(deque_pop_back(edit q)?)?
-    front := read_ticket(deque_pop_front(edit q)?)?
+    back := read_ticket(deque_pop_back(edit q))
+    front := read_ticket(deque_pop_front(edit q))
     return first * 1000 + back * 10 + front
-  returned := read_ticket(move extra)?
-  front := read_ticket(deque_pop_front(edit q)?)?
-  back := read_ticket(deque_pop_back(edit q)?)?
+  returned := read_ticket(move extra)
+  front := read_ticket(deque_pop_front(edit q))
+  back := read_ticket(deque_pop_back(edit q))
   return first * 1000 + returned * 100 + front * 10 + back
 
 # A missing open leaves the collection available. Dropping the entry
 # destroys its key and remainder while the query and extracted value live.
 fn abandon_queue -> item:Ticket
-  using on fail q := deque_init<Ticket>(2)?
-  deque_push_back(edit q, ticket(31)?)?
-  deque_push_back(edit q, ticket(47)?)?
+  using on fail q := deque_init<Ticket>(2)
+  deque_push_back(edit q, ticket(31))
+  deque_push_back(edit q, ticket(47))
   if try invoke deque_open(move q, 8, bad_entry, unexpected)
     drop(bad_entry, unexpected)
     fail
-  entry value := deque_open(move q, 1)?
+  entry value := deque_open(move q, 1)
   drop entry
   return move value
 
@@ -255,92 +255,92 @@ type Ledger = HashMap<Ticket,Ticket>
 
 fn keep edit map:Ledger take item:Ticket, id
   using on fail item
-  map_put(edit map, ticket(id)?, move item)?
+  map_put(edit map, ticket(id), move item)
 
 fn populate_ledger -> map:Ledger
-  item := abandon_queue()?
+  item := abandon_queue()
   using on fail item
-    map = map_init<Ticket,Ticket>(2)?
+    map = map_init<Ticket,Ticket>(2)
   using on fail map
-  keep(edit map, move item, 1)?
-  keep(edit map, ticket(83)?, 2)?
+  keep(edit map, move item, 1)
+  keep(edit map, ticket(83), 2)
 
 pub fn abandon -> result
-  map := populate_ledger()?
+  map := populate_ledger()
   let query value:Ticket
   using on fail map
-    using missing := ticket(8)?
+    using missing := ticket(8)
       if try invoke map_open(move map, &missing, bad_entry, unexpected)
         drop(bad_entry, unexpected)
         fail
-    using on fail query = ticket(2)?
-    entry item := map_open(move map, &query)?
+    using on fail query = ticket(2)
+    entry item := map_open(move map, &query)
     drop entry
     value = move item
   using on fail value
-    guard read_ticket(move query)? == 2
-  return read_ticket(move value)?
+    guard read_ticket(move query) == 2
+  return read_ticket(move value)
 
 # The helper owns two live payloads and its suspended caller owns a third.
 # A fault unwinds both frames. An ordinary refusal returns to the caller.
 fn fail_inside take arg:Ticket
   using arg
-  another := ticket(63)?
+  another := ticket(63)
   fault()
 
 pub fn fault_probe -> result
-  using caller := ticket(61)?
-  arg := ticket(62)?
+  using caller := ticket(61)
+  arg := ticket(62)
   invoke fail_inside arg either
   return 999
 
 pub record Interval repr C start width:word derive copy forget
 
 fn check_prefix rows:&SmallBuffer<Interval> count:word
-  prefix := rows.small_items()?
+  prefix := rows.small_items()
   guard prefix.len == count && prefix[0].start == 5 && prefix[0].width == 9
   if count == 2 then guard prefix[1].start == 14 && prefix[1].width == 16
 
 pub fn small_rows() -> result:word
   using rows:SmallBuffer<Interval> := ..0
-  rows.small_push_reserved(Interval(5 7))?
+  rows.small_push_reserved(Interval(5 7))
   part := 2
   expand EditSmall cells rows
     cells[0].width += part
-  check_prefix(&rows, 1)?
+  check_prefix(&rows, 1)
   if !try invoke small_reserve rows 2
-    check_prefix(&rows, 1)?
+    check_prefix(&rows, 1)
     return 1
-  rows.small_push_reserved(Interval(0 7))?
+  rows.small_push_reserved(Interval(0 7))
   expand EditSmall cells rows
     cells[1].start = cells[0].start + cells[0].width
     cells[1].width += cells[0].width
-  check_prefix(&rows, 2)?
+  check_prefix(&rows, 2)
   # Shrink within retained capacity, then fill the new tail on expansion.
   using source:Vector<Interval> := ..0
   seed := Interval(5 9)
   if !try invoke vector_resize_exact source 2 seed return 1
-  source.vector_resize_exact(1 seed)?
-  source.vector_resize_exact(2, Interval(14 16))?
+  source.vector_resize_exact(1 seed)
+  source.vector_resize_exact(2, Interval(14 16))
   using single:SmallBuffer<Interval> := ..0
-  single.small_assign(source[..1])?
-  check_prefix(&single, 1)?
-  rows.small_fill(1 seed)?
-  check_prefix(&rows, 1)?
-  rows.small_assign(source[..])?
-  check_prefix(&rows, 2)?
+  single.small_assign(source[..1])
+  check_prefix(&single, 1)
+  rows.small_fill(1 seed)
+  check_prefix(&rows, 1)
+  rows.small_assign(source[..])
+  check_prefix(&rows, 2)
   if !try invoke small_fill rows 257 seed
-    check_prefix(&rows, 2)?
+    check_prefix(&rows, 2)
     return 1
-  check_prefix(&rows, 257)?
-  rows.small_fill(1 seed)?
-  check_prefix(&rows, 1)?
-  rows.small_fill(0 seed)?
-  empty := rows.small_items()?
+  check_prefix(&rows, 257)
+  rows.small_fill(1 seed)
+  check_prefix(&rows, 1)
+  rows.small_fill(0 seed)
+  empty := rows.small_items()
   guard empty.len == 0
   next := Interval(14 16)
-  rows.small_fill(257 next)?
-  prefix := rows.small_items()?
+  rows.small_fill(257 next)
+  prefix := rows.small_items()
   guard prefix.len == 257
   for item in prefix
     guard item == next

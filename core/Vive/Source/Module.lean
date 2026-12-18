@@ -96,19 +96,26 @@ def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Im
   let moduleExports := owners.fold (fun index _ owner => index.insertIfNew owner {}) modules
   return (← Snapshot.capture paths supplied choices {moduleExports,owners,interfaces}).toFiles
 
+/-- Bind the same source graph for ordinary file commands, typed entries
+    and the editor. Replacement trials also retain their reader inputs. -/
+def Files.bindEntry (files : Files) (retain : Bool)
+    (seed : Surface.Frame.Callables := {}) (symbol : FileSymbols := FileSymbols.plain)
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) : Except String Files :=
+  files.bindFrameImports none seed symbol types (retainReaderTypes := retain)
+
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})
     (seed : Surface.Frame.Callables := {})
     (symbol : FileSymbols := FileSymbols.plain)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) : IO Files := do
   let files ← captureRoots paths supplied choices
-  IO.ofExcept (files.bindFrameImports none seed symbol types)
+  IO.ofExcept (files.bindEntry false seed symbol types)
 
 /-- File commands and the editor share a capture, including explicit provider roots. -/
 def loadEntry (path : System.FilePath) (supplied : Texts) (providers : List System.FilePath := [])
     (retainReaderTypes := false) : IO Files := do
   let snap ← Snapshot.capture [path] supplied {} {} providers
-  IO.ofExcept (snap.toFiles.bindFrameImports (retainReaderTypes := retainReaderTypes))
+  IO.ofExcept (snap.toFiles.bindEntry retainReaderTypes)
 
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
   loadRoots [path] supplied choices

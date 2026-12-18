@@ -6,8 +6,8 @@ record Pair left right:Digit derive copy forget
 fn pair(a b:Digit) => Pair(a, b)
 fn choose(p:Pair) => if p.right == 0 then Result.Err<Digit,Digit>(p.left) else Result.Ok<Digit,Digit>(p.right)
 
-pub fn select(a b:Digit):Result<Digit,Digit> => choose(pair(a, b)?)?
+pub fn select(a b:Digit):Result<Digit,Digit> => choose(pair(a, b))
 pub fn digit(a b:Digit):Digit
-  match select(a, b)?
+  match select(a, b)
     Ok(x) => return x
     Err(y) => return y

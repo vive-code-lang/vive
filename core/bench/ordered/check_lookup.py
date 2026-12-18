@@ -65,7 +65,7 @@ def expected(is_map,n,target,denied):
 def negatives(tmp):
     programs={
         'tree_view': ('fn bad(take tree:BTreeMap<word,word>, q:word) -> result:word\n'
-                      '  using tree\n  pair := btree_get_key_value(&tree, &q)?\n'
+                      '  using tree\n  pair := btree_get_key_value(&tree, &q)\n'
                       '  drop tree\n  return pair.value','live read span or reference'),
         'slots_origin': ('fn bad(a:&slots<word>, b:&slots<word>) -> out:ref<word>@a\n'
                          '  slots.borrow out b 0 ?','must derive from'),

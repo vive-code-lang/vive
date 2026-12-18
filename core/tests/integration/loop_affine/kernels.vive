@@ -179,7 +179,7 @@ pub fn borrowed_words(edit dst:mutbytes, size count:word)
   using src
   for i in ..size
     src[i] = i +% 1
-  copy_owner(edit dst, &src, count)?
+  copy_owner(edit dst, &src, count)
 
 # Each 32-byte record contributes one little-endian tag.
 pub fn tag_digest(tags:bytes, first source_bytes:word):word

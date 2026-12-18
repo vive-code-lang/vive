@@ -21,7 +21,9 @@ def callsAt (files : Files) (path : String) :=
 
 def Relinked (files : Files) (path : String) (raw unit : Module) :=
   ∃ linked, files.names[path]?.elim (.ok raw) (·.link raw (callsAt files path)) = .ok linked ∧
-    unit = {linked with dependencies := files.dependencies[path]?.getD [], frameNames := (files.names[path]?.getD {}).frameNames files.frameImports[path]?}
+    unit = {linked with
+      dependencies := files.dependencies[path]?.getD []
+      frameNames := (files.names[path]?.getD {}).frameNames files.frameImports[path]?}
 
 theorem moduleAt_linked {files : Files} (read : files.moduleAt path text = .ok unit) :
     ∃ raw, parseAt files path text = .ok raw ∧ Relinked files path raw unit := by

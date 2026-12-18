@@ -39,8 +39,8 @@ fn score(take reply:Reply):Wide
       return total
 
 pub fn run(n:Wide, flag:bool):Wide
-  original := make(n, flag)?
+  original := make(n, flag)
   saved := original
   original = Refused(0)
-  forwarded := retain(saved)?
-  return score(move forwarded)?
+  forwarded := retain(saved)
+  return score(move forwarded)

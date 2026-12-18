@@ -29,7 +29,7 @@ pub fn reserve(capacity) -> count
   slots.finish cells pool
   using cells
   count +%= cells.len
-  return count +% slots.take(cells, 0)? or return count
+  return count +% slots.take(cells, 0) or return count
 
 fn race(out:&destinations<word>, id) -> win
   if try slots.claim(dst, out, 0)
@@ -75,7 +75,7 @@ pub fn scatter() -> sum !{spawn}
       if try invoke parallel write(a, l, 17) | write(b, r, 25)
         slots.finish cells pool
         using cells
-        return 100 *% slots.take(cells, 0)? +% slots.take(cells, 1)?
+        return 100 *% slots.take(cells, 0) +% slots.take(cells, 1)
       slots.cancel b r
     slots.cancel a l
   slots.finish cells pool

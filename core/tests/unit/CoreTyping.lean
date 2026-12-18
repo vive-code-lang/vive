@@ -13,7 +13,7 @@ open Vive.Core
 end").isOk
 
 private def embeddedImport : Result Bool := do
-  let raw := [("root.vive","pub/* β */import sibling (add)\npub fn run():word => add(6)?"),
+  let raw := [("root.vive","pub/* β */import sibling (add)\npub fn run():word => add(6)"),
               ("sibling.vive","pub fn add(a:word):word => a +% 1")]
   let fs ← Vive.Source.Files.embedded raw
   let checked ← Vive.Compiler.fromFiles fs
@@ -225,7 +225,7 @@ end"
 
 #guard match Vive.Compiler.fromSource childRefusal with
   | .error reason =>
-    (reason.splitOn "'held' must be vacant when '?' returns err from procedure 'guarded' (guarded/test:").length > 1
+    (reason.splitOn "'held' must be vacant when procedure 'guarded' propagates refusal (guarded/test:").length > 1
   | .ok _ => false
 
 -- Reified field slots can have different names for one address.
@@ -392,7 +392,7 @@ private def joinedParents : Bool := Id.run do
 private def joinedReborrows : Bool := Id.run do
   let .ok g := Vive.Compiler.fromSource "fn hold<T>(x:&T):&T@x => &x
 pub fn choose(flag:bool,x y:word):word
-  p:&word := if flag then hold(hold(&x)?)? else &y
+  p:&word := if flag then hold(hold(&x)) else &y
   return word(p)" | return false
   let .ok stage := Optimizer.throughCalls g "choose" true {} | return false
   let target := stage.called.graph

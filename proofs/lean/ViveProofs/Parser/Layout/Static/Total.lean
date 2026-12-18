@@ -8,8 +8,7 @@ import ViveProofs.Parser.Layout.Static.Reader
     enclosing walk advances to a strictly later token. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical (expandStatic)
-open Vive.Surface.Frame.Logical.Static (expand walk Level)
+open Vive.Surface.Frame.Logical.Static (Level)
 open Lean.Order
 open scoped Vive.Analysis.ResultOrder
 
@@ -86,14 +85,14 @@ private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path 
     | error msg => exact valid.failure h
 termination_by ts.size
 
-theorem outcomes (term : EndMarker ts) : Result path (expandStatic codes path ts) := selected ts term
+theorem outcomes (term : EndMarker ts) : Result path (expand none codes path ts) := selected ts term
 
-theorem defined (term : EndMarker ts) : expandStatic codes path ts ≠ ⊥ := (outcomes term).defined
+theorem defined (term : EndMarker ts) : expand none codes path ts ≠ ⊥ := (outcomes term).defined
 
 theorem results (term : EndMarker ts) :
     (∃ out, Expansion none codes path ts out) ∨
-    (∃ msg, expandStatic codes path ts = .error msg ∧ Total.Diagnostic path msg) := by
-  cases read : expandStatic codes path ts with
+    (∃ msg, expand none codes path ts = .error msg ∧ Total.Diagnostic path msg) := by
+  cases read : expand none codes path ts with
   | ok out => exact .inl ⟨out,expand_iff.mp read⟩
   | error msg => exact .inr ⟨msg,rfl,(outcomes term).failure read⟩
 

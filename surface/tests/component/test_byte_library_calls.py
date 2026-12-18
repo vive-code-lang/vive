@@ -44,8 +44,8 @@ class ByteLibraryCalls(unittest.TestCase):
     def test_a_provider_cannot_reinterpret_the_view_as_a_word_or_mutable_storage(self):
         source = SOURCE.read_text()
         calls = [
-            'pub fn bad_word(input:word):Header => header(input)?',
-            'pub fn cast(input:bytes):word => word(input)?',
+            'pub fn bad_word(input:word):Header => header(input)',
+            'pub fn cast(input:bytes):word => word(input)',
             'pub fn grant(input:bytes):mutbytes => input',
             'pub fn write(input:bytes)\n  input[0] = 1',
         ]
@@ -58,7 +58,7 @@ class ByteLibraryCalls(unittest.TestCase):
             load(SOURCE, source=altered)
 
     def test_named_input_reports_a_misspelled_role(self):
-        source = SOURCE.read_text().replace('av1.header(input)?', 'av1.header(source: input)?')
+        source = SOURCE.read_text().replace('av1.header(input)', 'av1.header(source: input)')
         with self.assertRaisesRegex(Diagnostic, "'input'"):
             load(SOURCE, source=source)
 

@@ -20,30 +20,30 @@ fn geometry n mode -> ac an bc bn
 fn transform<T> edit a b:Deque<T>, n mode
   if mode < 2 return
   if mode < 5
-    deque_append(edit a b)?
+    deque_append(edit a b)
   else if mode < 8
     cut := n >> 1
     if mode == 6 then cut = 0
     if mode == 7 then cut = n
-    suffix := deque_split_off(edit a, cut)?
+    suffix := deque_split_off(edit a, cut)
     drop b
     move suffix b
   else if mode == 8
-    size := deque_len(&a)?
-    deque_reserve(edit a, n - size)?
+    size := deque_len(&a)
+    deque_reserve(edit a, n - size)
 
 static for Item in [word, owner]
   pub fn ring_{Item} n mode -> result
     ac, an, bc, bn := geometry(n, mode)
     h := 7
-    a := deque_init<Item>(ac)?
+    a := deque_init<Item>(ac)
     using on fail a
-      fill_{Item}(edit a, an, 0, an >> 2)?
-      b := deque_init<Item>(bc)?
+      fill_{Item}(edit a, an, 0, an >> 2)
+      b := deque_init<Item>(bc)
       using on fail b
-        fill_{Item}(edit b, bn, an, bn - (bn >> 2))?
-        transform(edit a b, n, mode)?
-        if mode == 8 then fill_{Item}(edit a, n - an, an, 0)?
-      pop_{Item}(move b, edit h)?
-    pop_{Item}(move a, edit h)?
+        fill_{Item}(edit b, bn, an, bn - (bn >> 2))
+        transform(edit a b, n, mode)
+        if mode == 8 then fill_{Item}(edit a, n - an, an, 0)
+      pop_{Item}(move b, edit h)
+    pop_{Item}(move a, edit h)
     return h

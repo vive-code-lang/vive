@@ -7,7 +7,7 @@ import std.btree_set (btree_set_contains, btree_set_get, btree_set_init, btree_s
 pub resource Ticket number:word
 
 pub fn tickets()
-  table := map_init<word,Ticket>(1)?
+  table := map_init<word,Ticket>(1)
   recovered := word(false)
   for i in 1..3
     offer := Ticket(i)
@@ -28,7 +28,7 @@ pub record Priority order rank:word serial:word derive copy forget
 pub record Amount n:word derive copy forget
 
 pub fn members()
-  using members := unique.init<owner>(1)?
+  using members := unique.init<owner>(1)
   let key duplicate:owner
   owner.from key 42 ?
   if !try invoke unique.try_insert(edit members, move key)
@@ -39,31 +39,31 @@ pub fn members()
     fail
   using duplicate
   query_view := &duplicate
-  first := unique.get(&members, query_view)?
-  guard unique.contains(&members, query_view)? == 1, first[0] == 42
-  using taken := unique.take(edit members, query_view)?
-  guard taken[0] == 42, unique.contains(&members, query_view)? == 0
+  first := unique.get(&members, query_view)
+  guard unique.contains(&members, query_view) == 1, first[0] == 42
+  using taken := unique.take(edit members, query_view)
+  guard taken[0] == 42, unique.contains(&members, query_view) == 0
 
-  using queue := btree_set_init<Priority>(1)?
-  guard btree_set_insert_if_absent(edit queue, Priority(9, 1))? == 1
-  guard btree_set_insert_if_absent(edit queue, Priority(9, 2))? == 0
+  using queue := btree_set_init<Priority>(1)
+  guard btree_set_insert_if_absent(edit queue, Priority(9, 1)) == 1
+  guard btree_set_insert_if_absent(edit queue, Priority(9, 2)) == 0
   query := Priority(9, 3)
-  item := btree_set_get(&queue, &query)?
-  guard btree_set_contains(&queue, &query)? == 1
+  item := btree_set_get(&queue, &query)
+  guard btree_set_contains(&queue, &query) == 1
   guard item.serial == 1
 
 pub fn main()
-  tickets()?
-  members()?
-  using tree := btree_init<Priority,Amount>(16)?
+  tickets()
+  members()
+  using tree := btree_init<Priority,Amount>(16)
   for i in 0..14
-    guard btree_insert_if_absent(edit tree, Priority(i, 1), Amount(i))? == 1
+    guard btree_insert_if_absent(edit tree, Priority(i, 1), Amount(i)) == 1
   # The duplicate sits at the median of a full child.
   query := Priority(9, 2)
-  guard btree_insert_if_absent(edit tree, Priority(9, 2), Amount(83))? == 0
-  before := btree_copy(&tree, &query)?
-  btree_put(edit tree, Priority(9, 3), Amount(55))?
-  pair := btree_get_key_value(&tree, &query)?
-  guard btree_contains(&tree, &query)? == 1
+  guard btree_insert_if_absent(edit tree, Priority(9, 2), Amount(83)) == 0
+  before := btree_copy(&tree, &query)
+  btree_put(edit tree, Priority(9, 3), Amount(55))
+  pair := btree_get_key_value(&tree, &query)
+  guard btree_contains(&tree, &query) == 1
   guard before.n == 9, pair.key.serial == 1, pair.value.n == 55
-  guard btree_len(&tree)? == 14
+  guard btree_len(&tree) == 14

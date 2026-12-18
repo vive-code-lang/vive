@@ -39,7 +39,7 @@ The function borrows a `span` of words and returns a `Report` with two cases.
 success or the insertion index on refusal. Only a hit needs an upper bound.
 
 The [vector client](stdlib/vector.vive) binds its owner with
-`using vec := vector_init<word>(4)?`. The first refusal handler reports
+`using vec := vector_init<word>(4)`. The first refusal handler reports
 `InitRefused`. After acquisition, a refusal reports `Unexpected` and the
 scope releases the vector. The [map client](stdlib/hashmap.vive) transfers
 the map to an owning iterator and releases whichever owner is live.

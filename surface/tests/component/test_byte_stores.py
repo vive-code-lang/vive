@@ -30,7 +30,7 @@ class ByteStores(unittest.TestCase):
     def test_put_keeps_the_same_public_api_without_a_store(self):
         text = SOURCE.read_text()
         start, end = text.index('  input['), text.index('pub fn literal')
-        control = load(SOURCE, source=text[:start] + '  return Byte(0)?\n\n' + text[end:])
+        control = load(SOURCE, source=text[:start] + '  return Byte(0)\n\n' + text[end:])
         self.assertEqual(load(SOURCE).api('put'), control.api('put'))
 
     def test_readonly_and_scalar_places_cannot_write(self):

@@ -4,37 +4,37 @@ import "../hashmap/table.vive" (mark)
 pub domain Mode = 0..=4
 
 fn add(edit set:s.Set<word>, val item:word, edit bits:word, mask:word)
-  mark(edit bits,mask,s.insert_if_absent(edit set,move item)? == 1)?
+  mark(edit bits,mask,s.insert_if_absent(edit set,move item) == 1)
 
 pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   on fail return 1, 0, 0, 0
-  set := s.init<word>(4)?
+  set := s.init<word>(4)
   on fail
     drop set
     return 2, 0, 0, 0
   guard mode != 4
   bits := 0
   static for k mask in [first 1, second 2, third 4]
-    `add`(edit set,k,edit bits,mask)?
+    `add`(edit set,k,edit bits,mask)
   if mode == 0
     static for k mask in [first 8, second 16, third 32]
-      mark(edit bits,mask,s.contains(set,k)? == 1)?
-    mark(edit bits,64,s.contains(set,fourth)? == 0)?
-    count, room := s.len(set)?, s.capacity(set)?
-    mark(edit bits,128,count == 3)?
-    mark(edit bits,256,room == 4)?
+      mark(edit bits,mask,s.contains(set,k) == 1)
+    mark(edit bits,64,s.contains(set,fourth) == 0)
+    count, room := s.len(set), s.capacity(set)
+    mark(edit bits,128,count == 3)
+    mark(edit bits,256,room == 4)
     drop set
     return 0, count, room, bits | 512
   if mode == 1
-    mark(edit bits,8,s.len(set)? == 3)?
-    mark(edit bits,16,s.take(edit set,first)? == first)?
-    mark(edit bits,32,s.len(set)? == 2)?
-    mark(edit bits,64,s.contains(set,first)? == 0)?
-    s.erase(edit set,second)?
+    mark(edit bits,8,s.len(set) == 3)
+    mark(edit bits,16,s.take(edit set,first) == first)
+    mark(edit bits,32,s.len(set) == 2)
+    mark(edit bits,64,s.contains(set,first) == 0)
+    s.erase(edit set,second)
     bits |= 128
-    mark(edit bits,256,s.len(set)? == 1)?
-    mark(edit bits,512,s.contains(set,second)? == 0)?
-    mark(edit bits,1024,s.contains(set,third)? == 1)?
+    mark(edit bits,256,s.len(set) == 1)
+    mark(edit bits,512,s.contains(set,second) == 0)
+    mark(edit bits,1024,s.contains(set,third) == 1)
     if try invoke s.take set fourth extra
       guard false
     bits |= 2048
@@ -44,33 +44,33 @@ pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
     drop set
     return 0, 1, 4, bits | 8192
   if mode == 2
-    mark(edit bits,8,s.len(set)? == 3)?
-    s.clear(edit set)?
+    mark(edit bits,8,s.len(set) == 3)
+    s.clear(edit set)
     bits |= 16
-    mark(edit bits,32,s.len(set)? == 0)?
-    `add`(edit set,fourth,edit bits,64)?
-    mark(edit bits,128,s.len(set)? == 1)?
-    mark(edit bits,256,s.capacity(set)? == 4)?
-    mark(edit bits,512,s.contains(set,fourth)? == 1)?
-    mark(edit bits,1024,s.contains(set,first)? == 0)?
+    mark(edit bits,32,s.len(set) == 0)
+    `add`(edit set,fourth,edit bits,64)
+    mark(edit bits,128,s.len(set) == 1)
+    mark(edit bits,256,s.capacity(set) == 4)
+    mark(edit bits,512,s.contains(set,fourth) == 1)
+    mark(edit bits,1024,s.contains(set,first) == 0)
     drop set
     return 0, 1, 4, bits | 2048
-  `add`(edit set,fourth,edit bits,8)?
-  mark(edit bits,16,s.len(set)? == 4)?
-  mark(edit bits,32,s.capacity(set)? == 4)?
-  s.reserve(edit set,4)?
+  `add`(edit set,fourth,edit bits,8)
+  mark(edit bits,16,s.len(set) == 4)
+  mark(edit bits,32,s.capacity(set) == 4)
+  s.reserve(edit set,4)
   bits |= 64
-  mark(edit bits,128,s.capacity(set)? == 8)?
+  mark(edit bits,128,s.capacity(set) == 8)
   for i in 0..4
-    `add`(edit set,first+10*(i+1),edit bits,256 << i)?
-  mark(edit bits,4096,s.len(set)? == 8)?
-  mark(edit bits,8192,s.capacity(set)? == 8)?
-  `add`(edit set,first+50,edit bits,16384)?
-  mark(edit bits,32768,s.len(set)? == 9)?
-  mark(edit bits,65536,s.capacity(set)? == 32)?
+    `add`(edit set,first+10*(i+1),edit bits,256 << i)
+  mark(edit bits,4096,s.len(set) == 8)
+  mark(edit bits,8192,s.capacity(set) == 8)
+  `add`(edit set,first+50,edit bits,16384)
+  mark(edit bits,32768,s.len(set) == 9)
+  mark(edit bits,65536,s.capacity(set) == 32)
   static for k mask in [first 131072, second 262144, third 524288, fourth 1048576]
-    mark(edit bits,mask,s.contains(set,k)? == 1)?
+    mark(edit bits,mask,s.contains(set,k) == 1)
   for j in 0..5
-    mark(edit bits,2097152 << j,s.contains(set,first+10*(j+1))? == 1)?
+    mark(edit bits,2097152 << j,s.contains(set,first+10*(j+1)) == 1)
   drop set
   return 0, 9, 32, bits | 67108864

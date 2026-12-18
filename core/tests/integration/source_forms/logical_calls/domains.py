@@ -26,8 +26,8 @@ pub fn caller(x:Code) -> inv next width:word
 domain Total = 0..=20
 pub fn caller(x:word) -> value low high:word
   on fail return 99, 99, 99
-  n := Count(x)?
-  return word(n)?, word(Count.max), word(Total.max)
+  n := Count(x)
+  return word(n), word(Count.max), word(Total.max)
 """, [WORD])
         assert observe(fn, 19) == (19, 19, 20)
         assert observe(fn, 20) == (99, 99, 99)
@@ -44,7 +44,7 @@ pub fn caller(raw:word) -> quantity sum current:word
   v := u.Volume(raw)
   second := Volume(raw)
   n := word(second)
-  return word(v), u.Count(n) + bump(edit n)?, n
+  return word(v), u.Count(n) + bump(edit n), n
 """, [WORD])
         assert observe(fn, 7) == (7, 15, 8)
         assert observe(fn, 1001) == (1001, 0, 0)
@@ -55,7 +55,7 @@ pub fn caller(raw:word):u.Volume
   v:u.Volume := raw
   return v
 """)
-        self.assert_rejected([VIVE, "check", self.source], "Use u.Volume(raw)")
+        self.assert_rejected([VIVE, "check", self.source], "expects u.Volume", "Use .(raw)")
 
     def test_interval_does_not_imply_a_bit_width(self):
         for interval, expr in [("0..=word.max", "x +% 1"), ("0..=255", "x << k")]:
@@ -69,6 +69,6 @@ pub fn caller(x:Rank, k:word):Rank => {expr}
 fn shift<T>(x:T) -> next:T
   int.shift_left next x 1 ?
   return
-pub fn caller(i:Index):Index => shift(i)?
+pub fn caller(i:Index):Index => shift(i)
 """)
         self.assert_rejected([VIVE, "check", self.source], "bit width")

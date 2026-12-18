@@ -7,14 +7,14 @@ arithmetic wrapping
 places: word
 
 fn remove edit q:Deque<SwapItem>, mode index -> item:SwapItem
-  if mode == 1 return deque_swap_remove_front(edit q, index)?
-  return deque_swap_remove_back(edit q, index)?
+  if mode == 1 return deque_swap_remove_front(edit q, index)
+  return deque_swap_remove_back(edit q, index)
 
 pub fn deque_swap_trace cap n front mode left right -> result
   h := 7
-  q := deque_init<SwapItem>(cap)?
+  q := deque_init<SwapItem>(cap)
   on fail finish_ring(move q, false, edit h)
-  fill(edit q, n, front)?
+  fill(edit q, n, front)
   h *= 33
   if try invoke remove(edit q, mode, left, item)
     h++

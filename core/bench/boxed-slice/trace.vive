@@ -6,7 +6,7 @@ arithmetic wrapping
 
 resource BoxDuty payload:owner
 
-fn make_duty tag -> duty:BoxDuty => BoxDuty(owner.from(tag, tag ^ 90)?)
+fn make_duty tag -> duty:BoxDuty => BoxDuty(owner.from(tag, tag ^ 90))
 
 fn settle(take duty:BoxDuty, edit h)
   payload := move duty.payload
@@ -20,32 +20,32 @@ fn scan(view:BoxDuty[], phase, edit h)
 
 fn scan_vec(vec:&Vector<BoxDuty>, phase, edit h)
   h = h * 33 + vec.capacity
-  scan(vec[..], phase, edit h)?
+  scan(vec[..], phase, edit h)
 
 fn append(edit vec:Vector<BoxDuty>, tag, edit h)
-  duty := make_duty(tag)?
-  on fail settle(move duty, edit h)?
-  vector_push(edit vec, move duty)?
+  duty := make_duty(tag)
+  on fail settle(move duty, edit h)
+  vector_push(edit vec, move duty)
 
 pub fn boxed_round_trip n spare refill base -> result
   h := 7
-  vec:Vector<BoxDuty> := vector_init(n + spare)?
+  vec:Vector<BoxDuty> := vector_init(n + spare)
   scope
-    on fail drain_duty(move vec, edit h)?
+    on fail drain_duty(move vec, edit h)
     for i in ..n
-      append(edit vec, base + i, edit h)?
-    scan_vec(&vec, 0, edit h)?
+      append(edit vec, base + i, edit h)
+    scan_vec(&vec, 0, edit h)
     if try invoke vector_into_boxed_slice(move vec, boxed)
       scope
         on fail invoke boxed_slice_into_vec(move boxed, vec)?
-        view := boxed_slice_view(&boxed)?
-        scan(view, 1, edit h)?
-      vec = boxed_slice_into_vec(move boxed)?
-      scan_vec(&vec, 2, edit h)?
-      if refill != 0 then append(edit vec, base + n + 1000, edit h)?
+        view := boxed_slice_view(&boxed)
+        scan(view, 1, edit h)
+      vec = boxed_slice_into_vec(move boxed)
+      scan_vec(&vec, 2, edit h)
+      if refill != 0 then append(edit vec, base + n + 1000, edit h)
     else
-      scan_vec(&vec, 3, edit h)?
-  drain_duty(move vec, edit h)?
+      scan_vec(&vec, 3, edit h)
+  drain_duty(move vec, edit h)
   return h
 
 # Cost roots exclude the ownership observer and the intermediate scans.
@@ -64,22 +64,22 @@ family Cost kind K owns
 
   pub fn boxed_{kind}_cost n spare base unused -> result
     h := 7
-    vec:Vector<K> := vector_init(n + spare)?
+    vec:Vector<K> := vector_init(n + spare)
     scope
       static if owns
-        on fail drain_duty(move vec, edit h)?
+        on fail drain_duty(move vec, edit h)
       static else
         using on fail vec
       for i in ..n
         static if owns
-          item := make_duty(base + i)?
-          on fail settle(move item, edit h)?
+          item := make_duty(base + i)
+          on fail settle(move item, edit h)
         static else
           item := base + i
         buffer.put vec item ?
-      boxed := vector_into_boxed_slice(move vec)?
-      vec = boxed_slice_into_vec(move boxed)?
-    drain_{kind}(move vec, edit h)?
+      boxed := vector_into_boxed_slice(move vec)
+      vec = boxed_slice_into_vec(move boxed)
+    drain_{kind}(move vec, edit h)
     return h
 
 instantiate Cost word word false

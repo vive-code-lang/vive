@@ -39,53 +39,53 @@ static for T owns in [(word, false), (owner, true)]
     fn visit_{kind}_{T} edit cur:Cursor<T>, mode edit h -> count
       step := 0
       while true
-        remaining := observe_{T}(vector_{kind}_slice(&cur)?, mode, edit h)?
+        remaining := observe_{T}(vector_{kind}_slice(&cur), mode, edit h)
         if remaining == 0 || (mode == 5 && step == 1) return remaining
         let item:T
         if (mode == 2 || mode == 4) && (step & 1) != 0
-          item = vector_{kind}_next_back(edit cur)?
+          item = vector_{kind}_next_back(edit cur)
         else
-          item = vector_{kind}_next(edit cur)?
+          item = vector_{kind}_next(edit cur)
         using item
-        h = h * 33 + id_{T}(item)?
+        h = h * 33 + id_{T}(item)
         step++
 
   # Mode 0 builds and pops. Modes 1 and 2 consume the allocation.
   # Modes 3 through 6 recover the survivors of different intervals.
   pub fn cursor_{T} n mode -> result
-    vec := vector_init<T>(n)?
+    vec := vector_init<T>(n)
     h := 7
     using on fail vec
       # The initial capacity is exactly n. Fill those slots with public pushes.
       while vec.len < vec.capacity
         tag := vec.len * 2654435761 + 97
         static if owns
-          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+          vector_push(edit vec, owner.from(tag, tag ^ 90))
         static else
-          vector_push(edit vec, move tag)?
+          vector_push(edit vec, move tag)
     if mode == 1 || mode == 2
       let iter:VectorIntoIter<T>
       using on fail vec
-        iter = vector_into_iter(move vec)?
+        iter = vector_into_iter(move vec)
       on fail cancel(move iter)
-      left := visit_into_{T}(edit iter, mode, edit h)?
-      vector_into_release_empty(move iter)?
+      left := visit_into_{T}(edit iter, mode, edit h)
+      vector_into_release_empty(move iter)
       return h
     if mode >= 3
       first, end := bounds(n, mode)
       let drain:VectorDrain<T>
       using on fail vec
-        drain = vector_drain(move vec, first, end)?
+        drain = vector_drain(move vec, first, end)
       on fail vector_drain_discard(move drain)
-      left := visit_drain_{T}(edit drain, mode, edit h)?
+      left := visit_drain_{T}(edit drain, mode, edit h)
       if left == 0
-        vec = vector_drain_finish_empty(move drain)?
+        vec = vector_drain_finish_empty(move drain)
       else
-        vec = vector_drain_close(move drain)?
+        vec = vector_drain_close(move drain)
     using on fail vec
-    h = h * 33 + vector_len(&vec)?
+    h = h * 33 + vector_len(&vec)
     while try invoke vector_pop(edit vec, item)
       using item
-      h = h * 33 + id_{T}(item)?
-    vector_release_empty(move vec)?
+      h = h * 33 + id_{T}(item)
+    vector_release_empty(move vec)
     return h

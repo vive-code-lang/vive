@@ -115,6 +115,7 @@ open Frame.DeclarationFamily in
 theorem origin_width (row : Frame.RowOrigin) (s : Cursor) (stop : Nat) :
     (originSpan row s stop).1 = (tokenText s stop).length := by
   unfold tokenText originSpan tokenSpan
+  dsimp only
   split
   · rename_i one
     rw [beq_iff_eq.mp one,Nat.fold_succ]
@@ -130,19 +131,27 @@ theorem origin_width (row : Frame.RowOrigin) (s : Cursor) (stop : Nat) :
 def Textual (s : Cursor) (v : String) (t : Cursor) :=
   if (token s).text = "(" then ∃ u,
     GroupedText (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
-      Frame.DeclarationFamily.tokenText s t.pos = v
-  else Capture true s t ∧ Frame.DeclarationFamily.tokenText s t.pos = v
+      Frame.DeclarationFamily.invalidOperand? s t.pos = none ∧ Frame.DeclarationFamily.tokenText s t.pos = v
+  else Capture true s t ∧ (t.pos = s.pos+1 → Frame.DeclarationFamily.atom (token s)) ∧
+    Frame.DeclarationFamily.invalidOperand? s t.pos = none ∧ Frame.DeclarationFamily.tokenText s t.pos = v
 
 theorem textual_iff : Reads Frame.DeclarationFamily.textual s v t ↔ Textual s v t := by
-  by_cases left : (token s).text = "("
-  · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨xs,u,x,r,rfl,eq⟩; exact ⟨u,⟨xs.toList,segments_iff.mp x⟩,r,rfl,eq⟩
-    · rintro ⟨u,⟨xs,x⟩,r,rfl,eq⟩; exact ⟨xs.toArray,u,segments_iff.mpr (by simpa using x),r,rfl,eq⟩
-  · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨_,_,ok,rfl,eq⟩; exact ⟨capture_iff.mp ok,eq⟩
-    · rintro ⟨ok,eq⟩; exact ⟨(),_,capture_iff.mpr ok,rfl,eq⟩
+  by_cases left : (token s).text = "(" <;>
+    simp [Frame.DeclarationFamily.textual,Textual,left,reads_ite,and_assoc,exists_and_left]
+  · constructor
+    · rintro ⟨xs,u,x,r,rest⟩
+      cases ok : Frame.DeclarationFamily.invalidOperand? s (advance u).pos <;> simp [ok] at rest
+      obtain ⟨eq,rfl⟩ := rest
+      exact ⟨u,⟨xs.toList,segments_iff.mp x⟩,r,rfl,ok,eq⟩
+    · rintro ⟨u,⟨xs,x⟩,r,rfl,ok,eq⟩
+      exact ⟨xs.toArray,u,segments_iff.mpr (by simpa using x),r,by simp [ok,eq]⟩
+  · constructor
+    · rintro ⟨_,u,pass,atom,rest⟩
+      cases ok : Frame.DeclarationFamily.invalidOperand? s u.pos <;> simp [ok] at rest
+      obtain ⟨eq,rfl⟩ := rest
+      exact ⟨capture_iff.mp pass,atom,ok,eq⟩
+    · rintro ⟨pass,atom,ok,eq⟩
+      exact ⟨(),_,capture_iff.mpr pass,atom,by simp [ok,eq]⟩
 
 theorem Textual.progress (h : Textual s v t) : Span s t ∧ s.pos < t.pos := by
   unfold Textual at h
@@ -152,17 +161,22 @@ theorem Textual.progress (h : Textual s v t) : Span s t ∧ s.pos < t.pos := by
     exact ⟨Span.advance.trans tail,tail.2⟩
   · exact h.1.progress
 
-def Spelling (capture bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
-  if capture then Capture bare s t ∧ text = "" else Textual s text t
+def Spelling (input : Frame.TemplateInput) (bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
+  if input.captured then Capture bare s t ∧
+    text = (if input matches .capture .constant then Frame.DeclarationFamily.tokenText s t.pos else "")
+  else Textual s text t
 
 theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔ Spelling c b s text t := by
-  cases c
+  unfold Frame.DeclarationFamily.spelling Spelling
+  split
+  · simp [reads_bind,reads_get,reads_pure,and_assoc,exists_and_left,eq_comm (a:=text)]
+    constructor
+    · rintro ⟨_,_,read,rfl,eq⟩; exact ⟨capture_iff.mp read,eq⟩
+    · rintro ⟨read,eq⟩; exact ⟨(),t,capture_iff.mpr read,rfl,eq⟩
   · exact textual_iff
-  · simp [Frame.DeclarationFamily.spelling,Spelling,eq_comm,and_assoc,exists_and_left]
-    intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
 
 def Selected (f : TemplateFormal) (b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
-  Spelling f.input.captured (b || f.key == "..") s x.text t ∧ x = ⟨f,x.text,s,t,none⟩
+  Spelling f.input (b || f.key == "..") s x.text t ∧ x = ⟨f,x.text,s,t,none⟩
 
 theorem selected_iff : Reads (operand f b) s x t ↔ Selected f b s x t := by
   simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,

@@ -35,19 +35,19 @@ theorem more_iff : Reads (Frame.DeclarationFamily.moreParameters fragment) s fla
 def Mode (k : Bool) (s : Cursor) (m : Option Frame.TemplateInput) (t : Cursor) :=
   if k then m = Frame.DeclarationFamily.mode? (token s).text ∧
     (if (Frame.DeclarationFamily.mode? (token s).text).isSome then advance s else s) = t
-  else m = some .text ∧ s = t
+  else m = some (if (token s).text == "static" then .capture .constant else .text) ∧
+    (if (token s).text == "static" then advance s else s) = t
 
 private theorem mode_iff : Reads (Frame.DeclarationFamily.mode k) s m t ↔ Mode k s m t := by
   cases k
-  · simp [Frame.DeclarationFamily.mode,Mode,eq_comm (a:=m)]
+  · by_cases hit : (token s).text = "static" <;>
+      simp [Frame.DeclarationFamily.mode,Mode,hit,eq_comm (a:=m),reads_bind,accept_bind,and_comm]
   · cases h : Frame.DeclarationFamily.mode? (token s).text <;>
       simp [Frame.DeclarationFamily.mode,Mode,h,and_assoc,exists_and_left,eq_comm (a:=m)] <;> exact and_comm
 
 theorem Mode.span (h : Mode k s m t) : Span s t := by
   unfold Mode at h
-  split at h <;> rw [←h.2]
-  · split <;> first | exact .advance | exact .refl
-  · exact .refl
+  split at h <;> rw [←h.2] <;> split <;> first | exact .advance | exact .refl
 
 def TypeRead (s : Cursor) (ty : Frame.TemplateType) (t : Cursor) :=
   ∃ n, Frame.DeclarationFamily.inputType? s = some (ty,n) ∧ {s with pos:=s.pos+n} = t

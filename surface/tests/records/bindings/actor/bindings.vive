@@ -2,7 +2,7 @@ import tick (Wide, Item, tick, score)
 import std.owned_vector (vector_init)
 
 pub fn run(n:Wide, flag:bool):Wide
-  using owner := vector_init<word>(0)?
-  saved := tick(edit owner, Item(n), flag)?
+  using owner := vector_init<word>(0)
+  saved := tick(edit owner, Item(n), flag)
   unpack saved left ready
-  return score(edit owner, left, ready)?
+  return score(edit owner, left, ready)

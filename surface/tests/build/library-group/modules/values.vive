@@ -2,10 +2,10 @@ pub domain N = 0..=20
 pub domain R = 0..=400
 
 fn helper(n:N):R
-  return R(word(n) * word(n))?
+  return R(word(n) * word(n))
 
 pub fn squared(n:N) -> v0:R
-  return helper(n)?
+  return helper(n)
 
 pub fn advanced(n:N) -> v0:N
-  return N(word(n) + 3)?
+  return N(word(n) + 3)

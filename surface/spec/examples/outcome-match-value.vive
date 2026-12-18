@@ -21,25 +21,25 @@ fn checked(right:Positive, reject:Gate):Positive
 pub fn produce(gate reject:Gate):Choice
   original := Pair(2, 9)
   picked := match try probe(gate)
-    ok(_) => Choice.Have(Pair(original.left, checked(original.right, reject)?))
+    ok(_) => Choice.Have(Pair(original.left, checked(original.right, reject)))
     err(_) => Choice.Empty()
   original = Pair(9, 2)
   return picked
 
 pub fn run(gate reject:Gate):Score
-  return match produce(gate, reject)?
+  return match produce(gate, reject)
     Empty => 17
     Have(pair) => Score(pair.left) * 10 + Score(pair.right)
 
 pub fn result(gate reject:Gate):Answer
   original := Pair(7, 3)
   picked := match try probe(gate)
-    ok(_) => Answer.Ok(Pair(original.left, checked(original.right, reject)?))
+    ok(_) => Answer.Ok(Pair(original.left, checked(original.right, reject)))
     err(issue) => Answer.Err(issue)
   original = Pair(3, 7)
   return picked
 
 pub fn value(gate reject:Gate):Score
-  return match result(gate, reject)?
+  return match result(gate, reject)
     Ok(pair) => Score(pair.left) * 10 + Score(pair.right)
     Err(issue) => Score(issue)

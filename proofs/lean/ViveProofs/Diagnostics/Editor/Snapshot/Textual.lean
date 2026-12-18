@@ -32,11 +32,13 @@ theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts ch
   have unique : Unique first.texts := by
     rw [Unique,view,rendered_keys]
     exact ready.unique
-  have direct : Captured.native first.texts key := by
+  have physical : Captured.PhysicalKey first.texts key := by
     intro t seen
     rw [Unique.same unique seen member]
-    exact raw
-  exact Captured.binding_preserves direct (by simp [meta,CoreSyntax.File.Original.none]) raw bind_
+    simpa using (Bool.and_eq_true_iff.mp raw).1
+  refine ⟨raw,.inr ?_⟩
+  exact Captured.binding_cache physical (by simp [meta,CoreSyntax.File.Original.none])
+    Parser.Family.Lines.Projection.init bind_
 
 end Capture
 

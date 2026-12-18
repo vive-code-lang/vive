@@ -183,6 +183,7 @@ private def withFieldWriter (t : Token) (source : Expr)
 
 def fieldSequence : Compile Unit := do
   let action ← take
+  syntaxP (requireLexical action)
   let base ← name
   let source := (← get).cursor.placeExpr base
   if action.text == "read" then
@@ -206,11 +207,9 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
       if st.types[st.path n.text]?.any (st.calls.inlineResult target) then return (indices,← resolveOperand n,false)
     let value ← freshSlot target
     if let some rhs := rhs? then
-      let st ← get
-      let expr := match op with
-        | none => rhs
-        | some o => .binary o (capturedParent st indices lhs) rhs
-      expressionTo value expr
+      if let some o := op then
+        expressionTo value (.binary o (capturedParent (← get) indices lhs) rhs)
+      else expressionTo value rhs
     else supply value
     return (indices,value,true)
   if view then
@@ -231,10 +230,9 @@ private def writableReceiver (e : Expr) : Compile Expr :=
     mutability and carrier checking for the selected byte layout. -/
 def store (supply : String → Compile Unit) : Compile Unit := do
   let t ← peek
-  let target ← syntaxP (valueExpression 12)
-  if target.indexedMethodCall then
-    if let some call ← expressionCall? target then return ← callStatement call
-  let lhs := match target with | .propagate _ p => p | _ => target
+  let lhs ← syntaxP (valueExpression 12)
+  if lhs.indexedMethodCall then
+    if let some call ← expressionCall? lhs then return ← callStatement call
   writableProjection lhs
   let s ← get
   let (op,rhs?) ← if Logical.Layout.Line.valueSource s.cursor.tokens (s.cursor.pos+1) then do
@@ -249,7 +247,8 @@ def store (supply : String → Compile Unit) : Compile Unit := do
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs? supply
   let lhs := (← fixedPacket? lhs).getD lhs
   let .index parent site index := lhs | do
-    let dst ← writablePlace (← placeToken t lhs)
+    let name ← placeToken t lhs
+    let dst ← writablePlace name
     if let some rhs := rhs? then expressionTo dst (Surface.Parser.updated op lhs rhs)
     else supply dst
   let cell ← packedIndex? parent index

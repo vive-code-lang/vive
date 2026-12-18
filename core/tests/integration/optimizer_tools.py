@@ -360,10 +360,10 @@ def surface_import_snapshot(tmp):
     imported = tmp / 'calc.vive'
     alias = tmp / 'values.vive'
     text = tmp / 'authored.vive'
-    text.write_text('pub type N = range<0,31>\npub fn twice(x:N):N\n  return N(x+x)?\n')
+    text.write_text('pub type N = range<0,31>\npub fn twice(x:N):N\n  return N(x+x)\n')
     alias.symlink_to(text.name)
     imported.write_text('import values as v\n'
-                        'pub fn apply(x:word):v.N\n  guard x <= 31\n  return v.twice(v.N(x)?)?\n')
+                        'pub fn apply(x:word):v.N\n  guard x <= 31\n  return v.twice(v.N(x))\n')
     source.write_text('import calc (apply)\npub proc enter in val x:word y?:range<0,31> ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
     mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp,

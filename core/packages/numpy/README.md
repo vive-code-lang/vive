@@ -28,11 +28,11 @@ import numpy (numpy_exact)
 import cpython (py_call)
 
 pub fn inspect(value callback:word) -> count writable:word
-  using array := numpy_exact<u32>(value)?
-  reply := py_call(callback array.owner.handle)?
+  using array := numpy_exact<u32>(value)
+  reply := py_call(callback array.owner.handle)
   drop reply
   let address:word
-  address count writable = array.layout()?
+  address count writable = array.layout()
 ```
 
 Keep the GIL through conversion, callbacks and disposal. An owner
@@ -42,15 +42,15 @@ integers and `f32` and `f64`. The borrowed Python handle is
 
 | Call | Result |
 | --- | --- |
-| `numpy_exact<T>(value)?` | Requires a C-contiguous ndarray with an equivalent native dtype. It shares the payload and can create a base-class view of a subclass. A mismatch refuses without a Python exception. |
-| `numpy_convert<T>(value)?` | Uses NumPy’s ordinary conversion to the requested dtype and C layout. It may allocate or call Python. |
-| `numpy_convert<T>(value, contiguous: 0)?` | Accepts strided arrays and keeps the default safe casting rule. |
-| `numpy_convert<T>(value, force: 1)?` | Permits unsafe casts and keeps the default C layout. Supply both options in declaration order with `force: 1, contiguous: 0`. |
-| `numpy_empty<T>(count)?` | Allocates an uninitialized one-dimensional array. Fill it before publishing. |
-| `array.ndim()?` | Returns the current number of dimensions. |
-| `array.backing()?` | Rechecks the dtype. Returns the borrowed base (or zero), address, element count and whether the array is contiguous in C or Fortran order. |
-| `array.layout()?` | Rechecks C layout and dtype. Returns the current address, element count and writable flag. |
-| `numpy_detach(move array)?` | Transfers one new Python reference, for example as a module result. |
+| `numpy_exact<T>(value)` | Requires a C-contiguous ndarray with an equivalent native dtype. It shares the payload and can create a base-class view of a subclass. A mismatch refuses without a Python exception. |
+| `numpy_convert<T>(value)` | Uses NumPy’s ordinary conversion to the requested dtype and C layout. It may allocate or call Python. |
+| `numpy_convert<T>(value, contiguous: 0)` | Accepts strided arrays and keeps the default safe casting rule. |
+| `numpy_convert<T>(value, force: 1)` | Permits unsafe casts and keeps the default C layout. Supply both options in declaration order with `force: 1, contiguous: 0`. |
+| `numpy_empty<T>(count)` | Allocates an uninitialized one-dimensional array. Fill it before publishing. |
+| `array.ndim()` | Returns the current number of dimensions. |
+| `array.backing()` | Rechecks the dtype. Returns the borrowed base (or zero), address, element count and whether the array is contiguous in C or Fortran order. |
+| `array.layout()` | Rechecks C layout and dtype. Returns the current address, element count and writable flag. |
+| `numpy_detach(move array)` | Transfers one new Python reference, for example as a module result. |
 
 An array reference keeps the Python object alive. It does not prevent
 changes to the array’s flags, dtype, shape or allocation. Resolve the
@@ -74,12 +74,12 @@ A trusted Surface provider can return a one-dimensional view. Add
 import numpy (numpy_detach, numpy_exact, numpy_view)
 
 pub fn share(source:word):word
-  using array := numpy_exact<u32>(source)?
-  address count writable := array.layout()?
-  return numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
+  using array := numpy_exact<u32>(source)
+  address count writable := array.layout()
+  return numpy_detach(numpy_view<u32>(address count array.owner.handle 1))
 ```
 
-`numpy_view<T>(address count base readonly)?` returns a `PyNDArray<T>`
+`numpy_view<T>(address count base readonly)` returns a `PyNDArray<T>`
 over `count` elements. A nonzero `readonly` clears the result’s write
 flag. With zero, an ndarray base supplies the write flag and other
 bases default to writable. The [example](../../../python/numpy_smoke.py)
@@ -90,7 +90,7 @@ Conversion, publication and disposal run with the GIL held. Grant
 owners and element counts.
 
 A provider that already holds a live ndarray can call
-`numpy_layout(owner)?` from `views.vive` to read its address, element
+`numpy_layout(owner)` from `views.vive` to read its address, element
 count and write flag. The caller must establish the dtype and strides
 required for its access, retain the array and control layout changes
 until that access ends.

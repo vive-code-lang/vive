@@ -11,6 +11,6 @@ pub fn run(gate:Gate):Reply
   on fail
     invoke token.finish held done reason either
     fail
-  checked := join<Done>(gate)?
+  checked := join<Done>(gate)
   on fail fail
-  return token.round_trip(move held)?
+  return token.round_trip(move held)

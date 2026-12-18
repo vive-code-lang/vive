@@ -100,14 +100,30 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
   intro base term
   have values (params) := operands_end params origin term
   unfold Frame.DeclarationFamily.call
+  apply Total.After.bind _ _ Total.After.peek
+  intro head
   apply Total.After.bind _ _ (Total.After.expect _)
+  intro _
+  apply Total.After.bind _ _ (Total.After.requireLexical _)
   intro _
   apply Total.After.bind _ _ (Total.After.reference term)
   intro name
   unfold Frame.DeclarationFamily.applyTemplate
   refine Total.After.bind _ _ Total.After.get ?_
   intro cursor
-  cases fs.at? cursor.path origin (Frame.DeclarationFamily.target origin name) <;> resolve values
+  dsimp only
+  let t := Frame.DeclarationFamily.target origin name
+  cases fs.at? cursor.path (Frame.TemplateScope.supplier? origin t.column) t.text with
+  | none => exact Total.After.syntaxError _ _
+  | some f =>
+    dsimp only
+    split
+    · exact Total.After.syntaxError _ _
+    simp only [pure_bind]
+    apply Total.After.bind _ _ (values f.parameters)
+    intro args
+    dsimp only
+    split <;> resolve values
 
 private theorem checked (h : Ends p) : Result path (readLine p path text lineNum) := by
   unfold readLine

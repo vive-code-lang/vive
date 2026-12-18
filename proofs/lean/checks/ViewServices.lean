@@ -231,7 +231,7 @@ end")
   let bits ← IO.ofExcept (Vive.Compiler.fromSource (source ++ "
 pub fn mark dst start count
   pos := start
-  bits_write_unary(dst,edit pos,count)?
+  bits_write_unary(dst,edit pos,count)
 "))
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg bits "mark" (profile:=some true))
   let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,0⟩,12⟩,.word 3,.word 87],fun _ => none,false⟩

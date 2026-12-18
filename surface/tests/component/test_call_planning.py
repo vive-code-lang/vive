@@ -34,8 +34,8 @@ class CallPlanning(unittest.TestCase):
         source = """pub fn run(n:word):word
   if n == 0
     return n
-  return step(n - 1)? + 1
-fn step(n:word):word => run(n)?
+  return step(n - 1) + 1
+fn step(n:word):word => run(n)
 """
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'count.vive'

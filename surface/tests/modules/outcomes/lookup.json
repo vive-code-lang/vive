@@ -10,7 +10,7 @@
     },
     {
       "id": "same-layout-nominals",
-      "source": "import outcomes as a\nimport other as c\npub fn run(n:a.N):a.Report => c.make(c.N(n))?",
+      "source": "import outcomes as a\nimport other as c\npub fn run(n:a.N):a.Report => c.make(c.N(n))",
       "files": {},
       "diagnostic": "S_CORE_REJECTED",
       "mentions": "c.Report",
@@ -18,7 +18,7 @@
     },
     {
       "id": "private-helper",
-      "source": "import outcomes as a\npub fn run(n:a.N):a.N => a.Value(n)?",
+      "source": "import outcomes as a\npub fn run(n:a.N):a.N => a.Value(n)",
       "files": {},
       "diagnostic": "S_NAME",
       "mentions": "a.Value",
@@ -34,7 +34,7 @@
     },
     {
       "id": "missing-arm",
-      "source": "import outcomes as a\npub fn run(n:a.N):a.N\n  match a.compute(n)?\n    Value(v) => return v\n    Fault(_) => return 0\n    Empty => return 0",
+      "source": "import outcomes as a\npub fn run(n:a.N):a.N\n  match a.compute(n)\n    Value(v) => return v\n    Fault(_) => return 0\n    Empty => return 0",
       "files": {},
       "diagnostic": "S_SYNTAX",
       "mentions": "Pair",
@@ -50,9 +50,9 @@
     },
     {
       "id": "missing-scalar-helper",
-      "source": "import bad as b\npub fn run(n:b.N):b.Report => b.next(n)?",
+      "source": "import bad as b\npub fn run(n:b.N):b.Report => b.next(n)",
       "files": {
-        "bad.vive": "pub domain N = 0..=7\npub variant Report = Value payload:N\npub fn next(n:N):Report => Report.Value(Value(n)?)"
+        "bad.vive": "pub domain N = 0..=7\npub variant Report = Value payload:N\npub fn next(n:N):Report => Report.Value(Value(n))"
       },
       "diagnostic": "S_NAME",
       "mentions": "Value",
@@ -60,7 +60,7 @@
     },
     {
       "id": "qualified-scalar-is-not-tag",
-      "source": "import outcomes as a\nimport other as c\npub fn run(n:a.N):c.Report => c.Value(c.N(n))?",
+      "source": "import outcomes as a\nimport other as c\npub fn run(n:a.N):c.Report => c.Value(c.N(n))",
       "files": {},
       "diagnostic": "S_CORE_REJECTED",
       "mentions": "Report",

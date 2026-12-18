@@ -21,7 +21,7 @@ private theorem restore {x y : Line} (eq : metadata x = metadata y) (kind : x.co
 
 theorem Route.payload (r : Route s q i ln) :
     ∃ operands, let v := Transport.sent r.invocation operands
-      let line := {(annotated r.choice.decl ln) with content := .invoke v}
+      let line := {(annotated r.choice ln) with content := .invoke v}
       r.resolved = Refusal.rewrite (if o.scope.closed.contains s.prepared.decl.name
         then Admission.routedLine r.preparedPC line else line) ∧ r.edge = r.invocation.edge := by
   obtain ⟨row,index,note,inv,ops,src,call_,edge⟩ := r.plan.written
@@ -53,11 +53,11 @@ theorem OrdinaryExit.stable {inv : Invocation} (safe : OrdinaryExit inv.edge) (s
 
 theorem Route.carried (r : Route s q i ln) (safe : OrdinaryExit r.invocation.edge) :
     ∃ operands, let v := Transport.sent r.invocation operands
-      q.decl.body[r.pc]? = some (ordered s r.choice.op {(annotated r.choice.decl ln) with content := .invoke v}) ∧ r.edge = r.invocation.edge := by
+      q.decl.body[r.pc]? = some (ordered s r.choice.op {(annotated r.choice ln) with content := .invoke v}) ∧ r.edge = r.invocation.edge := by
   obtain ⟨args,eq,edge⟩ := r.payload
   have ok : OrdinaryExit (Transport.sent r.invocation args).edge := safe
-  have keep : Admission.routedLine r.preparedPC {(annotated r.choice.decl ln) with content := .invoke (Transport.sent r.invocation args)}
-      = {(annotated r.choice.decl ln) with content := .invoke (Transport.sent r.invocation args)} := by
+  have keep : Admission.routedLine r.preparedPC {(annotated r.choice ln) with content := .invoke (Transport.sent r.invocation args)}
+      = {(annotated r.choice ln) with content := .invoke (Transport.sent r.invocation args)} := by
     unfold Admission.routedLine
     dsimp only
     split <;> first | contradiction | rfl

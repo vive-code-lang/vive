@@ -11,8 +11,8 @@ class NativeData(Caller):
         fn = self.export("""pub fn caller(n:word) -> out:word
   make := fn(x:word=1):array<word,1+2> => [x 2 3]
   read := fn(offset:word=1, row:array<word,1+2>):word => offset +% row[0]
-  values := make(n)?
-  out = read(row:values)?
+  values := make(n)
+  out = read(row:values)
 """, [WORD])
         self.assertEqual(observe(fn, 7)[0], 8)
         self.check_framed("sourceEvaluation")
@@ -23,7 +23,7 @@ fn head(window:bytes):word => window[0]
 pub fn caller(data:bytes, n) -> final total count
   index sum := ..0
   for i in ..n
-    index = head(data[index,1])?
+    index = head(data[index,1])
     sum += index
   return index, sum, n
 """, [BYTE, WORD, WORD])
@@ -40,7 +40,7 @@ pub fn caller(start index) -> first last size
   let box:cell<u8[6]>
   cell.new box initial ?
   using box
-  replace(edit box[start..])?
+  replace(edit box[start..])
   sources:bytes[] := [box]
   data := sources[0]
   rows:bytes[] := [static for i in [1 3 0] => data[start + i,2]]
@@ -56,19 +56,19 @@ pub fn caller(start index) -> first last size
 
     def test_window_expressions(self):
         fn = self.export("""places: word
-fn first(src:bytes) -> n => src[0]?
+fn first(src:bytes) -> n => src[0]
 fn advance(edit pos) -> width
   pos +%= 1
   return 1
 
 fn shifted [checked] (src:bytes, x) -> n
-  return first(src[x + 1,1])?
+  return first(src[x + 1,1])
 
 pub fn caller [wrapping] (src:bytes, val x) -> a b checked
   let result:word
   pos := x + 1
   on fail return 88, pos, 0
-  if try invoke first(src[pos,advance(edit pos)?],v)
+  if try invoke first(src[pos,advance(edit pos)],v)
     result = v
   else
     result = 99
@@ -100,7 +100,7 @@ pub record Grid cells:Tile[(
         fn = self.export("""type `else` = u16
 fn size<T>(n:word):word => sizeof<else>() +% sizeof<T>() +% n
 pub fn caller(n:word) -> width alignment bits:word
-  width = size<u8>(n)?
+  width = size<u8>(n)
   alignment = alignof<else>()
   type.bit_width bits `else`
 """, [WORD])
@@ -149,7 +149,7 @@ pub fn caller() -> n:word
   K:u8[1] := [0]
   xs:word[3] := [5,7,9]
   v := match 1
-    1 => type.size(3,xs[K.`len`]?)?
+    1 => type.size(3,xs[K.`len`])
     _ => 0
   if try type.size(m,u8[K::*.len]) then type.size(n,u8[1+2])
   else n = 0
@@ -177,7 +177,7 @@ pub fn caller() -> n:word
   page = ..0
   read := fn(p:&u8[K::*.len*2]):word
     return p.len
-  s := read(&page)?
+  s := read(&page)
   for item in pair where try type.size m array<u8,K::*.len+1>
     s +%= m
   n = s
@@ -211,8 +211,8 @@ pub fn caller() -> n:word
         file = self.work / "split.vive"
         for source in (
             fragment.replace("0x4", "0 x4"),
-            "fn read<T ag:ord>():word => sizeof<Tag>()\npub fn caller():word => read<u16>()?",
-            "signature Size<Tag:`o` rd>():word\nfn read:Size => sizeof<Tag>()\npub fn caller():word => read<u16>()?",
+            "fn read<T ag:ord>():word => sizeof<Tag>()\npub fn caller():word => read<u16>()",
+            "signature Size<Tag:`o` rd>():word\nfn read:Size => sizeof<Tag>()\npub fn caller():word => read<u16>()",
             "pub fn caller():word => sizeof<u 8>()",
             "type MyType = u8\npub fn caller():word => sizeof<My Type>()",
             "pub fn caller(n:word):word => sizeof<u8[1 2]>() +% n",
@@ -237,10 +237,10 @@ pub fn caller(x y) -> value less width
   row[0] = x
   row[1] = y
   let cells:Window
-  cells = part(&row)?
+  cells = part(&row)
   sub := cells[0,1]
-  first := read(cells, sub)?
-  observed := flags(first < cells[1], y > (x))?
+  first := read(cells, sub)
+  observed := flags(first < cells[1], y > (x))
   return first, observed, sizeof<Pair>() + sizeof<Grid>()
 """, [WORD, WORD])
         assert observe(fn, 7, 9) == (7, 2, 28)

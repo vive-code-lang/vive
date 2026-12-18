@@ -102,10 +102,9 @@ private theorem place_using (root : ReadsRoot read rule) :
 
 private theorem computed_iff :
     Reads (Frame.computedOperand? keep) s (some e) t ↔ Computed keep ReadExpr s e t := by
-  have member (key : String) : (!s.fieldNames.isEmpty && s.fieldNames.contains key) =
-      s.fieldNames.contains key := by
-    cases e : s.fieldNames.isEmpty <;> simp [Std.HashMap.contains_of_isEmpty,e]
-  simp [Frame.computedOperand?,member,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
+  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,or_assoc,argument_iff,ReadExpr]
+  cases empty : s.fieldNames.isEmpty <;> by_cases gap : (token s).text = ".." <;>
+    simp [Std.HashMap.contains_of_isEmpty,empty,gap,←and_assoc] <;> intros <;> rfl
 
 theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read keep) s x t ↔ Call keep rule ReadExpr s x t := by

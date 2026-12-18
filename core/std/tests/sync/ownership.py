@@ -67,11 +67,11 @@ fn helper(edit value:word)
   value = next
   invoke atomic_release atom either
 fn nested(edit context:Ctx, edit value:word)
-  helper(edit value)?
+  helper(edit value)
 impl SharedEdit<word> for Ctx
   apply = nested
 fn update(edit s:Shared<word>, edit context:Ctx)
-  shared_with(edit s, edit context)?
+  shared_with(edit s, edit context)
 """, "isolat"),
         (body + """
 fn launch(edit token:Cancellation, take l:Local, take r:Local) -> a:TaskResult<word,word>, b:TaskResult<word,word> ! l, r

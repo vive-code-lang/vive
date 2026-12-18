@@ -54,21 +54,23 @@ def shownWorker (c : Surface.Frame.Callable) :=
     Explain the two roles without changing the spelling of the call. -/
 def Symbol.lenderNote? (s : Symbol) : Option String := do
   let fn ← s.lexical?
-  let paths ← fn.frame.logical.bind (·.inputPaths?)
-  let shared := paths.filterMap fun
-    | (slot,[label]) =>
-      if slot == label || !fn.inputs.any (·.name == slot) then none else some (capturedPlace label)
-    | _ => none
-  guard (!shared.isEmpty)
+  let lenders := fn.frame.withTypes fun ty => fn.frame.formals.filterMap fun f => do
+    let spelling ← ty f
+    let .ok (_,some origins) := Frontend.Header.annotation f.name spelling | none
+    return (f,origins)
+  guard (!lenders.isEmpty)
   let labels := Surface.Frame.inputLabels fn.frame.logical
   let label := fun n => SourceSlots.operandLabel (capturedPlace (labels.getD n n))
+  let inputs := Std.HashMap.ofList (fn.inputs.map fun f => (label f.name,f.name))
+  let shared := lenders.flatMap fun (_,origins) => origins.roots.filterMap fun n =>
+    let shown := label n
+    if inputs[shown]?.any (· != n) then some shown else none
+  guard (!shared.isEmpty)
   let quote := fun n => "'" ++ Surface.spellPlace (label n) ++ "'"
   let lender := fun n =>
     if !shared.contains (label n) then quote n
-    else (if labels.contains n then "input " else "captured place ") ++ quote n
-  let notes := fn.frame.withTypes fun ty => fn.frame.formals.filterMap fun f => do
-    let spelling ← ty f
-    let .ok (_,some origins) := Frontend.Header.annotation f.name spelling | none
+    else (if inputs[label n]? == some n then "input " else "captured place ") ++ quote n
+  let notes := lenders.filterMap fun (f,origins) => do
     guard (origins.roots.any (shared.contains ∘ label))
     let views := match origins with
       | .product a b => lender a ++ " and " ++ lender b ++ ", in that order"
@@ -87,16 +89,13 @@ def Document.wordIn? (d : Document) (site : Lean.Lsp.Range) :=
 
 -- A bare label before a colon is literal. Other words can bind a parameter.
 def expandPlace (env : Surface.Frame.Substitution.Bindings) (t : Token) (label : Bool) :=
-  if t.text.contains '{' then {t with text := Surface.Frame.Substitution.text t.text env}
-  else if label then t else
-    match env[t.text]? with
-    | some text => {t with text}
-    | none => t
+  if label && !t.text.contains '{' then t
+  else {t with text := Surface.Frame.bindName env t.text}
 
 /-- A supplied quoted symbol can be part of a computed worker name. -/
 def workerTerms (env : Surface.Frame.Substitution.Bindings) (row : Array Token)
     (lexical : Token → Bool := fun _ => false) :=
-  let supplied := fun t : Token => t.text.front == '`' && (env.contains t.text || lexical t)
+  let supplied := fun t : Token => t.text.front == '`' && (env.contains (Surface.Frame.Family.operandKey t.text) || lexical t)
   Surface.Frame.rowTemplate (if !row.any supplied then row else
     row.map fun t => if supplied t then {t with role := .composed []} else t)
 

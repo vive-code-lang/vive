@@ -116,6 +116,12 @@ You may start the span at the header's first token or include its
 leading spaces. Headers containing substituted tokens still need a
 full package edit.
 
+Within a fragment body, propose an edit in the original spelling.
+For example, in `guard v != (0)` the span ` != (0)` can become ` != 0`
+even when different expansions supply different names for `v`.
+Keep the span clear of substituted inputs so the reader can check
+the operators and retain the bindings on either side.
+
 ## Edit several definitions together
 
 Choose the outermost caller file or package as the root. The editor checks every proposed replacement together, so you can change a helper's parameters and update its callers in the same plan. If another package consumes the helper, check that package as a root too.
@@ -127,12 +133,12 @@ Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive`
 ```sh
 d=$(mktemp -d)
 printf 'arithmetic wrapping\npub fn step(x:word):word => x + 1\n' > "$d/helper.vive"
-printf 'import "helper.vive"\npub fn go(x:word):word => helper.step(x)?\n' > "$d/main.vive"
+printf 'import "helper.vive"\npub fn go(x:word):word => helper.step(x)\n' > "$d/main.vive"
 ./dev edit inspect "$d/main.vive" step go > "$d/before.json"
 cat > "$d/plan.json" <<'PLAN'
 {
   "edits": {"helper.vive::step": {"move_to": "main.vive"},
-            "main.vive::go": {"body": "=> step(x)?"}},
+            "main.vive::go": {"body": "=> step(x)"}},
   "checks": [{"entry": "go", "inputs": ["18446744073709551615"],
               "expect": {"status": "ok", "result": 0}}]
 }
@@ -225,7 +231,7 @@ each changed caller. `pc` is the checked instruction index, `slots` are
 the physical arguments in callee order, and `success` and `refusal` are
 continuation indices. `places` identifies the caller's frame arguments at
 those positions, with null for local slots. For example, changing
-`charge(..)?` to `charge(.., fee: base)?` can replace `[base, fee]`
+`charge(..)` to `charge(.., fee: base)` can replace `[base, fee]`
 with `[base, base]` even if both procedures keep their public types.
 `windows` and `types` retain the checked selections.
 A callee can move even when its short name stays the same. Slot numbers
@@ -366,6 +372,14 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
 | `--core-library FILE` | Repeat for each provider. Check their declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
+
+In a source reply, `redirects.local` and `redirects.library` list any
+imports that resolved to other files. Each target is relative to the
+requested file’s directory. If `units.vive` links to `impl.vive`,
+`files["units.vive"]` gives the text and `redirects.local["units.vive"]`
+gives `impl.vive`. A copy that drops the link can change the reported
+issuer of a public declaration and the editor revision. Review relative
+paths before recreating links in another directory.
 
 The structured reply describes the types in each signature and the named
 types of checked intermediate values in each selected body. For example, if a

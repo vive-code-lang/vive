@@ -13,7 +13,7 @@ fn retire(slot:word[], take ready:Ready@slot):Reply
 # A nonzero increment refuses after the permit has been consumed.
 pub fn report(slot:word[], take ready:Ready@slot, increment:word) -> tag value:word
   let status:word, payload:Done
-  match retire(slot, move ready)?
+  match retire(slot, move ready)
     Ok(done) => status, payload = 0, done
     Err(code) => status, payload = 1, code
   adjusted := Done(word(payload) + increment)

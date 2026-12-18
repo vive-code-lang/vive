@@ -74,8 +74,9 @@ structure SlotType where
   names : List String
 
 /-- Both the written application and its dependencies matter to a caller. -/
-def slotType? (keep : String → Bool) (s : String) : Option SlotType := do
-  let ty ← (({} : Core.TypeScope).resolve [] (Surface.Frame.unanchored s)).toOption
+def slotType? (keep : String → Bool) (s : String)
+    (read : String → Option Core.Ty := fun t => (({} : Core.TypeScope).resolve [] t).toOption) : Option SlotType := do
+  let ty ← read (Surface.Frame.unanchored s)
   let names := Core.Declarations.typeReferences [ty]
   guard (names.any keep)
   return ⟨ty.spell {},names⟩
@@ -183,70 +184,67 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
 namespace Template
 
 def dependencyMap (key : String) :=
-  ["constants","columnTypes","rowTypes","referencedTypes","referencedFrames"].contains key
+  ["referencedTypes","referencedFrames"].contains key
 
-def additional (key : String) := dependencyMap key || key == "references"
+/-- Pin the complete value of each saved dependency. -/
+def dependencies (old current : Json) : Bool :=
+  match old,current with
+  | .obj a,.obj b =>
+    let saved := fields a
+    let names := Std.HashSet.ofList (saved.map Prod.fst)
+    let kept := (fields b).filter fun r => names.contains r.1
+    together (fun r _ s => r.1 == s.1 && same r.2 s.2) saved kept (List.Subset.refl _)
+  | _,_ => same old current
 
-def nested (key : String) := ["selections","expansions","inputs"].contains key
-
-/-- Project onto saved names without losing their order or repetitions. -/
-def project (key : α → String) (allow : String → Bool) (old current : List α) :=
-  let names := Std.HashSet.ofList (old.map key)
-  current.filter fun x => !allow (key x) || names.contains (key x)
-
-def label : Json → String
-  | .str name => name
-  | _ => ""
-
-/-- New prices, layouts and imported names can extend the report.
-    Every saved occurrence must keep its complete value. -/
-def dependencies (references : Bool) (old current : Json) :=
-  match references, old, current with
-  | true, .arr a, .arr b =>
-    let kept := project label (fun _ => true) a.toList b.toList
-    together (fun v _ w => same v w) a.toList kept (List.Subset.refl _)
-  | false, .obj a, .obj b =>
-    let kept := project Prod.fst (fun _ => true) (fields a) (fields b)
-    together (α := String × Json) (fun r _ s => r.1 == s.1 && same r.2 s.2) (fields a) kept (List.Subset.refl _)
-  | _, _, _ => same old current
-
-/-- Match dependency facts in the scopes that reported them. Every other
-    aspect of the public declaration, including ordered control, is exact. -/
+/-- A partial pin keeps the public header and all named dependencies exact. -/
 def keeps (old current : Json) : Bool :=
   match old,current with
-  | .arr a,.arr b => together (fun v _ w => keeps v w) a.toList b.toList (List.Subset.refl _)
   | .obj a,.obj b =>
-    let visible := project Prod.fst additional (fields a) (fields b)
     together (fun r _ s => r.1 == s.1 &&
-      if additional r.1 then dependencies (r.1 == "references") r.2 s.2
-      else if nested r.1 then keeps r.2 s.2
-      else same r.2 s.2) (fields a) visible (List.Subset.refl _)
-  | _,_ => same old current
-termination_by sizeOf old
-decreasing_by
-  · simp_wf
-    have h := Array.sizeOf_lt_of_mem (show v ∈ a by simpa using ‹v ∈ a.toList›)
-    omega
-  · apply field_size
-    assumption
+      if dependencyMap r.1 then dependencies r.2 s.2 else same r.2 s.2)
+      (fields a) (fields b) (List.Subset.refl _)
+  | _,_ => false
+
+def hasScope (j : Json) : Bool :=
+  (j.getObjValAs? String "scope").toOption == some "definition"
+
+def partial? (j : Json) : Option Json := do
+  let .obj xs := j | none
+  guard ((j.getObjValAs? Bool "partial").toOption == some true)
+  return .obj (xs.erase compare "partial")
+
+/-- Only a saved partial grant can omit individual dependency names. -/
+def accepts (old current : Json) : Bool :=
+  (partial? current).isNone &&
+    match partial? old with
+    | some saved => keeps saved current
+    | none => same old current
 
 end Template
 
 def checkField (name key : String) (old current : Json) (entry : String := name) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
-  | "frame" | "type" | "table" | "codes" | "template" | "signature" | "referencedTypes" | "bindings" =>
-    unless same current old || key == "template" && Template.keeps old current do
+  | "template" =>
+    unless Template.hasScope old do
+      throw s!"{field} has an incompatible approval scope. Compare 'vive package contract --entry {entry}' and renew it manually"
+    unless Template.accepts old current do
+      throw s!"{field} changed. Compare 'vive package contract --entry {entry}'"
+  | "definition" | "providers" | "frame" | "type" | "table" | "codes" | "signature" | "referencedTypes" | "bindings" =>
+    unless same current old do
       throw s!"{field} changed. Compare 'vive package contract --entry {entry}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
   | _ => included current old (field ++ " now needs ")
 
+def unknownField (name key : String) :=
+  s!"{name}.{key} is unknown. Review 'vive package contract' before renewing this approval"
+
 def checkFields (name : String) (compare : String → Json → Json → Result _root_.Unit)
     (promise facts : Json) : Result _root_.Unit := do
   (← Surface.Package.jsonPairs promise).forM fun (key,old) => do
-    let .ok current := facts.getObjVal? key | throw s!"{name}.{key} is unknown"
+    let .ok current := facts.getObjVal? key | throw (unknownField name key)
     compare key old current
 
 /-- Receiver labels select ordinary worker promises without exporting separate names. -/

@@ -1,26 +1,23 @@
-# The body can stop or adjust the next position.
-pub fragment HeapPath syntax hole syntax next syntax more syntax successor
-  while more
-    next = successor
+# Break leaves the hole at its current position.
+pub fragment ClimbHeap static root place hole place parent
+  while hole > root
+    parent = (hole -% (1 -% root)) >> 1
     ..body
-    hole = next
+    hole = parent
 
-pub fragment ClimbHeap syntax root syntax hole syntax parent
-  expand HeapPath hole parent (hole > root) ((hole -% (1 -% root)) >> 1)
-    ..body
-
-# Cell projects the value at index.
-pub fragment DescendHeap syntax root syntax n syntax hole syntax index syntax cell syntax child syntax sibling syntax prefer local step
+# Prefer the right sibling only if both children exist.
+pub fragment DescendHeap static root n:word place hole place index place rows syntax child syntax prefer local step sibling
   static step := 1 - root
-  expand HeapPath hole index (if root != 0 then hole <= n / 2 else hole < n / 2) (2 * hole + step)
-    child := cell
+  while (if root != 0 then hole <= n / 2 else hole < n / 2)
+    index = 2 * hole + step
+    child := rows[index]
     if index + step < n
-      index++
-      sibling := cell
-      index--
-      index += prefer
-      child = cell
+      sibling := rows[index + 1]
+      if prefer(sibling, child)
+        index++
+        child = sibling
     ..body
+    hole = index
 
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
@@ -28,7 +25,8 @@ pub fragment IndexedSift syntax child syntax compare syntax swap place base plac
   at := start
   parents := stop >> 1
   let best:word
-  expand HeapPath at best (at < parents) (at <<% 1)
+  while at < parents
+    best = at <<% 1
     best +%= 1
     right := best +% 1
     chosen := base +% best
@@ -40,7 +38,8 @@ pub fragment IndexedSift syntax child syntax compare syntax swap place base plac
     parent := base +% at
     invoke compare child .. parent chosen order ?
     if order != 0 break
-    swap child parent chosen ?
+    expand swap child parent chosen
+    at = best
 
 pub fragment IndexedHeap syntax swap syntax sift syntax child place base place end syntax policy
   n := end -% base
@@ -48,10 +47,10 @@ pub fragment IndexedHeap syntax swap syntax sift syntax child place base place e
   zero := 0
   while i != 0
     i -%= 1
-    sift(edit child, .., i n)?
+    sift(edit child, .., i n)
   stop := n
   while stop > 1
     stop -%= 1
     last := base +% stop
-    swap child base last ?
-    sift(edit child, .., zero stop)?
+    expand swap child base last
+    sift(edit child, .., zero stop)

@@ -238,18 +238,26 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
   let own := all.take modules.length
   let imported := (all.drop modules.length).map fun m =>
     {m with declarations := m.declarations.filter Vocabulary.retains}
+  let source ← parseLinked (own ++ imported)
+  -- Keep the exact public lookup data when a provider omits its executable bodies.
+  let indexed := Core.deferredIndex fun _ => Std.HashMap.ofList <| source.program.procs.filterMap fun p => do
+    let table ← p.body[0]?.bind (·.literalTable)
+    return (p.name,table.words)
   let header := fun (d : Vive.Source.Declaration) => do
     if Vocabulary.retains d then return some d
-    if let ["table",_,_] := d.words then
+    if let ["table",name,_] := d.words then
       let words := if d.isPrivate then "private" :: d.tableHeader else d.tableHeader
       let tableType? := if d.isCodeColumn then d.tableType? else none
-      return some {header := {d.header with content := .text words},tableType?}
+      let body := if d.isPrivate || d.isCodeColumn then #[] else
+        #[{d.header with content := .text (indexed.get[name]!.toList.map toString)}]
+      return some {header := {d.header with content := .text words},tableType?,body,
+                   sourceName? := d.sourceName?}
     let some p ← d.procedure? | return none
     let call := {d with
       procedure := some p, body := #[], scopedPlaces? := none, labelDuties? := none
       missingCalls? := none}
     return some call.publicLabels
   let headers ← (declared?.getD own).mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
-  return (← parseLinked (own ++ imported), headers)
+  return (source, headers)
 
 end Vive.Frontend

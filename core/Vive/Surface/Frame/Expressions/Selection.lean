@@ -33,7 +33,7 @@ private def Evaluator.rowReceiver? (eval : Evaluator) : Expr → Compile (Option
 /-- Borrow an octet sequence once for a packed access. A selected
     window must fit before the relative offset is evaluated. -/
 def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
-    (access : String → String → Compile Unit) : Compile Unit := do
+    (access : String → String → Compile Unit) (cell? : Option PackedIndex := none) : Compile Unit := do
   let base := ((← byteProjection? base).map Prod.fst).getD base
   let cut := base matches .window ..
   let src := if cut then wireSource base else base
@@ -41,10 +41,18 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   let src := (projection.map Prod.fst).getD src
   let site := base.site
   let name := site.token "["
+  let declared ← declaredByteType? src
+  -- A fixed array is a value. As with nested element reads, retain that
+  -- value when evaluating the subscript can replace the selected row.
+  let mut saved? := none
+  if let (some p,some ty@(.array _ .octet)) := (cell?,declared) then
+    if !cut && ((← editsStorage false src p.pos) || (← p.order?.elim (pure false) (editsStorage false src))) then
+      saved? := some (← eval.value src (some (← freshSlot ty.spelling)))
+  let src := saved?.elim src (Expr.name ∘ site.token)
   let root? ← (placePath src).mapM fun (n,fields) => do
     let place := {n with text := ".".intercalate (n.text :: fields)}
     if editing then writablePlace place else resolveOperand place
-  let some ty ← declaredByteType? src | problem name "unknown packed field source"
+  let some ty := declared | problem name "unknown packed field source"
   let held := cut || (← readsByteColumn indexedTable? src)
   unless root?.isSome || (ty matches .array _ .octet) || held && ty == .bytes do
     problem name "packed fields require an array of u8"
@@ -61,23 +69,12 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   discard <| eval.value (if editing then .unary (site.token "edit") range else range) (some window)
   access window op
   emit site ["drop",window]
+  for slot in saved? do emit site ["clear",slot]
 where
   /-- A layout between cuts produces bytes even when the first cut borrowed a slice. -/
   projectedCut : Expr → Bool
     | .window parent .. => projectedCut parent
     | parent => clipped parent
-
-/-- A fixed array is a value. As with nested element reads, retain that
-    value when evaluating the subscript can replace the selected row. -/
-private def Evaluator.withPackedRead (eval : Evaluator) (source index : Expr) (order : Option Expr)
-    (access : String → String → Compile Unit) : Compile Unit := do
-  if let some ty@(.array _ .octet) ← declaredByteType? source then
-    if (← editsStorage false source index) || (← order.elim (pure false) (editsStorage false source)) then
-      let snapshot ← eval.value source (some (← freshSlot ty.spelling))
-      eval.withPackedView (.name (source.site.token snapshot)) false access
-      emit source.site ["clear",snapshot]
-      return
-  eval.withPackedView source false access
 
 def Evaluator.borrow (eval : Evaluator) (op : Token) (e : Expr) (dest : Option String)
     (known : Option IndexedPath := none) : Compile String := do
@@ -109,8 +106,8 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
   -- Copy the parent only if a later index could replace its storage.
   if (← lastInputEdit path.steps IndexedStep.index (editsStorage true e)) == 0 then
     if view then
-      let place ← resolvePlace (e.site.token "[") path.base
-      accessView e.site place.path path.ty path.steps (fun _ idx => eval.coordinateInput idx) .read out
+      let place ← path.receiver e.site
+      accessView e.site place.path path.ty path.steps (fun _ step => eval.coordinateInput step.index) .read out
     else
       let (place,loans) ← residentPlace e path eval.coordinateInput
       if place.fields.isEmpty then emit e.site ["dup",out,place.root]
@@ -359,7 +356,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
   if let some p ← packedIndex? base idx then
     let src ← if p.order?.isSome then eval.prepareSelection p.source else pure p.source
     return ← packedRead s p.layout.precision dest fun r =>
-      eval.withPackedRead src p.pos p.order? fun root op => do
+      eval.withPackedView src false (cell? := some p) fun root op => do
         let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
         if let some order := p.order? then
           let (endian,i) ← Observe.group do

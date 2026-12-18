@@ -52,7 +52,7 @@ namespace png
   fn general edit src previous:bytes edit dst edit kind bpp -> written
     n := src.len
     cap := dst.len
-    row_shape n cap .. ?
+    row_shape n cap ..
     previous_n := previous.len
     if previous_n != 0
       guard n <= previous_n
@@ -69,7 +69,7 @@ namespace png
     bytes.load above previous i ?
     residual:
     bytes.load value src i ?
-    pixel .. ?
+    pixel ..
     bytes.store dst i value ?
     left, corner = value, above
     drop value, above
@@ -99,9 +99,9 @@ bind channel_step<PngPaeth> reconstruct_paeth
 namespace png
   fn predict_inplace edit src edit row:mutbytes edit n bpp, kind
     if kind == 3
-      channel_scan<PngAverage> .. n bpp ?
+      channel_scan<PngAverage> .. n bpp
       return
-    channel_scan<PngPaeth> .. n bpp ?
+    channel_scan<PngPaeth> .. n bpp
 
   # Independent bytes share one modular addition inside every native word.
   fn add8 a b -> sum
@@ -181,7 +181,7 @@ namespace png
     let scratch
     n := src.len
     cap := dst.len
-    row_shape n cap .. ?
+    row_shape n cap ..
     prev := previous.len
     if prev != 0
       guard n <= prev
@@ -206,7 +206,7 @@ namespace png
     invoke png_copy src dst written ?
     return
     sub:
-    `sub` .. ?
+    `sub` ..
     done:
     written = n
     return

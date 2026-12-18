@@ -3,7 +3,6 @@ import Vive.Frontend.Layouts
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.Header
-import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Tables
 
 namespace Vive.Source
@@ -39,8 +38,9 @@ def InputTemplates.signature? (s : InputTemplates) (origin? : Option (String × 
   | _ =>
     let slot := origin?.elim name fun origin => {name with role := .issuedInput origin}
     let vars := match row.signature? with
-      | some (.inputs _ vars) => vars.map fun t => {t with toSite := name.toSite}
+      | some (.inputs _ vars) => vars
       | _ => #[]
+    let vars := vars.map fun t => {t with toSite := name.toSite}
     return {tokens := vars ++ Surface.Frame.Logical.captured slot}
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
@@ -57,7 +57,8 @@ structure FrameInterface where
 /-- Scope template literals to the declarations that supplied them. -/
 def FrameInterface.forBody (env : FrameInterface) (sites : Array Surface.Frame.RowOrigin) : FrameInterface :=
   let calls := if sites.isEmpty then env.calls else {env.calls with bodySites := sites}
-  let codes := if calls.definitions.isEmpty then env.codes else {env.codes with definition? := calls.scopeAt?}
+  let codes := if calls.definitions.isEmpty then env.codes else
+    {env.codes with definition? := calls.scopeAt?,owner? := calls.owner?}
   {env with calls,codes}
 
 /-- A published input group and a declaration family can share a name. -/
@@ -78,7 +79,9 @@ def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationF
 def ScopedPlace.locate (e : Surface.Frame.Expansion) (p : ScopedPlace) : ScopedPlace :=
   let point := fun (x : Nat × Nat) => (e.site? x.1).elim x (·.tokenSite x.2)
   {p with site := point p.site, start := point p.start, stop := point p.stop,
-          call? := p.call?.map fun (keyword,c) => (point keyword,c)}
+          call? := p.call?.map fun w => {w with
+            keyword := point w.keyword
+            body? := w.body?.map fun b => {b with through := p.stop.1}}}
 
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=

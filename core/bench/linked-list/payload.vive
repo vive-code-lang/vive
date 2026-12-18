@@ -6,38 +6,38 @@ arithmetic wrapping
 
 pub fn list_fill edit list, first stop mode
   for i in first..stop
-    using on fail data := owner.from(i, i ^ 90)?
+    using on fail data := owner.from(i, i ^ 90)
     if i & mode == 0
-      list_push_back(edit list, move data)?
+      list_push_back(edit list, move data)
     else
-      list_push_front(edit list, move data)?
+      list_push_front(edit list, move data)
 
 pub fn list_pop_fold edit list, back edit h
   let data:owner
   if back == 0
-    data = list_pop_front(edit list)?
+    data = list_pop_front(edit list)
   else
-    data = list_pop_back(edit list)?
+    data = list_pop_back(edit list)
   using data
   h = (h * 33 + data[0]) * 33 + data[1]
 
 # A full scan edits each owner before restoring the visit. A front
 # observation restores the unchanged owner and stops at the first visit.
 fn walk edit list, reverse full edit h
-  cur := list_cursor(move list, reverse)?
+  cur := list_cursor(move list, reverse)
   while try invoke list_cursor_open(move cur, visit, data)
     on fail fault()
     tail := data[1]
     h = (h * 33 + data[0]) * 33 + tail
     if full != 0
       data[1] = tail ^ 7
-    cur = list_visit_close(move visit, move data)?
+    cur = list_visit_close(move visit, move data)
     if full == 0 break
     if !try list_cursor_step(edit cur, reverse) break
   if !try invoke list_cursor_close(move cur, list) then fault()
 
 pub fn list_scan edit list, reverse edit h
-  walk(edit list, reverse, 1, edit h)?
+  walk(edit list, reverse, 1, edit h)
 
 pub fn list_front_fold edit list edit h
-  walk(edit list, 0, 0, edit h)?
+  walk(edit list, 0, 0, edit h)

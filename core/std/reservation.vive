@@ -20,7 +20,7 @@ fn pop_into<T>(edit source:buffer<T>, edit target:buffer<T>, count:word)
 
 pub fn pool_reserve<T>(edit pool:buffer<T>, take spare:buffer<T>, count:word) -> batch:Reservation<T> ! spare
   guard spare.len == 0
-  pop_into(edit pool spare, count)?
+  pop_into(edit pool spare, count)
   pack batch spare
 
 pub fn pool_items<T>(batch:&Reservation<T>) -> items:T[]
@@ -32,4 +32,4 @@ pub fn pool_settle<T>(edit pool:buffer<T>, take batch:Reservation<T>, keep:word)
   on fail pack(batch, items)
   guard keep <= items.len
   count := items.len -% keep
-  pop_into(edit items pool, count)?
+  pop_into(edit items pool, count)

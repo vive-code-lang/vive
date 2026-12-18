@@ -38,9 +38,9 @@ namespace byte
     return start, stop
 
   pub fn difference_bounds left right:bytes -> first after
-    return difference_range(left, right, false, 0)?
+    return difference_range(left, right, false, 0)
 
   pub fn unequal_bounds src:bytes value -> first after
     guard value <= u8.max
     fill := value * 0x0101010101010101
-    return difference_range(src, src, true, fill)?
+    return difference_range(src, src, true, fill)

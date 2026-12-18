@@ -31,7 +31,7 @@ class ResourceForwarders(unittest.TestCase):
             (original.replace('(run)', '(run, open_outer as denied)'), 'open_outer'),
             (original.replace('flow: 0', 'flow: 5'), 'outside range'),
             (original.replace('flow: 0', 'flow: false'), 'bool'),
-            (original + '\nfn wrong(flow:w.Flow, value:w.Value):m.Report => run(..)?\n', 'w.Report'),
+            (original + '\nfn wrong(flow:w.Flow, value:w.Value):m.Report => run(..)\n', 'w.Report'),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
                 request('check', path=path, source=change)
@@ -57,7 +57,7 @@ class ResourceForwarders(unittest.TestCase):
             self.assertNotIn('finish', functions)
             before = client.read_bytes()
             with self.assertRaises(edit.EditError) as caught:
-                edit.apply(client, 'chained', reply['revision'], '=> w.run(0, value)?')
+                edit.apply(client, 'chained', reply['revision'], '=> w.run(0, value)')
             self.assertEqual(caught.exception.code, 'E_ENTRY')
             self.assertEqual(before, client.read_bytes())
 

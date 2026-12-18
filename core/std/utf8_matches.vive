@@ -13,10 +13,10 @@ places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
 static for op reverse in [matches 0, rmatches 1]
   pub fn utf8_str_{op} text view pat needle -> iter
-    size := utf8_str_len(text, view)?
-    width, key := utf8_str_pattern_key(pat, needle)?
-    using on fail hay := utf8_str_get(text, view, 0, size)?
-    pattern := utf8_str_get(pat, needle, 0, width)?
+    size := utf8_str_len(text, view)
+    width, key := utf8_str_pattern_key(pat, needle)
+    using on fail hay := utf8_str_get(text, view, 0, size)
+    pattern := utf8_str_get(pat, needle, 0, width)
     pos := if reverse == 0 then 0 else size
     return Utf8Matches(move hay, move pattern, width, key, pos, reverse)
 
@@ -35,23 +35,23 @@ namespace utf8
         pos = boundary
       else
         direction = 2
-      item = utf8_str_get(text, hay, start, start)?
+      item = utf8_str_get(text, hay, start, start)
       index = start
       return
 
     let relative
     if width == 1
-      relative, item = utf8_str_take_ascii_match(text, edit hay, key, direction)?
+      relative, item = utf8_str_take_ascii_match(text, edit hay, key, direction)
     else
       if width in 3..9
         if try invoke utf8_str_short_edge(text, hay, width, key, direction, relative)
           goto matched
       if direction == 0
-        relative = utf8_str_find(text, hay, pat, pattern)?
+        relative = utf8_str_find(text, hay, pat, pattern)
       else
-        relative = utf8_str_rfind(text, hay, pat, pattern)?
+        relative = utf8_str_rfind(text, hay, pat, pattern)
       matched:
-      item = utf8_str_take_range(text, edit hay, relative, relative + width, direction)?
+      item = utf8_str_take_range(text, edit hay, relative, relative + width, direction)
     if direction == 0
       index = pos + relative
       pos = index + width

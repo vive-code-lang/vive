@@ -21,5 +21,5 @@ pub fn narrow(x:I):Negative => Negative(x)
 pub fn to_signed(x:U):I => I(x)
 pub fn to_unsigned(x:I):U => U(x)
 fn step(x amount:S):S => x + amount
-pub fn helper(x:S):S => step(x, 2)?
+pub fn helper(x:S):S => step(x, 2)
 pub fn unsigned_identity(x:U):U => x

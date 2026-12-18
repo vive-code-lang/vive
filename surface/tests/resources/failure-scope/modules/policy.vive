@@ -32,9 +32,9 @@ pub family ScopedWorker replace
       on fail
         invoke p.close_choice(second, done, issue) either
       if flow == 1 || flow == 3
-        result := primary(flow)?
+        result := primary(flow)
         on fail fail
-        return Finished(settle(move second, result)?)
+        return Finished(settle(move second, result))
       if flow == 2
         checked := Zero(x)
       on fail fail
@@ -47,10 +47,10 @@ pub family ScopedWorker replace
     if try invoke p.make_choice(word(a), word(x), 3, first, error)
       on fail
         invoke p.close_choice(first, done, issue) either
-      step := next(b, x, y, flow)?
+      step := next(b, x, y, flow)
       on fail fail
       match step
-        Finished(prior) => return settle(move first, prior)?
+        Finished(prior) => return settle(move first, prior)
         Popped(right) =>
           if try invoke p.take_choice(first, raw, code)
             return Ok(Total(Value(raw)) * 257 + Total(right))

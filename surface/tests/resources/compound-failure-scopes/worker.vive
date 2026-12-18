@@ -33,32 +33,32 @@ fn with_b(flow:Flow, gate:Gate, named replace:bool):Reply
     on fail invoke p.finish(b,unused) either
     let total:Score
     if named
-      picked:Choice := match probe(gate)?
+      picked:Choice := match probe(gate)
         Ok(v) => Have(Pair(v,9))
         Err(_) => Short(Positive(gate))
       match picked
         Short(v) => total = Score(v)*10 + 3
-        Have(pair) => total = score(pair)?
+        Have(pair) => total = score(pair)
     else
-      picked:Pair := match probe(gate)?
+      picked:Pair := match probe(gate)
         Ok(v) => Pair(v,9)
         Err(_) => Pair(Positive(gate),3)
-      total = score(picked)?
+      total = score(picked)
     prior:Reply := if flow == 0 then Err(Code(total)) else Ok(total)
     # finish consumes the lease on either exit. Retire its previous handler.
     on fail fail
-    return finish(move b,prior,replace)?
+    return finish(move b,prior,replace)
   return Err(Code(data))
 
 fn with_a(flow:Flow, gate:Gate, named replace:bool):Reply
   if try invoke p.open_a(a,data)
     on fail invoke p.finish(a,unused) either
-    prior := with_b(flow,gate,named,replace)?
+    prior := with_b(flow,gate,named,replace)
     on fail fail
-    return finish(move a,prior,replace)?
+    return finish(move a,prior,replace)
   return Err(Code(data))
 
-pub fn record_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,false)?
-pub fn record_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,true)?
-pub fn named_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,false)?
-pub fn named_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,true)?
+pub fn record_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,false)
+pub fn record_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,true)
+pub fn named_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,false)
+pub fn named_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,true)

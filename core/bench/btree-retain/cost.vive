@@ -12,7 +12,7 @@ arithmetic wrapping
 static for kind Tree prefix has_value in Trees
   fn {kind}_walk edit tree:Tree mask:word -> count removed:word
     visits, h := 0, 0
-    scan := {prefix}_retain(move tree)?
+    scan := {prefix}_retain(move tree)
     while try invoke {prefix}_retain_next(move scan, ..)
       if try invoke {prefix}_retain_key(&visit, resident)
         let rank:word
@@ -44,17 +44,17 @@ pub family RetainCases mark
     pub fn measure_{kind} n mask shape:word -> digest:word
       # Keep the insertion count across the call that reserves the arena.
       size := n
-      using tree:Tree := {prefix}_init(n)?
+      using tree:Tree := {prefix}_init(n)
       for i in ..size
-        key := insertion_key(size, shape, i)?
+        key := insertion_key(size, shape, i)
         static if has_value
           value := key * 3
-          {prefix}_try_insert(edit tree, move key, move value)?
+          {prefix}_try_insert(edit tree, move key, move value)
         static else
-          {prefix}_try_insert(edit tree, move key)?
-      mark(1)?
-      visits, removed := {kind}_walk(edit tree, mask)?
-      mark(0)?
+          {prefix}_try_insert(edit tree, move key)
+      mark(1)
+      visits, removed := {kind}_walk(edit tree, mask)
+      mark(0)
       digest = removed ^ visits
       while try invoke {prefix}_pop_first(edit tree, item)
         static if has_value

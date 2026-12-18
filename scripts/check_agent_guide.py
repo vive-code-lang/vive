@@ -51,6 +51,7 @@ CASES = [
     ("region", "measure", [0, U], None),
     ("pair", "second", [7, 23], 23),
     ("actions", "update", [7, 3], 21),
+    ("actions", "update", [7, 256], None),
     ("packet", "example", [], 154),
     ("packet", "checksum", ["hex:0000"], 0),
     ("packet", "checksum", ["hex:0002ff"], None),
@@ -198,7 +199,7 @@ def check(directory, native, installed=False):
     client = directory / "region_client.vive"
     client.write_text("""import region (region, translate)
 pub fn retained(dx dy:word) -> x y:word
-  r := region(1, 2, 4, 5)?
+  r := region(1, 2, 4, 5)
   if try translate(edit r, dx, dy) fail
   return r.x, r.y
 """)

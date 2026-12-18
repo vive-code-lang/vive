@@ -34,7 +34,7 @@ pub fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:buffer<T
 
 namespace row_vector
   pub fn with_capacity<W,T> take width:FixedWidth<W>, capacity -> table:RowVector<W,T> ! width
-    return RowVector(buffer.init<T>(width.value * capacity)?, move width, 0)
+    return RowVector(buffer.init<T>(width.value * capacity), move width, 0)
 
   pub fn len<W,T> table -> n => table.rows
 

@@ -34,6 +34,15 @@ structure Member where
   retained : List Nat
   requirements : List Requirements.Use
   calls : List String
+  /-- Type arguments on checked calls with host grants or open parameters. -/
+  callTypes? : Option (List (List Ty)) := none
+  /-- Public method applications already replaced at their checked call sites. -/
+  methodSites? : Option (List (Nat × String × List Ty)) := none
+  /-- Checked resident or value hooks. Local slots are absent from archived signatures. -/
+  storage : List (String × Bool)
+  /-- Present when the application determines storage. Only shapes absent
+      from the argument frame need to travel with the worker. -/
+  storageTypes? : Option (List Ty) := none
   mayFault : Bool
   workerSafe : Bool
   deriving Inhabited
@@ -52,6 +61,8 @@ structure Unit where
   methods : MethodTable
   residents : List (String × ResidentCall)
   records : List Record
+  /-- Concrete worker, authored body and its ordered calls when dispatch redirects it. -/
+  routes? : Option (List (String × String × List String)) := none
 
 /-- Complete normalized declarations belonging to the persisted frames. -/
 abbrev RecordTerms := List (String × String)

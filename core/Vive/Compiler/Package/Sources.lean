@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unique
+import Vive.Compiler.Diagnostic
 import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Scope
 import Vive.Source.Module
@@ -65,41 +66,6 @@ private def ImportedHeaders.read (identity : Option String) (deps : List Unit) :
         if let "table" :: name :: _ :: _ := d.words then
           unless tables.contains name do tables ← Source.NumericTables.declare tables d
   return ⟨frames,shapes,codes,tables⟩
-
-/-- Restore lexical template scopes from the same declarations used to admit package clients. -/
-def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
-    (bindings : Surface.Package.TemplateBindings) : Result Source.Files := do
-  let data ← ImportedHeaders.read none units
-  let forms := Std.HashMap.ofList (← readTemplates templates)
-  let archived := Std.HashMap.ofList bindings
-  -- Signature-only files store complete input groups without a lexical scope.
-  let mut scopes := archived
-  for (key,f) in forms do
-    if f.signature?.isSome && !archived.contains f.file then
-      let ns := scopes.getD f.file {}
-      scopes := scopes.insert f.file {ns with templates := ns.templates.insert key key}
-  let calls := (← dependencyCalls units true).bindAliases
-  -- Bound targets look up public workers in shared and private workers by their linker ID.
-  let calls := {calls with shared := calls.own,definitions := archived,frames := data.frames,tables.workers := data.tables}
-  let codes := {data.codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨data.shapes,calls⟩}
-  let mut owns : Std.HashMap String Source.Symbols := {}
-  for h in units.flatMap (·.headers) do
-    let some file := h.file | continue
-    let types := h.declarations.toList.filterMap fun d =>
-      if let "frame" :: name :: _ := d.words then some (Source.Targets.name name)
-      else Surface.Frame.TypeNames.declared? d
-    owns := owns.insert file (.ofList (types.map fun n => (n,n)))
-  let names : Std.HashMap String Source.FileNames := scopes.map fun file ns =>
-    let local_ := ns.templates.filter fun _ key => (forms[key]?).any fun f => f.file == file
-    {toFileExports := ns, own := {templates := local_,nominals := owns.getD file {}}}
-  let families := names.map fun _ ns =>
-    ns.own.templates.filterMap fun _ key => forms[key]?
-  let files : Source.Files := {names,families,templateBindings := archived,publicCalls := calls}
-  let types : String → Surface.Frame.TypeNames := fun file => (archived.getD file {}).nominals
-  let headers ← files.headerScopes [] types forms {} (fun file => (names.getD file {}).catalog (.pure codes))
-  let frameImports : _ → Source.FrameInterface := fun file =>
-    {calls,shapes := data.shapes,inputs? := (headers file).inputs?}
-  return {files with readerInputs? := some ⟨headers,{},data.shapes⟩,frameImports := names.map fun file _ => frameImports file}
 
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/
@@ -191,6 +157,32 @@ def moduleLabels (i : Surface.Package.Inputs) (path : String) (unit : Source.Mod
 def boundModules (i : Surface.Package.Inputs) (files : Source.Files) : Result (List Source.Module) :=
   files.mapModules (some (sourceOrigin i)) fun (path,_) result => result.map (moduleLabels i path)
 
+/-- Display the defining member or, if its interface wasn't imported,
+    a public name that selects the same declaration. -/
+def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
+    (deps : List Unit) (message : String) : String := Id.run do
+  let mut names : Source.Symbols := {}
+  let mut aliases : Source.Symbols := {}
+  for (_,m) in scope.modules do
+    let owner := if m.name.isEmpty then m.origin else m.origin ++ "."
+    for members in [m.nominals,m.core,m.exports.tables] do
+      for (name,id) in members do
+        let label := owner ++ name
+        if id == Surface.Package.memberName m.package m.name name then
+          names := names.insert id label
+        else
+          aliases := aliases.insert id (Source.preferredSpelling label aliases[id]?)
+  names := Diagnostic.localNominals files {} (aliases.insertMany names)
+  -- An imported signature can contain a type no public name selects.
+  for dep in deps do
+    for h in dep.headers do
+      for d in h.declarations do
+        let some key := Surface.Frame.TypeNames.declared? d | continue
+        let some name := d.sourceName? | continue
+        unless names.contains key do
+          names := names.insert key (h.file.elim name (· ++ "::" ++ name))
+  return Diagnostic.render names message
+
 /-- Once the files are captured, all declarations, bodies and editor scopes
     come from that same snapshot. -/
 def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package.Inputs)
@@ -198,13 +190,13 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
   let uses ← inputs.importUses captured (r.dependencyNames.getD [])
   let templates ← r.families
   let bindings := r.templateBindings.getD []
+  let origin := sourceOrigin inputs
   let dependencies ← dependencyCalls deps (!bindings.isEmpty)
   let captured := {captured with templateBindings := .ofList bindings}
   let imports ← ImportedHeaders.read (some r.identity) deps
   let files ← imports.bind captured ⟨inputs.symbols⟩ dependencies templates retainReaderTypes
   let (files,initial) ← inputs.bindBodies files (inputs.publish files)
-  let modules ← boundModules inputs files
-  let origin := sourceOrigin inputs
+  let modules ← (boundModules inputs files).mapError (moduleDiagnostic initial.scope files.names deps)
   let prepared := files.texts.foldl (init := initial) fun out (path,src) =>
     let out := collectTemplates files origin path out
     if editor then captureBody out files origin path src else out

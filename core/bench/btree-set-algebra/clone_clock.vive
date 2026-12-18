@@ -5,7 +5,7 @@ pub fn clone_clock n mode:word -> result:word
   scenario := mode >> 2
   op := mode & 3
   shape := if scenario < 3 then scenario else if scenario == 3 then 0 else 1
-  na, nb, a, b, sa, sb := algebra_shape(n, shape)?
+  na, nb, a, b, sa, sb := algebra_shape(n, shape)
   limit := 0
   if scenario == 1
     limit = n >> 1
@@ -15,4 +15,4 @@ pub fn clone_clock n mode:word -> result:word
     op += 4
     if scenario > 4
       limit = if scenario == 5 then 1 else 8
-  return algebra_clone(na, nb, a, b, sa, sb, op, 1, limit)?
+  return algebra_clone(na, nb, a, b, sa, sb, op, 1, limit)

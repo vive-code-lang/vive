@@ -92,15 +92,15 @@ namespace deque
   fn grow<T> edit cells head cap
     let exact next:word
     next, exact = cap, 0
-    next_capacity(edit next)?
-    reallocate .. ?
+    next_capacity(edit next)
+    reallocate ..
 
   fn push_end<T> deq take item, front ! item
     let pos:word
     with edit deq as ..
       len := cells.len
       cap := cells.capacity
-      if len >= cap then `grow` .. ?
+      if len >= cap then `grow` ..
       if front != 0
         expand RingPrevious pos head cap
         slots.put cells pos item ?
@@ -144,14 +144,14 @@ namespace deque
         if exact == 0
           next = cap
           while required > next
-            next_capacity(edit next)?
+            next_capacity(edit next)
         else
           next = required
-        reallocate .. ?
+        reallocate ..
 
   static for operation value in [reserve 0, reserve_exact 1]
     pub fn operation<T> deq, additional
-      reserve_policy .. value ?
+      reserve_policy .. value
 
   pub fn len<T> ..Reader -> size => deq.cells.len
 
@@ -196,7 +196,7 @@ namespace deque
     with move deq as ..
       slots.release_empty cells ?
 
-  pub fn is_empty<T> ..Reader -> empty => len(..)? == 0
+  pub fn is_empty<T> ..Reader -> empty => len(..) == 0
 
   pub fn capacity<T> ..Reader -> cap => deq.cells.capacity
 
@@ -262,7 +262,7 @@ namespace deque
     len := cells.len
     guard index <= len
     cap := cells.capacity
-    if len >= cap then `grow` .. ?
+    if len >= cap then `grow` ..
     count := len - index
     let step:word
     if count < index
@@ -291,7 +291,7 @@ namespace deque
   pub fn append<T> edit deq donor:Deque<T>
     with edit donor as src sh
       count := src.len
-      reserve(edit deq, count)?
+      reserve(edit deq, count)
       with edit deq as dst dh
         dest := dh + dst.len
         invoke transfer_run src sh .. either

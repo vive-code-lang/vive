@@ -8,6 +8,6 @@ domain Done = 0..=0
 fn choose(seed:Seed):Seed => seed
 
 pub fn run(seed:Seed) -> tag:word value:Seed
-  ticket := acquire(word(seed))?
-  done := close_ticket(move ticket)?
-  return 0, choose(seed)?
+  ticket := acquire(word(seed))
+  done := close_ticket(move ticket)
+  return 0, choose(seed)

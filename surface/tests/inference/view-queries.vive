@@ -6,25 +6,25 @@ pub domain Mode = 0..=7
 pub domain Item = 0..=63
 type Items = v.Vector<word>
 
-fn size(xs:Items) => v.len(&xs)?
-fn empty(xs:Items) => size(xs)? == 0
+fn size(xs:Items) => v.len(&xs)
+fn empty(xs:Items) => size(xs) == 0
 fn peek(xs:Items, index:word) => xs[index]
 fn push(edit xs:Items, val n:word)
-  v.push(edit xs, move n)?
+  v.push(edit xs, move n)
 
 pub fn read(mode:Mode, index:word, first second:Item) -> tag a b c:word
   capacity := if mode == 0 then 0 else if mode == 1 then 4 else if mode == 5 then 2 else if mode == 6 then 1 else 3
   on fail return 2, 0, 0, 0
-  using xs := v.init<word>(capacity)?
+  using xs := v.init<word>(capacity)
   on fail return 3, 0, 0, 0
   refused := false
   if mode >= 2
-    push(edit xs, word(first))?
+    push(edit xs, word(first))
     if try push(edit xs, word(second))
       refused = false
     else
       refused = true
-  length := size(xs)?
+  length := size(xs)
   found := false
   saved := 0
   match try peek(xs, index)
@@ -32,12 +32,12 @@ pub fn read(mode:Mode, index:word, first second:Item) -> tag a b c:word
       found = true
       saved = n
     err => found = false
-  guard size(xs)? == length
+  guard size(xs) == length
   if mode == 7
-    push(edit xs, 33)?
+    push(edit xs, 33)
   digest := 1
-  for _ in ..size(xs)?
-    digest = digest * 257 + v.pop(edit xs)?
+  for _ in ..size(xs)
+    digest = digest * 257 + v.pop(edit xs)
   if refused
     return 4, saved, length, digest
   if found
@@ -45,42 +45,42 @@ pub fn read(mode:Mode, index:word, first second:Item) -> tag a b c:word
   return 1, length, digest, 0
 
 fn find(xs:Items, key:word):Option<word>
-  for i in ..size(xs)?
-    if peek(xs, i)? == key
+  for i in ..size(xs)
+    if peek(xs, i) == key
       return Some(i)
   return None()
-fn lookup(xs:Items, key:word) => find(xs, key)?
+fn lookup(xs:Items, key:word) => find(xs, key)
 
 pub fn search(mode:Mode, key first second:word) -> tag a b c:word
   capacity := if mode == 0 then 0 else if mode == 1 then 4 else if mode == 6 then 2 else 3
   on fail return 3, 0, 0, 0
-  using xs := v.init<word>(capacity)?
+  using xs := v.init<word>(capacity)
   on fail return 4, 0, 0, 0
   third := if mode == 4 then first else 33
   if mode >= 2
-    push(edit xs, first)?
-    push(edit xs, second)?
+    push(edit xs, first)
+    push(edit xs, second)
     if mode <= 5
-      push(edit xs, third)?
-  length := size(xs)?
-  guard empty(xs)? == (length == 0)
+      push(edit xs, third)
+  length := size(xs)
+  guard empty(xs) == (length == 0)
   found := false
   pos := 0
   saved := 0
-  match lookup(xs, key)?
+  match lookup(xs, key)
     Some(i) =>
       pos = i
-      saved = peek(xs, i)?
+      saved = peek(xs, i)
       found = true
     None => found = false
-  guard size(xs)? == length && empty(xs)? == (length == 0)
+  guard size(xs) == length && empty(xs) == (length == 0)
   if mode == 7
-    push(edit xs, 33)?
+    push(edit xs, 33)
   if mode >= 2
     if mode != 6
-      guard v.pop(edit xs)? == third
-    guard v.pop(edit xs)? == second
-    guard v.pop(edit xs)? == first
+      guard v.pop(edit xs) == third
+    guard v.pop(edit xs) == second
+    guard v.pop(edit xs) == first
   if try v.pop(edit xs)
     fail
   if found

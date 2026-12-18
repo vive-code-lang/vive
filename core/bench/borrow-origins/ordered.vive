@@ -12,22 +12,22 @@ pub fn union_first_rank a b:&BTreeSet<OriginKey> -> rank:&word@a|b
       ref.cmp order x y
       if order == 2 return &y.rank
     return &x.rank
-  using first := btree_set_first(b)?
+  using first := btree_set_first(b)
   return &first.rank
 
 fn make n base:word -> tree:BTreeSet<OriginKey>
-  using on fail tree = btree_set_init(n)?
+  using on fail tree = btree_set_init(n)
   i := n
   while i != 0
     i -%= 1
-    btree_set_try_insert(edit tree, OriginKey(base +% i))?
+    btree_set_try_insert(edit tree, OriginKey(base +% i))
 
 fn minimum a b:&BTreeSet<OriginKey> -> result:word
-  using item := union_first_rank(a, b)?
+  using item := union_first_rank(a, b)
   return item.bits
 
 pub fn ordered_min n m x y alias:word -> result:word
-  using left := make(n, x)?
-  using right := make(m, y)?
-  if alias != 0 return minimum(&left, &left)?
-  return minimum(&left, &right)?
+  using left := make(n, x)
+  using right := make(m, y)
+  if alias != 0 return minimum(&left, &left)
+  return minimum(&left, &right)

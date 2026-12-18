@@ -1,13 +1,13 @@
-  ticket := acquire(word(seed))?
+  ticket := acquire(word(seed))
   on fail
-    reason := close_ticket(move ticket)?
+    reason := close_ticket(move ticket)
     fail
   if seed == 5
-    invalid := Done(seed)?
+    invalid := Done(seed)
   if seed == 4
     tag = 1
     value = 4
   else
     tag = 0
-    value = choose(seed)?
-  done := close_ticket(move ticket)?
+    value = choose(seed)
+  done := close_ticket(move ticket)

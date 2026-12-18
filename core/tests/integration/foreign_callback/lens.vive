@@ -5,7 +5,7 @@ pub dynamic Lens = Window
 pub record Offset index:word derive copy forget
 
 fn read_lens(q:&Offset, view:&Lens) -> result:word
-  xs := view.data()?
+  xs := view.data()
   if q.index == 9
     fault()
   return xs[q.index]
@@ -15,7 +15,7 @@ extern c noescape fn acquire(q:&Offset, n:word) -> result:word = visit_window vi
 pub fn at(n index:word) -> result:word
   q := Offset(index)
   on fail return 0
-  return acquire(&q, n)?
+  return acquire(&q, n)
 
 pub record Cell repr C value:word derive copy forget
 
@@ -29,4 +29,4 @@ extern c noescape fn collect(q:&Offset) -> out:word = visit_cells via add
 
 pub fn accumulate(index:word) -> sum:word
   q := Offset(index)
-  return collect(&q)?
+  return collect(&q)

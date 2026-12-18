@@ -8,17 +8,17 @@ fn rolling(val left above corner:word, edit sample:word)
 
 fn rejecting(val left above corner:word, edit sample:word)
   guard sample < 255
-  rolling .. ?
+  rolling ..
 
 bind channel_step<Rolling> rolling
 bind channel_step<Reject255> rejecting
 
 pub fn rolling_row(src:bytes, row:mutbytes, n lanes:word):word
-  channel_scan<Rolling> src row n lanes ?
+  channel_scan<Rolling> src row n lanes
   return n
 
 pub fn partial(src:bytes, row:mutbytes, n lanes:word):word
-  channel_scan<Reject255> src row n lanes ?
+  channel_scan<Reject255> src row n lanes
   return n
 
 pub fn channel_prefix(src:bytes, row:mutbytes, n lanes:word):word

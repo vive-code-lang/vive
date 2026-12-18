@@ -12,4 +12,4 @@ pub fn run(gate:Gate):Reply
     err(error) => Done(error)
 
   on fail fail
-  return token.round_trip(move held)?
+  return token.round_trip(move held)

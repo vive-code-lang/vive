@@ -92,7 +92,7 @@ class ResourceEdits(ProviderFiles):
         before = self.path.read_bytes()
         for entry, body in [('choose', '=> 3\npub fn hidden():word => 1'),
                             ('choose', '=> missing'),
-                            ('run', '  ticket := acquire(word(seed))?\n  return 0, seed')]:
+                            ('run', '  ticket := acquire(word(seed))\n  return 0, seed')]:
             revision = self.inspect(entry)['revision']
             with self.subTest(body=body), self.assertRaises((Diagnostic, edit.EditError)):
                 self.apply(entry, revision, body)

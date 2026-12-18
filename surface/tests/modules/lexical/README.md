@@ -1,6 +1,6 @@
 # Calls and constructors with the same name
 
-The [units module](units.vive) has a private function named `Ok`. In `wrapped`, the return type is `Result<N,E>`. In `Result.Ok(Ok(n)?)`, the inner call increments `n` and the outer constructor packages that value. [Another module](domaincase.vive) uses `Ok` for a numeric domain. The [client](entry.vive) and its [counterpart without local helpers](clean.vive) must agree on all [60 literal cases](cases.json).
+The [units module](units.vive) has a private function named `Ok`. In `wrapped`, the return type is `Result<N,E>`. In `Result.Ok(Ok(n))`, the inner call increments `n` and the outer constructor packages that value. [Another module](domaincase.vive) uses `Ok` for a numeric domain. The [client](entry.vive) and its [counterpart without local helpers](clean.vive) must agree on all [60 literal cases](cases.json).
 
 From the repository root, run `python3 -m unittest surface.tests.component.test_module_lexical`. For the Reference and native checks, use [the module replay](../README.md#replay-reference-and-native-behavior) with `--corpus lexical`. The [authored observer](observe.vive) reads the tag and payload. The original [C observer](../observer.c) checks both output sentinels on refusal. The replay also checks [two lookup errors and a private helper edit](lookup.json). The edit changes `next(2)` from `Ok(3)` to `Ok(2)` while the public declaration stays the same.
 

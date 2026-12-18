@@ -17,20 +17,20 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
 
     fn sigma value form -> result
       at := form * 3
-      a := rotate(value, rotations[at])?
-      b := rotate(value, rotations[at + 1])?
+      a := rotate(value, rotations[at])
+      b := rotate(value, rotations[at + 1])
       count := rotations[at + 2]
-      c := if form >= 2 then value >> count else rotate(..)?
+      c := if form >= 2 then value >> count else rotate(..)
       return a ^ b ^ c
 
     fn schedule w a b c -> value
-      return (w + b + sigma(a, 2)? + sigma(c, 3)?) & mask
+      return (w + b + sigma(a, 2) + sigma(c, 3)) & mask
 
     fn round kw a b c d e f g h -> next_a next_e
-      s1 := sigma(e, 1)?
+      s1 := sigma(e, 1)
       choose := (f ^ g) & e ^ g
       t1 := s1 + choose + h + kw
-      s0 := sigma(a, 0)?
+      s0 := sigma(a, 0)
       majority := (a ^ b) & c ^ (a & b)
       return (t1 + s0 + majority) & mask, (d + t1) & mask
 
@@ -53,10 +53,10 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
           if i >= 16
             # Recurrence uses lags 16, 15, 7 and 2.
             static for j in first..(first + 8)
-              w{j} = schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
+              w{j} = schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})
           static for index in first..(first + 8)
             # The rotation moves the two results from h and d to a and e.
-            h d = round(w{index} + constants[i], ..)?
+            h d = round(w{index} + constants[i], ..)
             a b c d e f g h = h, a, b, c, d, e, f, g
             i++
       static for index in ..16

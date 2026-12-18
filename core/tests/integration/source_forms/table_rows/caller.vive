@@ -14,8 +14,8 @@ fn read(index:word, edit byte:word)
 pub fn caller(index:word) -> seen total byte:word
   seen, total, byte = 0, 0, 99
   on fail goto done
-  visit(index, edit seen, edit total)?
+  visit(index, edit seen, edit total)
   for value in letters.rows[index]
     total +%= value
-  read(index *% 4, edit byte)?
+  read(index *% 4, edit byte)
   done:

@@ -10,7 +10,7 @@ pub family Resident kind visit
   arithmetic wrapping
   static for K key_of in Payloads
     pub fn {kind}_{K} n mode:word -> h:word
-      using vec := buffer.init<K>(n)?
+      using vec := buffer.init<K>(n)
       for i in ..n
-        buffer.put(vec, key_of(i * 33 + 7)?)?
-      return visit(vec[..], mode)?
+        buffer.put(vec, key_of(i * 33 + 7))?
+      return visit(vec[..], mode)

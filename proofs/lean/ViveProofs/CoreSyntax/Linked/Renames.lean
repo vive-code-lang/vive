@@ -15,7 +15,7 @@ theorem link_rows {names : FileNames} (linked : names.link unit calls = .ok out)
   exact ⟨rfl,Layouts.Matches.array (fun _ _ h => h) mapped⟩
 
 private theorem worker_late (h : workerOperand? words = some i) : 2 ≤ i := by
-  unfold workerOperand? at h
+  unfold workerOperand? Vive.Source.headerTarget? at h
   dsimp only at h
   repeat' first | split at h <;> try simp only [pure_bind] at h | contradiction | (cases h; omega)
 

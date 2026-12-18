@@ -20,10 +20,13 @@ structure ItemBinder where
 def itemBinder : Parse ItemBinder := do
   let next := (← Surface.peekAt 1).text
   let mode ← if next == "in" || next == "(" then pure ItemMode.fresh
-    else if ← Surface.accept "set" then pure .assign
-    else if ← Surface.accept "place" then pure .place
+    else if ← acceptKeyword "set" then pure .assign
+    else if ← acceptKeyword "place" then pure .place
     else pure .fresh
-  if let some (item,fields) ← openingBefore? none then return {item,fields,mode}
+  let opening ← Surface.peekAt 1
+  if let some (item,fields) ← openingBefore? none then
+    requireLexical opening
+    return {item,fields,mode}
   return {item := ← parseName, mode}
 
 /-- Each mode belongs to the item that follows it. -/
@@ -33,7 +36,7 @@ def traversalItems : Parse (ItemBinder × Array ItemBinder) := do
 
 private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
   let marker ← Surface.peek
-  let marked ← if ← Surface.accept "&" then pure true else Surface.accept "edit"
+  let marked ← if ← acceptKeyword "&" then pure true else acceptKeyword "edit"
   let root ← parseName
   if names.contains root.text then
     Surface.syntaxError root "traversal needs distinct item and collection names"
@@ -92,24 +95,24 @@ private def lower (site : Site) : Parse Expr := do
 
 def traversalHead : Parse TraversalHead := do
   let marker ← Surface.peek
-  if ← Surface.accept "repeat" then
+  if ← acceptKeyword "repeat" then
     return ⟨none, {item := marker}, ← valueExpression, #[], .count⟩
-  Surface.expect "for"
+  expectKeyword "for"
   let ordinal ← if (← Surface.peekAt 1).text == "," then do
       let name ← parseName
-      Surface.expect ","
+      expectKeyword ","
       pure (some name)
     else pure none
   let (first,rest) ← traversalItems
-  Surface.expect "in"
+  expectKeyword "in"
   let (source,companions) ← if rest.isEmpty then do pure (← lower (← Surface.peek).toSite,#[])
     else traversalSources first rest
-  let over ← Surface.accept "over"
+  let over ← acceptKeyword "over"
   let extent ← if over || rangeMark (← Surface.peek) then do
       if !over && ordinal.isSome then Surface.syntaxError first.item "numeric range needs a single binder"
       let start ← if over then lower source.site else pure source
-      let inclusive ← Surface.accept "..="
-      unless inclusive do Surface.expect ".."
+      let inclusive ← acceptKeyword "..="
+      unless inclusive do expectKeyword ".."
       let stop ← valueExpression
       pure (if over then TraversalExtent.over start stop inclusive else .interval stop inclusive)
     else pure TraversalExtent.whole

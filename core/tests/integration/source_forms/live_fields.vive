@@ -16,7 +16,7 @@ pub fn measure(input) -> result
   step = input
   if try invoke advance(..)
     storage:word := 10
-    values[count] = sample(storage, ..)?
+    values[count] = sample(storage, ..)
     count += 1
   if storage.count != 0 return storage.samples[0]
   return storage.counter.total
@@ -27,7 +27,7 @@ pub fn scaled(val n) -> result
     counter += n
   if n != 0
     n:u8 := 1
-    double()?
+    double()
     counter += word(n)
   return n
 
@@ -40,7 +40,7 @@ fn nonzero(input) -> step
   return input
 
 fn write_row(edit rows:Counter<word>[2], edit at, input)
-  set rows[at](total: next_row(edit at)?, step: nonzero(input)?)
+  set rows[at](total: next_row(edit at), step: nonzero(input))
 
 pub fn overwrite(input) -> result
   rows:Counter<word>[2] := ..0
@@ -57,7 +57,7 @@ pub fn overwrite(input) -> result
 pub fn selected(input) -> result
   rows:Counter<word>[2] := ..0
   step := 9
-  if input != 0 then set rows[nonzero(input)?](step, total: rows[1].step + 3)
+  if input != 0 then set rows[nonzero(input)](step, total: rows[1].step + 3)
   return rows[1].total
 
 pub fn count_set(set) -> result
@@ -72,7 +72,7 @@ pub record Counters left right:Counter<word> derive copy forget
 
 fn start_row(edit rows:slots<Counters>, input)
   rows[0].left.total = input
-  advance(edit rows[0].left.total, 1)?
+  advance(edit rows[0].left.total, 1)
 
 pub fn positions(input) -> result
   using rows:slots<Counters> := ..0
@@ -80,8 +80,8 @@ pub fn positions(input) -> result
   for i in ..2
     row := Counters(..0)
     slots.put rows i row ?
-  start_row(edit rows, input)?
+  start_row(edit rows, input)
   rows[1].left.total = 5
   if try invoke advance(edit rows[1].left.total, 6) fail
-  advance(edit rows[0].right.total, 3)?
+  advance(edit rows[0].right.total, 3)
   return rows[0].left.total * 100 + rows[0].right.total * 10 + rows[1].left.total

@@ -54,10 +54,10 @@ fn balanced(index:word):word
 
 pub fn acquire(limit:Count):word
   result:word := 0
-  while balanced(0)? > 0
+  while balanced(0) > 0
     for i in 0..word(limit)
-      for j in 0..balanced(i)?
-        result += balanced(j)?
+      for j in 0..balanced(i)
+        result += balanced(j)
     break
   return result
 '''
@@ -73,7 +73,7 @@ fn open(index:word):Result<Reader,Code>
 pub fn stored(limit:Count):word
   result:word := 0
   for i in 0..word(limit)
-    storage := open(i)?
+    storage := open(i)
     match storage
       Ok(owner) =>
         invoke p.iteration_close(owner,closed) either

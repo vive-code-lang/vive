@@ -48,33 +48,35 @@ inductive SelectedRows (path : String) (fs : Context) :
       (tail : SelectedRows path fs b child hs r) :
       SelectedRows path fs a parent (⟨parent,u,j,child⟩::hs) r
 
-private theorem enter {j : Nat} (mode : a.statements = true) (ready : Ready path fs parent a u kids)
+private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
     (hit : (under (a.enter parent u) kids)[j]? = some (child,b))
-    (tail : b.statements = true → Chain path fs b child hs r) :
+    (tail : Chain path fs b child hs r) :
     Chain path fs a parent (⟨parent,u,j,child⟩::hs) r := by
   simp only [under,List.getElem?_map,Option.map_eq_some'] at hit
   obtain ⟨_,at_,eq⟩ := hit
   cases eq
-  refine Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,?_⟩ (tail mode)
+  refine Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,?_⟩ tail
   obtain ⟨rows,kids,rfl⟩ := ready.2.2
   by_cases before : j < (initializers u parent).length
-  · left; rwa [List.getElem?_append_left before] at at_
+  · left
+    rw [List.getElem?_append_left before] at at_
+    exact at_
   · right
     have live := Nat.le_of_not_gt before
     rw [List.getElem?_append_right live] at at_
     obtain ⟨raw,edits,pos,change,_⟩ := (adapted_rows _ _).member at_
-    simp only [Active.enter,mode,↓reduceIte,issuedRows,List.getElem?_map,Option.map_eq_some'] at pos
+    simp only [Active.enter,issuedRows,List.getElem?_map,Option.map_eq_some'] at pos
     obtain ⟨original,hit,rfl⟩ := pos
     obtain ⟨slot,lt,row⟩ := kids.member hit
     refine ⟨List.getElem?_eq_none live,?_⟩
     simp only [Hop.slot,Hop.ordinal,change.origin.2.1,row.origin.2,Nat.add_sub_cancel_left]
     exact ⟨lt,original,edits,row,change⟩
 
-theorem SelectedRows.statements (h : SelectedRows path fs a p hs r) (mode : a.statements = true) :
+theorem SelectedRows.statements (h : SelectedRows path fs a p hs r) :
     Chain path fs a p hs r := by
   induction h with
   | nil => exact .nil
-  | next ready hit tail ih => exact enter mode ready hit ih
+  | next ready hit tail ih => exact enter ready hit ih
 
 theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     ∃ a, ps[j]? = some (p,a) ∧ SelectedRows path fs a p hs r := by
@@ -92,7 +94,7 @@ theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     | leaf _ rest | branch _ _ rest => exact ih rest
 
 theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) :
-    rs[j]? = some p ∧ Chain path fs (activeAt (n+j)) p hs r := by
+    rs[j]? = some p ∧ Chain path fs (activeAt fs (n+j)) p hs r := by
   induction at_ generalizing n rs with
   | leaf =>
     cases h with | next root _ => cases root; exact ⟨rfl,.nil⟩
@@ -102,7 +104,7 @@ theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) 
       cases root with
       | branch _ use kids =>
         obtain ⟨_,hit,chain⟩ := kids.chain sub
-        exact ⟨rfl,(SelectedRows.next use hit chain).statements rfl⟩
+        exact ⟨rfl,(SelectedRows.next use hit chain).statements⟩
   | later _ ih =>
     cases h with | next _ tail => simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih tail
 
@@ -151,12 +153,23 @@ theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ (candidateKeys 
   have max_ : (available fs a).length ≤ (candidateKeys fs.families).length := List.length_filter_le ..
   simpa using Nat.le_trans h.depth max_
 
+/-- A chain that reaches an assembly fragment began at an assembly call. -/
+theorem Chain.assembly (h : Chain path fs a p hs r) :
+    ∀ x ∈ hs, x.use.family.assembly → a.assembly := by
+  induction h with
+  | nil => simp
+  | @next a x hs _ edge _ ih =>
+    intro y mem native
+    rcases List.mem_cons.mp mem with rfl|tail
+    · exact edge.use.2.2 native
+    · exact ih _ tail native
+
 theorem Chain.distinct (h : Chain path fs a p hs r) : (identities hs).Nodup ∧ ∀ n ∈ identities hs, n ∉ a.parents.map Prod.fst := by
   induction h with
   | nil => simp [identities]
   | @next a x hs _ edge _ ih =>
     change (x.use.family.definitionId :: identities hs).Nodup ∧ ∀ n ∈ x.use.family.definitionId :: identities hs, n ∉ a.parents.map Prod.fst
-    have fresh := edge.use.2
+    have fresh := edge.use.2.1
     refine ⟨List.nodup_cons.mpr ⟨?_,ih.1⟩,?_⟩
     · exact fun m => ih.2 _ m (.head _)
     · intro n m

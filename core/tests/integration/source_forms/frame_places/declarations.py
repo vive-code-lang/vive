@@ -15,12 +15,12 @@ fn obtain(take x:word) -> out:word
 fn extend(edit b:Box)
   b.left.len = b.left.len +% b.left.capacity
 fn project(take b:Box) -> out:word
-  extend(edit b)?
-  spare := obtain(move b.left.spare)?
+  extend(edit b)
+  spare := obtain(move b.left.spare)
   return b.left.len
 pub fn entry(val n) -> out
   b := Box(Pair(n,2,3,9))
-  return project(move b)?
+  return project(move b)
 """)
     run_cases(path, entry=[(13, 15), (2**64 - 1, 1)])
 
@@ -39,7 +39,7 @@ fn add_xy(p:&Point<word>) -> value:word => p.x +% p.y
     path.write_text("""import triples (Coordinates, Point)
 pub fn total(n:word) -> sum:word
   row:Point<word> := Point(n, 2, 1)
-  return Coordinates.sum_xy(&row)? +% word(row.z)
+  return Coordinates.sum_xy(&row) +% word(row.z)
 """)
     run_cases(path, total=[(13, 16), (2**64 - 1, 2)])
 
@@ -51,7 +51,7 @@ pub fn pack(n:word) -> out:Point<word> => Point(n, 2, 0, 1)
 """)
     client = """import triples (Point, pack)
 pub fn read_pair(n:word) -> out:word
-  row := pack(n)?
+  row := pack(n)
   let rows:Point<word>[1]
   array.fill rows row
   return row.x +% rows[0].x +% row.read +% row.y
@@ -79,7 +79,7 @@ def input_defaults(work):
     source.write_text("""signature Input(x:word, step:word=7)
 fn span(..Input, stride:word=2) -> key:word, at width:word => 0, x +% stride, step
 pub fn measure(x:word):word
-  code start size := span(x)?
+  code start size := span(x)
   return code +% start +% size
 """)
     run_cases(source, measure=[(0, 9), (2**64 - 1, 8)])
@@ -90,8 +90,8 @@ def named_families(work):
     source.write_text("""signature Value<T>(x:T)
 fn echo<T>(..Value):T => x
 signature Relay<T>(x:T):T
-fn forward cold: Relay => echo(x)?
-pub fn probe(n:word):word => forward(n)?
+fn forward cold: Relay => echo(x)
+pub fn probe(n:word):word => forward(n)
 """)
     run_cases(source, probe=[(1, 1), (2**64 - 1, 2**64 - 1)])
 
@@ -106,7 +106,7 @@ pub fn probe(n:word):word => forward(n)?
   )) */
 amount))
 pub fragment Finish(
-  syntax value
+  value
 )
   return value
 """)
@@ -116,7 +116,7 @@ shifted, (1 +% # (
   2)
 )
 pub fn keep(x:word):word
-  expand Finish(shifted(x)?)
+  expand Finish(shifted(x))
 """)
     templates = json.loads(subprocess.check_output([BIN/'surfaceCompiler', 'signature', provider]))['templates']
     assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 10}
@@ -135,7 +135,7 @@ namespace
 offset) in [
     (keep, 1)
   ]
-    pub fn name(x:word):word => two(x +% offset)?
+    pub fn name(x:word):word => two(x +% offset)
 """)
     run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
 
@@ -162,9 +162,9 @@ pub fn operands(import:word):word
   codes := import
   return join(
 places codes
-)? +% join(
+) +% join(
 codes import
-)? +% (
+) +% (
 import
 )
 
@@ -188,7 +188,7 @@ import "missing.vive"
 
 pub fn inferred(x:word):word
   n := x
-  adjust(edit n)?
+  adjust(edit n)
   return n
 """)
     snapshot = json.loads(subprocess.check_output([BIN/'declarations', '--sources', source]))
@@ -213,7 +213,7 @@ pub fn stamped(x:word) -> result:word
   on fail drop(groups)
   row := Group(0)
   buffer.put(groups,row)?
-  mark(edit groups,x)?
+  mark(edit groups,x)
   result = groups[0].stamp
   drop groups
 """)

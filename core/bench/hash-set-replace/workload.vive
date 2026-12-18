@@ -17,19 +17,19 @@ fn word_key id -> key => id
 family Lifecycle K key_of name
   pub fn name n mode -> h
     cap := if mode == 6 then n else 2 * n
-    using set:HashSet<K> := set_init(cap)?
+    using set:HashSet<K> := set_init(cap)
     for i in ..n
-      set_insert_if_absent(edit set, key_of(2 * i)?)?
+      set_insert_if_absent(edit set, key_of(2 * i))
     result := 7
     if mode != 0
       for i in ..n
-        id := replace_id(..)?
-        match set_replace(edit set, key_of(id)?)?
+        id := replace_id(..)
+        match set_replace(edit set, key_of(id))
           None => result *= 33
           Some(old) =>
             drop old
             result = result * 33 + 1
-    return result * 33 + set_len(&set)?
+    return result * 33 + set_len(&set)
 
 instantiate Lifecycle word word_key replace_word
 instantiate Lifecycle owner make_key replace_owner

@@ -3,6 +3,6 @@ import std.owned_map_storage (map_get_key_value)
 import std.owned_hash_set (set_get)
 import std.packed_bytes (packed_from)
 
-pub fn lookup_map:LookupMap => map_get_key_value(map, packed_from(query, 0, query.len)?)?
+pub fn lookup_map:LookupMap => map_get_key_value(map, packed_from(query, 0, query.len))
 
-pub fn lookup_set:LookupSet => set_get(set, packed_from(query, 0, query.len)?)?
+pub fn lookup_set:LookupSet => set_get(set, packed_from(query, 0, query.len))

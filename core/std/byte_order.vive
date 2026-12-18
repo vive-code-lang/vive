@@ -52,7 +52,7 @@ namespace byte
     n := left.len
     m := right.len
     common := min(n, m)
-    relation := compare_prefix(left[..common], right[..common])?
+    relation := compare_prefix(left[..common], right[..common])
     if relation != 1 return relation
     if n != m return if n < m then 0 else 2
     return 1
@@ -74,5 +74,5 @@ namespace byte
     for i in 1..rows
       let row:bytes
       bytes.window row data origin width pitch rows i ?
-      if compare_prefix(first, row)? != 1 return 0
+      if compare_prefix(first, row) != 1 return 0
     return 1

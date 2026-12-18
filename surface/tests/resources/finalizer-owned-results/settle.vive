@@ -24,27 +24,27 @@ fn repack_error(take owner:R) -> done:Done ! next:R
   fail R(handle)
 
 pub fn ordinary(gate:Gate) -> tag payload:word
-  held := acquire()?
+  held := acquire()
   on fail
     invoke good_stop(held, ignored) either
     fail
   checked := Done(gate)
   on fail fail
   match try repack_ok(move held)
-    ok(next) => return 0, word(good_stop(move next)?)
+    ok(next) => return 0, word(good_stop(move next))
     err(why) => return 1, word(why)
 
 pub fn nonzero(gate:Gate) -> tag payload:word
-  held := acquire()?
+  held := acquire()
   on fail
     invoke payload_stop(held, ignored) either
     fail
   checked := Done(gate)
   on fail fail
-  return 0, word(good_stop(move held)?)
+  return 0, word(good_stop(move held))
 
 pub fn recover():word
-  held := acquire()?
+  held := acquire()
   match try repack_error(move held)
     ok(_) => return 0
     err(next) =>

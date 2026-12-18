@@ -64,7 +64,7 @@ pub fn offer(rank:u8):Offer
   return Offer(rank != 0, rank * 21)
 
 pub fn credits(i:word):word
-  value := offer(u8(i))?
+  value := offer(u8(i))
   guard value.enabled
   return word(value.credits)
 """)

@@ -7,8 +7,8 @@ fn octets(src:view<u8>) -> out:bytes@src
 
 pub fn main():word
   data:u8[3] := [3 5 7]
-  middle := suffix(edit data, 1)?
+  middle := suffix(edit data, 1)
   middle[0] = u8(9)
-  alias := octets(middle)?
-  seen := alias[0]?
+  alias := octets(middle)
+  seen := alias[0]
   return seen + word(data[1])

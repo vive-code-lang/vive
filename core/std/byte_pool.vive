@@ -45,7 +45,7 @@ namespace byte_pool
   pub fn value<P> &pool id -> value:&P => &rows[id].value
 
   pub fn replace<P> edit pool, id take value ! value
-    swap(edit pool.rows[id].value value)?
+    swap(edit pool.rows[id].value value)
     drop value
 
   pub fn key<P> &pool id -> key:u8[]
@@ -53,15 +53,15 @@ namespace byte_pool
     return data[start,size]
 
   pub fn reserve<P> edit pool, count size
-    rows.vector_reserve(count)?
-    data.vector_reserve(size)?
+    rows.vector_reserve(count)
+    data.vector_reserve(size)
 
 fn digest_key<P> &policy query -> hash
-  return byte_key_digest(query)?
+  return byte_key_digest(query)
 
 fn same_key<P> &policy query, held:&word -> same
   dup i held
-  return byte_pool_key(policy, i)? == query
+  return byte_pool_key(policy, i) == query
 
 impl ByteQuery<word> for BytePool<P>
   digest = digest_key<P>
@@ -70,10 +70,10 @@ impl ByteQuery<word> for BytePool<P>
 # Reserve both buffers before publishing either length.
 fn append_key<P> edit policy, query val hash take initial ! initial
   size := query.len
-  byte_pool_reserve(edit policy, 1, size)?
+  byte_pool_reserve(edit policy, 1, size)
   with edit policy as ..
     start := data.len
-    data.vector_extend_bytes_reserved(query)?
+    data.vector_extend_bytes_reserved(query)
     row := ByteEntry<P>(start size, move initial)
     if try buffer.put(rows row) return
     unpack row start size initial
@@ -114,7 +114,7 @@ namespace byte_table
 # Intern keeps the first value. Refusal returns the initializer.
 signature PoolInput query
 signature HashedInput query val hash
-static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
+static for reader writer intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
   namespace byte_pool
     pub fn {intern}<P> edit index edit policy ..Input take initial -> selected ! initial
       invoke byte_index_{intern} .. unused ?
@@ -124,11 +124,11 @@ static for read write intern Input in [get put intern PoolInput, get_hashed put_
     pub fn {intern}<P> edit table ..Input take initial -> selected ! initial
       invoke byte_pool_{intern} index pool .. ?
 
-    pub fn {read}<P> &table ..Input -> value:&P
-      invoke byte_index_{read} index pool .. id ?
+    pub fn {reader}<P> &table ..Input -> value:&P
+      invoke byte_index_{reader} index pool .. id ?
       value = &pool.rows[id].value
 
-    pub fn {write}<P> edit table ..Input take initial ! initial
+    pub fn {writer}<P> edit table ..Input take initial ! initial
       invoke byte_index_{intern} index pool .. id unused ?
       match unused
         Published => return

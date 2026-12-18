@@ -10,57 +10,57 @@ signature Window keys:bytes query:mutbytes offset count reserve -> result
 # Change the query while the collection still lends its original key.
 fn read_packed(key:&PackedBytes, query:mutbytes, offset count):word
   if count != 0 then query[offset] ^= 255
-  n := packed_len(key)?
+  n := packed_len(key)
   h := 33 * 7 + n
   for i in ..n
-    h = 33 * h + packed_get(key, i)?
+    h = 33 * h + packed_get(key, i)
   return h
 
 pub fn window_map:Window
-  using table := packed_build_map(keys, reserve)?
+  using table := packed_build_map(keys, reserve)
   on fail return 31
   window := query[offset,count]
   invoke map_get_key_value_bytes(&table, window, key, value)?
   on fail fault()
-  again := map_get_bytes(&table, window)?
+  again := map_get_bytes(&table, window)
   x := again[0]
-  h := read_packed(..)?
+  h := read_packed(..)
   h = 33 * h + value[0]
   h = 33 * h + value[1]
   return 33 * h + x
 
 pub fn window_set:Window
-  using table := packed_build_set(keys, reserve)?
+  using table := packed_build_set(keys, reserve)
   on fail return 31
   window := query[offset,count]
-  key := set_get_bytes(&table, window)?
+  key := set_get_bytes(&table, window)
   on fail fault()
-  return read_packed(..)?
+  return read_packed(..)
 
-pub fn window_hash src:bytes offset count -> result => packed_bytes_hash(src[offset,count])?
+pub fn window_hash src:bytes offset count -> result => packed_bytes_hash(src[offset,count])
 
 # Removing the resident key again must miss even in a full-hash collision
 # chain. Reinsertion must make the original byte window hit again.
 pub fn remove_window_map:Window
-  using table := packed_build_map(keys, reserve)?
+  using table := packed_build_map(keys, reserve)
   on fail return 31
   window := query[offset,count]
   invoke map_remove_entry_bytes(table, window, stored, value)?
   on fail fault()
   if try invoke map_remove(table, &stored, duplicate) then fault()
   if !try map_put(edit table, move stored value) then fault()
-  using found := map_remove_bytes(edit table, window)?
+  using found := map_remove_bytes(edit table, window)
   return found[0]
 
 pub fn remove_window_set:Window
-  using table := packed_build_set(keys, reserve)?
+  using table := packed_build_set(keys, reserve)
   on fail return 31
   window := query[offset,count]
-  stored := set_take_bytes(edit table, window)?
+  stored := set_take_bytes(edit table, window)
   on fail fault()
   if try set_erase(edit table, &stored) then fault()
-  n := packed_len(&stored)?
-  inserted := set_insert_if_absent(edit table, move stored)?
+  n := packed_len(&stored)
+  inserted := set_insert_if_absent(edit table, move stored)
   if inserted != 1 then fault()
   if !try set_erase_bytes(edit table, window) then fault()
   return n

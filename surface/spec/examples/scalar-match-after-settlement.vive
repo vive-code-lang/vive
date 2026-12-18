@@ -3,7 +3,7 @@ pub import "support/repack.vive" as token (Gate, Done, Code, Reply)
 pub fn run(gate:Gate):Reply
   if !try invoke token.acquire held issue
     return Reply.Err(issue)
-  match token.round_trip(move held)?
+  match token.round_trip(move held)
     Err(code) => return Reply.Err(code)
     Ok(_) =>
       selected := match try token.probe(gate)

@@ -56,8 +56,8 @@ theorem package_issued (done : packageDeclarations modules imports = .ok (decls,
     ∀ r ∈ decls.program.records, RecordSource.Issued r := by
   unfold packageDeclarations at done
   obtain ⟨_, _, done⟩ := Vive.Core.Result.bind_ok done
-  obtain ⟨_, _, done⟩ := Vive.Core.Result.bind_ok done
-  obtain ⟨_, parsed, eq⟩ := Vive.Core.Result.bind_ok done
+  obtain ⟨_, parsed, done⟩ := Vive.Core.Result.bind_ok done
+  obtain ⟨_, _, eq⟩ := Vive.Core.Result.bind_ok done
   cases eq
   exact linked_issued parsed
 

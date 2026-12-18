@@ -30,8 +30,8 @@ fn finish(take owner:Lease)
 
 pub fn both()
   held := Lease(1)
-  finish(move held)?
-  finish(move held)?
+  finish(move held)
+  finish(move held)
 """)
             result = subprocess.run([BIN / "vive", "check", source], capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)

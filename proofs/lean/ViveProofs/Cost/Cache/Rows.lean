@@ -73,7 +73,7 @@ theorem row_source {c : Bodies} (got : c.cached (packageMemo label saved) sig (.
   · exact source h
   cases h
   obtain ⟨_,_,rfl⟩ := restore_source old
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl⟩
 
 private theorem examine (c : Bodies) (b : Body) :
     (c.cached (packageMemo identity saved) d (.ok b)).map report =

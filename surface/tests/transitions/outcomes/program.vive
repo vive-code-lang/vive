@@ -39,7 +39,7 @@ fn closed(take held:HeldCursor, flow:Flow, key:Key, refused:bool, raw:word):Repo
   if flow == 1
     checked := Small(key)
   on fail fail
-  cleanup := finish(move held)?
+  cleanup := finish(move held)
   if refused
     if cleanup != 0 return Both(code, cleanup)
     return Close(code)
@@ -55,12 +55,12 @@ fn transition(take live:LiveCursor, flow:Flow, key:Key, outcome:Mode):Report
   control := word(outcome)
   on fail fail
   if try invoke c.close_cursor(live, control, held, why)
-    return closed(move held, flow, key, false, 0)?
-  return closed(move held, flow, key, true, why)?
+    return closed(move held, flow, key, false, 0)
+  return closed(move held, flow, key, true, why)
 
 pub fn run(flow:Flow, key:Key, outcome:Mode):Report
   match try open_live(word(key))
-    ok(live) => return transition(move live, flow, key, outcome)?
+    ok(live) => return transition(move live, flow, key, outcome)
     err(code) => return Open(code)
 
 fn enter(take txn:Transaction, key:word) -> live:LiveCursor ! txn why:word
@@ -73,7 +73,7 @@ fn retained(flow:Flow, key:Key, outcome:Mode, strict:bool):Report
   if !try invoke c.begin_txn(number, txn)
     return Open(1)
   match try enter(move txn, number)
-    ok(live) => return transition(move live, flow, key, outcome)?
+    ok(live) => return transition(move live, flow, key, outcome)
     err(owner, raw) =>
       on fail
         invoke c.abort_txn(owner) either
@@ -96,10 +96,10 @@ fn publish(val report:Report) -> tag first second:word
     Open(reason) => return 4, word(reason), 0
 
 pub fn observe(flow key outcome:word) -> tag first second:word
-  return publish(run(Flow(flow), Key(key), Mode(outcome))?)?
+  return publish(run(Flow(flow), Key(key), Mode(outcome)))
 
 pub fn retain(flow key outcome:word) -> tag first second:word
-  return publish(retained(Flow(flow), Key(key), Mode(outcome), false)?)?
+  return publish(retained(Flow(flow), Key(key), Mode(outcome), false))
 
 pub fn checked(flow key outcome:word) -> tag first second:word
-  return publish(retained(Flow(flow), Key(key), Mode(outcome), true)?)?
+  return publish(retained(Flow(flow), Key(key), Mode(outcome), true))

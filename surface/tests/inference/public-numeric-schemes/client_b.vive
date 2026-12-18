@@ -5,5 +5,5 @@ pub domain Twin = 0..=2
 pub domain Byte = 0..=u8.max
 domain Hidden = 0..=2
 
-pub fn run_twin(a b:Twin):Twin => lib.maximum(a, b)?
-pub fn run_hidden(a b:Byte):Byte => Byte(lib.maximum(Hidden(a), Hidden(b))?)
+pub fn run_twin(a b:Twin):Twin => lib.maximum(a, b)
+pub fn run_hidden(a b:Byte):Byte => Byte(lib.maximum(Hidden(a), Hidden(b)))

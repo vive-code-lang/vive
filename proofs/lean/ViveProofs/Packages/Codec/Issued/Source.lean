@@ -46,8 +46,8 @@ theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed so
 theorem authored (ok : Vive.Frontend.packageDeclarations modules headers = .ok (source,hs)) :
     Parsed (preparedSource source.program dep symbols origins) := by
   obtain ⟨_,_,more⟩ := Result.bind_ok ok
-  obtain ⟨_,_,more⟩ := Result.bind_ok more
-  obtain ⟨_,parsed,done⟩ := Result.bind_ok more
+  obtain ⟨_,parsed,more⟩ := Result.bind_ok more
+  obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
   have proof : Parsed (bindData (bindDisposers source.program dep.records) symbols) := by
     intro d mem

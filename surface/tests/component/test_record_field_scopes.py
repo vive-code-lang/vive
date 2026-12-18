@@ -10,7 +10,7 @@ from surface.tools.native_frontend import Diagnostic, request
 HERE = ROOT / 'surface/tests/records/field-scopes'
 SOURCE = HERE / 'updates.vive'
 PACKET = json.loads((HERE / 'CASES.json').read_text())
-UPDATE = 'state.left = read(edit owner,force)?'
+UPDATE = 'state.left = read(edit owner,force)'
 
 
 class RecordFieldScopes(unittest.TestCase):
@@ -49,8 +49,8 @@ class RecordFieldScopes(unittest.TestCase):
         source = SOURCE.read_text()
         public = request('api', path=SOURCE, entry='keep')
         for update, words in [
-            ('state.left = Item(read(edit owner,force)?)', fault['unchanged_expected_words']),
-            ('ignored := read(edit owner,false)?\n  ' + UPDATE, fault['manual_mutant_words']),
+            ('state.left = Item(read(edit owner,force))', fault['unchanged_expected_words']),
+            ('ignored := read(edit owner,false)\n  ' + UPDATE, fault['manual_mutant_words']),
         ]:
             with self.subTest(update=update), workspace() as work:
                 path = work / SOURCE.name

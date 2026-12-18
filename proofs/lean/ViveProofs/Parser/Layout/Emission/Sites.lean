@@ -17,26 +17,12 @@ private theorem transfer_sites (src : Sites p ts.toList) (nonempty : 0 < ts.size
   have mark := src.item nonempty
   simp only [transferTokens,Sites.append,Sites.cons,Sites.stamp,mark,src.extract,Sites.nil,and_self]
 
-theorem ordinary_sites (src : Sites p ts.toList) : Sites p (ordinary ts) := by
-  simp only [ordinary]
-  split
-  · rename_i cond
-    have n := cond.1.1
-    have a := src.item (i:=0) (by omega)
-    simp only [Sites.cons,a,src.extract,and_self]
-  · exact src
-
 theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sites p ts.toList) (ne : 0 < ts.size) :
     Sites p out.toList := by
   cases form with
   | handler i => rw [show out.toList = _ from h]; exact handler_sites src fit
   | transfer i => rw [show out.toList = _ from h]; exact transfer_sites src ne
-  | plain _ =>
-    rw [show out.toList = placed ts from h]
-    unfold placed
-    split
-    · exact fun t ht => src t (List.mem_filter.mp ht).1
-    · exact ordinary_sites src
+  | plain _ => rw [show out.toList = ts.toList from h]; exact src
 
 def Anchored (ts : Array Token) : Ending → Prop
   | .complete => True
@@ -73,7 +59,7 @@ private theorem enclosed_sites (closed : Enclosed ts i child e)
     (src : Sites p ts.toList) (ne : 0 < ts.size)
     (body : Sites p child.tokens.toList) (own : Anchored input child.ending) :
     Sites p e.tokens.toList := by
-  obtain ⟨_,tail,last,eq⟩ := closed
+  obtain ⟨_,_,tail,last,eq⟩ := closed
   have tailSites := closed_sites last own parts inside
   have front : Sites p (inlineHead ts i) := by
     unfold inlineHead pattern

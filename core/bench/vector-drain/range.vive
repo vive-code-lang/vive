@@ -15,7 +15,7 @@ fn visit take drain:VectorDrain<owner>, mode edit h -> vec:buffer<owner>
   on fail vector_drain_discard(move drain)
   step := 0
   while true
-    left := vector_drain_len(&drain)?
+    left := vector_drain_len(&drain)
     h = h * 33 + left
     if left == 0
       static for op in [vector_drain_next, vector_drain_next_back]
@@ -23,36 +23,36 @@ fn visit take drain:VectorDrain<owner>, mode edit h -> vec:buffer<owner>
           drop item
           vector_drain_discard(move drain)
           fail
-      return vector_drain_finish_empty(move drain)?
+      return vector_drain_finish_empty(move drain)
     if try invoke vector_drain_finish_empty(move drain, vec)
       drop vec
       fail
     if mode == 4 || (mode == 5 && step == 1)
-      return vector_drain_close(move drain)?
+      return vector_drain_close(move drain)
     side := if mode < 2 then mode else mode ^ step
     if side & 1 == 0
-      observe(vector_drain_next(edit drain)?, edit h)
+      observe(vector_drain_next(edit drain), edit h)
     else
-      observe(vector_drain_next_back(edit drain)?, edit h)
+      observe(vector_drain_next_back(edit drain), edit h)
     step++
 
 pub fn range_trace n first end mode -> result
-  vec := vector_init<owner>(n + 2)?
+  vec := vector_init<owner>(n + 2)
   h := 7
   using on fail vec
     for i in ..n
-      vector_push(edit vec, owner.from(i, i ^ 90)?)?
+      vector_push(edit vec, owner.from(i, i ^ 90))
   if try invoke vector_drain(move vec, first, end, drain)
     h = h * 33 + 1
-    vec = visit(move drain, mode, edit h)?
+    vec = visit(move drain, mode, edit h)
   else
     h = h * 33 + 2
   using on fail vec
   h = (h * 33 + vec.len) * 33 + vec.capacity
-  vector_push(edit vec, owner.from(n, n ^ 90)?)?
+  vector_push(edit vec, owner.from(n, n ^ 90))
   while try invoke vector_pop(edit vec, item)
     observe(move item, edit h)
-  vector_release_empty(move vec)?
+  vector_release_empty(move vec)
   return h
 
 pub resource Duty payload:owner
@@ -68,12 +68,12 @@ fn empty take vec:buffer<Duty> edit h
     invoke vector_release_empty(move vec) or retry
 
 fn push edit vec:buffer<Duty>, tag edit h
-  item := Duty(owner.from(tag, tag ^ 90)?)
+  item := Duty(owner.from(tag, tag ^ 90))
   on fail settle(move item, edit h)
-  vector_push(edit vec, move item)?
+  vector_push(edit vec, move item)
 
 fn first edit vec:buffer<Duty> edit h -> held:Duty
-  drain := vector_drain(move vec, 0, 1)?
+  drain := vector_drain(move vec, 0, 1)
   if try invoke vector_drain_finish_empty(move drain, vec) fail
   while !try invoke vector_drain_next(edit drain, held)
     if try invoke vector_drain_finish_empty(move drain, vec) fail
@@ -85,16 +85,16 @@ fn first edit vec:buffer<Duty> edit h -> held:Duty
 # Then settle it directly or transfer it back to the original allocation.
 pub fn held_trace a b transfer unused -> result
   h := 7
-  vec := vector_init<Duty>(2)?
+  vec := vector_init<Duty>(2)
   on fail empty(move vec, edit h)
-  push(edit vec, a, edit h)?
-  held := first(edit vec, edit h)?
+  push(edit vec, a, edit h)
+  held := first(edit vec, edit h)
   on fail settle(move held, edit h)
-  push(edit vec, b, edit h)?
-  settle(vector_pop(edit vec)?, edit h)
+  push(edit vec, b, edit h)
+  settle(vector_pop(edit vec), edit h)
   if transfer == 0
     settle(move held, edit h)
   else
-    vector_push(edit vec, move held)?
+    vector_push(edit vec, move held)
   empty(move vec, edit h)
   return h

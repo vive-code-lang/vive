@@ -111,9 +111,9 @@ def model(case, deny):
 def refusals(tmp):
     lib = "std.owned_deque (Deque, deque_append, deque_front, deque_split_off)"
     examples = {
-        "self-append": ("fn bad edit q:Deque<word>\n  deque_append(edit q q)?", "duplicate slot in call"),
+        "self-append": ("fn bad edit q:Deque<word>\n  deque_append(edit q q)", "duplicate slot in call"),
         "split-borrow": ("fn bad edit q:Deque<word> -> tail:Deque<word>\n"
-                         "  using held := deque_front(&q)?\n  return deque_split_off(edit q, 0)?",
+                         "  using held := deque_front(&q)\n  return deque_split_off(edit q, 0)",
                          "'q' has a live read span or reference"),
     }
     for name,(body,reason) in examples.items():

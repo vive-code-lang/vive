@@ -4,7 +4,7 @@ import other
 
 family Observe name Type
   pub fn name(raw:word) -> tag:word payload:word
-    value := entry.{name}(Type(raw))?
+    value := entry.{name}(Type(raw))
     ordinal := value.tag
     match value
       Ok(v) => return ordinal, word(v)

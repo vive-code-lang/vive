@@ -18,21 +18,21 @@ fn add_owner edit state:Counter edit item:owner
 bind edit_mut_item<Counter,owner> add_owner
 
 fn edits<T> edit left child:mutslice<T> dir edit state:Counter
-  if dir == 0 return slice_iter_mut(..)?
-  if dir == 1 return slice_iter_mut_rev(..)?
+  if dir == 0 return slice_iter_mut(..)
+  if dir == 1 return slice_iter_mut_rev(..)
   n := child.len
   mask := n - 1
   pos := 0
   for _ in ..n
-    slice_get_mut(.., index: pos)?
+    slice_get_mut(.., index: pos)
     pos = (pos + 17) & mask
 
 static for (entry, T, boxed) in [(edit_words, word, false), (edit_boxes, owner, true)]
   pub fn entry n cut dir -> result
-    using vec := buffer.init<T>(n)?
+    using vec := buffer.init<T>(n)
     for i in ..n
       static if boxed
-        buffer.put(vec, owner.from(i + 1)?)?
+        buffer.put(vec, owner.from(i + 1))?
       static else
         buffer.put(vec, i + 1)?
     using state := Counter(0)

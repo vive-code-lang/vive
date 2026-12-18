@@ -29,12 +29,12 @@ Save this source as `lib.vive` beside the manifest.
 import std.os (os_arg, os_stdout, os_write_all, os_close)
 
 pub fn main()
-  using text := os_arg(1)?
-  out := os_stdout()?
+  using text := os_arg(1)
+  out := os_stdout()
   scope
     on fail invoke os_close(out, _) either
-    os_write_all(edit out, text)?
-  os_close(move out)?
+    os_write_all(edit out, text)
+  os_close(move out)
 ```
 
 From the repository root, replace `DIR` with the program directory and run the package.
@@ -74,11 +74,11 @@ Creation respects the process umask.
 | `os_stat path → kind size` | Follow symbolic links. Kind is 1 for a regular file, 2 for a directory and 0 otherwise. |
 | `os_mkdir path`, `os_rmdir path`, `os_unlink path`, `os_rename from to` | Change directory entries. |
 
-The [path library](path.vive) works on bytes without a native grant or symbolic link resolution. `path_split path → first count` finds the last component after excluding trailing separators. An empty parent prefix denotes the working directory. `path_join(left, right, dst)?` returns the length written to `dst:mutbytes`. An absolute `right` replaces `left`. A short destination stays unchanged.
+The [path library](path.vive) works on bytes without a native grant or symbolic link resolution. `path_split path → first count` finds the last component after excluding trailing separators. An empty parent prefix denotes the working directory. `path_join(left, right, dst)` returns the length written to `dst:mutbytes`. An absolute `right` replaces `left`. A short destination stays unchanged.
 
 ### Read or write bytes
 
-Pass `edit io` for the stream and ordinary values for views, offsets and timeouts. For example, `os_seek(edit io, 0, 0)?` rewinds a file and `os_read_full(edit io, dst)?` fills the mutable view or stops at EOF. Use `invoke` with the final error slot to retain the errno.
+Pass `edit io` for the stream and ordinary values for views, offsets and timeouts. For example, `os_seek(edit io, 0, 0)` rewinds a file and `os_read_full(edit io, dst)` fills the mutable view or stops at EOF. Use `invoke` with the final error slot to retain the errno.
 
 | Operation | Behavior |
 | --- | --- |
@@ -119,7 +119,7 @@ The listener is nonblocking internally. If another worker accepts the connection
 | `os_argc → count` | Count arguments, including the program name. Takes no errno output. |
 | `os_arg index → data` | Copy one argument into a fresh `buffer<u8>`. |
 | `os_arg_size index → size`, `os_arg_copy index dst` | Use caller storage. A short destination refuses. |
-| `os_argument(dst, at, src)?` | Append one argument and its NUL terminator, returning the next offset. An embedded NUL or a short destination leaves all bytes unchanged. Takes no errno output. |
+| `os_argument(dst, at, src)` | Append one argument and its NUL terminator, returning the next offset. An embedded NUL or a short destination leaves all bytes unchanged. Takes no errno output. |
 | `os_spawn path args → child` | Invoke a program with inherited environment and standard streams. Search PATH for a name without a slash. The path supplies argv[0]. Pass additional arguments as concatenated NUL-terminated strings. An empty view supplies none. |
 | `os_terminate child` | Send SIGTERM. The caller still owns the child on both exits. |
 | `os_wait_child child → code signal` | Consume the process on either exit. On success a nonzero signal means the process terminated by signal. Otherwise `code` is its exit status. |

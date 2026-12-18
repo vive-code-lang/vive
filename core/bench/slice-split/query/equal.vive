@@ -12,7 +12,7 @@ fn traverse<T:key>(data:T[], mode) -> h
     sum *= 33
   else
     needle := &data[0]
-    using it := slice_split(data)?
+    using it := slice_split(data)
     while try invoke slice_split_next_equal(data, edit it, needle, part)
       sum = sum * 33 + part.len
       drop part

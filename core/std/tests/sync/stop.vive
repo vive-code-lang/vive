@@ -16,7 +16,7 @@ fn work(edit token, edit count)
     invoke atomic_release local either
   invoke atomic_fetch_add local 1 _ either
   poll:
-  cancel_check(edit token)?
+  cancel_check(edit token)
   goto poll
 
 pub fn cancel_join [deadlock_free]() -> n !{spawn}

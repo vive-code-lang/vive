@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Fragment.Input
 namespace ViveProofs.Parser.Family.Fragment
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.FamilyPass (Prepared)
-open Vive.Surface.Frame.FamilyFragment (Batch Active Pending hidden invokes indentation)
+open Vive.Surface.Frame.FamilyFragment (Batch Active Pending invokes indentation)
 open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole supplied start close line collect)
 open Vive.Surface.Frame.FamilyBody (padding content)
 
@@ -74,20 +74,20 @@ private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (
     rw [rest,pieces,←join,supplied_eq,List.map_append,following.roots]
     simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
 
-private def numbered (n : Nat) (rs : List ExpandedRow) : List Pending :=
-  rs.mapIdx fun i r => (r,(activeAt (i+n)))
+private def numbered (fs : Context) (n : Nat) (rs : List ExpandedRow) : List Pending :=
+  rs.mapIdx fun i r => (r,(activeAt fs (i+n)))
 
-private theorem numbered_cons : numbered n (r::rs) = (r,(activeAt n)) :: numbered (n+1) rs := by
+private theorem numbered_cons : numbered fs n (r::rs) = (r,(activeAt fs n)) :: numbered fs (n+1) rs := by
   simp [numbered, List.mapIdx_cons, Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
 
-private theorem numbered_rows (i) (rs) : (numbered i rs).map Prod.fst = rs := by
+private theorem numbered_rows (i) (rs) : (numbered fs i rs).map Prod.fst = rs := by
   induction rs generalizing i with
   | nil => simp [numbered]
   | cons _ _ ih => simp [numbered_cons,ih]
 
 private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i rows ts) (same : ∀ i, ignore i = true ↔ m i)
     (tail : List Pending) (b : Batch) (out : Blocks) :
-    collect path fs (numbered i rows ++ tail) ignore i b out =
+    collect path fs (numbered fs i rows ++ tail) ignore i b out =
       collect path fs tail ignore (i+rows.length) (extend b ts) (pieces ts ignore i b.rows out (tail.map Prod.fst)) := by
   induction h generalizing tail b out with
   | nil => simp [numbered,pieces]
@@ -103,7 +103,7 @@ private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i 
       simp [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
     | @branch u _ _ visible ready kids =>
       rw [descend ready (Bool.eq_false_iff.mpr (mt (same _).mp visible))]
-      have inner := kids.blocks [] 0 {b with expanded:=true} ((start out ((hole u).isSome || supplied r (numbered (n+1) rs ++ tail)) b.rows).map fun _ => #[])
+      have inner := kids.blocks [] 0 {b with expanded:=true} ((start out ((hole u).isSome || supplied r (numbered fs (n+1) rs ++ tail)) b.rows).map fun _ => #[])
       rw [List.append_nil,done] at inner
       simp only [inner,bind,Except.bind]
       rw [rest,pieces,←join,supplied_eq,List.map_append,numbered_rows,following.rows]
@@ -155,7 +155,7 @@ theorem collect_failed :
   · exact fun bad => bad.blocks
 
 private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i, ignore i = true ↔ m i) :
-    collect path fs (numbered i rows) ignore i b out = .error msg := by
+    collect path fs (numbered fs i rows) ignore i b out = .error msg := by
   induction h generalizing b out with
   | @first i r msg rs issue =>
     have ok := Bool.eq_false_iff.mpr (mt (same _).mp issue.1.1)
@@ -165,7 +165,7 @@ private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i,
     | child ready bad => rw [descend ready ok]; simp only [bad.blocks,bind,Except.bind]
     | later _ bad => cases bad
   | @later i r t rs _ one _ ih =>
-    have eq : numbered i (r :: rs) = numbered i [r] ++ numbered (i+1) rs := by
+    have eq : numbered fs i (r :: rs) = numbered fs i [r] ++ numbered fs (i+1) rs := by
       rw [numbered_cons,numbered_cons]; rfl
     rw [eq]
     rw [(Series.next one Series.nil).blocks same]

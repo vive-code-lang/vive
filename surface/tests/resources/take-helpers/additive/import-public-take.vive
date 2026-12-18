@@ -4,5 +4,5 @@ import ownerlib as o
 
 pub fn run(count:o.Count, seed:o.Item, capacity:o.Count, guard:bool):Result<o.Item,o.Code>
   if try invoke o.acquire(capacity, numbers)
-    return o.finish(move numbers, seed, guard)?
+    return o.finish(move numbers, seed, guard)
   return Err(0)

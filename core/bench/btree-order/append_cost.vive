@@ -17,17 +17,17 @@ fn source_key(n i shape:word):word
 
 static for kind Tree prefix in WordTrees
   pub fn append_word_{kind} n m shape:word -> result:word
-    using on fail tree:Tree := {prefix}_init(n)?
-    using on fail source:Tree := {prefix}_init(m)?
+    using on fail tree:Tree := {prefix}_init(n)
+    using on fail source:Tree := {prefix}_init(m)
     for i in ..n
-      put_{kind}(edit tree, 2 * i, 2000000)?
+      put_{kind}(edit tree, 2 * i, 2000000)
     for i in ..m
-      put_{kind}(edit source, source_key(n, i, shape), 3000000)?
+      put_{kind}(edit source, source_key(n, i, shape), 3000000)
     invoke begin_append shape either
     scope
       on fail
         invoke end_append shape either
-      {prefix}_append(edit tree, edit source)?
+      {prefix}_append(edit tree, edit source)
     invoke end_append shape either
     result = 7
     invoke bulk_drain_{kind} tree result either

@@ -107,7 +107,7 @@ def Scope.privateRoots (s : Scope) (line : Nat) :=
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
 
-def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :
+def Scope.resolveRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :
     Except String (Array (Array String)) :=
   if product then
     match s.fields? name with
@@ -133,8 +133,7 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product
 /-- Only a comma immediately after the first binder introduces a position.
     Parenthesized tuples bind the fields of the row itself. -/
 def index? (tuple joined : Bool) : Parse (Option String) := do
-  let width := if (← peek).text == "{" then 3 else 1
-  let next ← peekAt width
+  let next ← peekAt 1
   if tuple || next.text != "," then return none
   let name ← parameter joined
   expect ","
@@ -164,33 +163,20 @@ def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : 
   {b.family (rows.map (·.map Prod.fst)) with
     sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows b.covers}
 
-private def sourceFollows (ts : Array Token) (pos : Nat) :=
-  ts[pos]?.any (·.text == "[") ||
-    (Pass.finish (reference <* opened) {path := "",tokens := ts,pos}).toOption.any fun (_,c) =>
-      (c.tokenAt.text matches "=>" | "<eof>") || Logical.Rows.breakBefore ts c.pos
-
-/-- A column can have the same name as the input that supplies the
-    separator. Prefer the occurrence introducing a collection. -/
-@[inline] def loopSeparator? (ts : Array Token) (pos : Nat) (supplied : Token → Bool) : Option Nat := Id.run do
-  let mut first? := none
-  let mut depth := Logical.Rows.depthAfter ts[pos]!.text 0
-  for i in [pos+1:ts.size] do
-    let t := ts[i]!
-    if depth == 0 then
-      if Logical.Rows.breakBefore ts i then break
-      if !Logical.Calls.nameFollows ts[i-1]! then
-        if t.text == "in" then return some i
-        if supplied t then
-          if sourceFollows ts (i+1) then return some i
-          if first?.isNone then first? := some i
-    depth := Logical.Rows.depthAfter t.text depth
-  return first?
-
-def binders (joined : Bool) (written := false) : Parse Binders := do
+def binders (joined : Bool) : Parse Binders := do
   let tuple ← accept "("
   let index ← index? tuple joined
-  let fields ← parameters tuple joined true written index
+  let fields ← parameters tuple joined index
   return ⟨tuple,index,fields⟩
+
+/-- A tuple can continue across lines. A quoted column named `in`
+    keeps its quotes in the token stream. -/
+def loopSeparator? (ts : Array Token) (pos : Nat) : Option Nat := Id.run do
+  let tuple := ts[pos]!.text == "("
+  for i in [pos+1:ts.size] do
+    if !tuple && Logical.Rows.breakBefore ts i then break
+    if ts[i]!.text == "in" then return some i
+  return none
 
 def namedSource (name : String) :=
   Identifier.valid name true || name.front == '`' || pathCell name true
@@ -217,7 +203,7 @@ def openedName? (value : String) : Option String := do
 
 def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :=
   let (key,fields) := rowSource (s.collection name) product
-  s.rows key tuple arity fields
+  s.resolveRows key tuple arity fields
 
 /-- An enclosing loop can supply a complete path or opening as one cell. -/
 @[inline] def rowPath (first : Token) : Parse Token :=
@@ -274,10 +260,13 @@ def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
 def loopHead (joined splice : Bool) : Parse Binders := do
+  let start ← get
   expect "static"
   expect (if splice then "expand" else "for")
   let b ← binders joined
   expect "in"
+  unless start.tokens.all (·.lexical) start.pos (← get).pos do
+    syntaxError start.tokenAt "expected a literal static loop heading"
   return b
 
 end Family
@@ -297,8 +286,7 @@ def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : P
   let first ← peek
   if scope.any (·.tracksSites) && first.text == "[" then
     return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
-  let rows ← Family.selection scope b.tuple b.fields.size
-  return b.catalog scope first rows
+  return b.catalog scope first (← Family.selection scope b.tuple b.fields.size)
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
   let b ← Family.loopHead scope.isSome splice

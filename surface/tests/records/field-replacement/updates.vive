@@ -26,7 +26,7 @@ fn mutate(val value:Pair, amount:S):Pair
 
 pub fn helper(val value:State, amount:S):State
   saved := value
-  value.pair = mutate(value.pair, amount)?
+  value.pair = mutate(value.pair, amount)
   value.pair = Pair(value.pair.right, saved.pair.right)
   return value
 

@@ -2,9 +2,9 @@ fn square(x:word):word => x * x
 
 pub fn norm3(a b c:word):word !{spawn}
   scope
-    first := spawn square(a)?
-    second := spawn square(b)?
-    z := foreground square(c)?
+    first := spawn square(a)
+    second := spawn square(b)
+    z := foreground square(c)
     x := await first
     y := await second
     return x + y + z

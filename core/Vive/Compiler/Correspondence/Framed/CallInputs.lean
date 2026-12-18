@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Grants.Partition
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
-    scalar expression denotes its value when that operand is reached. -/
+    expression denotes its value when that operand is reached. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token)
 open Surface.Frame (Callable InputEdits)
@@ -32,7 +32,8 @@ private def resolved (caller : SyntaxContext) (t : Token) (target : String)
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if let some method := t.indexedMethod? then
     let some place := first | return none
-    let some path ← selected? (Surface.Frame.Expressions.storedReceiver place) | return none
+    let some receiver := PlacePath.parse (Surface.Frame.Expressions.storedReceiver place) | return none
+    let some path ← receiver.resolve | return none
     let target ← liftM <| ctx.calls.requireMethod ctx.origin t.toSite path.ty method
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved (← syntaxContext) t target c
@@ -245,6 +246,8 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     let count ← b.numberInput
     consumes [held]
     return (held.saved, count)
+  if compared && (← (operandContext (← read) (← get)).unresolved? [a.term,b.term]).isSome then
+    throw "anonymous constructor needs an expected operand type"
   if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then
     let first ← a.eval (some (← temporary "i64"))
     return (first, ← b.number a (some first))
@@ -275,63 +278,71 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   arg.readAs (some (← temporary ty))
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
-    (arg : Input) (hint : Option String) (later worker complete : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
+    (arg : Input) (hint : Option String) (later worker complete : Bool)
+    (grants : InputEdits) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead × Bool) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) (saved := false) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input arg.term.site f.name))
   let ctx ← read
-  let acquire : Read (Option String × Option InputRead) := do
-    if let .unary marker e := arg.term then
-      if ["edit", "move"].contains marker.text ||
-          (marker.text == "&" && (PlacePath.parse e matches some (.root ..))) then
-        let (base, fields) ← address e
-        if marker.text == "&" then
-          let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
-          let first ← checkpoint marker.toSite
-          let dst ← grant.elim (temporary ty) pure
-          let loan ← borrow marker.toSite e (some dst)
-          return (some loan,some {place := base, first, access := some (.loan,fields)})
-        return (some (".".intercalate (base :: fields)),none)
-    if arg.term matches .field .. then
-      if let some path@(root,fields) := scope.path? arg.term then
-        if c.mode f == .read then
-          let name := ".".intercalate (root :: fields)
-          if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f name then
-            return (some name,none)
-        if scope.declaresWord path then
-          return (none,some {place := root, first := ← checkpoint arg.term.site, access := some (.field,fields)})
-    return (none,none)
-  let (src?,selected) ← acquire
-  if let some src := src? then return ← finish src selected none
-  let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
-  let operand := if grant.isSome then arg.readAs grant
-    else if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else do
-      let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
-      let some ty := ty | arg.readAs none expected
-      arg.pass ty expected
-  let slot ← inputSlot operand (detach || later)
+  if let .unary marker e := arg.term then
+    if ["edit", "move"].contains marker.text ||
+        (marker.text == "&" && (PlacePath.parse e matches some (.root ..))) then
+      let (base, fields) ← address e
+      if marker.text == "&" then
+        let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
+        let first ← checkpoint marker.toSite
+        let dst ← grant.elim (temporary ty) pure
+        let loan ← borrow marker.toSite e (some dst)
+        return ← finish loan (some {place := base, first, access := some (.loan,fields)}) none
+      return ← finish (".".intercalate (base :: fields)) none none
+  let path? := if arg.term matches .field .. then scope.path? arg.term else none
+  let selected ← (path?.filter scope.declaresWord).mapM fun (root,fields) =>
+    return ({place := root, first := ← checkpoint arg.term.site, access := some (.field,fields)} : InputRead)
+  let storage := complete && c.mode f == .frame && (arg.term matches .name _)
+  let detach := !storage && c.detachesValue f complete ctx.calls scope.shapes
+  let operand := do
+    if c.mode f == .read then
+      if let some (root,fields) := path? then
+        let path := ".".intercalate (root :: fields)
+        if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f path then
+          return path
+    if grant.isSome then return ← arg.readAs grant
+    if c.mode f == .take && Surface.Frame.computedInput arg.term then return ← arg.consumed hint
+    let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
+    let some ty := ty | arg.readAs none expected
+    arg.pass ty expected
+  let slot ← inputSlot operand (!storage && (detach || later))
   let value := slot.1
   let actual ← typeOf value
   let generic := actual.any ctx.calls.abstractInput
-  let copy := !complete && detach && value.front.isDigit
+  let literal := !complete && detach && value.front.isDigit
+  let detached := detach && slot.2 && actual.isSome
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
-    else if copy || generic || actual.any ctx.isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
+    else if literal || generic || actual.any ctx.isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
     else pure none
-  let aggregate := f.byValue && actual.isSome && !actual.any ctx.isScalar
-  let capture ← if later && (generic || aggregate) then
-      pure ((← liftM changes.get).changesAfter i value)
+  let aggregate := actual.isSome && !actual.any ctx.isScalar
+  let capture ← if storage || actual.isNone || actual.any ctx.calls.reborrows then pure false
+    else if (f.type.bind (ctx.calls.formalType? c)).any (fun ty => ty.isView || ty matches .slice _) then pure false
+    else if InputEdits.savedRead grants value then pure true
+    else if later && slot.2 then pure ((← liftM changes.get).changesAfter i value)
     else pure false
-  let retained := worker && aggregate && scope.types.contains value && !actual.any (ctx.calls.canForget scope.shapes)
-  if copy || capture || retained then
-    let start := (← get).program.commands.size
-    let dst ← temporary (if copy then "word" else actual.getD "")
-    effect arg.term.site (if copy then "set" else "dup") [dst, value]
-    return ← finish dst trace (some {place := value, saved := dst, start}) (capture || retained)
-  let held ← hold arg.term slot
-  finish held.saved trace (some held) grant.isSome
+  let retained := worker && f.byValue && aggregate && scope.types.contains value && !actual.any (ctx.calls.canForget scope.shapes)
+  let start := (← get).program.commands.size
+  if literal || detached || capture || retained then
+    let ty := if literal then "word" else actual.getD ""
+    let dst ← temporary ty
+    effect arg.term.site (if scope.shapes.isWord ty then "set" else "dup") [dst,value]
+    -- A direct field becomes a read.place instruction. Record the
+    -- root and projection, then follow the resulting register.
+    if let some (root,fields) := scope.path? arg.term then
+      if !fields.isEmpty && value == ".".intercalate (root :: fields) then
+        let field : InputRead := {place := root, first := begin_, access := some (.field,fields),
+                                  middle? := some (dst,← checkpoint arg.term.site)}
+        return ← finish dst (some field) (some {place := dst,saved := dst,start := (← get).program.commands.size}) true
+    return ← finish dst trace (some {place := value, saved := dst, start}) true
+  finish value trace (some {place := value, saved := value, start}) grant.isSome
 
 private def pinIndex (pin : Bool) (site : Surface.Site) (src : String) : Read String := do
   if !pin && (← read).source.body.logical.readOnly.contains src then return src
@@ -690,10 +701,16 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let edits := fun (x : Input) => ctx.editsInput x.term
     let buffers := scope.inputViews ctx
     let original := bufferArguments buffers fields authored
-    let grants := if complete then {} else
+    let grants := if complete && !c.signature.logical then {} else
       InputEdits.editSlots scope.names.place terms ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
+    let physical := !complete && !c.signature.logical
+    let keeps := if physical then
+        let yes := c.signature.frame.ok.occupied
+        let no := c.signature.frame.err.occupied
+        fun f => yes f && no f
+      else fun _ => true
     let scan := cuts?.isNone && terms.size > 1
     let start : InputState :=
       ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
@@ -708,6 +725,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
       else arg
+      let marker := match arg.term with | .unary op _ => op.text | _ => ""
+      let storage := marker == "edit" || marker == "move"
+      if physical && storage && ((marker == "edit") != keeps f) then
+        throw s!"physical input '{f.name}' has the wrong transfer mode"
       if indexed then
         let opened ← arg.residentWindow?.elim (pure none) (·.acquire true)
         if let some selection ← arg.resident? original opened then
@@ -728,8 +749,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let slot := fun key =>
         (actual.find? (·.formal == key)).map (·.actual) <|> Surface.Frame.LocalCall.lender? ctx.localCalls c.target.text key
       let (f,hint) := c.signature.inputStorage f hints slot scope.names.place (terms[·]?)
-      let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
-        InputEdits.savedRead grants scope.names.place ctx.calls f arg.term
+      let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
       if scan && (arg.window?.isSome || (arg.actual matches .field .. | .unary _ (.field ..))) then
         views := Surface.Frame.WorkerField.edits scope.names.place terms
         scan := false
@@ -740,16 +760,17 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let (v,next,saved) ← match supplied with
         | .inr input => pure (input,next,false)
         | .inl (first,a) => do
-          let (v,seen,captured) ← argument first scope c.signature f a hint later cuts?.isSome complete changes actual.size
+          let (v,seen,captured) ← argument first scope c.signature f a hint later cuts?.isSome complete grants changes actual.size
           pure (v,{next with reads := seen.elim next.reads next.reads.push},captured)
       if let some j := field then views := views.modify j (·.remember scope.names.place v next.rows)
       let computed := Surface.Frame.computedInput arg.term
       let reader := c.signature.mode f == .read
-      let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&
+      let detached := !storage && marker != "&" && c.signature.detachesValue f complete ctx.calls scope.shapes
+      let retained := saved || ((f.byValue || reader || (!complete && detached)) && !hint.any scope.shapes.isScalar &&
         !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (computed && c.signature.mode f == .take) then
         unless (← typeOf v.actual).any (ctx.calls.canSkipDrop scope.shapes reader) do
-          discard <| keepInput arg.term.site ["drop",v.actual] retained
+          discard <| keepInput arg.term.site ["drop",v.actual] (retained && keeps f)
       let s ← get
       let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
       let window := arg.window?.isSome
@@ -835,7 +856,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         owners ← rest.mapM fun o => do
           return {o with toClose := ← keepInput o.site o.words o.onSuccess}
     if !owners.isEmpty then
-      let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
+      let returned := if physical then c.signature.frame.err.withLive fun alive => fields.filter alive
+        else c.signature.failureResults
+      let restored := Std.HashSet.ofList (returned.map (·.name))
       unless owners.all (·.returned restored) do
         closing outer.rescue.closing
         for o in owners do

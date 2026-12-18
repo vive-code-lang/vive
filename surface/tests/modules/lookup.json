@@ -1,5 +1,5 @@
 {
-  "replacement": "  return u.bump(u.N(0))?",
+  "replacement": "  return u.bump(u.N(0))",
   "cases": [
     {
       "id": "missing-module",
@@ -19,7 +19,7 @@
     },
     {
       "id": "private-function",
-      "source": "module entry\nimport units as u\npub fn run(n:u.N):u.N => u.step(n)?\n",
+      "source": "module entry\nimport units as u\npub fn run(n:u.N):u.N => u.step(n)\n",
       "files": {},
       "diagnostic": "S_NAME",
       "mentions": "u.step",
@@ -35,7 +35,7 @@
     },
     {
       "id": "equal-range-is-not-identity",
-      "source": "module entry\nimport std.result (Result)\nimport units as u\nimport other\npub fn run(n:other.N):Result<u.N,u.E> => u.bump(n)?\n",
+      "source": "module entry\nimport std.result (Result)\nimport units as u\nimport other\npub fn run(n:other.N):Result<u.N,u.E> => u.bump(n)\n",
       "files": {},
       "diagnostic": "S_CORE_REJECTED",
       "mentions": "other",
@@ -53,7 +53,7 @@
     },
     {
       "id": "closed-public-signature",
-      "source": "module entry\nimport units\npub fn run(n:units.N):units.N => units.bad(n)?\n",
+      "source": "module entry\nimport units\npub fn run(n:units.N):units.N => units.bad(n)\n",
       "files": {
         "units.vive": "module units\npub domain N = 0..=7\npub fn bad(n):N => n\n"
       },

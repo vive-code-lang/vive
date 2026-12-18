@@ -69,6 +69,7 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
     exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
+    obtain ⟨_,h⟩ := h
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots
     refine ⟨h.span,?_⟩
     apply AngleSyntax.grant _ (forms.get "frame-value-argument" (ref "argument-range") (by simp [shapes]))
@@ -79,7 +80,8 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
       obtain ⟨_,⟨_,fields,_⟩,_⟩ := path
       have named : Named (advance s) (token (advance s)).text := by
         have allowed := (Bool.and_eq_true_iff.mp root).1
-        simp only [Vive.Surface.Frame.placeWord,Vive.Surface.Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
+        simp only [Vive.Surface.Frame.placeWord,Vive.Surface.Frame.placeName,Vive.Surface.Frame.quotedName,
+          Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at allowed
         rcases allowed with (id | hidden) | quote
         · exact .inl id
         · exact .inr (.inr (.inr hidden))
@@ -149,7 +151,7 @@ theorem selection_syntax (read : Children g child) (forms : Supplies g shapes)
     have member := selected dot label (applied (scope.next before) method)
     have lead := (before.trans method.span).trans .advance
     obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next lead) vals
-    have tail : AngleSyntax g suffix _ _ := ((AngleSyntax.literal bracket).seq body).left
+    have tail : AngleSyntax g suffix _ _ := ((AngleSyntax.literal bracket.1).seq body).left
     exact ⟨lead.trans after,(Series.single member).append (Series.single tail)⟩
 
 private theorem fields (p : Scope g s) (rest : Steps Member xs s ys t) (head : Prefix g start s) :
@@ -182,7 +184,7 @@ theorem callee_syntax (read : Children g child) (forms : Supplies g shapes) :
     obtain ⟨span,head⟩ := starts forms scope root rest
     have before := span.trans .advance
     obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next before) vals
-    have actuals : AngleSyntax g suffix _ _ := ((AngleSyntax.literal bracket).seq body).left
+    have actuals : AngleSyntax g suffix _ _ := ((AngleSyntax.literal bracket.1).seq body).left
     exact ⟨before.trans after,head.append (Series.single actuals)⟩
 
 end ViveProofs.Parser.Logical.Shapes

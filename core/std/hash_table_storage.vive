@@ -31,4 +31,4 @@ namespace chained
   pub fn capacity_for(edit cap, need)
     shift := 1
     while need > cap
-      capacity_grow(..)?
+      capacity_grow(..)

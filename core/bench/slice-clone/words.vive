@@ -6,10 +6,10 @@ arithmetic wrapping
 pub fn words n first stop copies one -> result
   let dest:buffer<word>
   scope
-    using src := buffer.init<word>(n)?
+    using src := buffer.init<word>(n)
     for i in ..n
       buffer.put(src, i + 7)?
-    dest = vector_from_slice(src[first..stop], if one == 0 then copies else 1)?
+    dest = vector_from_slice(src[first..stop], if one == 0 then copies else 1)
   using dest
   h := dest.len
   while try buffer.take(dest, value)

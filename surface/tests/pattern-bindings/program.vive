@@ -18,7 +18,7 @@ fn advance(n:N, val reading:Read):Read
 
 pub fn run(which:Case, n:N, flag:bool, val reading:Read, val pair:Pair):N
   if which == 0
-    stored := make_result(n, flag)?
+    stored := make_result(n, flag)
     return match stored
       Ok(value) => value
       Err(_) => 9
@@ -34,7 +34,7 @@ pub fn run(which:Case, n:N, flag:bool, val reading:Read, val pair:Pair):N
       Miss => return 9
   if which == 3
     if n > 0
-      match advance(n, reading)?
+      match advance(n, reading)
         Ok(n) => return n
         Err => return n
     return n
@@ -74,7 +74,7 @@ pub fn run(which:Case, n:N, flag:bool, val reading:Read, val pair:Pair):N
       Ok(_) => 0
       Err => 9
   let first:N
-  match make_result(n, flag)?
+  match make_result(n, flag)
     Ok(value) => first = value
     Err(_) =>
       if n == 0 return 9

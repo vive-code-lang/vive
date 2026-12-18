@@ -2,7 +2,7 @@ import "program.vive" as w
 
 family Observe name target
   pub fn name(flow value:word) -> tag payload:word
-    match target(w.Flow(flow), w.Byte(value))?
+    match target(w.Flow(flow), w.Byte(value))
       Ok(item) => return 0, word(item)
       Err(error) => return 1, word(error)
 

@@ -17,10 +17,10 @@ pub fn caller(..window:Row):word => "X@#`local_window`at|Y"[window.at]
         text = """signature Input data:bytes at count:word
 fn first(x:bytes):word => x[0]
 fn pick(..window:Input):word
-  left := first("A[B]"[window.at,window.count])?
-  right := first(window.data[window.at,window.count])?
+  left := first("A[B]"[window.at,window.count])
+  right := first(window.data[window.at,window.count])
   return left +% right
-pub fn caller(at count:word):word => pick("CDEF",at,count)?
+pub fn caller(at count:word):word => pick("CDEF",at,count)
 """
         fn = self.export(self.saved(text), [WORD, WORD], outputs=1)
         assert observe(fn, 1, 2) == (159,)
@@ -69,8 +69,8 @@ fn tail<T>(items:T[], from:word) -> part:T[]@items => items[from..]
 pub fn caller() -> current saved:word
   row := Row([11,12])
   snapshot := row.items
-  selected := tail(row.items,change(edit row)?)?
-  prior := tail(snapshot,0)?
+  selected := tail(row.items,change(edit row))
+  prior := tail(snapshot,0)
   return selected[0], prior[0]
 """
         fn = self.export(source, [], outputs=2)
@@ -84,7 +84,7 @@ pub fn caller() -> current saved:word
 fn last<T>(prior:T[2], left right:T[]) -> part:T[]@right => right
 pub fn caller():word
   row := Row([11,12])
-  selected := last(row.items,row.items,row.items)?
+  selected := last(row.items,row.items,row.items)
   saved := selected[0]
   row.items[0] = 88
   return saved +% row.items[0]
@@ -116,7 +116,7 @@ pub fn caller(i:word):word
         source = """fn part(value:word[2], row:&word[2]) -> cells:word[]@row => row[..]
 pub fn caller():word
   items:word[2] := [11,12]
-  cells := part(items,items)?
+  cells := part(items,items)
   saved := cells[0]
   items[0] = 88
   return saved +% items[0]
@@ -131,11 +131,11 @@ pub fn caller():word
 pub fn caller():word
   items:word[2] := [11,12]
   other:word[2] := [21,22]
-  cells := part(&items)?
+  cells := part(&items)
   held := cells[..]
   saved := held[0]
   items[0] = 77
-  cells = part(&other)?
+  cells = part(&other)
   second := cells[0]
   held = items[..]
   other[0] = 88
@@ -150,7 +150,7 @@ pub fn caller():word
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word
   packet := Packet([11,13],[17,19,23])
-  held := owner.new(1)?
+  held := owner.new(1)
   rows:word[] := if first then packet.left[..] else packet.right[..]
   drop held
   on fail return 99
@@ -168,13 +168,13 @@ fn peek(view pair:Pair):word
 pub fn caller(first i:word):word
   pair := Pair([11,13],[19,21])
   pick := fn():word
-    base := if first == 1 then peek(pair)? else 0
+    base := if first == 1 then peek(pair) else 0
     rows := if first == 1 then pair.else[..] else pair.right[i,1]
     firstValue := rows[0]
     rest := if first == 1 then pair.else[1,1] else pair.right[0,1]
     return 100 *% firstValue +% rest[0] +% base
   on fail return 99
-  return pick()?
+  return pick()
 """, [WORD, WORD])
         assert observe(fn, 1, 5)[0] == 1132
         assert observe(fn, 0, 1)[0] == 2119
@@ -187,15 +187,15 @@ fn peek(view pair:Pair):word => pair.right[0]
 pub fn caller(i side:word):word
   pair := Pair([11,13],[19,21])
   pick := fn():word
-    x := peek(pair)?
+    x := peek(pair)
     guard i in [0,2]
-    y := peek(pair)?
+    y := peek(pair)
     guard pair.else[0] == 11
-    z := peek(pair)?
+    z := peek(pair)
     rows := if (i +% side) == 2 then pair.else[..] else pair.right[0,1]
     return rows[0] +% x +% y +% z
   on fail return 99
-  return pick()?
+  return pick()
 """, [WORD, WORD])
         assert observe(fn, 0, 2)[0] == 68
         assert observe(fn, 2, 1)[0] == 76
@@ -220,11 +220,11 @@ fn observe(view row:Pair, i n:word):word
     rows = {refusal}
   answer := rows[0] +% value
   drop rows
-  peek(row,0)?
+  peek(row,0)
   return answer
 pub fn caller(i n:word):word
   row := Pair([11,13],[21,23])
-  return observe(row,i,n)?
+  return observe(row,i,n)
 """, [WORD, WORD], outputs=1)
             assert observe(fn, 1, 0) == (34,)
             assert observe(fn, 1, 1) == (want,)
@@ -242,7 +242,7 @@ pub fn caller(i:word):word
   buffer.put rows seed ?
   key := 4
   on fail return 99
-  total := stamp(.., part: edit rows[i,1])?
+  total := stamp(.., part: edit rows[i,1])
   return total +% rows[0]
 """, [WORD])
         assert [observe(fn, i)[0] for i in (0, 1)] == [42, 99]
@@ -256,15 +256,15 @@ fn change(edit n:word, by:word):word
   return n
 fn pair(x y:word):word => 100 *% x +% y
 fn read(row:Box, by:word):word
-  old := peek(row)?
-  items := if old < change(edit old,by)? then row.a[..] else row.b[..]
+  old := peek(row)
+  items := if old < change(edit old,by) then row.a[..] else row.b[..]
   prior := old +% items[1]
   drop items
-  base := peek(row)?
-  return pair(prior,(if base < old then row.a[..] else row.b[..])[0])?
+  base := peek(row)
+  return pair(prior,(if base < old then row.a[..] else row.b[..])[0])
 pub fn caller(by:word):word
   row := Box([65,67],[66,69])
-  return read(row,by)?
+  return read(row,by)
 """, [WORD], outputs=1)
         assert observe(fn, 0) == (13466,)
         assert observe(fn, 1) == (13365,)
@@ -274,11 +274,11 @@ pub fn caller(by:word):word
         fn = self.export("""record Box a b:word[2] derive copy forget
 fn peek(view row:Box):word => row.a[0]
 fn read(row:Box, first:bool) -> prev current:word
-  old := peek(row)?
+  old := peek(row)
   return old, (if first then row.a[..] else row.b[..])[1]
 pub fn caller(first:bool) -> prev current:word
   row := Box([65,67],[66,69])
-  x y := read(row,first)?
+  x y := read(row,first)
   return x, y
 """, [c.c_bool], outputs=2)
         assert observe(fn, True) == (65, 67)
@@ -293,7 +293,7 @@ fn read(box:Box, left:bool, i:word):word
   return items[i]
 pub fn caller(left:bool, i:word):word
   box := Box([65,67],[66,69])
-  return read(box,left,i)?
+  return read(box,left,i)
 """, [c.c_bool, WORD], outputs=1)
         assert observe(fn, False, 1) == (67,)
         assert observe(fn, True, 2) == (65,)
@@ -309,7 +309,7 @@ fn size<T>(q:view<T>):word
   return q.len
 
 fn total(cur:&compact<u8>):word !{spawn}
-  whole := size(cur)?
+  whole := size(cur)
   subtotal := 0
   for i in ..2
     invoke parallel size(cur, a) | step(edit subtotal, whole, _)?
@@ -323,8 +323,8 @@ pub fn caller(n:word):word !{spawn}
   compact.open(cur, rows)
   using cur
   if n != 0
-    first := compact.next(cur)?
-  return total(&cur)?
+    first := compact.next(cur)
+  return total(&cur)
 """, [WORD])
         assert [observe(fn, n)[0] for n in (0, 4)] == [2, 11]
         self.check_framed("sourceOwnership", "workerSeparation")
@@ -368,7 +368,7 @@ pub fn caller(edit xs:mutview<u16>, skip:word):word !{spawn}
   return a[0] +% b[1] +% mark.len
 pub fn caller(xs:{view}, mark:bytes) -> a b count:word
   invoke pair(xs, xs, mark, n)?
-  return n, pair(xs, xs, mark[..1])?, xs.len
+  return n, pair(xs, xs, mark[..1]), xs.len
 """, [OUT, c.c_size_t, BYTE, c.c_size_t])
             assert observe(fn, data, 3, mark, 2) == (15, 14, 3)
             self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
@@ -378,9 +378,9 @@ pub fn caller(xs:{view}, mark:bytes) -> a b count:word
 fn mark(edit dst:mutbytes)
   dst[0] = 7
 pub fn caller(edit src:mutview<u8>) -> old count next:word
-  before := peek(src)?
+  before := peek(src)
   invoke mark(edit src)?
-  return before, src.len, peek(src[..1])?
+  return before, src.len, peek(src[..1])
 """, [BYTE, c.c_size_t])
         data = (c.c_uint8 * 2)(145, 32)
         assert observe(fn, data, len(data)) == (145, 2, 7)
@@ -398,7 +398,7 @@ fn change(edit row:Row):word
   return tail.len
 pub fn caller(tag:word):word
   row := Row(tag,[11,23])
-  n := change(edit row)?
+  n := change(edit row)
   return n +% row.cells[1] +% row.tag
 """, [WORD], outputs=1)
         assert observe(fn, 7) == (50,)
@@ -408,7 +408,7 @@ pub fn caller(tag:word):word
 fn stay(s:word[]) -> part:word[]@s => s[..]
 pub fn caller(first:bool):word
   row := Pair([11,13],[21,23])
-  xs := if first then stay(row.a)? else stay(row.b)?
+  xs := if first then stay(row.a) else stay(row.b)
   return xs[0]
 """, [c.c_bool], outputs=1)
         assert observe(fn, True) == (11,)
@@ -420,7 +420,7 @@ pub fn caller(first:bool):word
 pub fn caller(first:bool, i:word):word
   a := [3,4,5]
   b := [7,8]
-  chosen := if first then stay(stay(a[i..])?[1..])? else stay(b[..])?
+  chosen := if first then stay(stay(a[i..])[1..]) else stay(b[..])
   x := chosen[0]
   b[0] = 9
   return x +% b[0]
@@ -437,10 +437,10 @@ pub fn caller(first:bool, i:word):word
     def test_window_choice_maps_nested_calls_to_the_actual_lenders(self):
         source = """fn tail(data:bytes) -> part:bytes@data => data[1..]
 fn select(src data:bytes, first:bool) -> result:bytes@src|data
-  chosen := if first then tail(tail(src)?)? else data
+  chosen := if first then tail(tail(src)) else data
   return chosen
 pub fn caller(src data:bytes, first:bool):word
-  value := select(src, data, first)?
+  value := select(src, data, first)
   guard (if first then src[1..][1..] else data[..]) == value
   return value[0]
 """
@@ -457,9 +457,9 @@ pub fn caller(src data:bytes, first:bool):word
         fn = self.export("""type Key<F,T> = T
 fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
 pub fn caller(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -> direct bound:word
-  u := width(if n == 0 then a else (if n == 1 then b else c)[..],1)?
+  u := width(if n == 0 then a else (if n == 1 then b else c)[..],1)
   value := if n == 0 then a else (if n == 1 then b else c)[..]
-  v := width(value,1)?
+  v := width(value,1)
   value[0] = 9
   return u, v
 """, [BYTE, c.c_size_t] * 3 + [WORD], outputs=2)
@@ -490,7 +490,7 @@ fn sliced(a:bytes, b:u8[], c:bytes<u16le>, n:word):word
 type Key<F,T> = T
 fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
 fn choose(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
-  k := width(if n == 0 then a else b,1)?
+  k := width(if n == 0 then a else b,1)
   value := if n < 2 then (if n == 0 then b else c) else a
   value[0] = k
   return word(value[0])
@@ -498,10 +498,10 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
   aux:u8[2] := [128,2]
   first:u8[2] := [255,1]
   other:u8[2] := [193,7]
-  r := select("A",edit first[..],other[..],n)?
-  p := packed(aux[..],first[..],other[..],n)?
-  s := sliced(aux[..],first[..],other[..],n)?
-  return r, p, s, choose(edit aux[..],edit first[..],edit other[..],n)?
+  r := select("A",edit first[..],other[..],n)
+  p := packed(aux[..],first[..],other[..],n)
+  s := sliced(aux[..],first[..],other[..],n)
+  return r, p, s, choose(edit aux[..],edit first[..],edit other[..],n)
 """, [WORD], outputs=4)
         self.assertEqual([observe(fn, n) for n in range(3)],
                          [(510, 510, 511, 8), (386, 386, 1985, 8), (130, 256, 640, 8)])
@@ -535,17 +535,17 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         assert not raw(*args) and (a.value, b.value, d.value) == (255, 255, 255)
         assert typed(*args) and (a.value, b.value, d.value) == (255, 254, 255)
 
-    def test_a_whole_relayed_hole_can_name_a_new_writable_column(self):
-        source = """fragment Apply(place typed,syntax key,syntax prior)
-  static for key in [typed]
+    def test_relayed_columns_select_distinct_writable_views(self):
+        source = """fragment Apply(place typed, syntax prior)
+  static for target in [typed]
     prior[0] = 4
-    key[0] = 9
-fragment Relay(place typed,place raw,syntax mid)
-  static for {mid} in [raw]
-    expand Apply(typed,{mid},{mid})
+    target[0] = 9
+fragment Relay(place typed, place raw)
+  static for source in [raw]
+    expand Apply(typed,source)
 pub fn caller(edit typed:mutview<u8>,edit raw:mutbytes)
-  static for {T} in [typed]
-    expand Relay(typed,raw,{T})
+  static for target in [typed]
+    expand Relay(target,raw)
 """
         fn = self.export(source, [BYTE, c.c_size_t] * 2, outputs=0)
         typed, raw = c.c_uint8(1), c.c_uint8(2)
@@ -555,16 +555,16 @@ pub fn caller(edit typed:mutview<u8>,edit raw:mutbytes)
         self.assert_rejected([VIVE, "check", self.source], "requires a mutable typed view")
 
     def test_fragment_column_preserves_an_earlier_writable_default(self):
-        fn = self.export("""fragment Apply(place typed, place raw, syntax key, syntax held={key})
-  static for {held} in [typed]
-    {held}[0] = {held}[0] +% {held}[0]
+        fn = self.export("""fragment Apply(place typed, syntax key, syntax held=key)
+  static for target in [typed]
+    target[0] = target[0] +% target[0]
     held[0] = held[0] +% held[0]
-fragment Relay(place typed, place raw, syntax mid)
-  static for {mid} in [raw]
-    expand Apply(typed,raw,{mid})
+fragment Relay(place typed, place raw)
+  static for source in [raw]
+    expand Apply(typed,source)
 fragment Send(place typed, place raw)
-  static for T in [typed]
-    expand Relay(typed,raw,T)
+  static for target in [typed]
+    expand Relay(target,raw)
 pub fn caller(edit typed:mutview<u8>, edit raw:mutbytes)
   expand Send(typed,raw)
 """, [BYTE, c.c_size_t] * 2, outputs=0)
@@ -576,7 +576,7 @@ pub fn caller(edit typed:mutview<u8>, edit raw:mutbytes)
     def test_literal_lends_to_a_nested_window_choice(self):
         source = """fn tail(data:bytes<u16be>) -> part:bytes@data => data.bytes[1..]
 pub fn caller(src:bytes, first:bool):word
-  chosen := if first then tail("a.b".u16be)? else src[1..][1..]
+  chosen := if first then tail("a.b".u16be) else src[1..][1..]
   return chosen[0] +% "a.b"[0]
 """
         fn = self.export(source, [BYTE, c.c_size_t, c.c_bool], outputs=1)
@@ -591,7 +591,7 @@ pub fn caller(src:bytes, first:bool):word
         row = c.c_uint8 * 2
         fn = self.export("""fn tail(data:bytes) -> part:bytes@data => data[1..]
 pub fn caller(rows:u8[2][], i:word, first:bool):word
-  chosen := if first then rows[i][..] else tail(rows[0][..])?
+  chosen := if first then rows[i][..] else tail(rows[0][..])
   return chosen[0]
 """, [c.POINTER(row), c.c_size_t, WORD, c.c_bool], outputs=1)
         data = (row * 2)(row(3, 5), row(7, 11))
@@ -609,10 +609,10 @@ pub fn caller(rows:u8[2][], i:word, first:bool):word
 pub fn caller(cut n done:word) -> prior head tail:word
   data:u8[16] := [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16]
   if try invoke transfer(data[..cut], edit data[cut,n], done, part, original)
-    old := part[0]?
+    old := part[0]
     part[0] = 85
     return old, word(data[cut]), word(data[15])
-  before := original[0]?
+  before := original[0]
   return before, word(data[0]), word(data[15])
 """, [WORD] * 3)
         assert observe(fn, 3, 2, 1) == (3, 85, 16)
@@ -654,7 +654,7 @@ pub fn caller(cut n done:word) -> prior head tail:word
         fn = self.export(r"""fn pick(xs ys zs:bytes) -> x y z:word
   return xs[0],ys[0],zs[0]
 pub fn caller(i:word) -> x y z:word
-  return pick("A.B"[i,1], b"\x41.B"[0,1], "C.D"[i,1])?
+  return pick("A.B"[i,1], b"\x41.B"[0,1], "C.D"[i,1])
 """, [WORD])
         self.assertEqual(observe(fn, 2), (66, 65, 68))
         self.check_framed("sourceProgram")
@@ -665,11 +665,11 @@ fn second(a b:&Item, index:word) -> item:&Item@b
   guard index < a.n
   return &b
 fn read(v:&Item, index:word) -> a b c:word
-  using item := second(v, v, index)?
+  using item := second(v, v, index)
   return item.n, v.n, index
 pub fn caller(index:word) -> a b c:word
   using item := Item(42)
-  return read(&item, index)?
+  return read(&item, index)
 """, [WORD])
         assert observe(fn, 1) == (42, 42, 1)
         assert not fn(42, *(c.byref(WORD()) for _ in range(3)))
@@ -680,12 +680,12 @@ pub fn caller(index:word) -> a b c:word
 type Held<T> = &T
 type Same<T> = T
 fn hold<T>(x:&T):&T@x => &x
-fn step<I:integer>(x:&Mark<I>):I => I(x)? +% 1
+fn step<I:integer>(x:&Mark<I>):I => I(x) +% 1
 fn read(x:Same<Held<Mark<u8>>>):word
-  v := hold(x)?
-  return word(step(v)?)
+  v := hold(x)
+  return word(step(v))
 pub fn caller(n:u8) -> value inferred wide:word
-  return n, read(&n)?, step<word>(&n)?
+  return n, read(&n), step<word>(&n)
 """, [c.c_uint8])
         assert observe(fn, 255) == (255, 0, 256)
         self.check_framed("sourceProgram")
@@ -707,15 +707,15 @@ fn first(src:bytes):word
   return src[0]
 
 record Pending items:compact<u8>
-fn sample(src:&Pending, i:word):word => first(src.items[i..])?
+fn sample(src:&Pending, i:word):word => first(src.items[i..])
 fn remaining<T>(xs:view<T>):word => xs.len
 
 pub fn caller(start i:word) -> direct selected width:word
-  cur := prepare(start)?
+  cur := prepare(start)
   using pending := Pending(move cur)
   if try invoke unread(&pending.items, i, tail, original)
-    return sample(&pending, i)?, first(tail)?, tail.len
-  return 0, first(original)?, remaining<u8>(pending.items)?
+    return sample(&pending, i), first(tail), tail.len
+  return 0, first(original), remaining<u8>(pending.items)
 """, [WORD, WORD])
         assert observe(fn, 1, 1) == (3, 3, 1)
         assert observe(fn, 1, 3) == (0, 2, 2)
@@ -729,7 +729,7 @@ pub fn caller(i:word) -> first second picked:word
   rows:Row[2] := [Row([2,3]),Row([5,7])]
   row := &rows[0]
   on fail return 0, 0, 0
-  return at(row.keys[..], 0)?, at(row.keys, 1)?, at(rows[i].keys, 0)?
+  return at(row.keys[..], 0), at(row.keys, 1), at(rows[i].keys, 0)
 """, [WORD])
         assert observe(fn, 1) == (2, 3, 5)
         assert observe(fn, 2) == (0, 0, 0)
@@ -745,9 +745,9 @@ pub fn caller() -> first after n:word
   buffer.repeat data 3 seed ?
   compact.open cur data
   using cur
-  first = measure<word>(cur, 0)?
+  first = measure<word>(cur, 0)
   on fail return first, 0, cur.len
-  after = measure<word>(cur, advance(edit cur)?)?
+  after = measure<word>(cur, advance(edit cur))
   return first, after, cur.len
 """, [])
         assert observe(fn) == (3, 0, 2)
@@ -763,7 +763,7 @@ pub fn caller(xs:span, first last) -> a b size
   on fail goto invalid
   i := first
   invoke head(xs[i..last], x)?
-  return x, head(xs[first..last])?, xs.len
+  return x, head(xs[first..last]), xs.len
   invalid:
   return 0, 0, xs.len
 """, [OUT, c.c_size_t, WORD, WORD])
@@ -788,8 +788,8 @@ fn lend(data:Wire) -> row:Wire@data => data[..]
 
 pub fn caller(data:Wire) -> code bits size
   cut := 1
-  result := measure(lend(data)?[..cut], step(edit cut)?.value, borrow(data)?.f32be[..cut], step(edit cut)?.value)?
-  value := 1.0 + borrow(data)?.f32be[..1][0]
+  result := measure(lend(data)[..cut], step(edit cut).value, borrow(data).f32be[..cut], step(edit cut).value)
+  value := 1.0 + borrow(data).f32be[..1][0]
   return result, value.bits, cut
 """
         fn = self.export(source, [BYTE, c.c_size_t])
@@ -838,13 +838,13 @@ pub fn caller(index cut mode) -> result low high
   i := index
   on fail goto finish
   if mode == 4
-    invoke stamp(i, edit rows[i][step(edit i, cut)?..]) ?
+    invoke stamp(i, edit rows[i][step(edit i, cut)..]) ?
   else if mode == 5
-    stamp(i, edit rows[i][step(edit i, cut)?..])?
+    stamp(i, edit rows[i][step(edit i, cut)..])
   else if mode == 3
     invoke mark rows[i][..cut] rows[i][cut..] mode ?
   else
-    mark(rows[i][..cut], edit rows[i][cut..], step(edit i, mode)?)?
+    mark(rows[i][..cut], edit rows[i][cut..], step(edit i, mode))
   i += 10
   finish:
   return i, word(rows[0][2]), word(rows[1][2])
@@ -868,7 +868,7 @@ fn sample(val item:Row, src:bytes) -> before width:word
   return item.value, src.len
 pub fn caller(data:bytes, n:word) -> before width after:word
   p := Row(n)
-  invoke sample(p, data[..step(edit p)?], before, width)?
+  invoke sample(p, data[..step(edit p)], before, width)?
   after = p.value
 """, [BYTE, c.c_size_t, WORD])
         data = (c.c_uint8 * 2)()
@@ -886,8 +886,8 @@ pub fn caller data:mutbytes i:word -> old now:word
   let rows:Writable<Row>
   view.open rows data 0 1 ?
   select := fn() -> value:word
-    return change(rows, i)?
-  return rows[0].values[select()?], rows[0].values[1]
+    return change(rows, i)
+  return rows[0].values[select()], rows[0].values[1]
 """, [BYTE, c.c_size_t, WORD])
         row = (WORD * 2)(0, 42)
         assert observe(fn, c.cast(row, BYTE), c.sizeof(row), 1)[:2] == (42, 17)
@@ -897,9 +897,9 @@ pub fn caller data:mutbytes i:word -> old now:word
         (self.work / "ops.vive").write_text("pub fn write(at:word, src:bytes):word => at +% 90\n")
         fn = self.export("""import "ops.vive" as buf
 pub fn caller(edit buf:mutbytes, n:word):word
-  direct := buf.write(n, "hi")?
-  nested := fn(x:word):word => buf.write(x, "hi")?
-  return direct +% nested(n)?
+  direct := buf.write(n, "hi")
+  nested := fn(x:word):word => buf.write(x, "hi")
+  return direct +% nested(n)
 """, [BYTE, c.c_size_t, WORD])
         data = c.create_string_buffer(b"abc")
         assert observe(fn, c.cast(data, BYTE), 3, 1)[0] == 182
@@ -910,10 +910,10 @@ pub fn caller(edit buf:mutbytes, n:word):word
         fn = self.export("""fn split(src:bytes, cut past:word) -> front back:bytes
   return src[..cut], src[cut..past]
 fn relay(src:bytes, cut past:word) -> left right:bytes
-  before after := split(src, cut, past)?
+  before after := split(src, cut, past)
   return before, after
 pub fn caller(src:bytes, cut past:word) -> first second byte:word
-  a b := relay(src, cut, past)?
+  a b := relay(src, cut, past)
   return a.len, b.len, b[0]
 """, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 4)(4, 8, 12, 16)
@@ -1017,7 +1017,7 @@ pub fn caller(edit data:mut{view}) -> width first last:word
   return edit src[..]
 pub fn caller(edit src:mutbytes) -> out:mutbytes@src
   data:u8[4] := ..0
-  return borrow(edit data[..])?
+  return borrow(edit data[..])
 """)
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'src'")
 
@@ -1028,7 +1028,7 @@ fn first edit calls, rows:word[] -> total ! total
   total = 17
   total = rows[0]
 fn head(edit calls, input:word[], n):word
-  return first(edit calls, input[..n])?
+  return first(edit calls, input[..n])
 pub fn caller input:word[], n -> success value calls
   calls = 0
   if try invoke head(calls input n got)
@@ -1054,13 +1054,13 @@ fn both a b:word[] => 100 * a.len + 10 * b.len + a[0] + b[b.len-1]
 pub fn caller seed -> marked forwarded result
   using bank := Bank(..0)
   buffer.reserve bank.rows 4 ?
-  guard count(..bank)? == 0
+  guard count(..bank) == 0
   first := seed
   buffer.put bank.rows first ?
-  one := read(&bank.rows, grow(edit bank.rows)?)?
-  two := read(..bank, grow(edit bank.rows)?)?
-  guard count(bank.rows[..1])? == 1
-  invoke both(bank.rows, bank.rows[..grow(edit bank.rows)?], total)?
+  one := read(&bank.rows, grow(edit bank.rows))
+  two := read(..bank, grow(edit bank.rows))
+  guard count(bank.rows[..1]) == 1
+  invoke both(bank.rows, bank.rows[..grow(edit bank.rows)], total)?
   return one two total
 """, [WORD])
         assert observe(fn, 7) == (3, 5, 356)
@@ -1074,7 +1074,7 @@ fn select rows:word[] -> result:&word@rows
 fn edit_and_read(edit owner:buffer<word>, rows:word[]):word => rows.len
 """
         fn = self.export(declarations + """fn suffix(rows:word[], i:word) -> item:&word
-  return select(rows[i..])?
+  return select(rows[i..])
 pub fn caller(n:word) -> before after count:word
   using rows:buffer<word> := ..0
   buffer.reserve rows 2 ?
@@ -1082,7 +1082,7 @@ pub fn caller(n:word) -> before after count:word
   second := 17
   buffer.put rows first ?
   buffer.put rows second ?
-  item := suffix(rows, n)?
+  item := suffix(rows, n)
   old := word(item)
   rows[0] = old + 1
   return old, rows[0], rows.len
@@ -1094,8 +1094,8 @@ pub fn caller(n:word) -> before after count:word
   using rows:buffer<word> := ..0
 """
         for body, reason in [
-            ("  item := select(rows)?\n  rows[0] = 7\n  return word(item)", "live read span or reference"),
-            ("  return edit_and_read(edit rows, rows)?", "live read span or reference"),
+            ("  item := select(rows)\n  rows[0] = 7\n  return word(item)", "live read span or reference"),
+            ("  return edit_and_read(edit rows, rows)", "live read span or reference"),
         ]:
             path.write_text(declarations + body + "\n")
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], reason)
@@ -1105,13 +1105,13 @@ pub fn caller(n:word) -> before after count:word
   r := if flag then &a[i] else &b[0]
   return &r
 fn wrap<T>(flag:bool,xs:T[],i:word):&T@xs
-  r := pick(flag,xs,xs,i)?
+  r := pick(flag,xs,xs,i)
   return &r
 pub fn caller(n:u16,flag:bool,i:word):word
   row:u16[2] := [n,42]
   xs:u16[] := row[..]
-  r := wrap(flag,xs,i)?
-  value := word(r)?
+  r := wrap(flag,xs,i)
+  value := word(r)
   row[1] = n
   return value +% row[1].bits
 """
@@ -1122,8 +1122,8 @@ pub fn caller(n:u16,flag:bool,i:word):word
         assert not fn(7, True, 2, c.byref(out), None, None) and out.value == 17
         self.check_framed("sourceOwnership")
         path = self.work / "early.vive"
-        path.write_text(source.replace("  value := word(r)?\n  row[1] = n",
-                                       "  row[1] = n\n  value := word(r)?"))
+        path.write_text(source.replace("  value := word(r)\n  row[1] = n",
+                                       "  row[1] = n\n  value := word(r)"))
         self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], "live read span or reference")
 
     def test_aliased_array_field_in_generic_worker(self):
@@ -1142,7 +1142,7 @@ fn write<Pixel:integer>(seed:Seed, i:Pixel):word
   return word(right[0].value)
 pub fn caller(i:word):word
   p := Pixel(41)
-  return write<word>(&p, i)? or return 99
+  return write<word>(&p, i) or return 99
 """, [WORD])
         assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
         self.check_framed("sourceProgram")
@@ -1185,7 +1185,7 @@ fn score(cut:word):word
   left right := frame.rows[..cut], edit frame.rows[cut..]
   right[0] = left[0] +% 1
   return word(frame.rows[1])
-pub fn caller(i:word):word => score(i)? or return 99
+pub fn caller(i:word):word => score(i) or return 99
 """
         fn = self.export(source, [WORD])
         assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
@@ -1222,7 +1222,7 @@ fn score(a b:word):word
     return lo.len +% hi.len
   mid[0] = lo[0] +% hi[0]
   return word(frame.rows[a])
-pub fn caller(a b:word):word => score(a,b)? or return 99
+pub fn caller(a b:word):word => score(a,b) or return 99
 """
         fn = self.export(source, [WORD, WORD])
         assert [observe(fn, a, b)[0] for a, b in
@@ -1238,7 +1238,7 @@ fn stamp(head:view<u8>, edit tail:mutbytes<u16be>):word
   return head.len
 pub fn caller(a b:word):word
   row := Row([3,7,11,13])
-  n := stamp(row.data[a..b], edit row.data[b..])?
+  n := stamp(row.data[a..b], edit row.data[b..])
   return n +% word(row.data[3])
 """, [WORD, WORD])
         assert [observe(fn, start, 2)[0] for start in (0, 1)] == [5, 8]
@@ -1254,7 +1254,7 @@ fn mark(head:view<u16>, edit item:mutview<u16>):word
   return head.len
 pub fn caller(edit rows:mutview<Row>, i:word, edit a:word):word
   on fail return 99
-  return mark(rows[i].cells[..a], edit rows[i].cells[a,count(edit a)?])?
+  return mark(rows[i].cells[..a], edit rows[i].cells[a,count(edit a)])
 """, [c.POINTER(c.c_uint16), c.c_size_t, WORD, OUT])
         data = (c.c_uint16 * 3)()
         a = WORD(2)
@@ -1275,7 +1275,7 @@ fn score(a b:word):word
   invoke stamp(tab.data[b..], edit tab.data[a..b], 7, tab.data[..a], n)?
   return n +% word(tab.data[a])
 pub fn caller(a b:word):word
-  return score(a,b)? or return 99
+  return score(a,b) or return 99
 """
         fn = self.export(source, [WORD, WORD])
         assert [observe(fn, a, b)[0] for a, b in
@@ -1295,7 +1295,7 @@ fn mark(edit y:mutview<u16>):word
 pub fn caller(edit rows:mutview<Row>, edit i:word, a:word):word !{spawn}
   place entries = rows, pos = i
   on fail return 99
-  invoke parallel read(rows[i].data[..a],next(edit i)?,left) | mark(edit entries[pos].data[a..],right)?
+  invoke parallel read(rows[i].data[..a],next(edit i),left) | mark(edit entries[pos].data[a..],right)?
   return left +% 10 *% right
 """, [c.POINTER(c.c_uint16), c.c_size_t, OUT, WORD])
         rows = (c.c_uint16 * 6)()
@@ -1318,9 +1318,9 @@ pub fn caller(i j:word):word
   rows[0].cells[0].data[1] = 7
   pos := i
   on fail return pos
-  part:slice<word> := rows[pos].cells[tick(edit pos, j)?].data[0,2]
+  part:slice<word> := rows[pos].cells[tick(edit pos, j)].data[0,2]
   x := part[1]
-  y := read(rows[i].cells[word(j)].data[..])?
+  y := read(rows[i].cells[word(j)].data[..])
   return pos + x + y
 """
         fn = self.export(source, [WORD, WORD])
@@ -1336,12 +1336,12 @@ fn stamp(head:bytes, edit tail:mutbytes, rest:bytes, edit score:word):word
   return tail.len +% rest.len
 fn left(edit books:mutview<Book>, i n:word):word
   place row = books[0].pages[i]
-  return stamp(row.data[..n], edit row.data[n..3], row.data[3..], edit row.score)?
+  return stamp(row.data[..n], edit row.data[n..3], row.data[3..], edit row.score)
 pub fn caller(edit books:mutview<Book>, i a b:word):word
-  x := left(edit books,i,a)?
+  x := left(edit books,i,a)
   place row = books[0].pages[i]
-  y := stamp(row.spare[..b], edit row.spare[b..3], row.spare[3..], edit row.score)?
-  z := stamp(row.data[..b], edit row.data[b..3], row.data[3..], edit row.score)?
+  y := stamp(row.spare[..b], edit row.spare[b..3], row.spare[3..], edit row.score)
+  z := stamp(row.data[..b], edit row.data[b..3], row.data[3..], edit row.score)
   return x +% y +% z
 """, [OUT, c.c_size_t, WORD, WORD, WORD])
         rows = (WORD * 4)()
@@ -1376,7 +1376,7 @@ fn stamp(edit head tail:mutbytes<u16be>):word
   return head.len +% tail.len
 pub fn caller(edit rows:mutview<Row>, i:i32, j:u8, cut:word):word
   on fail return 99
-  return stamp(edit rows[i].left[j].data.u16be[..cut], edit rows[i].right[j].data.u16be[cut..])?
+  return stamp(edit rows[i].left[j].data.u16be[..cut], edit rows[i].right[j].data.u16be[cut..])
 """, [BYTE, c.c_size_t, c.c_int32, c.c_uint8, WORD])
         data = (c.c_uint8 * 32)()
         assert observe(fn, data, 1, 0, 1, 1)[0] == 4
@@ -1397,7 +1397,7 @@ fn stamp(src:bytes, tag:word, edit cover:mutbytes, edit dst:mutbytes):word
   return dst[0]
 pub fn caller(edit books:mutview<Book>, edit i:word, edit j:word):word
   on fail return 88
-  return stamp(books[i].pages[j].left[..], advance(edit i, edit j)?, edit books[i].cover[..], edit books[i].pages[j].right[..])?
+  return stamp(books[i].pages[j].left[..], advance(edit i, edit j), edit books[i].cover[..], edit books[i].pages[j].right[..])
 """, [BYTE, c.c_size_t, OUT, OUT])
         data = (c.c_uint8 * 40)()
         data[28] = 7
@@ -1412,8 +1412,8 @@ fn stamp(head:view<u16>, edit tail:mutview<u16>):word
   tail[0] = head[0]
   return tail.len
 pub fn caller(edit rows:mutview<Row>, i cut:word):word
-  write := fn():word => stamp(rows[i].data[..cut], edit rows[i].data[cut..])?
-  return write()?
+  write := fn():word => stamp(rows[i].data[..cut], edit rows[i].data[cut..])
+  return write()
 """)
         self.check_framed()
 
@@ -1430,7 +1430,7 @@ fn mark(head:view<u8>, tag:word, edit mid:mutbytes<u16be>, tail:view<u8>, edit s
 pub fn caller(edit a:word, b:word):word
   rows := [Row([0,0,0,0,0], [Box(0)])]
   on fail return 99
-  match try mark(rows[0].data[..a], shift(edit a,b)?, edit rows[0].data[a..4], rows[0].data[4..], edit rows[0].jobs[0].n)
+  match try mark(rows[0].data[..a], shift(edit a,b), edit rows[0].data[a..4], rows[0].data[4..], edit rows[0].jobs[0].n)
     ok(n) => return n +% rows[0].jobs[0].n +% word(rows[0].data[2])
     err => return 90 +% rows[0].jobs[0].n
 """, [OUT, WORD])
@@ -1478,7 +1478,7 @@ fn paint(edit data:mutbytes<u16be>, n:word, edit score:word):word
   return data.len
 pub fn caller(edit rows:mutview<Row>, edit i:word):word
   on fail return 99
-  if try invoke paint(edit rows[i].data.u16be[..], bump(edit i)?, edit rows[i].score, out)
+  if try invoke paint(edit rows[i].data.u16be[..], bump(edit i), edit rows[i].score, out)
     return out
   return 88
 """
@@ -1505,7 +1505,7 @@ fn stamp(head:bytes<u16be>, edit data:mutbytes<u16be>, edit n:word, mode:word):w
   return data.len
 pub fn caller(edit rows:mutview<Row>, i mode:word):word
   on fail return 99
-  return stamp(rows[i].head.Cell, edit rows[i].body.Cell, edit rows[i].n, mode)?
+  return stamp(rows[i].head.Cell, edit rows[i].body.Cell, edit rows[i].n, mode)
 """
         fn = self.export(source, [OUT, c.c_size_t, WORD, WORD])
         row = (WORD * 2)(9, 0)
@@ -1534,8 +1534,8 @@ fn store(a:bytes<u16be>, n:word, edit b:mutbytes<u16be>, edit tail:mutbytes<u16b
   tail.bytes[2] = 57
   return n +% b.bytes.len +% tail.bytes.len
 pub fn caller(edit groups:mutview<Group>, edit i:word, edit j:word):word
-  return store(groups[i].rows[j].left.u16be[..], next(edit i, edit j)?,
-               edit groups[i].rows[j].right.u16be[..], edit groups[i].rows[j].tail.u16be)?
+  return store(groups[i].rows[j].left.u16be[..], next(edit i, edit j),
+               edit groups[i].rows[j].right.u16be[..], edit groups[i].rows[j].tail.u16be)
 """, [BYTE, c.c_size_t, OUT, OUT])
         data = (c.c_uint8 * 36)(5, 6)
         expect = bytearray(data)
@@ -1558,13 +1558,13 @@ fn mark(edit dst:mutbytes<u16be>, n:word):word
   return dst.len
 pub fn caller(edit groups:mutview<Group>, edit i:word):word !{spawn}
 """
-        left = "edit groups[0].rows[i].a.u16be, next(edit i)?"
+        left = "edit groups[0].rows[i].a.u16be, next(edit i)"
         right = "edit groups[0].rows[i].b.u16be, 8"
         for body in [f"""  invoke parallel mark({left}, x) | mark({right}, y)?
   return x +% y
 """, f"""  scope
-    x := spawn mark({left})?
-    y := foreground mark({right})?
+    x := spawn mark({left})
+    y := foreground mark({right})
     return (await x) +% y
 """]:
             fn = self.export(header + body, [BYTE, c.c_size_t, OUT])
@@ -1586,7 +1586,7 @@ fn stamp(lo:bytes, bias:word, edit mid:mutbytes<u16be>, hi:view<u8>):word
   return lo.len +% mid.len +% hi.len +% bias
 pub fn caller(edit rows:mutview<Row>, edit i:word, a b:word):word
   on fail return 88
-  if try invoke stamp(rows[i].data[..a], advance(edit i)?, edit rows[i].data[a..b], rows[i].data[b..], out)
+  if try invoke stamp(rows[i].data[..a], advance(edit i), edit rows[i].data[a..b], rows[i].data[b..], out)
     return out
   return 99
 """
@@ -1629,14 +1629,14 @@ pub fn caller(edit data:mutbytes, a b n:word):word
     tail[i] = 7
   return empty.len +% full.len
 pub fn caller(edit data:mutbytes, cut:word):word
-  return len(data[..0], data[..cut], edit data[cut..])?
+  return len(data[..0], data[..cut], edit data[cut..])
 """)
         self.check_framed("renderedExport")
         fn = self.export("""fn count(short:bytes, edit vacant:mutbytes, full:bytes, edit tail:mutbytes):word
   tail[0] = 7
   return short.len +% vacant.len +% full.len
 pub fn caller(edit data:mutbytes, a b:word):word
-  return count(data[a,0], edit data[a,0], data[a..b], edit data[b..])?
+  return count(data[a,0], edit data[a,0], data[a..b], edit data[b..])
 """, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 6)()
         assert observe(fn, data, 6, 1, 4)[0] == 3 and data[4] == 7
@@ -1657,9 +1657,9 @@ pub fn paint(edit x:mutbytes<u16be>):word
 pub family Work name layout
   pub fn {name}(edit grid:mutview<Grid>, edit i j:word):word !{spawn}
     scope
-      a := spawn count(grid[i].rows[j].left.Cell[..1], advance(edit i, edit j)?)?
-      b := spawn paint(edit grid[i].rows[j].left.{layout}[1..])?
-      c := foreground paint(edit grid[i].rows[j].right.Cell[..])?
+      a := spawn count(grid[i].rows[j].left.Cell[..1], advance(edit i, edit j))
+      b := spawn paint(edit grid[i].rows[j].left.{layout}[1..])
+      c := foreground paint(edit grid[i].rows[j].right.Cell[..])
       return (await a) +% (await b) +% c
 """)
         source = """import "wire.vive" (Row,Grid,Work)
@@ -1693,7 +1693,7 @@ fn last(edit middle tail:mutbytes):word
   tail[0] = 2
   return 1
 pub fn caller(edit grid:mutview<Grid>, edit j:word):word !{spawn}
-  invoke parallel first(grid[0].rows[j].left[..2], next(edit j)?, edit grid[0].rows[1].right[..], a) | last(edit grid[0].rows[j].middle[..], edit grid[0].rows[j].left[2..], b)?
+  invoke parallel first(grid[0].rows[j].left[..2], next(edit j), edit grid[0].rows[1].right[..], a) | last(edit grid[0].rows[j].middle[..], edit grid[0].rows[j].left[2..], b)?
   return a +% b
 """, [BYTE, c.c_size_t, OUT])
         data, j = (c.c_uint8 * 24)(), WORD()
@@ -1714,9 +1714,9 @@ fn finish(edit z y x:mutbytes)
   x[0] = 5
 pub fn caller(edit rows:mutview<Row>, edit i:word):word !{spawn}
   scope
-    a := spawn mark(edit rows[i].x[..1], next(edit i)?)?
-    b := spawn mark(edit rows[i].y[..1], next(edit i)?)?
-    foreground finish(z: edit rows[i].z[..], y: edit rows[i].y[1..], x: edit rows[i].x[1..])?
+    a := spawn mark(edit rows[i].x[..1], next(edit i))
+    b := spawn mark(edit rows[i].y[..1], next(edit i))
+    foreground finish(z: edit rows[i].z[..], y: edit rows[i].y[1..], x: edit rows[i].x[1..])
     await a
     await b
     return i
@@ -1746,7 +1746,7 @@ fn write(edit mid:mutbytes, tail:bytes, fields:view<u16>):word
   return tail.len +% word(fields[0])
 pub fn caller(edit data:mutbytes, rows:view<Row>, i a b:word):word
   on fail return 99
-  return write(edit data[a..b], data[b..], rows[i].cells[..])?
+  return write(edit data[a..b], data[b..], rows[i].cells[..])
 """, [BYTE, c.c_size_t, c.c_void_p, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 3)()
         row = (c.c_uint16 * 2)(7, 12)
@@ -1778,8 +1778,8 @@ pub fn caller(edit data:mutbytes, a b:word):word
   return part.len *% 10 +% full.len
 pub fn caller(edit data:mutbytes, first cut:word):word
   on fail return 99
-  a := count(edit data[cut..cut], data[cut..cut], data[cut..])?
-  b := count(edit data[cut..], data[first..cut], data[..cut])?
+  a := count(edit data[cut..cut], data[cut..cut], data[cut..])
+  b := count(edit data[cut..], data[first..cut], data[..cut])
   return a +% b
 """, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 6)()
@@ -1793,7 +1793,7 @@ pub fn caller(edit data:mutbytes, first cut:word):word
   return a.len *% 100 +% b.len *% 10 +% c.len
 pub fn caller(edit data:mutbytes, mid cut:word):word
   on fail return 99
-  return count(data[..=mid], data[1..=mid], data[mid..cut], edit data[cut..])?
+  return count(data[..=mid], data[1..=mid], data[mid..cut], edit data[cut..])
 """, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 6)()
         assert observe(fn, data, 6, 2, 2)[0] == 99 and not any(data)
@@ -1806,7 +1806,7 @@ pub fn caller(edit data:mutbytes, mid cut:word):word
   return d.len
 pub fn caller(edit data:mutbytes, a b:word):word
   on fail return 99
-  n := suffix(edit data,b)?
+  n := suffix(edit data,b)
   head mid tail := data[..=a], data[a..b], edit data[b..]
   tail[0] = 9
   return n +% head.len +% mid.len
@@ -1828,12 +1828,12 @@ fn paint(edit x:mutbytes<u16be>):word
 pub fn caller(edit rows:mutview<Row>, edit i:word, cut:word):word !{spawn}
 """
         for body in ("""  scope
-    job := spawn size(rows[i].data[1..cut], advance(edit i)?)?
-    n := foreground paint(x: edit rows[i].data[cut..7])?
+    job := spawn size(rows[i].data[1..cut], advance(edit i))
+    n := foreground paint(x: edit rows[i].data[cut..7])
     return (await job) +% n
-""", """  invoke parallel size(rows[i].data[1..cut], advance(edit i)?, a) | paint(rows[i].data[cut..7], b)?
+""", """  invoke parallel size(rows[i].data[1..cut], advance(edit i), a) | paint(rows[i].data[cut..7], b)?
   return a +% b
-""", """  match parallel size(rows[i].data[1..cut], advance(edit i)?) | paint(edit rows[i].data[cut..7])
+""", """  match parallel size(rows[i].data[1..cut], advance(edit i)) | paint(edit rows[i].data[cut..7])
     ok(a),ok(b) => return a +% b
     ok(a),err => return a
     err,ok(b) => return b
@@ -1970,7 +1970,7 @@ pub fn caller(a b:{kind}, n:word):word !{{spawn}}
 fn window(xs:word[], lo hi:word):word
   tail := xs[lo..]
   part := tail[..hi]
-  return indexed(part, 1)?
+  return indexed(part, 1)
 fn first(xs:span, lo:word):word
   tail := xs[lo..]
   weights:word[3] := .(1 2 3)
@@ -2017,7 +2017,7 @@ fn mark(lo:bytes, tag:{ty}, edit mid:mutbytes, hi:bytes):word
   return lo.len +% mid.len +% hi.len
 pub fn caller(edit data:mutbytes, start limit:{ty}):word
   cut := start
-  return mark(data[..cut], skip(edit cut)?, edit data[cut..limit], data[limit..])?
+  return mark(data[..cut], skip(edit cut), edit data[cut..limit], data[limit..])
 """, [BYTE, c.c_size_t, scalar, scalar])
             data = (c.c_uint8 * 4)(4, 5, 6, 7)
             assert observe(fn, data, 4, 1, 3)[0] == 3
@@ -2034,7 +2034,7 @@ fn stamp(edit left:mutbytes, tag:word, edit right:mutbytes):word
   return left.len +% right.len
 pub fn caller(edit data:mutbytes, start high next:word):word
   cut := high
-  return stamp(edit data[start..cut], change(edit cut,next)?, edit data[cut..])?
+  return stamp(edit data[start..cut], change(edit cut,next), edit data[cut..])
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 6)()
         assert observe(fn, data, 6, 1, 3, 4)[0] == 4
@@ -2049,7 +2049,7 @@ pub fn caller(edit data:mutbytes, start high next:word):word
   place body = data
   return data[..cut], body[cut..]
 pub fn caller(edit data:mutbytes, cut:word):word
-  head tail := split(edit data,cut)?
+  head tail := split(edit data,cut)
   tail[0] = head[head.len - 1]
   return tail.len
 """, [BYTE, c.c_size_t, WORD])
@@ -2064,7 +2064,7 @@ fn split(edit rows:mutview<Row>, i a b:word) -> lo mid hi:mutbytes<u16be>
   return rows[i].data[..a], rows[i].data[a..b], rows[i].data[b..]
 pub fn caller(edit rows:mutview<Row>, i a b:word):word
   on fail return 99
-  lo mid hi := split(edit rows,i,a,b)?
+  lo mid hi := split(edit rows,i,a,b)
   mid[0] = 258
   return lo.len +% mid.len +% hi.len
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
@@ -2083,7 +2083,7 @@ pub fn caller(edit rows:mutview<Row>, i a b:word):word
 fn write(edit xs:mutview<u32>)
   xs[0] = 27
 pub fn caller(edit data:mutview<u32>, cut:word):word !{spawn}
-  lo mid hi := split(edit data,cut)?
+  lo mid hi := split(edit data,cut)
   invoke parallel write(edit lo) | write(edit hi)?
   return mid.len
 """, [c.POINTER(c.c_uint32), c.c_size_t, WORD])
@@ -2106,15 +2106,15 @@ fn order<T>(edit a b:mutview<T>, flip:word) -> x y:mutview<T>@a|b
   return x, y
 
 fn fields(edit p q:mutview<Packet>, flip cut:word) -> x:mutview<u16>@p|q y:mutview<u32>@p|q
-  a b := order(edit p, edit q, flip)?
-  l r := order(edit a[..cut], edit b[cut..], 1)?
+  a b := order(edit p, edit q, flip)
+  l r := order(edit a[..cut], edit b[cut..], 1)
   return l[0].data[..], r[0].tags[..]
 
 fn paint<T>(edit xs:mutview<T>, ink:T)
   xs[1] = ink
 
 pub fn caller(edit p q:mutview<Packet>, flip cut:word):word !{spawn}
-  x y := fields(edit p, edit q, flip, cut)?
+  x y := fields(edit p, edit q, flip, cut)
   total := x.len +% y.len
   invoke parallel paint(edit x, 12) | paint(edit y, 34)?
   return total
@@ -2236,7 +2236,7 @@ pub fn caller(edit a b:Envelope, edit dst:mutview<Stamp>):word !{spawn}
 
 fn adjust(edit samples:mutview<Sample>, base:ref<Sample>)
   sample := samples[0]
-  offset := u16(base.value)?
+  offset := u16(base.value)
   sample.value = f32(offset) + sample.value
   sample.active = !base.active
   samples[0] = sample
@@ -2307,7 +2307,7 @@ fn mark(edit other:mutview<u32>, edit tail:mutview<u16>)
   other[0] = 17
   tail[0] = 28
 pub fn caller(edit books:mutview<Book>, i j cut:word):word !{spawn}
-  lo hi other := choose(edit books, i, j, cut)?
+  lo hi other := choose(edit books, i, j, cut)
   invoke parallel copy(lo, n) | mark(edit other, edit hi)?
   return n
 """, [c.POINTER(Book), c.c_size_t, WORD, WORD, WORD])
@@ -2334,7 +2334,7 @@ fn count(edit xs:mutview<u16>)
 fn mark(edit xs:mutview<u32>)
   xs[0] = 9
 pub fn caller(edit xs:mutview<Row>, i j:word):word !{spawn}
-  a b := fields(edit xs,i,j)?
+  a b := fields(edit xs,i,j)
   invoke parallel count(edit a) | mark(edit b)?
   return a.len +% b.len
 """, [c.POINTER(Row), c.c_size_t, WORD, WORD])
@@ -2358,7 +2358,7 @@ fn split(edit xs:mutbytes, edit ys:mutview<u16>, a b reverse:word) -> lo:mutbyte
     lo side mid hi = edit xs[..a], edit ys[..], edit xs[a..b], edit xs[b..]
   return lo, side, mid, hi
 pub fn caller(edit xs:mutbytes, edit ys:mutview<u16>, a b reverse:word):word !{spawn}
-  l y m h := split(edit xs, edit ys, a, b, reverse)?
+  l y m h := split(edit xs, edit ys, a, b, reverse)
   invoke parallel paint(edit l, edit h) | mark(edit y, edit m)?
   return l.len +% m.len +% h.len
 """, [BYTE, c.c_size_t, c.POINTER(c.c_uint16), c.c_size_t, WORD, WORD, WORD])
@@ -2373,14 +2373,14 @@ pub fn caller(edit xs:mutbytes, edit ys:mutview<u16>, a b reverse:word):word !{s
         fn = self.export("""fn suffix(edit xs:mutview<u16>, n:word) -> tail:mutview<u16>@xs
   return xs[n..]
 fn borrow(edit xs:mutview<u16>, n:word) -> tail:mutview<u16>@xs
-  return suffix(edit xs,n)?
+  return suffix(edit xs,n)
 fn first(edit xs:mutbytes)
   xs[0] = 5
 fn last(edit xs:mutview<u16>)
   xs[0] = 9
 pub fn caller(edit data:mutbytes, edit rows:mutview<u16>, a b:word):word !{spawn}
   lo rest := edit data[..a], data[a..]
-  hi := borrow(edit rows,b)?
+  hi := borrow(edit rows,b)
   invoke parallel first(edit lo) | last(edit hi)?
   return rest.len +% hi.len
 """, [BYTE, c.c_size_t, c.POINTER(c.c_uint16), c.c_size_t, WORD, WORD])
@@ -2424,7 +2424,7 @@ fn score(cut:word):word
   left hint right := frame.rows[..cut], extra[..1], edit frame.rows[cut..]
   right[0] = left[0] +% 2
   return word(frame.rows[1]) +% hint[0]
-pub fn caller(i:word):word => score(i)? or return 99
+pub fn caller(i:word):word => score(i) or return 99
 """
         fn = self.export(source, [WORD])
         assert [observe(fn, i)[0] for i in range(4)] == [99, 17, 99, 99]
@@ -2445,10 +2445,10 @@ fn write(edit dst:mutbytes, n)
 pub fn caller(edit dst:mutbytes) -> a b c
   rows:Row[1] := ..0
   i := 0
-  n := width(rows[next(edit i)?].pair[..])?
-  part := width(rows[0].pair[..next(edit i)?])?
+  n := width(rows[next(edit i)].pair[..])
+  part := width(rows[0].pair[..next(edit i)])
   j := 0
-  guard marked(rows[next(edit j)?].pair[j..], next(edit j)?)? == 2, j == 2
+  guard marked(rows[next(edit j)].pair[j..], next(edit j)) == 2, j == 2
   pair := rows[0].pair[..]
   invoke width pair[0,part] used ?
   invoke write(edit dst[..],n)?
@@ -2474,11 +2474,11 @@ fn step(edit n) -> before
 pub fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
   i := 0
   on fail return 0, i, 0
-  data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
+  data[step(edit i),count].runs[step(edit i)] += step(edit i)
   data[0,count].runs[1] += 1
   data[0,count].last = i
-  advance(edit data[3,4].runs, step(edit i)?)?
-  cells := middle(edit data, 4)?
+  advance(edit data[3,4].runs, step(edit i))
+  cells := middle(edit data, 4)
   return 1, i, cells[0]
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD])
@@ -2500,7 +2500,7 @@ fn write_one(edit dst:mutbytes<u24be>, value)
 pub fn caller(edit data:mutbytes<Block>, size index) -> total steps last
   visits := 0
   on fail return 0, visits, 0
-  write_one(edit data[1,size].samples[index,1], tick(edit visits)?)?
+  write_one(edit data[1,size].samples[index,1], tick(edit visits))
   total = 0
   for sample in data[visits,size].samples
     total += sample
@@ -2527,7 +2527,7 @@ fn measured(data:bytes, stamp:word):word => data.len + stamp
 pub fn caller [wrapping] (src:bytes, start stop:word) -> size visits last:word
   visits = start
   on fail return 0, visits, 0
-  n := measured(src[tick(edit visits)?..=stop], tick(edit visits)?)?
+  n := measured(src[tick(edit visits)..=stop], tick(edit visits))
   head := src[..=stop]
   return n, visits, head[stop]
 """, [BYTE, c.c_size_t, WORD, WORD])
@@ -2549,7 +2549,7 @@ fn measured(xs:bytes<u24be>, stamp) -> n => xs.len + stamp
 pub fn caller [wrapping] (row:Block, start stop) -> n steps sum
   visits := start
   on fail return 0, visits, 0
-  used := measured(row.samples[tick(edit visits)?..stop], tick(edit visits)?)?
+  used := measured(row.samples[tick(edit visits)..stop], tick(edit visits))
   invoke measured(row.samples[stop..], 0, tail) ?
   for x in row.samples[stop..]
     tail += x
@@ -2580,7 +2580,7 @@ pub fn caller(lo hi idx:word) -> result calls width:word
     buffer.put rows row ?
   clock := 0
   on fail goto refused
-  r := &rows[step(edit clock, lo)?..step(edit clock, hi)?][step(edit clock, idx)?]
+  r := &rows[step(edit clock, lo)..step(edit clock, hi)][step(edit clock, idx)]
   invoke head(r, rows[lo..hi][idx].keys[..1], value)?
   return value, clock, rows[lo..hi].len
   refused:
@@ -2605,7 +2605,7 @@ pub fn caller(lo hi idx:word) -> result calls width:word
         fn = self.export("""fn issue(a b:word) -> item:owner
   owner.from item a b ?
 pub fn caller(xs:span, mode start i:word) -> value width:word
-  using box := issue(31, 41)?
+  using box := issue(31, 41)
   using other := &box
   using left := xs
   using chosen := if mode == 0 then left else other[start..]
@@ -2628,13 +2628,13 @@ fn flip(edit two:Part<word>)
 fn visit(edit left:mutslice<word>, edit right:Part<word>, lo hi:word):word
   let seen:word
   if lo < hi
-    seen = span_count(left[..], right[lo..hi])?
+    seen = span_count(left[..], right[lo..hi])
     part := right[lo..hi]
     seen += part[0]
   else
     invoke span_count(left[..], right[lo..hi], seen)?
   if right.len > 1
-    flip(edit right[..2])?
+    flip(edit right[..2])
   return seen
 
 pub fn caller(cut lo hi:word) -> first last seen:word
@@ -2667,8 +2667,8 @@ fn flip(edit part:Child, sibling:word[], take ticket:owner)
   using ticket
   reverse := fn(edit row:Child)
     guard sibling[0] == 1
-    turn(edit row)?
-  reverse(edit part[..])?
+    turn(edit row)
+  reverse(edit part[..])
   fail
 
 fn visit(left:Child, edit right:Child, size:word)
@@ -2688,7 +2688,7 @@ pub fn caller(size:word) -> entered middle last:word
   for i in ..5
     x := i
     buffer.put rows x ?
-  turn(edit rows[..2])?
+  turn(edit rows[..2])
   if try split.call(visit, rows, 1, size)
     return 1, rows[2], rows[4]
   return 0, rows[2], rows[4]
@@ -2723,9 +2723,9 @@ fn reset(edit first:word, count:word):word
 
 fn inside(edit part:Part, a b c d:word, edit step:word)
   visit := fn(edit l r:Part)
-    turn(edit l, edit r, edit step)?
+    turn(edit l, edit r, edit step)
   first := a
-  if try visit(edit part[first..b], edit part[c,reset(edit first, d)?])
+  if try visit(edit part[first..b], edit part[c,reset(edit first, d)])
     step = 2
 
 pub fn caller(a b c d:word) -> entered middle last:word
@@ -2760,11 +2760,11 @@ fn measure(edit left right:mutslice<word>, total:word, edit cut:word)
 pub fn caller() -> first second last:word
   using rows:buffer<word> := ..0
   buffer.reserve rows 2 ?
-  cut := append(edit rows)?
+  cut := append(edit rows)
   cut -= 1
-  measure(edit rows[..cut], edit rows[cut..], 0, edit cut)?
+  measure(edit rows[..cut], edit rows[cut..], 0, edit cut)
   before := cut
-  measure(edit rows[..cut], edit rows[cut..], append(edit rows)?, edit cut)?
+  measure(edit rows[..cut], edit rows[cut..], append(edit rows), edit cut)
   return before, cut, rows.len
 """, [])
         self.check_framed("sourceOwnership", "sourceSlicePair")
@@ -2779,22 +2779,22 @@ pub fn caller() -> first second last:word
         signature = "pub fn caller() -> count first last:word\n"
         assert observe(self.export(signature + body, [])) == (3, 2, 2)
         self.source.write_text("extern c fn inspect n:word = inspect\n" + signature +
-                               "  inspect(3)?\n  inspect(2)?\n" + body)
+                               "  inspect(3)\n  inspect(2)\n" + body)
         self.check_framed()
 
     def test_split_literals_after_a_provider_call(self):
-        call = "visit(edit rows[..1], edit rows[1..], 1)?"
+        call = "visit(edit rows[..1], edit rows[1..], 1)"
         split = "split.call visit rows 0x2 1?"
         self.source.write_text(f"""extern c fn inspect n:word = inspect
 fn visit(edit left right:mutslice<word>, count:word)
-  inspect(count)?
+  inspect(count)
 pub fn caller(edit rows:buffer<word>)
-  inspect(1)?
+  inspect(1)
   {call}
   {split}
 """)
         self.check_framed("sourceSlicePair")
-        for transfer in ("invoke " + call, split):
+        for transfer in ("invoke " + call + "?", split):
             self.source.write_text(f"""proc visit(edit left right:mutslice<word>, edit count:word) ok(=) err(=)
   count = 2
 pub fn caller(edit rows:buffer<word>)
@@ -2833,7 +2833,7 @@ pub proc caller(edit rows:buffer<word>, %G) ok(=) err(=)
     edit rows[pos] as item ?
       invoke next(edit item, %G)?
     invoke mark(edit rows[..pos], edit rows[pos..], %G)?
-  write()?
+  write()
 """)
         self.check_framed("sourceProgram")
 
@@ -2844,13 +2844,13 @@ fn count(edit data:mutview<word>):word
 
 fn visit(edit left right:Child):word
 """
-        for body in ("return count(edit right[..])?", "return count(right[..])?",
+        for body in ("return count(edit right[..])", "return count(right[..])",
                      "let n:word\n  invoke count(right[..], n)?\n  return n"):
             self.source.write_text(header + "  " + body + "\n")
             self.assert_rejected([VIVE, "check", self.source], "S_CALL", "edit data", "split.call")
         self.source.write_text(header + "  part := edit right[..]\n  return part.len\n")
         self.assert_rejected([VIVE, "check", self.source], "shared slice", "split.call")
-        self.source.write_text(header.replace("mutview<word>", "word[]") + "  return count(edit right[..])?\n")
+        self.source.write_text(header.replace("mutview<word>", "word[]") + "  return count(edit right[..])\n")
         self.assert_rejected([VIVE, "check", self.source], "edit data", "Bind the slice")
 
     def test_forwarded_pair_outputs(self):
@@ -2861,7 +2861,7 @@ fn pick<T>(left right:mutslice<T>, index:word) -> item:T
   item = data[index]
 
 fn backwards<T>(left right:mutslice<T>, index:word) -> item:T
-  return pick(right, left, index)?
+  return pick(right, left, index)
 
 pub fn caller(index:word) -> first second size:word
   using rows:buffer<Row> := ..0
@@ -2948,7 +2948,7 @@ fn visit(edit left right:Window, n index:word):word
     drop shared
     fail
   guard read == row.count
-  if n & 1 != 0 then return append(edit row.values, &row.count)?
+  if n & 1 != 0 then return append(edit row.values, &row.count)
   let result:word
   if try invoke append row.values &row.count result then return result
   fail
@@ -2984,7 +2984,7 @@ fn sum(view row:Pair, first:bool):word
   return total
 pub fn caller(which:word):word
   row := Pair([11,13],[21,23])
-  return sum(row,which == 0)?
+  return sum(row,which == 0)
 """, [WORD], outputs=1)
             assert observe(fn, 0) == (26,)
             assert observe(fn, 1) == (44,)

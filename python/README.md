@@ -158,7 +158,8 @@ vive signature std.fold --entry ViewFold
 ```
 
 The first JSON report includes parameter modes, outcomes and the call
-`byte_lookup_rows(src, table, width, rows, count, pitch, dst)?`.
+`byte_lookup_rows(src, table, width, rows, count, pitch, dst)`.
+An ordinary call propagates refusal to the active handler.
 The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold(name, Item, State, combine)` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
@@ -186,12 +187,12 @@ import std.byte_translate (byte_lookup_rows)
 places: word
 pub record Grid width:u8 rows count:u32 pitch
 pub fn decode src table:bytes shape:&Grid dst:mutbytes
-  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)?
+  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)
 VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
 
-Look for `byte_lookup_rows(src, table, ..shape, dst)?` under
+Look for `byte_lookup_rows(src, table, ..shape, dst)` under
 `shorter.trial.line`. The range supplies four fields from `shape`.
 The two byte inputs and the destination stay explicit.
 Vive offers the edit only if the checked frame and
@@ -400,7 +401,7 @@ pub interface Scale
   fn scale(self:&Self, pair:Pair) -> amount:word
 pub dynamic Port = Scale
 pub fn measure(port:&Port, pair:Pair) -> amount:word
-  return port.scale(pair)?
+  return port.scale(pair)
 ```
 
 ```python
@@ -446,7 +447,7 @@ pub record Colors data:buffer<u32>
 pub record Palette colors:Colors
 pub fn create() -> p:Palette => .(..0)
 pub fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors.data, move color)?
+  vector_push(edit p.colors.data, move color)
 pub fn borrow(p:&Palette) -> c:&Colors@p => &p.colors
 pub fn count(c:&Colors) -> n:word => c.data.len
 ```

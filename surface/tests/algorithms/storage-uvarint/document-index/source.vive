@@ -3,13 +3,13 @@ import "../../../stdlib/be/keys.vive"
 pub domain Mode = 0..=1
 
 pub fn build(edit output:mutbytes, id alias:word) -> tag:word used:word
-  mode := Mode(alias)?
+  mode := Mode(alias)
   size := 4 + word(mode)
-  if id != 0 then size += 1 + word(keys.width(id)?)
+  if id != 0 then size += 1 + word(keys.width(id))
   if size > output.len return 1, 0
   output.u32be[@0] = if mode == 1 then 0x2f642f72 else 0x2f642f73
   if id != 0
     output[4] = 47
-    keys.write(edit output[5..size], id)?
+    keys.write(edit output[5..size], id)
   if mode == 1 then output[size - 1] = 47
   return 0, size

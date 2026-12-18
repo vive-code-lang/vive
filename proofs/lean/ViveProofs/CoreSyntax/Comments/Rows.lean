@@ -25,10 +25,10 @@ theorem rows_iff : templateRows source = rows ↔ Input source rows := by
     exact congrArg List.toArray ((splitOn_iff (String.mk shown) '\n').mpr lines)
 
 def Protected (source : String) (i : Nat) :=
-  i ∈ Vive.Source.Rows.literalRows (templateRows source) id
+  i ∈ (Vive.Source.Rows.fragmentSites (templateRows source) id).literals
 
 theorem template_mask : (Vive.Source.Comments.templateMask (templateRows source)).contains i ↔ Protected source i := by
-  simp [Vive.Source.Comments.templateMask,Protected]
+  simp [Vive.Source.Comments.templateMask,Protected,Vive.Source.Rows.FragmentSites.mask]
 
 private def widths (start : Nat) : List Bool → List Nat
   | [] => [start]

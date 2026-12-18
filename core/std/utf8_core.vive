@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_scans (ascii_prefix_length)
 import std.byte_words (ByteSuffix)
-import std.word_byte_lanes (WordSplat)
 import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 
 places: word
@@ -18,9 +17,10 @@ fn utf8_complete_window val window
   wide := lead & bit5
   # For a lead, the biased high bits differ exactly on C2..F4.
   # Masking to seven bits prevents carries into the next byte.
-  expand WordSplat low u8 i8.max
-  expand WordSplat c2 u8 (256 - 0xc2)
-  expand WordSplat f5 u8 (256 - 0xf5)
+  static ones := word.max / u8.bit_mask
+  static low := ones * word(i8.max)
+  static c2 := ones * (256 - 0xc2)
+  static f5 := ones * (256 - 0xf5)
   bits := window & low
   legal := (bits +% c2) ^ (bits +% f5)
   guard legal & lead == lead
@@ -112,7 +112,7 @@ namespace utf8
     valid = 0
     on fail fail 0, 0
     if n < 8 || (src.u64le[0] & 0x8080808080808080 == 0)
-      valid = ascii_prefix_length(src)?
+      valid = ascii_prefix_length(src)
       # Keep full windows aligned with the start of the input.
       if n >= 8 && valid != n then valid &= 0xfffffffffffffff8
     expand ScanUtf8 ..
@@ -125,11 +125,11 @@ signature StringRead text(..):&Utf8String
 
 namespace utf8_string
   pub fn len ..StringRead -> size
-    return byte_vector_len(&encoded)?
+    return byte_vector_len(&encoded)
 
   # Empty slices also borrow the original string allocation.
   pub fn bytes_range ..StringRead first count -> part:u8[]
-    return byte_vector_slice(&encoded, first, count)?
+    return byte_vector_slice(&encoded, first, count)
 
   pub fn as_bytes ..StringRead -> part:u8[]
-    return bytes_range(text, 0, len(text)?)?
+    return bytes_range(text, 0, len(text))

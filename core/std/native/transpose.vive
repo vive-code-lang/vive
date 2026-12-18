@@ -59,7 +59,7 @@ pub asm fragment ExchangeRows width vec count cell bank
 
 # Sixteen rows fit in eight registers using two stripes. Word
 # stripes are four rows apart, and halfword stripes eight apart.
-pub asm fragment ReadRows width vec move count height side offset span
+pub asm fragment ReadRows width vec opcode count height side offset span
   mov %[src], %r8
   static for i in ..count
     static if height == 16
@@ -69,19 +69,19 @@ pub asm fragment ReadRows width vec move count height side offset span
         vmovdqu (%r8), %ymm{i}
         vinserti64x4 $1, (%r8,%[sp],4), %zmm{i}, %zmm{i}
       static else
-        {move} (%r8), %xmm{i}
+        {opcode} (%r8), %xmm{i}
         static if span == 16
           vinserti128 $1, (%r8,%[stride]), %ymm{i}, %ymm{i}
         static else
-          {move} (%r8,%[stride]), %xmm8
+          {opcode} (%r8,%[stride]), %xmm8
           vinserti128 $1, %xmm8, %ymm{i}, %ymm{i}
     static else
-      {move} {offset}(%r8), %{vec}{i}
+      {opcode} {offset}(%r8), %{vec}{i}
     static if side > 1
       vpshufb %{vec}15, %{vec}{i}, %{vec}{i}
     add %[sp], %r8
 
-pub asm fragment WriteRows vec move count first zero cell
+pub asm fragment WriteRows vec opcode count first zero cell
   static for i in ..(count / 2)
     static if cell == 1
       static reg := first + i
@@ -91,8 +91,8 @@ pub asm fragment WriteRows vec move count first zero cell
     static else
       static low := if zero != 0 then 0 else first + 2 * i
       static high := if zero != 0 then 0 else low + 1
-      {move} %{vec}{low}, (%r9)
-      {move} %{vec}{high}, (%r9,%[dp])
+      {opcode} %{vec}{low}, (%r9)
+      {opcode} %{vec}{high}, (%r9,%[dp])
     lea (%r9,%[dp],2), %r9
 
 pub asm fragment SquareMask item side cell
@@ -103,7 +103,7 @@ pub asm fragment SquareMask item side cell
     static index := i / cell * cell + (x * side + y) * item + i % item
     .byte {index}
 
-pub asm fragment MatrixPanel width item side panel vec move span cell step height
+pub asm fragment MatrixPanel width item side panel vec opcode span cell step height
   static count := if height > 8 then 8 else height
   static tiles := 8 / count
   static first := if count == 4 then 0 else 8
@@ -175,7 +175,7 @@ pub asm fragment NeonTile item height side lane square
       str q{reg}, [x10, #(16*{i})]
     add x10, x10, %[dp]
 
-pub asm fragment StripTargets width isa vec move item side panel span lane
+pub asm fragment StripTargets width isa vec opcode item side panel span lane
   static cell := item * side * side
   static step := if cell == 1 then 16 else width
   static height := step / cell
@@ -212,13 +212,13 @@ pub asm fragment StripTargets width isa vec move item side panel span lane
         expand SquareMask ..
       3:
 
-pub family TransposeKernel name width isa vec move item side panel span lane
+pub family TransposeKernel name width isa vec opcode item side panel span lane
   asm fn name edit dst, src dp sp rows stride
     expand StripTargets ..
   end
 
 static for item in [2, 4, 8]
-  static for width isa vec move in [16 sse2 xmm movdqu, 32 avx2 ymm vmovdqu, 64 avx512f zmm vmovdqu64]
+  static for width isa vec opcode in [16 sse2 xmm movdqu, 32 avx2 ymm vmovdqu, 64 avx512f zmm vmovdqu64]
     static if width <= 16 * item
       instantiate TransposeKernel {vec}_{item} .. 1 0 16 q
 
@@ -564,14 +564,14 @@ end
 # final row band inside their edges.
 pub fn transpose_bands:Matrix
   let stride total:word
-  has_neon()?
+  has_neon()
   expand FittedMatrix ..
   if size > 1 && sp == stride && (columns == 2 || columns == 4)
     if try invoke packed_columns(..) return
-  band_columns(..)?
+  band_columns(..)
 
 fn band_columns:Matrix
-  has_neon()?
+  has_neon()
   static for item height _ in NeonBands
     static side := 16 / item
     if size == item && rows >= height && columns >= side
@@ -615,7 +615,7 @@ fn complete_matrix:Matrix
         return
     fail
   if try invoke band_columns(..) return
-  transpose_strips(..)?
+  transpose_strips(..)
 
 pub fragment TryPackedPanel place dst place src first syntax layout cell columns rows used
   regular := layout.group_pitch == layout.group_rows * layout.input_pitch || (layout.group_rows == 8 && cell <= 4)

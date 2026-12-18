@@ -13,7 +13,7 @@ class NormalLoopAdmission(unittest.TestCase):
         source = READER.replace('      i += 1', """      ignored:Code := 0
       if i == 1
         on fail fail
-        return finish(move h,Err(ignored),replace)?
+        return finish(move h,Err(ignored),replace)
       i += 1""")
         case = next(row for row in controls.corpus()['keep'] if row['id'] == 'three-reads')
         with workspace() as work:
@@ -26,13 +26,13 @@ class NormalLoopAdmission(unittest.TestCase):
 pub fn start(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
   if try invoke p.open_reader(parent,opened)
     on fail invoke p.close_reader(parent,ignored) either
-    child := run(edit parent,limit,mode,value,replace)?
+    child := run(edit parent,limit,mode,value,replace)
     invoke p.read_reader parent data ?
     reply:Reply := match child
       Ok(total) => Ok(total + Total(data))
       Err(code) => Err(code)
     on fail fail
-    return finish(move parent,reply,replace)?
+    return finish(move parent,reply,replace)
   return Err(Code(opened))
 '''
         case = next(row for row in controls.corpus()['keep'] if row['id'] == 'three-reads')

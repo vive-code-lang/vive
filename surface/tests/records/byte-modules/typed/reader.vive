@@ -4,8 +4,8 @@ import policy (narrow_byte)
 import std.le as le
 
 pub fn capture(input:bytes):Header => Header(u8(input[0]),u8(input[1]))
-pub fn frame(input:bytes, ready:bool):Frame => Frame(capture(input)?,ready)
-pub fn small(input:bytes):Small => Small(narrow_byte(u8(input[0]))?,u8(input[1]))
+pub fn frame(input:bytes, ready:bool):Frame => Frame(capture(input),ready)
+pub fn small(input:bytes):Small => Small(narrow_byte(u8(input[0])),u8(input[1]))
 pub fn inspect(input:bytes):Reply
   return match try le.read(input,2)
     err => Reply.Err(0)

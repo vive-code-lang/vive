@@ -28,6 +28,6 @@ namespace vector
       invoke vector_reserve vec need ?
     else
       need = 0
-      if len != target then vector_truncate(edit vec, target)?
+      if len != target then vector_truncate(edit vec, target)
     remaining = need
     pack(edit, vec, need)

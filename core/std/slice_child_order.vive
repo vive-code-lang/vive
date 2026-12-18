@@ -4,7 +4,7 @@ import std.ordering (order_code)
 places: word
 
 pub fn slice_view_order_code_at<P,T> data:T[], policy:&P, a b -> order
-  compared := compare_by(policy, &data[a], &data[b])?
+  invoke compare_by(policy, &data[a], &data[b], compared)?
   invoke order_code compared order ?
 
 # The read view ends on both comparator exits, before the caller can swap.

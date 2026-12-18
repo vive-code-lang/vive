@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Parser
 namespace Vive.Surface.Frame
 
 private structure Pattern where
-  tag : Option String := none
+  tag : Option Token := none
   labels : Option (List Token) := none
 
 private def patternLabel : Parse Token := do
@@ -39,7 +39,7 @@ private def openingPattern : Compile Pattern := do
     let tag ← name
     let labels ← caseLabels
     expect "?"
-    return ⟨some tag.text, some labels⟩
+    return ⟨some tag, some labels⟩
   let mut labels := #[]
   while (← peek).text != "<indent>" do labels := labels.push (← syntaxP patternLabel)
   return ⟨none, some labels.toList⟩
@@ -48,7 +48,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
   let some ty ← placeType root | problem site "expected a typed place"
   if (← get).calls.reborrows ty then problem site "a shared reference cannot be opened for edit or move"
   let shapes := (← get).shapes
-  let fields ← liftM <| shapes.fields ty p.tag
+  let fields ← liftM <| shapes.fields ty (p.tag.map Token.text)
   let bindings ← match p.labels with
     | none => pure (fields.map fun _ => none)
     | some pattern => do pure ((← fieldLabels site pattern fields).map some)
@@ -71,9 +71,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
           modify fun st => {st with localCalls := st.localCalls.map fun _ fn =>
             {fn with actuals := fn.actuals.map fun (n,mode) =>
               (if n == old then path.spelling else n,mode)}}
-      modify fun st =>
-        let st := st.bindPlace label.text path
-        {st with scope := st.scope.insert label.text,scopeNames := st.scopedName label root (some t)}
+      nameProjection label path
     return
   let mut parts := #[]
   for ((field,t),binding) in fields.zip bindings do
@@ -85,7 +83,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
       | none => freshSlot t
     parts := parts.push n
     modify fun s => {s with projections := s.projections.insert (root ++ "." ++ field) n}
-  let args := root :: (p.tag.map SourceSlots.operandName).toList ++ parts.toList
+  let args := root :: (p.tag.map fun t => SourceSlots.operandName t.text).toList ++ parts.toList
   -- Register the inverse only on a hit. A miss still owns the original variant.
   match p.tag with
   | none =>

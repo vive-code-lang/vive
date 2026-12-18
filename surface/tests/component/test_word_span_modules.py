@@ -19,7 +19,7 @@ class WordSpanModules(unittest.TestCase):
                                            'pub fn first(xs:span):Words => Words(xs[0])\n')
             source = '''import lib
 pub domain Words = 0..=99
-pub fn run(xs:span):Words => Words(lib.first(xs)?)
+pub fn run(xs:span):Words => Words(lib.first(xs))
 '''
             args = dict(path=root / 'client.vive', source=source, entry='run')
             for n, value in [(9, 9), (10, None)]:

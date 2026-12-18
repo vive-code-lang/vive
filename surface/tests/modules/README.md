@@ -40,7 +40,7 @@ python3 surface/tests/modules/replay.py --cc gcc \
   --artifacts "$work/modules" --report "$work/modules.json"
 ```
 
-The [runner](replay.py) checks the tracked tree before and after the replay. A successful run exits with zero and sets `passed` to `true` in the JSON. On failure, inspect `error` and the stage's captured output. Add `--edited` and select fresh paths to run the six [edited cases](edited-cases.json). The editor replaces the body of `run` with `return u.bump(u.N(0))?` and rejects an earlier revision after the dependency changes.
+The [runner](replay.py) checks the tracked tree before and after the replay. A successful run exits with zero and sets `passed` to `true` in the JSON. On failure, inspect `error` and the stage's captured output. Add `--edited` and select fresh paths to run the six [edited cases](edited-cases.json). The editor replaces the body of `run` with `return u.bump(u.N(0))` and rejects an earlier revision after the dependency changes.
 
 The same runner accepts `--corpus lexical` for [calls and constructors with the same name](lexical/README.md) or `--corpus outcomes` for [variants across modules](outcomes/README.md). It executes two roots for each corpus and checks that an admitted dependency edit changes the selected outcome.
 

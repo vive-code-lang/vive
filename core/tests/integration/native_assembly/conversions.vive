@@ -7,20 +7,20 @@ pub fn convert width kind bits -> result
   if width == 32
     let f:f32
     fp.from_bits f bits ?
-    if kind == 0 return conv.native_f32_trunc_i32(f)?
-    if kind == 1 return conv.native_f32_trunc_i64(f)?
-    return conv.native_f32_rint_i64(f)?
+    if kind == 0 return conv.native_f32_trunc_i32(f)
+    if kind == 1 return conv.native_f32_trunc_i64(f)
+    return conv.native_f32_rint_i64(f)
   let d:f64
   fp.from_bits d bits
-  if kind == 0 return conv.native_f64_trunc_i32(d)?
-  if kind == 1 return conv.native_f64_trunc_i64(d)?
-  if kind == 2 return conv.native_f64_rint_i64(d)?
-  if kind == 4 return conv.native_f64_trunc_u64(d)?
-  if kind == 5 return conv.native_f64_trunc_u32(d)?
-  return conv.native_f64_floor_i64(d)?
+  if kind == 0 return conv.native_f64_trunc_i32(d)
+  if kind == 1 return conv.native_f64_trunc_i64(d)
+  if kind == 2 return conv.native_f64_rint_i64(d)
+  if kind == 4 return conv.native_f64_trunc_u64(d)
+  if kind == 5 return conv.native_f64_trunc_u32(d)
+  return conv.native_f64_floor_i64(d)
 
 pub fn convert_pair left right -> x y
   let a b:f64
   fp.from_bits a left
   fp.from_bits b right
-  x, y = conv.native_f64x2_trunc_u32(a, b)?
+  x, y = conv.native_f64x2_trunc_u32(a, b)

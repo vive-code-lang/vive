@@ -1,9 +1,9 @@
 import "../replies.vive" (Wide, Pair, success)
 
 pub fn run(n:Wide, flag:bool):Wide
-  match success(n, flag)?
+  match success(n, flag)
     Ok(row) =>
-      saved := snapshot(row)?
+      saved := snapshot(row)
       value := Wide(saved.left)
       if row.ready return value + 1
       return value

@@ -1,6 +1,6 @@
 pub import std.word_space (word_ascii_space_lanes)
 import std.word_byte_window (WordByteWindow, word_byte_window_get, word_byte_window_len, word_byte_window_prefix, word_byte_window_words)
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes, word_byte_matching_lane)
+import std.word_byte_lanes (word_byte_equal_lanes, word_byte_matching_lane)
 
 places: word
 places view:WordByteWindow@words words:word[]
@@ -11,15 +11,15 @@ namespace word_byte
   # Ignore padded lanes even when the requested octet is zero.
   fn scan_edge words view first count wanted reverse -> at
     guard count > 0
-    expand WordSplat ones u8 1
-    value := word_byte_window_prefix(words view first count)?
+    static ones := word.max / u8.bit_mask
+    value := word_byte_window_prefix(words view first count)
     pad := (8 - count) << 3
-    mask := word_byte_equal_lanes(value, wanted * ones)? >> pad << pad
+    mask := word_byte_equal_lanes(value, wanted * ones) >> pad << pad
     guard mask != 0
-    return first + word_byte_matching_lane(..)?
+    return first + word_byte_matching_lane(..)
 
   fn find_words words wanted reverse -> at
-    expand WordSplat ones u8 1
+    static ones := word.max / u8.bit_mask
     repeated := wanted * ones
     static block := 32
     size := words.len
@@ -30,7 +30,7 @@ namespace word_byte
       using group := words[start,block]
       # Subtraction can mark extra lanes only when a byte has matched.
       # Locate with exact masks if the block contains any mark.
-      expand WordSplat high u8 u8.msb_mask
+      static high := ones * word(u8.msb_mask)
       bits := 0
       for i in 0..block
         diff := group[i] ^ repeated
@@ -39,22 +39,22 @@ namespace word_byte
       used += block
     for i in used..size
       slot := if reverse == 0 then i else size - 1 - i
-      mask := word_byte_equal_lanes(words[slot], repeated)?
-      if mask != 0 return (slot << 3) + word_byte_matching_lane(..)?
+      mask := word_byte_equal_lanes(words[slot], repeated)
+      if mask != 0 return (slot << 3) + word_byte_matching_lane(..)
     fail
 
   # Return the index relative to the window or refuse when the byte is absent.
   pub fn window_find words view wanted reverse -> at
     guard wanted < 256
-    size := word_byte_window_len(..)?
+    size := word_byte_window_len(..)
     index := if reverse == 0 then 0 else size - 1
-    if word_byte_window_get(..)? == wanted return index
-    if size <= 8 return scan_edge(words view 0 size wanted reverse)?
-    return search(..)?
+    if word_byte_window_get(..) == wanted return index
+    if size <= 8 return scan_edge(words view 0 size wanted reverse)
+    return search(..)
 
   # Both callers checked the octet and tried their first candidate.
   fn search words view wanted reverse -> at
-    head middle tail := word_byte_window_words(..)?
+    head middle tail := word_byte_window_words(..)
     using middle
     back := head + (middle.len << 3)
     select.nz first reverse back 0
@@ -64,60 +64,61 @@ namespace word_byte
       return head + hit
     select.nz first reverse 0 back
     select.nz count reverse head tail
-    return scan_edge(..)?
+    return scan_edge(..)
 
   # Search from the selected end. The first occurrence of each byte
   # bounds where the first pair can start.
   pub fn window_find_pair words view first second reverse -> at
     guard first < 256, second < 256
-    size := word_byte_window_len(..)?
+    size := word_byte_window_len(..)
     guard size >= 2
     positions := size - 1
     edge := if reverse == 0 then 0 else size - 2
     key := (first << 8) | second
-    if word_byte_window_prefix(.., edge, 2)? >> 48 == key return edge
+    if word_byte_window_prefix(.., edge, 2) >> 48 == key return edge
 
     used := 1
     # Up to 16 bytes leave at most two packed reads after the edge test.
     if size > 16
       select.nz lead reverse second first
       select.nz other reverse first second
-      found := search(.., lead, reverse)?
+      found := search(.., lead, reverse)
       rank := if reverse == 0 then found else positions - found
       guard rank < positions
       next := if reverse == 0 then found + 1 else found - 1
-      if word_byte_window_get(.., next)? == other
+      if word_byte_window_get(.., next) == other
         return if reverse == 0 then found else next
 
       used = rank + 1
       if lead != other
-        found = search(.., other, reverse)?
+        found = search(.., other, reverse)
         rank = if reverse == 0 then found else positions - found
         if rank > used
           used = rank - 1
 
     # Each full word covers seven starts. A zero in a mismatch lane
     # identifies a pair. Clear padded lanes after the final short read.
-    expand WordSplat ones u8 1
+    static ones := word.max / u8.bit_mask
     left := first * ones
     right := second * ones
     while used < positions
       remaining := positions - used
       width := min(remaining, 7)
       start := if reverse == 0 then used else remaining - width
-      value := word_byte_window_prefix(.., start, width + 1)?
+      value := word_byte_window_prefix(.., start, width + 1)
       wrong := (value ^ left) | ((value ^ right) << 8)
       pad := (8 - width) << 3
-      mask := word_byte_equal_lanes(wrong, 0)? >> pad << pad
-      if mask != 0 return start + word_byte_matching_lane(..)?
+      mask := word_byte_equal_lanes(wrong, 0) >> pad << pad
+      if mask != 0 return start + word_byte_matching_lane(..)
       used += width
     fail
 
   # Unsigned per-octet comparison. Setting each minuend's high bit prevents
   # borrow between lanes when comparing the low seven bits.
   pub fn at_least_lanes left right -> mask
-    expand WordSplat high u8 u8.msb_mask
-    expand WordSplat low u8 i8.max
+    static ones := word.max / u8.bit_mask
+    static high := ones * word(u8.msb_mask)
+    static low := ones * word(i8.max)
     order := (left | high) - (right & low)
     unlike := left ^ right
     return ((order & ~unlike) | (left & unlike)) & high

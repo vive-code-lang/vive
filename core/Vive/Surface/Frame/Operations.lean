@@ -58,9 +58,9 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
   for (f,n) in row do
     if ← needsDeclaration f n then
       let ty := (typeOf f).getD "word"
-      let ty ← if needsTypeArgument c.typeParams (unanchored ty) then
-        ((← get).resultHint? n).elim
-          (problem start s!"declare '{n}' or supply the call's type arguments") pure
+      let ty ← if needsTypeArgument c.typeParams (unanchored ty) then do
+          let some hint := (← get).resultHint? n | problem start s!"declare '{n}' or supply the call's type arguments"
+          pure hint
         else pure ty
       -- Only scoped records need substitution. Earlier destinations
       -- can introduce bindings, so resolve a root in the current scope.
@@ -76,6 +76,11 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
       let dst ← declare token place.ty
       beginResult start.toSite dst place.ty
 
+private def State.forwardStorage (s : State) (gap : Token) (key : String) (live : Bool) : Compile Token := do
+  let t := s.calls.recordKey (← s.forwardRole gap key false id)
+  if live && !recordPlace s.cursor t then problem gap (missingPlace key)
+  return t
+
 private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
     (row : List String) (tokens : List Token) : Compile (CallLayout × List String) := do
   let s ← get
@@ -87,7 +92,7 @@ private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
     omitted.mapM fun
       | .slot f => match defaults[f.name]? with
         | some value => pure (gap.toSite.token value)
-        | none => s.forwardRole gap f.name f.live id
+        | none => s.forwardStorage gap f.name f.live
       | field => s.forwardRole gap (frameKey field) false id
   let actuals := args.map Token.text
   let layout := layout.atCut s.calls skip actuals
@@ -131,7 +136,8 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
       discard <| declare (site.forwarded dst) "word"
 
-private def recordOperands (start : Token) (args : List String) (unpack : Bool) : Compile (List String) := do
+private def recordOperands (start : Token) (args : List String) (tokens : List Token) (unpack : Bool) :
+    Compile (List String) := do
   unless unpack || args.contains ".." do return args
   let record :: parts := args | problem start "expected a record place"
   if unpack then captureUse (← resolveArgument record) .take
@@ -143,12 +149,10 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
       some <$> liftM (shapes.fields ty)
     else pure (ty.bind fun t => (shapes.fields t).toOption)
   let some fields := fields? | return args
-  let names ← expandRangeM start parts fields (· == "..") fun _ omitted => do
+  let operands ← expandRangeM start tokens.tail fields (·.text == "..") fun _ omitted => do
     let s ← get
-    omitted.mapM fun (key,_) => do
-      let t := s.calls.recordKey s.cursor (← s.forwardRole start key false id)
-      if !unpack && !recordPlace s.cursor t then problem start (missingPlace key)
-      return t.text
+    omitted.mapM fun (key,_) => s.forwardStorage start key (!unpack)
+  let names := operands.map Token.text
   unless unpack && names.length == fields.length do return record :: names
   let places ← (names.zip fields).mapM fun (n,(_,ty)) => do
     if n == "_" then return ← freshSlot ty
@@ -162,7 +166,7 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
   if let some bound := (← get).calls.nominals.typeOperands? op args then return bound
   if op == "pack" || op == "unpack" then
     let gap := (tokens.find? (·.text == "..")).getD start
-    return ← recordOperands gap args (op == "unpack")
+    return ← recordOperands gap args tokens (op == "unpack")
   return args
 
 private def workerArgument (site : Site) (mode : CallMode) (x : String)
@@ -230,6 +234,7 @@ def primitiveOperation (start : Token) (op : String) (args : List String) (token
   let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
     else Source.Targets.mapM (op :: raw) callTarget
   let words ← resolveOperands words
+  if op matches "case" | "inject" then return words.modify 2 SourceSlots.operandName
   if let ["buffer.repeat",dst,n,seed] := words then
     let values ← handlerWords (@captureWord start.toSite) (fun _ => true) [n,seed]
     return "buffer.repeat" :: dst :: values

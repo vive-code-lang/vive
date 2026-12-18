@@ -5,14 +5,14 @@ import std.deque as deque
 pub fn main()
   static for seq append in [(vec, vec.push), (deque, deque.push_back)]
     let drain:seq.Drain<owner>
-    items := seq.init<owner>(5)?
+    items := seq.init<owner>(5)
     using on fail items
       for id in ..5
-        append(edit items, owner.from(id)?)?
-      drain = seq.drain(move items, 1, 4)?
+        append(edit items, owner.from(id))
+      drain = seq.drain(move items, 1, 4)
     if !try invoke seq.drain_next_back(edit drain, held)
       seq.drain_discard(move drain)
       fail
     using held
-    seq.drain_discard(move drain)?
+    seq.drain_discard(move drain)
     guard held[0] == 3

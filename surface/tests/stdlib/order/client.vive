@@ -11,9 +11,9 @@ pub fn run_less(a b:Byte):bool => a < b
 pub fn run_within(value upper:Count):bool => value in Count(1)..=upper
 
 pub fn run_signed(a b:Count):bool
-  left := -Delta(a)?
-  right := Delta(b)?
+  left := -Delta(a)
+  right := Delta(b)
   return left < right && min(left, right) == left && max(left, right) == right
 
 pub fn run_wide(a b:Word):Word => max(a, b)
-pub fn run_private(a b:Count):bool => Secret(a)? == Secret(b)?
+pub fn run_private(a b:Count):bool => Secret(a) == Secret(b)

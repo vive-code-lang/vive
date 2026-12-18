@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub import std.insertion_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy)
+pub import std.insertion_sort (FieldCell, InsertSorted, InsertionSort, OpenInsertion, SortBy)
+import std.insertion_sort (RowCell)
 
-pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change syntax context local item prior
+pub fragment RadixProbe length:word syntax left syntax columns place change syntax cell=RowCell local pos item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -10,10 +11,11 @@ pub fragment RadixProbe syntax length syntax index syntax left syntax columns sy
     if rank != 0 then small = length <= 16
   let a b:word
   if change == 0 || small != 0
-    expand InsertionSort 0 length index left item prior
+    let pos:word
+    expand InsertionSort 0 length pos left item prior cell
       less := 0
       static for column in columns
-        a b = column(context, each [item prior])?
+        a b = column(each [item prior])
         if a != b then less = a < b
       if less == 0 break
       if small == 0 goto radix
@@ -21,19 +23,26 @@ pub fragment RadixProbe syntax length syntax index syntax left syntax columns sy
 
   radix:
 
-pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change syntax context local bit distance shift
+fragment RadixCell syntax cell syntax left syntax right static side place index syntax slot
+  static if side == 0
+    expand cell left index slot
+  static else
+    expand cell right index slot
+
+pub fragment RadixPasses length:word syntax left syntax right syntax columns place change syntax cell=RowCell local bit distance shift src dst
   side := 0
   let polarity boundaries ordered previous next diff runs bit tail distance shift mask prefix digit:word
   static for column in columns
     polarity = 0
     if change == 0
       boundaries previous ordered = ..0 1
-      static for direction, src in [left right]
+      static for direction in [0 1]
         if side == direction
-          for index in ..length
-            next = column(context, src)?
+          for i in ..length
+            expand RadixCell cell left right direction i src
+            next = column(src)
             ordered &= previous <= next
-            if index != 0
+            if i != 0
               diff = previous ^ next
               change |= diff
               boundaries |= diff ^ (diff >> 1)
@@ -55,7 +64,7 @@ pub fragment RadixPasses syntax length syntax index syntax left syntax right syn
       ctz shift change
       mask = (change >> shift) & 255
       bins:word[256] := ..0
-      static for direction, src dst in [left right, right left]
+      static for direction reverse in [0 1, 1 0]
         if side == direction
           static for scatter in [0 1]
             if scatter != 0
@@ -64,31 +73,37 @@ pub fragment RadixPasses syntax length syntax index syntax left syntax right syn
                 bins[j] = prefix
                 prefix += count
             for i in ..length
-              index = i
+              expand RadixCell cell left right direction i src
               item := src
-              digit = ((column(context, item)? ^ polarity) >> shift) & mask
-              index = bins[digit]
-              bins[digit] = index + 1
-              if scatter != 0 then dst = item
+              digit = ((column(item) ^ polarity) >> shift) & mask
+              at := bins[digit]
+              bins[digit] = at + 1
+              if scatter != 0
+                expand RadixCell cell left right reverse at dst
+                dst = item
       change &= ~(255 << shift)
       side ^= 1
   if side != 0
-    for index in ..length
-      left = right
+    for i in ..length
+      expand cell right i src
+      expand cell left i dst
+      dst = src
 
-pub fragment RadixOrder syntax length syntax index syntax left syntax right syntax columns syntax change syntax context
-  expand RadixProbe length index left columns change context
-  expand RadixPasses length index left right columns change context
+pub fragment RadixOrder length:word syntax left syntax right syntax columns place change syntax cell=RowCell
+  expand RadixProbe length left columns change cell
+  expand RadixPasses length left right columns change cell
 
 # Stable order by unsigned key projections, least significant first.
 # The mask covers every varying bit of the first projection.
-pub family StableRadixSort name Inputs length index left right columns
+pub family StableRadixSort name Inputs Item length left right columns cell=RowCell
   places: word
   arithmetic wrapping
 
   fn {name}_with_mask ..Inputs val {name}_varying
-    let i:word
-    expand RadixOrder length index left right columns {name}_varying `..`
+    # Bind named key inputs here, where the sorter has its full signature.
+    static expand key in columns
+      key := fn(v:Item) => key(..,v)
+    expand RadixOrder length left right columns {name}_varying cell
 
   fn name ..Inputs
-    {name}_with_mask(.., 0)?
+    {name}_with_mask(.., 0)

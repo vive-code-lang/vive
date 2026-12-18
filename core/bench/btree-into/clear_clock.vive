@@ -24,11 +24,11 @@ fn plan n mode -> policy rounds prune refill
     _ => rounds = 1
 
 fn insert_map edit tree:Map val key
-  using on fail data := borrow_pair(key)?
-  btree_try_insert(edit tree, move key, move data)?
+  using on fail data := borrow_pair(key)
+  btree_try_insert(edit tree, move key, move data)
 
 fn insert_set edit tree:Set val key
-  btree_set_try_insert(edit tree, move key)?
+  btree_set_try_insert(edit tree, move key)
 
 static table Collections
   map Map btree
@@ -39,29 +39,29 @@ static for kind Tree prefix in Collections
     if !try invoke {prefix}_into_iter(move tree, iter)
       drop(tree)
       fail
-    {prefix}_into_drop(move iter)?
+    {prefix}_into_drop(move iter)
 
   pub fn {kind}_clear_run n mode -> result
-    policy, rounds, prune, refill := plan(n, mode)?
-    tree := bounds_{kind}_fixture(n, 1, prune)?
+    policy, rounds, prune, refill := plan(n, mode)
+    tree := bounds_{kind}_fixture(n, 1, prune)
     h := 7
     for r in ..rounds + 1
       scope
         using on fail tree
-        h = h * 33 + {prefix}_len(&tree)?
+        h = h * 33 + {prefix}_len(&tree)
       if r == rounds break
       # Adding 8 selects disposal and fresh storage, 16 selects capacity reuse.
       if policy == 1
-        dispose_{kind}(move tree)?
-        tree = {prefix}_init(4)?
+        dispose_{kind}(move tree)
+        tree = {prefix}_init(4)
       else
         using on fail tree
         if policy == 0
-          {prefix}_clear(edit tree)?
+          {prefix}_clear(edit tree)
         else
-          {prefix}_clear_reuse(edit tree)?
+          {prefix}_clear_reuse(edit tree)
       using on fail tree
       for i in ..refill
-        insert_{kind}(edit tree, r * 65537 + refill - i)?
-    dispose_{kind}(move tree)?
+        insert_{kind}(edit tree, r * 65537 + refill - i)
+    dispose_{kind}(move tree)
     return h

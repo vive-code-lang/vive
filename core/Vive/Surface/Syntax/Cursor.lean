@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Aliases
 import Vive.Source.TypeGroups
 import Vive.Core.TypeSyntax
 import Vive.Surface.Syntax.Scope
@@ -61,13 +62,6 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
   | .privateWord name _ => {t with text := name, role := .spelling t.text}
   | _ => t
 
-/-- A list preserves a catalog spelling. An expression also sees the
-    selected place, with the scope of the cell that supplied it. -/
-@[inline] def Token.receiverKey (t : Token) : Token :=
-  match t.role with
-  | .catalog place cell _ => {t with text := place, role := .rowPlace (some t.text) cell}
-  | _ => t.placeKey
-
 /-- Resolve a backtick spelling only after recognizing the token's role.
     A quoted keyword can then denote a place without shadowing the keyword. -/
 @[inline] def Token.unquoted (t : Token) : Token :=
@@ -81,7 +75,7 @@ private def receiverPath (t : Token) : Token :=
   {t with text := String.intercalate "." fields}
 
 @[inline] def Token.receiverName (root : Token) : Token :=
-  let t := root.receiverKey
+  let t := root.placeKey
   if t.role matches .rowPlace .. then receiverPath t else t.unquoted
 
 /-- A static cell supplies a new lexical site. Preserve the printed
@@ -95,16 +89,10 @@ private def receiverPath (t : Token) : Token :=
       | _ => .whole
   {t with part,role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn}
 
-/-- A forwarded cell retains a literal declaration at the original site. -/
-@[inline] def Token.literalRoot (t : Token) : Token :=
-  match t.role with
-  | .rowPlace (some key) _ => Token.unquoted {t with text := key}
-  | _ => t
-
 /-- Field labels, vacant arguments and generated private names can
     appear before the corresponding place is bound. -/
 @[inline] def Cursor.acceptsName (c : Cursor) (name : String) :=
-  Identifier.valid name || name.front == '`' || c.hasPlace name || Identifier.privateName name
+  Frame.placeWord name || c.hasPlace name
 
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root : Token) (field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
@@ -145,11 +133,28 @@ def expect (spelling : String) : Parse Unit := do
     let t ← peek
     syntaxError t s!"expected {describe spelling}, found {describe t.text}"
 
+/-- A selected name can be an operand. Only the written syntax can
+    choose a binding mode, control word or separator. -/
+@[inline] def requireLexical (t : Token) : Parse Unit := do
+  unless t.lexical do syntaxError t s!"write '{t.text}' directly here"
+
+@[inline] def takeKeyword : Parse Unit := do requireLexical (← take)
+
+@[inline] def acceptKeyword (spelling : String) : Parse Bool := do
+  if (← peek).text != spelling then return false
+  takeKeyword
+  return true
+
+def expectKeyword (spelling : String) : Parse Unit := do
+  let t ← peek
+  expect spelling
+  requireLexical t
+
 @[inline] def Parser.fieldLabel (spelling : Token → Token := id) (physical := false) : Parse Token := do
   let label := spelling (← take)
-  if physical && label.text.front == '`' then return label.unquoted
-  unless Identifier.valid label.text do syntaxError label "expected a field name"
-  return label
+  unless Identifier.valid label.text || (physical && Frame.quotedName label.text) do
+    syntaxError label "expected a field name"
+  return if physical then label.unquoted else label
 
 @[inline] def readName (valid : Cursor → String → Bool) : Parse Token := do
   let t ← take
@@ -238,7 +243,7 @@ def Parser.signedNumber : Parse Int := do
 
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
   if !fields.isEmpty then
-    let typeName := fun () => (callName root.literalRoot fields.pop).text
+    let typeName := fun () => (callName root fields.pop).text
     if let some value := c.endpoint? root fields.back!.text typeName then
       -- An explicit encoding has type word, even on a literal endpoint.
       if fields.back!.text == "bits" then
@@ -250,7 +255,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
       for drop in [1:fields.size] do
         let n := fields.size - drop
         unless (EncodingPart.ofName? fields[n]!.text).isSome do break
-        let typeName := fun () => (callName root.literalRoot (fields.extract 0 (n-1))).text
+        let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
         if let some v := c.endpoint? root fields[n-1]!.text typeName then
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl (selectedField c.values?) (c.placeExpr root)
@@ -317,14 +322,12 @@ def Parser.checkTypeWords (ts : Array Token) (first stop : Nat) : Parse Unit :=
   | none => pure ()
   | some t => syntaxError t "keep the name or integer together, or insert a comma or operator"
 
-/-- A template can combine several lexical origins inside one type.
-    Keep dotted names together and leave the lender after @ untouched. -/
+/-- Keep dotted names together and leave the lender after @ untouched. -/
 def bindTypeNames (resolve : TypeLookup) (ts : List Token) : SyntaxResult String := do
-  let flush : Option Token → SyntaxResult String := fun
-    | none => .ok ""
-    | some t => match t.role with
-      | .signatureType name => .ok name
-      | _ => resolve.bindAt t.toSite t.text
+  let flush := fun (word : Option Token) => word.elim (.ok "") fun t =>
+    match t.role with
+    | .signatureType key => .ok key
+    | _ => resolve.bindAt t.toSite t.text
   let mut out := ""
   let mut word := none
   let mut lender := false
@@ -366,7 +369,6 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : SyntaxRes
 
 /-- Keep the quote through type application and dotted selection. -/
 @[inline] def Token.callKey (root : Token) : Token :=
-  if root.role matches .catalog .. then root.unquoted else
   let t := root.receiverName.callee
   if root.operandName.text.front == '`' then
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
@@ -391,9 +393,6 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let suffix ← typeSpelling (typeArguments c.typeName? args)
   set {c with pos}
   let name := root.callKey
-  let role := match name.role with
-    | .rowPlace (some key) cell => TokenRole.rowPlace (some (key ++ suffix)) cell
-    | other => other
-  return {name with text := name.text ++ suffix,role}
+  return {name with text := name.text ++ suffix}
 
 end Vive.Surface

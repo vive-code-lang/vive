@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Checkpoints
+import Vive.Compiler.Correspondence.Iteration.Cells.Parents
 
 /-! Trace a value across a sequence of source actions. The first action
     can put it in a different place. Every incoming edge and any emitted
@@ -28,13 +29,19 @@ theorem unchanged (run : Performs g dec policy s op sample ok t) (kept : stable 
     content t key = content s key := by
   cases key with
   | lit w => rfl
-  | reg i =>
-    suffices t[i]? = s[i]? by simp only [content,liveAt,this]
-    cases run with
-    | primitive h => exact Homes.sameSlot h kept
-    | scheduled h => exact Homes.sameScheduled h kept
-    | denied | declined => rfl
-    | returned => exact Range.call_other _ _ _ _ (by simpa [stable,Homes.stable] using kept)
+  | reg i => simp only [content,liveAt,Iteration.stable run kept]
+
+/-- A call can return an earlier operand in place. Inspect the last
+    corresponding formal in the actual worker, including refusal paths. -/
+def retains (g : Checked) (op : Op) : Arg → Bool
+  | .reg i => Iteration.Cells.retains g i op
+  | .lit _ => true
+
+private theorem retained (run : Performs g dec policy s op sample ok t) (kept : retains g op key = true) :
+    content t key = content s key := by
+  cases key with
+  | lit w => rfl
+  | reg i => exact Iteration.Cells.retained_value kept run
 
 def Copy (op : Op) : Arg → Arg → Prop
   | .reg src, .reg dst => op = .set dst (.reg src) ∨ op = .scalar dst (.copy src) ∨ op = .move src dst
@@ -153,20 +160,20 @@ theorem Access.produces {kind : Access} (op_ : kind.starts dst src path op) (bou
           cases step
           exact ⟨_,plain_place read,liveAt_set_self bound _⟩
 
-def Begins (r : Lifetime) (op : Op) (mode := Mode.value) : Prop :=
+def Begins (r : Lifetime) (g : Checked) (op : Op) (mode := Mode.value) : Prop :=
   match mode,r.source,r.saved with
-  | .value,_,_ => (r.source = r.saved ∧ stable op r.saved = true) ∨ Copy op r.source r.saved
+  | .value,_,_ => (r.source = r.saved ∧ retains g op r.saved = true) ∨ Copy op r.source r.saved
   | .selected kind path,.reg src,.reg dst => kind.starts dst src path op
   | _,_,_ => False
 
-instance : Decidable (Begins r op m) := by unfold Begins; split <;> infer_instance
+instance : Decidable (Begins r g op m) := by unfold Begins; split <;> infer_instance
 
-private theorem Begins.load (ok : Begins r op m) (ran : Performs g d policy s op sample status t)
+private theorem Begins.load (ok : Begins r g op m) (ran : Performs g d policy s op sample status t)
     (width : bounded s.size r.saved = true) : content t r.saved = m.load s r.source := by
   unfold Begins at ok
   split at ok
   · rcases ok with ⟨eq,held⟩|copy
-    · rw [Mode.loaded,eq]; exact unchanged ran held
+    · rw [Mode.loaded,eq]; exact retained ran held
     · exact copied ran copy width
   · rename_i kind path src dst source saved
     rw [source,saved]
@@ -176,21 +183,21 @@ private theorem Begins.load (ok : Begins r op m) (ran : Performs g d policy s op
     exact put
   · contradiction
 
-def Protects (r : Lifetime) (i : Nat) (ins : Instr) (mode := Mode.value) : Prop :=
+def Protects (r : Lifetime) (g : Checked) (i : Nat) (ins : Instr) (mode := Mode.value) : Prop :=
   match ins with
   | .jump j => r.during j → r.during i ∨ i = r.start ∧ r.Skip mode
   | .step op y n => (r.during y ∨ r.during n) →
-    (r.during i ∧ stable op r.saved = true) ∨ (i = r.start ∧ r.Begins op mode)
+    (r.during i ∧ retains g op r.saved = true) ∨ (i = r.start ∧ r.Begins g op mode)
   | _ => True
 
-instance : Decidable (Protects r i ins mode) := by
+instance : Decidable (Protects r g i ins mode) := by
   cases ins <;> unfold Protects <;> infer_instance
 
 abbrev Valid (r : Lifetime) (p : Order.Program) (size : Nat) (mode := Mode.value) :=
   r.start < r.stop ∧ bounded size r.saved = true ∧
-    Certification.Every p.schedule.code (fun i ins => r.Protects i ins mode)
+    Certification.Every p.schedule.code (fun i ins => r.Protects p.graph i ins mode)
 
-private theorem Valid.atPC (v : Valid r p size mode) (site : p.read pc = some ins) : r.Protects pc ins mode :=
+private theorem Valid.atPC (v : Valid r p size mode) (site : p.read pc = some ins) : r.Protects p.graph pc ins mode :=
   v.2.2 site
 
 def point (r : Lifetime) (mode := Mode.value) : Checkpoint :=
@@ -219,7 +226,7 @@ theorem Valid.point (v : Valid r p size mode)
   | act hit ran =>
     rcases v.atPC hit (by split at current <;> first | exact .inl current | exact .inr current) with ⟨prev,held⟩|⟨rfl,begin_⟩
     · rw [inside prev]
-      exact ⟨older prev,unchanged ran held⟩
+      exact ⟨older prev,retained ran held⟩
     · refine ⟨⟨by simp,Nat.le_of_lt v.1⟩,?_⟩
       rw [loadFirst]
       exact begin_.load ran (by rw [bound]; exact v.2.1)
@@ -274,7 +281,7 @@ theorem Transfers.preserves (extra : Transfers r p q) :
 /-- The saved slot holds the same value from the result of the first
     instruction until the input of the last one. -/
 abbrev Retained (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
-  Certification.Every p.schedule.code (fun i ins => r.during i → r.Protects i ins) ∧ Transfers r p q
+  Certification.Every p.schedule.code (fun i ins => r.during i → r.Protects p.graph i ins) ∧ Transfers r p q
 
 theorem Retained.keeps (stay : Retained r p q) (src : SourceTick p q policy i s before j t log)
     (prior : r.during i) (next : r.during j) : content t r.saved = content s r.saved := by
@@ -285,7 +292,7 @@ theorem Retained.keeps (stay : Retained r p q) (src : SourceTick p q policy i s 
     have valid := stay.1 hit prior
     have use := valid (by split at next; exact .inl next; exact .inr next)
     rcases use with ⟨_,fixed⟩ | ⟨at_,_⟩
-    · exact unchanged ran fixed
+    · exact retained ran fixed
     · exact (Nat.ne_of_gt prior.1 at_).elim
 
 abbrev Available (r : Lifetime) (p : Order.Program) (q : CheckedProc) (mode := Mode.value) :=
@@ -314,7 +321,7 @@ theorem Available.point (v : Available r p q mode) :
 /-- Crossing the first position of a field access requires actually
     reading the selected value. Every later position until publication
     holds the corresponding initialized operand. -/
-private theorem Begins.issues {kind : Access} (h : Begins r op (.selected kind path))
+private theorem Begins.issues {kind : Access} (h : Begins r g op (.selected kind path))
     (width : bounded s.size r.saved = true) (ran : Performs g d policy s op sample ok t) :
     ∃ v, (Mode.selected kind path).load s r.source = .ok (kind.supply v) := by
   unfold Begins at h

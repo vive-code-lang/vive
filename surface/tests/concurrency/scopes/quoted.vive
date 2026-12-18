@@ -3,7 +3,7 @@ fn next(n:word):word => n + 1
 
 pub fn run(`if`:word):word !{spawn}
   scope
-    `if` := spawn next(`if`)?
-    `else` := foreground next(2)?
+    `if` := spawn next(`if`)
+    `else` := foreground next(2)
     got := await `if`
     return got + `else`

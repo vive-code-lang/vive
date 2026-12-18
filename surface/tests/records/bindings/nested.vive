@@ -19,9 +19,9 @@ pub fn run(n:Wide, flag:bool):Wide
   leaf = Leaf(0, false)
   copied := original
   original = Bundle(Leaf(0, false), 0)
-  returned := snapshot(copied)?
+  returned := snapshot(copied)
   copied = Bundle(Leaf(0, false), 0)
-  child := extract(returned)?
+  child := extract(returned)
   unpack returned item bonus
   unpack item left ready
   unpack projected projected_left _

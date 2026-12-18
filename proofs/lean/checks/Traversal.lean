@@ -63,8 +63,8 @@ pub fn total(xs:span):word
   let text := "import caller (caller)
 fn pass<T>(x:T):T => x
 pub fn wrapped(index:word) -> seen total byte:word
-  key := pass<word>(index)?
-  return caller(key)?"
+  key := pass<word>(index)
+  return caller(key)"
   let named ← Vive.Source.load path [(path.toString,text)]
   let visits ← IO.ofExcept (ViveProofs.Traversal.certify named "wrapped")
   unless visits.2.val.sum == 2 do throwError "missing specialized table rows"

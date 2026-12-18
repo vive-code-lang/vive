@@ -20,18 +20,18 @@ fn flag_choice(b:bool):Choice
 fn trapping(n:N):Stored => Ok(n + 1)
 
 pub fn route(n:N):Stored
-  r := choose(n)?
+  r := choose(n)
   return r
 
 pub fn copied(n:N):Stored
-  original := choose(n)?
+  original := choose(n)
   saved := original
   original = Err(2)
   return saved
 
 pub fn reassigned(n:N):Stored
   r:Stored := Ok(0)
-  r = choose(n)?
+  r = choose(n)
   r = r
   return r
 
@@ -42,7 +42,7 @@ pub fn constructors(n:N):Stored
   return r
 
 pub fn arm_snapshot(n:N):Stored
-  r := choose(n)?
+  r := choose(n)
   match r
     Ok(value) =>
       r = Ok(0)
@@ -52,7 +52,7 @@ pub fn arm_snapshot(n:N):Stored
       return Err(code)
 
 pub fn repeated(n:N):Stored
-  r := choose(n)?
+  r := choose(n)
   copy := r
   out:N := match copy
     Ok(value) => value
@@ -62,7 +62,7 @@ pub fn repeated(n:N):Stored
     Ok(_) => return Ok(out)
 
 pub fn shadowed(val n:N):Stored
-  r := choose(n)?
+  r := choose(n)
   if n > 0
     r:Choice := Ok(false)
     match r
@@ -75,46 +75,46 @@ pub fn looped(n:N):Stored
   i:N := 0
   while i < n
     i = i + 1
-    r = choose(i)?
+    r = choose(i)
     if i == 3 break
     continue
   return r
 
 pub fn deferred(n:N):Stored
-  work := choose(n)?
-  final := cleanup(n)?
+  work := choose(n)
+  final := cleanup(n)
   match final
     Ok(_) => return work
     Err(code) => return Err(code)
 
 pub fn bool_local(b:bool):Choice
-  r := flag_choice(b)?
+  r := flag_choice(b)
   saved:Choice := r
   r = Err(true)
   return saved
 
 pub fn arg_trap(n:N):Stored
-  r := choose(n + 1)?
+  r := choose(n + 1)
   return r
 
 pub fn callee_trap(n:N):Stored
-  r := trapping(n)?
+  r := trapping(n)
   return r
 
 pub fn selected_trap(n:N):Stored
-  r := choose(n)?
+  r := choose(n)
   match r
     Ok(value) => r = Ok(N(Small(value)))
     Err(_) => r = Ok(3)
   return r
 
 pub fn scalar(n:N):N
-  r := choose(n)?
+  r := choose(n)
   match r
     Ok(value) => return value
     Err(_) => return 3
 
-pub fn scalarwrap(n:N):Stored => Ok(scalar(n)?)
+pub fn scalarwrap(n:N):Stored => Ok(scalar(n))
 pub fn constant():Stored
   r:Stored := Err(0)
   return r

@@ -14,36 +14,36 @@ fn select(take report:w.WriteState):Pending
     DirtyLeft(owner, cause) => return Known(move owner, cause)
     NoReceipt(owner, cause) => return Unknown(move owner, cause)
 
-fn score(tag:Tag, first second third:Code=0):Score
+fn score(tag:Tag, first:Code=0 second:Code=0 third:Code=0):Score
   return Score(tag) * 262144 + Score(first) * 4096 + Score(second) * 64 + Score(third)
 
 fn close(take clean:w.Clean, success failure:Tag, first:Code=0):Score
   match try w.close_clean(move clean)
     ok(raw) =>
       checked := Done(raw)
-      return score(success, first)?
+      return score(success, first)
     err(raw) =>
       code := Code(raw)
-      if failure == 8 return score(failure, code)?
-      return score(failure, first, code)?
+      if failure == 8 return score(failure, code)
+      return score(failure, first, code)
 
 fn release(take pending:w.Uncertain, first:Code, retry:bool, second:Code=0):Score
   match try w.release_unknown(move pending)
     ok(raw) =>
       checked := Done(raw)
-      if retry return score(12, first, second)?
-      return score(2, first)?
+      if retry return score(12, first, second)
+      return score(2, first)
     err(raw) =>
       code := Code(raw)
-      if retry return score(13, first, second, code)?
-      return score(3, first, code)?
+      if retry return score(13, first, second, code)
+      return score(3, first, code)
 
 fn finish(take state:Pending, confirm:bool):Score
   match state
-    Ready(clean) => return close(move clean, 0, 8)?
+    Ready(clean) => return close(move clean, 0, 8)
     Known(pending, first) =>
       match try w.retry_known(move pending)
-        ok(clean) => return close(move clean, 1, 9, first)?
+        ok(clean) => return close(move clean, 1, 9, first)
         err(retained, raw) =>
           on fail
             invoke w.discard_dirty(retained, ignored) either
@@ -53,23 +53,23 @@ fn finish(take state:Pending, confirm:bool):Score
           match try w.discard_dirty(move retained)
             ok(done) =>
               checked := Done(done)
-              return score(10, first, second)?
-            err(code) => return score(11, first, second, Code(code))?
+              return score(10, first, second)
+            err(code) => return score(11, first, second, Code(code))
     Unknown(pending, first) =>
-      if !confirm return release(move pending, first, false)?
+      if !confirm return release(move pending, first, false)
       match try w.resolve(move pending)
-        ok(clean) => return close(move clean, 4, 14, first)?
+        ok(clean) => return close(move clean, 4, 14, first)
         err(retained, raw) =>
           on fail
             invoke w.release_unknown(retained, ignored) either
             fail
           second := Code(raw)
           on fail fail
-          return release(move retained, first, true, second)?
+          return release(move retained, first, true, second)
 
 pub fn run(a b:Byte, confirm:bool, gate:Guard):Score
   match try w.open_writer()
-    err(code) => return score(5, Code(code))?
+    err(code) => return score(5, Code(code))
     ok(clean) =>
       match try w.queue(move clean, word(a), word(b))
         err(empty, raw) =>
@@ -78,13 +78,13 @@ pub fn run(a b:Byte, confirm:bool, gate:Guard):Score
             fail
           first := Code(raw)
           on fail fail
-          return close(move empty, 6, 7, first)?
+          return close(move empty, 6, 7, first)
         ok(dirty) =>
           on fail
             invoke w.discard_dirty(dirty, ignored) either
             fail
           checked := Done(gate)
           on fail fail
-          report := w.flush_outcome(move dirty)?
-          selected := select(move report)?
-          return finish(move selected, confirm)?
+          report := w.flush_outcome(move dirty)
+          selected := select(move report)
+          return finish(move selected, confirm)

@@ -3,12 +3,12 @@ import proc utf8_validate
 pub domain Step = 0..=3
 pub fn validate(input:bytes) -> tag:word prefix:word step:word
   if try invoke utf8_validate(input, valid, error) return 0, valid, 0
-  width := Step(error)?
+  width := Step(error)
   return 1, valid, word(width)
 
 pub fn valid(input:bytes):bool
-  tag, prefix, step := validate(input)?
+  tag, prefix, step := validate(input)
   return tag == 0
 
 pub fn window(input:bytes, first last:word) -> tag:word prefix:word step:word
-  return validate(input[first..last])?
+  return validate(input[first..last])

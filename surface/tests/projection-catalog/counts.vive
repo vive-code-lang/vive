@@ -15,12 +15,12 @@ instantiate Read requested Order host_order_count
 instantiate Read available Index host_index_count
 
 pub fn select(mode:Case, order:Order, index:Index):CountRead
-  if mode == 1 return available(index)?
-  count := requested(order)?
+  if mode == 1 return available(index)
+  count := requested(order)
   if mode == 0 return count
   if mode == 2 return CountRead.Ok(0)
   match count
     Err => return CountRead.Err()
     Ok(n) =>
       if n == 0 return CountRead.Ok(0)
-      return available(index)?
+      return available(index)

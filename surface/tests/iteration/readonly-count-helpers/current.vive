@@ -21,7 +21,7 @@ pub fn run(mode:Mode, key limit:word, seed:Seed):Report
     capacity = 0
   on fail
     return Report.OpenRefused()
-  using vec := vector_init<word>(capacity)?
+  using vec := vector_init<word>(capacity)
   on fail
     return Report.OperationRefused()
   if capacity != 0
@@ -32,19 +32,19 @@ pub fn run(mode:Mode, key limit:word, seed:Seed):Report
       first = 22
       second = word(seed)
       third = 22
-    vector_push(edit vec, move first)?
-    vector_push(edit vec, move second)?
+    vector_push(edit vec, move first)
+    vector_push(edit vec, move second)
     if mode >= 2 && mode <= 5
-      vector_push(edit vec, move third)?
+      vector_push(edit vec, move third)
   size := vec.len
-  selected := prefix(&vec, key, limit)?
+  selected := prefix(&vec, key, limit)
   if vec.len != size
     return Report.Invalid()
   if mode == 9
-    vector_push(edit vec, 33)?
+    vector_push(edit vec, 33)
   contents:Code := 1
   while vec.len != 0
-    value := vector_pop(edit vec)?
+    value := vector_pop(edit vec)
     contents = contents * 257 + Code(value)
   match selected
     Found(at) => return Report.Hit(at, contents, size)
@@ -52,7 +52,7 @@ pub fn run(mode:Mode, key limit:word, seed:Seed):Report
     ReadRefused => return Report.ReadFailed(contents, size)
 
 pub fn observe(mode:Mode, key limit:word, seed:Seed) -> tag a b c:word
-  report := run(mode, key, limit, seed)?
+  report := run(mode, key, limit, seed)
   match report
     Hit(at, code, size) => return 0, at, word(code), size
     Absent(code, size) => return 1, word(code), size, 0

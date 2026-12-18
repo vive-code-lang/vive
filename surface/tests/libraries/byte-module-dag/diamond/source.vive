@@ -3,11 +3,11 @@ import "right.vive" as right
 import "types.vive" (Byte)
 
 pub fn twice(edit input:mutbytes):Byte
-  left.bump(edit input)?
-  return right.bump(edit input)?
+  left.bump(edit input)
+  return right.bump(edit input)
 
 pub fn once(edit input:mutbytes):Byte
-  left.bump(edit input)?
-  return right.observe(input)?
+  left.bump(edit input)
+  return right.observe(input)
 
-pub fn read(input:bytes):Byte => right.observe(input)?
+pub fn read(input:bytes):Byte => right.observe(input)

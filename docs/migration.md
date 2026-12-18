@@ -22,7 +22,7 @@ selects the file’s `amount`. The second selects the local worker.
 fn amount():word => 77
 
 fragment Add syntax dst syntax worker
-  dst +%= worker()?
+  dst +%= worker()
 
 pub fn main():word
   total := 1
@@ -50,6 +50,40 @@ fragment forwards it to another. Check nested static rows with distinct
 values for each column. A type, a field and a worker can have the same
 spelling and different meanings.
 
+If a draft uses `expand` to insert rows in `static codes` or
+`static table Name =`, write the rows directly or loop over the
+collection with `static for`. Put the declaration in a family to
+share the generator. Replace `std.catalog_rows.TextRows` with
+[a byte cell in the loop](../core/design/packages.md#derive-a-lookup-from-several-code-families).
+
+## Choose which inputs can be omitted
+
+If a draft used `fn price(base fee:word=1)`, decide whether `base` is
+required. Write `base:word fee:word=1` to require it, or
+`base:word=1 fee:word=1` to give both inputs a default. With
+`places: word`, `fn price(base, fee=1)` keeps `base` required.
+
+Check calls that use `price(..)`. Bare `..` forwards only required
+inputs. Write `price(base, fee)` to pass the caller’s own `fee`.
+
+## Update calls and numeric conversions
+
+Remove a trailing `?` from an ordinary expression or call statement.
+A refusal already reaches the active handler or the procedure’s refusal
+exit. Use `match try read(input)` to handle both exits. A successful
+call can return a variant tagged `Err`.
+
+Keep `?` on vacant slots and explicit refusal edges. These include
+`invoke`, primitive instructions, resident edits and patterns that
+extract one variant arm.
+
+If a draft used `Tiny(n)?` to narrow a field, write `Tiny(.(n))`.
+The field supplies the destination type, even if that type is private.
+Apply the conversion to each operand that needs it. Use a named
+constructor if the destination type is unknown. Test the last value
+the field can hold and the first value it refuses.
+[Field conversion example](../surface/spec/SPEC.md#contextual-construction)
+
 ## Keep the intended arithmetic width
 
 An alias can supply a type argument even if every value occupies a
@@ -65,7 +99,7 @@ fn extent<I>(x:Tag<I>, n:I):word => sizeof<I>()
 
 pub fn main() -> inferred explicit:word
   static k := word(1) +% Tag<u16>(1)
-  return extent(k,0)?, extent<word>(k,0)?
+  return extent(k,0), extent<word>(k,0)
 ```
 
 ## Distinguish refusal from a trap
@@ -96,10 +130,17 @@ index](agent-guide.md#know-the-unit-of-every-index) on reads and writes.
 
 ## Check native input modes
 
-Use `edit` for storage the caller allows the callee to change. Carry
-that permission through forwarding helpers and their calls. Use `val`
-for a private copy of a copyable record. Check the lifetime of each
-returned view and the finalizer of each transferred owner.
+In `use(row, advance(edit row))`, the first input sees the row before
+the edit. To read the changed row, write `tick := advance(edit row)`
+first, then `use(row, tick)`. The same rule applies to fields and
+generic inputs.
+
+For a result call to a physical `proc`, mark the place `edit` to write
+back changes or `move` to transfer it. Carry that permission through
+forwarding helpers. Use `&x` to lend storage and `val` for a private
+copy the callee can edit. Check the lifetime of each returned view and
+the finalizer of each transferred owner.
+[Call rules](../surface/spec/SPEC.md#pass-arguments-and-receive-results)
 
 ## Keep a draft C interface
 
@@ -112,12 +153,28 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Update dependencies first and rebuild draft `.vpkg` archives from their
-sources. Review exports, grants and any minimum compiler version using
+Update dependencies first. An older `.vpkg` can omit the selected type
+arguments of an alias or the native storage providers a worker needs.
+Even a library that exports only declarations needs a new archive.
+Run `vive package pack DIR -o NAME.vpkg` from the provider's source
+with the same `--body` selections, or obtain a new build from the provider.
+Review exports, grants and any minimum compiler version using
 the [package guide](../core/design/packages.md#choose-a-language-and-compiler-release).
 When refreshing a [public promise](../core/design/packages.md#pin-a-public-promise),
 check the input and result types in `frame.logical.slotTypes`. If a slot
 names an alias, check its definition in `referencedTypes` too.
+Save the output of `vive package contract DIR --entry NAME` to a separate
+file. Check `providers` for the native authorities the worker needs.
+An older `specializations` promise is refused as an unknown field,
+even if marked partial.
+Review what it selected before replacing it. Publish and pin the data
+or declaration you rely on. For example, `pub import rates (Key as Price)`
+lets you inspect and save the `Price` catalog used by `Price::Fee`.
+For a re-exported callback signature `Selected`, request `--entry Selected`.
+If `Selected` names an interface, `--entry Selected_get` reports its
+`get` method.
+These promises describe what the package publishes. Pin the dependency
+revision if you also need its exact implementation.
 From a package directory, run `vive check .`, `vive test .` and
 `vive build .`.
 

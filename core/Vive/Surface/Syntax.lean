@@ -35,7 +35,7 @@ def qualifiedIntrinsic (name : String) :=
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let root := match root.role with
-    | .rowPlace _ cell => if c.hasPlaceAt root then root.atCell cell else root.literalRoot
+    | .rowPlace cell => if c.hasPlaceAt root then root.atCell cell else root
     | _ => root
   let t := callName root members
   let rootName := first.operandName.text
@@ -58,14 +58,24 @@ def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array T
         return {t with role := .fromBits name}
   return lookup ()
 
+/-- A selected byte order still uses the receiver's located fields. -/
+def Cursor.applyTarget (c : Cursor) (target root : Token) (fields : Array Token) (args : Array Expr) :=
+  if args.size == 1 && !fields.isEmpty && c.hasPlaceAt root &&
+      (Core.PackedFormat.scalar? (fields.back!.text ++ "le")).isSome then
+    let receiver := fields.pop.foldl (selectedField c.values?) (c.placeExpr root)
+    -- A bare qualifier can also name an imported procedure.
+    if receiver matches .name _ then target.callExpr args
+    else Expr.call fields.back!.methodSuffix (#[receiver] ++ args)
+  else target.callExpr args
+
 /-- A plain replacement or a numeric update of a binding or single field. -/
 def Parser.assignmentOp : Parse (Option Token) := do
-  if ← accept "=" then return none
+  if ← acceptKeyword "=" then return none
   let t ← peek
   unless (IntegerOp.parse? t.text).isSome do
     syntaxError t s!"expected =, found {t.text}"
-  discard take
-  expect "="
+  takeKeyword
+  expectKeyword "="
   return some t
 
 @[inline] def Parser.updated (op : Option Token) (prior rhs : Expr) : Expr :=
@@ -129,7 +139,7 @@ open Lean.Order in
   let symbols := (← get).values?
   unless base.methodCandidate (← peek) do return selectedField symbols base field.unquoted
   let method ← Parser.applicationName field
-  unless ← accept "(" do return selectedField symbols base method
+  unless ← acceptKeyword "(" do return selectedField symbols base method
   return .call method.methodSuffix (#[base] ++ (← Parser.arguments read))
 
 open Lean.Order in
@@ -139,11 +149,17 @@ open Lean.Order in
   unfold Parser.selectMember
   repeat' first | assumption | apply monotone_const | monotonicity
 
+/-- Parentheses keep a zero initializer in one position. A bare
+    range can still fill a tuple, return, or call. -/
+def Expr.grouped : Expr → Expr
+  | e@(.unary t v) => if t.text == ".." then .unary {t with role := .initializer} v else e
+  | e => e
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
     if accessPrefix t.text (← peekAt 1).text then
-      discard take
+      takeKeyword
       return .unary t (← expression 12)
     let first ← Parser.primary t t.text
     let lhs ← Parser.postfix (t.integerValue first)
@@ -153,31 +169,31 @@ mutual
   def Parser.primary (t : Token) (spelling : String) : Parse Expr := do
     match spelling with
     | ".." => do
-      discard take
+      takeKeyword
       let zero ← peek
       expect "0"
       pure (.unary t (.literal zero 0))
     | "if" => do
-      discard take
+      takeKeyword
       let test ← expression
-      expect "then"
+      expectKeyword "then"
       let yes ← expression
-      expect "else"
+      expectKeyword "else"
       let no ← expression
       return .call {t with text := "if word"} #[test,yes,no]
-    | "!" | "-" | "~" => do discard take; pure (.unary t (← expression 12))
+    | "!" | "-" | "~" => do takeKeyword; pure (.unary t (← expression 12))
     | "match" => syntaxError t "use match as a statement or a whole binding"
-    | "await" => do discard take; pure (.awaitTask t (← expression 12))
+    | "await" => do takeKeyword; pure (.awaitTask t (← expression 12))
     | "spawn" => syntaxError t "bind the task ticket in a scope"
     | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
-    | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | "(" => do discard take; let e ← expression; expect ")"; pure e.grouped
     | "[" => Parser.brackets expression
     | "." => do
       discard take
       let head ← if (← peek).text == "(" then pure t else do
         let tag ← identifier
         pure {t with text := "." ++ tag.operandName.unquoted.text, role := .constructor}
-      expect "("
+      expectKeyword "("
       return .call head (← Parser.arguments Parser.argument)
     | _ => do
       if Core.ByteLiterals.quoted t.text then discard take; pure (.name t)
@@ -187,19 +203,20 @@ mutual
         let root ← Parser.applicationName (← identifier)
         let mut fields := #[]
         while ← accept "." do fields := fields.push (← Parser.applicationName (← identifier))
-        if ← accept "(" then
-          let name := (← get).expressionTarget t root fields
-          return name.callExpr (← Parser.arguments Parser.argument)
-        else pure ((← get).fieldExpr root fields)
+        if ← acceptKeyword "(" then
+          let c ← get
+          let name := c.expressionTarget t root fields
+          return c.applyTarget name root fields (← Parser.arguments Parser.argument)
+        else return (← get).fieldExpr root fields
   partial_fixpoint
 
   def Parser.argument : Parse Expr := do
     if (← get).hasOperandLabel then
       let (label,colon) ← Parser.operandLabel
       return .binary colon (.name label) (← expression)
-    unless (← peek).text == ".." do
-      return ← expression
-    let gap ← take
+    let gap ← peek
+    unless gap.text == ".." do return ← expression
+    takeKeyword
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
     if Frame.placeWord next.text && !booleanWord next.text then
@@ -223,7 +240,6 @@ mutual
         discard take
         let sub ← Parser.subscript expression <* expect "]"
         lhs := sub.select lhs next.toSite (← get).values?
-      else if next.text == "?" then lhs := .propagate (← take) lhs
       else break
     return lhs
   partial_fixpoint
@@ -235,11 +251,9 @@ mutual
     let power := if membership then 4 else Parser.power op.text
     let compare := power == 4
     if power < minimum then pure lhs
-    else if op.text == "-" && (op.part matches .assembled ..) then
-      syntaxError op "joined inputs must form one name"
     else if compare && compared then syntaxError op "comparison operators require explicit grouping"
     else
-      discard take
+      takeKeyword
       let next ← if membership then Parser.membership op lhs
         else do pure (.binary op lhs (← expression (power+1)))
       Parser.operators minimum next compare

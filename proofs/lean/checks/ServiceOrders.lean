@@ -41,7 +41,7 @@ pub fn main():word
   let rows:buffer<Entry>
   buffer.repeat(rows,3,Entry(i16(-32768),66))?
   using rows
-  last := rows[2]?
+  last := rows[2]
   guard last.tag == i16(-32768)
   return last.size - 24
 ")

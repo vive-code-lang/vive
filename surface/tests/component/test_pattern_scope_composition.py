@@ -98,9 +98,9 @@ class PatternScopeComposition(unittest.TestCase):
         source = SOURCE.read_text()
         for old, new, reason in [
             ("No => 0", "No => c.Total(n)", "unknown place 'n'"),
-            ("c.fallback()?", "c.missing()?", "unknown procedure 'c.missing'"),
-            ("prior := read_value(edit held)?", "prior := plain(flag)?\n  return prior", "'held' must be vacant"),
-            ("return match read_reader(edit held)?", "invoke unwind held either\n  return match read_reader(edit held)?",
+            ("c.fallback()", "c.missing()", "unknown procedure 'c.missing'"),
+            ("prior := read_value(edit held)", "prior := plain(flag)\n  return prior", "'held' must be vacant"),
+            ("return match read_reader(edit held)", "invoke unwind held either\n  return match read_reader(edit held)",
              "'held' is not definitely live"),
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):

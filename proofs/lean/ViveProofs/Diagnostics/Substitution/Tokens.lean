@@ -13,24 +13,24 @@ open Grammar.Lexer (identifier)
 /-- A header separator introduces a name even when a colon follows it. -/
 theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
     (head : q = .name ∨ q = .gap) (sep : c = '<' ∨ c = ',' ∨ c = ':') :
-    (q.after c word).binding? env name label locals remaining source =
-      if locals.any (·.workerInputs.contains remaining) then none else env[name]? := by
+    (q.after c word).binding? env name label joins locals remaining =
+      if literalPiece (locals.bind (·.keys[name]?)) name (joins ()) ||
+          locals.any (·.workerInputs.contains remaining) then none else env[name]? := by
   unfold Qualifier.after
   rcases head with rfl | rfl <;> rcases sep with rfl | rfl | rfl <;>
-    cases e : env[name]? <;> cases bound : locals.any (·.workerInputs.contains remaining) <;>
+    cases e : env[name]? <;> cases part : literalPiece (locals.bind (·.keys[name]?)) name (joins ()) <;>
+      cases bound : locals.any (·.workerInputs.contains remaining) <;>
       simp_all +decide [Qualifier.headerName,Qualifier.binding?]
 
 theorem worker_input (q : Qualifier) (row : Vive.Surface.Frame.LocalRow) (site : remaining ∈ row.workerInputs) :
-    q.binding? env name label (some row) remaining source = none := by
+    q.binding? env name label joins (some row) remaining = none := by
   cases e : env[name]? <;> simp [Qualifier.binding?,site,e]
 
-/-- A literal continuation of a hole cannot bind a marked private name. -/
-theorem private_suffix (q : Qualifier) (row : Vive.Surface.Frame.LocalRow) (name source : String)
-    (attached : q.embedded)
-    (hole : source.get (source.prev ⟨source.utf8ByteSize - remaining⟩) = '}')
-    (marked : row.keys[name]?.any (fun k => !k.marks.isEmpty)) :
-    q.binding? env name label (some row) remaining source = none := by
-  cases e : env[name]? <;> simp [Qualifier.binding?,e,attached,hole,marked]
+/-- Suffixes, unbound prefixes and complete keywords stay literal. -/
+theorem literal_piece (q : Qualifier)
+    (joined_ : q.embedded || literalPiece (locals.bind (·.keys[name]?)) name (joins ())) :
+    q.binding? env name label joins locals remaining = none := by
+  cases e : env[name]? <;> simp [Qualifier.binding?,e,joined_]
 
 abbrev Chars := List Char
 
@@ -57,32 +57,37 @@ def label : Chars → Bool
     if c == ':' then !(cs.head? == some ':') && !(cs.head? == some '=')
     else if c.isWhitespace then label cs else false
 
+def continues (cs : Chars) :=
+  cs.head?.any fun c => c.isAlphanum || c == '_' || c == '{' || c == '`'
+
 def quotedBinding (q : Qualifier) (env : Bindings) (key : String) (rest : Chars)
-    (locals : Option Vive.Surface.Frame.LocalRow) (remaining : Nat) (source : String) (label? : Option Nat := none) :=
-  let name := if (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
-  q.binding? env name (fun _ => label?.any (· == remaining) || label rest) locals remaining source
+    (locals : Option Vive.Surface.Frame.LocalRow) (remaining : Nat) (label? : Option Nat := none) :=
+  let name := Vive.Surface.Frame.Family.bindingName key
+  q.binding? env name (fun _ => label?.any (· == remaining) || label rest)
+    (fun _ => continues rest) locals remaining
 
 def holeName (cs : Chars) :=
   if cs.head? == some '`' then '`' :: quoted '`' cs.tail else cs.takeWhile identifier
 
-def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String)
+def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow)
     (label? : Option Nat := none) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
   else if c == '"' then ⟨c::quoted c cs,none⟩
   else if c == '`' then
     let word := c::quoted c cs
-    ⟨word,quotedBinding q env (String.mk word) (cs.drop (quoted c cs).length) locals (width (c::cs)) source label?⟩
+    ⟨word,quotedBinding q env (String.mk word) (cs.drop (quoted c cs).length) locals (width (c::cs)) label?⟩
   else if c.isAlpha || c == '_' then
     let key := String.mk (c::name)
     if c == 'b' && Grammar.Lexer.prefixWidth cs != 0 then ⟨c::name,none⟩
-    else ⟨c::name,q.binding? env key (fun _ => label?.any (· == width (c::cs)) || label (cs.dropWhile identifier)) locals (width (c::cs)) source⟩
+    else ⟨c::name,q.binding? env key (fun _ => label?.any (· == width (c::cs)) || label (cs.dropWhile identifier))
+      (fun _ => continues (cs.dropWhile identifier)) locals (width (c::cs))⟩
   else if c.isDigit then ⟨c::name,none⟩
   else if c == '{' then
     let name := holeName cs
     if (cs.drop name.length).head? == some '}' then
-      match interpolation env (String.mk name) q.embedded with
-      | some v => ⟨c::name ++ ['}'],some v⟩
+      match holeCell env (String.mk name) q.embedded locals (width (c::cs)) with
+      | some v => ⟨c::name ++ ['}'],some (renderHole locals (String.mk name) v)⟩
       | none => ⟨c::name,none⟩
     else ⟨c::name,none⟩
   else ⟨[c],none⟩
@@ -107,7 +112,7 @@ private theorem hole_split (cs : Chars) : holeName cs ++ cs.drop (holeName cs).l
   rw [←after_,eq]
 
 theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
-    (token q env c cs locals source label?).original ≠ [] ∧ (token q env c cs locals source label?).original <+: (c::cs) := by
+    (token q env c cs locals label?).original ≠ [] ∧ (token q env c cs locals label?).original <+: (c::cs) := by
   have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
   have hole : holeName cs <+: cs := ⟨_,hole_split cs⟩
   have close (h : (cs.drop (holeName cs).length).head? = some '}') : holeName cs ++ ['}'] <+: cs := by
@@ -117,40 +122,24 @@ theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
   repeat' first | split | solve | simp [word,hole,quoted_prefix] | simp_all
 
 theorem interpolation_keys (hit : interpolation env name embedded = some word) :
-    ∃ cell, (env[name]? = some cell ∨ env["{" ++ name ++ "}"]? = some cell ∨ env["`" ++ name ++ "`"]? = some cell) ∧
-      Vive.Surface.Frame.Substitution.spelling embedded cell = word := by
-  unfold interpolation at hit
-  obtain ⟨cell,found,rfl⟩ := Option.map_eq_some.mp hit
-  refine ⟨cell,?_,rfl⟩
-  cases key : env["{" ++ name ++ "}"]? with
-  | some v => right; left; simpa [key] using found
-  | none =>
-    cases plain : env[name]? with
-    | some v => left; simpa [key,Vive.Surface.Frame.Family.explicit?,plain] using found
-    | none => right; right; simpa [key,Vive.Surface.Frame.Family.explicit?,plain] using found
+    ∃ cell, env[Vive.Surface.Frame.Family.bindingName name]? = some cell ∧
+      Vive.Surface.Frame.Substitution.spelling embedded cell = word :=
+  Option.map_eq_some.mp hit
 
-theorem protected_literal (locals : Option Vive.Surface.Frame.LocalRow)
-    (literal : (locals.bind (·.keys.find? key)).any (·.declared) = false) (absent : env[key]? = none) :
-    quotedBinding q env key rest locals remaining source = none := by
-  simp [quotedBinding, literal, Qualifier.binding?, absent]
-
-theorem quoted_keys (hit : quotedBinding q env key rest locals remaining source label? = some v) :
-    env[key]? = some v ∨ env[(key.drop 1).dropRight 1]? = some v := by
-  unfold quotedBinding at hit
-  split at hit
-  · exact .inr (Option.filter_eq_some.mp hit).1
-  · exact .inl (Option.filter_eq_some.mp hit).1
+theorem quoted_keys (hit : quotedBinding q env key rest locals remaining label? = some v) :
+    env[Vive.Surface.Frame.Family.bindingName key]? = some v :=
+  (Option.filter_eq_some.mp hit).1
 
 /-- Bare and quoted names keep their typed cell. Braced names use its spelling. -/
 inductive Replaced (env : Bindings) : Chars → String → Prop
   | bare (key : String) (hit : env[key]? = some v) : Replaced env key.data v
-  | quoted (cs : Chars) (q : Qualifier) (hit : quotedBinding q env (String.mk ('`'::cs)) rest locals remaining source label? = some v) :
+  | quoted (cs : Chars) (q : Qualifier) (hit : quotedBinding q env (String.mk ('`'::cs)) rest locals remaining label? = some v) :
       Replaced env ('`'::cs) v
   | braced (key : String) (hit : interpolation env key embedded = some v) :
-      Replaced env ('{'::key.data ++ ['}']) v
+      Replaced env ('{'::key.data ++ ['}']) (renderHole locals key v)
 
-theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs locals source label?).value? = some v) :
-    Replaced env (token q env c cs locals source label?).original v := by
+theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs locals label?).value? = some v) :
+    Replaced env (token q env c cs locals label?).original v := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
   · have opening : c = '`' := by simp_all
@@ -159,7 +148,8 @@ theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched
   · exact .bare _ (Option.filter_eq_some.mp matched).1
   · have opening : c = '{' := by simp_all
     subst c
-    exact .braced _ (by assumption)
+    subst v
+    exact .braced _ (Option.filter_eq_some.mp (show holeCell _ _ _ _ _ = some _ by assumption)).1
 
 theorem word (h : Suffix s i (c::cs)) :
     nameAfter s ⟨i⟩ = ⟨i+c.utf8Size + width (cs.takeWhile identifier)⟩ := by
@@ -226,13 +216,18 @@ private theorem label_eq (h : Suffix s i cs) : labelAt s ⟨i⟩ = label cs := b
     have next : s.next ⟨i⟩ = ⟨i + c.utf8Size⟩ := String.Pos.ext h.next
     simp only [next,isChar h.tail ':' (by decide),isChar h.tail '=' (by decide),ih h.tail,label]
 
+private theorem joined_eq (h : Suffix s i cs) : joined s ⟨i⟩ = continues cs := by
+  cases cs with
+  | nil => simp [joined,continues,h.empty]
+  | cons c cs => simp [joined,continues,h.inside,h.char]
+
 def Segment.atByte (t : Segment) (i : Nat) : Step :=
   ⟨⟨i + width t.original⟩,t.value?.map (fun value => (t.original.length,value))⟩
 
 /-- The actual UTF-8 scanner consumes precisely the model token and
     returns its character width and optional binding. -/
 theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
-    step s env ⟨i⟩ q locals label? = (token q env c cs locals s label?).atByte i := by
+    step s env ⟨i⟩ q locals label? = (token q env c cs locals label?).atByte i := by
   let j := i + c.utf8Size
   let name := cs.takeWhile identifier
   let more := cs.dropWhile identifier
@@ -247,7 +242,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   have close := isChar part.advance '}' (by decide)
   have remaining : s.utf8ByteSize - i = width (c::cs) := by have := input.size; omega
   simp only [step,token,remaining,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,
-    label_eq part.advance]
+    label_eq part.advance,joined_eq part.advance]
   split
   · simp [Segment.atByte,String.endPos,input.size]
   split
@@ -262,11 +257,12 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
       have cut_ := congrArg (List.drop (quoted c cs).length) eq.symm
       simpa using cut_
     have next_ := label_eq text.advance
-    simp only [width_cons] at next_
+    have joins_ := joined_eq text.advance
+    simp only [width_cons] at next_ joins_
     have noBytes : Vive.Surface.Lexer.bytePrefix s i (Vive.Surface.Lexer.ascii c) = 0 := by rw [beq_iff_eq.mp qt]; rfl
-    simp [noBytes,Segment.atByte,quote (.inr (beq_iff_eq.mp qt)) input,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
+    simp [noBytes,Segment.atByte,quote (.inr (beq_iff_eq.mp qt)) input,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_,joins_]
   simp only [Bool.eq_false_iff.mpr qt,Bool.false_or,Bool.false_and,Bool.not_false,Bool.true_and,Bool.false_eq_true,
-    ite_false,part.extract,full,label_eq part.advance]
+    ite_false,part.extract,full,label_eq part.advance,joined_eq part.advance]
   split
   · rename_i start
     have ascii := Grammar.Lexer.initial_ascii ((Grammar.Lexical.initial_iff _).mp start)
@@ -281,7 +277,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
     simp only [show holeEnd s ⟨i⟩ = ⟨j + width (holeName cs)⟩ from hole_end input,holePart.extract,isChar holePart.advance '}' (by decide)]
     split
     · rename_i yes
-      cases interpolation env (String.mk (holeName cs)) q.embedded <;>
+      cases holeCell env (String.mk (holeName cs)) q.embedded locals (width (c::cs)) <;>
         simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'

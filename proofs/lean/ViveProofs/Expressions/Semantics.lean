@@ -26,7 +26,6 @@ inductive WordTree : Expr → Prop where
   | packedBinary (chosen : Vive.Surface.Lanes.parse? token = some fn) (binary : fn.unary = false)
       (width : LaneWidth.ofBits? bits = some w) (left : WordTree a) (right : WordTree b) :
       WordTree (.call token ⟨[a, b, .literal site bits]⟩)
-  | propagate (call : WordTree (.call token args)) : WordTree (.propagate mark (.call token args))
 
 def packedValue (fn : LaneOp) (w : LaneWidth) (x y : UInt64) : UInt64 :=
   (ViveProofs.Arithmetic.Packed.meaning fn w x.toNat y.toNat).toUInt64
@@ -56,7 +55,6 @@ def eval (op : Operator) (wrap : Bool) (vars : Variables) (e : Expr) : Option UI
     let x ← eval op wrap vars a
     let y ← eval op wrap vars b
     return packedValue fn w x y
-  | .propagate _ (.call token args) => eval op wrap vars (.call token args)
   | _ => none
 termination_by sizeOf e
 

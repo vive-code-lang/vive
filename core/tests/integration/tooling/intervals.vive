@@ -11,12 +11,12 @@ pub fn locate(input:span, key:word):Result<Index,Index>
     err(pos) => return Err(Index(pos))
 
 pub fn bounds(input:span, key:word):Bounds
-  match locate(input,key)?
-    Ok(first) => return Found(first,Index(search.upper_bound(input,key)?))
+  match locate(input,key)
+    Ok(first) => return Found(first,Index(search.upper_bound(input,key)))
     Err(first) => return Missing(first,first)
 
 pub fn window(input:span, val first last:Index, key:word):Bounds
-  return bounds(input[first..last],key)?
+  return bounds(input[first..last],key)
 
 pub fn swapped(input:span, val first last:Index, key:word):Bounds
-  return bounds(input[last..first],key)?
+  return bounds(input[last..first],key)

@@ -32,10 +32,9 @@ def Present (fs : Frame.TemplateScope) (name : String) (d : Frame.DeclarationFam
     ∃ (file : String) (bindings : Frame.DeclarationFamilies), fs.definitions[file]? = some bindings ∧ bindings[name]? = some d
 
 private theorem selected {fs : Frame.TemplateScope} (hit : fs.at? path origin target = some d) :
-    Present fs target.text d := by
+    Present fs target d := by
   unfold Frame.TemplateScope.at? at hit
-  split at hit
-  · exact .inl hit
+  dsimp only at hit
   split at hit
   · exact .inl hit
   obtain ⟨_,found,used⟩ := Option.bind_eq_some.mp hit
@@ -51,7 +50,7 @@ theorem Document.resolves (h : Document (Application source fs statements) path 
 theorem Document.root (h : Document (UseSpec fs statements) path row lineNum out) :
     fs.lookup? out.name = some out.family := by
   obtain ⟨_,_,_,call,_⟩ := h
-  exact Application.resolves call
+  simpa [Frame.TemplateScope.at?, Frame.TemplateScope.supplier?] using Application.resolves call
 
 def origin (r : Frame.ExpandedRow) :=
   let site := r.origin.atCall

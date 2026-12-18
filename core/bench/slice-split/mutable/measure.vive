@@ -39,23 +39,23 @@ fn edit_taken state edit item:word
 bind edit_mut_item<Counter,word> edit_taken
 
 fn walk_edges data state kind width limit
-  cursor := slice_take_mut(move data)?
+  cursor := slice_take_mut(move data)
   on fail goto refused
   for step in ..limit
-    len := slice_take_mut_len(cursor)?
+    len := slice_take_mut_len(cursor)
     if len == 0 break
     size := min(len, width)
     let range:SliceOneSided
-    if kind == 8 then range = slice_range_to(size)?
-    else if kind == 9 then range = slice_range_to_inclusive(size - 1)?
-    else if kind == 10 then range = slice_range_from(len - size)?
+    if kind == 8 then range = slice_range_to(size)
+    else if kind == 9 then range = slice_range_to_inclusive(size - 1)
+    else if kind == 10 then range = slice_range_from(len - size)
     else
       if kind == 11 || (kind != 12 && (step & 1) == 0)
-        slice_split_off_first_mut(edit cursor, edit state)?
+        slice_split_off_first_mut(edit cursor, edit state)
       else
-        slice_split_off_last_mut(edit cursor, edit state)?
+        slice_split_off_last_mut(edit cursor, edit state)
       continue
-    slice_split_off_mut(edit cursor, move range, edit state)?
+    slice_split_off_mut(edit cursor, move range, edit state)
   retry
     invoke slice_take_mut_close cursor data first end or retry
   return
@@ -80,7 +80,7 @@ fn walk_both data policy state kind alternate
     invoke slice_split_mut_close iter data policy or retry
 
 fn walk_groups data policy state alternate
-  iter := slice_chunk_by_mut(move data, move policy)?
+  iter := slice_chunk_by_mut(move data, move policy)
   expand Walk slice_chunk_by_mut_next slice_chunk_by_mut_next_back iter state alternate
   retry
     invoke slice_chunk_by_mut_close iter data policy or retry
@@ -98,7 +98,7 @@ fn walk_bounded data policy state kind limit
     invoke slice_split_mut_close iter data policy or retry
 
 pub fn split_words n mask kind alternate limit -> result
-  using data := buffer.init<word>(n)?
+  using data := buffer.init<word>(n)
   for i in ..n
     buffer.put(data, i + 1)?
   using policy := Every(mask, 0)
@@ -116,5 +116,5 @@ pub fn split_words n mask kind alternate limit -> result
   invoke meter 0 ?
   digest := policy.probes * 33 + state.visits
   repeat data.len
-    digest = digest * 33 + buffer.take(data)?
+    digest = digest * 33 + buffer.take(data)
   return digest

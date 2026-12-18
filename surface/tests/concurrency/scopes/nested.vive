@@ -5,8 +5,8 @@ fn square(n:word):word
 pub fn run(n:word):word !{spawn}
   local := fn(x:word) -> value:word
     scope
-      task := spawn square(x)?
+      task := spawn square(x)
       return await task
   scope
-    task := spawn local(n)?
+    task := spawn local(n)
     return await task

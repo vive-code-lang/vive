@@ -9,11 +9,11 @@ fn score(val item:Event):word
 pub fn run(a b c d:word) -> tag value:word !{spawn}
   if a == 0
     return 2,b
-  saved := Event.Next(Row(a,u8(b)?))
+  saved := Event.Next(Row(a,u8(b)))
   scope
-    child := spawn add(saved,d)?
-    front := foreground add(saved,c)?
+    child := spawn add(saved,d)
+    front := foreground add(saved,c)
     back := await child
-    return 0, 100*score(front)? + 10*score(back)? + score(saved)?
+    return 0, 100*score(front) + 10*score(back) + score(saved)
   else
     return 1,0

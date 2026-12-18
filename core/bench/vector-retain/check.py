@@ -21,8 +21,8 @@ def checked_refusals(out):
     lib='std.vector_retain (VectorRetain, vector_retain_probe, vector_retain_keep)'
     cases=[('borrowed', '''fn bad edit scan:VectorRetain<owner>
   using view := &scan
-    using item := vector_retain_probe(view)?
-    vector_retain_keep(edit scan)?''','has a live read span or reference'),
+    using item := vector_retain_probe(view)
+    vector_retain_keep(edit scan)''','has a live read span or reference'),
            ('abandoned', '''fn bad take scan:VectorRetain<word>
   drop scan''','no implicit disposer')]
     for name,body,message in cases:

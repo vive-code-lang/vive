@@ -29,7 +29,7 @@ fn swap_taken_ticket edit state:SplitSwap edit item:SplitTicket
 bind edit_mut_item<SplitSwap,SplitTicket> swap_taken_ticket
 
 fn take_ticket_edges data visitor kind back bound code
-  cursor := slice_take_mut(move data)?
+  cursor := slice_take_mut(move data)
   if try invoke take_edge(cursor, visitor, kind - 8, bound) then code++
   code <<= 1
   next := if back == 0 then 3 else 4
@@ -47,13 +47,13 @@ fn count_probe edit state:SplitGate
 fn ticket_tag item:&SplitTicket -> tag => item.box[0]
 
 fn mark_ticket edit state:SplitGate, item:&SplitTicket -> yes
-  count_probe(edit state)?
-  return ticket_tag(item)? & 1
+  count_probe(edit state)
+  return ticket_tag(item) & 1
 bind split_mut_separator<SplitGate,SplitTicket> mark_ticket
 
 fn group_ticket edit state:SplitGate, left right:&SplitTicket -> yes
-  count_probe(edit state)?
-  return ticket_tag(left)? <= ticket_tag(right)?
+  count_probe(edit state)
+  return ticket_tag(left) <= ticket_tag(right)
 bind chunk_mut_together<SplitGate,SplitTicket> group_ticket
 
 fragment Visit syntax next syntax previous syntax iter syntax visitor back:word syntax code local dir
@@ -73,7 +73,7 @@ fn visit_ends data pred visitor kind back code
     invoke slice_split_mut_close iter data pred or retry
 
 fn visit_groups data pred visitor back code
-  iter := slice_chunk_by_mut(move data, move pred)?
+  iter := slice_chunk_by_mut(move data, move pred)
   expand Visit slice_chunk_by_mut_next slice_chunk_by_mut_next_back iter visitor back code
   retry
     invoke slice_chunk_by_mut_close iter data pred or retry
@@ -104,15 +104,15 @@ fn drain_tickets take data
     buffer.release_empty data or retry
 
 pub fn owner_split n kind back limit pred_fail visit_fail -> result
-  data := buffer.init<SplitTicket>(n)?
+  data := buffer.init<SplitTicket>(n)
   on fail invoke drain_tickets(data) either
   for i in ..n
-    item := SplitTicket(owner.from(i & 1)?)
+    item := SplitTicket(owner.from(i & 1))
     on fail invoke settle(item) either
     buffer.put(data, item)?
-  spare := SplitTicket(owner.from(3)?)
+  spare := SplitTicket(owner.from(3))
   on fail invoke settle(spare) either
-  pred := SplitGate(owner.from(7)?, 0, pred_fail)
+  pred := SplitGate(owner.from(7), 0, pred_fail)
   visitor := SplitSwap(move spare, 0, visit_fail)
   code := 0
   if kind >= 8 then invoke take_ticket_edges data visitor kind back limit code either

@@ -2,7 +2,7 @@
 import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Memo
 import Vive.Frontend.Linked
-import Vive.Core.Check
+import Vive.Core.Declarations.Routes
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.EffectSummary
 
@@ -10,6 +10,16 @@ import Vive.Core.Optimize.EffectSummary
     declarations, ABI facts and dependency reads used by its clients. -/
 namespace Vive.Compiler.Package
 open Core Lean
+
+/-- A replaced call still depends on its original dispatch key. Even an
+    unreachable instruction can impose input permissions during admission. -/
+private def bindingReads (q : CheckedProc) (methods : MethodTable) : List (String × List Ty) := Id.run do
+  if methods.isEmpty || q.decl.body.isEmpty then return []
+  let mut keys := []
+  for ins in q.code, pc in [:q.code.size] do
+    if let .step (.call target ..) .. := ins then
+      if let some key := selectedMethod? q methods pc target then keys := key :: keys
+  return keys
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
@@ -25,9 +35,10 @@ private def reads (p : Checked) (members : List Member) :
     let symbolic := inst.types.isEmpty && !q.decl.params.isEmpty
     let dormant := q.unreachableCalls fun n ts _ =>
       inst.types.isEmpty || !growing.get.contains (inst.name,ProcInstance.mk n ts)
-    let sites := q.callSites.map fun live => ProcInstance.atSites (live ++ dormant) (q.decl.params.zip inst.types)
-    (inst.name,symbolic,sites)
-  let follow := fun (_,symbolic,sites) => do
+    let params := q.decl.params.zip inst.types
+    let sites := q.callSites.map fun live => ProcInstance.atSites (live ++ dormant) params
+    (inst.name,symbolic,sites,ProcInstance.atSites (bindingReads q p.methods) params)
+  let follow := fun (_,symbolic,sites,_) => do
     let rows ← sites
     let named := rows.map fun a => ProcInstance.mk a.name []
     if p.methods.isEmpty then return named
@@ -40,8 +51,8 @@ private def reads (p : Checked) (members : List Member) :
   let seen ← Analysis.Reachable.foldFromRoots roots visit follow (fun xs row => row :: xs) []
   let mut applications : Std.HashSet (String × List Ty) := {}
   let mut overrides : Std.HashSet (String × Option Ty) := {}
-  for (_,symbolic,sites) in seen.value do
-    for a in ← sites do
+  for (_,symbolic,sites,keys) in seen.value do
+    for a in keys ++ (← sites) do
       unless a.types.isEmpty do applications := applications.insert (a.name,a.types)
       unless symbolic do continue
       let some row := methods.lookup a.name | continue
@@ -118,42 +129,44 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
   return selected
 
+/-- The admitted graph keeps original declarations. A native driver
+    enters its selected callback even when only the callback is generic. -/
+def callbackGraph (p : Checked) : Checked :=
+  if !p.procs.any (·.selectedCallback?.isSome) then p else
+  {p with procs := p.procs.map fun q =>
+    q.selectedCallback?.elim q fun cb => {q with decl.callback := some cb}}
+
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → SavedFrame → Member
 
-/-- Workers that dispose of stored resources must remain reachable when an
-    imported caller's body is omitted. -/
-def cleanupCalls (p : Checked) : Result (Std.HashMap String (List String)) := do
-  unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return {}
-  let some select := StorageProvider.required? p.records | throw "missing storage policies"
-  let deps ← p.procs.mapM fun q => do
-    let storage ← select (q.decl.slots.map (·.ty))
-    pure (q.decl.name,(storage.filterMap (·.2.callee?)).eraseDups)
-  return Std.HashMap.ofList deps
-
 def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
-    (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
+    (prepared : Option Checked := none) (summaries := true) : Result (StorageUses × DescribeMember) := do
   let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
-  let flags := environment graph
+  let targets := callbackGraph graph
+  let flags := environment targets
   let banked := fun n => (flags.getD n 0).testBit 0
   let bankWrites ← BankEffects.byteBankWrites graph byName banked
-  let grants ← originGrants graph
-  let cleanup ← cleanupCalls p
-  let policies ← graph.callPolicies []
+  let grants ← originGrants targets
+  let storage ← storageUses p targets
+  let policies ← targets.callPolicies []
   let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
   let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
   let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
-  return fun source q withoutRefusal requirements frame =>
+  return (storage, fun source q withoutRefusal requirements frame =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
+    let hooks := storage.getD n ([],[])
     { signature, withoutRefusal, body := some (frame.body q), abi, requirements
-      calls := calls q ++ cleanup.getD n []
+      calls := calls q ++ hooks.1, storage := hooks.2
+      storageTypes? := storageTypes? q.decl
+      callTypes? := if abi.grants.isEmpty && source.params.isEmpty then none else callTypes? q
+      methodSites? := if abi.grants.isEmpty then none else methodSites? q p.methods
       effects := if summaries then some (effects.published n abi.symbol) else none
-      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
+      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe })
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String) :=
   if origins.isEmpty then program else
@@ -240,19 +253,22 @@ def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins
   let snap ← Core.checkPackage program deps (packageMemo issuer saved)
   let p := snap.checked
   let rows := snap.rows
-  let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
+  let (storage,describe) ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
   let published := publicationRows describe hidden snap.requirements saved rows
   let members := published.1
   let own := Std.HashSet.ofList (headers.filterMap (·.file))
   let methods := publishMethods p.methods deps.methods
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
-  let image := {headers, slices := snap.slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
+  let ((reads,applications,overrides),routes?) ← (do
+    let observations ← reads p members
+    let routes ← snap.selection.routes p (members.map (·.signature.name))
+    return (observations,if routes.isEmpty then none else some (storage.routes routes)))
+  let image := {headers, slices := snap.slices, members, methods, residents, routes?, records := p.records.filter (own.contains ·.origin)}
   let cache := published.2
   let dependencies := rows.map fun row =>
     (row.member.checked.decl.name, {
       calls := row.inputs.calls.map (·.1.name)
       records := row.inputs.records.map (·.name) : MemberReads})
-  let (reads, applications, overrides) ← reads p members
   return {
     image, cache, dependencies, reads, applications, overrides, recordTerms := saved.catalog rows,
     reviewWorkers := if retainWorkers then p.procs else [],
@@ -269,7 +285,7 @@ def admit (issuer : Admission.Issuer) (modules : List Source.Module) (dependenci
 def refresh (unit : Unit) (dependencies : List Unit) : Result Unit := do
   let p ← link (unit :: dependencies)
   let byName := p.proceduresByName
-  let describe ← describeMember p dependencies (unit.members.map (·.signature.name))
+  let (_,describe) ← describeMember p dependencies (unit.members.map (·.signature.name))
   let members := unit.members.map fun m =>
     let q := byName[m.signature.name]!
     describe m.signature q m.withoutRefusal m.requirements (SavedFrame.capture q)

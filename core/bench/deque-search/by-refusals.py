@@ -11,7 +11,7 @@ cases={
   invoke deque_search_probe(right, move scan, pending, item) ?
 """,
     "answer": """fn bad left right:&Deque<word> take pending:DequeSearchProbe<word>@left, order:word -> scan:DequeSearch<word>@right ! pending
-  return deque_search_answer(right, move pending, order)?
+  return deque_search_answer(right, move pending, order)
 """
 }
 results={}

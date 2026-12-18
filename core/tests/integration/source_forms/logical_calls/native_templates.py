@@ -1,11 +1,9 @@
 """Native template substitution and table lookup."""
 import ctypes as c
-from itertools import product
-from textwrap import indent
 import subprocess
 import unittest
 
-from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
+from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
@@ -17,10 +15,11 @@ static for label T in [byte u8, half u16]
     fn {label}_width(n:word) -> answer:word
       let raised:word
       invoke next cell raised ?
-      select.eq answer n bits raised bits
+      plain := cell
+      select.eq answer n bits raised plain
 pub fn caller(n:word) -> first second high:word
-  first = byte_width(n)?
-  second = half_width(n)?
+  first = byte_width(n)
+  second = half_width(n)
   static piece := i8.min.bits[4,4]
   static for item in [piece]
     high = item
@@ -29,46 +28,43 @@ pub fn caller(n:word) -> first second high:word
         self.assertEqual(observe(fn, 16), (8, 17, 8))
         self.check_framed("sourceProgram")
 
-    def test_selected_worker_keyword_preserves_both_fragment_scopes(self):
+    def test_workers_distinguish_their_input_and_both_files(self):
         (self.work / "provider.vive").write_text("""type T = u8
 record Info repr C bit_width:word derive copy forget
 fragment Width(place dst)
   dst = T.bit_width
-pub fragment Make(place dst, syntax keyword, syntax operand)
-  f := keyword(T:Info):word => T.bit_width +% operand
-  g := keyword(T:Info) -> n:word
+pub fragment Make(place row, place client, place library, operand:word)
+  f := fn(T:Info) -> stored supplied:word
+    return T.bit_width, operand
+  g := fn(T:Info) -> n:word
     expand Width(n)
-  dst = f(Info(23))? +% g(Info(99))?
+  row client = f(Info(23))
+  library = g(Info(99))
 """)
         fn = self.export("""import provider (Make)
 type T = u16
-fragment Supply(place dst)
-  static for wordKey in [fn]
-    expand Make(dst,wordKey,T.bit_width)
-pub fn caller() -> out:word
-  expand Supply(out)
+pub fn caller() -> stored supplied own:word
+  expand Make(stored,supplied,own,T.bit_width)
 """, [])
-        self.assertEqual(observe(fn)[0], 54)
+        self.assertEqual(observe(fn), (23, 16, 8))
         self.check_framed("sourceProgram")
 
-    def test_selected_keyword_inherits_the_stored_workers_lender(self):
+    def test_a_stored_worker_inherits_the_interface_lender(self):
         source = """interface Read
   fn get(self:&Self, item other:&owner):&owner@other
-fragment Compute(place dst, syntax item)
-  static for item in [other]
-    static for head in [fn]
-      using f:Read := head
-        return &{item}
-      using a := owner.from(11)?
-      using b := owner.from(19)?
-      using loan := f.get(&a,&b)?
-      dst = loan[0]?
+fragment Compute(place dst)
+  using f:Read := fn
+    return &other
+  using a := owner.from(11)
+  using b := owner.from(19)
+  using loan := f.get(&a,&b)
+  dst = loan[0]
 pub fn caller() -> dst:word
-  expand Compute(dst,`n`)
+  expand Compute(dst)
 """
         self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
         self.check_framed("sourceProgram", "sourceOwnership")
-        self.source.write_text(source.replace("return &{item}", "return &item"))
+        self.source.write_text(source.replace("return &other", "return &item"))
         self.assert_rejected([VIVE, "check", self.source], "must derive")
 
     def test_adjacent_worker_groups_keep_type_inputs_and_bind_roles(self):
@@ -76,7 +72,7 @@ pub fn caller() -> dst:word
   f := fn(x:{Ty} y:{Ty}) -> a:Ty b:Ty
     a = x +% y
     b = 7
-  first second := f(4,9)?
+  first second := f(4,9)
   dst = first +% second
 pub fn caller() -> out:word
   expand Compute(out,word,41)
@@ -89,127 +85,87 @@ pub fn caller() -> out:word
 fn add(item:word):word => item +% 10
 pub fn caller() -> selected left right:word
   n:word[2] := [3,17]
-  read := fn():word => add(n[Slot::Pick])?
-  return read()?, n[0], n[1]
+  read := fn():word => add(n[Slot::Pick])
+  return read(), n[0], n[1]
 """, [])
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
-    def test_protected_sender_supplies_the_inner_result_lender(self):
+    def test_the_inner_column_supplies_a_worker_result_lender(self):
         source = """record Job value:word derive copy forget
-fragment Select(place dst,syntax `col`,place a,place b)
-  static for {col} in [a]
-    static for `col` in [a]
-      static for {`col`} in [b]
-        f := fn(x:word) -> r:&word@{b}
-          return &{peer}.value
-        q := f(0)?
-        ref.word(dst,q)
-        drop(q)
+fragment Select(place dst, place a, place b)
+  static for peer in [a]
+    static for peer in [b]
+      f := fn(x:word) -> r:&word@b
+        return &peer.value
+      q := f(0)
+      ref.word(dst,q)
+      drop(q)
 pub fn caller() -> answer:word
   x := Job(11)
   y := Job(23)
   i:&Job := &x
   j:&Job := &y
-  static for {choice} in [peer]
-    expand Select(answer,{choice},i,j)
+  expand Select(answer,i,j)
 """
-        for sender in ("choice", "peer"):
-            with self.subTest(sender=sender):
-                caller = source.replace("choice", sender)
-                self.assertEqual(observe(self.export(caller, [], outputs=1)), (23,))
-                self.source.write_text(caller.replace("@{b}", "@{a}"))
-                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
+        self.source.write_text(source.replace("@b", "@a"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
-    def test_default_relay_keeps_the_quoted_result_lender(self):
+    def test_a_defaulted_place_retains_its_lender_through_a_relay(self):
         source = """record Job value:word derive copy forget
-fragment Read(place out,syntax `slot`,place a,place b)
-  static for {slot} in [a]
-    f := fn(x:word) -> r:&word@{`slot`}
-      return &{b}.value
-    q := f(0)?
-    ref.word(out,q)
-    drop(q)
-fragment Issue(place out,place a,place b,syntax key,syntax next={key})
-  expand Read(out,{next},a,b)
+fragment Read(place out, place target, place a, place b)
+  f := fn(x:word) -> r:&word@target
+    return &b.value
+  q := f(0)
+  ref.word(out,q)
+  drop(q)
+fragment Issue(place out, place a, place b, place target=b)
+  expand Read(..)
 pub fn caller() -> answer:word
   x := Job(11)
   y := Job(17)
   i:&Job := &x
   j:&Job := &y
-  static for label in [j]
-    expand Issue(answer,i,j,{label})
+  expand Issue(answer,i,j)
 """
-        for lender, accepted, denied, value in (("{`slot`}", "{b}", "{a}", 17), ("{slot}", "{a}", "{b}", 11)):
+        for lender, other, value in (("b", "a", 17), ("a", "b", 11)):
             with self.subTest(lender=lender):
-                program = source.replace("{`slot`}", lender)
-                caller = program.replace("{b}.value", accepted + ".value")
-                self.assertEqual(observe(self.export(caller, [], outputs=1)), (value,))
+                body = source.replace("target=b", "target=" + lender)
+                accepted = body.replace("&b.value", "&" + lender + ".value")
+                self.assertEqual(observe(self.export(accepted, [], outputs=1)), (value,))
                 self.check_framed("sourceProgram")
-                self.source.write_text(program.replace("{b}.value", denied + ".value"))
+                self.source.write_text(body.replace("&b.value", "&" + other + ".value"))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
-    def test_forwarded_braced_role_keeps_its_lender_beside_a_bare_local(self):
-        source = """record Job value:word derive copy forget
-fragment Read(place dst,syntax {key},place a,place b)
-  f := fn(x:word) -> r:&word@{a}
-    return &{key}.value
-  q := f(0)?
-  ref.word(dst,q)
-  drop(q)
-fragment Select(place dst,syntax `col`,place a,place b)
-  static for {col} in [a]
-    static for col in [b]
-      static for {`col`} in [b]
-        expand Read(dst,{col},a,b)
-pub fn caller() -> answer:word
-  x := Job(11)
-  y := Job(23)
-  i:&Job := &x
-  j:&Job := &y
-  static for {choice} in [peer]
-    expand Select(answer,{choice},i,j)
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (11,))
-        self.source.write_text(source.replace("@{a}", "@{b}"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
-
-    def test_a_literal_input_keeps_its_field_beside_another_column(self):
+    def test_a_relay_edits_only_the_selected_field(self):
         source = """record Pair Cost_One:u8[1] Cost_Three:u8[1] derive copy forget
-fragment Wrap(place dst, syntax f, syntax prior)
-  static for f in [Fresh]
-    dst.Cost_{prior}[0] = 71
-fragment Relay(place dst, syntax tag, syntax prior={tag})
-  expand Wrap(dst,tag,prior)
-fragment Choose(place pair)
-  static for key in [One]
-    static for {key} in [Three]
-      expand CALL
+fragment Write(place pair, syntax tag)
+  pair.Cost_{tag}[0] = 71
+fragment Relay(place pair, syntax column, syntax tag=column)
+  expand Write(..)
 pub fn caller() -> first second kept:word
   pair := Pair([11],[9])
   held:bytes := pair.Cost_HELD[..]
-  expand Choose(pair)
-  x := word(pair.Cost_One[0])
-  y := word(pair.Cost_Three[0])
-  kept = word(held[0])
-  first = x
-  second = y
+  static for key in [Three]
+    expand CALL
+  return word(pair.Cost_One[0]), word(pair.Cost_Three[0]), word(held[0])
 """
         for call, held, edited, expected in [
-            ("Wrap(pair,key,One)", "Three", "One", (71, 9, 9)),
-            ("Relay(pair,{key})", "One", "Three", (11, 71, 11)),
+            ("Write(pair,One)", "Three", "One", (71, 9, 9)),
+            ("Relay(pair,key)", "One", "Three", (11, 71, 11)),
         ]:
             with self.subTest(call=call):
                 caller = source.replace("CALL", call)
-                self.assertEqual(observe(self.export(caller.replace("HELD", held), [], outputs=3)), expected)
+                self.assertEqual(observe(self.export(caller.replace("HELD", held), [])), expected)
                 self.source.write_text(caller.replace("HELD", edited))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read")
 
-    def test_repeated_braced_index_keeps_the_inner_place(self):
+    def test_nested_columns_select_the_inner_byte_index(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
-  static for {slot} in [left]
-    static for {slot} in [right]
-      dst[{slot}] = 65
+  static for slot in [left]
+    static for slot in [right]
+      dst[slot] = 65
 pub fn caller(edit dst:mutbytes, i j:word):word
   expand Edit(dst,i,j)
   return dst[j]
@@ -218,46 +174,44 @@ pub fn caller(edit dst:mutbytes, i j:word):word
         self.assertEqual(observe(fn, data, len(data), 1, 3), (65,))
         self.assertEqual(list(data), [1, 2, 3, 65, 5])
 
-    def test_rebinding_two_aliased_inputs_preserves_each_layout(self):
-        for first, second in (("k in [Left]", "peer in [Middle]"),
-                              ("peer in [Middle]", "k in [Left]")):
-            fn = self.export(f"""codes Fee = Left=7 Middle=13
+    def test_selected_byte_layout_and_price_are_independent(self):
+        source = """codes Fee = Left=7 Middle=13
 type Lane_Left = bytes<u8>
 type Lane_Middle = bytes<u32le>
-fragment Write(place dst,syntax k,syntax peer=k)
-  static for {first}
-    static for {second}
-      dst.Lane_{{peer}}[0] = word(Fee::{{peer}})
+fragment Put(place dst, syntax label, syntax price=label)
+  dst.Lane_{label}[0] = word(Fee::{price})
+fragment Write(place dst, syntax field)
+  static for key in [Left]
+    expand Put(dst,fieldEXTRA)
 pub fn caller(edit dst:mutbytes):word
-  expand Write(dst,Right)
+  static for key in [Middle]
+    expand Write(dst,key)
   return word(dst[0])
-""", [BYTE, c.c_size_t], outputs=1)
-            data = (c.c_uint8 * 4)(17, 34, 51, 68)
-            self.assertFalse(fn(data, 1, c.byref(WORD())))
-            self.assertEqual(list(data), [17, 34, 51, 68])
-            self.assertEqual(observe(fn, data, 4), (13,))
-            self.assertEqual(list(data), [13, 0, 0, 0])
-            self.check_framed("sourceProgram")
+"""
+        for extra, price in (("", 13), (",key", 7)):
+            with self.subTest(extra=extra):
+                fn = self.export(source.replace("EXTRA", extra), [BYTE, c.c_size_t], outputs=1)
+                data = (c.c_uint8 * 4)(17, 34, 51, 68)
+                self.assertFalse(fn(data, 1, c.byref(WORD())))
+                self.assertEqual(list(data), [17, 34, 51, 68])
+                self.assertEqual(observe(fn, data, 4), (price,))
+                self.assertEqual(list(data), [price, 0, 0, 0])
+                self.check_framed("sourceProgram")
 
-    def test_a_private_column_can_read_its_local_and_lexical_name(self):
+    def test_a_field_label_and_a_runtime_value_can_share_a_name(self):
         fn = self.export("""record Row first alternate:word derive copy forget
 codes Fee = first=3 alternate=7
 type Lane_first = bytes<u32le>
 type Lane_alternate = bytes<u8>
-fragment Read(place dst,syntax T)
-  static for {T} in [alternate]
-    expand Put(dst,T)
-fragment Put(place dst,syntax k,rate:word=word(Fee::{k}))
+fragment Put(place dst, syntax key, value:word, rate:word=word(Fee::{key}))
   row := Row(0,0)
   held := &row.alternate
-  row.{k} = word(k)
-  dst.Lane_{k}[0] = rate +% row.first +% word(held)
-fragment Work(place dst)
-  first := 13
-  static for first in [first]
-    expand Read(dst,first)
+  row.{key} = value
+  dst.Lane_{key}[0] = rate +% row.first +% word(held)
 pub fn caller(edit dst:mutbytes):word
-  expand Work(dst)
+  first := 13
+  static for name in [first]
+    expand Put(dst,name,first)
   return word(dst[0])
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 4)(17, 34, 51, 68)
@@ -267,35 +221,13 @@ pub fn caller(edit dst:mutbytes):word
         self.assertEqual(list(data), [16, 0, 0, 0])
         self.check_framed("sourceProgram")
 
-    def test_an_independent_hole_keeps_the_callers_layout_and_bounds(self):
-        fn = self.export("""type Lane_Left = bytes<u8>
-type Lane_Right = bytes<u32le>
-fragment Put(place dst,syntax {key})
-  dst.Lane_{key}[0] = 7
-fragment Write(place dst,syntax a,syntax c)
-  static for a in [Left]
-    expand Put(dst,c)
-pub fn caller(edit dst:mutbytes):word
-  static for T in [Right]
-    expand Write(dst,{T},{T})
-  return word(dst[0])
-""", [BYTE, c.c_size_t], outputs=1)
-        data = (c.c_uint8 * 4)(17, 34, 51, 68)
-        self.assertFalse(fn(data, 1, c.byref(WORD())))
-        self.assertEqual(list(data), [17, 34, 51, 68])
-        self.assertEqual(observe(fn, data, 4), (7,))
-        self.assertEqual(list(data), [7, 0, 0, 0])
-        self.check_framed("sourceProgram")
-
     def test_relayed_width_preserves_the_other_bytes(self):
         fn = self.export("""type Wide = bytes<u64be>
 type Narrow = bytes<u16le>
-fragment Edit(place data, syntax item)
-  static for item in [Narrow]
-    static for {Wide} in [unused]
-      data.{item}[0] = 513
-fragment Send(place data, syntax input)
-  expand Edit(data,{input})
+fragment Edit(place data, syntax layer=Narrow)
+  data.{layer}[0] = 513
+fragment Send(place data, syntax layer)
+  expand Edit(..)
 pub fn caller(edit data:mutbytes):word
   expand Send(data,Wide)
   return 0
@@ -304,155 +236,97 @@ pub fn caller(edit data:mutbytes):word
         self.assertEqual(observe(fn, data, len(data)), (0,))
         self.assertEqual(bytes(data), b"\x01\x02CDEFGH")
 
-    def test_relayed_inputs_select_their_own_columns(self):
+    def test_relayed_tuple_columns_and_layout_keep_their_suppliers(self):
         fn = self.export("""type Part = u8
-fragment Add(place dst, syntax {key})
-  dst +%= {key}
-fragment Pick(place dst, syntax first, syntax second)
-  static for (first,{second}) in [(3,4)]
-    dst = first *% 10 +% {second}
-    expand Add(dst,{first})
-fragment Width(place dst, syntax kind)
-  static for {kind} in [u16]
-    dst = word(kind.bit_width)
-fragment Relay(place value, place size, syntax a, syntax b, syntax T)
-  expand Pick(value,{a},{b})
-  expand Width(size,{T})
+fragment Add(place dst, amount:word)
+  dst +%= amount
+fragment Pick(place dst, syntax rows)
+  static for (Alpha,Beta) in rows
+    dst = Alpha *% 10 +% Beta
+    expand Add(dst,Alpha)
+fragment Relay(place value, place size, syntax rows, syntax kind)
+  expand Pick(value,rows)
+  size = word(kind.bit_width)
 pub fn caller(Alpha Beta:word) -> value size:word
-  expand Relay(value,size,Alpha,Beta,Part)
+  expand Relay(value,size,[(3,4)],Part)
 """, [WORD, WORD], outputs=2)
         self.assertEqual(observe(fn, 91, 23), (37, 8))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_private_tuple_checks_resolved_column_names(self):
-        source = """fragment Pair(place dst, syntax {x}, syntax {y})
-  dst = {x} *% 100 +% {y}
-fragment Make(place dst, syntax {n})
-  static for n in [1]
-    static for {n} in [2]
-      static for (`n`,{`m`}) in [(3,4)]
-        expand Pair(dst,`n`,{`m`})
-fragment Join(place dst, syntax key)
-  static for (Lane_i,Lane_{key}) in [(2,3)]
-    dst = Lane_i *% 10 +% Lane_{key}
-pub fn caller() -> result joined:word
-  expand Make(result,`n`)
-  expand Join(joined,j)
+    def test_tuple_columns_have_lexical_names(self):
+        source = """fragment Pair(place dst, x:word, y:word)
+  dst = x *% 100 +% y
+fragment Make(place dst)
+  static for x in [1]
+    static for (x,y) in [(3,4)]
+      expand Pair(..)
+pub fn caller() -> result alternate:word
+  expand Make(result)
+  static for (first,`last-column`) in [(2,3)]
+    alternate = first *% 10 +% `last-column`
 """
         fn = self.export(source, [], outputs=2)
         self.assertEqual(observe(fn), (304, 23))
         self.check_framed("sourceProgram", "sourceEvaluation")
-        for old, new in [("{`m`}", "{`n`}"), ("Join(joined,j)", "Join(joined,i)")]:
-            self.source.write_text(source.replace(old, new))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+        self.source.write_text(source.replace("(x,y)", "(x,`x`)"))
+        self.assert_rejected([VIVE, "check", self.source], "S_SYNTAX")
 
-    def test_nested_declaration_keeps_both_column_names(self):
-        source = """fragment Put(place dst, syntax `col`)
-  static for col in [old]
-    static for (col,`col`) in [(2,3)]
-      dst = col *% 10 +% `col`
-pub fn caller() -> answer:word
-  expand Put(answer,other)
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
-        self.source.write_text(source.replace("answer,other", "answer,col"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+    def test_type_pairs_remain_in_order_through_a_fragment(self):
+        fn = self.export("""fragment Pair(place dst, syntax types)
+  static for First in [u8]
+    static for (First,Second) in types
+      dst = word(First.bit_width) *% 100 +% word(Second.bit_width)
+pub fn caller() -> a b c:word
+  expand Pair(a,[(u16,u32)])
+  expand Pair(b,[(u32,u64)])
+  expand Pair(c,[(u32,u16)])
+""", [])
+        self.assertEqual(observe(fn), (1632, 3264, 3216))
 
-    def test_redeclaring_an_input_uses_the_supplied_column_name(self):
-        source = """fragment Choose(place dst,syntax T,syntax U)
-  static for {T} in [u64]
-    static for ({T},{U}) in [(u16,u32)]
-      dst = word({T}.bit_width) *% 100 +% word({U}.bit_width)
-pub fn caller() -> answer:word
-  static for ({a},{b}) in [(u8,u64)]
-    expand Choose(answer,{a},{b})
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (1632,))
-        self.source.write_text(source.replace("(u8,u64)", "(u8,u8)"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
-
-    def test_nested_columns_compare_their_names_after_two_selections(self):
-        source = """fragment Pair(place dst,syntax T)
-  static for `T` in [u8]
-    static for T in [u16]
-      static for ({T},{`T`}) in [(u32,u64)]
-        dst = word({T}.bit_width) *% 100 +% word({`T`}.bit_width)
-pub fn caller() -> answer:word
-  expand Pair(answer,Other)
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (3264,))
-        self.source.write_text(source.replace("Other", "T"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
-
-    def test_supplied_name_and_explicit_quoted_column(self):
-        source = """fragment Pair(place dst, syntax T)
-  static for (T,`T`) in [(u32,u16)]
-    dst = word(T.bit_width) *% 100 +% word(`T`.bit_width)
-pub fn caller() -> answer:word
-  static for `T` in [u8]
-    expand Pair(answer,`T`)
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (3216,))
-        self.source.write_text(source.replace("(T,`T`)", "(T,{T})"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
-
-    def test_a_forwarded_name_keeps_its_quoted_column_and_separate_input(self):
-        source = """bytefields Pair_Outer_Peer 12 tag:u8@0
+    def test_a_byte_layout_default_joins_columns_from_both_scopes(self):
+        fn = self.export("""bytefields Pair_Outer_Peer 12 tag:u8@0
 fragment Give(place dst,syntax left,syntax right,n:word=Pair_{left}_{right}.extent)
   dst = n
-fragment Select(place a,place b,syntax T,syntax prior)
-  static for (T,`T`) in [(Inner,Peer)]
-    expand Give(a,prior,`T`)
-    expand Give(b,prior,{`T`})
+fragment Select(place dst,syntax left)
+  static for right in [Peer]
+    expand Give(..)
 pub fn caller() -> x y:word
-  static for {`T`} in [Outer]
-    expand Select(x,y,{`T`},{`T`})
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=2)), (12, 12))
+  static for right in [Outer]
+    expand Select(x,right)
+    expand Give(y,right,Peer)
+""", [], outputs=2)
+        self.assertEqual(observe(fn), (12, 12))
 
-    def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
-        fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
-  dst = {left} *% 100 +% {right}
+    def test_nested_rows_forward_distinct_columns(self):
+        fn = self.export("""fragment Pick(place dst, left:word, right:word)
+  dst = left *% 100 +% right
 fragment Select(place dst)
-  static for op tail sep in [static or in]
-    op f{tail} {col} sep [11]
-      static for col in [17]
-        expand Pick(dst,{col},col)
+  static for left in [11]
+    static for right in [17]
+      expand Pick(..)
 pub fn caller() -> result:word
   expand Select(result)
 """, [], outputs=1)
         self.assertEqual(observe(fn), (1117,))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_supplied_loop_keywords_preserve_binder_scope(self):
-        source = """fragment Pick(syntax step=for, syntax lead=i, syntax cell={n})
-  static step n {lead}n [7]
+    def test_a_catalog_generator_uses_its_declared_default(self):
+        fn = self.export("""family Pick(name,cell=7)
+  static codes name columns rank:word
     Row cell
-static codes Rows columns rank:word
-  expand Pick(.., 3)
-pub fn caller():word
-  total := 0
-  static for name value in Rows
-    total +%= value
-  return total
-"""
-        self.assertEqual(observe(self.export(source, []))[0], 3)
-        omitted = source.replace("Pick(.., 3)", "Pick()")
-        self.source.write_text(omitted)
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "column 'rank': expected")
-        keyword_cell = omitted.replace("step n", "for n").replace("[7]", "[in]")
-        self.source.write_text(keyword_cell.replace("Row cell", "row_{cell} 7"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "row_{n}")
-        exposed = omitted.replace("step n", "step {n}")
-        self.assertEqual(observe(self.export(exposed, []))[0], 7)
+instantiate Pick(Supplied,3)
+instantiate Pick(Defaulted)
+pub fn caller() -> explicit implicit:word
+  return Supplied::Row.rank, Defaulted::Row.rank
+""", [], outputs=2)
+        self.assertEqual(observe(fn), (3, 7))
         self.check_framed("sourceProgram")
 
-    def test_syntax_default_can_name_a_captured_constant(self):
-        fn = self.export("""fragment Read(place dst,syntax value)
-  dst = {value}
-fragment Take(place dst,static n,syntax key={n},syntax saved=key)
-  static for {key} in [3]
+    def test_a_default_can_name_a_captured_constant(self):
+        fn = self.export("""fragment Read(place dst, value:word)
+  dst = value
+fragment Take(place dst, static n, static saved=n)
+  static for value in [3]
     expand Read(dst,saved)
 pub fn caller() -> result:word
   expand Take(result,9)
@@ -460,71 +334,42 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (9,))
         self.check_framed("sourceProgram")
 
-    def test_a_bare_alias_can_bind_a_hole_filled_by_the_caller(self):
-        write = """codes Fee = left=8 right=16 middle=42
+    def test_the_selected_price_edits_its_matching_field(self):
+        source = """codes Fee = left=8 right=16 middle=42
 record Pair left right middle:word derive copy forget
 fragment Write(place row, syntax field, n:word=word(Fee::{field}))
   row.{field} = n
-"""
-        source = write + """fragment Select(place row, syntax key, syntax via=key)
-  static for via in [left]
-    static for {`R`} in [middle]
-      expand Write(row,{via})
+fragment Select(place row, syntax selected, syntax field=selected)
+  expand Write(..)
 pub fn caller():word
   pair := Pair(3,5,7)
-  hold := &pair.right
-  static for `R` in [right]
-    expand Select(pair,{`R`})
-  return word(hold) +% pair.left
+  hold := &pair.HELD
+  static for key in [FIELD]
+    expand Select(pair,key)
+  return word(hold) +% pair.FIELD
 """
-        forwarded = write + """fragment Select(place row, syntax via)
-  static for via in [left]
-    expand Write(row,via)
-fragment Pass(place row)
-  static for R in [`right`]
-    expand Select(row,R)
-pub fn caller():word
-  pair := Pair(3,5,7)
-  hold := &pair.right
-  expand Pass(pair)
-  return word(hold) +% pair.left
-"""
-        plain = source.replace("`R`", "R")
-        middle = source.replace("&pair.right", "&pair.left").replace("+% pair.left", "+% pair.middle")
-        same = middle.replace("via", "R")
-        protected = middle.replace("for `R`", "for R").replace("for via", "for {via}")
-        wrapped = middle.replace("syntax key, syntax via=key", "syntax {via}, syntax {`R`}={via}")
-        wrapped = wrapped.replace("for via", "for {via}")
-        wrapped = wrapped.replace("Select(pair,{`R`})", "Select(pair,R)").replace("Write(row,{via})", "Write(row,{R})")
-        for program, held, edited, expected in (
-                (source, "right", "left", 13),
-                (plain, "right", "left", 13),
-                (plain.replace("syntax key, syntax via=key", "syntax via"), "right", "left", 13),
-                (forwarded, "right", "left", 13),
-                (forwarded.replace("Select(row,R)", "Select(row,{R})"), "right", "left", 13),
-                (same, "left", "middle", 45),
-                (wrapped, "left", "middle", 45),
-                (same.replace("Write(row,{R})", "Write(row,R)"), "left", "middle", 45),
-                (protected.replace("Write(row,{via})", "Write(row,via)"), "left", "middle", 45)):
-            self.assertEqual(observe(self.export(program, []))[0], expected)
-            self.check_framed("sourceProgram", "sourceOwnership")
-            self.source.write_text(program.replace(f"&pair.{held}", f"&pair.{edited}"))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+        for field, held, value in (("left", "right", 13), ("middle", "left", 45)):
+            with self.subTest(field=field):
+                body = source.replace("FIELD", field)
+                fn = self.export(body.replace("HELD", held), [], outputs=1)
+                self.assertEqual(observe(fn), (value,))
+                self.check_framed("sourceProgram", "sourceOwnership")
+                self.source.write_text(body.replace("HELD", field))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_a_bound_alias_selects_the_same_layout_in_joined_defaults(self):
+    def test_a_layout_and_price_use_the_same_default_label(self):
         fn = self.export("""type middle_Lane = bytes<u32le>
 type right_Lane = bytes<u16be>
 codes Cost_middle = Fee=513
 codes Cost_right = Fee=769
 fragment Write(place dst,syntax field,syntax lane={field}_Lane,n:word=word(Cost_{field}::Fee))
   dst.{lane}[0] = n
-fragment Select(place dst,syntax alt,syntax R=alt)
-  static for R in [left]
-    static for {`R`} in [middle]
-      expand Write(dst,R)
+fragment Select(place dst,syntax alt,syntax field=alt)
+  static for key in [right]
+    expand Write(..)
 pub fn caller(edit dst:mutbytes):word
-  static for `R` in [right]
-    expand Select(dst,{`R`})
+  static for key in [middle]
+    expand Select(dst,key)
   return word(dst[0])
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 4)(17, 34, 51, 68)
@@ -534,16 +379,16 @@ pub fn caller(edit dst:mutbytes):word
         self.assertEqual(list(data), [1, 2, 0, 0])
         self.check_framed("sourceProgram")
 
-    def test_a_selection_through_a_bare_alias_keeps_its_type_and_loan(self):
+    def test_a_selected_field_keeps_its_type_and_loan(self):
         source = """type Bits_left = u8
 type Bits_right = u16
-record Pair left:word right:word derive copy forget
+record Pair left right:word derive copy forget
 fragment Put(place row, syntax field, width:word=Bits_{field}.bit_width)
   row.{field} = width
-fragment Pick(place row, place live, syntax T, syntax choice={T}, syntax via=choice, syntax saved={via})
-  static for choice in [left]
-    live = Bits_{via}.bit_width
-    expand Put(row,saved)
+fragment Pick(place row, place live, syntax target, syntax field=target)
+  static for key in [left]
+    live = Bits_{key}.bit_width
+    expand Put(..)
 pub fn caller() -> live chosen:word
   pair := Pair(1,2)
   hold := &pair.left
@@ -555,12 +400,12 @@ pub fn caller() -> live chosen:word
         self.source.write_text(source.replace("&pair.left", "&pair.right"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_a_bare_column_cannot_redirect_an_independent_peer(self):
-        source = """record Pair left:word right:word derive copy forget
+    def test_a_selected_catalog_or_member_keeps_its_destination(self):
+        source = """record Pair left right:word derive copy forget
 codes Bonus = left=1 right=5
 fragment Read(place dst,syntax pick,n:word=word(Bonus::{pick}))
   dst = dst *% 10 +% n
-fragment Store(place row,syntax key,syntax peer)
+fragment Store(place row,syntax peer)
   static expand key in [left]
     bonus := 0
     expand Read(bonus,key)
@@ -569,84 +414,23 @@ fragment Store(place row,syntax key,syntax peer)
 pub fn caller(n:word):word
   row := Pair(n,3)
   hold := &row.left
-  expand Store(row,right,right)
+  static for key in [right]
+    expand Store(row,key)
   return word(hold) *% 10 +% row.right
 """
-        selected = source.replace("expand Store(row,right,right)",
-                                  "static for `T` in [right]\n    expand Store(row,{`T`},{`T`})")
-        catalog = source.replace("codes Bonus = left=1 right=5",
-                                 "codes left = Bonus=1\ncodes right = Bonus=5")
-        catalog = catalog.replace("word(Bonus::{pick})", "{pick}::Bonus")
-        for program in (source, selected, catalog):
+        catalog = source.replace("codes Bonus = left=1 right=5", "codes left = Bonus=1\ncodes right = Bonus=5")
+        catalog = catalog.replace("word(Bonus::{pick})", "pick::Bonus")
+        for program in (source, catalog):
             self.assertEqual(observe(self.export(program, [WORD]), 7)[0], 85)
             self.check_framed("sourceProgram", "sourceOwnership")
             self.source.write_text(program.replace("&row.left", "&row.right"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_open_defaults_keep_their_own_result_lenders(self):
-        source = """record Job value:word derive copy forget
-fragment Read(place dst,place a,place b,syntax first={peer},syntax second={peer})
-  static for first in [a]
-    static for second in [b]
-      f := fn(x:word) -> r:&word@{a}
-        return &{first}.value
-      q := f(0)?
-      ref.word(dst,q)
-      drop(q)
-pub fn caller() -> answer:word
-  x := Job(11)
-  y := Job(23)
-  i:&Job := &x
-  j:&Job := &y
-  expand Read(answer,i,j)
-"""
-        for default in ("{peer}", "{`peer`}"):
-            with self.subTest(default=default):
-                caller = source.replace("{peer}", default)
-                self.assertEqual(observe(self.export(caller, [], outputs=1)), (11,))
-                self.source.write_text(caller.replace("@{a}", "@{b}"))
-                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
-
-        for column in ("`first`", "{`first`}"):
-            with self.subTest(column=column):
-                selected = source.replace(
-                    "  expand Read(answer,i,j)",
-                    f"  static for {column} in [Same]\n    expand Read(answer,i,j,`first`,{column})",
-                )
-                self.assertEqual(observe(self.export(selected, [], outputs=1)), (11,))
-                self.source.write_text(selected.replace("&{first}.value", "&second.value"))
-                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
-
-    def test_forwarding_the_selected_name_keeps_its_result_lender(self):
-        source = """record Job value:word derive copy forget
-fragment Read(place dst,place lender,syntax item)
-  f := fn(x:word) -> result:&word@{lender}
-    return &{item}.value
-  q := f(0)?
-  ref.word(dst,q)
-  drop(q)
-fragment Choose(place dst,place a,place b,syntax first,syntax key)
-  static for first in [a]
-    static for key in [b]
-      expand Read(dst,b,{key})
-pub fn caller() -> answer:word
-  x := Job(11)
-  y := Job(23)
-  i:&Job := &x
-  j:&Job := &y
-  static for {`key`} in [key]
-    expand Choose(answer,i,j,{`key`},{`key`})
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
-        self.source.write_text(source.replace("Read(dst,b,{key})", "Read(dst,a,{key})"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
-
-    def test_equal_defaults_keep_independent_edits_and_loans(self):
+    def test_a_defaulted_field_keeps_an_independent_loan(self):
         source = """record Row left right third:word derive copy forget
-fragment Store(place row,syntax outer=right,syntax inner=right)
-  static for {outer} in [left]
-    static for inner in [third]
-      row.{inner} = 7
+fragment Store(place row, syntax field=third)
+  static for key in [field]
+    row.{key} = 7
 pub fn caller():word
   row := Row(1,2,3)
   hold := &row.left
@@ -658,37 +442,33 @@ pub fn caller():word
         self.source.write_text(source.replace("&row.left", "&row.third"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_bare_column_alias_keeps_list_and_braced_defaults_distinct(self):
-        source = """record Pair left:word right:word derive copy forget
-fragment Pick(place row, syntax column, syntax alias=column, syntax now=alias, syntax saved=[column], syntax old={column})
-  static for column in [left]
-    static for {entry} in saved
-      static for {right} in [left]
-        row.{now} = row.{entry} +% row.{old}
+    def test_a_saved_list_and_a_single_default_keep_their_input(self):
+        source = """record Pair left right:word derive copy forget
+fragment Pick(place row, syntax target, syntax field, syntax saved=[field], syntax old=field)
+  static for entry in saved
+    row.{target} = row.{entry} +% row.{old}
 pub fn caller(value:word):word
   row := Pair(3,value)
-  expand Pick(row,right)
+  expand Pick(row,TARGET,right)
   return row.left *% 10 +% row.right
 """
-        for name, result in (("column", 147), ("{column}", 44)):
-            fn = self.export(source.replace("for column in", f"for {name} in"), [WORD])
+        for target, result in (("left", 147), ("right", 44)):
+            fn = self.export(source.replace("TARGET", target), [WORD])
             self.assertEqual(observe(fn, 7)[0], result)
             self.check_framed("sourceProgram")
 
-    def test_competing_columns_do_not_capture_the_other_input(self):
+    def test_inner_columns_leave_the_other_input_in_scope(self):
         source = """codes Fee = left=5 middle=6 right=7
 record Row left middle right:word derive copy forget
 fragment Put(place row, syntax pick, n:word=word(Fee::{pick}))
   row.{pick} = n
-fragment Select(place row, syntax key, syntax peer)
-  static for key in [left]
-    static for {key} in [middle]
-      expand Put(row,key)
-      expand Put(row,{key})
-      expand Put(row,{peer})
+fragment Select(place row, syntax peer)
+  static for pick in [left,middle]
+    expand Put(..)
+  expand Put(row,peer)
 pub fn caller():word
   row := Row(1,2,3)
-  expand Select(row,right,right)
+  expand Select(row,right)
   return row.left *% 100 +% row.middle *% 10 +% row.right
 """
         self.assertEqual(observe(self.export(source, []))[0], 567)
@@ -697,14 +477,14 @@ pub fn caller():word
         self.source.write_text(held.replace("+% row.right", "+% word(held)"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_default_naming_a_column_selects_its_new_binding(self):
-        source = """record Pair left:word right:word derive copy forget
+    def test_a_field_edit_can_read_an_independent_default(self):
+        source = """record Pair left right:word derive copy forget
 fragment Add(place row, syntax target, syntax source)
   row.{target} += row.{source}
-fragment Store(place row, syntax key, syntax via={key}, syntax saved={via})
-  static expand {via} in [left]
-    row.{via} = 5
-    expand Add(row,{via},{saved})
+fragment Store(place row, syntax key, syntax source=key)
+  static expand target in [left]
+    row.{target} = 5
+    expand Add(..)
 pub fn caller(n:word):word
   row := Pair(1,n)
   held := &row.right
@@ -718,23 +498,19 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("&row.right", "&row.left"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_a_rebound_input_cannot_redirect_a_forwarded_field(self):
+    def test_forwarded_fields_preserve_a_loan_on_a_separate_field(self):
         program = """record Pair left right key:word derive copy forget
-fn change(edit ref:word)
-  ref +%= 1
-fragment Put(syntax row,syntax name,syntax ref=row.{name})
-  change(..)?
-fragment Each(syntax row,syntax key)
-  static for key in [left,right]
-    expand Put(row,`key`)
-fragment Both(syntax row,syntax key)
-  static for key in [left]
-    expand Each(row,`key`)
+fn change(edit slot:word)
+  slot +%= 1
+fragment Put(place row,syntax field,place slot=row.{field})
+  change(..)
+fragment Each(place row)
+  static for field in [left,right]
+    expand Put(..)
 pub fn caller():word
   cell := Pair(1,2,3)
   held := &cell.key
-  static for {`key`} in [right]
-    expand Both(cell,{`key`})
+  expand Each(cell)
   return cell.left *% 100 +% cell.right *% 10 +% word(held)
 """
         self.assertEqual(observe(self.export(program, []))[0], 233)
@@ -746,7 +522,7 @@ pub fn caller():word
         program = """fn change(edit ref:u8)
   ref = 77
 fragment Put(place data,syntax stem,syntax ref=data[{stem}2])
-  change(..)?
+  change(..)
 pub fn caller():word
   right2 := 1
   data:u8[2] := [11,29]
@@ -765,7 +541,7 @@ pub fn caller():word
 fn change(edit ref:word)
   ref = 9
 fragment Put(syntax row,syntax key,syntax ref=row.{key})
-  change(..)?
+  change(..)
 fragment Update(syntax target)
   static for field in [left]
     expand Put(target,field)
@@ -782,82 +558,55 @@ pub fn caller():word
 
     def test_forwarded_field_reads_the_same_default_as_an_explicit_edit(self):
         source = """record Box first second:word derive copy forget
-fn change(edit ref:word):word
-  ref = 99
+fn change(edit slot:word):word
+  slot = 99
   return 8
-fragment Write(place dst,syntax ref)
-  dst = change(..)?
-fragment Act(place dst,syntax row,syntax key,syntax ref=row.{key})
+fragment Write(place dst,place slot)
+  dst = change(..)
+fragment Act(place dst,place row,syntax field,place slot=row.{field})
   expand Write(..)
-fragment Choose(place dst,syntax role,syntax other,syntax col,syntax saved={role},syntax member=col)
-  static for (role,col) in [(other,second)]
-    expand Act(dst,saved,member)
 pub fn caller() -> done seen held:word
   left := Box(11,22)
   right := Box(33,44)
   borrowed := &right.second
-  static for (r,k) in [(left,fi)]
-    expand Choose(done,{r},right,{k}rst)
+  static for (target,key) in [(left,second)]
+    expand Act(done,target,key)
   seen = left.second
   held = word(borrowed)
 """
-        for arg in ("..", "edit ref"):
-            fn = self.export(source.replace("change(..)", f"change({arg})"), [], outputs=3)
+        for arg in ("..", "edit slot"):
+            fn = self.export(source.replace("change(..)", f"change({arg})"), [])
             self.assertEqual(observe(fn), (8, 99, 44))
             self.check_framed("sourceProgram", "sourceOwnership")
-        self.source.write_text(source.replace("saved={role}", "saved=role"))
+        self.source.write_text(source.replace("[(left,second)]", "[(right,second)]"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_forwarded_indexed_edit_keeps_each_selected_quote(self):
+    def test_an_indexed_edit_keeps_its_receiver_index_and_field(self):
         fn = self.export("""record Box one two:word derive copy forget
 fn change(edit item:word)
   item = 99
-fragment Act(syntax row,syntax pos,syntax key,syntax item=row[{pos}].{key})
-  change(..)?
-fragment Choose(syntax role,syntax index,syntax col,syntax other,syntax next,syntax saved={role},syntax at={index},syntax field={col})
-  static for (role,index,col) in [(other,next,two)]
-    expand Act(saved,at,field)
-pub fn caller():word
+fragment Act(place row,syntax pos,syntax key,place item=row[pos].{key})
+  change(..)
+fragment Choose(place row,syntax pos,syntax key)
+  expand Act(..)
+pub fn caller() -> edited untouched peer:word
   let left:Box[2], right:Box[2]
   array.fill(left,Box(1,2))
   array.fill(right,Box(3,4))
   first := 0
   last := 1
-  static for (`r`,`index`,`k`) in [(left,first,one)]
-    expand Choose({r},`index`,`k`,right,last)
-  return left[0].one
+  static for (r,index,k) in [(left,first,one),(right,last,two)]
+    expand Choose(r,index,k)
+  return left[0].one, right[0].two, right[1].two
 """, [])
-        self.assertEqual(observe(fn)[0], 99)
+        self.assertEqual(observe(fn), (99, 4, 99))
         self.check_framed("sourceProgram", "sourceOwnership")
 
-    def test_a_closed_edit_ignores_a_protected_caller_column(self):
-        program = """record Data i j U:word derive copy forget
-fn change(edit ref:word)
-  ref +%= 1
-fragment Apply(place row,syntax key,syntax ref=row.{key})
-  change(..)?
-fragment Visit(place row,syntax U=i)
-  static for U in [i,j]
-    expand Apply(row,`U`)
-fragment Both(place row)
-  expand Visit(row,`U`)
-pub fn caller():word
-  row := Data(1,1,1)
-  held := &row.U
-  static for {`U`} in [i]
-    expand Both(row)
-  return row.i *% 100 +% row.j *% 10 +% word(held)
-"""
-        self.assertEqual(observe(self.export(program, []))[0], 221)
-        self.source.write_text(program.replace("held := &row.U", "held := &row.i"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
-
     def test_projected_defaults_follow_the_declared_input_order(self):
-        source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
-  static n := 11
-  row_{tag} cell
-static codes Rows columns amount:word
-  expand Emit(3)
+        source = """family Emit(n,width=7,cell=n)
+  static codes Rows columns amount:word
+    row_{width} cell
+instantiate Emit(3)
 pub fn caller():word
   total := word(Rows::row_7)
   static for name value in Rows
@@ -867,29 +616,9 @@ pub fn caller():word
         fn = self.export(source, [])
         self.assertEqual(observe(fn)[0], 3)
         self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("syntax cell={n}", "syntax cell={later}, static later=2"))
+        self.source.write_text(source.replace("cell=n", "cell=later,later=2"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "column 'amount': expected")
-
-    def test_forwarded_index_keeps_its_input_after_the_receiver_is_selected(self):
-        fn = self.export("""fn change(edit item:word)
-  item = 99
-fragment Act(syntax data,syntax index,syntax item=data[{index}])
-  change(..)?
-fragment Choose(syntax role,syntax other,syntax key,syntax next,syntax saved={role},syntax at=key)
-  static for (role,key) in [(other,next)]
-    expand Act(saved,at)
-pub fn caller():word
-  left:word[2] := [11,22]
-  right:word[2] := [33,44]
-  first := 0
-  second := 1
-  static for i in [first]
-    expand Choose(left,right,{i},second)
-  return left[1]
-""", [])
-        self.assertEqual(observe(fn)[0], 99)
-        self.check_framed("sourceProgram", "sourceOwnership")
 
     def test_forwarded_code_indices_keep_their_sources(self):
         (self.work / "provider.vive").write_text("""codes Slot columns rank:word
@@ -897,25 +626,23 @@ pub fn caller():word
   Pick 1
 fn bump(edit item:word)
   item +%= 10
-fragment Run(syntax operation)
-  operation
-pub fragment Update(syntax data, syntax index=(Slot::*.len - 1), syntax item=data[index][Slot::Pick])
-  expand Run(bump(..)?)
+pub fragment Update(place data, syntax index=(Slot::*.len - 1), place item=data[index][Slot::Pick])
+  bump(..)
 fn chosen(i:word):word => i
-pub fragment Select(syntax data)
+pub fragment Select(place data)
   bits:word[2] := [0,1]
   static for i in [bits[Slot::Pick]]
-    expand Update(data, 0, data[i][chosen(..)? -% i])
+    expand Update(data, 0, data[i][chosen(..) -% i])
 """)
         fn = self.export("""import provider (Update, Select)
 codes Slot columns rank:word
   Pick 0
 fn position(i:word, offset:bytes):word => i +% (offset.len -% 1)
 fn nth(key:word):word => key
-fragment Wrap(place first, place second, place third, syntax i)
+fragment Wrap(place first, place second, place third, i:word)
   data:word[2][2] := [[3,17],[41,83]]
   expand Update(data, Slot::Pick)
-  expand Update(data, 0, data[ Slot::rank[position(.. offset: b"[")?] ][Slot::*.len -% 1])
+  expand Update(data, 0, data[Slot::rank[position(.. offset:b"[")]][Slot::*.len -% 1])
   expand Update(data)
   expand Select(data)
   first = data[0][1]
@@ -924,13 +651,13 @@ fragment Wrap(place first, place second, place third, syntax i)
 signature Index(values:word[2], key:word)
 fn exercise(..ids:Index) -> a b c:word
   Slot:word[1] := [91]
-  let bulk local fallback:word
+  let local peer fallback:word
   static for key in [ids.key]
-    expand Wrap(bulk, local, fallback, ids.values[nth(..)?])
-  return bulk, local, fallback
+    expand Wrap(local, peer, fallback, ids.values[nth(..)])
+  return local, peer, fallback
 pub fn caller() -> a b c:word
   values:word[2] := [1,0]
-  return exercise(values,1)?
+  return exercise(values,1)
 """, [])
         self.assertEqual(observe(fn), (27, 13, 9351))
         self.check_framed("sourceProgram")
@@ -955,41 +682,60 @@ pub fn caller() -> left right:word
         self.assertEqual(observe(fn)[:2], (0, 256))
         self.check_framed("sourceProgram")
 
+    def test_a_generated_range_edits_the_selected_input(self):
+        fn = self.export("""record Box n:word derive copy forget
+signature Batch edit n other:word
+fn readValue(n:word):word => n
+fn bump(edit n:word):word
+  n +%= 1
+  return n
+family Make name n
+  pub fn name ..Batch -> explicit implicit grouped nested:word
+    first := bump(edit n)
+    next := bump(..)
+    let box:Box
+    pack box ..
+    packed := box.n
+    unpack box ..
+    box = Box(17)
+    unpack box ..
+    worker := fn(n:word):word => readValue(..)
+    return first, next, packed, worker(5)
+instantiate Make caller other
+""", [OUT, OUT], outputs=4)
+        n, other = WORD(3), WORD(9)
+        assert observe(fn, c.byref(n), c.byref(other)) == (10, 11, 11, 5)
+        assert (n.value, other.value) == (3, 17)
+        self.check_framed("sourceProgram")
+
     def test_generated_declarations_forward_places(self):
         fn = self.export("""fn pass(item:word):word => item
-fragment Apply(place dst, syntax term)
-  hidden := 17
-  static for item in [hidden]
+fragment Apply(place dst, term:word)
+  static for item in [17]
     dst = term
-family Make({item}, first=pass(..)?)
+family Make(item)
   fn from_family(n:word):word
-    let before after:word
-    expand Apply(before, first)
-    next := n +% 1
-    static for item in [next]
-      expand Apply(after, pass(..)?)
-    return before +% after
-  fn shadow(item n:word):word => pass(..)?
+    let out:word
+    expand Apply(out, pass(..))
+    return out +% n +% 1
+  fn local(n extra:word):word => pass(..)
 instantiate Make(n)
 signature Pair(a b:word)
 fn sum(..item:Pair):word => item.a +% item.b
-static for item in [`x`]
+static for item in [x]
   fn from_loop(..x:Pair):word
-    let result:word
-    expand Apply(
-      result,
-      sum(..)?
-    )
-    return result
-pub fn caller() -> generated local selected:word
-  return from_family(3)?, shadow(5,7)?, from_loop(5,6)?
+    let out:word
+    expand Apply(out, sum(..))
+    return out
+pub fn caller() -> generated own selected:word
+  return from_family(3), local(5,7), from_loop(5,6)
 """, [])
         self.assertEqual(observe(fn), (7, 5, 11))
         self.check_framed("sourceProgram")
         self.source.write_text("""fn pass(item:word):word => item
-family Make(term, {item})
+family Make(term, item)
   pub fn caller(n:word):word => term
-instantiate Make(pass(..)?, n)
+instantiate Make((pass(..)), n)
 """)
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "no visible place 'item' to forward")
@@ -997,20 +743,20 @@ instantiate Make(pass(..)?, n)
     def test_generated_local_function(self):
         (self.work / "firm.vive").write_text("""fn inner(x:word):word => x +% 10
 fragment Apply(place dst, value:word)
-  dst = inner(value)?
+  dst = inner(value)
 pub family Read
   namespace wire
     pub fn outer(value:word) -> direct shared:word
       inner := fn(x:word):word => x
       expand Apply(shared, value)
-      return inner(value)?, shared
+      return inner(value), shared
 """)
         fn = self.export("""import firm (Read)
 fn inner(x:word):word => x +% 20
 instantiate Read
 pub fn caller(x:word) -> local helper client:word
-  a b := wire_outer(x)?
-  return a, b, inner(x)?
+  a b := wire_outer(x)
+  return a, b, inner(x)
 """, [WORD])
         self.assertEqual(observe(fn, 3), (3, 13, 23))
         self.check_framed("sourceProgram")
@@ -1019,33 +765,31 @@ pub fn caller(x:word) -> local helper client:word
         source = """fn update(edit n:word):word
   n +%= 1
   return n
-fragment Deferred(place dst, syntax run)
-  dst = run
+fragment Save(place dst, value:word)
+  dst = value
 fragment Add(place n, place dst)
-  expand Deferred(dst, update(..)?)
+  expand Save(dst, update(..))
 pub fn caller(val n:word) -> changed original result:word
   changed = 0
-  expand Add changed result
-  expand Deferred(original, update(..)?)
+  expand Add(changed,result)
+  expand Save(original,update(..))
   return changed, n, result
 """
         fn = self.export(source, [WORD])
         self.assertEqual(observe(fn, 14), (1, 15, 1))
         self.check_framed("sourceProgram")
         for body in ("dst = n", "n += 1"):
-            self.source.write_text(source.replace("dst = run", body))
+            self.source.write_text(source.replace("dst = value", body))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "needs an input for 'n'")
 
-    def test_composed_using_owns_one_record(self):
+    def test_using_a_named_output_owns_one_record(self):
         fn = self.export("""record Pair item:u8 tag:word
-fragment Build(syntax tail, syntax part, syntax item, syntax dst)
-  l:u8 := 17
-  l{tail} item:u8
-  item = l
-  u{part}ing dst:Pair := Pair(item:item, tag:29)
+fragment Build(syntax dst)
+  small:u8 := 17
+  using dst:Pair := Pair(item:small, tag:29)
 pub fn caller():word
-  expand Build(et, s, small, row)
+  expand Build(row)
   return word(row.item) +% row.tag
 """, [])
         self.assertEqual(observe(fn)[0], 46)
@@ -1053,148 +797,122 @@ pub fn caller():word
 
     def test_forwarded_keyword_follows_the_private_and_selected_places(self):
         fn = self.export("""fn pick(`read` `true`:word):word => `read` +% `true`
-fragment Take(place dst, syntax item)
-  read := 17
+fragment Take(place dst, place item)
+  `read` := 17
   `true` := 5
-  static for read in [item]
-    dst = pick(..)?
-    dst +%= read
-  dst +%= pick(..)?
+  static for `read` in [item]
+    dst = pick(..)
+    dst +%= `read`
+  dst +%= pick(..)
 pub fn caller(`read`:word) -> result:word
-  expand Take(result, read)
+  expand Take(result,`read`)
 """, [WORD])
         self.assertEqual(observe(fn, 7)[0], 41)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_supplied_tuple_keeps_an_independent_field_edit(self):
         source = """record Row left middle right:word derive copy forget
-fragment Write(place row,syntax prior,syntax names)
-  static for {names} in [(left,middle)]
-    row.{prior} = 71
-    row.{right} = 83
+fragment Write(place row,syntax fields)
+  static for (first,second) in fields
+    row.{first} = 71
+    row.{second} = 83
 pub fn caller() -> first second last:word
   row := Row(3,5,7)
   hold := &row.middle
-  expand Write(row,right,(right,tail))
-  first = row.left
-  second = row.right
-  last = word(hold)
+  expand Write(row,[(right,left)])
+  return row.left, row.right, word(hold)
 """
-        for program in (source, source.replace("right,(right", "`right`,(`right`")):
-            self.assertEqual(observe(self.export(program, [], outputs=3)), (83, 71, 5))
-            self.check_framed("sourceProgram", "sourceOwnership")
-            self.source.write_text(program.replace("&row.middle", "&row.right"))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+        self.assertEqual(observe(self.export(source, [])), (83, 71, 5))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&row.middle", "&row.right"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_selected_quote_survives_a_competing_protected_name(self):
-        source = """record Pair x fresh:word derive copy forget
-fragment Write(place row,syntax field)
-  static for field in [fresh]
-    row.{field} = 9
-pub fn caller():word
-  row := Pair(1,2)
-  hold := &row.x
-  static for key in [`x`]
-    static for {`x`} in [x]
-      expand Write(row,key)
-  return word(hold) *% 10 +% row.fresh
-"""
-        for program in (source, source.replace("key", "`x`")):
-            self.assertEqual(observe(self.export(program, [], outputs=1)), (19,))
-            self.check_framed("sourceProgram", "sourceOwnership")
-            self.source.write_text(program.replace("&row.x", "&row.fresh"))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
-
-    def test_rebound_name_and_its_alias_edit_the_same_field(self):
+    def test_an_input_and_its_default_edit_the_same_field(self):
         source = """record Row left right:word derive copy forget
 fragment Apply(place row,syntax key,syntax held=key)
-  static for key in [right]
-    row.{key} = 4
-    row.{held} +%= 5
-fragment Own(place row)
-  static for column in [left]
-    expand Apply(row,column)
+  row.{key} = 4
+  row.{held} +%= 5
 pub fn caller():word
   row := Row(1,2)
-  expand Own(row)
-  return row.left *% 10 +% row.right
+  keep := &row.left
+  static for column in [right]
+    expand Apply(row,column)
+  return word(keep) *% 10 +% row.right
 """
-        for name, key in [("read", "key"), ("{`T`}", "key"), ("T", "`key`")]:
-            with self.subTest(name=name, key=key):
-                fn = self.export(source.replace("column", name).replace("key", key), [], outputs=1)
-                self.assertEqual(observe(fn), (19,))
-                self.check_framed("sourceProgram")
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&row.left", "&row.right"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_selected_word_can_declare_and_read_a_private_place(self):
+    def test_a_keyword_can_name_a_private_place(self):
         fn = self.export("""fn pick(x:word):word => x
-fragment Read(syntax x, place dst)
-  dst = pick(..)?
-fragment Take(place dst) local spare picked
+fragment Read(place x, place dst)
+  dst = pick(..)
+fragment Take(place dst)
   `let`:word := 17
-  static for head key in [let picked]
-    head spare key:u8
-    key = 5
-    x{head}:word := word(key)
-    expand Read(x{head},dst)
-    dst +%= head
+  let selected:word
+  selected = 5
+  expand Read(selected,dst)
+  dst +%= `let`
 pub fn caller() -> result:word
   expand Take(result)
 """, [])
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_quoted_template_roles_forward_the_current_selection(self):
-        (self.work / "provider.vive").write_text("""fn `min`(a b:word):word => a *% 100 +% b
+    def test_an_imported_relay_keeps_the_selected_worker_and_place(self):
+        (self.work / "provider.vive").write_text("""fn worker(a b:word):word => a *% 100 +% b
 fn next(item:word):word => item
-fragment Apply(place total, syntax {item}, syntax op)
-  total +%= op(next(..)?, 4)?
-pub fragment Bind(place total, syntax `item`, syntax `min`)
-  expand Apply(total, `item`, `min`)
+fragment Apply(place total, place item, syntax worker)
+  total +%= worker(next(..), 4)
+pub fragment Bind(place total, place item, syntax worker)
+  expand Apply(..)
 """)
         source = """import provider (Bind)
-fn `min`(a b:word):word => a *% 10 +% b
+fn worker(a b:word):word => min(a,b)
+fn digits(a b:word):word => a *% 10 +% b
 pub fn caller():word
   total := 0
   item := 19
   source := 3
   static for item in [source]
     expand Bind(..)
-    expand Bind(total, item, `min`)
-    expand Bind(total, `item`, `min`)
+    expand Bind(total,item,digits)
+  expand Bind(total,item,digits)
   return total
 """
         self.assertEqual(observe(self.export(source, []))[0], 231)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_range_forwards_a_braced_quoted_input(self):
-        source = """fn amount(price:word):word => price
-fragment Read(place dst, syntax {`price`})
-  dst +%= amount(..)?
-fragment Send(place dst, syntax {`price`}, syntax dot=.)
+    def test_a_fragment_forwards_a_quoted_input_by_name(self):
+        source = """fn amount(`unit-price`:word):word => `unit-price`
+fragment Read(place dst, place `unit-price`)
+  dst +%= amount(..)
+fragment Send(place dst, place `unit-price`)
   expand Read(..)
-  expand Read({dot}{dot})
+  expand Read(dst,`unit-price`)
 pub fn caller():word
   dst := word(0)
-  price := word(3)
+  `unit-price` := word(3)
   billed := word(17)
   expand Send(dst,billed)
-  return price +% dst
+  return `unit-price` +% dst
 """
         self.assertEqual(observe(self.export(source, []))[0], 37)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_range_selects_a_column_beside_a_quoted_namesake(self):
-        source = """codes c = Base=3
+    def test_a_range_selects_a_catalog_in_its_own_column(self):
+        source = """codes Original = Base=3
 codes First = Base=5
 codes Second = Base=7
-fragment Add(place dst, syntax c, n:word=word({c}::Base))
+fragment Add(place dst, syntax book, n:word=word(book::Base))
   dst = dst *% 10 +% n
 fragment Choose(place dst)
-  static for {c} in [First]
-    static for `c` in [Second]
+  static for book in [First]
+    static for `other-book` in [Second]
       expand Add(..)
-      expand Add(dst,c)
-      expand Add(dst,`c`)
+      expand Add(dst,Original)
+      expand Add(dst,`other-book`)
 pub fn caller():word
   dst := word(0)
   expand Choose(dst)
@@ -1203,16 +921,16 @@ pub fn caller():word
         self.assertEqual(observe(self.export(source, []))[0], 537)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_protected_declaration_binds_the_supplied_destination(self):
+    def test_supplied_destinations_and_private_places_keep_their_roles(self):
         source = """fn add(left right:word):word => left *% 10 +% right
-fragment Put(place dst, syntax `left`, syntax right, syntax {middle})
+fragment Put(place dst, syntax first, syntax right, syntax third)
   left := 7
-  `left` := 2
-  `right` := 19
+  first := 2
+  extra := 19
   right := 3
   middle := 11
-  {middle} := 13
-  dst = add(..)? +% `right` +% middle
+  third := 13
+  dst = add(..) +% extra +% middle
 pub fn caller():word
   right := 23
   let r:word
@@ -1224,13 +942,13 @@ pub fn caller():word
 
     def test_worker_range_follows_its_inner_static_column(self):
         source = """fn next(item:word):word => item +% 1
-fragment Compute(place dst, place item)
-  twice := fn(item alt:word):word => next(static for item in [alt] => next(..)?)?
-  dst = twice(7, 12)? +% item
+fragment Compute(place dst, place outer)
+  twice := fn(item alt:word):word => next(static for item in [alt] => next(..))
+  dst = twice(7, 12) +% outer
 pub fn caller():word
   n := 10
   let score:word
-  expand Compute(score, n)
+  expand Compute(score,n)
   return score
 """
         self.assertEqual(observe(self.export(source, []))[0], 24)
@@ -1245,13 +963,14 @@ fragment Inc(place rec)
     pack temp ..
     temp.slot +%= 1
     unpack temp ..
-family Start({slot})
+family Start(field)
   pub fn caller():word
     rec := Input(4)
-    let first:Item
-    pack first ..
-    first.slot +%= 1
-    unpack first ..
+    static for slot in [field]
+      let first:Item
+      pack first ..
+      first.slot +%= 1
+      unpack first ..
     slot := 64
     static for slot in [rec.`if`]
       let temp:Item
@@ -1271,16 +990,16 @@ fn bump(edit item:word) -> output:word
   item +%= 1
   return item
 fragment Bind(place dst)
-  read:word[2] := [3,17]
+  data:word[2] := [3,17]
   let first:word
-  invoke bump(edit read[0], first)?
+  invoke bump(edit data[0], first)?
   dst = first
-  static for item in [read[Slot::Last]]
+  static for item in [data[Slot::Last]]
     let output:word
     invoke bump(..)?
     dst +%= output +% item
 pub fn caller():word
-  read:word[2] := [93,99]
+  data:word[2] := [93,99]
   let score:word
   expand Bind(score)
   return score
@@ -1288,22 +1007,22 @@ pub fn caller():word
         self.assertEqual(observe(self.export(source, []))[0], 40)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_static_forwarding_keeps_caller_syntax_in_its_scope(self):
+    def test_a_forwarded_edit_uses_the_callers_scope(self):
         source = """fn bump(edit item:word):word
   item +%= 1
   return item
-fragment Later(place dst, syntax action)
+fragment Later(place dst, updated:word)
   temp := 8
   static for item in [temp]
-    dst = action
+    dst = updated
 pub fn caller():word
   item := 64
   data:word[2] := [3,17]
   score := 0
   static for item in [data[0] data[1]]
-    score +%= bump(..)?
+    score +%= bump(..)
   let extra:word
-  expand Later(extra, bump(..)?)
+  expand Later(extra, bump(..))
   return score +% item +% extra
 """
         self.assertEqual(observe(self.export(source, []))[0], 152)
@@ -1316,12 +1035,12 @@ fn bump(edit item:word):word
   item +%= 1
   return item
 fragment Take(place dst)
-  using read := Row(17)
+  using row := Row(17)
   data:word[2] := [3,5]
   dst = 0
-  static for item in [read.value data[Slot::Last] data[false]]
-    dst +%= bump(..)?
-  dst +%= read.value +% data[1]
+  static for item in [row.value data[Slot::Last] data[false]]
+    dst +%= bump(..)
+  dst +%= row.value +% data[1]
 pub fn caller():word
   let score:word
   expand Take(score)
@@ -1334,66 +1053,48 @@ pub fn caller():word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "fragment needs an input for 'secret'")
 
-    def test_generated_column_reports_the_selected_name(self):
+    def test_a_missing_place_is_reported_at_the_selected_column(self):
         self.source.write_text("""fragment Count(place dst)
-  static for name in [a]
-    static for count_{name} in [missing]
-      dst +%= count_{name}
+  static for item in [missing]
+    dst +%= item
 pub fn caller():word
   total := 0
   expand Count(total)
   return total
 """)
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "caller.vive:3:33:", "unknown place 'missing'")
+                             "caller.vive:2:23:", "unknown place 'missing'")
 
-    def test_inner_constant_binds_the_completed_private_name(self):
+    def test_a_fragment_constant_stays_private(self):
         fn = self.export("""fragment Count(place dst)
-  static for tail in [a]
-    size_{tail}:word := 17
-    static size_{tail} := 3
-    dst = size_{tail}
+  static size := 3
+  dst = size
 pub fn caller():word
-  static size_a := 7
+  static size := 7
   let n:word
   expand Count(n)
-  return size_a +% n
+  return size +% n
 """, [])
         self.assertEqual(observe(fn)[0], 10)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_fragment_row_distinguishes_literal_and_private_prefixes(self):
-        fn = self.export("""fragment Build(place dst) local spare picked u
-  static for tail suffix key in [et sing picked]
-    u{suffix} other:u8 := 17
-    l{tail} spare key:u8
-    key = u{suffix}
-    dst = word(key)
-pub fn caller() -> result:word
-  expand Build(result)
-""", [])
-        self.assertEqual(observe(fn)[0], 17)
-        self.check_framed("sourceProgram", "sourceEvaluation")
-
-    def test_static_rows_select_declarations_and_keep_operand_spans(self):
+    def test_static_rows_keep_complete_signed_and_field_operands(self):
         fn = self.export("""record Row small:i16 derive copy forget
-fn plus(edit dst:i16, value:i16)
+fn addSmall(edit dst:i16, value:i16)
   dst +%= value
 pub fn caller():word
   row := Row(15)
   `else`:i16 := 3
-  static expand op dst step sep value in [let amount for in 99]
-    op spare dst:i16
-    dst = 0
-    static step i, in value sep [
-      Low row.small,
-      Adjust -1,
-      High else,
-    ]
-      plus edit dst value ?
+  amount:i16 := 0
+  static for tag value in [
+    Low row.small,
+    Adjust -1,
+    High `else`,
+  ]
+    addSmall(edit amount, value)
   slots:array<i16,1> := [amount]
-  static expand tail key in [dit picked]
-    e{tail} slots[0] as n -> key:word?
+  static expand key in [picked]
+    edit slots[0] as n -> key:word?
       yield word(n)
   return picked
 """, [])
@@ -1401,31 +1102,29 @@ pub fn caller():word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_typed_destinations_keep_call_labels(self):
-        source = """fn read(item:u8):word => word(item) +% 1
-family Build(declare, item)
+        source = """fn nextByte(item:u8):word => word(item) +% 1
+family Build(item)
   fn next(n:u8):word
-    declare unused item:u8
+    let item:u8
     item = n
-    return read(item # literal call label
-      :item)?
-instantiate Build(let, stored)
+    return nextByte(item # literal call label
+      :item)
+instantiate Build(stored)
 fragment Save(syntax item, n:u8)
-  item:word := read(item
-    :n)?
+  item:word := nextByte(item
+    :n)
 pub fn caller(item:u8) -> first second third:word
-  after := next(item)?
+  after := next(item)
   expand Save(total, item)
   buffer:array<u8,2> := [17, 9]
   static expand key in [chosen]
     edit buffer[0] as entry -> key:word?
-      yield read(item:entry)?
+      yield nextByte(item:entry)
   return after, total, chosen
 """
-        split = source.replace("declare unused", "{declare}et unused").replace("Build(let,", "Build(l,")
-        for code in (source, split):
-            fn = self.export(code, [c.c_uint8])
-            self.assertEqual(observe(fn, 255), (256, 256, 18))
-            self.check_framed("sourceProgram")
+        fn = self.export(source, [c.c_uint8])
+        self.assertEqual(observe(fn, 255), (256, 256, 18))
+        self.check_framed("sourceProgram")
 
     def test_edit_resident_and_destination_share_a_column_name(self):
         fn = self.export("""pub fn caller() -> before after:word
@@ -1441,12 +1140,12 @@ pub fn caller(item:u8) -> first second third:word
 
     def test_forwarded_place_label_selects_the_named_field(self):
         fn = self.export("""record Bid dst out:word derive copy forget
-fragment Price(place dst, place row, syntax {key})
+fragment Price(place dst, place row, syntax key)
   place cost = row.{key}
   add dst row.{key} cost
   dst += row.{key} + (row).{key}
 fragment Quote(place dst, place row)
-  expand Price(dst, row, dst)
+  expand Price(dst,row,dst)
 pub fn caller(n:word) -> total kept:word
   dst := 71
   out := word(0)
@@ -1458,7 +1157,7 @@ pub fn caller(n:word) -> total kept:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_forwarded_field_label_in_static_value_and_list(self):
-        fn = self.export("""fragment Widths(place dst, syntax {key})
+        fn = self.export("""fragment Widths(place dst, syntax key)
   static first := u8.{key}
   static for next in [u16.{key}]
     dst = word(first) + word(next)
@@ -1478,7 +1177,7 @@ fn width(lo hi:word):word => hi - lo
 fragment Measure(place dst, place bounds)
   lo hi := ..bounds
   guard lo < hi
-  dst = width(..bounds)?
+  dst = width(..bounds)
 fragment Work(place dst, n:word)
   bounds := Limits(7,n)
   expand Measure(..)
@@ -1509,14 +1208,14 @@ pub fn caller(x:word) -> result original:word
         self.assertEqual(observe(fn, 13)[:2], (20, 91))
         self.check_framed("sourceProgram")
 
-    def test_quoted_syntax_input_keeps_the_selected_catalog(self):
+    def test_the_default_and_body_can_use_distinct_catalogs(self):
         fn = self.export("""codes Keys = One=1
 codes Alt = One=2
-fragment Read(place dst, syntax `Keys`, cost:word=`Keys`::One, syntax total=(cost *% 10), price:word=total)
+fragment Read(place dst, syntax book, cost:word=book::One, price:word=(cost *% 10))
   dst = price +% Keys::One
 fragment Visit(place dst, syntax color=Alt)
   static for book in [color]
-    expand Read(dst,book)
+    expand Read(..)
 pub fn caller():word
   n := 0
   expand Visit(n)
@@ -1525,10 +1224,10 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 21)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_protected_parameter_supplies_a_label_and_default(self):
+    def test_a_supplied_label_and_a_typed_operand_stay_distinct(self):
         fn = self.export("""fn join(`else`:word=0, right:word=0):word => `else` *% 100 +% right
-fragment Sum(place dst, syntax `else`, syntax first={else})
-  dst = join(`else`: first, {else}: 7)?
+fragment Sum(place dst,first:word,syntax label=right)
+  dst = join(`else`:first, {label}:7)
 fragment Work(place dst)
   right := 2
   expand Sum(dst,right)
@@ -1540,17 +1239,17 @@ pub fn caller(n:word) -> value original:word
         self.assertEqual(observe(fn, 91)[:2], (207, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_protected_hole_selects_a_distinct_input(self):
-        fn = self.export("""fragment Add(place value, syntax `item`, syntax `first-name`)
-  item := 3
-  value = {item} *% 100 +% {`item`} *% 10 +% {`first-name`}
+    def test_a_quoted_input_and_a_private_place_are_distinct(self):
+        fn = self.export("""fragment Add(place value, item:word, `first-name`:word)
+  hundreds := 3
+  value = hundreds *% 100 +% item *% 10 +% `first-name`
 pub fn caller(n:word) -> result:word
   expand Add(result,n,7)
 """, [WORD])
         self.assertEqual(observe(fn, 2)[0], 327)
         self.check_framed("sourceProgram")
 
-    def test_static_fragment_headers_keep_protected_declarations(self):
+    def test_static_fragment_headers_keep_their_declarations(self):
         (self.work / "provider.vive").write_text("""signature Params(n:word=3)
 signature Blue(n:word=5)
 type Lane = u16
@@ -1558,14 +1257,14 @@ type Narrow = u8
 type Second<A,T> = T
 fn asword<T:integer>(v:T):word => word(v)
 pub fragment Read(place literal, place cell)
-  static for (Params,Lane,size) in [(Blue,Narrow,4)]
-    f := fn(..`Params`):word => n
-    g := fn(..Params):word => n
-    v:Second<u8[(2+3)],`Lane`> := 257
-    h := fn(x:`Lane`):word => asword<Second<u8[(2+3)],`Lane`>>(x)?
-    xs:array<u8,`size`> := [1,2,3,4]
-    literal = f()? +% h(v)?
-    cell = g()? +% xs.len
+  static for (Selected,Width,size) in [(Blue,Narrow,4)]
+    f := fn(..Params):word => n
+    g := fn(..Selected):word => n
+    v:Second<u8[(2+3)],Lane> := 257
+    h := fn(x:Lane):word => asword<Second<u8[(2+3)],Lane>>(x)
+    xs:array<Width,size> := [1,2,3,4]
+    literal = f() +% h(v)
+    cell = g() +% xs.len
 """)
         fn = self.export("""import provider (Read)
 signature Params(n:word=9)
@@ -1581,7 +1280,7 @@ pub fn caller() -> a b:word
   selected := n
   static for item in [selected]
     f := fn({item} alt:word):word => selected +% {item}
-    dst = f(7,12)? +% selected
+    dst = f(7,12) +% selected
 pub fn caller(n:word) -> out:word
   expand Get(out,n)
 """, [WORD])
@@ -1591,90 +1290,83 @@ pub fn caller(n:word) -> out:word
     def test_worker_input_can_default_to_a_captured_place_name(self):
         fn = self.export("""fn digits(a b value:word):word => a *% 100 +% b *% 10 +% value
 fragment Pair(place dst, place value, syntax key=value)
-  g := fn({key}:word):word => digits({value},{key},..)?
-  dst = g(9)?
+  saved := value
+  g := fn({key}:word):word => digits(saved,{key},..)
+  dst = g(9)
 pub fn caller(src:word) -> omitted supplied:word
   expand Pair(omitted,src)
-  expand Pair(supplied,src,value)
+  expand Pair(supplied,src,arg)
 """, [WORD])
         self.assertEqual(observe(fn, 5)[:2], (599, 595))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_protected_inputs_leave_worker_keyword_and_type_literal(self):
-        fn = self.export("""fragment Work(place dst,static `fn`,place `word`)
+    def test_a_quoted_input_leaves_the_worker_keyword_literal(self):
+        fn = self.export("""fragment Work(place dst, static `fn`, place outer)
   selected := 3
   static for `word` in [selected]
     f := fn(x:word):word => x + `word` + `fn`
-    dst = f(7)?
-  dst +%= `word`
+    dst = f(7)
+  dst +%= outer
 pub fn caller(inp:word) -> dst:word
   expand Work(dst,5,inp)
 """, [WORD])
         self.assertEqual(observe(fn, 91)[0], 106)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_supplied_initializer_selects_a_whole_worker_signature(self):
+    def test_a_captured_worker_uses_the_supplied_signature(self):
         fn = self.export("""signature Whole(item:word) -> out:word
-fragment Pick(place dst, syntax item, syntax Op=:=, syntax Prefix=move, syntax Head=fn) local f
-  f {Op} Prefix Head:Whole => item +% {item}
-  dst = f(7)?
+fragment Pick(place dst, saved:word, syntax header)
+  f := move fn:header => item +% saved
+  dst = f(7)
 pub fn caller(n:word) -> result:word
-  value := n
-  expand Pick(result,value)
+  expand Pick(result,n,Whole)
 """, [WORD])
         self.assertEqual(observe(fn, 13)[0], 20)
         self.check_framed("sourceEvaluation")
 
-    def test_supplied_arrow_closes_nested_worker_result(self):
+    def test_a_worker_returns_nested_records(self):
         fn = self.export("""record Box<T> value:T
-fragment Choose(place dst,syntax arg,syntax arrow)
-  work := fn(arg:word):Box<Box<word>> arrow Box(Box(arg +% arg))
-  using pair := work(7)?
+fragment Choose(place dst)
+  work := fn(arg:word):Box<Box<word>> => Box(Box(arg +% arg))
+  using pair := work(7)
   dst = pair.value.value
 pub fn caller() -> out:word
-  expand Choose(out,3,=>)
+  expand Choose(out)
 """, [])
         self.assertEqual(observe(fn)[0], 14)
         self.check_framed("sourceProgram")
 
-    def test_worker_value_follows_the_column_default_but_keeps_the_input_type(self):
+    def test_a_worker_keeps_the_callers_type_and_selected_field(self):
         (self.work / "provider.vive").write_text("""type left = u8
-type right = u32
-record Pair left right:word derive copy forget
-signature Fields(row(left right):Pair)
-pub fragment Read(place dst, syntax left, syntax first={left}, syntax column={first})
-  static for column in [right]
-    worker := fn(..Fields):word => left * 100 + {left} * 10 + sizeof<{left}>()
-    dst = worker(Pair(7,5))?
+record Triple left right alternate:word derive copy forget
+signature Fields(row(left right):Triple)
+pub fragment Read(place dst, syntax T, fallback:word, syntax field=right)
+  worker := fn(..Fields):word => left * 100 + row.{field} * 10 + sizeof<T>()
+  dst = worker(Triple(7,5,fallback))
 """)
         fn = self.export("""import provider (Read)
 type left = u16
-fragment Relay(place selected,place separate,syntax target,syntax other)
-  expand Read(selected,{target})
-  expand Read(separate,{target},other)
+fragment Relay(place selected,place separate,syntax T,value:word)
+  expand Read(selected,T,value)
+  expand Read(separate,T,value,alternate)
 pub fn caller() -> inherited independent selected separate:word
   left := 6
-  a := 0
-  b := 0
-  c := 0
-  expand Read(a,left)
-  expand Read(b,left,left)
-  static for T in [left]
-    expand Relay(c,separate,{T},left)
-  inherited = a
-  independent = b
-  selected = c
+  let a b c d:word
+  expand Read(a,left,left)
+  expand Read(b,left,left,alternate)
+  static for TypeName in [left]
+    expand Relay(c,d,TypeName,left)
+  return a, b, c, d
 """, [], outputs=4)
         self.assertEqual(observe(fn), (752, 762, 752, 762))
         self.check_framed("sourceProgram")
 
-    def test_worker_column_leaves_the_byte_layout_selector_in_its_own_scope(self):
+    def test_a_worker_keeps_the_lexical_byte_layout(self):
         fn = self.export("""type left = bytes<u16le>
 type right = bytes<u32be>
-fragment Read(place dst, syntax left, syntax column={left})
-  static for column in [right]
-    worker := fn(left right:word):word => "abcd".{left}[@0] + {left}
-    dst = worker(7,5)?
+fragment Read(place dst, syntax format)
+  worker := fn(left right:word):word => "abcd".{format}[@0] + right
+  dst = worker(7,5)
 pub fn caller() -> dst:word
   left := 6
   expand Read(dst,left)
@@ -1682,24 +1374,23 @@ pub fn caller() -> dst:word
         self.assertEqual(observe(fn)[0], 0x6261 + 5)
         self.check_framed("sourceProgram")
 
-    def test_worker_roles_shadow_bare_template_inputs(self):
+    def test_worker_roles_are_distinct_from_captured_inputs(self):
         fn = self.export("""signature Data src:bytes
-fn fn(k:word):word => k
+fn identity(k:word):word => k
 fn pick(key n:word):word => key +% n
-fragment Work(place dst, syntax key, static n, syntax Head)
-  static for Maker in [Head]
-    f := Maker(key n:word):word => pick(..)? +% key +% n +% {key} +% {n}
-    tail := Head(key)?
-    dst = f(7,5)? +% tail
-fragment Count(place dst,syntax key,syntax max=1)
-  f := fn(..key:key, ceiling:u8=u8.max) -> view:bytes@key.src
-    return key.src[max..]
+fragment Work(place dst, saved:word, static extra, syntax action)
+  f := fn(key n:word):word => pick(..) +% key +% n +% saved +% extra
+  tail := action(saved)
+  dst = f(7,5) +% tail
+fragment Count(place dst, syntax fields, static start=1)
+  f := fn(..key:fields, ceiling:u8=u8.max) -> view:bytes@key.src
+    return key.src[start..]
   data := "abc"
-  suffix:bytes@data := f(data)?
+  suffix:bytes@data := f(data)
   dst = suffix.len
 pub fn caller(input:word) -> value size:word
   subtotal := 0
-  expand Work(subtotal,input,3,fn)
+  expand Work(subtotal,input,3,identity)
   expand Count(size,Data)
   value = subtotal
 """, [WORD])
@@ -1708,73 +1399,66 @@ pub fn caller(input:word) -> value size:word
 
     def test_worker_role_shadows_its_enclosing_static_column(self):
         program = """fn next(item:word):word => item +% 1
-fragment Compute(place dst,ROLE item,place `else`)
+fragment Compute(place dst)
   selected := 3
-  static for OUTER in [selected]
-    static for head in [fn]
-      twice := head(item `else`:word) -> result:word
-        static for item in [4]
-          guard item == 4 && {item} == CELL
-          static for {item} in [6]
-            guard item == 4 && {item} == 6
-            static for item in [8]
-              guard item == 8 && {item} == 6
-        return next(next(..)?)? +% {item} +% `else`
-      dst = twice(7,12)? +% OUTER
+  static for item in [selected]
+    twice := fn(item `else`:word) -> result:word
+      static for item in [4]
+        guard item == 4
+        static for item in [8]
+          guard item == 8
+      return next(next(..)) +% selected +% `else`
+    dst = twice(7,12) +% item
 pub fn caller(n:word) -> value original:word
-  expand Compute(value,ARG,n)
+  expand Compute(value)
   original = n
 """
         heading = "(item `else`:word) -> result:word"
-        for role, key, arg, cell in [("place", "item", "n", "4"), ("place", "{item}", "n", "3"),
-                                     ("syntax", "item", "`n`", "4"), ("syntax", "{item}", "n", "3"),
-                                     ("syntax", "{item}", "{n}", "3")]:
-            source = program.replace("ROLE", role).replace("OUTER", key).replace("CELL", cell).replace("ARG", arg)
-            inherited = "signature Step" + heading + "\n" + source.replace("head" + heading, "head:Step")
-            for body in (source, inherited):
-                with self.subTest(role=role, key=key, arg=arg, inherited=body == inherited):
-                    fn = self.export(body, [WORD])
-                    self.assertEqual(observe(fn, 91)[:2], (27, 91))
-                    self.check_framed("sourceProgram", "sourceEvaluation")
+        inherited = "signature Step" + heading + "\n" + program.replace("fn" + heading, "fn:Step")
+        for body in (program, inherited):
+            fn = self.export(body, [WORD])
+            self.assertEqual(observe(fn, 91)[:2], (27, 91))
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_roles_leave_value_matches_and_cleanup_operands_visible(self):
         fn = self.export("""record Box k:word derive copy forget
 interface Check
   fn test(self:ref<Self>,first:word)
-fragment Probe(place dst,syntax item,syntax Head,syntax Prefix=move,syntax move=fn,syntax rows=[2],syntax `init`=:=,syntax Body= =>) local first
+fragment Probe(place dst, value:word, syntax rows=[2])
   values:word[1] := [static for x in rows => x]
-  first `init` move(item:word):word Body item
-  using p:Check := Prefix Head(item:word)
+  first := fn(item:word):word => item
+  using p:Check := move fn(item:word)
     guard item == 7
-  p.test(first(7)?)?
-  using row:Box := Box(item)
-    x := match item
+  p.test(first(7))
+  using row:Box := Box(value)
+    x := match value
       0 => values[0]
       _ => row.k
     dst = x
 pub fn caller(n:word) -> dst:word
-  expand Probe(dst,n,fn)
+  expand Probe(dst,n)
 """, [WORD])
         self.assertEqual(observe(fn, 0)[0], 2)
         self.assertEqual(observe(fn, 91)[0], 91)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_family_and_static_keys_share_protected_names(self):
-        fn = self.export("""fn `min`(a b:word):word => a *% 10 +% b
-family Make(name, `min`, `if`=2)
+    def test_family_worker_and_quoted_static_column(self):
+        fn = self.export("""fn `pick-digit`(a b:word):word => a *% 10 +% b
+fn small(a b:word):word => min(a, b)
+family Make(name, worker, `if`=2)
   fn name(a:word):word
     if a == 3
-      return `min`(a, `if`)?
-    return min(a, 6)?
-instantiate Make(first, min)
-instantiate Make(second, `min`, 9)
+      return worker(a, `if`)
+    return min(a, 6)
+instantiate Make(first, small)
+instantiate Make(second, `pick-digit`, 9)
 pub fn caller() -> total:word
-  n := first(3)? +% second(3)? +% second(4)?
+  n := first(3) +% second(3) +% second(4)
   static for `slot-index`, `else` in [3,4]
-    if {`slot-index`} == 0
-      n +%= `else`
+    if `slot-index` == 0
+      n +%= 3
     else
-      n +%= {else}
+      n +%= `else`
   total = n
 """, [])
         self.assertEqual(observe(fn)[0], 52)
@@ -1795,16 +1479,15 @@ fragment Work(place dst)
       static for `Rows` in [More]
         static for x in `Rows`
           f := fn(..`Args`, n:`Lane`):word => key +% word(n +% 1) +% x
-          dst = f(7,255)?
+          dst = f(7,255)
 pub fn caller() -> out:word
   expand Work(out)
 """, [])
         self.assertEqual(observe(fn)[0], 268)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_quoted_column_distinguishes_type_properties_from_record_fields(self):
+    def test_columns_distinguish_type_properties_and_record_fields(self):
         fn = self.export("""type T = u16
-type Cell = u8
 type Tag<U> = U
 codes Flags = Keep Drop
 codes Mode = Bit=3
@@ -1812,16 +1495,14 @@ record Entry bit_width:word derive copy forget
 record Box item:Entry derive copy forget
 fn get(x:Entry):word => x.bit_width
 methods get
-fragment Pick(place width,place lane,place value,syntax box)
-  static for (T,Tag,key) in [(Cell,Cell,bit_width)]
-    static for (A,B) in [(`T`,`Tag`)]
-      width = A.{key}
-      lane = B<u32>.bit_width
-  static for T in [box.item]
-    value = `T`.bit_width +% `T`.get()?
-  static for (Flags,length,flag) in [(Mode::Bit,len,mask)]
-    static for U in [`Flags`]
-      value +%= U::*.{length} +% U.{flag} +% U.bits
+fragment Pick(place width,place lane,place value,place box)
+  static for (A,B,key) in [(T,Tag,bit_width)]
+    width = A.{key}
+    lane = B<u32>.bit_width
+  static for field in [box.item]
+    value = field.bit_width +% field.get()
+  static for (code,length,flag) in [(Mode::Bit,len,mask)]
+    value +%= Flags::*.{length} +% code.{flag} +% code.bits
 pub fn caller() -> width lane value:word
   `source-box` := Box(Entry(23))
   expand Pick(width,lane,value,`source-box`)
@@ -1829,20 +1510,18 @@ pub fn caller() -> width lane value:word
         self.assertEqual(observe(fn), (16, 32, 59))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_quoted_column_distinguishes_declared_calls_from_local_workers(self):
+    def test_columns_distinguish_declared_calls_and_local_workers(self):
         (self.work / "provider.vive").write_text("pub fn get():word => 11\n")
         fn = self.export("""import "provider.vive" as Peer
 fn Name():word => 11
-fn Other():word => 17
 fn Pick<X>(n:X):word => 31
-fragment Run(place declared,place worker,place typed,syntax f)
-  static for (Name,Pick,Peer,end) in [(Other,f,f,d)]
-    static for (G,H,P) in [(`Name`,`Pick`,`Peer`)]
-      invoke P.get(declared)?
-      declared +%= G()?
-      invoke H(3,worker)?
-      worker = H(worker)?
-      typed = H<wor{end}>(5)?
+fragment Run(place declared, place worker, place typed, syntax op)
+  static for (G,H,P) in [(Name,Pick,Peer)]
+    invoke P.get(declared)?
+    declared +%= G()
+    invoke op(3,worker)?
+    worker = op(worker)
+    typed = H<word>(5)
 pub fn caller() -> declared worker typed:word
   f := fn(n:word):word => n +% 2
   expand Run(declared,worker,typed,f)
@@ -1850,25 +1529,21 @@ pub fn caller() -> declared worker typed:word
         self.assertEqual(observe(fn), (22, 7, 31))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_braced_column_supplies_a_type_and_a_computed_count(self):
+    def test_distinct_columns_supply_a_type_and_a_computed_count(self):
         fn = self.export("""type T = u8
 type Next = u64
-fragment Read(place literal,place current,place bytes)
-  static for T in [Next]
-    static for {U} in [`T`]
-      literal = sizeof<{U}>()
-    static for {U} in [T]
-      current = sizeof<{U}>()
-  static for T in [2]
-    static for {U} in [`T`]
-      bytes = sizeof<array<{U},{U} + 1>>()
+fragment Read(place literal,place current,place extent)
+  static for (Selected,n) in [(Next,2)]
+    literal = sizeof<T>()
+    current = sizeof<Selected>()
+    extent = sizeof<array<T,n + 1>>()
 pub fn caller() -> a b c:word
   expand Read(a,b,c)
 """, [])
         self.assertEqual(observe(fn), (1, 8, 3))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_nested_quote_retains_the_catalog_and_indexed_place(self):
+    def test_nested_columns_retain_the_catalog_and_indexed_place(self):
         (self.work / "provider.vive").write_text("""codes T = Item=5 Ix=0
 codes Next = Item=7
 fragment Work(place dst, syntax book, v:word=book::Item)
@@ -1876,28 +1551,22 @@ fragment Work(place dst, syntax book, v:word=book::Item)
 pub fragment Via(place dst, syntax key)
   expand Work(dst,key)
 pub fragment Pick(place dst,syntax data)
-  static for Item in [data[T::Ix]]
-    static for Alias in [`Item`]
-      static for X in [`Alias`]
-        dst = X
+  static for item in [data[T::Ix]]
+    static for alias in [item]
+      dst = alias
 """)
         fn = self.export("""import provider (Via, Pick)
 codes T = Item=11 Ix=1
 codes Next = Item=17
-fragment Literal(place dst)
-  static for T in [Next]
-    static for U in [`T`]
-      expand Via(dst,U)
-      static for k in U
-        dst +%= 1
-fragment Selected(place dst)
-  static for `T` in [Next]
-    expand Via(dst,`T`)
 pub fn caller() -> a b c:word
   data := [23,31]
   expand Pick(c,data)
-  expand Literal(a)
-  expand Selected(b)
+  static for chosen in [Next]
+    static for original in [T]
+      expand Via(a,original)
+      static for k in original
+        a +%= 1
+    expand Via(b,chosen)
 """, [])
         self.assertEqual(observe(fn), (13, 17, 23))
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -1917,95 +1586,72 @@ static table Rows
   Slot::Pick
 instantiate Build(first)
 instantiate Build(second, Rows)
-pub fn caller():word => first()? +% second()?
+pub fn caller():word => first() +% second()
 """, [])
         self.assertEqual(observe(fn)[0], 88)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_forward_protected_column_inside_a_worker(self):
-        source = """fn read(item:word):word => item
-fragment First(place dst,place item)
-  f := fn(`item` alt:word):word
-    static for `item` in [alt]
-      return read(..)?
-  dst = f(7,12)?
-fragment Second(place dst,place `item`)
+    def test_forwarding_in_workers_follows_the_inner_row(self):
+        source = """fn fetch(item:word):word => item
+fragment First(place dst)
   f := fn(item alt:word):word
-    return read(static for `item` in [alt] => read(..)?)?
-  dst = f(3,4)?
-pub fn caller(n:word) -> x y:word
-  expand First(x,n)
-  expand Second(y,n)
+    static for item in [alt]
+      return fetch(..)
+  dst = f(7,12)
+fragment Second(place dst)
+  f := fn(item alt:word):word
+    return fetch(static for item in [alt] => fetch(..))
+  dst = f(3,4)
+pub fn caller(item:word) -> x y:word
+  expand First(x)
+  expand Second(y)
 """
-        inherited = "signature Both(item alt:word)\n" + source.replace(
-            "fn(`item` alt:word)", "fn(..Both)").replace("fn(item alt:word)", "fn(..Both)")
+        inherited = "signature Both(item alt:word)\n" + source.replace("fn(item alt:word)", "fn(..Both)")
         for program in (source, inherited):
             fn = self.export(program, [WORD])
             self.assertEqual(observe(fn, 91)[:2], (12, 4))
             self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_generated_declarations_keep_written_worker_roles(self):
-        fn = self.export("""family Make(name, `else`)
+        fn = self.export("""family Make(name, saved)
   fn name(n:word):word
-    worker := fn(`else`:word):word => `else` +% {else}
-    return worker(7)?
+    worker := fn(`else`:word):word => `else` +% saved
+    return worker(7)
 instantiate Make(first,n)
-static for item in [3]
-  static for mode in [move]
-    static for head in [fn]
-      fn second():word
-        worker := mode head(item:word):word => item +% {item}
-        return worker(7)?
-fn id(x:word):word => x
-family Nested(bind,arrow,v,Ty)
-  static for item in [3]
-    static for head in [fn]
-      fn third():word
-        worker bind head(item Ty:word):word
-          add {bind} head(v:Ty):word {arrow} item +% Ty +% {item} +% id(static for n in [v] => n)?
-          return add(2)?
-        return worker(7,5)?
-instantiate Nested(:=,=>,19,word)
-pub fn caller(n:word):word => first(n)? +% second()? +% third()?
+static for base in [3]
+  fn second():word
+    worker := move fn(item:word):word => item +% base
+    return worker(7)
+family Nested(T)
+  static for base in [3]
+    fn third():word
+      worker := fn(item other:word):word
+        sum := fn(v:T):word => item +% other +% base +% v
+        return sum(2)
+      return worker(7,5)
+instantiate Nested(word)
+pub fn caller(n:word):word => first(n) +% second() +% third()
 """, [WORD])
         self.assertEqual(observe(fn, 91)[0], 125)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_bare_family_input_can_supply_the_worker_arrow(self):
-        fn = self.export("""family Make(item,arrow)
-  static for name in [base]
-    fn name():word => item
-  fn target():word
-    f := fn(item:word):word arrow item
-    return f(7)? +% base()?
-instantiate Make(3,=>)
-pub fn caller():word => target()?
-""", [])
-        self.assertEqual(observe(fn)[0], 10)
-        self.check_framed("sourceProgram", "sourceEvaluation")
-
-    def test_static_move_and_compact_opening_keep_distinct_roles(self):
+    def test_a_worker_opens_the_named_record_argument(self):
         fn = self.export("""record Cell repr C value:word derive copy forget
-fragment Work(place out,syntax head)
-  static for mode in [move]
-    one := mode head(mode:word):word => mode
-    out = one(3)?
-  static for mode in [fn]
-    two := mode head(value):Cell => value
-    cell := Cell(5)
-    out +%= two(head:cell)?
+fragment Work(place out)
+  one := move fn(mode:word):word => mode
+  two := fn(row(value):Cell):word => value
+  cell := Cell(5)
+  out = one(3) +% two(row:cell)
 pub fn caller() -> n:word
-  expand Work(n,fn)
+  expand Work(n)
 """, [])
         self.assertEqual(observe(fn)[0], 8)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_keyword_columns_can_name_worker_inputs(self):
+    def test_keywords_can_name_quoted_worker_inputs(self):
         fn = self.export("""fragment Get()
-  static for head in [fn]
-    static for mode in [move]
-      f := mode head(mode head:word):word => mode +% head
-      return f(2,3)?
+  f := move fn(`move` `fn`:word):word => `move` +% `fn`
+  return f(2,3)
 pub fn caller():word
   expand Get()
 """, [])
@@ -2017,16 +1663,16 @@ pub fn caller():word
 fragment Add(place dst, a:word, b:word)
   dst = a +% b
 fragment Read(place dst, item:Box)
-  match:word := item.`Tag`
+  `match`:word := item.Tag
   `true` := `match`
   Tag := 11
-  `fn` := `Tag`
+  `fn` := Tag
   value := fn(x:word):word => x
-  `expand` := value(`fn`)?
-  `scope` := expand
+  `expand` := value(`fn`)
+  `scope` := `expand`
   scope
     guard true
-    expand Add(dst, `true`, scope)
+    expand Add(dst, `true`, `scope`)
 pub fn caller(`true`:word) -> result original:word
   expand Read(result, Box(5))
   original = `true`
@@ -2066,10 +1712,9 @@ pub fn caller(base:word) -> a b c:word
   n +%= 1
   return n
 fragment Visit(place n, place dst)
-  static for phase in [0]
-    again_{phase}:
-    dst = step(..)?
-    if n < 2 goto again_{phase}
+  again:
+  dst = step(..)
+  if n < 2 goto again
 pub fn caller(x:word) -> a b last:word
   a = x
   b = 11
@@ -2077,8 +1722,7 @@ pub fn caller(x:word) -> a b last:word
     expand Visit(item, last)
   return a, b, last
 """
-        for text in (source, source.replace("static expand item", "static for item"),
-                     source.replace("Visit(place n", "Visit(syntax n")):
+        for text in (source, source.replace("static expand item", "static for item")):
             fn = self.export(text, [WORD])
             self.assertEqual(observe(fn, 0), (2, 12, 12))
             self.assertEqual(observe(fn, 7), (8, 12, 12))
@@ -2183,34 +1827,30 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
-    def test_bare_parameters_bind_in_typed_headers(self):
-        source = """type Tag = u8
-fn pair(x:word, Sig:word):word => x +% Sig
+    def test_a_signature_binds_in_both_generated_headers(self):
+        source = """fn pair(x:word, Sig:word):word => x +% Sig
 signature Step(value:u8)
-family Make(Head, Name, Shape, Sig)
-  Head Name<Shape:integer>:Sig:word
+family Make(Name, Sig)
+  fn Name<T:integer>:Sig:word
     f := fn:Sig:word => word(value +% 1)
-    n := f(value)?
-    return pair(n, Sig: sizeof<Shape>())?
-instantiate Make(fn, read, Tag, Step)
+    n := f(value)
+    return pair(n, Sig: sizeof<T>())
+instantiate Make(readByte, Step)
 pub fn caller() -> direct wide selected:word
-  direct = read<u16>(255)?
-  wide = read<u32>(254)?
-  static for Head Sig in [fn Step]
-    f := {Head}:Sig:word => word(value +% 1)
-    selected = pair(f(255)?, Sig: 0)?
+  direct = readByte<u16>(255)
+  wide = readByte<u32>(254)
+  static for Sig in [Step]
+    f := fn:Sig:word => word(value +% 1)
+    selected = pair(f(255), Sig: 0)
 """
-        bare = source.replace("f := fn:", "f := move Head:").replace("f := {Head}:", "f := Head:")
-        split = source.replace("Head Name<", "f{Head} Name<").replace("Make(fn,", "Make(n,")
-        for code in (bare, split):
-            fn = self.export(code, [])
-            self.assertEqual(observe(fn), (2, 259, 0))
-            self.check_framed("sourceProgram", "sourceEvaluation")
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn), (2, 259, 0))
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_numeric_parameter_keeps_its_lexical_scope(self):
         provider = self.work / "provider.vive"
         fragment = """pub fragment Mix(place dst,place n,syntax Shape)
-  dst = T(n)? +% Shape(n)?.bits
+  dst = T(n) +% Shape(n).bits
 """
         provider.write_text("fn T(n:word):word => n +% 1\n" + fragment)
         fn = self.export("""import provider (Mix)
@@ -2220,10 +1860,10 @@ namespace bits
     expand Mix(dst,n,T)
     invoke T(n,total)?
     return dst +% total
-  fn encode<T:float>(n:word):word => `T`(n)?.bits
+  fn encode<T:float>(n:word):word => `T`(n).bits
   fn T(n:word):word => n +% 7
 pub fn caller(n:word) -> sum bits:word
-  return bits_convert<u8>(n)?, bits_encode<f32>(n)?
+  return bits_convert<u8>(n), bits_encode<f32>(n)
 """, [WORD])
         self.assertEqual(observe(fn, 255)[:2], (773, 0x437f0000))
         out = WORD(71)
@@ -2238,10 +1878,10 @@ pub fn caller(n:word) -> sum bits:word
         (self.work / "provider.vive").write_text("""type Tag = u8
 fn bump<T:integer>(n:word):word => word(T(n) +% 1)
 pub fragment Mix(place dst, place n, syntax Shape, syntax Size)
-  dst = bump<Tag>(n)? +% bump<Shape>(n)? +% sizeof<Size>()
+  dst = bump<Tag>(n) +% bump<Shape>(n) +% sizeof<Size>()
 pub family Make(Name, Shape, Bound)
   pub fn {Name}<Tag:integer,{Bound}:integer>(n:Shape):word
-    return bump<Tag>(word(n))? +% word(n +% 1) +% Bound.bit_width
+    return bump<Tag>(word(n)) +% word(n +% 1) +% Bound.bit_width
   pub record Box<Tag> value:Shape derive copy forget
 """)
         fn = self.export("""import provider (Mix,Make)
@@ -2254,18 +1894,18 @@ fn outer<Tag:integer,Free>(n:word):word
   return out
 pub fn caller() -> a b c:word
   row:Box<u16> := Box<u16>(255)
-  return outer<u16,u32>(255)?, read<u16,u32>(255)?, word(row.value +% 1)
+  return outer<u16,u32>(255), read<u16,u32>(255), word(row.value +% 1)
 """, [])
         self.assertEqual(observe(fn), (260, 288, 0))
         self.check_framed("sourceProgram")
 
     def test_supplied_call_keeps_its_own_declaration(self):
         (self.work / "provider.vive").write_text("""pub family Make(Name,Shape)
-  fn {Name}<T:integer>(n:word):word => Shape(n)?.bits
+  fn {Name}<T:integer>(n:word):word => Shape(n).bits
 """)
         source = """import provider (Make)
 instantiate Make(read,T)
-pub fn caller(n:word):word => read<u8>(n)?
+pub fn caller(n:word):word => read<u8>(n)
 """
         for decl, expected in [("type T = u16", 256), ("fn T(n:word):word => n +% 7", 263)]:
             fn = self.export(source + decl, [WORD])
@@ -2288,7 +1928,7 @@ instantiate Receive(read, Tag, Index)
 type Index = u8
 pub fn caller() -> a b c:word
   row:Tag := Tag(255)
-  return read<u16>(&row)?, sizeof<Narrow<u16>>(), word(row.value)
+  return read<u16>(&row), sizeof<Narrow<u16>>(), word(row.value)
 """, [])
         self.assertEqual(observe(fn), (0, 1, 255))
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -2314,17 +1954,16 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
-    def test_private_quoted_column_preserves_the_supplied_type_scope(self):
+    def test_a_fragment_column_preserves_the_supplied_type_scope(self):
         (self.work / "lib.vive").write_text("""type x = u8
 type y = u32
 type z = u16
 fragment Charge(place dst, n:word)
   dst = n
 pub fragment Choose(place dst, place same, syntax T=x)
-  static for `T` in [y]
-    expand Charge(dst,sizeof<{T}>())
-  static for `T` in [z]
-    same = {T}.bit_width
+  static for z in [y]
+    expand Charge(dst,sizeof<T>())
+    same = T.bit_width
 """)
         fn = self.export("""import lib (Choose)
 type z = word
@@ -2334,27 +1973,24 @@ pub fn caller() -> dst same:word
         self.assertEqual(observe(fn)[:2], (8, 64))
         self.check_framed("sourceProgram")
 
-    def test_supplied_segments_follow_their_columns_after_a_private_prefix(self):
+    def test_a_private_prefix_selects_the_provider_declaration(self):
         (self.work / "lib.vive").write_text("""fn get_A_C():word => 5
 fn A_C():word => 73
-fn B_D():word => 15
-fragment Read(place dst, syntax input)
+fragment Read(place dst, input:word)
   dst = input
-pub fragment Choose(place code, place cost, syntax lane, syntax {kind}, syntax extra)
-  static for first next unit in [A B C]
-    pre_{first}_{unit}:word := 11
-    pre_{next}_{unit}:word := 19
-    static for {lane} {kind} in [A C]
-      code = {lane}_{kind}()?
-      expand Read(cost,pre_{lane}_{kind})
-      cost +%= get_{first}_{extra}()?
+pub fragment Choose(place code, place cost, syntax extra)
+  static for first unit in [A C]
+    base := 11
+    code = {first}_{unit}()
+    expand Read(cost,base)
+    cost +%= get_{first}_{extra}()
 """)
         fn = self.export("""import lib (Choose)
+fn get_A_C():word => 44
 fn A_C():word => 22
-fn B_D():word => 44
 pub fn caller() -> code cost:word
   static for last in [C]
-    expand Choose(code,cost,B,D,{last})
+    expand Choose(code,cost,last)
 """, [])
         self.assertEqual(observe(fn)[:2], (73, 16))
         self.check_framed("sourceProgram")
@@ -2364,71 +2000,67 @@ pub fn caller() -> code cost:word
 codes Last = Width=2
 fragment Read(place dst, syntax key=eft, n:u8=L{key}::Width)
   dst = word(n)
-fragment Work(place dst, place other, syntax a=eft)
-  static for a in [ast]
-    expand Read(dst)
-    expand Read(other,a)
+fragment Work(place dst, place other)
+  static for key in [ast]
+    expand Read(..)
+    expand Read(other,key)
 pub fn caller() -> out other:word
   expand Work(out,other)
 """, [])
         self.assertEqual(observe(fn)[:2], (1, 2))
         self.check_framed("sourceProgram")
 
-    def test_interpolated_calls_keep_each_forwarded_column(self):
+    def test_interpolated_calls_keep_each_defaulted_column(self):
         (self.work / "provider.vive").write_text("""fn get_AC_C_A():word => 7
 fn get_BD_D_B():word => 13
 fn CA_get():word => 17
-fn CB_get():word => 23
-pub fragment Make(place o, place p, syntax key, syntax item)
-  static for {key} {item} in [A C]
-    o = get_{key}{item}_{item}_{key}()?
-    p = {item}{key}_get()?
+pub fragment Make(place o, place p, syntax key=A, syntax item=C)
+  o = get_{key}{item}_{item}_{key}()
+  p = {item}{key}_get()
 """)
         fn = self.export("""import provider (Make)
 fn get_AC_C_A():word => 17
-fn get_BD_D_B():word => 113
 fn CA_get():word => 117
-fn CB_get():word => 123
 pub fn caller() -> o p:word
-  static for value alt in [B D]
-    expand Make(o,p,{value},{alt})
+  static for key item in [B D]
+    expand Make(..)
 """, [])
         self.assertEqual(observe(fn)[:2], (7, 17))
         self.check_framed("sourceProgram")
 
-    def test_braced_worker_arguments_keep_distinct_column_scopes(self):
+    def test_worker_arguments_keep_both_type_scopes(self):
         (self.work / "provider.vive").write_text("""type A = u8
 type B = u32
-pub fragment Make(place before, place inner, place bare, syntax key, syntax head, syntax seed)
-  f := {head}(n:word):word => n +% {key}.bit_width
-  before = f(word({seed} +% 2))?
-  static for {key} in [A]
-    inner = {key}.bit_width
-    bare = key.bit_width
+pub fragment Make(place before, place inner, place outer, syntax T, seed:u8)
+  f := fn(n:word):word => n +% T.bit_width
+  before = f(word(seed +% 2))
+  static for localType in [A]
+    inner = localType.bit_width
+    outer = T.bit_width
 """)
         fn = self.export("""import provider (Make)
 type A = u16
 type B = u64
 pub fn caller() -> a b c:word
-  static for cmd {x} start in [fn B u8(255)]
-    expand Make(a,b,c,{x},{cmd},{start})
+  static for kind start in [B u8(255)]
+    expand Make(a,b,c,kind,start)
 """, [])
         self.assertEqual(observe(fn), (65, 8, 64))
         self.check_framed("sourceProgram")
 
-    def test_compact_fragment_arguments_use_the_enclosing_roles(self):
+    def test_a_nested_worker_receives_the_enclosing_type(self):
         fn = self.export("""type T = u8
-fragment Make(place dst, syntax bind, syntax head, syntax T, syntax arrow, syntax value) local f
-  f bind head(n:word):word arrow sizeof<T>() +% n
-  dst = f(value)?
-fragment Forward(place a, place b, place c, syntax cmd, syntax bind, syntax head, syntax T, syntax arrow, syntax value)
-  expand Make a bind head T arrow value
-  cmd Make b bind head T arrow 3
-  expand:= fn(value:word) -> x:word
-    expand Make x bind head T arrow value
-  c = expand(9)?
+fragment Make(place dst, syntax T, value:word)
+  f := fn(n:word):word => sizeof<T>() +% n
+  dst = f(value)
+fragment Forward(place a, place b, place c, syntax T, value:word)
+  expand Make(a,T,value)
+  expand Make(b,T,3)
+  nested := fn(value:word) -> x:word
+    expand Make(x,T,value)
+  c = nested(9)
 pub fn caller() -> a b c:word
-  expand Forward(a,b,c,expand,:=,fn,word,=>,21)
+  expand Forward(a,b,c,word,21)
 """, [])
         self.assertEqual(observe(fn), (29, 11, 17))
         self.check_framed("sourceProgram")
@@ -2437,11 +2069,11 @@ pub fn caller() -> a b c:word
         fn = self.export("""codes Tag = A B
 record Row repr C Tag:word[3] derive copy forget
 signature Whole(x(..):Row) -> result:word
-fragment Run(syntax head, syntax extra, place dst)
-  f := head => Tag.len *% 10 +% extra
-  dst = f(Row([1 2 3]))?
+fragment Run(syntax header, place dst)
+  f := fn:header => Tag.len *% 10 +% x.Tag.len
+  dst = f(Row([1 2 3]))
 fragment Read(place dst)
-  expand Run(fn:Whole, Tag.len, dst)
+  expand Run(Whole,dst)
 pub fn caller() -> result:word
   Tag := [4 5 6 7]
   expand Read(result)
@@ -2460,10 +2092,10 @@ pub fragment Read(place dst, syntax Alias)
   dst = Tag.values[1] +% Tag::A.cost +% sizeof<u8[Tag::*.len]>() +% Alias.len
 pub fragment Local(place dst)
   Tag := [1 2 3]
-  fn := fn(pair:&word[Tag::*.len], x:word):word => pair.len +% x
+  readPair := fn(pair:&word[Tag::*.len], x:word):word => pair.len +% x
   pair:word[2] := ..0
   values := [0 0 0 1]
-  dst = fn(&pair, x: values[Tag.len + Tag::A])?
+  dst = readPair(&pair, x: values[Tag.len + Tag::A])
 pub fragment Count(place dst)
   guard Size.max.bits == 255
   dst = Tag::*.len
@@ -2473,7 +2105,7 @@ pub fragment CheckAlias()
   guard Tag.len == 3 && Tag[1] == 2
 pub fragment Worker(place dst)
   length := fn(Tag:word[3]) => Tag.len
-  dst = length([1 2 3])?
+  dst = length([1 2 3])
 """)
         fn = self.export("""import provider (Read, Local, Count, Worker, CheckAlias)
 codes Tag = A=7
@@ -2528,14 +2160,14 @@ fn step_b(n:word):word => n +% 3
 methods step_a as bump
 pub fragment Count(place dst)
   rows:word[1] := [0]
+  static for key in [a b]
+    edit rows[0] as n -> value:Tag_{key}?
+      value = Tag_{key}(255)
+    step := step_{key}(word(value +% 1))
+    dst +%= step.bump()
+pub fragment Pair(syntax prefix)
   static expand key in [a b]
-    edit rows[0] as n -> Tag_{key}:Tag_{key}?
-      Tag_{key} = Tag_{key}(255)
-    step_{key}:word := step_{key}(word(Tag_{key} +% 1))?
-    dst +%= step_{key}.bump()?
-pub fragment Pair syntax item_
-  static expand key in [a b]
-    item_{key}:word := 123
+    {prefix}_{key}:word := 123
 """)
         fn = self.export("""import provider (Count, Pair)
 type Tag_a = u16
@@ -2546,7 +2178,7 @@ pub fn caller() -> acc existing chosen:word
   n := 0
   static expand round in [0 1]
     expand Count(n)
-  expand Pair selected_
+  expand Pair(selected)
   return n, Tag_a +% Tag_b, selected_a +% selected_b
 """, [])
         self.assertEqual(observe(fn), (524, 16, 246))
@@ -2558,7 +2190,7 @@ fn combine(x:word, edit sum:word)
   sum +%= x
 fragment Accumulate(syntax arg, syntax sum) local x
   place arg(..)
-  combine(..)?
+  combine(..)
 pub fn caller() -> a b c:word
   x := 93
   value := Cell(5)
@@ -2573,9 +2205,9 @@ pub fn caller() -> a b c:word
             self.check_framed("sourceProgram")
 
         command = [NATIVE, "export", self.source, "caller", "vive_caller"]
-        self.source.write_text(source.replace("combine(..)?", "place arg(..)"))
+        self.source.write_text(source.replace("combine(..)", "place arg(..)"))
         self.assert_rejected(command, "caller.vive:6:13:", "duplicate local 'x'")
-        self.source.write_text(source.replace("place arg(..)\n  combine(..)?", "sum = x"))
+        self.source.write_text(source.replace("place arg(..)\n  combine(..)", "sum = x"))
         self.assert_rejected(command, "caller.vive:5:9:", "unknown place 'x'")
 
     def test_missing_selected_place_points_to_the_fragment_input(self):
@@ -2634,23 +2266,23 @@ pub fn caller() -> a b c:word
         (self.work / "provider.vive").write_text("""record Row len:word derive copy forget
 signature Bounds len:word
 signature Data src:bytes
-fn length ..read:Bounds -> n:word => read.len
+fn length ..part:Bounds -> n:word => part.len
 fn scale(len:word):word => len *% 10
 fn tail(src:bytes) -> view:bytes@src => src[1..]
 pub fragment Measure(place dst)
-  edit := "abc"
-  read := Row(edit.len)
-  pick := fn(..read:Data) -> view:bytes@read.src
-    guard read.src.len > 0
-    return tail(..read)?
-  suffix:bytes@edit := pick(edit)?
-  dst = scale(..read)? +% read.len +% length(..)? +% suffix.len
+  text := "abc"
+  part := Row(text.len)
+  pick := fn(..part:Data) -> view:bytes@part.src
+    guard part.src.len > 0
+    return tail(..part)
+  suffix:bytes@text := pick(text)
+  dst = scale(..part) +% part.len +% length(..) +% suffix.len
 """)
         fn = self.export("""import provider (Measure)
 signature Meta len:word
-pub fn caller ..read:Meta -> size other:word
+pub fn caller ..part:Meta -> size other:word
   expand Measure(size)
-  other = read.len
+  other = part.len
 """, [WORD])
         self.assertEqual(observe(fn, 91)[:2], (38, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -2661,7 +2293,7 @@ pub fn caller ..read:Meta -> size other:word
 fn value(bits:word):word => bits
 pub fragment Count(place dst, syntax source)
 """
-        provider.write_text(source + "  dst = word(Small.max) +% source.max +% source.inner.bits.bits[0] +% value(..source.inner)?\n")
+        provider.write_text(source + "  dst = word(Small.max) +% source.max +% source.inner.bits.bits[0] +% value(..source.inner)\n")
         fn = self.export("""import provider (Count)
 type Small = u16
 signature Entry bits:word
@@ -2670,7 +2302,7 @@ pub fn caller ..Small:Meta -> result other:word
   own:Small := Small(Small.max)
   get := fn(..Small:Meta) -> n:word
     expand Count(n,Small)
-  result = get(11, Small.inner.bits)?
+  result = get(11, Small.inner.bits)
   other = word(own)
 """, [WORD, WORD])
         self.assertEqual(observe(fn, 91, 7)[:2], (274, 91))
@@ -2685,8 +2317,8 @@ fn adjust(n:word):word => n +% 5
 pub fragment Compute(place x, place y, place z)
   Lane:Lane<u8> := Lane<u8>(255)
   Next := fn(n:word) => n +% 3
-  adjust:word := adjust(255)?
-  y = Next(255)?
+  adjust:word := adjust(255)
+  y = Next(255)
   x = word(Lane +% 1)
   z = adjust
 """)
@@ -2712,8 +2344,8 @@ pub fn caller() -> a b c:word
   held:&Job := &first
   loan:&Job := &second
   expand Bind(held, loan, chosen, saved)
-  p := chosen(..)?
-  q := saved(..)?
+  p := chosen(..)
+  q := saved(..)
   ref.word(a,p)
   ref.word(b,q)
   drop(p)
@@ -2733,41 +2365,41 @@ fn observe(a b:bytes, take p:Pair@a&b):word
   unpack l li
   unpack r ri
   return a[li] *% 100 +% b[ri]
-fragment Bind(place loan, place other, syntax g, syntax outer, syntax name=loan) local q missed
+fragment Bind(place base, place other, syntax g, syntax outer, syntax name=loan) local q missed
   g := fn({outer}:bytes, sub:word):word
-    task := fn({name}:bytes) -> current:Pair@{name}&{outer} ! missed:Pair@{outer}&{loan}
+    task := fn({name}:bytes) -> current:Pair@{name}&{outer} ! missed:Pair@{outer}&base
       if sub == 1
-        bad := pair({outer}, {loan})?
+        bad := pair({outer}, base)
         fail move bad
-      return pair({name}, {outer})?
-    if try invoke task(loan: {other}, current: q, missed: missed)
-      return observe({other}, {outer}, move q)?
-    return observe({outer}, {loan}, move missed)?
+      return pair({name}, {outer})
+    if try invoke task(loan: other, current: q, missed: missed)
+      return observe(other, {outer}, move q)
+    return observe({outer}, base, move missed)
 pub fn caller(pick:word):word
   held := "A"
   loan := "B"
   extra := "C"
-  expand Bind(held, extra, saved, loan)
-  return saved(loan, pick)?
+  expand Bind(held, extra, saved, arg)
+  return saved(loan, pick)
 """
         fn = self.export(source, [WORD], outputs=1)
         self.assertEqual([observe(fn, i) for i in range(2)], [(6766,), (6665,)])
         self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("observe({outer}, {loan}", "observe({loan}, {outer}"))
+        self.source.write_text(source.replace("observe({outer}, base", "observe(base, {outer}"))
         self.assert_rejected([VIVE, "check", self.source], "different ordered pair")
 
-    def test_defaulted_worker_lenders(self):
+    def test_nested_lenders_preserve_both_exits(self):
         source = """record Job value:word derive copy forget
-fragment Bind(place loan, place other, syntax g, syntax outer, syntax name=loan) local q missed
-  g := fn({outer}:&Job, pick:word):word
-    nested := fn({name}:&Job) -> current:&word@{name}|{loan} ! missed:&word@{outer}
+fragment Bind(place saved, place other, syntax g) local q missed
+  g := fn(outer:&Job, pick:word):word
+    nested := fn(inner:&Job) -> current:&word@inner|saved ! missed:&word@outer
       if pick == 1
-        fail &{outer}.value
+        fail &outer.value
       if pick == 2
-        return &{name}.value
-      return &{loan}.value
+        return &inner.value
+      return &saved.value
     let value:word
-    if try invoke nested({other}, q, missed)
+    if try invoke nested(other, q, missed)
       ref.word(value,q)
       drop(q)
       return value
@@ -2781,138 +2413,111 @@ pub fn caller(pick:word):word
   held:&Job := &first
   loan:&Job := &second
   extra:&Job := &third
-  expand Bind(held, extra, saved, loan)
-  return saved(loan, pick)?
+  expand Bind(held,extra,run)
+  return run(loan,pick)
 """
-        keyword = source.replace("loan", "read")
-        shadow = keyword.replace("outer,", "outer=read,").replace("saved, read)", "saved)")
-        for program, refusal in ((source, 17), (keyword, 17), (shadow, 23)):
+        alternate = source.replace("@outer", "@inner").replace("fail &outer", "fail &inner")
+        for program, refused in ((source, 17), (alternate, 23)):
             fn = self.export(program, [WORD], outputs=1)
-            self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (refusal,), (23,)])
+            self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (refused,), (23,)])
             self.check_framed("sourceProgram")
-            self.source.write_text(program.replace("@{name}|", "@"))
+            self.source.write_text(program.replace("@inner|saved", "@saved"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
 
     def test_nested_worker_lenders_follow_their_supplier(self):
         source = """record Job value:word derive copy forget
 signature Data(job:&Job)
-fragment Bind(place loan, syntax g, syntax mk, syntax inner, syntax via, syntax outer=loan)
-  g := fn(..{outer}:Data):word
-    middle := mk(..{via}:Data):word
-      read := fn(..{inner}:Data) -> cell:&word@loan.job
-        return &{outer}.job.value
+fragment Bind(place held, syntax g)
+  g := fn(..outer:Data):word
+    middle := fn(..peer:Data):word
+      get := fn(..inner:Data) -> cell:&word@outer.job
+        return &outer.job.value
       last := Job(7)
-      q := read(&last)?
+      q := get(&last)
       let v:word
       ref.word(v,q)
       drop(q)
-      return {loan}.value *% 100 +% v *% 10 +% {via}.job.value
+      return held.value *% 100 +% v *% 10 +% peer.job.value
     next := Job(5)
-    return middle(&next)?
-fragment Relay(place held, syntax g, syntax inner, syntax via=loan)
-  expand Bind(held,g,fn,inner,via)
+    return middle(&next)
+fragment Relay(place held,syntax g)
+  expand Bind(..)
 pub fn caller():word
   first := Job(1)
   row := Job(3)
-  expand Relay(first,saved,loan)
-  return saved(&row)?
+  expand Relay(first,saved)
+  return saved(&row)
 """
         fn = self.export(source, [], outputs=1)
         self.assertEqual(observe(fn), (135,))
         self.check_framed("sourceProgram", "sourceEvaluation")
-        self.source.write_text(source.replace("return &{outer}", "return &{inner}"))
+        self.source.write_text(source.replace("return &outer", "return &inner"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
-        capture = source.replace("@loan.job", "@{loan}").replace("&{outer}.job.value", "&{loan}.value")
+        capture = source.replace("@outer.job", "@held").replace("&outer.job.value", "&held.value")
         self.assertEqual(observe(self.export(capture, [], outputs=1)), (115,))
-        self.source.write_text(capture.replace("@{loan}", "@first"))
+        self.source.write_text(capture.replace("@held", "@first"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "unknown borrow source")
 
-    def test_supplied_worker_header_binds_opened_fields(self):
-        source = """record Job value:word derive copy forget
-signature edit: item.value:Job
-fragment Make(place dst, syntax apply, syntax key)
-  static for slot in [{key}]
-    expand apply(dst,fn({slot}):word)
+    def test_a_supplied_signature_opens_the_worker_field(self):
+        fn = self.export("""record Job value:word derive copy forget
+signature Input(edit item.value:Job)
 fragment Start(place dst, syntax apply)
-  expand Make(dst,apply,item)
-fragment Take(place dst, syntax head)
+  expand apply(dst,Input)
+fragment Take(place dst, syntax header)
   item := Job(3)
   value := word(2)
-  worker := {head}
+  worker := fn(..header):word
     value = value +% 1
     return value
   sample := Job(7)
-  n := worker(edit sample)?
+  n := worker(edit sample)
   dst = n *% 10 +% sample.value
 pub fn caller() -> result:word
   expand Start(result,Take)
-"""
-        fn = self.export(source, [], outputs=1)
+""", [], outputs=1)
         self.assertEqual(observe(fn), (88,))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
-        def check(column, key, call, suffix, role, result, relay=True):
-            apply = f"Relay(dst,apply,{key})" if relay else f"apply(dst,fn({key}):word)"
-            selection = f"  static for {column} in [decoy]\n    expand {apply}"
-            if suffix:
-                selection = "  static for {target} in [decoy]\n" + indent(selection, "  ")
-            source = f"""record Item value:word derive copy forget
+    def test_a_relayed_signature_keeps_its_field_and_edit_mode(self):
+        source = """record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
-signature edit: decoy{suffix}.left.value:Pair
-signature edit: target{suffix}.right.value:Pair
-fragment Relay(place dst,syntax apply,syntax key)
-  expand apply(dst,fn({{key}}{suffix}):word)
-fragment Select(place dst,syntax apply,syntax `col`)
-{selection}
-fragment Forward(place dst,syntax name)
-  expand Select(dst,Change,{{name}})
-fragment Change(place dst,syntax head)
-  worker := {{head}}
+signature Left(edit row.left.value:Pair)
+signature Right(edit row.right.value:Pair)
+fragment Relay(place dst,syntax apply,syntax header)
+  expand apply(dst,header)
+fragment Change(place dst,syntax header)
+  worker := fn(..header):word
     value = 9
     return word(0)
   pair := Pair(Item(1),Item(2))
-  done := worker(edit pair)?
-  dst = pair.left.value *% 10 +% pair.right.value +% done
+  done := worker(edit pair)
+  dst = pair.left.value *% 10 +% pair.right.value
 pub fn caller() -> result:word
-  {call}
+  static for selected in [HEADER]
+    expand Relay(result,Change,selected)
 """
-            self.assertEqual(observe(self.export(source, [], outputs=1)), (result,))
-            self.check_framed("sourceProgram")
-            self.source.write_text(source.replace(f"signature edit: {role}", f"signature: {role}"))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                                 "assignment requires an edit parameter")
+        for header, result in (("Left", 92), ("Right", 19)):
+            with self.subTest(header=header):
+                program = source.replace("HEADER", header)
+                self.assertEqual(observe(self.export(program, [], outputs=1)), (result,))
+                self.check_framed("sourceProgram")
+                self.source.write_text(program.replace(f"{header}(edit ", f"{header}("))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                     "assignment requires an edit parameter")
 
-        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"),
-                     ("{col}", "`col`"), ("{`col`}", "`col`"))
-        calls = ("expand Select(result,Change,target)",
-                 "expand Select(result,Change,`target`)",
-                 "expand Forward(result,`target`)",
-                 "static for T in [target]\n    expand Select(result,Change,{T})")
-        for (column, key), call, relay in product(spellings, calls, (False, True)):
-            check(column, key, call, "", "target", 19, relay)
-        for column, key in spellings[:2]:
-            call = "static for {T} in [target]\n    expand Select(result,Change,{T})"
-            check(column, column, call, "_Tag", "decoy_Tag", 92)
-            check(column, key, call, "_Tag", "target_Tag", 19)
-
-    def test_relayed_worker_input_selects_the_original_column(self):
-        source = """record Item value:word derive copy forget
+    def test_a_relay_can_supply_a_read_only_worker_signature(self):
+        fn = self.export("""record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
-signature: sample.left.value:Pair choice.right.value:Pair
-fragment Relay(place dst, syntax apply, syntax key, syntax keyword)
-  expand apply(dst,keyword(key):word)
-fragment Select(place dst, syntax apply)
-  static for choice in [sample]
-    expand Relay(dst,apply,choice,fn)
-fragment Take(place dst, syntax head)
-  worker := {head} => value
+signature Sample(row.left.value:Pair)
+fragment Relay(place dst,syntax apply,syntax header)
+  expand apply(..)
+fragment Take(place dst,syntax header)
+  worker := fn(..header):word => value
   pair := Pair(Item(6),Item(8))
-  dst = worker(pair)?
+  dst = worker(pair)
 pub fn caller() -> result:word
-  expand Select(result,Take)
-"""
-        fn = self.export(source, [], outputs=1)
+  expand Relay(result,Take,Sample)
+""", [], outputs=1)
         self.assertEqual(observe(fn), (6,))
 
     def test_worker_lender_needs_its_own_group_member(self):
@@ -2921,12 +2526,12 @@ fragment Bind(syntax g, syntax group, syntax key=loan)
   g := fn(..{group}:Data):word
     inner := fn({key}:word) -> r:&owner@{group}.slot
       return &{group}.slot
-    r := inner(3)?
-    return r[0]?
+    r := inner(3)
+    return r[0]
 pub fn caller():word
-  using a := owner.from(5)?
+  using a := owner.from(5)
   expand Bind(saved,loan)
-  return saved(&a)?
+  return saved(&a)
 """
         self.assertEqual(observe(self.export(source, [], outputs=1)), (5,))
         self.check_framed("sourceProgram")
@@ -2938,16 +2543,17 @@ pub fn caller():word
 record Job value:Item derive copy forget
 signature Data(value:Item)
 fragment Bind(place loan, syntax g, syntax name=loan)
+  captured := loan
   g := fn({name}:Job):word
     inner := fn(..{name}:Data):word
-      return {loan}.value.n *% 10000 +% loan.value.n *% 100 +% {name}.value.n
-    return inner(Item(23))?
+      return captured.value.n *% 10000 +% loan.value.n *% 100 +% {name}.value.n
+    return inner(Item(23))
 pub fn caller() -> own supplied:word
   held := Job(Item(11))
   next := Job(Item(17))
   expand Bind(held, first)
-  expand Bind(held, second, loan)
-  return first(next)?, second(next)?
+  expand Bind(held, second, arg)
+  return first(next), second(next)
 """
         fn = self.export(source, [], outputs=2)
         self.assertEqual(observe(fn), (112323, 111123))
@@ -2956,18 +2562,18 @@ pub fn caller() -> own supplied:word
     def test_selected_worker_labels_keep_list_cells_separate_from_captures(self):
         source = """record Job value:word derive copy forget
 signature Data(value:word)
-fragment Bind(place dst, place read, place tail, syntax names=[read tail])
+fragment Bind(place dst, place first, place last, syntax names=[first last])
   static for a b in names
-    worker := fn({a}:Job, ..{b}:Data):word
-      return {read}.value *% 1000 +% {tail}.value *% 100 +% {a}.value *% 10 +% {b}.value
-    dst = worker(Job(3), 4)?
+    worker := fn(input:Job, ..tail:Data):word
+      return a.value *% 1000 +% b.value *% 100 +% input.value *% 10 +% tail.value
+    dst = worker(Job(3), 4)
 pub fn caller() -> result:word
-  first := Job(1)
-  last := Job(2)
-  expand Bind(result, first, last)
+  input := Job(1)
+  tail := Job(2)
+  expand Bind(result,input,tail)
 """
-        for rows in ("names", "[{read} {tail}]"):
-            fn = self.export(source.replace("in names", f"in {rows}"), [], outputs=1)
+        for body in (source, source.replace("in names", "in [first last]")):
+            fn = self.export(body, [], outputs=1)
             self.assertEqual(observe(fn), (1234,))
             self.check_framed("sourceProgram", "sourceEvaluation")
 
@@ -2977,14 +2583,14 @@ signature S value:word
 fn fetch ..`true`:S ..other:S -> total:word => `true`.value +% other.value
 fragment Grab(place dst, syntax `true`, syntax `other`)
   guard true
-  dst = fetch(..)? +% `other`.value
+  dst = fetch(..) +% `other`.value
 fragment Plain(place dst, syntax `true`)
   dst = `true`.value
 fragment Work(place dst)
   `true` := Row(19)
   f := fn(..`true`:S, ..read:S) -> value:word
     expand Grab(value, `true`, read)
-  both := f(7,5)?
+  both := f(7,5)
   expand Plain(dst, ..)
   dst +%= both
 pub fn caller ..`true`:S -> result original:word
@@ -2996,12 +2602,12 @@ pub fn caller ..`true`:S -> result original:word
 
     def test_worker_member_stays_one_compact_operand(self):
         fn = self.export("""signature Args(x:word)
-fragment Sum(place key, syntax label=key)
-  f := fn(..{label}:Args):word
+fragment Sum(place saved)
+  f := fn(..key:Args):word
     let n:word
-    add n key.x {key}
+    add n key.x saved
     return n
-  return f(3)?
+  return f(3)
 pub fn caller(seed:word):word
   expand Sum(seed)
 """, [WORD])
@@ -3014,51 +2620,48 @@ pub fn caller(seed:word):word
   return dst
 signature Args(x:word)
 fn Score(..a:Args, y:word):word => a.x +% y
-fragment Sum(place edit, place move, syntax a=edit, syntax b=move)
-  f := fn(..{a}:Args, ..{b}:Args):word
-    dst := edit.x
-    amount := move.x
+fragment Sum(left:word, right:word)
+  f := fn(..a:Args, ..b:Args):word
+    dst := a.x
+    amount := b.x
     let out:word
-    invoke Bump edit dst move amount out ?
+    invoke Bump(edit dst, move amount, out)?
     return dst +% out
-  return f({edit},{move})?
+  return f(left,right)
 pub fn caller(seed:word):word
   n := word(3)
   expand Sum(seed,n)
 """
         self.assertEqual(observe(self.export(source, [WORD]), 4)[0], 14)
         self.check_framed("sourceProgram", "sourceEvaluation")
-        for first in ("..edit", "edit.x"):
-            ranged = source.replace("return dst +% out", f"return Score({first} move.x)?")
+        for first in ("..a", "a.x"):
+            ranged = source.replace("return dst +% out", f"return Score({first},b.x)")
             self.assertEqual(observe(self.export(ranged, [WORD]), 4)[0], 7)
             self.check_framed("sourceProgram", "sourceEvaluation")
-        self.source.write_text(source.replace("Bump edit dst move amount out ?",
-                                              "Bump(edit dst,`move` amount,out)?"))
+        self.source.write_text(source.replace("move amount", "`move` amount"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])
 
-    def test_forwarded_selector_edits_the_rebound_field(self):
+    def test_forwarding_and_direct_edits_choose_the_same_field(self):
         source = """record Row i j k:word derive copy forget
 fragment Write(place row, syntax key)
   row.{key} = 9
 fragment Pick(place row, syntax item)
-  static for item in [j]
-    static for {i} in [k]
-      expand Write(row,item)
+  static for other in [k]
+    expand Write(row,item)
 fragment Relay(place row, syntax input)
-  expand Pick(row,{input})
+  expand Pick(row,input)
 pub fn caller() -> first second third:word
   dst := Row(1,2,3)
-  expand Relay(dst,i)
-  first = dst.i
-  second = dst.j
-  third = dst.k
+  static for key in [j]
+    expand Relay(dst,key)
+  return dst.i, dst.j, dst.k
 """
         direct = source.replace("expand Write(row,item)", "row.{item} = 9")
         for program in (source, direct):
             self.assertEqual(observe(self.export(program, [])), (1, 9, 3))
             self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_only_rebinding_the_default_changes_the_worker_lender(self):
+    def test_an_explicit_override_changes_the_worker_lender(self):
         source = """record Cell value:word derive copy forget
 signature Pair lane_i:&Cell lane_j:&Cell
 fragment Borrow(place dst, syntax label)
@@ -3066,31 +2669,30 @@ fragment Borrow(place dst, syntax label)
     return &g.lane_j.value
   a := Cell(1)
   b := Cell(2)
-  r := f(&a,&b)?
+  r := f(&a,&b)
   ref.word(dst,r)
   drop(r)
-fragment Choose(place dst, syntax key, syntax lender={key})
-  static for lender in [j]
-    expand Borrow(dst,lender)
+fragment Choose(place dst, syntax lender=j)
+  expand Borrow(dst,lender)
 pub fn caller() -> value:word
-  static for T in [i]
-    expand Choose(value,{T})
+  static for lender in [i]
+    expand Choose(value)
 """
         for program in (source, source.replace("lane_", "")):
             self.assertEqual(observe(self.export(program, [], outputs=1)), (2,))
             self.check_framed("sourceProgram", "sourceEvaluation")
-            self.source.write_text(program.replace("for lender in", "for {key} in"))
+            self.source.write_text(program.replace("Choose(value)", "Choose(value,lender)"))
             self.assert_rejected([VIVE, "check", self.source], "must derive")
 
     def test_forwarded_move_label_names_the_inner_worker_input(self):
         fn = self.export("""fragment Digits(place a, place `move`)
   return a *% 10 +% `move`
-fragment Pick(place dst, place `move`, syntax key)
+fragment Pick(place dst, place saved, syntax key)
   outer := fn({key}:word):word
     inner := fn(`move`:word):word
-      expand Digits({`move`},..)
-    return inner(9)?
-  dst = outer(2)?
+      expand Digits(saved,..)
+    return inner(9)
+  dst = outer(2)
 pub fn caller(`move`:word) -> dst:word
   expand Pick(dst,`move`,`move`)
 """, [WORD])
@@ -3106,13 +2708,13 @@ fragment Inside(place dst, syntax i) local f
   static for S in [First, Second]
     f := fn(..S):word
       expand Read(..)
-    dst +%= f(7)?
+    dst +%= f(7)
 fragment Wrap(place dst, syntax i) local w d
   w := fn(..First):word
     d := 0
     expand Inside(d,..)
     return d
-  dst = w(13)?
+  dst = w(13)
 pub fn caller() -> answer:word
   expand Wrap(answer,(11 +% 12))
 """
@@ -3125,25 +2727,24 @@ pub fn caller() -> answer:word
         source = """signature Both(edit i:word, edit alt:word)
 fn bump(edit i:word)
   i +%= 10
-fragment Relay(syntax i)
-  bump(..)?
+fragment Relay(place i)
+  bump(..)
 fragment Apply(place x, place y, place answer)
   f := fn(..Both):word
     static for i in [alt]
-      bump(..)?
+      bump(..)
       expand Relay(i)
     return i
-  answer = f(edit x,edit y)?
+  answer = f(edit x,edit y)
 pub fn caller() -> a b c:word
   a = 7
   b = 5
   expand Apply(a,b,c)
 """
-        for inputs in ("place answer", "place answer, syntax i=11"):
-            with self.subTest(inputs=inputs):
-                fn = self.export(source.replace("place answer", inputs), [])
-                self.assertEqual(observe(fn)[:3], (7, 25, 7))
-                self.check_framed("sourceEvaluation")
+        for header in ("..Both", "edit i:word, edit alt:word"):
+            fn = self.export(source.replace("..Both", header), [])
+            self.assertEqual(observe(fn), (7, 25, 7))
+            self.check_framed("sourceEvaluation")
 
 
     def test_fragment_worker_forwards_its_authored_names(self):
@@ -3152,13 +2753,13 @@ pub fn caller() -> a b c:word
     x +%= y
     result = x
   y := 2
-  inner := f(..)?
+  inner := f(..)
 pub fn caller() -> a b c:word
   base := 11
   x := 3
   y := 4
   expand Bind(base, g)
-  a = g(..)?
+  a = g(..)
   return a, x, base
 """
         fn = self.export(source, [])
@@ -3176,7 +2777,7 @@ fragment Read(place out, syntax arg)
     with edit row as ..
       item +%= 1
     return row.item
-  out = f(edit arg)?
+  out = f(edit arg)
 pub fn caller() -> a b c:word
   item := 99
   input := Cell(2,1)
@@ -3189,8 +2790,8 @@ pub fn caller() -> a b c:word
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1
 fragment Compute(place dst)
-  f := fn(x:word) => next(..)?
-  dst = f(7)?
+  f := fn(x:word) => next(..)
+  dst = f(7)
 pub fn caller(x:word) -> a b c:word
   expand Compute a
   return a, x, a +% x
@@ -3201,8 +2802,8 @@ pub fn caller(x:word) -> a b c:word
     def test_fragment_call_keeps_its_binding(self):
         source = """fn worker(n:word):word => n +% 17
 fragment Choose(place dst, syntax callback)
-  left := worker(2)?
-  dst = left +% callback(3)?
+  left := worker(2)
+  dst = left +% callback(3)
 namespace job
   fn worker(n:word):word => n +% 43
   fn named() -> value:word
@@ -3210,7 +2811,7 @@ namespace job
 pub fn caller(base:word) -> a b c:word
   worker := fn(n:word) => n +% base
   expand Choose(a, worker)
-  return a, worker(4)?, job_named()?
+  return a, worker(4), job_named()
 """
         self.assertEqual(observe(self.export(source, [WORD]), 10), (32, 14, 65))
         self.check_framed("sourceProgram")
@@ -3218,29 +2819,27 @@ pub fn caller(base:word) -> a b c:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "defining scope")
 
-    def test_contextual_storage_names_in_indexed_edits(self):
-        fn = self.export("""type move = u8
-codes read = First=1
+    def test_private_storage_names_in_indexed_edits(self):
+        fn = self.export("""type Cursor = u8
+codes Offset = First=1
 record Position max:word
 fragment Measure(place dst, n:word)
-  read:word[1] := ..0
-  edit read[0] as entry?
+  Table:word[1] := ..0
+  edit Table[0] as entry?
     entry = n
-  using move := Position(1)
-  static for slot first in [move.max read::First]
+  using Cursor := Position(1)
+  static for slot first in [Cursor.max Offset::First]
     `take`:word := slot -% word(first)
-    static for item in [read[take]]
+    static for item in [Table[`take`]]
       dst = item
 pub fn caller(n:word) -> result untouched:word
-  read:word[1] := [91]
-  with:word[1] := ..0
+  Table:word[1] := [91]
+  buffer:word[1] := ..0
   let value:word
   expand Measure(value,n)
-  edit with[0] as entry?
+  edit buffer[0] as entry?
     entry = value
-  saved := with[0]
-  untouched = read[0]
-  result = saved
+  return buffer[0], Table[0]
 """, [WORD])
         self.assertEqual(observe(fn, 17)[:2], (17, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -3291,50 +2890,43 @@ pub fn caller() -> a b c:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  f"needs an input for '{name}'")
 
-    def test_arithmetic_suffix_keeps_the_assemblers_place_scope(self):
-        source = """fragment Use(place dst,syntax slot)
+    def test_a_computed_suffix_keeps_the_assemblers_place_scope(self):
+        source = """fragment Use(place dst,place slot)
   slot = 89
   dst = slot
-fragment Relay(place dst,syntax stem,syntax tail,syntax name=stem{tail})
+fragment Relay(place dst,syntax stem,static tail=3,syntax name={stem}{tail})
   expand Use(dst,name)
 pub fn caller() -> value after:word
   right3 := 29
   static for x in [right]
-    expand Relay(value,x,{(1+2)})
+    expand Relay(value,x)
   after = right3
 """
-        for name in ("stem{tail}", "stem{(1+2)}"):
-            self.source.write_text(source.replace("stem{tail}", name))
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                                 "needs an input for 'right3'")
-        supplied = source.replace("x,{(1+2)})", "x,{(1+2)},x{(1+2)})")
+        self.source.write_text(source)
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "needs an input for 'right3'")
+        supplied = source.replace("Relay(value,x)", "Relay(value,x,3,right3)")
         self.assertEqual(observe(self.export(supplied, [], outputs=2)), (89, 89))
-        worker = source.replace("slot = 89\n  dst = slot",
-                                "read := fn({slot}:word) -> out:word\n    return slot\n  dst = read(67)?")
-        self.assertEqual(observe(self.export(worker, [], outputs=2)), (67, 29))
 
     def test_joined_alias_cannot_read_or_assign_a_caller_local(self):
         source = """fragment Access(place dst,syntax field,syntax slot={field}_Offer)
   BODY
-fragment Relay(place dst,syntax alt=First,syntax R=alt)
-  static for R in [left]
-    static for {`R`} in [middle]
-      expand Access(dst,R)
+fragment Relay(place dst,syntax field)
+  expand Access(..)
 pub fn caller() -> seen after:word
   middle_Offer := 11
   right_Offer := 23
-  static for `R` in [right]
-    expand Relay(seen,{`R`})
+  expand Relay(seen,middle)
   after = right_Offer
 """
-        read = "task := fn(x:word) -> result:word\n    return slot\n  dst = task(0)?"
+        read = "task := fn(x:word) -> result:word\n    return slot\n  dst = task(0)"
         write = "slot = 99\n  dst = 0"
         for body, result in ((read, (23, 23)), (write, (0, 99))):
             omitted = source.replace("BODY", body)
             self.source.write_text(omitted)
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "needs an input for 'middle_Offer'")
-            supplied = omitted.replace("Relay(seen,{`R`})", "Access(seen,right,right_Offer)")
+            supplied = omitted.replace("Relay(seen,middle)", "Access(seen,right,right_Offer)")
             self.assertEqual(observe(self.export(supplied, [], outputs=2)), result)
 
     def test_fragment_physical_forwarding(self):
@@ -3355,20 +2947,16 @@ pub fn caller(val n:word) -> changed original result:word
         fn = self.export("""record Pair key other:word derive copy forget
 codes Signal = key=11 other=20
 codes Role = Busy=3
-fragment Select syntax member syntax row syntax dst
+fragment Select(syntax member,place row,place dst)
   saved:word := row.{member}
   dst += saved + Signal::{member}
-fragment Bits syntax dst
-  static Busy := true
-  static low := maskof(Role, Busy: Busy)
+fragment Bits(place dst)
+  static low := Role::Busy.mask
   dst += low
-fragment Project
-  static Busy := true
-  static flags := maskof(Role, Busy: Busy)
-  static for key in [other]
-    {key} Signal::{key} flags: flags
 static codes Options columns cost:u8 flags:u8=0
-  expand Project
+  static maskValue := Role::Busy.mask
+  static for key in [other]
+    {key} Signal::{key} flags: maskValue
 pub fn caller() -> direct forwarded bits:word
   guard Options::other.flags == 8 && Options::other.cost == 20
   saved := 42
@@ -3377,7 +2965,7 @@ pub fn caller() -> direct forwarded bits:word
   static for key in [other]
     p := Pair(key: 1, {key}: 5)
     a += p.key + p.{key} + Signal::key + Signal::{key}
-    expand Select(key, p, b)
+    expand Select(key,p,b)
   expand Bits(saved)
   return a, b, saved
 """, [])
@@ -3388,32 +2976,31 @@ pub fn caller() -> direct forwarded bits:word
         (self.work / "book.vive").write_text("""static table Rows
   A 9, B 3
 codes Signal = A=11 B=5
-pub family Build(name, entries, Signal, defaults=Rows)
+pub family Build(name, entries, incoming, defaults=Rows)
   static for i, names in [Rows entries defaults]
     static for key n in names
-      static extra := `Signal`::{key} + Signal::{key}
+      static extra := Signal::{key} + incoming::{key}
       fn {name}_{i}_{key}():word => n + extra
-codes vvlocal_7_1_0 = Stride=100
-pub fragment Derive(syntax entries, syntax Signal, syntax defaults=`Rows`)
-  static for i, names in [defaults entries]
-    static for key n in names
-      static for _ step in `vvlocal_7_1_0`
-        static value := step * i + n + `Signal`::{key} + Signal::{key}
-        {key}_{i}=value
-pub fragment Limit(syntax cap, syntax plain)
-  static next := cap +% 1
-  (Full Alias) b"π(" cap next plain Signal::A
+codes Strides = Stride=100
+pub family Derive(entries,incoming,defaults=Rows)
+  static codes Derived
+    static for i, names in [defaults entries]
+      static for key n in names
+        static for _ step in Strides
+          static value := step * i + n + Signal::{key} + incoming::{key}
+          {key}_{i}=value
+pub family Limit(cap,plain)
+  static codes Bounds columns mark:bytes capacity:u16 next:u16 plain:u16 signal:u8
+    static next := cap +% 1
+    (Full Alias) b"π(" cap next plain Signal::A
 """)
         fn = self.export("""import book (Build, Derive, Limit)
 static table Rows
   A 4, B 7
 codes Signal = A=1 B=2 C=3
 instantiate Build(weight, Rows, Signal)
-static codes Derived
-  expand Derive(Rows, Signal)
-static codes Bounds columns mark:bytes capacity:u16 next:u16 plain:u16 signal:u8
-  static top := u8(255)
-  expand Limit(top, (0xff))
+instantiate Derive(Rows, Signal)
+instantiate Limit(u8(255), (0xff))
 pub fn caller() -> literal supplied defaulted:word
   guard Bounds::Full.capacity == 255 && Bounds::Alias.plain == 255
   guard Bounds::Alias.next == 0 && Bounds::Alias.signal == 11
@@ -3427,17 +3014,17 @@ pub fn caller() -> literal supplied defaulted:word
         self.assertEqual(observe(fn), (31, 30, 31))
         self.check_framed("sourceProgram")
 
-    def test_grouped_static_default(self):
+    def test_static_arithmetic_combines_both_catalogs(self):
         (self.work / "book.vive").write_text("""codes Sizes = W=3
-pub family Measure(part, width=(part + Sizes::W))
-  static count := width
-  static if width > part
+pub family Measure(part, delta=Sizes::W)
+  static count := part + delta
+  static if count > part
     fn measured():word => count
 """)
         fn = self.export("""import book (Measure)
 codes Sizes = W=4
 instantiate Measure(Sizes::W)
-pub fn caller():word => measured()?
+pub fn caller():word => measured()
 """, [])
         self.assertEqual(observe(fn)[0], 7)
         self.check_framed("sourceProgram")
@@ -3464,7 +3051,7 @@ pub fragment Other syntax total
         fn = self.export("""import book (Build, Other)
 instantiate Build(inside)
 pub fn caller() -> first second both:word
-  a := inside()?
+  a := inside()
   b := 0
   expand Other(b)
   return a, b, a + b
@@ -3485,15 +3072,15 @@ instantiate Pair(caller)
         assert observe(fn, 3) == (10, 17, 27)
 
     def test_fragment_record_selector_supplies_names(self):
-        source = """record Pair first second:word
-fragment Bump syntax fields
-  static expand {field} in fields(..)
-    {field} +%= 1
+        source = """record Pair first second:word derive copy forget
+fragment Bump(place row, syntax fields)
+  static for field in fields(..)
+    row.{field} +%= 1
 pub fn caller(base:word) -> a b c:word
   first := base
-  second := 9
-  expand Bump(Pair)
-  return first, second, base
+  row := Pair(first,9)
+  expand Bump(row,Pair)
+  return row.first, row.second, first
 """
         fn = self.export(source, [WORD])
         self.assertEqual(observe(fn, 3), (4, 10, 3))
@@ -3501,7 +3088,7 @@ pub fn caller(base:word) -> a b c:word
         self.source.write_text(source.replace("fields(..)", "fields"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "select record fields with 'Pair(..)'")
-        self.source.write_text(source.replace("fields(..)", "Pair(..)"))
+        self.source.write_text(source.replace("row.{field}", "first"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "needs an input for 'first'")
 
@@ -3545,15 +3132,15 @@ pub fn caller() -> literal supplied flags:word
 
     def test_private_static_name_preserves_caller_place(self):
         fn = self.export("""fragment Read(place dst)
-  static read := 7
-  static if read == 7
-    dst = read
+  static number := 7
+  static if number == 7
+    dst = number
   static else
     dst = 0
 pub fn caller(n:word) -> dst other:word
-  read := n
+  number := n
   expand Read(dst)
-  other = read
+  other = number
 """, [WORD])
         self.assertEqual(observe(fn, 91)[:2], (7, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -3573,7 +3160,7 @@ codes Price columns value:u8
   Dear 1
 instantiate Build(issued)
 pub fn caller(i:word) -> first total own:word
-  base := issued(i)?
+  base := issued(i)
   out := base
   expand Add(i, out)
   return base, out, Price::value[i]
@@ -3589,15 +3176,15 @@ pub fn caller(i:word) -> first total own:word
 
     def test_editor_result_type_origins(self):
         (self.work / "weigh.vive").write_text("""type Tag = u8
-pub fragment Measure(syntax op, place cells, syntax narrow, syntax wide, syntax Shape)
-  op cells[0] as n -> {narrow}:Tag, {wide}:Shape?
+pub fragment Measure(place cells, syntax narrow, syntax wide, syntax Shape)
+  edit cells[0] as n -> narrow:Tag, wide:Shape?
     yield Tag(n), Shape(n)
 """)
         fn = self.export("""import weigh (Measure)
 type Tag = u16
 pub fn caller() -> small big:word
   xs:array<word,1> := [255]
-  expand Measure(edit, xs, left, right, Tag)
+  expand Measure(xs, left, right, Tag)
   return word(left +% 1), word(right +% 1)
 """, [])
         assert observe(fn)[:2] == (0, 256)
@@ -3608,9 +3195,9 @@ pub fn caller() -> small big:word
 fn bump<T:integer>(x:word):word => word(T(x) +% 1)
 pub fragment Measure(place direct, place mixed, place src, syntax Shape) local calc
   calc := fn(x:word):word
-    return bump<Tag>(x)? *% 3 +% bump<Shape>(x)?
-  direct = bump<Tag>(src)?
-  mixed = calc(src)?
+    return bump<Tag>(x) *% 3 +% bump<Shape>(x)
+  direct = bump<Tag>(src)
+  mixed = calc(src)
 """)
         fn = self.export("""import weigh (Measure)
 type Tag = u16
@@ -3680,10 +3267,10 @@ family Measure k
     return marker.len
 instantiate Measure size
 pub fn caller() -> length last blank:word
-  static {empty} := ""
+  static blankText := ""
   msg := Label::Greeting.message
   guard msg[..4] == "A\0\u{e9}"
-  return size()?, msg[4], {empty}.len
+  return size(), msg[4], blankText.len
 """, [])
         assert observe(fn) == (5, 255, 0)
 
@@ -3697,7 +3284,7 @@ pub fn caller() -> length last blank:word
       return x
 instantiate Sums([2,3], [])
 pub fn caller() -> a b c:word
-  return sum_filled()?, sum_empty()?, 0
+  return sum_filled(), sum_empty(), 0
 """
         assert observe(self.export(source, [])) == (5, 0, 0)
 
@@ -3707,7 +3294,7 @@ pub fn caller() -> a b c:word
     fn value_{key}(x:word) -> y:word => word(arg)
 instantiate Terms((x +% 1), u8.max)
 pub fn caller(x:word) -> a b c:word
-  return value_left(x)?, value_right(x)?, x
+  return value_left(x), value_right(x), x
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
 
@@ -3785,8 +3372,8 @@ pub fn caller() -> count pairValue total:word
     2 + n)
     acc +%= k
   result := pair(static for k in (Level::*.len - 1)
-    ..=(n - 1) => k)?
-  return Items::Item3, result, param_2()? +% acc
+    ..=(n - 1) => k)
+  return Items::Item3, result, param_2() +% acc
 """
         assert observe(self.export(source, [])) == (3, 23, 17)
         self.source.write_text(source.replace("Level::*.len..(\n    2", "Level::*.len..\n    (2"))
@@ -3820,50 +3407,44 @@ pub fn caller() -> size total width:word
 pub static table Sizes
   small 3, large 5
 pub codes Shade = Pale Dark Extra Warm
-pub fragment Inspect(syntax source, syntax expected)
-  static for Color in [source]
-    static tag := nameof(Color, 1)
-    static count := Color::*.len
-    static literal := `Color`::*.len
-    guard count == expected && literal == 2
-    guard maskof(Color {tag}) == 2
-    static for width in [`Color`::width[1]]
-      guard Color::{tag} == 1 && width == 9
-pub fragment Extent(syntax sequence)
-  static for Color in [items]
-    guard `Color`::*.len == 2
-  static for Color in [sequence]
-    static for size in [`Color`.len]
-      guard size == 1 && `Color`::Blue.width == 9
+pub fragment Inspect(syntax source, static expected)
+  static for Selected in [source]
+    static count := Selected::*.len
+    guard count == expected && Color::*.len == 2
+    static for tag value in Selected
+      static if value == 1
+        guard Selected::{tag}.mask == 2
+        guard Color::width[1] == 9
+pub fragment Extent(place sequence)
+  static for items in [sequence]
+    static for size in [items.len]
+      guard size == 1 && Color::Blue.width == 9
 """)
         fn = self.export("""import palette as p
 codes Order columns tag:u8<p.Color> bits:u8<p.Color.mask>
   First Blue Red
   Second Red Blue
 codes Color = First Last Extra
-codes root = Total=8
-static for name n in `root`
+codes Totals = Total=8
+static for name n in Totals
   fn name():word => n
-family Mirror(root, field)
+family Mirror(input)
   static codes Counts
-    static for key n in root.{field}
+    static for key n in input
       key=n
-    static for key n in `root`
+    static for key n in Totals
       key=n
-instantiate Mirror(`p`, `Sizes`)
+instantiate Mirror(p.Sizes)
 fragment Verify()
-  static for p in [Color]
-    guard `p`.Color::*.len == 2
   static cap := u8(5)
   rows:Pair[1] := [.(3, 5)]
   static for entry in [rows[0]]
-    guard word(`entry`.large) == `cap`.bits
-  totals:word[1] := [Counts::Total]
-  static for root in [totals]
-    static for _ n in `root`
-      static for i in `n`..(n + 1)
-        for value in `root`
-          guard value == i
+    guard word(entry.large) == cap.bits
+  values:word[1] := [Counts::Total]
+  static for _ n in Totals
+    static for i in n..(n + 1)
+      for value in values
+        guard value == i
 type Pixels = u8[p.Color::*.len]
 record Pair repr C ..p.Sizes:u8 derive copy forget
 pub fn caller(i:word) -> widths lengths flags:word
@@ -3875,14 +3456,13 @@ pub fn caller(i:word) -> widths lengths flags:word
   expand p.Inspect(p.Shade, 4)
   items:word[1] := [8]
   expand p.Extent(items)
-  guard total == Total()?
+  guard total == Total()
   guard total == Counts::small + Counts::large
   static w := p.Color::Blue.width
-  static blue := nameof(p.Color, 1)
   label := nameof(p.Color, i)
-  bits := maskof(p.Color Blue)
+  bits := p.Color::Blue.mask
   width := total + w + p.Color::width[i]
-  size := label.len + p.Color::{blue} + sizeof<Pixels>() + sizeof<Pair>() + p.Color::*.len
+  size := label.len + p.Color::Blue + sizeof<Pixels>() + sizeof<Pair>() + p.Color::*.len
   match i as p.Color
     Red => return width, size, bits
     Blue => return width, size, Order::tag[0] + Order::bits[1]
@@ -3894,15 +3474,15 @@ pub fn caller(i:word) -> widths lengths flags:word
     def test_family_projected_collections(self):
         (self.work / "palette.vive").write_text("""static table Rows
   Blue 19, Red 31
-fragment Seed
+static table Seed
   Start 4
 pub family Paint(name, T, input=Rows, seed=Seed)
   pub static codes name lookup find_{name}
     columns width:T marker:u16=be"::"
-    expand seed
-    static for input in [input]
-      static for key value in input
-        key value
+    static for key value in seed
+      key value
+    static for key value in input
+      key value
   pub static table Entries_{name} =
     static for key value in input
       (key, value)
@@ -3910,7 +3490,7 @@ pub family Paint(name, T, input=Rows, seed=Seed)
         fn = self.export("""import palette (Paint)
 static table Rows
   Red 3, Blue 7
-fragment Seed
+static table Seed
   Start 11
 static for name in [Small]
   instantiate Paint(name, u8, Rows, Seed)
@@ -3923,14 +3503,14 @@ pub fn caller() -> ours theirs ordinal:word
   guard Order::Red == 31 && Large::Start.marker == 0x3a3a
   a := Small::Start.width + Small::Blue.width
   b := Large::Start.width + Large::Blue.width
-  return a, b, find_Small("Red")?
+  return a, b, find_Small("Red")
 """, [])
         assert observe(fn) == (18, 23, 1)
         self.check_framed("sourceProgram")
 
         self.source.write_text(self.source.read_text().replace("Rows, Seed", "Rows, MissingSeed"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "palette.vive:8:12: S_SYNTAX: unknown declaration family 'MissingSeed'")
+                             "palette.vive:8:29: S_SYNTAX: unknown table or code family 'MissingSeed'")
 
     def test_exported_projection_keeps_source_rows_private(self):
         (self.work / "provider.vive").write_text("""static table Hidden
@@ -3947,77 +3527,71 @@ pub fn caller() -> size code tag:word
   n := 0
   static for _ value in Modes
     n += value
-  return n, Mode::Fast, find_mode("Fast")?
+  return n, Mode::Fast, find_mode("Fast")
 """
         assert observe(self.export(source, [])) == (7, 7, 7)
         self.source.write_text(source.replace("in Modes", "in Hidden"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
-    def test_exact_input_names_a_distinct_column_before_forwarding(self):
+    def test_a_tuple_forwards_two_distinct_member_labels(self):
         source = """codes Tag = First=3 i=5 j=6
 fragment Use(place dst, syntax a, syntax b)
   dst = word(Tag::{a}) *% 10 +% word(Tag::{b})
-fragment Pair(place dst, syntax {`T`})
-  static for (T,{`T`}) in [(i,j)]
-    expand Use(dst,T,{`T`})
+fragment Pair(place dst, syntax a, syntax b)
+  expand Use(..)
 pub fn caller() -> dst:word
-  static for {T} in [First]
-    expand Pair(dst,{T})
+  static for (a,b) in [(i,j)]
+    expand Pair(..)
 """
         self.assertEqual(observe(self.export(source, []))[0], 56)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_nested_binder_can_take_its_name_from_the_caller(self):
+    def test_a_supplied_type_is_independent_of_the_inner_columns(self):
         source = """type First = u32
-fragment Read(place dst, place base, syntax `target`)
-  static for (Left,{`target`}) in [(u8,u16)]
-    dst = sizeof<Left>() *% 100 +% sizeof<{First}>()
-    base = sizeof<First>() *% 100 +% sizeof<{`target`}>()
-pub fn caller() -> result fixed second bare:word
-  static for K in [First]
-    expand Read(result,fixed,K)
-  static for {K} in [First]
-    expand Read(second,bare,{K})
+fragment Read(place dst, place base, syntax target)
+  static for (Left,Right) in [(u8,u16)]
+    dst = sizeof<Left>() *% 100 +% sizeof<Right>()
+    base = sizeof<target>() *% 100 +% sizeof<Right>()
+pub fn caller() -> dst base second other:word
+  static for target in [First]
+    expand Read(..)
+    expand Read(second,other,target)
 """
         self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
-    def test_relayed_protected_column_keeps_the_rebound_nominal_type(self):
+    def test_a_relay_preserves_the_selected_nominal_type(self):
         source = """domain Active = 1..=31
 domain Saved = 1..=31
 type Bid_Now = Active
 type Bid_Then = Saved
-fragment Read(place dst, syntax kind, item:kind, limit:word=word({kind}.max))
+fragment Read(place dst, syntax kind, item:kind, limit:word=word(kind.max))
   dst = limit +% word(item)
 fragment Relay(place dst, place item, syntax label)
   expand Read(dst,Bid_{label},item)
-fragment Choose(place dst, place item, syntax {name})
-  static for {name} in [Now]
-    expand Relay(dst,item,{name})
 pub fn caller(item:Active) -> dst:word
-  static for {slot} in [Then]
-    expand Choose(dst,item,{slot})
+  static for label in [Now]
+    expand Relay(..)
 """
         self.assertEqual(observe(self.export(source, [WORD]), 11)[0], 42)
         self.check_framed("sourceProgram", "sourceEvaluation")
         self.source.write_text(source.replace("caller(item:Active)", "caller(item:Saved)"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "expects Bid_Now")
 
-    def test_relaying_a_rebound_name_keeps_the_live_field_and_price(self):
+    def test_a_defaulted_field_uses_its_own_price_and_place(self):
         source = """record Row cost_today:word cost_mid_day:word derive copy forget
 codes Bonus = cost_today=11 cost_mid_day=27
 fragment Set(place row, syntax cell, price:word=word(Bonus::{cell}))
   row.{cell} = price
 fragment Relay(place row, syntax cell)
-  expand Set(row,{cell})
-fragment Make(place row, syntax name)
-  static for {name} in [today]
-    expand Relay(row,cost_{name})
+  expand Set(..)
+fragment Make(place row, syntax name=today)
+  expand Relay(row,cost_{name})
 pub fn caller():word
   row := Row(6,5)
   hold := &row.cost_mid_day
-  static for time in [day]
-    expand Make(row,mid_{time})
+  static for name in [mid_day]
+    expand Make(..)
   return word(hold) +% row.cost_today *% 100 +% row.cost_mid_day
 """
         self.assertEqual(observe(self.export(source, []))[0], 1110)
@@ -4025,118 +3599,83 @@ pub fn caller():word
         self.source.write_text(source.replace("&row.cost_mid_day", "&row.cost_today"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
-    def test_a_literal_prefix_belongs_to_the_issued_name(self):
-        source = """codes Book_Head_Left_Fresh = Price=11
-codes Book_Head_Left_Head_Left = Price=27
-fragment Read(place dst, syntax book, price:word=word({book}::Price))
-  dst = price
-fragment Make(place dst, syntax name, syntax earlier={name})
-  static for {name} in [Fresh]
-    expand Read(dst,Book_{earlier}_{name})
-    dst = dst *% 100 +% word(Book_{earlier}_{name}::Price)
-fragment Middle(place dst, syntax seed)
-  static for {seed} in [Left]
-    expand Make(dst,Head_{seed})
-fragment Start(place dst)
-  static for side in [Narrow]
-    expand Middle(dst,Other_{side})
-pub fn caller() -> dst:word
-  expand Start(dst)
-"""
-        self.assertEqual(observe(self.export(source, []))[0], 1111)
-        self.check_framed("sourceProgram", "sourceEvaluation")
-
-    def test_joined_name_can_bind_a_column_after_an_earlier_capture(self):
+    def test_a_literal_prefix_keeps_the_order_of_supplied_labels(self):
         source = """codes Tag = Head_Left=2 Fresh=5
+codes Book_Head_Left_Fresh = Price=11
 codes Book_Fresh_Head_Left = Price=7
-fragment Read(place dst, syntax current, syntax prior, price:word=word(Book_{current}_{prior}::Price))
-  dst = price *% 10 +% word(Tag::{current})
-fragment Make(place dst, syntax name, syntax earlier={name})
-  static for {name} in [Fresh]
-    expand Read(dst,{name},earlier)
-fragment Start(place dst)
-  static for head in [Head]
-    static for side in [Left]
-      expand Make(dst,{head}_{side})
-pub fn caller() -> dst:word
-  expand Start(dst)
+fragment Read(place dst, syntax book, price:word=word(book::Price))
+  dst = price
+fragment Make(place first, place second, syntax prior, syntax current=Fresh)
+  expand Read(first,Book_{prior}_{current})
+  first = first *% 100 +% word(Book_{prior}_{current}::Price)
+  expand Read(second,Book_{current}_{prior})
+  second = second *% 10 +% word(Tag::{current})
+pub fn caller() -> a b:word
+  static for head side in [Head Left]
+    expand Make(a,b,{head}_{side})
 """
-        for program in (source, source.replace('for {name} in', 'for name in')):
-            self.assertEqual(observe(self.export(program, []))[0], 75)
-            self.check_framed("sourceProgram", "sourceEvaluation")
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (1111, 75))
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_a_whole_selected_layout_keeps_its_width(self):
         fn = self.export("""type First = bytes<u64be>
 type First_Tag = bytes<u32be>
 type Chosen = bytes<u16le>
-fragment Write(place dst, syntax key, syntax earlier)
-  static for {key} in [Chosen]
-    dst.{earlier}[@4] = 513
-    dst.{key}[@0] = 513
+fragment Write(place dst, syntax earlier, syntax current=Chosen)
+  dst.{earlier}[@4] = 513
+  dst.{current}[@0] = 513
 fragment Ask(place dst, syntax book)
-  static for {book} in [First]
-    expand Write(dst, {book}_Tag, {book}_Tag)
+  expand Write(dst,{book}_Tag)
 pub fn caller(edit dst:mutbytes):word
-  expand Ask(dst, First)
+  expand Ask(dst,First)
   return 7
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 8)(*range(8))
         self.assertEqual(observe(fn, data, len(data)), (7,))
         self.assertEqual(list(data), [1, 2, 2, 3, 0, 0, 2, 1])
 
-    def test_supplied_column_does_not_capture_a_nested_header(self):
-        source = """fragment Read(place dst, syntax K=u32)
-  static for K in [u8]
-    static for {K} in [u16]
-      dst = sizeof<{K}>()
-pub fn caller() -> implicit given:word
-  expand Read(implicit)
-  expand Read(given,u32)
-"""
-        self.assertEqual(observe(self.export(source, [], outputs=2)), (2, 2))
-        self.check_framed("sourceProgram", "sourceEvaluation")
-
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level
   static for n in [3]
-    static for {n} in ..{n}
-      Item{n}={n}
-    static for value in [n]
-      Count=value
-family Reads Count
+    static for item in ..n
+      Item{item}=item
+    Count=n
+family Reads score
   static for member in Level
-    fn score_{member}():word => Count
+    fn score_{member}():word => score
 instantiate Reads 7
 pub fn caller() -> item count score:word
-  return Level::Item2, Level::Count, score_Count()?
+  return Level::Item2, Level::Count, score_Count()
 """, [])
         assert observe(fn) == (2, 3, 7)
 
-    def test_nested_bare_column_preserves_supplied_outer_hole(self):
-        source = """fragment Widths(place dst, place fixed, syntax `Lane`=u32, syntax loop=for)
-  static loop {Lane} in [u8]
-    static loop Lane in [u16]
-      dst = sizeof<{Lane}>() *% 100 +% sizeof<Lane>()
-      fixed = sizeof<u32>()
-    dst +%= sizeof<{Lane}>() *% 1000
+    def test_a_supplied_type_and_nested_columns_remain_distinct(self):
+        source = """fragment Widths(place dst, place fixed, syntax T=u32)
+  static for Outer in [u8]
+    static for Inner in [u16]
+      dst = sizeof<Outer>() *% 100 +% sizeof<Inner>()
+      fixed = sizeof<T>()
+    dst +%= sizeof<Outer>() *% 1000
 pub fn caller() -> result first:word
   expand Widths(result,first)
 """
-        self.assertEqual(observe(self.export(source, [], outputs=2)), (1102, 4))
-        self.check_framed("sourceProgram", "sourceEvaluation")
+        for argument, width in (("", 4), (",u16", 2)):
+            program = source.replace("Widths(result,first)", f"Widths(result,first{argument})")
+            self.assertEqual(observe(self.export(program, [], outputs=2)), (1102, width))
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_nested_argument_selection_shadows_the_outer_column(self):
         source = """fn pair(x y:word):word => x *% 10 +% y
 fn next(item:word):word => item +% 1
 fragment Read(place dst, place first, place last)
   dst = pair(static for item in [first last] =>
-    pair(static for item in [item last] => next(..)?)?)?
+    pair(static for item in [item last] => next(..)))
 pub fn caller():word
   `true` := 4
   high := 7
   let dst:word
   expand Read(dst, `true`, high)
-  return dst +% next(static for item in [`true`] => next(..)?)?
+  return dst +% next(static for item in [`true`] => next(..))
 """
         self.assertEqual(observe(self.export(source, []))[0], 674)
         self.check_framed("sourceProgram", "sourceEvaluation")
@@ -4148,14 +3687,14 @@ pub fn caller(i:word) -> total arguments saved:word
   static for n in [i]
     static for n in ..2
       acc +%= i +% n
-  static {n} := 9
+  static prior := 9
   static n := 3
   static for n in ..n
     acc +%= (
   n)
   value := pair(static for n in 1..n =>
-    n)? +% n
-  return acc, value, {n}
+    n) +% n
+  return acc, value, prior
 """, [WORD])
         assert observe(fn, 10) == (24, 15, 9)
 
@@ -4172,55 +3711,50 @@ pub fn caller(value:word) -> total nested outside:word
   inner := 0
   static if true
     static value := 3
-    static for amount in [in]
-      static for _ amount amount Entries
-        static value := 5
-        plus edit sum {amount} ?
-    static for value amount in [6 in]
-      inner +%= pair(static for _ amount amount Entries => pass(static for value in [7] => amount)?)?
+    static for _ amount in Entries
+      static value := 5
+      plus(edit sum, amount)
+    static for value in [6]
+      inner +%= pair(static for _ amount in Entries => pass(static for value in [7] => amount))
     static for label in Key
       sum +%= Key::{label}
-  return sum, inner, pair(static for _ amount in Entries => amount)?
+  return sum, inner, pair(static for _ amount in Entries => amount)
 """
         assert observe(self.export(source, [WORD]), 9) == (22, 94, 94)
-        inline = source.replace(" Entries", " [First value, Second 4]")
+        inline = source.replace("in Entries", "in [First value, Second 4]")
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_helper_defaults_keep_their_scope_in_a_callers_loop(self):
         (self.work / "provider.vive").write_text("""codes Left = Width=1
 fn pick(slot:word):word => slot
-pub fragment Read(place dst, syntax items, syntax book=Left, n:u8={book}::Width, syntax slot=items[{book}::Width])
-  dst +%= word(n) +% pick(..)?
+pub fragment Read(place dst, place items, syntax book=Left, n:u8=book::Width, place slot=items[book::Width])
+  dst +%= word(n) +% pick(..)
 pub fragment Count(place dst, xs:word[Left::Width])
   dst +%= Left::Width +% xs[0]
-pub fragment Head(place dst, syntax root=L, n:u8={root}eft::Width)
+pub fragment Head(place dst, syntax book=Left, n:u8=book::Width)
   dst +%= word(n)
-pub fragment Plain(place dst, syntax slot)
-  dst +%= pick(..)?
-pub fragment Steps(place dst, syntax op)
-  op for n in [7]
-    dst +%= n
+pub fragment Plain(place dst, place slot)
+  dst +%= pick(..)
 """)
-        fn = self.export("""import provider (Read, Count, Head, Plain, Steps)
+        fn = self.export("""import provider (Read, Count, Head, Plain)
 codes Right = Width=2
-fragment Select(place dst, place other, syntax values, syntax key=Left)
+fragment Select(place dst, place other, place values)
   static for key in [Right]
     expand Read(dst, values)
     expand Read(other, values, key)
     expand Count(dst, [4])
     expand Head(dst)
-    expand Head(other, L)
+    expand Head(other, key)
   static for key in [values[0]]
     expand Plain(other, key)
-  static for key in ..1
-    expand Read(dst, values)
+  expand Read(dst, values)
 family Worker name
   fn name():word
     xs := [2,5,9]
     acc := 0
-    static for `Left` in [Right]
+    static for Left in [Right]
       expand Read(acc, xs)
-      expand Read(acc, xs, {Left})
+      expand Read(acc, xs, Left)
     return acc
 instantiate Worker test
 pub fn caller() -> lexical selected worker:word
@@ -4228,83 +3762,39 @@ pub fn caller() -> lexical selected worker:word
   a := 0
   b := 0
   expand Select(a, b, values)
-  static for keyword in [static]
-    expand Steps(a, keyword)
-  return a, b, test()?
+  static for n in [7]
+    a +%= n
+  return a, b, test()
 """, [])
         self.assertEqual(observe(fn), (29, 18, 17))
         self.check_framed("sourceProgram")
 
-    def test_fragment_holes_only_select_supplied_columns(self):
-        provider = self.work / "provider.vive"
-        helper = """codes Rates = One=11 A_One=13 A_Two=19
+    def test_imported_defaults_do_not_capture_same_named_columns(self):
+        (self.work / "provider.vive").write_text("""codes Rates = A_One=13 A_Two=19
 fragment Pick(place dst,syntax key,n:word=word(Rates::{key}))
   dst = n
-"""
-        outer = """pub fragment Read(place dst,syntax x,syntax T=Two)
+pub fragment Read(place dst,syntax x,syntax T=Two)
   expand Pick(dst,{x}_{T})
-"""
-        caller = """import provider (Read)
-pub fn caller() -> dst:word
-  static for (X,T) in [(A,One)]
-    expand Read(dst,X)
-"""
-        provider.write_text(helper + outer)
-        self.assertEqual(observe(self.export(caller, []))[0], 19)
-        self.assertEqual(observe(self.export(caller.replace("dst,X)", "dst,X,T)"), []))[0], 13)
-        requested = outer.replace("syntax T=Two", "syntax other={T}")
-        provider.write_text(helper + requested.replace("{x}_{T}", "{x}_{other}"))
-        self.assertEqual(observe(self.export(caller, []))[0], 13)
-        self.source.write_text(caller)
-        unfilled = outer.replace("syntax T=Two", "syntax other=T")
-        for body in (requested, unfilled, unfilled.replace("{x}_{T}", "{T}")):
-            provider.write_text(helper + body)
-            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "{T}")
-
-        provider.write_text(helper + """pub fragment Read(place dst,syntax T=First)
-  static for (T,`T`) in [(One,Two)]
-    expand Pick(dst,A_{`T`})
 """)
-        caller = """import provider (Read)
+        source = """import provider (Read)
 pub fn caller() -> dst:word
-  static for {`T`} in [Other]
-    expand Read(dst)
+  static for (x,T) in [(A,One)]
+    expand Read(..)
 """
-        self.assertEqual(observe(self.export(caller, []))[0], 19)
-        self.assertEqual(observe(self.export(caller.replace("Read(dst)", "Read(dst,Other)"), []))[0], 19)
+        for args, price in (("..", 19), ("dst,x", 19), ("dst,x,T", 13)):
+            program = source.replace("Read(..)", f"Read({args})")
+            self.assertEqual(observe(self.export(program, [], outputs=1)), (price,))
 
-        provider.write_text(helper + """pub fragment Read(place dst,syntax {`T`}=One)
-  static for {`T`} in [Two]
-    expand Pick(dst,A_{T})
-pub fragment Local(place dst,syntax op)
-  op for slot in [Two]
-    dst = word(Rates::A_{slot})
-""")
-        caller = """import provider (Read,Local)
-fragment Wrap(place dst)
-  static for {T} in [One]
-    expand Read(dst,T)
-family Make name
-  pub fn name() -> nested direct suffix:word
-    expand Wrap(nested)
-    static for {T} in [One]
-      expand Read(direct,T)
-    static for op slot in [static One]
-      expand Local(suffix,op)
-instantiate Make caller
-"""
-        self.assertEqual(observe(self.export(caller, [])), (13, 13, 19))
-
-    def test_forwarded_role_prefers_an_exact_column(self):
+    def test_forwarded_role_follows_the_lexical_column(self):
         fn = self.export("""fn pass(x0:word):word => x0
 pub fn caller() -> plain via quoted:word
   left := 7
   right := 11
   static for x0 in [left]
+    plain = pass(x0)
+    via = pass(..)
     static for `x0` in [right]
-      plain = pass(x0)?
-      via = pass(..)?
-      quoted = pass(`x0`)?
+      quoted = pass(..)
   return plain, via, quoted
 """, [])
         self.assertEqual(observe(fn), (7, 7, 11))
@@ -4326,40 +3816,38 @@ pub fn caller() -> plain repeated supplied:word
         self.assertEqual(observe(fn), (7, 14, 22))
         self.check_framed("sourceProgram")
 
-    def test_a_list_keeps_its_supplier_under_a_rebound_column(self):
+    def test_a_type_list_keeps_its_supplier_across_nested_scopes(self):
         source = """type Local = u32
 fragment Visit(place dst,syntax rows)
-  static for {Local} in [u64]
+  static for Local in [u64]
     static for ty in rows
       dst = ty.bit_width
-fragment Work(place dst,syntax T=Local,syntax rows=[{T}],syntax dot=.)
-  static for T in [u16]
-    expand Visit(..)
+fragment Work(place dst,syntax T=Local,syntax rows=[T])
+  expand Visit(..)
 pub fn caller() -> a b c d literal selected:word
   expand Work(a)
   static for Local in [u8]
     expand Work(b,Local)
-    expand Work(d,{Local},[{Local}])
+    expand Work(d,Local,[Local])
   expand Work(c,Local,[Local])
-  static for {`Local`} in [u8]
-    expand Work(literal,`Local`)
-    expand Work(selected,{`Local`})
+  static for Pick in [u8]
+    expand Work(literal,Local)
+    expand Work(selected,Pick)
 """
-        for args in ("dst,rows", "..", "{dot}{dot}"):
+        for args in ("dst,rows", ".."):
             with self.subTest(args=args):
                 fn = self.export(source.replace("Visit(..)", f"Visit({args})"), [], outputs=6)
                 self.assertEqual(observe(fn), (32, 8, 32, 8, 32, 8))
                 self.check_framed("sourceProgram")
 
-    def test_a_quoted_name_keeps_its_selected_suffix_in_a_forwarded_list(self):
+    def test_a_forwarded_list_keeps_the_supplied_suffix(self):
         source = """record Row A_left_end:word[2] A_right_end:word[2] derive copy forget
 fragment Relay(place row, syntax keys)
-  static for {Side} in [right]
+  static for side in [right]
     static for pick in keys
       row.{pick}[0] = 7
-fragment Give(place row, syntax stem=`A`, syntax keys=[{stem}_{Side}_end])
-  static for {Side} in [left]
-    expand Relay(..)
+fragment Give(place row, syntax stem=A, syntax side=left, syntax keys=[{stem}_{side}_end])
+  expand Relay(..)
 pub fn caller():word
   row := Row([1,3],[2,4])
   held := row.A_right_end[..]
@@ -4371,16 +3859,15 @@ pub fn caller():word
         self.source.write_text(source.replace("held := row.A_right_end", "held := row.A_left_end"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
-    def test_a_body_tuple_cannot_replace_prior_operand_components(self):
+    def test_a_relay_keeps_priced_operands_and_list_defaults(self):
         fn = self.export("""codes Fees = left=41 right=42 Xleft=11 Xright=13
-fragment Add(place dst,syntax price)
-  dst = dst +% word({price})
-fragment Write(place dst,syntax {Which},syntax price,y:word,syntax rows=[{y}],syntax extra=Fees::X{Which})
-  static for {Which} y in [left 3]
-    static for value in rows
-      dst = word({price}) +% value
-      expand Add(..)
-      expand Add(dst,extra)
+fragment Add(place dst,price:word)
+  dst = dst +% price
+fragment Write(place dst,syntax side,price:word,y:word,syntax rows=[y],extra:word=Fees::X{side})
+  static for value in rows
+    dst = price +% value
+    expand Add(..)
+    expand Add(dst,extra)
 fragment Wrap(place dst,syntax path)
   expand Write(dst,path,Fees::{path},9)
 pub fn caller() -> dst:word
@@ -4389,88 +3876,59 @@ pub fn caller() -> dst:word
         self.assertEqual(observe(fn), (106,))
         self.check_framed("sourceProgram")
 
-    def test_a_private_column_keeps_the_same_label_in_a_joined_layout(self):
-        source = """codes Width = first=2 second=4 third=8
-type Cell_first = bytes<u16be>
-type Cell_second = bytes<u32be>
-type Cell_third = bytes<u64be>
-fragment Store(place data,place dst,syntax T)
-  static for `T` in [second]
-    static for T in [third]
-      data.Cell_{`T`}[0] = 513
-      dst = word(Width::{`T`})
+    def test_a_selected_label_keeps_its_byte_layout_and_width(self):
+        source = """codes Width = Small=2 Medium=4 Wide=8
+type Cell_Small = bytes<u16le>
+type Cell_Medium = bytes<u32be>
+type Cell_Wide = bytes<u64be>
+fragment Store(place data,place dst,syntax key)
+  data.Cell_{key}[0] = 513
+  dst = word(Width::{key})
 pub fn caller(edit data:mutbytes) -> dst:word
-  static for OUTER in [first]
-    expand Store(data,dst,`T`)
+  static for key in [SIZE]
+    expand Store(..)
 """
-        for outer, written in (("{T}", [0, 0, 2, 1]), ("{`T`}", [2, 1])):
-            fn = self.export(source.replace("OUTER", outer), [BYTE, c.c_size_t], outputs=1)
+        for size, written in (("Small", [1, 2]), ("Medium", [0, 0, 2, 1]), ("Wide", [0] * 6 + [2, 1])):
+            fn = self.export(source.replace("SIZE", size), [BYTE, c.c_size_t], outputs=1)
             data = (c.c_uint8 * 8)(*range(8))
             self.assertEqual(observe(fn, data, len(data)), (len(written),))
             self.assertEqual(list(data), written + list(range(len(written), 8)))
 
-    def test_a_callers_quote_does_not_change_the_issuers_layout(self):
-        pair = "(Cell,`Cell`) in [(Small,Wide)]"
-        for slot, binder, operand, caller, written in (
-            ("Cell", "{`Cell`} in [Wide]", "`Cell`", "`Cell`", [1, 2]),
-            ("Cell", pair, "`Cell`", "{`Cell`}", [0] * 6 + [2, 1]),
-            ("`Cell`", pair, "Cell", "{Cell}", [1, 2, 0, 0]),
-        ):
-            fn = self.export(f"""type Cell = bytes<u16le>
-type Small = bytes<u32le>
-type Wide = bytes<u64be>
-fragment Write(place data,syntax layout)
-  data.{{layout}}[0] = 513
-fragment Store(place data,syntax {slot})
-  static for {binder}
-    expand Write(data,{operand})
-pub fn caller(edit data:mutbytes):word
-  static for {caller} in [Other]
-    expand Store(data,{caller})
-  return 0
-""", [BYTE, c.c_size_t], outputs=1)
-            data = (c.c_uint8 * 8)(*range(8))
-            self.assertEqual(observe(fn, data, len(data)), (0,))
-            self.assertEqual(list(data), written + list(range(len(written), 8)))
-
-    def test_relay_keeps_a_literal_layout_and_its_quoted_column_distinct(self):
+    def test_a_literal_and_a_forwarded_layout_keep_distinct_offsets(self):
         fn = self.export("""type Cell = bytes<u32be>
 type Narrow = bytes<u16le>
 type Other = bytes<u32le>
 fragment Write(place data,syntax layout,i:word)
-  static for {Cell} in [Other]
+  static for Cell in [Other]
     data.{layout}[@i] = 513
-fragment Choose(place data,syntax {Name})
-  static for {Name} in [Narrow]
-    expand Write(data,Cell,0)
-    expand Write(data,{Cell},4)
+fragment Choose(place data,syntax selected)
+  expand Write(data,Cell,0)
+  expand Write(data,selected,4)
 pub fn caller(edit src:mutbytes):word
-  expand Choose(src,`Cell`)
+  expand Choose(src,Narrow)
   return 7
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 8)(*range(8))
         self.assertEqual(observe(fn, data, len(data)), (7,))
         self.assertEqual(list(data), [0, 0, 2, 1, 1, 2, 6, 7])
 
-    def test_an_open_layout_keeps_its_first_matching_column(self):
-        for first, column, layout, call in (("{Left}", "{key}", "{`key`}", "Write"),
-                                            ("{Left}", "{`key`}", "{key}", "Write"),
-                                            ("{Left}", "{key}", "`key`", "Relay"),
-                                            ("{first}", "{key}", "{`key`}", "Write")):
-            fn = self.export(f"""bytefields Left 3 tag:u8@0
+    def test_direct_and_relayed_bytefields_keep_their_offsets(self):
+        source = """bytefields Left 3 tag:u8@0
 bytefields Middle 3 tag:u8@1
 bytefields Right 3 tag:u8@2
-fragment Write(place data,syntax `key`,syntax first=Left)
-  static for {first} in [Right]
-    static for {column} in [Middle]
-      bytes.write data {layout}.tag 77 ?
-      bytes.write data {column}.tag 33 ?
-fragment Relay(place data,syntax name)
-  expand Write(data,{{name}})
+fragment Write(place data,syntax layout)
+  static for column in [Middle]
+    bytes.write data layout.tag 77 ?
+    bytes.write data column.tag 33 ?
+fragment Relay(place data,syntax layout)
+  expand Write(..)
 pub fn caller(edit src:mutbytes):word
-  expand {call}(src,{{Left}})
+  static for column in [Right]
+    expand CALL(src,column)
   return 7
-""", [BYTE, c.c_size_t], outputs=1)
+"""
+        for call in ("Write", "Relay"):
+            fn = self.export(source.replace("CALL", call), [BYTE, c.c_size_t], outputs=1)
             data = (c.c_uint8 * 3)(5, 11, 17)
             self.assertEqual(observe(fn, data, len(data)), (7,))
             self.assertEqual(list(data), [5, 33, 77])
@@ -4481,15 +3939,15 @@ pub fn caller(edit src:mutbytes):word
 type Wide_BE = bytes<u24be>
 type Short_LE = bytes<u16le>
 type Wide_LE = bytes<u24le>
-fragment Set(place dst,syntax saved)
-  static for {Order} in [BE]
+fragment Set(place dst,place saved)
+  static for Order in [BE]
     saved[@0] = 42
     dst = saved.stride
-fragment Relay(place dst,syntax saved)
-  static for ({Width},{Order}) in [(Wide,LE)]
+fragment Relay(place dst,place saved)
+  static for Width in [Wide]
     expand Set(..)
 pub fn caller(edit src:mutbytes) -> out:word
-  static for Width in [Short]
+  static for Width Order in [Short LE]
     expand Relay(out,src.{Width}_{Order})
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 3)(1, 2, 3)
@@ -4497,19 +3955,18 @@ pub fn caller(edit src:mutbytes) -> out:word
         self.assertEqual(list(data), [42, 0, 3])
         self.check_framed("sourceProgram")
 
-    def test_rebinding_a_default_selects_only_its_forwarded_component(self):
+    def test_refusing_a_second_view_preserves_the_first_edit(self):
         fn = self.export("""type Small = bytes<u16le>
 type Wide = bytes<u24be>
-fragment Set(syntax first,syntax next,place dst)
-  {first}[@0] = 42
-  {next}[@2] = 43
-  dst = {next}.stride
-fragment Relay(place x,syntax {mid},place dst,syntax {via}={mid})
-  static for {via} in [Wide]
-    expand Set(x.{mid},x.{via},dst)
+fragment Set(place first,place next,place dst)
+  first[@0] = 42
+  next[@2] = 43
+  dst = next.stride
+fragment Relay(place data,syntax first,place dst,syntax next=Wide)
+  expand Set(data.{first},data.{next},dst)
 pub fn caller(edit src:mutbytes) -> out:word
-  static for {K} in [Small]
-    expand Relay(src,{K},out)
+  static for layout in [Small]
+    expand Relay(src,layout,out)
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
         self.assertFalse(fn(data, 4, c.byref(WORD())))
@@ -4518,144 +3975,130 @@ pub fn caller(edit src:mutbytes) -> out:word
         self.assertEqual(list(data), [42, 0, 0, 0, 43])
         self.check_framed("sourceProgram")
 
-    def test_a_shadowed_column_cannot_change_a_default_lender(self):
+    def test_a_default_list_cannot_change_the_declared_lender(self):
         self.source.write_text("""signature Pair first:&owner second:&owner
 fragment Borrow(syntax F=first,syntax rows=[F])
-  static for F in [second]
-    static for source in rows
-      readOne := fn(..g:Pair):&owner@g.second
-        return &g.{source}
+  static for source in rows
+    readOne := fn(..g:Pair):&owner@g.second
+      return &g.{source}
 pub fn caller():word
   expand Borrow()
   return 0
 """)
         self.assert_rejected([VIVE, "check", self.source], "must derive")
 
-    def test_forwarded_holes_in_nested_defaults(self):
-        independent = """codes First = Fee=3
+    def test_nested_catalog_defaults_change_only_with_explicit_arguments(self):
+        source = """codes First = Fee=3
 codes Second = Fee=7
 codes Third = Fee=11
 fragment Read(place dst,syntax book,n:word=book::Fee)
   dst = n
-fragment Select(place a,place b,place c,syntax T=First,syntax U=First,syntax `true`=First)
-  static for T in [Second]
-    static for {T} in [Third]
-      expand Read(a,U)
-      expand Read(b,{U})
-  static for P in [Second]
-    static for {P} in [Third]
-      expand Read(c,{P})
-  static for {true} in [Second]
-    c +%= `true`::Fee
+fragment Select(place a,place b,place c,syntax left=First,syntax right=First)
+  expand Read(a,left)
+  expand Read(b,right)
+  expand Read(c,Third)
+  c +%= First::Fee
 pub fn caller() -> a b c:word
-  expand Select(a,b,c)
+  static for left in [Second]
+    static for right in [Third]
+      expand Select(..)
 """
-        bound = independent.replace("Read(a,U)", "Read(a,T)").replace("Read(b,{U})", "Read(b,{T})")
-        for program, expected in ((independent, (3, 3, 14)), (bound, (7, 11, 14))):
+        for args, expected in (("..", (3, 3, 14)), ("..,left,right", (7, 11, 14))):
+            program = source.replace("Select(..)", f"Select({args})")
             self.assertEqual(observe(self.export(program, [])), expected)
             self.check_framed("sourceProgram")
 
     def test_qualified_members_keep_their_row_through_calls(self):
         fn = self.export("""codes K = x=3 y=7 z=11
-fragment Read(place dst,syntax key,n:word=key)
+fragment Read(place dst,n:word)
   dst = n
 fragment Add(place dst,syntax key,n:word=K::{key})
   dst +%= n
-fragment Choose(place dst,syntax {T})
-  static for {T} in [z]
-    expand Read(dst,K::{T})
-family Make name T=x
+fragment Choose(place dst,syntax key=z)
+  expand Read(dst,K::{key})
+family Make name key=y
   fn name():word
     dst := 0
-    static for T in [y]
-      expand Read(dst,K::{T})
-      expand Add(dst,T)
+    expand Read(dst,K::{key})
+    expand Add(..)
     return dst
-instantiate Make chosen x
+instantiate Make chosen
 static table Names
-  x
-static for {T} in Names
-  fn selected():word
+  selected y
+static for name key in Names
+  fn name():word
     dst := 0
-    static for {T} in [y]
-      expand Read(dst,K::{T})
+    expand Read(dst,K::{key})
     return dst
 pub fn caller() -> fromWorker fromFragment fromTable:word
-  fromWorker = chosen()?
-  expand Choose(fromFragment,x)
-  fromTable = selected()?
+  fromWorker = chosen()
+  expand Choose(fromFragment)
+  fromTable = selected()
 """, [])
         self.assertEqual(observe(fn), (14, 11, 7))
         self.check_framed("sourceProgram")
 
-    def test_role_range_keeps_a_selected_hole(self):
-        fn = self.export("""fn read(src:word):word => src
-fragment Read(place dst, syntax src)
-  dst +%= read(..)?
-fragment Keep(place dst, syntax {value})
-  dst = {value}
-fragment Select(place a, place b, place c, place T, syntax one, syntax two, syntax data)
-  static for T in [one]
-    static for {T} in [two]
-      expand Keep(a,T)
-      expand Read(b,{T})
-      expand Read(c,data[{T}])
-  static for {last} in [one]
-    expand Read(b,{last})
+    def test_a_forwarded_index_keeps_the_selected_place(self):
+        fn = self.export("""fn fetch(src:word):word => src
+fragment Read(place dst, place src)
+  dst +%= fetch(..)
+fragment Select(place a, place b, place c, place one, place two, place data)
+  static for low in [one]
+    static for high in [two]
+      a = low
+      expand Read(b,high)
+      expand Read(c,data[high])
+    expand Read(b,low)
 pub fn caller() -> first second picked:word
   values:word[3] := [3 7 11]
-  idx := 0
   low := 1
   high := 2
   x := 0
   y := 0
   z := 0
-  expand Select(x,y,z,idx,low,high,values)
+  expand Select(x,y,z,low,high,values)
   return x,y,z
 """, [])
         self.assertEqual(observe(fn), (1, 3, 11))
         self.check_framed("sourceProgram")
 
-    def test_nested_selected_commands_keep_fragment_names(self):
+    def test_nested_copies_keep_local_names_and_generated_calls(self):
         fn = self.export("""fn f_3_7_5():word => 375
-fragment Store(place dst, syntax call)
-  dst +%= call
-fragment Pass(place dst, syntax selected, syntax outer, syntax command, syntax decl)
-  decl saved:word
-  saved = 4
-  command `n` := 5
-  expand Store(dst, f_{outer}_{selected}_{n}())
+fragment Store(place dst, n:word)
+  dst +%= n
+fragment Pass(place dst, static chosen, static outer)
+  saved := 4
+  static n := 5
+  expand Store(dst, f_{outer}_{chosen}_{n}())
   dst +%= saved
-fragment Pick(place dst, syntax op, syntax step, syntax sep, syntax cell={n})
-  static if false
-    later step skipped sep [9]
-      dst = skipped
-  op step (decl,
-           n) sep [(let,7)]
-    op step later sep [static]
-      later step m sep [2]
-        expand Pass(dst, n, cell, later, decl)
-        dst +%= n +% m
+fragment Pick(place dst, static outer)
+  static expand n in [7]
+    static for m in [2]
+      expand Pass(dst,n,outer)
+      dst +%= n +% m
 pub fn caller():word
   x := 0
   saved := 2
   static for n in [3]
-    static expand a b c in [static expand in, static expand in]
-      expand Pick(x,a,b,c)
+    static expand copy in ..2
+      expand Pick(x,n)
   return x *% 10 +% saved
 """, [])
         self.assertEqual(observe(fn)[0], 7762)
         self.check_framed("sourceProgram")
 
-    def test_shared_constant_survives_an_earlier_private_binding(self):
-        fn = self.export("""fragment Set(syntax m)
+    def test_a_private_constant_can_initialize_a_shared_place(self):
+        fn = self.export("""fragment Set(place dst)
   static n := 7
   static m := n+1
-fragment Wrap(place dst) local copy
+  dst = m
+fragment Wrap(place dst)
+  let copy:word
   expand Set(copy)
   dst = copy
 pub fn caller() -> shared nested:word
   static n := 2
+  let result:word
   expand Set(result)
   shared = result +% n
   expand Wrap(nested)
@@ -4684,35 +4127,30 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 10)
         self.check_framed("sourceProgram")
 
-    def test_selected_private_roots_can_share_a_completed_spelling(self):
-        fn = self.export("""fragment Add(place dst, syntax outer, syntax inner)
+    def test_runtime_loop_places_stay_private_in_a_relay(self):
+        fn = self.export("""fragment Add(place dst, outer:word, inner:word)
   dst +%= outer *% 10 +% inner
-fragment Pick(place dst, syntax loop, syntax decl, syntax sep, syntax key, syntax digit)
-  loop fresh_{key} sep 3..5
-    loop fresh_1 sep 1..3
-      expand Add(dst,fresh_{key},fresh_1)
-  decl slot_{digit}:word
-  slot_{digit} = 4
-  decl slot_1:word
-  slot_1 = 6
-  dst = dst *% 100 +% slot_{digit} *% 10 +% slot_1
+fragment Pick(place dst)
+  for outer in 3..5
+    for inner in 1..3
+      expand Add(..)
+  outer := 4
+  inner := 6
+  dst = dst *% 100 +% outer *% 10 +% inner
 pub fn caller():word
   x := 0
-  static expand a b c k in [for let in 1]
-    expand Pick(x,a,b,c,k,1)
+  expand Pick(x)
   return x
 """, [])
         self.assertEqual(observe(fn)[0], 14646)
         self.check_framed("sourceProgram")
 
-    def test_loop_keywords_and_private_places_can_share_a_prefix(self):
+    def test_numbered_tuple_rows_keep_private_columns(self):
         fn = self.export("""fragment Pick(place dst)
-  static for intro step tail decl in [tatic or n let]
-    decl i{tail}:word
-    i{tail} = 3
-    s{intro} f{step} s, f i i{tail} [4 6, 7 8]
-      dst +%= s +% f *% 10 +% i
-    dst +%= i{tail}
+  bias := 3
+  static for index, first i in [4 6, 7 8]
+    dst +%= index +% first *% 10 +% i
+  dst +%= bias
 pub fn caller():word
   i := 9
   x := 0
@@ -4722,170 +4160,105 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 1289)
         self.check_framed("sourceProgram")
 
-    def test_selected_input_named_in_keeps_the_loop_column_private(self):
-        fn = self.export("""fragment Sum(place dst, syntax {in}, syntax operand)
-  {in} for k in [7]
+    def test_a_private_loop_column_does_not_capture_a_value_input(self):
+        fn = self.export("""fragment Sum(place dst, operand:word)
+  static for k in [7]
     dst +%= k +% operand
 pub fn caller():word
   k := 9
   x := 0
-  static expand op in [static]
-    expand Sum(x, op, k)
+  expand Sum(x,k)
   return x *% 10 +% k
 """, [])
         self.assertEqual(observe(fn)[0], 169)
         self.check_framed("sourceProgram")
 
-    def test_selected_range_headers_keep_generated_locals(self):
+    def test_filtered_ranges_keep_lexical_locals_in_each_copy(self):
         fn = self.export("""fn f_5_1():word => 1
 fn f_5_2():word => 2
-fragment Add(place dst, syntax role, syntax index)
-  dst +%= role +% index
-fragment Walk(place dst, syntax decl, syntax cmd, syntax head, syntax sep, syntax key, syntax idx)
-  static p := 5
-  cmd head i sep 1..3
-    decl saved_{key}:word
-    saved_{key} = f_{p}_{i}()
-    head j_{idx} sep ..4 where j_{idx} > 1
-      expand Add(dst, saved_{key}, j_{idx})
+fragment Add(place dst, value:word, index:word)
+  dst +%= value +% index
+fragment Walk(place dst, static group)
+  static for i in 1..3
+    saved := f_{group}_{i}()
+    for j in ..4 where j > 1
+      expand Add(dst,saved,j)
 pub fn caller():word
-  saved_4 := 8
-  j_1 := 3
+  saved := 8
+  j := 3
   x := 0
-  static expand a b c d n in [let static for in 4, let static for in 5]
-    expand Walk(x,a,b,c,d,n,1)
-  return x *% 100 +% saved_4 *% 10 +% j_1
-
+  static expand round in ..2
+    expand Walk(x,5)
+  return x *% 100 +% saved *% 10 +% j
 """, [])
         self.assertEqual(observe(fn)[0], 3283)
         self.check_framed("sourceProgram")
 
-    def test_completed_default_name_keeps_its_suffix_in_an_unrelated_row(self):
+    def test_a_private_catalog_default_survives_a_same_named_column(self):
         fn = self.export("""codes Left = Width=1
-codes Lslotft = Width=45
-fragment Read(place dst, syntax n={n}, syntax slot=slot, syntax k=n{slot}ft)
-  dst = {k}::Width
+codes Base = Width=45
+fragment Read(place dst, syntax book=Base)
+  dst = book::Width
 pub fn caller() -> direct unrelated selected:word
-  static for n slot in [L e]
-    expand Read(direct)
-    static for other in [Left]
-      expand Read(unrelated)
-    static for Lslotft in [Left]
-      expand Read(selected)
+  expand Read(direct)
+  static for Base in [Left]
+    expand Read(unrelated)
+    expand Read(selected,Base)
 """, [])
         self.assertEqual(observe(fn), (45, 45, 1))
         self.check_framed("sourceProgram")
 
-    def test_helper_defaults_keep_supplied_columns_and_follow_unfilled_holes(self):
+    def test_imported_type_defaults_and_composed_names_keep_their_suppliers(self):
         (self.work / "provider.vive").write_text("""type T = u32
 type Wide = u16
-fragment Assign(place out, syntax key, value:word=word({key}.max))
-  out = value
-pub fragment Outer(place dst, syntax T=u8)
-  static for (T,`other`) in [(Wide,u8)]
-    static for {`T`} in [u8]
-      expand Assign(dst,T)
-pub fragment Inner(place dst, syntax {`T`}=u8)
-  static for {`T`} in [u8]
-    static for (`other`,{T}) in [(u8,u8)]
-      expand Assign(dst,T)
-pub fragment Pick(place dst, syntax op, syntax loop, syntax sep, syntax slot, syntax value={n})
-  op loop n sep [7]
-    op loop slot sep [5]
-      dst +%= {value}
-pub fragment Quoted(place dst, syntax T)
-  static for (T,`other`) in [(Wide,u8)]
-    static for (`T`,{other}) in [(Wide,u8)]
-      expand Assign(dst,`T`)
 type Other_Other = u8
-type Right_Right = u16
-pub fragment Suffix(place dst, syntax S)
-  static for (first,`S`) in [(Left,Right)]
-    expand Assign(dst,{S}_{S})
+fragment Assign(place out,syntax key,value:word=word(key.max))
+  out = value
+pub fragment Outer(place dst,syntax selected=Wide)
+  expand Assign(dst,selected)
+pub fragment Inner(place dst,syntax selected=T)
+  expand Assign(dst,selected)
+pub fragment Pick(place dst,static value=5)
+  dst +%= value
+pub fragment Suffix(place dst,syntax S)
+  expand Assign(dst,{S}_{S})
 """)
-        fn = self.export("""import provider (Outer, Inner, Pick, Quoted, Suffix)
+        fn = self.export("""import provider (Outer, Inner, Pick, Suffix)
+type T = u8
+type Wide = u8
 type Other_Other = u32
 pub fn caller() -> outer inner picked:word
-  static for T in [Wide]
-    expand Outer(outer,{T})
-  static for T in [T]
-    expand Inner(inner,`T`)
+  expand Outer(outer)
+  expand Inner(inner)
   picked = 0
-  static expand a b c in [static for in]
-    static for `n` in [n]
-      expand Pick(picked,a,b,c,`n`)
-    expand Pick(picked,a,b,c,`n`,{n})
-  quoted := 0
-  static for other in [1]
-    expand Quoted(quoted,`T`)
-  picked +%= quoted
-  static for `S` in [Other]
-    expand Suffix(quoted,{`S`})
-  picked +%= quoted
+  static for value in [7]
+    expand Pick(picked)
+    expand Pick(picked,5)
+  extra := 0
+  static for label in [Other]
+    expand Suffix(extra,label)
+  picked +%= outer +% extra
 """, [])
         self.assertEqual(observe(fn), (65535, 4294967295, 10 + 65535 + 4294967295))
         self.check_framed("sourceProgram")
 
-    def test_nested_headers_keep_selected_roles_distinct(self):
-        fn = self.export("""fragment Give(place dst, syntax key, x:word=word({key}.max))
+    def test_relays_keep_given_defaulted_and_private_types_distinct(self):
+        fn = self.export("""type Key = u32
+fragment Give(place dst, syntax item, x:word=word(item.max))
   dst = x
-fragment Ordinal(place dst, syntax T)
-  static for index, T in [u16]
-    expand Give(dst,T)
-fragment Pair(place dst, syntax T)
-  static for (T,`other`) in [(u32,u8)]
-    expand Give(dst,{`T`})
-fragment Nested(place dst, syntax {T})
-  static for op in [static]
-    op for T in [u16]
-      op for {T} in [u8]
-        op for (`T`,{`other`}) in [(u8,u8)]
-          expand Give(dst,T)
-fragment Collision(place dst, syntax `T`)
-  static for op in [static]
-    op for `T` in [u8]
-      op for (first,{T},{`other`}) in [(u16,u32,u8)]
-        expand Give(dst,{T})
-pub fn caller() -> ordinal pair nested clash:word
-  static for `T` in [u8]
-    expand Ordinal(ordinal,T)
-    expand Pair(pair,`T`)
-    expand Collision(clash,T)
-  expand Nested(nested,`T`)
-""", [], outputs=4)
-        self.assertEqual(observe(fn), (65535, 4294967295, 65535, 4294967295))
-        self.check_framed("sourceProgram")
-
-    def test_selected_loop_preserves_given_and_unfilled_roles_through_helpers(self):
-        fn = self.export("""type key = u32
-fragment Give(place dst, syntax item, x:word=word({item}.max))
-  dst = x
-fragment Relay(place dst, syntax key)
-  expand Give(dst,key)
-fragment Read(place given, place inner, syntax op, syntax loop, syntax sep, syntax `key`)
-  op loop key sep [u8]
-    expand Relay(given,`key`)
-    expand Relay(inner,{key})
-fragment Narrow(place dst, place literal, syntax op, syntax loop, syntax sep, syntax {`key`})
-  op loop key sep [u8]
-    literal = word(`key`.max)
-    expand Relay(dst,{key})
-fragment Wrap(place dst,place literal)
-  static expand a b c in [static for in]
-    expand Narrow(dst,literal,a,b,c,u16)
-fragment Both(place given, place inner)
-  static for key in [u16]
-    static expand a b c in [static for in]
-      expand Read(given,inner,a,b,c,key)
-fragment Exact(place dst, syntax key)
-  static for key in [u8]
-    expand Give(dst,key)
+fragment Read(place given,place inner,syntax supplied)
+  static for selected in [u8]
+    expand Give(given,supplied)
+    expand Give(inner,selected)
+fragment Narrow(place dst,place literal,syntax item=u8)
+  literal = word(Key.max)
+  expand Give(..)
 pub fn caller() -> given inner narrow literal near:word
-  expand Both(given,inner)
-  static for key in [u16]
-    expand Wrap(narrow,literal)
-  static for `key` in [u16]
-    expand Exact(near,key)
+  static for item in [u16]
+    expand Read(given,inner,item)
+    expand Narrow(narrow,literal)
+    static for item in [u8]
+      expand Give(near,item)
 """, [], outputs=5)
         self.assertEqual(observe(fn), (65535, 255, 255, 4294967295, 255))
         self.check_framed("sourceProgram")
@@ -4895,32 +4268,20 @@ pub fn caller() -> given inner narrow literal near:word
 fn f_X():word => 2
 fn f_Xk():word => 5
 fn f_XX():word => 3
-fragment Pick(place code,place call,syntax op)
-  op for k in [X]
+fragment Pick(place code,place call)
+  static for k in [X]
     code = word(Rates::k{k})
-    call = f_{k}k()? +% f_`k`()?
+    call = f_{k}k() +% f_{k}()
 pub fn caller() -> a b:word
-  static for op in [static]
-    expand Pick(a,b,op)
+  expand Pick(a,b)
 """, [], outputs=2)
         self.assertEqual(observe(fn), (13, 7))
-        self.check_framed("sourceProgram")
-
-    def test_selected_keywords_precede_binders(self):
-        fn = self.export("""fn pass(n:word):word => n
-pub fn caller() -> a b:word
-  static for select choose in [static for]
-    select choose choose in [4]
-      a = choose
-    b = pass(select choose select in [6] => select)?
-""", [])
-        assert observe(fn)[:2] == (4, 6)
         self.check_framed("sourceProgram")
 
     def test_table_cells_in_templates(self):
         fn = self.export("""fn pair(x y:word) -> out:word => x *% 10 +% y
 family Maker item
-  fn generated() -> out:word => pair(static for amount in [item, 4] => amount)?
+  fn generated() -> out:word => pair(static for amount in [item, 4] => amount)
 instantiate Maker 5
 fragment Visit syntax item syntax total
   static for amount in [item, 4]
@@ -4934,32 +4295,33 @@ pub fn caller(i:word) -> first second third:word
   prior := sum
   static n := 3
   expand Visit(n, sum)
-  return prior, sum, generated()?
+  return prior, sum, generated()
 """, [WORD])
         assert observe(fn, 0) == (11, 18, 54)
         assert observe(fn, 1) == (13, 20, 54)
 
-    def test_mixed_template_input(self):
+    def test_a_generated_signature_and_supplied_worker(self):
         (self.work / "family.vive").write_text("""pub family Named name fields
   arithmetic wrapping
-  signature {name}Inputs fields
+  signature {name}Inputs(..fields)
   fn name(..{name}Inputs):word
 
-pub fragment Apply syntax worker syntax inputs
-  return worker inputs?
+pub fragment Apply(syntax worker, base:word, delta:u8)
+  return worker(base,delta)
 """)
         source = """import family (Named, Apply)
 places: word
 
-instantiate Named offset (base:word, delta:u8)
+signature Pair(base:word, delta:u8)
+instantiate Named(offset,Pair)
   return base + word(delta)
 
 fn shifted(base):word
-  expand Apply offset (base, u8(7))
+  expand Apply(offset,base,u8(7))
 
 pub fn caller x -> low high original
-  first := shifted(x)?
-  next := offset(first, u8(1))?
+  first := shifted(x)
+  next := offset(first, u8(1))
   return first next x
 """
         fn = self.export(source, [WORD])
@@ -4969,9 +4331,9 @@ pub fn caller x -> low high original
         self.check_framed("sourceProgram")
         site = self.work / "invalid.vive"
         for original, broken, location in [
-            ("(base:word, delta:u8)", "(base:word,, delta:u8)", "4:37"),
-            ("(base:word, delta:u8)", "(base:word, delta:u8,)", "4:47"),
-            ("(base, u8(7))", "(base, u8(7])", "8:30"),
+            ("(base:word, delta:u8)", "(base:word,, delta:u8)", "4:26"),
+            ("Named(offset,Pair)", "Named(offset,Pair,)", "5:30"),
+            ("base,u8(7))", "base,u8(7])", "9:28"),
         ]:
             site.write_text(source.replace(original, broken))
             self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:{location}:")
@@ -4995,25 +4357,25 @@ fragment Combine(place score, scale, saved, left, right)
   ..body
   score = saved * scale + left * 10 + right + left
 fragment Apply(syntax worker, place score, scale, saved, left, place n)
-  expand worker(score, .., step(..)?)
+  expand worker(score, .., step(..))
     ..body
 fn step(edit n:word) -> value:word
   n += 1
   guard n != 3
   return n
 
-family Invoker(name, scale, worker, use)
+family Invoker(name, scale, worker)
   pub fn name(val n:word) -> state result good:word
     let sum:word
     on fail goto failed
-    use Apply(worker, sum, .., n, step(edit n)?, n)
+    expand Apply(worker, sum, .., n, step(edit n), n)
       n += 1
     return n, sum, 1
     failed:
     return n, 0, 0
 
 static for name scale in [(caller,100)]
-  instantiate Invoker .. Combine expand
+  instantiate Invoker .. Combine
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 3) == (6, 349, 1)
@@ -5036,7 +4398,7 @@ fn bump(edit dst:word)
   dst +%= 1
 pub fn caller(n:word) -> before after last:word
   out := n
-  bump(edit out)?
+  bump(edit out)
   first := out
   expand twice out
   return n, first, out
@@ -5079,9 +4441,9 @@ fn exchange(edit data:mutbytes, x:word):word
 fragment Latch(place dst, input, place data) local Last
   Last:word := input
   dst = maskof(Signal, Read, Last: Last != 0, # )
-    Read: exchange(edit data, input +% 1)? != 0)
+    Read: exchange(edit data, input +% 1) != 0)
 pub fn caller(edit data:mutbytes, Read:word) -> selected latched seen:word
-  mask := maskof(Signal, Read: exchange(edit data, Read)? != 0, /* ( */
+  mask := maskof(Signal, Read: exchange(edit data, Read) != 0, /* ( */
     Write: data[0] != 0, Last: data[1] != 0)
   again := 0
   expand Latch(again, Read, data)
@@ -5109,8 +4471,8 @@ pub fn caller(edit data:mutbytes, Read:word) -> selected latched seen:word
         fn = self.export("""static for i, name in [start, end]
   fn offset_{name}(x:word):word => x +% i
 pub fn caller(x:word) -> lo hi sum:word
-  lo = offset_start(x)?
-  hi = offset_end(x)?
+  lo = offset_start(x)
+  hi = offset_end(x)
   total := 0
   static expand i, field factor in [hi 2, lo 4]
     total +%= field *% (factor +% i)
@@ -5141,7 +4503,7 @@ fn touch(x:word) -> y ! y
   y = x
 fn select(x):word => x != 0
 pub fn caller(x) -> packed acc accepted
-  select := select(x)?
+  select := select(x)
   lo high:word := 0
   acc = 1
   static for (dst, factor) in [(lo, 2), (high, 3)]
@@ -5178,8 +4540,8 @@ instantiate Offset(second, 5, true)
         fn = self.export("""import "offsets.vive" (first_offset, second_offset)
 places: word
 pub fn caller(x) -> low high original
-  low = first_offset(x)?
-  high = second_offset(x)?
+  low = first_offset(x)
+  high = second_offset(x)
   original = x
 """, [WORD])
         assert observe(fn, 7) == (5, 12, 7)
@@ -5189,9 +4551,9 @@ pub fn caller(x) -> low high original
 codes Relation = LessEqual Less
 fn relation_lt():word => Relation::Less
 fn relation_le():word => Relation::LessEqual
-fragment Match(tag, code, syntax read, expected, check) local value
+fragment Match(tag, code, syntax fetch, expected, check) local value
   if tag == code
-    value := read()?
+    value := fetch()
     guard value == expected
     return tag, value, tag == check
 pub fn caller(tag:word) -> op relation strict:word
@@ -5212,7 +4574,7 @@ pub fn caller(code:word) -> tag value okbit:word
     cheap, costly
   ]
     if Op::{name} == code
-      v := score_{name}(42)?
+      v := score_{name}(42)
       return code, v, 1
   fail
 """, [WORD])
@@ -5244,9 +4606,9 @@ instantiate Make narrow
 pub fn caller(seed) -> small edited wide
   x := u8(seed)
   cell := Cell(x)
-  n := narrow(cell)?
+  n := narrow(cell)
   drop cell
-  bump(edit x)?
+  bump(edit x)
   return word(n), word(x), seed +% 256
 """, [WORD])
         self.assertEqual(observe(fn, 255), (255, 2, 511))
@@ -5264,7 +4626,7 @@ pub family Pick
   pub fn pick<T:integer>(..Args):T
     let temp
     temp = value
-    extra := initial()?
+    extra := initial()
     return temp +% extra
   pub fn offset():word => 9
 """)
@@ -5273,7 +4635,7 @@ type T = u16
 instantiate Pick
 pub fn own:Echo => value
 pub fn caller(x:word) -> copied direct offset:word
-  return pick<word>(x)?, own<word>(x +% 1)?, offset()?
+  return pick<word>(x), own<word>(x +% 1), offset()
 """, [WORD])
         self.assertEqual(observe(fn, 70000), (70007, 70001, 9))
         self.check_framed("sourceProgram")
@@ -5286,7 +4648,7 @@ pub fn caller(x:word) -> copied direct offset:word
         (self.work / "items.vive").write_text("""pub signature Item(n:word=3)
 pub fragment Probe(place dst, syntax a, syntax b)
   pick := fn(..left:a, ..right:b):word => left.n *% 10 +% right.n
-  dst = pick()?
+  dst = pick()
 """)
         (self.work / "firm.vive").write_text("""import items (Item as Base, Probe)
 namespace
@@ -5309,15 +4671,16 @@ instantiate Build Args
 pub fn caller() -> pair chosen sibling:word
   let nested:word
   expand Verify(nested, Args)
-  return both()? *% 100 +% nested, picked()?, inner()?
+  return both() *% 100 +% nested, picked(), inner()
 """, [])
         self.assertEqual(observe(fn), (3737, 4, 5))
         self.check_framed("sourceProgram")
 
     def test_lexical_arithmetic(self):
-        (self.work / "family.vive").write_text("""static for (policy, mode) in [(arithmetic,checked), (arithmetic,wrapping)]
-  policy mode
-  pub fn dec_{mode}(x:word):word => x - 1
+        (self.work / "family.vive").write_text("""static for tag in [wrapping]
+  arithmetic wrapping
+  pub fn dec_{tag}(x:word):word => x - 1
+pub fn dec_checked(x:word):word => x - 1
 pub family Check(name)
   fn name(x:word) -> y:word
     expand Dec(y, x)
@@ -5342,17 +4705,17 @@ instantiate Check(check_dec)
 instantiate Switch(switched)
 places: word
 pub fn caller(x select_check) -> low high rest
-  a := wrap_dec(x)?
-  guard dec_wrapping(x)? == a
+  a := wrap_dec(x)
+  guard dec_wrapping(x) == a
   b := 42
   if select_check == 1
-    b = check_dec(x)?
+    b = check_dec(x)
   if select_check == 2
-    b = switched(x)?
+    b = switched(x)
   if select_check == 3
-    b = dec_checked(x)?
+    b = dec_checked(x)
   if select_check == 4
-    b = selected(x)?
+    b = selected(x)
   return a, b, x - 1
 """, [WORD, WORD])
         assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
@@ -5379,7 +4742,7 @@ fn reverse(i:word): word
 pub fn caller(i:word) -> first second third:word
   x := wrapped[i]
   y := varying[i]
-  z := reverse(i)?
+  z := reverse(i)
   return x y z
 """, [WORD])
         for i, value in enumerate((3, 5, 7, 9, 11, 14, 15)):
@@ -5387,16 +4750,17 @@ pub fn caller(i:word) -> first second third:word
         for i in (7, 8, 2**64 - 1):
             assert not fn(i, *(c.byref(WORD()) for _ in range(3)))
 
-    def test_quoted_default_keeps_its_layout_across_a_body_column(self):
+    def test_a_layout_default_ignores_an_unrelated_quoted_column(self):
         fn = self.export("""codes Fee = tag=8 first=16 left=32
 type Lane_tag = bytes<u32le>
 type Lane_first = bytes<u16be>
 type Lane_left = bytes<u8>
-fragment Store(place data,syntax tag,syntax peer=`tag`,v:word=word(Fee::{peer}))
+fragment Store(place data,syntax peer=tag,v:word=word(Fee::{peer}))
   static for `tag` in [left]
     data.Lane_{peer}[0] = word(Fee::{peer}) +% v
 pub fn caller(edit src:mutbytes):word
-  expand Store(src,first)
+  static for peer in [first]
+    expand Store(src)
   return word(src[0])
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 4)(17, 18, 19, 20)
@@ -5405,7 +4769,7 @@ pub fn caller(edit src:mutbytes):word
         self.assertEqual(observe(fn, data, len(data)), (16,))
         self.assertEqual(list(data), [16, 0, 0, 0])
 
-    def test_protected_input_keeps_its_column_inside_a_layout_name(self):
+    def test_a_layout_name_can_join_both_supplied_columns(self):
         fn = self.export("""codes Fee = First=64 Left=8
 type Lane_Top_First = bytes<u16be>
 type Lane_Top_Left = bytes<u32le>
@@ -5413,18 +4777,16 @@ type Left = bytes<u32be>
 type Left_Tail = bytes<u16be>
 type Left_Top = bytes<u8>
 type LeftTop = bytes<u8>
-fragment Store(place data,syntax {pick},syntax tag,v:word=word(Fee::{pick}))
+fragment Store(place data,syntax pick,syntax tag,v:word=word(Fee::{pick}))
   data.Lane_{tag}_{pick}[0] = v
   data.{pick}_Tail[@4] = v
   data.{pick}_{tag}[@6] = v
   data.{pick}{tag}[@7] = v +% 1
-fragment Choose(place data,syntax T)
-  static for T in [Left]
-    static for Tag in [Top]
-      expand Store(data,T,Tag)
+fragment Choose(place data,syntax pick,syntax tag=Top)
+  expand Store(..)
 pub fn caller(edit src:mutbytes):word
-  static for {label} in [First]
-    expand Choose(src,{label})
+  static for label in [Left]
+    expand Choose(src,label)
   return word(src[0])
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 9)(*range(11, 20))
@@ -5432,20 +4794,18 @@ pub fn caller(edit src:mutbytes):word
         self.assertEqual(observe(fn, data, len(data)), (8,))
         self.assertEqual(bytes(data), b"\x08\0\0\0\0\x08\x08\x09\x13")
 
-    def test_rebound_input_keeps_the_other_byte_layout(self):
+    def test_a_narrow_edit_keeps_the_supplied_wide_layout(self):
         fn = self.export("""type Lane_Left = bytes<u16le>
 type Lane_Spare = bytes<u64be>
 fragment Write(place buf, syntax key)
   buf.Lane_{key}[0] = 513
-fragment Read(place buf, place dst, syntax T, syntax old)
-  static for T in [Left]
-    expand Write(buf,T)
+fragment Read(place buf, place dst, syntax old)
+  static for key in [Left]
+    expand Write(..)
     dst = buf.Lane_{old}[0]
-fragment Issue(place buf, place dst)
-  static for K in [Spare]
-    expand Read(buf,dst,K,K)
 pub fn caller(edit src:mutbytes) -> out:word
-  expand Issue(src,out)
+  static for key in [Spare]
+    expand Read(src,out,key)
 """, [BYTE, c.c_size_t], outputs=1)
         data = (c.c_uint8 * 8)(*b"abcdefgh")
         expected = b"\x01\x02cdefgh"

@@ -20,11 +20,11 @@ static for kind Tree Item prefix pairs in Collections
   fn clear_{kind} take tree:Tree, pattern edit h -> tree
     if pattern == 0
       using on fail tree
-      {prefix}_clear(edit tree)?
+      {prefix}_clear(edit tree)
       return
     if pattern == 3
       using on fail tree
-      {prefix}_clear_reuse(edit tree)?
+      {prefix}_clear_reuse(edit tree)
       return
     if !try invoke {prefix}_into_iter(move tree, iter)
       drop(tree)
@@ -33,12 +33,12 @@ static for kind Tree Item prefix pairs in Collections
     bits := pattern - 1
     i := 0
     while !try invoke {prefix}_into_reuse_empty(move iter, tree)
-      on fail {prefix}_into_drop(move iter)?
+      on fail {prefix}_into_drop(move iter)
       let item:Item
       if ((bits >> (i & 63)) & 1) == 0
-        item = {prefix}_into_next(edit iter)?
+        item = {prefix}_into_next(edit iter)
       else
-        item = {prefix}_into_next_back(edit iter)?
+        item = {prefix}_into_next_back(edit iter)
       static if pairs
         h = h * 33 + item.key
       static else
@@ -49,43 +49,43 @@ static for kind Tree Item prefix pairs in Collections
 fn clear_both take tree:Map take keys:Set, pattern edit h s -> tree keys
   scope
     using on fail keys
-    tree = clear_map(move tree, pattern, edit h)?
+    tree = clear_map(move tree, pattern, edit h)
   using on fail tree
-  keys = clear_set(move keys, pattern, edit s)?
+  keys = clear_set(move keys, pattern, edit s)
 
 fn insert edit tree:Map edit keys:Set val key
   resident := key
-  using on fail data := borrow_pair(key)?
-    btree_try_insert(edit tree, move resident, move data)?
-  btree_set_try_insert(edit keys, move key)?
+  using on fail data := borrow_pair(key)
+    btree_try_insert(edit tree, move resident, move data)
+  btree_set_try_insert(edit keys, move key)
 
 # Refill with descending keys that can force growth beyond the original reserve.
 pub fn clear_history n order prune pattern refill rounds -> result
-  tree := bounds_map_fixture(n, order, prune)?
+  tree := bounds_map_fixture(n, order, prune)
   let keys:Set
   scope
     using on fail tree
-    keys = bounds_set_fixture(n, order, prune)?
+    keys = bounds_set_fixture(n, order, prune)
   h, s, r := 7, 7, 0
   while true
     scope
       using on fail keys
       using on fail tree
-      count := btree_len(&tree)?
-      size := btree_set_len(&keys)?
+      count := btree_len(&tree)
+      size := btree_set_len(&keys)
       guard size == count
       h = h * 33 + count
       s = s * 33 + size
     if r == rounds break
-    tree keys = clear_both(move tree, move keys, pattern, edit h s)?
+    tree keys = clear_both(move tree, move keys, pattern, edit h s)
     using on fail keys
     using on fail tree
-    guard btree_len(&tree)? == 0
-    guard btree_set_len(&keys)? == 0
+    guard btree_len(&tree) == 0
+    guard btree_set_len(&keys) == 0
     for i in ..refill
-      insert(edit tree, edit keys, r * 65537 + refill - i)?
+      insert(edit tree, edit keys, r * 65537 + refill - i)
     r += 1
-  tree keys = clear_both(move tree, move keys, 1, edit h s)?
+  tree keys = clear_both(move tree, move keys, 1, edit h s)
   if h != s
     drop(tree, keys)
     fail
@@ -104,29 +104,29 @@ fn grow take tree:Words, reverse -> tree, count
         guard i == 4
         break
       i += 1
-    present = btree_len(&tree)?
+    present = btree_len(&tree)
     guard present == i
     if reverse == 0
-      btree_clear(edit tree)?
+      btree_clear(edit tree)
       count = present
       return
   if !try invoke btree_into_iter(move tree, iter)
     drop(tree)
     fail
   while !try invoke btree_into_reuse_empty(move iter, tree)
-    on fail btree_into_drop(move iter)?
-    using pair := btree_into_next_back(edit iter)?
+    on fail btree_into_drop(move iter)
+    using pair := btree_into_next_back(edit iter)
   count = present
 
 pub fn refused_growth refill reverse -> result
-  tree:Words := btree_init(4)?
+  tree:Words := btree_init(4)
   let h:word
-  tree h = grow(move tree, reverse)?
+  tree h = grow(move tree, reverse)
   using tree
   for i in ..refill
     key := refill - i
     value := key * 3
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
   popped := 0
   while true
     let pair:KeyValue<word,word>

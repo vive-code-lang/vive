@@ -1,13 +1,13 @@
 import replies (Wide, reply)
 
 pub fn run(n:Wide, flag:bool):Wide
-  match reply(n, false)?
+  match reply(n, false)
     Compared(_, _) => return 1
     Produced(_, _, _) => return 110
     Refused(_) => return 110
 
 pub fn scalar_discards(n:Wide, flag:bool):Wide
-  match reply(n, true)?
+  match reply(n, true)
     Produced(_, row, _) => return Wide(row.left)
     Compared(_, _) => return 100
     Refused(_) => return 100

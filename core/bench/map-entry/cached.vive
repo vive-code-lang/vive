@@ -4,7 +4,7 @@ pub type Vacant = MapVacant<owner,owner>
 places map:HashMap<owner,owner> key value:owner vac:Vacant
 
 pub fn open_entry take map key -> occ:MapEntry<owner,owner>, value ! vac
-  match map_entry(move map, move key)?
+  match map_entry(move map, move key)
     Occupied(entry, old) => return move entry, move old
     Vacant(entry) =>
       vac = move entry

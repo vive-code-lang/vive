@@ -20,9 +20,12 @@ structure Place where
 
 @[inline] def Place.path (p : Place) := ".".intercalate (p.root :: p.fields)
 
+def projectedToken (root : Token) (fields : List String) :=
+  {root with text := ".".intercalate (root.text :: fields)}
+
 def placeToken (t : Token) (arg : Expr) : Compile Token := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
-  return {base with text := ".".intercalate (base.text :: fields)}
+  return projectedToken base fields
 
 def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
   let path ← resolveOperand (← placeToken t arg)
@@ -94,6 +97,9 @@ structure IndexedPath where
   steps : Array IndexedStep
   ty : String
 
+def IndexedPath.receiver (path : IndexedPath) (site : Site) : Compile Place :=
+  resolvePlace (site.token "[") path.base
+
 partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
   let (item,fields) := fieldPath e
   let .index base _ index := item | return none
@@ -124,7 +130,7 @@ def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
 def fixedPacket? (e : Expr) : Compile (Option Expr) := do
   let .field _ tag := e | return none
   let some (source,format,offset) ← (← get).calls.fixedMember? declaredByteType? e | return none
-  let raw := Expr.field source {tag with text := format.spelling}
+  let raw := Expr.field source (tag.fieldAlias {tag with text := format.spelling})
   return some (.index raw tag.toSite (Expr.literalAt tag.toSite offset).atByte)
 
 /-- The raw extent includes any incomplete final field. Converting a
@@ -148,7 +154,8 @@ def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
 /-- Both a projection and a stored descriptor supply the same cell layout. -/
 def indexedBytes? (source : Expr) : Compile (Option (Expr × Core.Ty)) := do
   if let some view ← byteExtent? source then return some view
-  let some ty@(.packedBytes ..) := (← fieldType? source).bind (← get).calls.storageType? | return none
+  let some name ← fieldType? source | return none
+  let some ty@(.packedBytes ..) := (← get).calls.storageType? name | return none
   return some (source,ty)
 
 structure PackedIndex where
@@ -165,7 +172,7 @@ def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
     some {source := src,tag,layout := fmt,order?,pos := byte.getD index,
           stride := if byte.isSome then 1 else fmt.bytes : PackedIndex}
   if let some ordered := orderedField? base then
-    let src := ((← byteProjection? ordered.source).map Prod.fst).getD ordered.source
+    let src := ((← byteExtent? ordered.source).map Prod.fst).getD ordered.source
     return access src ordered.tag ordered.layout (some ordered.order)
   let view ← indexedBytes? base
   if let (none,.field src key) := (view,base) then
@@ -202,14 +209,14 @@ inductive IndexedAction where
 /-- Borrow each fixed array along the path, or a singleton for a final
     field. Core checks the enclosing representation before the projection. -/
 def accessView (site : Site) (root target : String) (steps : Array IndexedStep)
-    (index : Nat → Expr → Compile String) (access : IndexedAction) (value : String) : Compile Unit := do
+    (index : Nat → IndexedStep → Compile String) (access : IndexedAction) (value : String) : Compile Unit := do
   let write := access matches .write | .project true
   let mut place := root
   let mut idx := "0"
   let mut loans := []
   for h : i in [:steps.size] do
     let step := steps[i]
-    idx ← index i step.index
+    idx ← index i step
     let next := steps[i+1]?
     let last := next.isNone && (access matches .project _)
     if last || next.isSome || !step.fields.isEmpty then
@@ -233,10 +240,10 @@ def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → 
   if dest.isSome && target.any (·.byteCarrier != ty) then
     problem (site.token "[") s!"expected a {ty.spelling} window"
   let out ← dest.elim (freshSlot (calls.spelling ty)) pure
-  let place ← resolvePlace (site.token "[") window.path.base
+  let place ← window.path.receiver site
   captureUse place.root (if mutable then .edit else .read)
   accessView site place.path (calls.spelling window.elem) window.path.steps
-    (fun _ i => index i) (.project mutable) out
+    (fun _ step => index step.index) (.project mutable) out
   return out
 
 /-- A child can only lend from the initialized range of its own window. -/
@@ -259,7 +266,7 @@ private def borrowIndexed (site : Site) (kind elem root idx : String)
 def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile String)
     (dest : Option String := none) : Compile (Place × List String) := do
   let site := e.site
-  let base ← resolvePlace (site.token "[") path.base
+  let base ← path.receiver site
   captureUse base.root .read
   let mut place := base
   let mut loans := []

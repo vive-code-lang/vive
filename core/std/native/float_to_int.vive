@@ -91,7 +91,7 @@ end
 
 # MIPS splits the unsigned range at 2^31 or 2^63. Clang computes both
 # signed conversions. GCC takes the branch selected by the comparison.
-asm fragment MipsUnsigned threshold size read insert sign
+asm fragment MipsUnsigned threshold size extract insert sign
   static for eager in [true false]
     static if eager
       target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float __clang__
@@ -109,12 +109,12 @@ asm fragment MipsUnsigned threshold size read insert sign
       static if eager
         sub.d tmp, input, limit
         trunc.{size}.d tmp, tmp
-        {read} %[result], tmp
+        {extract} %[result], tmp
         ori %[bits], $zero, 1
         dsll %[bits], %[bits], {sign}
         xor %[result], %[result], %[bits]
         trunc.{size}.d tmp, input
-        {read} %[bits], tmp
+        {extract} %[bits], tmp
         c.olt.d flag, input, limit
         movt %[result], %[bits], flag
       static else
@@ -123,10 +123,10 @@ asm fragment MipsUnsigned threshold size read insert sign
         nop
         trunc.{size}.d limit, input
         b 2f
-        {read} %[result], limit
+        {extract} %[result], limit
         1: sub.d input, input, limit
         trunc.{size}.d limit, input
-        {read} %[result], limit
+        {extract} %[result], limit
         nor %[result], %[result], $zero
         {insert} %[result], $zero, {sign}, 1
         nor %[result], %[result], $zero
@@ -409,22 +409,22 @@ ambient fn below_integer = f64.lt
 # Targets without a machine variant can still convert representable values.
 pub fn native_f32_trunc_i32 value:f32 -> result
   if try invoke machine_f32_trunc_i32(u32(value.bits), raw) return i64(raw).bits
-  return checked_f32_i32(value)?
+  return checked_f32_i32(value)
 
 static for precision width in [f32 i64, f64 i32, f64 i64]
   pub fn native_{precision}_trunc_{width} value:precision -> result
     if try invoke machine_{precision}_trunc_{width} value.bits result return
-    return checked_{precision}_{width}(value)?
+    return checked_{precision}_{width}(value)
 
 pub fn native_f64_trunc_u32 value:f64 -> result
   bits := value.bits
   if try invoke machine_f64_trunc_u32 bits small return small.bits
   if try invoke narrow_f64_trunc_u32(u32(bits.low), u32(bits.high), small) return small.bits
-  return checked_f64_u32(value)?
+  return checked_f64_u32(value)
 
 pub fn native_f64x2_trunc_u32 a b:f64 -> x y
   if try invoke packed_f64x2_trunc_u32 a.bits b.bits pair return pair.low, pair.high
-  return native_f64_trunc_u32(a)?, native_f64_trunc_u32(b)?
+  return native_f64_trunc_u32(a), native_f64_trunc_u32(b)
 
 pub fn native_f64_trunc_u64 value:f64 -> result
   raw := value.bits
@@ -442,24 +442,24 @@ pub fn native_f64_trunc_u64 value:f64 -> result
     significand := fraction | (1 << f64.fraction_bits)
     if exponent < integral return significand >> (integral - exponent)
     return significand << (exponent - integral)
-  return checked_f64_u64(value)?
+  return checked_f64_u64(value)
 
 pub fn native_f64_rint_i64 value:f64 -> result
   bits := value.bits
   if try invoke machine_f64_rint_i64 bits result return
   if try invoke rint_x87(u32(bits.low), u32(bits.high), lo, hi)
     return (hi.bits << 32) | lo.bits
-  if try invoke abi_rounding() return whole_f64(value)?
-  return checked_f64_i64(rounded_f64(value)?)?
+  if try invoke abi_rounding() return whole_f64(value)
+  return checked_f64_i64(rounded_f64(value))
 
 pub fn native_f32_rint_i64 value:f32 -> result
   if try invoke machine_f32_rint_i64 value.bits result return
-  if try invoke abi_rounding() return whole_f32(value)?
-  return native_f64_rint_i64(widen_rint(value)?)?
+  if try invoke abi_rounding() return whole_f32(value)
+  return native_f64_rint_i64(widen_rint(value))
 
 pub fn native_f64_floor_i64 value:f64 -> result
   if try invoke machine_f64_floor_i64 value.bits result return
-  truncated := checked_f64_i64(value)?
-  whole := from_integer(truncated)?
-  lower := below_integer(value, whole)?
+  truncated := checked_f64_i64(value)
+  whole := from_integer(truncated)
+  lower := below_integer(value, whole)
   return truncated -% lower

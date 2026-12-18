@@ -11,7 +11,7 @@ fn query_key rank -> key:owner
   owner.from key rank ?
 
 fn make_pending rank id -> key:owner, value:OrderedPending
-  key = query_key(rank)?
+  key = query_key(rank)
   using on fail key
   check := id ^ 90
   let data:owner
@@ -34,27 +34,27 @@ fn empty_tree take tree:Tree edit h
 
 fn fill edit tree:Tree, n stride edit h
   for i in ..n
-    key value := make_pending(i * stride, i + 10)?
+    key value := make_pending(i * stride, i + 10)
     on fail
       settle_pair(Pair(move key, move value), edit h)
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
 
 # Check the returned owners and old occupancy before retrying growth.
 # A duplicate has a distinct payload which must be settled independently.
 fn incoming edit tree:Tree, mode edit h
   rank := if mode == 0 then 4 else 2
-  key value := make_pending(rank, 14)?
+  key value := make_pending(rank, 14)
   if try btree_try_insert(edit tree, move key, move value)
     h = 1
     return
   on fail
     settle_pair(Pair(move key, move value), edit h)
   guard btree_len(&tree) == 4 && key[0] == rank
-  found := btree_contains(&tree, &key)?
+  found := btree_contains(&tree, &key)
   if mode == 0
     guard found == 0
     h = 2
-    btree_try_insert(edit tree, move key, move value)?
+    btree_try_insert(edit tree, move key, move value)
   else
     guard found == 1
     h = 3
@@ -64,7 +64,7 @@ fn first_visit edit tree:Tree edit h
   let cur:BTreeCursor<owner,OrderedPending>
   if !try invoke btree_cursor_start(move tree, cur)
     h = h * 33 + 7
-    cur = btree_cursor_start(move tree)?
+    cur = btree_cursor_start(move tree)
   if try invoke btree_cursor_next(move cur, visit, held)
     while !try invoke btree_visit_close(move visit, move held, cur)
       continue
@@ -72,18 +72,18 @@ fn first_visit edit tree:Tree edit h
     continue
 
 pub fn custody mode -> result
-  tree := btree_init<owner,OrderedPending>(4)?
+  tree := btree_init<owner,OrderedPending>(4)
   h := 0
   on fail empty_tree(move tree, edit h)
-  fill(edit tree, 4, 1, edit h)?
+  fill(edit tree, 4, 1, edit h)
   if try btree_release_empty(move tree) fail
-  incoming(edit tree, mode, edit h)?
-  first_visit(edit tree, edit h)?
+  incoming(edit tree, mode, edit h)
+  first_visit(edit tree, edit h)
   let pair:Pair
-  using query := query_key(1)?
-    pair = btree_remove_entry(edit tree, &query)?
+  using query := query_key(1)
+    pair = btree_remove_entry(edit tree, &query)
   settle_pair(move pair, edit h)
-  settle_pair(btree_pop_first(edit tree)?, edit h)
+  settle_pair(btree_pop_first(edit tree), edit h)
   empty_tree(move tree, edit h)
   return h
 
@@ -97,7 +97,7 @@ fn observe_key key:&owner -> rank
   return key[0]
 
 fn open_entry edit tree:Tree, mode edit h
-  key value := make_pending(if mode == 0 then 2 else 4, 90)?
+  key value := make_pending(if mode == 0 then 2 else 4, 90)
   h = 1
   if try invoke btree_entry(move tree, move key, occupied, old, vacant)
     if try invoke btree_occupied_key(&occupied, resident)
@@ -123,11 +123,11 @@ fn open_entry edit tree:Tree, mode edit h
   settle_pair(Pair(move key, move value), edit h)
 
 pub fn entry_custody mode -> result
-  tree := btree_init<owner,OrderedPending>(if mode == 3 then 8 else 4)?
+  tree := btree_init<owner,OrderedPending>(if mode == 3 then 8 else 4)
   h := 0
   on fail empty_tree(move tree, edit h)
-  fill(edit tree, 4, 1, edit h)?
-  open_entry(edit tree, mode, edit h)?
+  fill(edit tree, 4, 1, edit h)
+  open_entry(edit tree, mode, edit h)
   empty_tree(move tree, edit h)
   return h
 
@@ -135,7 +135,7 @@ pub fn entry_custody mode -> result
 # Use the resident key for a second lookup while the pair is live.
 fn lookup tree:&Tree, target edit h
   let pair:&Pair
-  using query := query_key(target)?
+  using query := query_key(target)
     if !try invoke btree_get_key_value(tree, &query, pair)
       h = h * 33 + 31
       return
@@ -145,14 +145,14 @@ fn lookup tree:&Tree, target edit h
   on fail return
   h = h * 33 + stored[0]
   observe_pending(payload, edit h)
-  using again := btree_get(tree, stored)?
+  using again := btree_get(tree, stored)
   observe_pending(again, edit h)
 
 pub fn lookup_custody n target -> result
-  tree := btree_init<owner,OrderedPending>(n)?
+  tree := btree_init<owner,OrderedPending>(n)
   h := 7
   on fail empty_tree(move tree, edit h)
-  fill(edit tree, n, 2, edit h)?
-  lookup(&tree, target, edit h)?
+  fill(edit tree, n, 2, edit h)
+  lookup(&tree, target, edit h)
   empty_tree(move tree, edit h)
   return h

@@ -5,7 +5,7 @@ codes Size = Lanes=128 Rounds=64
 record Row repr C count:word weights:word[Size::Lanes] derive copy forget
 
 pub fn accumulate(n mask seed:word) -> total:word
-  using rows := slots.init<Row>(n)?
+  using rows := slots.init<Row>(n)
     lane := seed % Size::Lanes
     for i in ..n
       row:Row := ..0

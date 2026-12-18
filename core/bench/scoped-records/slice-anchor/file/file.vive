@@ -5,9 +5,9 @@ pub resource OpenFile handle:word
 pub opaque record ReadPosition anchored word[] file:OpenFile
 
 pub fn begin_file view:word[], allow:word -> pos:ReadPosition@view
-  return ReadPosition(OpenFile(acquire(allow)?))
+  return ReadPosition(OpenFile(acquire(allow)))
 
 pub fn end_file view:word[] take pos:ReadPosition@view, refuse:word ! pos
   with move pos as file
     with move file as fd
-      close_fd(fd, refuse)?
+      close_fd(fd, refuse)

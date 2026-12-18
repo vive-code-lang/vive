@@ -11,13 +11,13 @@ fn probe(n:N):Reply
   return Reply.Ok(Positive(n))
 
 pub fn run(n:N, mode:Mode):Out
-  picked:Positive := match probe(n)?
+  picked:Positive := match probe(n)
     Ok(value) => value
     Err => Positive(2 / (1 - word(mode)))
   return Out(picked) + Out(mode)
 
 pub fn truth(n:N):bool
-  selected := match probe(n)?
+  selected := match probe(n)
     Ok(_) => true
     Err => false
   return selected

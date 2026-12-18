@@ -75,18 +75,34 @@ In `import std.words as w`, select `std`, `words` or `w` to open the module. The
 
 For [standard modules](../../core/std/modules.md), use the standalone file settings. In `import std.utf8 (utf8_validate as validate)`, either name leads to the declaration in the installed module. **Find All References** on `validate` or `utf8.utf8_validate` includes both names in the import and calls under either spelling in open files.
 
-In a `match try` arm such as `ok(value) => return value`, hover shows the type of that successful output. **Go to Definition** on the second `value` selects the pattern. In `next(value:value)?` or `invoke next value:value out:out ?`, the first `value` selects the parameter in `next`. The second selects the local argument. After the arm, an outer binding named `value` is visible again. In namespaces and `static for` bodies, these links use the original branch and declaration positions.
+In a `match try` arm such as `ok(value) => return value`, hover shows the type of that successful output. **Go to Definition** on the second `value` selects the pattern. In `next(value:value)` or `invoke next value:value out:out ?`, the first `value` selects the parameter in `next`. The second selects the local argument. After the arm, an outer binding named `value` is visible again. In namespaces and `static for` bodies, these links use the original branch and declaration positions.
 
-Two files can each declare a private procedure named `read`. Place and type references inside each body follow that file’s declarations. If a record and a procedure share the name `Item`, the annotation in `value:Item` selects the record. The call in `Item(value.x)?` selects the procedure. The outline lists both declarations.
+Two files can each declare a private procedure named `read`. Place and type references inside each body follow that file’s declarations. If a record and a procedure share the name `Item`, the annotation in `value:Item` selects the record. The call in `Item(value.x)` selects the procedure. The outline lists both declarations.
 
-After `next := fn:Step`, calls to `next` in the same branch link to that local worker. Its initializer and calls after the branch still see the enclosing name. A label such as `amount` in `next(amount:3)?` links to `Step` in the worker header. Signature help shows the declared parameters and leaves out captured variables. Open the source to navigate the body. A packed procedure header omits the table of local bindings.
+After `next := fn:Step`, calls to `next` in the same branch link to that local worker. Its initializer and calls after the branch still see the enclosing name. A label such as `amount` in `next(amount:3)` links to `Step` in the worker header. Signature help shows the declared parameters and leaves out captured variables. Open the source to navigate the body. A packed procedure header omits the table of local bindings.
 
-When a fragment emits a local worker in the same file or project package,
-open the fragment to follow the worker and its arguments. In
-`item +% {item}`, the nearest worker that declares `item` supplies the
-bare input. `{item}` selects the fragment parameter. Their definitions
-and reference lists stay separate even when the caller passes a place
-named `item`.
+When a fragment emits a local worker, **Go to Definition** follows the
+binding selected by the compiler, including through a nested worker. Try
+this in one file or open the fragment and caller in the same project.
+
+```vive
+fragment Make(place item, syntax name, syntax arg=item)
+  name := fn({arg}:word):word => item
+pub fn main():word
+  saved := 5
+  expand Make(saved, first)
+  expand Make(saved, second, item)
+  return first(item:13) +% second(item:17)
+```
+
+Both calls open `name` in the fragment. Both labels open `{arg}`.
+In `first`, the default gives the worker's input its name in the
+fragment's scope. The body reads that input and returns 13. In `second`,
+the caller supplies the name, and the body reads the captured `item`
+and returns 5. **Find All References** on the first call's label includes
+the body read. On the second call's label it finds just that call.
+The [project example](../../core/tests/integration/tooling/project_lsp.py)
+also follows a local from a nested worker back to its declaration.
 
 Suppose the caller supplies `item` for `syntax key` in `fn({key}:Row)`.
 In `{key}.n +% item.n`, `{key}` leads to the worker input and
@@ -102,15 +118,12 @@ For a qualified input such as `fn(..{key}:Step)`, both parts of
 `item` as the name, `item.n` still leads to the captured place
 and its record field.
 
-If the fragment declares `place item, syntax key=item` and the caller
-omits `key`, the fragment supplies the name. Inside the worker,
-both `item` and `{key}` then lead to the worker input. `{item}` leads
-to the captured place, even if its declaration quotes the name.
-When the fragment supplies the same name to nested workers through
-different defaults, both placeholders lead to the inner input in its
-body. When the caller supplies one name and the fragment supplies the
-other, each placeholder leads to its own input in either order. A name
-forwarded through another fragment keeps its original supplier.
+Suppose a fragment declares `place src, syntax item=item, syntax key=item`.
+The outer worker takes `fn({item}:word)` and the inner one takes
+`fn({key}:word)`. With both defaults, each worker declares `item`.
+In the inner body, `item` and `{item}` lead to the inner input.
+If you supply `item` for `item` and `other` for `key`, both reads
+lead to the outer input. `src.n` always opens the captured record's field.
 
 When a worker input and a capture share a label, hover over the worker
 or open signature help to see which one lends each view. For a paired
@@ -122,7 +135,7 @@ In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on 
 
 A family can bind `Space` to `red` or `blue` and `Target` to `lookup`. Inside `namespace Space`, `Target(x:n)` then calls the `lookup` declared in that namespace. A literal `fetch(x:n)` can still call the defining file’s `fetch`. **Find All References** follows each instance’s selected procedure for both the call and its `x` label.
 
-A generated header such as `fn run(..{Group})` links to the signature in scope at `instantiate`. An imported family can declare it in the caller. Writing `` ..`Group` `` selects the literal name even if the family has a parameter named `Group`.
+To combine a fixed signature with one chosen by a caller, give the family parameter its own name. In `fn inc(..Gain, ..Extra)`, selecting `Gain` opens its declaration. Both `Extra` and `` `Extra` `` open the signature supplied at `instantiate`. This signature can come from an imported family. Quoting an ordinary parameter keeps its binding when it selects a procedure, type or catalog too.
 
 For `record Page{j} value{j}:word last:word`, Go to Definition on `row.value1` selects `value{j}`. References to `Page1` or `row.last` include the matching template uses in open files. They distinguish `Page1` from `Page2` and two modules that instantiate the same family as `Page1`. Named packed layouts follow the same rules. In a generated frame, follow a field in `state` or `expose` to its declaration.
 
@@ -176,9 +189,9 @@ includes `len`, `stride`, available layouts and the packet's fields.
 A declared field takes precedence over a layout with the same name.
 If the same name `data` refers to an import and a byte view,
 `data.BE[0]` can select the visible layout `BE`. The call
-`data.BE(2)?` selects the imported procedure.
+`data.BE(2)` selects the imported procedure.
 
-For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout. In a file or package, `type View = bytes<Packet>` also exposes those fields under `raw.View.`. If you import `View as ColumnView`, `raw.ColumnView` links to `View` and each field links to `Packet`.
+For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data).` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout. In a file or package, `type View = bytes<Packet>` also exposes those fields under `raw.View.`. If you import `View as ColumnView`, `raw.ColumnView` links to `View` and each field links to `Packet`.
 
 Use **Go to Definition** on `chosen` after `place chosen = src.Cell`, on an opened name such as `Cell` in `fn read(src.Cell:bytes)`, or on `item` inside `for place item in chosen`. The link selects the local declaration. For names introduced by `src(..)` it selects `..`. For names supplied by `..Read` or `:Read` it selects `Read` in the function header. Follow `Read` there to open the signature or hover to read it. References to `Read2` include `Read{k}` in the headers that use it with `k = 2`. When `signature: src.Cell:bytes` supplies the opening in `fn read(src)`, the link selects `src`. Hover uses the type supplied by the signature, even when a local layout has the same name.
 
@@ -188,25 +201,25 @@ If the second `value` is a fresh destination, later uses in the caller
 link to that second name. **Find All References** keeps the two places
 separate across modules, even if the parameter list or named argument spans lines.
 If `fn get(..First, ..Second):word` takes `x` from `First` and `y` from
-`Second`, follow `y` in `get(x:n, y:n)?` or in the body of `get` to
+`Second`, follow `y` in `get(x:n, y:n)` or in the body of `get` to
 `Second` in that header. Follow `Second` there to read the signature.
 Completion offers both inputs even before you use them in the body.
 If `Inputs{k}` supplies `value{k}` to `fn read{k}(..Inputs{k}, extra{k}:word)`,
-follow `value2` in `read2(value2:1, extra2:2)?` to `Inputs{k}` in the
+follow `value2` in `read2(value2:1, extra2:2)` to `Inputs{k}` in the
 generated function's header. Follow `extra2` to `extra{k}` there.
 **Find All References** on `value2` includes the full `value{k}` spelling
-in the body and the label in a generated call such as `read{k}(value{k}:x,extra{k}:0)?`.
+in the body and the label in a generated call such as `read{k}(value{k}:x,extra{k}:0)`.
 Signature help shows one checked expansion. At `extra{k}:0` it highlights
 the matching parameter even if the call skips an earlier defaulted input.
 Definition links select the name after `fn` or `proc` even when it
-matches the keyword. If `rows[i].inc(by:3)?` edits an element,
+matches the keyword. If `rows[i].inc(by:3)` edits an element,
 references to `inc` include each call in ordinary and generated functions.
 Follow `by` to the method's parameter.
-In `box.n{k}(fee:3)?`, follow the selector to the checked method, including
+In `box.n{k}(fee:3)`, follow the selector to the checked method, including
 an imported one. References to each selected method include the shared
 `n{k}` spelling. The `fee` label links to that method's parameter.
 If two generated functions both take `seed:word`, searching from `seed:`
-in `relay2(seed:2)?` includes their shared body and only calls to `relay2`.
+in `relay2(seed:2)` includes their shared body and only calls to `relay2`.
 When you instantiate a procedure family from another source package, the
 generated call and its named arguments link to the family's header in that package.
 In a project, two files can each instantiate a private `go1` from the same
@@ -216,7 +229,7 @@ instantiates the family, you can also follow a place or local worker in
 the family's body. A private instance remains visible in the file that
 instantiated it.
 
-In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
+In `` h.`my-id`(`true`: x) ``, follow `` `my-id` `` to the procedure
 and `` `true` `` to its parameter. References to that parameter exclude
 the Boolean literal `true`. In `` if ready then 1 else `else` ``, only
 the last word refers to a parameter named `` `else` ``. Accepting a
@@ -236,10 +249,10 @@ method. In a project this includes private procedures visible in the
 current file. Signature help shows the receiver and highlights the
 parameter for `step`. In `if try`, it also tracks destinations after
 omitted inputs. **Find All References** includes calls through the receiver.
-If the method returns a record, type `meters[i].read(step)?.` to see its
-fields. In `(meters[i].read(step)?).total`, **Go to Definition** on
+If the method returns a record, type `meters[i].read(step).` to see its
+fields. In `(meters[i].read(step)).total`, **Go to Definition** on
 `total` opens the field of the selected method’s result. In a `static for`
-body such as `xs[i].{pick}(step)?.out{k}`, **Find All References** on a
+body such as `xs[i].{pick}(step).out{k}`, **Find All References** on a
 result field includes the shared site when a worker selects that field.
 
 ## Typed holes
@@ -285,37 +298,37 @@ In VS Code, put the cursor after `??send` and run **Trigger Suggest**. Accept `m
 
 In a task scope, `places` maps a visible observation to its ticket in `slots`. A payload hole can suggest `await child` for one result or a matching tuple. At a return or refusal, the suggestion must also settle every pending observation. A whole-statement hole can offer a standalone `await child` when every result may be dropped.
 
-Other completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. Suggested expressions quote keywords and hyphenated names, as in `` id(`my-id`)? ``. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. Through a single readable nested record, the server also tries paths such as `&entry.state.key` and `map.cells.len`. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
+Other completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. Suggested expressions quote keywords and hyphenated names, as in `` id(`my-id`) ``. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. Through a single readable nested record, the server also tries paths such as `&entry.state.key` and `map.cells.len`. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
 
 For a record or variant, the server matches visible inputs by field name or unambiguous type. A hole for a record can offer `.(..)` when its fields have matching inputs. A variant can offer `Empty()` and `Both(p)` when `p` is a copyable record. For `Result<t.N,t.N>` and one input `n:t.N`, the choices include `Ok(n)` and `Err(n)`.
 
-If several imports name the same type or procedure, the report uses the shortest visible spelling and breaks ties alphabetically. With `import extra (inc as z)`, a matching call appears as `z(x)?`. Completions use the checked signatures of compiled dependencies, even when their source files are unavailable.
+If several imports name the same type or procedure, the report uses the shortest visible spelling and breaks ties alphabetically. With `import extra (inc as z)`, a matching call appears as `z(x)`. Completions use the checked signatures of compiled dependencies, even when their source files are unavailable.
 
 A public procedure can carry a type from a third module. When no local name is available, the package report uses a qualified name such as `pairs.types.Choice`. An opaque type keeps its constructors private.
 
 In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
 
-At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by updates such as `box.count +%= 1` and calls such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
+At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by updates such as `box.count +%= 1` and calls such as `size(edit row.box.data)`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
 
-The server matches call arguments by name, origin or unambiguous type and reports their [bindings and effects](../../core/design/checked-declarations.md#inspect-a-call). With `bind duplicate<owner> fresh`, a suggestion can say `duplicate(x)?` while `call.procedure` names `fresh`. Use the argument markers of `duplicate`. The server checks borrowed storage, exits and requirements against `fresh`.
+The server matches call arguments by name, origin or unambiguous type and reports their [bindings and effects](../../core/design/checked-declarations.md#inspect-a-call). With `bind duplicate<owner> fresh`, a suggestion can say `duplicate(x)` while `call.procedure` names `fresh`. Use the argument markers of `duplicate`. The server checks borrowed storage, exits and requirements against `fresh`.
 
-For a receiver binding such as `bind via<Policy,_> relay`, `call.procedure` can still name `via`. Read `call.implementation` for the fixed worker and its type arguments. An effect may stay unknown until the first concrete call is admitted. A call can pass an unmarked scalar by value even when a physical worker consumes its input. The suggestion names the source slot in `actual`. Inspect the admitted call to see the private operand.
+For a receiver binding such as `bind via<Policy,_> relay`, `call.procedure` can still name `via`. Read `call.implementation` for the fixed worker and its type arguments. An effect may stay unknown until the first concrete call is admitted. A bare argument passes its current value. If a physical worker can overwrite or consume its slot, the call supplies a private copy. The server offers that call only when the input permits copying. The suggestion names the source slot in `actual`. Inspect the admitted call to see the private operand.
 
 With `T:integer` or `T:float`, the server can suggest reads such as `x` or `row.x`. This includes fields that permit copying, such as a `Pair<T>` declared with `derive copy`. For a `bytes@src` result, `src` lends its storage. The suggestion must respect the declared origin and access mode. A constructor prefers a copy of an editable input when the type permits copying. A local move can require you to restore that input later. If you read a field of a taken record, you may still need to move or drop the record.
 
-For a shared-reference parameter, the server first looks for a matching live reference. It can also borrow a matching place. With `fn sum(p:&word, x:word):word => p +% x`, a hole in `fn ask(n:word):word => ??answer` can suggest `sum(&n, n)?`. The call must preserve the lent place through success and refusal.
+For a shared-reference parameter, the server first looks for a matching live reference. It can also borrow a matching place. With `fn sum(p:&word, x:word):word => p +% x`, a hole in `fn ask(n:word):word => ??answer` can suggest `sum(&n, n)`. The call must preserve the lent place through success and refusal.
 
-If the server can’t choose a distinct input, it can suggest a call such as `pair(x, x)?`. The worker must preserve any scalar slot shared by two inputs. A repeated view must permit sharing its auxiliary bank. A call can also copy a record, reborrow a shared reference or read a scalar before a later `move x`. For an open type parameter, check the suggested call’s `requirements` for `copy` and `forget`.
+If the server can’t choose a distinct input, it can suggest a call such as `pair(x, x)`. The worker must preserve any scalar slot shared by two inputs. A repeated view must permit sharing its auxiliary bank. When one operand edits or takes `x`, a bare `x` in the same call reads its value before dispatch. A call can also copy a record or reborrow a shared reference. For an open type parameter, check the suggested call’s `requirements` for `copy` and `forget`.
 
 The server follows existing callers through generic helpers and receiver bindings. When a caller selects `fresh`, the server checks its requirements and skips the default body’s copy requirement. A read-only owner cannot lend a `destinations<T>` field, even when only a caller reveals the field type. If a mandatory resource remains live, the server checks whether a new concrete helper call can fault before offering it. The suggestion lists the requirements still open for future callers.
 
 An existing caller can also hold a mandatory resource or a protocol grant. A fault in your helper can leave that caller unable to unwind. The server checks parallel and isolated calls at the types each caller supplies. For `permit[lock.acquire@x]`, it follows `x` through intervening calls before offering a lock operation. A new effect inside a recursive call can make that check fail. At a return or refusal, it checks an existing `[deadlock_free]` promise. A local assignment can still need a later release.
 
-The server skips unfinished workers, calls that can select them and calls requiring protocol grants. With `x:T` and `T:integer`, `duplicate(x)?` cannot select the `owner` override. A type’s declared empty constructor appears as `..0` with its call details.
+The server skips unfinished workers, calls that can select them and calls requiring protocol grants. With `x:T` and `T:integer`, `duplicate(x)` cannot select the `owner` override. A type’s declared empty constructor appears as `..0` with its call details.
 
-An interface member appears under its visible name, such as `View.get(p)?`. The receiver can determine associated types that do not occur in the inputs or results. A direct procedure alias keeps its spelling.
+An interface member appears under its visible name, such as `View.get(p)`. The receiver can determine associated types that do not occur in the inputs or results. A direct procedure alias keeps its spelling.
 
-If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
+If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)` forwards them.
 
 Use `--fill` to try an expression of your own. While a hole remains, the checker suspends each unfinished path at its marker. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
 
@@ -325,7 +338,7 @@ If a fragment repeats `..body` within one procedure, an unfilled frame marker in
 
 ## Requests for editor clients
 
-At an `S_CALL` diagnostic, use **Quick Fix** (`textDocument/codeAction`) to insert, replace or remove an argument’s `edit` or `move`. For example, `bump(x.n)?` can become `bump(edit x.n)?`. The server [returns a versioned `WorkspaceEdit`](../../proofs/lean/ViveProofs/Diagnostics/Editor/State/CodeActions.lean) only if the revised document passes with the current unsaved imports. If the caller needs permission to change or transfer `x`, update its declaration first.
+At an `S_CALL` diagnostic, use **Quick Fix** (`textDocument/codeAction`) to insert, replace or remove an argument’s `edit` or `move`. For example, `bump(x.n)` can become `bump(edit x.n)`. The server [returns a versioned `WorkspaceEdit`](../../proofs/lean/ViveProofs/Diagnostics/Editor/State/CodeActions.lean) only if the revised document passes with the current unsaved imports. If the caller needs permission to change or transfer `x`, update its declaration first.
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
 
@@ -341,7 +354,9 @@ Count UTF-16 units from the start of the line. For example, `🍋` occupies two 
 
 ## Other consumers
 
-Highlighting works without the server. A typed hole such as `??send` is one placeholder. A single `?` on a call or slot remains an operator. A header such as `fn peek: Read = x` highlights `peek` as a function with a shared signature. In `imports` and `providers` groups, a quoted path such as `"bytes #1.vive"` keeps the comment marker inside the string. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Both `in` and [grouped Core inputs](../../core/spec/examples/borrowed-fields.vive) keep Core highlighting through `end`. Use the server for name resolution and type errors.
+Highlighting works without the server. A typed hole such as `??send` is one placeholder. A single `?` marks an explicit refusal edge in `invoke next(result)?` or a vacant slot in `result?:word`. In `fn peek:Read => x`, `peek` is a function with a shared signature. In `import "bytes #1.vive" as b`, the `#` belongs to the path.
+
+In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), a header ending in `= core(out)` starts an instruction block that ends at `end`. For a `proc`, the exit clauses distinguish [Core instructions](../../core/examples/owned-records.vive) from an [indented Surface body](../../core/spec/examples/typed-grants.vive), even when the inputs span several lines. In an [assembly fragment or instruction block](../../core/std/native/crc32.vive), `#16` is part of the instruction. Use the server to resolve names and check types.
 
 Register the [grammar](syntaxes/vive.tmLanguage.json) as `source.vive` for `.vive` files in a TextMate-compatible host. The grammar assigns scopes and the theme assigns colors. With Shiki installed, run this ES module from the repository root to print highlighted HTML.
 

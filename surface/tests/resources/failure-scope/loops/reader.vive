@@ -30,7 +30,7 @@ pub fn run(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
     on fail invoke p.close_reader(h,ignored) either
     i:Count := 0
     total:Total := 0
-    while i < limit && ready(value,mode)?
+    while i < limit && ready(value,mode)
       i += 1
       if mode == 1 && i == 1 continue
       if try invoke p.read_reader(h,data)
@@ -41,13 +41,13 @@ pub fn run(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
         total += Total(byte)
         if mode == 4 && i == 2
           on fail fail
-          return finish(move h,Ok(total),replace)?
+          return finish(move h,Ok(total),replace)
       else
         prior:Reply := Err(Code(data))
         on fail fail
-        return finish(move h,prior,replace)?
+        return finish(move h,prior,replace)
     on fail fail
-    return finish(move h,Ok(total),replace)?
+    return finish(move h,Ok(total),replace)
   return Err(Code(opened))
 
 pub fn early(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
@@ -55,8 +55,8 @@ pub fn early(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
     on fail invoke p.close_reader(h,ignored) either
     while limit > 0
       on fail fail
-      return finish(move h,Ok(0),replace)?
+      return finish(move h,Ok(0),replace)
     checked := Total(Small(value))
     on fail fail
-    return finish(move h,Ok(checked),replace)?
+    return finish(move h,Ok(checked),replace)
   return Err(Code(opened))

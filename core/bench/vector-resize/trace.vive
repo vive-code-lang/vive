@@ -2,13 +2,13 @@ import std.vector_resize (vector_resize_finish, vector_resize_put, vector_resize
 import std.vector_storage (vector_init, vector_pop, vector_push_reserved)
 arithmetic wrapping
 
-fn payload(i:word):owner => owner.from(i, i ^ 90)?
+fn payload(i:word):owner => owner.from(i, i ^ 90)
 
 pub fn resize_trace(n cap target stop extra:word): word
-  vec := vector_init<owner>(cap)?
+  vec := vector_init<owner>(cap)
   using on fail vec
     for i in 0..n
-      vector_push_reserved(edit vec, payload(i)?)?
+      vector_push_reserved(edit vec, payload(i))
   # Distinguish completion (1), an interrupted producer (2) and refused growth (3).
   phase := 3
   calls := 0
@@ -19,7 +19,7 @@ pub fn resize_trace(n cap target stop extra:word): word
       if calls == stop then break
       if !try invoke payload(n + calls - 1, item) then break
       on fail fault()
-      left = vector_resize_put(edit pending, move item)?
+      left = vector_resize_put(edit pending, move item)
     if left != 0
       phase = 2
     else if extra != 0
@@ -30,7 +30,7 @@ pub fn resize_trace(n cap target stop extra:word): word
   using vec
   digest := (((231 + phase) * 33 + calls) * 33 + vec.len) * 33 + vec.capacity
   while vec.len != 0
-    using item := vector_pop(edit vec)?
+    using item := vector_pop(edit vec)
     on fail fault()
     digest = digest * 33 + item[0]
   return digest

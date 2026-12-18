@@ -1,9 +1,9 @@
 import "halves.vive" (Exchange, apply_siblings)
 
 pub fn forward_siblings<T> edit left right:mutslice<T>, ..Exchange, edit outcome:word
-  apply_siblings(..)?
+  apply_siblings(..)
 
 pub fn edit_forwarded_halves<T> edit root:buffer<T>, mid:word, ..Exchange -> outcome:word
   outcome = 1
   on fail return
-  forward_siblings(edit root[..mid], edit root[mid..], ..)?
+  forward_siblings(edit root[..mid], edit root[mid..], ..)

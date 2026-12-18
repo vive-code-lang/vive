@@ -11,6 +11,7 @@ import subprocess
 
 from check import run
 from edit_plans import build, driver, emit, value
+from scoped_imports import invoke, package
 
 
 def toolchain_edits(work):
@@ -19,7 +20,7 @@ def toolchain_edits(work):
                                     '[exports]\nlevel="vive_level"\n[native]\n'
                                     'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
     (work / "lib.vive").write_text("extern c fn number() -> n:word = const LEVEL value\n"
-                                   "pub fn level(x:word) -> n:word => x +% number()?\n")
+                                   "pub fn level(x:word) -> n:word => x +% number()\n")
     (work / "level.h").write_text("#include <offset.h>\nunsigned extra(void);\n#define LEVEL (BASE + OFFSET + extra())\n")
     for offset in (0, 4):
         directory = work / str(offset)
@@ -103,7 +104,7 @@ def image_ownership(work):
                                     '[native]\nlocal=["lib.vive#consume"]\n')
     (work / "lib.vive").write_text("""pub import "rows.vive" (reader)
 pub fn consume(i:word):word
-  v := reader(i)?
+  v := reader(i)
   return v +% 4
 """)
     for shift in (1, 2):
@@ -111,7 +112,7 @@ pub fn consume(i:word):word
   tabulate 16
   guard i < 16
   return u8(i +% {shift})
-pub fn reader(i:word):word => word(shade(i)?)
+pub fn reader(i:word):word => word(shade(i))
 """)
         report = build(work, shift)
         if shift == 2:
@@ -124,7 +125,7 @@ pub fn reader(i:word):word => word(shade(i)?)
 def spelling_edits(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n[exports]\n'
                                     'probe="vive_probe"\n')
-    (work / "lib.vive").write_text('import "words.vive" (find)\npub fn probe(name:bytes) -> tag:word => find(name)?\n')
+    (work / "lib.vive").write_text('import "words.vive" (find)\npub fn probe(name:bytes) -> tag:word => find(name)\n')
     prefix = b"prefix_with_a_shared_center_and_tail_"
     # One moving window distinguishes the pair. A third name differing
     # at byte 24 requires the indexed search to compare two distant bytes.
@@ -241,7 +242,7 @@ def loop(work):
 pub fn total(n) -> result
   sum := 0
   for i in 0..n
-    sum += delta(i)?
+    sum += delta(i)
   return sum
 pub proc delta in n:word out?:word ok = out err =
   set out n
@@ -284,7 +285,7 @@ pub proc delta in n:word out?:word ok = out err =
     nested = original.replace("pub fn total", """pub fn total(n) -> result
   sum := 0
   for i in 0..n
-    sum += row(i)?
+    sum += row(i)
     sum += i * i
   return sum
 pub fn row""")
@@ -342,13 +343,33 @@ def shared_graphs(work):
         (dep / "lib.vive").write_text(f"pub fn delta():word => {n}\n")
         (project / "vive.toml").write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
                                           '[features.other]\n[dependencies]\nbase="dep"\n')
-        (project / "lib.vive").write_text("import base (delta)\npub fn read():word => delta()?\n")
+        (project / "lib.vive").write_text("import base (delta)\npub fn read():word => delta()\n")
     # Returning to the unchanged first tree must restore its dependency.
     for n in (3, 7, 3):
         flags = ["--feature", "other"] if n == 7 else []
         result = subprocess.check_output([driver, "package", "run", work/str(n), "--entry", "read",
                                           "--cache", work/"cache", "--cache-key", "shared", *flags])
         assert json.loads(result)["result"] == n
+
+
+def live_worker(work):
+    """The packed reader sorts after the provider and carries the same worker."""
+    base = package(work, "base", "pub fn step(n:word):word => n +% 1\n")
+    reader = package(work, "reader", "import base (step)\npub fn read(n:word):word => step(n)\n", "base")
+    invoke(reader, "pack", "-o", work / "reader.vpkg")
+    client = package(work, "client", """import base (step)
+import reader (read)
+pub fn probe(n:word):word
+  guard read(n) != 0
+  return step(n)
+""", "base")
+    with (client / "vive.toml").open("a") as manifest:
+        manifest.write('reader={artifact="../reader.vpkg"}\n[exports]\nprobe="vive_probe"\n')
+    for k in (1, 9):
+        (base / "lib.vive").write_text(f"pub fn step(n:word):word => n +% {k}\n")
+        target = work / f"worker{k}.so"
+        invoke(client, "build", "-o", target)
+        assert value(ctypes.CDLL(str(target)), "probe", 7) == (True, 7 + k)
 
 
 def checkouts(work):
@@ -523,6 +544,6 @@ if __name__ == "__main__":
     run(spelling_edits)
     run(toolchain_edits)
     run(concurrent_generations)
-    run(shared_graphs)
+    run(shared_graphs, live_worker)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

@@ -11,58 +11,58 @@ signature edit: input:mutbytes
 
 fn read_value(data:bytes):Result<Byte,Code>
   if try invoke observe(data, raw)
-    return Ok(Byte(raw)?)
-  return Err(Code(raw)?)
+    return Ok(Byte(raw))
+  return Err(Code(raw))
 
-fn nested_read(data:bytes):Result<Byte,Code> => read_value(data[1..2])?
+fn nested_read(data:bytes):Result<Byte,Code> => read_value(data[1..2])
 
 signature Whole input a b
 signature Window input first last a b
 
-family Between name inputs sample
+family Between name inputs sample part
   pub fn name(..inputs):Result<Word,Code>
-    match store(edit input, 0, a)?
+    match store(edit input, 0, a)
       Err(code) => return Err(code)
       Ok(n) => drop(n)
-    byte := match sample?
+    byte := match sample(part)
       Err(code) => return Err(code)
       Ok(n) => n
-    match store(edit input, 0, b)?
+    match store(edit input, 0, b)
       Err(code) => return Err(code)
-      Ok(n) => return Ok(Word(byte)? * 100 + Word(b)?)
+      Ok(n) => return Ok(Word(byte) * 100 + Word(b))
 
-instantiate Between(whole, Whole, read_value(input))
-instantiate Between(windowed, Window, read_value(input[first..last]))
-instantiate Between(nested, Window, nested_read(input[first..last]))
+instantiate Between(whole, Whole, read_value, input)
+instantiate Between(windowed, Window, read_value, input[first..last])
+instantiate Between(nested, Window, nested_read, input[first..last])
 
 pub fn recover(input first last value):Result<Byte,Code>
-  sampled := read_value(input[first..last])?
-  match store(edit input, 0, value)?
+  sampled := read_value(input[first..last])
+  match store(edit input, 0, value)
     Err(code) => return Err(code)
     Ok(n) => return sampled
 
 fn mark(input, index:Index, value, position:Index, guard:Guard):Result<Index,Code>
-  match store(edit input, index, value)?
+  match store(edit input, index, value)
     Err(code) => return Err(code)
     Ok(n) =>
-      _ := Small(guard)?
+      _ := Small(guard)
       return Ok(position)
 
 pub fn ordered(input first last value, guard:Guard):Result<Byte,Code>
-  lo := match mark(edit input, 0, value, first, 0)?
+  lo := match mark(edit input, 0, value, first, 0)
     Err(code) => return Err(code)
     Ok(n) => n
-  hi := match mark(edit input, 1, value + 1, last, guard)?
+  hi := match mark(edit input, 1, value + 1, last, guard)
     Err(code) => return Err(code)
     Ok(n) => n
-  return read_value(input[lo..hi])?
+  return read_value(input[lo..hi])
 
 fn first_value(data:bytes):First
   if try invoke first(data, raw)
-    return First.Ok(Byte(raw)?)
+    return First.Ok(Byte(raw))
   return First.Err()
 
-pub fn nullary(input):First => first_value(input)?
+pub fn nullary(input):First => first_value(input)
 
 # Existing readonly named-outcome shapes, with an actual bytes formal.
 proc observe in input:bytes value?:word ok input value err input value

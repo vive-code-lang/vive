@@ -1,7 +1,7 @@
 pub resource FillItem payload:owner
 places: word
 
-pub fn make_item tag -> item:FillItem => FillItem(owner.from(tag, tag ^ 90)?)
+pub fn make_item tag -> item:FillItem => FillItem(owner.from(tag, tag ^ 90))
 
 pub fn item_tag item:&FillItem edit tag
   tag = item.payload[0]
@@ -9,13 +9,13 @@ pub fn item_tag item:&FillItem edit tag
 # Reuse the resident storage, or allocate its replacement before releasing it.
 pub fn assign_item edit old:FillItem seed:&FillItem kind
   tag := 0
-  item_tag(seed, edit tag)?
+  item_tag(seed, edit tag)
   if kind == 1
     with edit old as data
       data[0] = tag
       data[1] = tag ^ 90
     return
-  next := make_item(tag)?
+  next := make_item(tag)
   unpack old data
   drop data
   move next old

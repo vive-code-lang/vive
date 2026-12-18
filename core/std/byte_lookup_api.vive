@@ -9,7 +9,7 @@ pub family ByteLookups Packed byte_translate translate_row_blocks
   # Apply one row without retrying the grid provider.
   fn lookup_row src table:bytes width:word dst:mutbytes
     if width == 1
-      byte_translate(..)?
+      byte_translate(..)
       return
     static for cell n _ in LECells
       static if n > 1
@@ -26,7 +26,7 @@ pub family ByteLookups Packed byte_translate translate_row_blocks
       if width != 1
         count = src.len
         if try invoke translate_row_blocks(.., rows: 1, pitch: 0) return
-    lookup_row(..)?
+    lookup_row(..)
 
   # Source rows have count byte indices and a byte pitch. Output rows
   # of count cells are packed consecutively.
@@ -35,9 +35,9 @@ pub family ByteLookups Packed byte_translate translate_row_blocks
     if try invoke translate_row_blocks(..) return
     size := count * width
     if rows == 1 || (pitch == count && rows <= dst.len / size)
-      lookup_row(src[0,rows * count], table, width, dst[0,rows * size])?
+      lookup_row(src[0,rows * count], table, width, dst[0,rows * size])
       return
     for row in ..rows
       let lane:bytes
       bytes.window lane src 0 count pitch rows row ?
-      lookup_row(lane, table, width, dst[row * size,size])?
+      lookup_row(lane, table, width, dst[row * size,size])

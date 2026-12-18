@@ -5,7 +5,7 @@ pub domain Count = 0..=9
 pub domain Bit = 0..=1
 domain Secret = 0..=9
 
-pub fn run_same(a b:Count):Bit => Bit(p.same(a, b)?)
-pub fn run_within(value upper:Count):Bit => Bit(p.within(value, 1, upper)?)
-pub fn run_private(a b:Count):Bit => Bit(p.same(Secret(a), Secret(b))?)
-pub fn direct(a b:Count):bool => p.same(a, b)?
+pub fn run_same(a b:Count):Bit => Bit(p.same(a, b))
+pub fn run_within(value upper:Count):Bit => Bit(p.within(value, 1, upper))
+pub fn run_private(a b:Count):Bit => Bit(p.same(Secret(a), Secret(b)))
+pub fn direct(a b:Count):bool => p.same(a, b)

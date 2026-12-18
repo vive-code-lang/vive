@@ -294,8 +294,7 @@ def RowValue (s : Cursor) (v : String) (t : Cursor) : Prop :=
     (Vive.Core.ByteLiterals.decodePacked (token s).text).isOk ∧ (token s).text = v ∧ advance s = t else
   if let some n := Frame.Family.numberCell? s then
     n.spelling s = v ∧ {s with pos := s.pos+n.last+1} = t ∧ NumberFits s n ∧ Isolated s n.last
-  else if Parser.power (token s).text = 0 then Value s v t else
-    Isolated s 0 ∧ (token s).text = v ∧ advance s = t
+  else Value s v t
 
 theorem rowValue_iff : Reads Frame.Family.rowValue s v t ↔ RowValue s v t := by
   unfold Frame.Family.rowValue RowValue
@@ -313,10 +312,7 @@ theorem rowValue_iff : Reads Frame.Family.rowValue s v t ↔ RowValue s v t := b
   | some c =>
     simp only [← admits_iff]
     by_cases valid : c.admits s <;> simp [valid,reads_ite,isolated_iff,and_left_comm,and_assoc,exists_and_left,and_comm]
-  | none =>
-    by_cases plain : Parser.power (token s).text = 0 <;>
-      simp [plain,value_iff,isolated_iff,reads_ite,
-        and_assoc,exists_and_left,and_comm,or_assoc]
+  | none => simp [value_iff]
 
 theorem RowValue.span (cell : RowValue s w t) : Span s t ∧ s.pos < t.pos := by
   unfold RowValue at cell
@@ -326,8 +322,6 @@ theorem RowValue.span (cell : RowValue s w t) : Span s t ∧ s.pos < t.pos := by
   · rw [←cell.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
   split at cell
   · rw [←cell.2.1]; exact ⟨⟨rfl,by dsimp; omega⟩,by dsimp; omega⟩
-  split at cell
-  · exact cell.span
-  · rw [←cell.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
+  exact cell.span
 
 end ViveProofs.Parser.Family

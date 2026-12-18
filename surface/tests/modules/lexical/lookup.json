@@ -2,9 +2,9 @@
   "cases": [
     {
       "id": "missing-local-helper",
-      "source": "import missing as m\nfn Ok(n:m.N):m.N => n\npub fn run(n:m.N):m.N => m.next(n)?",
+      "source": "import missing as m\nfn Ok(n:m.N):m.N => n\npub fn run(n:m.N):m.N => m.next(n)",
       "files": {
-        "missing.vive": "pub domain N = 0..=7\npub fn next(n:N):N => Ok(n)?"
+        "missing.vive": "pub domain N = 0..=7\npub fn next(n:N):N => Ok(n)"
       },
       "diagnostic": "S_VISIBILITY",
       "mentions": "Ok",
@@ -12,7 +12,7 @@
     },
     {
       "id": "qualified-helper-is-not-a-constructor",
-      "source": "import std.result (Result)\nimport exposed as e\npub fn run(n:e.N):Result<e.N,e.E> => e.Ok(n)?",
+      "source": "import std.result (Result)\nimport exposed as e\npub fn run(n:e.N):Result<e.N,e.E> => e.Ok(n)",
       "files": {},
       "diagnostic": "S_CORE_REJECTED",
       "mentions": "Result",

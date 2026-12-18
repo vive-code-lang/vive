@@ -1,7 +1,7 @@
 import decoder (Decoder, measure)
 
-pub fn run(reader:&Decoder, input:bytes) -> value:word => measure(reader, input)?
+pub fn run(reader:&Decoder, input:bytes) -> value:word => measure(reader, input)
 
 pub fn verify(reader:&Decoder, input:bytes, val expected:word)
-  weight := reader.weight(input)?
+  weight := reader.weight(input)
   guard weight == expected

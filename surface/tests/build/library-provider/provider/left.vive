@@ -2,4 +2,4 @@ fn piece():word
   return 11
 
 pub fn left():word
-  return piece()?
+  return piece()

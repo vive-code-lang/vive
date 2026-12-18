@@ -7,4 +7,4 @@ pub interface Accumulate<Item>
 # Refusal preserves the state, including successful updates before refusal.
 pub fn accumulate_bytes<A>(edit state:A, input:bytes)
   for octet in input
-    Accumulate.push(edit state, octet)?
+    Accumulate.push(edit state, octet)

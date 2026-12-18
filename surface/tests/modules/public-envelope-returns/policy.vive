@@ -5,7 +5,7 @@ pub import "../../match-return-arms/owning-candidate.vive" as selection (Byte, G
 domain Tiny = 0
 
 pub fn discard(take report:WriteState)
-  result := selection.settle(move report, false, 0)?
+  result := selection.settle(move report, false, 0)
 
 pub fn relay(take report:WriteState, gate:Guard):WriteState
   on fail
@@ -20,7 +20,7 @@ pub fn forward(take report:WriteState, prefix inner:Guard):WriteState
     fail
   checked := Tiny(prefix)
   on fail fail
-  return relay(move report, inner)?
+  return relay(move report, inner)
 
 pub fn finish(take report:WriteState, gate:Guard, post:bool):Code
-  return selection.settle(move report, post, gate)?
+  return selection.settle(move report, post, gate)

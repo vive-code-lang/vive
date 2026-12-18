@@ -8,11 +8,11 @@ pub variant Reuse = Err code:u8 length:u32 | Ok value:u8 length:u32 derive copy 
 pub variant Packet = Err code:u8 | Ok left:u8 middle:bool right:u8 derive copy forget
 
 pub fn read(xs:span, i:u32):Read
-  match try raw.read_at(xs, word(i))
+  match try raw.read_at(edit xs, word(i))
     ok(n) => return Ok(u8(n))
     err => return Err()
 
-pub fn count(xs:span):u32 => u32(raw.count_words(xs)?)
+pub fn count(xs:span):u32 => u32(raw.count_words(edit xs))
 pub fn flag(xs:span, enabled:bool):bool => enabled
 pub fn echo(xs:span, packet:Packet):Packet => packet
 pub fn guarded(xs:span, mode:u8):u8 => u8(Bit(mode))
@@ -27,4 +27,4 @@ pub fn later(mode:u8):Result<u32,u8>
 
 pub fn indexed(xs:span, i:u32):Result<u8,u8> => Ok(u8(i))
 
-pub fn read_part(xs:span, first last i:u32):Read => read(xs[first..last], i)?
+pub fn read_part(xs:span, first last i:u32):Read => read(xs[first..last], i)

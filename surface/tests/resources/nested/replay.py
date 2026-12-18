@@ -32,7 +32,7 @@ def stage(work, client):
     source.write_text(first + '\nimport words (ReportWords)\n' + rest + """
 instantiate ReportWords convert Report
 pub fn observe(flow value:word) -> tag first second third:word
-  return convert(run(Flow(flow), Value(value))?)?
+  return convert(run(Flow(flow), Value(value)))
 """)
     cases = json.loads((HERE / CASES[client]).read_text())['cases']
     return source, provider, cases

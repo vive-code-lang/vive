@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Emission.Form
 import ViveProofs.Parser.Layout.Emission.Inline
-import ViveProofs.Parser.Priority
 
 /-! The delimited spelling of each line form. Recovery handlers precede
     the protected statement, and an inline transfer follows its
-    condition inside a block. Numeric updates keep the authored
-    destination, operator and operand together. -/
+    condition inside a block. Ordinary statements keep every token. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout (Emission Ending RowKind armBody emitStatement emit inlineStatement?)
@@ -14,55 +12,18 @@ open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
   let site := ts[i]!.toSite
-  [site.token "or",site.token "<indent>"] ++ (ts.extract (i+1) ts.size).toList ++
+  [ts[i]!,site.token "<indent>"] ++ (ts.extract (i+1) ts.size).toList ++
     [site.token ";"] ++ (ts.extract 0 i).toList ++ [site.token ";",site.token "<dedent>"]
 
 def transferTokens (ts : Array Token) (i : Nat) :=
   let site := ts[0]!.toSite
   (ts.extract 0 i).toList ++ [site.token "<indent>"] ++ (ts.extract i ts.size).toList ++ [site.token ";",site.token "<dedent>"]
 
-def operatorSeparator (ts : Array Token) :=
-  ts[1]!.text = "," ∧ ts[1]!.line = ts[2]!.line ∧ ts[1]!.column = ts[2]!.column
-
-instance : Decidable (operatorSeparator ts) := by unfold operatorSeparator; infer_instance
-
-def updates := (precedences.filter (fun row => 5 ≤ row.2)).map Prod.fst
-
-theorem updates_iff (word : String) : word ∈ updates ↔ 5 ≤ priority word := by
-  constructor
-  · exact (show ∀ w ∈ updates, 5 ≤ priority w by decide +kernel) word
-  · intro high
-    have member := priority_mem (name:=word) (by omega)
-    exact (show ∀ p ∈ precedences, 5 ≤ p.2 → p.1 ∈ updates by decide +kernel) (word,priority word) member high
-
-def Compound (ts : Array Token) (i := 1) := i+2 ≤ ts.size ∧ ts[i+1]!.text = "=" ∧ ts[i]!.text ∈ updates
-
-instance : Decidable (Compound ts i) := by unfold Compound; infer_instance
-
-def ordinary (ts : Array Token) :=
-  if Compound ts 2 ∧ operatorSeparator ts then ts[0]! :: (ts.extract 2 ts.size).toList else ts.toList
-
-theorem updated (ts : Array Token) : (tableUpdate ts).toList = ordinary ts := by
-  unfold tableUpdate ordinary operatorSeparator Compound Frame.Logical.Layout.insertedBefore
-  simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,numeric_iff,updates_iff,Nat.reduceAdd,
-    and_assoc,and_left_comm,and_comm]
-  split <;> simp
-
-def placed (ts : Array Token) :=
-  if selectedDeclaration ts then ts.toList.filter fun t => !t.isDelimiter
-  else ordinary ts
-
-theorem statement_tokens (ts : Array Token) : (statement ts).toList = placed ts := by
-  unfold statement placed
-  split
-  · simp
-  · exact updated ts
-
 def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
   match form with
   | .handler i => out.toList = recoveryTokens ts i
   | .transfer i => out.toList = transferTokens ts i
-  | .plain _ => out.toList = placed ts
+  | .plain _ => out.toList = ts.toList
 
 def endOf (ts : Array Token) : Form → Ending
   | .plain true => if ts[0]!.text = "using" ∧ ¬ StoredHeader ts then .binding ts[0]! else .block ts[0]!
@@ -81,7 +42,7 @@ theorem spell_iff : spell ts form = e ↔ Output ts form e := by
   | handler i => rw [spell,immediate]; simp [Output,Tokens,endOf,handler,recoveryTokens]
   | transfer i => rw [spell,immediate]; simp [Output,Tokens,endOf,exit,transferTokens]
   | plain open_ =>
-    rw [spell,immediate,statement_tokens]
+    rw [spell,immediate]
     cases open_ <;> simp [Output,Tokens,endOf,ending,Bool.eq_false_iff,storedHeader_iff]
 
 def Simple (ts : Array Token) (deep : Bool) (e : Emission) :=

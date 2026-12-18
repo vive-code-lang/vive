@@ -9,7 +9,7 @@ from native import CORE, NATIVE, export, library, run
 
 def static_scope(work):
     src = work/'scope.vive'
-    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '0x1 + 2.0'):
+    for expr in ('x + 1.0', 'read()', '1.0 % 2.0', '0x1 + 2.0'):
         src.write_text(f'fn read():f64 => 0.0\npub fn use(x:f64):f64 => static({expr})\n')
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
@@ -18,7 +18,7 @@ def static_scope(work):
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
     for name in ('static', 'sqrt', 'fma'):
-        src.write_text(f'fn {name}(x:word):word => x + 1\npub fn shadow():word => `{name}`(2)?\n')
+        src.write_text(f'fn {name}(x:word):word => x + 1\npub fn shadow():word => `{name}`(2)\n')
         assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'shadow']))['result'] == 3
     src.write_text('pub fn f32(x:word):word => x + 1\n')
     p = subprocess.run([NATIVE, 'export', src, 'f32', 'vive_f32'], capture_output=True)
@@ -78,9 +78,9 @@ fn cap<F:float>(n:i64):F
 fn step<F:float>():F => static(16777216 + 1 - 16777216)
 fn cast<F:float>(x:f64):F => F(x)
 pub fn widths(x:f64) -> rounded kept:word
-  return cast<f32>(x)?.bits, cast<f64>(x)?.bits
+  return cast<f32>(x).bits, cast<f64>(x).bits
 pub fn generic() -> narrow wide delta delta64:word
-  return cap<f32>(2)?.bits, cap<f64>(2)?.bits, step<f32>()?.bits, step<f64>()?.bits
+  return cap<f32>(2).bits, cap<f64>(2).bits, step<f32>().bits, step<f64>().bits
 
 pub fn convert(raw:word) -> wide direct twice literal:word
   n := i64.from_bits(raw)
@@ -97,52 +97,70 @@ fn replace(edit x:f32):f32
 pub fn composed(a b c:f32) -> fused separate root:word
   sum := a * b + c
   x:f32 := 3
-  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, sqrt(replace(edit x)?), x)).bits
+  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, sqrt(replace(edit x)), x)).bits
 
 fn identity<T>(item:T):T => item
+pub fn increment(x:f64):f32 => f32(1 + identity(.(x)))
 
 type Same<F> = F
 fn retain<F:float>(x:F):F => x
 fn larger<F:float>(x y:F):Same<F> => max(x, y)
 
 pub fn bounded() -> single pair fixed zero:word
-  a := f32(retain(18014399583223809)?)
-  b := f32(0 + larger(0, 18014399583223809)?)
-  c := f32(larger(f64(0), 18014399583223809)?)
-  return a.bits, b.bits, c.bits, f32(retain(-0)?).bits
+  a := f32(retain(18014399583223809))
+  b := f32(0 + larger(0, 18014399583223809))
+  c := f32(larger(f64(0), 18014399583223809))
+  return a.bits, b.bits, c.bits, f32(retain(-0)).bits
 
 pub fn targets() -> narrow wide constant quotient:word
-  a := f32(identity(1.0000000596046448)? + 0)
-  b := f32(identity<f64>(1.0000000596046448)? + 0)
+  a := f32(identity(1.0000000596046448) + 0)
+  b := f32(identity<f64>(1.0000000596046448) + 0)
   c := Sample(static(16777216 + 1 - 16777216))
-  return a.bits, b.bits, c.bits, f32(identity(7 / 2)?).bits
+  return a.bits, b.bits, c.bits, f32(identity(7 / 2)).bits
 
 fn peer<F:float>(x:F):F
-  product := fma(identity(identity(1.00000005960464477539062500001)? * 1)?, x, 0)
-  return product - identity(1)?
+  product := fma(identity(identity(1.00000005960464477539062500001) * 1), x, 0)
+  return product - identity(1)
 
 pub fn contextual(x:f32) -> rounded left right sign zero overflow quotient delta:word
-  large:f32 := identity(18014399583223809)?
+  large:f32 := identity(18014399583223809)
   a := (1 + 0.5) + x
-  b := identity<f32>(x)? * 2
+  b := identity<f32>(x) * 2
   negative:f64 := -17
   minus_zero:f64 := -0
   too_large:f32 := 1000000000000000000000000000000000000000
-  return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2, peer(x)?.bits
+  return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2, peer(x).bits
 """ + ''.join(f"""ambient fn formula{i} = f{w}.native_expr x0 * {x}
 pub fn pair{i}(x:f{w}) -> a b:word
   product := {x} * x
-  native := formula{i}(x)?
+  native := formula{i}(x)
   return product.bits, native.bits
 """ for i, (w, x, _) in enumerate(cases)))
     export(source, work, '--trust-foreign-module', source)
     return cases
 
 
+def quotient_family(work):
+    src = work/'quotient.vive'
+    identity = 'fn id<T>(x:T):T => x\n'
+    for numerator in ('min(7, 7)', '(if yes then 7 else 7)', 'id(7)'):
+        src.write_text(identity + f'pub fn use(yes:bool):f32 => {numerator} / 2\n')
+        p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
+        assert p.returncode and b'f32' in p.stderr and b'word' in p.stderr, p.stderr
+    for expr, bits in [('min(id(7), 7) / .(2)', 0x40600000), ('.(min(id(7), 7) / 2)', 0x40400000)]:
+        src.write_text(identity + f'pub fn use():word\n  q:f32 := {expr}\n  return q.bits\n')
+        assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'use']))['result'] == bits
+
+
 def check(work):
     static_scope(work)
+    quotient_family(work)
     cases = literals(work)
     lib = library(work)
+    lib.vive_increment.argtypes = [C.c_uint64, C.POINTER(C.c_uint32)]
+    lib.vive_increment.restype = C.c_bool
+    increment = C.c_uint32()
+    assert lib.vive_increment(0x3fe0000000000000, increment) and increment.value == 0x3fc00000
     for i, (width, literal, expected) in enumerate(cases):
         fn = getattr(lib, f'vive_pair{i}')
         fn.argtypes = [C.c_uint32 if width == 32 else C.c_uint64, *[C.POINTER(C.c_uint64)]*2]

@@ -53,7 +53,7 @@ class PrivateScalarReturns(unittest.TestCase):
             self.path.write_text(DOMAINS + f"""pub domain Gate = 0..=1
 pub domain Out = 0..=99
 fn cache_leaf() => {leaf}
-pub fn run(gate spare:Gate):Out => Out(cache_leaf()?)
+pub fn run(gate spare:Gate):Out => Out(cache_leaf())
 """)
             declarations.append(json.loads(subprocess.check_output([BIN / 'declarations', self.path])))
             check_probes(self.path, [Probe('run', [Word, Word], Word, [
@@ -64,28 +64,28 @@ pub fn run(gate spare:Gate):Out => Out(cache_leaf()?)
         self.path.write_text("""import std.result (Result)
 pub domain N = 0..=9
 fn identity<T>(x:T) => x
-fn leaf() => identity(N(3))?
+fn leaf() => identity(N(3))
 fn probe(n:N):Result<N,N> => if n == 0 then Err(n) else Ok(n)
 pub fn run(n:N):N
-  picked := match probe(n)?
-    Ok(_) => leaf()?
+  picked := match probe(n)
+    Ok(_) => leaf()
     Err(_) => 4
   return picked
 """)
         check_probes(self.path, [Probe('run', [Word], Word, [(0, 4), (9, 3)])])
 
     def test_caller_cannot_select_a_private_result_domain(self):
-        a, b = '  left:N := echo(3)?\n', '  right:Other := echo(4)?\n'
+        a, b = '  left:N := echo(3)\n', '  right:Other := echo(4)\n'
         for assignments in (a + b, b + a):
             self.refuses(DOMAINS + 'fn echo(x:N) => x\npub fn run():word\n' +
                          assignments + '  return word(left) + word(right)\n', "'echo' returns N")
-        self.refuses(DOMAINS + 'fn literal() => 3\npub fn run()\n  n:N := literal()?\n',
+        self.refuses(DOMAINS + 'fn literal() => 3\npub fn run()\n  n:N := literal()\n',
                      "'literal' returns word")
 
     def test_a_recursive_result_needs_a_declared_anchor(self):
-        source = """fn first(n:word) => if n == 0 then 7 else second(n-1)?
-fn second(n:word) => first(n)?
-pub fn run():word => first(4)?
+        source = """fn first(n:word) => if n == 0 then 7 else second(n-1)
+fn second(n:word) => first(n)
+pub fn run():word => first(4)
 """
         self.refuses(source, 'declare the result type')
         self.path.write_text(source.replace('second(n:word) =>', 'second(n:word):word =>'))

@@ -12,6 +12,7 @@ METHODS = HERE.parents[2] / "bench/static-methods"
 
 def nominal_promises(work):
     source = """pub type Coins = u16
+pub type Credit = u16
 signature Defaults(fee:word=7)
 pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
@@ -28,8 +29,8 @@ pub fn price():Price => Price(35)
 fn cap():Coins => 512
 fn charge(amount:word, ..Units):word => amount + fee
 pub fn main():word
-  row := price()?
-  return charge(..row)?
+  row := price()
+  return charge(..row)
 """, "billing")
     promises = invoke(lib, "contract")
     spec = lib / "api.json"
@@ -38,12 +39,18 @@ pub fn main():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
+    body.write_text(source.replace("Coins = u16", "Coins = Id<u16>"))
+    assert invoke(client, "run", "--entry", "main")["result"] == 42
+    relay = lib / "lib.vive"
+    imports = relay.read_text()
+    relay.write_text(imports.replace("Coins,", "Credit as Coins,"))
+    invoke(client, error="Coins.type changed")
+    relay.write_text(imports)
     body.write_text(source.replace("fee:word=7", "fee:word=5"))
     invoke(client, error="Units.signature changed")
     for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
                                ("amount:word=35", "amount:word=34", "Row"),
                                ("code:Tag<u8>", "code:Tag<u16>", "Ticket"),
-                               ("Coins = u16", "Coins = Id<u16>", "Coins"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
                                ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
         body.write_text(source.replace(before, after))
@@ -54,7 +61,7 @@ pub fn main():word
     body.write_text(source.replace("secret:word=1", "secret:word=2"))
     archive = work / "billing.vpkg"
     invoke(lib, "pack", "--body", "*", "-o", archive)
-    for entry in ["Row", "Units", "Ticket"]:
+    for entry in ["Row", "Units", "Ticket", "Coins"]:
         assert invoke(archive, "contract", "--entry", entry) == {entry: promises[entry]}
 
 
@@ -93,6 +100,33 @@ pub fn cmp(a b:&Job<word,buffer<word>>):word
     invoke(client, error="Job.type changed")
 
 
+def supplied_disposers(work):
+    package(work, "allocations", """pub family Ticket name disposer
+  pub opaque record name dispose via disposer value:word
+pub family Handle name disposer
+  pub opaque record name dispose c disposer value:word
+""")
+    source = """import allocations (Ticket, Handle)
+extern c fn mark(x:word) = observe
+pub fn first(x:word)
+  mark(x)
+pub fn second(x:word)
+  mark(x +% 1)
+instantiate Ticket Local first
+instantiate Handle Native close_a
+pub fn finish()
+  using a := Local(7)
+  using b := Native(9)
+"""
+    buyer = package(work, "cleanup", source, "allocations")
+    (buyer / "api.json").write_text(json.dumps(invoke(buyer, "contract", "--entry", "finish")))
+    config = buyer / "vive.toml"
+    config.write_text(config.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    for old, new in (("Local first", "Local second"), ("close_a", "close_b")):
+        (buyer / "lib.vive").write_text(source.replace(old, new))
+        invoke(buyer, error="finish.providers changed")
+
+
 def sealed_disposal(work):
     source = """opaque record Token dispose c release_value value:word
 pub opaque record Price held:Token
@@ -118,6 +152,8 @@ pub fn price():Price => Price(35)
     dep = package(work, "costs", source)
     lib = package(work, "shop", "pub import costs (Row, price)\n", "costs")
     offers = invoke(lib, "contract")
+    name = offers["Row"]["type"]["resolved"]["name"]
+    assert name == "costs@1::Price" and name in offers["price"]["referencedTypes"]
     archive = work / "shop.vpkg"
     invoke(lib, "pack", "-o", archive)
     spec = lib / "api.json"
@@ -131,6 +167,12 @@ pub fn price():Price => Price(35)
         invoke(lib)
         body.write_text(source.replace("amount", "cost"))
         invoke(lib, error=name + "." + field + " changed")
+    # A default-only edit leaves the worker frame and its storage unchanged.
+    (lib / "lib.vive").write_text("pub import costs (price)\n")
+    body.write_text(source)
+    invoke(lib)
+    body.write_text(source.replace("word=35", "word=17"))
+    invoke(lib, error="price.referencedTypes changed")
     # Publishing the previously hidden name must keep the worker's existing promise.
     body.write_text(source)
     (lib / "lib.vive").write_text("pub import costs (Price, Row, price)\n")
@@ -138,10 +180,91 @@ pub fn price():Price => Price(35)
     body.write_text(source.replace("amount", "cost"))
     invoke(lib, error="price.referencedTypes changed")
 
+    shared = """type Width = u16
+record Limit amount cost extent:word derive copy forget
+pub family Estimate name fee=first.amount size=second.extent
+  pub proc name(first second:Limit result?:word) ok = result err =
+    add result fee size
+    return ok
+  end
+instantiate Estimate charge
+pub family North name value=x
+  pub fn name(x y:Width):word => word(value -% 1)
+pub family South name value=x
+  pub fn name(x y:Width):word => word(value +% 1)
+instantiate North one_less
+instantiate South(one_more,x)
+record Pair a:word b:word derive copy forget
+host Item amount:word
+pub family Select name a=x b=y item=left
+  pub fn name(take x y:word, left right:Item) -> result:word
+    let row:Pair
+    pack row .. b
+    field(result,item,Item.amount)
+    result +%= row.a
+instantiate Select selected
+fn bump(edit n:word, delta:word) -> answer:word
+  n +%= delta
+  return n
+pub family Edit name delta=first.a
+  pub fn name(edit cells:word[2], first second:Pair) -> answer:word
+    edit.call(bump,cells,0,..)?
+instantiate Edit increased
+bytefields Header 2 price:u8@1
+pub family Store name payload=x
+  pub fn name(edit dst:mutbytes, x y:word)
+    bytes.write(dst,Header.price,payload)?
+instantiate Store write_price
+"""
+    lib = package(work, "neighbors", shared)
+    offers = invoke(lib, "contract")
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+
+    def pin(*names):
+        (lib / "api.json").write_text(json.dumps({name: offers[name] for name in names}))
+
+    pin("charge", "Estimate")
+    for old, new in [("first.amount", "first.cost"), ("second.extent", "first.extent")]:
+        (lib / "lib.vive").write_text(shared.replace(old, new))
+        invoke(lib, error="Estimate.template changed")
+
+    for name in ("one_less", "one_more"):
+        (lib / "lib.vive").write_text(shared)
+        if name == "one_less":
+            pin(name, "North")
+        else:
+            pin(name)
+        invoke(lib)
+        (lib / "lib.vive").write_text(shared.replace("value=x", "value=y"))
+        invoke(lib, error="North.template changed" if name == "one_less" else None)
+        (lib / "lib.vive").write_text(shared.replace("u16", "u8"))
+        invoke(lib, error=f"{name}.frame changed")
+
+    pin("selected", "Select")
+    (lib / "lib.vive").write_text(shared.replace("pack row .. b", "pack row a b"))
+    invoke(lib)
+    for old, new in [("a=x b=y", "a=y b=x"), ("item=left", "item=right")]:
+        (lib / "lib.vive").write_text(shared.replace(old, new))
+        invoke(lib, error="Select.template changed")
+
+    pin("increased", "Edit")
+    (lib / "lib.vive").write_text(shared.replace("cells,0,..", "cells,0,delta,answer"))
+    invoke(lib)
+    for source in ("second.a", "first.b"):
+        (lib / "lib.vive").write_text(shared.replace("delta=first.a", "delta=" + source))
+        invoke(lib, error="Edit.template changed")
+
+    pin("write_price", "Store")
+    (lib / "lib.vive").write_text(shared.replace("price,payload", "price,(payload)"))
+    invoke(lib)
+    (lib / "lib.vive").write_text(shared.replace("payload=x", "payload=y"))
+    invoke(lib, error="Store.template changed")
+
 
 def template_promises(work):
-    source = """codes Tax = Local=7 Other=9
-fragment Taxed(place dst, static rate, n:word=rate)
+    source = """pub codes Tax = Local=7 Other=9
+pub fragment Taxed(place dst, static rate, n:word=rate)
   dst = n
 table Charges
   columns extra:u8
@@ -150,17 +273,16 @@ pub fragment SetFee(place dst, syntax tag=Local, syntax field=extra)
   fee := Charges::{field}[0]
   expand Taxed(dst, Tax::{tag})
   dst = dst +% fee
-codes Shipping = LocalFee=0
-fn Local(handling:word=0):word => handling
+pub codes Shipping = LocalFee=0
+fn Handling(handling:word=0):word => handling
 type Item<T> = T
-fn Rate<T>(units:word=0):word => units *% sizeof<T>()
+pub fn Rate<T>(units:word=0):word => units *% sizeof<T>()
 fragment Local(place dst, charge:word=word(Shipping::LocalFee))
   dst = charge
-fragment Relay(place dst, syntax deliver, syntax quote, syntax price, syntax request=(dst,quote,price))
-  expand deliver(request)
-pub fragment Send(place dst, syntax deliver, syntax quote=Local)
-  static for service in [Rate]
-    expand Relay(dst,deliver,quote,service<Item<u16>>)
+fragment Relay(place dst, syntax deliver, syntax quote, syntax price)
+  expand deliver(dst,quote,Handling,price)
+pub fragment Send(place dst, syntax deliver, syntax quote=Local, syntax price=Rate<Item<u16>>)
+  expand Relay(dst,deliver,quote,price)
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -177,9 +299,9 @@ pub family Layout name
 type Width = u16
 pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
-type Little = bytes<u16le>
-type Big = bytes<u16be>
-pub fragment Read(place dst, place src, syntax {T}=Little, syntax other=src.Big[0])
+pub type Little = bytes<u16le>
+pub type Big = bytes<u16be>
+pub fragment Read(place dst, place src, syntax T=Little, syntax other=src.Big[0])
   dst = src.{T}[0] ^ other
 host H_A item:word
 host H_B item:word
@@ -191,8 +313,10 @@ pub family Inspect(Name,tag=A,items=[(H_{tag},Lane_{tag}[2],Hint)])
     pub fn Name(h:T, lanes:U):word => h.item +% word(lanes[0])
 """
     provider = package(work, "fees", source)
-    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send, Inspect, Read)\n", "fees")
-    app = package(work, "client_fees", """import invoice (Set, Make, Send, Inspect, Read)
+    lib = package(work, "invoice", """pub import fees (SetFee as Set, Make, Bind, Layout, Work, Send, Inspect, Read)
+pub import fees (Tax, Shipping, Taxed, Rate, Little, Big)
+""", "fees")
+    app = package(work, "client_fees", """import invoice (Set, Make, Layout, Send, Inspect, Read)
 instantiate Inspect(read,B)
 pub fn decode(data:bytes):word
   x := 0
@@ -200,14 +324,13 @@ pub fn decode(data:bytes):word
   return x
 fragment Local(place dst)
   dst = 99
-fragment Deliver(syntax request)
-  expand Dispatch request
-fragment Dispatch(place dst, syntax choose, syntax rate)
+fragment Deliver(place dst, syntax choose, syntax charge, syntax rate)
   expand choose(dst)
-  dst = dst +% choose()? +% rate()?
+  dst = dst +% charge() +% rate()
 instantiate Make base
+instantiate Layout lease
 pub fn main() -> value:word
-  x := base(u16(0))?
+  x := base(0)
   expand Set value
   shipping := 1
   expand Send(shipping,Deliver)
@@ -220,48 +343,144 @@ pub fn main() -> value:word
     assert invoke(app, "run", "--entry", "read", "--inputs", '[{"item":17},[3,4]]')["result"] == 20
     assert invoke(app, "run", "--entry", "main")["result"] == 42
     assert invoke(app, "run", "--entry", "decode", "--inputs", "hex:0102")["result"] == 0x0303
+    receipt = invoke(app, "contract")
+    (app / "api.json").write_text(json.dumps(receipt))
+    config = app / "vive.toml"
+    config.write_text(config.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = provider / "lib.vive"
     body.write_text(source.replace("=> handling", "=> handling +% 1"))
     assert invoke(app, "run", "--entry", "main")["result"] == 43
     body.write_text(source.replace("limit:word=3", "limit:word=5"))
     invoke(app, error="Bind.signature changed")
-    for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
-                            ("extra:u8", "adjustment:u8", "Set"),
-                            ("LocalFee=0", "LocalFee=1", "Send"),
-                            ("handling:word=0", "handling:word", "Send"),
-                            ("units:word=0", "units:word=1", "Send"),
-                            ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
-                            ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
-                            ("H_B item:word", "H_B item:word flag:bool", "Inspect"),
-                            ("Lane_B = u16", "Lane_B = u32", "Inspect"),
-                            ("u16le", "u16be", "Read"), ("u16be", "u16le", "Read"),
-                            ("Wire n:word", "Wire n:word m:word", "Layout"),
-                            ("ready n data", "ready n", "Layout"),
-                            ("edit worker:Self", "edit state:Self", "Bind")]:
+    for old, new, error in [
+        ("Local=7", "Local=8", "Tax.codes changed"),
+        ("tag=Local", "tag=Other", "Set.template changed"),
+        ("extra:u8", "adjustment:u8", "unknown column 'Charges::extra'"),
+        ("LocalFee=0", "LocalFee=1", "Shipping.codes changed"),
+        ("handling:word=0", "handling:word", "Handling expects 1 input"),
+        ("units:word=0", "units:word=1", "Rate.frame changed"),
+        ("dst = n", "dst = n\n  if n == 0 return n", "Taxed.template changed"),
+        ("Amount=35", "Amount=36", "Make.template changed"),
+        ("Width = u16", "Width = u8", "base.frame changed"),
+        ("H_B item:word", "H_B item:word flag:bool", "read.referencedTypes changed"),
+        ("Lane_B = u16", "Lane_B = u32", "read.frame changed"),
+        ("u16le", "u16be", "Little.type changed"),
+        ("u16be", "u16le", "Big.type changed"),
+        ("Wire n:word", "Wire n:word m:word", "Wire.type changed"),
+        ("ready n data", "ready n", "lease.ownerReads no longer preserves input 0"),
+        ("edit worker:Self", "edit state:Self", "Work_apply.frame changed"),
+    ]:
         body.write_text(source.replace(old, new))
-        invoke(app, error=name + ".template changed")
-    body.write_text("type Spare = u8\nfn service<T>():word => 99\n" + source.replace("Hint = word", "Hint = u8"))
+        invoke(app, error=error)
+    body.write_text("type Spare = u8\n" + source.replace("Hint = word", "Hint = u8"))
     archive = work / "invoice.vpkg"
     invoke(lib, "pack", "-o", archive)
     for name in ("Set", "Send", "Inspect", "Read"):
         assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
-    # With a marked binder, the bare application names the literal worker.
-    literal = body.read_text().replace("for service in", "for {service} in")
-    literal = literal.replace("deliver,quote,service", "deliver,Local,service")
-    body.write_text(literal)
-    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
-    body.write_text(literal.replace("units:word=0", "units:word=3"))
+    # An explicit caller worker replaces the default Rate.
+    caller = app / "lib.vive"
+    caller.write_text("fn flat():word => 99\n" + caller.read_text().replace(
+        "Send(shipping,Deliver)", "Send(shipping,Deliver,..,flat)"))
     assert invoke(app, "run", "--entry", "main")["result"] == 141
+    # The invoice's published rate still promises its original default.
+    body.write_text(body.read_text().replace("units:word=0", "units:word=3"))
+    invoke(app, error="Rate.frame changed")
+
+
+def catalog_issuers(work):
+    source = """family Words(name,value)
+  static codes name columns text:bytes
+    Label value
+instantiate Words(Left,"red")
+instantiate Words(Right,"sky")
+pub static codes Item columns text:bytes
+  Title (..Left.text Right::Label.text)
+  Spare "gray"
+pub codes Priority columns bits:u8<Level.mask>=Normal
+  Title
+family Levels(rank)
+  codes Level = Normal=rank
+instantiate Levels(2)
+"""
+    lib = package(work, "labels", source)
+    app = package(work, "reader", """pub import labels (Item,Priority)
+pub fn title(i:word):word
+  guard Item::Title.text == "redsky"
+  return Item::Title.text.len + Priority::bits[i]
+""", lib.name)
+    manifest = app / "vive.toml"
+    saved = invoke(app, "contract", "--entry", "Item")
+    saved.update(invoke(app, "contract", "--entry", "Priority"))
+    (app / "api.json").write_text(json.dumps(saved))
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    for label in ("red", "sky", "gray"):
+        (lib / "lib.vive").write_text(source.replace(f'"{label}"', '"new"'))
+        invoke(app, error="Item.codes changed")
+    (lib / "lib.vive").write_text(source.replace("Levels(2)", "Levels(3)"))
+    invoke(app, error="Priority.codes changed")
+    (lib / "lib.vive").write_text("""pub codes Item columns text:bytes
+  Title "redsky"
+  Spare "gray"
+pub codes Priority columns bits:u8
+  Title 4
+""")
+    assert invoke(app, "run", "--entry", "title", "--inputs", "0")["result"] == 10
+
+
+def projected_guard_issuer(work):
+    chooser = """codes Fee columns rank:u8
+  Item 3
+"""
+    offer = chooser + """pub family Make(name,which=Fee)
+  pub static codes Choices columns cost:u8
+    static if which::Item.rank == 5
+      Pick 7
+    static else
+      Pick 8
+  pub fn {name}(i:word):word
+    return Choices::cost[i]
+"""
+    client = "pub import fees (Make)\n" + chooser.replace("Item 3", "Item 5")
+    lib = package(work, "fees", offer)
+    source = client + "instantiate Make(probe)\n"
+    app = package(work, "review", source, "fees")
+    manifest, approval = app / "vive.toml", app / "api.json"
+    check = ("run", "--entry", "probe", "--inputs", "0")
+    original = invoke(app, "contract", "--entry", "Choices")
+    config = manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
+    for packed in (False, True):
+        def publish(body):
+            (lib / "lib.vive").write_text(body)
+            if packed:
+                invoke(lib, "pack", "-o", work / "fees.vpkg")
+
+        publish(offer)
+        if packed:
+            config = config.replace('fees="../fees"', 'fees={artifact="../fees.vpkg"}')
+        manifest.write_text(config)
+        approval.write_text(json.dumps(original))
+        assert invoke(app, *check)["result"] == 8
+        (app / "lib.vive").write_text(client + "instantiate Make(probe,Fee)\n")
+        invoke(app, *check, error="Choices.codes changed")
+        approval.write_text(json.dumps(invoke(app, "contract", "--entry", "Choices")))
+        assert invoke(app, *check)["result"] == 7
+        publish(offer.replace("Item 3", "Item 5"))
+        assert invoke(app, *check)["result"] == 7
+        # Both private inputs now produce the same public choice.
+        (app / "lib.vive").write_text(source)
+        assert invoke(app, *check)["result"] == 7
+        publish(offer)
+        invoke(app, *check, error="Choices.codes changed")
 
 
 def callback_layout_promises(work):
-    source = """bytefields Three_Book 7 tag:u8@0
+    source = """pub bytefields Three_Book 7 tag:u8@0
 bytefields Other 2 tag:u8@0
-pub fragment Give(place dst,syntax write)
-  expand write(dst,Three)
+pub fragment Give(place dst,syntax writer)
+  expand writer(dst,Three)
 """
-    consumer = """pub import shelf (Give)
+    consumer = """pub import shelf (Give, Three_Book as Index)
 bytefields Three_Book 9 tag:u8@0
 fragment Write(place dst,syntax name)
   dst.u8[{name}_Book.extent] = 71
@@ -271,16 +490,15 @@ pub fn run(edit data:mutbytes)
   expand Store(data)
 """
     whole = source.replace("dst,Three)", "dst,Three_Book)")
-    default = source.replace("syntax write)", "syntax write,syntax item=Three_Book)").replace(
+    default = source.replace("syntax writer)", "syntax writer,syntax item=Three_Book)").replace(
         "dst,Three)", "dst,item)")
     receive = consumer.replace("{name}_Book", "{name}")
-    known = source.replace("syntax write", "syntax write=Write") + """fragment Write(place dst,syntax name)
+    known = source.replace("syntax writer", "syntax writer=Write") + """fragment Write(place dst,syntax name)
   dst.u8[{name}_Book.extent] = 71
 """
-    cases = {"known": (known, consumer.replace("Give(dst,Write)", "Give(dst)"), "Give"),
-             "prefix": (source, consumer, "Give"), "consumer": (source, consumer, "Store"),
-             "whole": (whole, receive, "Give"), "default": (default, receive, "Give")}
-    for case, (provider, client, entry) in cases.items():
+    cases = {"known": (known, consumer.replace("Give(dst,Write)", "Give(dst)")),
+             "prefix": (source, consumer), "whole": (whole, receive), "default": (default, receive)}
+    for case, (provider, client) in cases.items():
         folder = work / f"callback-layout-{case}"
         folder.mkdir()
         shelf = package(folder, "shelf", provider)
@@ -296,13 +514,11 @@ pub fn run(edit data:mutbytes)
             (shelf / "lib.vive").write_text(body)
             invoke(shelf, "pack", "-o", folder / "shelf.vpkg")
             if approval not in pins:
-                contract = invoke(shop, "contract", "--entry", entry)
-                assert contract[entry]["template"]
-                pins[approval] = json.dumps(contract)
+                pins[approval] = json.dumps(invoke(shop, "contract", "--entry", "Index"))
             (shop / "api.json").write_text(pins[approval])
             output = [0] * 10
             output[size] = 71
-            refusal = entry + ".template changed" if case != "prefix" and size != approval else None
+            refusal = "Index.type changed" if size != approval else None
             for route, manifest in enumerate((direct, packed)):
                 config.write_text(manifest)
                 for cache in ("warm", f"cold-{stage}-{route}"):
@@ -312,16 +528,112 @@ pub fn run(edit data:mutbytes)
                         assert result["mutableBytes"] == [output]
 
 
+def private_fragment_inputs(work):
+    work = work / "private-fragments"
+    work.mkdir()
+    source = """pub codes Price = Unit=1
+pub codes Tip = Unit=1
+pub fragment Left(place dst)
+  dst +%= 1
+fragment Relay(place dst,syntax job)
+  expand job(dst)
+pub fragment Quote(place dst,syntax step,price:word,tip:word,static base=3)
+  dst +%= price +% tip +% word(base)
+  task := fn() -> cost:word
+    cost = 0
+    expand Relay(cost,step)
+  dst +%= task()
+pub fn amount(edit data:mutbytes) -> dst:word
+  data.u8[0] = 77
+  dst = 0
+  expand Quote(dst,Left,Price::Unit,Tip::Unit)
+"""
+    buyer = "pub import prices (amount, Price)\n"
+    verify, pin = loan_clients(work, "prices", "Price", buyer)
+    verify(source)
+    client = work / "watcher"
+    pin(invoke(client, "contract", "--entry", "Price")["Price"], buyer)
+    verify(source.replace("expand Relay(cost,step)", "expand Relay(cost,`step`)"))
+    helper = """fragment Fee(place slot,x:word,y:word,static n)
+  slot +%= x +% y +% word(n)
+"""
+    factored = helper + source.replace("dst +%= price +% tip +% word(base)",
+                                       "expand Fee(dst,price,tip,base)")
+    verify(factored.replace("expand Relay(cost,step)", "expand step(cost)"))
+    args = ("run", "--entry", "amount", "--inputs", "hex:00")
+    assert invoke(client, *args) == {"status": "ok", "result": 6, "mutableBytes": [[77]]}
+    verify(source.replace("Price = Unit=1", "Price = Unit=2"), "Price.codes changed")
+    invoke(client, *args, error="Price.codes changed")
+
+
+def issued_fragment_cells(work):
+    work = work / "issued-fragments"
+    work.mkdir()
+    for name, digit in (("left", 1), ("right", 2)):
+        package(work, name, f"pub fragment Job(place dst)\n  dst = 10 *% dst +% {digit}\n")
+    template = """import right as share
+pub family Make item apps=[(probe,share.Job,item)]
+  static for name fixed actor in apps
+    pub fn name(edit data:mutbytes) -> dst:word
+      data.u8[0] = 77
+      dst = 7
+      expand fixed(dst)
+      expand actor(dst)
+"""
+    issuer = package(work, "issuer", template, "left", "right")
+    verify, pin = loan_clients(work, "buyer", "probe", "pub import buyer (probe)\n",
+                               "issuer", "left", "right")
+    source = "import issuer (Make)\nimport left as share\ninstantiate Make(share.Job)\n"
+    client = work / "watcher"
+    verify(source)
+    pin(invoke(client, "contract", "--entry", "probe")["probe"])
+    verify(source.replace("share", "supplied"))
+    args = ("run", "--entry", "probe", "--inputs", "hex:00")
+    assert invoke(client, *args) == {"status": "ok", "result": 721, "mutableBytes": [[77]]}
+    # The two qualifiers have the same spelling in different lexical scopes.
+    (issuer / "lib.vive").write_text(template.replace("right as share", "left as share"))
+    verify(source.replace("left as share", "right as share"))
+    assert invoke(client, *args) == {"status": "ok", "result": 712, "mutableBytes": [[77]]}
+
+
+def static_amount_inputs(work):
+    # Approve the issued price. A private arithmetic change that leaves
+    # this default unchanged keeps the same offer.
+    for name, term, result in [
+        ("direct", "Fee::A", 8),
+        ("column", "Rates::Item.cost", 8),
+        ("unchanged", "Fee::A % 6", 2),
+        ("changed", "Fee::A % 10", 8),
+    ]:
+        case = work / f"price-{name}"
+        case.mkdir()
+        verify, pin = loan_clients(case, "prices", "amount", "pub import prices (amount)\n")
+        source = f"""codes Fee = A=2
+codes Rates columns cost:u8
+  Item 2
+family Price name static charge
+  pub fn {{name}}(price:word=charge):word => price
+instantiate Price(amount,({term}))
+pub fn bill():word => amount()
+"""
+        verify(source)
+        frame = invoke(case / "watcher", "contract", "--entry", "amount")["amount"]["frame"]
+        pin({"frame": frame})
+        edited = source.replace("A=2", "A=8").replace("Item 2", "Item 8")
+        verify(edited, "amount.frame changed" if result != 2 else None)
+        assert invoke(case / "prices", "run", "--entry", "bill")["result"] == result
+
+
 def selected_domain_bound(work):
-    source = """domain Charge_1 = 0..=12
-domain Local = 0..=13
+    source = """pub domain Charge_1 = 0..=12
+pub domain Local = 0..=13
 pub fragment Store(place dst,syntax value,syntax K=0)
   dst.u8[1] = u8(Local(word(Charge_{(K+1)}(value))))
 """
     work = work / "selected-domain"
     work.mkdir()
     rates = package(work, "rates", source)
-    client = package(work, "shop", """pub import rates (Store)
+    client = package(work, "shop", """pub import rates (Store, Charge_1 as Limit, Local)
 domain Charge_1 = 0..=99
 pub fn run(edit data:mutbytes,n:word)
   data.u8[0] = 91
@@ -332,23 +644,30 @@ pub fn run(edit data:mutbytes,n:word)
     raised = source.replace("Charge_1 = 0..=12", "Charge_1 = 0..=13")
     out_of_range = {"status": "err", "result": None, "mutableBytes": [[91, 0]]}
     stored = {"status": "ok", "result": [], "mutableBytes": [[91, 13]]}
+
+    def bounds():
+        offer = invoke(client, "contract")
+        return json.dumps({key: offer[key] for key in ("Limit", "Local")})
+
     pins = {}
     for contents, expected in ((source, out_of_range), (raised, stored)):
         body.write_text(contents)
         assert invoke(client, *arguments) == expected
-        pins[contents] = json.dumps(invoke(client, "contract", "--entry", "Store"))
+        pins[contents] = bounds()
 
     manifest = client / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     grant = client / "api.json"
     grant.write_text(pins[source])
-    invoke(client, *arguments, error="Store.template changed")
+    invoke(client, *arguments, error="Limit.type changed")
     grant.write_text(pins[raised])
     assert invoke(client, *arguments) == stored
     body.write_text(raised.replace("Local = 0..=13", "Local = 0..=12"))
+    invoke(client, *arguments, error="Local.type changed")
+    grant.write_text(bounds())
     assert invoke(client, *arguments) == out_of_range
     body.write_text(source)
-    invoke(client, *arguments, error="Store.template changed")
+    invoke(client, *arguments, error=".type changed")
     grant.write_text(pins[source])
     assert invoke(client, *arguments) == out_of_range
 
@@ -357,37 +676,42 @@ def saved_template_dependencies(work):
     fixture = HERE.parent / "compatibility/1.0/local_rate"
     source = fixture.with_suffix(".vive").read_text()
     full = fixture.with_suffix(".json").read_text()
-    prior = json.loads(full)
-    del prior["LocalRate"]["template"]["constants"]["Fare_East_East::Price"]
-    provider = package(work, "rates", source)
-    client = package(work, "depot", """pub import rates (LocalRate)
+    partial = {"standard": json.loads(full)["standard"]}
+    local = source + "instantiate LocalRate standard\npub fn total():word => standard()\n"
+    provider = package(work, "rates", local)
+    assert invoke(provider, "run", "--entry", "total")["result"] == 9
+    client = package(work, "depot", """pub import rates (LocalRate, Fee, Fares)
 instantiate LocalRate standard
-pub fn result():word => standard()?
+pub fn result():word => standard()
 """, "rates")
     manifest = client / "vive.toml"
     direct = manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
     packed = direct.replace('rates="../rates"', 'rates={artifact="../rates.vpkg"}')
-    for body, earlier, current in [(source, 9, 9),
-                                   (source.replace("Base=2", "Base=3"), None, None),
-                                   (source.replace("Price=7", "Price=8"), 10, None)]:
+    same_total = source.replace("Base=2", "Base=3").replace("East=7", "East=6")
+    for body, narrowed, complete in [(source, 9, 9),
+                                     (same_total, 9, None),
+                                     (source.replace("East=7", "East=8"), None, None)]:
         (provider / "lib.vive").write_text(body)
         invoke(provider, "pack", "-o", work / "rates.vpkg")
         for config in (direct, packed):
             manifest.write_text(config)
-            for pin, expected in [(json.dumps(prior), earlier), (full, current)]:
+            for pin, expected in [(json.dumps(partial), narrowed), (full, complete)]:
                 (client / "api.json").write_text(pin)
                 if expected is None:
-                    invoke(client, error="LocalRate.template changed")
+                    error = "standard.frame changed" if narrowed is None else ".codes changed"
+                    invoke(client, error=error)
                 else:
                     assert invoke(client, "run", "--entry", "result")["result"] == expected
 
-    base = """table Price_A u8 offsets Ends u8
-  2 3
-pub fragment Rate(place out, syntax quote, syntax key=A)
-  expand quote(out,Price_{key})
+    base = """family Prices name
+  pub table {name} u8 offsets Ends u8
+    2 3
+instantiate Prices Price_A
+pub fragment Rate(place out, syntax quote, syntax book=Price_A)
+  expand quote(out,book)
 """
     prices = package(work, "prices", base)
-    payer = package(work, "payer", """import prices (Rate)
+    payer = package(work, "payer", """pub import prices (Rate, Price_A)
 fragment Sum(place out, syntax t)
   sum := 0
   for v in t.rows[0]
@@ -396,27 +720,28 @@ fragment Sum(place out, syntax t)
 pub fn fee() -> n:word
   expand Rate(n,Sum)
 """, "prices")
-    (prices / "api.json").write_text(json.dumps(invoke(prices, "contract", "--entry", "Rate")))
-    config = prices / "vive.toml"
+    selected = invoke(payer, "contract")
+    (payer / "api.json").write_text(json.dumps(selected))
+    config = payer / "vive.toml"
     config.write_text(config.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = prices / "lib.vive"
     body.write_text(base + "table Price_B u8 offsets Stops u8\n  7 8\n")
     assert invoke(payer, "run", "--entry", "fee")["result"] == 5
-    body.write_text(base.replace(" offsets Ends u8", ""))
-    invoke(payer, error="Rate.template changed")
+    body.write_text(base.replace("offsets Ends u8", "offsets Ends u16"))
+    invoke(payer, error="Price_A.table changed")
 
 
 def integer_bounds(work):
     source = """pub fn step<T:integer>(x:T):T => x + 1
 pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
 fn test<T:integer>(n:T):word => if n == 1 then 1 else 0
-fn dispatch<T>(n:T):word => test(n)?
+fn dispatch<T>(n:T):word => test(n)
 fn real(n:f64):word => 0
 bind dispatch<f64> real
-fn wrapped<T>(n:T):word => dispatch(n)?
+fn wrapped<T>(n:T):word => dispatch(n)
 fn special(n:word):word => 0
 bind wrapped<word> special
-pub fn inspect<T>(n:T):word => wrapped(n)?
+pub fn inspect<T>(n:T):word => wrapped(n)
 fn pair<T>(a b:T):word => 1
 pub fn ranked<O:ord>(n:O):word => 0
 pub fn keyed<K:key>(n:K):word => 0
@@ -431,19 +756,19 @@ pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
     body = lib / "lib.vive"
     # Every carrier holds 2. Every interval containing 3 and 9 holds 5.
     body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5")
-                    .replace("== 1", "== 2").replace("=> 2", "=> pair(n,n)? +% pair(f,f)?"))
+                    .replace("== 1", "== 2").replace("=> 2", "=> pair(n,n) +% pair(f,f)"))
     invoke(lib)
-    body.write_text(source.replace("(n:K):word => 0", "(n:K):word => ranked(n)?")
-                    .replace("=> 2", "=> keyed(n)? +% 2"))
+    body.write_text(source.replace("(n:K):word => 0", "(n:K):word => ranked(n)")
+                    .replace("=> 2", "=> keyed(n) +% 2"))
     invoke(lib)
     for before, after, entry in (("+ 1", "+ 128", "step"), ("+ 1", "+% 1", "step"),
                                  ("3 else 9", "2 else 9", "select"), ("== 1", "== 128", "inspect"),
-                                 ("=> 2", "=> pair(x,x)?", "tally"), ("O:ord", "O:key", "ranked")):
+                                 ("=> 2", "=> pair(x,x)", "tally"), ("O:ord", "O:key", "ranked")):
         body.write_text(source.replace(before, after))
         invoke(lib, error=f"{entry}.requires now needs")
 
     # Bypassing the inner selection excludes f64. Restoring it adds a valid caller.
-    body.write_text(source.replace("=> dispatch(n)?", "=> test(n)?"))
+    body.write_text(source.replace("=> dispatch(n)", "=> test(n)"))
     invoke(lib, error="inspect.requires now needs")
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
     assert invoke(lib, "interface")["contracts"][inspect] != interface["contracts"][inspect]
@@ -455,7 +780,7 @@ def imported_result(work):
     caller = package(work, "wrong_result", """import std.words as Search
 import std.words (Option as Slot)
 pub variant Other = Some item:word | None derive copy forget
-pub fn bad(data:span, key:word):Other => Search.find(data, key)?
+pub fn bad(data:span, key:word):Other => Search.find(data, key)
 """)
     with (caller / "vive.toml").open("a") as manifest:
         manifest.write('std={modules=["words"]}\n')
@@ -487,24 +812,31 @@ def dependency_language(work):
 
 
 def reexport_scope(work):
-    """An unrelated addition keeps its scope. Redirecting the same alias rebinds callers."""
+    """A definition pin follows the public alias to its declaring worker."""
     package(work, "one", "pub fn read():word => 7\n", module="m")
     other = package(work, "two", "", module="m")
     bridge = package(work, "bridge", "pub import one.m (read as get)\n", "one", "two")
-    root = package(work, "client", "import bridge (get)\npub fn test():word => get()?\n", "bridge")
+    root = package(work, "client", "import bridge (get)\npub fn test():word => get()\n", "bridge")
+    saved = invoke(bridge, "contract", "--entry", "get")["get"]
+    approval = bridge / "api.json"
+    approval.write_text(json.dumps({"get": saved}))
+    manifest = bridge / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     args = ("run", "--entry", "test")
     assert invoke(root, *args)["result"] == 7
     (other / "lib.vive").write_text("pub fn read():word => 19\n")
     assert invoke(root, *args)["result"] == 7
     (bridge / "lib.vive").write_text("pub import two.m (read as get)\n")
+    invoke(root, error="get.definition changed")
+    approval.write_text(json.dumps({"get": {"frame": saved["frame"]}}))
     for cache in ("cache", "cold"):
         assert invoke(root, *args, cache=cache)["result"] == 19
 
 
 def private_call_defaults(work):
     source = """fn amount(n:word=7):word => n
-pub fragment Give(place dst, syntax take=amount)
-  dst = take()?
+pub fragment Give(place dst, syntax price=amount)
+  dst = price()
 """
     worker = package(work, "price", source) / "lib.vive"
     client = package(work, "client", """import price (Give)
@@ -540,7 +872,7 @@ pub fragment Next(n) local action
   action:Fetch := fn
     expand Finish(n)
   using action
-  return Fetch.get(edit action)?
+  return Fetch.get(edit action)
 """)
     api = package(work, "step_api", "pub import steps (Box as Item, Next as Step)\n", "steps")
     caller = package(work, "step_user", """import step_api (Item, Step)
@@ -548,7 +880,7 @@ interface Fetch
   fn unrelated(edit self:Self)
 pub fn advance(n:word):word
   box := Item(n)
-  expand Step(box.read()?)
+  expand Step(box.read())
 """, "step_api")
     report = invoke(api, "interface")
     module, = report["modules"].values()
@@ -582,7 +914,7 @@ pub fn advance(n:word):word
 def forwarded_role(work):
     provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n", module="api")
     caller = package(work, "forwarded", "import labels.api as m\n"
-                     "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels", module="main")
+                     "pub fn pick(x:word, y:word):word\n  return m.select(..)\n", "labels", module="main")
     args = ("run", "--entry", "main.pick", "--inputs", "11", "22")
     assert invoke(caller, *args)["result"] == 11
     (provider / "lib.vive").write_text("pub fn select(y:word):word\n  return y\n")
@@ -714,7 +1046,7 @@ pub fn add(edit left right:mutslice<f32>)
     caller = package(work, "split", """import quantity.api as m
 pub import quantity.api (add as sum)
 pub fn nested(edit left right:mutslice<word>) -> out:word
-  n := m.quantity(edit left)?
+  n := m.quantity(edit left)
   out = match try m.measured(edit right, edit left, n)
     err(code) => code
     ok(length) => length
@@ -725,10 +1057,10 @@ pub fn test() -> out:word
     window = package(work, "window", """import quantity.api as m
 pub fn test():word
   using data:buffer<word> := ..0
-  return m.quantity(edit data[..])?
+  return m.quantity(edit data[..])
 pub fn pair():word
   using data:buffer<word> := ..0
-  return m.paired(edit data[..], edit data[..])?
+  return m.paired(edit data[..], edit data[..])
 """, "quantity", module="main")
     args = ("run", "--entry", "main.test")
     assert invoke(caller, *args)["result"] == invoke(window, *args)["result"] == 7
@@ -759,12 +1091,12 @@ def shared_numeric_predicate(work):
     """Two modules instantiate the same integer comparison at the same nominal type."""
     pkg = package(work, "compare", """pub domain Digit = 0..=9
 pub fn less<T:integer>(a:T, b:T):bool => a < b
-pub fn below(a:Digit, b:Digit):bool => less(a, b)?
+pub fn below(a:Digit, b:Digit):bool => less(a, b)
 """, module="order")
     with (pkg / "vive.toml").open("a") as manifest:
         manifest.write('[[module]]\nname="range"\nsources=["range.vive"]\n')
     (pkg / "range.vive").write_text("""import order as o
-pub fn inside(x:o.Digit):bool => o.less(2, x)? && o.below(x, 7)?
+pub fn inside(x:o.Digit):bool => o.less(2, x) && o.below(x, 7)
 """)
     args = ("run", "--entry", "range.inside", "--inputs")
     assert invoke(pkg, *args, "4")["result"] == 1
@@ -780,7 +1112,7 @@ def physical_import_qualifiers(work):
     (pkg / "high.vive").write_text("pub fn value():word => 42\n")
     (pkg / "peer.vive").write_text("pub fn pick(x:word):word => x +% 50\n")
     caller = pkg / "reader.vive"
-    body = "pub fn get():word => p.value()?\n"
+    body = "pub fn get():word => p.value()\n"
     caller.write_text("import low as p\n" + body)
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
     (pkg / "disk.vive").write_text("""pub record Cell n:word derive copy forget
@@ -791,9 +1123,9 @@ pub fn pick(x:word):word => x +% 2
         caller.write_text(f"import {target} as p\nimport high as `p`\n" + body)
         invoke(pkg, error="duplicate import qualifier 'p'")
     caller.write_text('import "disk.vive" as `my-data` (value)\n'
-                      'pub fn get():word\n  cell := `my-data`.Cell(value()?)\n  return cell.n\n')
+                      'pub fn get():word\n  cell := `my-data`.Cell(value())\n  return cell.n\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
-    caller.write_text('import "disk.vive" as d\npub fn get():word => pick(1)? +% d.pick(1)?\n')
+    caller.write_text('import "disk.vive" as d\npub fn get():word => pick(1) +% d.pick(1)\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 54
 
 
@@ -804,7 +1136,7 @@ pub fn next(n:word):word => n
     client = package(work, "pair_client", """import pairs as p
 pub fn read(n:word):word
   p := p.Pair(n, 2)
-  return p.next(p.a)?
+  return p.next(p.a)
 """, "pairs")
     assert invoke(client, "run", "--entry", "read", "--inputs", "5")["result"] == 5
 
@@ -815,7 +1147,7 @@ def dotted_modules(work):
     nested = package(work, "beta.alpha", "pub fn read():word => 50\n", module="z")
     client = package(work, "qualified", """import alpha.x
 import beta.alpha.x as other
-pub fn both():word => x.read()? + other.read()?
+pub fn both():word => x.read() + other.read()
 """, "alpha", "beta")
     manifest = client / "vive.toml"
     first = manifest.read_text()
@@ -830,6 +1162,309 @@ pub fn both():word => x.read()? + other.read()?
         invoke(client, cache=cache, error="ambiguous imported module 'beta.alpha.x'")
     manifest.write_text(first + 'other={package="beta.alpha", path="../beta.alpha"}\n')
     assert invoke(client, *args)["result"] == 20
+
+
+def issued_protocol_member(work):
+    issued = """family Make Name
+  interface Name
+    fn apply(edit self:Self):word
+instantiate Make Step
+"""
+    authored = """family Make Name
+  type Name = word
+instantiate Make Fee
+interface Step
+  fn apply(edit self:Self):Fee
+"""
+    body = """pub record Cell n:word derive copy forget
+fn get(edit self:Cell):word => self.n
+impl Step for Cell
+  apply = get
+pub proc amount in cell:Cell out?:word ok = out err =
+  call Step.apply cell out else refused
+  return ok
+refused:
+  return err
+end
+"""
+    for role, header in (("issued", issued), ("authored", authored)):
+        root = work / role
+        root.mkdir()
+        verify, pin = loan_clients(root, "quotes", "amount", "pub import quotes (amount)\n")
+        verify(header + body)
+        pin(invoke(root / "watcher", "contract", "--entry", "amount")["amount"])
+        verify(header + body)
+        verify(header.replace("Make", "Other") + body)
+
+
+def issued_method_binding(work):
+    header = "pub method choose<T>(read seed:T, read item:u8, out?:word) ok = out err =\n"
+    generated = "family Make Name\n  " + header.replace("choose", "Name") + "instantiate Make choose\n"
+    body = """fn carry(seed:word,item:u8):word => seed +% (word(item +% 1) >> 8)
+fn extra(seed:u32,item:u8):word => 4
+bind choose<word> carry
+bind choose<u32> extra
+pub fragment Apply(place value,syntax op)
+  value = op<word>(0,255) *% 10 +% op<u32>(0,255)
+"""
+    buyer = """pub import quotes (choose as Price)
+import quotes (Apply)
+pub fn amount() -> value:word
+  expand Apply(value,Price)
+"""
+    verify, pin = loan_clients(work, "quotes", "Price", buyer)
+    verify(generated + body)
+    app = work / "watcher"
+    frame = invoke(app, "contract", "--entry", "Price")["Price"]["frame"]
+    pin({"frame": frame}, buyer)
+    for declaration in (generated, header):
+        source = declaration + body.replace("carry", "helper")
+        verify(source)
+        assert invoke(app, "run", "--entry", "amount")["result"] == 4
+        verify(source.replace("u8", "u16"), "Price.frame changed")
+        swapped = source.replace("op<word>(0,255) *% 10 +% op<u32>(0,255)",
+                                 "op<u32>(0,255) *% 10 +% op<word>(0,255)")
+        verify(swapped)
+        assert invoke(app, "run", "--entry", "amount")["result"] == 40
+
+
+def closed_method_choices(work):
+    source = """pub method choose<T,Tag>(read x:T, out?:word) ok = out err =
+family Make label static n
+  pub fn label(x:word):word => n
+instantiate Make(alpha,2)
+instantiate Make(bravo,3)
+bind choose<word,word> alpha
+bind choose<word,u8> bravo
+fn via<T>(x:T):word => choose<T,word>(x)
+pub fn amount():word => via<word>(1)
+"""
+    client = "pub import quotes (amount,choose)\n"
+    verify, pin = loan_clients(work, "quotes", "choose", client)
+    verify(source)
+    row = invoke(work / "watcher", "contract", "--entry", "choose")["choose"]
+    pin({"bindings": row["bindings"]}, client)
+    # Renaming the private route keeps the same selected worker.
+    source = source.replace("via<", "through<")
+    verify(source)
+    assert invoke(work / "watcher", "run", "--entry", "amount")["result"] == 2
+    direct = package(work, "direct", "import quotes (choose)\npub fn read():word => choose<word,word>(1)\n", "quotes")
+    assert invoke(direct, "run", "--entry", "read")["result"] == 2
+    # Reassign the keys without changing either worker or the set of available targets.
+    swapped = source.replace("word> alpha", "word> bravo").replace("u8> bravo", "u8> alpha")
+    verify(swapped, "choose.bindings changed")
+    assert invoke(direct, "run", "--entry", "read")["result"] == 3
+    assert invoke(work / "quotes", "run", "--entry", "amount")["result"] == 3
+
+
+def private_storage_call(work):
+    source = """record Part secret:u8 derive copy forget
+pub opaque record Wallet inner:Part derive copy forget
+fn make():Wallet => Wallet(Part(7))
+fn openPart(box:&Wallet):Part => box.inner
+pub codes Tariff = Charge=3
+family Quote name static fee
+  pub fn name():word
+    box := make()
+    part := openPart(&box)
+    return word(part.secret) +% fee
+instantiate Quote(price,Tariff::Charge)
+"""
+    client = "pub import sale (price,Tariff)\n"
+    verify, pin = loan_clients(work, "sale", "Tariff", client)
+    verify(source)
+    row = invoke(work / "watcher", "contract")
+    assert "secret" not in json.dumps(row)
+    pin(row["Tariff"], client)
+    verify(source.replace("secret", "balance"))
+    assert invoke(work / "watcher", "run", "--entry", "price")["result"] == 10
+    verify(source.replace("Charge=3", "Charge=5"), "Tariff.codes changed")
+
+
+def shared_generation(work):
+    source = """family Issue
+  pub codes Shared = Charge=2
+  pub fn Shared(x:word):word => x +% 7
+instantiate Issue
+fn choose<T>(x:T):word => 3
+bind choose<word> Shared
+fn via<T>(x:T):word => choose<T>(x)
+pub fn rate():word => via<word>(0)
+"""
+    issuer = package(work, "issuer", source)
+    relay = package(work, "quoted", "pub import issuer (Shared,rate)\npub fn price():word => rate()\n", "issuer")
+    buyer = package(work, "market", """pub import quoted (Shared,price)
+import issuer (Shared as Direct)
+pub fn total():word => Direct(0) +% Shared::Charge
+""", "quoted", "issuer")
+    offer = invoke(buyer, "contract", "--entry", "Shared")
+    invoke(relay, "pack", "--no-summaries", "-o", work / "quoted.vpkg")
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../quoted"', '{artifact="../quoted.vpkg"}'))
+    # Both imports carry the same two outputs of one application.
+    assert invoke(buyer, "contract", "--entry", "Shared") == offer
+
+    # The packed price calls an opaque rate. A source body with other direct
+    # calls or a different concrete selection cannot supply that same worker.
+    for call in ("Shared(0)", "via<u8>(0)"):
+        (issuer / "lib.vive").write_text(source.replace("via<word>(0)", call))
+        invoke(buyer, error="conflicting checked calls")
+
+
+def callback_storage(work):
+    body = """opaque record Grain align 64 allocator c {grain} pool_free n:word
+opaque record Flour align 64 allocator c {flour} pool_free n:word
+fn reserve<T>(row:&word):word
+  let cells:slots<T>
+  slots.init cells 1 ?
+  drop cells
+  return 19
+extern c noescape fn first(row:&word) -> n:word = visit_first via reserve<Grain>
+extern c noescape fn last(row:&word) -> n:word = visit_last via reserve<Flour>
+pub fn price(row:&word,flag:word):word
+  if flag == 0 return first(row)
+  return last(row)
+"""
+    verify, pin = loan_clients(work, "pools", "price", "pub import pools (price)\n", native=True)
+    with (work / "pools" / "vive.toml").open("a") as f:
+        f.write('[native]\ntrust=["pools@1/lib.vive"]\n')
+    original = body.format(grain="alloc_one", flour="alloc_two")
+    verify(original)
+    row = invoke(work / "watcher", "contract", "--entry", "price")["price"]
+    pin({"providers": row["providers"]})
+    verify(original.replace("Grain", "Crop"))
+    # Both hooks remain reachable but the drivers exchange authority.
+    verify(body.format(grain="alloc_two", flour="alloc_one"), "price.providers changed")
+
+
+def routed_callback_disposal(work):
+    body = """record Choice derive copy forget
+opaque record Item dispose via finish n:word
+extern c threadsafe noescape fn finish(n:word) = close_item
+method choose<S,T>(read row:&S out?:word) ok = out err =
+fn reserve<T>(row:&Choice):word
+  let cells:slots<T>
+  slots.init cells 1 ?
+  drop cells
+  return 19
+bind choose<Choice,_> reserve
+extern c noescape fn visit<T>(row:&Choice) -> n:word = call_visit via choose<Choice,T>
+pub fn price(row:&Choice):word => visit<Item>(row)
+"""
+    verify, pin = loan_clients(work, "cleanup", "price", "pub import cleanup (price)\n", native=True)
+    with (work / "cleanup" / "vive.toml").open("a") as manifest:
+        manifest.write('[native]\ntrust=["cleanup@1/lib.vive"]\n')
+    verify(body)
+    row = invoke(work / "watcher", "contract", "--entry", "price")["price"]
+    pin({"providers": row["providers"]})
+    verify(body.replace("finish", "retire"))
+    verify(body.replace("close_item", "other_close"), "price.providers changed")
+
+
+def callback_authorities(work):
+    body = """extern c threadsafe fn red() -> n:word = cap_red effect pure
+extern c threadsafe fn blue() -> n:word = cap_blue effect pure
+fn pick<T>():word => {left}()
+fn alternate():word => {right}()
+bind pick<u16> alternate
+fn visit<T>(row:&word):word => pick<T>()
+extern c noescape fn left(row:&word) -> n:word = visit_left via visit<u8>
+extern c noescape fn right(row:&word) -> n:word = visit_right via visit<u16>
+pub fn price(row:&word,flag:word):word
+  if flag == 0 return left(row)
+  return right(row)
+"""
+    original = body.format(left="red", right="blue")
+    app = package(work, "visits", original)
+    (app / "api.json").write_text(json.dumps(invoke(app, "contract")))
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"') +
+                        '[exports]\nprice="vive_price"\n[native]\ntrust=["visits@1/lib.vive"]\n')
+    source = app / "lib.vive"
+    source.write_text(original.replace("visit<", "bridge<"))
+    invoke(app)
+    # The u16 override reaches blue. Swapping the two capabilities keeps
+    # the total set of symbols but changes which host can invoke each one.
+    target = work / "visits-c"
+    for edit in (original.replace("cap_blue", "cap_other"), body.format(left="blue", right="red")):
+        source.write_text(edit)
+        invoke(app, "emit", "-o", target, error="price.providers changed")
+        assert not target.exists()
+
+
+def generated_host_bindings(work):
+    package(work, "driver_family", """pub family Bind name T host cb
+  extern c noescape fn name(q:&T, n:word) -> value:word = host via cb
+pub family Lend name T field
+  extern region fn name(row:&T) -> item:&word@row = field
+""")
+    source = """import driver_family (Bind, Lend)
+record Rate base:word derive copy forget
+pub fn basic(q:&Rate, n:word):word => q.base +% n
+pub fn double(q:&Rate, n:word):word => q.base +% (2 *% n)
+instantiate Bind fetch Rate visit_rate basic
+pub fn price():word
+  q := Rate(14)
+  return fetch(&q, 5)
+
+pub opaque record Pair read location other:word derive forget
+instantiate Lend resident Pair location
+pub fn read(row:&Pair):word
+  item := resident(row)
+  return item
+"""
+    buyer = package(work, "rate_client", source, "driver_family")
+    offer = invoke(buyer, "contract")
+    (buyer / "api.json").write_text(json.dumps(offer))
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(buyer)
+    for selected in ("other_host basic", "visit_rate double"):
+        (buyer / "lib.vive").write_text(source.replace("visit_rate basic", selected))
+        invoke(buyer, error="price.providers changed")
+    (buyer / "lib.vive").write_text(source.replace("Pair location", "Pair other"))
+    invoke(buyer, error="read.providers changed")
+
+
+def generated_calls(work):
+    source = """family Make A B
+  pub fn A():word => 2
+  pub fn B():word => 3
+instantiate Make spare unused
+instantiate Make alpha bravo
+pub static table Order
+  alpha, bravo, alpha
+"""
+    provider = package(work, "prices", source)
+    relay = package(work, "quote", """pub import prices (Order)
+import prices (alpha,bravo)
+pub fn rate():word
+  n := 0
+  static for op in Order
+    n = n *% 10 +% op()
+  return n
+""", "prices")
+    buyer = package(work, "receipt", "pub import quote (rate,Order)\n", "quote")
+    offer = invoke(buyer, "contract")
+    archive = work / "quote.vpkg"
+    invoke(relay, "pack", "--no-summaries", "-o", archive)
+    assert invoke(archive, "contract") == offer
+
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    (buyer / "api.json").write_text(json.dumps(offer))
+    assert invoke(buyer, "run", "--entry", "rate")["result"] == 232
+    body = provider / "lib.vive"
+    # Renumber the instance and extract one ordinary call through a private helper.
+    source = source.replace("instantiate Make spare unused\n", "")
+    source = source.replace("A():word => 2", "A():word => via()") + "fn via():word => 2\n"
+    body.write_text(source)
+    assert invoke(buyer, "run", "--entry", "rate")["result"] == 232
+
+    # Reordering the same three calls changes the result.
+    body.write_text(source.replace("alpha, bravo, alpha", "alpha, alpha, bravo"))
+    invoke(buyer, error="Order.table changed")
+    assert invoke(relay, "run", "--entry", "rate")["result"] == 223
 
 
 def policy_diamond(work):
@@ -926,8 +1561,8 @@ def private_fault(work):
         invoke(app, cache=cache, error="has no implicit disposer")
 
 
-def loan_clients(work, name, member, client, *, native=False):
-    lib = package(work, name, "")
+def loan_clients(work, name, member, client, *dependencies, native=False):
+    lib = package(work, name, "", *dependencies)
     app = package(work, "watcher", client, name)
     packed = package(work, "reader", client)
     with (packed / "vive.toml").open("a") as f:
@@ -944,13 +1579,45 @@ def loan_clients(work, name, member, client, *, native=False):
     # Apply the same promise to the source and packed re-exports.
     manifests = {pkg: (pkg / "vive.toml").read_text() for pkg in (app, packed)}
 
-    def pin(promise):
+    def pin(promise, source=f"pub import {name} ({member})\n"):
         for pkg, manifest in manifests.items():
-            (pkg / "lib.vive").write_text(f"pub import {name} ({member})\n")
+            (pkg / "lib.vive").write_text(source)
             (pkg / "vive.toml").write_text(manifest.replace("[package]", '[package]\ncontract="api.json"'))
             (pkg / "api.json").write_text(json.dumps({member: promise}))
 
     return verify, pin
+
+
+def private_provider_layout(work):
+    source = """record Charge repr C tax:u8 derive copy forget
+record Hidden repr C amount:word fee:Charge derive copy forget
+record Scale derive copy forget
+method weigh<S,T>(read q:&S read item:T out?:word) ok = out err =
+fn fixed<U>(q:&Scale, item:U):word => 42
+bind weigh<Scale,_> fixed
+extern c noescape fn fetch<U>(q:&Scale) -> value:word = read_quote via weigh<Scale,U>
+pub fn price():word
+  q := Scale()
+  return fetch<Hidden>(&q)
+"""
+    verify, pin = loan_clients(work, "rates", "price", "pub import rates (price)\n", native=True)
+    with (work / "rates" / "vive.toml").open("a") as manifest:
+        manifest.write('[native]\ntrust=["rates@1/lib.vive"]\n')
+    verify(source)
+    providers = invoke(work / "watcher", "contract", "--entry", "price")["price"]["providers"]
+    pin({"providers": providers})
+    verify(source.replace("Hidden", "Internal").replace("tax", "cost"))
+    verify(source.replace("tax:u8", "tax:u32"), error="price.providers ")
+
+    # A public result exposes the callback operand even when the query
+    # selects only price. The same grant must work through both re-exports.
+    visible = source + "pub fn sample():Hidden => Hidden(1,Charge(2))\n"
+    rates = work / "rates"
+    (rates / "lib.vive").write_text(visible)
+    full = invoke(rates, "contract")["price"]
+    assert invoke(rates, "contract", "--entry", "price")["price"] == full
+    pin(invoke(work / "watcher", "contract", "--entry", "price")["price"])
+    verify(visible)
 
 
 def catalog_promises(work):
@@ -962,14 +1629,14 @@ pub table Kind
   columns limit:u16
   11
 pub bytefields Header 4 tag:u8@0
-bytefields Payload 4 stamp:u16be@1
+pub bytefields Payload 4 stamp:u16be@1
 pub fragment Send(place dst, syntax next, syntax field=Payload.stamp)
   expand next(dst,field)
 packed P key:u16le
 pub type Words = bytes<P>
 """
     data = package(work, "book", source)
-    bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Words, Send)\n", "book")
+    bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Payload, Words, Send)\n", "book")
     client = package(work, "reader", """import labels (Code, Packet, Words, Send)
 fragment Write(place dst, syntax field)
   bytes.write dst field 513 ?
@@ -987,8 +1654,10 @@ pub fn caller():word
     manifest = bridge / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = data / "lib.vive"
-    body.write_text(source.replace("First 3", "First 9").replace("pub table Kind", "table Kind"))
-    assert invoke(client, "run", "--entry", "caller")["result"] == 30
+    body.write_text(source.replace("First 3", "First 9"))
+    invoke(client, error="Code.codes changed")
+    body.write_text(source.replace("pub table Kind", "table Kind"))
+    assert invoke(client, "run", "--entry", "caller")["result"] == 24
     body.write_text(source.replace("fee:word=17", "fee:word=27"))
     invoke(client, error="Code.type changed")
     body.write_text(source.replace("First 3\n  Second 5", "Second 5\n  First 3"))
@@ -996,11 +1665,105 @@ pub fn caller():word
     body.write_text(source)
     assert invoke(client, "run", "--entry", "put", "--inputs", "hex:ffffff")["mutableBytes"] == [[255, 2, 1]]
     body.write_text(source.replace("u16be@1", "u16le@2"))
-    invoke(client, error="Send.template changed")
+    invoke(client, error="Payload.type changed")
     body.write_text(source.replace("u8@0", "u8@1"))
     invoke(client, error="Packet.type changed")
     body.write_text(source.replace("u16le", "u16be"))
     invoke(client, error="Words.type changed")
+
+
+def computed_columns(work):
+    work = work / "computed-columns"
+    work.mkdir()
+    source = """pub codes Book columns low high:u8
+  Rate 3 5
+  Boost 5 3
+  Spare 7 9
+codes Hidden columns low high:u8
+  Boost 3 5
+pub codes Price = Fee3=31 Fee5=41 Spare=11
+fragment Choose(place dst,syntax options)
+  static for (enabled,rate,field) in options
+    static if enabled != 0
+      dst = word(Price::Fee{({rate}.{field} % 10)}) +% word(Price::Spare)
+fragment Add(place dst,syntax rate,syntax label,syntax field,bonus:word=word(Price::Fee{({rate}::{label}.{field})}))
+  dst = dst +% bonus
+fragment Bonus(place dst,syntax options)
+  static for (book,row,key,enabled) in options
+    static if enabled != 0
+      expand Add(dst,book,row,key)
+pub fragment Quote(place dst,syntax boost=Book,syntax pick=high)
+  expand Choose(dst,[(0,Book::Spare,pick),(1,Book::Rate,pick)])
+  expand Bonus(dst,[(Hidden,Boost,pick,0),(boost,Boost,pick,1)])
+"""
+    app = """pub import rates (Quote, Book, Price)
+pub fn run() -> dst:word
+  expand Quote(dst,..,low)
+"""
+    body = package(work, "rates", source) / "lib.vive"
+    client = package(work, "shop", app, "rates")
+    call = ("run", "--entry", "run")
+    assert invoke(client, *call)["result"] == 83
+    grant = invoke(client, "contract")
+    edits = [(source.replace("Rate 3 5", "Rate 5 3"), 93),
+             (source.replace("Boost 5 3", "Boost 3 3"), 73),
+             (source.replace("Rate 3 5", "Rate 13 5"), 83),
+             (source.replace("Spare 7 9", "Spare 9 7"), 83)]
+    for change, expected in edits:
+        body.write_text(change)
+        assert invoke(client, *call)["result"] == expected
+    manifest = client / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    (client / "api.json").write_text(json.dumps(grant))
+    for change, _ in edits:
+        body.write_text(change)
+        invoke(client, *call, error="Book.codes changed")
+    body.write_text(source.replace("Boost 3 5", "Boost 5 3"))
+    assert invoke(client, *call)["result"] == 83
+    body.write_text(source.replace("Spare=11", "Spare=13"))
+    invoke(client, *call, error="Price.codes changed")
+    (client / "api.json").write_text(json.dumps(invoke(client, "contract")))
+    assert invoke(client, *call)["result"] == 85
+
+
+def folded_price_inputs(work):
+    work = work / "folded-prices"
+    work.mkdir()
+    source = """pub fragment Quote(place dst,syntax book,syntax left=low,syntax right=high)
+  expand Charge(dst,book,left,right)
+fragment Charge(place dst,syntax book,syntax left,syntax right)
+  dst = {(10 * book::Ticket.{left} + book::Ticket.{right})}
+pub family Issue name book left=low right=high
+  static charge := 10 * book::Ticket.{left} + book::Ticket.{right}
+  pub fn {name}():word => word(charge)
+"""
+    provider = package(work, "rates", source)
+    client = package(work, "shop", """pub import rates (Quote, Issue)
+pub codes Price columns low:u8 high:u8
+  Ticket 4 4
+instantiate Issue ask Price
+pub fn offered():word => ask()
+pub fn total() -> amount:word
+  expand Quote(amount,Price)
+""", "rates")
+    grant = invoke(client, "contract")
+    manifest = client / "vive.toml"
+    direct = manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
+    packed = direct.replace('rates="../rates"', 'rates={artifact="../rates.vpkg"}')
+    commute = source.replace("10 * book::Ticket.{left} + book::Ticket.{right}",
+                             "book::Ticket.{right} + 10 * book::Ticket.{left}")
+    switched = commute.replace("left=low", "left=high").replace("right=high", "right=low")
+    for body in (commute, switched):
+        (provider / "lib.vive").write_text(body)
+        invoke(provider, "pack", "-o", work / "rates.vpkg")
+        for config in (direct, packed):
+            manifest.write_text(config)
+            for entry, header in (("total", "Quote"), ("offered", "Issue")):
+                (client / "api.json").write_text(json.dumps({header: grant[header]}))
+                if body == switched:
+                    invoke(client, "run", "--entry", entry, error=f"{header}.template changed")
+                else:
+                    assert invoke(client, "run", "--entry", entry)["result"] == 44
 
 
 def table_promises(work):
@@ -1010,7 +1773,8 @@ pub table Amounts
   columns rate:u16
   7
 pub table Rows u8 offsets starts u16
-  "ABC"
+  "AB"
+  "C"
 """
     lib = package(work, "prices", source)
     facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows, Fields as Weights)\n", "prices")
@@ -1023,11 +1787,13 @@ pub table Rows u8 offsets starts u16
     manifest = facade / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = lib / "lib.vive"
-    body.write_text(source.replace("rate:u16\n  7", "rate:u16 rebate:u8\n  9 1"))
+    body.write_text(source.replace("rate:u16\n  7", "rate:u16 rebate:u8\n  0x7 1"))
     invoke(facade)
     for before, after, error in [("rate:u16", "rate:u32", "Totals::rate.table changed"),
                                  ("left 2, right 3", "left 2", "Weights.table changed"),
                                  ("left 2, right 3", "left 2 0, right 3 0", "Weights.table changed"),
+                                 ("rate:u16\n  7", "rate:u16\n  9", "Totals::rate.table changed"),
+                                 ('"AB"\n  "C"', '"A"\n  "BC"', "Rows.table changed"),
                                  ("starts u16", "starts u32", "Rows.table changed"),
                                  ("rate", "fee", "no public contract for Totals::rate")]:
         body.write_text(source.replace(before, after))
@@ -1036,6 +1802,9 @@ pub table Rows u8 offsets starts u16
 
 def receiver_promises(work):
     source = """pub type Key<I> = word
+pub codes Fee = Active=1
+fragment One place out
+  out = Fee::Active
 pub record Box n:word derive copy forget
 pub fn Box_read(self:Box):Key<u8> => self.n + 1
 """
@@ -1047,6 +1816,8 @@ pub fn Box_read(self:Box):Key<u8> => self.n + 1
     verify(changed, "Box.methods.read.frame changed")
     verify(source.replace("pub fn", "fn"), "Box.methods.read is unknown")
     verify(source.replace("+ 1", "+% 1") + "pub fn Box_extra(self:Box):word => self.n\n")
+    first = source.replace(" => self.n + 1", "\n  let fee:word\n  expand One fee\n  return self.n + fee")
+    verify(first)
     pin({"type": offer["type"]})
     verify(changed)
 
@@ -1055,20 +1826,29 @@ def applied_workers(work):
     header = "pub type Key<I> = word\ntype Small = Key<u8>\n"
     client = """import sizes as m
 fn extent<I>(x:m.Key<I>,n:I):word => sizeof<I>()
-pub fn main():word => extent(m.pick()?,0)?
+pub fn main():word => extent(m.pick(),0)
 """
     verify, pin = loan_clients(work, "sizes", "pick", client)
     lib = work / "sizes"
-    for result, field in [("Key<u8>", "frame"), ("Small", "referencedTypes"), ("word", "frame")]:
+    for result in ("Key<u8>", "Small", "word"):
         source = header + f"pub fn pick():{result} => 1\n"
         (lib / "lib.vive").write_text(source)
         if result == "Key<u8>":
             assert invoke(work / "watcher", "run", "--entry", "main")["result"] == 1
         offer = invoke(lib, "contract", "--entry", "pick")["pick"]
-        pin({field: offer[field]})
+        pin({"frame": offer["frame"]})
+        if result == "Small":
+            verify(source.replace("():Small", "():Key<u8>"))
         verify(source)
         changed = source.replace("():word", "():Key<u8>").replace("u8", "u16")
-        verify(changed, f"pick.{field} changed")
+        verify(changed, "pick.frame changed")
+
+    # Equal storage can still assign a public alias to different slots.
+    pick = "pub type Row = u8[5]\npub fn pick(left:&Row, right:&u8[5]):word => 9\n"
+    (lib / "lib.vive").write_text(pick)
+    pin(invoke(lib, "contract", "--entry", "pick")["pick"])
+    verify(pick.replace("pub fn", "type Relay = Row\npub fn").replace("&Row", "&Relay"))
+    verify(pick.replace("left:&Row, right:&u8[5]", "left:&u8[5], right:&Row"), "pick.frame changed")
 
     # A shared declaration can get the applied alias from a different package.
     keys = package(work, "keys", "pub type Key<I> = word\n")
@@ -1120,6 +1900,31 @@ end
     verify, _ = loan_clients(work, "words", "hold", client, native=True)
     verify(provider)
     verify(provider.replace("  return ok", "  set x 23\n  return ok", 1), "requires edit")
+
+    # A dormant closed call still requires a read-only implementation.
+    roles = """pub method keep<T>(x:word) ok = err =
+proc pass(x:word) ok = err =
+  return ok
+end
+proc put(x:word) ok = err =
+  set x 23
+  return ok
+end
+bind keep<word> pass
+bind keep<u8> put
+"""
+    lib = package(work, "roles", roles)
+    direct = package(work, "observer", """import roles (keep)
+pub proc watch(read x:word) ok = err =
+  return ok
+unused:
+  call keep<word> x ?
+  return ok
+end
+""", "roles")
+    invoke(direct)
+    (lib / "lib.vive").write_text(roles.replace("word> pass", "word> put").replace("u8> put", "u8> pass"))
+    invoke(direct, error="requires edit")
 
 
 def owner_promises(work):
@@ -1186,7 +1991,7 @@ done:
   return ok
 end
 extern c noescape fn request<T>(row:&word) -> value:word = visit_row via visit<word>
-pub fn hold<T>(n:word):word => request<T>(&n)?
+pub fn hold<T>(n:word):word => request<T>(&n)
 """
 
 
@@ -1195,7 +2000,7 @@ def callback_reads(work):
     source = CALLBACK_DRIVER
     lib = package(work, "driver", source)
     app = package(work, "observer", """import driver as p
-pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
+pub fn watch(n:word):word => p.hold<destinations<word>>(n)
 """, "driver")
     invoke(app)
     baseline = invoke(lib, "contract", "--entry", "hold")
@@ -1385,7 +2190,7 @@ def dispatch_promises(work):
     source = """type N = u8
 pub interface Inspect<T>
   fn one(self:Self):T
-fn extract(n:word):N => N(n)?
+fn extract(n:word):N => N(n)
 impl Inspect<N> for word
   one = extract
 """
@@ -1393,7 +2198,7 @@ impl Inspect<N> for word
     app = package(work, "next", """import decode (first)
 pub fn main():word
   n:word := 255
-  x := first(n)?
+  x := first(n)
   return word(x +% 1)
 """, "decode")
     pin = invoke(lib, "contract", "--entry", "first")
@@ -1410,10 +2215,22 @@ pub fn main():word
     spec.write_text(json.dumps(pin))
     assert invoke(app, "run", "--entry", "main")["result"] == 256
 
+    # This record occurs only in the dispatch key, never in a worker slot.
+    source = """pub method pick<T> in x:word out?:word ok = out err =
+pub record Price amount:word=31 derive copy forget
+fn choose(x:word):word => x
+bind pick<Price> choose
+"""
+    verify, pin = loan_clients(work, "rates", "pick", "pub import rates (pick)\n")
+    verify(source)
+    offer = invoke(work / "watcher", "contract", "--entry", "pick")["pick"]
+    pin({"bindings": offer["bindings"]})
+    verify(source)
+    verify(source.replace("amount:word=31", "amount:word=17"), "pick.bindings changed")
+
 
 def export_promises(work):
-    # No caller instantiates T. An edit can strengthen the open obligation
-    # even when the result slots and present-day specializations agree.
+    # An unused generic can acquire stronger obligations with the same result slots.
     template = """pub proc compute<T> in x:ref<T> out?:word ok = out err =
   set out 42
   return ok
@@ -1510,7 +2327,17 @@ def exposed_frame(work):
     (buyer / "lib.vive").write_text(source.replace("n +%=", "hidden +%="))
     invoke(buyer, error="unknown place 'hidden'")
     (buyer / "lib.vive").write_text(source.replace("n +%= 1", "n = `(private field hidden)`"))
-    invoke(buyer, error="unknown slot")
+    invoke(buyer, error="expected an identifier")
+
+    (buyer / "lib.vive").write_text("pub import layout (Cell as Box)\npub fn id(x:word):word => x\n")
+    cell = invoke(buyer, "contract", "--entry", "Box")["Box"]["type"]
+    (buyer / "api.json").write_text(json.dumps({"Box": {"type": cell}}))
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(buyer)
+    (provider / "other.vive").write_text((provider / "lib.vive").read_text())
+    (provider / "lib.vive").write_text("pub import other (Cell, spare)\n")
+    invoke(provider, "pack", "--body", "*", "-o", work / "layout.vpkg")
+    invoke(buyer, error="Box.type changed")
 
 
 def review_shapes(work):
@@ -1529,6 +2356,59 @@ pub fragment Copy(v, place dest)
         (work / "lib.vive").write_text(text)
         subprocess.run([ROOT/"core/.lake/build/bin/packageCore", "source-contract", request, report], check=True)
         return json.loads(report.read_bytes())
+
+    def field_prices(text):
+        facts = capture(text)
+        return facts["types"]["Cell"], facts["codes"]
+
+    books = "pub codes Rates = A=1 B=4\npub codes Twin = A=1 B=4\n"
+    ty = "u8[Rates::A+Rates::B]"
+    direct = f"type Held = {ty}\npub record Cell data:{ty} derive copy forget\n"
+    issued = f"""pub family Make name T
+  type Held = T
+  pub record name data:T derive copy forget
+instantiate Make Cell {ty}
+"""
+    counted = """pub family Make name N
+  type Held = u8[N]
+  pub record name data:u8[N] derive copy forget
+instantiate Make Cell (Rates::A+Rates::B)
+"""
+    for product, slot_type in ((direct, ty), (issued, "T"), (counted, "u8[N]")):
+        alias = product.replace("data:" + slot_type, "data:Held")
+        original = field_prices(books + product)
+        assert original == field_prices(books + alias)
+        assert original == field_prices(books + alias.replace("Rates::", "Twin::"))
+        assert original != field_prices(books.replace("A=1 B=4", "A=2 B=3") + alias)
+        private = books.replace("pub codes", "codes") + product
+        original = field_prices(private)
+        assert original == field_prices(private.replace("A=1 B=4", "A=2 B=3"))
+        assert original != field_prices(private.replace("A=1 B=4", "A=2 B=4"))
+
+    loan = """pub opaque record Page read count:word address:word derive forget
+pub extern region fn contents(edit page:Page) -> data:mutbytes@page = address count
+"""
+    assert capture(loan) == capture(loan.replace("address", "page_base"))
+
+    asm = """asm fn lengths left:bytes right:bytes -> value:word
+  target x86_64
+  operand scratch left_len
+  instructions
+    leaq (%[left_len],%[right_len]), %[value]
+end
+pub fn total(l r:bytes):word => lengths(l, r)
+"""
+    lengths = capture(asm)["procedures"]["total"]["providers"]
+    assert lengths != capture(asm.replace("scratch left_len", "scratch right_len"))["procedures"]["total"]["providers"]
+
+    def hosts(first, second):
+        return capture(f"""pub extern c fn fee() -> n:word = {first}
+pub extern c fn tax() -> n:word = {second}
+pub fn bill():word
+  return 10 *% fee() +% tax()
+""")["procedures"]["bill"]["providers"]
+
+    assert hosts("price_a", "price_b") != hosts("price_b", "price_a")
 
     old = capture(source)
     assert capture("fn helper(x:word):word\n  return x +% 17\n" + source) == old
@@ -1575,7 +2455,7 @@ bind step<word> spend
 pub fn hold<T>(weights:word[], n:word)
   row:word[1] := [17]
   local := row[..]
-  step<T>(local,n)?
+  step<T>(local,n)
 """
     for actual in ("local", "weights"):
         published = capture(relay.replace("step<T>(local,n)", f"step<T>({actual},n)"))
@@ -1591,1790 +2471,278 @@ pub fn hold<T>(weights:word[], n:word)
     frame = "pub frame Pool data:owner n:word old:vacant\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
     layout = capture(frame)
     assert layout["frames"]["Pool"] == {
+        "brand": {"frame": "Pool", "owner": "review@1/lib.vive"},
         "slots": ["owner", "word", "vacant"], "exposed": {"n": 1}, "states": {"ready": [0, 1]}}
     assert layout == capture(frame.replace("n data", "data n").replace("data", "private_slot"))
     assert layout != capture(frame.replace("ready n data", "ready n"))
     generated = "pub family PoolLayout\n" + "".join("  " + row for row in frame.splitlines(True)[:3])
+    generated += "instantiate PoolLayout\n"
     old = capture(generated)
     assert old == capture(generated.replace("n data", "data n"))
     assert old != capture(generated.replace("pub frame", "frame"))
-    # The instantiating file can use every field of its generated layout.
-    assert old != capture(generated.replace("data", "private_slot"))
+    assert old == capture(generated.replace("data", "private_slot"))
+    assert old != capture(generated.replace(" n", " amount"))
     private = frame.replace("pub frame", "frame")
     borrowed = private + "pub signature Borrow(%Pool.ready)\n"
-    captured = private + "pub family Use name\n  pub proc name(%Pool.ready)\n    return\n"
+    captured = private + "pub family Use name\n  pub proc name(%Pool.ready)\n    return\ninstantiate Use(pass)\n"
     (work / "pool.vive").write_text(borrowed)
     facade = capture("pub import pool (Borrow)\n")
-    assert facade["frames"]["pool.vive::Pool"] == layout["frames"]["Pool"]
+    assert facade["frames"]["pool.vive::Pool"] == {
+        **layout["frames"]["Pool"], "brand": {"frame": "Pool", "owner": "review@1/pool.vive"}}
     for declaration in (frame, generated, borrowed, captured):
         typed = "type Key = u8\n" + declaration.replace("data:owner", "data:Key")
         old = capture(typed)
         assert old == capture(typed.replace("n data", "data n"))
         assert old["referencedTypes"] != capture(typed.replace("u8", "u16"))["referencedTypes"]
 
-    typed = "type Key<I> = word\ntype Small = Key<u8>\n"
-    for decl in ["pub fn size():Small => 1", "pub record Row key:Small derive copy forget"]:
-        public = typed + decl + "\n"
-        assert capture(public)["referencedTypes"] != capture(public.replace("u8", "u16"))["referencedTypes"]
+    typed = """type Key<I> = word
+type Small = Key<u8>
+pub fn size():Small => 1
+pub record Row key:Small derive copy forget
+"""
+    old, new = capture(typed), capture(typed.replace("u8", "u16"))
+    assert old == capture(typed.replace("Small", "ByteKey"))
+    before, after = (r["procedures"]["size"]["frame"]["logical"] for r in (old, new))
+    assert before["slotTypes"] != after["slotTypes"]
+    assert old["types"]["Row"]["fieldTypes"] != new["types"]["Row"]["fieldTypes"]
 
-    labels = 'pub family Labels name\n  table {name} u8 offsets starts u8\n    "a b"\n    ""\n'
-    old = capture(labels)
-    assert old != capture(labels.replace("starts", "bounds"))
-    assert old != capture(labels.replace("a b", "a  b"))
+    labels = """pub family Labels name
+  pub table name u8 offsets starts u8
+    "a b"
+    ""
+instantiate Labels(Names)
+"""
+    rows = capture(labels)["tables"]
+    assert rows != capture(labels.replace("starts", "bounds"))["tables"]
+    assert rows != capture(labels.replace("a b", "a  b"))["tables"]
 
-    gate = "pub fragment Gate(n:word)\n  if n != 0 return n\n"
-    exits = capture(gate)["templates"]
-    assert exits == capture(gate.replace("n != 0", "(n !=\n    0)"))["templates"]
-    assert exits == capture(gate.replace("return n", "return 7"))["templates"]
-    for replacement in ("return n, 7", "fail"):
-        assert exits != capture(gate.replace("return n", replacement))["templates"]
-    arms = "pub fragment Gate(n:word)\n  match n\n    0 => return .(n)\n    _ => fail\n"
-    reviewed = capture(arms)
-    assert reviewed == capture(arms.replace("=> ", "=>\n      "))
-    assert reviewed != capture(arms.replace("return .(n)", "fail"))
-    condition = gate.replace("if n != 0", "if all [static for a in [0 0] => a] == n")
-    assert capture(condition)["templates"]["Gate"]["exits"] == exits["Gate"]["exits"]
-    column = "pub fragment Gate(syntax send)\n  send [static for a in [0 1] => a]\n"
-    assert capture(column) == capture(column.replace("=> a]", "=> a +% 7]"))
-    assert capture(column) != capture(column.replace("=> a]", "=> a], 4"))
-    loop = "pub fragment Step(n:word, syntax sep)\n  match n\n    0 sep break\n    _ sep continue\n"
-    supplied_loop = loop.replace("sep)", "sep, syntax when=while)").replace("match n", "when n")
-    selected_loop = ("pub fragment Step(n:word, syntax actions=[while])\n"
-                     "  static for op in actions\n    op n\n      0 => break\n      _ => continue\n")
-    for body in (loop, supplied_loop, selected_loop):
-        assert capture(body) != capture(body.replace("break", "continue"))
-    selected = "pub fragment Gate(n:word, syntax sep=+, syntax send=if)\n  match n\n    0 sep send n\n    _ => fail\n"
-    assert capture(selected) != capture(selected.replace("send n", "send n, 4"))
-    action = "pub fragment Gate(n:word,syntax send,static live=0)\n  static if live == 1\n    static for op in [send]\n      if n == 0 op n\n  return 2\n"
-    for body in (action, action.replace("[send]", "send")):
-        assert capture(body) != capture(body.replace("op n", "op n, 4"))
-    relay = ("pub fragment Gate(n:word,syntax acts)\n  static for op in acts\n    expand Inner(n,op)\n"
-             "fragment Inner(n:word,syntax send)\n  if n == 0 send 3\n  fail\n")
-    for body in (relay, relay.replace("n,op", "n,`op`")):
-        assert capture(body) != capture(body.replace("send 3", "send 3, 4"))
-    shadow = ("pub fragment Gate(n:word,syntax acts)\n  expand Pass(n,acts)\n"
-              + relay.replace("pub fragment Gate(n:word,syntax acts)", "fragment Pass(n:word,syntax acts,syntax op=guard)"))
-    assert capture(shadow) != capture(shadow.replace("send 3", "send 3, 4"))
-    quote = ("codes F_A = Price=3\ncodes F_B = Price=6\npub fragment Gate(place dst,syntax actions=[B])\n"
-             "  static for tag in actions\n    expand Charge(dst,`tag`)\n"
-             "fragment Charge(place dst,syntax choice,fee:u8=F_{choice}::Price)\n  dst = word(fee)\n")
-    assert capture(quote) != capture(quote.replace("Price=3", "Price=5"))
-    fixed = "pub fragment Gate(n:word)\n  expand Inner(n,return)\n" + action.replace("pub fragment Gate", "fragment Inner")
-    for dead in (action.replace("if live", "if 0"), fixed):
-        assert capture(dead)["templates"]["Gate"] == capture(dead.replace("op n", "op n, 4"))["templates"]["Gate"]
-    update = "pub fragment Gate(place dst,n:word,syntax handle=+,syntax send=if)\n  dst +%= n / 0 handle send 3\n"
-    assert capture(update) != capture(update.replace("send 3", "send 3, 4"))
-    compact = "pub fragment Count(n:word,syntax dst,syntax x)\n  match n\n    0 => ctz dst x\n"
-    assert capture(compact) == capture(compact.replace("ctz dst x", "add dst x x"))
-    keywords = "pub fragment Gate syntax x syntax test=if syntax op=return\n  test 0 == {x} {op} 7\n"
-    assert capture(keywords)["templates"]["Gate"]["exits"] == [{"command": "op", "operands": 1}]
-    operand = keywords.replace("{op} 7", "{op} {x} +% 1")
-    assert capture(operand)["templates"]["Gate"]["exits"][0]["command"] == "op"
-    shadow = "pub fragment Gate syntax x syntax op=guard\n  static for op in [return]\n    if x == 0 op 9\n"
-    assert capture(shadow) != capture(shadow.replace("[return]", "[fail]").replace("op 9", "op"))
-    required = keywords.replace("=if", "")
-    assert capture(required) != capture(required.replace("{op} 7", "fail"))
-    probe = "fn probe(x:word)\n  guard x == 0\npub fragment Gate syntax x\n  if try probe x\n    ..body\n"
-    assert not capture(probe)["templates"]["Gate"].get("exits")
-    predicate = "fn probe(a b c:word)\n  guard a == b\npub fragment Gate syntax x syntax y syntax z\n  if try probe x y z\n    return 3\n"
-    assert capture(predicate)["templates"]["Gate"]["exits"] == [{"exit": "ok", "operands": 1}]
-    supplied = predicate.replace("syntax z", "syntax z syntax test syntax call syntax target")
-    for callee in ("probe", "target"):
-        header = supplied.replace("if try probe", "test call " + callee)
-        assert capture(header) != capture(header.replace("return 3", "fail"))
-    typed = ("pub interface Work\n  fn apply(edit worker:Self)\nfn target():word => 1\n"
-             "pub fragment Gate syntax id syntax mark syntax bind syntax make syntax target=Work\n"
-             "  id mark target bind make\n    ..body\n")
-    assert any(e.get("body") == "worker" for e in capture(typed)["templates"]["Gate"]["exits"])
-    probe = work / "both.vive"
-    probe.write_text("""import lib (Gate,Work)
+    gate = """pub fragment Gate(n:word)
+  if n != 0 return n
+pub fn cost(n:word):word
+  expand Gate(n)
+  return 8
+"""
+    exits = capture(gate)["procedures"]["cost"]["ensures"]
+    assert exits == capture(gate.replace("return n", "return 7"))["procedures"]["cost"]["ensures"]
+    assert exits != capture(gate.replace("return n", "fail"))["procedures"]["cost"]["ensures"]
+
+    # A block passed to a local worker returns from that worker. The
+    # surrounding fragment then visits both static rows.
+    provider = """pub interface Work
+  fn apply(edit worker:Self)
+pub fragment Gate(place dst)
+  subject:Work := fn
+    ..body
+  using subject
+  Work.apply(edit subject)
+  static for i in [0 1]
+    dst +%= 1
+"""
+    caller = """import workers (Gate,Work)
 pub fn run():word
   n := 0
-  expand Gate(w,:, :=,fn)
+  expand Gate(n)
     return
-  using w
-  Work.apply(edit w)?
-  expand Gate(static,for,in,[first,last],cell)
-    n +%= 1
   return n
-""")
-    assert json.loads(subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "run"]))["result"] == 2
-    guarded = typed.replace("target=Work", "target=Work syntax test=1")
-    guarded = guarded.replace("  id mark", "  static if {test} == 1\n    id mark").replace("    ..body", "      ..body")
-    guard_report = capture(guarded)["templates"]["Gate"]
-    assert not guard_report.get("exits")
-    assert any(e.get("body") == "worker" for e in guard_report["selections"][0]["exits"])
-    recover = "pub fragment Gate syntax n syntax handle=or syntax send=return\n  got := 1 / {n} handle send 9\n"
-    for handler in (recover, recover.replace("=or", "").replace("=return", "")):
-        assert capture(handler)["templates"]["Gate"]["exits"] == [{"command": "send", "operands": 1}]
-        ordered = handler + "  ..body\n"
-        assert capture(ordered) != capture(ordered.replace("send 9", "send 3"))
-    propagate = "pub fragment Gate syntax mark=?\n  got := 1 / 0 mark\n  ..body\n"
-    assert capture(propagate) != capture(propagate.replace("/ 0", "/ 1"))
-    inputs = "pub fragment Gate syntax a syntax b\n  got := a\n  ..body\n"
-    assert capture(inputs) != capture(inputs.replace(":= a", ":= b"))
-    values = inputs.replace("syntax ", "")
-    assert capture(values) == capture(values.replace(":= a", ":= b"))
-    automatic = """fn inc(edit n:word, by:word):word
-  n = n +% by
-  return n
-pub fragment Gate place n
-  by := 1
-  unused := inc(..)
-  if n == 1
-    ..body
 """
-    assert capture(automatic) != capture(automatic.replace("by := 1", "by := 2"))
-    explicit = automatic.replace("inc(..)", "inc(edit n, 1)")
-    assert capture(explicit) != capture(explicit.replace("edit n, 1", "edit n, 2"))
-    relay = ("fragment Inner by\n  if by == 1\n    ..body\n"
-             "pub fragment Gate syntax op=expand syntax args=..\n  by := 1\n  op Inner(args)\n    ..body\n")
-    assert capture(relay) != capture(relay.replace("by := 1", "by := 2"))
-    static = "pub fragment Gate syntax op=for\n  static {op} {i} in [1]\n    return 4\n"
-    assert capture(static) != capture(static.replace("return 4", "fail"))
-    for op in ("ret{tail}", "{head}r{tail}", "{head}{tail}"):
-        branch = f"pub fragment Gate syntax n syntax head syntax tail\n  if n == 0 {op} 7\n"
-        action = {"command": op} if op == "{head}{tail}" else {"exit": "ok"}
-        assert capture(branch)["templates"]["Gate"]["exits"] == [dict(action, operands=1)]
-    handler = "pub fragment Gate syntax n syntax letter=r\n  got := 1 / n o{letter} {letter}eturn 9\n  ..body\n"
-    assert capture(handler) != capture(handler.replace("eturn 9", "eturn 3"))
-    pair = gate.replace("return n", "return n n")
-    assert capture(pair) == capture(pair.replace("return n n", "return n, n"))
 
-    visit = """fragment Check(place x)
-  guard x != 0
-pub fragment Visit(place x)
-  expand Check x
-  ..body
-"""
-    original = capture(visit)
-    assert original == capture(visit.replace("Check", "Other"))
-    assert original != capture(visit.replace("x != 0", "x == 0"))
-    assert original != capture(visit.replace("  expand Check x\n  ..body", "  ..body\n  expand Check x"))
-    edits = "pub fragment Visit(syntax x)\n  while x != 0\n    ..body\n    {x} -%= 1\n"
-    assert capture(edits) != capture(edits.replace("..body\n    {x} -%= 1", "{x} -%= 1\n    ..body"))
+    def result(entry):
+        data = subprocess.check_output([ROOT / "vive", "run", work / "lib.vive", "--entry", entry])
+        return json.loads(data)["result"]
 
-    select = """static table Choices
-  1, 2
-fragment Check(place x, place y)
-  static for v in Choices
-    if x == v
-      ..body
-pub fragment Visit(place a, place b)
-  expand Check(a,b)
-    ..body
-"""
-    original = capture(select)
-    assert original != capture(select.replace("1, 2", "1, 3"))
-    assert original != capture(select.replace("place x, place y", "place y, place x"))
-    price = "codes Fee = Low=1\n" + visit.replace("x != 0", "x != Fee::Low")
-    assert capture(price) != capture(price.replace("Low=1", "Low=2"))
+    (work / "workers.vive").write_text(provider)
+    capture(caller)
+    assert result("run") == 2
 
-    counts = "static table Choices\n  1, 2\npub fragment Visit\n  static for _ in Choices\n    ..body\n"
-    assert capture(counts) != capture(counts.replace("1, 2", "1, 2, 2"))
-    supplied = """static table Choices
-  1 4, 2 5
-pub fragment Visit syntax x syntax y syntax sep=in
-  static for x y sep Choices
-    ..body
-"""
-    assert capture(supplied) != capture(supplied.replace("1 4, 2 5", "2 5, 1 4"))
-    literal = "pub fragment Visit(place x)\n  static for (a,b) in [(1,2),(3,4)]\n    x += a\n    ..body\n"
-    assert capture(literal) == capture(literal.replace("[(1,2),(3,4)]", "[ (1,\n    2), (3, 4) ]"))
-    assert capture(literal) == capture(literal.replace("[(1,2),(3,4)]", "[\n    (1,2),\n    (3,4),\n  ]"))
-    chosen = "pub fragment Visit(place x,syntax head,syntax op,syntax sep)\n  head op {i} sep [1,3]\n    x += {i}\n    ..body\n"
-    assert capture(chosen) == capture(chosen.replace("[1,3]", "[\n    1,3,\n  ]"))
-    assert capture(chosen.replace("[1,3]", "[]")) != capture(chosen.replace("[1,3]", "[\n    ,\n  ]"))
-    for intro in ("head op", "static for", "static expand"):
-        indexed = f"pub fragment Visit syntax head syntax op syntax sep\n  {intro} i, in act sep [A return]\n    if true act 7\n"
-        original = capture(indexed)
-        assert original == capture(indexed.replace("[A return]", "[\n    A return,\n  ]"))
-        assert original != capture(indexed.replace("A return", "A fail").replace("act 7", "act"))
-    nested = """pub fragment Visit syntax head syntax op
-  {head} {op} in intro kind sep in [A static for in]
-    intro kind i, in act sep [B return]
-      if true act 7
-"""
-    assert capture(nested) != capture(nested.replace("B return", "B fail").replace("act 7", "act"))
-    block = nested.replace("if true", "..body\n      if true")
-    assert capture(block) == capture(block.replace("[B return]", "[\n      B return,\n    ]"))
-    layered = """pub fragment Visit
-  static for link in [in]
-    static for intro kind sep link [static for in]
-      intro kind name act sep [A return]
-        if true act 7
-"""
-    original = capture(layered)
-    assert original != capture(layered.replace("A return", "A fail").replace("act 7", "act"))
-    assert original == capture(layered.replace("[static for in]", "[\n      static for in,\n    ]"))
-    catches = """fn ask(x:word):word
-  if x == 0 fail
-  return x
-pub fragment Visit
-  static for intro step link in [static for in]
-    static for handle send link [or return]
-      got := ask(0) handle send 7
-  ..body
-"""
-    for row in (catches, catches.replace("static for handle", "intro step handle")):
-        blocked = capture(row)
-        assert blocked != capture(row.replace("ask(0)", "ask(1)"))
-        assert blocked == capture(row.replace("[or return]", "[\n      or return,\n    ]"))
-    fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
-    fields = fields.replace("sep Choices", "sep Choices(..)")
-    assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))
-    raw = select.replace("  static for v in Choices\n    if x == v\n      ..body", "  select.lt y x 5 23 17\n  ..body")
-    assert capture(raw) != capture(raw.replace("select.lt y", "select.lt x"))
-    label = "pub fragment Visit(syntax n)\n  if n == 1 goto end\n  ..body\n  end:\n"
-    assert capture(label) != capture(label.replace("..body\n  end:", "end:\n  ..body"))
-
-    value = "pub fragment Pick(syntax x)\n  v := match x\n    0 => 9\n    _ =>\n      ..body\n      yield 9\n  x = v\n"
-    assert capture(value) != capture(value.replace("0 =>", "1 =>"))
-    resident = "pub fragment Enter syntax path\n  repeat 2\n    edit path[0] as row ?\n      ..body\n      row +%= 3\n"
-    splice, = capture(resident)["templates"]["Enter"]["exits"]
-    assert splice["body"] == "edit" and not splice.get("in_loop")
-    picked = resident.replace("syntax path", "syntax path syntax op=edit").replace("edit path", "op path")
-    assert capture(picked)["templates"]["Enter"]["exits"] == [splice]
-
-    handler = "pub fragment Check(n:word)\n  guard n != 0 or return 2\n"
-    assert capture(handler) != capture(handler.replace("or return 2", "or fail"))
-
-    stop = "fragment Stop(n:word)\n  break\npub fragment Gate(n:word)\n  expand Stop(n)\n"
-    assert capture(stop) != capture(stop.replace("  expand", "  repeat n\n    expand"))
-    selected = "pub fragment Gate(syntax head=static)\n  head for cmd in [return]\n    if true cmd\n"
-    assert capture(selected) != capture(selected.replace("[return]", "[break]"))
-
-    worker = "pub fragment Gate(place dst,syntax make=fn)\n  read := make():word\n    ..body\n  dst = read()?\n"
-    loop = worker.replace("    ..body", "    static for op in [repeat]\n      op 1\n        ..body\n    return 7")
-    branch = loop.replace("[repeat]", "[if]").replace("op 1", "op true")
-    assert capture(worker) != capture(loop) != capture(branch)
-    wrapped = worker.replace("make():word", "fn(i:word\n  ):word").replace("read()?", "read(dst)?")
-    splice, = capture(wrapped)["templates"]["Gate"]["exits"]
-    assert splice["body"] == "worker"
-    assert capture(worker) != capture(worker.replace("():word", "():u8"))
-    internal = worker.replace("    ..body", "    return 7")
-    assert capture(internal) == capture(internal.replace(":word\n    return 7", ":word => 7"))
-
-    # A generated header uses the defining file's defaults and private aliases.
-    typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"
-    old = capture(typed)
-    assert capture("\n" + typed) == old
-    assert capture(typed.replace("signature:", "places"))["templates"] != old["templates"]
-    assert capture(typed.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
-    whole = typed.replace("signature: x:Width", "signature Read(x:Width):word").replace("name(x):word", "{name}:Read")
-    assert capture(whole)["referencedTypes"] != capture(whole.replace("u16", "u32"))["referencedTypes"]
-    sized = """codes Keys columns mask:u8
-  Start 3
-codes Alt columns mask:u8
-  Start 7
-pub family Make name Keys=Alt
-  pub fn name(x:u8[`Keys`::Start.`mask`]):word => 1
-"""
-    sizes = capture(sized)["templates"]
-    assert sizes != capture(sized.replace("Start 3", "Start 4"))["templates"]
-    assert sizes == capture(sized.replace("Start 7", "Pad 2\n  Start 9"))["templates"]
-    annotated = typed.replace("signature: x:Width\n", "").replace("name(x)", "name(x:Width)")
-    assert capture(annotated) != capture(annotated.replace("u16", "u32"))
-    for local in (annotated + "  type Width = word\n", annotated.replace("name(x:", "name<Width:integer>(x:")):
-        assert capture(local) == capture(local.replace("u16", "u32"))
-    nested = """import widths as w
-fragment With(place dst, syntax T=w.Width)
-  f := fn(n:T):word => word(n)
-  dst = f(u16(3))?
-pub fragment Read(place dst)
-  expand With dst w.Width
-"""
-    explicit = nested.replace("expand With dst w.Width", "expand With dst u16")
-    widths = work / "widths.vive"
-    widths.write_text("pub type Width = u16\n")
-    before, fixed = capture(nested), capture(explicit)
-    widths.write_text("pub type Width = u32\n")
-    assert capture(nested)["referencedTypes"] != before["referencedTypes"]
-    assert capture(explicit) == fixed
-    fragment = "type Width = u16\npub fragment Convert(place dst, input:Width)\n  dst = word(input)\n"
-    assert capture(fragment) != capture(fragment.replace("u16", "u32"))
-    supplied = fragment.replace("input:Width", "syntax Width, input:Width")
-    assert capture(supplied) == capture(supplied.replace("u16", "u32"))
-    defaulted = """type Width<P> = u16
-pub fragment Convert(place dst, input:T, syntax N=1, syntax T=Width<word>[N])
-  dst = word(input[0])
-"""
-    assert capture(defaulted) != capture(defaulted.replace("u16", "u32"))
-    # The two calls share syntax arguments. Only the second needs the default.
-    delegated = """fragment Set(place dst, input:word=3)
-  dst = input
-pub fragment Read(place dst)
-  expand Set dst 7
-  expand Set dst
-"""
-    assert capture(delegated)["templates"] != capture(delegated.replace("=3", ""))["templates"]
-    # Equal public defaults can still impose different sizes after forwarding.
-    sizes = """fragment Read(place out, v:word[2*x+y], syntax x, syntax y)
-  out = v[0]
-fragment Pass(place out, v, syntax left, syntax right)
-  expand Read(out, v, left, right)
-pub fragment Take(place out, v, syntax a=1, syntax b=1)
-  expand Pass(out, v, a, b)
-"""
-    extra = "  expand Pass(out, v, b, a)\n"
-    assert capture(sizes + extra)["templates"] != capture(sizes)["templates"]
-    static = sizes.replace("syntax left, syntax right", "static left, static right")
-    assert capture(static + extra)["templates"] != capture(static)["templates"]
-    fixed = sizes.replace("2*x+y", "5").replace("b=1", "b=2")
-    assert capture(fixed + extra)["templates"] == capture(fixed)["templates"]
-    fee = """codes Fee = Red=1 Blue=2
-fragment Charge(place out, static rate, n:word=rate)
-  out = n
-pub fragment Price(place out, syntax tag=Red)
-  expand Charge(out, Fee::{tag})
-"""
-    assert capture(fee)["templates"] != capture(fee.replace("Blue=2", "Blue=3"))["templates"]
-    fixed = fee.replace("Fee::{tag}", "Fee::Red")
-    assert capture(fixed)["templates"] == capture(fixed.replace("Blue=2", "Blue=3"))["templates"]
-    # A helper's parameter name matters when .. supplies it.
-    body = "fragment Set(place out, input)\n  out = input\n"
-    for args in ("out input", ".."):
-        call = f"pub fragment Read(place out, input)\n  expand Set {args}\n"
-        renamed = body.replace("input", "data")
-        assert (capture(body + call) == capture(renamed + call)) == (args != "..")
-    dimension = """codes Sizes = Cells=1
-pub fragment First(place out, input:word[Book::Cells], syntax Book=Sizes)
-  out = input[0]
-"""
-    assert capture(dimension)["templates"] != capture(dimension.replace("Cells=1", "Cells=2"))["templates"]
-    state = """frame State n:word
-  expose n
-pub family Build name
-  pub proc name(%State)
-    return
-"""
-    assert capture(state)["templates"] != capture(state.replace("%State", "%State.empty"))["templates"]
-    group = "pub family Make name\n  signature {name} x:word=3\n"
-    old = capture(group)["templates"]
-    assert capture(group.replace(" x:word=3", "(x:word=3)"))["templates"] == old
-    for edit in (("=3", ""), ("signature", "pub signature"), ("=3", "=3 -> y:word")):
-        assert capture(group.replace(*edit))["templates"] != old
-    family = """codes Size = Slots=2
-pub family Make name
-  pub type {name} = word[Size::Slots]
-  pub codes {name}Mode = Lower Upper
-"""
-    old = capture(family)["templates"]
-    assert capture(family.replace("Lower Upper", "Lower=0 Upper=1"))["templates"] == old
-    assert capture(family.replace("Slots=2", "Slots=1"))["templates"] != old
-    assert capture(family.replace("Lower Upper", "Upper Lower"))["templates"] != old
-    column = """codes Ink = Red=2 Blue=5
-pub family Palette name key=Red
-  pub codes name columns color:u8<Ink>
-    First key
-"""
-    old = capture(column)["templates"]
-    explicit = column.replace("<Ink>", "").replace("First key", "First Ink::{key}")
-    assert capture(explicit)["templates"] == old
-    assert capture(column.replace("Blue=5", "Blue=4"))["templates"] != old
-    # First reads the file catalog. Width and Last use the generated Ink.
-    sequence = """codes Ink = Red=3
-codes Price = Red=4 Green=5
-pub family Make
-  pub record Width data:u8[Ink::*.len] derive copy forget
-  pub codes First columns n:u8<Ink>
-    One Red
-  static codes Ink
-    static for key in [Green]
-      {key}
-  pub static codes Last columns n:u8
-    static for key in Ink
-      {key} Price::{key}
-"""
-    old = capture(sequence)["templates"]
-    assert capture(sequence.replace("Red=3", "Red=7"))["templates"] != old
-    assert capture(sequence.replace("Green=5", "Green=8"))["templates"] != old
-    assert capture(sequence.replace("Red=3", "Red=3 Blue=10").replace("Red=4", "Red=9"))["templates"] == old
-    # Either catalog can supply the inner loop, depending on the caller.
-    choices = """codes Ink = Red
-codes Price = Red=3 Green=4 Blue=5
-pub family Make enabled=0
-  static if enabled == 1
-    codes Ink = Green
-  pub static codes Out columns n:u8
-    static for book in [Ink]
-      static for key in book
-        {key} Price::{key}
-"""
-    named = choices.replace("enabled=0\n  static if enabled == 1\n    codes Ink",
-                            "suffix=nk\n  codes I{suffix}")
-    for selection in (choices, named):
-        old = capture(selection)["templates"]
-        assert capture(selection.replace("Green=4", "Green=6"))["templates"] != old
-        assert capture(selection.replace("Red=3", "Red=6"))["templates"] != old
-        assert capture(selection.replace("Blue=5", "Blue=6"))["templates"] == old
-    supplied = named.replace("suffix=nk", "palette=Ink").replace("I{suffix}", "Ink").replace("[Ink]", "[palette]")
-    old = capture(supplied)["templates"]
-    assert capture(supplied.replace("Red=3", "Red=6"))["templates"] != old
-    assert capture(supplied.replace("Blue=5", "Blue=6"))["templates"] != old
-    projected = """codes Ink = Red=2 Blue=5
-codes Labels = First Last
-fragment Rows(syntax color)
-  static for tag in Labels
-    {tag} color
-pub family Palette name key=Red Book=Ink width=u8
-  pub static codes name columns color:width<{Book}>
-    expand Rows(key)
-"""
-    old = capture(projected)["templates"]
-    for a, b in (("First Last", "Last First"), ("Blue=5", "Blue=7"), ("{tag} color", "{tag} Red")):
-        assert capture(projected.replace(a, b))["templates"] != old
-    fixed = projected.replace("Rows(key)", "Rows(Red)")
-    assert capture(fixed.replace("Blue=5", "Blue=7"))["templates"] == capture(fixed)["templates"]
-    # The shorthand and explicit member have the same spelling in two scopes.
-    pigment = work / "pigment.vive"
-    pigment.write_text("codes Ink = Red=3\npub fragment Paint(syntax key)\n  order key Ink::Red\n")
-    owner = """import pigment (Paint)
-codes Ink = Red=2
-pub family Palette name
-  pub static codes name columns shade:u8<Ink> cost:u8
-    expand Paint(Red)
-"""
-    old = capture(owner)["templates"]
-    assert capture(owner.replace("Red=2", "Red=5"))["templates"] != old
-    pigment.write_text(pigment.read_text().replace("Red=3", "Red=4"))
-    assert capture(owner)["templates"] != old
-    packed = 'codes Ink = Red=3\npub fragment Seed\n  First Ink::Red be"AB"\n'
-    assert capture(packed)["templates"] != capture(packed.replace("Red=3", "Red=4"))["templates"]
-    # Two catalogs with the same name supply distinct prices.
-    helper = """codes Ink_R = Red=3
-codes Ink_B = Red=4
-fragment Member(syntax book, syntax hue, syntax label=Red)
-  First {book}::{label}
-  Own Ink_{hue}::Red
-pub fragment Paint(syntax source, syntax shade)
-  expand Member(source,shade)
-"""
-    choices = """import pigment (Paint)
-codes Ink_R = Red=2 Blue=5
-codes Ink_B = Red=7
-pub family Palette name color=R
-  pub static codes name columns cost:u8
-    expand Paint(Ink_{color},color)
-"""
-    for recipe, rows in (
-        (choices, helper),
-        (choices.replace("Ink_{color},", "Ink_{color}::Red,"), helper.replace("{book}::{label}", "book")),
-    ):
-        pigment.write_text(rows)
-        old = capture(recipe)["templates"]
-        assert capture(recipe.replace("Red=7", "Red=8"))["templates"] != old
-        assert capture(recipe.replace("Blue=5", "Blue=8"))["templates"] == old
-        pigment.write_text(rows.replace("Red=4", "Red=8"))
-        assert capture(recipe)["templates"] != old
-    # A private key can make the generated lookup ambiguous.
-    labels = """codes Ink columns text:bytes
-  Red "cat"
-  Blue "owl"
-fragment Emit(syntax book, syntax color)
-  First (book::{color}.text)
-pub family Labels name {source}=Ink
-  pub static codes name lookup find by key columns key:bytes
-    static for (palette,member) in [({source},Red)]
-      expand Emit(palette,member)
-    Next "dog"
-"""
-    old = capture(labels)["templates"]
-    wrapped = labels.replace("[({source},Red)]", "[\n      ({source},Red)]")
-    assert capture(wrapped)["templates"] == old
-    assert capture(wrapped.replace("cat", "dog"))["templates"] != old
-    assert capture(labels.replace("owl", "dog"))["templates"] == old
-    assert capture(labels.replace('"cat"', r'b"c\x61t"'))["templates"] == old
-    spread = labels.replace("book::{color}.text", "..book.text")
-    assert capture(spread.replace("owl", "dog"))["templates"] != capture(spread)["templates"]
-    passed = labels.split("fragment Emit", 1)[0] + """fragment Row(syntax part)
-  First (part)
-pub family Labels name source=Ink
-  pub static codes name columns key:bytes
-    expand Row(..source.text)
-"""
-    assert capture(passed.replace("owl", "fox"))["templates"] != capture(passed)["templates"]
-    # The caller can also own the entire catalog and expand a public fragment.
-    rows = labels.split("pub family Labels", 1)[0] + """pub fragment Rows(syntax {source}=Ink)
-  static for (palette,member) in [({source},Red)]
-    expand Emit(palette,member)
-"""
-    old = capture(rows)["templates"]
-    assert capture(rows.replace("First (", "Other ("))["templates"] != old
-    wrapped = rows.replace("[({source},Red)]", "[({source},Red)\n  ]")
-    assert capture(wrapped)["templates"] == old
-    assert capture(wrapped.replace("cat", "dog"))["templates"] != old
-    assert capture(rows.replace("owl", "dog"))["templates"] == old
-    supplied = "pub fragment Rows(syntax Emit)\n  expand Emit(First)\n"
-    assert capture(supplied)["templates"] != capture(supplied.replace("First", "Next"))["templates"]
-    # A single return can serve as a member. An arithmetic expression cannot.
-    dual = "pub fragment Finish(syntax n=0)\n  return 3\n"
-    assert capture(dual)["templates"] != capture(dual.replace("3", "7"))["templates"]
-    worker = dual.replace("3", "3 + n")
-    assert capture(worker)["templates"] == capture(worker.replace("3", "7"))["templates"]
-    # The same private catalogs can set a worker's size, a cell or the
-    # names a loop declares. A caller can override the default shade.
-    tint = """codes Tint_R = Color=3
-codes Tint_B = Color=4
-codes Other = Color=9
-pub family Make name shade=R
-"""
-    for decl in (
-        "  pub fn name(v:u8[Tint_{shade}::Color]):word => 1\n",
-        "  pub codes name columns cost:u8<Tint_{shade}>\n    One Color\n",
-        "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n",
-    ):
-        recipe = tint + decl
-        old = capture(recipe)["templates"]
-        assert capture(recipe.replace("Color=4", "Color=5"))["templates"] != old
-        assert capture(recipe.replace("Color=9", "Color=5"))["templates"] == old
-    table = tint.replace("codes Tint_B = Color=4", "static table Tint_B\n  Color 4")
-    table += "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n"
-    assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
+    # The re-exported fragment promises a default. Its catalog remains private.
     lookup = """codes Prices columns cost:u8
   One 7
-pub fragment Read(place out, syntax field)
-  expand Pick(out, field)
-fragment Pick(place out, syntax key)
-  out = Prices::{key}[0]
+pub fragment Read(place out, static count, static fee=3)
+  static if count
+    expand Pick(out, Prices::*.len, fee)
+  static else
+    expand Pick(out, Prices::One.cost, fee)
+fragment Pick(place out, static shelf, static tax)
+  out = word(shelf +% tax)
 """
-    old = capture(lookup)["templates"]
-    assert capture(lookup.replace("cost:u8", "cost:f32"))["templates"] != old
-    fixed = lookup.replace("Pick(out, field)", "Pick(out, cost)")
-    assert capture(fixed.replace("One 7", "Two 9"))["templates"] == capture(fixed)["templates"]
     supplier = package(work, "rates", lookup)
     buyer = package(work, "cart", """pub import rates (Read)
 codes Buyer columns fee:word
   A 3
 pub fn main() -> n:word
-  expand Read(n,One.cost+%Buyer::fee)
+  expand Read(n,false)
 pub fn size() -> n:word
-  expand Read(n,*.len+%Buyer::fee)
+  expand Read(n,true,Buyer::A.fee)
 """, "rates")
-    pin = invoke(buyer, "contract", "--entry", "Read")
-    body = supplier / "lib.vive"
-    repriced = lookup.replace("One 7", "One 9")
-    extended = lookup.replace("One 7", "One 7\n  Two 9")
+    before = invoke(buyer, "contract")
     assert invoke(buyer, "run", "--entry", "main")["result"] == 10
     assert invoke(buyer, "run", "--entry", "size")["result"] == 4
-    body.write_text(repriced)
-    assert invoke(buyer, "run", "--entry", "main")["result"] == 12
-    body.write_text(extended)
-    assert invoke(buyer, "run", "--entry", "size")["result"] == 5
-    (buyer / "api.json").write_text(json.dumps(pin))
-    spec = buyer / "vive.toml"
-    spec.write_text(spec.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-    invoke(buyer, error="Read.template changed")
-    body.write_text(repriced)
-    invoke(buyer, error="Read.template changed")
-    member = lookup.replace("{key}[0]", "{key}.cost")
-    assert capture(member.replace("One 7", "Two 7"))["templates"] != capture(member)["templates"]
-    default = lookup.partition("pub fragment")[0] + (
-        "pub fragment Read(place out, syntax book=Prices)\n  out = book::cost[0]\n")
-    assert capture(default.replace("cost:u8", "fee:u8"))["templates"] != capture(default)["templates"]
-    pinned = default.replace("One 7", "cost 7").replace(
-        "syntax book=Prices)\n  out = book::cost[0]", "v:word=Prices::cost[0])\n  out = v")
-    old = capture(pinned)["templates"]
-    assert capture(pinned.replace("cost 7", "Two 9"))["templates"] == old
-    assert capture(pinned.replace("cost:u8", "cost:f32"))["templates"] != old
-    (work / "read_price.vive").write_text(
-        "pub fragment Read(place out, syntax item, n:word=item)\n  out = n\n")
-    quote = """import read_price (Read)
-table Prices u16
-  11
-pub fragment Quote(place out, syntax i=0)
-  expand Read(out, Prices[i])
-"""
-    call, = capture(quote)["templates"]["Quote"]["expansions"]
-    assert call["columnTypes"] == {"item": "word"}
-    changed, = capture(quote.replace("Prices u16", "Prices f32"))["templates"]["Quote"]["expansions"]
-    assert changed["columnTypes"] == {"item": "f32"}
-    given = quote.replace("Prices[i])", "Prices[i], 11)")
-    assert capture(given.replace("Prices u16", "Prices f32")) == capture(given)
-    indexed = default.replace("book=Prices", "`cell`=Prices::cost").replace("book::cost[", "`cell`[")
-    old = capture(indexed)["templates"]["Read"]
-    assert old["columnTypes"]["Prices::cost"] == "word"
-    assert capture(indexed.replace("One 7", "Two 9"))["templates"]["Read"] == old
-    assert capture(indexed.replace("cost:u8", "fee:u8"))["templates"]["Read"] != old
-    joined = indexed.replace("`cell`=Prices::cost", "stem=Prices::co, syntax `cell`={stem}st")
-    assert capture(joined)["templates"]["Read"]["columnTypes"] == old["columnTypes"]
-    field = default.replace("book=Prices", "key=cost[0]").replace("book::cost[0]", "Prices::{key}")
-    selected = capture(field)["templates"]["Read"]
-    assert selected["columnTypes"] == old["columnTypes"]
-    assert selected["constants"]["Prices::One"] == 0
-    rows = ("table T u8 offsets start u8\n  1 4\n"
-            "pub fragment Total(place out, syntax list=T.rows)\n"
-            "  sum := 0\n  for v in list[0]\n    sum +%= v\n  out = sum\n")
-    total = capture(rows)["templates"]["Total"]
-    assert total["rowTypes"] == {"T.rows": "word"}
-    assert capture(rows.replace(" offsets start u8", ""))["templates"]["Total"] != total
-    scoped = rows.replace("pub fragment", "fragment") + """record Grid rows:word[2][1] derive copy forget
-pub fragment Sum(place out)
-  T := Grid([[2,7]])
-  expand Total(out, T.rows)
-"""
-    assert capture(scoped) == capture(scoped.replace(" offsets start u8", ""))
-    defaulted = scoped.replace("expand Total(out, T.rows)", "expand Total(out)")
-    offered, = capture(defaulted)["templates"]["Sum"]["expansions"]
-    assert offered["rowTypes"] == {"T.rows": "word"}
-    (work / "rates.vive").write_text("pub table rows u16\n  3\n")
-    both = 'import "rates.vive" as T\n' + rows.replace("sum := 0", "sum := list[0]")
-    mixed = capture(both)["templates"]["Total"]
-    assert mixed["rowTypes"] == mixed["columnTypes"] == {"T.rows": "word"}
-    caller = both[:both.index("pub fragment")] + """pub fragment Total(place out, syntax take, syntax list=T.rows)
-  expand take(out, list)
-"""
-    offered, = capture(caller)["templates"]["Total"]["expansions"]
-    assert offered["rowTypes"] == offered["columnTypes"] == {"T.rows": "word"}
-    chosen = caller.replace("expand take(out, list)", "static for item in [T[0]]\n    expand take(out, item)")
-    select, = capture(chosen)["templates"]["Total"]["selections"]
-    assert select["expansions"][0]["columnTypes"] == {"T": "word"}
-    catalog = """codes Prices columns fee:u16
-  Low 11
-pub fragment Quote(place out, syntax take, syntax book=Prices)
-  expand take(out, book)
-"""
-    for offer in (catalog, catalog.replace("out, book)", "out, ..)")):
-        call, = capture(offer)["templates"]["Quote"]["expansions"]
-        assert call["constants"]["Prices::Low.fee"] == 11
-        assert call["columnTypes"] == {"Prices::fee": "word"}
-    member = catalog.replace("book=Prices)", "book=Prices::Low)")
-    call, = capture(member)["templates"]["Quote"]["expansions"]
-    assert call["constants"]["Prices::Low.fee"] == 11
-    live = catalog.replace("syntax book=Prices", "Prices:word=23").replace("out, book", "out, Prices")
-    call, = capture(live)["templates"]["Quote"]["expansions"]
-    assert call["constants"]["Prices::Low.fee"] == 11
-    protected_price = """codes pick = Low=5
-codes Fees = Low=6
-pub fragment Cost(place out, syntax take, syntax `pick`=Fees)
-  static for i in [1]
-    pick := 3
-    out +%= {pick}
-"""
-    for use_price in ("    out +%= {pick}::Low\n", "    expand take(out,{pick})\n"):
-        active = protected_price + use_price
-        review = capture(active)["templates"]
-        assert capture(active.replace("Low=5", "Low=4"))["templates"] != review
-        assert capture(active.replace("Low=6", "Low=4"))["templates"] == review
-        # Identical terms on either side of the declaration select different catalogs.
-        both = active.replace("    pick :=", use_price + "    pick :=")
-        review = capture(both)["templates"]
-        for edit in ("Low=5", "Low=6"):
-            assert review != capture(both.replace(edit, "Low=4"))["templates"]
-    names = """codes Names = Paid=1 Spare=2
-codes Paid = Fee=6
-codes Spare = Fee=7
-codes spot = Fee=5
-pub fragment Cost(place dst, syntax charge, syntax id=1)
-  spot := 1
-  expand charge(dst,{spot})
-  static for outer in [2]
-    static book := nameof(Names,id)
-    expand charge(dst,book)
-"""
-    review = capture(names)["templates"]
-    for edit in ("Fee=5", "Fee=6", "Fee=7"):
-        assert capture(names.replace(edit, "Fee=4"))["templates"] != review
-    assert capture(names.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))["templates"] != review
-    fixed = names.replace("Names,id", "Names,1")
-    assert capture(fixed.replace("Fee=7", "Fee=4")) == capture(fixed + "type Ambient = u8\n") == capture(fixed)
-    applied = names.replace("static book", "static {book}").replace("charge(dst,book)", "CostOf(dst)")
-    applied += "fragment CostOf(place dst, price:word={book}::Fee)\n  dst +%= price\n"
-    assert capture(applied) != capture(applied.replace("Fee=6", "Fee=4"))
-    private = applied.replace("{book}::Fee", "3")
-    assert capture(private) == capture(private.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))
-    external = names.replace("syntax id=1", "syntax labels").replace("Names,id", "labels,1")
-    external += "type Rate = u8\n"
-    protected = external.replace("labels", "{labels}").replace("outer in [2]", "labels in [Names]")
-    quoted = external.replace("syntax labels", "syntax `labels`").replace("labels,1", "{labels},1")
-    for offered in (external, protected, quoted):
-        review = capture(offered)
-        assert capture(offered.replace("Rate = u8", "Rate = u16")) != review
-        assert capture(offered.replace("Fee=6", "Fee=9")) != review
-    local = "codes labels = Paid=1\n" + external.replace("labels,1", "`labels`,1")
-    review = capture(local)
-    assert capture(local.replace("Rate = u8", "Rate = u16")) == review
-    assert capture(local.replace("Fee=6", "Fee=9")) != review
-    # A selected name can be a default or an argument supplied to a
-    # private helper. Changing which member has that number changes
-    # the choice even when both layouts are already visible.
-    named = """codes Names = Paid=1 Spare=2
-type Paid = u8
-type Spare = u16
-pub fragment Bill(place out,static key=nameof(Names,1))
-  out = sizeof<{key}>()
-"""
-    supplied = named.replace("pub fragment Bill", "fragment Price")
-    supplied += "pub fragment Bill(place out)\n  expand Price(out,nameof(Names,1))\n"
-    alias = named.replace("static key=nameof", "syntax op=nameof,static key=op")
-    for template in (named, supplied, alias):
-        price = capture(template)
-        assert capture(template.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) != price
-        assert capture(template.replace("Spare=2", "Spare=9")) == price
-    protected = "codes labels = Spare=1\n" + named.replace(
-        "static key=nameof(Names", "syntax labels=Names,static key=nameof(`labels`")
-    price = capture(protected)
-    assert capture(protected.replace("Spare=1", "Paid=1")) != price
-    assert capture(protected.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) == price
-
-    aliases = """type Lane_1 = u8
-type Lane_2 = u16
-type Lane_Paid = u32
-type Lane_02 = u64
-pub fragment Width(place dst,static tag=1)
-  dst = sizeof<Lane_{tag}>()
-"""
-    for offered in (aliases, aliases.replace("{tag}", "`tag`")):
-        price = capture(offered)
-        assert capture(offered.replace("Lane_2 = u16", "Lane_2 = u32")) != price
-        assert capture(offered.replace("Paid = u32", "Paid = u8")) != price
-        assert capture(offered.replace("Lane_02 = u64", "Lane_02 = u16")) == price
-
-    annotated = """codes Labels = Paid=1
-type Item_Paid = u8
-type Item_tag = u16
-fragment Get(place dst,static tag=nameof(Labels,1),v:Item_`tag`=130)
-  dst = word(v +% v) >> 2
-pub fragment Width(place dst)
-  expand Get(dst)
-"""
-    price = capture(annotated)
-    assert capture(annotated.replace("Paid = u8", "Paid = u16")) != price
-    assert capture(annotated.replace("tag = u16", "tag = u8")) == price
-
-    choice = """codes Book_1 = Narrow=1
-codes Book_2 = Narrow=1 Wide=2
-codes Book_02 = Narrow=1 Wide=2
-type Narrow = u8
-type Wide = u16
-pub fragment Width(place dst,static i=1,static name=nameof(Book_{i},1))
-  dst = sizeof<{name}>()
-"""
-    labels = """codes Names = A=1 B=2
-codes A_Book = Narrow=1
-codes B_Book = Narrow=1 Wide=2
-type Narrow = u8
-type Wide = u16
-pub fragment Width(place dst,static key=nameof(Names,1),static ty=nameof({key}_Book,1))
-  dst = sizeof<{ty}>()
-"""
-    local_labels = labels.replace(",static ty=nameof({key}_Book,1))",
-                                  ")\n  static ty := nameof(`key`_Book,1)")
-    for entry in (labels, local_labels):
-        assert capture(entry.replace("Narrow=1 Wide=2", "Narrow=2 Wide=1")) != capture(entry)
-
-    external = """codes Low = Paid=1 Spare=2
-type Paid = u8
-type Spare = u16
-pub fragment Width(place dst,static key,syntax first=key)
-  static name := nameof ( {first}, 1 )
-  dst = sizeof<{name}>()
-"""
-    price = capture(external)
-    assert capture(external.replace("Spare = u16", "Spare = u32")) != price
-    assert capture(external.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) != price
-
-    local = """codes Names = Paid=1 Spare=2
-type Item_Paid = u8
-type Item_Spare = u16
-type Item_Other = u32
-fragment Read(place dst,static id)
-  static name := nameof(Names,id)
-  dst = sizeof<Item_{name}>()
-pub fragment Width(place dst,static id=1)
-  expand Read(dst,id)
-"""
-    price = capture(local)
-    assert capture(local.replace("Spare = u16", "Spare = u8")) != price
-    assert capture(local.replace("Other = u32", "Other = u16")) == price
-
-    price = capture(choice)
-    for symbol, selected in (("Book_2", True), ("Book_02", False)):
-        changed = choice.replace(symbol + " = Narrow=1 Wide=2", symbol + " = Narrow=2 Wide=1")
-        assert (capture(changed) != price) == selected
-
-    worker = """codes Names = Paid=1 Spare=2
-type Paid = u8
-type Spare = u16
-pub family Bill(name,apply)
-  pub fn name() -> out:word
-    static key := nameof(Names,1)
-    expand apply(out,key)
-"""
-    before = capture(worker)
-    assert capture(worker.replace("Paid = u8", "Paid = u32")) != before
-    assert capture(worker.replace("Spare = u16", "Spare = u64")) == before
-    nested = worker.replace("Bill(name,apply)", "Bill(name,apply,`labels`)")
-    nested = nested.replace("static key := nameof(Names,1)\n    expand",
-                            "static for labels in [Names]\n      static key := nameof({labels},1)\n      expand")
-    assert capture(nested.replace("Spare = u16", "Spare = u64")) != capture(nested)
-    same = nested.replace("for labels", "for `labels`")
-    assert capture(same.replace("Spare = u16", "Spare = u64")) == capture(same)
-    emitted = worker.replace("    static key := nameof(Names,1)\n", "")
-    emitted = emitted.replace("  pub fn", "  static key := nameof(Names,1)\n  pub fn")
-    assert capture(emitted.replace("Paid = u8", "Paid = u32")) == capture(emitted)
-    assert capture(emitted.replace("Paid=1 Spare=2", "Spare=1 Paid=2")) != capture(emitted)
-    marked = emitted.replace("out,key", "out,{key}")
-    assert capture(marked.replace("Paid = u8", "Paid = u32")) == capture(marked)
-    prefixed = marked.replace("out,{key}", "out,Fee_{key}") + "type Fee_Paid = u8\n"
-    assert capture(prefixed.replace("Fee_Paid = u8", "Fee_Paid = u32")) != capture(prefixed)
-    assert capture(prefixed + "type Fee_Spare = u16\n") == capture(prefixed)
-    quoted_type = """type Fee_Paid = u16
-type Paid_Fee = u32
-fragment Read(place dst, syntax key, n:Fee_{key}, size:word=sizeof<{key}_Fee>())
-  dst = word(n) +% size
-pub fragment Pay(place dst, place n)
-  expand Read(dst,`Paid`,n)
-"""
-    before = capture(quoted_type)
-    assert capture(quoted_type.replace("u16", "u64")) != before
-    assert capture(quoted_type.replace("u32", "u64")) != before
-    two = """table X u8 offsets XEnd u8
-  4 8
-table Y u16 offsets YEnd u8
-  7
-pub fragment Total(place out)
-  expand Use(out, X)
-  expand Use(out, Y)
-fragment Use(place dst, syntax book)
-  expand Read(dst, book.rows[0])
-fragment Read(place dst, syntax items)
-  for v in items
-    dst +%= v
-"""
-    old = capture(two)["templates"]["Total"]
-    assert {tuple(c["rowTypes"]) for c in old["expansions"] if "rowTypes" in c} == {("X.rows",), ("Y.rows",)}
-    flat = 'import "rates.vive" as X\n' + two.replace(" offsets XEnd u8", "")
-    assert capture(flat)["templates"]["Total"] != old
-    selected = lookup.replace("out = Prices::{key}[0]", "static for cell in [Prices::{key}]\n    out = cell[0]")
-    assert capture(selected.replace("cost:u8", "cost:f32"))["templates"] != capture(selected)["templates"]
-    loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")
-    wider = loop.replace("cost:u8", "cost:u8 spare:u8").replace("One 7", "One 7 4")
-    assert capture(wider)["templates"] == capture(loop)["templates"]
-    table = "table Price\n  columns cost:u8\n  7\n"
-    codes = "codes Price columns cost:f32\n  Item 5\n"
-    for file, local, visible in [(table, codes, True), (codes, table, False)]:
-        body = "pub family Make name field\n  " + local.rstrip().replace("\n", "\n  ")
-        body += "\n  pub fn name():word => Price::{field}[0]\n"
-        changed = file.replace("u8", "f64").replace("f32", "u8")
-        assert (capture(file + body)["templates"] != capture(changed + body)["templates"]) == visible
-    flat = "table Fee_A u8\n  7\npub family Make name key\n  pub fn name"
-    for worker, exposes in [
-        ("(Fee_A:u8[2]):word =>", False),
-        ("():word\n    static if true\n      Fee_A:u8[1] := [11]\n    return", False),
-        ("():word\n    n := 0\n    for Fee_A in 0..2\n      n +%= Fee_A\n    return n +", True),
+    body = supplier / "lib.vive"
+    manifest = buyer / "vive.toml"
+    live = manifest.read_text()
+    saved = live.replace("[package]", '[package]\ncontract="api.json"')
+    for text, selected, value, refused in [
+        (lookup.replace("One 7", "One 9"), "main", 12, None),
+        (lookup.replace("One 7", "One 7\n  Two 9"), "size", 5, None),
+        (lookup.replace("fee=3", "fee=4"), "main", 11, "Read.template changed"),
     ]:
-        provider = flat + worker + " Fee_{key}[0]\n"
-        changed = provider.replace("Fee_A u8", "Fee_A f32")
-        assert (capture(provider)["templates"] != capture(changed)["templates"]) == exposes
-    length = tint + "  pub record name data:u8[Tint_{shade}::*.len] derive copy forget\n"
-    assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
-    for size in (
-        length.replace(".len]", ".`len`]"),
-        length.replace("shade=R", "shade=R suffix=en").replace(".len]", ".l{suffix}]"),
-    ):
-        old = capture(size)["templates"]
-        assert capture(size.replace("Color=4", "Color=4 Blue=5"))["templates"] != old
-        assert capture(size.replace("Color=4", "Color=5"))["templates"] == old
+        body.write_text(text)
+        manifest.write_text(live)
+        assert invoke(buyer, "run", "--entry", selected)["result"] == value
+        manifest.write_text(saved)
+        (buyer / "api.json").write_text(json.dumps({"Read": before["Read"]}))
+        invoke(buyer, error=refused)
 
-    member = length.replace("shade=R", "member shade=R").replace("::*.len]", "::{member}.len]")
-    assert capture(member.replace("Color=4", "Color=4 Blue=5"))["templates"] != capture(member)["templates"]
+    # Pin the emitted extent even when both files contribute to its count.
+    member = """codes Tint = Color=4
+pub family Make name static extra
+  pub record name data:u8[Tint::Color + extra] derive copy forget
+"""
     seller = package(work, "palette", member)
     customer = package(work, "canvas", """pub import palette (Make)
 codes Spare = X=1
-instantiate Make(Size,Color+Spare::*,B)
+instantiate Make(Size,Spare::*.len)
 """, "palette")
-    before = invoke(customer, "contract")
+    before = invoke(customer, "contract", "--entry", "Size")["Size"]
     (seller / "lib.vive").write_text(member.replace("Color=4", "Color=5"))
-    after = invoke(customer, "contract")
-    assert [pin["Size"]["type"]["fields"][0]["ty"]["count"] for pin in (before, after)] == [5, 6]
-    assert before["Make"] != after["Make"]
-    # Pin only the template to distinguish its refusal from the emitted type change.
-    (customer / "api.json").write_text(json.dumps({"Make": before["Make"]}))
+    after = invoke(customer, "contract", "--entry", "Size")["Size"]
+    assert [row["type"]["fields"][0]["ty"]["count"] for row in (before, after)] == [5, 6]
+    pin = customer / "api.json"
+    pin.write_text(json.dumps({"Size": {"type": before["type"]}}))
     spec = customer / "vive.toml"
     spec.write_text(spec.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-    invoke(customer, error="Make.template changed")
+    invoke(customer, error="Size.type changed")
+    (seller / "lib.vive").write_text(member.replace("Color=4", "Color=3"))
+    source_path = customer / "lib.vive"
+    source_path.write_text(source_path.read_text().replace("X=1", "X=1 Y=2"))
+    invoke(customer)
 
-    default = tint.split("pub family", 1)[0] + "pub fragment Price(syntax shade, n:word=Tint_{shade}::Color)\n  return n\n"
-    assert capture(default)["templates"] != capture(default.replace("Color=4", "Color=5"))["templates"]
-    delegated = """codes Tone_R = Tag
-codes Tone_B = Tag
-codes Fee = R=3 B=7
-fragment Read(v:u8[Tone_{shade}::*.len], place out, syntax shade, syntax fee, n:word=2+fee)
-  out = n
-pub fragment Price(place out, v, syntax color=R)
-  expand Read(v, out, color, Fee::{color})
-"""
-    prices = capture(delegated)["templates"]
-    assert prices != capture(delegated.replace("Tone_B = Tag", "Tone_B = Tag Pad"))["templates"]
-    assert prices != capture(delegated.replace("B=7", "B=8"))["templates"]
-    fixed = delegated.replace("Fee::{color}", "(Fee::B+1)")
-    prices = capture(fixed)["templates"]
-    assert prices != capture(fixed.replace("B=7", "B=8"))["templates"]
-    assert prices == capture(fixed.replace("R=3", "R=4"))["templates"]
-    # One iteration supplies both a type bound and a captured default.
-    rates = work / "rates.vive"
-    prices = "pub codes Price = Size=1 Fee=4 Other=9\n"
-    menu = """import rates as R
-fragment Read(place out, x:word[book.Price::Size], syntax book, fee:word, due:word=fee)
-  out = due
-pub fragment Take(place out, x, syntax choice=R)
-  static for menu in [choice]
-    expand Read(out,x,menu,menu.Price::Fee)
-"""
-    rates.write_text(prices)
-    old = capture(menu)["templates"]
-    for edit in (("Size=1", "Size=2"), ("Fee=4", "Fee=7")):
-        rates.write_text(prices.replace(*edit))
-        assert capture(menu)["templates"] != old
-    rates.write_text(prices.replace("Other=9", "Other=5"))
-    assert capture(menu)["templates"] == old
-    # A fixed fee must still fit the private helper's typed input.
-    fixed = menu.replace("[choice]", "[R]").replace("fee:word, due:word=fee", "fee:u8")
-    fixed = fixed.replace("out = due", "out = word(fee)")
-    old = capture(fixed)["templates"]
-    rates.write_text(rates.read_text().replace("Fee=4", "Fee=256"))
-    assert capture(fixed)["templates"] != old
-    literal = fixed.replace("menu.Price::Fee", "255")
-    assert capture(literal)["templates"] != capture(literal.replace("255", "256"))["templates"]
-    # A helper can require a place or a static word through a syntax input.
-    for mode, body in (("place", "arg = 7"), ("static", "out = arg")):
-        required = f"""fragment Use(place out,{mode} arg)
-  {body}
-fragment Via(place out,syntax arg)
-  expand Use(..)
-pub fragment Choose(place out,syntax a,syntax b)
-  static for target in [a]
-    expand Via(out,target)
-"""
-        old = capture(required)["templates"]
-        assert capture(required.replace("[a]", "[b]"))["templates"] != old
-        granted = required.replace("syntax a,syntax b", f"{mode} a,{mode} b")
-        assert capture(granted.replace("[a]", "[b]"))["templates"] == capture(granted)["templates"]
-    # A private column and an explicit input with the same letters can
-    # impose different widths through an intervening row.
-    read_width = """codes Left = Width=1
-codes Right = Width=1
-fragment Read(place dst,x:word[key::Width],syntax key)
-  dst = x[0]
-"""
-    widths = """pub fragment Choose(place dst,x,syntax {book}=Left)
-  static for book in [Right]
-    static for item in [{book}]
-      expand Read(dst,x,item)
-"""
-    # The promise must include the layout the default reads on this row.
+    # A file or loop can supply the type through a private helper.
+    def size(text):
+        (work / "lib.vive").write_text(text)
+        return result("size")
+
     slots = work / "slots.vive"
     inner = """type T = u32
 type Y = u8
-fragment Assign(place dst,syntax key,syntax n=sizeof<{key}>())
-  dst = n
-pub fragment Inner(place dst,syntax %s)
-  static for %s in [Y]
-    expand Assign(dst,%s)
+type Box<U> = U
+fragment Assign(place dst,syntax key,n:word=sizeof<key>())
+  dst = dst *% 16 +% word(n)
+pub fragment Inner(place dst,syntax supplied)
+  static for localType in [Y]
+    expand Assign(dst,subject)
 """
     outer = """import slots (Inner)
 type T = u64
 type X = u16
-pub fragment Decide(place dst)
-  static for %s in [X]
-    expand Inner(dst,%s)
+pub fn size() -> out:word
+  out = 0
+  static for chosen in [X]
+    expand Inner(out,actual)
 """
-    probe = work / "slot_result.vive"
-    probe.write_text('import "lib.vive" (Decide)\npub fn size() -> out:word\n  expand Decide(out)\n')
-    for caller, supplied, formal, column, forwarded, layout in (
-        ("T", "`T`", "{T}", "{T}", "`T`", "u32"),
-        ("T", "`T`", "{T}", "{Other}", "{T}", "u64"),
-        ("T", "`T`", "{T}", "{T}", "{T}", "u8"),
-        ("T", "`T`", "{T}", "Q", "{T}", "u64"),
-        ("{T}", "T", "{`T`}", "Q", "{T}", "u16"),
-        ("{`T`}", "`T`", "T", "{`T`}", "T", "u64"),
-        ("{`T`}", "{`T`}", "T", "{`T`}", "T", "u16"),
-        ("{`T`}", "`T`", "T", "{`T`}", "{`T`}", "u8"),
-        ("{`T`}", "`T`", "key", "key", "key", "u16"),
-        ("{`T`}", "`T`", "key", "key", "{key}", "u16"),
-        ("R", "T", "Q", "{`T`}", "Q", "u64"),
-        ("R", "{`T`}", "Q", "{`T`}", "Q", "u8"),
-    ):
-        provider = inner % (formal, column, forwarded)
-        client = outer % (caller, supplied)
+    for subject, actual, layout in [
+        ("T", "T", "u32"), ("supplied", "T", "u64"),
+        ("localType", "chosen", "u8"), ("supplied", "chosen", "u16"),
+    ]:
+        provider = inner.replace("subject", subject)
+        client = outer.replace("actual", actual)
         slots.write_text(provider)
         old = capture(client)
-        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-        assert json.loads(observed)["result"] == int(layout[1:]) // 8
+        assert result("size") == int(layout[1:]) // 8
         assert capture(client + "type Spare = u64\n") == old
         slots.write_text(provider.replace(layout, "array<u8,9>"))
-        assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old["referencedTypes"]
-    # The protected caller column supplies X through the helper's bare
-    # input. The middle fragment also binds T, but cannot issue Y here.
-    client = outer % ("{`T`}", "`T`")
-    issued = "type Box<U> = U\n" + (inner % ("T", "T", "{T}")).replace("dst = n", "dst = word(n)")
-    for heading in ("syntax key,syntax n=sizeof<key>()",
-                    "syntax key,n:word=sizeof<key>()",
-                    "syntax `key`,n:word=sizeof<`key`>()",
-                    "syntax key,syntax kind=Box<key>,n:kind=2",
-                    "syntax key,syntax kind=Box<key>,n:word=sizeof<kind>()"):
-        provider = issued.replace("syntax key,syntax n=sizeof<{key}>()", heading)
+        assert size(client.replace(layout, "array<u8,9>")) == 9
+
+    forwarded = inner.replace("subject", "supplied")
+    client = outer.replace("actual", "chosen")
+    for params, widened in (("syntax `key`,n:word=sizeof<`key`>()", 4),
+                            ("syntax key,syntax kind=Box<key>,n:kind=2", 2),
+                            ("syntax key,syntax kind=Box<key>,n:word=sizeof<kind>()", 4)):
+        provider = forwarded.replace("syntax key,n:word=sizeof<key>()", params)
         slots.write_text(provider)
         before = capture(client)
-        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-        assert json.loads(observed)["result"] == 2
-        assert capture(client.replace("u16", "u32"))["referencedTypes"] != before["referencedTypes"]
+        assert result("size") == 2
+        assert size(client.replace("u16", "u32")) == widened
         slots.write_text(provider.replace("u8", "u64"))
         assert capture(client) == before
-    counted = client.replace("  static for", "  dst = 0\n  static for")
-    provider = issued.replace("syntax n=sizeof<{key}>()", "n:word=sizeof<key>()")
-    provider = provider.replace("dst = word(n)", "dst = dst *% 16 +% word(n)")
-    for columns, last in (("X T", 8), ("X X", 2)):
-        client = counted.replace("in [X]", f"in [{columns}]")
-        slots.write_text(provider)
-        before = capture(client)
-        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-        assert json.loads(observed)["result"] == 2 * 16 + last
-        assert capture(client.replace("u16", "u8"))["referencedTypes"] != before["referencedTypes"]
-        other = capture(client.replace("u64", "u8"))["referencedTypes"]
-        assert (other != before["referencedTypes"]) == (columns == "X T")
-        slots.write_text(provider.replace("u8", "u16"))
-        assert capture(client) == before
-    # The helper's constant carries the caller's catalog across another call.
+
+    slots.write_text(forwarded)
+    for columns, expected in (("X T", (40, 24, 33)), ("X X", (34, 17, 34))):
+        selected = client.replace("[X]", f"[{columns}]")
+        assert (size(selected), size(selected.replace("u16", "u8")), size(selected.replace("u64", "u8"))) == expected
+
+    widths = """type dst = array<u8,3>
+type Peer = array<u8,7>
+type Spare = array<u8,5>
+pub fragment Charge(place out,syntax kind,v:word=sizeof<kind>())
+  out = out *% 10 +% v
+fragment Decide(place dst)
+  dst = 0
+  static for k in [dst Peer]
+    expand Charge(dst,k)
+pub fn size() -> result:word
+  expand Decide(result)
+"""
+    old = capture(widths)
+    assert result("size") == 37
+    assert capture(widths.replace("u8,5", "u8,6")) == old
+    assert size(widths.replace("u8,3", "u8,4")) == 47
+    for sequence, expected in (("[Spare Peer Spare]", 575), ("[Spare Spare Peer]", 557), ("[Spare Peer]", 57)):
+        assert size(widths.replace("[dst Peer]", sequence)) == expected
+
+    # A caller-owned catalog selects one of two complete type arguments.
+    # An identically named supplier catalog and type have different values.
     client = """import slots (Inner)
 codes Offset = Next=1
 type Right3 = u16
 type Right4 = u64
-pub fragment Decide(place dst)
-  expand Inner(dst,Right,(Offset::Next+2))
+pub fn size() -> out:word
+  static if Offset::Next + 2 == 3
+    expand Inner(out,Right3)
+  static else
+    expand Inner(out,Right4)
 """
-    for use in ("n:word=sizeof<stem{(idx)}>()", "n:stem{(idx)}=2"):
+    for default, widened in (("n:word=sizeof<kind>()", 4), ("n:kind=2", 2)):
         provider = f"""codes Offset = Next=2
 type Right3 = u8
-fragment Size(place dst,syntax stem,static idx,{use})
+fragment Size(place dst,syntax kind,{default})
   dst = word(n)
-pub fragment Inner(place dst,syntax name,static k)
-  expand Size(dst,name,k)
+pub fragment Inner(place dst,syntax key)
+  expand Size(dst,key)
 """
         slots.write_text(provider)
         before = capture(client)
-        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-        assert json.loads(observed)["result"] == 2
-        assert capture(client.replace("u16", "u32"))["referencedTypes"] != before["referencedTypes"]
+        assert result("size") == 2
+        assert size(client.replace("u16", "u32")) == widened
         assert capture(client.replace("u64", "u32")) == before
         slots.write_text(provider.replace("u8", "u64"))
         assert capture(client) == before
 
-    # A column can read the type whose name also denotes the destination.
-    captured = """type dst = array<u8,3>
-type Peer = array<u8,7>
-type Spare = array<u8,5>
-fragment Charge(place out,syntax x,v:word=sizeof<{x}>())
-  out = out *% 10 +% v
-pub fragment Decide(place dst)
-  dst = 0
-  static for k in [dst,Peer]
-    expand Charge(dst,k)
-"""
-    before = capture(captured)
-    observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-    assert json.loads(observed)["result"] == 37
-    assert capture(captured.replace("u8,5", "u8,6")) == before
-    assert capture(captured.replace("u8,3", "u8,4"))["referencedTypes"] != before["referencedTypes"]
-    rows = capture(captured.replace("[dst,Peer]", "[Spare,Peer,Spare]"))
-    selection, = rows["templates"]["Decide"]["selections"]
-    types = rows["referencedTypes"]
-    assert [[types[k]["resolved"]["count"] for k in step["references"]]
-            for step in selection["expansions"]] == [[5], [7]]
-    observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-    assert json.loads(observed)["result"] == 575
-    # Relaying a selected column through a helper must leave the displaced
-    # layout private even when every fragment calls the argument "key".
-    for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):
-        relay = (inner % ("key", column, operand)).replace("expand Assign", "expand Relay")
-        relay += "fragment Relay(place dst,syntax key)\n  expand Assign(dst,{key})\n"
-        client = outer % ("R", "T")
-        slots.write_text(relay)
-        before = capture(client)
-        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-        assert json.loads(observed)["result"] == 1
-        assert capture(client.replace("u64", "u32")) == before
-        slots.write_text(relay.replace("u8", "u16"))
-        assert capture(client)["referencedTypes"] != before["referencedTypes"]
-    # An exact hole can be spelled differently from the formal it
-    # selects. Unknown private names in that file are still unreachable.
-    for caller, key, hole in (("R", "T", "{`T`}"), ("{`T`}", "Q", "{T}")):
-        client = outer % (caller, "`T`")
-        provider = (inner % (key, key, hole)) + "type Spare = u16\n"
-        slots.write_text(provider)
-        old = capture(client)
-        slots.write_text(provider.replace("Spare = u16", "Spare = u64"))
-        assert capture(client) == old
-    # A differently named input can bind the same catalog name.
-    catalog = inner.replace("sizeof<{key}>()", "word({key}::Fee)")
-    catalog = catalog.replace("type T = u32", "codes T = Fee=4").replace("type Y = u8", "codes Y = Fee=1")
-    client = (outer % ("T", "`T`")).replace("type T = u64", "codes T = Fee=3")
-    client = client.replace("type X = u16", "codes X = Fee=2")
-    slots.write_text(catalog % ("{Q}", "{Q}", "`T`"))
-    old = capture(client)["templates"]
-    slots.write_text(slots.read_text().replace("Fee=4", "Fee=8"))
-    assert capture(client)["templates"] != old
-    slots.write_text(catalog % ("{T}", "T", "{T}"))
-    assert capture(client.replace("Fee=3", "Fee=8"))["templates"] != capture(client)["templates"]
-    # Neither intervening call names the selected column.
-    slots.write_text("""fragment Measure(place dst,syntax n=sizeof<{T}>())
-  dst = n
-pub fragment Inner(place dst)
-  expand Measure(dst)
-""")
-    client = (outer % ("{T}", "T")).replace("Inner(dst,T)", "Inner(dst)")
-    old = capture(client)
-    assert capture(client.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
-    assert capture(client + "type Spare = u16\n") == old
-    # A required role can come from a protected parameter even when
-    # explicit interpolation reads a replaceable collection.
-    forwarded = """pub fragment Choose(place dst,x,syntax `key`=Left,syntax rows=[Right])
-  static for {key} in rows
-    expand Read(dst,x,..)
-"""
-    explicit = forwarded.replace("Read(dst,x,..)", "Read dst x {`key`}")
-    composed = """pub fragment Choose(place dst,x,syntax part=Book)
-  static expand slot_{part} in [Right]
-    expand Read(dst,x,slot_{part})
-"""
-    same_names = """pub fragment Choose(place dst,x,syntax a=Left,syntax b=Left)
-  static for a in [Right]
-    expand Read(dst,x,b)
-"""
-    # A private call can fix b's own catalog or alias a by name.
-    fixed_names = same_names.replace("pub fragment Choose", "fragment Pick") + """pub fragment Choose(place dst,x)
-  expand Pick(dst,x)
-"""
-    left, right = {"Left"}, {"Right"}
-    for body, active in (
-        (widths, left), (widths.replace("[{book}]", "[book]"), right),
-        (forwarded, left), (explicit, left), (explicit.replace("key", "true"), left),
-        (composed, right), (same_names, left | right), (fixed_names, left),
-        (fixed_names.replace("syntax b=Left", "syntax b=a"), right),
-    ):
-        current = read_width + body
-        old = capture(current)["templates"]
-        for name in ("Left", "Right"):
-            changed = current.replace(f"{name} = Width=1", f"{name} = Width=2")
-            assert (capture(changed)["templates"] != old) == (name in active)
-    # A comma in a type whose name is still open belongs to the type.
-    # The following range supplies the helper's last input.
-    sized = """type T = u32
-type Lane = u8
-record Pair<L,R> left:L right:R derive copy forget
-fragment Give(place dst,n:word,bias:u8)
-  dst = n +% word(bias)
-pub fragment Build(place dst,bias:u8=1,syntax `T`=Lane)
-  expand Give(dst,sizeof<Pair<{T},u8>>(),..)
-"""
-    compact = sized.replace("Give(dst,sizeof<Pair<{T},u8>>(),..)", "Give dst sizeof<array<{T},2>>() ..")
-    for current in (sized, compact):
-        old = capture(current)
-        call, = old["templates"]["Build"]["expansions"]
-        assert call["inputs"][-1]["name"] == "bias"
-        assert capture(current.replace("Lane = u8", "Lane = u16")) != old
-        assert capture(current.replace("T = u32", "T = u64")) == old
-    # Braces in a quoted operand leave the two syntax arguments separate.
-    compared = """codes Fee = Base=7
-fragment Bill(place dst,syntax first,syntax enabled,n:word=word(Fee::Base))
-  if enabled
-    dst = n
-pub fragment Use(place dst)
-  expand Bill(dst,x<b"{}",4>(3))
-"""
-    old = capture(compared)
-    call, = old["templates"]["Use"]["expansions"]
-    assert call["constants"] == {"Fee::Base": 7}
-    assert capture(compared.replace("Base=7", "Base=8")) != old
-    # A caller can keep the type arguments together or pass two comparisons.
-    choices = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax first,syntax second,price:word=1)
-  dst = price
-pub fragment Use(place dst,syntax n=Name)
-  expand Bill(dst,{n}<6,4>(3),word(Fee::Base))
-"""
-    default, supplied = capture(choices)["templates"]["Use"]["expansions"]
-    assert default["defaults"] == [[3, "1"]]
-    assert supplied["inputs"][-1]["constants"] == {"Fee::Base": 7}
-    bare = choices.replace("(dst,{n}<6,4>(3),word(Fee::Base))",
-                           " dst {n}<6 4>(3) word(Fee::Base) +% word(2)")
-    # The same number can fill an array count and start a comparison.
-    counted = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,size:word,first:word,second:word,price:word=word(Fee::Base))
-  if first == 1 && second == 1
-    dst = size +% price
-pub fragment Use(place dst,syntax n=4,syntax op=+%)
-  expand Bill(dst,sizeof<array<u8,{n}>>(),{n}<6,4>(3) op word(0))
-"""
-    # The inner applications can expose commas shared with the outer one.
-    nested = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,syntax e,price:word=1)
-  dst = price
-pub fragment Use(place dst,syntax n=4)
-  expand Bill(dst,{n}<{n}<6,4>.x,{n}<7,5>.y,4>(3),word(Fee::Base))
-"""
-    # A declared syntax default can supply the opening angle.
-    partial = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax a,syntax b,price:word=word(Fee::Base))
-  dst = price
-pub fragment Use(place dst,syntax start=Name<6)
-  expand Bill(dst,{start},4>(3),word(1))
-"""
-    # Required inputs can move across the range without taking a default.
-    ranged = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax a,price:word,syntax extra)
-  dst = price
-pub fragment Use(place dst,syntax start=Name<6,syntax stop=4>(3),syntax extra=ignore)
-  expand Bill(dst,start,stop,word(Fee::Base),..)
-"""
-    # One supplied opener groups three positions. Another input splits two.
-    mixed = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax a,syntax b,syntax c,price:word=1)
-  dst = price
-pub fragment Use(place dst,syntax start=Name<6,syntax n=4)
-  expand Bill(dst,{start},4,5>(3),{n}<6,4>(3),word(Fee::Base))
-"""
-    # Overriding only the first of two equal defaults can fill the price.
-    paired = """codes Fee = Base=7 Spare=9
-fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,price:word=1)
-  dst = price
-pub fragment Use(place dst,syntax first=Name<6,syntax second=Name<6)
-  expand Bill(dst,{first},4,5>(3),{second},4,5>(3),word(Fee::Base))
-"""
-    # A comparison can pass a whole lexical fragment to a caller's helper.
-    offered = """codes Fee = Base=7 Spare=9
-fragment Worker(place dst,price:word=word(Fee::Base))
-  dst = price
-pub fragment Use(place dst,syntax op,syntax n=Name)
-  expand op(dst,n<6,Worker,4>(3))
-"""
-    fixed = offered.replace("n<6", "Name<6")
-    assert capture(fixed.replace("Base=7", "Base=8")) == capture(fixed)
-    # Across two relays, the list still supplies Worker through the input
-    # cmd. The private fragment named cmd has an unrelated price.
-    relayed = """codes Fee = Base=7 Spare=9
-fragment Worker(place dst,price:word=word(Fee::Base))
-  dst = price
-fragment cmd(place dst,price:word=word(Fee::Spare))
-  dst = price
-pub fragment Use(place dst,syntax op,syntax n=Name<6,syntax cmd=Worker)
-  expand Pass(op,(dst,n,cmd,4>(3)))
-fragment Pass(syntax op,syntax request)
-  expand Wrap(op,(0,request))
-fragment Wrap(syntax op,syntax nested)
-  expand op(0,nested)
-"""
-    braced_column = """codes Fee = Base=7
-codes Other = Base=17
-fragment Read(place dst,syntax {c},price:word=word({c}::Base))
-  dst = price
-pub fragment Use(place dst)
-  static for {c} in [Fee]
-    static for `c` in [Other]
-      expand Read(..)
-"""
-    saved = capture(braced_column)
-    assert capture(braced_column.replace("Base=7", "Base=8")) != saved
-    assert capture(braced_column.replace("Base=17", "Base=18")) == saved
-    for column, operand in (("{c}", "{`c`}"), ("{`c`}", "{c}")):
-        supplied = f"""codes Fee = Base=7
-codes Other = Base=17
-fragment Read(place dst,syntax key,price:word=word({{key}}::Base))
-  dst = price
-pub fragment Use(place dst,syntax `c`=Fee)
-  static for {column} in [Other]
-    expand Read(dst,{operand})
-"""
-        wrapped = supplied.replace("pub fragment Use(", "fragment Select(")
-        wrapped += "pub fragment Use(place dst,syntax input=Fee)\n  expand Select(dst,input)\n"
-        for input_case in (supplied, wrapped):
-            saved = capture(input_case)
-            assert capture(input_case.replace("Base=7", "Base=8")) != saved
-            assert capture(input_case.replace("Base=17", "Base=18")) == saved
-    # Two equal-arity readings put Fee in b or c. The default range needs c.
-    forwarded = """codes Fee = Base=7 Spare=9
-fragment Read(place dst,syntax c,price:word=word({c}::Base))
-  dst = price
-fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,syntax gap=..)
-  expand Read(gap)
-pub fragment Use(place dst,syntax n,syntax m)
-  expand Bill(dst,n<6,4>(3),Fee,m<6,4>(3))
-"""
-    # Repeating the dot forwards c, which the loop rebinds. The new
-    # loop name spare was not visible when the dot was written.
-    dot = """codes Fee = Base=7
-codes Far = Base=17
-codes Local = Base=27
-pub fragment Use(place dst,syntax op,syntax c=Local,syntax pair=(.))
-  static for (c,spare) in [(Fee,Far)]
-    expand op pair
-"""
-    saved = capture(dot)
-    assert capture(dot.replace("Base=7", "Base=8")) != saved
-    assert capture(dot.replace("Base=17", "Base=18")) == saved
-    # The first dot belongs to Bill. Read gets c from Bill even inside Relay.
-    assembled = "codes Local = Base=17\n" + forwarded.replace(
-        "fragment Bill(", """fragment Relay(place dst,syntax c,syntax first,syntax last=.)
-  expand Read({first}{last})
-fragment Bill(""").replace("gap=..", "dot=.").replace("Read(gap)", "Relay(dst,Local,dot)")
-    assert capture(assembled.replace("Base=17", "Base=18")) == capture(assembled)
-    deep = """codes Fee = Base=7 Spare=9
-fragment Hop0(place dst,syntax c,price:word=word({c}::Base))
-  dst = price
-"""
-    deep += "".join(f"fragment Hop{i}(place dst,syntax c)\n  expand Hop{i-1}(dst,c)\n"
-                    for i in range(1, 513))
-    deep += "pub fragment Use(place dst)\n  expand Hop512(dst,Fee)\n"
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded, assembled, deep):
-        old = capture(current)
-        assert capture(current.replace("Base=7", "Base=8")) != old
-        assert capture(current.replace("Spare=9", "Spare=10")) == old
-    # Each column can independently supply a part of the same u8 input.
-    prices = """codes Left = Width=1 Fee=3 Spare=5
-codes Right = Width=2 Fee=4 Spare=6
-fragment Bill(place dst,n:u8)
-  dst = word(n)
-fragment Relay(place dst,syntax k,syntax m,syntax n=m)
-  static for U in [k]
-    expand Bill(dst,
-      U::{n})
-fragment Forward(place dst,syntax k,syntax m,syntax op=Relay)
-  expand op(..)
-fragment Pick(place dst,syntax a,syntax b,syntax c,syntax d)
-  static for (a,{b}) in [(Right,Fee)]
-    expand Bill(dst,c::{d})
-pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
-  expand Pick(dst,book,tag,Left,Width)
-"""
-    client_helper = (prices.replace("Pick(place dst,", "Pick(place dst,syntax op,")
-                     .replace("Choose(place dst,", "Choose(place dst,syntax op,")
-                     .replace("Pick(dst,", "Pick(dst,op,").replace("Bill(dst,c::{d})", "op(dst,c::{d})"))
-    # Identical selectors in separate loops read different private prices.
-    separate = prices.partition("fragment Bill")[0] + """pub fragment Choose(place dst,syntax op)
-  static for book in [Left]
-    expand op(dst,book::Width +% book::Fee)
-  static for book in [Right]
-    expand op(dst,book::Width +% book::Fee)
-"""
-    bound = separate.replace("expand op(dst,book::Width +% book::Fee)",
-                             "static n := book::Width + book::Fee\n    expand op(dst,n)")
-    indirect = prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})")
-    for current in (prices, indirect, client_helper, separate, bound):
-        old = capture(current)["templates"]
-        for item in ("Width=1", "Width=2", "Fee=3", "Fee=4", "Spare=5", "Spare=6"):
-            label = item.partition("=")[0]
-            changed = current.replace(item, f"{label}=256")
-            assert (capture(changed)["templates"] != old) == (label != "Spare")
-    # The loop can read the price before the helper receives its operand.
-    for term in ("static n := c::{d}\n    expand op(dst,n)",
-                 "static for n in [c::{d}]\n      expand op(dst,n)",
-                 "static if c::{d} > 254\n      expand op(dst,256)\n    static else\n      expand op(dst,1)"):
-        current = client_helper.replace("expand op(dst,c::{d})", term)
-        selected, = capture(current)["templates"]["Choose"]["expansions"]
-        assert selected["constants"] == {"Left::Width": 1, "Right::Width": 2, "Left::Fee": 3, "Right::Fee": 4}
-        fixed = current.replace("Pick(dst,op,book,tag", "Pick(dst,op,Left,Width")
-        for expr, value in (("c::{d}", {"Left::Width": 1}), ("a::{d}", {"Right::Width": 2}),
-                            ("c::{b}", {"Left::Fee": 3}), ("a::{b}", {"Right::Fee": 4})):
-            selected, = capture(fixed.replace("c::{d}", expr))["templates"]["Choose"]["expansions"]
-            assert selected["constants"] == value
-    # The same spelling can read different catalogs on either side of an input.
-    scoped_defaults = """codes Book = Fee=7
-codes Price = Fee=4
-fragment Read(place dst,a:word=Book::Fee,syntax Book=Price,b:word=Book::Fee)
-  dst = a *% 10 +% b
-pub fragment Choose(place dst)
-  expand Read(dst)
-"""
-    old = capture(scoped_defaults)["templates"]
-    for price in ("Fee=7", "Fee=4"):
-        assert capture(scoped_defaults.replace(price, "Fee=8"))["templates"] != old
-    # The helper name is chosen before the statement binds its columns.
-    # That same column supplies an input width after both expansions.
-    route = """codes First = Width=1
+    provider = """codes First = Width=1
 codes Second = Width=1
-fragment Read_First(place dst,x:word[set::Width],syntax set)
+pub fragment ReadFirst(place dst,x:word[First::Width])
   dst = x[0]
-fragment Via(place dst,x,syntax key)
-  expand Read_{key}(dst,x,key)
-pub family Choose name
-  static for book in [First]
-    fn name(x:word[1]):word
-      dst := 0
-      static for book in [Second]
-        expand Via(dst,x,book)
-      return dst
-"""
-    old = capture(route)["templates"]
-    assert capture(route.replace("Read_First", "Other"))["templates"] != old
-    assert capture(route.replace("Second = Width=1", "Second = Width=2"))["templates"] != old
-    assert capture(route.replace("First = Width=1", "First = Width=2"))["templates"] == old
-    # Supplying T in a worker selects the helper Read_T before the
-    # private T column passes Second through Via to size its input.
-    worker = route.partition("pub family")[0] + """pub family Choose name {T}=First
-  fn name(x:word[1]):word
+pub fragment ReadSecond(place dst,x:word[Second::Width])
+  dst = x[0]
+pub family Choose name reader
+  pub fn name(x:word[1]):word
     dst := 0
-    static for T in [Second]
-      expand Via(dst,x,{T})
+    expand reader(dst,x)
     return dst
 """
-    other = """fragment Read_T(place dst,x:word[set::Width],syntax set)
-  dst = x[0]
-"""
-    for current, active in ((worker, False), (other + worker, True)):
-        changed = current.replace("Second = Width=1", "Second = Width=2")
-        assert (capture(changed)["templates"] != capture(current)["templates"]) == active
-    # The column can match the supplied L or the completed name Left.
-    # The same prefix written as a helper default keeps its own scope.
-    joined = """codes Left = Width=1
-codes Right = Width=2
-codes Righteft = Width=3
-fragment Read(place dst,syntax key=L,n:u8={key}eft::Width)
-  dst = word(n)
-pub fragment Choose(place dst,syntax column=Left)
-  static for column in [Right]
-    expand Read(dst,L)
-"""
-    for current, active in ((joined, (1, 2, 3)), (joined.replace("Read(dst,L)", "Read(dst)"), (1,))):
-        old = capture(current)["templates"]
-        for width in (1, 2, 3):
-            changed = current.replace(f"Width={width}", "Width=256")
-            assert (capture(changed)["templates"] != old) == (width in active)
-    # Equal defaults can select different helpers when a caller overrides them.
-    selected = """fragment Read_A(place dst,left:word[2])
-  dst = left[0]
-fragment Read_B(place dst,left:word[1])
-  dst = left[0]
-fragment Via(place dst,left,right,syntax op)
-  expand op(..)
-pub fragment Choose(place dst,x,y,syntax key=A,syntax other=A)
-  expand Via(dst,x,y,Read_{key})
-"""
-    old = capture(selected)["templates"]
-    assert capture(selected.replace("Read_{key}", "Read_{other}"))["templates"] != old
-    # A caller's own helper can use .. to require left with a particular width.
-    external = """fragment Via(place dst,left,right,syntax op)
-  expand op(..)
-pub fragment Choose(place dst,x,y,syntax key)
-  expand Via(dst,x,y,key)
-"""
-    assert capture(external)["templates"] != capture(external.replace("dst,x,y,key", "dst,y,x,key"))["templates"]
-    # A caller-supplied helper may require x:u8, even through .. or a syntax input.
-    price_header = """codes Price = Fee=7 Other=4
-fragment Via(place dst,syntax x,syntax key)
-  expand key(..)
-pub fragment Choose(place dst,syntax op)
-"""
-    for call in ("expand op(dst,Price::Fee)", "expand Via(dst,Price::Fee,op)",
-                 "static x := Price::Fee\n  expand op(..)"):
-        priced = price_header + "  " + call + "\n"
-        old = capture(priced)["templates"]
-        assert capture(priced.replace("Fee=7", "Fee=256"))["templates"] != old
-        assert capture(priced.replace("Other=4", "Other=2"))["templates"] == old
-    # Both providers write Pair<X,Y>. Their typed operands require different widths.
-    (work / "widths.vive").write_text("pub type A = word[5]\npub type B = word[7]\npub type Pair<L,R> = L\n")
-    for name, x, y in (("narrow", "A", "B"), ("wide", "B", "A")):
-        (work / f"{name}.vive").write_text(f"""import widths (Pair, {x} as X, {y} as Y)
-pub fragment Read(place out, xs:Pair<X,Y>)
-  out = xs[0]
-""")
-    take = """import narrow as n
-import wide as w
-codes Gate = Open=1
-pub fragment Take(place out, a, b, static flag=1)
-  static if flag == Gate::Open
-    expand n.Read(out,(a))
-  static else
-    expand w.Read(out,(a))
-"""
-    reviewed = capture(take)["templates"]
-    for edit in (("Open=1", "Open=2"), ("(a)", "(b)"),
-                 ("  static else", "    expand w.Read(out,(a))\n  static else")):
-        assert capture(take.replace(*edit))["templates"] != reviewed
-    same = take.replace("w.Read", "n.Read")
-    assert capture(same.replace("Open=1", "Open=2"))["templates"] == capture(same)["templates"]
-    loop = take.partition("  static if")[0].replace("place out, a, b", "syntax out, syntax a, syntax b")
-    loop += "  static for i in ..Gate::Open\n    expand w.Read(out,a)\n"
-    assert capture(loop.replace("Open=1", "Open=0"))["templates"] != capture(loop)["templates"]
-    worker = """import wide as w
-codes Gate = Open=1
-pub family Build flag=1
-  pub fn read(xs:word[5]):word
-    out := 0
-    static if flag != Gate::Open
-      expand w.Read(out,xs)
-    return out
-"""
-    assert capture(worker.replace("Open=1", "Open=2"))["templates"] != capture(worker)["templates"]
-    # Even an empty mask requires a catalog. Both slots use the same shade.
-    mask = tint.replace("Tint_R", "Tint_R_R").replace("Tint_B", "Tint_B_B").replace("Other", "Tint_B_R")
-    mask += "  pub codes name columns cost:u8<Tint_{shade}_{shade}.mask>\n    One 0\n"
-    old = capture(mask)["templates"]
-    assert capture(mask.replace("Tint_B_B", "Missing"))["templates"] != old
-    assert capture(mask.replace("Tint_B_R", "Missing"))["templates"] == old
-    # Only the labels and their order determine positional fields.
-    fields = tint.replace("Color=4", "Red=1 Blue=4")
-    fields += "  pub record name ..Tint_{shade}:u8 derive copy forget\n"
-    old = capture(fields)["templates"]
-    assert capture(fields.replace("Red=1 Blue=4", "Blue=4 Red=1"))["templates"] != old
-    assert capture(fields.replace("Blue=4", "Blue=6"))["templates"] == old
-    record = """record Point x y:u8 derive copy forget
-pub family Make name
-  static for field i in Point(..)
-    pub fn {field}():word => i
-"""
-    default = record.replace("Make name", "Make name source=Point(..)").replace("in Point(..)", "in source")
-    pattern = default.replace("source=Point(..)", "suffix source=P{suffix}(..)")
-    sibling = record.replace("  static for", "  codes Point = Z\n  static for")
-    for reflected in (record, default, pattern, sibling):
-        old = capture(reflected)["templates"]
-        assert capture("codes Point = Z\n" + reflected)["templates"] == old
-        assert capture(reflected.replace("x y:u8", "y x:u8"))["templates"] != old
-        assert capture(reflected.replace("x y:u8", "x y:word"))["templates"] == old
-    # The loop emits a sibling named Keys before the nested selector.
-    generated = """codes Keys = other
-codes Fee = x=7 other=9
-pub family Make name
-  static for kind in [codes]
-    {kind} Keys = x
-    static for item in Keys
-      static amount := Fee::{item}
-      pub fn name(k:word=amount):word => k
-"""
-    old = capture(generated)["templates"]
-    assert capture(generated.replace("{kind}", "codes"))["templates"] == old
-    assert capture(generated.replace("x=7", "x=8"))["templates"] != old
-    supplied = generated.replace("Make name", "Make name kinds=[codes]").replace("in [codes]", "in kinds")
-    constants = capture(supplied.replace("other=9", "other=9 spare=5"))["templates"]["Make"]["constants"]
-    assert constants["Fee::x"] == 7 and "Fee::spare" not in constants
-    variant = supplied.replace("[codes]", "[variant] cell=x").replace("{kind} Keys = x", "mobile {kind} Keys = {cell}")
-    assert capture(variant)["templates"]["Make"]["constants"]["Fee::x"] == 7
-    layout = """type Lane = u8
-pub family Make name kind=record
-  pub mobile kind name repr C x:Lane derive copy forget
-"""
-    assert capture(layout.replace("u8", "u32")) != capture(layout)
-    handle = "pub family Make tag\n  pub opaque Handle_{tag}\n"
-    assert capture(handle.replace("Handle_", "Ticket_")) != capture(handle)
-    annotated = """codes Fee = x=7
-pub family Make name
-  static for kind cols in [codes columns]
-    pub static kind name cols price:u8<Fee>
-      Buy x
-"""
-    assert capture(annotated)["templates"]["Make"]["constants"]["Fee::x"] == 7
-    frame = """pub family Make name
-  static for flag op in [pub frame]
-    flag {op} State x:u8
-"""
-    assert capture(frame)["templates"] == capture(frame.replace("flag {op}", "pub frame"))["templates"]
-    table = """static table Widths
-  9
-pub family Make name
-  static table Widths
-    3
-  static for n in Widths
-    pub proc name(x:u8[n]) ok(=) err(=)
-      return
-"""
-    assert capture(table)["templates"]["Make"]["selections"][0]["rows"] == [["3"]]
-    projected = table.replace("Widths\n    3", "Widths =\n    static for width in [3]\n      {width}")
-    assert capture(projected)["templates"]["Make"]["selections"][-1]["rows"] == [["3"]]
-    # One table selects both a generated alias and its namesake catalog.
-    origin = work / "layout.vive"
-    raw = "record Raw x y:word derive copy forget\npub type Base = Raw\n"
-    origin.write_text(raw)
-    selector = """  codes Point = a b
-  static table Choices
-    P{suffix}(..)
-    Point
-  static for key in Choices
-    static for item i in key
-      static amount := Fee::{item}
-      pub fn {item}(k:word=amount):word => k +% i
-"""
-    last = "type Last<X,Y> = Y"
-    foreign = "record Foreign z w:word derive copy forget\ntype Last<X,Y> = Foreign"
-    branch = "static if gate == 1\n  " + last
-    point = "type Point = Last<word,Base>"
-    part = "type Point = Last<word,Part>"
-    for provider, siblings in (
-        # A sibling shadows a provider name. Earlier provider aliases
-        # keep their own binding, even when offered a different argument.
-        ("type Last<X,Y> = Base", "record Base z w:word derive copy forget\n" + point),
-        (last + "\nrecord Other z w:word derive copy forget", "type Other = Last<word,Base>\ntype Point = Other"),
-        # Both declarations in a branch appear together.
-        (last + "\nrecord Point z w:word derive copy forget",
-         "static if gate == 1\n  type Other = Last<word,Base>\n  type Point = Other"),
-        ("record Other z w:word derive copy forget",
-         "static if gate == 1\n  type Other = Base\n  type Point = `Other`"),
-        (foreign + "\nrecord Skip unused:word derive copy forget", branch + "\ntype Point = Last<Skip,Base>"),
-        (foreign + "\ntype Part = Foreign", branch + "\n  type Part = Base\n" + part),
-        # A sibling can appear after the alias but before the selector.
-        (foreign + "\ntype Part = Foreign", branch + "\n" + part + "\ntype Part = Base"),
-        (last + "\nrecord Part z w:word derive copy forget", part + "\nstatic if gate == 1\n  type Part = Base"),
-        (last, point),
-    ):
-        rules = ("import layout (Base)\ncodes Fee = x=7 y=11 a=13 b=19 unused=3\n"
-                 + provider + "\npub family Make suffix gate=1\n  " + siblings.replace("\n", "\n  ") + "\n" + selector)
-        old = capture(rules)["templates"]
-        for edit in (("x=7", "x=8"), ("b=19", "b=20")):
-            assert capture(rules.replace(*edit))["templates"] != old, siblings
-        assert capture(rules.replace("unused=3", "unused=4"))["templates"] == old, siblings
-    origin.write_text(raw.replace("x y:", "y x:"))
-    assert capture(rules)["templates"] != old
-    # A quoted collection keeps its literal root through interpolation.
-    shadowed = "codes Keys = Key=3\ncodes Alt = Key=4\npub family Make name Keys=Alt\n"
-    for decl in (
-        "  static for tag i in `Keys`\n    pub fn {tag}():word => i\n",
-        "  static for book in [`Keys`]\n    static for tag i in book\n      pub fn {tag}():word => i\n",
-        "  pub record {name} data:u8[`Keys`::Key] derive copy forget\n",
-        "  pub codes {name} columns n:u8<`Keys`.mask>\n    One Key\n",
-    ):
-        recipe = shadowed + decl
-        old = capture(recipe)["templates"]
-        assert capture(recipe.replace("Key=3", "Key=5"))["templates"] != old
-        assert capture(recipe.replace("Key=4", "Key=5"))["templates"] == old
-    marked = shadowed.replace("Keys=Alt", "{Keys}=Alt") + "  pub codes name columns n:u8<{Keys}>\n    One Key\n"
-    assert capture(marked.replace("Key=4", "Key=5"))["templates"] != capture(marked)["templates"]
-    selected = """codes Keys = A B
-pub family Make name enabled=1
-  static if enabled == 1
-    static for suffix in Keys
-      pub record {name}{suffix} m n:word derive copy forget
-"""
-    old = capture(selected)["templates"]
-    grouped = selected.replace("== 1", "==1").replace("m n:word", "m:word n:word")
-    assert capture(grouped)["templates"] == old
-    # A bound name before its own colon is literal. Before another grouped field it substitutes.
-    names = "pub family Make name key\n  pub record {name} key value:word derive copy forget\n"
-    assert capture(names) != capture(names.replace("key value:", "key:word value:"))
-    for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
-        assert capture(selected.replace(*edit))["templates"] != old
-    field = """codes Size = Cells=1 count=5
-pub family Make name count=Cells
-  pub record {name} derive copy forget
-    data:word[Size::{count}]
-"""
-    old = capture(field)["templates"]
-    implicit = field.replace("  pub record", "  places: word[Size::{count}]\n  pub record")
-    assert capture(implicit.replace("data:word[Size::{count}]", "data"))["templates"] == old
-    # A caller can replace Cells with the member literally named count.
-    assert capture(field.replace("count=5", "count=4"))["templates"] != old
-    assert capture(field.replace("Cells=1", "Cells=2"))["templates"] != old
-    fixed = field.replace("::{count}", "::Cells")
-    assert capture(fixed.replace("count=5", "count=4"))["templates"] == capture(fixed)["templates"]
-    dynamic = """pub family Limits name maximum
-  pub domain {name} = 0..=maximum
-"""
-    assert capture(dynamic)["templates"] != capture(dynamic.replace("0..", "1.."))["templates"]
-    scoped = """pub family Make {name} count
-  places: word
-  pub record {name} n derive copy forget
-  namespace {name}
-    places: u8
-    arithmetic wrapping
-    pub fn next x -> y => x + 1
-    pub fn start(n=count):word => word(n)
-"""
-    old = capture(scoped)["templates"]
-    for edit in (("places: word", "places: u16"), ("wrapping", "checked"),
-                 ("record {name}", "record name"), ("namespace {name}", "namespace name")):
-        assert capture(scoped.replace(*edit))["templates"] != old
-    leaves = """pub family Build name
-  asm fn {name}Native n:word -> y:word
-    target x86_64
-    instructions
-      movq %[n], %[y]
-  end
-  pub fn {name}(x:word=3):word = core(out)
-    set out 7
-    return ok
-  end
-"""
-    old = capture(leaves)
-    assert capture(leaves.replace("out", "value")) == old
-    assert capture(leaves.partition(" = core(")[0] + " => 7\n") == old
-    for edit in (("n:word", "n:u8"), ("=3", "")):
-        assert capture(leaves.replace(*edit))["templates"] != old["templates"]
-    # Removing the last selected instruction can invalidate an existing client.
-    gate = """codes Ink = Red=7
-asm fragment Emit n
-  static if n == 7
-    movq ${n}, %[width]
-pub family Make flag=0
-  asm fn lanes -> width:word
-    target x86_64
-    instructions
-      static enabled := Ink::Red
-      static if flag == 1
-        expand Emit enabled
-      static else
-        expand Emit enabled
-        expand Emit 4
-  end
-"""
-    reviewed = capture(gate)["templates"]
-    assert capture(gate.replace("Red=7", "Red=4"))["templates"] != reviewed
-    direct = gate.replace("expand Emit enabled", "expand Emit Ink::Red").replace("${n}", "$7")
-    assert capture(direct.replace("Red=7", "Red=4"))["templates"] != capture(direct)["templates"]
-    removed = gate.replace("static else\n        expand Emit enabled", "static else")
-    assert capture(removed)["templates"] != reviewed
-    counted = gate.replace("static if n == 7", "static for i in ..n")
-    assert capture(counted.replace("Red=7", "Red=0"))["templates"] != capture(counted)["templates"]
-    literal = gate.replace("n == 7", "true")
-    shadowed = gate.replace("  static if n", "  static n := 7\n  static if n")
-    for body in (literal, shadowed):
-        assert capture(body)["templates"] == capture(body.replace("Red=7", "Red=4"))["templates"]
-    # Forwarding a caller’s key can select an empty assembly clause.
-    instructions = """asm fragment Emit_A n
-  movq ${n}, %[width]
-asm fragment Emit_B n
-  static if n == 4
-    movq ${n}, %[width]
-asm fragment Via key
-  static for row in [key]
-    expand Emit_{row} 7
-pub asm fragment Make a=A b=A
-  expand Via a
-"""
-    old = capture(instructions)["templates"]
-    assert capture(instructions.replace("expand Via a", "expand Via b"))["templates"] != old
-    assert capture(instructions.replace("movq", "mov"))["templates"] == old
-    # The caller can override the tag and dispatch each row's first field.
-    offered = """asm fragment Emit_A
-  movq $3, %[width]
-asm fragment Emit_B(price=7)
-  movq ${price}, %[width]
-pub asm fragment Give(put, tag=A, items=[(Emit_{tag},1)])
-  expand put(items)
-"""
-    old = capture(offered)["templates"]
-    assert capture(offered.replace("price=7", "price"))["templates"] != old
-    # Two identical spellings can name different private emitters.
-    wire = work / "emitter.vive"
-    relay = """asm fragment Emit_B(price=97)
-  movq ${price}, %[width]
-asm fragment Render(keys)
-  static for selected in keys
-    expand selected
-asm fragment Apply(items)
-  static for (key,other) in items
-    expand Render([key])
-pub asm fragment Relay(first, items=[(first,Emit_B)])
-  expand Apply(items)
-"""
-    wire.write_text(relay)
-    local = """import "emitter.vive" (Relay)
-asm fragment Emit_B(price=7)
-  movq ${price}, %[width]
-pub asm fragment Give
-  expand Relay(Emit_B)
-"""
-    old = capture(local)["templates"]
-    assert capture(local.replace("price=7", "price"))["templates"] != old
-    wire.write_text(relay.replace("price=97", "price"))
-    assert capture(local)["templates"] == old
+    for action in ("ReadFirst", "ReadSecond"):
+        slots.write_text(provider)
+        client = f"import slots (Choose,ReadFirst,ReadSecond)\ninstantiate Choose(Out,{action})\n"
+        (work / "lib.vive").write_text(client)
+        cmd = [ROOT / "vive", "check", work / "lib.vive"]
+        subprocess.check_output(cmd)
+        slots.write_text(provider.replace("Second = Width=1", "Second = Width=2"))
+        observed = subprocess.run(cmd, capture_output=True)
+        if action == "ReadFirst":
+            assert observed.returncode == 0, observed.stderr
+        else:
+            assert observed.returncode == 1 and b"expected array<word,2>" in observed.stderr
+
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
@@ -3396,227 +2764,6 @@ pub asm fragment Give
     assert capture(packet + "packed Scratch x:u32be\n") == old
     new = capture(packet.replace("u16le", "u16be"))
     assert old["referencedTypes"] != new["referencedTypes"]
-
-    # The cut keeps Packet's key. A private implementation read stays private.
-    shadows = """type key = bytes<u24be>
-type u16le = bytes<u24be>
-type Local = bytes<u24be>
-type data = bytes<u24be>
-packed Packet key:u16be
-fn cells(data:bytes) -> result:bytes<Packet>@data
-  return data.Packet
-pub fragment Read(place dst, place src, syntax {T}=u16le, syntax e=cells(src)?[1..].key[0])
-  dst = src.{T}[0] ^ e ^ src.Local[0]
-signature Input(data:bytes<Packet>)
-pub family Get(Name, {K}=key, e=row.data.key[0])
-  pub fn Name(..row:Input):word
-    return row.data[1..].{K}[0] ^ e
-"""
-    # The first arm fixes the layout even when the chosen arm lends raw bytes.
-    choice = shadows.partition("signature Input")[0].replace(
-        "cells(src)?[1..].key[0]", "((if src.len < 2 then cells(src)? else src)[1..].key[0])")
-    types = shadows.partition("pub fragment")[0]
-    local_packet = types + """fn pair(src:bytes) -> body:bytes<Packet>@src, n:word
-  return src.Packet, 0
-pub fragment Read(place dst, place src, syntax {T}=key)
-  body, n := pair(src)?
-  place saved = body
-  dst = saved.{T}[n]
-"""
-    worker_packet = types + """pub family Get(Name, e=saved.key[0])
-  pub fn Name(src:bytes):word
-    saved:bytes<Packet> := src[..]
-    x := e
-    return e +% x
-"""
-    assert capture(worker_packet) == capture(worker_packet.replace("x := e", "x := e\n    key := src[..]"))
-    shadowed = worker_packet.replace("    x := e", """    if src.len < 5
-      saved:bytes := src[..]
-      return e
-    x := e""")
-    both = capture(shadowed)
-    assert both != capture(shadowed.replace("key:u16be", "key:u16le"))
-    assert both != capture(shadowed.replace("type key = bytes<u24be>", "type key = bytes<u24le>"))
-    for example in (shadows, choice, local_packet, worker_packet):
-        pinned = capture(example)
-        assert pinned == capture(example.replace("u24be", "u32le"))
-        assert pinned["referencedTypes"] != capture(example.replace("key:u16be", "key:u16le"))["referencedTypes"]
-
-    # An open first arm accepts both a slice and a typed octet view.
-    prefix = "type key = bytes<u16be>\npacked Packet key:u16le\n"
-    open_read = """pub fragment Read(place dst, place b, place c, place n, syntax {K}=key)
-  tmp := if n == 0 then b[..] else c.Packet
-  dst = tmp.{K}[0]
-"""
-    worker = """pub family Get(Name, {K}=key)
-  pub fn Name(b:slice<u8>, c:bytes, n:word):word
-    tmp := if n == 0 then b[..] else c.Packet
-    return tmp.{K}[0]
-"""
-    array_read = open_read.replace("tmp :=", "local:u8[2] := [2,1]\n  tmp :=").replace("b[..]", "local[..]")
-    rows = open_read.replace("tmp := if n == 0 then b[..] else c.Packet", "tab := [c,c]\n  tmp := tab[n].Packet")
-    table_input = rows.replace("tab := [c,c]\n  tmp := tab", "tmp := b")
-    generic = """type Fields<I> = bytes<Packet>
-fn load<T:integer>(src:bytes, i:T) -> out:Fields<T>@src => src.Packet
-"""
-    returned = generic + open_read.replace("c.Packet", "load(c,n)?")
-    explicit = returned.replace("load(c,n)?", "load<word>(c,n)?")
-    nested = returned.replace("tmp :=", "peer := load(c,n)?\n  tmp :=")
-    nested = nested.replace("else load(c,n)?", "else (if n == 1 then peer else c.Packet)")
-    nested_open = open_read.replace("else c.Packet", "else (if n == 1 then c.Packet else b[..])")
-    examples = [(open_read, (True, True)), (nested_open, (True, True)),
-                (worker.replace("slice<u8>", "view<u8>"), (False, True))]
-    examples.extend((body, (True, False)) for body in (worker, array_read, rows, table_input, returned, explicit, nested))
-    for body, expected in examples:
-        original = capture(prefix + body)
-        packet_changed = original != capture(prefix.replace("key:u16le", "key:u16be") + body)
-        alias_changed = original != capture(prefix.replace("bytes<u16be>", "bytes<u16le>") + body)
-        assert (packet_changed, alias_changed) == expected, body
-
-    quoted = """type Key = bytes<u16le>
-type Local = bytes<u16be>
-fragment Take(place dst, place src, syntax pick)
-  dst = src.{pick}[0]
-pub fragment Decode(place dst, place src, syntax {c}=Local)
-  static for c in [Key]
-    expand Take(dst,src,`c`)
-"""
-    assembled = quoted.replace("src.{pick}", "src.Lane{pick}").replace("type ", "type Lane")
-    default = assembled.replace("syntax pick)", "syntax {pick}, syntax e=src.Lane{pick}[0])")
-    default = default.replace("dst = src.Lane{pick}[0]", "dst = e")
-    peers = quoted.replace("syntax {c}=Local", "syntax c=Chosen")
-    peers = peers.replace("for c in [Key]", "for (c,{`c`}) in [(Local,Key)]")
-    for example in (quoted, assembled, default, peers):
-        selected = capture(example)
-        assert selected == capture(example.replace("u16be", "u32be"))
-        assert selected != capture(example.replace("u16le", "u16be"))
-
-    named = """type Left = u16
-type Right = u32
-fragment Width(place dst, syntax pick, n:word=word({pick}.bit_width))
-  dst = n
-fragment Choose(place dst, syntax {`T`})
-  static for (T,{`T`}) in [(Left,Right)]
-    expand Width(dst,{`T`})
-pub fragment Read(place dst)
-  expand Choose(dst,{Beta})
-"""
-    chosen = capture(named)
-    assert chosen == capture(named.replace("u16", "u64"))
-    assert chosen != capture(named.replace("u32", "u64"))
-    assert chosen != capture(named.replace("Width(dst,{`T`})", "Width(dst,T)"))
-
-    writes = """type Wide = bytes<u64be>
-type Narrow = bytes<u16le>
-fragment Store(place data, syntax key)
-  data.{key}[0] = 513
-fragment Relay(place data, syntax key)
-  expand Store(data,{key})
-fragment Choose(place data, syntax {T})
-  static for {Beta} in [Narrow]
-    expand Relay(data,{T})
-pub fragment Put(place data)
-  static for {Beta} in [Wide]
-    expand Choose(data,{Beta})
-"""
-    rebound = writes.replace("{Beta} in [Narrow]", "{T} in [Narrow]")
-    direct = rebound.replace("expand Relay(data,{T})", "data.{T}[0] = 513")
-    for example, selected in ((writes, "u64be"), (rebound, "u16le"), (direct, "u16le")):
-        contract = capture(example)
-        for layout in ("u64be", "u16le"):
-            edited = capture(example.replace(layout, "u32be"))
-            assert (contract != edited) == (layout == selected)
-
-    # Only the named input follows its column, even if all three
-    # operands have the same supplied spelling.
-    siblings = writes.partition("fragment Relay")[0] + """type Old = bytes<u32le>
-fragment Work(place data,syntax key,syntax other,syntax peer)
-  static for key in [Narrow]
-    static for other in [Wide]
-      expand Store(%s)
-pub fragment Put(place data)
-  expand Work(data,Old,Old,Old)
-"""
-    for operand, selected in (("..", "u16le"), ("data,key", "u16le"), ("data,peer", "u32le")):
-        example = siblings % operand
-        contract = capture(example)
-        for ty in ("u16le", "u64be", "u32le"):
-            assert (capture(example.replace(ty, "u24be")) != contract) == (ty == selected)
-
-    labels = """domain A_left = 1..=11
-domain A_right = 1..=13
-domain B_right = 1..=17
-fragment Limit(place dst, syntax k, value:word=word({k}.max))
-  dst = value
-pub fragment Quote(place out, syntax key=left)
-  static for (stem,side) in [(A,key)]
-    expand Limit(out,{stem}_{side})
-"""
-    contract = capture(labels)
-    for number in (11, 13, 17):
-        edited = capture(labels.replace(f"1..={number}", "1..=19"))
-        assert (edited != contract) == (number != 17)
-
-    reader = """codes A_left = Pick=7
-fragment Limit(place dst, syntax k, value:word=word({k}::Pick))
-  dst = value
-fragment Read(place dst, syntax bag)
-  static for side in [right]
-    static for pick in bag
-      expand Limit(dst,{pick})
-pub fragment Here(place dst, syntax side, syntax bag)
-  static for side in [right]
-    expand Read(dst,{bag})
-"""
-    forwarded = """import "impl.vive" (Here)
-codes A_left = Pick=11
-codes A_right = Pick=13
-pub fragment Quote(place out, syntax side=left)
-  expand Here(out,side,[A_{side}])
-"""
-    (work / "impl.vive").write_text(reader)
-    contract = capture(forwarded)
-    for number in (11, 13):
-        assert capture(forwarded.replace(f"Pick={number}", "Pick=19")) != contract
-    (work / "impl.vive").write_text(reader.replace("Pick=7", "Pick=19"))
-    assert capture(forwarded) == contract
-
-    lanes = """type A_left = bytes<u24le>
-type LaneA_left = bytes<u16be>
-type LaneA_right = bytes<u32le>
-type LaneB_left = bytes<u64be>
-fragment Write(place data, syntax items)
-  static for side in [right]
-    static for item in items
-      data.{item}[0] = 513
-      data.Lane{item}[1] = 515
-pub fragment Store(place data, syntax side, syntax bag)
-  static for side in [right]
-    expand Write(data,{bag})
-"""
-    writes = """import "impl.vive" (Store)
-type A_left = bytes<u16le>
-type A_right = bytes<u32be>
-pub fragment Set(place data, syntax key=left)
-  expand Store(data,key,[A_{key}])
-"""
-    (work / "impl.vive").write_text(lanes)
-    layouts = capture(writes)["referencedTypes"].values()
-    assert {t["resolved"]["kind"] for t in layouts} == {
-        "bytes<u16le>", "bytes<u32be>", "bytes<u16be>", "bytes<u32le>"}
-
-    (work / "impl.vive").write_text("""type Cell = bytes<u16be>
-pub fragment Read(place dst, place src, syntax items)
-  static for {T} in items
-    dst = src.{T}[0]
-""")
-    rows = """import "impl.vive" (Read)
-type Cell = bytes<u16le>
-pub fragment Decode(place dst, place src, syntax items=[Cell])
-  expand Read(dst, src, items)
-"""
-    assert {t["resolved"]["kind"] for t in capture(rows)["referencedTypes"].values()} == {"bytes<u16le>"}
-
     (work / "impl.vive").write_text(source)
     forwarded = capture('pub import "impl.vive" (choose as pick, Schema as Box)\n')
     assert list(forwarded["procedures"]) == ["pick"] and list(forwarded["types"]) == ["Box"]
@@ -3642,9 +2789,9 @@ pub fragment Decode(place dst, place src, syntax items=[Cell])
     impl = work / "impl.vive"
     wrapper = impl.read_text() + """pub opaque record Pass
 pub method forward<R,P> in val seed:word out?:word ok out err -
-fn via<P>(val x:word):word => adjust<P>(x)?
+fn via<P>(val x:word):word => adjust<P>(x)
 bind forward<Pass,_> via
-pub fn ask<R,P>(n:word):word => forward<R,P>(n)?
+pub fn ask<R,P>(n:word):word => forward<R,P>(n)
 """
     impl.write_text(wrapper)
 
@@ -3661,29 +2808,29 @@ pub fn ask<R,P>(n:word):word => forward<R,P>(n)?
     fallback = """fn first<T:integer>(n:T):word => if n == 1 then 1 else 0
 fn exact(n:word):word => 0
 bind first<word> exact
-pub fn visit<T>(n:T):word => first(n)?
+pub fn visit<T>(n:T):word => first(n)
 """
     old = capture(fallback)
     assert capture(fallback.replace("== 1", "== 128"))["referencedBindings"] != old["referencedBindings"]
 
     # The i8 override of outer skips the range check. A direct call does not.
     guarded = """fn test<T:integer>(n:T):word => if n == 128 then 1 else 0
-fn inner<T>(n:T):word => test(n)?
-fn outer<T>(n:T):word => inner(n)?
+fn inner<T>(n:T):word => test(n)
+fn outer<T>(n:T):word => inner(n)
 fn wide(n:word):word => 20
 fn small(n:i8):word => 10
 bind inner<word> wide
 bind outer<i8> small
-pub fn visit<T>(n:T):word => outer(n)?"""
+pub fn visit<T>(n:T):word => outer(n)"""
     old = capture(guarded)
-    assert capture(guarded + " +% inner(n)?")["procedures"]["visit"] != old["procedures"]["visit"]
+    assert capture(guarded + " +% inner(n)")["procedures"]["visit"] != old["procedures"]["visit"]
 
     # The same private target cannot serve visit<word,u32> after a tuple swap.
     pairs = """method pair<P,Q> in out?:word ok out err -
 fn exact():word => 9
 bind pair<word,u32> exact
-fn step<A,B>():word => pair<A,B>()?
-pub fn visit<A,B>():word => step<A,B>()?
+fn step<A,B>():word => pair<A,B>()
+pub fn visit<A,B>():word => step<A,B>()
 """
     old = capture(pairs)
     changed = capture(pairs.replace("pair<A,B>", "pair<B,A>"))
@@ -3693,7 +2840,7 @@ pub fn visit<A,B>():word => step<A,B>()?
     # A private helper can discharge the binding before the generic caller
     # inherits any requirements. Swapping its tuple still changes spawn safety.
     closed = pairs.replace("=> step<A,B>", "=> step<word,u32>") + """extern c fn host() -> out:word = query
-fn foreign():word => host()?
+fn foreign():word => host()
 bind pair<u32,word> foreign
 """
     old = capture(closed)
@@ -3702,14 +2849,14 @@ bind pair<u32,word> foreign
 
     # An unsafe override can also be reached after a recursive tuple swap.
     pure = """extern c fn host() -> out:word = query
-fn unsafe_leaf():word => host()?
+fn unsafe_leaf():word => host()
 fn pair<P,Q>():word => 2
 bind pair<u32,word> unsafe_leaf
 fn step<P,Q>(d:word):word
   if d == 0
-    return pair<P,Q>()?
-  return step<P,Q>(d -% 1)?
-pub fn visit<A>():word => step<word,A>(1)?
+    return pair<P,Q>()
+  return step<P,Q>(d -% 1)
+pub fn visit<A>():word => step<word,A>(1)
 """
     old = capture(pure)
     override = capture(pure + "bind pair<word,word> unsafe_leaf\n")
@@ -3720,7 +2867,7 @@ pub fn visit<A>():word => step<word,A>(1)?
     # Both calls select pair. Only the first has to satisfy isolation.
     calls = pure.split("pub fn visit")[0] + """pub fn visit<A,B>():word
   isolated invoke step<{first},word>(1, x)?
-  y := step<{last},word>(1)?
+  y := step<{last},word>(1)
   return x +% y
 """
     before = capture(calls.format(first="A", last="B"))
@@ -3729,7 +2876,7 @@ pub fn visit<A>():word => step<word,A>(1)?
 
     # The unrelated unsafe override already excludes workerSafe from the ABI.
     # Removing threadsafe from the fallback also breaks spawning visit<word>.
-    trusted = pure.replace("=> 2", "=> read_safe()?") + "extern c threadsafe fn read_safe() -> out:word = reader\n"
+    trusted = pure.replace("=> 2", "=> read_safe()") + "extern c threadsafe fn read_safe() -> out:word = reader\n"
     before = capture(trusted)
     assert capture(trusted.replace("threadsafe ", ""))["referencedBindings"] != before["referencedBindings"]
 
@@ -3756,8 +2903,8 @@ pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp
     pair = capture("""import "policy.vive" (Worker as First)
 import "other.vive" (Worker as Second)
 pub fn visit<W>(edit worker:W)
-  First.apply(edit worker)?
-  Second.apply(edit worker)?
+  First.apply(edit worker)
+  Second.apply(edit worker)
 """)
     bindings = {d["binding"]["method"] for d in pair["procedures"]["visit"]["requires"]}
     assert bindings == {"review@1/policy.vive::Worker_apply", "review@1/other.vive::Worker_apply"}
@@ -3769,7 +2916,7 @@ pub fn visit<W>(edit worker:W)
     action:Fetch := fn
       return n
     using action
-    return Fetch.get(edit action)?
+    return Fetch.get(edit action)
 """)
     made = capture('import "maker.vive" (Maker)\ninstantiate Maker(answer)\n')
     assert list(made["procedures"]) == ["answer"]
@@ -4046,7 +3193,7 @@ end
     unchecked, editable = (s.replace("dormant<T,U,V>(read carry", "dormant<T,U,V>(carry")
                            for s in (mixed, active))
     for before, after, caller in (
-        (inactive, live, "pub fn watch(n:word):word => p.hold<destinations<word>>(n)?\n"),
+        (inactive, live, "pub fn watch(n:word):word => p.hold<destinations<word>>(n)\n"),
         (unchecked, mixed, watch),
         (editable, active, watch),
         # A dormant declared read must leave the active input visible.
@@ -4090,7 +3237,7 @@ end
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)
-  tick(key)?
+  tick(key)
 """)["slices"]["stamp"]
     for effect in forms.values():
         assert effect["readOnly"] == [2]
@@ -4108,9 +3255,11 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
-        frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
-        shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
+        frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
+        shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
+        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
-        receiver_promises, table_promises, catalog_promises,
-        callback_layout_promises, selected_domain_bound, template_promises, saved_template_dependencies)
+        static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
+        callback_authorities, callback_storage, routed_callback_disposal,
+        receiver_promises, table_promises, catalog_promises, catalog_issuers,
+        projected_guard_issuer, callback_layout_promises, selected_domain_bound, template_promises, saved_template_dependencies)

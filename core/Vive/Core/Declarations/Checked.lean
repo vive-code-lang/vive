@@ -104,7 +104,7 @@ private def requirementView (methods : MethodTable) (rows : Requirements.Table)
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none)
     (labels? : Option (String → List String) := none) : Result Interface :=
-  withRequirements p fun scope methods checked workers rows =>
+  withRequirements p fun scope methods checked workers rows _ =>
     let entries := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?

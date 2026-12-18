@@ -15,7 +15,7 @@ fn small(value:Value):Small => Small(value)
 fn read(edit owner:ExitResource):Work
   if try invoke host.read_resource(owner, reply)
     value := Value(reply)
-    checked := small(value)?
+    checked := small(value)
     return Ok(value)
   return Err(Code(reply))
 
@@ -41,7 +41,7 @@ fn run(flow:Flow, value:Value, mapping later:bool):Report
     checked := Small(value)
   if !try invoke host.open_resource(owner, code)
     return Open(Code(code))
-  if mapping return settle(right: value, owner: move owner, left: flow)?
+  if mapping return settle(right: value, owner: move owner, left: flow)
   on fail
     invoke host.finish_resource(owner, ignored) either
     fail
@@ -51,13 +51,13 @@ fn run(flow:Flow, value:Value, mapping later:bool):Report
   else if flow == 3
     checked := Small(value)
   else if flow >= 2
-    work = read(edit owner)?
+    work = read(edit owner)
   if later
     match try finish(move owner, work, Small(value))
       ok(result) => return result
       err => fail
   on fail fail
-  return finish(move owner, work)?
+  return finish(move owner, work)
 
 fn publish(val report:Report) -> tag primary secondary:word
   match report
@@ -68,10 +68,10 @@ fn publish(val report:Report) -> tag primary secondary:word
     Open(code) => return 4, word(code), 0
 
 pub fn ordinary(flow value:word) -> tag primary secondary:word
-  return publish(run(Flow(flow), Value(value), false, false)?)?
+  return publish(run(Flow(flow), Value(value), false, false))
 
 pub fn argument(flow value:word) -> tag primary secondary:word
-  return publish(run(Flow(flow), Value(value), false, true)?)?
+  return publish(run(Flow(flow), Value(value), false, true))
 
 pub fn mapped(flow value:word) -> tag primary secondary:word
-  return publish(run(Flow(flow), Value(value), true, false)?)?
+  return publish(run(Flow(flow), Value(value), true, false))

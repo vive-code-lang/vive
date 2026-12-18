@@ -60,21 +60,21 @@ pub fn run(val action:Action, replace:bool):Work
             prior = Work.Ok(total)
             if mode == 4 && i == 1
               on fail fail
-              return finish(move h,prior,replace)?
+              return finish(move h,prior,replace)
           else
             prior = Work.Err(Code(data))
             break
       ViaWorker(limit,mode,value) =>
-        prior = w.scan(edit h,limit,if mode < 4 then Mode(0) else mode,value)?
+        prior = w.scan(edit h,limit,if mode < 4 then Mode(0) else mode,value)
       Early(limit,mode,value) =>
         for i in ..word(limit)
           on fail fail
-          return finish(move h,prior,replace)?
+          return finish(move h,prior,replace)
         prior = Work.Ok(Total(Count(value)))
       AfterClose(limit,value) =>
         for i in ..word(limit)
           on fail fail
-          closed := finish(move h,prior,replace)?
+          closed := finish(move h,prior,replace)
           match closed
             Ok(_) => return Work.Ok(Total(Count(value)))
             Err(error) => return Work.Err(error)
@@ -84,13 +84,13 @@ pub fn run(val action:Action, replace:bool):Work
         for i in ..word(limit)
           total:Total := 7
           on fail fail
-          return finish(move h,Work.Ok(total),replace)?
+          return finish(move h,Work.Ok(total),replace)
         prior = Work.Ok(total)
       Nested(limit) =>
         for outer in ..word(limit)
           for inner in ..word(limit)
             on fail fail
-            return finish(move h,prior,replace)?
+            return finish(move h,prior,replace)
           prior = Work.Ok(1)
           break
       Assign(limit) =>
@@ -112,12 +112,12 @@ pub fn run(val action:Action, replace:bool):Work
             prior = Work.Err(Code(data))
             break
       Endpoint(value) =>
-        prior = w.scan(edit h,Count(value),Mode(0),Byte(0))?
+        prior = w.scan(edit h,Count(value),Mode(0),Byte(0))
       Ticks(limit) =>
-        prior = Work.Ok(ticks(limit)?)
+        prior = Work.Ok(ticks(limit))
       Pulse(limit,mode) =>
         n := if mode == 2 && limit > 0 then Count(1) else limit
-        prior = w.scan(edit h,n,Mode(if mode == 1 then 1 else 0),Byte(0))?
+        prior = w.scan(edit h,n,Mode(if mode == 1 then 1 else 0),Byte(0))
     on fail fail
-    return finish(move h,prior,replace)?
+    return finish(move h,prior,replace)
   return Work.Err(Code(reason))

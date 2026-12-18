@@ -14,6 +14,7 @@ structure WrittenTypes where
   edges : Source.Reachable.Imports
   facts : Std.HashMap String (String × Json) := {}
   relevant : Std.HashSet String := {}
+  read? : String → Option Core.Ty := fun _ => none
 
 def WrittenTypes.addTo (info : WrittenTypes) (key : String) (row : Json) : Json :=
   (info.facts[key]?).elim row fun (k,v) => row.setObjVal! k v
@@ -25,31 +26,37 @@ private def writtenFields (r : Core.Declarations.Nominal) (shape : Surface.Frame
       ((shape.case? tag).getD []).map fun (k,t) => (tag ++ "." ++ k,t)
   fields ++ cases
 
-/-- Follow a private alias only when its application is visible through a
-    selected signature or a readable field. Unrelated aliases have no effect. -/
+/-- Public aliases carry a supplier even when their storage types agree.
+    Follow a private alias to its effective public operands. -/
 def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Frame.Callables)
-    (shapes : Thunk Surface.Frame.RecordShapes) (name : String → String := id) : WrittenTypes := Id.run do
+    (shapes : Thunk Surface.Frame.RecordShapes) (exports : Thunk (List Source.FileExports))
+    (name : String → String := id) : WrittenTypes := Id.run do
   let mut edges := Core.Declarations.typeEdges declared
+  if calls.aliases.isEmpty then return {edges}
   let scope := calls.typeScope
-  let applied := scope.foldAliases (fun names key (ps,_) => if ps.isEmpty then names else key :: names) []
-  if applied.isEmpty then return {edges}
-  let raw := ({} : Core.TypeScope).resolve
-  let links := calls.aliases.filterMap fun line => do
-    let ["type",lhs,"=",rhs] := line.words | none
-    let key := Source.Targets.name lhs
-    let (params,_) ← scope.alias? key
-    let ty ← (raw params rhs).toOption
-    return (key,ty,Core.Declarations.typeReferences [ty])
-  -- A name with no parameters can still refer to an applied alias.
-  let mut users : Source.Reachable.Imports := {}
-  for (key,_,refs) in links do
-    for n in refs do users := users.insert n (key :: users.getD n [])
-  let relevant := Source.Reachable.visit users {} applied
+  let visible := Std.HashSet.ofList (exports.get.flatMap (·.nominals.values))
+  -- A constructor that erases a type parameter can still drive caller
+  -- inference. A private relay that passes the parameter on can be opened.
+  let relevant := scope.foldAliases (fun (ns : Std.HashSet String) key (ps,body) =>
+    if visible.contains key then ns.insert key else if ps.isEmpty then ns else
+      let projection? := calls.aliasScope.bind fun s => s.projected.get[key]?
+      let rhs := projection?.elim body (·.direct)
+      if ps.any (fun p => !rhs.anyTerm (· == .var p)) then ns.insert key else ns) {}
+  if relevant.isEmpty then return {edges}
+  let effective := Surface.Frame.AliasScope.publicTy calls.aliasScope relevant.contains
+  let read := fun params text =>
+    (Surface.Frame.writtenType (.pure (.ok scope)) params text).toOption.map effective
   let exposed := fun (refs : List String) =>
     refs ++ Core.Declarations.typeReferences (refs.filterMap fun n => (scope.alias? n).map Prod.snd)
-  let spell := Core.Ty.spell {nominal := name}
+  let spell := fun t : Core.Ty => name t.spelling
   let mut facts := {}
-  for (key,ty,refs) in links do
+  for line in calls.aliases do
+    let ["type",lhs,"=",rhs] := line.words | continue
+    let key := Source.Targets.name lhs
+    unless relevant.contains key do continue
+    let some (params,_) := scope.alias? key | continue
+    let some ty := read params rhs | continue
+    let refs := Core.Declarations.typeReferences [ty]
     if refs.any relevant.contains then
       edges := edges.insert key (exposed refs)
       facts := facts.insert key ("target",toJson (spell ty))
@@ -57,18 +64,18 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
     let some shape := shapes.get.lookup? r.name | continue
     let mut fields := []
     for (t,names) in Analysis.groupRows (writtenFields r shape) Prod.swap do
-      let some ty := (raw r.params t).toOption | continue
+      let some ty := read r.params t | continue
       let refs := Core.Declarations.typeReferences [ty]
       if refs.any relevant.contains then
         let value := toJson (spell ty)
         for k in names do fields := (k,value) :: fields
         edges := edges.insert r.name (exposed refs ++ edges.getD r.name [])
     unless fields.isEmpty do facts := facts.insert r.name ("fieldTypes",Json.mkObj fields)
-  return {edges,facts,relevant}
+  return {edges,facts,relevant,read? := read []}
 
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/
-def frameLayout (f : FrameSyntax.Frame) (spell : String → String := id) : Json :=
+def frameLayout (f : FrameSyntax.Frame) (spell : String → String) (owner? : Option String) : Json :=
   let fields := f.fields.zipIdx
   let width := fields.length
   let positions (names : List String) := Analysis.withMembers width names fun live =>
@@ -76,7 +83,8 @@ def frameLayout (f : FrameSyntax.Frame) (spell : String → String := id) : Json
   let exposed := (positions f.exposed).map fun (field,n) => (field.name,toJson n)
   let states := f.states.map fun (name,live) => (name,toJson ((positions live).map Prod.snd))
   let slots := f.fields.map fun field => field.type.elim "vacant" spell
-  Json.mkObj [("slots",toJson slots),("exposed",Json.mkObj exposed),("states",Json.mkObj states)]
+  let row := Json.mkObj [("slots",toJson slots),("exposed",Json.mkObj exposed),("states",Json.mkObj states)]
+  owner?.elim row fun owner => row.setObjVal! "brand" (Json.mkObj [("owner",.str owner),("frame",.str f.name)])
 
 structure FrameNames where
   layouts : Std.HashMap String FrameSyntax.Frame := {}
@@ -112,25 +120,39 @@ def FrameNames.display (v : FrameNames) (file : String) (d : Source.Declaration)
   if v.layouts.isEmpty then d else
   {d with procedure := d.procedure.map fun p => {p with frame := (p.frame.bindFrames labels).bindFrames v.labels}}
 
+private def FrameNames.group? (v : FrameNames) (token : String) :=
+  let name := token.drop 1
+  if v.layouts.contains name then some name else (Identifier.qualified name).map Prod.fst
+
+private def FrameNames.captured? (v : FrameNames) (root : String) :=
+  if Source.hasMarker root '%' then v.group? (Source.frameMarker v.labels root) else none
+
+private def layoutTypes (f : FrameSyntax.Frame) :=
+  f.fields.filterMap fun x => x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
+
+/-- Follow a published layout key or a signature's frame marker to its slot types. -/
+def FrameNames.slotTypes (v : FrameNames) (roots : List String) : List String :=
+  if v.layouts.isEmpty then [] else
+    let keys := roots.filterMap fun n =>
+      let key := (v.captured? n).getD (v.labels.getD n n)
+      if v.layouts.contains key then some key else none
+    (Std.HashSet.ofList keys).toList.flatMap fun k => layoutTypes v.layouts[k]!
+
 /-- A procedure view follows its own storage. A module also publishes unused layouts. -/
 def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (roots : List String)
-    (whole := true) (spell : String → String := id) : List (String × Json) × List String := Id.run do
+    (whole := true) (spell : String → String := id) (name : String → String := id)
+    (owner? : FrameSyntax.Frame → Option String := fun _ => none) : List (String × Json) × List String := Id.run do
   if v.layouts.isEmpty then return ([],[])
-  let group := fun (token : String) =>
-    let name := token.drop 1
-    if v.layouts.contains name then some name else (Identifier.qualified name).map Prod.fst
-  let captured := roots.filterMap fun n =>
-    if Source.hasMarker n '%' then group (Source.frameMarker v.labels n) else none
+  let captured := roots.filterMap v.captured?
   let used := entries.flatMap fun d => d.procedure.get!.frame.entry.filterMap fun
-    | .group token => group token
+    | .group token => v.group? token
     | .slot slot => slot.brand.map (·.frame)
     | .capability _ => none
   let selected := Std.HashSet.ofList ((if whole then v.exported else []) ++ captured ++ used)
   let rows := selected.toList.filterMap fun n => v.layouts[n]?.map (n,·)
   if rows.isEmpty then return ([],[])
-  let facts := rows.map fun (name,f) => (name,frameLayout f spell)
-  let slots := rows.flatMap fun (_,f) => f.fields.filterMap fun x =>
-    x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
+  let facts := rows.map fun (key,f) => (name key,frameLayout f spell (owner? f))
+  let slots := rows.flatMap fun (_,f) => layoutTypes f
   return ([("frames",Json.mkObj facts)],slots)
 
 /-- The grant itself is public even when no override is readable. -/
@@ -153,18 +175,27 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
 def disposalFacts (h : Core.DropEffects.Headers) (r : Core.Record) (row : Json) : Json :=
   (h.parameters? r).elim row fun params => row.setObjVal! "dropClobbersFP" (toJson params)
 
-def staticTableShape (d : Source.Declaration) : Json :=
-  Json.mkObj [("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size)]
+def staticTableShape (d : Source.Declaration) (name : String) : Json :=
+  Json.mkObj [("name",.str name),("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size),
+    ("rows",toJson (d.body.map (·.words)))]
+
+/-- Each word is a canonical decimal string, including encoded floating-point values. -/
+def indexedCells (ty : String) (words : Array String) : Json :=
+  Json.mkObj [("type",.str ty),("length",toJson words.size),("cells",toJson words)]
 
 def packetFields (fields : Core.PackedFields) : Json := Json.mkObj <| fields.toList.map fun (name,f) =>
   let info := Json.mkObj [("layout",toJson f.format.spelling)]
   (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (Surface.Driver.integerJson n))
 
-def codeFamily (g : Surface.Frame.CodeGroup)
-    (columns := g.attributes.bind fun a => Surface.Frame.CodeColumns.schema? a.declaration) : Json :=
-  let members := g.members.map fun (name,value) =>
+/-- Read a linked declaration. Lexical code groups still have unevaluated cells. -/
+def codeFamily (supplier : String) (d : Source.Declaration) : Except String Json := do
+  let columns := Surface.Frame.CodeColumns.schema? d
+  let group ← Surface.Frame.CodeGroup.read d columns.isSome
+  let members := group.members.map fun (name,value) =>
     Json.mkObj [("name",.str name),("value",Surface.Driver.integerJson value)]
-  let info := Json.mkObj [("members",.arr members)]
-  columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
+  let info := Json.mkObj [("catalog",.str supplier),("members",.arr members)]
+  let some fields := columns | return info
+  let cells := (d.body.extract 1 d.body.size).map (·.words.tail)
+  return (info.setObjVal! "columns" (toJson fields)).setObjVal! "cells" (toJson cells)
 
 end Vive.Compiler

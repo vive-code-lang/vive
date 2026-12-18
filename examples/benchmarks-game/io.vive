@@ -12,20 +12,20 @@ pub fn write(edit out, data:bytes)
   invoke os_write_all out data error ?
 
 pub fn print_number(edit out, value)
-  using text := format_decimal(value)?
-  write(edit out, text)?
+  using text := format_decimal(value)
+  write(edit out, text)
 
 pub fn print_signed(edit out, value)
-  using text := format_signed(value)?
-  write(edit out, text)?
+  using text := format_signed(value)
+  write(edit out, text)
 
 # scale is a power of ten. The extra leading 1 pads the fractional digits.
 pub fn print_fixed(edit out, units, scale)
   whole := units / scale
-  print_number(edit out, whole)?
-  write(edit out, ".")?
+  print_number(edit out, whole)
+  write(edit out, ".")
   fraction := scale + units % scale
-  using digits := format_decimal(fraction)?
+  using digits := format_decimal(fraction)
   length := digits.len - 1
   invoke os_write_all_at out digits 1 length error ?
 
@@ -33,22 +33,22 @@ pub fn print_real(edit out, value:f64)
   let magnitude scaled rounded:f64
   magnitude = value
   if value.bits >> 63 != 0
-    write(edit out, "-")?
+    write(edit out, "-")
     magnitude = -value
   scaled = magnitude * 1e9
   invoke ambient_f64_rint scaled rounded ?
   invoke ambient_f64_trunc_u64 rounded units ?
-  print_fixed(edit out, units, 1000000000)?
-  write(edit out, "\n")?
+  print_fixed(edit out, units, 1000000000)
+  write(edit out, "\n")
 
 fn collect(edit input:Stream) -> data:buffer<u8>
-  using chunk := byte_buffer_zeroed(65536)?
+  using chunk := byte_buffer_zeroed(65536)
   buffer.init data 0 ?
   using on fail data
   while true
     invoke os_read input chunk n error ?
     if n == 0 break
-    data.extend_bytes(chunk[0,n])?
+    data.extend_bytes(chunk[0,n])
     drop n
 
 pub fn read_input() -> data:buffer<u8>

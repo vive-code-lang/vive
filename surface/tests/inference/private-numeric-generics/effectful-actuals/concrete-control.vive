@@ -5,12 +5,12 @@ fn max(a b:Byte):Byte
     return b
   return a
 
-pub fn run_single(gate:Gate):Byte => `max`(left()?, right_before(gate)?)?
-pub fn run_after(gate:Gate):Byte => `max`(left()?, right_after(gate)?)?
+pub fn run_single(gate:Gate):Byte => `max`(left(), right_before(gate))
+pub fn run_after(gate:Gate):Byte => `max`(left(), right_after(gate))
 
 pub fn run_repeated(gate:Gate):Byte
-  first := `max`(left()?, right_before(gate)?)?
-  second := `max`(left()?, right_before(gate)?)?
+  first := `max`(left(), right_before(gate))
+  second := `max`(left(), right_before(gate))
   if first == second
     return first
   return second

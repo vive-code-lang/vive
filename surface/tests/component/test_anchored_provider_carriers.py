@@ -15,8 +15,8 @@ fn other(q:&Queue) -> it:Alternate@q
 
 pub fn choose(q:&Queue, ranged:bool) -> it:Cursor@q
   if ranged
-    return d.deque_range(q,0,0)?
-  return d.deque_iter(q)?
+    return d.deque_range(q,0,0)
+  return d.deque_iter(q)
 """
 
 

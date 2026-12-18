@@ -8,4 +8,4 @@ pub fn pair(src:bytes, start:word):word !{spawn}
   return a + b
 
 pub fn main():word !{spawn}
-  return pair(b"\xff\x09\x04", 1)?
+  return pair(b"\xff\x09\x04", 1)

@@ -4,4 +4,4 @@ pub domain Byte = 0..=u8.max
 
 fn choose<T:integer>(value:T, val extra:Result<Byte,Byte>):T => value
 
-pub fn entry(value:Byte):Byte => choose(value, Result.Ok<Byte,Byte>(value))?
+pub fn entry(value:Byte):Byte => choose(value, Result.Ok<Byte,Byte>(value))

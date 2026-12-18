@@ -4,7 +4,7 @@ arithmetic wrapping
 
 pub fn whitespace(data:bytes, start):word
   next := start
-  ascii_skip_space(data, start, edit next)?
+  ascii_skip_space(data, start, edit next)
   return next
 
 pub fn first_control(data:bytes, start stop):word

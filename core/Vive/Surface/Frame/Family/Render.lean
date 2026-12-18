@@ -38,7 +38,7 @@ private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byt
 
 def value (file : String) (site : Site) (name : String) (binding : Option String) : Except String String := do
   let some v := binding | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
-  unless Identifier.valid v || v.front.isDigit do
+  unless v != "" && Text.scan v Template.nameChar == v.utf8ByteSize do
     failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
   return v
 
@@ -61,17 +61,9 @@ decreasing_by
     exact Nat.sub_lt_sub_left _live (forward raw)
   · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
 
-/-- Literal lines do not substitute bare register, opcode or operand names.
-    A fragment call inside an instruction block receives the enclosing
-    bindings, as does the declaration margin or a bound `instructions`. -/
-def bindings (raw : Source.AssemblyText.Literals rows asm) (indent i : Nat) (env : Bindings) : Bindings :=
-  if raw.val.contains i &&
-      (let line := rows[i]!
-       line.toSubstring.trimLeft.front == '|' ||
-         !env.contains "instructions" && !FamilyDirective.invokes line.toSubstring &&
-         ((line.drop indent).front.isWhitespace ||
-          (line.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList))
-  then {} else env
+/-- Only fragment calls read ordinary inputs among literal instructions. -/
+def bindings (raw : Source.AssemblyText.Literals rows asm) (i : Nat) (env : Bindings) : Bindings :=
+  if raw.val.contains i then {} else env
 
 def expandLiteral (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
     (bindings : Bindings) (pad : String) : Except String ExpandedRow :=
@@ -94,86 +86,105 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
 def ExpandedRow.annotate (out : ExpandedRow) (notes : Option LocalKeys) :=
   notes.elim out fun keys => {out with origin := {out.origin with joins? := some keys}}
 
-/-- Check joined inputs in the emitted row. A body can still discard a
-    statement, so keep its issue at the exact occurrence until then. -/
-def issueNames (delayed : Unit → Bool) (file source : String) (raw : ExpandedRow) :
-    Except Nat (Option LocalKeys) := do
+inductive RowIssue where
+  | joined (column : Nat)
+  | keyword (column : Nat) (word : String)
+
+def RowIssue.problem (issue : RowIssue) (file : String) (line : Nat) : Except String ExpandedRow :=
+  let target := match issue with
+    | .joined col => (col,"joined inputs must form one name")
+    | .keyword col word => (col,s!"write '{word}' directly here")
+  failAt file (Site.atPosition line target.1) "S_SYNTAX" target.2
+
+/-- Declarations consume their schema now. A worker body can still
+    discard a statement, so retain its name issue at the occurrence. -/
+def rowIssues (delay : Unit → Bool) (file source : String) (raw : ExpandedRow)
+    (schema? : Option Source.Rows.Schema.Shape) : Except RowIssue (Option LocalKeys) := do
+  if let some schema := schema? then
+    if schema.annotated && Substitution.plainEdits source raw then return none
+    (Source.Rows.Schema.check schema raw.origin raw.text).mapError fun (col,w) => .keyword col w
   let issues := Substitution.nameIssues source raw
   if issues.isEmpty || (source.toSubstring.trimLeft.dropPrefix? "|>".toSubstring).isSome then return none
   let mut notes := none
   for bad in issues do
-    let defer := bad.hyphen || raw.origin.statement?.isSome || delayed ()
+    let defer := bad.hyphen || raw.origin.statement?.isSome || delay ()
     let issued? := if defer then bad.marked? file (raw.annotate notes) else none
     if let some issued := issued? then notes := some issued
-    else if !bad.hyphen then throw bad.column
+    else if !bad.hyphen then throw (.joined bad.column)
   return notes
 
 def expandIn (delayed : Unit → Bool) (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
-    (bindings : Bindings) (pad := "") : Except String ExpandedRow := do
+    (bindings : Bindings) (pad := "") (schema? : Option Source.Rows.Schema.Shape := none) : Except String ExpandedRow := do
   let raw ← expandLine file origin row indent bindings pad
-  match issueNames delayed file row raw with
+  match rowIssues delayed file row raw schema? with
   | .ok notes => return raw.annotate notes
-  | .error column => failAt file (Site.atPosition origin.number column) "S_SYNTAX" "joined inputs must form one name"
+  | .error issue => issue.problem file origin.number
 
 /-- Only a worker body will still prune statement arms. A declaration
     header and its record or table rows must be read now. -/
-def workerBody (rows : Array String) (j : Nat) (bindings : Bindings) : Bool := Id.run do
+def workerBody (rows : Array String) (j : Nat) : Bool := Id.run do
   let mut column := FamilyBody.padding rows[j]!
   for offset in [:j] do
     let row := AssemblyHead.read rows[j-offset-1]!
     if row.text.isEmpty || row.padding ≥ column then continue
-    let head := Substitution.text row.text.toString bindings
-    if Source.Bodies.logicalHead head.toSubstring then return true
+    if Source.Bodies.logicalHead row.text then return true
     column := row.padding
   return false
 
-def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : RowRole :=
+def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) (margin? : Option Nat) : RowRole :=
   let label? := rows.val.labels[j]?
   match rows.val.operands[j]? with
-  | none => .head label?
   | some q => .operand q label?
+  | none =>
+    if rows.val.clauses.contains j || margin?.any (fun m => FamilyBody.padding lines[j]! ≤ m) then .declaration label?
+    else .head label?
 
-def WorkerSite.pending (site : WorkerSite) (env : Bindings) :=
-  site.inherited?.any fun key => env.contains key || key.front == '`' && env.contains (Identifier.inside key)
+def DeclarationFamily.rowRole (family : DeclarationFamily) (j : Nat) :=
+  templateRole family.literal j (if family.statements || family.locals.workers[j]?.any (·.instruction) then none else some family.indent)
 
-def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) (pending := false) :=
-  let active (cs : List WorkerCondition) :=
-    cs.all (fun c => (bindName env c.key == c.token) == c.present)
-  (sites[j]?.getD []).filterMap fun site =>
-    let relevant := if pending then site.pending env else site.inherited?.isNone
-    if relevant && active site.conditions && !site.annotations.any active then some site.distance else none
+def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) (pending := false) : List Nat :=
+  match sites[j]? with
+  | none => []
+  | some row =>
+    if !pending then row.fixed
+    else row.inherited.filterMap fun (key,distance) => if env.contains key then some distance else none
 
-/-- Even a worker with no private inputs can forward an authored hole. -/
-@[inline] def LocalRow.authored? (source : String) (keys : LocalKeys) (workerInputs pending : List Nat := []) : Option LocalRow :=
-  if keys.isEmpty && workerInputs.isEmpty && pending.isEmpty && !source.contains '{' then none else some {source,keys,workerInputs,pending}
-
+/-- A bare slot can carry a grouped value. Keep its authored name and
+    source even when the row has no private keys or braced holes. -/
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
+  let destinations := (body.workers.get[j]?.map (·.destinations)).getD []
   let workerInputs := body.workers.get.inputs j env
   let pending := body.workers.get.inputs j env true
-  {number := body.first+j+1, caller := env, role := templateRole body.literal j,
-   fragment := LocalRow.authored? body.rows[j]! {} workerInputs pending}
+  {number := body.first+j+1, caller := env, role := templateRole body.literal j (if body.workers.get[j]?.any (·.instruction) then none else some body.indent),
+   fragment := some {source := body.rows[j]!,keys := {},workerInputs,pending,destinations}}
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
-  expandIn (fun _ => workerBody body.rows j env) file (body.slot j env)
-    body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
+  expandIn (fun _ => workerBody body.rows j) file (body.slot j env)
+    body.rows[j]! body.indent (Assembly.bindings body.literal j env) "" (body.workers.get[j]?.bind (·.schema?))
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
-  Substitution.instantiate {number := family.firstLine+j, file := some family.file, role := templateRole family.literal j}
+  Substitution.instantiate {number := family.firstLine+j, file := some family.file, role := family.rowRole j}
     family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys)
     (workerInputs pending : List Nat := []) : RowOrigin :=
-  {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := templateRole family.literal j,
-   fragment := LocalRow.authored? family.body[j]! keys workerInputs pending}
+  let destinations := (family.locals.workers[j]?.map (·.destinations)).getD []
+  {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := family.rowRole j,
+   boundary := if family.statements then .ordinary else .emitted family.definitionId,
+   fragment := some {source := family.body[j]!,keys,workerInputs,pending,destinations}}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})
     (instance? : Option FamilyInstance := none) (indent := family.indent) :=
   let workers := family.locals.workers
   let origin := family.origin j keys (workers.inputs j bindings) (workers.inputs j bindings true)
-  expandIn (fun _ => workerBody family.body j bindings) family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
-    (Assembly.bindings family.literal indent j bindings) indentation
+  expandIn (fun _ => workerBody family.body j) family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
+    (Assembly.bindings family.literal j bindings) indentation (workers[j]?.bind (·.schema?))
+
+/-- Keep the lexical site of a consumed selector without emitting an instruction. -/
+def DeclarationFamily.selectionRow (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) :=
+  (ExpandedRow.mk "" (family.origin j keys)).replace family.body[j]!.length ""
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (indent := family.indent) :=

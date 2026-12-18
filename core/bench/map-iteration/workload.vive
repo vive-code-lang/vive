@@ -8,9 +8,9 @@ pub family MapTraversal kind T owned
     reserve := n
     if mode >= 2
       reserve *= 8
-    using on fail map := map_init<word,T>(reserve)?
+    using on fail map := map_init<word,T>(reserve)
     for i in 0..n
-      key := iter_key(i)?
+      key := iter_key(i)
       static if owned
         let value:owner
         tail := i ^ 90
@@ -18,9 +18,9 @@ pub family MapTraversal kind T owned
         using on fail value
       static else
         value := i
-      map_put(edit map, move key, move value)?
+      map_put(edit map, move key, move value)
     if (mode & 1) == 0
-      result = iter_read(&map, n)?
+      result = iter_read(&map, n)
       drop(map)
       return
-    return iter_consume(move map, n)?
+    return iter_consume(move map, n)

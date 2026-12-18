@@ -11,7 +11,7 @@ arithmetic wrapping
 # Equal-valued residents have separate allocations.
 fn make ordinal -> item:ShiftItem
   tag := ordinal & 1
-  return ShiftItem(tag, owner.from(tag, tag ^ 90)?)
+  return ShiftItem(tag, owner.from(tag, tag ^ 90))
 
 fn settle take item:ShiftItem edit h
   unpack item ..
@@ -29,7 +29,7 @@ static for name inserts in [(shift, false), (insert, true)]
   fn {name}_one edit q:Ring, index ordinal edit h
     h *= 33
     static if inserts
-      item := make(ordinal)?
+      item := make(ordinal)
       if try deque_insert(edit q, index, move item)
         h++
       else
@@ -40,17 +40,17 @@ static for name inserts in [(shift, false), (insert, true)]
         settle(move item, edit h)
 
   pub fn {name}_trace cap n front count first second -> result
-    q := deque_init<ShiftItem>(cap)?
+    q := deque_init<ShiftItem>(cap)
     h := 7
     on fail drain(move q, edit h)
     for i in ..n
-      item := make(i)?
+      item := make(i)
       on fail settle(move item, edit h)
       if i < front
-        deque_push_front(edit q, move item)?
+        deque_push_front(edit q, move item)
       else
-        deque_push_back(edit q, move item)?
-    {name}_one(edit q, first, n, edit h)?
-    if count == 2 then {name}_one(edit q, second, n + 1, edit h)?
+        deque_push_back(edit q, move item)
+    {name}_one(edit q, first, n, edit h)
+    if count == 2 then {name}_one(edit q, second, n + 1, edit h)
     drain(move q, edit h)
     return h

@@ -22,44 +22,44 @@ fn apply(edit table:db.Index, packet:bytes, take change:codec.Mutation@packet) -
 fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes)
   offset := 0
   while true
-    n := os_read_full(edit file, packet[..16])?
+    n := os_read_full(edit file, packet[..16])
     if n == 0 return
     if n != 16 break
-    body := codec.journal_header(packet)?
-    if os_read_full(edit file, packet[16,body])? != body break
+    body := codec.journal_header(packet)
+    if os_read_full(edit file, packet[16,body]) != body break
     size := 16 +% body
     view:bytes := packet[..size]
-    codec.verify(view, size -% 4)?
-    match codec.request(view)?
+    codec.verify(view, size -% 4)
+    match codec.request(view)
       Write(change) =>
-        guard apply(edit table, view, move change)? != 0
+        guard apply(edit table, view, move change) != 0
       Get(_) => fail
       Stop => fail
     offset += size
   // A short tail follows the last complete record. Complete but corrupt
   // records have already taken the failure exit without changing the file.
-  os_truncate(edit file, offset)?
-  os_seek(edit file, offset, 0)?
-  os_sync(edit file)?
+  os_truncate(edit file, offset)
+  os_seek(edit file, offset, 0)
+  os_sync(edit file)
 
 pub fn open(path:bytes, edit packet:mutbytes) -> store:Store
-  file := os_open(path, 1)?
+  file := os_open(path, 1)
   on fail invoke os_close(file, _) either
-  os_lock(edit file)?
-  os_sync(edit file)?
-  os_sync_parent(path)?
-  using on fail table := db.init()?
+  os_lock(edit file)
+  os_sync(edit file)
+  os_sync_parent(path)
+  using on fail table := db.init()
   invoke recover .. ?
   return Store(move file, move table, 0)
 
 pub fn close(take store:Store)
   unpack store ..
   drop(table)
-  os_close(move file)?
+  os_close(move file)
   guard failed == 0
 
 fn missing(edit response:mutbytes) -> size:word
-  codec.reply(edit response, 1)?
+  codec.reply(edit response, 1)
   return 12
 
 fn lookup(table:&db.Index, packet:bytes, take key:codec.Utf8Key@packet, edit response:mutbytes) -> size:word
@@ -68,9 +68,9 @@ fn lookup(table:&db.Index, packet:bytes, take key:codec.Utf8Key@packet, edit res
     response.u16le[@0] = 0
     response.u16le[@2] = n
     response.u64le[@4] = revision
-    byte_copy(value, response[12,n])?
+    byte_copy(value, response[12,n])
     return 12 +% n
-  return missing(edit response)?
+  return missing(edit response)
 
 // The receipt retains the entire Store, including its current sequence,
 // through the exact file projection that issued the sync evidence.
@@ -104,7 +104,7 @@ pub fn execute(edit store:Store, packet:bytes, take request:codec.Request@packet
     Write(change) =>
       invoke apply(store.table,packet,change,changed) else failed
       if changed == 0
-        return missing(edit response)?
+        return missing(edit response)
       current := &store
       invoke commit(current,packet,receipt) else failed
       invoke acknowledge(current,receipt,response) else failed

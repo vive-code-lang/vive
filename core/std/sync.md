@@ -77,7 +77,7 @@ fn write<T>(out:&destinations<T>, index:word, take item:T) ! item
   slots.fill out ticket item
 ```
 
-In `slots.fill(out, ticket, make()?)`, the view supplies the result type.
+In `slots.fill(out, ticket, make())`, the view supplies the result type.
 If `make` fails, the ticket is still live. The handler can fill the slot
 or cancel the reservation.
 
@@ -117,7 +117,7 @@ The acquire load at close can observe an earlier count. An increment from zero n
 
 `atomic_new(initial, atom)` creates an `AtomicWord`. Use `atomic_clone` for each extra handle and `atomic_release` to retire it. The last release destroys the allocation. `atomic_load` reads the word and `atomic_store` replaces it. `atomic_exchange` and `atomic_fetch_add/sub/and/or/xor` return the previous word. Arithmetic wraps modulo 2⁶⁴. `atomic_compare_exchange(atom, expected, desired, old)` updates the value exactly when `old == expected`.
 
-Create a `Cancellation` with `cancel_new` and distribute handles with `cancel_clone`. A call to `cancel_request` on any handle sets the token permanently. `cancel_requested` reads the flag. `cancel_check` refuses when set. A worker can register `on fail` cleanup and call `cancel_check(edit token)?` inside its loop. Release each handle with `cancel_release`. Blocking calls run until they return. Join establishes that the worker and its cleanup have finished. Host pthread cancellation stays deferred through protected native entry and join. [Cancellation with cleanup](tests/sync/stop.vive)
+Create a `Cancellation` with `cancel_new` and distribute handles with `cancel_clone`. A call to `cancel_request` on any handle sets the token permanently. `cancel_requested` reads the flag. `cancel_check` refuses when set. A worker can register `on fail` cleanup and call `cancel_check(edit token)` inside its loop. Release each handle with `cancel_release`. Blocking calls run until they return. Join establishes that the worker and its cleanup have finished. Host pthread cancellation stays deferred through protected native entry and join. [Cancellation with cleanup](tests/sync/stop.vive)
 
 In `cancel_join`, the worker moves the count from zero to one. The other worker waits for a successful compare-exchange from one to seven before signalling cancellation. The first worker’s failure cleanup adds one and releases its local clone. For every completed hosted launch through the parsed provider, the parent reads eight after joining. Launch refusal returns zero, and either allocation failure returns refusal. All paths retire their handles. The proof checks the two source loops, derives the exact ordering of their seven effective operations and accounts for each retry in the host journal. [Source client theorem](../../proofs/lean/ViveProofs/Protocols/Sync/Joined.lean) · [Handshake order](../Vive/C/Sync/Joined/Handshake.lean)
 

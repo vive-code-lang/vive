@@ -274,7 +274,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
       let expected ← if grant.isSome then pure grant
         else if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
-    return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
+    return ← resolveOperand (projectedToken n fields)
   if grant.isSome then return ← eval.value a grant
   let s ← get
   let (ty,expected) ← (operandContext s).inputReceiver callee a f hint
@@ -375,7 +375,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
   let shared := captures?.getD {}
-  let place := (← get).path
+  -- A path captured across operands needs only the two name maps.
+  let pathOf := fun (s : State) => Frame.placePath s.bindings s.projections
+  let place := pathOf (← get)
   let mut rows ← shared.rows place args byteProjection?
   let mut views := shared.fields
   let peers := Core.deferredIndex fun _ => args.filter (· matches .unary {text := "edit", ..} _)
@@ -383,11 +385,16 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
-  let grants := if complete then {} else
+  let grants := if complete && !callee.logical then {} else
     InputEdits.editSlots s.path args ((s.localCalls[t.text]?.map (·.actuals)).getD [])
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
+  let physical := !complete && !callee.logical
+  let masks := Core.deferredIndex fun _ => callee.forwarded
+  let transfers := fun (f : Source.Formal) => physical &&
+    !(callee.frame.ok.inheritEntry && callee.frame.err.inheritEntry) &&
+    (masks.get.get f.name).any (fun (yes,no) => !yes || !no)
   let mut changes : Option InputEdits := none
   for h : i in [:args.size], f in callee.inputs do
     inputs := inputs.advance (← get).closing f.name
@@ -407,6 +414,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           saved := {}
         a := ((← get).inputViews.cut? f.type a).getD a
         let (arg,mode) := inputOperand a
+        if physical && (mode == "edit" || mode == "move") then
+          let required := if transfers f then "move" else "edit"
+          unless mode == required do
+            problem (a.site.token mode) s!"{t.tagName}: use '{required}' to pass storage to '{f.name}'"
         -- A bare physical place lends storage. An immediate needs no snapshot.
         if complete then
           if let .name n := a then
@@ -515,42 +526,56 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else pure (input,input,"",false,none)
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let prior ← get
+    let path := pathOf prior
+    let calls := prior.calls
+    let observedTypes := prior.observed.map fun _ => prior.types
     let slot := fun n => names[n]? <|> LocalCall.lender? prior.localCalls t.text n
-    let (f,hint) := callee.inputStorage f hints slot prior.path (args[·]?)
-    -- Bare physical frame places were passed above. An unmarked scalar
-    -- expression here supplies a value even if it names an existing slot.
-    let detach := mode.isEmpty && callee.detachesValue f
+    let (f,hint) := callee.inputStorage f hints slot path (args[·]?)
+    -- A full physical frame can lend a place above. A bare value here
+    -- needs its own slot if the callee can replace or consume it.
+    let detach := mode.isEmpty && callee.detachesValue f complete prior.calls prior.shapes
     let lexical := !prior.outer.isEmpty
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
     let reader := callee.mode f == .read
     let temporary := computed && callee.mode f == .take
     let grant := prior.choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
-    let before := if (f.byValue || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
+    let before := if (f.byValue || (!complete && detach) || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
       then some prior.types else none
     let operand := do
       unless temporary do return ← eval.callInput t callee f a arg mode hint grant typed?
       if let some v ← eval.application? arg hint none then return v
       let ty ← hint.elim (bindingType arg) pure
       eval.value arg (some (← freshSlot ty))
-    let slot ← inputSlot operand (detach || i < last || InputEdits.savedRead grants prior.path prior.calls f a)
+    let slot ← inputSlot operand (detach || i < last)
     let v := slot.1
-    let literal := !complete && detach && v.front.isDigit
-    let mut snap? := if literal then some "word" else none
+    let mut snap? := none
+    if detach then
+      if !complete && v.front.isDigit then snap? := some "word"
+      else if slot.2 then snap? ← placeType v
     if captures?.isSome && f.byValue && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
-    if snap?.isNone && mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
-      if let some ty ← placeType v then
-        if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
-          let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
-          changes := some edits
-          if edits.changesAfter i v then snap? := some ty
-    let value ← if let some ty := snap? then Observe.read v do
+    if snap?.isNone && mode.isEmpty then
+      let mut save := InputEdits.savedRead grants v
+      if !save && slot.2 && i < last then
+        let edits ← changes.elim (InputEdits.collect path (editedOperands none) args) pure
+        changes := some edits
+        save := edits.changesAfter i v
+      -- An array supplied for a slice lends its storage.
+      if save && !(f.type.bind (calls.formalType? callee)).any (fun ty => ty.isView || ty matches .slice _) then
+        snap? := (← placeType v).filter (!calls.reborrows ·)
+    let capture : Compile String := do
+      let some ty := snap? | pure v
       let tmp ← freshSlot ty
-      emit arg.site [if literal then "set" else "dup",tmp,v]
+      emit arg.site [if (← get).shapes.isWord ty then "set" else "dup",tmp,v]
       pure tmp
-      else if mode.isEmpty then hold arg slot else pure v
+    let value ← if !mode.isEmpty then pure v
+      else if snap?.isSome && observedTypes.any (fun types => v.contains '.' && !types.contains v) then do
+        -- The copy materializes a field. Its slot is the register held through later operands.
+        let dst ← capture
+        Observe.read dst (pure dst)
+      else Observe.read v capture
     if mode.isEmpty then
       let s ← get
       let target := s.choiceLenders?.bind (·.slots.lookup (.view a.site f.name))
@@ -562,7 +587,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if temporary || retained then
       let s ← get
       unless (← placeType value).any (s.calls.canSkipDrop s.shapes reader) do
-        closeOnExit a.site ["drop",value] retained
+        closeOnExit a.site ["drop",value] (retained && !transfers f)
   for ⟨_,formal,ty,op,target⟩ in reads.pending do
     let dst ← target.elim (freshSlot ty) pure
     emit t.toSite [op,dst,names.get! formal]
@@ -786,11 +811,21 @@ def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit 
   for owner in p.owners.reverse do
     if unstarted || owner.onSuccess then emit owner.site owner.words
 
+/-- A physical frame can return a temporary in its input slot on just
+    one exit. Only release the copy when that slot survives. -/
+private def PreparedCall.returnedInputs (p : PreparedCall) (ok : Bool) : Std.HashSet String :=
+  if p.callee.logical || p.owners.all (·.onSuccess) then {} else
+  let exit_ := if ok then p.callee.frame.ok else p.callee.frame.err
+  exit_.withLive fun alive => .ofList ((p.callee.inputs.filter alive).map (·.name))
+
 /-- Carry lenders of the selected exit into the caller or match arm. -/
 def PreparedCall.retain (p : PreparedCall) (ok : Bool) : Compile PreparedCall := do
   if p.owners.isEmpty then return p
   let lenders := (← get).calls.resultLenders p.callee (results := p.callee.results ok)
-  let (held,done) := p.owners.partition (TemporaryOwner.lent lenders)
+  let returned := p.returnedInputs ok
+  let owners := if returned.isEmpty then p.owners else
+    p.owners.map fun o => {o with onSuccess := o.returned returned}
+  let (held,done) := owners.partition (TemporaryOwner.lent lenders)
   for o in held do protect o
   return {p with owners := done}
 
@@ -807,9 +842,19 @@ private def PreparedCall.perform (prepared : PreparedCall) (t : Token)
   let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
   let enclosing := (← get).closing.drop owners.size
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
-  entered enclosing owners failure
+  let returned := if callee.logical then failure else prepared.returnedInputs false
+  entered enclosing owners returned
   if let some test := test? then
-    branchInputs t.toSite enclosing (prepared.branch t) test.accepted test.refused
+    -- Refusal may consume a private input that success keeps.
+    if !callee.logical && owners.any (!·.onSuccess) then
+      let no ← recoveryTarget ⟨test.refused,(enclosing.head?.map (·.id)).getD 0⟩
+      let yes ← freshLabel
+      prepared.branch t yes no
+      mark t.toSite yes
+      modify fun s => {s with closing := enclosing}
+      (← prepared.retain true).release
+      jump t.toSite test.accepted
+    else branchInputs t.toSite enclosing (prepared.branch t) test.accepted test.refused
     return #[]
   let keep := (← get).mark
   let active ← prepared.openPositions t.toSite
@@ -927,7 +972,10 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WorkerCaptures := none)
     (declared : Option CallLayout := none) : Compile BoundFrame := do
-  if cuts?.isNone then
+  let st ← get
+  let overlap := known.any fun l => InputEdits.frameConflict l.callee args (·.value) st.path
+    ((st.localCalls[target.text]?.map (·.actuals)).getD [])
+  if !overlap && cuts?.isNone then
     let place (a : FrameActual) : Option String := do
       let .place n := a.value | none
       guard a.mode?.isNone
@@ -938,11 +986,10 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     return ← Observe.group (eval.opaqueFrame target args)
   let c := layout.callee
   let fields := c.frame.entry
-  let st ← get
   let full := c.withDeclaredGrants (declared.getD layout).callee st.calls
   let separate := cuts?.isNone && ((← peek).text != "?" || !full.retainsOnRefusal)
   let child := st.inputViews.child
-  let mut capture := false
+  let mut capture := overlap
   for a in args, field in fields do
     if let .slot f := field then
       capture := capture || match a.value with
@@ -1027,8 +1074,10 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     return .single site words (some enclosing)
 
 private def callLayout (site : Site) (name : Token) (target : String) : Compile (Token × Option CallLayout) := do
-  let t := {targetToken name target with line := site.line, column := site.column, part := site.part}
-  return (t,(← lookupCall t).map Callable.layout)
+  let linked := targetToken name target
+  let t := {linked with line := site.line, column := site.column, part := site.part}
+  let c ← lookupCall t
+  return (t,c.map Callable.layout)
 
 private structure WorkerJob where
   target : Token
@@ -1073,11 +1122,11 @@ private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : W
 /-- Check written places before substitution. Selectors keep their spelling,
     and the expression reader checks each typed input in its own scope. -/
 private def primitiveInputs (s : State) (op : String) :
-    Parse ((List String × List Token) ⊕ StorageInputs) := do
+    Parse (Callables.PrimitiveArgs ⊕ StorageInputs) := do
   let row ← readPrimitive s.inputViews op (s.operandText [",",")"])
   if !s.calls.bodySites.isEmpty then
     let (tokens,values) := match row with
-      | .inl (_,ts) => (ts,[])
+      | .inl args => (args.tokens,[])
       | .inr p => (p.tokens.toList,p.values)
     for t in tokens, i in [:tokens.length] do
       if let some why := s.missingInput? t then
@@ -1088,17 +1137,19 @@ private def primitiveInputs (s : State) (op : String) :
 private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compile Operation := do
   let op := name.text
   if op == "call" || op.startsWith "call." then problem start "use 'invoke' for a physical call"
+  if op matches "clear" | "drop" then syntaxP (requireLexical name)
   let s ← get
+  let emitOp := fun (args : Callables.PrimitiveArgs) => primitiveOperation start op args.words args.tokens
   try
     match ← syntaxP (primitiveInputs s op) with
-    | .inl (args,tokens) => return .single start.toSite (← primitiveOperation start op args tokens)
+    | .inl args => return .single start.toSite (← emitOp args)
     | .inr p =>
       let c := p.signature
       let offered := p.values.map fun (f,_,e) => c.frameInput start.toSite f (.input e)
       let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
       let names := p.values.map fun (f,_) => given.names.get! f.name
       let tokens ← p.supply op names (fun x => captureWord start.toSite x)
-      let words ← primitiveOperation start op (← liftM (s.calls.fieldArgs op tokens)) tokens
+      let words ← emitOp (← liftM (s.calls.fieldArgs op tokens))
       if given.owners.isEmpty then return .single start.toSite words
       return .single start.toSite words (some ((← get).closing.drop given.owners.size))
   catch error =>

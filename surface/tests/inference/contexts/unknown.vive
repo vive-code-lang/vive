@@ -1,5 +1,5 @@
 import shapes as s
-fn work(n:s.N) => accept(s.Report.Value(n))?
+fn work(n:s.N) => accept(s.Report.Value(n))
 
 fn accept(report:s.Report) => report
 
@@ -8,4 +8,4 @@ fn Value(val report:s.Report):s.N
     Value(n) => return n
     Empty => return 0
 
-pub fn run(n:s.N):s.Report => work(n)?
+pub fn run(n:s.N):s.Report => work(n)

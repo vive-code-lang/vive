@@ -11,7 +11,7 @@ fn make id -> item
   on fail
     stuck:
     goto stuck
-  return Pending(owner.from(id, id ^ 90)?)
+  return Pending(owner.from(id, id ^ 90))
 
 fn settle_owner take data:owner edit h
   on fail
@@ -29,7 +29,7 @@ fn drain take vec edit h
     stuck:
     goto stuck
   while try buffer.take(vec, item)
-    settle(move item, edit h)?
+    settle(move item, edit h)
   buffer.release_empty(vec)?
 
 fn drain_owners take vec:buffer<owner> edit h
@@ -37,12 +37,12 @@ fn drain_owners take vec:buffer<owner> edit h
     stuck:
     goto stuck
   while try buffer.take(vec, token)
-    settle_owner(move token, edit h)?
+    settle_owner(move token, edit h)
   buffer.release_empty(vec)?
 
 # The first peek refuses. The second borrows a resident and succeeds.
 fn peek cur:compact<Pending>
-  using _ := compact.last(cur)?
+  using _ := compact.last(cur)
 
 fn fill_passed_cursor edit cur:compact<Pending> take item ! item
   compact.keep(cur, item)?
@@ -170,7 +170,7 @@ pub fn vacancy_probe mode seed branch -> result
   on fail
     stuck:
     goto stuck
-  if mode == 0 return four_then_extra(seed)?
-  if mode == 1 return joined_holes(seed, branch)?
-  if mode == 2 return other_cursor(seed)?
-  return passed_cursor(seed)?
+  if mode == 0 return four_then_extra(seed)
+  if mode == 1 return joined_holes(seed, branch)
+  if mode == 2 return other_cursor(seed)
+  return passed_cursor(seed)

@@ -72,7 +72,7 @@ private def windowSources? [Monad m] [Alternative m] (place : String → String)
     (producer : Token → Array Expr → WindowSources → m WindowSources) : Expr → WindowSources → m WindowSources
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩, acc => do
     windowSources? place producer no (← windowSources? place producer yes acc)
-  | .window e .., acc | .propagate _ e, acc | .unary {text := "edit", ..} e, acc
+  | .window e .., acc | .unary {text := "edit", ..} e, acc
   | .unary {text := "&", ..} e, acc => windowSources? place producer e acc
   | .field e f, acc =>
     if let some (n,fields) := (Expr.field e f).namedSelector? Token.text then
@@ -158,7 +158,7 @@ private def intermediateView (returned : Bool) : Expr → Bool → Bool
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩, held =>
     intermediateView returned yes held || intermediateView returned no held
   | .call .., held => held || returned
-  | .propagate _ src, held | .field src _, held | .unary _ src, held => intermediateView returned src held
+  | .field src _, held | .unary _ src, held => intermediateView returned src held
   | .index src .., held => held || intermediateView returned src true
   | .window src _ i n, held =>
     held || (src matches .window .. | .call ..) || intermediateView returned src (!entireWindow i n)
@@ -270,11 +270,14 @@ def byteSelection? (s : Callables) (ty : Core.Ty) (key : Token) : Option ByteSel
   let name := key.text
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
-    if let some field := (s.packet? fmt).bind (·[name]?) then return .member field
-  let fmt ← Core.PackedFormat.scalar? name <|> do
-    let alias ← s.layoutName? key
-    guard (!byteMeasure ty name)
-    (s.storageType? alias).bind Core.Ty.packedFormat?
+    if let .packet packet := fmt then
+      if let some field := s.packets[packet.val]?.bind (·[name]?) then
+        return .member field
+  if let some fmt := Core.PackedFormat.scalar? name then return .layout (some fmt)
+  let alias ← s.layoutName? key
+  guard (!byteMeasure ty name)
+  let bound ← if s.parameters.contains alias then s.typeAt? key.fieldOrigin.1 name else some alias
+  let fmt ← (s.storageType? bound).bind Core.Ty.packedFormat?
   return .layout (some fmt)
 
 def byteName (s : Callables) (key : Token) :=
@@ -403,7 +406,7 @@ def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Optio
 where
   evaluated : Expr → Bool
     | .window parent .. | .field parent .. => evaluated parent
-    | .propagate .. | .call .. | .awaitTask .. => true
+    | .call .. | .awaitTask .. => true
     | _ => false
 
 /-- Hold a selected descriptor so its coordinates run once and subsequent
@@ -419,7 +422,8 @@ def byteFieldType? (s : Callables) (ty : String) (key : Token) : Option String :
   guard (s.byteName key)
   return (← s.byteSelection? (← s.storageType? ty) key).spelling
 
-def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+/-- Resolve the field on the underlying byte receiver. -/
+@[inline] def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (base : Expr) (tag : Token) : m (Option (Expr × ByteSelection)) := do
   unless s.byteName tag do return none
   let some (root,ty) ← s.byteReceiver? declared base | return none
@@ -645,7 +649,7 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
   !readOnly.contains root &&
     !(f.type.bind fun ty => (s.typeScope.resolve c.typeParams (unanchored ty)).toOption).any
       (fun t => t.isScalar || t.isBorrowed) &&
-    ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..)) &&
+    ((shapes.placeType? types path).bind s.storageType? matches some (.var _) | some (.named ..) | some (.array ..)) &&
     (types[root]?.bind s.storageType? matches some (.named ..))
 
 structure PendingInput where

@@ -1,5 +1,5 @@
 fn drain_until(edit table:Table, count holes limit old:word) -> consumed valid digest:word
-  cursor := collection.drain(move table)?
+  cursor := collection.drain(move table)
   consumed, valid, digest = 0, 1, 0
   while consumed < limit
     invoke collection.drain_next cursor @RET@ else finish

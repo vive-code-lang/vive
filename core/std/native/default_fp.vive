@@ -11,15 +11,15 @@ pub extern c noescape saved_fp fn with_saved_fp<W>(edit worker:W) = vv_with_save
 static for mode in [default, saved]
   pub fn run_in_{mode}_fp<W>(take worker:W)
     on fail drop(worker)
-    with_{mode}_fp(edit worker)?
+    with_{mode}_fp(edit worker)
     drop worker
 
 pub fragment WithDefaultFP local worker
   worker:DefaultFPWorker := fn
     ..body
-  run_in_default_fp(move worker)?
+  run_in_default_fp(move worker)
 
 pub fragment WithSavedFP local worker
   worker:DefaultFPWorker := fn
     ..body
-  run_in_saved_fp(move worker)?
+  run_in_saved_fp(move worker)

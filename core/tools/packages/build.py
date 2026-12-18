@@ -22,8 +22,9 @@ from .. import input_parser
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import declaration_name, defining_types, public_interface
-from .images import bounded_worker, method_targets
+from .contracts import (declaration_name, defining_types, procedure_key, public_interface,
+                        selected_workers, selection_index, selection_paths, signature_key, signatures)
+from .images import bounded_worker, method_targets, supplier_order
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
 
@@ -175,11 +176,6 @@ def hidden_type_names(packages, images, request):
             yield key, label
 
 
-def signatures(image):
-    yield from (m["signature"] for m in image["members"])
-    yield from (s["source"] for s in image["slices"])
-
-
 def loan_roots(signatures, key):
     """Supply each checked worker, even when it has no exact lender."""
     for sig in signatures:
@@ -224,10 +220,28 @@ def declaration_query(packages, images, entry, *, contract):
                       for worker in methods.values())
     targets = set()
     templates = symbols("templates")
+    requested_templates = templates.copy()
     request.update(templates=[], templateBindings=[])
     if contract:
-        request["units"] = []
+        request.update(units=[], publicSlots=[])
+        public = set()
         dispatch = needed.copy()
+        # Definition headers can refer to imported storage without calling a worker.
+        nominals = nominals or bool(templates)
+        if needed:
+            # Load the workers and storage that carry host grants.
+            paths = images.store.derive("selection-paths", root.key, "admission-graph",
+                                        lambda: selection_paths([selection_index(images, pkg) for pkg in packages]))
+            reached = selected_workers(paths, needed.intersection(paths))
+            needed.update(reached)
+            nominals = nominals or bool(reached)
+            if reached:
+                # Public frames can expose a provider's operand type even
+                # when the requested entry never calls those workers.
+                for module in logical.values():
+                    public.update(module["core"].values())
+                    public.update(w for methods in module["inherent"].values() for w in methods.values())
+                    templates.update(module["templates"].values())
         visible = {s for _, s in public_names(root.identity, logical, "nominals")}
     else:
         request.update(headers=[], loanRoots=[])
@@ -248,44 +262,54 @@ def declaration_query(packages, images, entry, *, contract):
                         name = d.get("sourceName") or declaration_name(p["name"])
                         if name.rsplit(".", 1)[-1] == label:
                             request["headers"].append(([], [d]))
-    for pkg in reversed(packages):
+    owners = {}
+    wanted_headers = set()
+    for pkg in supplier_order(reversed(packages)):
         if not needed and not templates and not targets and not nominals:
             break
         image = images.header(pkg)
         if contract:
-            unit = dict(headers=[], slices=[], members=[], methods=[], residents=[], records=[])
+            unit = dict(headers=[], slices=[], members=[], methods=image["methods"], residents=[], records=[])
             request["units"].append(unit)
-            if templates:
-                # Nested expansions see the defining file's private names and catalogs.
-                unit.update((k, image[k]) for k in unit if k != "residents")
-                request["templates"].extend(image.get("templates", ()))
-                request["templateBindings"].extend(image.get("templateBindings", ()))
-                continue
+            if routes := image.get("routes"):
+                unit["routes"] = [r for r in routes if r[0] in needed]
             # A dependency can extend the selected method. Its associated
             # types need not appear in any slot of the generic frame.
-            unit["methods"] = [(n, row) for n, row in image["methods"] if n in dispatch]
-            for _, row in unit["methods"]:
+            for n, row in unit["methods"]:
+                if n not in dispatch:
+                    continue
                 needed.update(method_targets(row))
                 nominals = nominals or bool(row["families"] or row.get("receivers")) or any(
                     isinstance(t, dict) for ts, _ in row["targets"] for t in ts)
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.
-            rows = [form for form in image.get("templates", ()) if form[0] in templates]
+            # Unselected callable headers contribute public operand types.
+            # Only a requested definition needs its statement rows.
+            rows = [(key, form if key in requested_templates else dict(form, body=[]))
+                    for key, form in image.get("templates", ()) if key in templates
+                    and (key in requested_templates or form["statements"] or form.get("signature"))]
             request["templates"].extend(rows)
-            files = {row["file"] for _, row in rows if row["statements"]}
+            files = {row["file"] for _, row in rows if contract or row["statements"]}
             request["templateBindings"].extend(s for s in image.get("templateBindings", ()) if s[0] in files)
             templates.difference_update(key for key, _ in rows)
         if not needed and not targets and not nominals:
             continue
         checked = [s for s in signatures(image) if s["name"] in needed]
         names = {s["name"] for s in checked}
+        headers = {signature_key(s) for s in checked}
         if contract:
             slices = [s for s in image["slices"] if s["source"]["name"] in names]
             # An exclusive worker has hidden coordinate slots. The compiler
             # projects its grants and effects onto the public slice arguments.
             workers = names | {bounded_worker(s) for s in slices}
-            selected = [m for m in image["members"] if m["signature"]["name"] in workers]
+            selected = []
+            for member in image["members"]:
+                frame = member["signature"]
+                if frame["name"] in workers:
+                    selected.append(member)
+                elif frame["name"] in public:
+                    request["publicSlots"].extend(a["ty"] for a in frame["args"] if isinstance(a["ty"], dict))
             # A grant or a default condition uses the callee's frame, which
             # can belong to a private helper or a different package.
             for m in selected:
@@ -309,23 +333,41 @@ def declaration_query(packages, images, entry, *, contract):
                 slots = [a["ty"] for d in declarations for a in d["args"]]
                 physical = set(LINKED_TYPE.findall(json.dumps(slots)))
                 written = (p for file in image["headers"] for d in file["declarations"]
-                           if (p := d["procedure"]) and declaration_name(p["name"]) in names)
+                           if (p := d["procedure"]) and procedure_key(file, d) in headers)
                 # Storage expansion can hide even a public alias from the checked slots.
                 nominals = not physical <= visible or not annotated_names(written) <= physical
             if nominals:
                 unit["records"] = image["records"]
         else:
             request["loanRoots"].extend(loan_roots(checked, "name"))
+        wanted_headers.update(headers)
+        output = unit["headers"] if contract else request["headers"]
         for file in image["headers"]:
-            rows = [d for d in file["declarations"]
-                    if (declaration_name(d["procedure"]["name"]) in names if d["procedure"] else nominals)]
-            if rows:
-                if contract:
-                    unit["headers"].append(dict(file, declarations=rows))
-                else:
-                    request["headers"].append((file["frameNames"], rows))
+            owners.setdefault(file["file"], (file, output))
         needed.difference_update(names)
-    if not contract:
+    # Source and archive imports can share a supplier. Read each file once.
+    for file, output in owners.values():
+        # An implementation can replace the call while the method
+        # still supplies the checked interface.
+        rows = []
+        for d in file["declarations"]:
+            proc = d["procedure"]
+            if proc:
+                if procedure_key(file, d) not in wanted_headers:
+                    continue
+            elif not nominals:
+                continue
+            rows.append(d)
+        if rows:
+            output.append(dict(file, declarations=rows) if contract else (file["frameNames"], rows))
+    if contract:
+        # A receiver binding can consume a type argument. Keep the original
+        # dispatch table for typed calls, including extensions from other images.
+        dispatch.update(n for unit in request["units"] for m in unit["members"] if m.get("callTypes")
+                        for n, args in zip(m["calls"], m["callTypes"]) if args)
+        for unit in request["units"]:
+            unit["methods"] = [(n, row) for n, row in unit["methods"] if n in dispatch]
+    else:
         request["hiddenTypes"] = list(hidden_type_names(packages, images, request))
     return request
 

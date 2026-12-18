@@ -5,20 +5,20 @@ pub fn run_pair(gate reject:Gate):Score
   outer := Pair(2, 9)
   picked:Pair := match try fields.probe(gate)
     ok(_) => outer
-    err(_) => Pair(7, fields.checked(3, reject)?)
+    err(_) => Pair(7, fields.checked(3, reject))
   outer = Pair(9, 2)
   return Score(picked.left) * 10 + Score(picked.right)
 
 pub fn run_nested(gate reject:Gate):Score
   picked:Nest := match try fields.probe_nested(gate)
     ok(value) => value
-    err(_) => Nest(Pair(4, 5), fields.checked(6, reject)?)
+    err(_) => Nest(Pair(4, 5), fields.checked(6, reject))
   return Score(picked.pair.left) * 100 + Score(picked.pair.right) * 10 + Score(picked.tail)
 
 pub fn run_effect(gate reject:Gate):Score
-  fields.mark(10)?
+  fields.mark(10)
   picked:Pair := match try fields.probe(gate)
-    ok(value) => Pair(fields.tagged(20, value, reject)?, fields.tagged(21, 9)?)
-    err(_) => Pair(fields.tagged(30, 7, reject)?, fields.tagged(31, 3)?)
-  fields.mark(40)?
+    ok(value) => Pair(fields.tagged(20, value, reject), fields.tagged(21, 9))
+    err(_) => Pair(fields.tagged(30, 7, reject), fields.tagged(31, 3))
+  fields.mark(40)
   return Score(picked.left) * 10 + Score(picked.right)

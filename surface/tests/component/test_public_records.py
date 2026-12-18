@@ -30,21 +30,21 @@ IMPORTED = """module application
 import shapes as sh
 pub fn run [trap](n:sh.Wide, flag:bool):sh.Wide
   original := sh.Pair(sh.Count(n), flag)
-  saved := sh.copy(original)?
+  saved := sh.copy(original)
   original = sh.Pair(0, false)
-  nested := sh.wrap(saved)?
+  nested := sh.wrap(saved)
   projected := nested.item
   nested = sh.Bundle(sh.Pair(0, false), 0)
-  returned := sh.unwrap(sh.Bundle(projected, 1))?
+  returned := sh.unwrap(sh.Bundle(projected, 1))
   if returned.ready return sh.Wide(returned.left) + 1
   return sh.Wide(returned.left)
 """
 DIRECT = """module application
 import shapes as sh
 pub fn run [trap](n:sh.Wide, flag:bool):sh.Wide
-  value := sh.make(n, flag)?
-  first := sh.copy(value)?.left
-  second := sh.wrap(value)?.item.left
+  value := sh.make(n, flag)
+  first := sh.copy(value).left
+  second := sh.wrap(value).item.left
   if first != second return 0
   if flag return sh.Wide(first) + 1
   return sh.Wide(second)
@@ -66,7 +66,7 @@ class PublicRecords(unittest.TestCase):
         self.source.write_text(IMPORTED)
 
     def test_copies_and_direct_projections_preserve_the_scalar_histories(self):
-        grouped = DIRECT.replace('sh.copy(value)?.left', '(value).left')
+        grouped = DIRECT.replace('sh.copy(value).left', '(value).left')
         cases = self.packet['behaviors']
         for name, source in [('copied', IMPORTED), ('direct', DIRECT), ('grouped', grouped)]:
             with self.subTest(form=name):

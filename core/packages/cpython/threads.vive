@@ -8,5 +8,5 @@ pub opaque record PyAcquired dispose c vive_cpython_release_gil gil:word
 extern c noescape fn detach_thread -> state = PyEval_SaveThread nonnull
 extern c noescape fn ensure_gil -> state = PyGILState_Ensure value
 
-pub fn py_allow_threads():PyDetached => .(detach_thread()?)
-pub fn py_ensure_gil():PyAcquired => .(ensure_gil()?)
+pub fn py_allow_threads():PyDetached => .(detach_thread())
+pub fn py_ensure_gil():PyAcquired => .(ensure_gil())

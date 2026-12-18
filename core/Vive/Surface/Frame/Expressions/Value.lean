@@ -171,10 +171,10 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
       return ← issue op lhs y dest expected
   if ← booleanXor op lhs rhs dest then
     scalarResult op.toSite "bool" dest expected fun out =>
-      discard <| walk false none [] op lhs rhs (.xor out)
+      discard <| walk [] [] op lhs rhs (.xor out)
   else
-    let contextual ← openPrecision lhs (operandContext <$> get)
-    walk contextual none [] op lhs rhs (.number dest expected)
+    let widths ← infixWidths lhs (operandContext <$> get)
+    walk widths [] op lhs rhs (.number dest expected)
 where
   step (op : Token) (lhs rhs : Expr) (target : InfixReceiver) (left : Option String) : Compile String := do
     match target with
@@ -198,7 +198,7 @@ where
 
   -- Select the left operand's width before descending. A completed
   -- arithmetic result occupies its own slot before the right operand runs.
-  walk (contextual : Bool) (width : Option Expr) (rest : List (String → Compile String)) (op : Token) (lhs rhs : Expr)
+  walk (widths : List OperandWidth) (rest : List (String → Compile String)) (op : Token) (lhs rhs : Expr)
       (target : InfixReceiver) : Compile String :=
     let start := do rest.foldlM (fun x advance => advance x) (← step op lhs rhs target none)
     match lhs with
@@ -207,15 +207,15 @@ where
       match target with
       | .xor _ =>
         if child.text != "^" then start else do
-          walk false none (next::rest) child a b (.xor (← freshSlot "bool"))
+          walk [] (next::rest) child a b (.xor (← freshSlot "bool"))
       | .number dest expected => do
         let peer := if op.text == "^" then some rhs else none
         if !arithmeticOperator child.text || (← booleanXor child a b none peer) then start
-        else if !contextual then walk false none (next::rest) child a b (.number none none)
         else
-          let (ty,width) ← (operandContext (← get)).infixReceiver width op lhs rhs
-            (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
-          walk true width (next::rest) child a b (.number (← ty.mapM freshSlot) none)
+          let ty ← widths.head?.bindM fun w => do
+            (operandContext (← get)).infixReceiver w op lhs rhs
+              (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
+          walk widths.tail (next::rest) child a b (.number (← ty.mapM freshSlot) none)
     | _ => start
 
 private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out : String) : Compile Bool := do
@@ -232,10 +232,10 @@ private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out 
   return true
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
-    (dest expected : Option String) (checked : Bool) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
   let contextual : Compile (Option String) := do
-    if let some x ← eval.contextual? t args context dest checked then return x
+    if let some x ← eval.contextual? t args context dest then return x
     if t.intrinsic "static" then
       let #[expr] := args | problem t "static expects one floating expression"
       return ← floatConstant t expr dest
@@ -335,12 +335,12 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let ty ← context.elim (floatInputType (bindingHint true) args) pure
         let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
         return ← floatArithmetic t.toSite ty t.text inputs.toList dest
-      if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
+      if t.text == "maskof" then return ← codeMask t args fun value => eval.value value dest expected
       if t.text == "nameof" then
         if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
         if args.size == 2 then
           let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
-          return ← codeSpelling t book (← eval.wordInput args[1]!) dest
+          return ← codeSpelling t book (eval.wordInput args[1]!) dest
         problem t "nameof expects a field or a code family and its numeric value"
       if let some read := ResidentRead.ofName? t.text then
         let (src,ty) ← residentSource read t args
@@ -380,22 +380,10 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         emit t.toSite (t.text :: r :: args.toList)
         return r
     if let some ty ← numericConstructor? t then
-      let #[a] := args | problem t "numeric conversion expects one argument"
-      let shapes := (← get).shapes
-      let kind := shapes.scalar? ty
-      if kind == some .word then
-        if let some dst := dest then
-          if let some target := (← placeType dst).filter shapes.narrowsWord then
-            let arg := if let .name n := a then n.text else "value"
-            conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
-      if let some precision := kind.bind shapes.floatSpelling? then
-        return ← scalarResult t.toSite ty dest expected fun dst => do
-          if ← (operandContext (← get)).untypedFloat a then discard <| eval.value a (some dst)
-          else discard <| toFloat t.toSite precision (← eval.numberInput a) (some dst)
-      return ← eval.convertInteger t.toSite a ty dest expected true
+      return ← eval.convertNumber t args ty dest expected
     return none
   if let some x ← intrinsic then return x
-  if let some result ← eval.callResult? t args context dest checked (some t.text) then return result
+  if let some result ← eval.callResult? t args context dest (some t.text) then return result
   requireVisibleCall t
   let env ← get
   -- Failed alias binding leaves valid constructors out of the layout index.
@@ -415,15 +403,14 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   syntaxP <| Surface.parseError t "S_NAME" reason
 
 def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
-    (expected : Option String := none) (checked := false) : Compile String := do
+    (expected : Option String := none) : Compile String := do
   -- Ordinary calls need no place selection. Loans and membership tests
   -- still go through the receiver and predicate rules below.
-  let call := if let .propagate _ arg := e then arg else e
-  if let .call t args := call then
-    if !scalarPlaceRead call && !predicateSyntax call then
-      return ← eval.callValue call t args dest expected (checked || e matches .propagate ..)
+  if let .call t args := e then
+    if !scalarPlaceRead e && !predicateSyntax e then
+      return ← eval.callValue e t args dest expected
   let e ← eval.prepareSelection e
-  if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
+  if let some selected ← fixedPacket? e then return ← eval.value selected dest expected
   if let some (site,payload,start,count) ← bitField? bindingType e then
     let op := bitOperation site
     let full := count matches .literal _ 64
@@ -472,10 +459,17 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
             | _ => eval.value e
           readInteger e.site out src r
           return out
-        if let (.name t, some out, .checked) := (e,dest,r.fit) then
+        if let (some out, .checked) := (dest,r.fit) then
           if r.referent?.isSome || shapes.isInteger from_ || shapes.boolean from_ then
-            let src := (← get).calls.nominals.visible from_
-            conversionError t out ty s!"'{t.text}' has type {src}" t.text
+            let s ← get
+            -- A selector's binding hint can default to word. Require the declared type.
+            let selected := (e matches .field .. | .index ..) &&
+              shapes.placeEvidence s.inputViews.lookup e == some from_
+            if (e matches .name ..) || selected then
+              let arg := s.writtenOperand? e
+              let subject := arg.elim "The value" fun name => s!"'{name}'"
+              let name := arg.getD "value"
+              conversionError (e.site.token name) out ty s!"{subject} has type {s.calls.nominals.visible from_}" name
   if e matches .field .. | .index .. then
     if let some path ← hostPath? e then
       let out ← readHost eval.coordinateInput path dest
@@ -490,7 +484,6 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       return ← eval.value (.name (op.toSite.token result)) dest expected
     publishResult op.toSite dst result
     return dst
-  | .propagate _ arg => eval.value arg dest expected true
   | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>
     eval.readWindow e parent site first count dest expected
   | .literal t n =>
@@ -515,7 +508,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
           emit field.toSite ["int.set",out,p ++ "." ++ field.text]
     eval.readField e base field dest expected
   | .index base s idx => eval.readIndex e base s idx dest
-  | .call t args => eval.callValue e t args dest expected checked
+  | .call t args => eval.callValue e t args dest expected
   | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
 end Vive.Surface.Frame.Expressions

@@ -12,7 +12,7 @@ fn change edit state:Editor edit item:Resident
       seen++
       order = order * 33 + tag
       if replace != 0
-        fresh := owner.from(tag + 1000)?
+        fresh := owner.from(tag + 1000)
         drop box
         move fresh box
       value += seen
@@ -20,20 +20,20 @@ fn change edit state:Editor edit item:Resident
 bind edit_mut_item<Editor,Resident> change
 
 fn first_right edit left child:mutslice<Resident> edit state:Editor
-  slice_first_mut(..)?
+  slice_first_mut(..)
 
 fn visit edit child:mutslice<Resident> op index edit state:Editor
-  if op == 0 return slice_first_mut(..)?
-  if op == 1 return slice_last_mut(..)?
-  if op == 2 return slice_get_mut(..)?
-  if op == 3 return slice_iter_mut(..)?
-  if op == 4 return slice_iter_mut_rev(..)?
+  if op == 0 return slice_first_mut(..)
+  if op == 1 return slice_last_mut(..)
+  if op == 2 return slice_get_mut(..)
+  if op == 3 return slice_iter_mut(..)
+  if op == 4 return slice_iter_mut_rev(..)
   split.call first_right child index state ?
 
 fn choose edit left right:mutslice<Resident> mode index edit state:Editor
   op := mode >> 1
-  if (mode & 1) == 0 return visit(edit left, op, index, edit state)?
-  visit(edit right, op, index, edit state)?
+  if (mode & 1) == 0 return visit(edit left, op, index, edit state)
+  visit(edit right, op, index, edit state)
 
 fn close take item:Resident
   unpack item box value
@@ -50,27 +50,27 @@ fn emit value:word edit out:mutbytes edit pos
   pos++
 
 pub fn edit_case edit out:mutbytes n cut mode index options -> result
-  vec := buffer.init<Resident>(n)?
-  on fail settle(move vec)?
+  vec := buffer.init<Resident>(n)
+  on fail settle(move vec)
   for id in 1..=n
-    item := Resident(owner.from(id)?, id * 17)
-    on fail close(move item)?
+    item := Resident(owner.from(id), id * 17)
+    on fail close(move item)
     buffer.put(vec, item)?
   state := Editor(0, 7, options & 255, options >> 8)
   status := 0
   if try split.call(choose, vec, cut, mode, index, state) then status = 1
   unpack state seen order halt replace
   pos := 0
-  emit(status, ..)?
-  emit(seen, ..)?
-  emit(order, ..)?
+  emit(status, ..)
+  emit(seen, ..)
+  emit(order, ..)
   while try buffer.take(vec, item)
     unpack item box value
     let tag
     using box
       tag = box[0]
-    emit(tag, ..)?
-    emit(value, ..)?
+    emit(tag, ..)
+    emit(value, ..)
   retry
     buffer.release_empty vec or retry
   return pos

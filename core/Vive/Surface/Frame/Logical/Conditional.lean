@@ -14,7 +14,7 @@ def followsValue (tokens : Array Token) (i : Nat) : Bool :=
   let prev := tokens[i-1]!.text
   let called := (prev == "try" || prev == "invoke") && tokens[i+1]?.any fun t => t.text == "(" || t.text == "<"
   let c := prev.back
-  i > 1 && !called && (c.isAlphanum || ['_', ')', ']', '?', '"', '`'].contains c)
+  i > 1 && !called && (c.isAlphanum || ['_', ')', ']', '}', '?', '"', '`'].contains c)
 
 def seek (tokens : Array Token) (words : List String) (i depth : Nat) : Option Nat :=
   if h : i < tokens.size then

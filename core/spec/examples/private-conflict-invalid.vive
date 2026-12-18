@@ -3,4 +3,4 @@ domain Offset = 0..=255
 places: Length
 
 fn identity(n):Length => n
-pub fn wrong(n:Offset):Length => identity(n)?
+pub fn wrong(n:Offset):Length => identity(n)

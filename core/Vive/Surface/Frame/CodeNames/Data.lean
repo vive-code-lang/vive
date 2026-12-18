@@ -70,8 +70,8 @@ def Codes.indexedTable? (codes : Codes) (root : Token) (field : String) : Except
 def TableScope.readColumn (s : TableScope) (symbols : Option Source.Symbols) (codes : Codes)
     (root : Token) (field : String) : Except String TableRead := do
   if let some item := s.field? symbols root field then return item
-  let some read ← codes.indexedTable? root field | throw s!"unknown column '{root.text}::{field}'"
-  return read.bound read.target.text
+  let some item ← codes.indexedTable? root field | throw s!"unknown column '{root.text}::{field}'"
+  return item.bound item.target.text
 
 /-- A template can use tables generated with its body, then those in
     its defining file. Substituted operands retain their own module. -/

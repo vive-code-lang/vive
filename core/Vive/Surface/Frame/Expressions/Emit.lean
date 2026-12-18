@@ -47,8 +47,9 @@ def conversionError (t : Token) (dst ty source : String) (arg := "value") : Comp
   let named := dst != anonymousResult && !privateName dst && ctx.reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"
   let hint := if ctx.shapes.boolean ty then s!"Use a comparison such as {arg} != 0."
-    else if (Core.TypeExpr.nominalName? ty).isSome then s!"Rename the type parameter before converting to {target}."
-    else s!"Use {target}({arg}) to check the conversion."
+    else
+      let cast := if Core.reservedTypeName ty || ctx.calls.parameters.contains ty then target else "."
+      s!"Use {cast}({arg}) to check the conversion."
   syntaxP <| parseError t "S_TYPE" s!"{place} expects {expected}. {source}. {hint}"
 
 def floatResult (site : Site) (ty : String) (dest : Option String)

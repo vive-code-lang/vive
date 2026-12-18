@@ -15,17 +15,17 @@ fn probes<T:ord> ring:&Deque<T> queries:&Vector<T>, n mode edit h
     if mode >= 4 then at = (i * 2654435761 + 109) & (n - 1)
     let needle:&T
     if mode < 6
-      needle = vector_get(queries, at)?
+      needle = vector_get(queries, at)
     else
-      needle = deque_get(ring, at)?
+      needle = deque_get(ring, at)
     using needle
     pos, found := 0, 0
     if op == 0
-      pos = deque_lower_bound(ring, needle)?
+      pos = deque_lower_bound(ring, needle)
     else if op == 1
-      pos = deque_upper_bound(ring, needle)?
+      pos = deque_upper_bound(ring, needle)
     else
-      pos, found = deque_binary_search(ring, needle)?
+      pos, found = deque_binary_search(ring, needle)
     h = (h * 33 + pos) * 33 + found
     op += 1
     if op == 3 then op = 0
@@ -43,25 +43,25 @@ static for Item owns in [(word, false), (owner, true)]
     pivot, count := 0, 0
     if mode & 1 != 0 then pivot = n >> 2
     if 2 <= mode && mode < 6 then count = n
-    using ring := deque_init<Item>(n)?
-    using keys := vector_init<Item>(count)?
+    using ring := deque_init<Item>(n)
+    using keys := vector_init<Item>(count)
     for i in ..n
       rank := priority(source_id(i, pivot))
       tag := priority(i) + (i & 1)
       static if owns
-        using on fail item := owner.from(rank, rank ^ 90)?
-          place(edit ring, i, pivot, move item)?
+        using on fail item := owner.from(rank, rank ^ 90)
+          place(edit ring, i, pivot, move item)
         if i < count
-          using on fail key := owner.from(tag, tag ^ 90)?
-          vector_push(edit keys, move key)?
+          using on fail key := owner.from(tag, tag ^ 90)
+          vector_push(edit keys, move key)
       static else
-        place(edit ring, i, pivot, move rank)?
-        if i < count then vector_push(edit keys, move tag)?
+        place(edit ring, i, pivot, move rank)
+        if i < count then vector_push(edit keys, move tag)
 
     h := 7
-    probes(&ring, &keys, n, mode, edit h)?
+    probes(&ring, &keys, n, mode, edit h)
     while try invoke vector_pop(edit keys, item)
-      fold_{Item}(move item, edit h)?
+      fold_{Item}(move item, edit h)
     while try invoke deque_pop_front(edit ring, item)
-      fold_{Item}(move item, edit h)?
+      fold_{Item}(move item, edit h)
     return h

@@ -263,7 +263,12 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
 def CallFrame.remaining (cs : CallFrame) (args : Arguments) (ok : Bool) : Read (List Surface.Frame.Close) := do
   if args.owners.isEmpty then return []
   let lenders := (← read).calls.resultLenders cs.signature (results := cs.signature.results ok)
-  let (held,done) := args.owners.partition (Surface.Frame.TemporaryOwner.lent lenders)
+  let mut owners := args.owners
+  if !cs.signature.logical && owners.any (!·.onSuccess) then
+    let live := if ok then cs.signature.frame.ok else cs.signature.frame.err
+    let kept := live.withLive fun alive => Std.HashSet.ofList ((cs.signature.inputs.filter alive).map (·.name))
+    owners := owners.map fun o => {o with onSuccess := o.returned kept}
+  let (held,done) := owners.partition (Surface.Frame.TemporaryOwner.lent lenders)
   for step in held.reverse do register step.site step.words
   return done.map (·.toClose)
 
@@ -398,20 +403,20 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
   return w.target
 
 def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Check.Continuation)
-    (enter : Core.Check.Continuation → Read Unit) : Read Unit := do
+    (enter : Core.Check.Continuation → Read Unit) (success? : Option (Read Unit) := none) : Read Unit := do
   let some steps := args.onRefusal | return ← enter edge
   let keep := markOf (← get).scope.rescue.closing
   let captured := steps.takeWhile (·.id != keep)
-  if captured.isEmpty then return ← enter edge
+  if captured.isEmpty && success?.isNone then return ← enter edge
   let enter := fun e => args.invoke (enter e)
   let refused := fun no => (Rescue.mk (some no) captured).route
   let branch := fun yes no => do
     let err ← refused no
-    if captured.any (·.onSuccess) then
+    if success?.isSome || captured.any (·.onSuccess) then
       let ready ← label
       enter (.branch ready err)
       mark site ready
-      releaseInputs captured
+      success?.getD (releaseInputs captured)
       goto site yes
     else enter (.branch yes err)
   match edge with

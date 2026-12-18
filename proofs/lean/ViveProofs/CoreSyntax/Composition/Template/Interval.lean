@@ -52,7 +52,7 @@ theorem copy_span (s : Selection path b out) (h : (parts b)[i]? = some p) (live 
     j*Parser.Family.Output.width b+1 + offset (parts b) i + p.source.length ≤ out.length := by
   have span := member_span b h
   have len := Parser.Family.Output.Copies.size s
-  simp only [Array.length_toList] at len
+  simp only [List.length_zipIdx,Array.length_toList] at len
   have lo := Nat.mul_le_mul_right (Parser.Family.Output.width b) (Nat.succ_le_of_lt live)
   rw [Nat.succ_mul] at lo
   have space : b.body.rows.size+2 = Parser.Family.Output.width b := rfl

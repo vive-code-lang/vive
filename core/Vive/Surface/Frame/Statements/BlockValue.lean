@@ -15,7 +15,8 @@ def matchValueHead (c : Cursor) (binding : LocalHead) :=
 
 def yieldValue (t : Token) : Compile Unit := do
   let some target := (← get).blockValue? | problem t "yield requires a value block"
-  if ← accept "fail" then
+  let refusal ← accept "fail"
+  if refusal then
     if target matches .resident then return ← logicalExit (t.toSite.token "fail") true
     expect ";"
     return ← emitFailure t.toSite
@@ -45,15 +46,17 @@ private def selected (block : Compile Unit) : Compile Unit := do
   block
   if ← fallsThrough then problem opening "a value arm must yield a value or transfer control"
 
+private def withTarget (target : BlockValue) (block : Compile Unit) : Compile (Option BlockValue) := do
+  let outer := (← get).blockValue?
+  modify fun s => {s with blockValue? := some target}
+  readMatch (← peek) (selected block) true
+  modifyGet fun s => (s.blockValue?, {s with blockValue? := outer})
+
 private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Compile Unit := do
-  let previous := (← get).blockValue?
   let join ← freshLabel
-  modify fun s => {s with blockValue? := some (.slots names places join s.mark)}
-  readMatch (← peek) (selected block) true
+  let result ← withTarget (.slots names places join (← get).mark) block
   Expressions.mark site join
-  let result := (← get).blockValue?
-  modify fun s => {s with blockValue? := previous}
   if fresh then
     let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
     if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"
@@ -70,20 +73,19 @@ def tupleAssign (t : Token) (block : Compile Unit) : Compile Unit := do
   intoSlots t.toSite block names places fresh
 
 def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
-  let previous := (← get).blockValue?
   if Line.word (← get).cursor.tokens ((← get).cursor.pos+1) "match" then
-    discard take
+    syntaxP takeKeyword
     if t.text == "yield" then
-      unless previous.isSome do problem t "yield requires a value block"
+      if (← get).blockValue?.isNone then problem t "yield requires a value block"
       return ← readMatch (← peek) (selected block) true
-    modify fun s => {s with blockValue? := some (.exit (t.text == "return"))}
-    readMatch (← peek) (selected block) true
-    modify fun s => {s with blockValue? := previous}
+    discard <| withTarget (.exit (t.text == "return")) block
   else
     let (n,rest,ty,fresh) ← syntaxP matchDestination
-    unless fresh do return ← storeMatch t.toSite block (← writablePlace n)
+    unless fresh do
+      let dst ← writablePlace n
+      return ← intoSlots t.toSite block #[n] #[some dst] false
     if let some raw := ty then
-      let ty := localType (← get) raw
+      let ty ← localType raw
       let dst ← freshSlot ty
       intoSlots t.toSite block #[n] #[some dst] true
       shareInitial n dst ty rest

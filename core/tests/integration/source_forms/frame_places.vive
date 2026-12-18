@@ -69,7 +69,7 @@ pub proc rebound(val n:word, out?:word) ok(=, out) err(=)
   out = a ^ b
 
 proc advance_pair(a:u8, b:u8, val n:word) ok(=) err(=)
-  a, b = b, u8(n)?
+  a, b = b, u8(n)
 
 pub fn staged(n:word) -> result:word
   a:u8 := 11

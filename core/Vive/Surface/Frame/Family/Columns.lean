@@ -79,22 +79,25 @@ private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
 
 /-- An owner can supply an unsigned value. Other cells, member names
     and physical row locations pass through unchanged. -/
-def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option Codes) :
+def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option (Codes × String × Core.IR.WordWidth)) :
     Except String Source.Declaration := do
   let body ← d.body.mapIdxM fun i line => do
-    let values ← line.words.mapIdxM fun j raw => do
-      if i == 0 || j == 0 then return raw
-      let some codes := owner? i (j-1) raw | return raw
-      let n ← (CodeColumns.resolveNumber codes raw).tryCatch (invalidCodeRow line)
-      return toString n
-    return {line with content := .text values}
+    if i == 0 || !line.words.any (·.contains ':') then return line
+    let cells ← line.words.mapIdxM fun j raw => do
+      if j == 0 then return raw
+      let some (codes,field,width) := owner? i (j-1) raw | return raw
+      let invalid := fun msg => s!"column '{field}': {msg}"
+      let number ← (CodeColumns.resolveNumber codes raw).tryCatch (invalidCodeRow line ∘ invalid)
+      (CodeColumns.checkWidth width raw number).tryCatch (invalidCodeRow line ∘ invalid)
+      return toString number
+    return {line with content := .text cells}
   return {d with body}
 
 /-- Capture lexical selections while the physical rows still have
     per-token origins. Leave the family expansion itself intact. -/
 def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset := 0) :
     Except String Source.Declaration := do
-  let root := rows[0]!.origin.literal?
+  let root := rows[0]?.bind (·.origin.literal?)
   let (scopes,cells) := origins root rows
   let d ← CodeColumns.qualify d id
   let fields ← CodeColumns.columns d id
@@ -104,8 +107,10 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
   let before := some (offset + d.header.number)
   let home := s.labelReader root before
   let readers := scopes.map fun site => s.labelReader site before
+  let projected := !rows.isEmpty || s.issued.get.codes.contains d.header.words[1]!
   resolve d fun i j raw => do
-    let .unsigned _ := (← fields[j]?).encoding | none
+    let column ← fields[j]?
+    let .unsigned width := column.encoding | none
     guard (raw.contains ':' && !Core.ByteLiterals.packed raw)
     let name := Source.labelPath (raw.takeWhile (· != ':'))
     let index? := columns[j]?.join <|> do
@@ -115,7 +120,10 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
     let select := (index?.bind (readers[·]?)).getD home
     -- A caller or sibling uses the instantiating catalog. Freeze a visible
     -- value before a loop reads this row in the template's defining file.
-    select name <|> (s.group? name).map fun _ => s
+    let codes ← select name <|> do
+      guard (projected && (s.group? name).isSome)
+      return s
+    return (codes,column.field,width)
 
 def generated (codes : Codes) (site? : Nat → Option RowOrigin) (d : Source.Declaration) :=
   (site? d.header.number).any fun o =>
@@ -124,7 +132,9 @@ def generated (codes : Codes) (site? : Nat → Option RowOrigin) (d : Source.Dec
 
 def read (s : Codes) (sites : Array RowOrigin) (r : Source.Rows.Row) (stop : Source.Rows.Cursor)
     (d : Source.Declaration) : Except String Source.Declaration := do
-  unless generated s (fun n => sites[n-1]?) d do return d
+  unless generated s (fun n => sites[n-1]?) d do
+    if (CodeColumns.schema? d).isNone || s.issued.get.codes.isEmpty then return d
+    return ← bind s d #[]
   let text := r.slice.str.extract r.slice.startPos ⟨stop.byte⟩
   let rows := (Source.Rows.fields text).mapIdx fun i row => ExpandedRow.mk row (sites[r.number-1+i]?.getD {number := i+1})
   bind s d rows

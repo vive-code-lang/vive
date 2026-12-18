@@ -5,4 +5,4 @@ pub domain Word = word
 pub domain Digit = 0..=9
 
 pub fn read(val x:Digit):Digit
-  return Digit(db.round_trip(word(x))? - 100)
+  return Digit(db.round_trip(word(x)) - 100)

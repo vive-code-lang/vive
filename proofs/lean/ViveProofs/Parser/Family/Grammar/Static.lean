@@ -136,7 +136,7 @@ theorem count (valid : StaticSchema g) (src : Counted n s rows t) : Syntax g (re
 
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :
     Syntax g (ref "static-header") s t := by
-  obtain ⟨kw,for_,_,v,_,ps,mark,tb,_⟩ := h
+  obtain ⟨kw,for_,_,v,_,ps,⟨mark,_⟩,tb,_⟩ := h
   have name := selectionHead valid.toSchema ps
   have raw := (src.advance.advance.span ps.span.1).advance
   have rows_ : Syntax g (ref "family-rows") (advance v) t := by

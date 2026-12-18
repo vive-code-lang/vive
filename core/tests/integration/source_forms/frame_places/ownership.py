@@ -22,31 +22,31 @@ def edit_origins(work):
         assert result.returncode == 1, result
         return result.stderr
 
-    message = refusal('  return bump(start)?\n')
+    message = refusal('  return bump(start)\n')
     assert 'client.vive:3:15' in message and 'counter.vive:1:' in message, message
     assert 'edit cursor' in message and 'edit start' in message and 'val start' in message, message
     # Physical forwarding has no argument marker. The checked graph supplies the write site.
     message = refusal('  invoke bump(start, out) ?\n  return out\n')
     assert 'counter.vive:2' in message and 'edit start' in message, message
 
-    client.write_text(source.replace('(start:', '(val start:') + '  return bump(edit start)?\n')
+    client.write_text(source.replace('(start:', '(val start:') + '  return bump(edit start)\n')
     result = subprocess.check_output([BIN/'vive', 'run', client, 'entry', '41'])
     assert json.loads(result) == {'status': 'ok', 'result': 42}
 
     source = 'import counter (bump, update)\npub fn entry(counters:mutbytes) -> out:word\n'
-    message = refusal('  return update(edit counters)?\n')
+    message = refusal('  return update(edit counters)\n')
     assert 'counts:mutbytes' in message and "Remove 'edit'" in message, message
 
     source = ('import counter (bump, update)\nrecord Pair left:word right:word\n'
               'fn inspect(src:ref<word>, ignored:word) -> out:word\n  ref.word(out, src)\n'
               'pub fn entry(edit p:Pair) -> out:word\n')
-    client.write_text(source + '  return inspect(&p.left, bump(edit p.right)?)?\n')
+    client.write_text(source + '  return inspect(&p.left, bump(edit p.right))\n')
     subprocess.run([BIN/'vive', 'check', client], check=True, capture_output=True)
-    message = refusal('  place cursor = p.left\n  return inspect(&p.left, bump(..)?)?\n')
+    message = refusal('  place cursor = p.left\n  return inspect(&p.left, bump(..))\n')
     assert "'p.left' has a live read span or reference" in message, message
 
     source = source.replace("edit p:Pair", "edit p:word")
-    message = refusal('  place cursor = p\n  return inspect(&p, bump(..)?)?\n')
+    message = refusal('  place cursor = p\n  return inspect(&p, bump(..))\n')
     assert "'p' has a live read span or reference" in message, message
 
 
@@ -63,8 +63,8 @@ fn update(edit total, data:bytes) -> used
 pub fn combined(val n) -> out
   total := 4
   field := Item(7)
-  add_to(.., word(n), field.x)?
-  add_to(.., increment(n)? +% 1, 0)?
+  add_to(.., word(n), field.x)
+  add_to(.., increment(n) +% 1, 0)
   let input:bytes
   bytes.window input "xy" 0 2 ?
   invoke update(.., input[1,1], size)?
@@ -81,10 +81,10 @@ fn emit<T>(take x:T, val n:word) -> y:T ! y
   guard n != 0
 fn read(n) -> out
   x := u32(n)
-  return word(emit(move x,n)?)
+  return word(emit(move x,n))
 fn same(n) -> out ! out
   x := 9
-  return emit(move x, n)?
+  return emit(move x, n)
 pub fn converted(val n) -> out
   if try invoke read(n,r)
     return r
@@ -158,7 +158,7 @@ pub fn caller(val code) -> result
   on fail
     drop packed
     fail
-  value := inspect(edit view, code)?
+  value := inspect(edit view, code)
   drop packed
   return value
 """)

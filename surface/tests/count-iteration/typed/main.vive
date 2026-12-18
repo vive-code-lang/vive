@@ -59,9 +59,9 @@ pub fn run(which:Case, n m:N, flag:bool):Total
         seen += Total(i)
       seen += 1
     else if which == 10
-      seen += index_value(N(i))?
+      seen += index_value(N(i))
     else if which == 11
-      reply := sometimes(N(i), flag)?
+      reply := sometimes(N(i), flag)
       match reply
         Err => continue
         Ok(value) => seen += Total(value)

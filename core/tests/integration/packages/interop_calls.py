@@ -24,7 +24,7 @@ def template_delegates(work):
     firm = package(work, "firm", """import rates (price)
 extern c noescape fn observe(x:word) = note
 fn release(x:word)
-  observe(x +% 1)?
+  observe(x +% 1)
 type Kind = word
 fn target<T>(x:&T):word => 7
 fn adjust(edit x:word)
@@ -37,19 +37,19 @@ pub family Install callback K
   pub fn execute(x:word):word
     item := Item(x)
     drop item
-    n := K(x)?
-    return home(&x)? *% 100 +% given(&n)?
+    n := K(x)
+    return home(&x) *% 100 +% given(&n)
 fn total(a b:word):word => a +% b
 pub family Scoped
   fn price(n:word):word => 91
-  fn word<T>(x:&word):word => total(3,price(4)?)?
+  fn word<T>(x:&word):word => total(3,price(4))
   extern c noescape fn stored(x:&word) -> value:word = visit via word<word>
 """)
     (firm / "rates.vive").write_text("pub fn price(n:word):word => n +% 7\n")
     app = package(work, "client", """import firm (Install)
 extern c noescape fn observe(x:word) = note
 fn release(x:word)
-  observe(x +% 9)?
+  observe(x +% 9)
 type Kind = u8
 fn target<T>(x:&T):word => 99
 fn price(n:word):word => 17
@@ -59,7 +59,7 @@ instantiate Install target Kind
 namespace lane
   instantiate firm.Scoped
   extern c noescape fn current(x:&word) -> value:word = visit via word<word>
-  pub fn pair(x:word):word => current(&x)? *% 100 +% stored(&x)?
+  pub fn pair(x:word):word => current(&x) *% 100 +% stored(&x)
 """, firm.name)
     with (firm / "vive.toml").open("a") as manifest:
         manifest.write('[native]\ntrust=["firm@1/lib.vive"]\n')
@@ -89,7 +89,7 @@ pub interface Shop
 pub dynamic Printer = Shop
 pub fn print(port:&Printer, page:word)
   job := Ticket(page)
-  port.submit(move job)?
+  port.submit(move job)
 """)
     kiosk = package(tmp, "kiosk", "pub import press (Ticket as Stub, Printer, print)\n", "press")
     for root in (app, kiosk):
@@ -117,7 +117,7 @@ def signature_providers(tmp):
     source = """pub record Cell repr C value:word derive copy forget
 extern c noescape fn count() -> n:word = vv_owners_api
 pub fn same(x:Cell) -> out:Cell
-  n := count()?
+  n := count()
   guard n > 0
   return x
 """
@@ -139,8 +139,8 @@ pub fn same(x:Cell) -> out:Cell
 def provider_shapes(tmp):
     source = """extern c noescape fn count() -> n:word = host
 extern c noescape fn add(x:word) -> n:word = host
-pub fn one():word => count()?
-pub fn two(x:word):word => add(x)?
+pub fn one():word => count()
+pub fn two(x:word):word => add(x)
 """
     pkg = package(tmp, "calls", source)
     with (pkg / "vive.toml").open("a") as manifest:
@@ -149,7 +149,7 @@ pub fn two(x:word):word => add(x)?
     invoke(*emit, error="'host' has incompatible foreign parameter types")
     (pkg / "lib.vive").write_text(source.replace("= host", "= vive_two", 1))
     invoke(*emit, error="'vive_two' conflicts with a public package symbol")
-    (pkg / "lib.vive").write_text(source.replace("=> add(x)?", "=> count()? + x"))
+    (pkg / "lib.vive").write_text(source.replace("=> add(x)", "=> count() + x"))
     invoke(*emit)
 
 
@@ -158,14 +158,14 @@ def provider_aliases(tmp):
     for name, ty in [("meter", "u8"), ("scale", "word")]:
         package(tmp, name, f"""pub record Item repr C value:{ty} derive copy forget
 extern c noescape fn read(item:ref<Item>) -> value:word = read_{name}
-pub fn get(item:ref<Item>):word => read(item)?
+pub fn get(item:ref<Item>):word => read(item)
 """)
     app = package(tmp, "weights", """pub import meter (Item as Light, get as low)
 pub import scale (Item as Heavy, get as high)
 pub record Sample repr C value:u8 derive copy forget
 pub type Alias = Sample
 pub record Box<T> repr C item:Light derive copy forget
-pub fn total(a:ref<Box<slots<Sample>>>, b:ref<Heavy>):word => low(&a.item)? + high(b)?
+pub fn total(a:ref<Box<slots<Sample>>>, b:ref<Heavy>):word => low(&a.item) + high(b)
 """, "meter", "scale")
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('''[exports]
@@ -253,7 +253,7 @@ end
 pub fn observe(n:word):word
   pos:word := 9
   on fail return pos
-  before := step(n, 2, edit pos)?
+  before := step(n, 2, edit pos)
   return before + pos
 """)
     lib = tmp/'caller.so'
@@ -287,7 +287,7 @@ pub fn run(n:r.N):r.N
   pick := r.Pick.Fresh(n)
   match pick
     Pick(_) => return 0
-    Fresh(x) => return x + r.Fresh(x)?
+    Fresh(x) => return x + r.Fresh(x)
 """
     client.write_text(body)
     cache = tmp/'choices-cache'
@@ -320,7 +320,7 @@ sources=["step.vive", "count.vive"]
     (project / 'step.vive').write_text('implements `step-down` in n result?\n  call countdown n result ?\n  return ok\nend\n')
     (project / 'count.vive').write_text(
         'implements `countdown`(`steps-left`)\n  if `steps-left` == 0 return 0\n'
-        '  return `step-down`(`steps-left` - 1)? + 2\n')
+        '  return `step-down`(`steps-left` - 1) + 2\n')
     cache = tmp / 'count-cache'
     assert invoke(project, cache, 'run', '--entry', 'count.countdown', '--inputs', '13') == {
         'status': 'ok', 'result': 26}
@@ -363,7 +363,7 @@ def package_shared_requirements(tmp):
     body.write_text('fn api_step(v:word):word => 2\nnamespace lane\n'
                     '  places k:word\n  signature Step(v:word=1) -> out:word\n'
                     '  fn step(v:word):word => v\n  implements api_run(x)\n'
-                    '    f := fn:Step => step(v)?\n    let k\n    k = f()?\n    return x + k\n')
+                    '    f := fn:Step => step(v)\n    let k\n    k = f()\n    return x + k\n')
     result = invoke(project, cache, 'run', '--entry', 'workers.api_run', '--inputs', str(2**64 - 1))
     assert result == {'status': 'ok', 'result': 0}, result
 
@@ -378,7 +378,7 @@ def package_framed_peer(tmp):
         'fn identity(x:word):word = core(result)\n'
         '  set result x\n  return ok\nend\n'
         'pub fn inc(x:word):word\n'
-        '  return identity(x)? + 1\n')
+        '  return identity(x) + 1\n')
     assert invoke(project, tmp/'physical-cache', 'run', '--entry', 'math.inc', '--inputs', '41') == {
         'status':'ok','result':42}
 
@@ -398,8 +398,8 @@ pub family Pair(name, step, minimum)
     first = x
     second = x + max(step, minimum)
 pub family Series(prefix, offsets=[(first, 7)], minimum=1, delta=4)
-  static for pos delta in offsets
-    pub fn {prefix}_{pos}(x:word):word => x + max(delta, minimum)
+  static for pos amount in offsets
+    pub fn {prefix}_{pos}(x:word):word => x + max(amount, minimum)
   pub fn {prefix}_base(x:word):word => x + delta
 """)
     (project/'ops.vive').write_text("""import family (Pair, Series, Offsets)
@@ -422,11 +422,11 @@ implements score in x out?
   */
   implements := Keyword::implements
   guard implements == 2
-  a, b := left_pair(x)?
-  first, second := m.lane_skip_left_pair(18446744073709551615)?
-  guard left(x)? == b
-  guard m.lane_skip_left(18446744073709551615)? == second
-  guard m.lane_fixed_first(0)? == 7, m.lane_fixed_base(0)? == 4
+  a, b := left_pair(x)
+  first, second := m.lane_skip_left_pair(18446744073709551615)
+  guard left(x) == b
+  guard m.lane_skip_left(18446744073709551615) == second
+  guard m.lane_fixed_first(0) == 7, m.lane_fixed_base(0) == 4
   guard second == 1
   out = 10 *% a +% b
 """)
@@ -453,9 +453,9 @@ def signed_domain_calls(tmp):
     body = p / 'body.vive'
     header = 'import units as m\npub fn send(x:word):m.Item\n'
     high = 2**64 - 8
-    body.write_text(header + '  return m.id(x)?\n')
+    body.write_text(header + '  return m.id(x)\n')
     invoke(p, tmp / 'cache', 'check', error='expected pair@1/units.Item, found word')
-    body.write_text(header + '  return m.id(m.Item(i64.from_bits(x))?)?\n')
+    body.write_text(header + '  return m.id(m.Item(i64.from_bits(x)))\n')
     for x, expected in ((7, 7), (8, None), (high - 1, None), (high, -8)):
         result = invoke(p, tmp / 'cache', 'run', '--entry', 'reader.send', '--inputs', str(x))
         assert result == {'status': 'err' if expected is None else 'ok', 'result': expected}

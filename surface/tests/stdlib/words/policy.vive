@@ -1,7 +1,7 @@
 pub import std.words (total, count)
 
 pub fn find(data:span, key:word) -> found:word index:word
-  item := words.find(data,key)?
+  item := words.find(data,key)
   match item
     Some(i) => return 1, i
     None => return 0, 0

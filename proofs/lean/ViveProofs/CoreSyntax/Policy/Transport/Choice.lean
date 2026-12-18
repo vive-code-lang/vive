@@ -28,11 +28,6 @@ theorem named (ok : Elaboration.readTarget d.params ln spec = .ok (key,types)) :
   | some ts =>
     cases ts <;> simp only [Elaboration.readTarget,e] at ok <;> cases Except.ok.inj ok <;> simp [Named,e]
 
-/-- Static dispatch can choose a narrower implementation. Callers still
-    require the authority granted by the lexical declaration. -/
-def annotated (decl : Proc) (site : Line) :=
-  {site with requiresSpawn := site.requiresSpawn || decl.spawn? == some true}
-
 abbrev Actual := Nat × Option CallWindow
 
 def operation (target : Proc) (types : List Ty) (args : List Actual) : Op :=
@@ -69,6 +64,13 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred actuals
   selected : callTarget p methods decl inferred = .ok (target,types)
   issued : ∃ frame, resolveCall p methods (.ofProc frame) decl inferred actuals inputs = .ok (operation target types actuals)
+
+/-- On dispatch, preserve the requested method's inferred types and spawn
+    authority even if the implementation has fewer parameters. -/
+def annotated (c : Choice p scope methods d ln inv) (site : Line) :=
+  {site with
+    requiresSpawn := site.requiresSpawn || c.decl.spawn? == some true
+    resolvedCall := if c.target.name == c.decl.name then site.resolvedCall else some c.inferred}
 
 theorem Choice.typed (c : Choice p scope methods d ln inv) :
     ∃ frame args, callTypes c.decl (.ofProc frame) c.spelled args methods = .ok c.inferred := by

@@ -7,18 +7,18 @@ import "../../../bench/bit-reader/cursor.vive" (check_cursor)
 places: word
 
 static for T in [word i64]
-  pub fn last_{T}(count stride:T):T => wrapping_last_offset(count stride)?
+  pub fn last_{T}(count stride:T):T => wrapping_last_offset(count stride)
 
 pub fn layout_sample(width, shape strides:i64[]) -> first span relation
   axes:LayoutAxis[17] := ..0
-  n before extent := byte_layout_axes(axes[..shape.len], width shape strides)?
-  verdict := layout_relation(axes[..n], width)?
+  n before extent := byte_layout_axes(axes[..shape.len], width shape strides)
+  verdict := layout_relation(axes[..n], width)
   return before extent verdict
 
 # Copy the physical row's final byte through a logical writable projection.
 pub fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
-  using input := byte_plane_padded(src, ..)?
-  using output := byte_plane_mut_padded(dst, ..)?
+  using input := byte_plane_padded(src, ..)
+  using output := byte_plane_mut_padded(dst, ..)
   invoke byte_plane_readable src input y source ?
   invoke byte_plane_row_mut dst output y target ?
   if width > 0

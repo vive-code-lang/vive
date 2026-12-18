@@ -55,11 +55,11 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
-inductive InputOwner where
-  | lexical
-  | caller
-  | fragment (source : String × Nat)
-  deriving BEq
+structure WorkerInvocation where
+  provider : Document
+  worker : String
+  stop : Nat × Nat
+  exported? : Option Nat
 
 structure InputSites where
   places : Std.HashMap String Location
@@ -70,8 +70,8 @@ structure InputSites where
   localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
   /-- A statement's invocations share the sites of its explicit parameters. -/
   fragment : Thunk Symbols := .pure {}
-  /-- Public label, placeholder and the scope that supplied its name. -/
-  binders : Array (String × String × InputOwner) := #[]
+  operands : Thunk (Std.HashMap (Nat × Nat) (String × Option String)) := .pure {}
+  invocation? : Option WorkerInvocation := none
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 
@@ -481,7 +481,6 @@ private def Index.declared? (i : Index) (doc : Document) (names : SymbolLookup) 
     let s ← names t.text
     guard (s.kind == .variable)
     s.placeType? <|> i.calls.storageType? s.typeName
-  | .propagate _ e => i.declared? doc names e
   | e@(.field base field) => do
     if let some ty := i.declared? doc names base then
       if let some s := i.typedField? ty field.text then return ← s.placeType?

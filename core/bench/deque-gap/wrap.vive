@@ -6,31 +6,31 @@ arithmetic wrapping
 # Rotate the full ring before the push that will double its capacity.
 pub fn wrap_rotate<T> edit q:Deque<T>, n mode
   repeat (n >> 2) * mode
-    deque_push_back(edit q, deque_pop_front(edit q)?)?
+    deque_push_back(edit q, deque_pop_front(edit q))
 
 pub fn wrap_pop<T> edit q:Deque<T>, step -> item:T
-  if step & 1 == 0 return deque_pop_front(edit q)?
-  return deque_pop_back(edit q)?
+  if step & 1 == 0 return deque_pop_front(edit q)
+  return deque_pop_back(edit q)
 
 # The phase clock and complete lifecycle use the same four intervals.
 pub family WrappedWords mark
   arithmetic wrapping
   pub fn wrap_words_phase n mode phase:word -> result:word
-    mark(phase, 0)?
+    mark(phase, 0)
     h := 0
-    using q := deque_init<word>(n)?
+    using q := deque_init<word>(n)
       for i in ..n
         item := i
-        deque_push_back(edit q, move item)?
-      mark(phase, 1)?
-      wrap_rotate(edit q, n, mode)?
-      mark(phase, 2)?
+        deque_push_back(edit q, move item)
+      mark(phase, 1)
+      wrap_rotate(edit q, n, mode)
+      mark(phase, 2)
       last := n
-      deque_push_back(edit q, move last)?
-      mark(phase, 3)?
+      deque_push_back(edit q, move last)
+      mark(phase, 3)
       i := 0
       while try invoke wrap_pop(edit q, i, item)
         h = h * 33 + item
         i += 1
-    mark(phase, 4)?
+    mark(phase, 4)
     return h

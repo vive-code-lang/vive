@@ -21,11 +21,11 @@ pub fn run(gate reject:Gate):Answer
   original := Pair(2, 9)
   picked:Pair := match try leases.probe(gate)
     ok(_) => original
-    err(_) => Pair(7, fallback(reject)?)
+    err(_) => Pair(7, fallback(reject))
   original = Pair(9, 2)
   computed := Score(picked.left) * 10 + Score(picked.right)
 
   on fail fail
-  return match leases.finish(move held)?
+  return match leases.finish(move held)
     Ok(_) => Answer.Ok(computed)
     Err(code) => Answer.Err(code)

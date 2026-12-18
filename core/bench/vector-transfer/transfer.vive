@@ -5,7 +5,7 @@ arithmetic wrapping
 fn fill(edit vec:buffer<owner>, base count:word)
   for i in 0..count
     tag := base + i
-    vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+    vector_push(edit vec, owner.from(tag, tag ^ 90))
 
 # Record the length before removing the residents in reverse order.
 fn consume(take vec:buffer<owner>, edit h:word)
@@ -20,10 +20,10 @@ fn consume(take vec:buffer<owner>, edit h:word)
 pub fn transfer_trace(n m mode arg:word):word
   cap := n
   if mode == 0 then cap += arg
-  using on fail vec := vector_init<owner>(cap)?
-  fill(edit vec, 0, n)?
-  using on fail donor := vector_init<owner>(m)?
-  fill(edit donor, 100, m)?
+  using on fail vec := vector_init<owner>(cap)
+  fill(edit vec, 0, n)
+  using on fail donor := vector_init<owner>(m)
+  fill(edit donor, 100, m)
 
   h := 7 * 33
   needed := n + arg
@@ -47,12 +47,12 @@ pub fn transfer_trace(n m mode arg:word):word
 pub resource Duty box:owner
 
 fn push_duty(edit vec:buffer<Duty>, tag:word)
-  box := owner.from(tag, tag ^ 90)?
+  box := owner.from(tag, tag ^ 90)
   duty:Duty := .(move box)
   on fail
     unpack duty box
     drop box
-  vector_push(edit vec, move duty)?
+  vector_push(edit vec, move duty)
 
 fn settle(take vec:buffer<Duty>, edit h:word)
   while try invoke vector_pop(edit vec, duty)
@@ -65,16 +65,16 @@ fn settle(take vec:buffer<Duty>, edit h:word)
 
 pub fn held_transfer(first second split unused:word):word
   h := 7
-  vec := vector_init<Duty>(2)?
+  vec := vector_init<Duty>(2)
   on fail
     invoke settle vec h either
-  donor := vector_init<Duty>(1)?
+  donor := vector_init<Duty>(1)
   on fail
     invoke settle donor h either
-  push_duty(edit vec, first)?
-  push_duty(edit donor, second)?
-  vector_append(edit vec donor)?
-  suffix := vector_split_off(edit vec, split)?
+  push_duty(edit vec, first)
+  push_duty(edit donor, second)
+  vector_append(edit vec donor)
+  suffix := vector_split_off(edit vec, split)
   invoke settle suffix h either
   invoke settle vec h either
   invoke settle donor h either

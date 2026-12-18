@@ -50,7 +50,7 @@ class WordSpanBindings(unittest.TestCase):
   {kind}.load value input 0 ?
   return ok
 end
-pub fn read(input:{other}):word => first(input)?
+pub fn read(input:{other}):word => first(input)
 """
             with self.subTest(kind=kind), self.assertRaisesRegex(Diagnostic, f'expected {kind}'):
                 request('check', path='<source>', source=source)

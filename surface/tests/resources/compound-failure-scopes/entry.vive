@@ -2,10 +2,10 @@
 module entry
 import worker as w
 
-pub fn record_keep(flow:w.Flow, gate:w.Gate):w.Reply => w.record_keep(flow,gate)?
-pub fn record_replace(flow:w.Flow, gate:w.Gate):w.Reply => w.record_replace(flow,gate)?
-pub fn named_keep(flow:w.Flow, gate:w.Gate):w.Reply => w.named_keep(flow,gate)?
-pub fn named_replace(flow:w.Flow, gate:w.Gate):w.Reply => w.named_replace(flow,gate)?
+pub fn record_keep(flow:w.Flow, gate:w.Gate):w.Reply => w.record_keep(flow,gate)
+pub fn record_replace(flow:w.Flow, gate:w.Gate):w.Reply => w.record_replace(flow,gate)
+pub fn named_keep(flow:w.Flow, gate:w.Gate):w.Reply => w.named_keep(flow,gate)
+pub fn named_replace(flow:w.Flow, gate:w.Gate):w.Reply => w.named_replace(flow,gate)
 
 # The worker's private finalizer must keep its original binding.
 fn finish():bool => true

@@ -39,15 +39,15 @@ namespace cbor
     guard cursor <= room
     room -= cursor
     size := input.len
-    remaining := cbor_item_room(room, size, size)?
-    start := cbor_head_at(.., size)?
-    next = cbor_raw_at(.., start, input)?
+    remaining := cbor_item_room(room, size, size)
+    start := cbor_head_at(.., size)
+    next = cbor_raw_at(.., start, input)
 
   pub fn bytes_at: cbor_signature
     invoke cbor_string_at .. 2 input next ?
 
   pub fn text_at: cbor_signature
-    valid_utf8(input)?
+    valid_utf8(input)
     invoke cbor_string_at .. 3 input next ?
 
 # Canonical text keys, including each item's text header.
@@ -84,10 +84,10 @@ namespace cbor
     static for field in [cursor, count]
       guard field <= room
       room -= field
-    rest := cbor_item_room(..)?
-    next = cbor_key_at(..)?
+    rest := cbor_item_room(..)
+    next = cbor_key_at(..)
 
-  pub fn delta_key_at edit output, cursor -> next => cbor_key_at(output, cursor, 0, 6)?
+  pub fn delta_key_at edit output, cursor -> next => cbor_key_at(output, cursor, 0, 6)
 
   # The input word holds the two's-complement bits of a signed 64-bit integer.
   pub fn int_at edit output, cursor value -> next
@@ -98,8 +98,8 @@ namespace cbor
     invoke cbor_head_at .. 1 magnitude next ?
 
   pub fn nonce_at edit output, cursor nonce -> next
-    at := cbor_key_at(.., 56, 6)?
-    next = cbor_int_at(.., at, nonce)?
+    at := cbor_key_at(.., 56, 6)
+    next = cbor_int_at(.., at, nonce)
 
   pub fn priority_at edit output, cursor priority -> next
     invoke cbor_entry_key .. 6 9 priority 0 start ?
@@ -108,17 +108,17 @@ namespace cbor
   pub fn version_at edit output, cursor, version:bytes -> next
     size := version.len
     invoke cbor_entry_key .. 15 20 size size start ?
-    next = cbor_text_at(.., start, version)?
+    next = cbor_text_at(.., start, version)
 
   pub fn data_at edit output, cursor, data:bytes -> next
     size := data.len
     invoke cbor_entry_key .. 35 5 size size start ?
-    next = cbor_bytes_at(.., start, data)?
+    next = cbor_bytes_at(.., start, data)
 
   pub fn field_name_at edit output, cursor, field:bytes -> next
     size := field.len
     invoke cbor_entry_key .. 40 10 size size start ?
-    next = cbor_text_at(.., start, field)?
+    next = cbor_text_at(.., start, field)
 
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures edit output, cursor, frame:bytes -> next
@@ -130,12 +130,12 @@ namespace cbor
     invoke cbor_head_at output tagged 2 size marker?
     output[marker] = 0
     first := marker + 1
-    next = cbor_raw_at(.., first, frame)?
+    next = cbor_raw_at(.., first, frame)
 
   pub fn heads_at edit output, cursor count -> item
-    array := cbor_key_at(.., 50, 6)?
+    array := cbor_key_at(.., 50, 6)
     invoke cbor_head_at output array 4 count item?
 
   pub fn single_head_at: cbor_signatures
     invoke cbor_heads_at .. 1 item ?
-    next = cbor_cid_at(.., item, frame)?
+    next = cbor_cid_at(.., item, frame)

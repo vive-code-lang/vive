@@ -17,14 +17,14 @@ run_cmd
 record TimedKey repr C order time:i16 flags:u32 derive copy forget
 record TimedEnvelope repr C ignored:f32 order header:TimedKey order score:u8 derive copy forget
 pub fn order_nested(rows:mutview<TimedEnvelope>)
-  view_sort_unstable(rows)?
+  view_sort_unstable(rows)
 "
   let nested ← Vive.Source.load path [(path.toString,text ++ extra)]
   let env ← IO.ofExcept (certify nested "order_nested")
   let time := Keys.Key.member 0 (.integer ⟨true,.u16⟩) .unit
   if env.key ≠ .member 1 time (.member 2 (.integer ⟨false,.u8⟩) .unit) then
     throwError "expected ordering by signed nested time followed by unsigned score"
-  let wordClient := text ++ "\npub fn order_words(child:mutview<word>)\n  view_sort_unstable(child)?\n"
+  let wordClient := text ++ "\npub fn order_words(child:mutview<word>)\n  view_sort_unstable(child)\n"
   let files ← Vive.Source.load path [(path.toString,wordClient)]
   let _ ← IO.ofExcept (certifyWords files "order_words")
   for (file,before,after) in [

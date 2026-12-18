@@ -37,24 +37,24 @@ pub fn combine(mode:Mode, a b:N):Report
   final:Outcome := Ok(b)
   if mode >= 2 then work = Err(a)
   if mode == 1 || mode == 3 then final = Err(b)
-  return join(work, final)?
+  return join(work, final)
 pub fn copy(mode:Mode, a:N):Report
   work:Outcome := Ok(a)
   if mode >= 2 then work = Err(a)
-  changed := replace(work)?
-  return join(work, changed)?
-pub fn nested(a b:N):Report => join(pass(Err(a))?, pass(Err(b))?)?
+  changed := replace(work)
+  return join(work, changed)
+pub fn nested(a b:N):Report => join(pass(Err(a)), pass(Err(b)))
 pub fn project(mode:Mode, a b:N):N
   event:Event := Empty()
   if mode == 1
     event = Good(a)
   else if mode >= 2
     event = Bad(a, b)
-  return project_event(event)?
+  return project_event(event)
 pub fn flip(flag:bool):bool
   state:Switch := On()
   if flag then state = Off()
-  return turn(state)?
+  return turn(state)
 
 # The host cases record one tag and two payload words.
 fn observe(val report:Report) -> tag first second:word
@@ -64,13 +64,13 @@ fn observe(val report:Report) -> tag first second:word
     Cleanup(n) => return 2, word(n), 0
     Both(a, b) => return 3, word(a), word(b)
 pub fn test_combine(mode a b:word) -> tag first second:word
-  return observe(combine(Mode(mode), N(a), N(b))?)?
+  return observe(combine(Mode(mode), N(a), N(b)))
 pub fn test_copy(mode a:word) -> tag first second:word
-  return observe(copy(Mode(mode), N(a))?)?
+  return observe(copy(Mode(mode), N(a)))
 pub fn test_nested(a b:word) -> tag first second:word
-  return observe(nested(N(a), N(b))?)?
-pub fn test_project(mode a b:word):word => word(project(Mode(mode), N(a), N(b))?)
-pub fn test_flip(flag:word):word => word(flip(Flag(flag) != 0)?)
+  return observe(nested(N(a), N(b)))
+pub fn test_project(mode a b:word):word => word(project(Mode(mode), N(a), N(b)))
+pub fn test_flip(flag:word):word => word(flip(Flag(flag) != 0))
 
 # Observe the additional private outcome cases in either declaration order.
 fn result_words(val r:Outcome) -> tag n:word
@@ -78,34 +78,34 @@ fn result_words(val r:Outcome) -> tag n:word
     Ok(x) => return 0, word(x)
     Err(e) => return 1, word(e)
 pub fn return_contract() -> tag n:word
-  return result_words(pass(Err(0))?)?
+  return result_words(pass(Err(0)))
 fn copied(r:Outcome):Outcome
   x := r
   return x
 pub fn alias_return_contract() -> tag n:word
-  return result_words(copied(Ok(2))?)?
+  return result_words(copied(Ok(2)))
 fn pick(r:Outcome):N
   value:Outcome := r
   match value
     Ok(n) => return n
     Err(e) => return e
-pub fn body_annotation():word => word(pick(Err(3))?)
-fn first(r:Outcome) => pick(r)?
-pub fn callee_chain():word => word(first(Err(2))?)
-pub fn named_outcome():word => word(project_event(Good(3))?)
-pub fn zero_payload():word => word(turn(On())?)
+pub fn body_annotation():word => word(pick(Err(3)))
+fn first(r:Outcome) => pick(r)
+pub fn callee_chain():word => word(first(Err(2)))
+pub fn named_outcome():word => word(project_event(Good(3)))
+pub fn zero_payload():word => word(turn(On()))
 pub fn snapshot() -> tag n:word
   r:Outcome := Ok(1)
-  changed := replace(r)?
-  guard pick(changed)? == 3
-  return result_words(r)?
+  changed := replace(r)
+  guard pick(changed) == 3
+  return result_words(r)
 fn scoped(r:Outcome):Outcome
   if true
     r:Outcome := Err(3)
-    guard pick(r)? == 3
+    guard pick(r) == 3
   return r
 pub fn shadowed_local() -> tag n:word
-  return result_words(scoped(Ok(2))?)?
+  return result_words(scoped(Ok(2)))
 
 # Later cases repeat the same input and combine different payload widths.
 fn invert(val x:Outcome):Outcome
@@ -126,12 +126,12 @@ fn mixed(a:N, val b:Switch, c:Outcome, val d:Event, e:N):Outcome
 pub fn propagate(bit input:word) -> tag n:word
   work:Outcome := Ok(N(input))
   if Flag(bit) != 0 then work = Err(N(input))
-  return result_words(invert(pass(work)?)?)?
+  return result_words(invert(pass(work)))
 pub fn alias(input:word) -> tag n:word
   work:Outcome := Ok(N(input))
-  return result_words(second(work, work)?)?
+  return result_words(second(work, work))
 pub fn widths(bit input:word) -> tag n:word
   value := N(input)
   if Flag(bit) != 0
-    return result_words(mixed(0, Off(), Err(value), Empty(), value)?)?
-  return result_words(mixed(1, On(), Err(0), Bad(value,0), 1)?)?
+    return result_words(mixed(0, Off(), Err(value), Empty(), value))
+  return result_words(mixed(1, On(), Err(0), Bad(value,0), 1))

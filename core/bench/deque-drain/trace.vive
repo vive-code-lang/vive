@@ -32,11 +32,11 @@ pub family Drain T owned fill finish_ring fold_item dispose_item
         if try invoke deque_drain_close(move drain, q) return
 
   pub fn drained cap n front first stop style limit -> result
-    q := deque_init<T>(cap)?
+    q := deque_init<T>(cap)
     h := 0
     on fail finish_ring(move q, false, edit h)
-    fill(edit q, n, front)?
-    drain_range(edit q, first, stop, style, limit, edit h)?
-    h = 33 * h + deque_len(&q)?
+    fill(edit q, n, front)
+    drain_range(edit q, first, stop, style, limit, edit h)
+    h = 33 * h + deque_len(&q)
     finish_ring(move q, true, edit h)
     return h

@@ -17,7 +17,7 @@ namespace state
 pub fragment WithSlot syntax table index:word syntax item
   using index
     slots.take table index item ?
-    on fail state_insert(edit table, index, move item)?
+    on fail state_insert(edit table, index, move item)
     ..body
     slots.put table index item ?
 
@@ -31,7 +31,7 @@ namespace state
 
 # Construct the first resident only when the handle is empty.
 pub fragment EnsureState syntax handle syntax value
-  if handle.len == 0 then state_install(edit handle, value)?
+  if handle.len == 0 then state_install(edit handle, value)
 
 pub fragment GrowState syntax entries syntax index syntax cap local size capacity
   size := index + 1

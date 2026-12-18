@@ -5,17 +5,17 @@ pub domain R = 0..=10000
 pub domain Code = 0..=3
 
 pub fn square(x:N):R
-  return R(word(x) * word(x))?
+  return R(word(x) * word(x))
 
 pub fn small(x:N):bool
   return x < 10
 
 pub fn doubled(x:N):N
-  return N(word(x) * 2)?
+  return N(word(x) * 2)
 
 pub fn classify(x:N):Result<R,Code>
-  if x < 3 return Result.Err<R,Code>(Code(x)?)
-  return Result.Ok<R,Code>(square(x)?)
+  if x < 3 return Result.Err<R,Code>(Code(x))
+  return Result.Ok<R,Code>(square(x))
 
 fn hidden(x:N):N
   return x

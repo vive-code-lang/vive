@@ -13,7 +13,7 @@ pub type Jobs = buffer<Job>
 static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
   pub fn put_{kind}(edit jobs:Jobs, key:word, value:T)
     job:Job := Job(key, tag(value))
-    vector_push(edit jobs, move job)?
+    vector_push(edit jobs, move job)
 
   instantiate BorrowCase(get_{kind}, Jobs, payload, tag, T)
 
@@ -39,7 +39,7 @@ pub fn deadline(body:&Payload) -> tick:word
 pub fn claim(accept:bool, val backup:Payload, take item:Payload) -> tick:word ! item
   backup, item = item, backup
   guard accept
-  tick = deadline(&backup)?
+  tick = deadline(&backup)
   drop item
 
 pub fn redeem_job(accept:bool, take ticket:Ticket, take item:Payload) -> item ! ticket

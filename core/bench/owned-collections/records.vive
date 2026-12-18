@@ -9,10 +9,10 @@ fn make_payload lo hi:word -> data:owner
   owner.from data lo hi?
 
 pub fn make_key(i:word):Key
-  return Key(i >> 3, make_payload(i & 1, (i >> 1) & 3)?)
+  return Key(i >> 3, make_payload(i & 1, (i >> 1) & 3))
 
 pub fn make_value(i revision:word):Value
-  return Value(i + 1000 + revision, make_payload(i ^ (revision + 90), i + 17 + revision)?)
+  return Value(i + 1000 + revision, make_payload(i ^ (revision + 90), i + 17 + revision))
 
 # Read both words before updating the digest. Teardown of surviving records
 # is timed too, but does not contribute any implementation-specific order.
@@ -21,8 +21,8 @@ fn fold_fields(edit digest:word, tag:word, data:&owner)
 
 pub fn fold_key(edit digest:word, take key:Key)
   using key
-  fold_fields(edit digest, key.group, &key.payload)?
+  fold_fields(edit digest, key.group, &key.payload)
 
 pub fn fold_value(edit digest:word, take value:Value)
   using value
-  fold_fields(edit digest, value.tag, &value.payload)?
+  fold_fields(edit digest, value.tag, &value.payload)

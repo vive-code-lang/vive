@@ -9,27 +9,18 @@ pub interface F32RowWorker
 # Admission runs the worker once and returns its outcome in worked.
 pub extern c noescape ambient fn flushed_input_rows<W>(edit worker:W, dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
 
-# Resume in software only when the provider declines to enter the worker.
-pub fragment TryFlushed syntax driver place worker syntax inputs
-  let worked
-  if try invoke driver(worker, inputs, worked)
-    drop(worker)
-    guard worked != 0
-    return
-  drop(worker)
-
 # Kernel reads and writes the three views, using its supplied update
 # for all floating arithmetic. The software update defines both exits.
 pub family FlushedProductRows(name, Kernel)
   fn {name}_product(prior left right:word):word
-    a b := f32.from_bits(each [left right])?
-    product := ambient_f32_mul(a b)?
-    old := f32.from_bits(prior)?
-    sum := ambient_f32_add(old product)?
+    a b := f32.from_bits(each [left right])
+    product := ambient_f32_mul(a b)
+    old := f32.from_bits(prior)
+    sum := ambient_f32_add(old product)
     # Re-enter the operand conversion to flush the final sum while
     # retaining its sign. The sum is quiet and the scale is exact.
-    unit := f32.from_bits(0x3f800000)?
-    result := ambient_f32_mul(sum unit)?
+    unit := f32.from_bits(0x3f800000)
+    result := ambient_f32_mul(sum unit)
     return f32_bits_canonical(result.bits)
 
   fn {name}_native dst:mutbytes x y:bytes
@@ -37,8 +28,13 @@ pub family FlushedProductRows(name, Kernel)
 
   pub fn name dst:mutbytes x y:bytes
     worker:F32RowWorker := fn
-      return {name}_native(output, left right)?
-    expand TryFlushed flushed_input_rows worker `..`
+      return {name}_native(output, left right)
+    let worked
+    if try invoke flushed_input_rows(worker, dst, x, y, worked)
+      drop(worker)
+      guard worked != 0
+      return
+    drop(worker)
     expand Kernel dst x y f32_bits_mul_then_add_flush
 
 pub interface F32InputWorker
@@ -54,6 +50,11 @@ pub family FlushedAddRows(name, Kernel, Shape)
 
   pub fn name dst:mutbytes src:bytes
     worker:F32InputWorker := fn
-      return {name}_native(output, input)?
-    expand TryFlushed flushed_input_row worker `..`
+      return {name}_native(output, input)
+    let worked
+    if try invoke flushed_input_row(worker, dst, src, worked)
+      drop(worker)
+      guard worked != 0
+      return
+    drop(worker)
     expand Kernel Shape dst src f32_add_flushed_inputs

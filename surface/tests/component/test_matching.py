@@ -14,7 +14,7 @@ HELPER = "fn g(n:N):Result<N,E> => Ok(n)\n"
 OK, ERR = "Ok(v) => return v", "Err(e) => return 0"
 
 
-def entry(*arms, selector="g(n)?", after=""):
+def entry(*arms, selector="g(n)", after=""):
     rows = "".join(f"    {arm}\n" for arm in arms)
     return f"pub fn f(n:N):N\n  match {selector}\n{rows}{after}"
 
@@ -42,11 +42,11 @@ class MatchingContracts(unittest.TestCase):
     def test_direct_result_call_and_arguments(self):
         arms = ("Ok(n) => return n", "Err(n) => return 0")
         for selector, reason in [("word(n)", "unknown procedure 'Ok'"), ("n + 1", "unknown procedure 'Ok'"),
-                                 ("missing(n)?", "unknown procedure 'missing'"), ("g()?", "g expects 1"),
-                                 ("g(true)?", "expects N"), ("g(11)?", "outside range")]:
+                                 ("missing(n)", "unknown procedure 'missing'"), ("g()", "g expects 1"),
+                                 ("g(true)", "expects N"), ("g(11)", "outside range")]:
             with self.subTest(selector=selector):
                 self.rejected(entry(*arms, selector=selector), reason)
-        self.rejected("fn scalar(n:N):word => word(n)\n" + entry(*arms, selector="scalar(n)?"), "unknown procedure 'Ok'")
+        self.rejected("fn scalar(n:N):word => word(n)\n" + entry(*arms, selector="scalar(n)"), "unknown procedure 'Ok'")
 
     def test_termination_and_loop_context(self):
         self.rejected(entry(OK, "Err(_) => q := 0"), "not definitely live")

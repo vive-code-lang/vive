@@ -11,18 +11,18 @@ ALIAS = 'module bridge\npub import batch (join)\n'
 WRAPPER = """module bridge
 import batch
 pub fn join(edit vec donor:batch.Numbers)
-  batch.join(edit vec, edit donor)?
+  batch.join(edit vec, edit donor)
 """
 # The independent element-by-element control covers donors of size 0..2.
 MANUAL = """  count := donor.storage.len
   guard count <= 2
-  v.reserve(edit vec.storage, count)?
+  v.reserve(edit vec.storage, count)
   if count != 0
-    last := v.pop(edit donor.storage)?
+    last := v.pop(edit donor.storage)
     if count == 2
-      first := v.pop(edit donor.storage)?
-      v.push(edit vec.storage, move first)?
-    v.push(edit vec.storage, move last)?
+      first := v.pop(edit donor.storage)
+      v.push(edit vec.storage, move first)
+    v.push(edit vec.storage, move last)
 """
 
 
@@ -33,7 +33,7 @@ def forward(directory, bridge, batch=BATCH, client=CLIENT):
 
 class RetainedPairForwarders(unittest.TestCase):
     def test_reexport_and_wrapper_match_reserve_and_move(self):
-        manual = BATCH.replace('  append(edit vec.storage, edit donor.storage)?', MANUAL)
+        manual = BATCH.replace('  append(edit vec.storage, edit donor.storage)', MANUAL)
         with tempfile.TemporaryDirectory() as directory:
             for name, batch, bridge in [('manual', manual, ALIAS), ('alias', BATCH, ALIAS),
                                         ('wrapper', BATCH, WRAPPER)]:

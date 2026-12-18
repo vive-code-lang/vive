@@ -83,7 +83,7 @@ class PackageReview(unittest.TestCase):
             (root / 'vive.toml').write_text('[package]\nlanguage=\"1\"\nname=\"prices\"\nversion=\"1\"\n')
             args = '..' if root == self.old else '.., fee: base'
             (root / 'lib.vive').write_text('fn charge(base fee:word):word => base + fee\n'
-                                           f'pub fn price(base fee:word):word => charge({args})?\n')
+                                           f'pub fn price(base fee:word):word => charge({args})\n')
         report = review(self.old, self.new, explain_calls=True)
         self.assertFalse(report['changed_contracts'])
         change, = report['changed_direct_calls']
@@ -100,7 +100,7 @@ class PackageReview(unittest.TestCase):
             (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="width"\nversion="1"\n')
             (root / 'lib.vive').write_text(
                 f'fn bump(n:{width}):{width} => n +% 1\n'
-                f'pub fn main(n:u8):word => word(bump({width}(n)?)?)?\n')
+                f'pub fn main(n:u8):word => word(bump({width}(n)))\n')
         report = json.loads(subprocess.check_output([
             sys.executable, '-B', '-m', 'surface.tools.package_review', self.old, self.new,
             '--explain-steps', '--explain-calls'], cwd=ROOT))
@@ -135,12 +135,12 @@ class PackageReview(unittest.TestCase):
         original = b'''fn first<T>( x:T ,y:T ):T => x
 pub fn main():word
   data:=b"a,b" # keep( a,b )
-  return first<word>( data.len,0 )?
+  return first<word>( data.len,0 )
 '''
         expected = b'''fn first<T>(x:T, y:T):T => x
 pub fn main():word
   data := b"a,b" # keep( a,b )
-  return first<word>(data.len, 0)?
+  return first<word>(data.len, 0)
 '''
         source.write_bytes(original)
         self.assertEqual(preview(source), expected)

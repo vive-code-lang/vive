@@ -4,5 +4,5 @@ import std.vector_dedup_by (vector_dedup_by_ref)
 # The reference still needs its original resident after the call.
 pub fn borrowed_resident edit vec:buffer<word> edit policy:CostProjection -> result:word
   using resident := &vec[0]
-  vector_dedup_by_ref(edit vec policy)?
+  vector_dedup_by_ref(edit vec policy)
   ref.word result resident

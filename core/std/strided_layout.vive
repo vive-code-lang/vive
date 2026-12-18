@@ -31,7 +31,7 @@ pub fragment AppendLayoutAxis syntax table syntax n syntax unordered syntax axis
 pub fragment OrderLayoutAxes syntax table syntax n syntax unordered
   n unordered = ..0
   ..body
-  if unordered != 0 then view_sort_unstable(table[..n])?
+  if unordered != 0 then view_sort_unstable(table[..n])
 
 pub fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
   let extent n origin unordered:word
@@ -59,9 +59,9 @@ pub fragment LayoutDifferences syntax sorted syntax n syntax width syntax i synt
     axis := sorted[i]
     if axis.step <= reach
       while scanned < i
-        period .= word_gcd(sorted[scanned].step)?
+        period .= word_gcd(sorted[scanned].step)
         scanned++
-      common := word_gcd(period axis.step)?
+      common := word_gcd(period axis.step)
       jump = if common < width then 1 else period / common
       terms = min(axis.count - 1, reach / axis.step) / jump
       advance = axis.step * jump

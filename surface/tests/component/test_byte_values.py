@@ -71,7 +71,7 @@ class ByteValues(unittest.TestCase):
             expr = row["expression"].replace("[-1]", "[-word(1)]")
             expr = expr if expr.startswith("Byte(") else f"Byte({expr})"
             source = (f"domain Bytes = 0..=255\ndomain Byte = 0..=255\n"
-                      f"pub fn run(input:{view}, index:{position}):Byte => {expr}?\n")
+                      f"pub fn run(input:{view}, index:{position}):Byte => {expr}\n")
             with self.subTest(case=row["id"]):
                 if name in {"F03", "F04", "F06", "F08", "F10"}:
                     with self.assertRaises(Diagnostic):
@@ -88,7 +88,7 @@ class ByteValues(unittest.TestCase):
                 check(f"pub fn run(input:bytes):mutbytes\n  {body}\n")
         with self.assertRaises(Diagnostic):
             check("fn mutate(edit input:mutbytes)\n  input[0] = 7\n"
-                  "pub fn run(input:bytes)\n  mutate(edit input)?\n")
+                  "pub fn run(input:bytes)\n  mutate(edit input)\n")
 
     def test_record_len_is_an_ordinary_field(self):
         source = """domain Bytes = 0..=255

@@ -124,9 +124,10 @@ def Instructions.emitOp (e : Emitter) (plans : FaultPlans) (pc : Nat) (op : Op) 
       (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels (some e.admittedFP)
       ((instr matches .sqrt ..) && e.domainRoots.get.contains pc)
     let assign := r i ++ " = " ++ rhs ++ ";"
-    if let .octetOfWord x := instr then return edges.guarded (a x ++ " <= UINT8_MAX") assign
+    if let .octetOfWord x := instr then
+      if ScalarInstr.canTakeFailure instr then return edges.guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then
-      unless fitsBinary32 do return edges.guarded (a x ++ " <= UINT32_MAX") assign
+      if !fitsBinary32 && ScalarInstr.canTakeFailure instr then return edges.guarded (a x ++ " <= UINT32_MAX") assign
     return edges.success assign
   | .set i x => return e.setWord edges i x
   | .countZeros side i x => return e.countZeros pc edges side i x
@@ -229,9 +230,10 @@ def Instructions.emitOp (e : Emitter) (plans : FaultPlans) (pc : Nat) (op : Op) 
   | .borrow dst src path => return edges.success (r dst ++ " = &" ++ placeExpression (r src) path (e.labels src) ++ ";")
   | .borrowCell dst i idx => e.borrowCell pc edges dst i idx gate
   | .compactOpen dst src start =>
-    return edges.guarded (a start ++ " <= " ++ r src ++ ".len")
-      (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
-        ", .read = " ++ a start ++ "};")
+    let openCursor := r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
+      ", .read = " ++ a start ++ "};"
+    if op.canTakeFailure then return edges.guarded (a start ++ " <= " ++ r src ++ ".len") openCursor
+    return edges.success openCursor
   | .compactClose dst src =>
     let c := r src
     if CursorClose.admits e.proc pc src then

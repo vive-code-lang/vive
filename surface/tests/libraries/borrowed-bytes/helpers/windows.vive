@@ -8,44 +8,44 @@ pub variant Reply<T> = Err | Ok value:T derive copy forget
 
 fn first<T:integer>(input:bytes):Reply<T>
   if try invoke read_first(input, value)
-    return Ok(T(value)?)
+    return Ok(T(value))
   return Err()
 
-fn size(input:bytes):Reply<V> => Ok(V(read_size(input)?)?)
-fn child(input:bytes):Reply<V> => first<V>(input[1..2])?
+fn size(input:bytes):Reply<V> => Ok(V(read_size(input)))
+fn child(input:bytes):Reply<V> => first<V>(input[1..2])
 
-pub fn whole_root_control(input:bytes):Reply<V> => first<V>(input)?
-pub fn literal_window(input:bytes):Reply<V> => first<V>(input[1..3])?
-pub fn empty_sample(input:bytes):Reply<V> => first<V>(input[1..1])?
-pub fn empty_size(input:bytes):Reply<V> => size(input[2..2])?
-pub fn dynamic_window(input:bytes, lo hi:V):Reply<V> => first<V>(input[lo..hi])?
-pub fn nested_relative(input:bytes):Reply<V> => child(input[1..4])?
-pub fn nested_child_refusal(input:bytes):Reply<V> => child(input[1..2])?
+pub fn whole_root_control(input:bytes):Reply<V> => first<V>(input)
+pub fn literal_window(input:bytes):Reply<V> => first<V>(input[1..3])
+pub fn empty_sample(input:bytes):Reply<V> => first<V>(input[1..1])
+pub fn empty_size(input:bytes):Reply<V> => size(input[2..2])
+pub fn dynamic_window(input:bytes, lo hi:V):Reply<V> => first<V>(input[lo..hi])
+pub fn nested_relative(input:bytes):Reply<V> => child(input[1..4])
+pub fn nested_child_refusal(input:bytes):Reply<V> => child(input[1..2])
 pub fn wide_representable(input:bytes):Reply<V>
-  return first<V>(input[18446744073709551615..18446744073709551615])?
+  return first<V>(input[18446744073709551615..18446744073709551615])
 
 fn parent(input:bytes):Reply<V>
-  ignored := first<V>(input[1..2])?
-  return first<V>(input[..1])?
+  ignored := first<V>(input[1..2])
+  return first<V>(input[..1])
 
-pub fn restore_parent(input:bytes):Reply<V> => parent(input[1..4])?
+pub fn restore_parent(input:bytes):Reply<V> => parent(input[1..4])
 
 pub fn ignored_payload_guard(input:bytes):bool
-  ignored := first<Small>(input[1..2])?
+  ignored := first<Small>(input[1..2])
   return true
 
 fn extent(input:bytes):Reply<V>
-  ignored := first<V>(input[1..1])?
-  return size(input)?
+  ignored := first<V>(input[1..1])
+  return size(input)
 
-pub fn restore_extent_after_err(input:bytes):Reply<V> => extent(input[1..4])?
+pub fn restore_extent_after_err(input:bytes):Reply<V> => extent(input[1..4])
 
 pub fn restore_entry_root(input:bytes):Reply<V>
-  ignored := first<V>(input[1..2])?
-  return size(input)?
+  ignored := first<V>(input[1..2])
+  return size(input)
 
 pub fn intermediate_domain(input:bytes, begin:N):Reply<N>
-  return first<N>(input[(begin + 9) - 9..1])?
+  return first<N>(input[(begin + 9) - 9..1])
 
 pub fn inferred_from_other_expression(input:bytes, last:V):Reply<V>
-  return first<V>(input[0 + 1..last])?
+  return first<V>(input[0 + 1..last])

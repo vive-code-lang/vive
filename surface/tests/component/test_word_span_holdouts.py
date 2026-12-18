@@ -26,7 +26,7 @@ class WordSpanHoldouts(unittest.TestCase):
 pub fn read(xs:span, pick:bool):word
   if pick
     xs:word := 1
-    return inside(xs)?
+    return inside(xs)
   return 0
 '''
         with self.assertRaisesRegex(Diagnostic, 'expected span'):

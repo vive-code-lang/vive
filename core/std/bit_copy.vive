@@ -11,7 +11,7 @@ pub fn bits_copy_bytes src:bytes, dst:mutbytes edit pos:word
   at := pos >> 3
   shift := pos & 7
   if shift == 0
-    byte_copy(src, dst[at,n])?
+    byte_copy(src, dst[at,n])
   else
     guard at + n < dst.len
     if n == 0 return

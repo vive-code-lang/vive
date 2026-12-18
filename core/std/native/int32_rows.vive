@@ -12,7 +12,7 @@ ambient fn wide_unsigned = f32.from_u64
 static for format in [f32 f64]
   ambient fn nearby_{format} = format.native_expr nearbyint(x0)
   fn rounded_{format}(raw):word
-    return (nearby_{format}(format.from_bits(raw)?)?).bits
+    return (nearby_{format}(format.from_bits(raw))).bits
 
   instantiate RoundedInteger ambient_integer_from_{format}_bits format word rounded_{format} true
 
@@ -41,15 +41,15 @@ pub static table Int32Shapes
 # round to a power of two. The promoted path compares before rounding
 # to preserve the flags of its scalar binary32 widening. A direct strided
 # qword store rounds first, like its scalar nearbyintf.
-pub asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
+pub asm fragment Int32Body key is_load fp clamp size nearby lanes lane reg store
   static bits := 8 * size
   static for signed shift to_float from_float in [0 vpsrld vcvtu vcvtps2u, 1 vpsrad vcvt vcvtps2]
     static if signed == key % 2
       static lower := bits - 1 + 64 * (1 - signed)
       static upper := 512 / lanes - bits + signed
-      static unit := if read != 0 then size else 4
+      static unit := if is_load != 0 then size else 4
       instructions .. x offsets max lo hi index y:%zmm[0..7]
-        static if read == 0
+        static if is_load == 0
           vpternlogd $255, max, max, max
           vpsll{lane} ${lower}, max, lo
           vpsrl{lane} ${upper}, max, hi
@@ -60,7 +60,7 @@ pub asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
 
         .macro convert step,full,active,read
         expand Avx512Cell ..
-        static if read != 0
+        static if is_load != 0
           static if size < 4
             .if {unit} != \step
             vpslld $(32-{bits}), x, x
@@ -97,7 +97,7 @@ pub asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
               vpminud hi, x, x
         .endm
         .macro publish full,mask
-        static if read != 0
+        static if is_load != 0
           .if \full && {lanes} == 8
           vmovdqu %ymm0, (%[dst],%rax,4)
           .else
@@ -150,8 +150,8 @@ pub asm fragment Int32ArmWords key
         mov %[accepted], #1
         3:
 
-static for key, _ read fp clamp in Int32Rules
-  static direct := read == 0 && fp == 32
+static for key, _ is_load fp clamp in Int32Rules
+  static direct := is_load == 0 && fp == 32
   static if direct
     asm fn int32_{key}_words_native edit dst, src total -> accepted:word
       target aarch64 __ARM_NEON __AARCH64EL__
@@ -171,12 +171,12 @@ instantiate Int32Layout(integer, false, [], ..)
 instantiate Int32Layout(ambient_integer, true, [int32], ..)
 
 pub fn ambient_int32_rows dst src rows count pitch step width policy
-  int32_ambient_integer_layout(.., 0 0)?
+  int32_ambient_integer_layout(.., 0 0)
 
 pub fn ambient_int32_inplace dst width policy
   let count:word
   expand Int32Pack ..
-  int32_ambient_integer_layout(dst, "", 1 count 0 4, .., 0 1)?
+  int32_ambient_integer_layout(dst, "", 1 count 0 4, .., 0 1)
 
 # The next group reads from the edited view after each group of up to
 # 16 reads and stores. Refuse before editing if the provider cannot load it.
@@ -185,6 +185,6 @@ pub fn native_int32_load_inplace dst count step width policy
   expand Int32Load ..
   guard count != 0, width in [8 16 32], load != 0
   guard width == 32 || step == (width >> 3)
-  int32_ambient_integer_layout(dst, "", 1 count 0 step, .., 0 1)?
+  int32_ambient_integer_layout(dst, "", 1 count 0 step, .., 0 1)
 
 instantiate Int32Rows([int32_ambient_integer_layout], ..)

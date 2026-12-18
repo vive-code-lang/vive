@@ -2,21 +2,21 @@ places: word
 
 pub fn fill(edit dst:mutbytes)
   for i in 0..dst.len
-    dst[i] = sample(i)?
+    dst[i] = sample(i)
 
 pub fn seed(edit dst:mutbytes)
   dst[0] = 2
 
 fn sample(i) -> y
   static bytes stride
-  return adjust(stride[0] * i)?
+  return adjust(stride[0] * i)
 
 pub fn lookup(i) -> y
   static bytes levels as `ramp-data`
   return `ramp-data`[i]
 
-fragment Last(place dst, syntax alias=as)
-  static bytes levels alias book
+fragment Last(place dst)
+  static bytes levels as book
   bytes := book.len
   dst = book[bytes - 1]
 

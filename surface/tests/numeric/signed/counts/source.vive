@@ -46,5 +46,5 @@ fn step(value:S, index:Count):S => value - S(index)
 pub fn helper(n:Count, start:S):S
   total := start
   for i in ..word(n)
-    total = step(total, Count(i))?
+    total = step(total, Count(i))
   return total

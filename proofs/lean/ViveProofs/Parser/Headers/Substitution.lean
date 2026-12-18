@@ -26,7 +26,7 @@ theorem namedBody_site {j : Nat} : ((namedBody ts)[j]?).map (·.toSite) = (ts[j]
 
 def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token)
     (i : Nat) (out : Array Token) (selected : Option (SignatureTemplate × Nat)) :=
-  if word tokens i = some ":" then
+  if tokens[i]?.any (fun t => t.lexical && t.text == ":") then
     ∃ sig, signatureFor? table defaults (signatureAt tokens (i+1)).1 = some sig ∧
       ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig.tokens 0 = some "<") ∧
       let tail := namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
@@ -37,13 +37,13 @@ theorem replaced_iff : expandNamed path table defaults tokens i = .ok (out,selec
     Replaced table defaults tokens i out selected := by
   unfold expandNamed Replaced
   simp only [Bool.and_eq_true,word_test]
-  by_cases mark : word tokens i = some ":"
+  by_cases mark : tokens[i]?.any (fun t => t.lexical && t.text == ":")
   · cases eq : signatureFor? table defaults (signatureAt tokens (i+1)).1 <;>
       simp [mark,Vive.Surface.Frame.Logical.selectSignature,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
     split
     · rename_i both
       simp [both.1,both.2]
-    · simp_all [eq_comm]
+    · clear mark; simp_all [eq_comm]
   · simp [mark,pure,Except.pure,eq_comm]
 
 /-- The selected declaration supplies the named prefix. The trailing

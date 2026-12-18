@@ -12,9 +12,9 @@ fn bump_word(n:Word):Word => n + 1
 fn difference_word(a b:Word):Word => a - b
 fn zero_count(n:Count):Count => (n + 1) * 0
 
-pub fn run_count(n:Count):Count => bump_count(n)?
-pub fn run_byte(n:Byte):Byte => bump_byte(n)?
-pub fn run_word(n:Word):Word => bump_word(n)?
-pub fn run_difference(a b:Word):Word => difference_word(a, b)?
-pub fn run_zero(n:Count):Count => zero_count(n)?
-pub fn run_wide(n:Count):Word => Word(bump_count(n)?)
+pub fn run_count(n:Count):Count => bump_count(n)
+pub fn run_byte(n:Byte):Byte => bump_byte(n)
+pub fn run_word(n:Word):Word => bump_word(n)
+pub fn run_difference(a b:Word):Word => difference_word(a, b)
+pub fn run_zero(n:Count):Count => zero_count(n)
+pub fn run_wide(n:Count):Word => Word(bump_count(n))

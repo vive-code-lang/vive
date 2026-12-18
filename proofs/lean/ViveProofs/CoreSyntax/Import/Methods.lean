@@ -37,28 +37,38 @@ theorem selected_worker (s : Callables) (q f : String) (scope : FileScope)
     Bool.false_eq_true,↓reduceIte]
   repeat first | rfl | split
 
-/-- A lexical scalar-table read keeps its own worker identity even when
-    the same spelling also names a procedure. -/
-theorem indexed_worker {s : Callables} {root : Surface.Token} {key : String} {kind : TableKind}
-    (codes : Codes) (known : String → Option TableKind) (ns : FileScope) (field? : Option String)
-    (caller : s.scopeAt? root.toSite = none) (ordinary : root.isColumn = false)
-    (scope : s.fileScope = some ns) (worker : s.tables.workers[key]? = some kind)
-    (symbol : ns.tables[field?.elim root.text (fun f => root.text ++ "." ++ f)]? = some key) :
-    s.indexedTable? codes known root field? false =
-      .ok (some {target := {root with text := bound key},kind := kind.mapOffsets bound}) := by
-  cases field? <;> simp at symbol <;>
-    simp [Callables.indexedTable?,TableScope.worker?,caller,ordinary,scope,symbol,worker,pure,Except.pure] <;> rfl
+/-- A named table retains its target and bound offsets. -/
+theorem indexed_worker {s : Callables} {root : Surface.Token} {key label : String} {kind : TableKind}
+    (codes : Codes) (known : String → Option TableKind) (field? : Option String)
+    (ordinary : root.isColumn = false)
+    (path : field?.elim root.text (fun f => root.text ++ "." ++ f) = label)
+    (symbol : (((s.scopeAt? root.toSite).map (·.tables) <|> s.fileScope.map (·.tables)).bind
+      (·[label]?)) = some key)
+    (worker : s.tables.workers[key]? = some kind) :
+    let item : Surface.Frame.TableRead := {target := {root with text := bound key},kind}
+    s.indexedTable? codes known root field? false = .ok (some {item with kind := kind.mapOffsets bound}) := by
+  cases field? <;> simp at path <;>
+    simp [Callables.indexedTable?,TableScope.worker?,ordinary,path,symbol,worker,pure,Except.pure,bind,Except.bind]
 
-/-- A column selects the parent's worker independently of the dotted scalar alias. -/
+/-- A column reads its parent's worker despite a dotted scalar alias. -/
 theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : String} {kind : TableKind}
     (codes : Codes) (known : String → Option TableKind) (ns : FileScope)
     (caller : s.scopeAt? root.toSite = none) (selected : root.isColumn = true)
     (scope : s.fileScope = some ns) (owner : ns.tables[root.text]? = some parent)
     (worker : s.tables.workers[parent ++ "." ++ field]? = some kind) :
-    s.indexedTable? codes known root (some field) place =
-      .ok (some {target := {root with text := bound (parent ++ "." ++ field)},kind}) := by
+    let item : Surface.Frame.TableRead := {target := {root with text := bound (parent ++ "." ++ field)},kind}
+    s.indexedTable? codes known root (some field) place = .ok (some item) := by
   simp [Callables.indexedTable?,TableScope.worker?,TableScope.readColumn,TableScope.field?,
     Surface.ColumnName.qualified,caller,selected,scope,owner,worker,pure,Except.pure,bind,Except.bind]
+
+/-- Without a registered worker, the selected catalog supplies the column. -/
+theorem catalog_worker {tables : TableScope} {cs : Codes} {root : Surface.Token}
+    {read : Surface.Frame.TableRead}
+    (external : tables.field? symbols root field = none)
+    (lexical : cs.indexedTable? root field = .ok (some read)) :
+    tables.readColumn symbols cs root field = .ok {read with target := {read.target with text := bound read.target.text}} := by
+  simp [TableScope.readColumn,external,lexical,pure,Except.pure,bind,Except.bind]
+  rfl
 
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
     (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :

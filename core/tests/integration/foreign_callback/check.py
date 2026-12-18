@@ -116,7 +116,7 @@ impl Touch for Cell
   step = remember
 
 fn apply<C>(edit s:C, edit dst:mutbytes)
-  Touch.step(edit s, edit dst)?
+  Touch.step(edit s, edit dst)
 
 extern c noescape fn drive(edit s:Cell, edit dst:mutbytes) = apply_cell via apply(s, dst)
 
@@ -128,7 +128,7 @@ fn consume<T>(take obj:T)
   drop obj
 """
     for value in ("Hold(stop)", "[Hold(stop)]"):
-        reject(effect + rounding.read_text().replace("  with ambient", f"  consume({value})?\n  with ambient"),
+        reject(effect + rounding.read_text().replace("  with ambient", f"  consume({value})\n  with ambient"),
                "releases storage that may change floating-point controls")
     # Even a strict operation behind a 'false' guard in the selected method
     # requires default controls. Check the source before eliminating branches.
@@ -136,7 +136,7 @@ fn consume<T>(take obj:T)
            "requires independent floating-point controls")
     reject(lens.replace("via read_lens", "via escape") + """
 fn escape(q:&Offset, view:&Lens) -> xs:word[]@view
-  return view.data()?
+  return view.data()
 """, "remain live on both exits")
     print("Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed")
 

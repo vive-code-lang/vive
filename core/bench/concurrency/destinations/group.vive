@@ -15,15 +15,15 @@ impl IndependentTask<word, word> for Job
   run = compute
 
 pub fn group(n, workers, rounds) -> checksum !{spawn}
-  token := cancel_new()?
+  token := cancel_new()
   on fail invoke cancel_release(token) either
-  using on fail jobs := buffer.init<Job>(n)?
+  using on fail jobs := buffer.init<Job>(n)
   for i in ..n
     buffer.put(jobs, Job(i +% 1, rounds))?
-  using on fail results := task_group<Job,word,word>(edit token, edit jobs, workers)?
+  using on fail results := task_group<Job,word,word>(edit token, edit jobs, workers)
   sum := 0
   for i in ..n
-    match slots.take(results, i)?
+    match slots.take(results, i)
       Finished(value) => sum +%= value *% (i +% 1)
       Failed(_) => guard false
   drop results, jobs

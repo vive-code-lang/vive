@@ -83,15 +83,15 @@ def refusals(tmp):
     module = "import std.heap_storage (BinaryHeap, heap_as_slice, heap_clear, heap_reserve)\n"
     view = """pub fn bad(edit q:BinaryHeap<word>) -> count:word
   v := &q
-  using s := heap_as_slice(v)?
+  using s := heap_as_slice(v)
 """
     cases = [
         (view + "  drop v\n  return s.len\n", "'v' has a live read span or reference"),
-        (view + "  heap_reserve(edit q, 9)?\n  return s.len\n", "'q' has a live read span or reference"),
-        (view + "  heap_clear(edit q)?\n  return s.len\n", "'q' has a live read span or reference"),
+        (view + "  heap_reserve(edit q, 9)\n  return s.len\n", "'q' has a live read span or reference"),
+        (view + "  heap_clear(edit q)\n  return s.len\n", "'q' has a live read span or reference"),
         ("""resource Held data:owner
 pub fn bad(edit q:BinaryHeap<Held>)
-  heap_clear(edit q)?
+  heap_clear(edit q)
 """, "disposer"),
     ]
     for text, reason in cases:

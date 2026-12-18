@@ -4,18 +4,18 @@ import std.owned_map_storage (HashMap, map_get_key_value, map_remove_entry)
 pub fn iter_read<T:key>(map:&HashMap<word,T>, n:word):word
   sum := 0
   for i in 0..n
-    query := iter_key(i)?
-    key, value := map_get_key_value(map, &query)?
-    sum +%= iter_term(key, value)?
+    query := iter_key(i)
+    key, value := map_get_key_value(map, &query)
+    sum +%= iter_term(key, value)
     drop key, value
   return sum
 
 pub fn iter_consume<T:key>(take map:HashMap<word,T>, n:word):word ! map
   sum := 0
   for i in 0..n
-    query := iter_key(i)?
-    key, value := map_remove_entry(edit map, &query)?
-    sum +%= iter_term(&key, &value)?
+    query := iter_key(i)
+    key, value := map_remove_entry(edit map, &query)
+    sum +%= iter_term(&key, &value)
     drop key, value
   drop(map)
   return sum

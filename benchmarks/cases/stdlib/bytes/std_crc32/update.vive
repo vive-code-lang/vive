@@ -2,5 +2,5 @@
 import std.crc32 (crc32_ieee_update)
 
 pub fn checksum(data:bytes, val seed:word):word
-  crc32_ieee_update(data, edit seed)?
+  crc32_ieee_update(data, edit seed)
   return seed

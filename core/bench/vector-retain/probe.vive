@@ -17,7 +17,7 @@ fn decide item:&owner, mode step -> keep
   return (id & 1) == 0
 
 fn retain edit vec, mode limit
-  scan := vector_retain(move vec)?
+  scan := vector_retain(move vec)
   on fail
     invoke vector_retain_finish scan vec either
   for step in ..limit
@@ -25,24 +25,24 @@ fn retain edit vec, mode limit
     using view := &scan
       if !try invoke vector_retain_probe(view, item) then break
       using item
-      keep = decide(item, mode, step)?
+      keep = decide(item, mode, step)
     if keep != 0
-      vector_retain_keep(edit scan)?
+      vector_retain_keep(edit scan)
     else
-      using removed := vector_retain_remove(edit scan)?
+      using removed := vector_retain_remove(edit scan)
   invoke vector_retain_finish scan vec either
 
 pub fn vector_trace n shape limit mode -> result
-  using vec := buffer.init<owner>(n + 2)?
+  using vec := buffer.init<owner>(n + 2)
   for i in ..n
     id := i
     if shape == 1 then id = n - i - 1
     else if shape != 0 then id = i & 3
-    using on fail box := owner.from(id, id ^ 90)?
+    using on fail box := owner.from(id, id ^ 90)
     buffer.put(vec, box)?
-  h := snapshot(&vec, 7)?
-  retain(edit vec, mode, limit)?
-  h = snapshot(&vec, h)?
+  h := snapshot(&vec, 7)
+  retain(edit vec, mode, limit)
+  h = snapshot(&vec, h)
   let box:owner
   while try buffer.take(vec, box)
     using box

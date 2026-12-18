@@ -3,7 +3,7 @@ import std.byte_copy (byte_copy_range)
 import std.byte_scans (ascii_prefix_length)
 import std.byte_words (byte_prefix_word)
 import std.vector_storage (vector_truncate)
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes, word_byte_matching_lane)
+import std.word_byte_lanes (word_byte_equal_lanes, word_byte_matching_lane)
 
 pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 
@@ -22,13 +22,13 @@ signature Range vec first stop
 namespace byte_vector
   pub fn with_capacity capacity -> vec
     let data:buffer<u8>
-    rounded := rounded_capacity(capacity)?
+    rounded := rounded_capacity(capacity)
     buffer.init data rounded ?
     return ByteVector(move data, capacity)
 
   pub fn from_bytes src:bytes -> vec
     size := src.len
-    physical := rounded_capacity(size)?
+    physical := rounded_capacity(size)
     let data:buffer<u8>
     buffer.init data physical ?
     using on fail data
@@ -44,7 +44,7 @@ namespace byte_vector
     value := vec.data[index]
     u8.to_word byte value
 
-  pub fn prefix_word(..Read, index) -> window => byte_prefix_word(vec.data[..], index)?
+  pub fn prefix_word(..Read, index) -> window => byte_prefix_word(vec.data[..], index)
 
 namespace octet
   fn position part, byte reverse -> at
@@ -63,7 +63,7 @@ namespace octet
     if part.u16be[@pos] == expected return pos
 
     lead := if reverse != 0 then second else first
-    anchor := position(.., byte: lead)?
+    anchor := position(.., byte: lead)
     rank := if reverse != 0 then starts - anchor else anchor
     guard rank < starts
     pos = if reverse != 0 then anchor - 1 else anchor
@@ -71,12 +71,12 @@ namespace octet
     used := rank + 1
     if first != second
       other := if reverse != 0 then first else second
-      anchor = position(.., byte: other)?
+      anchor = position(.., byte: other)
       rank = if reverse != 0 then starts - anchor else anchor
       if rank > used
         used = rank - 1
 
-    expand WordSplat ones u8 1
+    static ones := word.max / u8.bit_mask
     left := first * ones
     right := second * ones
     while starts - used >= 8
@@ -84,7 +84,7 @@ namespace octet
       # A lane is zero only when both adjacent bytes match.
       a := part.u64le[@pos] ^ left
       b := part.u64le[@pos + 1] ^ right
-      mask := word_byte_equal_lanes(a | b, 0)?
+      mask := word_byte_equal_lanes(a | b, 0)
       if mask != 0
         if reverse == 0 return pos + (ctz(mask) >> 3)
         return pos + 7 - (clz(mask) >> 3)
@@ -101,7 +101,7 @@ namespace byte_vector
     part := vec.data[first, count]
     if width == 2
       guard second <= u8.max
-      return octet_pair_position(part, wanted, second, reverse)?
+      return octet_pair_position(part, wanted, second, reverse)
     # Nearby separators dominate dense traversals. Probe the two nearest
     # positions, then one complete word before the general slice search.
     static for i in [0, 1]
@@ -110,26 +110,26 @@ namespace byte_vector
       if part.u8[pos] == wanted return pos
     if count >= 8
       start := if reverse == 0 then 0 else count - 8
-      expand WordSplat ones u8 1
-      mask := word_byte_equal_lanes(part.u64be[@start], wanted * ones)?
-      if mask != 0 return start + word_byte_matching_lane(..)?
-    return octet_position(.., byte: wanted)?
+      static ones := word.max / u8.bit_mask
+      mask := word_byte_equal_lanes(part.u64be[@start], wanted * ones)
+      if mask != 0 return start + word_byte_matching_lane(..)
+    return octet_position(.., byte: wanted)
 
   pub fn find_byte(..Read, first count wanted reverse) -> at
-    return find_octets(.., second: 0, width: 1)?
+    return find_octets(.., second: 0, width: 1)
 
-pub fn byte_slice_ascii_prefix part -> prefix => ascii_prefix_length(part)?
+pub fn byte_slice_ascii_prefix part -> prefix => ascii_prefix_length(part)
 
 namespace byte_vector
   pub fn ascii_end(..Read, start) -> next
-    return start + ascii_prefix_length(vec.data[start..])?
+    return start + ascii_prefix_length(vec.data[start..])
 
   pub fn write(..Read, out:mutbytes, offset)
-    byte_copy_range(vec.data[..], out, 0, offset, vec.data.len)?
+    byte_copy_range(vec.data[..], out, 0, offset, vec.data.len)
 
   pub fn truncate vec length
     with edit vec as data cap
-      vector_truncate(edit data, length)?
+      vector_truncate(edit data, length)
 
   fn reserve_bytes vec additional exact
     with edit vec as data cap
@@ -138,33 +138,33 @@ namespace byte_vector
         guard additional <= i64.max.bits - size
         needed := size + additional
         next := if exact == 1 then needed else max(cap + cap, needed, 8)
-        rounded := rounded_capacity(next)?
+        rounded := rounded_capacity(next)
         buffer.reserve data rounded ?
         cap = next
 
   pub fn reserve vec additional
-    reserve_bytes(.., 0)?
+    reserve_bytes(.., 0)
 
   pub fn reserve_exact vec additional
-    reserve_bytes(.., 1)?
+    reserve_bytes(.., 1)
 
   pub fn shrink_to vec minimum
     with edit vec as data cap
       target := max(data.len, minimum)
       if target < cap
-        physical := rounded_capacity(target)?
+        physical := rounded_capacity(target)
         buffer.shrink_to data physical ?
         cap = target
 
   pub fn extend_within ..Range
     guard first <= stop, stop <= vec.data.len
-    reserve(.., stop - first)?
+    reserve(.., stop - first)
     with edit vec as data cap
       buffer.extend_within data first stop ?
 
   pub fn append_word vec val wire, count
     guard count <= 8
-    reserve(.., count)?
+    reserve(.., count)
     with edit vec as data cap
       for i in ..count
         byte := u8(wire >> 56)
@@ -175,7 +175,7 @@ namespace byte_vector
   pub fn insert_word vec at val wire, count
     n := vec.data.len
     guard at <= n
-    append_word(..)?
+    append_word(..)
     if at == n || count == 0 return
     dest := at + count
     with edit vec as data cap
@@ -190,7 +190,7 @@ namespace byte_vector
       n := data.len
       guard first <= stop
       buffer.copy_within data stop n first ?
-      vector_truncate(edit data, n - (stop - first))?
+      vector_truncate(edit data, n - (stop - first))
 
   # Extend with the replacement and tail bytes that land beyond the old end.
   # Move the rest of the tail once, then fill the gap inside the old extent.
@@ -200,14 +200,14 @@ namespace byte_vector
     removed := stop - first
     width := source.len
     if width > removed
-      reserve(.., width - removed)?
+      reserve(.., width - removed)
     with edit vec as data cap
       dest := first + width
       if dest <= stop
         buffer.copy_from_slice data first dest source ?
         if dest != stop
           buffer.copy_within data stop n dest ?
-          vector_truncate(edit data, n - (stop - dest))?
+          vector_truncate(edit data, n - (stop - dest))
         return
       limit := min(n, dest)
       last := stop + n - limit
@@ -221,11 +221,11 @@ namespace byte_vector
   pub fn push(vec, byte)
     guard byte <= u8.max
     wire := byte << 56
-    append_word(.., 1)?
+    append_word(.., 1)
 
   pub fn extend_range(vec, source:&ByteVector, start count)
     part := source.data[start, count]
-    reserve(.., count)?
+    reserve(.., count)
     with edit vec as data cap
       buffer.extend_from_slice data part ?
 

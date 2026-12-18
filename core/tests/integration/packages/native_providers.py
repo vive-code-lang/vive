@@ -1,5 +1,6 @@
 """Check service grants, platform calls, callbacks and floating-point controls."""
 import ctypes
+import json
 import shutil
 import subprocess
 
@@ -58,7 +59,7 @@ pub fn spend(n:word) !{spawn}
     client = package(work, "buyer", """import items (spend)
 opaque record Cursor pos:word derive copy forget
 fn use(p:Cursor, n:word) !{spawn}
-  spend(n)?
+  spend(n)
 extern c noescape ambient fn visit(p:Cursor, n:word) !{spawn} = run_scope via use
 """, "items")
     with (client / "vive.toml").open("a") as f:
@@ -75,7 +76,7 @@ extern c noescape ambient fn visit(p:Cursor, n:word) !{spawn} = run_scope via us
     (lib / "lib.vive").write_text(held)
     (client / "lib.vive").write_text("""import items (spend)
 fn use(weights:bytes,n:word)
-  spend(weights,n)?
+  spend(weights,n)
 extern c noescape fn visit(weights:bytes,n:word) = run_scope via use(weights)
 """)
     invoke(client, work / "cache", "check")
@@ -92,15 +93,15 @@ def linked_fp_controls(work):
   fn note(self:&Self, step:word)
 pub dynamic Observer = Notes
 pub fn deliver(io:&Observer, step:word, initial:word=0)
-  io.note(initial)?
-  io.note(step)?
+  io.note(initial)
+  io.note(step)
 """
     caller = """pub fn strict_sum(io:&Observer, step:word, a b:f64) -> sum:f64
-  deliver(io, step)?
+  deliver(io, step)
   return a + b
 
 pub fn report(io:&Observer, step:word)
-  deliver(..)?
+  deliver(..)
 """
     (provider/"lib.vive").write_text(helper)
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="notes"\nversion="1"\n'
@@ -155,15 +156,15 @@ vive_walk = ["weights"]
 extern c threadsafe noescape ambient fn visit(weights:bytes, index:word) -> n:word = visit_weight via read_weight(weights)
 
 fn sample(weights:bytes, index a b c d e scale:word) -> n:word
-  x := visit(..)?
-  y := f32.from_bits(scale)?
+  x := visit(..)
+  y := f32.from_bits(scale)
   z := y + y
   return x + a + b + c + d + e + z.bits
 
 pub fn walk(edit dst:buffer<u8>, weights:bytes, count scale:word) -> total:word
   sum := dst.len
   for index in ..count
-    x := sample(weights index count count count count count scale)?
+    x := sample(weights index count count count count count scale)
     sum += x
   return sum
 
@@ -191,7 +192,7 @@ record Concurrent
 record Local
 
 fn add n -> out
-  a,b := read_pair(n)?
+  a,b := read_pair(n)
   return a +% b
 
 fn local n -> out
@@ -216,7 +217,7 @@ pub fn public_leaf n -> out
     cache = work/"provider-cache"
     invoke(provider,cache,"pack","--no-summaries","-o",work/"provider.vpkg")
     reason = invoke(app, cache, "build", error="requires host grant")
-    assert "provider@1/lib.vive" in reason, reason
+    assert "public_leaf" in reason and "provider@1/lib.vive" in reason, reason
     # Export the packed provider directly and through the archived caller.
     with (app/"vive.toml").open("a") as manifest:
         manifest.write('read_pair="vive_read_pair"\n[native]\ntrust=["provider@1/lib.vive"]\n')
@@ -244,13 +245,80 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     (app / "lib.vive").write_text(imports + """pub fn call_leaf(n:word) -> out:word
   isolated invoke public_leaf(n, out)?
 """)
-    (provider / "lib.vive").write_text(original.replace("a,b := read_pair(n)?", "a := n\n  b := n + 1"))
+    (provider / "lib.vive").write_text(original.replace("a,b := read_pair(n)", "a := n\n  b := n + 1"))
     invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
     invoke(app, cache, "check")
     (provider / "lib.vive").write_text(original)
     invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
     reason = invoke(app, cache, "check", error="isolated call")
     assert "public_leaf" in reason, reason
+
+
+def pinned_provider(work):
+    source = package(work, "prices", "")
+    buyer = package(work, "quote", "import prices (ask)\npub fn probe():word => ask()\n", "prices")
+    cache = work / "prices-cache"
+    manifest = buyer / "vive.toml"
+    trust = '[native]\ntrust=["prices@1/lib.vive"]\n'
+    text = manifest.read_text() + trust
+    with (source / "vive.toml").open("a") as f:
+        f.write(trust)
+    plain = "extern c noescape fn fetch() -> x:word = price_first\npub fn ask():word => fetch()\n"
+    relayed = """family Reader NAME TARGET
+  extern c noescape fn NAME() -> x:word = TARGET
+instantiate Reader read price_first
+fn hidden():word => read()
+pub fn ask():word => hidden()
+"""
+    # No declared slot of ask mentions Active. Only the second type argument
+    # reaches a backing allocation, even with both instantiations in the image.
+    pools = """opaque record Active align 64 allocator c pool_first pool_free value:word
+opaque record Other align 64 allocator c pool_unused pool_free value:word
+fn reserve<T>():word
+  let cells:slots<T>
+  slots.init cells 1 ?
+  drop cells
+  return 1
+fn choose<A,B>():word => reserve<B>()
+pub fn ask():word => choose<Other,Active>()
+pub fn unused():word => choose<Active,Other>()
+"""
+    # pick receives the trailing argument as U and forwards it to the C ABI.
+    typed = """record Choice derive copy forget
+fn local<T>(q:&word, x:word):word => x
+extern c noescape fn fetch<T>(q:&word, item:T) -> value:word = visit_typed via local<T>
+method choose<S,T>(read key:S, read x:T, out?:word) ok = out err =
+fn pick<U>(key:Choice,x:U):word
+  q := 14
+  return fetch<U>(&q,x)
+bind choose<Choice,_> pick
+fn launch<S,T>(key:S,x:T):word => choose<S,T>(key,x)
+pub fn ask():word => launch<Choice,u8>(Choice(),2)
+"""
+    cases = (("price_first", "price_second", plain, relayed),
+             ("pool_first", "pool_second", pools, pools.replace("pool_unused", "pool_spare")),
+             ("Choice,u8", "Choice,u64", typed, typed.replace("launch", "delegate")))
+    for packed in (False, True):
+        def install(body):
+            (source / "lib.vive").write_text(body)
+            if packed:
+                invoke(source, cache, "pack", "--no-summaries", "-o", work / "prices.vpkg")
+
+        raw = text.replace('"../prices"', '{artifact="../prices.vpkg"}') if packed else text
+        output = work / "quote.vpkg"
+        output.write_bytes(b"previous package")
+        for before, after, original, neutral in cases:
+            manifest.write_text(raw)
+            install(original)
+            offer = invoke(buyer, cache, "contract", "--entry", "probe")
+            (buyer / "api.json").write_text(json.dumps({"probe": {"providers": offer["probe"]["providers"]}}))
+            manifest.write_text(raw.replace("[package]", '[package]\ncontract="api.json"'))
+            for body in (original, neutral):
+                install(body)
+                invoke(buyer, cache, "check")
+                install(body.replace(before, after))
+                invoke(buyer, cache, "pack", "-o", output, error="probe.providers")
+                assert output.read_bytes() == b"previous package"
 
 
 def held_callback(work):
@@ -288,4 +356,5 @@ def held_callback(work):
 
 
 if __name__ == "__main__":
-    run(masked_calls, ambient_calls, callback_edits, native_services, linked_fp_controls, host_grants, held_callback)
+    run(masked_calls, ambient_calls, callback_edits, native_services, linked_fp_controls, host_grants,
+        pinned_provider, held_callback)

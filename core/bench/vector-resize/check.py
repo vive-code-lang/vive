@@ -114,11 +114,11 @@ def run(out, issuer):
     negative = {
         'held-vector': ('live read span or reference', '''pub fn bad edit v:buffer<word>, t:word
   using r := &v[0]
-  pending left := vector_resize_with(move v, t)?
+  pending left := vector_resize_with(move v, t)
   invoke vector_resize_finish pending v either'''),
         'mandatory-suffix': ('no implicit disposer', '''resource Duty value:owner
 pub fn bad edit v:buffer<Duty>, t:word
-  pending left := vector_resize_with(move v, t)?
+  pending left := vector_resize_with(move v, t)
   invoke vector_resize_finish pending v either'''),
         'private-quota': ('private to its module', '''pub fn bad cursor:&VectorResize<word> -> n:word
   let quota:&word

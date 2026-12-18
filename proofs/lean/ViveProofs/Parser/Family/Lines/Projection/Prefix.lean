@@ -116,16 +116,22 @@ private theorem resolved (input : Raw d.body)
   intro row hit value found
   obtain ⟨i,k⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
   obtain ⟨line,atLine,read⟩ := Vive.Core.Result.mapIdxM_source loop k
-  obtain ⟨_,values,eq⟩ := bind_ok read
+  have member := input line (Array.mem_toList_iff.mpr (Array.mem_of_getElem? atLine))
+  split at read
+  · cases read; exact member _ found
+  simp only [pure_bind] at read
+  obtain ⟨cells,values,eq⟩ := bind_ok read
   cases eq
+  change value ∈ cells at found
   rw [Vive.Analysis.Indexed.mapIdxM_list] at values
   obtain ⟨⟨raw,j⟩,at_,read⟩ := Vive.Core.Result.mapM_produced values found
-  have original := input line (Array.mem_toList_iff.mpr (Array.mem_of_getElem? atLine)) raw (List.fst_mem_of_mem_zipIdx at_)
+  have original := member raw (List.fst_mem_of_mem_zipIdx at_)
   simp only [pure_bind] at read
   split at read
   · cases read; exact original
   split at read
-  · obtain ⟨n,_,eq⟩ := bind_ok read
+  · obtain ⟨n,_,checked⟩ := bind_ok read
+    obtain ⟨_,_,eq⟩ := bind_ok checked
     cases eq; exact number n
   · cases read; exact original
 

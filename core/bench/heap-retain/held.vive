@@ -5,11 +5,11 @@ pub resource Duty order rank:word payload:owner
 places: word
 
 fn hold_first edit heap:BinaryHeap<Duty>, mode edit h -> held:Duty
-  scan := heap_retain(move heap)?
+  scan := heap_retain(move heap)
   on fail
     while !try invoke heap_retain_close(move scan, heap)
       continue
-  held = heap_retain_remove(edit scan)?
+  held = heap_retain_remove(edit scan)
   while !try invoke heap_retain_close(move scan, heap)
     continue
 

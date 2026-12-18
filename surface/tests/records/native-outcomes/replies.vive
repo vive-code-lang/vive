@@ -15,20 +15,20 @@ fn copy_payload(value:S, raw:word, ready:bool):Payload
   return saved
 
 fn reply(value:S, raw:word, ready ok:bool):Result<Payload,Code>
-  if ok return Ok(copy_payload(..)?)
+  if ok return Ok(copy_payload(..))
   return Err(0)
 
 pub fn produce_result(value:S, raw:word, ready ok:bool):Result<Payload,Code>
-  item := reply(..)?
+  item := reply(..)
   saved := item
   item = Err(0)
   return saved
 
 pub fn produce_reverse(value:S, raw:word, ready ok:bool):Result<Code,Payload>
   if ok return Ok(0)
-  return Err(copy_payload(..)?)
+  return Err(copy_payload(..))
 
 pub fn produce_named(value:S, raw:word, ready:bool, mode:Mode):Report
   if mode == 0 return Empty()
-  if mode == 1 return Have(copy_payload(..)?)
-  return Mixed(3, copy_payload(..)?, true)
+  if mode == 1 return Have(copy_payload(..))
+  return Mixed(3, copy_payload(..), true)

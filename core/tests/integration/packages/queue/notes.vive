@@ -3,5 +3,5 @@ fn consume_note(edit notes:slots<word>)
 
 pub fn take_note(edit notes:slots<word>) -> out:word
   note := notes[0]
-  consume_note(edit notes)?
+  consume_note(edit notes)
   return note

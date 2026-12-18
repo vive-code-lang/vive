@@ -10,8 +10,8 @@ class StandardVector(VectorCases):
         self.replay('vector-edits', 'edits')
 
     def test_transfer_grants_match_two_distinct_vectors(self):
-        self.refuses('fn wrong(edit vec:buffer<word>)\n  v.append(edit vec, edit vec)?',
+        self.refuses('fn wrong(edit vec:buffer<word>)\n  v.append(edit vec, edit vec)',
                      'duplicate slot')
-        self.refuses('fn wrong(edit vec:buffer<word>, edit other:buffer<u8>)\n  v.append(edit vec, edit other)?',
+        self.refuses('fn wrong(edit vec:buffer<word>, edit other:buffer<u8>)\n  v.append(edit vec, edit other)',
                      "matches both 'word' and 'u8'")
         self.refuses('import std.vector_transfer (move_reserved)', "does not export 'move_reserved'")

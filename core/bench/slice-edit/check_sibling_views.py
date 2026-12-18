@@ -69,7 +69,7 @@ int main(void) {
 
     for mode, source in programs.items():
         path = out / f"overlap-{mode}.vive"
-        path.write_text(source.replace("(==, left, right)", "(==, right, right)"))
+        path.write_text(source.replace("(0, left, right)", "(0, right, right)"))
         for args in ([bins/"vive","check",path], [bins/"nativeC","export",path,"sibling_case","vive_sibling"]):
             result = subprocess.run(args, capture_output=True, text=True)
             assert result.returncode == 1 and "has a live read" in result.stderr, result.stderr

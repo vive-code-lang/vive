@@ -48,7 +48,7 @@ pub fn nominal_cast(x:p.Small):q.Small
     client.write_text(cast.replace('q.Small(x)', 'x'))
     invoke(p, cache, 'check', error='expects q.Small')
     policy.write_text(body + '\nfn hidden(x:N):N => x\n')
-    client.write_text('import probe\npub fn nominal_cast(x:probe.N):probe.N => probe.hidden(x)?\n')
+    client.write_text('import probe\npub fn nominal_cast(x:probe.N):probe.N => probe.hidden(x)\n')
     invoke(p, cache, 'check', error='probe.hidden')
     policy.write_text(body)
     client.write_text(cast)

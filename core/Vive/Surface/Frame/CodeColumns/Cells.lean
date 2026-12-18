@@ -36,6 +36,9 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
   | none => throw s!"expected a code, integer literal or integer-valued scalar member, got '{raw}'"
 
+def checkWidth (width : Core.IR.WordWidth) (raw : String) (value : Nat) : Except String Unit := do
+  unless value >>> width.bits == 0 do throw s!"'{raw}' does not fit u{width.bits}"
+
 def cellValue (codes : Codes) (col : Column) (raw : String) : Except String String := do
   if let .floating p := col.encoding then
     let some bits := floatingBits? p raw |
@@ -45,7 +48,7 @@ def cellValue (codes : Codes) (col : Column) (raw : String) : Except String Stri
   if Core.ByteLiterals.packed raw then
     return toString (← Core.WordTable.byteEntry width raw).toNat
   let value ← resolveNumber codes raw
-  unless value >>> width.bits == 0 do throw s!"'{raw}' does not fit u{width.bits}"
+  checkWidth width raw value
   return toString value
 
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String :=
@@ -79,6 +82,22 @@ def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : N
     | throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
   cell (attrs.scope codes) row col raw
+
+/-- Preserve the exact payload of a supplier-bound column in a default. -/
+def operandCell (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
+  let some attrs := group.attributes | throw s!"missing column '{table}'"
+  let d ← readRow attrs table index
+  let row := d.body[1]!
+  let fields ← group.columns.get.val
+  let some (col,j) := findColumn? fields table | throw s!"missing column '{table}'"
+  let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
+  let data ← match attrs with
+    | .compiled _ => pure raw
+    | .source .. => cell (attrs.scope codes) row col raw
+  return match col.encoding with
+    | .unsigned _ => "word(" ++ data ++ ")"
+    | .floating p => p.spelling ++ ".from_bits(" ++ data ++ ")"
+    | .bytes => byteToken data
 
 /-- Materialize the selected rows of one byte column as a literal. -/
 def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do

@@ -8,4 +8,4 @@ fn step(n:N):N => n + 2
 pub fn bump(n:N):Result<N,E>
   if n >= 6
     return Err(1)
-  return Ok(step(n)?)
+  return Ok(step(n))

@@ -21,7 +21,7 @@ def prove(source, name, *additional):
 
 def check_copy_profiles(probe):
     probe.write_text("""pub fn stamp(edit dst:mutbytes, at:word, src:view<u8>):word
-  return dst.write(at, src)?
+  return dst.write(at, src)
 pub fn fields(edit dst:mutbytes, src:view<u8>, a b first stop:word)
   for i in first..stop
     dst.u16le[@a +% 2 *% i] = src.u16le[@b +% 2 *% i]
@@ -37,11 +37,11 @@ pub fn last_byte(edit dst:mutbytes, src:view<u8>, a b first stop:word):word
         prove(probe, name, 'renderedWorker', 'renderedExport', 'renderedViews')
     probe.write_text("""import std.byte_copy (byte_copy)
 fn save(value:word):word
-  using cell := owner.from(value)?
+  using cell := owner.from(value)
   return cell[0]
 pub fn publish(src:bytes, edit dst:mutbytes):word
-  n := byte_copy(src, dst)?
-  return save(n)?
+  n := byte_copy(src, dst)
+  return save(n)
 """)
     row = report(probe, 'publish')
     owner = next(b['procedure'] for b in row['bodies'] if b['instance'] == 'save')
@@ -74,7 +74,7 @@ pub fn split_last(xs:word[]) -> item:&word, rest:word[]
   k := n -% 1
   return &xs[k], xs[..k]
 pub fn edge(xs:word[], i:word) -> last value:word
-  item rest := slice_split_last(xs)?
+  item rest := slice_split_last(xs)
   guard i < rest.len
   return item, rest[i]
 pub fn selected(xs:word[], i:word) -> item:&word
@@ -88,7 +88,7 @@ pub fn picked(xs:word[], i want:word) -> value:word
     value = 15
   value +%= i
 pub fn called(xs:word[], i want:word) -> result:word
-  m := picked(xs, i, want)?
+  m := picked(xs, i, want)
   return m +% xs.len
 """)
     for name in ('split_last', 'selected'):
@@ -97,9 +97,9 @@ pub fn called(xs:word[], i want:word) -> result:word
         prove(probe, name, 'renderedWorker', 'renderedExport')
     probe.write_text("""import std.word_byte_window (word_byte_window, word_byte_window_words)
 pub fn count_words(xs:word[], logical at length:word) -> result:word
-  window := word_byte_window(xs logical at length)?
+  window := word_byte_window(xs logical at length)
   using window
-  head words tail := word_byte_window_words(xs window)?
+  head words tail := word_byte_window_words(xs window)
   return words.len
 """)
     prove(probe, 'count_words', 'renderedWorker', 'renderedExport')
@@ -107,7 +107,7 @@ pub fn count_words(xs:word[], logical at length:word) -> result:word
 fn sum_at(a b:view<Row>, i j:word):word => a[i].value +% b[j].value
 pub fn pair_rows(rows:view<Row>, n i j:word):word
   part := rows[..n]
-  return sum_at(part, part, i, j)?
+  return sum_at(part, part, i, j)
 """)
     prove(probe, 'pair_rows', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
@@ -128,26 +128,26 @@ fn window(p:&word[2]) -> xs:word[]@p => p[..]
 pub fn reopen(i:word):word
   a:word[2] := [7,8]
   b:word[2] := [9,10]
-  xs := window(&a)?
-  other := window(&b)?
+  xs := window(&a)
+  other := window(&b)
   first := xs[i]
   a[0] = 13
-  ys := window(&a)?
+  ys := window(&a)
   return first +% other[i] +% ys[i]
 pub fn read(p:&word,val n:word):word
   n +%= 1
   return word(p) +% n
 pub fn reread(n:word):word
   x := n
-  r := read(&x,x)?
+  r := read(&x,x)
   x +%= 1
-  s := read(&x,x)?
+  s := read(&x,x)
   return s +% r
 pub fn reread_slice(xs:word[], i:word):word
   x := xs[i]
-  r := read(&x,x)?
+  r := read(&x,x)
   x +%= 1
-  s := read(&x,x)?
+  s := read(&x,x)
   return s +% r +% xs.len
 """)
     prove(probe, 'read', 'renderedWorker', 'renderedExport')
@@ -187,20 +187,20 @@ pub fn reread_slice(xs:word[], i:word):word
   return values[i] {op} n
 """)
         prove(probe, 'divide', 'renderedWorker', 'renderedExport')
-    for width in (32, 64):
+    for width, raw in [(32, "n"), (64, "n"), (32, 0x3F800000)]:
         probe.write_text(f"""fn changed<T:float>(p:&T,val x:T):word
   x = -x
   return p.bits ^ x.bits
 pub fn sign_mask(n:word):word
-  x := f{width}.from_bits(n)?
-  return changed(&x,x)?
+  x := f{width}.from_bits({raw})
+  return changed(&x,x)
 """)
         prove(probe, 'sign_mask', 'renderedWorker', 'renderedExport')
     prove(CORE / 'tests/integration/tooling/forward.vive', 'sampled_float', 'renderedWorker', 'renderedExport')
     probe.write_text("""record Item repr C tag:word derive copy forget
 record Row repr C cells:Item[3] derive copy forget
 pub fn lookup(i:word):word
-  using rows := buffer.init<Row>(1)?
+  using rows := buffer.init<Row>(1)
   first := Item(11)
   buffer.put(rows, Row([first Item(23) first]))?
   return rows[0].cells[i].tag
@@ -210,7 +210,7 @@ pub fn lookup(i:word):word
 fn pick<I>(xs:Mark<I>[], n:I):I => n
 pub fn next(n:u8):word
   items:Mark<u8>[2] := [n,n]
-  return pick(items,n)? +% 1
+  return pick(items,n) +% 1
 """)
     prove(probe, 'next', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn at(items:u16[], i:word) -> item:&u16 ! rest:u16[]
@@ -221,11 +221,11 @@ pub fn next(n:u8):word
     probe.write_text("""fn size<T>(data:slice<T>):word => data.len
 fn count<T>(edit data:mutview<T>):word => data.len
 pub fn width(edit rows:array<array<word,2>,2>, i:word):word
-  n := size(rows[i])?
-  return n +% count(edit rows)?
+  n := size(rows[i])
+  return n +% count(edit rows)
 """)
     prove(probe, 'width', 'sourceEvaluation')
-    for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
+    for index in ('next(edit c.at)', 'sqrt(f32(next(edit c.at))).bits'):
         probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor
 fn next(edit n:word) -> i:word
@@ -241,11 +241,11 @@ pub fn read_one(edit r:Reader) -> value:word
 fn column(edit count:word, i:word):word
   count += 1
   return i
-fn next(edit n:word, j:word):word => column(edit n, j)?
+fn next(edit n:word, j:word):word => column(edit n, j)
 pub fn read_cell(rows:view<Row>, i j:word):word
   n := 0
   on fail return n
-  return word(rows[column(edit n, i)?].values[next(edit n, j)?])
+  return word(rows[column(edit n, i)].values[next(edit n, j)])
 record Page repr C cells:Row[2] derive copy forget
 pub fn edit_cell(edit pages:mutview<Page>, i j:word):word
   data := edit pages[..][i].cells[1..][j].values[..]
@@ -254,7 +254,7 @@ pub fn edit_cell(edit pages:mutview<Page>, i j:word):word
 fn first(edit tags:mutbytes, i:word)
   tags[0] = tags[i]
 pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
-  first(edit rows[row][..], i)?
+  first(edit rows[row][..], i)
 record PackedRow repr C data:u8[9] derive copy forget
 type Pairs = bytes<u16be>
 pub fn sum_pairs(rows:view<PackedRow>, i:word):word

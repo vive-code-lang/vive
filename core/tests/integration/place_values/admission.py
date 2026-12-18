@@ -69,7 +69,7 @@ fn wrong(src other:bytes[], i:word) -> part:bytes@src => other[i]
         rejected(root, 'edited_selected_row', base + '''
 fn conflict(edit src:mutbytes):word
   table:bytes[] := [src[..]]
-  part := selected(table, 0)?
+  part := selected(table, 0)
   src[0] = 1
   return part[0]
 ''', 'live read span or reference')
@@ -89,7 +89,7 @@ fn invalid(edit table:Table):bytes@table
         rejected(root, 'edited_array', base + '''
 fn conflict():word
   src:u8[4] := .(2,3,5,7)
-  part := suffix(&src,2)?
+  part := suffix(&src,2)
   src[1] = 9
   return part[0]
 ''', 'live read span or reference')
@@ -100,7 +100,7 @@ fn invalid(src:&u32[4]):bytes@src
 ''', 'must derive from')
         rejected(root, 'temporary_owner', base + '''
 fn invalid(src:&u8[4]):bytes@src
-  return suffix([2 3 5 7],2)?
+  return suffix([2 3 5 7],2)
 ''', 'must derive from')
         rejected(root, 'partial', base + '''
 proc invalid in pair:Pair left?:owner ok left err pair

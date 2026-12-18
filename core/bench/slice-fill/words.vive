@@ -4,7 +4,7 @@ places: word
 arithmetic wrapping
 
 pub fn fill_words n first stop value -> result
-  using vec := buffer.init<word>(n)?
+  using vec := buffer.init<word>(n)
   for i in ..n
     buffer.put(vec, i & 3)?
   h := 13

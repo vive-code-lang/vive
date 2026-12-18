@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.FrameSyntax
+import Vive.Core.ByteFields
+import Vive.Frontend.Layouts.Groups
 import Vive.Source.Exports.Data
 import Vive.Source.Float
 import Vive.Source.Reachable
@@ -43,6 +44,7 @@ inductive WorkerOwner where
   | statement (id : String × Nat)
   | declaration (file : Option String) (instance? : Option FamilyInstance)
   | invocation (root : Nat) (calls : List ((String × Nat) × Nat))
+  | operand (id : String × Nat) (slot : String) (offset : Nat)
   deriving DecidableEq
 
 structure WorkerSlot where
@@ -77,7 +79,7 @@ structure Callables where
   methods : Source.Targets.Methods := {}
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
-  byteLayouts : Std.HashMap String Source.Line := {}
+  byteLayouts : Std.HashMap String (Thunk (Except String Core.ByteFields)) := {}
   protocols : Source.Protocols := {}
   implementations : List Implementation := []
   associated : Associations := {}
@@ -143,7 +145,10 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
   let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
-  let byteLayouts := if d.header.words.head? == some "bytefields" then s.byteLayouts.insert name d.header else s.byteLayouts
+  let words := d.header.words
+  let byteLayouts := if words.head? == some "bytefields" then
+    s.byteLayouts.insert name (Thunk.mk fun _ => Core.ByteFields.parse words)
+    else s.byteLayouts
   return {s with aliases,hostNames,typeOrigins,byteLayouts}
 
 def knowsType (s : Callables) (name : String) : Bool :=
@@ -198,22 +203,15 @@ def owner? (s : Callables) (t : Site) :=
 
 def fragment? (s : Callables) (site : Site) := (s.owner? site).bind (·.inputs?)
 
-/-- Worker names belong to the fragment that wrote the row and to
-    the fragment that supplied the header, if they differ. -/
-def workerOwners (s : Callables) (site : Site) :=
-  -- A static cell can move sourceLine to the row supplying the keyword.
-  let written := s.bodySites[site.line-1]?.bind (·.statement?)
-  let given := (s.fragment? site).map (·.definition)
-  if written == given then written.toList else written.toList ++ given.toList
+def workerOwner? (s : Callables) (site : Site) :=
+  s.bodySites[site.line-1]?.bind (·.statement?)
 
-/-- Module rows can supply operands to a fragment inside a worker.
-    Their references belong to the instance that wrote the worker. -/
-def workerScopes (s : Callables) (site : Site) : List WorkerOwner :=
-  let owners := (s.workerOwners site).map WorkerOwner.statement
-  match s.bodySites[site.line-1]? with
-  | some row => if row.statement?.isNone && !row.caller.isEmpty then
-      .declaration row.file row.instance? :: owners else owners
-  | none => owners
+/-- A worker binds names in the fragment or generated declaration that wrote it. -/
+def workerScope? (s : Callables) (site : Site) : Option WorkerOwner := do
+  let row ← s.bodySites[site.line-1]?
+  if let some owner := row.statement? then return .statement owner
+  guard (!row.caller.isEmpty)
+  return .declaration row.file row.instance?
 
 def workerBinding? (s : Callables) (owner : WorkerOwner) (name : String) :=
   s.workerFormals[name]?.bind (·.lookup owner)
@@ -224,33 +222,32 @@ def workerSlot? (s : Callables) (owner : String × Nat) (name : String) :=
 def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
   (s.workerSlot? owner name).isSome
 
-/-- A syntax slot can default to a captured place. The same private
-    mark occurs on both reads, but only the slot names the worker. -/
-def workerAlias? (s : Callables) (t : Token) : Option String := do
-  guard ((t.role matches .privateWord _ none) ||
-    ((t.role matches .composed _ | .spelling _) && (t.privateSpelling? t.text).isSome))
+/-- When an operand supplies a worker label, its sibling operands can
+    still refer to a caller place with the same spelling. -/
+def workerOperand? (s : Callables) (t : Token) : Option WorkerOwner := do
   let row ← s.bodySites[t.sourceLine-1]?
-  let .bound name (some input) offset := row.token t.sourceColumn | none
-  if offset == 0 && !input.declared then return "{" ++ Family.unbraced name ++ "}"
-  -- A selected list cell supplies the binder, even when it contains
-  -- a private place. The cell and a direct read of that place differ.
-  guard (t.sourceLine != t.line)
-  return s!"@{t.sourceLine}:{t.sourceColumn}"
+  let issuer ← row.statement?
+  let .bound slot _ i := row.token t.sourceColumn | none
+  return .operand issuer (slotName slot) i
+
+/-- A forwarded name retains the input that supplied each whole operand. -/
+def workerRelay? (roles : List (WorkerOwner × WorkerSlot)) (uses : List ((String × Nat) × OperandUse)) :=
+  uses.findSome? fun (site,role) =>
+    if let .supplied key := role then roles.lookup (.operand site (slotName key) 0) else none
+
+def workerSupply? (s : Callables) (t : Token) (roles : List (WorkerOwner × WorkerSlot)) : Option WorkerSlot :=
+  (s.workerOperand? t).bind (roles.lookup ·) <|> do
+    let row ← s.bodySites[t.sourceLine-1]?
+    workerRelay? roles ((row.token t.sourceColumn).uses row)
 
 /-- Keep the grammatical spelling until a reader selects a place. -/
 def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) : Token := Id.run do
-  let alias? := s.workerAlias? t
-  let source := if alias?.isSome || (t.role matches .spelling _) then t.operandName else t
-  let name := alias?.getD source.unquoted.text
+  let source := if t.role matches .spelling _ | .composed _ then t.operandName else t
+  let name := source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
-  let some owner := s.fragment? t.toSite | return t
-  let issuer := WorkerOwner.statement owner.definition
-  let some slot := roles.lookup issuer | return t
-  -- A nested header can rebind this supplier's role. The phrase reader
-  -- sees the original alias even after the lowerer entered both workers.
-  let slot := if alias?.isSome then (s.workerBinding? issuer source.unquoted.text).getD slot else slot
-  -- A contextual keyword keeps its spelling even in an explicit place hole.
-  if alias?.isNone && (t.role matches .privateWord _ none) then
+  let lexical := (s.fragment? t.toSite).bind fun a => roles.lookup (.statement a.definition)
+  let some slot := lexical <|> s.workerSupply? t roles | return t
+  if t.role matches .privateWord _ none then
     if let some row := s.bodySites[t.sourceLine-1]? then
       if let .bound name (some input) 0 := row.token t.sourceColumn then
         if input.declared && name.front == '{' then return t
@@ -274,7 +271,7 @@ def invocation? (s : Callables) (line : Nat) (owner? : Option (String × Nat) :=
 
 def assembler? (s : Callables) (t : Token) : Option (String × Nat) :=
   match t.role with
-  | .rowPlace _ cell => (s.fragment? cell).map (·.definition) <|> assemblyAt? s.bodySites cell
+  | .rowPlace cell => (s.fragment? cell).map (·.definition) <|> assemblyAt? s.bodySites cell
   | _ => assemblyAt? s.bodySites t.toSite
 
 def introduce? (s : Callables) (t : Token) (supplier? : Option (String × Nat)) : Option Callables := do
@@ -297,10 +294,18 @@ def atSelector (s : Callables) (line : Nat) : Callables :=
 /-- A fragment can bind a worker formal even if its label is assembled.
     Access to an existing caller place requires a complete name. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
-  guard (!privateName t.text && (!(t.role matches .forwarded) || t.part matches .assembled ..))
-  let site := if let .rowPlace _ cell := t.role then cell else t.toSite
+  guard (!privateName t.text && (!(t.role matches .forwarded | .savedIndex) || t.part matches .assembled ..))
+  let site := if let .rowPlace cell := t.role then cell else t.toSite
   let home := s.fragment? site
   let issuer ← home.map (·.definition) <|> assemblyAt? s.bodySites site
+  -- An emitted worker can assemble its own local places.
+  if let some entry := s.bodySites[t.line-1]?.bind (·.entry?) then
+    guard (issuer != entry.1 || s.bodySites[site.sourceLine-1]?.bind (·.entry?) != some entry)
+  -- A whole operand can carry the declaration's assembly through
+  -- several syntax inputs. Only a statement on this path extended it.
+  if home.isNone then
+    let calls := (GroupBoundary.at s.bodySites t.line).calls
+    guard (calls.isEmpty || calls.any (·.1 == issuer))
   -- A worker can bind a name assembled by an earlier fragment.
   let owner := if home.isNone || (t.role matches .rowPlace ..) then
     (s.bodySites[t.line-1]?.bind (·.statement?)).getD issuer else issuer
@@ -440,7 +445,8 @@ def targetAt (s : Callables) (qualifier : String) (t : Token) (localWorker := fa
     unless s.contains target.1 do
       throw s!"pass the whole name '{t.text}' as a syntax input to call this local function"
     return target
-  s.resolveTarget qualifier t.text localWorker
+  -- Standalone source has no file scope to recover a procedure's spelling.
+  s.resolveTarget qualifier t.operandName.text localWorker
 
 def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=
   let n := protocol ++ "_" ++ member

@@ -55,10 +55,10 @@ structure Route (s : Path o) (q : CheckedProc) (idx : Nat) (src : Line) where
   preparedPC : Nat
   offset : Offset o.source o.scope o.raw.methods s.matched s.results matchedPC preparedPC
   edge : Check.Continuation
-  plan : Prepared s.prepared preparedPC (annotated choice.decl src) choice.op edge
+  plan : Prepared s.prepared preparedPC (annotated choice src) choice.op edge
   pc : Nat
   resolved : Line
-  same : metadata resolved = metadata (annotated choice.decl src)
+  same : metadata resolved = metadata (annotated choice src)
   site : Passage s preparedPC pc resolved choice.op
   reads : ReadMap
   typed : reads.Typed q.decl.slots.toArray

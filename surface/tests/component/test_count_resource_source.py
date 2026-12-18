@@ -25,7 +25,7 @@ def observer(entry):
     mode = 'BoundMode' if entry == 'bound' else 'Mode'
     return f'''import "reader.vive" as r
 pub fn observe(limit:r.Count, mode:r.{mode}, value:r.Byte) -> tag first second:word
-  answer := r.{entry}(limit,mode,value)?
+  answer := r.{entry}(limit,mode,value)
   match answer
     Ok(value) => return 0,word(value),0
     Read(code) => return 1,word(code),0

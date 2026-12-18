@@ -5,9 +5,38 @@ import Vive.Core.IR.TypeTraversal
 /-! The checked storage and the written arguments of transparent aliases. -/
 namespace Vive.Surface.Frame
 
+private def referencedTypes (bound : List String) : Core.TypeExpr → List String
+  | .integer _ => []
+  | .array _ t => referencedTypes bound t
+  | .app n args => if bound.contains n || (Core.TypeExpr.packed? n args).isSome then [] else
+      Core.TypeExpr.nominalKey n :: args.flatMap (referencedTypes bound)
+
+def CodeProjection.aliasInputs? : List String → Option (List String)
+  | ["type",lhs,"=",ty] => do
+    let args ← if lhs.back == '>' then (Core.declaredName lhs).toOption.map Prod.snd else some []
+    return referencedTypes args (← (Core.TypeExpr.read ty).toOption)
+  | _ => none
+
+/-- Keep transparent applications symbolic while reading the checked
+    format in a byte view. Other constructors retain their written arguments. -/
+private def writtenExpr (aliases : Thunk (Except String Core.TypeScope)) (bound : List (String × Core.Ty)) :
+    Core.TypeExpr → Except String Core.Ty
+  | .integer d => pure (.ofIntDomain d)
+  | .array n t => return .array n (← writtenExpr aliases bound t)
+  | e@(.app n args) => do
+    if !args.isEmpty && (n == "bytes" || n == "mutbytes") then
+      return ← (← aliases.get).resolveExpr bound e
+    ({} : Core.TypeScope).resolveApp bound n (← args.mapM (writtenExpr aliases bound))
+
+def writtenType (aliases : Thunk (Except String Core.TypeScope)) (params : List String)
+    (text : String) : Except String Core.Ty := do
+  writtenExpr aliases (params.map fun p => (p,.var p)) (← Core.TypeExpr.read text)
+
 /-- Keep the next alias target for matching. Share the opened
     aggregate for field and element projections. -/
 structure AliasProjection where
+  /-- Result inference must keep a public supplier even on a forwarding link. -/
+  direct : Core.Ty
   next : Core.Ty
   body : Core.Ty
   applied : Bool
@@ -31,7 +60,7 @@ where
     if let some decl := cache[name]? then return (decl.body,cache)
     let rhs ← decls[name]?
     let bindings := params.map fun p => (p,Core.Ty.var p)
-    let raw ← (({} : Core.TypeScope).resolveExpr bindings rhs).toOption
+    let raw ← (writtenExpr (.pure (.ok scope)) bindings rhs).toOption
     let (t,cache) ← root raw cache
     -- Collapse a link only when it forwards every argument in order.
     let next := match raw with
@@ -44,7 +73,7 @@ where
     let applied := match raw with
       | .named n [] => (cache[n]?).any (·.applied)
       | _ => true
-    return (t,cache.insert name ⟨next,t,applied⟩)
+    return (t,cache.insert name ⟨raw,next,t,applied⟩)
   partial_fixpoint
   root (ty : Core.Ty) (cache : Projections) : Option (Core.Ty × Projections) := do
     let .named n args := ty | return (ty,cache)
@@ -77,6 +106,24 @@ structure AliasScope where
       scope.alias? name matches some (_, .fp _) | some (_, .var _)
 
 abbrev AliasScope.get (s : AliasScope) := s.resolved.get
+
+/-- Preserve public nominal identities while crossing private aliases.
+    An optimized storage projection can skip an exposed intermediate name. -/
+private def publicTerm? (aliases : AliasScope) (visible : String → Bool) (ty : Core.Ty) :
+    Option Core.Ty := do
+  if let .named n args := ty then
+    unless visible n do
+      if let some (params,body) := aliases.get.toOption.bind (·.alias? n) then
+        let next := (aliases.projected.get[n]?).elim body (·.direct)
+        return ← publicTerm? aliases visible (next.subst (params.zip args))
+    return .named n (← args.mapM (publicTerm? aliases visible))
+  if let some inner := ty.inner? then
+    return ty.withInner (← publicTerm? aliases visible inner)
+  return ty
+partial_fixpoint
+
+def AliasScope.publicTy (aliases? : Option AliasScope) (visible : String → Bool) (ty : Core.Ty) :=
+  (aliases?.bind fun scope => publicTerm? scope visible ty).getD ty
 
 def AliasScope.hasArguments (s : Option AliasScope) (ty : String) :=
   ty.back == '>' || s.any fun scope => (scope.projected.get[ty]?).any (·.applied)

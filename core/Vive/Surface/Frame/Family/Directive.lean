@@ -32,22 +32,18 @@ def keyword? (row : Substring) : Option String := do
   let tail ← after row "static"
   (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join
 
+/-- A directive and its binding marker belong to the authored template. -/
+def requireLexical (path : String) (ts : Array Token) (i : Nat) : Except String Unit :=
+  let stop := if ts[i+2]?.any (·.text == ":=") then i+3 else i+2
+  if ts.all (·.lexical) i stop then .ok ()
+  else failAt path ts[i]!.toSite "S_SYNTAX" "expected a literal static directive"
+
 def selection (row : Substring) := keyword? row == some "for"
 
 def staged (key : Option String) := key.any (["let", "if", "else"].contains ·)
 
-/-- A braced binder may still span three tokens before interpolation. -/
-def markerIndex (key : String) := if key == "{" then 4 else 2
-
-/-- Before selection, a computed keyword can look like a tuple destination. -/
-@[inline] def binderHead (ts : Array Token) (i : Nat) :=
-  let t := ts[i+1]!
-  if t.isDelimiter && t.text == "," then i+1 else i
-
 def isBinding (ts : Array Token) (i : Nat) : Bool :=
-  let first := binderHead ts i
-  let pos := first + markerIndex ts[first+1]!.text
-  ts[pos]?.any (fun t => t.text == ":=" && t.line == ts[i]!.line)
+  ts[i+2]?.any (fun t => t.text == ":=" && t.line == ts[i]!.line)
 
 def operation (ts : Array Token) (i : Nat) :=
   if isBinding ts i then "let" else ts[i+1]!.text
@@ -57,7 +53,7 @@ def operation (ts : Array Token) (i : Nat) :=
 def control? (row : Substring) : Option String := do
   let key ← keyword? row
   if key == "for" || staged (some key) then return key
-  let op := nextWord row.str row.stopPos.byteIdx row.startPos.byteIdx (markerIndex key)
+  let op := nextWord row.str row.stopPos.byteIdx row.startPos.byteIdx 2
   if op.toOption.join == some ":=" then some "let" else none
 
 def control (row : Substring) := (control? row).isSome

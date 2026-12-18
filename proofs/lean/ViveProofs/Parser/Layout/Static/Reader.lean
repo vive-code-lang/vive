@@ -5,8 +5,7 @@ import ViveProofs.Parser.Layout.Static.Walk
     source trace, including all nested selections. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical (expandStatic)
-open Vive.Surface.Frame.Logical.Static (expand boundInputs issuedNames)
+open Vive.Surface.Frame.Logical.Static (boundInputs issuedNames)
 
 private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") ↔ HasStatic ts := by
   rw [←Array.any_toList]
@@ -46,7 +45,7 @@ private theorem run_iff (ts out : Array Token) :
       | run present _ => exact False.elim (active present)
 termination_by ts.size
 
-theorem expand_iff : expandStatic codes path ts = .ok out ↔ Expansion none codes path ts out := run_iff _ _
+theorem expand_iff : expand none codes path ts = .ok out ↔ Expansion none codes path ts out := run_iff _ _
 
 theorem Expansion.unique (a : Expansion pending codes path ts x) (b : Expansion pending codes path ts y) : x = y :=
   Except.ok.inj (((run_iff ts x).mpr a).symm.trans ((run_iff ts y).mpr b))

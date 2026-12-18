@@ -9,16 +9,16 @@ pub fn @KIND@(n mode:word) -> h:word
   refill := 0
   if mode == 5 then refill = n >> 1
 
-  using table:Table := collection.init(n)?
-  fill(edit table, first)?
-  cut(edit table, first, holes)?
+  using table:Table := collection.init(n)
+  fill(edit table, first)
+  cut(edit table, first, holes)
   old := collection.len(&table)
   consumed := 0
   valid := 1
   sum := 0
   if mode != 0
-    consumed valid sum = drain_until(edit table, n, holes, limit, old)?
-    fill(edit table, refill)?
+    consumed valid sum = drain_until(edit table, n, holes, limit, old)
+    fill(edit table, refill)
   if collection.capacity(&table) < n then valid = 0
   if mode != 2 && mode != 5 then sum = 0
   again := collection.len(&table)

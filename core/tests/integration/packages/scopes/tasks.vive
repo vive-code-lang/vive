@@ -15,8 +15,8 @@ fn small(n seed:Wide):Wide
 
 pub fn run(n m seed:Wide) -> tag value:word !{spawn}
   scope
-    child := spawn right(word(m),word(seed))?
-    front := foreground left(n,seed)?
+    child := spawn right(word(m),word(seed))
+    front := foreground left(n,seed)
     back := await child
     return 0, word(front + Wide(back))
   else

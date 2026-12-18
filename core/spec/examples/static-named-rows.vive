@@ -10,8 +10,8 @@ static for role source in [weight Pixel,
 pub fn main():word
   color := Pixel(2, 3)
   weights:word[2] := [static for (_, n) in Pixel => n]
-  guard weights[red_slot()?] == red_weight()?
-  guard weights[blue_slot()?] == blue_weight()?
+  guard weights[red_slot()] == red_weight()
+  guard weights[blue_slot()] == blue_weight()
   total := 0
   static for (channel, i) in Pixel(..)
     total += word(color.{channel}) * weights[i]

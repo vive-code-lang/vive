@@ -44,6 +44,7 @@ def LogicalCall.apply : LogicalCall α → LogicalReply α
   | .last c => c.kept.back?.elim .refused .borrowed
 
 def LogicalCall.elidable : LogicalCall α → Prop
+  | .start b n => n ≤ b.size
   | .stop c => c.unread = []
   | .next c => c.next.isSome
   | .keep c x => (c.keep x).isSome
@@ -52,7 +53,7 @@ def LogicalCall.elidable : LogicalCall α → Prop
 def Buffer.load (b : Buffer α) (i : Nat) := if i < b.cap then b.data i else none
 
 def NativeCall.apply (skip : Bool) : NativeCall α → Option (NativeReply α)
-  | .start b n => if n ≤ b.len then some (.opened (b.openAt n)) else some .refused
+  | .start b n => if skip || n ≤ b.len then some (.opened (b.openAt n)) else some .refused
   | .stop s => if skip then some (.closed s.finish)
     else if s.kept = s.read ∨ s.read = s.storage.len then some (.closed s.close) else some .refused
   | .next s => if skip || s.read < s.storage.len then
@@ -104,7 +105,8 @@ theorem Arguments.step (h : Arguments cap instr source) (safe : skip = true → 
     by_cases ok : n ≤ b.len
     · refine ⟨.opened (b.openAt n),by simp [NativeCall.apply,ok],?_⟩
       simpa [LogicalCall.apply,←h.size,ok] using Matches.opened (h.openAt ok)
-    · exact ⟨.refused,by simp [NativeCall.apply,ok],by simp [LogicalCall.apply,←h.size,ok,Matches.refused]⟩
+    · have check : skip = false := by simpa [LogicalCall.elidable,←h.size,ok] using safe
+      exact ⟨.refused,by simp [NativeCall.apply,check,ok],by simp [LogicalCall.apply,←h.size,ok,Matches.refused]⟩
   | @stop s c h =>
     cases result : c.close with
     | some xs =>

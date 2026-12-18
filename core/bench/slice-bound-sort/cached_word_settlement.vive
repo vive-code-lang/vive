@@ -17,10 +17,10 @@ fn settle policy:&SettlementOrder take key
 bind settle_cached_key<SettlementOrder,word> settle
 
 fn sort_right edit left right:mutslice<word> policy:&SettlementOrder
-  slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word>(edit right, policy)?
+  slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word>(edit right, policy)
 
 pub fn settled_words data:bytes edit out:mutbytes n cut -> result
-  using vec := buffer.init<word>(n)?
+  using vec := buffer.init<word>(n)
   for i in ..n
     buffer.put(vec, data.u64le[i])?
   using order := SettlementOrder()

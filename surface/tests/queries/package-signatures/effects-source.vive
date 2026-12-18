@@ -4,10 +4,10 @@ pub fn leaf(x:N):N !{spawn}
   return x
 
 fn relay(x:N):N
-  return leaf(x)?
+  return leaf(x)
 
 pub fn run(x:N):N !{spawn}
-  return relay(x)?
+  return relay(x)
 
 pub fn pure(x:N):N
   return x

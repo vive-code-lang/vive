@@ -5,17 +5,17 @@ import std.deque_search (deque_binary_search)
 record Key region id:word derive copy forget
 
 pub fn main()
-  using q := d.deque_init<Key>(4)?
-  d.deque_push_front(edit q, Key(3, 2))?
-  d.deque_push_front(edit q, Key(3, 1))?
-  d.deque_push_back(edit q, Key(3, 2))?
-  d.deque_push_back(edit q, Key(3, 3))?
+  using q := d.deque_init<Key>(4)
+  d.deque_push_front(edit q, Key(3, 2))
+  d.deque_push_front(edit q, Key(3, 1))
+  d.deque_push_back(edit q, Key(3, 2))
+  d.deque_push_back(edit q, Key(3, 3))
   using view := &q
-  using last := d.deque_get(view, 3)?
+  using last := d.deque_get(view, 3)
   missing := Key(4, 3)
-  guard d.deque_contains(view, last)? == 1
-  guard d.deque_contains(view, &missing)? == 0
-  using key := d.deque_get(view, 2)?
-  pos found := deque_binary_search(view, key)?
+  guard d.deque_contains(view, last) == 1
+  guard d.deque_contains(view, &missing) == 0
+  using key := d.deque_get(view, 2)
+  pos found := deque_binary_search(view, key)
   guard pos == 1, found == 1
-  guard d.deque_upper_bound(view, key)? == 3
+  guard d.deque_upper_bound(view, key) == 3

@@ -7,7 +7,7 @@ record Unused mark:bool derive copy forget
 fn echo(val value:Quad):Quad => value
 
 pub fn run(n:Wide, flag:bool):Wide
-  value := echo(Quad(Count(n), true, 1, flag))?
+  value := echo(Quad(Count(n), true, 1, flag))
   total:Wide := Wide(value.left) + Wide(value.bonus) + Wide(value.bonus)
   if value.ready
     total = total + 1

@@ -25,10 +25,13 @@ pub proc extent in out?:word ok out err -
   return ok
 end
 pub fn lend(x:&owner):word => 7
-pub fn size():word => sizeof<Row>() +% extent()? +% count()?
+pub fn size():word => sizeof<Row>() +% extent() +% count()
 """)
     assert invoke(reader, "run", "--entry", "size")["result"] == 13
-    bridge = package(work, "reader_alias", "pub import firm (Cell as Row)\n", "firm")
+    bridge = package(work, "reader_alias", "pub import firm (Cell as Row, Layout as Wire)\n", "firm")
+    offers = invoke(bridge, "contract")
+    assert offers["Row"]["type"]["name"] == "firm@1::Cell"
+    assert offers["Wire"]["type"]["name"] == "firm@1::Layout"
     manifest = bridge / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\nsources=["lib.vive","use.vive"]'))
     sibling = bridge / "use.vive"
@@ -76,7 +79,7 @@ codes Theme columns tint:u8<Color>
 pub fn shade(n:Shade):Color => word(n) + Shade::Dark + Theme::Sky.tint
 """, palette.name)
     sample = package(work, "sample", """import paint (Color, Shade, shade)
-pub fn score():word => shade(u8(Shade::Dark))? + Color::Blue
+pub fn score():word => shade(u8(Shade::Dark)) + Color::Blue
 """, paint.name)
     args = ("run", "--entry", "score")
     assert invoke(sample, *args)["result"] == 10
@@ -115,7 +118,7 @@ pub fn __vive_empty_Meter():word => 42
     client = package(work, "counted", """import meters (Meter, __vive_empty_Meter)
 pub fn use():word
   meter:Meter := ..0
-  return meter.n + __vive_empty_Meter()?
+  return meter.n + __vive_empty_Meter()
 """, owner.name)
     manifest = client / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../meters"', '{artifact="../meters.vpkg"}'))
@@ -144,7 +147,7 @@ pub fn ordinary():word
 opaque mobile record Cache item:Bucket<word> derive zero
 pub fn probe():word
   using cache:Cache := ..0
-  return index_mask(&cache.item)? ^ ordinary()?
+  return index_mask(&cache.item) ^ ordinary()
 """
     app = package(work, "empty", client, bridge.name)
     archive = work / "bridge.vpkg"
@@ -165,7 +168,7 @@ pub fn probe():word
             manifest.write_text(route)
             assert invoke(app, "run", "--entry", "probe")["result"] == expected
 
-    (app / "lib.vive").write_text(client.replace("index_mask(&cache.item)?", "cache.item.mask"))
+    (app / "lib.vive").write_text(client.replace("index_mask(&cache.item)", "cache.item.mask"))
     invoke(app, error="private to its module")
     (app / "lib.vive").write_text(client)
     (owner / "lib.vive").write_text(plain)
@@ -177,7 +180,7 @@ pub fn probe():word
     peer = package(work, "partial", """import "records.vive" (Outer, value)
 pub fn read():word
   using x:Outer := ..0
-  return value(&x)?
+  return value(&x)
 """)
     (peer / "records.vive").write_text("""opaque mobile record Inner cells:slots<word> code:word
 pub opaque mobile record Outer open in lib.vive item:Inner derive zero
@@ -196,9 +199,9 @@ pub fn tag():Tag<u8> => 1
     app = package(work, "reader", """import marks (Tag, make, tag)
 fn size<I>(x:Tag<I>, n:I):word => sizeof<I>()
 pub fn total():word
-  box := make()?
-  mark := tag()?
-  return size(box.item, 0)? *% 10 +% size(mark, 0)?
+  box := make()
+  mark := tag()
+  return size(box.item, 0) *% 10 +% size(mark, 0)
 """, "marks")
     args = "run", "--entry", "total"
     assert invoke(app, *args)["result"] == 11
@@ -231,7 +234,7 @@ pub record Page repr C bounds(start limit):Span saved:Span tag:u8 derive copy fo
 pub fn price():Price => Price(3,9)
 """
     total = """pub fn total():word
-  p := Box(price()?,5)
+  p := Box(price(),5)
   return p.cost +% p.fee
 """
     prices = package(work, "linecost", price)
@@ -269,13 +272,13 @@ pub fn box():Box => Box(Price(3,9))
 """
     charge = "fn charge(cost:word, fee:word=5):word => cost + fee\n"
     source = price + charge + """pub fn internal():word
-  p := box()?
-  return charge(..p)?
+  p := box()
+  return charge(..p)
 """
     lib = package(work, "prices", source)
     app = package(work, "bill", "import prices (box, internal)\n" + charge + """pub fn total() -> local remote:word
-  p := box()?
-  return charge(..p)?, internal()?
+  p := box()
+  return charge(..p), internal()
 """, "prices")
     for field, expected in [("secret", [8, 8]), ("fee", [8, 12]), ("read fee", [12, 12])]:
         (lib / "lib.vive").write_text(source.replace("secret", field))
@@ -292,7 +295,7 @@ static for (label, n) in {stem}Field
   pub fn {name}_bias_{{label}}():word => {{n}}
 """)
         (pkg / "readings.vive").write_text(f"""pub type Input = word
-pub fn {name}_make(x:Input):Row => row(x)?
+pub fn {name}_make(x:Input):Row => row(x)
 pub codes {stem}Bias = low={bias} high={bias + 1}
 pub codes {stem}Field c columns bias:u8<{stem}Bias>
   first low
@@ -306,7 +309,7 @@ static for label in {stem}Field
 fn row(x:word):Row
   pair:Pair := ..0
   static for label in Pair(..)
-    pair.{{label}} = read_{{label}}(x)?
+    pair.{{label}} = read_{{label}}(x)
   return Row(pair, .(5 7))
 """)
         invoke(pkg, "pack", "--profile", "release", "-o", root / (name + ".vpkg"))
@@ -320,8 +323,8 @@ fn row(x:word):Row
 import sensor (SensorInput, sensor_make, sensor_bias_first)
 import clock (ClockInput, clock_make, clock_bias_last)
 pub type ClockRow = clock.ClockRow
-pub fn first(x:SensorInput):SensorRow => sensor_make(x + sensor_bias_first()?)?
-pub fn second(x:ClockInput):ClockRow => clock_make(x + clock_bias_last()?)?
+pub fn first(x:SensorInput):SensorRow => sensor_make(x + sensor_bias_first())
+pub fn second(x:ClockInput):ClockRow => clock_make(x + clock_bias_last())
 """, "sensor", "clock")
     client = app / "consumer.c"
     client.write_text("""#include "api.h"
@@ -363,7 +366,7 @@ fn yes(x:Flag):bool => x == 1
 pub fn read(n:N):N
   copy:d.N := n
   flag:Flag := 1
-  if yes(flag)? return d.next(copy)?
+  if yes(flag) return d.next(copy)
   return 0
 """
     client = package(work, "type_reader", source, numbers.name, module="reader")
@@ -374,7 +377,7 @@ pub fn read(n:N):N
         manifest.write_text(route)
         assert invoke(client, "run", "--entry", "reader.read", "--inputs", "7")["result"] == 7
     unit = client / "lib.vive"
-    unit.write_text(source.replace("d.next(copy)?", "next(copy)?"))
+    unit.write_text(source.replace("d.next(copy)", "next(copy)"))
     invoke(client, error="unknown procedure 'next'")
     unit.write_text(source.replace("copy:d.N", "copy:d.Hidden"))
     invoke(client, error="unexpected qualified name 'd.Hidden'")

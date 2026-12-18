@@ -6,24 +6,24 @@ arithmetic wrapping
 
 # Fill from both ends, open holes, reuse them, clear twice, then reuse the arena.
 pub fn list_clear_history n mode -> result
-  list := list_init<owner>(n + 2)?
+  list := list_init<owner>(n + 2)
   on fail
     invoke list_clear list either
     drop list
   h := 7 * 33 + list_is_empty(&list)
-  list_fill(edit list, 0, n, mode)?
+  list_fill(edit list, 0, n, mode)
   half := n >> 1
   for i in ..half
-    list_pop_fold(edit list, (i ^ mode) & 1, edit h)?
+    list_pop_fold(edit list, (i ^ mode) & 1, edit h)
   stop := n + half
-  list_fill(edit list, n, stop, mode)?
+  list_fill(edit list, n, stop, mode)
   h = h * 33 + list_is_empty(&list)
-  list_clear(edit list)?
-  list_clear(edit list)?
+  list_clear(edit list)
+  list_clear(edit list)
   h = h * 33 + list_is_empty(&list)
-  list_fill(edit list, stop, stop + half + 1, mode)?
+  list_fill(edit list, stop, stop + half + 1, mode)
   h = h * 33 + list_is_empty(&list)
-  list_clear(edit list)?
+  list_clear(edit list)
   h = h * 33 + list_is_empty(&list)
-  list_release_empty(move list)?
+  list_release_empty(move list)
   return h

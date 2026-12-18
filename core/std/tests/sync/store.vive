@@ -39,7 +39,7 @@ fn write_many(edit share, n)
 # Each leaf writes the same key. A failed subtree still returns its share.
 fn workers(edit share, depth, n)
   if depth == 0
-    write_many(edit share, n)?
+    write_many(edit share, n)
     return
   d := depth -% 1
   invoke shared_clone share other either

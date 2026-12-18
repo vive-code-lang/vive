@@ -170,15 +170,33 @@ private def sameHeader (authored changed : Header) :=
 private def proposals (plans : Plan) (path : String) (site : Surface.Frame.RowOrigin) :=
   plans[site.file.getD path]?.bind (·[site.number]?)
 
-/-- Project a literal span through earlier substitutions on its row.
-    Edits overlapping generated text need the full expansion instead. -/
-private def Candidate.column? (edit : Candidate) (site : Surface.Frame.RowOrigin) : Option Nat := do
+/-- Apply an authored edit before the row's substitutions. Earlier inputs
+    move the edit, later inputs move with it. Its operators stay literal. -/
+private def Candidate.project? (edit : Candidate) (site : Surface.Frame.RowOrigin) :
+    Option (Candidate × Option Surface.Frame.RowOrigin) := do
+  let width := edit.original.length
+  let size := edit.text.length
+  let resize := width != size && !edit.original.contains '\n' && !edit.text.contains '\n'
   let mut col := edit.column
+  let mut changes := []
   for s in site.changes.reverse do
+    let mut start := s.start
     if col >= s.start + s.removed then
       col := col - s.removed + s.inserted
-    else guard (col + edit.original.length ≤ s.start || s.removed == s.inserted)
-  return col
+    else if col + width ≤ s.start then
+      start := s.start - width + size
+    else guard (!resize && s.removed == s.inserted)
+    if resize then changes := {s with start} :: changes
+  let projected := {edit with column := col}
+  unless resize do return (projected,none)
+  let fragment := site.fragment.map fun scope =>
+    let source := splice scope.source edit.column width edit.text
+    let tail := (scope.positions.suffix (edit.column + width)).bsize
+    let move := fun n => if n ≤ tail then n else n - edit.original.utf8ByteSize + edit.text.utf8ByteSize
+    {scope with
+      source, positions := .build source
+      workerInputs := scope.workerInputs.map move, pending := scope.pending.map move}
+  return (projected,some {site.withChanges changes with fragment})
 
 /-- Deindentation removes only a prefix. A generated token can
     carry bindings that cannot be recovered by reading a new header. -/
@@ -312,9 +330,9 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
         if i == 0 && margin.isNone then
           return reject "mapping" "Expansion changed the header. Check this edit in the full package."
         let projected := match margin with
-          | some n => edit.dedent? n
-          | none => (edit.column? site).map fun col => {edit with column := col}
-        let some edit := projected |
+          | some n => (edit.dedent? n).map fun e => (e,none)
+          | none => edit.project? site
+        let some (edit,revised?) := projected |
           return reject "mapping" (if margin.isSome then "Keep the group's indentation on each line."
             else "Expansion replaced part of the span. Try editing the literal text around it.")
         let start := doc.starts[i]! + edit.column
@@ -343,14 +361,11 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
         let first := pos-1
         let removed := (edit.original.splitOn "\n").length
         let added := (edit.text.splitOn "\n").length
-        let sites := if removed == 1 && added == 1 && site.fragment.isSome &&
-            edit.text.length != edit.original.length then
-          -- A private name later on this line still belongs to the original token.
-          let delta : Surface.Frame.Replacement := {start := edit.column, removed := edit.original.length, inserted := edit.text.length}
-          ctx.sites.set! first (site.withChanges (delta :: site.changes))
-        else if ctx.sites.isEmpty || removed == added then ctx.sites else
-          ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
-        let current ← match ({ctx with sites}).logical row' state header with
+        let update := fun sites => {ctx with sites, lexical := ctx.raw.forBody sites}
+        let trial := if let some revised := revised? then update (ctx.sites.set! first revised)
+          else if ctx.sites.isEmpty || removed == added then ctx else
+            update (ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size)
+        let current ← match trial.logical row' state header with
           | .error msg => return refused msg
           | .ok (s,_) => pure s.blocks.result.declarations
         let after := current.map shape

@@ -11,67 +11,67 @@ fn fields(val row:r.Mixed) -> value counter ready:word
 
 static for (name, entry) in [(r_snapshot, snapshot), (r_cancel, cancel)]
   pub fn name(x:r.S, count:r.U, ready:Flag) -> a b c:word
-    return fields(r.{entry}(r.Mixed(x, count, ready == 1))?)?
+    return fields(r.{entry}(r.Mixed(x, count, ready == 1)))
 
 pub fn r_make(x:r.I, count:r.U, ready:Flag) -> a b c:word
-  return fields(r.make(x, count, ready == 1)?)?
+  return fields(r.make(x, count, ready == 1))
 
 pub fn r_helper(x:r.S, count:r.U, ready:Flag, add:r.S) -> a b c:word
-  return fields(r.helper(r.Mixed(x, count, ready == 1), add)?)?
+  return fields(r.helper(r.Mixed(x, count, ready == 1), add))
 
 pub fn r_nested(x:r.S, u:r.U, a:Flag, y:r.S, v:r.U, b:Flag) -> p q t l m n:word
   pair := r.Bundle(r.Mixed(x, u, a == 1), r.Mixed(y, v, b == 1))
-  row := r.nested(pair)?
-  p q t = fields(row.tail)?
-  l m n = fields(row.head)?
+  row := r.nested(pair)
+  p q t = fields(row.tail)
+  l m n = fields(row.head)
 
 pub fn r_negative(x:r.Negative, ready:Flag) -> a b:word
-  row := r.negative(r.Neg(x, ready == 1))?
+  row := r.negative(r.Neg(x, ready == 1))
   return i64(row.value).bits, word(row.ready)
 
 pub fn r_raw(u:r.U, x:r.I) -> a b:word
-  row := r.raw(r.Raw(u, x))?
+  row := r.raw(r.Raw(u, x))
   return word(row.unsigned), i64(row.signed).bits
 
-pub fn r_scalar(x:r.S, u:r.U, ready:Flag):r.S => r.scalar(r.Mixed(x, u, ready == 1))?
+pub fn r_scalar(x:r.S, u:r.U, ready:Flag):r.S => r.scalar(r.Mixed(x, u, ready == 1))
 
 static for (name, entry) in [(o_produce, produce), (o_snapshot, snapshot), (o_propagate, propagate)]
   pub fn name(x:o.S, ok:Flag) -> tag payload:word
-    match o.{entry}(x, ok == 1)?
+    match o.{entry}(x, ok == 1)
       Ok(v) => return 0, i64(v).bits
       Err(e) => return 1, i64(e).bits
 
 pub fn o_named(x:o.S, mode:o.Mode) -> tag payload ready:word
-  match o.named(x, mode)?
+  match o.named(x, mode)
     Empty => return 0, 0, 0
     Item(v) => return 1, i64(v).bits, 0
     Failure(e, flag) => return 2, i64(e).bits, word(flag)
 
-pub fn o_record_wrapper(x:o.S, ok:Flag):o.S => o.record_wrapper(x, ok == 1)?
+pub fn o_record_wrapper(x:o.S, ok:Flag):o.S => o.record_wrapper(x, ok == 1)
 
 pub fn input_accept(tag:word, x:i64, ready:Flag):input.S
   if tag == 0
     guard x == 0 && ready == 0
-    return input.accept(input.Report.Empty())?
+    return input.accept(input.Report.Empty())
   if tag == 1
     guard ready == 0
-    return input.accept(input.Report.Item(input.Negative(x)))?
+    return input.accept(input.Report.Item(input.Negative(x)))
   guard tag == 2
-  return input.accept(input.Report.Failure(input.Code(x), ready == 1))?
+  return input.accept(input.Report.Failure(input.Code(x), ready == 1))
 
 pub fn l_records(n:loops.Count, x:loops.S, u:loops.U, ready:Flag) -> value raw flag:word
-  row := loops.records(n, loops.State(x, u, ready == 1))?
+  row := loops.records(n, loops.State(x, u, ready == 1))
   return i64(row.value).bits, word(row.raw), word(row.ready)
 
 pub fn l_results(n:loops.Count, x:loops.S, issue:Flag) -> tag payload:word
-  match loops.results(n, x, issue == 1)?
+  match loops.results(n, x, issue == 1)
     Ok(v) => return 0, i64(v).bits
     Err(e) => return 1, i64(e).bits
 
 pub fn l_named(n:loops.Count, x:loops.S) -> tag payload flag:word
-  match loops.named(n, x)?
+  match loops.named(n, x)
     Empty => return 0, 0, 0
     Value(v) => return 1, i64(v).bits, 0
     Failed(e, ready) => return 2, i64(e).bits, word(ready)
 
-pub fn l_wrapper(n:loops.Count, x:loops.S):loops.S => loops.wrapper(n, x)?
+pub fn l_wrapper(n:loops.Count, x:loops.S):loops.S => loops.wrapper(n, x)

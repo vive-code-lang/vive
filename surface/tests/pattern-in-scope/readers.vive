@@ -10,91 +10,91 @@ fragment Acquire syntax held
 pub fn binding(wide:Wide, replace:bool):Reply
   expand Acquire held
   let value:Byte
-  match read_reader(edit held)?
+  match read_reader(edit held)
     Ok(byte) => value = byte
     Err(_) =>
       prior := Reply.Err(Code(wide))
       on fail fail
-      return settle(move held, prior, replace)?
+      return settle(move held, prior, replace)
   on fail fail
-  return settle(move held, Reply.Ok(value), replace)?
+  return settle(move held, Reply.Ok(value), replace)
 
 pub fn matched(wide:Wide, replace:bool):Reply
   expand Acquire held
-  prior := match read_reader(edit held)?
+  prior := match read_reader(edit held)
     Ok(value) => Reply.Ok(value)
     Err(_) => Reply.Err(Code(wide))
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 fn work(edit held:Reader, wide:Wide):Reply
-  return match read_reader(edit held)?
+  return match read_reader(edit held)
     Ok(value) => Reply.Ok(value)
     Err(_) => Reply.Err(Code(wide))
 
 pub fn helper(wide:Wide, replace:bool):Reply
   expand Acquire held
-  prior := work(edit held, wide)?
+  prior := work(edit held, wide)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub fn err_tag(code:Code, replace:bool):Reply
   expand Acquire held
-  match read_reader(edit held)?
+  match read_reader(edit held)
     Ok(_) =>
       on fail fail
-      return settle(move held, Reply.Err(code), replace)?
+      return settle(move held, Reply.Err(code), replace)
     Err(error) =>
       # This branch closes before returning its selected error.
       on fail fail
-      return settle(move held, Reply.Err(error), true)?
+      return settle(move held, Reply.Err(error), true)
 
 pub fn discard(code:Code, replace:bool):Reply
   expand Acquire held
-  prior := match read_reader(edit held)?
+  prior := match read_reader(edit held)
     Ok(_) => Reply.Ok(0)
     Err(_) => Reply.Err(code)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub fn local_result(code:Code, replace:bool):Reply
   expand Acquire held
-  stored := read_reader(edit held)?
+  stored := read_reader(edit held)
   prior := match stored
     Ok(value) => Reply.Ok(value)
     Err(_) => Reply.Err(code)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub fn bool_payload(code:Code, replace:bool):Flag
   if !try invoke open_reader(held, issue)
     return Flag.Err(Code(issue))
   on fail
     invoke unwind held either
-  prior := match read_flag(edit held)?
+  prior := match read_flag(edit held)
     Ok(flag) => Flag.Ok(flag)
     Err(_) => Flag.Err(code)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 pub fn different_errors(code:Wide, replace:bool):Broad
   if !try invoke open_reader(held, issue)
     return Broad.Err(Wide(issue))
   on fail
     invoke unwind held either
-  prior := match read_reader(edit held)?
+  prior := match read_reader(edit held)
     Ok(value) => Broad.Ok(value)
     Err(_) => Broad.Err(code)
   on fail fail
-  return settle_broad(move held, prior, replace)?
+  return settle_broad(move held, prior, replace)
 
 pub fn recover_after_close(code:Code, replace:bool):Reply
   expand Acquire held
-  prior := match read_reader(edit held)?
+  prior := match read_reader(edit held)
     Ok(value) => Reply.Ok(value)
     Err(_) => Reply.Ok(0)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)
 
 fn ready_work(ready:bool):Reply
   if ready return Reply.Ok(0)
@@ -102,8 +102,8 @@ fn ready_work(ready:bool):Reply
 
 pub fn prefix(ready:bool, replace:bool):Reply
   expand Acquire held
-  prior := match ready_work(ready)?
-    Ok(_) => work(edit held, 0)?
+  prior := match ready_work(ready)
+    Ok(_) => work(edit held, 0)
     Err(code) => Reply.Err(code)
   on fail fail
-  return settle(move held, prior, replace)?
+  return settle(move held, prior, replace)

@@ -4,11 +4,11 @@ import "../resources/worker.vive" as w
 import "../resources/mirror.vive" as m
 import "bridge-explicit.vive" as b
 
-pub fn run(flow:w.Flow, value:w.Value):w.Report => w.run(flow, value)?
-pub fn mirrored(flow:m.Flow, value:m.Value):m.Report => m.run(flow, value)?
-pub fn ordinary(value:w.Value):w.Report => w.run(0, value)?
-pub fn inspected(value:w.Value):w.Report => w.run(3, value)?
-pub fn chained(value:w.Value):w.Report => b.ordinary(value)?
+pub fn run(flow:w.Flow, value:w.Value):w.Report => w.run(flow, value)
+pub fn mirrored(flow:m.Flow, value:m.Value):m.Report => m.run(flow, value)
+pub fn ordinary(value:w.Value):w.Report => w.run(0, value)
+pub fn inspected(value:w.Value):w.Report => w.run(3, value)
+pub fn chained(value:w.Value):w.Report => b.ordinary(value)
 
 fn finish(n:w.Value):w.Value => 0
 fn read(n:w.Value):w.Value => 0

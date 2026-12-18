@@ -27,7 +27,7 @@ class PublicEnvelopeReturns(unittest.TestCase):
         for body, reason in [
             ("fn bad(take owner:w.Clean):WriteState => w.WriteState.Cleaned(move owner)", "private to its module"),
             ("sealed variant Other = Cleaned clean:w.Clean | DirtyLeft dirty:w.Dirty code:Code | "
-             "NoReceipt uncertain:w.Uncertain code:Code\nfn bad(take box:Other):WriteState => p.relay(move box, 0)?",
+             "NoReceipt uncertain:w.Uncertain code:Code\nfn bad(take box:Other):WriteState => p.relay(move box, 0)",
              "expected WriteState, found Other"),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
@@ -40,7 +40,7 @@ class PublicEnvelopeReturns(unittest.TestCase):
             ("Report", "type Report = Result<WriteState,Code>\n"),
         ]:
             source = (base + declaration + f"fn pass(take held:{ty}):{ty} => move held\n"
-                      f"fn bad(take item:{ty}):{ty} => pass(item)?\n")
+                      f"fn bad(take item:{ty}):{ty} => pass(item)\n")
             with self.subTest(ty=ty), self.assertRaisesRegex(Diagnostic, f"take held:{ty}.*Pass 'move item'"):
                 request("check", path=SOURCE, source=source)
 

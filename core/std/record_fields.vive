@@ -2,32 +2,32 @@
 
 # Visit fields in order. Each call keeps its own refusal edge.
 pub fragment VisitFields syntax visit syntax source syntax fields
-  static for {field} in fields
-    visit(nameof(source.{field}), source.{field})?
+  static for field in fields
+    visit(nameof(source.{field}), source.{field})
 
 # Use this form when external labels differ from the stored names.
 pub fragment VisitLabels syntax visit syntax source syntax pairs
-  static for ({label}, {field}) in pairs
-    visit({label}, source.{field})?
+  static for (label, field) in pairs
+    visit({label}, source.{field})
 
 pub fragment CopyFields syntax target syntax source syntax fields
-  static for {field} in fields
+  static for field in fields
     target.{field} = source.{field}
 
 # Assign the seed once per field in the given order.
 pub fragment FillFields syntax target syntax seed syntax fields
-  static for {field} in fields
+  static for field in fields
     target.{field} = seed
 
 # Write the listed fields from locals with matching names.
 pub fragment SaveFields syntax target syntax fields
-  static for {field} in fields
+  static for field in fields
     target.{field} = {field}
 
 # Compare the selected fields in order. Never read a product's padding.
 pub family EqualFields name Row fields
   pub fn name(left right:&Row) -> same:word
-    static for {field} in fields
+    static for field in fields
       if left.{field} != right.{field} return 0
     return 1
 

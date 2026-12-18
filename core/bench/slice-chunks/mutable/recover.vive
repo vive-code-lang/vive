@@ -5,7 +5,7 @@ pub fn recover(width:word) -> chunks first:word
   buffer.reserve data 3 ?
   for i in ..3
     buffer.put(data, i +% 7)?
-  iter := slice_chunks_exact_mut(move data, width)?
-  count := slice_chunks_exact_mut_len(&iter)?
-  data = slice_chunks_exact_mut_close(move iter)?
+  iter := slice_chunks_exact_mut(move data, width)
+  count := slice_chunks_exact_mut_len(&iter)
+  data = slice_chunks_exact_mut_close(move iter)
   return count, data[0]

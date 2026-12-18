@@ -6,9 +6,9 @@ arithmetic wrapping
 
 # An ordinary cursor can drop its kept prefix and unread suffix in place.
 pub fn drop_probe n start operation -> result
-  using on fail vec := buffer.init<owner>(n + 3)?
+  using on fail vec := buffer.init<owner>(n + 3)
   for i in ..n
-    buffer.put(vec, owner.from(i, i ^ 90)?)?
+    buffer.put(vec, owner.from(i, i ^ 90))?
   if try compact.open(cur, vec, start)
     if operation != 0
       if operation != 2
@@ -22,7 +22,7 @@ pub fn drop_probe n start operation -> result
   drop vec
   return 3
 
-fn make i -> item:Pending => Pending(owner.from(i, i ^ 90)?)
+fn make i -> item:Pending => Pending(owner.from(i, i ^ 90))
 
 fn settle take item:Pending edit h
   unpack item data
@@ -38,7 +38,7 @@ fn drain take vec:buffer<Pending> edit h
     buffer.release_empty(vec) or retry
 
 pub fn probe n start operation -> result
-  vec := buffer.init<Pending>(n + 3)?
+  vec := buffer.init<Pending>(n + 3)
   h := 0
   for i in ..n
     if try invoke make(i, item)

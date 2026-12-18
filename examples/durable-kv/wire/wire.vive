@@ -5,12 +5,12 @@ import std.crc32 (crc32_ieee_update)
 import std.utf8 (utf8_validate)
 
 // The longest journal record has two u16-sized fields plus 20 bytes of framing.
-pub fn packet() -> data:buffer<u8> => byte_buffer_zeroed(131090)?
+pub fn packet() -> data:buffer<u8> => byte_buffer_zeroed(131090)
 
 // Requests carry a version, operation, and two little-endian lengths.
 // Keep eight bytes free after the header for the journal's inverted header.
 fn decode(src:bytes) -> op keys values:word
-  h := src.u64le[@0]?
+  h := src.u64le[@0]
   guard (h & 0xffffff) == 0x014b56
   kind := (h >> 24) & 255
   k := (h >> 32) & 65535
@@ -31,15 +31,15 @@ pub fn key_bytes(packet:bytes, take key:Utf8Key@packet) -> data:bytes@packet
 
 // The transport only needs the combined length to receive the two fields.
 pub fn body_size(src:bytes) -> size:word
-  _, k, v := decode(src)?
+  _, k, v := decode(src)
   return k +% v
 
 pub fn request(packet:bytes) -> req:Request@packet
-  op, k, v := decode(packet)?
+  op, k, v := decode(packet)
   guard packet.len == 20 +% k +% v
   if op == 4 return Stop()
   raw := packet[16,k]
-  utf8_validate(raw)?
+  utf8_validate(raw)
   using on fail key:Utf8Key@packet := Utf8Key(move raw)
   if op == 1 return Get(move key)
   if op == 3 return Write(Delete(move key))
@@ -52,25 +52,25 @@ pub fn reply(edit dst:mutbytes, status:word)
 
 fn checksum(src:bytes) -> sum:word
   crc := 0xffffffff
-  crc32_ieee_update(src, edit crc)?
+  crc32_ieee_update(src, edit crc)
   return crc ^ 0xffffffff
 
 pub fn seal(edit dst:mutbytes, size:word)
-  h := dst.u64le[@0]?
+  h := dst.u64le[@0]
   kind := (h >> 24) & 255
   if kind == 1 || kind == 4 return
   dst.u64le[@8] = h ^ word.max
-  dst.u32le[@size] = checksum(dst[..size])?
+  dst.u32le[@size] = checksum(dst[..size])
 
 // Check both header words before trusting any length during replay.
 pub fn journal_header(src:bytes) -> body:word
-  a := src.u64le[@0]?
-  b := src.u64le[@8]?
+  a := src.u64le[@0]
+  b := src.u64le[@8]
   guard (a ^ b) == word.max
-  kind, k, v := decode(src)?
+  kind, k, v := decode(src)
   guard kind == 2 || kind == 3
   return k +% v +% 4
 
 pub fn verify(src:bytes, size:word)
-  expected := src.u32le[@size]?
-  guard expected == checksum(src[..size])?
+  expected := src.u32le[@size]
+  guard expected == checksum(src[..size])

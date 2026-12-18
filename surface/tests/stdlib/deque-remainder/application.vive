@@ -5,27 +5,27 @@ import "../deque/ring.vive" (Ring, at, size, room, push, mark)
 pub domain Mode = 0..=5
 
 fn wrap(edit q:Ring, first second third fourth:word)
-  push(edit q, first + 11)?
-  push(edit q, second + 12)?
-  push(edit q, third + 13)?
-  guard d.deque_pop_front(edit q)? == first + 11
-  push(edit q, fourth + 14)?
+  push(edit q, first + 11)
+  push(edit q, second + 12)
+  push(edit q, third + 13)
+  guard d.deque_pop_front(edit q) == first + 11
+  push(edit q, fourth + 14)
 
 fn rotate_both(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  guard d.deque_pop_front(edit q)? == second + 12
-  push(edit q, third + 23)?
-  push(edit q, extra + 15)?
-  d.deque_rotate_left(edit q, 1)?
+  wrap(edit q, first, second, third, fourth)
+  guard d.deque_pop_front(edit q) == second + 12
+  push(edit q, third + 23)
+  push(edit q, extra + 15)
+  d.deque_rotate_left(edit q, 1)
   bits |= 1
-  mark(edit bits, 2, at(q, 0)? == fourth + 14)?
-  mark(edit bits, 4, at(q, 1)? == third + 23)?
-  d.deque_rotate_right(edit q, 1)?
+  mark(edit bits, 2, at(q, 0) == fourth + 14)
+  mark(edit bits, 4, at(q, 1) == third + 23)
+  d.deque_rotate_right(edit q, 1)
   bits |= 8
-  d.deque_rotate_left(edit q, 0)?
+  d.deque_rotate_left(edit q, 0)
   bits |= 16
-  d.deque_rotate_left(edit q, 4)?
+  d.deque_rotate_left(edit q, 4)
   bits |= 32
   if try d.deque_rotate_left(edit q, 5)
     fail
@@ -33,21 +33,21 @@ fn rotate_both(edit q:Ring, first second third fourth extra:word):word
   if try d.deque_rotate_right(edit q, 5)
     fail
   bits |= 128
-  mark(edit bits, 256, at(q, 0)? == third + 13)?
-  mark(edit bits, 512, at(q, 1)? == fourth + 14)?
-  mark(edit bits, 1024, at(q, 2)? == third + 23)?
-  mark(edit bits, 2048, at(q, 3)? == extra + 15)?
+  mark(edit bits, 256, at(q, 0) == third + 13)
+  mark(edit bits, 512, at(q, 1) == fourth + 14)
+  mark(edit bits, 1024, at(q, 2) == third + 23)
+  mark(edit bits, 2048, at(q, 3) == extra + 15)
   return bits
 
 fn swap_remove_both(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  push(edit q, extra + 15)?
-  mark(edit bits, 1, size(q)? == 4)?
-  mark(edit bits, 2, d.deque_swap_remove_front(edit q, 2)? == fourth + 14)?
-  mark(edit bits, 4, at(q, 0)? == third + 13)?
-  mark(edit bits, 8, at(q, 1)? == second + 12)?
-  mark(edit bits, 16, d.deque_swap_remove_back(edit q, 1)? == second + 12)?
+  wrap(edit q, first, second, third, fourth)
+  push(edit q, extra + 15)
+  mark(edit bits, 1, size(q) == 4)
+  mark(edit bits, 2, d.deque_swap_remove_front(edit q, 2) == fourth + 14)
+  mark(edit bits, 4, at(q, 0) == third + 13)
+  mark(edit bits, 8, at(q, 1) == second + 12)
+  mark(edit bits, 16, d.deque_swap_remove_back(edit q, 1) == second + 12)
   if try d.deque_swap_remove_front(edit q, 5)
     fail
   bits |= 32
@@ -57,81 +57,81 @@ fn swap_remove_both(edit q:Ring, first second third fourth extra:word):word
   if try d.deque_swap_remove_front(edit q, 2)
     fail
   bits |= 128
-  mark(edit bits, 256, at(q, 0)? == third + 13)?
-  mark(edit bits, 512, at(q, 1)? == extra + 15)?
+  mark(edit bits, 256, at(q, 0) == third + 13)
+  mark(edit bits, 512, at(q, 1) == extra + 15)
   return bits
 
 fn make_contiguous(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  guard d.deque_pop_front(edit q)? == second + 12
-  push(edit q, extra + 15)?
-  mark(edit bits, 1, size(q)? == 3)?
-  d.deque_make_contiguous(edit q)?
+  wrap(edit q, first, second, third, fourth)
+  guard d.deque_pop_front(edit q) == second + 12
+  push(edit q, extra + 15)
+  mark(edit bits, 1, size(q) == 3)
+  d.deque_make_contiguous(edit q)
   bits |= 2
-  mark(edit bits, 4, at(q, 0)? == third + 13)?
-  mark(edit bits, 8, at(q, 1)? == fourth + 14)?
-  mark(edit bits, 16, at(q, 2)? == extra + 15)?
-  mark(edit bits, 32, room(q)? == 4)?
-  d.deque_make_contiguous(edit q)?
+  mark(edit bits, 4, at(q, 0) == third + 13)
+  mark(edit bits, 8, at(q, 1) == fourth + 14)
+  mark(edit bits, 16, at(q, 2) == extra + 15)
+  mark(edit bits, 32, room(q) == 4)
+  d.deque_make_contiguous(edit q)
   bits |= 64
-  guard d.deque_pop_back(edit q)? == extra + 15
-  guard d.deque_pop_back(edit q)? == fourth + 14
-  guard d.deque_pop_back(edit q)? == third + 13
+  guard d.deque_pop_back(edit q) == extra + 15
+  guard d.deque_pop_back(edit q) == fourth + 14
+  guard d.deque_pop_back(edit q) == third + 13
   return bits
 
 fn truncate_shrinks(edit q:Ring, first second third fourth:word):word
   bits := 0
-  push(edit q, first + 11)?
-  push(edit q, second + 12)?
-  push(edit q, third + 13)?
-  push(edit q, fourth + 14)?
-  mark(edit bits, 1, size(q)? == 4)?
-  d.deque_truncate(edit q, 2)?
+  push(edit q, first + 11)
+  push(edit q, second + 12)
+  push(edit q, third + 13)
+  push(edit q, fourth + 14)
+  mark(edit bits, 1, size(q) == 4)
+  d.deque_truncate(edit q, 2)
   bits |= 2
-  mark(edit bits, 4, at(q, 0)? == first + 11)?
-  mark(edit bits, 8, at(q, 1)? == second + 12)?
-  mark(edit bits, 16, size(q)? == 2)?
-  mark(edit bits, 32, room(q)? == 4)?
-  d.deque_truncate(edit q, 5)?
+  mark(edit bits, 4, at(q, 0) == first + 11)
+  mark(edit bits, 8, at(q, 1) == second + 12)
+  mark(edit bits, 16, size(q) == 2)
+  mark(edit bits, 32, room(q) == 4)
+  d.deque_truncate(edit q, 5)
   bits |= 64
-  mark(edit bits, 128, size(q)? == 2)?
+  mark(edit bits, 128, size(q) == 2)
   return bits
 
 fn clear_empties(edit q:Ring, first second extra:word):word
   bits := 0
-  push(edit q, first + 11)?
-  push(edit q, second + 12)?
-  mark(edit bits, 1, size(q)? == 2)?
-  d.deque_clear(edit q)?
+  push(edit q, first + 11)
+  push(edit q, second + 12)
+  mark(edit bits, 1, size(q) == 2)
+  d.deque_clear(edit q)
   bits |= 2
-  mark(edit bits, 4, size(q)? == 0)?
-  mark(edit bits, 8, room(q)? == 4)?
-  d.deque_clear(edit q)?
+  mark(edit bits, 4, size(q) == 0)
+  mark(edit bits, 8, room(q) == 4)
+  d.deque_clear(edit q)
   bits |= 16
-  push(edit q, extra + 15)?
+  push(edit q, extra + 15)
   bits |= 32
-  mark(edit bits, 64, at(q, 0)? == extra + 15)?
-  mark(edit bits, 128, size(q)? == 1)?
+  mark(edit bits, 64, at(q, 0) == extra + 15)
+  mark(edit bits, 128, size(q) == 1)
   return bits
 
 pub fn run(mode:Mode, first second third fourth extra:word) -> tag n cap observed:word
   on fail return 1, 0, 0, 0
-  using q := d.deque_init<word>(4)?
+  using q := d.deque_init<word>(4)
   on fail return 2, 0, 0, 0
   let bits:word
   if mode == 0
-    bits = rotate_both(edit q, first, second, third, fourth, extra)?
+    bits = rotate_both(edit q, first, second, third, fourth, extra)
   else if mode == 1
-    bits = swap_remove_both(edit q, first, second, third, fourth, extra)?
+    bits = swap_remove_both(edit q, first, second, third, fourth, extra)
   else if mode == 2
-    bits = make_contiguous(edit q, first, second, third, fourth, extra)?
+    bits = make_contiguous(edit q, first, second, third, fourth, extra)
   else if mode == 3
-    bits = truncate_shrinks(edit q, first, second, third, fourth)?
+    bits = truncate_shrinks(edit q, first, second, third, fourth)
   else if mode == 4
-    bits = clear_empties(edit q, first, second, extra)?
+    bits = clear_empties(edit q, first, second, extra)
   else
     return 2, 0, 0, 0
-  length := size(q)?
-  capacity := room(q)?
+  length := size(q)
+  capacity := room(q)
   return 0, length, capacity, bits

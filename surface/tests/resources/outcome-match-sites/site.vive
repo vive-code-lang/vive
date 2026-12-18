@@ -21,14 +21,14 @@ pub family Site named outlined
     return value
 
   fn select_choice(right:Positive, gate stop:Gate):Choice
-    match probe(gate)?
-      Ok(left) => return Have(Pair(left, safe(right, stop)?))
+    match probe(gate)
+      Ok(left) => return Have(Pair(left, safe(right, stop)))
       Err(_) => return Empty()
 
   fn select_result(right:Positive, gate stop:Gate):Pick
-    match probe(gate)?
+    match probe(gate)
       Ok(left) => return Ok(Pair(left, right))
-      Err(code) => return Err(safe(code, stop)?)
+      Err(code) => return Err(safe(code, stop))
 
   pub fn run(gate fail:Gate):Reply
     if try invoke p.open_a(owner, refusal)
@@ -37,10 +37,10 @@ pub family Site named outlined
       let score:Score
       static if named
         static if outlined
-          picked := select_choice(original.right, gate, fail)?
+          picked := select_choice(original.right, gate, fail)
         static else
-          picked:Choice := match probe(gate)?
-            Ok(owner) => Have(Pair(owner, safe(original.right, fail)?))
+          picked:Choice := match probe(gate)
+            Ok(owner) => Have(Pair(owner, safe(original.right, fail)))
             Err(_) => Empty()
         original = Pair(9, 2)
         match picked
@@ -48,11 +48,11 @@ pub family Site named outlined
           Empty => score = 17
       static else
         static if outlined
-          picked := select_result(original.right, gate, fail)?
+          picked := select_result(original.right, gate, fail)
         static else
-          picked:Pick := match probe(gate)?
+          picked:Pick := match probe(gate)
             Ok(owner) => Ok(Pair(owner, original.right))
-            Err(code) => Err(safe(code, fail)?)
+            Err(code) => Err(safe(code, fail))
         original = Pair(9, 2)
         match picked
           Ok(pair) => score = Score(pair.left) * 10 + Score(pair.right)

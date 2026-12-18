@@ -5,28 +5,28 @@ places: word
 arithmetic wrapping
 
 fn put_at edit map:HashMap<Key,Value>, i revision
-  map_put(edit map, make_key(i)?, make_value(i, revision)?)?
+  map_put(edit map, make_key(i), make_value(i, revision))
 
 fn take_at edit map:HashMap<Key,Value>, i -> stored:Value
-  using query := make_key(i)?
-  return map_remove(edit map, &query)?
+  using query := make_key(i)
+  return map_remove(edit map, &query)
 
 pub fn map_run n reserved -> result
-  using map := map_init<Key,Value>(if reserved == 0 then 0 else n)?
+  using map := map_init<Key,Value>(if reserved == 0 then 0 else n)
   for i in ..n
-    put_at(edit map, i, 0)?
+    put_at(edit map, i, 0)
   even := 0
   while even < n
-    put_at(edit map, even, 1)?
+    put_at(edit map, even, 1)
     even += 2
 
   digest := 0
   for i in ..(n + 1)
-    using query := make_key(i)?
+    using query := make_key(i)
     digest = digest * 33 + map_contains(&map, &query)
 
   even = 0
   while even < n
-    fold_value(edit digest, take_at(edit map, even)?)?
+    fold_value(edit digest, take_at(edit map, even))
     even += 2
   return digest

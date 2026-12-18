@@ -4,7 +4,7 @@ The [55 cases](cases.json) and [65 isolated cases](isolated/cases.json)
 retain their original inputs and word outcomes. The typed clients declare
 the private helpers' input contracts. In [unknown.vive](unknown.vive),
 `s.Report.Value(n)` selects the case for `accept`. In
-[scalar.vive](scalar.vive), `Value(s.make(n)?)?` calls the private
+[scalar.vive](scalar.vive), `Value(s.make(n))` calls the private
 procedure. Changing its name or moving it below a caller does not
 change the tag.
 

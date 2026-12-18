@@ -8,11 +8,11 @@ pub family DutyBuffer K
   fn drain(take vec:buffer<K>)
     while true
       if try buffer.take(vec, item)
-        settle(move item)?
+        settle(move item)
       else
         if try buffer.release_empty(vec) return
 
   fn push(edit vec:buffer<K>, id:word)
-    item := K(make_key(id)?)
-    on fail settle(move item)?
+    item := K(make_key(id))
+    on fail settle(move item)
     buffer.put vec item ?

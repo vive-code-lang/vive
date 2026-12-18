@@ -5,7 +5,7 @@ places: word
 arithmetic wrapping
 
 fn make tag -> item:Duty
-  return Duty(owner.from(tag, tag ^ 90)?)
+  return Duty(owner.from(tag, tag ^ 90))
 
 fn settle take item:Duty edit h
   using payload := move item.payload
@@ -22,18 +22,18 @@ fn make_range edit vec:buffer<Duty>, n base same
   for i in ..n
     tag := base + i
     if same != 0 then tag &= 3
-    item := make(tag)?
+    item := make(tag)
     on fail invoke settle(item, h) either
     buffer.put(vec, item)?
 
 pub fn held_ranges n m a b c d mode same -> result
   h := 231
-  left := buffer.init<Duty>(n)?
+  left := buffer.init<Duty>(n)
   on fail invoke settle_range(left, h) either
-  make_range(edit left, n, 0, same)?
-  right := buffer.init<Duty>(m)?
+  make_range(edit left, n, 0, same)
+  right := buffer.init<Duty>(m)
   on fail invoke settle_range(right, h) either
-  make_range(edit right, m, 32, same)?
+  make_range(edit right, m, 32, same)
   if mode == 0
     if try invoke vector_swap_with_slice .. then h = 232
   else if try invoke vector_swap_disjoint_slices left .. then h = 232

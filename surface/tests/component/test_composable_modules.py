@@ -133,13 +133,13 @@ void release_value(uint64_t value) { observer(value); }
             ((11, 217, 19), 1, [0, 1, 0, 0]),
         ])
         changed = path.read_text().replace("ref.word right second",
-                                            "h.put(edit other, 11, 0)?\n            ref.word right second")
+                                            "h.put(edit other, 11, 0)\n            ref.word right second")
         self.reject(path, path, changed, "'other' has a live read span or reference")
 
     def test_named_owner_survives_payload_wildcards(self):
         path = self.resident()
         path.write_text(path.read_text().replace("other", "_owner"))
-        row = sites(path, "  h.put(edit _owner, move second_key, move value)?")[0]
+        row = sites(path, "  h.put(edit _owner, move second_key, move value)")[0]
         self.assertIn("_owner", [s["sourceName"] for s in row["slots"] if s["state"] == "live"])
         for value, expected in [(217, 222), (7, 0)]:
             self.assertEqual(reference(path, "get", 11, value, 11), {"status": "ok", "result": expected})

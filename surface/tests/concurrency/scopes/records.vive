@@ -43,23 +43,23 @@ fn score(row:Frame, bonus:bool):Total
 
 pub fn run(n m:Work, front:FrontMode, back:BackMode, flag:bool, guard:Work):Result<Total,Launch> !{spawn}
   scope
-    child := spawn right(m,back,flag)?
-    reply := foreground left(n,front,flag)?
+    child := spawn right(m,back,flag)
+    reply := foreground left(n,front,flag)
     packet := await child
     checked := Total(Small(guard))
     let total:Total
     match reply
       Ok(row) =>
-        value := score(row,false)?
+        value := score(row,false)
         match packet
           Empty => total = value
-          Data(next,bonus) => total = value*2 + score(next,bonus)?
+          Data(next,bonus) => total = value*2 + score(next,bonus)
           Rejected(code) => total = 100 + value + Total(code)
       Err(reason) =>
         code := Total(reason)
         match packet
           Empty => total = 200 + code
-          Data(next,bonus) => total = 200 + code*10 + score(next,bonus)?
+          Data(next,bonus) => total = 200 + code*10 + score(next,bonus)
           Rejected(other) => total = 300 + code*10 + Total(other)
     return Ok(total + checked)
   else
@@ -68,7 +68,7 @@ pub fn run(n m:Work, front:FrontMode, back:BackMode, flag:bool, guard:Work):Resu
 # Retain the original C observer's scalar signature.
 pub fn observe(n m front back flag guard:word) -> tag payload:word !{spawn}
   guard flag <= 1
-  reply := run(Work(n),Work(m),FrontMode(front),BackMode(back),flag != 0,Work(guard))?
+  reply := run(Work(n),Work(m),FrontMode(front),BackMode(back),flag != 0,Work(guard))
   match reply
     Ok(value) => return 0,word(value)
     Err(error) => return 1,word(error)

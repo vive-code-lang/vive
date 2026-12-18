@@ -51,7 +51,7 @@ def replay(test, work, source, selection, policy, rows):
     path = work / 'scope.vive'
     path.write_text(adapt(source) + f'''
 pub fn observe(a b c:word) -> tag payload spare:word
-  reply := run(Action.{selection},{'true' if policy == 'replace' else 'false'})?
+  reply := run(Action.{selection},{'true' if policy == 'replace' else 'false'})
   match reply
     Ok(value) => return 0,word(value),0
     Err(code) => return 1,word(code),0

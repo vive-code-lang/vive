@@ -6,42 +6,42 @@ places: word
 arithmetic wrapping
 
 fn shape view:&Ring -> capacity width
-  cap := deque_capacity(view)?
-  first, second := deque_runs(view)?
+  cap := deque_capacity(view)
+  first, second := deque_runs(view)
   using first
   using second
-  return cap, deque_run_len(view, first)?
+  return cap, deque_run_len(view, first)
 
 fn apply edit q:Ring, n mode
   if n == 0 || mode == 0 return
   half := n >> 1
   if mode == 1
-    deque_rotate_right(edit q, half)?
-    deque_swap(edit q, 0, n - 1)?
+    deque_rotate_right(edit q, half)
+    deque_swap(edit q, 0, n - 1)
   else if mode == 2
-    using on fail item := deque_remove(edit q, half)?
-    deque_insert(edit q, 0, move item)?
+    using on fail item := deque_remove(edit q, half)
+    deque_insert(edit q, 0, move item)
   else if mode == 3
-    using on fail tail := deque_split_off(edit q, half)?
-    deque_append(edit q tail)?
-    deque_release_empty(move tail)?
+    using on fail tail := deque_split_off(edit q, half)
+    deque_append(edit q tail)
+    deque_release_empty(move tail)
   else
     quarter := n >> 2
-    drain := deque_drain(move q, quarter, n - quarter)?
+    drain := deque_drain(move q, quarter, n - quarter)
     while !try invoke deque_drain_close(move drain, q)
       continue
 
 pub fn exact_trace edit out:mutbytes, n cap pivot extra mode -> result
-  using q := deque_init<owner>(cap)?
-  seed_owners(edit q, n, pivot)?
+  using q := deque_init<owner>(cap)
+  seed_owners(edit q, n, pivot)
   flag := 3
   if try deque_reserve_exact(edit q, extra) then flag = 1
-  actual, width := shape(&q)?
+  actual, width := shape(&q)
   out.u64le[0] = actual
   out.u64le[1] = width
-  if flag == 1 then apply(edit q, n, mode)?
-  size := deque_len(&q)?
+  if flag == 1 then apply(edit q, n, mode)
+  size := deque_len(&q)
   for i in ..size
-    using item := deque_pop_back(edit q)?
+    using item := deque_pop_back(edit q)
     out.u64le[size + 1 - i] = item[0]
   return (size << 3) | flag

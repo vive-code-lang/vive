@@ -141,6 +141,7 @@ def Scope.next (s : Scope) (row : Substring) : Scope :=
     | none => .enter row
 
 structure TemplateRows where
+  clauses : Std.HashSet Nat := {}
   instructions : Std.HashSet Nat := {}
   operands : Std.HashMap Nat Qualifier := {}
   labels : Std.HashMap Nat Nat := {}
@@ -154,6 +155,7 @@ def templateRows (rows : Array String) (asm := false) : TemplateRows := Id.run d
   let mut scope := Scope.start inherited
   for row in rows, i in [:rows.size] do
     let row := row.toSubstring
+    let inAssembly := scope matches .assembly _
     let continued := scope.depth != 0
     scope := scope.next row
     if continued then
@@ -167,17 +169,20 @@ def templateRows (rows : Array String) (asm := false) : TemplateRows := Id.run d
     let left := row.trimLeft
     let nested := start.any (inside row)
     if !nested then start := none
+    if inAssembly && !nested && left.front != '|' then
+      let head := (left.takeWhile fun c => !c.isWhitespace).toString
+      if head == "end" || ((scope matches .assembly _) &&
+          (head matches "target" | "operand" | "clobber" | "instructions")) then
+        found := {found with clauses := found.clauses.insert i}
     if RowHead.firstByte left == ascii '|' then
       if (left.drop 1).front != '>' then found := {found with instructions := found.instructions.insert i}
     else if nested then
-      if !blank row then found := {found with instructions := found.instructions.insert i}
+      if !blank row && !(kind row matches .call) then found := {found with instructions := found.instructions.insert i}
     else if scope matches .assembly _ then
       if let some fields := header? left then
         if !fields.isEmpty then found := {found with instructions := found.instructions.insert i}
         start := some (left.startPos.byteIdx - row.startPos.byteIdx)
   return found
-
-def literalRows (rows : Array String) (asm := false) := (templateRows rows asm).instructions
 
 def TemplateRows.contains (rows : TemplateRows) (i : Nat) := rows.instructions.contains i
 

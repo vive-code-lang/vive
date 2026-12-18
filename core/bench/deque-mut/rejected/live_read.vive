@@ -3,5 +3,5 @@ import std.deque_storage (Deque)
 
 fn live_read take deq:Deque<word> ! deq
   using view := &deq
-  iter := deque_iter_mut(move deq)?
+  iter := deque_iter_mut(move deq)
   fail

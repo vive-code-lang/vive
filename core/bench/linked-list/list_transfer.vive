@@ -4,18 +4,18 @@ import std.linked_list (list_append, list_init, list_len, list_release_empty, li
 places: word
 
 pub fn list_transfer_run n mode -> result
-  using list := list_init<owner>(0)?
-  list_fill(edit list, 0, n, 0)?
+  using list := list_init<owner>(0)
+  list_fill(edit list, 0, n, 0)
   quarter := n >> 2
   at := if mode == 0 then quarter else n - quarter
   h := 0
   repeat 3
-    using on fail suffix := list_split_off(edit list, at)?
-      list_append(edit suffix, edit list)?
-      list_release_empty(move list)?
+    using on fail suffix := list_split_off(edit list, at)
+      list_append(edit suffix, edit list)
+      list_release_empty(move list)
       list = move suffix
-    list_front_fold(edit list, edit h)?
+    list_front_fold(edit list, edit h)
   guard list_len(&list) == n
   repeat n
-    list_pop_fold(edit list, 0, edit h)?
+    list_pop_fold(edit list, 0, edit h)
   return h

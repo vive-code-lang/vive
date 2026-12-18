@@ -128,11 +128,8 @@ private def region? (outer : Bool) (path hd : String) (rows : List String) : Opt
 private def sibling (hd : String) (rows : List String) :=
   rows.head?.any (fun row => depth row == depth hd)
 
-/-- A supplied word alone can spell either `fault` or `end`.
-    The physical frame and its siblings determine the valid split. -/
-private def closings (sg : Rules) (names : Array String) (rows : List String) :=
-  rows.zipIdx.filterMap fun (row,i) =>
-    if Template.Closes sg names (words false row) then some (i+1) else none
+private def closing (rows : List String) :=
+  (rows.findIdx? fun row => words false row == ["end"]).map (·+1)
 
 /-- After normalizing instruction blocks, a remaining selector governs
     assembly clauses. Read those scopes as for a staged fragment. The
@@ -144,8 +141,8 @@ private def Clauses (sg cg : Rules) (path : String) (names : Array String) (src 
     Staged.Payload sg cg path src normalized.rows names
   else
     normalized.Valid sg cg path names ∧
-    SectionRows (fun s => Staged.TargetRow sg cg names s ∨ Sentence sg "fragment-call" path s .mixed)
-      (fun s => Staged.Clause sg cg names s ∨ Sentence sg "fragment-call" path s .mixed) rows
+    SectionRows (fun s => Staged.TargetRow cg names s ∨ Sentence sg "fragment-call" path s .mixed)
+      (fun s => Staged.Clause cg names s ∨ Sentence sg "fragment-call" path s .mixed) rows
 
 private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (src : List String) :
     Decidable (Clauses sg cg path names src) := by
@@ -157,38 +154,10 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
   letI : DecidablePred (fun s => Sentence sg "fragment-call" path s .mixed) := fun s => sentence c _ _ s _
   split <;> infer_instance
 
-private def headWord (text : String) :=
-  let key := text.takeWhile fun c => !c.isWhitespace
-  (key,(text.drop key.length).trimLeft)
-
-/-- Keep the written signature, including adjacent punctuation, while
-    choosing a declaration kind permitted by its two keyword bindings. -/
-private def headerParts (hd : String) :=
+private def assemblyHeading (names : Array String) (hd : String) :=
   let rows := (layoutRows (hd.splitOn "\n")).toList
   let raw := Part.mk (rows.headD "") rows.tail
-  let (mode,tail) := headWord (raw.physical?.getD raw).text.trimLeft
-  (mode,headWord tail)
-
-def Selected (sg cg : Rules) (path : String) (names : Array String) (hd : String) (xs : List String) :=
-  let h := headerParts hd
-  Template.Spells sg names h.1 "asm" ∧ resolved names hd ∧ Symbolic names hd ∧
-    ((∃ k ∈ ["fn","proc"], Template.Spells sg names h.2.1 k ∧
-      Sentence sg "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed) ∨
-      Template.WithContract sg names (h.2.1 :: words false h.2.2) "proc" (fun ws => AssemblyHead cg ("asm"::ws))) ∧
-    Ended true xs (Clauses sg cg path names) (Template.Closes sg names)
-
-private def selected (c : Closed sg) (r : Ebnf.Reference md) (path names hd xs) :
-    Decidable (Selected sg r.rules path names hd xs) := by
-  let h := headerParts hd
-  letI : DecidablePred (fun k : String => Template.Spells sg names h.2.1 k ∧
-      Sentence sg "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed) := fun k =>
-    letI := sentence c "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed
-    inferInstance
-  letI := Template.withContract sg names (h.2.1 :: words false h.2.2) "proc" _ (fun ws => assemblyHead r ("asm"::ws))
-  letI := ended true xs (Clauses sg r.rules path names) (clauses c r.rules path names) (Template.Closes sg names)
-  unfold Selected
-  dsimp only
-  infer_instance
+  String.intercalate " " (Template.frameWords names (raw.physical?.getD raw).text)
 
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
@@ -210,9 +179,8 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
         (sibling hd (xs.drop stop.val) ∧
           Scoped sg cg path false names (raw.takeBody stop.val).source ∧
           Scoped sg cg path false names (xs.drop stop.val)) ∨
-        (∃ k ∈ closings sg names xs,
-          stop.val < k ∧ ((raw.takeBody k).WithDimensions sg path (Template.Frame sg cg path names) ∨
-            Selected sg cg path names hd (xs.take k)) ∧
+        (∃ k ∈ (closing xs).toList,
+          stop.val < k ∧ (raw.takeBody k).WithDimensions sg path (Template.Frame sg cg path names) ∧
             (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg cg path false names (xs.drop k)))
       | none =>
         match selector? path hd outer with
@@ -231,13 +199,12 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
           | _ =>
             if (kindWords hd).head? == some "asm" then
-              (resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs) ∨
-                Selected sg cg path names hd xs
+              resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) (assemblyHeading names hd) xs
             else outer = false ∧
-              (FrameBlock cg (hd::xs) (some (sg,names)) ∨
+              (FrameBlock cg (hd::xs) names ∨
                 (∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
                 (nested hd xs ∧ Sentence sg (blockRule names) path (printRows (hd::xs)) (.logical (some names))) ∨
-                raw.WithDimensions sg path (Template.Frame sg cg path names) ∨ Selected sg cg path names hd xs)
+                raw.WithDimensions sg path (Template.Frame sg cg path names))
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -271,11 +238,9 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           (by simp [xs,p,Part.heading,raw] at fits; simp [raw,Part.takeBody,Part.source]; simp at h; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
         letI : DecidablePred (fun k : Nat =>
-            stop.val < k ∧ ((raw.takeBody k).WithDimensions sg path (Template.Frame sg r.rules path names) ∨
-              Selected sg r.rules path names hd (xs.take k)) ∧
+            stop.val < k ∧ (raw.takeBody k).WithDimensions sg path (Template.Frame sg r.rules path names) ∧
               (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg r.rules path false names (xs.drop k))) :=
           fun k => by
-            letI := selected c r path names hd (xs.take k)
             letI := (raw.takeBody k).withDimensions c path _ (Template.frame c r path names)
             letI := decideScopes c r path false names n (xs.drop k) (by simp; omega)
             infer_instance
@@ -292,10 +257,9 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
             infer_instance
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
-            letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
+            letI := instructionBlock c r path (Clauses sg r.rules path names) (assemblyHeading names hd) xs
             letI := sentence c (blockRule names) path (printRows (hd::xs)) (.logical (some names))
             letI := raw.withDimensions c path _ (Template.frame c r path names)
-            letI := selected c r path names hd xs
             split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

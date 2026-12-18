@@ -45,12 +45,12 @@ def selection (path : String) (lines : Array String) (mask : Nat → Bool) (i : 
     return .scoped fun _ => do return ⟨FamilyOutput.once,← FamilyBody.read path lines (FamilyBody.groupEnd lines i)⟩
   let (ts,first) ← StaticBlock.header path lines i
   let (binders,c) ← Pass.finish (Family.loopHead false false) {path,tokens:=ts}
-  if Family.namedSource c.tokenAt.text || Family.Range.computed ts c.pos then
-    return .scoped fun codes => do
-      let f ← CodeProjection.selectTokens codes path ts {}
-      return ⟨f,← FamilyBody.read path lines first⟩
-  let (f,_) ← Pass.finish (binders.select none <* Surface.expect "<eof>") c
-  let b : StaticBlock := ⟨f,← FamilyBody.read path lines first⟩
+  let read := fun scope => do
+    let (f,_) ← Pass.finish (binders.select scope <* Surface.expect "<eof>") c
+    return (⟨f,← FamilyBody.read path lines first⟩ : StaticBlock)
+  if Family.namedSource c.tokenAt.text || Family.Range.computed ts c.pos || ts.any (·.text == "::") c.pos then
+    return .scoped fun codes => read (some (Family.Scope.inRows codes {}))
+  let b ← read none
   return if FamilyOutput.composed mask b then .scoped (fun _ => .ok b) else .literal b
 
 def iteration (path : String) (lines : Array String) (mask : Nat → Bool) (s : State) :
@@ -77,7 +77,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let generated ← CodeLookup.expand path lines s.pos
     return ⟨first,out ++ generated.map (original first),true,s.books⟩
   | .project =>
-    let group ← CodeProjection.expand path lines s.pos out s.books families
+    let group ← CodeProjection.expand path lines s.pos out s.books
     return ⟨group.next,out ++ group.rows,true,group.books⟩
   | .definition => return ⟨FamilyBody.limit lines (FamilyBody.groupEnd lines s.pos) (FamilyDirective.assembly line.toSubstring),out,true,s.books⟩
   | .instance_ =>
@@ -85,8 +85,11 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let use ← DeclarationFamily.application path head.2 first families
     if FamilyOutput.needsCollections use then
       let books ← s.books.advance path out
-      return ⟨head.1,← FamilyOutput.namedSelection books.codes path families use {line := first} out,true,books⟩
-    return ⟨head.1,← FamilyOutput.named use {line := first} out,true,s.books⟩
+      let batch ← FamilyOutput.namedSelection books.codes path families use {line := first} out
+      return ⟨head.1,batch,true,books⟩
+    let site := {line := first : FamilyInstance}
+    let rows ← FamilyOutput.named use site out
+    return ⟨head.1,rows,true,s.books⟩
   | .selection =>
     let (b,scope?) ← iteration path lines hidden.contains s
     if let some books := scope? then

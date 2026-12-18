@@ -18,12 +18,12 @@ impl lib.Accumulate<word> for Op
 
 pub fn run(src:bytes) -> value:word
   using state:Op := Sum(Total(0))
-  lib.accumulate_bytes(edit state,src)?
-  using current := state.current()?
+  lib.accumulate_bytes(edit state,src)
+  using current := state.current()
   ref.word(value,current)
 
 pub fn generic(n:word) -> result:word
   c:g.Cell<word> := g.Cell(n)
-  using returned := g.round_trip(move c)?
-  using view := g.Read.item(&returned)?
+  using returned := g.round_trip(move c)
+  using view := g.Read.item(&returned)
   ref.word(result,view)

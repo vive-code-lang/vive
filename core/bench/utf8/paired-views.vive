@@ -3,13 +3,13 @@ import "raw-view.vive" (Utf8Bytes, utf8_bytes, utf8_byte)
 pub opaque record TextPair paired left right left right:Utf8Bytes
 
 pub fn text_pair first second:bytes -> pair:TextPair@first&second
-  using on fail left := utf8_bytes(first)?
-  right := utf8_bytes(second)?
+  using on fail left := utf8_bytes(first)
+  right := utf8_bytes(second)
   return TextPair(move left, move right)
 
 pub fn right_first first second:bytes -> value:word
-  pair := text_pair(first, second)?
+  pair := text_pair(first, second)
   unpack pair left right
   drop left
   using right
-  return utf8_byte(second, right, 0)?
+  return utf8_byte(second, right, 0)

@@ -6,15 +6,15 @@ pub fn iter_read<T:key>(map:&HashMap<word,T>, n:word):word
   sum := 0
   pos := 0
   while try invoke map_scan_next(map, edit pos, key, value)
-    sum +%= iter_term(key, value)?
+    sum +%= iter_term(key, value)
     drop key, value
   return sum
 
 pub fn iter_consume<T:key>(take map:HashMap<word,T>, n:word):word ! map
   sum := 0
-  iter := map_into_iter(move map)?
+  iter := map_into_iter(move map)
   while try invoke map_into_next(edit iter, key, value)
-    sum +%= iter_term(&key, &value)?
+    sum +%= iter_term(&key, &value)
     drop key, value
   close:
   invoke map_into_release_empty(move iter) else close

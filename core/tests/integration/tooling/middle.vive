@@ -1,4 +1,4 @@
 module middle
 import arithmetic as a
 pub fn calculate(x:a.Word):a.Word
-  return a.increment(x)?
+  return a.increment(x)

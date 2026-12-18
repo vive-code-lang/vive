@@ -22,14 +22,14 @@ static table Collections
 
 static for kind prefix Item in Collections
   pub fn {kind}_into_history n mode prune pattern limit retry -> result
-    tree := bounds_{kind}_fixture(n, mode, prune)?
+    tree := bounds_{kind}_fixture(n, mode, prune)
     if !try invoke {prefix}_into_iter(move tree, iter)
       drop(tree)
       fail
-    on fail {prefix}_into_drop(move iter)?
+    on fail {prefix}_into_drop(move iter)
     h, i := 7, 0
     while true
-      left := {prefix}_into_len(&iter)?
+      left := {prefix}_into_len(&iter)
       h = h * 33 + left
       if left == 0 break
       # A refused empty-only close must preserve both ends for retry.
@@ -41,10 +41,10 @@ static for kind prefix Item in Collections
           return h
       let item:Item
       if ((pattern >> (i & 63)) & 1) == 0
-        item = {prefix}_into_next(edit iter)?
+        item = {prefix}_into_next(edit iter)
       else
-        item = {prefix}_into_next_back(edit iter)?
-      fold_{kind}(move item, edit h)?
+        item = {prefix}_into_next_back(edit iter)
+      fold_{kind}(move item, edit h)
       i += 1
     if try invoke {prefix}_into_next(edit iter, first)
       drop(first)
@@ -52,5 +52,5 @@ static for kind prefix Item in Collections
     if try invoke {prefix}_into_next_back(edit iter, last)
       drop(last)
       guard false
-    {prefix}_into_release_empty(move iter)?
+    {prefix}_into_release_empty(move iter)
     return h

@@ -13,8 +13,8 @@ pub fn shared_seat a b:word -> value:word
   expand BitmapSet row 3
   expand BitmapSet row a
   expand BitmapSet wanted b
-  share_a_seat(&row, wanted)?
-  value = row.occupied(b)?
+  share_a_seat(&row, wanted)
+  value = row.occupied(b)
 
 pub type Score = range<-40,100>
 pub type WideScore = range<-40,100,i32>
@@ -38,8 +38,8 @@ pub fn projected_bound(x:word) -> result:word
 
 fn low32(x:word) -> bits:word => x & 0xffffffff
 pub fn truncate(x:word) -> result:word
-  y := low32(x)?
-  return low32(y)?
+  y := low32(x)
+  return low32(y)
 
 interface Delta
   fn subtract(left right:Self):Self
@@ -51,7 +51,7 @@ static for T in [word i16]
 
 pub fn difference(a:i16, b:i16) -> result:i16
   pair := Pair(a,b)
-  delta := Delta.subtract(..pair)?
+  delta := Delta.subtract(..pair)
   if delta < -1
     return delta
   return -1
@@ -72,12 +72,12 @@ pub fn update_or_keep(x delta:Score) -> result:i64
   result = x
   on fail
     return result
-  result = update(x, delta)?
+  result = update(x, delta)
 
 fn read_at(data:bytes, i:u8) -> value:word => data[i]
 pub fn lookup(i:u8, enabled:u16) -> result:word
   guard enabled != 0
-  return read_at("XYZ", i)?
+  return read_at("XYZ", i)
 
 fn next_slot(i:u8):u8 => i +% 1
 
@@ -85,7 +85,7 @@ pub fn slot_value(i:u8, strict:word) -> result:word
   row:word[257] := ..0
   row[i +% 1] = 9
   if strict != 0 return row[i + 1]
-  return row[next_slot(i)?]
+  return row[next_slot(i)]
 
 fn advance_step(edit step:i16) -> next:i16
   step += 1
@@ -97,15 +97,15 @@ fn advance_pair(val left right:i16):i16
 
 pub fn step_pair(n:word) -> before:word, delta:word
   step := i16(n)
-  change := advance_pair(step, step)?
+  change := advance_pair(step, step)
   return n, word(change)
 
 pub fn member_step(val step:i16) -> result:i16
-  guard advance_step(edit step)? in [-7, -2, -0, 9]
+  guard advance_step(edit step) in [-7, -2, -0, 9]
   return step
 
 pub fn next_step(enabled:i64, val step:i16) -> result:i16
-  if enabled != 0 && advance_step(edit step)? != 0 return step
+  if enabled != 0 && advance_step(edit step) != 0 return step
   guard step != 0
   return enabled == 0
 
@@ -117,8 +117,8 @@ fn tick(edit x:word) -> value:word
 fn digits(before after:word) -> code:word => 10 * before + after
 pub fn sampled(x nested:word) -> out:word
   state := x
-  if nested != 0 return digits(state, word(tick(edit state)?))?
-  return digits(state, tick(edit state)?)?
+  if nested != 0 return digits(state, word(tick(edit state)))
+  return digits(state, tick(edit state))
 
 pub fn byte_class(raw:u8) -> result:word
   if raw == 255 return 3
@@ -167,11 +167,11 @@ pub fn zero_divisor(x:i64):i64 => x / 0
 
 static for op in [signed_divmod, signed_divmod32]
   pub fn result_{op}(a b part:word) -> result:word
-    q, r := op(a, b)?
+    q, r := op(a, b)
     select.eq result part 0 q r
 
 pub fn result_wide_divmod(hi lo divisor part:word) -> result:word
-  q, r := wide_divmod(hi, lo, divisor)?
+  q, r := wide_divmod(hi, lo, divisor)
   select.eq result part 0 q r
 
 pub fn binary_inverse(step modulus:word):word
@@ -199,7 +199,7 @@ fn smaller<T:integer>(val best candidate:T) -> result:T
     best = candidate
   return best
 
-pub fn smaller_word(left right:word) -> result:word => smaller(left, right)?
+pub fn smaller_word(left right:word) -> result:word => smaller(left, right)
 
 pub fn matched(val left right:u8) -> result:u8
   value.eq left right ?
@@ -214,15 +214,15 @@ end
 
 pub fn philox_matches(low high key:word, expect0 expect1 expect2 expect3:word) -> yes:word
   let x0 x1 x2 x3:word
-  x0, x1, x2, x3 = philox4x32_10(low, high, key)?
+  x0, x1, x2, x3 = philox4x32_10(low, high, key)
   return x0 == expect0 && x1 == expect1 && x2 == expect2 && x3 == expect3
 
 pub fn philox_sample(low high key size lane blocks index:word) -> sample:word
   output:u8[272] := ..0
   if blocks != 0
-    philox4x32_10_blocks(output[..size], low, high, key)?
+    philox4x32_10_blocks(output[..size], low, high, key)
   else
-    philox4x32_10_words(output[..size], low, high, key, lane)?
+    philox4x32_10_words(output[..size], low, high, key, lane)
   return output.u32le[@4 * index]
 
 places: word

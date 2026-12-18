@@ -122,24 +122,24 @@ fn reversed(edit hi lo:mutbytes) -> low:mutbytes@lo, high:mutbytes@hi
 pub fn parts(cut:word,edit src:mutbytes) -> start finish:mutbytes
   if cut > src.len fail
   rest := src.len - cut
-  return reversed(edit src[cut,rest], edit src[0,cut])?
+  return reversed(edit src[cut,rest], edit src[0,cut])
 fn read(a b:bytes) -> one:bytes@a, two:bytes@b
   using on fail one = a[..]
   two = b[..]
 pub fn maybe(src:bytes, cut overlap:word) -> first last:bytes
   if overlap != 0
-    return read(src[0,cut], src[0,cut])?
-  return read(src[0,cut], src[cut,cut])?
+    return read(src[0,cut], src[0,cut])
+  return read(src[0,cut], src[cut,cut])
 pub fn redraw(edit data:mutbytes, n:word)
   for round in ..2
     width := n + round
-    a tail := parts(width, edit data)?
-    b rest := parts(width, edit tail)?
+    a tail := parts(width, edit data)
+    b rest := parts(width, edit tail)
     for i in ..width
       a[i] = 17 +% round
       b[i] = 34 +% round
 pub fn rebound(src:bytes, n overlap:word) -> left right:bytes
-  left right = read(src[0,n], src[n,n])?
+  left right = read(src[0,n], src[n,n])
   if overlap != 0
     drop right
     using on fail left

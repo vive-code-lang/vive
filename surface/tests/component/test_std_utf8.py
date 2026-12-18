@@ -19,7 +19,7 @@ class StandardUtf8(unittest.TestCase):
     def test_repeated_import_keeps_the_step_domain(self):
         source = '''import "modules/client.vive" as u
 import "source.vive" (Step)
-pub fn width(n:word):u.Step => Step(n)?
+pub fn width(n:word):u.Step => Step(n)
 '''
         call = request('run', path=HERE/'alias.vive', source=source, entry='width', inputs=[3])
         self.assertEqual(call['observation']['result'], 3)

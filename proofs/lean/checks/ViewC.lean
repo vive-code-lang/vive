@@ -60,7 +60,7 @@ run_cmd
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Word = word
 pub fn shift(edit dst:mutbytes, a:Word, count:Word):Word
-  dst[0]? = 42
+  dst[0] = 42
   x:Word := a << count
   return x | Word(3)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "shift")
@@ -91,7 +91,7 @@ end")
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn read(src:bytes, index:word):bool
-  return i8.from_bits(src[index]?) < 0")
+  return i8.from_bits(src[index]) < 0")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src)
   let u := a.product.unit
@@ -101,10 +101,10 @@ run_cmd
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn put(edit input:mutbytes, value:word):word
-  input[0]? = 17
-  next := i8.from_bits(u8(value)?)
-  sum := (i8.from_bits(input[1]?) + next)?
-  input[1]? = u8.from_bits(sum)
+  input[0] = 17
+  next := i8.from_bits(u8(value))
+  sum := (i8.from_bits(input[1]) + next)
+  input[1] = u8.from_bits(sum)
   return word.from_bits(sum)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" src)
@@ -117,9 +117,9 @@ run_cmd
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
 fn read(src:bytes, val i:Count):Count
-  return Count(word(src[word(i)]?))
+  return Count(word(src[word(i)]))
 pub fn valid(src:bytes, val i:Count):bool
-  value := read(src,i)?
+  value := read(src,i)
   return value != 0")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "valid")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "valid" src)
@@ -133,13 +133,13 @@ run_cmd
 pub record Header n:word valid:bool derive copy forget
 pub variant Reply = Err | Good value:Header derive copy forget
 pub fn pick(edit src:mutbytes, i:At):Reply
-  src[0]? = 42
-  value := src[i]?
+  src[0] = 42
+  value := src[i]
   return Reply.Good(Header(value,true))
 record Branch left right:Header derive copy forget
 record Tree left right:Branch derive copy forget
 pub fn field(edit src:mutbytes, i:At):Header
-  reply := pick(edit src,i)?
+  reply := pick(edit src,i)
   match reply
     Err => return Header(0,false)
     Good(value) =>
@@ -197,7 +197,7 @@ run_cmd
   last := seed
   i := 0
   while i < count
-    x := src[i]?
+    x := src[i]
     if last == x
       last = 1
     else
@@ -237,7 +237,7 @@ run_cmd
     let src ← IO.ofExcept (Vive.Compiler.fromSource ("pub fn agree(a b:bytes, yes:word):word\n" ++ loop ++ "
   return yes
 pub fn compare a b:bytes -> r:word
-  return agree(a,b,1)?"))
+  return agree(a,b,1)"))
     for name in ["agree","compare"] do
       let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) src name (profile := some true))
       let u := hot.product.unit
@@ -290,7 +290,7 @@ run_cmd do
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "fn narrow(x:word):word
-  a := f32.from_bits(x)?
+  a := f32.from_bits(x)
   y := a + a
   return y.bits
 fn wide(x:word):word
@@ -298,9 +298,9 @@ fn wide(x:word):word
   y := a + a
   return y.bits
 fn twice(x mode:word):word
-  if mode == 4 return narrow(x)?
-  return wide(x)?
-pub fn head(src:bytes):word => twice(src.u32le[@0],4)?")
+  if mode == 4 return narrow(x)
+  return wide(x)
+pub fn head(src:bytes):word => twice(src.u32le[@0],4)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "head")
   let req : Request := {symbol := "vive_bytes", options := {optimizer := {contexts := false}}}
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect req graph "head" src)
@@ -339,19 +339,19 @@ run_cmd
   -- worker can still reach the later mode test.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "places: word
 pub fn sample src:bytes i -> n
-  return src[i]? ^ i
+  return src[i] ^ i
 pub fn read_mode src:bytes edit pos, mode -> n
   while pos < src.len
-    b := sample(src,pos)?
+    b := sample(src,pos)
     if mode == 2 || b == 3 || mode == 1 && b == 2 return b
     pos++
   return 0
 pub fn fixed src:bytes -> n
   pos := 0
-  return read_mode(src,edit pos,2)?
+  return read_mode(src,edit pos,2)
 pub fn variable src:bytes mode -> n
   pos := 0
-  return read_mode(src,edit pos,mode)?")
+  return read_mode(src,edit pos,mode)")
   let _ ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "fixed")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "variable")
   let unit := a.product.unit
@@ -564,7 +564,7 @@ run_cmd
   for shift in [">>%",">>"] do
     let src ← IO.ofExcept (Vive.Compiler.fromSource s!"domain Width = 1..=9
 pub fn put(dst:mutbytes, n value:word):word
-  width := Width(n)?
+  width := Width(n)
   dst[0] = u8.from_bits(u32.from_bits(value) {shift} n)
   return word(width)")
     let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
@@ -581,8 +581,8 @@ pub fn put(dst:mutbytes, n value:word):word
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn mask(edit dst:mutbytes, raw:word):word
-  dst[0]? = u8.from_bits(raw)
-  x := word(i32.from_bits(raw))?
+  dst[0] = u8.from_bits(raw)
+  x := word(i32.from_bits(raw))
   return x & word(u32.max)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "mask")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "mask" src)
@@ -623,8 +623,8 @@ fn get_flag(val cell:Reply):bool
     Found(v) =>
       return v
 pub fn decide(view data:bytes, val enabled:bool):bool
-  cell := read_flag(data, enabled)?
-  return get_flag(cell)?")
+  cell := read_flag(data, enabled)
+  return get_flag(cell)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "decide")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "decide" src)
   let u := a.product.unit
@@ -809,7 +809,7 @@ run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
     "fn last(frame:bytes) -> value:word => word(frame[frame.len - 1])
 pub fn marker(frame:bytes, tail index:word) -> value:word
-  if tail != 0 return last(frame)?
+  if tail != 0 return last(frame)
   return word(frame[index])
 pub fn route(frame:bytes, tail index:word) -> value:word
   if tail > 1
@@ -817,13 +817,13 @@ pub fn route(frame:bytes, tail index:word) -> value:word
     for i in ..frame.len
       v = (v <<% 3) ^ word(frame[i])
     return v
-  return marker(..)?
+  return marker(..)
 pub fn head(frame:bytes) -> value:word
-  first := route(frame, 0, 0)?
-  return first + route(frame, 0, 1)?
+  first := route(frame, 0, 0)
+  return first + route(frame, 0, 1)
 pub fn both(frame:bytes, tail:word) -> value:word
-  first := route(frame, 0, 0)?
-  return first + marker(frame, tail, 1)?")
+  first := route(frame, 0, 0)
+  return first + marker(frame, tail, 1)")
   for root in ["head","route","marker","both"] do
     let (graph,_) ← IO.ofExcept (input.prepareRoots root)
     let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := input))
@@ -842,8 +842,8 @@ run_cmd
 arithmetic wrapping
 
 pub fn apply op a b sign -> bits
-  x := f32.from_bits(a)?
-  y := f32.from_bits(b)?
+  x := f32.from_bits(a)
+  y := f32.from_bits(b)
   if op == 0 return (x + y).bits
   if op == 1 return (x * y).bits
   if op == 2 return (x - y).bits ^ sign
@@ -857,7 +857,7 @@ pub fn rows edit bank:mutbytes, values:bytes mode mask
         at := 4 * i
         a := bank.u32le[@at]
         b := values.u32le[@at]
-        bank.u32le[@at] = apply(op a b {sign})?.low
+        bank.u32le[@at] = apply(op a b {sign}).low
       return"
       let (graph,_) ← IO.ofExcept (input.prepareRoots "rows")
       let plan := Vive.Core.ContextCalls.prepare graph "rows" {}
@@ -953,7 +953,7 @@ run_cmd
     unless bad[0]!.data == heap[0]!.data do throwError "changed storage before admission"
   let (pair,raw) ← checkEdits
     "pub fn step(edit dst:mutbytes, edit offset value:word)
-  dst.u16le[@offset]? = value"
+  dst.u16le[@offset] = value"
     [("x0, *x1, *x2","x0, *x2, *x1")]
   let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,16⟩,2⟩,.word 0,.word 258],fun j => some ⟨0,8*j⟩,false⟩
   let some heap := ABI.publish h [0,258] #[ByteArray.mk (Array.replicate 18 0)] | throwError "missing word inputs"
@@ -1050,7 +1050,7 @@ fn change(edit rows:mutview<Row>, i:word) -> offset:word
 pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
   let rows:mutview<Row>
   view.open rows bytes 0 1 ?
-  return rows[0].data.u16be[@change(edit rows,i)?]"
+  return rows[0].data.u16be[@change(edit rows,i)]"
     [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")]
 
 open Vive.C.Objects.Machine in
@@ -1092,7 +1092,7 @@ run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "fn pair(edit a b:mutbytes) -> x:mutbytes@a, y:bytes@b
   return a, b
 pub fn relay(edit a b:mutbytes):word
-  x y := pair(edit a, edit b)?
+  x y := pair(edit a, edit b)
   x[0] = y[0]
   return x.len")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "relay")
@@ -1598,8 +1598,8 @@ fn shifted src:bytes start stop, bias:f64 -> out
   let acc x y next:f64
   fp.from_bits acc 0
   for i in start..stop
-    a := src.u64be[@8 * i]?
-    b := src.u64le[@(i - start) * 8]?
+    a := src.u64be[@8 * i]
+    b := src.u64le[@(i - start) * 8]
     fp.from_bits x a
     fp.from_bits y b
     invoke dot acc x y bias next ?

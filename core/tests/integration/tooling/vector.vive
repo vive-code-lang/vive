@@ -6,13 +6,13 @@ import std.vector_splice as s
 
 places xs:v.Vector<owner> drain:v.Drain<owner> splice:s.VectorSplice<owner>
 
-pub fn create(n:word) -> xs => v.init(n)?
+pub fn create(n:word) -> xs => v.init(n)
 pub fn offer(edit xs, at:word, take item:owner) ! item
-  v.insert(edit xs,at,move item)?
+  v.insert(edit xs,at,move item)
 pub fn first_only(edit xs, at:word, take item:owner) ! item
-  v.insert(edit xs,0,move item)?
+  v.insert(edit xs,0,move item)
 pub fn collapse(edit xs)
-  v.dedup(edit xs)?
+  v.dedup(edit xs)
 pub fn collapsed(edit xs) -> status:Option<word>
   if try v.dedup(edit xs) return Some(0)
   return None()
@@ -29,34 +29,34 @@ pub fn first_match(words:&v.Vector<word>, key:word) -> hit:Option<word>
   n := words.len
   i := 0
   while i < n
-    value := words[i]?
+    value := words[i]
     if value == key return Some(i)
     i += 1
   return None()
 
 pub fn has_word(words:&v.Vector<word>, key:word) -> found:word
-  match first_match(words,key)?
+  match first_match(words,key)
     Some(_) => return 1
     None => return 0
 
 pub fn wrong_match(words:&v.Vector<word>, key:word) -> hit:Option<word>
-  return first_match(words,0)?
+  return first_match(words,0)
 
 pub fn extra(edit xs, other:word)
-  v.dedup(edit xs)?
+  v.dedup(edit xs)
 pub fn ignore(edit xs, n:word)
   invoke v.reserve(xs,n) either
-pub fn tail(edit xs, at:word) -> ys:v.Vector<owner> => v.split_off(edit xs,at)?
-pub fn split(take xs, first stop:word) -> drain ! xs => v.drain(move xs,first,stop)?
-pub fn restore(take drain) -> xs ! drain => v.drain_finish_empty(move drain)?
+pub fn tail(edit xs, at:word) -> ys:v.Vector<owner> => v.split_off(edit xs,at)
+pub fn split(take xs, first stop:word) -> drain ! xs => v.drain(move xs,first,stop)
+pub fn restore(take drain) -> xs ! drain => v.drain_finish_empty(move drain)
 pub fn stage(take xs, first stop:word, take ys:v.Vector<owner>) -> splice ! xs, ys
-  return s.vector_splice(move xs,first,stop,move ys)?
+  return s.vector_splice(move xs,first,stop,move ys)
 pub fn reversed(take xs, first stop:word, take ys:v.Vector<owner>) -> splice ! xs, ys
-  return s.vector_splice(move xs,stop,first,move ys)?
+  return s.vector_splice(move xs,stop,first,move ys)
 
 static for typ kind in [(v.IntoIter, into), (v.Drain, drain)]
-  pub fn {kind}_view(src:&typ<owner>) -> items:owner[] => v.{kind}_slice(src)?
-  pub fn {kind}_last(edit src:typ<owner>) -> item:owner => v.{kind}_next_back(edit src)?
+  pub fn {kind}_view(src:&typ<owner>) -> items:owner[] => v.{kind}_slice(src)
+  pub fn {kind}_last(edit src:typ<owner>) -> item:owner => v.{kind}_next_back(edit src)
 
 record Pair a b:word derive copy forget
 pub fn packed_size(xs:&v.Vector<owner>) -> count:Pair
@@ -68,13 +68,13 @@ namespace vector
   pub fn len<T>(xs:&buffer<T>) -> count:word
     return xs.capacity
 
-pub fn copies(src:Pair[], n:word) -> dst:v.Vector<Pair> => v.from_slice(src,n)?
-pub fn once(src:Pair[]) -> dst:v.Vector<Pair> => v.from_slice(src)?
-pub fn filled(n:word, seed:Pair) -> dst:v.Vector<Pair> => v.filled(n,seed)?
+pub fn copies(src:Pair[], n:word) -> dst:v.Vector<Pair> => v.from_slice(src,n)
+pub fn once(src:Pair[]) -> dst:v.Vector<Pair> => v.from_slice(src)
+pub fn filled(n:word, seed:Pair) -> dst:v.Vector<Pair> => v.filled(n,seed)
 
 pub fn filled_pair():word
-  using zeros := v.filled<i16>(4, i16(0))?
-  using negative := v.filled<i16>(2, i16(-32768))?
+  using zeros := v.filled<i16>(4, i16(0))
+  using negative := v.filled<i16>(2, i16(-32768))
   guard zeros[3] == i16(0), negative[1] == i16(-32768)
   return 42
 
@@ -84,16 +84,16 @@ pub proc overwrite(src:Pair[], dst?:v.Vector<Pair>, edit n:word) -> dst
   n = 1
   invoke v.from_slice(src,n,dst)?
 
-pub fn order(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,i,j)?
-pub fn backward(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,j,i)?
+pub fn order(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,i,j)
+pub fn backward(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,j,i)
 
 places dst:buffer<u8> src:bytes
 pub fn extend_bytes(edit dst, src)
-  v.extend_bytes(edit dst,src)?
+  v.extend_bytes(edit dst,src)
 pub fn reserved(edit dst, src)
-  v.extend_bytes_reserved(edit dst,src)?
+  v.extend_bytes_reserved(edit dst,src)
 pub fn put_bytes(edit dst, at:word, src)
-  v.write_bytes_reserved(edit dst,at,src)?
+  v.write_bytes_reserved(edit dst,at,src)
 pub fn ignore_bytes(edit dst, at:word, src)
   invoke v.write_bytes_reserved(dst,at,src) either
 
@@ -151,14 +151,14 @@ pub fn reserve_owners(edit xs, extra:word) -> rc reason:word
 pub variant Pick<T> = Item found:T | Missing reason:word
 
 pub fn live_owners(xs:&v.Vector<owner>) -> tag n:word
-  return 0,v.len(xs)?
+  return 0,v.len(xs)
 pub fn room_owners(xs:&v.Vector<owner>) -> tag n:word
-  return 0,v.capacity(xs)?
+  return 0,v.capacity(xs)
 pub fn empty_reply(xs:&v.Vector<owner>) -> reply:Pick<word>
-  n := v.is_empty(xs)?
+  n := v.is_empty(xs)
   return Item(n)
 pub fn misplaced_size(xs:&v.Vector<owner>) -> tag n:word
-  return v.len(xs)?,0
+  return v.len(xs),0
 
 pub fn take_owner(edit xs, at:word) -> result:Pick<owner>
   if at >= xs.len return Missing(0)
@@ -199,11 +199,11 @@ pub fn pop_owner(edit xs) -> result:Pick<owner>
 
 pub fn generic_last<T>(edit data:v.Vector<T>) -> item:T
   guard data.len != 0
-  return v.pop(edit data)?
+  return v.pop(edit data)
 
 pub fn skips_one<T>(edit data:v.Vector<T>) -> item:T
   guard data.len > 1
-  return v.pop(edit data)?
+  return v.pop(edit data)
 
 pub fn replace_tag(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,old
@@ -250,36 +250,36 @@ pub fn offer_pair(edit rows:v.Vector<Pair>, val x:Pair) -> tag code:word
 
 pub fn inspect_owner(xs:&v.Vector<owner>, i:word) -> item:&owner
   if xs.len <= i fail
-  return v.get(xs,i)?
+  return v.get(xs,i)
 pub fn copied_word(xs:&v.Vector<word>, i:word) -> value:word
   guard i < xs.len
-  return v.copy_at(xs,i)?
+  return v.copy_at(xs,i)
 pub fn exchange_owner(edit xs, i:word, edit x:owner)
   guard i < xs.len
-  v.exchange(edit xs,i,edit x)?
+  v.exchange(edit xs,i,edit x)
 pub fn wrong_index(xs:&v.Vector<owner>, i:word) -> item:&owner
   guard i < xs.len
-  return v.get(xs,0)?
+  return v.get(xs,0)
 
 pub fn checked_word(edit xs:v.Vector<word>, at:word) -> item:word
   guard at < xs.len
-  return v.remove(edit xs,at)?
+  return v.remove(edit xs,at)
 
 pub fn previous_word(edit xs:v.Vector<word>, at value:word) -> item:word
   guard at < xs.len
-  return v.replace(edit xs,at,value)?
+  return v.replace(edit xs,at,value)
 
 pub fn next_word(edit xs:v.Vector<word>, at value:word) -> item:word
   guard at < xs.len
-  return v.replace(edit xs,at,value)? +% 1
+  return v.replace(edit xs,at,value) +% 1
 
 pub fn swap_out(edit xs, at:word) -> item:owner
   guard at < xs.len
-  return v.swap_remove(edit xs,at)?
+  return v.swap_remove(edit xs,at)
 
 pub fn swap_owners(edit xs, i j:word) -> rc value:word
   if i >= xs.len || j >= xs.len return 1,0
-  v.swap(edit xs,i,j)?
+  v.swap(edit xs,i,j)
   return 0,0
 
 pub fn first_check(edit xs, i j:word) -> rc value:word

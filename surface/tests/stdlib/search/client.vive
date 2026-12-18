@@ -2,4 +2,4 @@ pub import std.search (lower_bound as lower, upper_bound as upper)
 pub import "policy.vive" (bounds)
 
 pub fn window(data:span, begin stop key:word) -> found:word first:word last:word
-  return policy.bounds(data[begin..stop], key)?
+  return policy.bounds(data[begin..stop], key)

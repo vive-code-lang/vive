@@ -2,6 +2,6 @@ import "left.vive"
 import "right.vive"
 
 pub fn pair(n:word) -> a:word b:word
-  x := left.left(left.Small(n)?)?
-  y := right.right(right.Small(n)?)?
+  x := left.left(left.Small(n))
+  y := right.right(right.Small(n))
   return word(x), word(y)

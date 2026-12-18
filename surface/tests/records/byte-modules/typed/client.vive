@@ -7,38 +7,38 @@ pub import reader (inspect)
 domain Bit = 0..=1
 
 pub fn snapshot(edit input:mutbytes):word
-  header := capture(input)?
+  header := capture(input)
   input[0] = 99
-  return pack(header)?
+  return pack(header)
 pub fn prefix(edit input:mutbytes):word
   input[0] = 17
-  return pack(capture(input)?)?
+  return pack(capture(input))
 pub fn window(edit input:mutbytes, first last:word):word
-  header := capture(input[first..last])?
+  header := capture(input[first..last])
   input[0] = 42
-  return pack(header)?
+  return pack(header)
 pub fn argument(edit input:mutbytes):word
-  header := capture(input)?
-  changed := rewrite(header)?
+  header := capture(input)
+  changed := rewrite(header)
   input[0] = 0
-  return pack(header)? + word(changed)
+  return pack(header) + word(changed)
 pub fn counted(edit input:mutbytes, count:word):word
-  header := capture(input)?
+  header := capture(input)
   for i in ..count
     input[i] = 0
-  return pack(header)?
+  return pack(header)
 pub fn nested(edit input:mutbytes, ready:word):word
-  captured := frame(input,Bit(ready) == 1)?
+  captured := frame(input,Bit(ready) == 1)
   input[0] = 44
-  return if captured.ready then pack(captured.header)? else 0
+  return if captured.ready then pack(captured.header) else 0
 pub fn narrow(edit input:mutbytes):word
-  captured := small(input)?
+  captured := small(input)
   input[0] = 42
   return word(captured.first)*256 + word(captured.second)
 pub fn decode(edit input:mutbytes):word
-  match inspect(input)?
+  match inspect(input)
     Err(code) => return word(code)
     Ok(header) =>
       input[0] = 99
-      return pack(header)?
-pub fn leak(input:bytes):Header => capture(input)?
+      return pack(header)
+pub fn leak(input:bytes):Header => capture(input)

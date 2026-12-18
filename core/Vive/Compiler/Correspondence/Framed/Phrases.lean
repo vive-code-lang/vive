@@ -27,7 +27,7 @@ inductive Suffix where
 /-- The marker can have a different owner from the primitive name. -/
 abbrev RangeScope := String → String
 
-private def rangeScope? (cursor : Cursor) (calls : Frame.Callables) (op : String) (tokens : List Token) : Option RangeScope := do
+private def rangeScope? (calls : Frame.Callables) (op : String) (tokens : List Token) : Option RangeScope := do
   let site ← tokens.find? (·.text == "..")
   let record := op == "pack" || op == "unpack"
   let inputs? := calls.fragment? site.toSite
@@ -35,7 +35,7 @@ private def rangeScope? (cursor : Cursor) (calls : Frame.Callables) (op : String
   return fun key =>
     let label := {site with text := key}
     let role := (inputs?.bind (calls.inputRole? · label)).elim label (·.place)
-    if record then (calls.recordKey cursor role).text else role.text
+    if record then (calls.recordKey role).text else role.text
 
 def rangeFields (scope? : Option RangeScope) (fields : List String) :=
   scope?.elim fields fields.map
@@ -247,7 +247,7 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     match ← Frame.readPrimitive ctx.views target.text operand with
     | .inr inputs => return ⟨policy,target,[],some (.inr inputs),none,inputs.tokens[0]?,[]⟩
-    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? (← get) ctx.views.calls target.text tokens,tokens.head?,[]⟩
+    | .inl args => return ⟨policy,target,args.words,none,rangeScope? ctx.views.calls target.text args.tokens,args.tokens.head?,[]⟩
   let (args,selections?,writes) ← callArguments ctx site (ctx.callable? target)
   return ⟨policy,target,args,selections?.map Sum.inl,none,none,writes⟩
 
@@ -265,8 +265,8 @@ private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
 
 private def results (names : List String) : Parse (List Expr) := do
   let es ← commaList Frame.resultOperand
-  let some supply := Frame.resultRange? es names.length | return es
-  liftM (forwarded es (names.map supply) (fun x => if Frame.rangeArgument x then ".." else ""))
+  let some gap := Frame.resultRange? es.toArray names.length | return es
+  liftM (forwarded es (names.map gap.supply) (fun x => if Frame.rangeArgument x then ".." else ""))
 
 def tupleOperands (keys : List Surface.Token) : Parse (List Expr) := do
   if let some es ← Frame.eachOperands? keys.length then return es.toList
@@ -277,7 +277,6 @@ def Phrase.callOpening (tokens : Phrase) :=
 
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
-  | .propagate _ e => invocation e
   | _ => none
 
 private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
@@ -392,7 +391,7 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
     unless words.callOpening do throw reason
     if let .ok e := words.read ctx Frame.valueExpression then
       match e with
-      | .call .. | .propagate _ (.call ..) => return .invoke e
+      | .call .. => return .invoke e
       | _ => pure ()
     throw reason
 

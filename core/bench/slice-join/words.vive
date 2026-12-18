@@ -5,33 +5,33 @@ places: word
 arithmetic wrapping
 
 fn make_rows shape n -> rows:buffer<buffer<word>>
-  using on fail rows = buffer.init(n)?
+  using on fail rows = buffer.init(n)
   for i in ..n
     length := (shape >> (i << 1)) & 3
-    buffer.put(rows, word_row((i + 1) << 8, length)?)?
+    buffer.put(rows, word_row((i + 1) << 8, length))?
 
 # Retry the first item and finish early at the chosen count.
 fn concat_words(rows:buffer<word>[], limit) -> dest:buffer<word>
-  scan := s.slice_concat(rows)?
+  scan := s.slice_concat(rows)
   if limit != 0
     if try invoke s.slice_concat_next(rows, scan, slot, item)
       drop item
-      scan = s.slice_concat_retry(rows, move slot)?
+      scan = s.slice_concat_retry(rows, move slot)
       repeat limit
         if !try invoke s.slice_concat_next(rows, scan, slot, item) break
         using on fail slot
         value:word := item
         drop item
-        scan = s.slice_concat_put(rows, move slot, move value)?
+        scan = s.slice_concat_put(rows, move slot, move value)
   if try invoke s.slice_concat_finish(rows, scan, dest) return
-  dest = s.slice_concat_into_partial(rows, move scan)?
+  dest = s.slice_concat_into_partial(rows, move scan)
 
 pub fn word_trace(edit out:mutbytes, mode shape n start count gap limit) -> result
-  using rows := make_rows(shape, n)?
-  using sep := word_row(16384, gap + 2)?
+  using rows := make_rows(shape, n)
+  using sep := word_row(16384, gap + 2)
   using view := rows[start, count]
   using between := sep[1, gap]
-  using dest := if mode == 0 then concat_words(view, limit)? else s.slice_join_copy(view, between)?
+  using dest := if mode == 0 then concat_words(view, limit) else s.slice_join_copy(view, between)
   for i in ..dest.len
     out.u64le[i] = dest[i]
   return dest.len

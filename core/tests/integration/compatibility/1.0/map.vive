@@ -1,15 +1,15 @@
 import std.owned_hash_map (ReadMap, map_copy, map_init, map_insert_if_absent, map_put, map_try_insert)
 
-fn lookup<K,V>(..ReadMap, key:&K):V => map_copy(map, key)?
+fn lookup<K,V>(..ReadMap, key:&K):V => map_copy(map, key)
 
 pub fn revise(query:word):word
-  using table := map_init<word,word>(1)?
-  guard map_insert_if_absent(edit table, 8, 11)? == 1
-  guard map_insert_if_absent(edit table, 8, 22)? == 0
+  using table := map_init<word,word>(1)
+  guard map_insert_if_absent(edit table, 8, 11) == 1
+  guard map_insert_if_absent(edit table, 8, 22) == 0
   key := 8
   value := 33
   if try invoke map_try_insert(edit table, move key value)
     fail
-  old := lookup(&table, &key)?
-  map_put(edit table, move key value)?
-  return old * 100 + lookup(&table, &query)?
+  old := lookup(&table, &key)
+  map_put(edit table, move key value)
+  return old * 100 + lookup(&table, &query)

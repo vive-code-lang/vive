@@ -6,14 +6,14 @@ arithmetic wrapping
 # Return the number of new keys to insert after changing the backing.
 fn change<T> edit heap:BinaryHeap<T>, n first mode -> extra
   if mode == 2 || mode == 3
-    heap_clear(edit heap)?
+    heap_clear(edit heap)
     return if mode == 3 then n else 0
   if mode == 4 || mode == 5
     count := n - first
-    if mode == 4 then heap_reserve(edit heap, count)?
-    else heap_reserve_exact(edit heap, count)?
+    if mode == 4 then heap_reserve(edit heap, count)
+    else heap_reserve_exact(edit heap, count)
     return count
-  if mode == 6 then heap_reserve(edit heap, 0)?
+  if mode == 6 then heap_reserve(edit heap, 0)
   return if mode == 7 then n else 0
 
 static for T owned in [word false, owner true]
@@ -25,12 +25,12 @@ static for T owned in [word false, owner true]
         tail := tag ^ 90
         owner.from item tag tail ?
         using on fail item
-        heap_push(edit heap, move item)?
+        heap_push(edit heap, move item)
       static else
-        heap_push(edit heap, move tag)?
+        heap_push(edit heap, move tag)
 
   fn scan_{T} heap:&BinaryHeap<T> -> total
-    using cells := heap_as_slice(heap)?
+    using cells := heap_as_slice(heap)
     sum := 0
     for i in ..cells.len
       static if owned
@@ -43,14 +43,14 @@ static for T owned in [word false, owner true]
   pub fn heap_{T} n mode -> result
     cap := if mode == 4 || mode == 5 then n >> 1 else n
     first := if mode == 7 then 0 else cap
-    using heap := heap_init<T>(cap)?
-    fill_{T}(edit heap, 0, first)?
+    using heap := heap_init<T>(cap)
+    fill_{T}(edit heap, 0, first)
     h := 7
     if mode == 1 || mode == 7
-      h = h * 33 + scan_{T}(&heap)?
-    count := change(edit heap, n, first, mode)?
+      h = h * 33 + scan_{T}(&heap)
+    count := change(edit heap, n, first, mode)
     h = h * 33 + heap_len(&heap)
-    fill_{T}(edit heap, first, count)?
+    fill_{T}(edit heap, first, count)
     while try invoke heap_pop(edit heap, item)
       using item
       static if owned

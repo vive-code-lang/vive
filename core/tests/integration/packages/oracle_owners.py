@@ -60,7 +60,7 @@ end
 """)
     (pair / 'body.vive').write_text("""import deque_view (step as item)
 implements step(parent,spare,cursor)
-  return item(parent,edit cursor)?
+  return item(parent,edit cursor)
 """)
     for origin, error in [('parent',"unknown borrow source 'parent'"),('right','different view')]:
         api.write_text(header.replace('@left','@'+origin,1))
@@ -69,8 +69,8 @@ implements step(parent,spare,cursor)
 
     src = (fixtures / 'deque_helpers.vive').read_text()
     src = 'import pair.api (step as paired, via as advance)\n' + src.replace(
-        'step(q,edit a)? + step(q,edit b)?',
-        'advance(q,other,edit a)? + paired(q,other,edit b)?')
+        'step(q,edit a) + step(q,edit b)',
+        'advance(q,other,edit a) + paired(q,other,edit b)')
     client = app / 'lib.vive'
     client.write_text(src)
     together = tmp / 'together.toml'

@@ -239,12 +239,13 @@ def resolve_workers(root, images, local, inline, packages):
 
 
 def archive_relocations(packages, images, installed):
-    """Select checked adapters referenced but deliberately left out of native archives."""
-    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
-    if not missing:
+    """Resolve native imports against live workers before using embedded objects."""
+    if not installed:
         return []
-    return [worker_entry(m) for pkg in packages for m in images.header(pkg)["members"]
-            if m["abi"]["symbol"] in missing]
+    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
+    return [worker_entry(m) for pkg in packages if missing or not pkg.binary
+            for m in images.header(pkg)["members"]
+            if m["abi"]["symbol"] in missing or not pkg.binary and m["abi"]["symbol"] in installed]
 
 
 def split_selectors(names):
@@ -261,7 +262,6 @@ def select(args, packages, images, installed, data):
     if args.program or args.action == "pack":
         local_workers.clear()
     workers = resolve_workers(root, images, local_workers, inline_workers, packages)
-    workers.roots.extend(archive_relocations(packages, images, installed))
     if args.profile != "release":
         workers.inline.clear()
         workers.inline_in.clear()
@@ -287,6 +287,10 @@ def select(args, packages, images, installed, data):
     if args.action == "pack":
         exports = [worker_entry(m, local=False) for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
+    for entry in archive_relocations(packages, images, installed):
+        # Repacking a module of reexports may have no local call roots.
+        roots = exports if args.action == "pack" and entry["symbol"] in installed else workers.roots
+        roots.append(entry)
     resolve_formals(exports, (images.header(p) for p in reversed(packages)))
     if not exports and not data.versions and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")

@@ -2,4 +2,4 @@ import std.vector_splice (VectorSplice, vector_splice_close)
 
 resource Obligation token:word
 pub fn implicit take splice:VectorSplice<Obligation> -> vec:buffer<Obligation> ! splice
-  return vector_splice_close(move splice)?
+  return vector_splice_close(move splice)

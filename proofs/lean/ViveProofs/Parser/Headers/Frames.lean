@@ -69,25 +69,25 @@ theorem Physical.span (h : Physical file site vis name cold masked d s obj t) : 
   exact (((entry.span.trans yes.span).trans no.span).trans auth.span).trans .advance
 
 inductive Tail (s : Cursor) : Array Token → Cursor → Prop
-  | end_ (kw : (token s).text = "<eof>") : Tail s #[] (advance s)
-  | expression (op : (token s).text = "<body>" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
+  | end_ (kw : (token s).text = "<eof>") (written : (token s).lexical) : Tail s #[] (advance s)
+  | expression (op : (token s).text = "<body>" ∨ (token s).text = "=>") (written : (token s).lexical) : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
   by_cases op : (token s).text = "<body>" ∨ (token s).text = "=>"
   · have more : (token s).text ≠ "<eof>" := by rcases op with e|e <;> simp [e]
     simp [expressionTail,bodyMarkers,op,more,and_assoc,exists_and_left]
     constructor
-    · rintro ⟨rfl,rfl⟩; exact .expression op
+    · rintro ⟨written,rfl,rfl⟩; exact .expression op written
     · intro h
       cases h with
       | end_ eof => simp [eof] at op
-      | expression _ => exact ⟨rfl,rfl⟩
+      | expression _ written => exact ⟨written,rfl,rfl⟩
   · simp [expressionTail,bodyMarkers,op,reads_ite,and_assoc,exists_and_left]
     constructor
-    · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
+    · rintro ⟨written,eof,rfl,rfl⟩; exact .end_ eof written
     · intro h
       cases h with
-      | end_ eof => exact ⟨eof,rfl,rfl⟩
+      | end_ eof written => exact ⟨written,eof,rfl,rfl⟩
       | expression h => contradiction
 
 theorem Tail.span (h : Tail s expr t) : Span s t := by cases h <;> exact .advance

@@ -5,117 +5,117 @@ import "../deque/ring.vive" (Ring, at, size, room, push, insert, mark)
 pub domain Mode = 0..=6
 
 fn wrap(edit q:Ring, first second third fourth:word)
-  push(edit q, first + 11)?
-  push(edit q, second + 11)?
-  push(edit q, third + 11)?
-  guard d.deque_pop_front(edit q)? == first + 11
-  push(edit q, third + 21)?
-  push(edit q, fourth + 21)?
+  push(edit q, first + 11)
+  push(edit q, second + 11)
+  push(edit q, third + 11)
+  guard d.deque_pop_front(edit q) == first + 11
+  push(edit q, third + 21)
+  push(edit q, fourth + 21)
 
 fn swap_edits(edit q:Ring, first second third fourth:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  mark(edit bits, 1, size(q)? == 4)?
-  d.deque_swap(edit q, 0, 3)?
+  wrap(edit q, first, second, third, fourth)
+  mark(edit bits, 1, size(q) == 4)
+  d.deque_swap(edit q, 0, 3)
   bits |= 2
-  mark(edit bits, 4, at(q, 0)? == fourth + 21)?
-  mark(edit bits, 8, at(q, 3)? == second + 11)?
+  mark(edit bits, 4, at(q, 0) == fourth + 21)
+  mark(edit bits, 8, at(q, 3) == second + 11)
   if try d.deque_swap(edit q, 0, 4)
     fail
   bits |= 16
-  mark(edit bits, 32, at(q, 0)? == fourth + 21)?
-  d.deque_swap(edit q, 2, 2)?
+  mark(edit bits, 32, at(q, 0) == fourth + 21)
+  d.deque_swap(edit q, 2, 2)
   bits |= 64
-  mark(edit bits, 128, at(q, 2)? == third + 21)?
-  mark(edit bits, 256, size(q)? == 4)?
+  mark(edit bits, 128, at(q, 2) == third + 21)
+  mark(edit bits, 256, size(q) == 4)
   return bits
 
 fn remove_order(edit q:Ring, first second third fourth:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  mark(edit bits, 1, size(q)? == 4)?
-  mark(edit bits, 2, d.deque_remove(edit q, 1)? == third + 11)?
-  mark(edit bits, 4, at(q, 0)? == second + 11)?
-  mark(edit bits, 8, at(q, 1)? == third + 21)?
-  mark(edit bits, 16, at(q, 2)? == fourth + 21)?
-  mark(edit bits, 32, size(q)? == 3)?
-  mark(edit bits, 64, d.deque_remove(edit q, 0)? == second + 11)?
-  mark(edit bits, 128, at(q, 0)? == third + 21)?
-  mark(edit bits, 256, at(q, 1)? == fourth + 21)?
-  mark(edit bits, 512, size(q)? == 2)?
+  wrap(edit q, first, second, third, fourth)
+  mark(edit bits, 1, size(q) == 4)
+  mark(edit bits, 2, d.deque_remove(edit q, 1) == third + 11)
+  mark(edit bits, 4, at(q, 0) == second + 11)
+  mark(edit bits, 8, at(q, 1) == third + 21)
+  mark(edit bits, 16, at(q, 2) == fourth + 21)
+  mark(edit bits, 32, size(q) == 3)
+  mark(edit bits, 64, d.deque_remove(edit q, 0) == second + 11)
+  mark(edit bits, 128, at(q, 0) == third + 21)
+  mark(edit bits, 256, at(q, 1) == fourth + 21)
+  mark(edit bits, 512, size(q) == 2)
   return bits
 
 # Deny growth, pop one resident, then reuse the same input. The original
 # mask records indices 0, 2 and 3, leaving bit 16 clear.
 fn insert_refused(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  push(edit q, first + 11)?
-  push(edit q, second + 11)?
-  push(edit q, third + 11)?
-  push(edit q, fourth + 11)?
-  mark(edit bits, 1, size(q)? == 4)?
+  push(edit q, first + 11)
+  push(edit q, second + 11)
+  push(edit q, third + 11)
+  push(edit q, fourth + 11)
+  mark(edit bits, 1, size(q) == 4)
   if try insert(edit q, 2, extra)
     fail
   bits |= 2
-  mark(edit bits, 4, size(q)? == 4)?
-  mark(edit bits, 8, at(q, 0)? == first + 11)?
-  mark(edit bits, 32, at(q, 2)? == third + 11)?
-  mark(edit bits, 64, at(q, 3)? == fourth + 11)?
-  mark(edit bits, 128, d.deque_pop_back(edit q)? == fourth + 11)?
-  push(edit q, extra)?
+  mark(edit bits, 4, size(q) == 4)
+  mark(edit bits, 8, at(q, 0) == first + 11)
+  mark(edit bits, 32, at(q, 2) == third + 11)
+  mark(edit bits, 64, at(q, 3) == fourth + 11)
+  mark(edit bits, 128, d.deque_pop_back(edit q) == fourth + 11)
+  push(edit q, extra)
   bits |= 256
-  mark(edit bits, 512, at(q, 3)? == extra)?
-  mark(edit bits, 1024, size(q)? == 4)?
+  mark(edit bits, 512, at(q, 3) == extra)
+  mark(edit bits, 1024, size(q) == 4)
   return bits
 
 fn insert_accepts(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  push(edit q, first + 11)?
-  push(edit q, second + 11)?
-  push(edit q, third + 11)?
-  guard d.deque_pop_front(edit q)? == first + 11
-  guard d.deque_pop_front(edit q)? == second + 11
-  mark(edit bits, 1, size(q)? == 1)?
-  insert(edit q, 1, extra)?
+  push(edit q, first + 11)
+  push(edit q, second + 11)
+  push(edit q, third + 11)
+  guard d.deque_pop_front(edit q) == first + 11
+  guard d.deque_pop_front(edit q) == second + 11
+  mark(edit bits, 1, size(q) == 1)
+  insert(edit q, 1, extra)
   bits |= 2
-  insert(edit q, 0, third + 30)?
+  insert(edit q, 0, third + 30)
   bits |= 4
-  insert(edit q, 2, fourth + 30)?
+  insert(edit q, 2, fourth + 30)
   bits |= 8
-  mark(edit bits, 16, size(q)? == 4)?
-  mark(edit bits, 32, room(q)? == 4)?
-  mark(edit bits, 64, at(q, 0)? == third + 30)?
-  mark(edit bits, 128, at(q, 1)? == third + 11)?
-  mark(edit bits, 256, at(q, 2)? == fourth + 30)?
-  mark(edit bits, 512, at(q, 3)? == extra)?
+  mark(edit bits, 16, size(q) == 4)
+  mark(edit bits, 32, room(q) == 4)
+  mark(edit bits, 64, at(q, 0) == third + 30)
+  mark(edit bits, 128, at(q, 1) == third + 11)
+  mark(edit bits, 256, at(q, 2) == fourth + 30)
+  mark(edit bits, 512, at(q, 3) == extra)
   return bits
 
 fn mixed_edits(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  wrap(edit q, first, second, third, fourth)?
-  d.deque_swap(edit q, 0, 3)?
+  wrap(edit q, first, second, third, fourth)
+  d.deque_swap(edit q, 0, 3)
   bits |= 1
-  mark(edit bits, 2, d.deque_remove(edit q, 1)? == third + 11)?
-  insert(edit q, 1, extra)?
+  mark(edit bits, 2, d.deque_remove(edit q, 1) == third + 11)
+  insert(edit q, 1, extra)
   bits |= 4
-  mark(edit bits, 8, size(q)? == 4)?
-  mark(edit bits, 16, at(q, 0)? == fourth + 21)?
-  mark(edit bits, 32, at(q, 1)? == extra)?
-  mark(edit bits, 64, at(q, 2)? == third + 21)?
-  mark(edit bits, 128, at(q, 3)? == second + 11)?
+  mark(edit bits, 8, size(q) == 4)
+  mark(edit bits, 16, at(q, 0) == fourth + 21)
+  mark(edit bits, 32, at(q, 1) == extra)
+  mark(edit bits, 64, at(q, 2) == third + 21)
+  mark(edit bits, 128, at(q, 3) == second + 11)
   return bits
 
 fn guards(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  push(edit q, first + 11)?
-  push(edit q, second + 11)?
+  push(edit q, first + 11)
+  push(edit q, second + 11)
   if try d.deque_swap(edit q, 5, 0)
     fail
   bits |= 1
   if try d.deque_swap(edit q, 0, 5)
     fail
   bits |= 2
-  d.deque_swap(edit q, 1, 1)?
+  d.deque_swap(edit q, 1, 1)
   bits |= 4
   if try d.deque_swap(edit q, 3, 3)
     fail
@@ -126,38 +126,38 @@ fn guards(edit q:Ring, first second third fourth extra:word):word
   if try d.deque_remove(edit q, 5)
     fail
   bits |= 32
-  push(edit q, third + 11)?
-  push(edit q, fourth + 21)?
+  push(edit q, third + 11)
+  push(edit q, fourth + 21)
   if try insert(edit q, 5, extra)
     fail
   bits |= 64
-  mark(edit bits, 128, d.deque_remove(edit q, 1)? == second + 11)?
-  mark(edit bits, 256, size(q)? == 3)?
-  mark(edit bits, 512, room(q)? == 4)?
-  mark(edit bits, 1024, at(q, 0)? == first + 11)?
-  mark(edit bits, 2048, at(q, 1)? == third + 11)?
-  mark(edit bits, 4096, at(q, 2)? == fourth + 21)?
+  mark(edit bits, 128, d.deque_remove(edit q, 1) == second + 11)
+  mark(edit bits, 256, size(q) == 3)
+  mark(edit bits, 512, room(q) == 4)
+  mark(edit bits, 1024, at(q, 0) == first + 11)
+  mark(edit bits, 2048, at(q, 1) == third + 11)
+  mark(edit bits, 4096, at(q, 2) == fourth + 21)
   return bits
 
 pub fn run(mode:Mode, first second third fourth extra:word) -> tag n cap observed:word
   on fail return 1, 0, 0, 0
-  using q := d.deque_init<word>(4)?
+  using q := d.deque_init<word>(4)
   on fail return 2, 0, 0, 0
   let bits:word
   if mode == 0
-    bits = swap_edits(edit q, first, second, third, fourth)?
+    bits = swap_edits(edit q, first, second, third, fourth)
   else if mode == 1
-    bits = remove_order(edit q, first, second, third, fourth)?
+    bits = remove_order(edit q, first, second, third, fourth)
   else if mode == 2
-    bits = insert_refused(edit q, first, second, third, fourth, extra)?
+    bits = insert_refused(edit q, first, second, third, fourth, extra)
   else if mode == 3
-    bits = insert_accepts(edit q, first, second, third, fourth, extra)?
+    bits = insert_accepts(edit q, first, second, third, fourth, extra)
   else if mode == 4
-    bits = mixed_edits(edit q, first, second, third, fourth, extra)?
+    bits = mixed_edits(edit q, first, second, third, fourth, extra)
   else if mode == 6
-    bits = guards(edit q, first, second, third, fourth, extra)?
+    bits = guards(edit q, first, second, third, fourth, extra)
   else
     return 2, 0, 0, 0
-  length := size(q)?
-  capacity := room(q)?
+  length := size(q)
+  capacity := room(q)
   return 0, length, capacity, bits

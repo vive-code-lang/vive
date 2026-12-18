@@ -24,7 +24,7 @@ def stage(work, edition, *, source=SOURCE):
     path.parent.mkdir(parents=True)
     text = source.read_text()
     if edition == 'wrapper9-neighbor':
-        text = text.replace('  return worker(Wide(work_code),true)?', '''  match worker(Wide(work_code),true)?
+        text = text.replace('  return worker(Wide(work_code),true)', '''  match worker(Wide(work_code),true)
     Ok(_) => return Ok(9)
     Err(code) => return Err(code)''')
     if edition == 'shadow-neighbor':
@@ -58,12 +58,12 @@ def edit(path, action, *options):
 OBSERVER = '''import "reader.vive" as s
 
 pub fn project(input:word) -> tag payload:word
-  match s.run(s.Code(input))?
+  match s.run(s.Code(input))
     Ok(value) => return 0,word(value)
     Err(code) => return 1,word(code)
 
 pub fn observe(input reserved last:word) -> tag payload padding:word
-  t,v := project(input)?
+  t,v := project(input)
   return t,v,0
 '''
 

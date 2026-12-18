@@ -5,17 +5,17 @@ family Resize kind T owns
 
   fn make_{kind}(tag:word) -> item:T
     static if owns
-      return owner.from(tag, tag ^ 90)?
+      return owner.from(tag, tag ^ 90)
     static else
       return tag
 
   fn apply_{kind}(edit vec:buffer<T>, target seed:word) -> calls:word
-    pending left := vector_resize_with(move vec, target)?
+    pending left := vector_resize_with(move vec, target)
     on fail
       invoke vector_resize_finish pending vec either
     count := 0
     while left != 0
-      item := make_{kind}(seed + count)?
+      item := make_{kind}(seed + count)
       if !try invoke vector_resize_put(edit pending, move item, next) then fault()
       left = next
       count += 1
@@ -23,11 +23,11 @@ family Resize kind T owns
     return count
 
   pub fn resize_{kind}(n cap target seed:word) -> result:word
-    using on fail vec := buffer.init<T>(cap)?
+    using on fail vec := buffer.init<T>(cap)
     for i in ..n
-      item := make_{kind}(seed + i)?
+      item := make_{kind}(seed + i)
       if !try buffer.put(vec, item) then fault()
-    h := 231 + apply_{kind}(edit vec, target, seed + n)?
+    h := 231 + apply_{kind}(edit vec, target, seed + n)
     let item:T
     while try buffer.take(vec, item)
       using item

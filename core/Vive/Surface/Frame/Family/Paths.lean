@@ -46,13 +46,31 @@ decreasing_by exact Nat.sub_lt_sub_left h (endAt s pos h).property
 @[inline] def indexPart (key : Token) (site : Site) : SourcePart :=
   if key.ordinal == site.ordinal then site.part else (key.atCell site).part
 
-/-- Restore the scope of each index without moving the generated row. -/
-def origins : List Token → List Site → List Token
-  | t :: key :: rest, site :: sites =>
-    if t.text == "[" then
-      t :: {key with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart key site} :: origins rest sites
-    else t :: origins (key :: rest) (site :: sites)
+@[inline] def withSite (t : Token) (site : Site) : Token :=
+  {t with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := indexPart t site}
+
+/-- Restore the written suffix from right to left. A single supplied
+    root may have unpacked into several tokens before the suffix. -/
+def suffix : List Token → List Site → List Token
+  | t :: ts, site :: sites =>
+    withSite t site :: suffix ts sites
   | ts, _ => ts
+
+/-- A packed index keeps each part of its expression in its own
+    scope. The next index always installs its own component sites. -/
+def origins : List Token → List IndexSite → List Site → List Token
+  | t :: key :: rest, site :: sites, pending =>
+    if t.text == "[" then
+      t :: withSite key site.toSite :: origins rest sites (site.components?.getD [])
+    else pending.head?.elim t (withSite t) :: origins (key :: rest) (site :: sites) pending.tail
+  | ts, _, pending => suffix ts pending
+
+def indexed (ts : List Token) (keys : List IndexSite) :=
+  let sites := (keys.head?.map (·.selector)).getD []
+  let resolved := origins ts keys []
+  if sites.isEmpty then resolved else
+    let n := (ts.takeWhile (·.text != "[")).length+1
+    (suffix (ts.take n).reverse sites.reverse).reverse ++ resolved.drop n
 
 end Selector
 
@@ -68,16 +86,17 @@ def Selector.plain (t : Token) : List Token :=
       | some (some ty,n) => (integerSpelling none n, TokenRole.integer ty)
       | some (none,n) => (integerSpelling none n,t.role)
       | _ => (t.text,t.role)
-    if text.front.isDigit then [{t with text,role}] else Selector.parts t text role 0 []
+    if text.front.isDigit then [{t with text,role}]
+    -- The sign and parentheses of a checked integer are part of its value.
+    else Selector.parts {t with lexical := t.lexical || cell.isSome} text role 0 []
   else [t]
 
 def selectorParts (t : Token) : List Token :=
   match t.role with
-  | .indexed keys => Selector.origins (Selector.parts {t with role := .ordinary} t.text .ordinary 0 []) keys
-  | .catalog _ _ keys =>
+  | .indexed keys =>
     match Selector.parts {t with role := .ordinary} t.text .ordinary 0 [] with
     | [] => []
-    | root :: tail => {root with role := t.role} :: Selector.origins tail keys
+    | root :: tail => {root with role := t.role} :: Selector.indexed tail keys
   | _ => Selector.plain t
 
 private def selected (ts : Array Token) := Id.run do

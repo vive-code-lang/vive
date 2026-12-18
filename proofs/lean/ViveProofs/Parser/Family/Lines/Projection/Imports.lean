@@ -28,7 +28,7 @@ private theorem literal : Books (readCatalog f rows ns e scope) := by
   unfold readCatalog
   split
   · exact init
-  · exact overlay codeHeaders_books codeHeaders_books
+  · cases e <;> exact overlay codeHeaders_books codeHeaders_books
 
 theorem Books.project {index : Thunk Library} (ok : Books index.get) :
     Books (FileNames.catalog names index only) := by
@@ -79,7 +79,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
       | some saved => saved
       | none =>
         let codes := bound.headerCatalog ((bound.expansionIndex idx generated).get file) file
-        ⟨file,src,codes,expandFrame (some file) src (templates file) codes⟩),
+        ⟨file,src,codes,expandFrame (some file) src (templates file) codes files.providers⟩),
       SourceRead files templates input := by
   intro x mem
   obtain ⟨⟨f,src⟩,at_,rfl⟩ := List.mem_map.mp mem
@@ -107,10 +107,10 @@ attribute [local irreducible] Files.bindGroup Files.bindData
 theorem declarationCodes (ok : Files.expandHeaders files templates external symbol = .ok out)
     (start : Books external) :
     Books out.catalog.get ∧ ∀ x ∈ out.sources, SourceRead files templates x := by
-  let initial := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
-    acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
+  let initial := Thunk.mk fun _ => files.literalBooks external
   have literals : Books initial.get := by
-    dsimp only [initial,Thunk.get,Thunk.mk]
+    change Books (files.inventories.foldl (init := external) fun acc (file,data) =>
+      acc.includeDirect (readCatalog file data.catalog (files.names.getD file {})))
     rw [←Array.foldl_toList]
     apply List.foldlRecOn (motive := Books)
     · exact start

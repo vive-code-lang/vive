@@ -108,6 +108,7 @@ private def spread (w : String) := w.front == '.' && w.startsWith ".."
 private def spreadName (w : String) := (w.drop 2).takeWhile (· != ':')
 
 abbrev SpreadLookup := Site → String → Option Frame.Codes
+/-- One lexical catalog per spread, in the order of the original fields. -/
 private abbrev Sources := List (Option Frame.Codes)
 private abbrev FieldReader := StateT Sources (Except String)
 
@@ -124,11 +125,10 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
       let name := labelPath raw
       let suffix := word.drop (2 + raw.length)
       unless Identifier.validPath name true && suffix.length > 1 do Frame.invalidCodeRow line "expected ..Collection:Type"
-      let pending ← get
-      let codes := pending.head?.join.getD codes
-      set pending.tail
+      let codes := ((← get).headD none).getD codes
+      modify List.tail
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
-      let rows ← (({codes} : Frame.Family.Scope).rows name false arity).tryCatch (Frame.invalidCodeRow line)
+      let rows ← (({codes} : Frame.Family.Scope).resolveRows name false arity).tryCatch (Frame.invalidCodeRow line)
       if rows.isEmpty then Frame.invalidCodeRow line s!"expected fields from '{name}'"
       for i in [:rows.size] do
         let key := rows[i]![0]?.getD ""
@@ -143,14 +143,14 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
     else first := false
   return out.toList
 
-private def fieldGroup (line : Line) (words : List String) (ty : Option String) (codes : Frame.Codes) :
-    FieldReader (List String) := do
+private def fieldGroup (line : Line) (words : List String) (ty : Option String)
+    (codes : Frame.Codes) : FieldReader (List String) := do
   let fields ← spreadFields line codes (initializedFields words ty)
   return ty.elim fields (fun t => RecordMembers.defaultGroup t true fields)
 
 /-- The case name never receives a payload type or initializer. -/
-private def variantBody (line : Line) (words : List String) (defaultType : Option String) (codes : Frame.Codes) :
-    FieldReader (List String) := do
+private def variantBody (line : Line) (words : List String) (defaultType : Option String)
+    (codes : Frame.Codes) : FieldReader (List String) := do
   let "=" :: body := words | line.problem "write '= Case | Other' or indent the cases below the variant"
   if defaultType.isNone && !body.any (fun w => w.contains '=' || spread w) then return words
   let arms ← (Core.Syntax.Variants.alternatives body).mapM fun arm => do
@@ -172,15 +172,13 @@ def withParameters (route : TypeLookup) (r : Row) (name : String) :=
   route.shadow (rawBinders r ((Core.declaredProc name).toOption.map (·.params) |>.getD []))
 
 def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
-  let site := Site.atPosition line start
-  let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') then do
-    let ts ← lex path ty line
-    let args := ts.pop.map fun t =>
-      if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
-    discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
-    pure (bindTypeNames route args.toList)
-    else pure (route.bindAt site ty)
-  SyntaxResult.inFile path bound
+  unless ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') do
+    return ← SyntaxResult.inFile path (route.bindAt (Site.atPosition line start) ty)
+  let ts ← lex path ty line
+  let args := ts.pop.map fun t =>
+    if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
+  discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
+  SyntaxResult.inFile path (bindTypeNames route args.toList)
 
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/
@@ -189,9 +187,6 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     (spread? : SpreadLookup := fun _ _ => none) : Except String (List String × Sources) := do
   let some route := route? | return (words,[])
   let (_,result,sources) ← foldWords row words grouped ("",[],[]) fun (previous,out,sources) i line col w => do
-    let sources := if spread w then
-        spread? (Site.atPosition line (col+2)) (labelPath (spreadName w)) :: sources
-      else sources
     let rhs := (kind == "type" && previous == "=") ||
       (kind != "proc" && previous == "anchored" && !w.contains ':')
     unless i >= skip && w.front != '@' && (rhs || w.contains ':') do return (w,w::out,sources)
@@ -199,6 +194,9 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     if offset >= w.length then return (w,w::out,sources)
     let ty := (w.drop offset).takeWhile (· != '=')
     let bound ← if kind == "proc" && ty == "vacant" then pure ty else memberType route path ty line (col + offset)
+    let sources := if !rhs && spread w then
+        spread? (Site.atPosition line (col+2)) (labelPath (spreadName w)) :: sources
+      else sources
     let updated := if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)
     return (w,updated::out,sources)
   return (result.reverse,sources.reverse)
@@ -278,24 +276,25 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
     (fieldGroup line words defaultType codes).run' sources
   let (fields,traits,sites) ← Rows.foldM text (fun r (state : List String × List String × Sources) => do
+    let (fields,traits,sites) := state
     let path := header.file.getD "<source>"
     let (input,stop) ← Rows.grouped path r
     let skip := r.after.extent stop
     let (words,sources) ← memberTypes route? path kind input (lineTokens input.slice) 0 (stop.number != r.number) spread?
     let word :: _ := words | return (state,skip)
     let line : Line := ⟨r.number,words,header.file,1⟩
-    unless state.2.1.isEmpty do line.problem "derive must end the product"
-    if word == "derive" then return ((state.1,words,state.2.2),skip)
+    unless traits.isEmpty do line.problem "derive must end the product"
+    if word == "derive" then return ((fields,words,sites),skip)
     if kind == "variant" then
       if words.contains "|" then line.problem "put each variant case on its own indented line"
-      let marker := if state.1.isEmpty then "=" else "|"
-      return ((words.reverseAux (marker :: state.1),[],sources.reverseAux state.2.2),skip)
+      let marker := if fields.isEmpty then "=" else "|"
+      return ((words.reverseAux (marker :: fields),[],sources.reverseAux sites),skip)
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
     let words ← complete line words sources
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
-    return ((words.reverseAux state.1,[],[]),skip)) start ([],[],[])
+    return ((words.reverseAux fields,[],[]),skip)) start ([],[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     let layout := ["type",name,"packed"] ++ (rest ++ fields.reverse).map (packedOffset ∘ fieldName)
@@ -330,7 +329,8 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     | _,(_,_, "packed" :: _) => pure (words,none,[])
     | some bind,(_,_,kind :: name :: tail) => do
       let route := withParameters bind start (productName kind name)
-      let (typed,sources) ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first) spread?
+      let (typed,sources) ← memberTypes (some route) (file.getD "<source>") kind start raw
+        (raw.length-tail.length) (after.number != first) spread?
       pure ((nominalHeader typed).2,some route,sources)
     | _,_ => pure (words,none,[])
   let d ← productDeclaration ⟨first,words,file,1⟩ after text defaults codes indexOnly route? spread? sources

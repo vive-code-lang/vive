@@ -38,11 +38,11 @@ class ByteForwarding(ByteCRC):
             'crc.window(.., first: 4294967296)', 'crc.window(.., first: prefix)',
         ]
         for target in targets:
-            body = f'\npub fn bad(input:bytes, last:crc.Count):crc.Reply => {target}?\n'
+            body = f'\npub fn bad(input:bytes, last:crc.Count):crc.Reply => {target}\n'
             with self.subTest(target=target), self.assertRaises(Diagnostic):
                 load(self.forward, source=source + body)
         body = ("\ndomain Count = 0..=u32.max\n"
-                "pub fn bad(input:bytes, last:Count):crc.Reply => prefix(..)?\n")
+                "pub fn bad(input:bytes, last:Count):crc.Reply => prefix(..)\n")
         with self.assertRaises(Diagnostic):
             load(self.forward, source=source + body)
 

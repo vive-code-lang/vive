@@ -3,10 +3,29 @@ import std.result (Result)
 pub domain N = 0..=255
 domain Small = 0..=3
 
-static for name op in [equal ==, unequal !=, less <, at_most <=, greater >, at_least >=]
-  pub fn {name}(edit input:mutbytes, a b:N):bool
-    if a {op} b return true
-    return false
+pub fn equal(edit input:mutbytes, a b:N):bool
+  if a == b return true
+  return false
+
+pub fn unequal(edit input:mutbytes, a b:N):bool
+  if a != b return true
+  return false
+
+pub fn less(edit input:mutbytes, a b:N):bool
+  if a < b return true
+  return false
+
+pub fn at_most(edit input:mutbytes, a b:N):bool
+  if a <= b return true
+  return false
+
+pub fn greater(edit input:mutbytes, a b:N):bool
+  if a > b return true
+  return false
+
+pub fn at_least(edit input:mutbytes, a b:N):bool
+  if a >= b return true
+  return false
 
 pub fn stored(a b:word):word
   value:word := a < b
@@ -34,7 +53,7 @@ fn right(edit input:mutbytes, value:N):N
   return value
 
 pub fn effects(edit input:mutbytes, a b:N):u8
-  if left(edit input, a)? < right(edit input, b)?
+  if left(edit input, a) < right(edit input, b)
     return u8(input[0])
   return u8(input[1])
 
@@ -43,6 +62,6 @@ fn value(edit input:mutbytes, failed:bool):Result<u8,u8>
   return if failed then Err(0) else Ok(u8(input[0]))
 
 pub fn decide(edit input:mutbytes, failed:bool):Result<u8,u8>
-  match value(edit input, failed)?
+  match value(edit input, failed)
     Err(code) => return Err(code)
     Ok(x) => return Ok(if x < 5 then 1 else 2)

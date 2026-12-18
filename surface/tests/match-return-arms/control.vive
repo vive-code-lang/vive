@@ -9,7 +9,7 @@ fn choose(n:N):Result<N,Code>
   return Ok(n)
 
 pub fn run(n:N, mode:Mode):Out
-  match choose(n)?
+  match choose(n)
     Ok(value) =>
       return Out(value) + Out(mode)
     Err(error) =>
@@ -18,7 +18,7 @@ pub fn run(n:N, mode:Mode):Out
       return 1 / (Out(error) - 20)
 
 pub fn refused(n:N):Out
-  match choose(n)?
+  match choose(n)
     Ok(_) =>
       fail
     Err(error) =>

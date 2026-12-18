@@ -4,10 +4,10 @@ pub type Map = h.Map<word,word>
 
 // These histories keep their input words after each write.
 pub fn insert_if_absent(edit map:Map, val key value:word):word
-  return h.insert_if_absent(edit map, move key, move value)?
+  return h.insert_if_absent(edit map, move key, move value)
 
 pub fn put(edit map:Map, val key value:word)
-  h.put(edit map, move key, move value)?
+  h.put(edit map, move key, move value)
 
 pub fn mark(edit bits:word, mask:word, observed:bool)
   guard observed
@@ -15,10 +15,10 @@ pub fn mark(edit bits:word, mask:word, observed:bool)
 
 pub fn fill(edit map:Map, base seed:word)
   for i in 1..7
-    guard insert_if_absent(edit map, base + i, seed + i)? == 1
+    guard insert_if_absent(edit map, base + i, seed + i) == 1
 
 pub fn visit(map:&Map, key expected:word, edit count:word)
-  guard h.contains(map, key)? == expected
+  guard h.contains(map, key) == expected
   count++
 
 pub fn missing(map:&Map, key:word)

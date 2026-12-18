@@ -17,7 +17,7 @@ The clients import the builder types by name. In `vive loops`, select
 `policy_set_get<word,RotateBuilder>` for `rotate_set` or
 `policy_find<word,word,RotateBuilder>` for `simultaneous_history`.
 The [constructor](constructor.vive) retries with the returned builder.
-The [owning cases](owners.vive) lend `box(i)?` to each lookup. The caller
+The [owning cases](owners.vive) lend `box(i)` to each lookup. The caller
 frees the query before reading the original key or value.
 [Churn](churn.vive) refills holes and drains the remaining entries.
 

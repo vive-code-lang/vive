@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
 import Vive.InputArity
-import Vive.Core.ByteLiterals.Hex
+import Vive.Compiler.HostCall.Hex
 import Vive.Core.Check
 import Vive.Core.HostEntry.Carrier
 import Vive.Core.Reference.Host
@@ -39,21 +39,6 @@ private def decodeFloat (p : IEEE.Precision) (text : String) : Result (IEEE.Raw 
   let some raw := Surface.decimalBits? p text
     | throw s!"expected a decimal {p.spelling} or bits:WORD, got '{text}'"
   return raw
-
-def decodeHex (text : String) : Result ByteArray :=
-  loop 0 (ByteArray.emptyWithCapacity (text.utf8ByteSize / 2))
-where
-  loop (pos : String.Pos) (result : ByteArray) :=
-    if stop : text.atEnd pos then .ok result else
-    let low := text.next' pos stop
-    if last : text.atEnd low then .error "hex input needs two digits per byte" else
-    match ByteLiterals.hex (text.get' pos stop), ByteLiterals.hex (text.get' low last) with
-    | some hi, some lo => loop (text.next' low last) (result.push (hi * 16 + lo).toUInt8)
-    | _, _ => .error "expected a hexadecimal byte"
-  termination_by text.utf8ByteSize - pos.byteIdx
-  decreasing_by
-    exact Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true stop))
-      (Nat.lt_trans (text.lt_next pos) (text.lt_next (text.next pos)))
 
 private def span (text : String) : Result (Array UInt64) := do
   if text.isEmpty then return #[]

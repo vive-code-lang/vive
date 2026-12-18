@@ -11,7 +11,7 @@ pub fn direct(n:Input):Result<Value,Error>
     ok(v) => return Ok(Value(v))
     err(e) => return Err(Error(e))
 
-pub fn propagate(n:Input):Result<Value,Error> => direct(n)?
+pub fn propagate(n:Input):Result<Value,Error> => direct(n)
 
 pub fn reused(n:Input):Result<Input,Error>
   match try raw.shared(word(n))
@@ -30,7 +30,7 @@ pub fn unchanged(n:Input):Result<Input,Error>
   match try raw.mutate(word(n))
     err(e) => return Err(Error(e))
     ok(v) =>
-      ignored := Value(v)?
+      ignored := Value(v)
       return Ok(n)
 
 pub fn looped(n:Input):Result<Input,Error>
@@ -38,5 +38,5 @@ pub fn looped(n:Input):Result<Input,Error>
   while i < n
     match try raw.shared(word(i + 1))
       err(e) => return Err(Error(e))
-      ok(next) => i = Input(next)?
+      ok(next) => i = Input(next)
   return Ok(i)

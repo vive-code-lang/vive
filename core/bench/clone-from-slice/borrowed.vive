@@ -11,7 +11,7 @@ family Child T assign_item
   fn resident_{T} edit policy:ClonePolicy seed:&T edit old:T
     policy.edge = 17
     guard policy.visits != policy.halt
-    assign_item(edit old, seed, policy.mode)?
+    assign_item(edit old, seed, policy.mode)
     policy.visits++
 
   bind clone_resident_from<ClonePolicy,T> resident_{T}

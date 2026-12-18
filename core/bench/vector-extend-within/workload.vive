@@ -3,9 +3,9 @@ pub family Within T owns direct extend
 
   fn extend_work edit vec:buffer<T>, first stop:word
     static if direct
-      {extend}_copy_within(edit vec, first, stop)?
+      {extend}_copy_within(edit vec, first, stop)
     static else
-      cursor := {extend}_from_within(move vec, first, stop)?
+      cursor := {extend}_from_within(move vec, first, stop)
       on fail
         invoke {extend}_within_into_partial cursor vec either
       while true
@@ -19,21 +19,21 @@ pub family Within T owns direct extend
           static else
             ref.word tag source
         static if owns
-          {extend}_within_put(edit cursor, owner.from(tag, tail)?)?
+          {extend}_within_put(edit cursor, owner.from(tag, tail))
         static else
-          {extend}_within_put(edit cursor, move tag)?
+          {extend}_within_put(edit cursor, move tag)
       invoke {extend}_within_finish(move cursor, vec)?
 
   pub fn within_trace(out:mutbytes, n cap first stop:word) -> result:word
-    using vec := buffer.init<T>(cap)?
+    using vec := buffer.init<T>(cap)
     for i in ..n
       static if owns
-        using on fail item := owner.from(i, i * 257 + 19)?
+        using on fail item := owner.from(i, i * 257 + 19)
         buffer.put(vec, item)?
       static else
         item := i
         buffer.put(vec, item)?
-    extend_work(edit vec, first, stop)?
+    extend_work(edit vec, first, stop)
     size := vec.len
     let item:T
     left := size

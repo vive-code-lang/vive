@@ -89,14 +89,14 @@ class BodyEditCommand(unittest.TestCase):
         first = self.root / 'step.vive'
         first.write_text('pub fn step(n:word):word => n + 7\n')
         self.source.write_text('import proc step\nimport proc total\n'
-                               'pub fn run(data:span):word => step(total(data)?)?\n')
+                               'pub fn run(data:span):word => step(total(data))\n')
         options = [self.source, '--entry', 'run', '--core-library', first, '--core-library', 'std.words']
         code, out, err = self.run_command(*options, main=context.main)
         self.assertEqual((code, err), (0, ''))
         self.assertEqual(json.loads(out)['validation'], 'surface-check-passed')
         code, out, err = self.run_command('inspect', *options, '--context')
         self.assertEqual((code, err), (0, ''))
-        self.body.write_text('=> 2 * step(total(data)?)?\n')
+        self.body.write_text('=> 2 * step(total(data))\n')
         apply = ['apply', *options, '--expect', json.loads(out)['revision'], '--body-file', self.body]
         saved = first.read_bytes()
         first.write_text('pub fn step(n:word):word => n + 8\n')

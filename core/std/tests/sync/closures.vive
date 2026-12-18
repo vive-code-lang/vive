@@ -14,7 +14,7 @@ pub fn compute(seed:Seed) -> total:word !{spawn}
   both := fn() -> count:word
     invoke parallel first(a) | second(b) ?
     return a +% b
-  subtotal := both()?
+  subtotal := both()
   return subtotal +% left +% right
 
 mobile resource Job id:word
@@ -28,4 +28,4 @@ pub fn settle(seed:word) -> total:word !{spawn}
     return seed +% 1
   if try invoke parallel increment(a) | consume(b)
     return a +% b
-  return consume()?
+  return consume()

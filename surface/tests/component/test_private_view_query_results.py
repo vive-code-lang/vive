@@ -26,14 +26,14 @@ type Items = v.Vector<word>
 fn query(xs:Items):Summary
   total := 0
   for _ in ..2
-    total = total + v.capacity(&xs)?
+    total = total + v.capacity(&xs)
   return Summary(total)
-fn wrap(xs:Items) => Option.Some<Summary>(query(xs)?)
+fn wrap(xs:Items) => Option.Some<Summary>(query(xs))
 fn report(cap:word):Option<Summary>
-  using xs := v.init<word>(cap)?
-  return wrap(xs)?
+  using xs := v.init<word>(cap)
+  return wrap(xs)
 pub fn run(cap:word):word
-  match report(cap)?
+  match report(cap)
     Some(s) => return s.capacity
     None => return 0
 """)

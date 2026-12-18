@@ -14,7 +14,7 @@ pub opaque variant Chain = Link head:word tail:Box<Chain> | End
 pub fn chain(n) -> head
   using rest:Chain := End()
   for i in ..n
-    rest = Link(i, box_new(move rest)?)
+    rest = Link(i, box_new(move rest))
   match &rest
     End => return 42
     Link(x, _) => return x
@@ -31,13 +31,13 @@ fn row(take leaf0:Child) -> row:Fan
 
 pub fn fan() -> count
   let root:Box<Fan>
-  using on fail item := row(Absent())?
+  using on fail item := row(Absent())
     cell.new(branch, item)?
-    item = row(Present(move branch))?
-    root = box_new(move item)?
+    item = row(Present(move branch))
+    root = box_new(move item)
   using root
-  root = box_take(box_new(move root)?)?
-  resident := box_ref(&root)?
+  root = box_take(box_new(move root))
+  resident := box_ref(&root)
   return resident.children.len
 
 pub opaque record Combine
@@ -61,16 +61,16 @@ pub fn update(first, delta) -> total
     key = 7
   else
     guard proposal == delta
-  total = map_copy(&table, &key)?
+  total = map_copy(&table, &key)
   drop table
 
 pub opaque record Pair tag:word payload:word derive copy forget
 
 pub fn assign_ids(count) -> selected
-  using ids:HashMap<word,word> := map_init(0)?
+  using ids:HashMap<word,word> := map_init(0)
   for i in 0..count
-    guard map_intern(edit ids, i + 1)? == i
-  return map_copy_or_insert(edit ids, 4, count)?
+    guard map_intern(edit ids, i + 1) == i
+  return map_copy_or_insert(edit ids, 4, count)
 
 pub opaque record Group samples:word[2] stamp:word derive forget
 
@@ -91,23 +91,23 @@ fn next_index(edit x:word):word
   return x
 
 fn fill_next(edit items:word[2], val j:word)
-  set_value(edit items[next_index(edit j)?], j + 1)?
+  set_value(edit items[next_index(edit j)], j + 1)
 
 pub fn selected_write(i:word):word
   items:word[2] := ..0
-  fill_next(edit items, i)?
+  fill_next(edit items, i)
   return items[1]
 
 fn paired_column(i:word):word => i ^ 1
 
 pub fn selected_operand(i:word):word
   items:word[2][2] := ..0
-  set_value(edit items[i][paired_column(i)?], 17)?
-  set_value(edit items[i][0], paired_column(i)?)?
+  set_value(edit items[i][paired_column(i)], 17)
+  set_value(edit items[i][0], paired_column(i))
   return items[i][1] + items[i][0]
 
 fn shift_next(edit items:word[2], val j:word)
-  cursor := next_index(edit j)?
+  cursor := next_index(edit j)
   item := j + 1
   stop := cursor + 1
   while cursor < stop
@@ -116,19 +116,19 @@ fn shift_next(edit items:word[2], val j:word)
 
 pub fn selected_shift(i:word):word
   items:word[2] := ..0
-  shift_next(edit items, i)?
+  shift_next(edit items, i)
   return items[1]
 
 pub fn selected(i) -> out
-  using groups := buffer.init<Group>(1)?
+  using groups := buffer.init<Group>(1)
   let cells:word[2]
   x := 11
   array.fill(cells, x)
   buffer.put(groups, Group(move cells, 0))?
   index := 0
-  groups[index].samples[i] = mark_group(edit groups, edit index)?
+  groups[index].samples[i] = mark_group(edit groups, edit index)
   guard index == 1 && groups[0].stamp == 11
-  a := groups[0].samples[replace_sample(edit groups, i)?]
+  a := groups[0].samples[replace_sample(edit groups, i)]
   view := groups[..1]
   guard view[0].samples[i] == 3
   return a +% groups[0].samples[0]
@@ -149,8 +149,8 @@ fn tally(seen:&Pair, edit hits:u32, expected)
 
 fn visit(edit cursor:Cursor, query:&Pair)
   with edit cursor as ..
-    pair.payload = step(edit pair.tag, 7, query.payload)?
-    tally(&pair, edit hits, query.tag)?
+    pair.payload = step(edit pair.tag, 7, query.payload)
+    tally(&pair, edit hits, query.tag)
 
 pub fn advance(expected) -> result
   cursor := Cursor(Pair(7, 0), 0)
@@ -177,15 +177,15 @@ pub fn reuse_tag(x:word) -> result:word
   p := Pair(10, 4)
   q := Pair(1, 5)
   if x == 0 then p, q = q, p
-  part := recycle(edit p q, x)?
+  part := recycle(edit p q, x)
   return part + p.tag + q.tag
 
 fn set_item(edit sheet:Sheet, edit state:word, i:word)
   sheet.grids[0].row[1].payload = 23
-  sheet.grids[step(edit state,0,0)?].row[step(edit state,1,i)?].tag = step(edit state,2,17)?
+  sheet.grids[step(edit state,0,0)].row[step(edit state,1,i)].tag = step(edit state,2,17)
 
 fn new_sheet() -> sheet:Sheet
-  using on fail grid := buffer.init<Grid>(1)?
+  using on fail grid := buffer.init<Grid>(1)
   let items:Pair[2]
   pair := Pair(7,9)
   array.fill(items, pair)
@@ -193,7 +193,7 @@ fn new_sheet() -> sheet:Sheet
   return Sheet(move grid)
 
 pub fn nested(i) -> result
-  using sheet := new_sheet()?
+  using sheet := new_sheet()
   state := 0
   if try invoke set_item(sheet, state, i)
     guard i < 2
@@ -204,19 +204,19 @@ pub fn nested(i) -> result
   return sheet.grids[0].row[1].tag
 
 fn new_page() -> rows:slots<Sheet>
-  using on fail rows = slots.init(0)?
-  state_install(edit rows, new_sheet()?)?
+  using on fail rows = slots.init(0)
+  state_install(edit rows, new_sheet())
 
 pub fn mark_sheet(i) -> tag
-  using shelves := slots.init<slots<Sheet>>(0)?
-  state_install(edit shelves, new_page()?)?
+  using shelves := slots.init<slots<Sheet>>(0)
+  state_install(edit shelves, new_page())
   shelves[0][0].grids[0].row[i].tag += 3
   return shelves[0][0].grids[0].row[i].tag
 
 # A stale snapshot must write its original tag back. The displaced
 # value is still observable after both exchanges.
 pub fn replace_twice(seed) -> result
-  using rows := buffer.init<Pair>(1)?
+  using rows := buffer.init<Pair>(1)
   buffer.put(rows, Pair(seed, 20))?
   stale := rows[0]
   live := rows[0]
@@ -229,7 +229,7 @@ pub fn replace_twice(seed) -> result
 
 # An oversized row on a later lap can still produce a valid checked result.
 pub fn scale_rows(seed, factor) -> result
-  using rows := buffer.init<Pair>(3)?
+  using rows := buffer.init<Pair>(3)
   static for tag in [200,seed,240]
     buffer.put(rows, Pair(tag,7))?
   carry := 0
@@ -250,7 +250,7 @@ fn visit_entry(edit rows:Entry[2], n:word) -> index:word
   return n
 
 fn write_entry(edit rows:Entry[2], r c v:word)
-  rows[visit_entry(edit rows, r)?].data[visit_entry(edit rows, c)?] = visit_entry(edit rows, v)?
+  rows[visit_entry(edit rows, r)].data[visit_entry(edit rows, c)] = visit_entry(edit rows, v)
 
 pub fn trace_entry(r c v:word) -> seen
   rows:Entry[2] := ..0
@@ -285,7 +285,7 @@ pub fn edit_entry() -> result
     drop table
     fail
   guard value == 0
-  found = map_edit(edit table, query, edit value, edit request)?
+  found = map_edit(edit table, query, edit value, edit request)
   guard found != 0
   result = value
   drop table
@@ -297,15 +297,15 @@ fn replace_value(edit item:word, value:word) -> old:word
   old = saved
 
 fn replace_first(edit table:slots<word>, value) -> previous
-  return replace_value(edit table[0], value)?
+  return replace_value(edit table[0], value)
 
 pub opaque variant ChildStore = Open child:cell<slots<word>> | Missing
 
 # The outer box keeps the slot descriptor at a stable address.
 pub fn edit_child(index value) -> result
   let holder:ChildStore
-  using on fail child := slots.init<word>(0)?
-    state_install(edit child, 7)?
+  using on fail child := slots.init<word>(0)
+    state_install(edit child, 7)
     cell.new(box, child)?
     holder = Open(move box)
   using holder
@@ -318,7 +318,7 @@ pub fn edit_child(index value) -> result
 
 # Only the singleton allocation can change descriptor without moving its item.
 pub fn narrow_cell(cap index) -> n
-  rows := buffer.init<word>(cap)?
+  rows := buffer.init<word>(cap)
   using on fail rows
     buffer.put(rows, 7)?
   if try cell.from_buffer(box, rows)
@@ -332,8 +332,8 @@ fn replace_at(edit items:buffer<word>, index:word, value:word) -> old:word
   edit.call(replace_value, items, index, ..) ?
 
 pub fn edit_buffer() -> result:word
-  using holder := slots.init<buffer<word>>(1)?
-  using on fail items := buffer.init<word>(2)?
+  using holder := slots.init<buffer<word>>(1)
+  using on fail items := buffer.init<word>(2)
     buffer.put(items, 7)?
     slots.put(holder, 0, items)?
   index := 0
@@ -342,7 +342,7 @@ pub fn edit_buffer() -> result:word
   guard previous == 7
   if try invoke replace_at(holder[0], 1, 9, old) fail
   if try edit.call(replace_at, holder, 0, 0, 0, old) fail
-  return replace_at(edit holder[0], 0, 9)?
+  return replace_at(edit holder[0], 0, 9)
 
 pub opaque record StoreRow values:buffer<word> edits:word
 
@@ -355,11 +355,11 @@ fn insert(edit values:buffer<word>, edit edits:word, value:word) -> count:word
 
 fn write_at(edit store:slots<StoreRow>, index value:word) -> count:word
   i := index
-  return insert(edit store[i].values store[i].edits, step(edit i, index, value)?)?
+  return insert(edit store[i].values store[i].edits, step(edit i, index, value))
 
 pub fn resident_fields(index value:word) -> result:word
-  using store := slots.init<StoreRow>(2)?
-  using on fail first := StoreRow(buffer.init<word>(1)?, 0)
+  using store := slots.init<StoreRow>(2)
+  using on fail first := StoreRow(buffer.init<word>(1), 0)
     slots.put(store, 0, first)?
   if !try invoke write_at(store, index, value, accepted)
     accepted = 0
@@ -371,25 +371,25 @@ pub fn resident_fields(index value:word) -> result:word
 pub opaque record Job count:word body:Option<buffer<u8>>
 
 fn resume(edit jobs:slots<Job>, i, take text:buffer<u8>) ! text
-  option_put(edit jobs[i].body, move text)?
+  option_put(edit jobs[i].body, move text)
 
 fn visit_job(edit jobs:slots<Job>, i) -> room
-  using on fail text := option_take(edit jobs[0].body)?
+  using on fail text := option_take(edit jobs[0].body)
   view := &text
   slots.reserve(jobs, 32)?
   jobs[0].count += 1
   size := view.capacity
   if try invoke resume(jobs, i, text) return size
-  resume(edit jobs, 0, move text)?
+  resume(edit jobs, 0, move text)
   return 0
 
 pub fn detached(i) -> n
-  using on fail jobs := slots.init<Job>(2)?
+  using on fail jobs := slots.init<Job>(2)
   for id in ..2
-    using on fail job := Job(id, Some(buffer.init<u8>(16)?))
+    using on fail job := Job(id, Some(buffer.init<u8>(16)))
     slots.put(jobs, id, job)?
-  room := visit_job(edit jobs, i)?
-  old := option_ref(&jobs[0].body)?
+  room := visit_job(edit jobs, i)
+  old := option_ref(&jobs[0].body)
   n = old.capacity + room + jobs[0].count
   drop jobs
 
@@ -443,7 +443,7 @@ fn price(edit window:mutview<Label>, accept)
 fn change_range(edit all:mutview<Label>, first count accept)
   let window:mutview<Label>
   view.open window all first count ?
-  price(edit window, accept)?
+  price(edit window, accept)
 
 fn visible_count<T>(items:view<T>) -> n:word
   return items.len
@@ -456,7 +456,7 @@ pub fn loan_items(first count accept) -> total
   accepted := 0
   if try change_range(edit items, first, count, accept)
     accepted = 100
-  size := visible_count(items)?
+  size := visible_count(items)
   guard items.capacity == 3 && size == 3
   guard items[0].cost == 3 && items[2].cost == 3
   guard items[1].tag == 7
@@ -485,10 +485,10 @@ pub fn mixed_samples(input) -> value
   let dst:buffer<SampleBlock>
   buffer.init dst 2 ?
   using dst
-  save_samples(edit dst, SampleBlock(..0))?
+  save_samples(edit dst, SampleBlock(..0))
   row := SampleBlock(..0)
   if try revise_sample(edit row.cells[4], input) fail
-  save_samples(edit dst, move row)?
+  save_samples(edit dst, move row)
   return dst[0].cells[4] + dst[1].cells[4]
 
 # A derived initializer selects a case even when a callable has its name.
@@ -506,10 +506,10 @@ pub fn resident_slot(n) -> out
   using slot:Resident<Reading> := ..0
   first:Reading := ..0
   initial := first.tag
-  slot.install(move first)?
+  slot.install(move first)
   guard initial == 0
   if try revise(edit slot, n)
     guard n != 7
-  item := slot.remove()?
+  item := slot.remove()
   on fail drop item
   case(item, Busy, out)?

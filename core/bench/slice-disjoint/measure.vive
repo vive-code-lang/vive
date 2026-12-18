@@ -19,17 +19,17 @@ fn trim edit prefix tail:mutslice<word>, size a b c d state
   split.call visit_nested tail size a b c d state ?
 
 pub fn measure_pair n a b c d nested -> result
-  using root := buffer.init<word>(n)?
+  using root := buffer.init<word>(n)
   for i in ..n
     buffer.put(root, i * 5 + 11)?
   using state := Count(0)
-  meter(1)?
+  meter(1)
   if nested == 0
     ranges.call visit_disjoint_mut<Count,word> root a b c d state either
   else
     size := n - 2
     split.call trim root 1 size a b c d state either
-  meter(0)?
+  meter(0)
   result = state.visits
   while try buffer.take(root, item)
     result = result * 33 + item

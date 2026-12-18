@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub import "../reader.vive" as r (Packet, Read, Result, Reuse, read as whole_control)
 
-pub fn bool_window(xs:span, a b:u32):bool => r.flag(xs[a..b], true)?
-pub fn scalar_window(xs:span, a b:u32):u32 => r.count(xs[a..b])?
-pub fn read_window(xs:span, a b i:u32):Read => r.read(xs[a..b], i)?
-pub fn nested(xs:span, a b c d i:u32):Read => r.read_part(xs[a..b], c, d, i)?
-pub fn wide_window(xs:span, a b:u32, p:Packet):Packet => r.echo(xs[a..b], p)?
-pub fn guard_window(xs:span, a b:u32, mode:u8):u8 => r.guarded(xs[a..b], mode)?
+pub fn bool_window(xs:span, a b:u32):bool => r.flag(xs[a..b], true)
+pub fn scalar_window(xs:span, a b:u32):u32 => r.count(xs[a..b])
+pub fn read_window(xs:span, a b i:u32):Read => r.read(xs[a..b], i)
+pub fn nested(xs:span, a b c d i:u32):Read => r.read_part(xs[a..b], c, d, i)
+pub fn wide_window(xs:span, a b:u32, p:Packet):Packet => r.echo(xs[a..b], p)
+pub fn guard_window(xs:span, a b:u32, mode:u8):u8 => r.guarded(xs[a..b], mode)
 
 pub fn reuse_parent(xs:span, a b:u32, mode:u8):Reuse
-  match r.choose(xs[a..b], mode)?
-    Err(e) => return Err(e, r.count(xs)?)
-    Ok(n) => return Ok(n, r.count(xs)?)
+  match r.choose(xs[a..b], mode)
+    Err(e) => return Err(e, r.count(xs))
+    Ok(n) => return Ok(n, r.count(xs))
 
 pub fn ordered(xs:span, a b:u32, mode:u8):Result<u8,u8>
-  part := xs[a..b]?
-  match r.later(mode)?
+  part := xs[a..b]
+  match r.later(mode)
     Err(e) => return Err(e)
-    Ok(i) => return r.indexed(part, i)?
+    Ok(i) => return r.indexed(part, i)

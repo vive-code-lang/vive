@@ -6,12 +6,12 @@ places: word
 arithmetic wrapping
 
 pub fn contiguous_words cap n front -> result
-  q := deque_init<word>(cap)?
+  q := deque_init<word>(cap)
   using on fail q
     expand Fill false q n front 1
     invoke meter 1 either
     on fail
       invoke meter 0 either
-    deque_make_contiguous(edit q)?
+    deque_make_contiguous(edit q)
     invoke meter 0 either
-  return drain_word(move q, 7)?
+  return drain_word(move q, 7)

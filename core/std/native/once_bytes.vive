@@ -24,15 +24,15 @@ extern c noescape fn once_store handle address size = vv_once_publish(vv_byte_on
 pub fn make_once_bytes count -> table:OnceBytes
   using on fail result:OnceBytes := ..0
   if count != 0
-    stride := once_width()?
-    result.slots.reserve(count)?
-    base := once_alloc(..)?
+    stride := once_width()
+    result.slots.reserve(count)
+    base := once_alloc(..)
     result.storage.address = base
     result.storage.size = count * stride
     for i in ..count
       handle := base + i * stride
-      once_init(..)?
-      result.slots.push_reserved(OnceSlot(handle))?
+      once_init(..)
+      result.slots.push_reserved(OnceSlot(handle))
   return move result
 
 pub fn once_len(table:&OnceBytes) => table.slots.len
@@ -40,16 +40,16 @@ pub fn once_len(table:&OnceBytes) => table.slots.len
 # A publication keeps its table live. A zero address is an unfilled slot.
 pub fn peek_once(table:&OnceBytes, i) -> view:Publication@table
   handle := table.slots[i].handle
-  address := once_address(..)?
+  address := once_address(..)
   let size:word
-  size = if address != 0 then once_size(handle)? else 0
+  size = if address != 0 then once_size(handle) else 0
   region := OnceRegion(address size)
   return Publication(move region)
 
 pub extern region fn edit_bytes(edit data:HeapBytes) -> dst:mutbytes@data = address size
 extern c fn resize_payload address size -> result = realloc(void*) nonnull
 pub fn allocate_bytes size -> owner:HeapBytes
-  address := resize_payload(0, max(size 1))?
+  address := resize_payload(0, max(size 1))
   return HeapBytes(..)
 pub fn shrink_bytes edit owner:HeapBytes, size
   if size < owner.size
@@ -60,8 +60,8 @@ pub fn shrink_bytes edit owner:HeapBytes, size
 # The writer is a scoped reference to the only holder of the slot mutex.
 pub fn publish_bytes(writer:&OnceWriter, edit payload:HeapBytes)
   guard payload.address != 0
-  guard once_address(writer.handle)? == 0
-  once_store(writer.handle, payload.address, payload.size)?
+  guard once_address(writer.handle) == 0
+  once_store(writer.handle, payload.address, payload.size)
   payload.address = 0
   payload.size = 0
 
@@ -70,12 +70,12 @@ pub interface ByteSource<Request>
 
 # A read that exits before publication leaves the slot eligible for retry.
 pub fn load_once<S,R>(table:&OnceBytes, i, source:&S, request:&R) -> view:Publication@table
-  current := peek_once(table, i)?
+  current := peek_once(table, i)
   if current.region.address != 0 return move current
   drop current
   handle := table.slots[i].handle
-  once_lock(..)?
+  once_lock(..)
   using writer := OnceWriter(handle)
-  if once_address(handle)? == 0
-    ByteSource.load(source, request, &writer)?
-  return peek_once(table, i)?
+  if once_address(handle) == 0
+    ByteSource.load(source, request, &writer)
+  return peek_once(table, i)

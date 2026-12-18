@@ -2,12 +2,12 @@ import "reply.vive" as service
 
 fn answer(edit visits:word, n:word):bool
   visits += 1
-  return service.answer(n)? < 100
+  return service.answer(n) < 100
 
 pub fn poll(n:word):word
   visits := 0
   if !try answer(edit visits, n)
     return visits
-  if !answer(edit visits, n)?
+  if !answer(edit visits, n)
     return visits
   return visits + n

@@ -46,7 +46,7 @@ def main():
                 f"pub domain W = 0..=99\npub fn compute(x:W):W => {offset} + x\n")
         source = Path(tmp) / "caller.vive"
         source.write_text("import alpha as a\nimport beta as b\npub fn caller(x:word):word\n"
-                          "  first := word(a.compute(a.W(x))?)\n  return first +% word(b.compute(b.W(x))?)\n")
+                          "  first := word(a.compute(a.W(x)))\n  return first +% word(b.compute(b.W(x)))\n")
         status, shared = report(binary, source, "caller", "compute", "c")
         assert status == 0 and {p["source"] for p in shared["profiles"]} == {"compute"}, shared
         workers = [s["symbol"] for s in shared["sourceInstances"] if s["source"] == "compute"]
@@ -63,7 +63,7 @@ def main():
                              "  return (src.u24be[@3*i] / (i + 1)) & 255\n"
                              "pub fn strip(src:bytes, edit dst notes:mutbytes, start:word)\n"
                              "  pos := start\n  for i in ..16\n"
-                             f"    value := channel(src, edit {target}, i)?\n"
+                             f"    value := channel(src, edit {target}, i)\n"
                              "    dst[pos] = value\n    pos = pos +% 1\n")
             assert bool(selected(binary, strip, "strip")) == (target == "notes")
 
@@ -263,7 +263,7 @@ pub fn minimum(edit bank:mutbytes, src dst limit how):word
   for i in ..limit
     x := bank.u16le[@src +% 2 *% i]
     if i == 0 then state = x
-    else state = combine(how state x)?
+    else state = combine(how state x)
     bank.u16le[@dst +% 2 *% i] = state & 65535
   return state
 """)
@@ -281,7 +281,7 @@ pub fn combine(src lut:bytes, edit dst:mutbytes)
       to := row * 48 + 4 * i
       value := src.u32le[@from]
       key := (value >> 24) | word((value & 255) != 0)
-      dst.u32le[@to] = difference(lut[key], src.u32le[@from + 48])?
+      dst.u32le[@to] = difference(lut[key], src.u32le[@from + 48])
 """)
             clipped = any(o["kind"] == "lanes" for o in selected(binary, rows, "combine"))
             assert clipped == (guard == "")

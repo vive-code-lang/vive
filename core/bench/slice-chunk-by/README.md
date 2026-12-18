@@ -1,6 +1,6 @@
 # Adjacent groups and sorted predicates
 
-`slice_chunk_by` compares adjacent residents through shared references. Call `slice_chunk_by(data)?` to open the cursor. The steps, probe and finish also read `data`. Both directions pass the left element first. A false answer closes the current group. The caller can keep the returned slice and earlier references while advancing the same cursor. `slice_chunk_by_size_hint(data, groups)?` reads both inputs.
+`slice_chunk_by` compares adjacent residents through shared references. Call `slice_chunk_by(data)` to open the cursor. The steps, probe and finish also read `data`. Both directions pass the left element first. A false answer closes the current group. The caller can keep the returned slice and earlier references while advancing the same cursor. `slice_chunk_by_size_hint(data, groups)` reads both inputs.
 
 `check.py` compares the ordinal of each predicate call, the group bounds, the size hint and the sorted result with Rust 1.88. Its stateful predicate makes repeated or reordered calls observable. The sorted client reads only the first forward group. The [held client](held.vive) keeps the first probe and group live, asks for the next group from the back, and finishes each original move-only resident. `held_check.py` tests that client and records which original allocation was released on every refusal. The split and grouping clients share the code to [allocate and settle three residents](../slice-split/held_input.vive).
 
@@ -13,7 +13,7 @@ lake env python3 bench/slice-chunk-by/held_check.py --out /tmp/vive-chunk-custod
 
 ## Mutable groups
 
-`slice_chunk_by_mut` owns a buffer and its predicate. Each call to `slice_chunk_by_mut_next` or `slice_chunk_by_mut_next_back` lends the visitor one nonempty group. The predicate receives shared references to adjacent residents in their original left-to-right order. A predicate refusal leaves the unread interval available for retry. A visitor refusal consumes its group and preserves any edits it already made. `slice_chunk_by_mut_size_hint(iter)?` reads the remaining bounds. Closing the cursor returns the buffer and the predicate. [Checked implementation](../../std/slice_chunk_by_mut.vive)
+`slice_chunk_by_mut` owns a buffer and its predicate. Each call to `slice_chunk_by_mut_next` or `slice_chunk_by_mut_next_back` lends the visitor one nonempty group. The predicate receives shared references to adjacent residents in their original left-to-right order. A predicate refusal leaves the unread interval available for retry. A visitor refusal consumes its group and preserves any edits it already made. `slice_chunk_by_mut_size_hint(iter)` reads the remaining bounds. Closing the cursor returns the buffer and the predicate. [Checked implementation](../../std/slice_chunk_by_mut.vive)
 
 `slice_chunk_by_mut_visit` and `slice_chunk_by_mut_visit_back` traverse an existing mutable child without taking ownership of the parent. Both release the shared view before lending the group for editing. The parent retains elements outside the selected child. Rust's iterator also permits keeping one returned mutable slice while asking for another. Vive's visitor keeps each borrow inside its call. [Interior child fixture](../slice-split/mutable/cursors.vive) · [Range partition proof](../slice-split/mutable/Bounds.lean)
 

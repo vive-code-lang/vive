@@ -3,4 +3,4 @@ import std.linked_list (LinkedList, list_clear)
 resource ClearDuty payload:owner
 
 pub fn forbidden edit list:LinkedList<ClearDuty>
-  list_clear(edit list)?
+  list_clear(edit list)

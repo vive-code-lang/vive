@@ -6,13 +6,13 @@ record State pair:Pair stamp:word derive copy forget
 pub fn update(n replace:word):word
   row := State(Pair(3, 0), 2)
   saved := row
-  using values := vector_init<word>(1)?
-  vector_push(edit values, word(n))?
+  using values := vector_init<word>(1)
+  vector_push(edit values, word(n))
   guard n <= 17
   if replace != 0
-    row.pair = Pair(vector_pop(edit values)?, 1)
+    row.pair = Pair(vector_pop(edit values), 1)
   else
-    row.pair.left = vector_pop(edit values)?
+    row.pair.left = vector_pop(edit values)
   return row.pair.left + saved.pair.left + row.pair.ready + row.stamp
 
 pub record Batch chunks:buffer<word>[3]

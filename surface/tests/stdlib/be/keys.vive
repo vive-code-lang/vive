@@ -13,8 +13,8 @@ pub fn read(input:bytes):Decoded
     return Found(Width(2), 240 + ((marker - 240) << 8) + word(input[1]))
   n := marker - 246
   if input.len < n return Missing()
-  value := be.read(input[1..n], be.Width(n - 1)?)?
-  return Found(Width(n)?, value)
+  value := be.read(input[1..n], be.Width(n - 1))
+  return Found(Width(n), value)
 
 pub fn width(value:word):Width
   if value < 240 return Width(1)
@@ -24,10 +24,10 @@ pub fn width(value:word):Width
   while high != 0
     n += 1
     high >>= 8
-  return Width(n)?
+  return Width(n)
 
 pub fn write(edit output:mutbytes, value:word):Width
-  count := width(value)?
+  count := width(value)
   n := word(count)
   guard output.len >= n
   if n == 1
@@ -37,6 +37,6 @@ pub fn write(edit output:mutbytes, value:word):Width
     output[0] = u8.from_bits(240 + (delta >> 8))
     output[1] = u8.from_bits(delta)
   else
-    be.write(output[1..n], be.Width(n - 1)?, value)?
+    be.write(output[1..n], be.Width(n - 1), value)
     output[0] = u8.from_bits(246 + n)
   return count

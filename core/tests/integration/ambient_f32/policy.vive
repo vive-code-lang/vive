@@ -42,7 +42,7 @@ pub fn policy which a b -> out
         else
           result = result / y
   else if which == 9
-    result = ambient_sum(x y)?
+    result = ambient_sum(x y)
   else
     invoke narrow_words a b result ?
   return result.bits

@@ -3,9 +3,9 @@ import std.vector (dedup)
 record Sample lane:word payload:owner
 
 pub fn dedup_samples(n:word) -> result:word
-  using vec := buffer.init<Sample>(n)?
+  using vec := buffer.init<Sample>(n)
   for i in ..n
-    using on fail entry := Sample(i / 3, owner.from(i / 2)?)
+    using on fail entry := Sample(i / 3, owner.from(i / 2))
     buffer.put(vec, entry)?
-  dedup(edit vec)?
+  dedup(edit vec)
   return vec.len

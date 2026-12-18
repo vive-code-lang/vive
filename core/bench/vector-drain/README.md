@@ -1,6 +1,6 @@
 # Bounded vector drain
 
-`drain := vector_drain(move vec, first, end)?` transfers the vector into an opaque `VectorDrain<T>` when `first ≤ end ≤ len`. It returns the original vector on invalid bounds. For example, opening `[1, 4)` on `[a, b, c, d, e]` allows a front step yielding `b`, a back step yielding `d`, and a front step yielding `c`. Both endpoints then report exhaustion, and finishing returns `[a, e]` in the original allocation. Empty ranges succeed and full ranges recover an empty vector with its original capacity. [Public operations](../../std/vector_into_iter.vive) · [Runnable owners and mixed endpoints](range.vive)
+`drain := vector_drain(move vec, first, end)` transfers the vector into an opaque `VectorDrain<T>` when `first ≤ end ≤ len`. It returns the original vector on invalid bounds. For example, opening `[1, 4)` on `[a, b, c, d, e]` allows a front step yielding `b`, a back step yielding `d`, and a front step yielding `c`. Both endpoints then report exhaustion, and finishing returns `[a, e]` in the original allocation. Empty ranges succeed and full ranges recover an empty vector with its original capacity. [Public operations](../../std/vector_into_iter.vive) · [Runnable owners and mixed endpoints](range.vive)
 
 | Operation | What the caller owns |
 |---|---|

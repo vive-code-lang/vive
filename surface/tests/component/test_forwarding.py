@@ -18,7 +18,7 @@ def observe(operation, source, **fields):
 class ForwardingContracts(unittest.TestCase):
     def test_exact_nominal_payload_contracts_and_mismatch_location(self):
         for ty in ('Result<E,N>', 'Result<bool,E>', 'Result<N,bool>', 'Result<Other,E>'):
-            source = 'pub domain Other = 0..=10\n' + HELPER + f'pub fn f(n:N):{ty}\n  return g(n)?\n'
+            source = 'pub domain Other = 0..=10\n' + HELPER + f'pub fn f(n:N):{ty}\n  return g(n)\n'
             with self.subTest(result=ty), self.assertRaises(Diagnostic) as caught:
                 observe('check', source)
             self.assertEqual(caught.exception.token.line, 7)
@@ -27,21 +27,21 @@ class ForwardingContracts(unittest.TestCase):
 
     def test_arity_names_and_scalar_uses(self):
         for expr, reason in [
-                ('g()?', 'expects 1'), ('g(0,1)?', 'expects 1'),
-                ('missing()?', 'missing'), ('g(true)?', 'bool'), ('g(11)?', 'outside'),
-                ('Result.Ok<N,E>(g(0)?)', 'Result<N,E>'), ('scalar()?', 'Result<N,E>')]:
+                ('g()', 'expects 1'), ('g(0,1)', 'expects 1'),
+                ('missing()', 'missing'), ('g(true)', 'bool'), ('g(11)', 'outside'),
+                ('Result.Ok<N,E>(g(0))', 'Result<N,E>'), ('scalar()', 'Result<N,E>')]:
             with self.subTest(expr=expr), self.assertRaises(Diagnostic) as caught:
                 observe('check', HELPER + 'fn scalar():N => 0\n' + ENTRY + ' => ' + expr + '\n')
             self.assertIn(reason, caught.exception.message)
 
     def test_api_and_private_result_inference_ignore_helper_order(self):
-        entry = ENTRY + ' => g(n)?\n'
+        entry = ENTRY + ' => g(n)\n'
         direct = ENTRY + ' => Result.Ok<N,E>(n)\n'
         for source in (HELPER + entry, entry + HELPER):
             self.assertEqual(observe('api', source), observe('api', direct))
 
     def test_forwarding_is_terminal_and_must_cover_all_paths(self):
-        source = HELPER + ENTRY + '\n  if n == 0 then return g(n)?\n'
+        source = HELPER + ENTRY + '\n  if n == 0 then return g(n)\n'
         with self.assertRaises(Diagnostic):
             observe('check', source)
         source += '  return Result.Err<N,E>(20)\n'

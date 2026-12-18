@@ -6,10 +6,10 @@ import std.bytes as raw
 
 static for order in [big little]
   pub fn encode_{order}(edit dst:mutbytes, count value:word):word
-    width := Width(count)?
+    width := Width(count)
     match try order.write(dst, width, value)
       ok(used) =>
-        guard order.read(dst, used)? == value
+        guard order.read(dst, used) == value
         return word(used)
       err(reason) =>
         match reason
@@ -17,11 +17,11 @@ static for order in [big little]
           Overflow => return 9
 
 pub fn lookup(data:span, key:word):word
-  found := words.find(data, key)?
+  found := words.find(data, key)
   match found
     Some(index) => return index
     None => return data.len
 
-pub fn subtotal(data:span, first last:word):word => words.total(data[first..last])?
+pub fn subtotal(data:span, first last:word):word => words.total(data[first..last])
 
-pub fn flip(edit data:mutbytes):word => raw.reverse(data)?
+pub fn flip(edit data:mutbytes):word => raw.reverse(data)

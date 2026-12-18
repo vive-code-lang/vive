@@ -10,9 +10,9 @@ fn bump<T:integer>(n:T):T => n + 1
 fn difference<T:integer>(a b:T):T => a - b
 fn zero_after<T:integer>(n:T):T => (n + 1) * 0
 
-pub fn run_count(n:Count):Count => bump(n)?
-pub fn run_byte(n:Byte):Byte => bump(n)?
-pub fn run_word(n:Word):Word => bump(n)?
-pub fn run_difference(a b:Word):Word => difference(a, b)?
-pub fn run_zero(n:Count):Count => zero_after(n)?
-pub fn run_wide(n:Count):Word => Word(bump(n)?)
+pub fn run_count(n:Count):Count => bump(n)
+pub fn run_byte(n:Byte):Byte => bump(n)
+pub fn run_word(n:Word):Word => bump(n)
+pub fn run_difference(a b:Word):Word => difference(a, b)
+pub fn run_zero(n:Count):Count => zero_after(n)
+pub fn run_wide(n:Count):Word => Word(bump(n))

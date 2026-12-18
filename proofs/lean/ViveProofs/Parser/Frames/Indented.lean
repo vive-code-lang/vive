@@ -26,17 +26,18 @@ private theorem read_iff (s : Cursor) :
     · rintro ⟨_,_,u,h,eof,_,rfl⟩; exact ⟨u,h,eof⟩
     · rintro ⟨u,h,eof⟩; exact ⟨_,_,u,h,eof,rfl,rfl⟩
 
-def Source (scope : Frame.HeaderScope) (file : Option String) (text : String) (first : Nat) (ds : Array Declaration)
-    (types? : Option Vive.Surface.TypeLookup := none) :=
-  let path := file.getD "<source>"
-  ∃ ts, Headers.Scanned path first text ts ∧ Members scope file (cursor path first ts types?) ds
+/-- The parser reads the prepared tokens, including their lexical origins. -/
+theorem indented_iff : indented file ts scope types? = .ok ds ↔
+    Members scope file (cursor (file.getD "<source>") ts types?) ds := by
+  simp only [indented_eq,except_bind_ok_iff,Prod.exists,finish_iff,pure,Except.pure,Except.ok.injEq,
+    exists_and_right,exists_eq_right,read_iff]
 
-/-- The parser succeeds exactly when the tokens grouped into logical
-    rows have an interface, implementation or dynamic binding derivation. -/
-theorem indented_iff : indented file text first scope types? = .ok ds ↔ Source scope file text first ds types? := by
-  simp only [Source,indented_eq,except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,Headers.Scanned,
-    Prod.exists,finish_iff,pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,
-    exists_eq_right,read_iff]
+/-- A source header is scanned once before its template bindings are applied. -/
+theorem source_iff (prepare : Array Token → Array Token) :
+    (lex path text first >>= fun ts => indented file (prepare ts) scope types?) = .ok ds ↔
+    ∃ ts, Headers.Scanned path first text ts ∧
+      Members scope file (cursor (file.getD "<source>") (prepare ts) types?) ds := by
+  simp only [except_bind_ok_iff,Grammar.Lexer.lex_ok_iff,Headers.Scanned,indented_iff]
 
 private def Ends (t : Cursor) := ∃ u, (token u).text = "<line>" ∧ advance u = t
 
@@ -82,29 +83,27 @@ theorem exact_end (form : Interfaces.Form scope file (visibility s) (head s) ds 
   rw [←eq]
   simpa [token,bound] using ok.index (Array.getElem?_eq_getElem bound)
 
-noncomputable abbrev start (file : Option String) (first : Nat) (ts : Array Token) (types? : Option TypeLookup := none) :=
-  cursor (file.getD "<source>") first ts types?
+noncomputable abbrev start (file : Option String) (ts : Array Token) (types? : Option TypeLookup := none) :=
+  cursor (file.getD "<source>") ts types?
 
 /-- The member grammar consumes the entire enclosed source up to
 its unique original EOF. -/
 theorem complete_iff (scan : Headers.Scanned (file.getD "<source>") first text ts) :
-    let s := start file first ts types?
-    indented file text first scope types? = .ok ds ↔ ∃ t, Interfaces.Form scope file (visibility s) (head s) ds t ∧ t.pos+1 = s.tokens.size := by
+    let s := start file ts types?
+    indented file ts scope types? = .ok ds ↔ ∃ t, Interfaces.Form scope file (visibility s) (head s) ds t ∧ t.pos+1 = s.tokens.size := by
   dsimp only
-  have read := Grammar.Lexer.lex_ok_iff.mpr scan
   rw [indented_iff]
   constructor
-  · rintro ⟨raw,lexed,t,form,eof⟩
-    cases Except.ok.inj ((Grammar.Lexer.lex_ok_iff.mpr lexed).symm.trans read)
+  · rintro ⟨t,form,eof⟩
     exact ⟨t,form,(exact_end form (whole scan types?).2).mp eof⟩
   · rintro ⟨t,form,last⟩
-    exact ⟨ts,scan,t,form,(exact_end form (whole scan types?).2).mpr last⟩
+    exact ⟨t,form,(exact_end form (whole scan types?).2).mpr last⟩
 
 /-- An open dynamic contract determines its descriptor and method headers. -/
 theorem dynamic_iff (scan : Headers.Scanned (file.getD "<source>") first text ts)
-    (name : (token (head (start file first ts types?))).text = "dynamic") :
-    let s := start file first ts types?
-    indented file text first scope types? = .ok ds ↔ ∃ t,
+    (name : (token (head (start file ts types?))).text = "dynamic") :
+    let s := start file ts types?
+    indented file ts scope types? = .ok ds ↔ ∃ t,
       Interfaces.Dynamic scope file (Interfaces.marks (visibility s)) (advance (head s)) ds t ∧ t.pos+1 = s.tokens.size := by
   simpa [Interfaces.Form,name] using complete_iff (scope := scope) (ds := ds) (types? := types?) scan
 

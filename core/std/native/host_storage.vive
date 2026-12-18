@@ -13,13 +13,13 @@ extern c fn heap_realloc address size -> result = realloc(void*) nonnull
 
 pub fn empty_heap -> owner:HeapOwner => HeapOwner(0)
 pub fn zero_heap count stride -> owner:HeapOwner
-  address := heap_calloc(..)?
+  address := heap_calloc(..)
   return HeapOwner(..)
 pub fn new_heap size -> owner:HeapOwner
-  address := heap_realloc(0, max(size 1))?
+  address := heap_realloc(0, max(size 1))
   return HeapOwner(..)
 pub fn resize_heap edit owner:HeapOwner, size
-  owner.address = heap_realloc(owner.address, max(size 1))?
+  owner.address = heap_realloc(owner.address, max(size 1))
 
 pub extern c noescape fn host_linux -> supported = vv_host_linux
 pub extern c noescape fn system_page_size -> size = vv_page_size
@@ -28,12 +28,12 @@ extern c fn trim_mapping address size = vv_vm_trim
 pub extern c noescape fn discard_pages(data:mutbytes, lazy) = vv_vm_discard
 
 pub fn map_anonymous size -> region:PageMapping
-  address := vm_map(size, 0, 1)?
+  address := vm_map(size, 0, 1)
   return PageMapping(address size)
 
 pub fn trim_pages edit region:PageMapping, end
   if end >= region.size return
-  trim_mapping(region.address + end, region.size - end)?
+  trim_mapping(region.address + end, region.size - end)
   region.size = end
   if end == 0 then region.address = 0
 
@@ -51,18 +51,18 @@ extern c noescape fn pagemap_open -> handle = vv_pagemap_open
 # lends its read-only contents independently of the original descriptor.
 pub fn open_descriptor_z(path:bytes) -> file:ReadDescriptor
   guard path[path.len - 1] == 0
-  handle := descriptor_open(..)?
+  handle := descriptor_open(..)
   return ReadDescriptor(..)
 
 pub fn regular_size(file:&ReadDescriptor) -> size regular
-  return descriptor_size(file.handle)?
+  return descriptor_size(file.handle)
 
 pub fn map_descriptor(file:&ReadDescriptor, size) -> mapped:FileMapping
-  address := vm_map(size, file.handle, 0)?
+  address := vm_map(size, file.handle, 0)
   return FileMapping(address size)
 
 pub fn read_pagemap(region:&PageMapping, page, values:mutbytes)
-  guard host_linux()? != 0
-  using file := ReadDescriptor(pagemap_open()?)
+  guard host_linux() != 0
+  using file := ReadDescriptor(pagemap_open())
   offset := region.address / page * sizeof<word>()
-  pread_all(file.handle, offset, values)?
+  pread_all(file.handle, offset, values)

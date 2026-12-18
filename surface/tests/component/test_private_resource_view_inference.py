@@ -33,13 +33,13 @@ class PrivateResourceViewInference(unittest.TestCase):
 pub type Items = v.Vector<word>
 fn select(a b:&Items, n:word) => &b[n]
 pub fn relay(left right:&Items, n:word) -> item:&word@right
-  return select(left,right,n)?
+  return select(left,right,n)
 pub fn test(value:word):word
-  using left := v.init<word>(0)?
-  using right := v.init<word>(1)?
+  using left := v.init<word>(0)
+  using right := v.init<word>(1)
   x := value
-  v.push(edit right, move x)?
-  item := relay(&left, &right, 0)?
+  v.push(edit right, move x)
+  item := relay(&left, &right, 0)
   return item
 """
         self.path.write_text(source)
@@ -47,13 +47,13 @@ pub fn test(value:word):word
         self.refuses(source.replace('@right', '@left'), "must derive from 'left'")
 
     def test_callers_cannot_supply_a_type_mode_or_borrow_origin(self):
-        size = 'fn size(xs:Items) => v.len(&xs)?'
+        size = 'fn size(xs:Items) => v.len(&xs)'
         for helper, reason in (
-            ('fn size(xs) => v.len(&xs)?', "missing type for 'xs'"),
-            ('fn size(xs:v.Vector<u8>) => v.len(&xs)?', 'u8>'),
-            ('fn size(xs:Items) => v.pop(edit xs)?', "'xs' is read-only"),
-            ('fn size(xs:Items):word\n  v.drop(move xs)?\n  return 0', "'xs' is read-only"),
-            ('fn size(xs:Items) => v.get(&xs, 0)?', "must be an incoming reference"),
+            ('fn size(xs) => v.len(&xs)', "missing type for 'xs'"),
+            ('fn size(xs:v.Vector<u8>) => v.len(&xs)', 'u8>'),
+            ('fn size(xs:Items) => v.pop(edit xs)', "'xs' is read-only"),
+            ('fn size(xs:Items):word\n  v.drop(move xs)\n  return 0', "'xs' is read-only"),
+            ('fn size(xs:Items) => v.get(&xs, 0)', "must be an incoming reference"),
         ):
             with self.subTest(helper=helper):
                 self.refuses(SOURCE.read_text().replace(size, helper), reason)

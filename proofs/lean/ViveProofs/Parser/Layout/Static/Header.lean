@@ -7,7 +7,9 @@ import ViveProofs.Parser.Layout.Static.Binding
     A true Boolean condition selects the indented body. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (Directive read)
+open Vive.Surface.Frame.Logical.Static (Directive)
+
+def read := Frame.Logical.Static.read
 
 /-- Table rows have their own bracket layout. Other selectors end on the
     same logical line as the directive. -/
@@ -20,6 +22,7 @@ private theorem selectionSpan_iff : (ts[last]!.text == "]" || Frame.Logical.Rows
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
   let view := Frame.Logical.selectorView ts i
+  ts.all (·.lexical) i (if ts[i+2]?.any (·.text == ":=") then i+3 else i+2) ∧
   if Frame.FamilyDirective.operation ts i = "let" then
     ∃ key text stop, Binding codes.constants path view.tokens view.start key text stop ∧
       kind = .family {names := #[key], rows := #[#[text]]} ∧ first = stop+view.offset
@@ -32,7 +35,12 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     SelectionSpan ts i (t.pos+view.offset-1) ∧ kind = .family selection ∧ first = t.pos+view.offset
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
-  unfold Frame.Logical.Static.read Header
+  rw [read, Frame.Logical.Static.read]
+  unfold Header
+  rw [bind_result,exists_and_right]
+  apply and_congr
+  · unfold Frame.FamilyDirective.requireLexical
+    split <;> simp_all [failAt]
   by_cases bind_ : Frame.FamilyDirective.operation ts i = "let"
   · simp only [beq_iff_eq,bind_,↓reduceIte,bind_result,Prod.exists,binding_iff,pure,Except.pure,
       Except.ok.injEq,Prod.mk.injEq]
@@ -75,6 +83,7 @@ theorem view_progress (ts : Array Token) (i : Nat) :
 theorem Header.progress (h : Header codes path ts i kind first) : i < first := by
   have initial := view_progress ts i
   unfold Header at h
+  obtain ⟨_,h⟩ := h
   split at h
   · obtain ⟨_,_,_,val,_,rfl⟩ := h
     have before := val.progress
@@ -94,6 +103,7 @@ theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Fra
     ∃ t, Family.Header (some codes) {path,tokens:=view.tokens,pos:=view.start} f t (ts[i+1]!.text == "expand") ∧
       first = t.pos+view.offset := by
   rw [Header,if_neg loop] at h
+  obtain ⟨_,h⟩ := h
   split at h
   · simp at h
   split at h

@@ -5,5 +5,5 @@ fn Value(val report:s.Report):s.Box
     Empty => return Boxed(0)
 
 pub fn matched(n:s.N):s.N
-  match Value(s.make(n)?)?
+  match Value(s.make(n))
     Boxed(n) => return n

@@ -2,4 +2,4 @@ module client
 import bool_scheme_library.extrema as e
 
 pub domain Count = 0..=9
-pub fn run(a b:Count):Count => e.extreme(a, true, false)?
+pub fn run(a b:Count):Count => e.extreme(a, true, false)

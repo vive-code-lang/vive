@@ -51,9 +51,9 @@ class OwnerStack(unittest.TestCase):
 fn consume(take held:owner):word
   drop held
   return 0
-fn relay(take held:owner):word => inspect(held, consume(move held)?)?
+fn relay(take held:owner):word => inspect(held, consume(move held))
 """
-        with self.assertRaisesRegex(Diagnostic, 'held'):
+        with self.assertRaisesRegex(Diagnostic, "'owner' does not permit copying"):
             request('check', path='stale.vive', source=body)
 
 

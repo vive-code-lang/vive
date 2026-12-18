@@ -46,8 +46,8 @@ class ByteExportBatch(unittest.TestCase):
         provider.write_text('pub fn first(input:bytes):word => input[0]\n')
         source = self.base / 'source.vive'
         source.write_text('import "reader.vive" (first)\n'
-                          'pub fn head(input:bytes):word => first(input)?\n'
-                          'pub fn next(input:bytes):word => first(input[1..])?\n')
+                          'pub fn head(input:bytes):word => first(input)\n'
+                          'pub fn next(input:bytes):word => first(input[1..])\n')
         dest = self.base / 'out'
         plan = groups.prepare(source, ['head', 'next'], output_dir=dest)
         provider.write_text('pub fn first(edit input:mutbytes):word => input[0]\n')

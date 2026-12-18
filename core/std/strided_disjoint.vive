@@ -8,7 +8,7 @@ places: word
 pub fn byte_rows_end base width rows pitch -> end
   guard all [rows width] != 0 else empty
   guard pitch < i64.msb_mask
-  first, span := byte_rows_envelope(width, rows, pitch)?
+  first, span := byte_rows_envelope(width, rows, pitch)
   return base + span
   empty:
   end = base
@@ -18,14 +18,14 @@ arithmetic wrapping
 fn grid_end base width rows pitch -> end
   if rows > 1
     guard width <= pitch
-  end = byte_rows_end(..)?
+  end = byte_rows_end(..)
 
 # Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
 # envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
 pub fn byte_rows_relation left lwidth lrows lpitch right rwidth rrows rpitch -> kind
   guard all [lwidth rwidth lrows rrows] != 0 else separate
-  lend := grid_end(left, lwidth, lrows, lpitch)?
-  rend := grid_end(right, rwidth, rrows, rpitch)?
+  lend := grid_end(left, lwidth, lrows, lpitch)
+  rend := grid_end(right, rwidth, rrows, rpitch)
   guard lend > right, rend > left else separate
   let a an b bn:word
   a, b, an, bn = left, right, lrows, rrows

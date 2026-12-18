@@ -15,7 +15,7 @@ static for (Plane, View, make, project) in [(BytePlane, bytes, byte_plane, byte_
     return Plane(origin, pitch, width, readable, rows)
 
   pub fn make data:View, origin pitch width rows -> plane:Plane@data
-    return {make}_padded(data, origin, pitch, width, width, rows)?
+    return {make}_padded(data, origin, pitch, width, width, rows)
 
   pub fn project data:View edit plane:Plane@data, y -> row:View
     with edit plane as ..

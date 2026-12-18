@@ -70,7 +70,7 @@ namespace sws
       wp += y0
       x := 0
       while x < w
-        r, g, b = sws_read_rgb(src layout rp ..)?
+        r, g, b = sws_read_rgb(src layout rp ..)
         invoke sws_rgb_dot .. yy value ?
         if special == 0
           value += 524544
@@ -106,7 +106,7 @@ namespace sws
       pos += s0
       x := 0
       while x < iw
-        r, g, b := sws_read_rgb(..)?
+        r, g, b := sws_read_rgb(..)
         pos += bpp
         if half != 0
           invoke sws_read_rgb .. nr ng nb ?

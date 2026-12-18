@@ -17,11 +17,11 @@ pub variant Report = Good count:Count | Bad code:Code derive copy forget
 fn inc(n:Count):Count => n + 1
 
 fn choose(flag:bool, n:Count):Report
-  if flag return Good(inc(Count(Tiny(n)))?)
+  if flag return Good(inc(Count(Tiny(n))))
   return Bad(0)
 
 pub fn other(n:Unrelated):Unrelated => n
-pub fn run(flag:bool, n:Count):Report => choose(flag,n)?
+pub fn run(flag:bool, n:Count):Report => choose(flag,n)
 '''
 
 
@@ -59,9 +59,9 @@ class FunctionContext(unittest.TestCase):
 
     def test_shared_callee_is_expanded_once(self):
         self.path.write_text('''fn leaf(n:word):word => n
-fn left(n:word):word => leaf(n)?
-fn right(n:word):word => leaf(n)?
-pub fn run(n:word):word => left(n)? + right(n)?
+fn left(n:word):word => leaf(n)
+fn right(n:word):word => leaf(n)
+pub fn run(n:word):word => left(n) + right(n)
 ''')
         functions = context.inspect(self.path, 'run', dependencies=True)['functions']
         self.assertEqual(set(functions), {'run', 'left', 'right', 'leaf'})

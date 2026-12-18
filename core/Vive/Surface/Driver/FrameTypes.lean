@@ -50,10 +50,12 @@ structure FrameMetadata where
   -- A transparent alias can remain in the authored frame after checking.
   aliases? : Option Core.TypeScope
   fields : Option BindingFields → List String → List (String × Json)
+  closure : List String → Source.Reachable.Paths
 
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
-def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) (qualified : Frame.TypeBindings := {}) : FrameMetadata :=
+def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String)
+    (qualified : Frame.TypeBindings := {}) (origin : String → String := id) : FrameMetadata :=
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
   let calls := i.files.publicCalls
   let scope := calls.typeScope
@@ -62,7 +64,8 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let preferred := fun key => types.bindings.getD key key
   let encode := Core.Declarations.asJson integerJson
   let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
-  let written := Compiler.writtenTypes declared calls (Thunk.pure shapes) preferred
+  let written := Compiler.writtenTypes declared calls (Thunk.pure shapes)
+    (Core.deferredIndex fun _ => i.files.exports.values) types.resolve
   let closure := Core.Declarations.typeClosure written.edges scope
   let effects := Core.DropEffects.headers i.checked.records
   let records := declared.zipWith (fun r raw =>
@@ -92,18 +95,22 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     let (bindings,more) := select?.elim ([],[]) (· reached)
     let reached := if more.isEmpty then reached else closure (reached.toList ++ more)
     let mut groups : Std.HashMap String (List (String × Json)) := {}
+    let mut origins := []
     for key in reached do
       let some (kind,info) := info? key | continue
       let info := written.addTo key info
+      let source := origin key
       let others := (labels.spellings key).erase (preferred key)
       let captured := if fixed.contains key then [qualifiedType qualified (i.name ++ ".") key (preferred key)] else []
       for name in preferred key :: others ++ captured do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
+        if source != key then origins := (name,toJson source) :: origins
+    let bindings := if origins.isEmpty then bindings else ("typeOrigins",json origins) :: bindings
     return bindings ++ groups.toList.map fun (kind,rows) =>
       if kind == "nominals" || kind == "byteLayouts" then
         let ordered := rows.toArray.qsort fun a b => a.1 < b.1
         (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
       else (kind,json rows)
-  ⟨aliases?,fields⟩
+  ⟨aliases?,fields,closure⟩
 
 end Vive.Surface.Driver.FrameRequest

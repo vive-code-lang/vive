@@ -31,14 +31,14 @@ namespace byte_index
     pack index ..
 
   pub fn get<P> &index &policy query -> selected
-    hash := ByteQuery.digest<P,word>(..)?
+    hash := ByteQuery.digest<P,word>(..)
     expand ReadOrdinal ..
 
   pub fn get_hashed<P> &index &policy query val hash -> selected
     expand ReadOrdinal ..
 
   pub fn intern<P,A> edit index policy, query take initial -> selected unused ! initial
-    hash := ByteQuery.digest<P,word>(..)?
+    hash := ByteQuery.digest<P,word>(..)
     invoke intern_hashed .. ?
 
   # Reuse the raw ByteQuery.digest with the same policy and spelling. The
@@ -55,7 +55,7 @@ namespace byte_index
         return
       guard vacant != 0
       key = cells.len
-      reserve_at .. placed ?
+      reserve_at .. placed
       next := ByteSlot<word,P>(placed key)
       if !try slots.put(cells pos next)
         drop(next)

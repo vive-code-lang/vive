@@ -77,7 +77,7 @@ class PackageNumericSchemes(PackageCase):
             with self.offline(root, body='*'):
                 text = (PACKET / 'client_count/source.vive').read_text()
                 source.write_text(text.partition('pub fn run_private')[0].replace(
-                    'e.maximum(a, b)?', 'Count(e.used(e.N(a), e.N(b))?)'))
+                    'e.maximum(a, b)', 'Count(e.used(e.N(a), e.N(b)))'))
                 actual = self.invoke(root, 'run', client, '--entry', 'client.run',
                                      '--inputs', json.dumps(row['inputs']))
                 self.assertEqual(actual, row['expected_control'])
@@ -122,7 +122,7 @@ pub fn run():word
             (root / 'library/source.vive').write_text('module extrema\npub fn zero<T:integer>():T => 0\n')
             client = root / 'client_byte'
             (client / 'source.vive').write_text('module client\nimport scheme_library.extrema as e\n'
-                                                'pub domain N = 0..=9\npub fn run():N => e.zero()?\n')
+                                                'pub domain N = 0..=9\npub fn run():N => e.zero()\n')
             with self.offline(root):
                 self.assertEqual(self.invoke(root, 'run', client, '--entry', 'client.run'), row['expected'])
 
@@ -154,7 +154,7 @@ pub fn run():word
                 'module extrema\npub fn shift<T:integer,K:integer>(x:T, k:K):T => x <<% k\n')
             client = root / 'client_byte'
             (client / 'source.vive').write_text('module client\nimport scheme_library.extrema as e\n'
-                'pub domain Count = -1..=256\npub fn run(x:u8, k:Count):u8 => e.shift(x, k)?\n')
+                'pub domain Count = -1..=256\npub fn run(x:u8, k:Count):u8 => e.shift(x, k)\n')
             with self.offline(root):
                 row = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '[3,-1]')
                 self.assertEqual(row, {'status': 'ok', 'result': 128})

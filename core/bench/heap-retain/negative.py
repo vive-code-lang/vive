@@ -13,12 +13,12 @@ CASES = {
 """),
     "discard mandatory": ("no implicit disposer", """resource Duty order tag:word
 pub fn bad(edit s:HeapRetain<Duty>)
-  heap_retain_discard(edit s)?
+  heap_retain_discard(edit s)
 """),
     "remove during predicate": ("live read span or reference", """pub fn bad(edit s:HeapRetain<word>) -> x:word
   view := &s
-  using item := heap_retain_item(view)?
-  return heap_retain_remove(edit s)?
+  using item := heap_retain_item(view)
+  return heap_retain_remove(edit s)
 """),
 }
 

@@ -1,11 +1,99 @@
 """Project checked images into caller contracts and native revision facts."""
-from .images import admission_bodies, bounded_worker
+from .images import admission_bodies, bounded_worker, method_targets
 from .manifest import encode, public_names
 
 
 def declaration_name(spelling):
     """Checked headers retain type parameters after the member name."""
     return spelling.partition("<")[0]
+
+
+def signatures(image):
+    yield from (m["signature"] for m in image["members"])
+    yield from (s["source"] for s in image["slices"])
+
+
+def procedure_key(file, decl):
+    name = declaration_name(decl["procedure"]["name"])
+    if decl["header"]["words"][0] == "private":
+        return file["file"], decl.get("sourceName") or name
+    return name
+
+
+def signature_key(sig):
+    return (sig["origin"], sig["sourceName"]) if sig["isPrivate"] else sig["name"]
+
+
+def selected_workers(edges, seeds):
+    reached = set(seeds)
+    pending = list(reached)
+    while pending:
+        for child in edges.get(pending.pop(), ()):
+            if child not in reached:
+                reached.add(child)
+                pending.append(child)
+    return reached
+
+
+def selection_inputs(image):
+    """Index actual host grants, including those reached through opaque workers."""
+    storage = bool(image["records"]) or any(not d["procedure"] for h in image["headers"] for d in h["declarations"])
+    workers = [m["signature"]["name"] for m in image["members"]
+               if m["abi"]["grants"] or "storageTypes" in m]
+    calls = {m["signature"]["name"]: m["calls"] for m in image["members"] if m["calls"]}
+    # A concrete application retains its authored body and its actual callees.
+    for name, (body, children) in image.get("routes", ()):
+        calls[name] = children if name == body else [body, *children]
+    # Body calls select physical adapters. Their authored frame belongs
+    # to the slice source. Keep the group together in either direction.
+    for s in image["slices"]:
+        name = s["source"]["name"]
+        calls[name] = [n for _, n in s["entries"]]
+        for n in calls[name]:
+            calls[n] = [name, *calls.get(n, ())]
+    # A typed callback can reach an open method without a stored route.
+    # Retain candidate frames so the checker can apply the actual arguments.
+    for name, row in image["methods"]:
+        calls[name] = [*calls.get(name, ()), *method_targets(row)]
+    return dict(workers=workers, calls=calls, storage=storage)
+
+
+def selection_index(images, pkg):
+    """Avoid decoding an unchanged dependency's physical frames to replay a pin."""
+    return images.store.derive("selection-inputs", pkg.key, "header", lambda: selection_inputs(images.header(pkg)))
+
+
+def selection_paths(indices):
+    """Keep calls leading to host grants or applied storage permissions."""
+    roots = {w for i in indices for w in i["workers"]}
+    if not roots:
+        return {}
+    calls = {}
+    for i in indices:
+        for name, children in i["calls"].items():
+            # A second image can extend the first supplier's method.
+            calls[name] = calls[name] + children if name in calls else children
+    parents = {}
+    for caller, children in calls.items():
+        for child in children:
+            parents.setdefault(child, []).append(caller)
+    selected = selected_workers(parents, roots)
+    return {n: calls.get(n, []) for n in selected}
+
+
+def reviewed_imports(logical, own, imports):
+    """A pinned entry follows delegated hosts and publicly issued storage."""
+    modules = logical.values()
+    roots = {n for m in modules for n in m["core"].values()}
+    roots.update(n for m in modules for methods in m["inherent"].values() for n in methods.values())
+    indices = [*imports.values(), own]
+    paths = selection_paths(indices)
+    used = selected_workers(paths, roots.intersection(paths))
+    if used or any(m["nominals"] or m["tables"] or m["codes"] or m["templates"] for m in modules):
+        for key, i in imports.items():
+            # The actual operands may reference storage not named in any public slot.
+            if i["storage"] or not used.isdisjoint(i["workers"]) or not used.isdisjoint(i["calls"]):
+                yield key
 
 
 def defining_types(image, wanted):
@@ -33,17 +121,17 @@ def declaration_label(image, key, value):
             return f"type '{label}'"
     elif kind in ("proc", "impl"):
         return f"procedure '{worker_label(value[0])}'"
-    elif kind == "template":
-        file = value["file"]
-        for label, symbol in public_names(file.partition("/")[0], image.get("logical", {}), "templates"):
+    elif kind in ("template", "table"):
+        file = value["file"] if kind == "template" else value[0]
+        for label, symbol in public_names(file.partition("/")[0], image.get("logical", {}), kind + "s"):
             if symbol == name:
-                return f"template '{file}::{label}'"
+                return f"{kind} '{file}::{label}'"
     return f"{kind} '{name}'"
 
 
 def caller_signature(signature, frames):
     s = dict(signature)
-    key = (s["origin"], s["sourceName"]) if s["isPrivate"] else s["name"]
+    key = signature_key(s)
     # Slot types in the source declaration participate in inference even
     # when the checked storage is identical. Shared calls already have a
     # public frame that can differ from the implementation.
@@ -75,9 +163,7 @@ def contract_index(image):
                 field_defaults[declaration_name(words[i + 1])] = defaults
             proc = d.get("procedure")
             if proc:
-                name = declaration_name(proc["name"])
-                key = (module["file"], name) if words[0] == "private" else name
-                frames[key] = proc["frame"]
+                frames[procedure_key(module, d)] = proc["frame"]
             elif words[0] in ("record", "resource", "variant"):
                 # The source types and child selections can change without
                 # any change in the stored layout.

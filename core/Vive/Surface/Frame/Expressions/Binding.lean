@@ -25,11 +25,13 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
   let calls := st.calls
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
-    let some path ← indexedPath? (storedReceiver place) | return none
-    let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite path.ty method
+    let receiver := storedReceiver place
+    let ty? ← if let some path ← indexedPath? receiver then pure (some path.ty) else fieldType? receiver
+    let some ty := ty? | return none
+    let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite ty method
     let token := targetToken t target
     return (← lookupCall token).map fun c =>
-      let mode := calls.receiverMode c path.ty
+      let mode := calls.receiverMode c ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
@@ -51,7 +53,6 @@ def resolveCall? (t : Token) (args : Array Expr) (expression := true)
 
 def expressionCall? (expr : Expr) (scalar := true) : Compile (Option ResolvedCall) :=
   match expr with
-  | .propagate _ e => expressionCall? e scalar
   | .call t args => resolveCall? t args scalar
   | _ => pure none
 
@@ -150,7 +151,7 @@ def invalidWindow (site : Site) (parent : String) : Compile α := do
 def residentSource (read : ResidentRead) (t : Token) (args : Array Expr) : Compile (String × String) := do
   let indexed := read matches .indexed
   unless args.size == (if indexed then 2 else 1) do
-    problem t (if indexed then "use slots.take(store, index)?" else s!"use {t.text}(store)?")
+    problem t (if indexed then "use slots.take(store, index)" else s!"use {t.text}(store)")
   let some root := storagePlace? args[0]! | problem t "name the storage to read from"
   let handle ← resolveOperand root
   let some item := (← get).calls.itemType? read (← placeType handle)
@@ -175,7 +176,6 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return (operandContext (← get)).hostBinding e path.type
   match e with
   | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
-  | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then
       return (← get).calls.spelling (.view (e matches .unary ..) w.elem)

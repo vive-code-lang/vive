@@ -22,16 +22,16 @@ pub family MapFilter T make rank update fill
       on fail
         table = map_filter_close(keep(move visit value))
         fail
-      tag := rank(map_filter_key(&visit))? >> 6
+      tag := rank(map_filter_key(&visit)) >> 6
       bit := 1 << tag
       head := tag ^ 256
       guard seen & bit == 0
       seen |= bit
-      guard rank(&value)? == head
+      guard rank(&value) == head
       if change != 0
         head = tag ^ 512
         if change == 1
-          update(edit value, head)?
+          update(edit value, head)
         else
           # A denied replacement restores the original value before close.
           if !try invoke make(head, fresh)
@@ -50,31 +50,31 @@ pub family MapFilter T make rank update fill
           drop key, value
           table = map_filter_close(move scan)
           fail
-        guard rank(&key)? >> 6 == tag
-        guard rank(&value)? == head
+        guard rank(&key) >> 6 == tag
+        guard rank(&value) == head
         drop key, value
         removed |= bit
         count++
     table = map_filter_close(move scan)
 
   pub fn map_filter_trace reserve n salt predicate limit change report -> result
-    table := map_init<T,T>(reserve)?
+    table := map_init<T,T>(reserve)
     on fail drop(table)
-    fill(edit table, n, salt)?
+    fill(edit table, n, salt)
     seen := 0
     removed := 0
     changed := 0
     interrupted := 0
-    apply(edit table, predicate, limit, change, edit seen removed changed interrupted)?
+    apply(edit table, predicate, limit, change, edit seen removed changed interrupted)
     remains := 0
     expand ConsumePairs table key value
-      encoded := rank(&key)?
+      encoded := rank(&key)
       tag := encoded >> 6
       guard encoded & 63 == salt && tag < n
       bit := 1 << tag
       guard (removed | remains) & bit == 0
       head := if changed & bit == 0 then 256 else 512
-      guard rank(&value)? == tag ^ head
+      guard rank(&value) == tag ^ head
       remains |= bit
     if report == 0 return seen
     if report == 1 return removed

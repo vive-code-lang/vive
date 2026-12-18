@@ -11,9 +11,9 @@ type Answer = Result<Wide,Code>
 type Receipt = Result<Bundle,Code>
 
 fn create(empty:bool, val item:word):Numbers
-  using on fail values := vector_init<word>(0)?
+  using on fail values := vector_init<word>(0)
   if !empty
-    vector_push(edit values, move item)?
+    vector_push(edit values, move item)
   return move values
 
 fn read_item(edit child:Numbers, stamp:Meta, ready:bool):Answer
@@ -25,7 +25,7 @@ fn read_item(edit child:Numbers, stamp:Meta, ready:bool):Answer
 
 fn direct(val n:Wide, val flag:bool):Answer
   on fail return Err(0)
-  child := create(false, 7)?
+  child := create(false, 7)
   on fail fail
   let box:Bundle
   using on fail child
@@ -34,7 +34,7 @@ fn direct(val n:Wide, val flag:bool):Answer
   using data
   n = 0
   flag = !flag
-  return read_item(edit data, stamp, ready)?
+  return read_item(edit data, stamp, ready)
 
 fn consume(take bundle:Bundle, flow:word=0, val gate:Wide=0):Answer
   using on fail bundle
@@ -45,7 +45,7 @@ fn consume(take bundle:Bundle, flow:word=0, val gate:Wide=0):Answer
   using child
   if flow == 2
     checked := Small(stamp)
-  return read_item(edit child, stamp, ready)?
+  return read_item(edit child, stamp, ready)
 
 fn make(val n:Wide, val flag:bool, policy flow:word):Receipt
   if policy == 1 return Err(0)
@@ -65,26 +65,26 @@ fn make(val n:Wide, val flag:bool, policy flow:word):Receipt
 
 # A stored tag survives invocation. Match to select the owner or error.
 fn result_candidate(n:Wide, flag:bool, policy flow:word):Answer
-  match make(n, flag, policy, flow)?
+  match make(n, flag, policy, flow)
     Err(code) => return Err(code)
     Ok(bundle) =>
       using on fail bundle
         if flow == 1
           checked := Small(n)
-      return consume(move bundle)?
+      return consume(move bundle)
 
 fn result_propagation(n:Wide, flag:bool, policy flow:word):Answer
   let bundle:Bundle
-  match make(n, flag, policy, 0)?
+  match make(n, flag, policy, 0)
     Err(code) => return Err(code)
     Ok(value) => bundle = move value
   using on fail bundle
     if flow == 1
       checked := Small(n)
-  return consume(move bundle)?
+  return consume(move bundle)
 
 fn result_stored(n:Wide, flag:bool, policy flow:word):Answer
-  pending := make(n, flag, policy, flow)?
+  pending := make(n, flag, policy, flow)
   using on fail pending
     if flow == 3
       checked := Small(n)
@@ -94,7 +94,7 @@ fn result_stored(n:Wide, flag:bool, policy flow:word):Answer
       using on fail bundle
         if flow == 1
           checked := Small(n)
-      return consume(move bundle)?
+      return consume(move bundle)
 
 fn settle(take pending:Receipt, flow:word, gate:Wide):Answer
   using on fail pending
@@ -106,16 +106,16 @@ fn settle(take pending:Receipt, flow:word, gate:Wide):Answer
       using on fail bundle
         if flow == 1
           checked := Small(gate)
-      return consume(move bundle)?
+      return consume(move bundle)
 
 fn guard_gate(n:Wide, flow:word):Wide
   if flow == 4 return Wide(Small(n))
   return n
 
 fn result_consumers(n:Wide, flag:bool, policy flow:word):Answer
-  using on fail pending := make(n, flag, policy, flow)?
+  using on fail pending := make(n, flag, policy, flow)
   # The last argument can refuse while pending is still ours.
-  match try settle(move pending, flow, guard_gate(n, flow)?)
+  match try settle(move pending, flow, guard_gate(n, flow))
     ok(answer) => return answer
     err => fail
 
@@ -126,12 +126,12 @@ fn relay(take pending:Receipt, flow:word, gate:Wide):Receipt
   return move pending
 
 fn result_forwarders(n:Wide, flag:bool, policy flow:word):Answer
-  pending := make(n, flag, policy, 0)?
-  forwarded := relay(move pending, flow, n)?
+  pending := make(n, flag, policy, 0)
+  forwarded := relay(move pending, flow, n)
   using on fail forwarded
     if flow == 2
       checked := Small(n)
-  return settle(move forwarded, 0, n)?
+  return settle(move forwarded, 0, n)
 
 domain Bit = 0..=1
 domain Three = 0..=3
@@ -144,8 +144,8 @@ fn publish(val result:Answer) -> tag payload:word
 
 family Observe name target bound
   pub fn name(n flag policy flow:word) -> tag payload:word
-    answer := target(Wide(n), Bit(flag) != 0, word(Small(policy)), word(bound(flow)))?
-    return publish(answer)?
+    answer := target(Wide(n), Bit(flag) != 0, word(Small(policy)), word(bound(flow)))
+    return publish(answer)
 
 instantiate Observe candidate result_candidate Small
 instantiate Observe consumers result_consumers Four
@@ -154,13 +154,13 @@ instantiate Observe forwarders result_forwarders Small
 instantiate Observe propagation result_propagation Small
 
 fn open_bundle(n:Wide, flag empty:bool):Receipt
-  if empty return make(n, flag, 2, 0)?
-  return make(n, flag, 0, 0)?
+  if empty return make(n, flag, 2, 0)
+  return make(n, flag, 0, 0)
 
 fn take_helper(n:Wide, flag empty:bool, flow:word):Answer
-  match open_bundle(n, flag, empty)?
+  match open_bundle(n, flag, empty)
     Err(code) => return Err(code)
-    Ok(bundle) => return consume(move bundle, flow, n)?
+    Ok(bundle) => return consume(move bundle, flow, n)
 
 fn rebuild(take bundle:Bundle, flow:word):Bundle
   unpack(bundle, child, stamp, ready)
@@ -173,14 +173,14 @@ fn forward(take bundle:Bundle, flow:word, gate:Wide):Bundle
   using on fail bundle
     if flow == 1
       checked := Small(gate)
-  return rebuild(move bundle, flow)?
+  return rebuild(move bundle, flow)
 
 fn returned(n:Wide, flag empty:bool, flow:word):Answer
-  match open_bundle(n, flag, empty)?
+  match open_bundle(n, flag, empty)
     Err(code) => return Err(code)
     Ok(bundle) =>
-      next := forward(move bundle, flow, n)?
-      return consume(move next)?
+      next := forward(move bundle, flow, n)
+      return consume(move next)
 
 fn checked_stamp(n:Wide, flow:word):Wide
   if flow == 1 return Wide(Small(n))
@@ -199,22 +199,22 @@ fn passthrough(take bundle:Bundle):Bundle => move bundle
 
 fn factory(val n:Wide, val flag:bool, empty:bool, flow:word):Answer
   on fail return Err(0)
-  data := create(empty, 7)?
+  data := create(empty, 7)
   on fail fail
   let box:Bundle
   using on fail data
-    match try wrap(move data, checked_stamp(n, flow)?, flag, flow)
+    match try wrap(move data, checked_stamp(n, flow), flag, flow)
       ok(value) => box = move value
       err => fail
   n = 0
   flag = !flag
-  next := passthrough(move box)?
-  return consume(move next)?
+  next := passthrough(move box)
+  return consume(move next)
 
 family ObserveEmpty name target bound
   pub fn name(n flag empty flow:word) -> tag payload:word
-    answer := target(Wide(n), Bit(flag) != 0, Bit(empty) != 0, word(bound(flow)))?
-    return publish(answer)?
+    answer := target(Wide(n), Bit(flag) != 0, Bit(empty) != 0, word(bound(flow)))
+    return publish(answer)
 
 instantiate ObserveEmpty take_helpers take_helper Small
 instantiate ObserveEmpty returns returned Small
@@ -227,7 +227,7 @@ fn raw(take child:Numbers, stamp:Meta, ready:bool):Raw
   return Raw(move child, stamp, ready)
 
 fn relay_child(take child:Numbers, stamp:Meta, ready:bool):Raw
-  return raw(move child, stamp, ready)?
+  return raw(move child, stamp, ready)
 
 # Each conversion check can refuse with a different owner live.
 fn convert(take box:Raw, tag:Meta, flow:word, gate:Wide):Tagged
@@ -245,7 +245,7 @@ fn convert(take box:Raw, tag:Meta, flow:word, gate:Wide):Tagged
 
 fn relay_box(take box:Raw, tag:Meta, flow:word, gate:Wide):Tagged
   using on fail box
-  match try convert(move box, tag, flow, guard_gate(gate, flow)?)
+  match try convert(move box, tag, flow, guard_gate(gate, flow))
     ok(tagged) => return move tagged
     err => fail
 
@@ -261,17 +261,17 @@ fn finish_tagged(take tagged:Tagged):Answer
 family Transfer name make_raw tag_raw
   fn name(val n:Wide, val flag:bool, empty:bool, flow:word):Answer
     on fail return Err(0)
-    data := create(empty, 7)?
+    data := create(empty, 7)
     on fail fail
     let stamp:Meta
     using on fail data
       stamp = Meta(n)
-    box := make_raw(move data, stamp, flag)?
+    box := make_raw(move data, stamp, flag)
     gate := n
     n = 0
     flag = !flag
-    tagged := tag_raw(move box, 2, flow, gate)?
-    return finish_tagged(move tagged)?
+    tagged := tag_raw(move box, 2, flow, gate)
+    return finish_tagged(move tagged)
 
 instantiate Transfer tagged_direct raw convert
 instantiate Transfer tagged_relay relay_child relay_box
@@ -279,8 +279,8 @@ instantiate ObserveEmpty rewrap tagged_direct Three
 instantiate ObserveEmpty call_returns tagged_relay Four
 
 pub fn source(n flag:word) -> tag payload:word
-  answer := direct(Wide(n), Bit(flag) != 0)?
-  return publish(answer)?
+  answer := direct(Wide(n), Bit(flag) != 0)
+  return publish(answer)
 
 domain Item = 0..=7
 record Terminal data:Numbers stamp:Meta
@@ -288,7 +288,7 @@ record Terminal data:Numbers stamp:Meta
 # Both terminal exits consume the buffer.
 fn conditional_finish(take data:Numbers)
   using data
-  value := vector_pop(edit data)?
+  value := vector_pop(edit data)
   guard value == 0
 
 fn finish_terminal(take box:Terminal, flow:Small):Answer
@@ -304,7 +304,7 @@ fn finish_terminal(take box:Terminal, flow:Small):Answer
 
 fn terminal(item:Item, flow:Small):Answer
   on fail return Err(0)
-  data := create(false, word(item))?
+  data := create(false, word(item))
   on fail fail
   box := Terminal(move data, 3)
   on fail
@@ -314,11 +314,11 @@ fn terminal(item:Item, flow:Small):Answer
   if flow == 1
     checked := Small(Wide(item) + 3)
   on fail fail
-  return finish_terminal(move box, flow)?
+  return finish_terminal(move box, flow)
 
 pub fn terminal_errors(item flow:word) -> tag payload:word
-  answer := terminal(Item(item), Small(flow))?
-  return publish(answer)?
+  answer := terminal(Item(item), Small(flow))
+  return publish(answer)
 
 domain Large = 0..=127
 record Info stamp:Meta ready:bool derive copy forget
@@ -341,7 +341,7 @@ fn finish_nested(take box:Nested, flow:Small, gate:Large):Answer
 
 fn nested(n:Large, flag:bool, flow:Small):Answer
   on fail return Err(0)
-  data := create(false, 7)?
+  data := create(false, 7)
   on fail fail
   let stamp:Meta
   using on fail data
@@ -356,37 +356,37 @@ fn nested(n:Large, flag:bool, flow:Small):Answer
   using on fail box
     if flow == 1
       checked := Small(n)
-  returned := relay_nested(move box)?
-  return finish_nested(move returned, flow, n)?
+  returned := relay_nested(move box)
+  return finish_nested(move returned, flow, n)
 
 pub fn metadata(n flag flow:word) -> tag payload:word
-  answer := nested(Large(n), Bit(flag) != 0, Small(flow))?
-  return publish(answer)?
+  answer := nested(Large(n), Bit(flag) != 0, Small(flow))
+  return publish(answer)
 
 record Pair data:Numbers left right:word
 
 pub fn unpack_one(n:word) -> score:word
-  first := create(false, 35)?
+  first := create(false, 35)
   let second:Numbers
   using on fail first
-    second = create(false, 99)?
+    second = create(false, 99)
   box := Pair(move first, n, 3)
   other := Pair(move second, 9, 8)
   unpack(box, data, left, right)
   using other
   using data
-  item := vector_pop(edit data)?
+  item := vector_pop(edit data)
   return item + 10 * left + right
 
 fn close(take row:Pair)
   unpack(row, data, left, right)
-  conditional_finish(move data)?
+  conditional_finish(move data)
 
 pub fn finish_two(a b:word) -> score:word
-  first := create(false, a)?
+  first := create(false, a)
   let second:Numbers
   using on fail first
-    second = create(false, b)?
+    second = create(false, b)
   left := Pair(move first, 2, 3)
   right := Pair(move second, 5, 8)
   unpack(left, a_data, ah, al)

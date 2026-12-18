@@ -2,9 +2,9 @@
 import std.vector as v
 import std.deque as q
 pub fn verify()
-  using xs := v.init<word>(0)?
-  v.push(edit xs, 7)?
-  value := v.pop(edit xs)?
-  using ys := q.init<word>(0)?
-  q.push_back(edit ys, move value)?
-  guard q.pop_front(edit ys)? == 7
+  using xs := v.init<word>(0)
+  v.push(edit xs, 7)
+  value := v.pop(edit xs)
+  using ys := q.init<word>(0)
+  q.push_back(edit ys, move value)
+  guard q.pop_front(edit ys) == 7

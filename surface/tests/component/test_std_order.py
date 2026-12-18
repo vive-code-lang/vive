@@ -9,7 +9,7 @@ CLIENT = Path(__file__).resolve().parents[1] / 'stdlib/order/client.vive'
 
 class StandardOrder(unittest.TestCase):
     def test_unselected_import_cannot_change_min(self):
-        source = 'import "other.vive"\npub fn compare(a b:word):word => min(a,b)*10 + other.min(a,b)?\n'
+        source = 'import "other.vive"\npub fn compare(a b:word):word => min(a,b)*10 + other.min(a,b)\n'
         other = 'pub fn min(a b:word):word => a\n'
         call = request('run', path=CLIENT, source=source, files={'other.vive': other},
                        entry='compare', inputs=[8, 5])

@@ -12,10 +12,11 @@ namespace Vive.Surface.Frame
 /-- Read a saved coordinate in its physical slot. Place aliases keep this
     slot under a private key even when an inner declaration shadows it. -/
 def savedCoordinate (s : State) (site : Site) (slot : String) : Expr :=
-  if let some n := slot.toNat? then .literalAt site n
+  let saved := fun text => {site with text,role := .savedIndex : Token}
+  if let some n := slot.toNat? then .literal (saved "") n
   else
     let key := if s.path slot == slot then slot else "#" ++ slot
-    .name (site.forwarded key)
+    .name (saved key)
 
 /-- Revisit the selection without evaluating an index a second time. -/
 def capturedParent (s : State) (indices : Array String) (e : Expr) := visit e indices.size

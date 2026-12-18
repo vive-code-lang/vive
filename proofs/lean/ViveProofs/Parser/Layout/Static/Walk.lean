@@ -5,7 +5,7 @@ import ViveProofs.Parser.Layout.Static.Step
     recursion through a family copy decreases that array's size. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (walk Level)
+open Vive.Surface.Frame.Logical.Static (Level)
 
 theorem walk_iff (prior : Earlier path ts.size) (i : Nat) (levels : List Level) (acc out : Array Token) :
     walk pending codes path ts i levels acc = .ok out ↔ ∃ xs, Walk pending codes path ts i levels xs ∧ out.toList = acc.toList ++ xs := by

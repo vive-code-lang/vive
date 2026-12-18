@@ -47,8 +47,8 @@ class ConsumingVariant(unittest.TestCase):
             ("w.resolve(move pending)", "w.retry_known(move pending)", "expected w.Dirty, found w.Uncertain"),
             ("w.release_unknown(move pending)", "w.close_clean(move pending)", "expected w.Clean, found w.Uncertain"),
             ("Unknown owner:w.Uncertain", "Unknown owner:w.Dirty", "expected w.Dirty, found w.Uncertain"),
-            ("return finish(move selected, confirm)?", "return 0", "must be vacant"),
-            ("return finish(move selected, confirm)?", "copy := selected\n          return finish(move copy, confirm)?",
+            ("return finish(move selected, confirm)", "return 0", "must be vacant"),
+            ("return finish(move selected, confirm)", "copy := selected\n          return finish(move copy, confirm)",
              "does not permit copying"),
             ("invoke w.release_unknown(retained, ignored) either", "", "must be vacant"),
         ]:

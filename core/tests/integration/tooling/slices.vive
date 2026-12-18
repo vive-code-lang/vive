@@ -9,11 +9,11 @@ pub fn read_word(xs:word[], i:word) -> item:word
 pub fn changed(xs:word[], i:word) -> item:word => xs[i] +% 1
 pub fn read_nested(xs:&buffer<buffer<owner>>, i:word) -> item:&buffer<owner> => &xs[i]
 pub fn pieces(xs:owner[], at:word) -> left right:owner[]
-  return slice_split_at(xs,at)?
+  return slice_split_at(xs,at)
 pub fn skip(xs:owner[], edit it:SliceIter<owner>@xs, n:word) -> item:&owner@xs
-  return slice_iter_nth_back(xs,edit it,n)?
+  return slice_iter_nth_back(xs,edit it,n)
 pub fn ignore_skip(xs:owner[], edit it:SliceIter<owner>@xs, n:word) -> item:&owner@xs
-  return slice_iter_nth_back(xs,edit it,0)?
+  return slice_iter_nth_back(xs,edit it,0)
 
 record Pair a b:word derive copy forget
 pub variant Pick = Present item:Pair | Missing code:word

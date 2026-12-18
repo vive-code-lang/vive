@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
+import std.word_byte_lanes (word_byte_equal_lanes)
 
 # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 pub fn word_ascii_space_lanes value:word -> mask:word
   # A seven-bit lane plus either bias stays inside its byte. The high
   # bits differ for 9 through 13. Remove VT and include space.
-  expand WordSplat low u8 i8.max
-  expand WordSplat from9 u8 119
-  expand WordSplat from14 u8 114
-  expand WordSplat vt u8 11
-  expand WordSplat sp u8 32
+  static ones := word.max / u8.bit_mask
+  static low := ones * word(i8.max)
+  static from9 := ones * 119
+  static from14 := ones * 114
+  static vt := ones * 11
+  static sp := ones * 32
   bits := value & low
   controls := ((bits +% from9) ^ (bits +% from14)) & ~(low | value)
-  return (controls | word_byte_equal_lanes(value, sp)?) ^ word_byte_equal_lanes(value, vt)?
+  return (controls | word_byte_equal_lanes(value, sp)) ^ word_byte_equal_lanes(value, vt)

@@ -39,32 +39,32 @@ fn visit(number depth:word,gate trip:Gate):Reply
   if number == depth
     pending = Reply.Ok(0)
   else
-    pending = visit(number + 1,depth,gate,trip)?
+    pending = visit(number + 1,depth,gate,trip)
   # For gate 1 the newest lease has already settled before this match.
   if pending.tag == 0 && number == depth - word(gate)
     original := Pair(2,9)
     let total:Score
     if depth == 2
-      picked:Pair := match probe(gate)?
-        Ok(held) => Pair(held,safe(original.right,trip)?)
-        Err(_) => Pair(7,safe(Positive(3),trip)?)
+      picked:Pair := match probe(gate)
+        Ok(held) => Pair(held,safe(original.right,trip))
+        Err(_) => Pair(7,safe(Positive(3),trip))
       original = Pair(9,2)
-      total = score(picked)?
+      total = score(picked)
     else if depth == 3
-      picked:Trial := match probe(gate)?
-        Ok(held) => Ok(Pair(held,safe(original.right,trip)?))
-        Err(error) => Err(safe(error,trip)?)
+      picked:Trial := match probe(gate)
+        Ok(held) => Ok(Pair(held,safe(original.right,trip)))
+        Err(error) => Err(safe(error,trip))
       original = Pair(9,2)
       match picked
-        Ok(pair) => total = score(pair)?
+        Ok(pair) => total = score(pair)
         Err(code) => total = Score(code) + 17
     else
-      picked:Choice := match probe(gate)?
-        Ok(held) => Have(Pair(held,safe(original.right,trip)?))
-        Err(_) => Short(safe(Positive(7),trip)?)
+      picked:Choice := match probe(gate)
+        Ok(held) => Have(Pair(held,safe(original.right,trip)))
+        Err(_) => Short(safe(Positive(7),trip))
       original = Pair(9,2)
       match picked
-        Have(pair) => total = score(pair)?
+        Have(pair) => total = score(pair)
         Short(value) => total = Score(value)*10 + 3
     pending = Reply.Ok(total)
   on fail fail
@@ -72,6 +72,6 @@ fn visit(number depth:word,gate trip:Gate):Reply
     return Reply.Err(Code(error))
   return pending
 
-pub fn record_case(gate trip:Gate):Reply => visit(1,2,gate,trip)?
-pub fn result_case(gate trip:Gate):Reply => visit(1,3,gate,trip)?
-pub fn named_case(gate trip:Gate):Reply => visit(1,4,gate,trip)?
+pub fn record_case(gate trip:Gate):Reply => visit(1,2,gate,trip)
+pub fn result_case(gate trip:Gate):Reply => visit(1,3,gate,trip)
+pub fn named_case(gate trip:Gate):Reply => visit(1,4,gate,trip)

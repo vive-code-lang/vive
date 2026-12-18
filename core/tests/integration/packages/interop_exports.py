@@ -54,19 +54,19 @@ interface Visitor
   fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
 pub dynamic Observer = Visitor
 extern c noescape fn tally(item:ref<Item>, count:word) -> seen:word = host_tally
-fn add_count(item:ref<Item>, count:word):word => tally(item, count)?
+fn add_count(item:ref<Item>, count:word):word => tally(item, count)
 pub fn total(items:slice<Item>) -> seen:word
   acc := 0
   for item in &items
-    acc = add_count(item, acc)?
+    acc = add_count(item, acc)
   return acc
 pub fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
-  count := src.advance(edit item, edit items)?
-  return add_count(&item, count)?
+  count := src.advance(edit item, edit items)
+  return add_count(&item, count)
 pub fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
   let rows:mutview<Item>
   view.open rows data 0 n ?
-  return apply(src, edit item, edit rows)?
+  return apply(src, edit item, edit rows)
 """
     toml, lib = project/'vive.toml', project/'lib.vive'
     toml.write_text(manifest)
@@ -151,7 +151,7 @@ def archived_lender(tmp):
 pub dynamic Reader(catalog)
   fn get() -> offsets:&buffer<u8>, labels:Labels
 pub fn read_label(r:ref<Reader>) -> first:word
-  offsets, labels := r.get()?
+  offsets, labels := r.get()
   label := labels[word(offsets[0])]
   return word(label[0])
 """)

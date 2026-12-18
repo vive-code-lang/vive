@@ -3,7 +3,7 @@ import std.be
 pub import std.bytes (reverse as flip)
 
 pub fn paint_put(edit input:mutbytes, value:word) -> tag:word payload:word
-  paint(edit input)?
+  paint(edit input)
   match try be.write(input, 2, value)
     ok(used) => return 0, word(used)
     err(reason) =>

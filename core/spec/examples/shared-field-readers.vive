@@ -22,22 +22,22 @@ pub fn read_boolean field -> value
 fn text_ref field -> text:&PackedBytes@field
   case(field, Text, text)?
 
-pub fn text_length field -> size => packed_len(text_ref(field)?)?
-pub fn text_byte field index -> byte => packed_get(text_ref(field)?, index)?
+pub fn text_length field -> size => packed_len(text_ref(field))
+pub fn text_byte field index -> byte => packed_get(text_ref(field), index)
 
 # Comparing unlike fields refuses before publishing a result.
 pub fn field_equal(left right:&Field) -> equal
   match left
     Null =>
-      read_null(right)?
+      read_null(right)
       return 1
     Integer(bits) =>
       dup n bits
-      return n == read_integer(right)?
+      return n == read_integer(right)
     Boolean(flag) =>
       dup b flag
-      return b == read_boolean(right)?
+      return b == read_boolean(right)
     Text(l) =>
-      r := text_ref(right)?
-      if packed_len(l)? != packed_len(r)? return 0
-      return packed_starts_with(l, r)?
+      r := text_ref(right)
+      if packed_len(l) != packed_len(r) return 0
+      return packed_starts_with(l, r)

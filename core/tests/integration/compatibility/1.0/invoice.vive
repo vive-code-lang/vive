@@ -7,5 +7,5 @@ instantiate WithFee shipment Charge
 fn buy:Sale => count
 
 pub fn invoice(n:word):word
-  units, price := buy(n)?
-  return shipment(units * item(price)?)?
+  units, price := buy(n)
+  return shipment(units * item(price))

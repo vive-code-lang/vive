@@ -14,12 +14,12 @@ fn rank n i shape -> value
   return i >> 1
 
 fn build n count offset shape change -> vec:buffer<owner>
-  using on fail vec = buffer.init(count)?
+  using on fail vec = buffer.init(count)
   for i in ..count
-    tag := rank(n, offset + i, shape)?
+    tag := rank(n, offset + i, shape)
     if (change == 1 && i == 0) || (change == 2 && i == count - 1)
       tag ^= 1024
-    buffer.put(vec, make_key(tag)?)?
+    buffer.put(vec, make_key(tag))?
 
 fn digest(rest:owner[]) -> h
   total := rest.len + 97
@@ -28,45 +28,45 @@ fn digest(rest:owner[]) -> h
   return total
 
 fn strip(data pat:owner[], op) -> rest:owner[]@data
-  if op == 3 return slice_strip_prefix(data, pat)?
-  return slice_strip_suffix(data, pat)?
+  if op == 3 return slice_strip_prefix(data, pat)
+  return slice_strip_suffix(data, pat)
 
 fn query(data pat:owner[], op) -> h
   match op
     0 =>
       if pat.len == 0 return 31
-      return 13 + slice_contains(data, &pat[0])?
-    1 => return 13 + slice_starts_with(data, pat)?
-    2 => return 13 + slice_ends_with(data, pat)?
-    5 => return 13 + slice_is_sorted(data)?
+      return 13 + slice_contains(data, &pat[0])
+    1 => return 13 + slice_starts_with(data, pat)
+    2 => return 13 + slice_ends_with(data, pat)
+    5 => return 13 + slice_is_sorted(data)
     6 =>
       if try invoke slice_first(pat, needle) return needle[0]
       return word.max
     7 =>
       if try invoke slice_last(pat, needle) return needle[0]
       return word.max
-    8 => return slice_is_empty(pat)?
-    9 => return 13 + slice_equal(data, pat)?
+    8 => return slice_is_empty(pat)
+    9 => return 13 + slice_equal(data, pat)
     _ =>
-      if try invoke strip(data, pat, op, rest) return digest(rest)?
+      if try invoke strip(data, pat, op, rest) return digest(rest)
       return 47
 
 # Destroy the independent pattern before the caller reads the returned slice.
 fn strip_owned(data:owner[], take vec:buffer<owner>, op) -> rest:owner[]@data
   using vec
-  return strip(data, vec[..], op)?
+  return strip(data, vec[..], op)
 
 pub fn match_trace n k offset shape mode op -> h
-  using vec := build(n, n, 0, shape, 0)?
+  using vec := build(n, n, 0, shape, 0)
   data:owner[] := vec[..n]
   if mode == 3
-    return query(data, data[offset,k], op)?
-  pattern := build(n, k, offset, shape, mode)?
+    return query(data, data[offset,k], op)
+  pattern := build(n, k, offset, shape, mode)
   if op == 3 || op == 4
-    if try invoke strip_owned(data, pattern, op, rest) return digest(rest)?
+    if try invoke strip_owned(data, pattern, op, rest) return digest(rest)
     return 47
   using pattern
-  return query(data, pattern[..], op)?
+  return query(data, pattern[..], op)
 
 pub resource Ticket order rank:word payload:owner
 
@@ -78,18 +78,18 @@ fn settle(take buf:buffer<Ticket>)
   let item:Ticket
   while true
     if try buffer.take(buf, item)
-      release_ticket(move item)?
+      release_ticket(move item)
     else
       if try buffer.release_empty(buf) return
 
 # Equal ranks own distinct payloads. Sorting only reads their ranks.
 pub fn ticket_order n shape -> h
-  buf := buffer.init<Ticket>(n)?
+  buf := buffer.init<Ticket>(n)
   scope
-    on fail settle(move buf)?
+    on fail settle(move buf)
     for i in ..n
-      item := Ticket(rank(n, i, shape)?, make_key(i)?)
-      on fail release_ticket(move item)?
+      item := Ticket(rank(n, i, shape), make_key(i))
+      on fail release_ticket(move item)
       buffer.put buf item ?
-    h = slice_is_sorted(buf[..])?
-  settle(move buf)?
+    h = slice_is_sorted(buf[..])
+  settle(move buf)

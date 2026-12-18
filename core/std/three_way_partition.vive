@@ -4,11 +4,11 @@
 pub fragment Partition syntax store syntax compare syntax swap place base place end place pivot place last place low place high syntax policy local order
   let left i equal:word
   last = end - 1
-  swap store pivot last ?
+  expand swap store pivot last
   i = left = base
   while i < last
     invoke compare store .. i last order ?
-    swap store left i ?
+    expand swap store left i
     if order == 1 break
     left += (order == 0)
     i++
@@ -20,12 +20,12 @@ pub fragment Partition syntax store syntax compare syntax swap place base place 
   while i < last
     invoke compare store .. i last order ?
     if order != 2
-      swap store equal i ?
+      expand swap store equal i
       if order != 1
-        swap store left equal ?
+        expand swap store left equal
         left++
       equal++
     i++
-  swap store equal last ?
+  expand swap store equal last
   low = left
   high = equal + 1

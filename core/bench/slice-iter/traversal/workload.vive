@@ -13,7 +13,7 @@ fn fold<T:ord>(item pivot:&T, h) -> sum
 fn walk<T:ord>(data:T[], edit iter:SliceIter<T>@data, pivot:&T, stride, mixed:bool, val back:bool) -> h
   sum := 7
   while try invoke advance(data, edit iter, stride, stride != 0, back, item)
-    sum = fold(item, pivot, sum)?
+    sum = fold(item, pivot, sum)
     drop item
     back ^= mixed
   return sum
@@ -29,23 +29,23 @@ fn traverse<T:ord>(data:T[], mode) -> h
   sum := 7
   if n == 0 return sum
   pivot := &data[n >> 1]
-  if mode == 0 return fold(&data[0], pivot, sum)?
-  using iter := slice_iter(data)?
+  if mode == 0 return fold(&data[0], pivot, sum)
+  using iter := slice_iter(data)
   if mode >= 6
     if mode == 6
       let picked:&T
       scope
-        using copy := slice_iter_clone(data, iter)?
-        picked = slice_iter_nth(data, edit copy, n >> 2)?
-      sum = fold(picked, pivot, sum)?
+        using copy := slice_iter_clone(data, iter)
+        picked = slice_iter_nth(data, edit copy, n >> 2)
+      sum = fold(picked, pivot, sum)
     else
       if try invoke slice_iter_nth(data, edit iter, word.max, extra) fail
-    rest := slice_iter_as_slice(data, iter)?
+    rest := slice_iter_as_slice(data, iter)
     return sum * 33 + rest.len
 
   static for number stride back in Directed
-    if mode == number return walk(data, edit iter, pivot, stride, false, back)?
+    if mode == number return walk(data, edit iter, pivot, stride, false, back)
   # Mode 3 alternates ends, starting at the front.
-  return walk(data, edit iter, pivot, 0, true, false)?
+  return walk(data, edit iter, pivot, 0, true, false)
 
 instantiate Resident iter traverse

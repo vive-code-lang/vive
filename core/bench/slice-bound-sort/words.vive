@@ -1,8 +1,8 @@
 import std.vector_storage (vector_pop, vector_push)
 
-pub fn words_create reserve:word -> data:buffer<word> => buffer.init<word>(reserve)?
+pub fn words_create reserve:word -> data:buffer<word> => buffer.init<word>(reserve)
 
 pub fn words_push edit data:buffer<word> take item:word ! item
-  vector_push(edit data, move item)?
+  vector_push(edit data, move item)
 
-pub fn words_pop edit data:buffer<word> -> item:word => vector_pop(edit data)?
+pub fn words_pop edit data:buffer<word> -> item:word => vector_pop(edit data)

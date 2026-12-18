@@ -8,18 +8,18 @@ domain Tiny = 0
 
 arithmetic trap
 
-fn mark(tag:Tag):Done => Done(stamp(word(tag))?)
+fn mark(tag:Tag):Done => Done(stamp(word(tag)))
 
 pub fn left():Byte
-  seen := mark(10)?
+  seen := mark(10)
   return 17
 
 pub fn right_before(gate:Gate):Byte
   checked := Tiny(gate)
-  seen := mark(20)?
+  seen := mark(20)
   return 33
 
 pub fn right_after(gate:Gate):Byte
-  seen := mark(20)?
+  seen := mark(20)
   checked := Tiny(gate)
   return 33

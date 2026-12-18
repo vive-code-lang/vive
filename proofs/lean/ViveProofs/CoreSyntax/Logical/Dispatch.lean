@@ -34,7 +34,9 @@ def Body (ctx : Context) (r : Row) (source : String) (group : Array Declaration)
   let h := headerAt ctx r
   let scope := h.collections ctx.lexical
   ∃ ts, Layout.Body h ctx.path source ((last ctx r).number+1) scope ctx.sites ts ∧
-    Frame.lower ctx.path ctx.file h.declaration ⟨ts,h.exits⟩ ctx.lexical h.headers.defaults.forBody = .ok group
+    Frame.lower ctx.path ctx.file h.declaration
+      ⟨ts,h.exits⟩
+      ctx.lexical h.headers.defaults.forBody = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
   ∃ code stop group, Capture text (last ctx row) code stop ∧ Body ctx row code group ∧
@@ -83,7 +85,9 @@ theorem Body.tokens (b : Body ctx row source group) (indented_ : (headerAt ctx r
     ∃ (raw : Array Vive.Surface.Token) (ts : Array Vive.Surface.Token),
       Grammar.Lexer.Scan ctx.path (.atPosition ((last ctx row).number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables scope ctx.sites) (Frame.Logical.privateTokens ctx.sites raw) ts (headerAt ctx row) ∧
-      Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,(headerAt ctx row).exits⟩ ctx.lexical (headerAt ctx row).headers.defaults.forBody = .ok group := by
+      Frame.lower ctx.path ctx.file (headerAt ctx row).declaration
+        ⟨ts,(headerAt ctx row).exits⟩
+        ctx.lexical (headerAt ctx row).headers.defaults.forBody = .ok group := by
   obtain ⟨ts,⟨raw,input,pre⟩,lower⟩ := b
   cases input with
   | physical _ _ scan => exact ⟨_,_,scan,pre,lower⟩

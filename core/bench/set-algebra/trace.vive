@@ -7,68 +7,68 @@ places left right set:members.Set<owner>
 arithmetic wrapping
 
 fn remove_sentinel edit set
-  using query := key(8)?
-  using original := members.take(edit set, &query)?
+  using query := key(8)
+  using original := members.take(edit set, &query)
 
 # Remove a sentinel from slot zero. Bit four reinserts into that slot.
 fn build mask reverse -> set
-  set = members.init<owner>(8)?
+  set = members.init<owner>(8)
   on fail drop(set)
-  offer(edit set, 8)?
+  offer(edit set, 8)
   for i in ..4
     rank := if reverse == 0 then i else 3 - i
-    if (mask >> rank) & 1 != 0 then offer(edit set, rank)?
-  remove_sentinel(edit set)?
-  if mask & 16 != 0 then offer(edit set, 4)?
+    if (mask >> rank) & 1 != 0 then offer(edit set, rank)
+  remove_sentinel(edit set)
+  if mask & 16 != 0 then offer(edit set, 4)
 
 fn observe item:&HashSetVisit<owner>, edit h
   resident := &item.key
   h = h * 33 + resident[0] + 1
 
-fragment Walk place cursor syntax item place limit place h syntax next syntax resume syntax loan
+fragment Walk place cursor syntax item place limit place h syntax next syntax resume syntax visit
   seen := 0
   while seen < limit
     if !try invoke next(cursor, item)
       # An exhausted cursor must stay exhausted.
       if try invoke next(cursor, item) then fault()
       break
-    if !try observe(loan, edit h) then fault()
+    if !try observe(&visit, edit h) then fault()
     if !try invoke resume(item, cursor) then fault()
     seen++
   h = h * 33 + seen
 
 fn scan edit set, limit, edit h
-  cursor := set_cursor(move set)?
-  expand Walk(cursor, item, limit, h, set_cursor_next, set_visit_close, &item)
+  cursor := set_cursor(move set)
+  expand Walk(cursor, item, limit, h, set_cursor_next, set_visit_close, item)
   if !try invoke set_cursor_close(cursor, set) then fault()
 
 fn algebra edit left right, op limit, edit h
-  iter := open(move left, move right, op)?
-  expand Walk(iter, item, limit, h, members.algebra_next, members.algebra_visit_close, &item.item)
+  iter := open(move left, move right, op)
+  expand Walk(iter, item, limit, h, members.algebra_next, members.algebra_visit_close, item.item)
   if !try invoke members.algebra_close(iter, left, right) then fault()
 
 pub fn set_trace a b op limit -> result
-  left := build(a, 0)?
+  left := build(a, 0)
   on fail drop(left)
-  right := build(b, 1)?
+  right := build(b, 1)
   on fail drop(right)
   h := 0
-  if op < 4 then algebra(edit left, edit right, op, limit, edit h)?
-  else if op == 4 then scan(edit left, limit, edit h)?
+  if op < 4 then algebra(edit left, edit right, op, limit, edit h)
+  else if op == 4 then scan(edit left, limit, edit h)
   else if op == 5 then h = members.is_subset(&left, &right)
   else if op == 6 then h = members.is_superset(&left, &right)
   else h = members.is_disjoint(&left, &right)
-  scan(edit left, 64, edit h)?
-  scan(edit right, 64, edit h)?
+  scan(edit left, 64, edit h)
+  scan(edit right, 64, edit h)
   drop left
   drop right
   return h
 
 # Dropping the open visit reveals which of two equal owners it selected.
 pub fn abandon_equal op -> result
-  iter := open(build(2, 0)?, build(2, 1)?, if op == 0 then 0 else 1)?
+  iter := open(build(2, 0), build(2, 1), if op == 0 then 0 else 1)
   on fail drop(iter)
-  using item := members.algebra_next(move iter)?
+  using item := members.algebra_next(move iter)
   h := 0
   if !try observe(&item.item, edit h) then fault()
   return h

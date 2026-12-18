@@ -10,7 +10,7 @@ fn packet(src:bytes, edit pos:word) -> body:bytes@src
 
 pub fn copy_packet(src:bytes, edit dst:mutbytes, cursor:word):word
   pos := cursor
-  payload := packet(src, edit pos)?
+  payload := packet(src, edit pos)
   for i in ..payload.len
     dst[i] = payload[i]
   return pos
@@ -20,5 +20,5 @@ fn advance(edit dst:mutbytes):word
   return dst[0]
 
 pub fn edit_packet(edit dst:mutbytes, order:word):word
-  dst.u16(order)[dst[0]] ^= advance(edit dst)?
+  dst.u16(order)[dst[0]] ^= advance(edit dst)
   return dst.BE16[1]

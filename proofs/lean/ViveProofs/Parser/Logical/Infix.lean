@@ -22,7 +22,7 @@ def Right (child : ExprRule) (lhs : Expr) (s : Cursor) (e : Expr) (t : Cursor) :
   else ∃ x, child (level s + 1) (advance s) x t ∧ e = .binary (token s) lhs x
 
 def Fresh (seen : Bool) (s : Cursor) :=
-  ((token s).text == "-" && ((token s).part matches .assembled ..)) = false ∧
+  (token s).lexical ∧
     (Infix.comparison (level s) → seen = false)
 
 inductive Tail (child : ExprRule) (min : Nat) : Bool → Expr → Cursor → Expr → Cursor → Prop
@@ -66,13 +66,8 @@ private theorem more (active : m ≤ level s) :
   rw [operators]
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.true_and,
     beq_iff_eq, read_level, Nat.not_lt.mpr active, ↓reduceIte, pure_bind]
-  change Reads (if ((token s).text == "-" && ((token s).part matches .assembled ..)) then _ else _) s e t ↔ _
-  by_cases joined : ((token s).text == "-" && ((token s).part matches .assembled ..)) = true
-  · rw [if_pos joined]
-    simp [Fresh,joined]
-  rw [if_neg joined]
-  simp only [Fresh,joined,true_and]
-  by_cases cmp : Infix.comparison (level s) = true <;> cases seen
+  by_cases authored : (token s).lexical = true
+  all_goals by_cases cmp : Infix.comparison (level s) = true <;> cases seen
   all_goals by_cases mem : (token s).text = "in"
   all_goals simp_all [Fresh,Infix.comparison,Right,ReadExpr,membership_iff,and_assoc,exists_and_left]
   all_goals

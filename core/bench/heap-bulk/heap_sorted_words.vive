@@ -1,4 +1,4 @@
 import "workload.vive" (bulk_words)
 
 pub fn heap_sorted_words_run n mode:word -> result:word
-  return bulk_words(n, mode, 1)?
+  return bulk_words(n, mode, 1)

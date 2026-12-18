@@ -5,9 +5,9 @@ fn Value(val report:s.Report):s.Box
     Empty => return Boxed(0)
 
 pub fn bound(n:s.N):s.Box
-  saved := Value(s.make(n)?)?
+  saved := Value(s.make(n))
   return saved
 
 pub fn matched(n:s.N):s.N
-  match Value(s.make(n)?)?
+  match Value(s.make(n))
     Boxed(n) => return n

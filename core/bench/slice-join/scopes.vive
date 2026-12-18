@@ -10,10 +10,10 @@ fn read_pair a b:word[] take pos:Cursor@a&b -> result:word
   return a[pos.left.i] *% 100 +% b[pos.right.i]
 
 pub fn main -> result:word
-  using vec := buffer.init<word>(2)?
+  using vec := buffer.init<word>(2)
   buffer.put(vec, 5)?
   buffer.put(vec, 11)?
   using a := vec[..1]
   using b := vec[1..]
-  pos := start(a, b)?
-  return read_pair(a, b, move pos)?
+  pos := start(a, b)
+  return read_pair(a, b, move pos)

@@ -5,7 +5,7 @@ pub record Pair left:owner right:owner
 
 pub fn make_entry(take seed:word) -> item:Entry
   using on fail seed
-  using on fail child := owner.new(2)?
+  using on fail child := owner.new(2)
   child[1] = seed
   return .(move seed, move child)
 
@@ -17,27 +17,27 @@ pub fn read_entry(take item:Entry) -> result:word
 # The second push must grow. If it refuses, read both the returned
 # entry and the one still in the vector.
 pub fn probe_entry() -> result:word
-  using vec := vector_init<Entry>(1)?
-  vector_push(edit vec, make_entry(3)?)?
-  item := make_entry(7)?
+  using vec := vector_init<Entry>(1)
+  vector_push(edit vec, make_entry(3))
+  item := make_entry(7)
   if try vector_push(edit vec, move item)
-    return read_entry(vector_pop(edit vec)?)?
-  returned := read_entry(move item)?
-  first := read_entry(vector_pop(edit vec)?)?
+    return read_entry(vector_pop(edit vec))
+  returned := read_entry(move item)
+  first := read_entry(vector_pop(edit vec))
   return 1000 + first + returned
 
 # If the second allocation fails, the first owner still belongs here.
 pub fn make_pair() -> item:Pair
-  using on fail left := owner.new(2)?
+  using on fail left := owner.new(2)
   left[1] = 31
-  using on fail right := owner.new(3)?
+  using on fail right := owner.new(3)
   right[2] = 47
   return .(move left, move right)
 
 pub fn probe_pair() -> result:word
-  using vec := vector_init<Pair>(1)?
-  vector_push(edit vec, make_pair()?)?
-  item := vector_pop(edit vec)?
+  using vec := vector_init<Pair>(1)
+  vector_push(edit vec, make_pair())
+  item := vector_pop(edit vec)
   unpack item left right
   using on fail left
   using on fail right
@@ -46,22 +46,22 @@ pub fn probe_pair() -> result:word
 
 # Neither child is popped manually. Vector disposal drops the inline pair.
 pub fn probe_pair_drop() -> result:word
-  vec := vector_init<Pair>(1)?
+  vec := vector_init<Pair>(1)
   using on fail vec
-    vector_push(edit vec, make_pair()?)?
-  vector_drop(move vec)?
+    vector_push(edit vec, make_pair())
+  vector_drop(move vec)
   return 1
 
 pub fn probe_empty() -> result:word
-  using vec := vector_init<Pair>(0)?
+  using vec := vector_init<Pair>(0)
   on fail return 23
-  using item := vector_pop(edit vec)?
+  using item := vector_pop(edit vec)
   fail
 
 # All three layouts share one native translation unit.
 pub fn probe_mixed() -> result:word
-  first := probe_entry()?
-  second := probe_pair()?
-  using vec := vector_init<word>(1)?
-  vector_push(edit vec, first + second)?
-  return vector_pop(edit vec)?
+  first := probe_entry()
+  second := probe_pair()
+  using vec := vector_init<word>(1)
+  vector_push(edit vec, first + second)
+  return vector_pop(edit vec)

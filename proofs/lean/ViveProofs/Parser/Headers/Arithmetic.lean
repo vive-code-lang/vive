@@ -63,7 +63,7 @@ def At (ts : Array Token) (i : Nat) (out : Array Token × Option ArithmeticMode 
   match ts[i]? with
   | none => out = (ts,none,0)
   | some t =>
-    if t.text = "[" then ∃ m, Select ts i m ∧ out = (removeMarker ts i (3+m.ambient.toNat),some m,0)
+    if t.text = "[" then ∃ m, (Select ts i m ∧ ts.all (·.lexical) i (i+(3+m.ambient.toNat))) ∧ out = (removeMarker ts i (3+m.ambient.toNat),some m,0)
     else out = (ts,none,column ts i)
 
 theorem at_iff : arithmeticAt path ts i = .ok out ↔ At ts i out := by
@@ -74,7 +74,7 @@ theorem at_iff : arithmeticAt path ts i = .ok out ↔ At ts i out := by
     by_cases op : t.text = "["
     · cases selected : modeAt? ts i <;>
         simp [op,selected,←select_iff,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
-      exact eq_comm
+      split <;> rename_i h <;> simp [and_assoc,exists_eq_left',h] <;> exact eq_comm
     · simp [op,column,pure,Except.pure]
       exact eq_comm
 
@@ -91,7 +91,7 @@ theorem At.explicit_ (h : At ts i (raw,some m,col)) : ModeMarker ts i m ∧ raw 
   unfold At at h
   cases head : ts[i]? <;> simp [head] at h
   obtain ⟨op,_,sel,x,rfl,rfl⟩ := h
-  exact ⟨⟨by simp [word,head,op],sel⟩,x,rfl⟩
+  exact ⟨⟨by simp [word,head,op],sel.1⟩,x,rfl⟩
 
 def Arithmetic (ts : Array Token) (out : Array Token × Option ArithmeticMode × Nat) :=
   ∃ i, Start ts i ∧ ∃ clean, Progress ts i clean ∧ At clean i out

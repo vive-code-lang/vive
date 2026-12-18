@@ -12,18 +12,18 @@ extern c fn observe(phase opened) = bound_marker
 family Constructor kind Table
   pub fn {kind}_constructor seed cap -> result
     let table:Table
-    using on fail builder := rotate_builder(seed)?
-      observe(1, 0)?
+    using on fail builder := rotate_builder(seed)
+      observe(1, 0)
       if try invoke policy_{kind}_with_capacity_and_hasher(cap, builder, table)
         on fail fault()
-        observe(2, 1)?
+        observe(2, 1)
       else
-        observe(2, 0)?
-        table = policy_{kind}_with_capacity_and_hasher(cap, move builder)?
+        observe(2, 0)
+        table = policy_{kind}_with_capacity_and_hasher(cap, move builder)
     using table
-    guard policy_{kind}_capacity(table)? >= cap
-    digest := policy_hash(policy_{kind}_hasher(table)?, &cap)?
-    observe(4, 0)?
+    guard policy_{kind}_capacity(table) >= cap
+    digest := policy_hash(policy_{kind}_hasher(table), &cap)
+    observe(4, 0)
     return digest
 
 type Map = PolicyMap<word,word,RotateBuilder>

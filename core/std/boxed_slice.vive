@@ -5,7 +5,7 @@ import std.vector_storage (Vector, vector_shrink_to_fit)
 pub opaque record BoxedSlice<T> data:Vector<T>
 
 pub fn vector_into_boxed_slice<T>(take vec:Vector<T>) -> boxed:BoxedSlice<T> ! vec
-  vector_shrink_to_fit(edit vec)?
+  vector_shrink_to_fit(edit vec)
   return BoxedSlice(move vec)
 
 pub fn boxed_slice_view<T>(boxed:&BoxedSlice<T>) -> view:T[] => boxed.data

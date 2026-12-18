@@ -21,11 +21,11 @@ open LogicalSource (row?)
 /-- The first row supplies the declaration site. Its last continuation
     supplies the boundary and line number of the indented body. -/
 def Input (snapshot : FramedText) (file : String) (line : Nat) (h : Header)
-    (tables : Vive.Surface.Frame.Family.Scope) (body : Array Vive.Surface.Token) :=
+    (tables : Vive.Surface.Frame.Family.Scope) (body : Vive.Surface.Frame.Body) :=
   ∃ row, row? (all snapshot.text) line = some row ∧ row.number = line ∧
     let last := row.through h.trailing
     CoreSyntax.Logical.Capture snapshot.text last (indented last).1 (indented last).2 ∧
-      Body h file (indented last).1 (last.number+1) tables snapshot.sites body
+      Body h file (indented last).1 (last.number+1) tables snapshot.sites body.tokens
 
 /-- Generic parameters shadow file-level nominal spellings. -/
 def headerTypes (snapshot : FramedText) (h : Header) :=
@@ -45,7 +45,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.Fr
   defaults : owner.defaults = h.headers.defaults.forBody
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections env) owner.body.tokens
+  source : Input snapshot file line h (h.collections env) owner.body
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -158,7 +158,7 @@ theorem Captured.project (h : Captured snapshot file proc env resolve s) :
     defaults and preceding protocol imports, including for lifted helpers. -/
 theorem Captured.tokens (h : Captured snapshot file proc env resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections env) s.body.tokens ∧
+      Input snapshot file line header (header.collections env) s.body ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure ∧
       s.defaults = header.headers.defaults.forBody ∧ s.imports = imported file snapshot.text line := by

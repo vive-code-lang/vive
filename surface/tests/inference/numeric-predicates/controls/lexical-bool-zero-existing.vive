@@ -1,3 +1,3 @@
 pub domain Count = 0..=9
 fn zero<Bool:integer>():Bool => 0
-pub fn run():Count => zero()?
+pub fn run():Count => zero()

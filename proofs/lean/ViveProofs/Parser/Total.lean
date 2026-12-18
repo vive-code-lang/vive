@@ -21,7 +21,7 @@ theorem After.expression (term : Terminal base.tokens) (reads : Readers (Parser.
   have inside : Terminal (Parser.advance base).tokens := term
   have own := reads.value 12 (by decide)
   rw [Vive.Surface.expression]
-  resolve leading, termStart, After.postfix, After.operators
+  resolve leadingKeyword, termStart, After.postfix, After.operators
 
 structure Input (s : Cursor) : Prop where
   terminal : Terminal s.tokens

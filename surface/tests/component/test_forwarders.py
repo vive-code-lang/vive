@@ -11,7 +11,7 @@ from surface.tools import context, edit
 
 HERE = Path(__file__).resolve().parents[1] / 'modules/forwarders'
 BINDINGS = HERE / 'bindings.vive'
-BAD = 'pub fn wrong(n:c.Value):c.Value => c.add(n, unknown:1)?\n'
+BAD = 'pub fn wrong(n:c.Value):c.Value => c.add(n, unknown:1)\n'
 
 
 def contracts(path, module, alias='c'):
@@ -67,6 +67,19 @@ class Forwarders(unittest.TestCase):
                             words = [result]
                         self.assertEqual(words, expected['words'])
 
+    def test_one_operand_cannot_supply_a_call_list(self):
+        source = """fn sum(left:word,right:word=7):word => left +% right
+fragment Select(syntax arg)
+  return sum(arg)
+pub fn run():word
+  expand Select((sum(2)))
+"""
+        run = request('run', path='call.vive', source=source, entry='run')
+        self.assertEqual(run['observation']['result'], 16)
+        injected = source.replace('sum(arg)', 'sum arg').replace('sum(2)', '2,3')
+        with self.assertRaises(Diagnostic):
+            request('run', path='call.vive', source=injected, entry='run')
+
     def test_unknown_binding_is_a_located_cli_refusal(self):
         path = self.copy()
         path.write_text(path.read_text() + BAD)
@@ -78,17 +91,26 @@ class Forwarders(unittest.TestCase):
 
     def test_forwarded_names_follow_the_declared_order_and_types(self):
         for expr, reason in [
-                ('c.add(.., delta:2, delta:1)?', 'unique names'),
-                ('c.mix(n, right:2, delta:1)?', 'declaration order'),
-                ('c.add(.., delta:missing)?', 'missing'),
-                ('c.add(.., delta:8)?', 'outside'),
-                ('c.add(.., delta:true)?', 'bool'),
-                ('c.hidden(n)?', 'c.hidden'), ('add(n, 0)?', 'add'),
-                ('absent.identity(n)?', 'absent.identity')]:
+                ('c.add(.., delta:2, delta:1)', 'unique names'),
+                ('c.mix(n, right:2, delta:1)', 'declaration order'),
+                ('c.add(.., delta:missing)', 'missing'),
+                ('c.add(.., delta:8)', 'outside'),
+                ('c.add(.., delta:true)', 'bool'),
+                ('c.hidden(n)', 'c.hidden'), ('add(n, 0)', 'add'),
+                ('absent.identity(n)', 'absent.identity')]:
             text = BINDINGS.read_text() + f'pub fn wrong(n:c.Value):c.Value => {expr}\n'
             with self.subTest(expr=expr), self.assertRaises(Diagnostic) as caught:
                 request('check', path=BINDINGS, source=text)
             self.assertIn(reason, caught.exception.message)
+
+    def test_grouped_zero_initializes_one_input(self):
+        source = """fn sum(n:word, k:word=3):word => n +% k
+pub fn run():word
+  x y := ..0
+  return 10 *% sum((..0)) +% sum(..0) +% x +% y
+"""
+        got = request('run', path='zero.vive', source=source, entry='run')
+        self.assertEqual(got['observation']['result'], 30)
 
     def test_quoted_group_and_named_override_differ_from_a_literal_fill(self):
         provider = """signature Flags `ready-now` other:bool
@@ -98,8 +120,8 @@ pub fn pick(..`true`:Flags):bool => `true`.`ready-now`
         binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
         source = provider + f"""pub fn run(..`true`:Flags):bool
   {binding}
-  changed := pick(..`true`, `true`.`ready-now`: true)?
-  filled := pick(..true)?
+  changed := pick(..`true`, `true`.`ready-now`: true)
+  filled := pick(..true)
   return result != changed && changed == filled
 """
         run = request('run', path='flags.vive', source=source, entry='run', inputs=[False, True])
@@ -107,7 +129,7 @@ pub fn pick(..`true`:Flags):bool => `true`.`ready-now`
 
     def test_explicit_argument_keeps_the_ninth_target_input_in_place(self):
         names = ' '.join(f'p{i}' for i in range(1, 10))
-        source = f'fn g(a {names}:word) => p8\npub fn f({names}:word):word => g(.., a:1)?\n'
+        source = f'fn g(a {names}:word) => p8\npub fn f({names}:word):word => g(.., a:1)\n'
         run = request('run', path='many.vive', source=source, entry='f', inputs=list(range(9)))
         self.assertEqual(run['observation']['result'], 7)
 
@@ -117,8 +139,8 @@ pub fn pick(..`true`:Flags):bool => `true`.`ready-now`
         revision = edit.inspect(path, 'plus')['revision']
         before = context.inspect(path, 'chained', dependencies=True)
         functions = before['functions']
-        self.assertEqual(functions['chained']['body'], '=> b.plus(..)?')
-        self.assertEqual(functions['bridge.vive::plus']['body'], '=> c.add(.., delta:1)?')
+        self.assertEqual(functions['chained']['body'], '=> b.plus(..)')
+        self.assertEqual(functions['bridge.vive::plus']['body'], '=> c.add(.., delta:1)')
         target = path.with_name('contracts.vive')
         api = request('api', path=path)
         target.write_text(target.read_text().replace('n + delta', 'delta + n'))

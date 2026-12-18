@@ -32,18 +32,18 @@ fn inspect(map:&Map, edit other:Map, key query:word):Outcome
 pub fn run(key:word, val value:word, query:word):Outcome
   on fail
     return Outcome.Err(0)
-  using on fail map := h.init<word,word>(1)?
-  using on fail other := h.init<word,word>(1)?
+  using on fail map := h.init<word,word>(1)
+  using on fail other := h.init<word,word>(1)
   first_key := key
-  h.put(edit map, move first_key, 5)?
+  h.put(edit map, move first_key, 5)
   second_key := key
-  h.put(edit other, move second_key, move value)?
-  result := inspect(&map, edit other, key, query)?
+  h.put(edit other, move second_key, move value)
+  result := inspect(&map, edit other, key, query)
   drop other, map
   return result
 
 pub fn get(key value query:word):word
-  match run(key, value, query)?
+  match run(key, value, query)
     Err(_) => return 0
     Ok(result) =>
       match result
@@ -51,7 +51,7 @@ pub fn get(key value query:word):word
         Absent => return 1
 
 pub fn observe(key value query:word) -> outer inner found payload:word
-  match run(key, value, query)?
+  match run(key, value, query)
     Err(_) => return 1, 0, 0, 0
     Ok(result) =>
       match result

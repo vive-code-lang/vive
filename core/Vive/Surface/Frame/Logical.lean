@@ -215,7 +215,7 @@ def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (ts : 
 
 /-- Keep keywords executable and protect recovered labels such as `true`. -/
 def named (t : Token) (root : String) : Token :=
-  let text := if t.text == root then root else "`" ++ root ++ "`"
+  let text := if t.text == root || Identifier.privateName root then root else "`" ++ root ++ "`"
   {t with text, role := .groupInput root}
 
 /-- A grouped slot replaces the qualifier and member. A whole-place mark
@@ -304,21 +304,19 @@ def suppliedIntegers (sites : Array RowOrigin) (ts : Array Token) :=
 
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do
-  let expanded ← expandStatic tables path (placeCalls (suppliedIntegers tables.sites tokens))
+  let tables := {tables with codes := {tables.codes with fragmentSites := tables.sites}}
+  let expanded ← Static.expandWith none tables path (placeCalls (suppliedIntegers tables.sites tokens))
   let ts := SetList.delimit (renderedNames expanded)
   let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths ts)
   normalizeBody path (← Layout.read path qualified tables.codes)
 
-def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {})
-    (available := InputGroup.available tables.sites) : Except String (Array Token) := do
+def Header.expressionTokens (h : Header) :=
   let s := h.expression[0]!.toSite
-  let body := #[s.token "return"] ++ h.expression
-  prepareBody path (body.push (s.token "<eof>")) tables h available
+  (#[s.token "return"] ++ h.expression).push (s.token "<eof>")
 
-private def statementWords : Std.HashSet String :=
-  Calls.reserved.insertMany ["then","or","try","invoke","isolated","permit","fn","move","as"]
-
-def contextual (key : String) := Surface.reserved key || statementWords.contains key
+def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {})
+    (available := InputGroup.available tables.sites) :=
+  prepareBody path h.expressionTokens tables h available
 
 /-- A selection may fill a complete token after splitting an indexed path. -/
 def tokenParts (t : Token) (parts : LocalMarks) :=
@@ -334,7 +332,10 @@ def suppliedParts (sites : Array RowOrigin) (t : Token) : LocalMarks := Id.run d
 
 def suppliedHole (sites : Array RowOrigin) (t : Token) :=
   let parts := suppliedParts sites t
-  if parts.isEmpty then t else {t with role := .composed parts}
+  -- A quoted argument can remain a separate token at an assembly site.
+  let quote := t.text.front == '`' && (t.role matches .ordinary) &&
+    !sites.isEmpty && (assemblyAt? sites t.toSite).isSome
+  if parts.isEmpty && !quote then t else {t with role := .composed parts}
 
 /-- Rendering a private root can change its width. Carry intervening
     supplied pieces to the corresponding positions in the result. -/
@@ -347,8 +348,7 @@ private def mix (literal : Nat → String → Bool) (raw made holes : LocalMarks
     -- A private mark and a forwarded hole can cover the same span.
     -- Keep a bare exact input bare. A quoted input retains its spelling.
     let n := match holes.lookup i with
-      | some h => {n with pending? := h.pending? <|> n.pending?,
-                           spelling? := n.spelling?.filter fun k => h.spelling?.isSome || literal i k}
+      | some h => {n with spelling? := n.spelling?.filter fun k => h.spelling?.isSome || literal i k}
       | none => n
     left.map shift ++ (j,n) :: mix literal before after_ right (i+m.width) (j+n.width)
   | _,_ => holes.map shift
@@ -367,10 +367,10 @@ def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[])
   let compose := fun (_ : Unit) =>
     withParts (RowBinding.compose t marks id fun _ _ name => (privateSymbol name,true)) marks (suppliedParts sites t) sites
   if let [(0,mark)] := marks then
-    let whole := mark.width == t.text.length && (mark.spelling?.isNone || !RowBinding.interpolated sites t)
+    let whole := mark.width == t.text.length
     let place := if whole then mark.token t else compose ()
     if let some key := mark.word? t.text then
-      if contextual key && (mark.width != t.text.length || whole && (suppliedParts sites t).isEmpty) then
+      if contextual key && (!whole || (suppliedParts sites t).isEmpty) then
         return {t with text := key,role := .privateWord place.text}
     return place
   return compose ()
@@ -388,7 +388,9 @@ def markedInput (t : Token) (marks holes : LocalMarks) : Token := Id.run do
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD []) sites
+    let row := sites[t.line-1]?
+    let marks := (row.map (·.privateMarks t.column t.text)).getD []
+    markedName (if row.all (·.lexical t) then t else {t with lexical := false}) marks sites
 
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
   {tables with sites}
@@ -399,6 +401,6 @@ def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : 
   if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) (bodyTables tables sites) h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
-  else h.expressionBody path (bodyTables tables sites)
+  else prepareBody path h.expressionTokens (bodyTables tables sites) h
 
 end Vive.Surface.Frame.Logical

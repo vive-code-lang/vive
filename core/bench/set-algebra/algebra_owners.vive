@@ -5,12 +5,12 @@ places: word
 arithmetic wrapping
 
 fn fill n start -> set:members.Set<owner>
-  set = members.init<owner>(n)?
+  set = members.init<owner>(n)
   on fail drop(set)
   mask := n - 1
   for i in ..n
     rank := ((i * 2654435761 + 109) & mask) + start
-    offer(edit set, rank)?
+    offer(edit set, rank)
 
 fn fold_visit visit:&members.AlgebraVisit<owner>, edit sum bits
   key := &visit.item.key
@@ -21,7 +21,7 @@ fn fold_visit visit:&members.AlgebraVisit<owner>, edit sum bits
 pub fn algebra_owners_run n mode -> result
   eighth := n >> 3
   offset := if mode & 4 == 0 then eighth else n - eighth
-  iter := open(fill(n, 0)?, fill(n, offset)?, mode & 3)?
+  iter := open(fill(n, 0), fill(n, offset), mode & 3)
   sum := 0
   bits := 0
   count := 0

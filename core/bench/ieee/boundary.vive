@@ -8,9 +8,9 @@ pub fn vector_bits(low high:word) -> narrow wide:word
   let small:f32, big:f64
   fp.from_bits small low ?
   fp.from_bits big high
-  using vec := vector_init<Sample<f32>>(0)?
-  vector_push(edit vec, Sample(move small))?
-  sample := vector_remove(edit vec, 0)?
+  using vec := vector_init<Sample<f32>>(0)
+  vector_push(edit vec, Sample(move small))
+  sample := vector_remove(edit vec, 0)
   unpack sample small
   ticket := Ticket(move big)
   unpack ticket big

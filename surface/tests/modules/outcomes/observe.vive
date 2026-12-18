@@ -3,7 +3,7 @@ import outcomes (N)
 
 family Observe name
   pub fn name(raw:word) -> tag:word first:word last:word
-    value := entry.{name}(N(raw))?
+    value := entry.{name}(N(raw))
     ordinal := value.tag
     match value
       Value(v) => return ordinal, word(v), 0
@@ -21,17 +21,17 @@ instantiate Observe inferred
 instantiate Observe qualified
 
 pub fn audit(raw:word) -> tag:word first:word second:word third:word
-  value := entry.audit(N(raw))?
+  value := entry.audit(N(raw))
   ordinal := value.tag
   match value
     Three(a, b, c) => return ordinal, word(a), word(b), word(c)
     Silent => return ordinal, 0, 0, 0
 
 pub fn to_result(raw:word) -> tag:word payload:word
-  value := entry.to_result(N(raw))?
+  value := entry.to_result(N(raw))
   ordinal := value.tag
   match value
     Ok(v) => return ordinal, word(v)
     Err(e) => return ordinal, word(e)
 
-pub fn extract(raw:word):word => word(entry.extract(N(raw))?)
+pub fn extract(raw:word):word => word(entry.extract(N(raw)))

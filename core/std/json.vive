@@ -12,7 +12,7 @@ namespace json
   # Include both quotes. A control adds five bytes. A quote or backslash adds one.
   pub fn quoted_len [checked] src -> size
     if src.len == 0 return 2
-    utf8_validate(src)?
+    utf8_validate(src)
     # Two independent counts let the compiler sum byte lanes in parallel.
     controls := 0
     escaped := 0
@@ -22,12 +22,12 @@ namespace json
     return 2 + src.len + escaped + controls * 5
 
   pub fn quote [checked] src dst val at -> next
-    length := quoted_len(src)?
+    length := quoted_len(src)
     end := at + length
     guard end <= dst.len
     write dst[edit at] u8(34)
     if src.len >= 4 && length == src.len + 2
-      byte_copy(src, dst[at,src.len])?
+      byte_copy(src, dst[at,src.len])
       at += src.len
     else
       for byte in src
@@ -46,22 +46,22 @@ namespace json
     acc := 0
     digit := 0
     for i in 0..4
-      ascii_radix_digit(src[at + i], edit digit)?
+      ascii_radix_digit(src[at + i], edit digit)
       guard digit < 16
       acc = acc << 4 | digit
     return acc
 
   fn unicode src val at -> next wire width
-    code := unit(..)?
+    code := unit(..)
     at += 4
     if code >= 0xd800 && code <= 0xdbff
       guard src.u16be[@at] == 0x5c75
-      low := unit(src, at + 2)?
+      low := unit(src, at + 2)
       guard low >= 0xdc00, low <= 0xdfff
       code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00)
       at += 6
-    using scalar := utf8_scalar_from_word(code)?
-    wire width = utf8_scalar_encode(scalar)?
+    using scalar := utf8_scalar_from_word(code)
+    wire width = utf8_scalar_encode(scalar)
     next = at
 
   fn escape byte -> value
@@ -78,19 +78,19 @@ namespace json
     while pos < src.len
       read src[edit pos] u8(byte)
       if byte == 34
-        utf8_validate(dst[0,written])?
+        utf8_validate(dst[0,written])
         return pos, written
       guard byte >= 32
       if byte == 92
         read src[edit pos] u8(kind)
         if kind == 117
-          end bits width := unicode(src, pos)?
+          end bits width := unicode(src, pos)
           pos = end
           while width != 0
             write dst[edit written] u8(bits >> 56)
             bits <<= 8
             width--
           continue
-        byte = escape(kind)?
+        byte = escape(kind)
       write dst[edit written] u8(byte)
     fail

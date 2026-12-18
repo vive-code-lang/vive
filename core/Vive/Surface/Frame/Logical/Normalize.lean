@@ -84,7 +84,10 @@ def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
     let last := tokens[i-1]!
     return (tokens, none, last.endColumn)
   let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked], [wrapping] or [trap], optionally with ambient before ]"
-  return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
+  let width := 3 + mode.ambient.toNat
+  unless tokens.all (·.lexical) i (i+width) do
+    failAt path marker.toSite "S_SYNTAX" "write the arithmetic policy directly here"
+  return (removeMarker tokens i width,some mode,0)
 
 namespace Direct
 

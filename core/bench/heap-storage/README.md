@@ -6,8 +6,8 @@ The [shared heap slice](probe.vive) spans the initialized array in heap order. I
 
 Run `python3 bench/heap-storage/check.py --sanitize` from `core/` after the [collection setup](../collections/README.md#check-the-operation). The rejection cases read the slice length after attempting to reserve or clear the heap, keeping the loan live across the call. The Rust 1.88 oracle exercises the corresponding stock operations.
 
-To release spare capacity, call `heap_shrink_to(edit heap, minimum)?` or
-`heap_shrink_to_fit(edit heap)?`. Shrinking keeps every item in its
+To release spare capacity, call `heap_shrink_to(edit heap, minimum)` or
+`heap_shrink_to_fit(edit heap)`. Shrinking keeps every item in its
 original position. In draft clients that pass `edit minimum`, remove
 `edit` from that argument. The floor is a read-only value.
 [Shrink histories](../sequence-shrink/README.md)

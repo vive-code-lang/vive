@@ -11,7 +11,7 @@ fn make(n:word):Item
   return Item.Full(n, move vec)
 
 pub fn run(n:word):word
-  item := make(n)?
+  item := make(n)
   match item
     Empty => return 0
     Retry(_) => return 0

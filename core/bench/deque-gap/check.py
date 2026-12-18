@@ -106,7 +106,7 @@ def rejects(tmp):
     cases = (
         ("held", "fn bad edit cells:slots<word>\n  let ref:&word\n"
          "  slots.borrow ref cells 0 ?\n  using ref\n  count := 8\n"
-         "  reserve_gap(edit cells, edit count, 1)?\n", "live read span or reference"),
+         "  reserve_gap(edit cells, edit count, 1)\n", "live read span or reference"),
         ("pending", "resource Pending x:word\nfn bad take q:Deque<Pending>\n  drop q\n",
          "no implicit disposer"),
     )

@@ -39,22 +39,22 @@ pub fn count(vec:&Words, limit cap:word) -> missing prefix:word
   return 0, sum
 
 pub fn pair(vec:&Words, selected:bool):Pair
-  n := resident(vec, 0)?
+  n := resident(vec, 0)
   if selected then return Pair(Small(n), word(n))
   return Pair(0, word(n))
 
 pub fn envelope(vec:&Words, selected:bool):Envelope
-  n := resident(vec, 0)?
+  n := resident(vec, 0)
   if selected then return Envelope(Pair(Small(n), word(n)), word(n) + 1, true)
   return Envelope(Pair(0, word(n)), word(n) + 1, false)
 
 pub fn find(vec:&Words, key:word):Search
   for i in 0..vec.len
-    cell := resident(vec, i)?
+    cell := resident(vec, i)
     n:word := cell
     if n == key then return Search.Found(i)
   return Search.Missing()
 
 pub fn guarded(vec:&Words, selected:bool):Small
-  n := resident(vec, 0)?
+  n := resident(vec, 0)
   return if selected then Small(n) else Small.min

@@ -6,26 +6,26 @@ extern c fn offset(code:word) -> index:word = key_offset nonnegative
 extern c noescape fn clear(edit dst:mutbytes) = KEY_CLEAR(char*) void
 
 pub fn lookup(data:bytes, expected:word) -> index:word
-  key := locate(data)?
-  match_key(expected, key)?
-  code := read_key(key)?
-  return offset(code)?
+  key := locate(data)
+  match_key(expected, key)
+  code := read_key(key)
+  return offset(code)
 
 extern c noescape fn locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
 extern c noescape fn serialize(fp:word, item:&word, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
 
 pub fn copy_key(find emit:word, src:bytes, edit dst:mutbytes) -> code:word
   guard dst.len != 0
-  key := read_key(locate_by(find, src)?)?
-  serialize(emit, &key, edit dst)?
+  key := read_key(locate_by(find, src))
+  serialize(emit, &key, edit dst)
   return key
 
 extern c noescape fn update_code(item code:word) = KEY_SET(Key*, _) void
 fn advance_key(item:word)
-  update_code(item, read_key(item)? + 1)?
+  update_code(item, read_key(item) + 1)
 
 extern c noescape fn key_callback() -> fn:word = callback(Key*) void via advance_key
-pub fn on_key() -> action:word => key_callback()?
+pub fn on_key() -> action:word => key_callback()
 pub extern c noescape fn send_key(item action:word) = key_deliver(Key*, fn:Action) void
 
 extern c noescape fn selected(cursor:word) -> key:word = .key(const Cursor*) nullable
@@ -37,37 +37,37 @@ extern c fn key_bytes() -> size:word = sizeof(Key) value
 extern c fn key_alignment() -> width:word = alignof(Key) value
 
 pub fn current(cursor:word) -> code revision stride alignment:word
-  guard versioned()?
-  key := selected(cursor)?
+  guard versioned()
+  key := selected(cursor)
   if key == 0
-    key = defaulted(fallback()?)?
-  return read_key(key)?, version()?, key_bytes()?, key_alignment()?
+    key = defaulted(fallback())
+  return read_key(key), version(), key_bytes(), key_alignment()
 
 pub fn missing(data:bytes) -> absent:word
-  key := probe(data)?
+  key := probe(data)
   return if key == 0 then 1 else 0
 
 pub fn reset(edit dst:mutbytes)
-  `clear`(edit dst)?
+  `clear`(edit dst)
 
 extern c fn relay(x:f64) -> y:f64 = native_echo value
-pub fn echo(x:f64) -> y:f64 => relay(x)?
+pub fn echo(x:f64) -> y:f64 => relay(x)
 
 extern c noescape fn read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
 pub fn unpack_key(edit dst:mutbytes, src:bytes) -> status:i32, written used:word
-  return read_key_bytes(..)?
+  return read_key_bytes(..)
 
 extern c noescape fn rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
 extern c noescape fn rank_by(fp:word, src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = *fp(out:Delta*, len:size_t*, _, out:double*) nonnull(const Key*)
 
 pub fn ranked(fp:word, src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64
-  if fp != 0 return rank_by(..)?
-  return rank(..)?
+  if fp != 0 return rank_by(..)
+  return rank(..)
 
 extern c noescape fn advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
 
 pub fn step_key(left:i64, cursor:word) -> rest:i64, next key label:word
-  count, next_cursor, entry, name := advance(..)?
+  count, next_cursor, entry, name := advance(..)
   guard count < left && entry == cursor
   return count, next_cursor, entry, name
 
@@ -76,23 +76,23 @@ extern c noescape fn echo_item(item:Item) -> copy:Item = COPY_ITEM value
 extern c noescape fn apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
 
 pub fn visit_item(fp:word, item:Item) -> copy:Item extra:word
-  held := echo_item(item)?
+  held := echo_item(item)
   invoke apply_item fp held copy extra ?
 
 extern c noescape fn refresh(edit value:word, handler:word) = REFRESH_ITEM void
 
 fn refresh_stamp(edit value:word, handler:word) -> stamp:word
   value = 1
-  refresh(edit value, handler)?
+  refresh(edit value, handler)
   return value
 
 fn refresh_row(edit item:Item, handler:word) -> stamp:word
-  return refresh_stamp(edit item.stamp, handler)?
+  return refresh_stamp(edit item.stamp, handler)
 
 pub record Items repr C rows:Item[2] derive copy forget
 
 pub fn refresh_item(edit table:Items, index handler:word) -> stamp:word
-  return refresh_row(edit table.rows[index], handler)?
+  return refresh_row(edit table.rows[index], handler)
 
 extern c noescape fn match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
-pub fn selected_key(key:word) -> found:word => match_key_info(key)?
+pub fn selected_key(key:word) -> found:word => match_key_info(key)

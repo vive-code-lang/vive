@@ -5,41 +5,41 @@ import std.result (Result)
 
 type Queue = ring.Deque<owner>
 
-pub fn start(n:word) -> q:Queue => ring.init(n)?
+pub fn start(n:word) -> q:Queue => ring.init(n)
 
 pub fn new_queue(cap:word) -> q:Option<Queue>
   let xs:Queue
   if try invoke ring.init(xs,cap) return Some(move xs)
   return None()
 
-pub fn pick(q:&Queue, index:word) -> x:&owner@q => ring.get(q, index)?
+pub fn pick(q:&Queue, index:word) -> x:&owner@q => ring.get(q, index)
 
 pub fn runs(q:&Queue) -> first second:ring.Run<owner>@q
-  first second = ring.runs(q)?
+  first second = ring.runs(q)
 
 pub fn pick_run(q:&Queue, part:ring.Run<owner>@q, index:word) -> x:&owner@q
-  return ring.run_get(q, part, index)?
+  return ring.run_get(q, part, index)
 
-pub fn length(q:&Queue):word => ring.len(q)?
+pub fn length(q:&Queue):word => ring.len(q)
 
-pub fn has(q:&Queue, key:&owner):word => ring.contains(q, key)?
+pub fn has(q:&Queue, key:&owner):word => ring.contains(q, key)
 
-pub fn has_word(q:&ring.Deque<word>, key:word):word => ring.contains(q, &key)?
+pub fn has_word(q:&ring.Deque<word>, key:word):word => ring.contains(q, &key)
 
 pub fn extract(take q:Queue, i:word) -> slot:ring.Entry<owner>, x:owner ! q
-  slot x = ring.open(move q, i)?
+  slot x = ring.open(move q, i)
 
 pub fn refill(take slot:ring.Entry<owner>, take x:owner) -> q:Queue ! slot x
-  return ring.close(move slot x)?
+  return ring.close(move slot x)
 
 pub fn join(edit q tail:Queue)
-  ring.append(edit q tail)?
+  ring.append(edit q tail)
 
 pub fn finish(take it:ring.IntoIter<owner>) ! it
-  ring.into_release_empty(move it)?
+  ring.into_release_empty(move it)
 
 pub fn turn(edit q:Queue, count:word)
-  ring.rotate_right(edit q, count)?
+  ring.rotate_right(edit q, count)
 
 pub fn pop(edit q:ring.Deque<word>) -> tag item:word
   if try invoke ring.pop_back(edit q, item)
@@ -57,7 +57,7 @@ pub fn wrong_copy(edit q:ring.Deque<word>) -> tag value:word
   return 1, 0
 
 pub fn front_or_none(edit q:Queue) -> item:Option<owner>
-  if ring.len(&q)? == 0 return None()
+  if ring.len(&q) == 0 return None()
   if try invoke ring.pop_front(q,x) return Some(move x)
   return None()
 
@@ -66,12 +66,12 @@ pub fn last_or_error(edit it:ring.IntoIter<owner>) -> item:Result<owner,word>
   return Err(0)
 
 pub fn drain_end(edit it:ring.Drain<owner>) -> item:Option<owner>
-  if ring.drain_len(&it)? == 0 return None()
+  if ring.drain_len(&it) == 0 return None()
   if try invoke ring.drain_next_back(it,x) return Some(move x)
   return None()
 
 pub fn early_stop(edit q:ring.Deque<word>) -> item:Option<word>
-  if ring.len(&q)? == 1 return None()
+  if ring.len(&q) == 1 return None()
   if try invoke ring.pop_back(q,x) return Some(x)
   return None()
 
@@ -80,14 +80,14 @@ pub fn wrong_end(edit q:ring.Deque<word>) -> item:Option<word>
   return None()
 
 pub fn wrong_count(edit q:Queue, count:word)
-  ring.rotate_right(edit q, 0)?
+  ring.rotate_right(edit q, 0)
 
 pub fn wrong_order(edit q tail:Queue)
-  ring.append(edit tail q)?
+  ring.append(edit tail q)
 
 pub fn lost_failure(edit q:Queue, count:word)
   invoke ring.rotate_right q count either
 
 pub fn wrong_key(q:&ring.Deque<word>, key:word):word
   other := key ^ 1
-  return ring.contains(q, &other)?
+  return ring.contains(q, &other)

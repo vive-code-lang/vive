@@ -5,19 +5,19 @@ namespace Vive.Core.Reference.Library.PackedKey.Copy
 open Adapter
 
 def raw (s : Slots) (x : Input) (k : Key) (lim h : UInt64) : Slots :=
-  (savedSlots 57 s).set! 0 none |>.set! 1 (some (ContentKey.view x.src)) |>.set! 2 (word x.index)
+  (savedSlots 54 s).set! 0 none |>.set! 1 (some (ContentKey.view x.src)) |>.set! 2 (word x.index)
     |>.set! 3 (word x.start) |>.set! 4 (word x.count) |>.set! 5 (some (.reference x.src.data.owner))
     |>.set! 9 (some k.data.owner) |>.set! 10 (word x.dest.size) |>.set! 12 (word lim)
-    |>.set! 14 (word h) |>.set! 55 none |>.set! 56 (word 0)
+    |>.set! 14 (word h) |>.set! 52 none |>.set! 53 (word 0)
 def counts (s : Slots) (x : Input) (k : Key) (rd g t : UInt64) :=
-  (raw s x k x.srcEnd.toUInt64 x.head.toUInt64).set! 21 (word rd) |>.set! 22 (word g) |>.set! 24 (word t)
+  (raw s x k x.srcEnd.toUInt64 x.head.toUInt64).set! 19 (word rd) |>.set! 20 (word g) |>.set! 22 (word t)
 def indices (s : Slots) (x : Input) (k : Key) (a b amt : UInt64) :=
-  (counts s x k x.read.toUInt64 x.groups.toUInt64 x.tail.toUInt64).set! 29 (word a)
-    |>.set! 30 (word b) |>.set! 32 (word amt)
+  (counts s x k x.read.toUInt64 x.groups.toUInt64 x.tail.toUInt64).set! 27 (word a)
+    |>.set! 28 (word b) |>.set! 30 (word amt)
 def stable (s : Slots) (x : Input) (k : Key) :=
   indices s x k (x.cell 0).toUInt64 (x.slot 0).toUInt64 (Endian.bits x.amount).toUInt64
 def runAt (x : Input) (s : Slots) (b : Bool) (carry pos : UInt64) : Flow.Site Slots Memory :=
-  if b then ⟨46,(s.set! 34 (word carry)).set! 37 (word pos),x.mem⟩ else ⟨63,s.set! 48 (word pos),x.mem⟩
+  if b then ⟨44,(s.set! 32 (word carry)).set! 35 (word pos),x.mem⟩ else ⟨61,s.set! 46 (word pos),x.mem⟩
 
 variable (c : Cursor) (s : Slots)
 def saved := (values c).withSaved s

@@ -11,14 +11,14 @@ pub fn mark active
   counted:
 
 pub fn prepare n wrapped -> q:Deque<word>
-  q = deque_init<word>(n)?
+  q = deque_init<word>(n)
   using on fail q
   for i in ..n
     item := i + 1
     if wrapped != 0 && i & 1 != 0
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
+      deque_push_back(edit q, move item)
 
 pub fn fold take q:Deque<word> -> result
   using q

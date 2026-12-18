@@ -15,7 +15,7 @@ fn walk_equal<D> data take it:SliceSplit<owner,D>@data, needle stop -> h
   repeat stop
     if !try invoke slice_split_next_equal .. part break
     using part
-      consume(part, edit sum)?
+      consume(part, edit sum)
   return sum
 
 fn walk_both data take it:SliceSplit<owner,SplitBothEnds>@data, needle stop order -> h
@@ -29,24 +29,24 @@ fn walk_both data take it:SliceSplit<owner,SplitBothEnds>@data, needle stop orde
     else
       if !try invoke slice_split_next_equal .. part break
     using part
-      consume(part, edit sum)?
+      consume(part, edit sum)
     if order != 1 then back = !back
   return sum
 
 fn split data needle kind limit order stop -> h
   if kind < 2
-    it := if kind == 0 then slice_split(data)? else slice_rsplit(data)?
-    if order == 0 return walk_equal(data, move it, needle, stop)?
-    return walk_both(data, move it, needle, stop, order)?
-  bounded := if kind == 2 then slice_splitn(data, limit)? else slice_rsplitn(data, limit)?
-  return walk_equal(data, move bounded, needle, stop)?
+    it := if kind == 0 then slice_split(data) else slice_rsplit(data)
+    if order == 0 return walk_equal(data, move it, needle, stop)
+    return walk_both(data, move it, needle, stop, order)
+  bounded := if kind == 2 then slice_splitn(data, limit) else slice_rsplitn(data, limit)
+  return walk_equal(data, move bounded, needle, stop)
 
 pub fn equal_trace n first amount key shape kind limit order stop -> h
-  using vec := buffer.init<owner>(n + 1)?
+  using vec := buffer.init<owner>(n + 1)
   mask := if shape == 0 then word.max else if shape == 2 then 0 else 3
   shift := if shape == 3 then 1 else 0
   for i in ..n
     tag := (i >> shift) & mask
-    buffer.put(vec, owner.from(tag, tag ^ 90)?)?
-  using separator := owner.from(key, key ^ 90)?
-  return split(vec[first,amount], &separator, kind, limit, order, stop)?
+    buffer.put(vec, owner.from(tag, tag ^ 90))?
+  using separator := owner.from(key, key ^ 90)
+  return split(vec[first,amount], &separator, kind, limit, order, stop)

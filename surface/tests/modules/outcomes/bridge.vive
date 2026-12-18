@@ -1,4 +1,4 @@
 module bridge
 import outcomes as o
 
-pub fn forwarded(n:o.N):o.Report => o.compute(n)?
+pub fn forwarded(n:o.N):o.Report => o.compute(n)

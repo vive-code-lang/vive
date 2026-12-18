@@ -1,6 +1,6 @@
 # Read-only word inputs
 
-A Surface parameter such as `words:span` borrows unsigned 64-bit elements for the call. Its length counts elements. In [the client](borrowed.vive), `part := words[first..last]?` borrows a half-open window. The [provider](provider.vive) indexes that window from zero. Only the selected word must fit the requested result domain. [Word input and window rules](../../../spec/SPEC.md#s-library-004)
+A Surface parameter such as `words:span` borrows unsigned 64-bit elements for the call. Its length counts elements. In [the client](borrowed.vive), `part := words[first..last]` borrows a half-open window. The call `operation(edit part, ..)` lends the window’s storage slot to a physical procedure. The [provider](provider.vive) indexes it from zero. Its elements remain read-only. Only the selected word must fit the requested result domain. [Word input and window rules](../../../spec/SPEC.md#s-library-004)
 
 ## Choose a test
 

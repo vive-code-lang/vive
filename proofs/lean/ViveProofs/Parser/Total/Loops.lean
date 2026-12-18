@@ -55,10 +55,10 @@ theorem After.repeated (step : Unit → β → Parse (ForInStep β)) (x) (each :
     After base (forIn Lean.Loop.mk x step) := After.repeatedEnd _ x each short term.last
 
 scoped macro "resolve" extra:term,* : tactic =>
-  `(tactic| preserves After.expect, After.identifier, After.declaredName, After.number, After.repeated,
+  `(tactic| preserves After.expect, After.takeKeyword, After.expectKeyword, Consumes.takeKeyword, Consumes.expectKeyword, After.identifier, After.declaredName, After.number, After.repeated,
     Shortens.bind, Shortens.accept, Shortens.expect, Shortens.done, Shortens.cond,
     Shortens.error, Shortens.syntaxError, Advances.bind, Advances.cond, Advances.loop, Advances.pure,
-    Advances.lift, Advances.get, Advances.peek, Advances.peekAt, Advances.take, Advances.accept, Advances.expect,
+    Advances.lift, Advances.get, Advances.peek, Advances.peekAt, Advances.take, Advances.takeKeyword, Advances.expectKeyword, Advances.accept, Advances.expect,
     Advances.identifier, Advances.declaredName, Advances.error, Advances.syntaxError, Advances.discard, advances_number,
     advances_application, forward.expression, Bool.false_eq_true, Bool.not_false, Bool.not_true, String.reduceEq, ne_eq, not_false_eq_true,
     $[$extra:term],*)
@@ -95,6 +95,10 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
 theorem leading (q : Unit → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
     After base (discard take >>= q) :=
   After.consumed _ _ (After.discard _ After.take) (Consumes.discard _ Consumes.take) next_
+
+theorem leadingKeyword (q : Unit → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
+    After base (takeKeyword >>= q) :=
+  After.consumed _ _ After.takeKeyword Consumes.takeKeyword next_
 
 theorem namedStart (q : Token → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
     After base (identifier >>= q) :=

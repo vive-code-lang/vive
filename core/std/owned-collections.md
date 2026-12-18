@@ -49,7 +49,7 @@ without exposing its ring. End all element loans before moving it.
 | Inspect a resident | `deque_front`, `deque_back`, `deque_get` | The result borrows the deque. You can read its length through the same view. End the loan before editing the deque. [Read histories](../bench/deque-gap/check_reads.py) |
 | Insert an item | `deque_insert` | Any index through the length is valid. An invalid index or refused growth returns the deque and item intact. |
 | Change a resident | `deque_open`, `deque_close` | Open yields the actual element and a ticket. Close returns the deque after restoring the same slot. |
-| Walk a range | `deque_iter`, `deque_range` | Use `deque_iter_len(view, walk)?` to read the remaining length and `deque_iter_next(view, edit walk)?` to advance. Both ends share one interval. [Example](../../examples/stdlib/deque.vive) For edits, import [`deque_iter_mut.vive`](deque_iter_mut.vive) and use `deque_iter_mut` or `deque_range_mut` and restore each item before advancing. [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) |
+| Walk a range | `deque_iter`, `deque_range` | Use `deque_iter_len(view, walk)` to read the remaining length and `deque_iter_next(view, edit walk)` to advance. Both ends share one interval. [Example](../../examples/stdlib/deque.vive) For edits, import [`deque_iter_mut.vive`](deque_iter_mut.vive) and use `deque_iter_mut` or `deque_range_mut` and restore each item before advancing. [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) |
 | Rotate | `deque_rotate_left`, `deque_rotate_right` | A count through the length is valid. A larger count refuses before moving any item. A full ring changes just its head. With spare capacity the shorter side moves, in at most three contiguous pieces for a long turn. [Rotation checks](../bench/deque-rotate/README.md) |
 | Inspect the physical layout | `deque_runs`, `deque_run_get`, `deque_make_contiguous` | The two shared runs compose the logical sequence. Index each run from zero. Making the deque contiguous puts all residents in the first run and preserves capacity. [Conversion](../bench/deque-contiguous/README.md) |
 | Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. The result is 1 for a match and 0 otherwise. |
@@ -170,12 +170,12 @@ of native memory transfers and allocation.
 `deque_append` moves the donor's elements onto the back of the receiver. The emptied donor keeps its allocation. `deque_split_off` returns the suffix starting at the requested index. A cut at the length returns an empty deque without allocating. A cut beyond the length refuses. Both operations support elements with obligations that the caller must explicitly settle. [Transfer checks](../bench/deque-transfer/README.md)
 
 Import `deque_shrink_to` and `deque_shrink_to_fit` from
-[`std.deque_shrink`](deque_shrink.vive). `deque_shrink_to(edit q, minimum)?`
+[`std.deque_shrink`](deque_shrink.vive). `deque_shrink_to(edit q, minimum)`
 targets the larger of the minimum and the live length. It keeps the
 backing if that target exceeds half the capacity, even after exact
 reservation. Otherwise it moves the elements in order to the smallest
 power-of-two capacity that fits, or releases all capacity for a zero
-target. `deque_shrink_to_fit(edit q)?` sets the minimum to zero.
+target. `deque_shrink_to_fit(edit q)` sets the minimum to zero.
 
 The [library audit](../../proofs/lean/README.md) checks functional models
 against the selected Core procedures. A typed `..0` starts an empty deque
@@ -210,7 +210,7 @@ exchanges the requested resident with the selected endpoint, then takes
 that endpoint. The caller gets the original resident even if the two
 positions coincide. The [resize model](../Vive/Core/Reference/Library/WordDeque/Resize/Model.lean)
 accounts for each release during truncation and clear, even when the suffix
-wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)?`
+wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)`
 keeps the prefix and fills any new positions with that item. Native
 allocation is outside these proofs.
 
@@ -220,7 +220,7 @@ Closing releases the unread items from the front and
 [keeps the survivors in order](../Vive/Core/Reference/Library/WordDeque/Drain/Close/Model.lean)
 at the original capacity. Discard then releases the resulting ring.
 The Reference model accounts for each release, including nested owners.
-With `import std.deque as deque`, call `deque.drain_discard(move drain)?`.
+With `import std.deque as deque`, call `deque.drain_discard(move drain)`.
 The [held owner example](tests/collections/drains.vive) reads a transferred
 item after its former deque is gone.
 
@@ -247,7 +247,7 @@ Choose the close operation according to what you need to recover.
 | --- | --- |
 | `deque_truncate`, `deque_clear` | Truncate disposes of the suffix in logical order and accepts a length greater than or equal to the current length. Clear resets the head and retains capacity for refill. Both require disposable elements. [Suffix tests](../bench/deque-truncate/README.md) |
 | `deque_drain` | Take a half-open range `[first, stop)`. Invalid bounds return the original deque. `deque_drain_finish_empty` returns the surviving deque once all selected elements have been taken. `deque_drain_close` disposes of unread selected elements and returns the survivors. `deque_drain_discard` also disposes of the survivors and frees the backing. [Range-drain replay](../../surface/tests/stdlib/deque-drain/QUALIFIED.md) |
-| `deque_into_iter` | Consume the entire deque. Read the unvisited count with `deque_into_len(&iter)?`. `deque_into_remaining` recovers the unvisited items as a deque. [`deque_into_discard`](../Vive/Core/Reference/Library/WordDeque/Into/Model.lean) disposes of them from front to back and frees the backing. A plain `drop iter` visits occupied physical slots in reverse index order, which can give a different release order. [Implementation](deque_into_iter.vive) · [Consuming replay](../../surface/tests/stdlib/deque-into/QUALIFIED.md) |
+| `deque_into_iter` | Consume the entire deque. Read the unvisited count with `deque_into_len(&iter)`. `deque_into_remaining` recovers the unvisited items as a deque. [`deque_into_discard`](../Vive/Core/Reference/Library/WordDeque/Into/Model.lean) disposes of them from front to back and frees the backing. A plain `drop iter` visits occupied physical slots in reverse index order, which can give a different release order. [Implementation](deque_into_iter.vive) · [Consuming replay](../../surface/tests/stdlib/deque-into/QUALIFIED.md) |
 | `deque_filter` | Inspect, keep, replace or remove each resident. Closing early returns the deque with the unvisited suffix intact. [Retention checks](../bench/deque-filter/README.md) |
 | `deque_drop`, `deque_release_empty` | Drop disposes of every remaining element. For an element that requires settlement, pop and settle or transfer each owner, then release the empty deque. Premature release returns the nonempty deque. [Resource lifecycle](../bench/deque-gap/README.md) |
 
@@ -269,8 +269,8 @@ as a lender for the result.
 A typed `..0` starts an empty map. Use `map_init` to reserve space for
 a number of live bindings. On a `HashMap<K,V>` called `ids`, read the
 count with `map_len(&ids)`. With a key in a local variable,
-`map_get(&ids, &key)?` borrows the value, `map_copy(&ids, &key)?`
-returns a copy and `map_remove(edit ids, &key)?` removes the binding
+`map_get(&ids, &key)` borrows the value, `map_copy(&ids, &key)`
+returns a copy and `map_remove(edit ids, &key)` removes the binding
 and returns its value. If you already hold a shared key, pass it directly.
 
 Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Storage operations](owned_map_storage.vive)
@@ -287,7 +287,7 @@ Choose the write operation by deciding what should happen when a key is already 
 | `map_merge<P>` | Infer `K,V` from the map. Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
 | `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
 
-For `HashMap<PackedBytes,V>`, `map_put_bytes(edit map, key, move value)?` packs
+For `HashMap<PackedBytes,V>`, `map_put_bytes(edit map, key, move value)` packs
 the borrowed byte string and calls `map_put`. Refusal returns the value and
 disposes of any temporary key. Use `map_copy_bytes` with a shared map view to
 copy a duplicable value without allocating a key. Use `map_get_bytes` to
@@ -312,10 +312,10 @@ import std.map as table
 
 pub fn number(edit ids:table.Map<word,word>, keys:view<word>, edit out:mutview<word>)
   for i in 0..keys.len
-    out[i] = table.intern(edit ids, keys[i])?
+    out[i] = table.intern(edit ids, keys[i])
 ```
 
-Use `table.intern_row(edit ids, move key, edit rows, move initial)?` when
+Use `table.intern_row(edit ids, move key, edit rows, move initial)` when
 each ID indexes a row in `buffer<T>`. Start with an empty map, keep it
 append-only and use either row operation for every insertion. The vector can
 hold prefilled rows beyond the current key count. A new key takes the
@@ -332,7 +332,7 @@ encounter order and at least one row per ID, the result of every
 successful write indexes a live row.
 
 Import `std.empty_value (EmptyValue)` and write `instantiate EmptyValue Count` in the module that defines
-`Count`. Then `table.intern_empty_row(edit ids, move key, edit rows)?` constructs
+`Count`. Then `table.intern_empty_row(edit ids, move key, edit rows)` constructs
 a row only on an append, after reserving space in both collections.
 The initializer uses `..0` and honors any nonzero defaults. For a custom
 initializer, bind `EmptyValue<Count>` to a function that takes no
@@ -347,7 +347,7 @@ word defaults, empty buffers, empty slot stores and nested records.
 from the declared default, so it omits the claim.
 
 Other generic functions can import [empty_value](empty_value.vive)
-and call `EmptyValue<T>()?` without a map. Each binding selects a
+and call `EmptyValue<T>()` without a map. Each binding selects a
 concrete type. For example, in the module that defines `Row<T>`,
 write `type Counts = Row<word>` and `instantiate EmptyValue Counts`.
 The same binding serves other names for `Row<word>`.
@@ -356,7 +356,7 @@ With one prefilled row `42`, the offers `(9, 10), (3, 20), (9, 30)`
 return IDs `0, 1, 0` and leave rows `[42, 20]`.
 [Owned keys, prefilled rows and retry](../tests/integration/allocators/rows.vive)
 
-For an explicit default use `map_copy_or_insert(edit pairs, move key, candidate)?`.
+For an explicit default use `map_copy_or_insert(edit pairs, move key, candidate)`.
 The value must be copyable. The caller evaluates the default even on a hit.
 These operations consume the key on success and return it if insertion refuses.
 They reuse the first vacancy on a miss. Growing the table requires finding
@@ -369,7 +369,7 @@ To edit a value and initialize it only if missing, use
 [`std.map.EditOrInsert`](map.md#edit-an-item-and-initialize-it-on-a-miss).
 It exports the `UpdateMapValue` fragment.
 
-Write `found = map_edit(edit table, &key, edit state, edit args)?` to update one value
+Write `found = map_edit(edit table, &key, edit state, edit args)` to update one value
 in place. In the module defining your argument type `A`, bind
 `map_edit_value<A,S,V>` to a handler. Its three editable inputs are the
 stored value (`V`), caller state (`S`) and arguments (`A`), in that order.
@@ -442,7 +442,7 @@ A shared lookup lends the resident from the **collection**. You can release an i
 | Remove and transfer set key | `set_take` | `set_take_bytes` |
 | Remove and dispose of set key | `set_erase` | `set_erase_bytes` |
 
-Removal preserves the query and searches once. A miss leaves its outputs vacant. The operations that dispose of the key require an implicit key disposer. To test membership, call `map_contains(&map, &key)?` or `set_contains(&set, &key)?`. Either can run while you hold a loan of a resident. To transfer the resident after its last use, call `set_take(edit set, &key)?`. If you already have a shared query, pass it directly.
+Removal preserves the query and searches once. A miss leaves its outputs vacant. The operations that dispose of the key require an implicit key disposer. To test membership, call `map_contains(&map, &key)` or `set_contains(&set, &key)`. Either can run while you hold a loan of a resident. To transfer the resident after its last use, call `set_take(edit set, &key)`. If you already have a shared query, pass it directly.
 
 ## Choose how keys compare
 
@@ -453,12 +453,12 @@ A `u8` or shared `&u8` compares and folds by its unsigned value from 0 to 255.
 The [collection reader](../Vive/Core/Reference/Library/Collection/Octet.lean)
 proves that reading the octet’s bits gives the same word as `u8.to_word`.
 
-With two `owner` values, `equal_owner(left, right)?` refuses if they differ.
-With two `&owner` loans, `equal_ref_owner(a, b, edit same)?` writes
+With two `owner` values, `equal_owner(left, right)` refuses if they differ.
+With two `&owner` loans, `equal_ref_owner(a, b, edit same)` writes
 1 for equal contents or 0 for different contents. Use
-`compare_ref_owner(a, b, edit order)?` for lexicographic order
+`compare_ref_owner(a, b, edit order)` for lexicographic order
 (0 for less, 1 for equal, 2 for greater). The folding operations,
-such as `fold_u8(byte, edit state)?`, update a running hash. Structural
+such as `fold_u8(byte, edit state)`, update a running hash. Structural
 keys and packed byte queries share the [FNV-1a word fold and SplitMix64 finalizer](hash_words.vive).
 `std.structural_keys` exports the `Fnv64` constants and `FoldWord` fragment.
 `std.splitmix64` exports the `SplitMix64` fragment.
@@ -471,7 +471,7 @@ bind policy_hash<RotateBuilder,word> rotating
 
 Bind `policy_equal<P,K>` as well when the equivalence relation changes. It takes `policy:&P, left right:&K` and succeeds for equal keys. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests.
 
-Lookup, capacity and hasher access borrow the collection. In `k v := policy_map_get_key_value(table, &query)?`, both results borrow `table`. End these loans before removing the pair with `removed old := policy_map_take_entry(edit table, &query)?`. Removal also borrows the query. A set uses `policy_set_get` and `policy_set_take` with the same input modes.
+Lookup, capacity and hasher access borrow the collection. In `k v := policy_map_get_key_value(table, &query)`, both results borrow `table`. End these loans before removing the pair with `removed old := policy_map_take_entry(edit table, &query)`. Removal also borrows the query. A set uses `policy_set_get` and `policy_set_take` with the same input modes.
 
 On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert_if_absent` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
 

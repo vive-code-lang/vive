@@ -1,34 +1,47 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+# Each alias captures the index of one read or write.
+pub fragment RowCell place rows place index syntax slot
+  place slot = rows[index]
+
+pub fragment FieldCell syntax projection place index syntax slot
+  static expand rows field in projection
+    place slot = rows[index].{field}
+
 # Open a slot at pos by shifting earlier items to the right. Break
 # in the body when prior belongs before the new item.
-pub fragment OpenInsertion syntax first syntax pos syntax cell syntax prior
+pub fragment OpenInsertion first:word place pos syntax rows syntax prior syntax cell=RowCell local src dst
   while pos > first
     pos -= 1
-    prior := cell
+    expand cell rows pos src
+    prior := src
     pos += 1
     ..body
-    cell = prior
+    expand cell rows pos dst
+    dst = prior
     pos -= 1
 
-pub fragment InsertionSort syntax first syntax end syntax pos syntax cell syntax item syntax prior local i
+pub fragment InsertionSort first:word end:word place pos syntax rows syntax item syntax prior syntax cell=RowCell local i src dst
   for i in first..end where i != first
     pos = i
-    item := cell
-    expand OpenInsertion first pos cell prior
+    expand cell rows pos src
+    item := src
+    expand OpenInsertion first pos rows prior cell
       ..body
-    if pos != i then cell = item
+    if pos != i
+      expand cell rows pos dst
+      dst = item
 
 # Insert into sorted rows[first..end] using a spare cell at end. Capture
 # item before shifting and break on ties to retain input order.
-pub fragment InsertSorted syntax rows syntax end item syntax prior syntax first=0 local pos
+pub fragment InsertSorted place rows end:word item syntax prior first:word=0 local pos
   pos := end
-  expand OpenInsertion first pos rows[pos] prior
+  expand OpenInsertion first pos rows prior
     ..body
   rows[pos] = item
 
 # Sort a live prefix with the same insertion rule.
-pub fragment SortBy syntax rows syntax end syntax item syntax prior syntax first=0 local pos
+pub fragment SortBy place rows end:word syntax item syntax prior first:word=0 local pos
   let pos:word
-  expand InsertionSort first end pos rows[pos] item prior
+  expand InsertionSort first end pos rows item prior
     ..body

@@ -16,7 +16,7 @@ pub family SplitTrace run
       h = h * 33 + item[0] + 1
 
   pub fn split_trace n first amount kind limit walk pred stop:word -> h:word
-    using vec := buffer.init<owner>(n)?
+    using vec := buffer.init<owner>(n)
     for i in ..n
-      buffer.put(vec, owner.from(i, i ^ 90)?)?
-    return run(vec[first,amount], kind, limit, walk, pred, stop)?
+      buffer.put(vec, owner.from(i, i ^ 90))?
+    return run(vec[first,amount], kind, limit, walk, pred, stop)

@@ -344,7 +344,7 @@ def FragmentWorker (units : List Vive.Source.Module) (file : String) (visible : 
     (worker : BodyKey) (x : Vive.Source.ScopedPlace) :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, ∃ p entries, d.procedure = some p ∧
     (u.file.getD file,visible (d.sourceName?.getD (Vive.Source.Targets.name p.name))) = worker ∧
-    d.scopedPlaces? = some entries ∧ x ∈ entries ∧ x.call?.isSome ∧ Vive.Identifier.privateName x.name ∧
+    d.scopedPlaces? = some entries ∧ x ∈ entries ∧ (x.call?.bind (·.body?)).isSome ∧
     ∃ child ∈ u.declarations, child.header.file = some file ∧
       (child.procedure.map fun q => visible (child.sourceName?.getD (Vive.Source.Targets.name q.name))) = some x.slot
 
@@ -386,14 +386,14 @@ theorem BodyOrigin.fragment_worker (source : BodyOrigin idx doc units file visib
       · simp [found] at own
       · rename_i child
         have matched := List.find?_some found
-        exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,p,xs,declared,beq_iff_eq.mp same,raw,member,active.1.1,active.1.2,
+        exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,p,xs,declared,beq_iff_eq.mp same,raw,member,active.1,
           child,Array.mem_toList.mp (List.mem_of_find?_eq_some found),by simpa [found] using own,beq_iff_eq.mp matched⟩
 
 theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visible)
     (hit : idx.lowered.get.workerHeaders.get[line]? = some (column,last)) :
-    ∃ worker x frame, ((∃ entries, LexicalTable units file visible worker entries ∧
-      x ∈ entries ∧ ¬ Vive.Identifier.privateName x.name) ∨ FragmentWorker units file visible worker x) ∧
-      x.call? = some ((line,column),frame) ∧ x.start.1 = last := by
+    ∃ worker x frame body?, ((∃ entries, LexicalTable units file visible worker entries ∧
+      x ∈ entries ∧ body? = none) ∨ FragmentWorker units file visible worker x) ∧
+      x.call? = some ⟨(line,column),frame,body?⟩ ∧ x.start.1 = last := by
   have eq : idx.lowered.get.workerHeaders.get = workerKeywords idx.lowered.get.places idx.lowered.get.fragments.get := by
     obtain ⟨i,ns,_,_,_,sites⟩ := source
     rw [sites]
@@ -413,7 +413,7 @@ theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visibl
   intro x hx m got
   simp only [Id.run] at got
   split at got <;> try exact .inl got
-  next n c frame active =>
+  next n c frame body? active =>
     split at got <;> try exact .inl got
     rename_i keep
     simp only [present,ForInStep.value,Std.HashMap.getElem?_insert] at got
@@ -421,7 +421,7 @@ theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visibl
     rename_i same
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj got)
     cases beq_iff_eq.mp same
-    refine .inr ⟨worker,x,frame,?_,active,rfl⟩
+    refine .inr ⟨worker,x,frame,body?,?_,active,rfl⟩
     have original := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed
     simp only [List.mem_cons,List.not_mem_nil,or_false] at kind
     rcases kind with local_ | fragment

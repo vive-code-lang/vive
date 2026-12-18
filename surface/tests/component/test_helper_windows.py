@@ -25,35 +25,35 @@ fn note(edit trace:mutbytes, value:word)
       return
   fail
 fn step(edit trace:mutbytes, value:N):N
-  note(edit trace, word(value)?)?
-  invoke stamp(word(value)?, out) either
-  return N(out)?
+  note(edit trace, word(value))
+  invoke stamp(word(value), out) either
+  return N(out)
 fn via(last:N, input:bytes, first:N, edit trace:mutbytes):Reply
-  note(edit trace, 9)?
-  if try invoke probe(word(last)?, input, word(first)?, out)
-    return Ok(N(out)?)
-  return Err(N(out)?)
+  note(edit trace, 9)
+  if try invoke probe(word(last), input, word(first), out)
+    return Ok(N(out))
+  return Err(N(out))
 """
 
 
 def traced(case):
     if case['id'] == 'ignored-error-payload':
         return TRACE + """pub fn run(input:bytes, mode:N, edit trace:mutbytes):bool
-  match via(1, input[0..3], mode, edit trace)?
+  match via(1, input[0..3], mode, edit trace)
     Err(code) =>
-      checked := Small(code)?
+      checked := Small(code)
       return true
     Ok(n) => return true
 """
     arguments = case['source'].rsplit('return via(', 1)[1].split(');', 1)[0]
-    prior, window, later = [re.sub(r'step\((\w+)\)', r'step(edit trace, \1)?', arg)
+    prior, window, later = [re.sub(r'step\((\w+)\)', r'step(edit trace, \1)', arg)
                             for arg in arguments.split(',')]
     guard = '  if mode == 0 return Err(0)\n' if case['id'] == 'nonexecuted-branch' else ''
     # The historical calls validated the window before the final argument.
     # Bind the loan explicitly to retain that order on a short root.
     return (TRACE + 'pub fn run(input:bytes, first last mode:N, edit trace:mutbytes):Reply\n'
             + guard + f'  prior := {prior}\n  part := {window}\n'
-            + f'  return via(prior, part, {later}, edit trace)?\n')
+            + f'  return via(prior, part, {later}, edit trace)\n')
 
 
 class HelperWindows(unittest.TestCase):

@@ -2,5 +2,5 @@ import std.owned_deque (Deque, DequeIter, deque_iter_next, deque_iter_next_back)
 
 # The item borrows the ring and can outlive the cursor.
 pub fn next<T> root:&Deque<T> edit iter:DequeIter<T>@root, back:word -> item:&T@root
-  if back == 0 return deque_iter_next(root, edit iter)?
-  return deque_iter_next_back(root, edit iter)?
+  if back == 0 return deque_iter_next(root, edit iter)
+  return deque_iter_next_back(root, edit iter)

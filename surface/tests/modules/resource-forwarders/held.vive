@@ -6,7 +6,7 @@ pub fn held(flow:w.Flow, value:w.Value):w.Report
   if try invoke p.open_inner(extra, denied)
     on fail
       invoke p.finish(extra, ignored) either
-    result := delegated(..)?
+    result := delegated(..)
     on fail fail
     if try invoke p.finish(extra, reply)
       checked := w.Done(reply)

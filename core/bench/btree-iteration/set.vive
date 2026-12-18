@@ -5,10 +5,10 @@ type Set = BTreeSet<word>
 type Iter = BTreeSetIter<word>
 
 fn build_set keys:bytes -> tree:Set
-  tree = btree_set_init(keys.len)?
+  tree = btree_set_init(keys.len)
   using on fail tree
   for i in ..keys.len
-    btree_set_try_insert(edit tree, keys[i])?
+    btree_set_try_insert(edit tree, keys[i])
 
 fn encode_key key:&word -> bits:word
   let rank:word

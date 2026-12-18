@@ -5,70 +5,70 @@ places: word
 arithmetic wrapping
 
 fn fold_bytes(key:&PackedBytes, edit h)
-  size := packed_len(key)?
+  size := packed_len(key)
   h = 33 * h + size
   for i in ..size
-    h = 33 * h + packed_get(key, i)?
+    h = 33 * h + packed_get(key, i)
   if try packed_get(key, size) fail
 
 pub fn packed_case(src:bytes, a an b bn) -> result
-  using left := packed_from(src, a, an)?
-  using right := packed_from(src, b, bn)?
+  using left := packed_from(src, a, an)
+  using right := packed_from(src, b, bn)
   l := &left
   r := &right
   let h
   ref.cmp h l r
   on fail fault()
-  h = 33 * h + packed_starts_with(l, r)?
-  h = 33 * h + packed_starts_with(r, l)?
-  fold_bytes(l, edit h)?
-  fold_bytes(r, edit h)?
+  h = 33 * h + packed_starts_with(l, r)
+  h = 33 * h + packed_starts_with(r, l)
+  fold_bytes(l, edit h)
+  fold_bytes(r, edit h)
   return h
 
 # Keys have a one-byte length prefix. Retain the first value for a duplicate.
 pub fn prefix_map(keys prefix:bytes, limit) -> result
-  using tree := btree_init<PackedBytes,word>(0)?
+  using tree := btree_init<PackedBytes,word>(0)
   pos := 0
   id := 0
   while pos < keys.len
     n := keys[pos]
     pos++
-    using on fail key := packed_from(keys, pos, n)?
+    using on fail key := packed_from(keys, pos, n)
     value := id
     pos += n
     id++
     if try btree_try_insert(edit tree, move key, move value) continue
-    guard btree_contains(&tree, &key)? == 1
+    guard btree_contains(&tree, &key) == 1
     drop(key)
 
-  using on fail query := packed_from(prefix, 0, prefix.len)?
-  cur := btree_cursor_seek(move tree, edit query, 0)?
+  using on fail query := packed_from(prefix, 0, prefix.len)
+  cur := btree_cursor_seek(move tree, edit query, 0)
   on fail fault()
   h := 1
   count := 0
   while count < limit
     if try invoke btree_cursor_next(cur, visit, value)
       resident := &visit.key
-      matched := packed_starts_with(resident, &query)?
+      matched := packed_starts_with(resident, &query)
       if matched != 0
-        fold_bytes(resident, edit h)?
+        fold_bytes(resident, edit h)
         h = 33 * h + value
         count++
-      cur = btree_visit_close(move visit, move value)?
+      cur = btree_visit_close(move visit, move value)
       if matched == 0 break
     else break
   drop(query)
-  tree = btree_cursor_close(move cur)?
+  tree = btree_cursor_close(move cur)
   return 33 * h + count
 
 pub fn packed_roundtrip(src:bytes, edit out:mutbytes, start n dst) -> written
-  using key := packed_from(src, start, n)?
-  packed_write(&key, out, dst)?
+  using key := packed_from(src, start, n)
+  packed_write(&key, out, dst)
   return n
 
 pub fn packed_patch(src:bytes, edit out:mutbytes, start n dst) -> first
-  using key := packed_from(src, 0, src.len)?
-  using row := packed_from(out, 0, out.len)?
-  packed_copy_range(edit row, &key, dst, start, n)?
-  packed_write(&row, out, 0)?
-  return packed_ascii_end(&row, dst, dst + n)?
+  using key := packed_from(src, 0, src.len)
+  using row := packed_from(out, 0, out.len)
+  packed_copy_range(edit row, &key, dst, start, n)
+  packed_write(&row, out, 0)
+  return packed_ascii_end(&row, dst, dst + n)

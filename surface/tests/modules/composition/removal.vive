@@ -10,8 +10,8 @@ record Logged result:Outcome derive copy forget
 pub fn lookup(val key value:word, query:word):Outcome
   on fail
     return Outcome.Err(0)
-  using map := h.init<word,word>(1)?
-  h.put(edit map, move key, move value)?
+  using map := h.init<word,word>(1)
+  h.put(edit map, move key, move value)
   removed := match try h.remove_entry(edit map, &query)
     ok(stored, item) => Removal.Ok(stored, item)
     err => Removal.Err(0)
@@ -19,7 +19,7 @@ pub fn lookup(val key value:word, query:word):Outcome
   return report.result
 
 pub fn get(key value query:word):word
-  match lookup(key, value, query)?
+  match lookup(key, value, query)
     Err(_) => return 0
     Ok(removed) =>
       match removed
@@ -29,7 +29,7 @@ pub fn get(key value query:word):word
           return 2
 
 pub fn observe(key value query:word) -> outer inner found payload:word
-  match lookup(key, value, query)?
+  match lookup(key, value, query)
     Err(_) => return 1, 0, 0, 0
     Ok(removed) =>
       match removed

@@ -52,29 +52,29 @@ anchors the free chain. ID `k` names `rows[k]` and remains stable when the
 buffer grows. A zero link ends the chain.
 
 To reserve for a batch before changing other state, compute
-`need = rows.slot_extent(count)?` and use `buffer.reserve rows need ?`.
+`need = rows.slot_extent(count)` and use `buffer.reserve rows need ?`.
 This shared query works with every prefix. It returns an absolute capacity
 that includes row zero even when the pool is empty. It does not allocate,
 initialize rows or inspect the free chain. Recycled rows can reduce the
 space used. The sum refuses on word overflow. Preparation still checks
 that each new ID fits its declared type.
 
-With prefix `slot`, `rows.slot_prepare(0)?` returns the free head. Pass its
+With prefix `slot`, `rows.slot_prepare(0)` returns the free head. Pass its
 result as `prior` to prepare the next row in the same chain. Always walk from
 zero, and keep the chain intact until you commit. Preparation may append
 empty rows. An ID that exceeds the chosen width refuses before the append.
 If staging the payload fails, the prepared rows stay available for retry.
 
-`rows.slot_claim(id)?` consumes the **current prepared head**. Claim a batch
+`rows.slot_claim(id)` consumes the **current prepared head**. Claim a batch
 in preparation order. Keep the `next` field intact until that row is claimed.
-`rows.slot_take()?` prepares and claims one row immediately. After detaching
-a live row from its other memberships, `rows.slot_recycle(id)?` returns it
+`rows.slot_take()` prepares and claims one row immediately. After detaching
+a live row from its other memberships, `rows.slot_recycle(id)` returns it
 to the head. Recycling writes the free link and preserves the rest of the
 payload for its next user. A recycled ID can refer to a different
 item later. Retire outstanding uses of the ID before recycling it.
 
 The default initializer is `Entry(..0)`. For a row with a private owner,
-write `instantiate SlotPool Row u8 slot (new_row()?)`. Return a fresh
+write `instantiate SlotPool Row u8 slot (new_row())`. Return a fresh
 row with a zero link. The pool evaluates the expression once for the
 anchor and once per appended row. Reusing an ID skips it. If construction
 fails, rows already appended stay available, including the anchor.
@@ -106,8 +106,8 @@ fn enqueue(edit rows:mutview<Row>, edit queue:SlotOrderOf<u8>, id:u8)
 pub fn main()
   using rows:buffer<Row> := ..0
   queue := SlotOrderOf<u8>(..0)
-  id := rows.slot_take()?
-  enqueue(edit rows[1..], edit queue, id)?
+  id := rows.slot_take()
+  enqueue(edit rows[1..], edit queue, id)
   guard queue.first == id
 ```
 
@@ -132,7 +132,7 @@ Both print `{"status":"ok","result":9147048702}`. Mode `1` borrows each payload 
 | Allocate storage | `list_init` creates an empty list with the requested capacity. A refusal leaves the output vacant. `list_reserve` requests space for a **total** number of elements. |
 | Add or take an endpoint | `list_push_front` and `list_push_back` take the incoming item on success. A refusal leaves the caller holding the item and the list. `list_pop_front` and `list_pop_back` transfer the item out. An empty list refuses the pop and leaves the output vacant. |
 | Read through a shared view | `list_front` and `list_back` lend the corresponding item and refuse on an empty list. `list_len` and `list_is_empty` inspect size. |
-| Test membership | `list_contains(&list, &key)?` compares contents in forward order. Both inputs are shared. [Query with a live iterator and resident](tests/collections/list_membership.vive) |
+| Test membership | `list_contains(&list, &key)` compares contents in forward order. Both inputs are shared. [Query with a live iterator and resident](tests/collections/list_membership.vive) |
 | Join or split | `list_append` transfers the donor's elements in order and leaves the donor empty. `list_split_off` keeps the prefix before an index and returns the suffix starting there. Refused allocation or an invalid split preserves the original sequences. |
 | Reuse or release storage | `list_clear` drops disposable elements from front to back and keeps the arena for refill. `list_drop` destroys a disposable list. If elements require explicit settlement, transfer them out first, then call `list_release_empty`. An early release returns the list on refusal. |
 
@@ -161,7 +161,7 @@ Each iterator can advance from either end. The two ends share one remaining coun
 | --- | --- | --- |
 | Shared | Open `list_iter` with a shared list view. `list_iter_next` and `list_iter_next_back` return references tied to that view. `list_iter_len` gives the remainder. | Drop the iterator. Returned references can outlive the iterator while the original view remains live. See [borrowed iteration](borrowed-iteration.md). |
 | Mutable | `list_iter_mut` takes the list. `list_iter_mut_next` and `list_iter_mut_next_back` yield a visit and one owned item. `list_iter_mut_put` restores the edited item or a replacement before either end can advance. `list_iter_mut_len` reads the remainder. | After restoring the item, `list_iter_mut_close` returns the whole list, including any edits. See the [mutable client and checks](../bench/linked-extract/README.md#double-ended-mutable-iteration). |
-| Consuming | `list_into_iter` takes the list. `list_into_next` and `list_into_next_back` transfer owners out. `list_into_len(&iter)?` counts the remaining residents through a shared loan. | `list_into_remaining` returns the arena with its surviving nodes in constant time. `list_into_release_empty` releases empty storage or returns the nonempty iterator for retry. Settle or transfer any resource you take. |
+| Consuming | `list_into_iter` takes the list. `list_into_next` and `list_into_next_back` transfer owners out. `list_into_len(&iter)` counts the remaining residents through a shared loan. | `list_into_remaining` returns the arena with its surviving nodes in constant time. `list_into_release_empty` releases empty storage or returns the nonempty iterator for retry. Settle or transfer any resource you take. |
 
 ## Lazy extraction
 

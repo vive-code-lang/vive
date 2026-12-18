@@ -4,9 +4,9 @@ import units as u
 
 fn step(n:u.N):u.N => n + 1
 
-pub fn forward(n:u.N):Result<u.N,u.E> => u.bump(n)?
+pub fn forward(n:u.N):Result<u.N,u.E> => u.bump(n)
 
 pub fn adjust(n:u.N):Result<u.N,u.E>
   if n == 7
     return Err(0)
-  return Ok(step(n)?)
+  return Ok(step(n))

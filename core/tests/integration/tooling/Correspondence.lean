@@ -48,7 +48,7 @@ pub proc inc in x:Counter out?:word ok = out err =
   add out x 1
   return ok
 end
-pub fn next(x:Counter):word => inc(x)?"
+pub fn next(x:Counter):word => inc(x)"
   let (loaded,_) ← unit text
   for input in [{texts := loaded.texts}, {loaded.toFiles with preparedFrames := {}}] do
     let (source,p) ← admit input
@@ -121,7 +121,7 @@ pub fn paint(edit lane:mutbytes, val value:word):word
   lane[0] = value
   return value
 pub fn effect(edit lane:mutbytes, val x:word):word
-  return paint(edit lane, x)? +% lane[0]?
+  return paint(edit lane, x) +% lane[0]
 "
 
 private def testValues : IO Unit := do
@@ -131,7 +131,7 @@ private def testValues : IO Unit := do
   let (files,p) ← unit expressions
   allClaims p (report files p)
   for (entry,original,edit) in [("add","a + b","a +% b"),("remainder","a % b","a / b"),
-      ("effect","paint(edit lane, x)? +% lane[0]?","lane[0]? +% paint(edit lane, x)?")] do
+      ("effect","paint(edit lane, x) +% lane[0]","lane[0] +% paint(edit lane, x)")] do
     let (_,changed) ← unit (expressions.replace original edit)
     let source ← IO.ofExcept ((files.catalog p).retained entry)
     if (Frame.certify source p changed [] (← IO.ofExcept (changed.procedure entry))).isOk then
@@ -177,7 +177,7 @@ namespace north
 namespace north_lane
   fn offset(x:word):word => x + 8
 namespace north
-  pub fn lane_read(x:word) -> out:word => offset(x)?
+  pub fn lane_read(x:word) -> out:word => offset(x)
 pub opaque record Count n:word derive zero(n: 7)
 interface Read
   fn value(self:&Self):word
@@ -186,7 +186,7 @@ impl Read for Count
   value = current
 pub fn selected(x:&Count):word
   Read_value := fn(v:&Count):word => 19
-  return Read.value(x)?
+  return Read.value(x)
 type Ticket = owner
 pub table decode u8
   4 5
@@ -265,7 +265,7 @@ pub family Routed(name,other)
 
 private def testScalarOrder : IO Unit := do
   let body := "fn distance<T:integer>(val x:T):T => 5 - x
-pub fn run(x:i16):i16 => distance(x)?"
+pub fn run(x:i16):i16 => distance(x)"
   let (files,p) ← unit body
   allClaims p (report files p) ["run"]
   let (graph,names) ← IO.ofExcept (p.prepareRoots "run")
@@ -310,13 +310,13 @@ private def testFrames : IO Unit := do
 
 private def wire := "module wire
 fn checksum(src:bytes) -> sum:word
-  return src[0]?
+  return src[0]
 fn reply(edit dst:mutbytes, status:word)
   dst.u16le[@0] = status
   dst.u16le[@2] = 0
   dst.u64le[@4] = 0
 pub fn respond(src:bytes, size:word, edit dst:mutbytes)
-  expected := src.u32le[@size]?
+  expected := src.u32le[@size]
   if try invoke checksum(src[0,size],crc)
     guard expected == crc
     invoke reply(dst,crc)?
@@ -365,7 +365,7 @@ fn tick(edit n:word) -> old:word
   old = n
   n = n +% 1
 pub fn run(edit n:word) -> answer:word
-  if n == tick(edit n)? && n != 2
+  if n == tick(edit n) && n != 2
     high := !(n <= 7)
     if high return 1
   low := 18446744073709551615 < 7
@@ -419,7 +419,7 @@ proc next(%Counter)
 pub fn run(x:word) -> out:word
   f := fn() -> n:word
     return x + 1
-  return f()?"
+  return f()"
   let (files,p) ← unit body
   let (g,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p g named "run"
@@ -442,9 +442,9 @@ places: word
 pub fn encode edit msg:mutbytes start -> tail
   at := start
   if start == 0
-    at = msg.write(at, \"a\")?
+    at = msg.write(at, \"a\")
   else
-    at = msg.write(at, \"payload\")?
+    at = msg.write(at, \"payload\")
   size := sizes[start]
   width := widths[start]
   return at +% size +% width
@@ -480,7 +480,7 @@ fn read(data:bytes) -> n:word
   let extra:word
   set extra Header.extent
   return n +% extra
-fn decode(data:bytes) -> out:word => read(data)?
+fn decode(data:bytes) -> out:word => read(data)
 "
   let (files,p) ← unit src
   allClaims p (report files p) ["decode"]
@@ -521,7 +521,7 @@ private def testSlices : IO Unit := do
   if active != 0
     slice.reverse part ?
 pub fn change<T>(edit left right:mutslice<T>)
-  flip(edit right, 1)?
+  flip(edit right, 1)
 "
   let dep ← admit child
   let caller := "import cuts.worker (change)
@@ -561,15 +561,15 @@ private def testProvider : IO Unit := do
 
 private def testLogical : IO Unit := do
   let body := "pub fn run(x:word):word
-  return next(x)?
+  return next(x)
 fn next(x:word):word
   return x +% 1
 fn product<T:float>(x y:T):T
   return x * y
-pub fn single(x y:f32):f32 => product(x, y)?
-pub fn precise(x y:f64):f64 => product(x, y)?
+pub fn single(x y:f32):f32 => product(x, y)
+pub fn precise(x y:f64):f64 => product(x, y)
 pub fn change(edit x:word)
-  x = run(x)?"
+  x = run(x)"
   let (files,p) ← unit body
   let entries (q : Checked) := (q.procs.filter (·.decl.params.isEmpty)).map (·.decl.name)
   allClaims p (report files p) (entries p)
@@ -583,7 +583,7 @@ pub fn change(edit x:word)
     allClaims linked (reportPackage units [a] linked) (entries linked)
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
-  for edit in [body.replace "next(x)?" "x",body.replace "x +% 1" "x + 1"] do
+  for edit in [body.replace "next(x)" "x",body.replace "x +% 1" "x + 1"] do
     let (edited,_) ← unit edit
     if (Whole.certify (edited.catalog p) selected).isOk then
       throw (IO.userError "accepted a changed logical body")

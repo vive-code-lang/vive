@@ -55,25 +55,20 @@ template-declaration = logical-declaration | template-table | "ambient", "fn", a
                        [ "static", "else", NEWLINE, template-block ] ;
 (* Each bare member takes the next integer, starting at zero.
    Inline members follow "=". Indented rows end at dedent. *)
-catalog-header = name-part, [ ( "c" | template-keyword ), [ name-part ] ],
-                 [ ( "lookup" | template-keyword ), name-part, [ ( "by" | template-keyword ), name-part ] ] ;
-pub-keyword = "pub" | template-keyword ;
-columns-keyword = "columns" | template-keyword ;
-codes-keyword = "codes" | template-keyword ;
-static-keyword = "static" | template-keyword ;
-code-declaration = [ pub-keyword ], codes-keyword, catalog-header,
+catalog-header = name-part, [ "c", [ name-part ] ],
+                 [ "lookup", name-part, [ "by", name-part ] ] ;
+code-declaration = [ "pub" ], "codes", catalog-header,
                    ( code-layout | "=", code-member, { code-member }, NEWLINE ) ;
-static-code-declaration = [ pub-keyword ], static-keyword, codes-keyword, catalog-header, projected-layout ;
+static-code-declaration = [ "pub" ], "static", "codes", catalog-header, projected-layout ;
 code-layout = NEWLINE, INDENT, ( code-rows | code-attributes ), DEDENT
-            | columns-keyword, column-line, INDENT, code-entries, DEDENT ;
-projected-layout = ( NEWLINE, INDENT, [ columns-keyword, projected-columns ] | columns-keyword, column-line, INDENT ),
+            | "columns", column-line, INDENT, code-entries, DEDENT ;
+projected-layout = ( NEWLINE, INDENT, [ "columns", projected-columns ] | "columns", column-line, INDENT ),
                    [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT ;
 projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
 column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ member-name, ":" ], ( code-attribute | family-symbol | projected-bytes ) }, NEWLINE
-              | catalog-call
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
@@ -81,8 +76,8 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
-member-name = code-name | template-keyword ;
-code-member = member-name, [ "=", ( INT | scalar-member | template-keyword ) ] ;
+member-name = code-name | bound-name ;
+code-member = member-name, [ "=", ( INT | scalar-member | bound-input ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
@@ -90,11 +85,11 @@ code-selector = "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | fa
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
-code-attributes = columns-keyword, column-line, code-entries ;
+code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
-column-family = ( column-width | template-keyword ), "<", catalog-name, [ ".", "mask" ] ;
+column-family = ( column-width | BOUND-NAME | bound-name ), "<", catalog-name, [ ".", "mask" ] ;
 (* A template supplies a supported width or complete column type. *)
-column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" | family-parameter | template-keyword ;
+column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" | CORE-NAME | bound-name ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)
@@ -115,11 +110,11 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 ratio-cell = [ "-" ], INT, "/", INT ;
 scalar-member = code-name, ".", code-name ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member | BE-QUOTED-BYTES ;
-(* A template can supply keywords, names, widths and cells. Expansion
+(* A template can supply names, widths and cells. Expansion
    must produce a numeric-table with literal rows. *)
-template-table = [ pub-keyword ], ( "table" | template-keyword ), name-part,
-                 ( name-part, [ ( "offsets" | template-keyword ), name-part, name-part ], NEWLINE, INDENT
-                 | NEWLINE, INDENT, columns-keyword, template-column, { template-column }, NEWLINE ),
+template-table = [ "pub" ], "table", name-part,
+                 ( name-part, [ "offsets", name-part, name-part ], NEWLINE, INDENT
+                 | NEWLINE, INDENT, "columns", template-column, { template-column }, NEWLINE ),
                  template-row, { template-row }, DEDENT ;
 template-column = name-part, [ ":", name-part ] ;
 template-row = template-cell, { template-cell }, NEWLINE ;
@@ -132,7 +127,7 @@ code-attribute = numeric-cell | code-value | catalog-name, "::", "[", "]" | memb
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
-projected-piece = byte-part | family-parameter | "..", name-part, ".", name-part
+projected-piece = byte-part | CORE-NAME | "{", CORE-NAME, "}" | "..", name-part, ".", name-part
                 | name-part, "::", name-part, ".", name-part ;
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 (* A final header can receive its body at instantiation. *)
@@ -146,28 +141,26 @@ family-declaration = family-member | template-table | logical-type-decl | ambien
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" | "trap" ), [ "ambient" ] ;
 family-member = logical-procedure | frame-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
-              | ( "places" | composed-keyword ), ":", place-type, NEWLINE
-              | ( "places" | template-keyword ), typed-groups, NEWLINE
+              | "places", ":", place-type, NEWLINE
+              | "places", typed-groups, NEWLINE
               | signature-declaration, NEWLINE ;
-signature-declaration = ( "signature" | composed-keyword ), [ "edit" ], ":", typed-role, { [ "," ], typed-role }
+signature-declaration = "signature", [ "edit" ], ":", typed-role, { [ "," ], typed-role }
                       | [ "pub" ], "signature", place-name, [ "cold" ], ( logical-signature | frame-signature ), [ authority ] ;
 typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = name-part, { name-part }, ":", role-type ;
 family-header = [ "pub" ], "family", template-head ;
-literal-table = [ pub-keyword ], static-keyword, ( "table" | template-keyword ), name-part,
+literal-table = [ "pub" ], "static", "table", name-part,
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
 generated-rows = generated-row, { generated-row } ;
-generated-row = literal-table-line | catalog-call
+generated-row = literal-table-line
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
               | "static", "for", family-parameters, "in", family-rows,
                 NEWLINE, INDENT, generated-rows, DEDENT ;
-(* A caller block supplies rows at the fragment's splice. *)
-catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-binding = "static", family-parameter, ":=", logical-value ;
 static-header = "static", "for", family-parameters, "in", family-rows ;
 fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
@@ -176,25 +169,24 @@ template-names = template-parameter, { ",", template-parameter } ;
 (* Substitution turns the attached annotation into a place-type. *)
 template-parameter = ( [ "syntax" | "place" | "static" ], family-parameter
                      | family-parameter, ":", fragment-input ), [ "=", template-argument ] ;
-(* Fragment inputs, family inputs and static binders share a name reader. *)
-family-parameter = CORE-NAME | "{", CORE-NAME, "}" ;
+(* Fragment inputs, family inputs and static binders share a name reader.
+   Quote reserved names at each use, including statement keywords, integer types and intrinsics. *)
+family-parameter = CORE-NAME ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", template-use ;
-(* The argument reader binds a name after the statement has been selected. *)
-template-use = ( CORE-NAME | family-name ), { ".", CORE-NAME }, template-arguments ;
+(* A call names a declaration visible in its lexical scope. *)
+template-use = CORE-NAME, { ".", CORE-NAME }, template-arguments ;
 fragment-call = "expand", template-use ;
-(* A syntax input can supply a keyword or an operator.
-   A bare name or a single word with bound {name} pieces qualifies.
-   KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
-   Local loop binders are visible only inside their indented body. *)
-template-keyword = { KEYWORD-PART }, KEYWORD-END ;
-composed-keyword = KEYWORD-PART, template-keyword ;
-template-statement = template-keyword, [ template-use | logical-values ] ;
+(* BOUND-NAME denotes a visible template input, static column or static local.
+   An input supplies a whole operand. Each hole in a generated name
+   reads its own lexical binding. Grammar words are literal. *)
+bound-input = BOUND-NAME | "{", BOUND-NAME, "}" ;
+bound-name = [ code-name ], "{", BOUND-NAME, "}", { code-name | INT | "{", BOUND-NAME, "}" } ;
 (* A bare fragment parameter captures one value. A place parameter
    names storage, a static parameter supplies compile-time data and
-   a syntax parameter substitutes text. FRAGMENT-TOKEN excludes
+   a syntax parameter supplies one complete operand. FRAGMENT-TOKEN excludes
    brackets, semicolons and end of input. *)
 fragment-input = fragment-part, { fragment-part } ;
 fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-part }, "]"
@@ -214,10 +206,10 @@ family-rows = family-range | named-rows | "[", [ family-lines, [ NEWLINE ] ], "]
 family-body-rows = family-rows | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
-static-family-cell = family-constant | BE-QUOTED-BYTES | infix-op | static-family-number | "(", static-family-number, ")" ;
+static-family-cell = family-constant | BE-QUOTED-BYTES | static-family-number | "(", static-family-number, ")" ;
 static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
-   Each braced parameter supplies its spelling before name resolution. *)
+   Each hole reads the lexical binding of the enclosed name. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) },
                 ( "(", "..", ")" | [ code-selector ],
@@ -225,8 +217,8 @@ family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) 
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
-declaration-integer = template-keyword | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
-domain-decl = "domain", ( IDENT | template-keyword ), "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
+declaration-integer = bound-input | signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
+domain-decl = "domain", ( IDENT | bound-name ), "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
 (* The two signs of an increment or decrement must be adjacent. *)
 unit-op = "+", "+" | "-", "-" ;
 prefix-op = "!" | "-" | "~" | "await" | "move" | "edit" | "&" ;
@@ -238,10 +230,10 @@ numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<
 (* S-FRAME-001. CORE-NAME is a physical symbol. Backticks quote one symbol.
    Core interprets the assembled operands, including type arguments, windows,
    frame groups and grants, according to the receiving declaration or opcode. *)
-procedure-visibility = [ pub-keyword, [ "policy" ] ] ;
+procedure-visibility = [ "pub", [ "policy" ] ] ;
 (* The mixed reader pairs this header with a Core instruction block through its end row. *)
 core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME, ")" ] ;
-frame-header = procedure-visibility, ( "proc" | template-keyword ), place-name, [ "cold" ], [ progress ], frame-contract ;
+frame-header = procedure-visibility, "proc", place-name, [ "cold" ], [ progress ], frame-contract ;
 frame-procedure = frame-header, logical-body ;
 frame-contract = ( frame-signature | ":", role-path, frame-exits ), [ authority ] ;
 frame-signature = ( "(", [ frame-inputs, [ "," ] ], ")" | frame-inputs ), frame-exits ;
@@ -286,15 +278,13 @@ frame-count-part = frame-word | "(", { frame-count-part }, ")" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", role-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
-function-keyword = "fn" | template-keyword ;
-function-header = procedure-visibility, function-keyword, place-name, [ "cold" ], [ "open", "in", frame-word ],
+function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
-body-arrow = "=>" | template-keyword ;
 (* A function with no statements still has to satisfy its return contract. *)
 logical-procedure = function-header, ( logical-body | NEWLINE ) ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
-logical-body = body-arrow, logical-body-results, [ logical-fallback ], NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
+logical-body = "=>", logical-body-results, [ logical-fallback ], NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
 (* A typed header precedes the Core target sections and their closing end. *)
 callable-header = "fn", place-name, procedure-signature | "proc", place-name, frame-contract ;
 assembly-header = "asm", callable-header ;
@@ -305,7 +295,7 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], callable-header,
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
 input-group = named-input | default-group ;
-default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", ( declaration-integer | IDENT ) ;
+default-group = [ "val" ], name-part, [ ":", role-type ], "=", ( declaration-integer | IDENT ) ;
 input-list = input-group, { [ "," ], input-group } ;
 parenthesized-inputs = "(", [ input-list, [ "," ] ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -334,7 +324,7 @@ logical-statements = ( logical-line | logical-control ), { logical-line | logica
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
 frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), [ "(", logical-value, ")" ],
-                    "[", frame-index, "]", [ "?" ], "=", logical-value ;
+                    "[", frame-index, "]", "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, "=", logical-values | tuple-places, "=", logical-results ;
@@ -347,10 +337,10 @@ tuple-places = destination-names | place-path, ",", place-path, { ",", place-pat
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( name-part | computed-word | frame-place, ".", name-part ), { ( "." | "-" ), name-part | frame-type-arguments } ;
 logical-operand = [ argument-label, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
-logical-update = frame-place, ( numeric-op | template-keyword ), "=", logical-value ;
+logical-update = frame-place, numeric-op, "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
-logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
-member-writes = "set", frame-place, "(", member-write, { [ "," ], member-write }, ")", [ "?" ] ;
+logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments ;
+member-writes = "set", frame-place, "(", member-write, { [ "," ], member-write }, ")" ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value
              | [ logical-value ], "..=", logical-value ;
@@ -358,7 +348,7 @@ frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", 
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
-computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { ( infix-op | template-keyword ), frame-prefix }, "}" ;
+computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ),
               { ".", name-part, [ "(", logical-value, ")", "[", frame-index, "]" ] | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
@@ -374,12 +364,12 @@ plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | catalog-name, "::", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
-(* A selected operator must expand to an infix-op. Bounds and updates require a numeric-op. *)
-logical-value = frame-prefix, { ( infix-op | template-keyword ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
-logical-bound = frame-prefix, { ( numeric-op | template-keyword ), frame-prefix } ;
+(* Write each operator in the expression. Bounds and updates require a numeric-op. *)
+logical-value = frame-prefix, { infix-op, frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
+logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 (* Type arguments touch the preceding name and end before "(" or ".". *)
 frame-prefix = { prefix-op }, frame-primary,
-               { ( "(", [ frame-value-arguments ], ")" | ".", CORE-NAME, [ frame-type-arguments ] | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name, [ frame-type-arguments ] } ;
+               { ( "(", [ frame-value-arguments ], ")" | ".", CORE-NAME, [ frame-type-arguments ] | "[", ( frame-window | frame-index ), "]" ) | ".", family-name, [ frame-type-arguments ] } ;
 frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".
@@ -389,7 +379,7 @@ frame-value-arguments = static-elements | frame-value-argument, { ",", frame-val
 finite-name = CORE-NAME, { ".", CORE-NAME } ;
 finite-cell = INT | finite-name ;
 finite-column = "[", ( static-elements | finite-cell, finite-cell, { finite-cell } ), "]" ;
-column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
+column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")" ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
 positional-cell = ( place-path | computed-word, { ".", name-part } ),
                   { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", CORE-NAME } }
@@ -411,8 +401,8 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    every element of a fixed array or byte table, or a whole finite column. *)
-static-for = ( "static" | template-keyword ), ( "for" | template-keyword ) ;
-static-elements = static-for, family-parameters, "in", family-rows, body-arrow, logical-value ;
+static-for = "static", "for" ;
+static-elements = static-for, family-parameters, "in", family-rows, "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name, [ frame-type-arguments ]
               | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
@@ -454,7 +444,7 @@ logical-line = "on", "fail", logical-line
              | "if", logical-condition, ( logical-transfer | "break" | "continue" | "goto", name-part ), NEWLINE
              | ( logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call | template-statement | lexical-expression
+                 | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment | logical-chain
                  | logical-binding | selected-place, ":=", logical-values
@@ -468,9 +458,9 @@ logical-line = "on", "fail", logical-line
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
-static-iteration = ( static-for | ( "static" | template-keyword ), "expand" ), family-parameters, "in", family-body-rows ;
+static-iteration = ( static-for | "static", "expand" ), family-parameters, "in", family-body-rows ;
 logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
-                | scope | logical-inline | logical-alternate | ( fragment-call | template-statement | lexical-head | scoped-function, lexical-value-body
+                | scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration | static-iteration ),
@@ -483,8 +473,8 @@ scope = "scope", NEWLINE, INDENT,
         ( logical-statements, DEDENT
         | launch, { launch }, [ foreground ], [ logical-statements ], DEDENT,
           [ "else", NEWLINE, INDENT, logical-statements, DEDENT ] ) ;
-launch = CORE-NAME, ":=", "spawn", logical-call, "?", NEWLINE ;
-foreground = [ destination-names, ":=" ], "foreground", logical-call, "?", NEWLINE ;
+launch = CORE-NAME, ":=", "spawn", logical-call, NEWLINE ;
+foreground = [ destination-names, ":=" ], "foreground", logical-call, NEWLINE ;
 logical-iteration = logical-traversal, [ "where", logical-condition ] ;
 logical-traversal = "for", name-part, "in", logical-interval
                   | "for", [ name-part, "," ], logical-item, "in", ( logical-value | collection-path ), [ "over", logical-interval ]
@@ -516,11 +506,11 @@ match-subject = logical-value, [ "as", catalog-name ] | "try", ( logical-call | 
 arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label }
             | outcome, [ ",", outcome ] | "unstarted" | "_" ;
 logical-arm = static-iteration, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT
-            | arm-pattern, body-arrow, ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+            | arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 value-match-head = binding-names, ":=" | destination-names, ":", role-type, ":="
                   | ( tuple-places | frame-place ), "=" | "return" | "fail" | "yield" ;
 value-arm = static-iteration, NEWLINE, INDENT, value-arm, { value-arm }, DEDENT
-          | arm-pattern, body-arrow, ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+          | arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
@@ -550,7 +540,7 @@ permissions = "derive", permission, { permission } ;
 permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
 empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
 place-field = name-part, ":", place-type ;
-record-header = [ "opaque" ], [ "mobile" ], ( "record" | template-keyword ), place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
+record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | [ "mobile" ], "resource", place-name, record-layout, [ anchor ]
               | "host", CORE-NAME ;
 (* GROUP-NAME and GROUP-TAIL accept identifiers and backtick-quoted names.
@@ -566,13 +556,13 @@ packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 product-field = record-field | field-prefix, "..", catalog-name, ":", place-type, [ field-initializer ]
              | default-fields, field-initializer ;
 product-fields = product-field, { product-field }, [ default-fields ] | default-fields ;
-logical-type-decl = indented-impl | [ pub-keyword ], ( named-frame | indented-interface | indented-dynamic | indented-variant
+logical-type-decl = indented-impl | [ "pub" ], ( named-frame | indented-interface | indented-dynamic | indented-variant
                   | record-header, ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE }, [ permissions, NEWLINE ], DEDENT
                     | permissions, NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
                   | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
-                  | "opaque", CORE-NAME, NEWLINE | domain-decl, NEWLINE | ( "type" | template-keyword ), place-name, "=", place-type, NEWLINE ) ;
+                  | "opaque", CORE-NAME, NEWLINE | domain-decl, NEWLINE | "type", place-name, "=", place-type, NEWLINE ) ;
 progress = "[", "deadlock_free", "]" ;
 template-effect-name = [ place-path, "." ], family-name, { ".", ( CORE-NAME | family-name ) } ;
 effect-path = place-path, effect-target ;
@@ -597,12 +587,12 @@ c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
-function-binder = ( ":=" | template-keyword ), [ "move" | template-keyword ], function-keyword ;
+function-binder = ":=", [ "move" ], "fn" ;
 scoped-function = "using", [ "on", "fail" ], name-part, ":", place-type, function-binder ;
 lexical-binding = name-part, [ ":", place-type ], function-binder
                 | scoped-function ;
 lexical-head = lexical-binding, [ procedure-signature ] ;
-lexical-value-body = [ procedure-signature ], body-arrow, logical-body-results ;
+lexical-value-body = [ procedure-signature ], "=>", logical-body-results ;
 lexical-expression = lexical-binding, lexical-value-body ;
 indented-interface = "interface", place-name, interface-body ;
 interface-body = [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
@@ -611,7 +601,7 @@ indented-impl = "impl", [ place-parameters ], place-type, "for", place-type, NEW
                 [ INDENT, { CORE-NAME, "=", frame-word, NEWLINE }, DEDENT ] ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
 indented-dynamic = dynamic-header, NEWLINE | "dynamic", CORE-NAME, interface-body ;
-indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], ( "variant" | template-keyword ), place-name, [ anchor ],
+indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], "variant", place-name, [ anchor ],
                    ( "=", variant-case, { "|", variant-case }, [ permissions ], NEWLINE
                    | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT
                    | permissions, NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, DEDENT ) ;

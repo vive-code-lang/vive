@@ -14,16 +14,16 @@ def prepare(tmp, kind, owned=False, body=None):
     if owned:
         offer = ["tail := i ^ 90", "let item:owner", "owner.from item i tail ?", "using on fail item"]
         args = "move key, move item" if is_map else "move item"
-        remove = ["using old := collection.remove(edit table, &i)?"] if is_map else [
+        remove = ["using old := collection.remove(edit table, &i)"] if is_map else [
             "tail := i ^ 90", "let query:owner", "owner.from query i tail ?", "using query",
-            "using old := collection.take(edit table, &query)?"]
+            "using old := collection.take(edit table, &query)"]
     else:
         offer = []
         args = "move key, i ^ 90" if is_map else "move key"
         remove = [f"if try invoke collection.{take} table i old", "  drop old"]
     if is_map or not owned:
         offer.append("key := i")
-    offer.append(f"added := collection.insert_if_absent(edit table, {args})?")
+    offer.append(f"added := collection.insert_if_absent(edit table, {args})")
     if body is None:
         body = (HERE / ("owners.vive.in" if owned else "words.vive.in")).read_text()
     source = (HERE / "table.vive.in").read_text() + body

@@ -15,7 +15,7 @@ namespace crc16_ansi
     let mask polynomial top:word
     top, mask, polynomial = 32768, 65535, 0x8005
     next:
-    crc_msb_remainder(edit value, ..)?
+    crc_msb_remainder(edit value, ..)
     if count != 0
       count -%= 1
       goto next
@@ -24,7 +24,7 @@ namespace crc16_ansi
   # group in a partial byte and then append the transmitted checksum.
   pub fn octet state byte -> next
     lane := (state >> 8) ^ byte
-    slice(edit lane)?
+    slice(edit lane)
     next = ((state <<% 8) & 65535) ^ lane
 
   # The previous result can seed the next nonoverlapping chunk of a frame.
@@ -38,20 +38,20 @@ namespace crc16_ansi
     while (stop -% p) >= 8
       read src[edit p] u8(octet)
       lane7 := (acc >> 8 ^ octet) +% 0x700
-      slice(edit lane7)?
+      slice(edit lane7)
       read src[edit p] u8(octet)
       lane6 := (acc & 255 ^ octet) +% 0x600
-      slice(edit lane6)?
+      slice(edit lane6)
       static expand i in [5 4 3 2 1 0]
         read src[edit p] u8(lane{i})
         static if i > 0
           lane{i} +%= {(i * 256)}
-        slice(edit lane{i})?
+        slice(edit lane{i})
       acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
     next:
     if p != stop
       byte := src[p]
-      acc .= octet(byte)?
+      acc .= octet(byte)
       p +%= 1
       goto next
     out = acc

@@ -7,5 +7,5 @@ pub fn publish_or_discard<T,R> take pending:T -> result:R
   invoke publish_pending .. else discard
   return
   discard:
-  discard_pending pending ?
+  discard_pending(move pending)
   fail

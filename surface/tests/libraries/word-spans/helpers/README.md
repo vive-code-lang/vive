@@ -3,7 +3,7 @@
 Each pair of bounds applies to the current window. After a call the parent remains usable, including when the returned case is `Err`. See [the client](window.vive).
 
 ```vive
-pub fn nested(xs:span, a b c d i:u32):Read => r.read_part(xs[a..b], c, d, i)?
+pub fn nested(xs:span, a b c d i:u32):Read => r.read_part(xs[a..b], c, d, i)
 ```
 
 Run `python3 -m unittest surface.tests.component.test_word_span_helper_windows` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.

@@ -10,10 +10,10 @@ fn position(n:Wide):Pos => Pos(n)
 
 pub fn run(store:Store, n:Wide):Wide
   view items := store.rows
-  first := Item(items[position(n)?].value)
-  second := Item(items[position(n)?].value)
+  first := Item(items[position(n)].value)
+  second := Item(items[position(n)].value)
   total:Wide := Wide(first) + Wide(second)
-  if items[position(n)?].ready return total + 1
+  if items[position(n)].ready return total + 1
   return total
 
 pub fn pair(store:Store, n:Wide):Wide
@@ -41,7 +41,7 @@ fn helper(store:Store, n:Wide):Wide
 
 pub fn called(store:Store, n:Wide):Wide
   view items := store.rows
-  value := helper(store, n)?
+  value := helper(store, n)
   first := Item(items[0].value)
   return value + Wide(first)
 

@@ -10,7 +10,7 @@ pub fn open(value:Value) -> box:Box
   raw := i64(value)
   let bits:word
   int.bits bits raw
-  return provider.create_box(bits)?
+  return provider.create_box(bits)
 
 fn narrow(bits:word):Value
   let raw:i64
@@ -20,15 +20,15 @@ fn narrow(bits:word):Value
 pub fn add(data:bytes, left:&Box, edit right:Box, count:word):Reply
   subtotal:Value := 0
   for i in ..count
-    temp := open(-1)?
+    temp := open(-1)
     on fail
       invoke close temp either
       fail
     cell := data[i..i+1]
-    sample := provider.sample_box(cell, left, &i, &count)?
+    sample := provider.sample_box(edit cell left, &i, &count)
     match sample
       Exact(n) =>
-        if narrow(n)? != -1
+        if narrow(n) != -1
           invoke close temp either
           return Reply.Err(0)
       Unknown =>
@@ -37,7 +37,7 @@ pub fn add(data:bytes, left:&Box, edit right:Box, count:word):Reply
     if !try invoke provider.load_box(cell, left, right, amount)
       invoke close temp either
       return Reply.Err(0)
-    subtotal += narrow(amount)?
+    subtotal += narrow(amount)
     on fail fail
     invoke close temp either
   return Reply.Ok(subtotal)
@@ -55,7 +55,7 @@ pub fn packed(take left right:Box, n:Value):Pair
 
 pub fn finishPair(take pair:Pair, next:Value):Value
   match move pair
-    Present(n, left, right) => return finish(move left, move right, n)?
+    Present(n, left, right) => return finish(move left, move right, n)
     Empty => return next
 
 pub record Inner stamp:Value first next:Box
@@ -70,5 +70,5 @@ pub fn settleBatch(take carrier:Returned, n:Value):Value
       saved := inner.stamp
       unpack inner stamp first second
       if saved != stamp
-        return finish(move first, move second, n)?
-      return finish(move first, move second, saved)?
+        return finish(move first, move second, n)
+      return finish(move first, move second, saved)

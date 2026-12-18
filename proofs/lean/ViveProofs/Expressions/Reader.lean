@@ -28,7 +28,6 @@ private def readTree (e : Expr) : Option (PLift (WordTree e)) :=
     if binary : fn.unary = false then
       return ⟨.packedBinary chosen binary width (← readTree a).down (← readTree b).down⟩
     else none
-  | .propagate _ (.call t args) => do return ⟨.propagate (← readTree (.call t args)).down⟩
   | _ => none
 termination_by sizeOf e
 

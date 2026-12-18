@@ -2,7 +2,7 @@ import "../../bindings/actor/tick.vive" (Wide, Item, Pair, tick_reply, score)
 import std.owned_vector (vector_init)
 
 pub fn run(n:Wide, flag:bool):Wide
-  using owner := vector_init<word>(0)?
-  match tick_reply(edit owner, Item(n), flag)?
-    Ok(saved) => return score(edit owner, saved.left, saved.ready)?
+  using owner := vector_init<word>(0)
+  match tick_reply(edit owner, Item(n), flag)
+    Ok(saved) => return score(edit owner, saved.left, saved.ready)
     Err(_) => return 0

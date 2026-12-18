@@ -4,6 +4,6 @@ fn biquad_mix<T:float>(sample wet dry history:T) -> output:T
 
 static for F in [f32, f64]
   pub fn biquad_{F}_mix(a w d h:word) -> result:word
-    sample wet dry history := F.from_bits(each [a w d h])?
-    mixed := biquad_mix(..)?
+    sample wet dry history := F.from_bits(each [a w d h])
+    mixed := biquad_mix(..)
     return mixed.bits

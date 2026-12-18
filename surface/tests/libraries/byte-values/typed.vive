@@ -7,20 +7,20 @@ pub domain Tiny = 0..=2
 
 places input:bytes first last inner_first inner_last index:Index
 
-pub fn read(input index):Byte => Byte(input[index])?
-pub fn narrow(input index):Nibble => Nibble(input[index])?
-pub fn positive(input index):Positive => Positive(input[index])?
-pub fn length(input):Index => Index(input.len)?
-pub fn tiny_length(input):Tiny => Tiny(input.len)?
-pub fn literal(input):Byte => Byte(input[1])?
+pub fn read(input index):Byte => Byte(input[index])
+pub fn narrow(input index):Nibble => Nibble(input[index])
+pub fn positive(input index):Positive => Positive(input[index])
+pub fn length(input):Index => Index(input.len)
+pub fn tiny_length(input):Tiny => Tiny(input.len)
+pub fn literal(input):Byte => Byte(input[1])
 
 pub fn window(input first last index):Byte
-  return read(input[first..last], index)?
+  return read(input[first..last], index)
 
 pub fn nested(input first last inner_first inner_last index):Byte
-  return window(input[first..last], inner_first, inner_last, index)?
+  return window(input[first..last], inner_first, inner_last, index)
 
 pub fn window_length(input first last):Index
-  return length(input[first..last])?
+  return length(input[first..last])
 
-pub fn sum_pair(input):Byte => Byte(input[0] + input[1])?
+pub fn sum_pair(input):Byte => Byte(input[0] + input[1])

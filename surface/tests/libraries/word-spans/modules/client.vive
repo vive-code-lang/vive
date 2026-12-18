@@ -3,11 +3,11 @@ import "../helpers/window.vive" as w
 pub import "../reader.vive" as r (Read, Reuse, Result)
 pub import "../helpers/unlinked.vive" (run)
 
-pub fn scalar_window(xs:span, a b:u32):u32 => r.count(xs[a..b])?
-pub fn read_window(xs:span, a b i:u32):Read => r.read(xs[a..b], i)?
-pub fn provider_window(xs:span, a b i:u32):Read => r.read_part(xs, a, b, i)?
-pub fn whole_control(xs:span, i:u32):Read => r.read(xs, i)?
-pub fn nested(xs:span, a b c d i:u32):Read => w.read_window(xs[a..b], c, d, i)?
-pub fn reuse_parent(xs:span, a b:u32, mode:u8):Reuse => w.reuse_parent(..)?
-pub fn guard_window(xs:span, a b:u32, mode:u8):u8 => w.guard_window(..)?
-pub fn ordered(xs:span, a b:u32, mode:u8):Result<u8,u8> => w.ordered(..)?
+pub fn scalar_window(xs:span, a b:u32):u32 => r.count(xs[a..b])
+pub fn read_window(xs:span, a b i:u32):Read => r.read(xs[a..b], i)
+pub fn provider_window(xs:span, a b i:u32):Read => r.read_part(xs, a, b, i)
+pub fn whole_control(xs:span, i:u32):Read => r.read(xs, i)
+pub fn nested(xs:span, a b c d i:u32):Read => w.read_window(xs[a..b], c, d, i)
+pub fn reuse_parent(xs:span, a b:u32, mode:u8):Reuse => w.reuse_parent(..)
+pub fn guard_window(xs:span, a b:u32, mode:u8):u8 => w.guard_window(..)
+pub fn ordered(xs:span, a b:u32, mode:u8):Result<u8,u8> => w.ordered(..)

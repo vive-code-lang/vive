@@ -4,5 +4,5 @@ import proc mix
 
 pub fn raw(n:N) -> v0:word v1:N
   if try invoke mix(word(n), v)
-    return 0, N(v)?
+    return 0, N(v)
   return 1, 0

@@ -161,25 +161,11 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
   let worker ← selected.context.val.find? name
   return use selected worker
 
-def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : List Ty)
-    (places : List (Ty × Nat)) : Bool := Id.run do
-  let check := fun {g : Checked} (r : ScalarInputs.Reader g) (q : CheckedProc) =>
-    let storage := r.context.val
-    let writes := StorageInputs.candidates storage q
-    places.all fun (ty,k) => !ty.owns || (StorageInputs.review storage q k writes).isNone
-  -- A loan of T may grant access to destinations only after substitution.
-  -- Check the worker's own read promises as well as the borrowed actuals.
-  let arena := fun (ty : Ty) => ty.owns && e.arenas.get.any (·.contains ty)
-  if types.any arena || places.any (arena ·.1) then
-    let result := selectedInputs e target types fun {g} r q =>
-      check r q && (ScalarInputs.checkRequiredReadOnly g).isOk
-    if let some ok := result then return ok
-  if places.isEmpty || check e.scalars target then return true
-  if p.methods.isEmpty then return false
-  -- Only dispatch to another body can avoid a write in this one.
-  let redirects := (e.scalars.context.val.methods.get.read.lookup target.decl.name).isSome ||
-    target.code.any (· matches .step (.call ..) ..)
-  return redirects && (selectedInputs e target types fun r q => check r q).getD false
+/-- A substitution can expose destination storage behind a promised read. -/
+def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : List Ty) : Bool := Id.run do
+  unless types.any (fun ty => ty.owns && e.arenas.get.any (·.contains ty)) do return true
+  let selected := selectedInputs e target types fun {g} _ _ => (ScalarInputs.checkRequiredReadOnly g).isOk
+  return selected.getD true
 
 /-- A receiver binding is fixed when no exact override can take precedence. -/
 def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) : Option ProcInstance := do

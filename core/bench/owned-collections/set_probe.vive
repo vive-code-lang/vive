@@ -26,15 +26,15 @@ fn probe_read key:&ProbeKey, id
   guard key.id == id && data[0] == probe_word(id)
 
 fn probe_erase edit keys:Keys, id
-  using query := probe_make(id)?
-  members.erase(edit keys, &query)?
-  probe_read(&query, id)?
+  using query := probe_make(id)
+  members.erase(edit keys, &query)
+  probe_read(&query, id)
 
 fn probe_take edit keys:Keys, id
-  using query := probe_make(id)?
-  using resident := members.take(edit keys, &query)?
-    probe_read(&resident, id)?
-  probe_read(&query, id)?
+  using query := probe_make(id)
+  using resident := members.take(edit keys, &query)
+    probe_read(&resident, id)
+  probe_read(&query, id)
 
 pub fn set_probe -> result
   let keys:Keys
@@ -43,20 +43,20 @@ pub fn set_probe -> result
   on fail fault()
   refused := 0
   for id in 1..34
-    key := probe_make(id)?
+    key := probe_make(id)
     if !try invoke members.insert_if_absent(edit keys, move key, added)
       using key
-      probe_read(&key, id)?
+      probe_read(&key, id)
       refused = id
       break
     guard added == 1
 
   if refused == 0
-    probe_erase(edit keys, 1)?
-    probe_erase(edit keys, 17)?
+    probe_erase(edit keys, 1)
+    probe_erase(edit keys, 17)
     # The vacancy must not hide the duplicate later in the chain.
-    guard members.insert_if_absent(edit keys, probe_make(33)?)? == 0
-    key := probe_make(34)?
+    guard members.insert_if_absent(edit keys, probe_make(33)) == 0
+    key := probe_make(34)
     if try invoke members.take(edit keys, &key, saved) then fault()
     if !try invoke members.insert_if_absent(edit keys, move key, added) then fault()
     guard added == 1
@@ -65,7 +65,7 @@ pub fn set_probe -> result
   digest := 0
   while id != 0
     if refused != 0 || (id != 1 && id != 17)
-      probe_take(edit keys, id)?
+      probe_take(edit keys, id)
       digest += id
     id -= 1
   guard members.len(&keys) == 0
@@ -74,13 +74,13 @@ pub fn set_probe -> result
 # Two vacancies must stay usable across growth. Check 0 through 17 except 1 and 4.
 pub fn set_reuse -> result
   on fail fault()
-  using keys := members.init<word>(8)?
+  using keys := members.init<word>(8)
   for id in 0..=17
     if id == 8
-      members.erase(edit keys, 1)?
-      members.erase(edit keys, 4)?
+      members.erase(edit keys, 1)
+      members.erase(edit keys, 4)
     key := id
-    guard members.insert_if_absent(edit keys, move key)? == 1
+    guard members.insert_if_absent(edit keys, move key) == 1
   guard members.len(&keys) == 16
   result = 0
   for id in 0..=17

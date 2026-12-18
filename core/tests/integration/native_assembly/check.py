@@ -68,11 +68,11 @@ asm fn put:Write
 end
 pub fn apply(edit dst:Area, src:word) -> answer:word
   guard dst.len >= 8
-  return put(edit dst, src)?
+  return put(edit dst, src)
 """
     source.write_text(body)
     subprocess.check_output(command)
-    physical = body.replace("return put(edit dst, src)?", "invoke put(dst, src, answer) ?")
+    physical = body.replace("return put(edit dst, src)", "invoke put(dst, src, answer) ?")
     source.write_bytes(physical.replace("\n", "\r\n").encode())
     typed = subprocess.check_output(command)
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
@@ -120,7 +120,7 @@ instantiate Store CopyTo
         assert subprocess.check_output(command) == typed
     # The caller supplies the instruction block. Its operand keeps its
     # name even when it matches the fragment's length parameter.
-    source.write_text("""asm fragment Add src
+    source.write_text("""asm fragment Add static src
   static for i in (
     0)..(
     src)
@@ -128,15 +128,22 @@ instantiate Store CopyTo
 asm fragment Arm arch
   target arch
   instructions
-    expand Add 2
+    expand Add (1 + 1)
 asm fn step(src:word) -> result:word
   expand Arm aarch64
 end
 pub fn apply(src:word) -> result:word
-  return step(src)?
+  return step(src)
 """)
     arm = subprocess.check_output(command)
     assert b"add %[result], %[src], #(8*0)" in arm and b"add %[result], %[src], #(8*1)" in arm
+    assembly = source.read_text()
+    source.write_text(assembly.replace("Arm arch\n  target arch", "Arm target\n  target {target}"))
+    assert subprocess.check_output(command) == arm
+    forged = assembly.replace("Arm arch\n  target arch", "Arm marker arch\n  tar{marker} {arch}")
+    source.write_text(forged.replace("Arm aarch64", "Arm get aarch64"))
+    refused = subprocess.run(command, capture_output=True)
+    assert refused.returncode and b"write 'target' directly" in refused.stderr
     source.write_text("""asm fn copy_bits src:word -> result:word
   target __mips64 __mips_hard_float
   instructions first second:!$f[0..2]
@@ -144,7 +151,7 @@ pub fn apply(src:word) -> result:word
     mov.d @second, @first
     dmfc1 %[result], @second
 end
-pub fn apply(src:word):word => copy_bits(src)?
+pub fn apply(src:word):word => copy_bits(src)
 """)
     mips = subprocess.check_output(command)
     assert b"mov.d $f1, $f0" in mips and b'"$f0", "$f1"' in mips
@@ -164,7 +171,7 @@ pub family Paint Source
         static n := color::Red
         movq ${n}, %[width]
   end
-  pub fn value():word => lanes()?
+  pub fn value():word => lanes()
 record Swatch shade:word derive copy forget
 pub asm fragment Tint
   static for field index in Swatch(..)
@@ -179,19 +186,41 @@ asm fn ink_leaf -> width:word
   instructions
     expand Tint
 end
-pub fn ink():word => ink_leaf()?
+pub fn ink():word => ink_leaf()
 """)
     source = tmp / "colors.vive"
     source.write_text("""import palette (Paint)
 import tint (ink)
 codes Ink = Red=3
 instantiate Paint Ink
-pub fn main():word => value()? *% 10 +% ink()?
+pub fn main():word => value() *% 10 +% ink()
 """)
     generated = subprocess.check_output([ISSUER, source, "--trust-asm-module", source, "--trust-asm-module", leaf])
     assert generated.count(b'movq $7,') == 2 and b'movq $3,' in generated
     if platform.machine().lower() in {"amd64", "x86_64"}:
         assert run_main(tmp / "colors", generated) == 37
+
+
+def check_immediates(tmp):
+    (tmp / "bits.vive").write_text("""asm fragment Send(op,mask)
+  |> {op} ${mask}, %[width]
+pub asm fragment Bits(ops=[dd 010,nd 15],static start=010)
+  |> movq ${start}, %[width]
+  static for part mask in ops
+    expand Send(a{part}q,mask)
+""")
+    source = tmp / "digits.vive"
+    source.write_text("""import bits (Bits)
+asm fn digits -> width:word
+  target x86_64
+  expand Bits()
+end
+pub fn main():word => digits()
+""")
+    code = subprocess.check_output([ISSUER, source, "--trust-asm-module", source])
+    assert b"movq $10," in code and b"addq $010," in code
+    if platform.machine().lower() in {"amd64", "x86_64"}:
+        assert run_main(tmp / "digits", code) == 2  # (10 + 0o10) & 15
 
 
 def check():
@@ -205,6 +234,7 @@ def check():
         check_table(tmp)
         check_headers(tmp)
         check_imports(tmp)
+        check_immediates(tmp)
         check_memory_inputs(tmp)
         supported = platform.machine().lower() in {"arm64", "aarch64", "amd64", "x86_64"}
         for source, answer in ((SOURCE, 0x0807060504030201),
@@ -231,7 +261,7 @@ def check():
     1: .ascii "??-"
     2:
 end
-pub fn main():word => mark()?
+pub fn main():word => mark()
 """.replace(b"\n", b"\r\n"))
             literal = subprocess.check_output([ISSUER, marker, "--trust-asm-module", marker])
             assert run_main(tmp / "marker", literal) == ord("?")
@@ -347,15 +377,15 @@ pub fn main():word => mark()?
 fragment Select(place result, syntax
 instructions)
   if result != 0
-    result = 7
-  instructions
+    result = instructions
+  else
     /*
     expand Inactive()
     */
     result = 3
 pub fn main() -> result
   result = 1
-  expand Select(result, else)
+  expand Select(result, 7)
 """)
         result = subprocess.check_output([ISSUER, "reference", ordinary, "main"])
         assert json.loads(result) == {"status": "ok", "result": 7}
@@ -365,9 +395,10 @@ pub fn main() -> result
         bad.write_text(lanes.read_text().replace("k[1..3]", "k[3..1]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"invalid register clobber" in refused.stderr
-        bad.write_text(lanes.read_text().replace("LaneProbe(movq,", 'LaneProbe("movq",'))
-        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
-        assert refused.returncode and b"needs an integer or identifier" in refused.stderr
+        for invalid in ('"movq"', '1+2'):
+            bad.write_text(lanes.read_text().replace("LaneProbe(movq,", f"LaneProbe({invalid},"))
+            refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+            assert refused.returncode and b"needs an integer or identifier" in refused.stderr
         bad.write_text(lanes.read_text().replace("in - ok - err -", "in x:word ok = err =")
                        .replace("call supported ->", "call supported 0 ->"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)

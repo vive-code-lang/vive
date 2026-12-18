@@ -22,12 +22,12 @@ class ResourceViewAdapter(unittest.TestCase):
         self.body = self.policy.read_text()
 
     def test_a_read_only_owner_cannot_authorize_a_write_or_take(self):
-        old = 'return counts(&queue.backing, size, limit)?'
-        callback = 'check := fn(view input:Queue)\n      d.clear(edit input.backing)?\n    check(queue)?'
+        old = 'return counts(&queue.backing, size, limit)'
+        callback = 'check := fn(view input:Queue)\n      d.clear(edit input.backing)\n    check(queue)'
         for statement, name, declaration in [
-            ('d.clear(edit queue.backing)?', 'd.clear', 'fn inspect('),
-            ('n := Count(d.pop_front(edit queue.backing)?)', 'd.pop_front', 'fn inspect('),
-            ('finish(move queue)?', 'finish', 'fn inspect('),
+            ('d.clear(edit queue.backing)', 'd.clear', 'fn inspect('),
+            ('n := Count(d.pop_front(edit queue.backing))', 'd.pop_front', 'fn inspect('),
+            ('finish(move queue)', 'finish', 'fn inspect('),
             (callback, 'd.clear', 'fn(view input:Queue)'),
         ]:
             text = self.body.replace(old, statement + '\n    return 0, 0')
@@ -42,7 +42,7 @@ class ResourceViewAdapter(unittest.TestCase):
                     self.assertIn('edit deq:d.Deque', caught.exception.message)
 
     def test_wrong_mode_on_a_frame_call_names_the_selected_operation(self):
-        old = 'return counts(&queue.backing, size, limit)?'
+        old = 'return counts(&queue.backing, size, limit)'
         effect = 'invoke d.clear<word>(move queue.backing) either\n    return 0, 0'
         self.policy.write_text(self.body.replace(old, effect))
         with self.assertRaisesRegex(Diagnostic, r"d\.clear<word>\.deq"):

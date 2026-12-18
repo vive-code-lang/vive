@@ -11,6 +11,9 @@ signature<T> edit: vec:Vector<T>
 arithmetic wrapping
 
 # The two providers bind the same range operations to private workers.
+fragment ExchangeItems place data place i place j
+  buffer.swap data i j ?
+
 pub family VectorPartition
   fn insertion<T>(vec, base end probing) -> complete
     expand IndexedInsertion vec vector_compare_at buffer.swap ..
@@ -19,17 +22,17 @@ pub family VectorPartition
   fn partition<T>(vec, base end) -> low high
     last := end - 1
     pivot := base + ((end - base) >> 1)
-    if vector_compare_at(&vec, base, pivot)? == 2
+    if vector_compare_at(&vec, base, pivot) == 2
       buffer.swap vec base pivot ?
-    if vector_compare_at(&vec, pivot, last)? == 2
+    if vector_compare_at(&vec, pivot, last) == 2
       buffer.swap vec pivot last ?
-      if vector_compare_at(&vec, base, pivot)? == 2
+      if vector_compare_at(&vec, base, pivot) == 2
         buffer.swap vec base pivot ?
     invoke partition_at .. ?
 
   fn partition_at<T>(vec, base end pivot) -> low high
     let last:word
-    expand Partition vec vector_compare_at buffer.swap ..
+    expand Partition vec vector_compare_at ExchangeItems ..
 
 namespace order
   instantiate VectorPartition
@@ -43,7 +46,7 @@ namespace order
 namespace vector
   pub fn sort_unstable<T>(vec)
     n := vec.len
-    direction := order_direction(&vec, n)?
+    direction := order_direction(&vec, n)
     if direction == 0 return
     if direction == 1
       invoke vector_reverse vec 0 n ?

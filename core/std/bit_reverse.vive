@@ -11,5 +11,5 @@ pub fn bits_reverse16(edit value:word)
 # The high octet of the reversed halfword is the reversed low octet.
 pub fn bits_reverse8(edit value:word)
   tabulate u8 256
-  bits_reverse16(edit value)?
+  bits_reverse16(edit value)
   value >>= 8

@@ -34,16 +34,17 @@ def canonical (q : CheckedProc) : CheckedProc :=
 structure Source (c : Bodies) (b : Body) (q : CheckedProc) : Prop where
   decl : q.decl = b.decl
   graph : q.graph = SSA.build b.decl b.code c.signatures
+  callback : q.selectedCallback? = none
 
 theorem source (done : c.admit b plan = .ok q) : Source c b q := by
   unfold Bodies.admit at done
   split at done
   · cases Except.ok.inj done
-    exact ⟨rfl,rfl⟩
+    exact ⟨rfl,rfl,rfl⟩
   simp only [pure_bind] at done
   obtain ⟨⟨_,_,_⟩,_,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl⟩
 
 def recreate (c : Bodies) (b : Body) (data : Payload) :=
   {CheckedProc.ofCode b.decl b.code data.unwind data.occupied c.signatures with implicitForgets := data.forgets}
@@ -51,7 +52,7 @@ def recreate (c : Bodies) (b : Body) (data : Payload) :=
 theorem recreated (ready : Source c b q) : recreate c b (payload q) = q := by
   conv => rhs; rw [←canonical_eq q]
   unfold recreate canonical payload
-  simp only [CheckedProc.ofCode,CheckedProc.ofFrame,ready.decl,ready.graph]
+  simp only [CheckedProc.ofCode,CheckedProc.ofFrame,ready.decl,ready.graph,ready.callback]
 
 private theorem declaration (c : Bodies) (b : Body) : (key c b).decl = b.decl ∧ (key c b).code = b.code := ⟨rfl,rfl⟩
 

@@ -224,4 +224,19 @@ theorem Rendered.source_bytes {name token : String} (h : Rendered (.source decl 
   obtain ⟨values,rows,rfl⟩ := source_parts parts
   exact ⟨cs,j,values,schema,field,bytes,rows,ViveProofs.CodeColumns.joined_bytes _⟩
 
+theorem materialized (h : materialize grouped path codes move rs = .ok out) (mem : r ∈ out.toList) :
+    ∃ item ∈ rs.toList, Rewritten codes item r := by
+  unfold materialize at h
+  split at h
+  · have read := Vive.Core.Result.mapM_list (Vive.Core.Result.of_mapError h)
+    exact (Matches.mapM (fun x y h => rewritten (scope:=codes) (path:=path) (row:=x) (result:=y) h) read).member mem
+  · cases h
+    exact ⟨r,mem,Or.inl rfl⟩
+
+theorem Rewritten.site (h : Rewritten codes parent r) :
+    r = parent ∨ ∃ role, r.origin = {number:=parent.origin.number,role} := by
+  rcases h with rfl | ⟨_,_,rfl⟩
+  · exact .inl rfl
+  · exact .inr ⟨_,rfl⟩
+
 end ViveProofs.Parser.Family.Projection

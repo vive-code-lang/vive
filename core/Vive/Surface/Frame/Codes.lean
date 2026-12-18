@@ -84,8 +84,16 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
   let group := attrs.elim group group.withAttributes
   return ({codes with direct := codes.direct.insert name group},group)
 
+/-- Named rows contain labels or materialized values. A copied reference
+    could resolve against a different catalog in every importing module. -/
+def checkNamedRow (row : Source.Line) : Except String Unit := do
+  for cell in row.words do
+    if !Core.ByteLiterals.quoted cell && !Core.ByteLiterals.packed cell && Text.hasPair cell ':' then
+      invalidCodeRow row s!"resolve '{cell}' before storing it in a named table. Use 'static value := ...' in a derived table for integers or a typed column for bytes"
+
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
+  if d.words matches ["static","table",_] then d.body.forM checkNamedRow
   return codes.includeTable d
 
 namespace CodeColumns
@@ -185,7 +193,7 @@ def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Code
 def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token :=
   group.test.get.val.map site.token
 
-/-- A word-valued static expression needs the cell itself. Other
+/-- A static expression or closed default needs the cell itself. Other
     expressions index the column's table after resolving the same name. -/
 abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 
@@ -195,7 +203,8 @@ def Codes.missingReference (codes : Codes) (token : Token) (name member : String
   else Codes.unknownFamily name (if member == "[" || read == .count then none else some member)
 
 def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
-    (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : SyntaxResult (Array Token) := do
+    (name member : String) (read : CodeRead) (readCell : Option ColumnReader) :
+    SyntaxResult (Array Token) := do
   -- A dotted family can span several tokens. Keep its full name at
   -- the first token's site when reporting a failed reference.
   let fail {α : Type} (msg : String) : SyntaxResult α := .error ⟨{token with text := name},msg⟩
@@ -203,36 +212,37 @@ def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
     if let .column col := read then return result.push (col.token token.toSite)
   let some group := codes.group? name
     | fail (codes.missingReference token name member read)
+  let literal := fun (n : Nat) => {token with text := toString n}
   if member == "[" && result.back?.any (·.text == "in") then
     return result.push {token with text := "["}
   if member == "*" then
-    if read == .count then return result.push {token with text := toString group.members.size}
+    if read == .count then return result.push (literal group.members.size)
     unless result.back?.any (·.text == "in") do
       fail "use a whole code family after 'in'"
     return result ++ group.membership token.toSite
   match group.value name member (read == .mask) with
   | .error msg => fail msg
   | .ok value =>
-    let ordinal := {token with text := toString value}
     match read with
     | .column col =>
       match readCell with
       | none =>
-        -- A deferred read resolves the written family where it was selected.
         let site := token.toSite
-        return result ++ #[(ColumnName.mk name col.field).token site,site.token "[",ordinal,site.token "]"]
+        return result ++ #[(ColumnName.mk name col.field).token site,site.token "[",literal value,site.token "]"]
       | some atRow =>
         match atRow group col.qualified value with
-        | .ok digits => return result.push {token with text := digits}
+        | .ok cell => return result.push {token with text := cell}
         | .error msg => fail msg
-    | _ => return result.push ordinal
+    | _ => return result.push (literal value)
 
+/-- Bind each selected catalog at its lexical site. -/
 def Codes.bindReferences (codes : Codes) (tokens : Array Token)
     (readCell : Option ColumnReader) : SyntaxResult (Array Token) :=
   if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[] 0
   else .ok tokens
 where
-  go (i : Nat) (subset : Option (String × Site)) (result : Array Token) (skip : Nat) : SyntaxResult (Array Token) := do
+  go (i : Nat) (subset : Option (String × Token)) (result : Array Token) (skip : Nat) :
+      SyntaxResult (Array Token) := do
     if h : i < tokens.size then
       let token := tokens[i]
       -- Bare members use the subset's scope. Elsewhere only a joined
@@ -246,14 +256,15 @@ where
       if subset.isNone && !name.contains ':' && (skip == i+1 || !(next == "::" || dot)) then
         go (i+1) none (result.push token) rest
       else
-        let context := codes.atSite (subset.elim token.toSite Prod.snd)
+        let source := subset.elim token Prod.snd
+        let context := codes.atSite source.toSite
         let label := match subset with
           | none => Codes.codeAt? name tokens i context
           | some (family,_) =>
             if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
         if let some ⟨name,member,extra,read⟩ := label then
-          go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
-            (← context.expand result token name member read readCell) skip
+          let result ← context.expand result token name member read readCell
+          go (i+1+extra) (if member == "[" then some (name,token) else subset) result skip
         else go (i+1) (if token.text == "]" then none else subset) (result.push token) rest
     else return result
   termination_by tokens.size - i

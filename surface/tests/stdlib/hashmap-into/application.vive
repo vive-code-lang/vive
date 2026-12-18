@@ -6,34 +6,34 @@ pub domain Mode = 0..=2
 
 pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   on fail return 1, 0, 0, 0
-  map := h.init<word,word>(4)?
+  map := h.init<word,word>(4)
   on fail
     drop map
     return 2, 0, 0, 0
   guard mode != 2
   static for k in [first, second, third]
-    guard insert_if_absent(edit map,k,k+10)? == 1
+    guard insert_if_absent(edit map,k,k+10) == 1
   bits := 0
-  mark(edit bits,1,h.len(map)? == 3)?
-  room := h.capacity(map)?
+  mark(edit bits,1,h.len(map) == 3)
+  room := h.capacity(map)
   if mode == 0
-    mark(edit bits,2,room == 6)?
+    mark(edit bits,2,room == 6)
   else
     static for k mask in [first 2, second 4, third 8]
-      mark(edit bits,mask,h.remove(edit map,k)? == k+10)?
-    mark(edit bits,16,h.len(map)? == 0)?
-    mark(edit bits,32,h.is_empty(map)? == 1)?
-  iter := h.into_iter(move map)?
+      mark(edit bits,mask,h.remove(edit map,k) == k+10)
+    mark(edit bits,16,h.len(map) == 0)
+    mark(edit bits,32,h.is_empty(map) == 1)
+  iter := h.into_iter(move map)
   on fail
     drop iter
     return 2, 0, 0, 0
-  count := h.into_len(iter)?
+  count := h.into_len(iter)
   if mode == 0
-    mark(edit bits,4,count == 3)?
+    mark(edit bits,4,count == 3)
   else
-    mark(edit bits,64,count == 0)?
+    mark(edit bits,64,count == 0)
     view := &iter
-    mark(edit bits,128,h.into_len(view)? == 0)?
+    mark(edit bits,128,h.into_len(view) == 0)
   invoke map_into_discard iter else broken
   if mode == 0
     return 0, count, room, bits | 8

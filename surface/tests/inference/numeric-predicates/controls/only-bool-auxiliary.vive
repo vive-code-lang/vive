@@ -1,2 +1,2 @@
 fn flag<T:integer>(enabled:bool):bool => enabled
-pub fn run():bool => flag(true)?
+pub fn run():bool => flag(true)

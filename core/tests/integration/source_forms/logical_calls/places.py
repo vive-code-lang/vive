@@ -11,13 +11,13 @@ class Places(Caller):
         fn = self.export("""record Box value:owner
 signature Data take value:owner
 pub fn caller(i:word):word
-  using box := Box(owner.from(3)?)
+  using box := Box(owner.from(3))
   worker := fn(..g:Data):word
     using g.value
-    g.value[0] = box.value[0]? +% g.value[0]?
-    return g.value[i]?
-  own := owner.from(7)?
-  return worker(move own)?
+    g.value[0] = box.value[0] +% g.value[0]
+    return g.value[i]
+  own := owner.from(7)
+  return worker(move own)
 """, [WORD], outputs=1)
         self.check_framed()
         assert observe(fn, 0) == (10,)
@@ -26,21 +26,26 @@ pub fn caller(i:word):word
     def test_inner_column_selects_the_byte_to_write_after_a_relay(self):
         source = """bytefields Left 2 tag:u8@0
 bytefields Right 2 tag:u8@1
-fragment Write(place data, syntax key)
-  static for {key} in [Right]
+fragment Write(place data, syntax layouts)
+  static for key in layouts
     bytes.write data {key}.tag 77 ?
-fragment Relay(place data, syntax key=Left)
-  expand Write(data,{key})
+fragment Relay(place data, syntax key=Right)
+  expand Write(data,[key])
 pub fn caller(edit src:mutbytes):word
-  expand Relay(src,Left)
+  expand Relay(src,Right)
   return 77
 """
-        for text in (source, source.replace("Relay(src,Left)", "Relay(src)")):
+        for call, short, expected in (
+            ("Relay(src,Right)", 1, [5, 77]),
+            ("Relay(src)", 1, [5, 77]),
+            ("Relay(src,Left)", 0, [77, 11]),
+        ):
+            text = source.replace("Relay(src,Right)", call)
             fn = self.export(text, [BYTE, c.c_size_t], outputs=1)
             self.check_framed("sourceOwnership")
             data = (c.c_uint8 * 2)(5, 11)
-            assert not fn(data, 1, c.byref(WORD())) and list(data) == [5, 11]
-            assert observe(fn, data, 2) == (77,) and list(data) == [5, 77]
+            assert not fn(data, short, c.byref(WORD())) and list(data) == [5, 11]
+            assert observe(fn, data, 2) == (77,) and list(data) == expected
 
     def test_quoted_pieces_join_after_selecting_the_code_and_field(self):
         source = """codes Left_Code = N=2
@@ -49,12 +54,11 @@ bytefields Right_Tag 4 tag:u8@1
 fragment Label(place data, syntax key)
   data.u16le[@word({key}_Code::N)] = 513
 fragment Write(place data, syntax `key`, syntax tail)
-  static for {key} in [Right]
-    bytes.write data {`key`}_{tail}.tag 77 ?
+  bytes.write data {`key`}_{tail}.tag 77 ?
 pub fn caller(edit src:mutbytes):word
   expand Label(src,`Left`)
-  static for (Left,suffix) in [(Right,`Tag`)]
-    expand Write(src,`Left`,{suffix})
+  static for (Right,suffix) in [(`Left`,`Tag`)]
+    expand Write(src,Right,suffix)
   return 77
 """
         fn = self.export(source, [BYTE, c.c_size_t], outputs=1)
@@ -64,15 +68,35 @@ pub fn caller(edit src:mutbytes):word
         self.source.write_text(source.replace("Left_Tag 4 tag", "Left_Tag 4 other"))
         self.assert_rejected([VIVE, "check", self.source], "unknown byte field 'Left_Tag.tag'")
 
+    def test_quoted_destinations_preserve_subtraction(self):
+        source = """record Row `saved-price`:word derive copy forget
+fn give(n:word) -> value:word
+  value = n
+pub fn caller(key pair:word):word
+  invoke give(9, `key-pair`)?
+  set(`delta-value`, key - pair)
+  a:word[2] := [`key-pair`, `delta-value`]
+  edit a[0] as item -> `saved-value`:word?
+    yield item
+  row := Row(0)
+  set(row.`saved-price`, `saved-value`)
+  return row.`saved-price` +% `delta-value`
+"""
+        fn = self.export(source, [WORD, WORD], outputs=1)
+        self.assertEqual(observe(fn, 10, 2), (17,))
+        for destination in ("key - pair", "row.saved - price"):
+            self.source.write_text(source.replace("set(row.`saved-price`", f"set({destination}"))
+            self.assert_rejected([VIVE, "check", self.source], "hyphenated name")
+
     def test_quoted_static_cell_selects_exactly_one_layout(self):
         fn = self.export("""codes Check_Beta = N=3
 bytefields Lane_ 2 tag:u8@0
 bytefields Beta 4 tag:u8@0
 bytefields Lane_Beta 3 tag:u8@0
 fragment Write(place data, place width, syntax key)
-  static for {item} in [Lane_{key}]
-    data.u8[{item}.extent] = 71
-  sizes:word[1] := [static for {item} in [Lane_{key}] => {item}.extent]
+  static for item in [Lane_{key}]
+    data.u8[item.extent] = 71
+  sizes:word[1] := [static for item in [Lane_{key}] => item.extent]
   static n := Check_{key}::N
   static if n == 3 && n in [Check_{key}::N]
     width = sizes[0]
@@ -92,11 +116,11 @@ fragment Bind(place i, syntax f, syntax key=grp)
   f := fn(..{key}:Data):word
     using {key}.value
     place item = {key}.value
-    return item[i]?
+    return item[i]
 pub fn caller(i:word):word
   expand Bind(i, worker)
-  arg := owner.from(23)?
-  return worker(move arg)?
+  arg := owner.from(23)
+  return worker(move arg)
 """, [WORD], outputs=1)
         self.check_framed()
         assert observe(fn, 0) == (23,)
@@ -112,15 +136,15 @@ fn paint(input:&word, n:word, edit output:word)
   output = input +% n
 pub fn caller(edit rows:mutview<Row>, edit i:word):word
   on fail return 99
-  CALL?
+  CALL
   return 1
 """
         for call, shared in (
-            ("paint(rows[i].a, bump(edit i)?, edit rows[i].b)", False),
-            ("invoke paint(rows[i].a, bump(edit i)?, rows[i].b)", False),
-            ("paint(&rows[i].a, bump(edit i)?, edit rows[i].b)", True),
-            ("invoke paint(&rows[i].a, bump(edit i)?, rows[i].b)", True),
-            ("rows[i].a.paint(bump(edit i)?, edit rows[i].b)", True),
+            ("paint(rows[i].a, bump(edit i), edit rows[i].b)", False),
+            ("invoke paint(rows[i].a, bump(edit i), rows[i].b)?", False),
+            ("paint(&rows[i].a, bump(edit i), edit rows[i].b)", True),
+            ("invoke paint(&rows[i].a, bump(edit i), rows[i].b)?", True),
+            ("rows[i].a.paint(bump(edit i), edit rows[i].b)", True),
         ):
             with self.subTest(call=call):
                 fn = self.export(source.replace("CALL", call),
@@ -149,8 +173,8 @@ pub fn caller(n) -> direct selected extent
   let box:Holder
   cell.new(box, row)?
   using box
-  box.score.increment()?
-  return box[0].score, read(&box)?, box[0].len
+  box.score.increment()
+  return box[0].score, read(&box), box[0].len
 """, [WORD])
         assert observe(fn, 6) == (10, 10, 9)
         self.check_framed("renderedDestruction")
@@ -174,18 +198,18 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (2, 3, 4)] == [0, 4, 2]
         self.check_framed()
 
-    def test_rebinding_one_input_preserves_the_other_inputs_lender(self):
+    def test_selected_column_preserves_the_other_inputs_lender(self):
         source = """signature Pair left:&owner right:&owner
-fragment Read(place dst, syntax key, syntax peer)
-  static for key in [left]
+fragment Read(place dst, syntax columns, syntax peer)
+  static for key in columns
     pick := fn(..g:Pair):&owner@g.{peer}
       return &g.{peer}
-    using a := owner.from(11)?
-    using b := owner.from(19)?
-    using loan := pick(&a, &b)?
-    dst = loan[0]?
+    using a := owner.from(11)
+    using b := owner.from(19)
+    using loan := pick(&a, &b)
+    dst = loan[0]
 pub fn caller() -> result:word
-  expand Read(result, right, right)
+  expand Read(result, [left], right)
 """
         self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
         self.source.write_text(source.replace("return &g.{peer}", "return &g.{key}"))
@@ -197,16 +221,16 @@ fn find(data:&Row, query:&owner, limit:word) -> item:&owner@data
   guard query[0] < limit
   return &data.value
 pub fn caller(n:word):word
-  using row := Row(owner.from(n +% 10)?)
+  using row := Row(owner.from(n +% 10))
   on fail return 9
-  hit := find(row, owner.from(n)?, 5 - n)?
+  hit := find(row, owner.from(n), 5 - n)
   return hit[0]
 """
         fn = self.export(source, [WORD])
         assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [10, 12, 9, 9]
         self.check_framed()
 
-        fn = self.export(source.replace("find(row,", "find(Row(owner.from(n)?),"), [WORD])
+        fn = self.export(source.replace("find(row,", "find(Row(owner.from(n)),"), [WORD])
         assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [0, 2, 9, 9]
         self.check_framed()
 
@@ -236,9 +260,9 @@ fn mark(edit v:mutview<word>)
   v[v.len - 1] = 7
 pub fn caller(i j:word):word
   on fail return 79
-  using rows := slots.init<Row>(2)?
+  using rows := slots.init<Row>(2)
   for k in 0..2
-    v := buffer.init<word>(3)?
+    v := buffer.init<word>(3)
     using on fail v
       for n in 0..3-k
         buffer.put(v, 0)?
@@ -246,12 +270,12 @@ pub fn caller(i j:word):word
   place p = i
   if j < 2
     i := j
-    mark(edit rows[p].data[1..])?
+    mark(edit rows[p].data[1..])
     return rows[0].data[1] +% 10 *% rows[0].data[2] +% 100 *% rows[1].data[1]
   return 0
 """
         frame = source.replace("place p = i", "place data = rows[i].data").replace(
-            "mark(edit rows[p].data[1..])", "invoke mark(edit data[1..])")
+            "mark(edit rows[p].data[1..])", "invoke mark(edit data[1..])?")
         for body in (source, frame):
             fn = self.export(body, [WORD, WORD])
             assert observe(fn, 0, 1)[0] == 70
@@ -288,7 +312,7 @@ pub proc caller(edit rows:buffer<word>) ok(=) err(=)
   value +%= 1
   fail
 pub fn caller(n:word):word
-  using rows := slots.init<word>(1)?
+  using rows := slots.init<word>(1)
   item := n
   if try slots.put(rows, n, item) return 42 + rows[0]
   if item != n return 100
@@ -308,7 +332,7 @@ pub fn caller(n:word):word
   cell.take(status, ready)
   cell.new(pair, [n, word(ready)])?
   cell.take(pair, words)
-  if try cell.new(box, owner.from(words[0] + 1)?)
+  if try cell.new(box, owner.from(words[0] + 1))
     cell.take(box, data)
     using data
     return data[0] +% words[1]
@@ -323,8 +347,8 @@ pub fn caller(n:word):word
   let cur:array<Rows,prefix>, source:Rows
   array.begin(cur)
   using on fail cur
-    prefix.put(cur, owner.from(n)?)?
-    if try prefix.put(cur, owner.from(7)?)
+    prefix.put(cur, owner.from(n))?
+    if try prefix.put(cur, owner.from(7))
       drop(cur)
       return 100
     array.close(source, cur)?
@@ -338,7 +362,7 @@ pub fn caller(n:word):word
       slots.finish(empty, pool)
       using empty
       return empty.len
-    slots.fill(out, ticket, u8(source[0][0])?)
+    slots.fill(out, ticket, u8(source[0][0]))
   slots.finish(rows, pool)
   using rows
   return word(rows[0]) + 1
@@ -351,7 +375,7 @@ pub fn caller(n:word):word
     def test_put_consumes_scalar_results_and_preserves_their_sources(self):
         fn = self.export("""record Entry value:word derive forget
 pub fn caller(n:word):word
-  using rows := buffer.init<word>(2)?
+  using rows := buffer.init<word>(2)
   k := n
   buffer.put(rows, k)?
   buffer.take(rows, k)?
@@ -367,17 +391,17 @@ pub fn caller(n:word):word
 fn make(edit count:word, key:word) -> out:Item
   count++
   guard key < 4
-  return Item(u8(count)?)
+  return Item(u8(count))
 pub fn caller(key:word):word
   count := 0
   on fail return 90 +% count
   let mask:word[2], cells:Item[2], rows:buffer<Item>
   array.fill(mask, 3)
-  array.fill(cells, Item(u8(key & mask[1])?))
+  array.fill(cells, Item(u8(key & mask[1])))
   using cells
   seen := &cells[0]
   set(count, seen.value)
-  if try buffer.repeat(rows, count, make(edit count, key)?)
+  if try buffer.repeat(rows, count, make(edit count, key))
     using rows
     if rows.len == 0 then return count
     return rows.len * 10 + word(rows[0].value)
@@ -393,10 +417,10 @@ fn tick(edit i:word):word
   i++
   return i
 pub fn caller(n:word):word
-  using rows := buffer.init<Cell>(2)?
-  v.extend_to(edit rows, 2, Cell(9))?
+  using rows := buffer.init<Cell>(2)
+  v.extend_to(edit rows, 2, Cell(9))
   i := 0
-  if try v.fill_reserved(edit rows, i, tick(edit i)? -% n, Cell(tick(edit i)?))
+  if try v.fill_reserved(edit rows, i, tick(edit i) -% n, Cell(tick(edit i)))
     return 10 * i + rows[0].value
   return 100 * i + rows[0].value
 """, [WORD])
@@ -412,11 +436,11 @@ pub fn extend_to(rows:&buffer<word>, stop seed:word)
         fn = self.export("""import std.vector as v
 import ops as buffer
 pub fn caller(n:word):word
-  using rows := buffer.init<word>(2)?
-  v.extend_to(edit rows, 1, 1)?
-  v.fill_reserved(edit rows, 0, 1, 10)?
+  using rows := buffer.init<word>(2)
+  v.extend_to(edit rows, 1, 1)
+  v.fill_reserved(edit rows, 0, 1, 10)
   seed := 7
-  buffer.fill rows 0 1 seed ?
+  buffer.fill rows 0 1 seed
   if !try buffer.extend_to(rows,n,seed) return 9
   return rows.len * 10 + rows[0]
 """, [WORD])
@@ -433,7 +457,7 @@ pub fn caller(n:word):word
   buffer := Run(3)
   if try buffer.fill(n)
     on fail return 8
-    buffer.extend_to(n)?
+    buffer.extend_to(n)
     return 7
   return 9
 """, [WORD])
@@ -462,9 +486,9 @@ pub fn caller(n:word):word
 pub fn caller(n:word):word
   i := 0
   on fail return 90 +% i
-  using t := slots.init<word>(4)?
+  using t := slots.init<word>(4)
   slots.put(t, i.bits[0,3], 7)?
-  if try slots.move(t, i, t, step(edit i)? + n)
+  if try slots.move(t, i, t, step(edit i) + n)
     slots.take(t, if n < 1 then 1 else i + n, x)?
     return x + i
   slots.take(t, 0b0, kept)?
@@ -472,23 +496,23 @@ pub fn caller(n:word):word
 """, [WORD])
         assert [observe(fn, n)[0] for n in (0, 2, 3, 2**64 - 1)] == [8, 8, 71, 91]
         self.check_framed()
-        self.source.write_text(self.source.read_text().replace("step(edit i)? + n", "i[0,3]"))
+        self.source.write_text(self.source.read_text().replace("step(edit i) + n", "i[0,3]"))
         self.assert_rejected([VIVE, "check", self.source], "cannot open")
 
     def test_put_captures_index_before_evaluating_offer(self):
         fn = self.export("""fn make(edit i:word, n:word) -> item:owner
   i++
   guard n < 3
-  return owner.from(i)?
+  return owner.from(i)
 pub fn caller(n:word):word
   i := 0
   on fail return 90 +% i
-  using vec := slots.init<owner>(n)?
+  using vec := slots.init<owner>(n)
   if n == 2
-    slots.put(vec, 0, owner.from(7)?)?
-  if try slots.put(vec, i, make(edit i, n)?)
+    slots.put(vec, 0, owner.from(7))?
+  if try slots.put(vec, i, make(edit i, n))
     return 10 * i + vec[0][0]
-  last := owner.from(i)?
+  last := owner.from(i)
   if try slots.put(vec, n -% 1, last)
     return vec[0][0] + vec[1][0]
   using last
@@ -500,11 +524,11 @@ pub fn caller(n:word):word
     def test_offering_length_reads_storage_and_moves_a_declared_field(self):
         fn = self.export("""record State<T> history:buffer<word> len:T
 pub fn caller(n:word):word
-  using cells := slots.init<owner>(1)?
-  using state := State<owner>(buffer.init<word>(2)?, owner.from(17)?)
+  using cells := slots.init<owner>(1)
+  using state := State<owner>(buffer.init<word>(2), owner.from(17))
   repeat 2
     buffer.put(state.history, state.history.len)?
-  spare := owner.from(39)?
+  spare := owner.from(39)
   if try slots.put(cells, n, state.len)
     state.len = move spare
   else drop spare
@@ -515,12 +539,12 @@ pub fn caller(n:word):word
 
     def test_take_as_offer_distinguishes_each_refusal(self):
         fn = self.export("""pub fn caller(n:word):word
-  using table := slots.init<owner>(1)?
-  using stack := buffer.init<owner>(1)?
-  if n != 3 then buffer.put(stack, owner.from(73)?)?
+  using table := slots.init<owner>(1)
+  using stack := buffer.init<owner>(1)
+  if n != 3 then buffer.put(stack, owner.from(73))?
   on fail return 90 +% stack.len
-  if try slots.put(table, n - 1, buffer.take(stack)?)
-    using item := slots.take(table, 0)?
+  if try slots.put(table, n - 1, buffer.take(stack))
+    using item := slots.take(table, 0)
     return item[0]
   return stack.len
 """, [WORD])
@@ -529,17 +553,17 @@ pub fn caller(n:word):word
 
     def test_cursor_offer_distinguishes_exhaustion_and_missing_hole(self):
         source = """pub fn caller n:word -> out:word
-  rows := buffer.init<owner>(1)?
+  rows := buffer.init<owner>(1)
   using on fail rows
-    if n != 0 then buffer.put(rows, owner.from(73)?)?
+    if n != 0 then buffer.put(rows, owner.from(73))?
   compact.open(cur, rows)
   using cur
   on fail return 99
   if n == 1
-    if try compact.keep(cur, compact.next_back(cur)?) return 100
+    if try compact.keep(cur, compact.next_back(cur)) return 100
     return 101
-  if try compact.keep(cur, compact.next(cur)?)
-    using last := compact.last(cur)?
+  if try compact.keep(cur, compact.next(cur))
+    using last := compact.last(cur)
     return last[0]
   return 102
 """
@@ -547,7 +571,7 @@ pub fn caller(n:word):word
         self.check_framed("sourceOwnership", "selectedExecution")
         assert [observe(fn, n)[0] for n in range(3)] == [99, 101, 73]
 
-        self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)?\n    return last[0]"))
+        self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)\n    return last[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
     def test_variant_field_tag_requires_visible_cases(self):
@@ -555,7 +579,7 @@ pub fn caller(n:word):word
         model = """pub variant Side = Empty | Item key:owner
 pub fn make(key:word):Side
   if key == 0 return Side.Empty()
-  ticket := owner.from(key)?
+  ticket := owner.from(key)
   return Side.Item(move ticket)
 """
         provider.write_text(model)
@@ -566,9 +590,9 @@ proc pick(read row:Bundle,n?:word) ok = n err =
   return ok
 end
 pub fn caller(x:word):word
-  side := make(x)?
+  side := make(x)
   using row := Bundle(move side)
-  return pick(row)?
+  return pick(row)
 """, [WORD])
         self.check_framed("sourceOwnership")
         assert [observe(fn, n)[0] for n in (0, 3)] == [0, 1]
@@ -593,15 +617,15 @@ proc dimensions(read row:Bundle,n?:word) ok = n err =
   return ok
 end
 pub fn caller(count:word):word
-  items := buffer.init<word>(4)?
+  items := buffer.init<word>(4)
   using on fail items
     for i in 0..count
       buffer.put(items,i)?
   using row := Bundle(move items,Named(3,17))
-  return dimensions(row)?
+  return dimensions(row)
 """
         opened = (source.replace("read row:", "edit row:")
-                        .replace("dimensions(row)?", "dimensions(edit row)?")
+                        .replace("dimensions(row)", "dimensions(edit row)")
                         .replace("set n row.items.len", "buffer.len n row.items")
                         .replace("row.items capacity", "row.items.capacity"))
         for text in (source, opened):
@@ -622,7 +646,7 @@ proc recent(read row:Pending, n?:word) ok = n err =
   return ok
 end
 fn kept(cursor:&compact<word>) -> item:&word@cursor
-  return compact.last(cursor)?
+  return compact.last(cursor)
 fn prepare(start:word) -> cur:compact<word>
   let data:buffer<word>
   buffer.init data 3 ?
@@ -632,10 +656,10 @@ fn prepare(start:word) -> cur:compact<word>
     buffer.put data item ?
   compact.open cur data start ?
 pub fn caller(start:word):word
-  cur := prepare(start)?
+  cur := prepare(start)
   using row := Pending(move cur)
   if try invoke recent(row, direct)
-    shared := kept(&row.items)?
+    shared := kept(&row.items)
     let n:word
     ref.word n shared
     return n +% direct
@@ -645,12 +669,12 @@ pub fn caller(start:word):word
         self.check_framed("sourceOwnership", "nativeCompaction")
         assert [observe(fn, n)[0] for n in range(4)] == [0, 22, 44, 66]
 
-        self.source.write_text(source.replace("ref.word n shared", "using moved := compact.next(row.items)?\n    ref.word n shared"))
+        self.source.write_text(source.replace("ref.word n shared", "using moved := compact.next(row.items)\n    ref.word n shared"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
     def test_cursor_infers_fresh_destinations_on_each_transition(self):
         fn = self.export("""pub fn caller n:word -> out:word
-  rows := buffer.init<word>(1)?
+  rows := buffer.init<word>(1)
   using on fail rows
     buffer.put(rows, 73)?
   if !try compact.open(cur, rows, n)
@@ -673,7 +697,7 @@ pub fn caller(start:word):word
 
     def test_repeated_take_reopens_a_fresh_scalar(self):
         source = """pub fn caller n:word -> out:word
-  using rows := buffer.init<word>(n)?
+  using rows := buffer.init<word>(n)
   for i in ..n
     cell.new(box, i)?
     cell.take(box, digit)
@@ -693,12 +717,12 @@ pub fn caller(start:word):word
     def test_repeated_take_widens_on_success_and_retains_the_prior_scalar(self):
         fn = self.export("""record Rack cells:slots<u8>
 fragment Extract n:word local rack
-  using rack := Rack(slots.init<u8>(2)?)
+  using rack := Rack(slots.init<u8>(2))
   last := 91
   on fail return last
   for i in ..2
-    slots.put(rack.cells, i, u8(42 + i)?)?
-    last = slots.take(rack.cells, i * n)?
+    slots.put(rack.cells, i, u8(42 + i))?
+    last = slots.take(rack.cells, i * n)
   return last
 pub fn caller(n:word):word
   expand Extract n
@@ -710,8 +734,8 @@ pub fn caller(n:word):word
         fn = self.export("""record Bucket hits:word data:buffer<word>
 pub fn caller(n:word):word
   on fail return 99
-  using table := slots.init<Bucket>(n)?
-  raw := buffer.init<word>(1)?
+  using table := slots.init<Bucket>(n)
+  raw := buffer.init<word>(1)
   using on fail raw
     buffer.put(raw, n + 1)?
   slots.put(table, 0, Bucket(0, move raw))?
@@ -722,7 +746,7 @@ pub fn caller(n:word):word
 
         self.source.write_text("""resource Duty data:owner
 pub fn caller(edit vec:buffer<Duty>, n:word)
-  buffer.put(vec, Duty(owner.from(n)?))?
+  buffer.put(vec, Duty(owner.from(n)))?
 """)
         self.assert_rejected([VIVE, "check", self.source], "has no implicit disposer")
 
@@ -732,11 +756,11 @@ pub fn caller(edit vec:buffer<Duty>, n:word)
 fn cap(vec:&buffer<word>):word => vec.capacity
 pub fn caller(n:word):word
   on fail return 99
-  using vec:buffer<word> := buffer.init(n + 1)?
-  using cells := slots.init<word>(vec.capacity)?
-  item := buffer.`init`<word>(n)?
+  using vec:buffer<word> := buffer.init(n + 1)
+  using cells := slots.init<word>(vec.capacity)
+  item := buffer.`init`<word>(n)
   slots.put cells n item ?
-  return cells[n] + cap(buffer.init(cells.len)?)?
+  return cells[n] + cap(buffer.init(cells.len))
 """
         fn = self.export(source, [WORD])
         assert [observe(fn, n)[0] for n in (0, 4, 2**64 - 1)] == [3, 7, 99]
@@ -744,7 +768,7 @@ pub fn caller(n:word):word
 
         self.source.write_text(source.replace("using cells :=", "using cells:slots<owner> :="))
         self.assert_rejected([VIVE, "check", self.source], "requires a slots<word> destination")
-        self.source.write_text(source.replace("  using cells", "  vec = buffer.init(n)?\n  using cells"))
+        self.source.write_text(source.replace("  using cells", "  vec = buffer.init(n)\n  using cells"))
         self.assert_rejected([VIVE, "check", self.source], "must be vacant")
 
     def test_owner_allocation_saves_values_before_later_edits(self):
@@ -754,15 +778,15 @@ pub fn caller(n:word):word
 pub fn caller(n:word):word
   pos := n
   on fail return 99
-  using data := owner.from(pos, advance(edit pos)?, pos)?
-  using zero := owner.new(data.len)?
+  using data := owner.from(pos, advance(edit pos), pos)
+  using zero := owner.new(data.len)
   return zero[2] + 100 * data[0] + 10 * data[1] + data[2]
 """, [WORD])
         assert [observe(fn, n)[0] for n in (0, 4, 2**64 - 1)] == [11, 455, 99]
         self.check_framed()
 
     def test_owner_allocations_survive_colliding_exports(self):
-        (self.work / "fill.vive").write_text("pub fragment Fill place dst place n\n  dst = owner.from(n)?\n")
+        (self.work / "fill.vive").write_text("pub fragment Fill place dst place n\n  dst = owner.from(n)\n")
         (self.work / "ops.vive").write_text("pub fn from(n:word):word => n +% 1\npub fn new(n:word):word => n +% 2\n")
         fn = self.export("""import "fill.vive" (Fill)
 import "ops.vive" as owner
@@ -770,8 +794,8 @@ pub fn caller(n:word):word
   let data:owner
   expand Fill data n
   using data
-  using zero := owner.new(1)?
-  return data[0] +% zero[0] +% owner.`from`(n)? +% `owner.new`(n)?
+  using zero := owner.new(1)
+  return data[0] +% zero[0] +% owner.`from`(n) +% owner.`new`(n)
 """, [WORD])
         assert observe(fn, 7)[0] == 24
         self.check_framed()
@@ -784,11 +808,11 @@ fn advance(edit pos:word):word
   return old
 fn read(row:&Row, i:word):word => row.data[i]
 pub fn caller(n i:word):word
-  using row := Row(owner.from(n, i)?)
+  using row := Row(owner.from(n, i))
   on fail return 99
   pos := i
-  row.data[advance(edit pos)?] +%= pos
-  return read(&row, i)?
+  row.data[advance(edit pos)] +%= pos
+  return read(&row, i)
 """, [WORD, WORD])
         assert [observe(fn, 41, i)[0] for i in (0, 1, 2)] == [42, 3, 99]
         self.check_framed()
@@ -801,11 +825,11 @@ fn bump(edit count:word, stop:word) -> b:word
   guard count < stop
   b = count
 fn forward(edit boxes:mutview<Box>, i stop:word):word
-  return bump(edit boxes[0].rows[i].count, stop)?
+  return bump(edit boxes[0].rows[i].count, stop)
 pub fn caller(edit boxes:mutview<Box>, i stop:word):word
   on fail return 99
-  a := forward(edit boxes,i,stop)?
-  b := bump(edit boxes[0].rows[i].count, stop)?
+  a := forward(edit boxes,i,stop)
+  b := bump(edit boxes[0].rows[i].count, stop)
   return a +% b
 """, [c.POINTER(WORD), c.c_size_t, WORD, WORD])
         tag_and_padding = 0xFFEEDDCCBBAA9988
@@ -824,12 +848,12 @@ fn add<T:integer>(edit count:word):word
   count +%= n.bits
   return count
 fn wide(edit rows:mutview<Row>, i:word):word
-  return add<u16>(edit rows[i].count)?
+  return add<u16>(edit rows[i].count)
 pub fn caller(edit rows:mutview<Row>, i:word):word
   on fail return 99
-  x := add<u8>(edit rows[i].count)?
-  y := wide(edit rows,i)?
-  z := add<u16>(edit rows[i].count)?
+  x := add<u8>(edit rows[i].count)
+  y := wide(edit rows,i)
+  z := add<u16>(edit rows[i].count)
   return x +% y +% z
 """, [c.POINTER(WORD), c.c_size_t, WORD])
         rows = (WORD * 2)(8, 2)
@@ -845,9 +869,9 @@ fn replace(edit item:word, value:word) -> old:word
   guard value != 0
   old = saved
 pub fn caller(i j value:word) -> status previous current:word
-  rows := slots.init<slots<word>>(2)?
+  rows := slots.init<slots<word>>(2)
   using on fail rows
-    using on fail row := slots.init<word>(2)?
+    using on fail row := slots.init<word>(2)
       slots.put(row, 0, 7)?
       slots.put(rows, 0, row)?
   using table := Table.Open(move rows)
@@ -876,11 +900,11 @@ pub fn caller(i j:word):word
   let rows:slots<Row>
   slots.init rows 2 ?
   using rows
-  using on fail row := Row(owner.from(7, 13)?)
+  using on fail row := Row(owner.from(7, 13))
     slots.put rows 0 row ?
   steps := 0
   on fail return steps * 100
-  x := rows[at(edit steps, i)?].data[at(edit steps, j)?]
+  x := rows[at(edit steps, i)].data[at(edit steps, j)]
   let old:Row
   slots.take rows i old ?
   drop old
@@ -894,7 +918,7 @@ pub fn caller(i j:word):word
   slots.take items 0 old ?
   drop old
   return 0
-pub fn caller(edit items:slots<owner>):word => items[0][erase(edit items)?]
+pub fn caller(edit items:slots<owner>):word => items[0][erase(edit items)]
 """)
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
@@ -930,8 +954,8 @@ pub fn caller(start:word) -> left right end:word
   i := start
   other := start ^ 1
   edit.call write cells other 20 ?
-  cells[advance(edit i)?].write(advance(edit i)?)?
-  return cells[0].value()?, cells[1].value, i
+  cells[advance(edit i)].write(advance(edit i))
+  return cells[0].value(), cells[1].value, i
 
 """, [WORD])
         assert observe(fn, 0) == (11, 20, 2)
@@ -990,6 +1014,33 @@ pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
             self.check_framed("sourceProgram")
             self.source.write_text(program.replace("@txn:left", "@txn:right"))
             self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
+
+    def test_expanded_permission_needs_a_whole_effect_name(self):
+        source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+fragment Flush syntax action place fd
+  permit[action@fd] invoke flush(fd)?
+pub fn caller(fd:word)
+  expand Flush sync fd
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        for split in (source.replace("sync@id", "sy nc@id"),
+                      source.replace("action@", "action nc@").replace("Flush sync", "Flush sy")):
+            self.source.write_text(split)
+            self.assert_rejected([VIVE, "check", self.source], "keep the name or integer together")
+        self.source.write_text(source.replace("permit[action@", "action[sync@").replace("Flush sync", "Flush permit"))
+        self.assert_rejected([VIVE, "check", self.source], "write 'permit' directly")
+
+    def test_provider_family_supplies_the_type_to_a_written_query(self):
+        source = """pub family Make name C
+  pub extern c fn name() -> n:word = sizeof(C) value
+instantiate Make width uint64_t
+pub fn caller():word => width()
+"""
+        width = self.export(source, [], "--trust-foreign-module", self.source, outputs=1)
+        self.assertEqual(observe(width), (c.sizeof(WORD),))
+        self.source.write_text(source.replace("sizeof(C)", "C(uint64_t)").replace("width uint64_t", "width sizeof"))
+        self.assert_rejected([VIVE, "check", self.source], "write 'sizeof' directly")
 
     def test_permission_after_imported_frame_selects_the_visible_place(self):
         lib = self.work / "lib.vive"
@@ -1069,7 +1120,7 @@ fn change(edit p:Box):word
   return 2
 pub fn caller(n:word):word
   p := Box(Pair(n,37))
-  invoke bump(p.left => p.right, change(edit p)?, out)?
+  invoke bump(p.left => p.right, change(edit p), out)?
   return p.left +% p.right +% out
 """, [WORD])
         assert observe(fn, 4)[0] == 31
@@ -1144,10 +1195,10 @@ proc put(@tx, edit part:mutslice<word>, view n:word) ok(=) err(=)
   part[0] = n
 pub proc caller(@tx, edit values:buffer<word>) ok(=) err(=)
   rows:word[1] := ..0
-  n := write(edit rows[0])?
+  n := write(edit rows[0])
   invoke put(edit values[..], .., @tx)?
 """
-        bind = "n := write(edit rows[0])?"
+        bind = "n := write(edit rows[0])"
         for stmt in (bind, "edit.call(write, rows, 0, n)?", "edit.call(write, rows, 0, .., @tx)?\n  n := out"):
             self.source.write_text(source.replace(bind, stmt))
             self.check_framed("sourceResidentEdit", "sourceSlicePair", "sourceProgram")
@@ -1158,7 +1209,7 @@ pub proc caller(@tx, edit values:buffer<word>) ok(=) err(=)
         (self.work / "ops.vive").write_text('''pub frame G hidden:owner resident:word
   expose resident
 pub proc put(%G, edit target:u8)
-  target = u8(resident)?
+  target = u8(resident)
   resident +%= 1
 pub proc mark(edit part:mutslice<word>, %G)
   part[0] = resident
@@ -1191,7 +1242,7 @@ pub proc caller(%Inputs, total?:word) ok(=,total) err(=)
     if try mark(edit rows[i], ..)
       return rows[0] +% hits
     return 10 +% rows[0] +% hits
-  return forward()?
+  return forward()
 """
         direct = source.replace("mark(edit rows[i], ..)", "edit.call(mark, rows, i, ..)")
         for text, missing in [(source, 90), (direct, 10)]:
@@ -1206,10 +1257,10 @@ fn bump(edit n:word)
   n +%= 1
 
 pub fn caller(seed:word):word
-  using counts := Totals(seed, owner.from(13)?)
+  using counts := Totals(seed, owner.from(13))
   update := fn()
-    bump(edit counts.hits)?
-  update()?
+    bump(edit counts.hits)
+  update()
   return counts.hits +% counts.readings[0]
 """, [WORD])
         assert observe(fn, 28)[0] == 42
@@ -1246,9 +1297,9 @@ pub fn caller(i:i8) -> accepted value visits
   cells:Row[129] := ..0
   visits = 0
   on fail return 0 0 visits
-  cells[pick(edit visits, i)? + 1].value = 7
+  cells[pick(edit visits, i) + 1].value = 7
   item := cells[i + 1].value
-  value = combine(&cells[i + 1], item)?
+  value = combine(&cells[i + 1], item)
   accepted = 1
 """, [c.c_int8])
             for i in range(-128, 128):
@@ -1267,7 +1318,7 @@ fn next(edit i) -> prior
 
 pub fn caller(edit row:mutbytes, start) -> pos before after
   cursor := Cursor(start)
-  place i = cursor.index, first = row[i], aligned = row.LE16[next(edit i)? + 1], second = row[i]
+  place i = cursor.index, first = row[i], aligned = row.LE16[next(edit i) + 1], second = row[i]
   place odd = row.u16le[@2 * i - 1], unused = row.u64le[@i + 100]
   snapshot := i
   i++
@@ -1309,11 +1360,11 @@ pub fn caller(start:word) -> sum left right:word
   for lane in ..2
     place cells[lane](..)
     for step in ..2
-      advance(edit low high, lane + step)?
+      advance(edit low high, lane + step)
   let old:Cell[2]
   move cells old
   cells = ..0
-  pending.mark()?
+  pending.mark()
   if try invoke advance(.., amount: 1)
     return old[start].low + old[start].high, cells[0].low, cells[1].low
   fail
@@ -1330,8 +1381,8 @@ fn step(edit pos, col):word
 
 fn read_first row:word[] => row[0]
 fn pick(rows:slots<buffer<word>>, edit pos, col):word
-  if col >= 2 return read_first(&rows[step(edit pos, col - 2)?])?
-  return rows[pos][step(..)?]
+  if col >= 2 return read_first(&rows[step(edit pos, col - 2)])
+  return rows[pos][step(..)]
 
 pub fn caller start col -> ok pos value
   using rows:slots<buffer<word>> := ..0
@@ -1372,7 +1423,7 @@ pub fn caller start -> left right seen
   cells[1].high = 42
   which := start
   if try invoke step(..)
-    return cells[0].low, cells[1].low, read(cells, which)?
+    return cells[0].low, cells[1].low, read(cells, which)
   return which, cells[0].low, cells[1].low
 """, [WORD])
         assert observe(fn, 0) == (9, 0, 42)
@@ -1401,8 +1452,8 @@ fn change(box saved):word
   return saved
 
 fn apply box offset
-  saved := data.LE16[next(..)?]
-  data.LE16[next(..)?] += change(..)?
+  saved := data.LE16[next(..)]
+  data.LE16[next(..)] += change(..)
   data.u16be[@offset] = data.LE16[1]
 
 fn pack_count(edit value:word):word
@@ -1420,7 +1471,7 @@ pub fn caller offset -> success value visits
   ok := 0
   if try invoke apply(edit box, offset) then ok = 1
   snapshot := box.data.u32le[0]
-  packed := box.calls.pack_count()? | box[0].data.u16be[@4]
+  packed := box.calls.pack_count() | box[0].data.u16be[@4]
   return ok snapshot packed
 """, [WORD])
         assert observe(fn, 4) == (1, 0x06040207, 0x20604)
@@ -1435,13 +1486,13 @@ fn next(edit n):word
   n += 1
   return before
 fn combine a b => a + b
-fn read row:Half => combine(row[@1] row[1])?
+fn read row:Half => combine(row[@1] row[1])
 
 pub fn caller(edit data:mutbytes, pos) -> ok visits value
   i := 0
   on fail return 0, i, 0
-  data.Half[@pos + next(edit i)?] += next(edit i)?
-  return 1, i, read(data.Half)?
+  data.Half[@pos + next(edit i)] += next(edit i)
+  return 1, i, read(data.Half)
 """, [BYTE, c.c_size_t, WORD])
         data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
         assert observe(fn, data, 5, 4) == (0, 1, 0)
@@ -1504,16 +1555,16 @@ pub fn caller(i:word) -> lo hi original:word
         assert observe(fn, 1) == (10, 22, 1)
         self.check_framed("sourceProgram")
 
-    def test_rebound_quoted_selection_respects_the_live_field(self):
+    def test_relayed_quoted_selection_respects_the_live_field(self):
         source = """record Row left right:word derive copy forget
-fragment Update(place row, syntax field)
-  static for field in [right]
+fragment Update(place row, syntax columns)
+  static for field in columns
     row.{field} = 7
 pub fn caller():word
   row := Row(1, 2)
   hold := &row.left
-  static for {`T`} in [left]
-    expand Update(row, {`T`})
+  static for `T` in [right]
+    expand Update(row, [`T`])
   return word(hold) *% 10 +% row.right
 """
         self.assertEqual(observe(self.export(source, [], outputs=1)), (17,))
@@ -1565,8 +1616,8 @@ pub fn caller(n:word) -> first second total:word
   `if` := n & 1
   other := n
   cells[`if`].`view` = n
-  bump(edit cells[`if`].`view` other)?
-  return cells[`if`].`view`, other, digits(cells[`if`].`view` other)?
+  bump(edit cells[`if`].`view` other)
+  return cells[`if`].`view`, other, digits(cells[`if`].`view` other)
 """, [WORD])
         assert observe(fn, 17) == (19, 20, 210)
         self.check_framed("sourceEvaluation")
@@ -1576,7 +1627,7 @@ pub fn caller(n:word) -> first second total:word
 arithmetic wrapping
 record Pair repr C points derive copy forget
 mobile record Cache rows:slots<Pair> edits:word
-fragment Bonus place rows bonus local {row}
+fragment Bonus place rows bonus local row
   edit rows[0] as {row}_0?
     {row}_0.points += bonus
 
@@ -1591,7 +1642,7 @@ pub fn caller mode -> total edits_seen last
     index += 1
     charge := fn()
       cache.edits = edits + 1
-    charge()?
+    charge()
     points += mode
     guard mode == 2
     yield points + index
@@ -1617,7 +1668,7 @@ pub fn caller(k:word):word
       Full(item) =>
         unpack item id
         return id
-  return receive()?
+  return receive()
 """, [WORD])
         assert observe(fn, 17)[0] == 17
         self.check_framed()
@@ -1633,7 +1684,7 @@ pub fn caller(mode:word):word
   edit rows[index] as row(points) -> active:bool else refused
     step := fn():word
       return 1
-    points += step()?
+    points += step()
     if mode == 1 yield fail
     if mode == 2 fail
     if mode == 3 return points + 100
@@ -1661,7 +1712,7 @@ pub fn caller(mode:word):word
         yield 1
       yield n + delta
     return Job(score)
-  job := create(mode)?
+  job := create(mode)
   unpack job id
   return id + 10
 """, [WORD])
@@ -1712,7 +1763,7 @@ fn relay(take job:Job, key:word) -> result:Job, score:word ! job
   return text
 pub fn caller(text:bytes, cut:word):word
   marker:word[2] := [0, 1]
-  value := suffix(edit marker, text, cut)?
+  value := suffix(edit marker, text, cut)
   return value.len
 """, [BYTE, c.c_size_t, WORD])
         data = (c.c_uint8 * 3)(1, 2, 3)
@@ -1731,7 +1782,7 @@ pub fn caller(n:word):word
   rows[0] = n
   let a:word
   invoke bump(rows[0],a)?
-  b := bump(edit rows[0])?
+  b := bump(edit rows[0])
   return a *% 100 +% b *% 10 +% rows[0]
 """, [WORD])
         assert observe(fn, 2)[0] == 333
@@ -1740,7 +1791,7 @@ pub fn caller(n:word):word
     def test_imported_marker_captures_flat_editor_inputs_in_order(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
 pub proc mark<T:integer>(edit cell:T, edit lo:word, view hi:word) ok(=) err(=)
-  cell = T(lo)?
+  cell = T(lo)
   lo = lo +% hi
 """)
         source = """import "lib.vive" (Pair as G, mark)
@@ -1753,7 +1804,7 @@ pub fn caller(seed:word):word
     next := fn(edit cell:word, edit lo:word, hi:word)
       invoke mark(..)?
     invoke next(edit rows[1], %G)?
-  twice()?
+  twice()
   return rows[0] *% 100 +% rows[1] *% 10 +% left
 """
         fn = self.export(source, [WORD])
@@ -1791,7 +1842,7 @@ pub proc caller(%G.Input,answer?:word) ok(=,answer) err(=)
     visit := fn()
       invoke mark(edit rows[0],%G)?
       guard right == 1
-    visit()?
+    visit()
   answer = rows[0]
 """
         module = self.work / "lib.vive"
@@ -1851,7 +1902,7 @@ pub fn caller(val `else` right:word):word
         return &out
     fail
   `else` = 10
-  using item := reader.get()?
+  using item := reader.get()
   return item
 """, [WORD, WORD])
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
@@ -1881,7 +1932,7 @@ fn serve(edit box:wire.Slot[1], ..wire:Input)
   edit.call wire.extent box 0 wire.extent ?
 pub fn caller(n:word):word
   box:wire.Slot[1] := ..0
-  serve(edit box,n)?
+  serve(edit box,n)
   return box[0].width
 """
         for source in (text, self.saved(text)):
@@ -1927,9 +1978,9 @@ pub fn caller(fee:word):word
     def test_frame_positions_select_the_types_in_the_stored_receiver(self):
         fn = self.export("""frame Pair left:u8 right:u8
 fn sum<T:integer>(a b:T, k:word=6) -> out:T
-  return a +% b +% T(k)?
+  return a +% b +% T(k)
 fn shift<T:integer>(k:word, a b:T) -> out:T
-  return a +% b +% T(k)?
+  return a +% b +% T(k)
 interface Get
   fn run(self:&Self):word !{spawn}
 record Box n:word derive copy forget
@@ -1942,7 +1993,7 @@ pub fn caller(left right:u8):word !{spawn}
       invoke sum(%Pair, out:z)?
       invoke parallel sum(%Pair, .., k:1, out:x) | shift(.., %Pair, y)?
       return box.n +% word(z) +% word(x) +% word(y) +% left
-  return task.run()?
+  return task.run()
 """, [c.c_uint8] * 2)
         assert observe(fn, 253, 2)[0] == 30
         self.check_framed("sourceProgram")
@@ -1950,12 +2001,12 @@ pub fn caller(left right:u8):word !{spawn}
     def test_frame_positions_preserve_direct_storage_during_type_inference(self):
         fn = self.export("""frame G left:word right:word
 fn total<T:integer>(a b:T, k:word) -> out:T
-  return a +% b +% T(k)?
+  return a +% b +% T(k)
 fn change(edit left:word):word
   left = 100
   return 1
 pub fn caller(val left right:word):word
-  invoke total(%G, change(edit left)?, out)?
+  invoke total(%G, change(edit left), out)?
   return out
 """, [WORD, WORD])
         assert observe(fn, 1, 2)[0] == 103
@@ -1990,7 +2041,7 @@ pub fn caller(edit cells:mutview<word>, val left `else`:word):word !{spawn}
       invoke parallel step(%G, edit left, edit items[..1], x) | step(%G, edit other, edit items[1..2], y)?
       return x +% y +% word(left) +% word(other)
   left = 90
-  return task.run(edit cells)?
+  return task.run(edit cells)
 """, [c.POINTER(WORD), c.c_size_t, WORD, WORD])
         cells = (WORD * 2)(4, 5)
         out = WORD(17)
@@ -2022,7 +2073,7 @@ pub proc caller(%G, out?:word) ok(=, out) err(=) !{spawn}
 """)
         fn = self.export("""import "left/ops.vive" as a, "right/ops.vive" as b
 pub fn caller(key:word):word
-  return a.pick(key)? + b.pick(key)?
+  return a.pick(key) + b.pick(key)
 """, [WORD])
         assert [observe(fn, key)[0] for key in (0, 5, 9)] == [2, 6, 10]
         self.check_framed()
@@ -2039,8 +2090,8 @@ pub fn caller(start:word) -> result:word
     change := fn()
       selected += 1
     values[start] = 9
-    change()?
-    out = read(1)?
+    change()
+    out = read(1)
   return out
 """, [WORD])
         assert observe(fn, 1)[0] == 11

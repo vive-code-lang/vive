@@ -14,7 +14,7 @@ pub domain Problem = 0..=5
 record Walk frames:Vector<word> root:Node limit:Depth
 
 fn prepare(root:Node, limit:Depth):Walk
-  frames := vector_init<word>(word(limit))?
+  frames := vector_init<word>(word(limit))
   return Walk(move frames, root, limit)
 
 # Each node has one base-four parent digit and one base-three state digit.
@@ -37,7 +37,7 @@ fn walk(take work:Walk, parents:ParentCode, available:Availability, fuel:Fuel):R
     if state == 2
       return Err(2)
     copy := node
-    vector_push_reserved(edit frames, move copy)?
+    vector_push_reserved(edit frames, move copy)
     visited = visited | (1 << node)
     parent := (word(parents) >> (2*node)) & 3
     if parent == 3
@@ -50,16 +50,16 @@ fn walk(take work:Walk, parents:ParentCode, available:Availability, fuel:Fuel):R
       return Err(3)
   order := 0
   while frames.len != 0
-    top := vector_pop(edit frames)?
+    top := vector_pop(edit frames)
     order = order*4 + top + 1
   return Ok(Order(order))
 
 pub fn run(parents:ParentCode, available:Availability, root:Node, depth:Depth, fuel:Fuel):Result<Order,Problem>
   on fail return Err(0)
-  work := prepare(root, depth)?
-  return walk(move work, parents, available, fuel)?
+  work := prepare(root, depth)
+  return walk(move work, parents, available, fuel)
 
 pub fn observe(parents:ParentCode, available:Availability, root:Node, depth:Depth, fuel:Fuel) -> tag value:word
-  match run(parents, available, root, depth, fuel)?
+  match run(parents, available, root, depth, fuel)
     Ok(order) => return 0, word(order)
     Err(problem) => return 1, word(problem)

@@ -5,15 +5,15 @@ places: word
 arithmetic wrapping
 
 pub fn list_ends_run n mode -> result
-  using list := list_init<owner>(0)?
-  list_fill(edit list, 0, n, mode)?
+  using list := list_init<owner>(0)
+  list_fill(edit list, 0, n, mode)
   h := 0
   half := n >> 1
   for i in ..half
-    list_pop_fold(edit list, i & 1, edit h)?
-  list_fill(edit list, n, n + half, mode)?
+    list_pop_fold(edit list, i & 1, edit h)
+  list_fill(edit list, n, n + half, mode)
   guard list_len(&list) == n
-  list_scan(edit list, mode, edit h)?
+  list_scan(edit list, mode, edit h)
   for i in ..n
-    list_pop_fold(edit list, (i & 1) ^ mode, edit h)?
+    list_pop_fold(edit list, (i & 1) ^ mode, edit h)
   return h

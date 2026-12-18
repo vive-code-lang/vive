@@ -9,14 +9,14 @@ fn safe(value:Payload, trip:bool):Payload
   return value
 fn choose(val value:Payload, gate:Gate, mode:Mode):Payload
   saved := value
-  value = replace()?
+  value = replace()
   selected:Payload := match try leases.probe(gate)
-    ok(_) => safe(saved,mode == 1)?
-    err(_) => safe(other()?,mode == 2)?
+    ok(_) => safe(saved,mode == 1)
+    err(_) => safe(other(),mode == 2)
   kept := selected
-  selected = replace()?
+  selected = replace()
   return kept
-fn selected(saved:Payload, gate:Gate, mode:Mode) => score(choose(saved,gate,mode)?)?
+fn selected(saved:Payload, gate:Gate, mode:Mode) => score(choose(saved,gate,mode))
 """
 
 

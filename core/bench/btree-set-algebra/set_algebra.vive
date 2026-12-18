@@ -5,6 +5,6 @@ pub fn set_algebra_run n mode:word -> result:word
   scenario := mode / 5
   variant := mode % 5
   op := if variant == 0 then 4 else variant - 1
-  na, nb, a, b, sa, sb := algebra_shape(n, scenario)?
+  na, nb, a, b, sa, sb := algebra_shape(n, scenario)
   limit := if scenario < 5 then 0xffffffffffffffff else 8
-  return algebra(na, nb, a, b, sa, sb, op, 1, limit)?
+  return algebra(na, nb, a, b, sa, sb, op, 1, limit)

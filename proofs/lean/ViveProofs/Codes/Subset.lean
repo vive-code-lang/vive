@@ -52,7 +52,7 @@ private theorem plain (eq : reference codes sub t ts = none) :
 omit group model in
 private theorem named (eq : reference codes sub t ts = some ⟨fam,k,e,.ordinal⟩) :
     RewriteFrom codes path sub pre (t::ts) (.ok out) ↔ ∃ xs, fragment (atRef codes sub t) path pre t fam k = .ok xs ∧
-      RewriteFrom codes path (if k == "[" then some (fam,t.toSite) else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
+      RewriteFrom codes path (if k == "[" then some (fam,t) else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
   constructor
   · intro h
     cases h with
@@ -61,7 +61,7 @@ private theorem named (eq : reference codes sub t ts = some ⟨fam,k,e,.ordinal�
   · rintro ⟨xs,x,y⟩; exact .named eq x y
 
 theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : end_.text = "]") :
-    RewriteFrom codes path (some (f,key.toSite)) pre (ts ++ end_::rest) (.ok out) ↔ ∃ ys, Items decl ts ys ∧
+    RewriteFrom codes path (some (f,key)) pre (ts ++ end_::rest) (.ok out) ↔ ∃ ys, Items decl ts ys ∧
       Rewrite codes path (pre ++ ys ++ [end_]) rest (.ok out) := by
   induction ts generalizing pre with
   | nil =>

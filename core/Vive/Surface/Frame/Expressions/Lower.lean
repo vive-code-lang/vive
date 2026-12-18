@@ -11,8 +11,8 @@ namespace Vive.Surface.Frame
 namespace Expressions
 
 mutual
-  private partial def value (e : Expr) (dest expected : Option String) (checked : Bool) : Compile String :=
-    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected checked
+  private partial def value (e : Expr) (dest expected : Option String) : Compile String :=
+    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
       (expected : Option String) (test? : Option TestedCall) : Compile (Array String) :=
@@ -53,6 +53,8 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
   some <$> evaluator.callResults call (some targets)
 
 def initialHint (e : Expr) (projecting := false) : Compile String := do
+  if (← (Expressions.operandContext (← get)).unresolved? [e]).isSome then
+    problem (e.site.token ".") ".(...) needs an expected type. Name the type of this binding"
   let ty ← Expressions.bindingHint projecting e
   return (Expressions.operandContext (← get)).boundType e ty
 
@@ -78,25 +80,27 @@ def expressionIndex (e : Expr) := evaluator.coordinateInput e
 
 /-- Unprefixed procedure statements and tests supply only live inputs.
     A primitive keeps its own operand grammar. -/
-def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
+def logicalCall? : Compile (Option ResolvedCall) := do
   let cursor := (← get).cursor
   unless callOpening (fun i => (cursor.tokenAt (cursor.pos+i)).text) do return none
-  let .ok e next := valueExpression 1 cursor | return none
-  if tested && !(e matches .call ..) then return none
-  let some call ← expressionCall? e | return none
-  modify fun s => {s with cursor := next}
-  return some call
+  match valueExpression 1 cursor with
+  | .error _ rest =>
+    let t := rest.tokenAt
+    if t.text == "?" then problem t "remove '?' because an argument already propagates refusal to the caller"
+    return none
+  | .ok e next =>
+    let some call ← expressionCall? e | return none
+    modify fun s => {s with cursor := next}
+    return some call
 
 def callStatement (call : ResolvedCall) : Compile Unit := do
   unless ← accept ";" do
-    problem (← peek) "use 'invoke' with an explicit call continuation"
+    let t ← peek
+    if t.text == "?" then problem t "remove '?' because an ordinary call already propagates refusal"
+    problem t "use 'invoke' with an explicit call continuation"
   discard <| evaluator.callResults call none
 
-def expressionTo (dest : String) (e : Expr) : Compile Unit := do
-  if let .unary marker rhs := e then
-    if marker.text == Logical.Updates.checkedField then
-      discard <| evaluator.payload rhs dest true
-      return
+def expressionTo (dest : String) (e : Expr) : Compile Unit :=
   discard <| evaluator.value e (some dest)
 
 def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
@@ -120,9 +124,7 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
     let some alias := selected | continue
     s.checkLocal alias (some path)
     let key := if b.target.role matches .forwarded then b.target.toSite.token alias.text else alias
-    modify fun st =>
-      let st := st.bindPlace alias.text path
-      {st with scope := st.scope.insert alias.text,scopeNames := st.scopedName key path.root (some path.ty)}
+    nameProjection key path
 
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
 

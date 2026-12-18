@@ -7,18 +7,18 @@ pub variant Report = Ok key value size:word | InitRefused | Unexpected derive co
 # Replacing one value keeps its key. Removal returns the stored key and value.
 pub fn run():Report
   on fail return Report.InitRefused()
-  entries := map.init<word,word>(6)?
+  entries := map.init<word,word>(6)
   on fail
     drop entries
     return Report.Unexpected()
-  map.put(edit entries, 12, 10)?
-  map.put(edit entries, 17, 20)?
-  map.put(edit entries, 12, 15)?
+  map.put(edit entries, 12, 10)
+  map.put(edit entries, 17, 20)
+  map.put(edit entries, 12, 15)
   query := 17
-  key removed := map.remove_entry(edit entries, &query)?
+  key removed := map.remove_entry(edit entries, &query)
   guard removed == 20
   query = 12
-  value := map.copy(&entries, &query)?
-  using rest := map.into_iter(move entries)?
+  value := map.copy(&entries, &query)
+  using rest := map.into_iter(move entries)
   on fail return Report.Unexpected()
-  return Report.Ok(key, value, map.into_len(&rest)?)
+  return Report.Ok(key, value, map.into_len(&rest))

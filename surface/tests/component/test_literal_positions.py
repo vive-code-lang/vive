@@ -19,13 +19,13 @@ def program(case):
 pub domain Low = 2..=9
 pub variant Reply = Err value:N | Ok value:N derive copy forget
 fn probe(last:N, input:bytes, first:N):Reply
-  size := N(input.len)?
+  size := N(input.len)
   if first == 0
     return Reply.Err(size)
   return Reply.Ok(size)
-pub fn run(input:bytes, {args}, mode:N):Reply => probe(1,{window},mode)?
+pub fn run(input:bytes, {args}, mode:N):Reply => probe(1,{window},mode)
 pub fn ignore(input:bytes, {args}, mode:N):bool
-  ignored := probe(1,{window},mode)?
+  ignored := probe(1,{window},mode)
   return true
 """
 
@@ -83,7 +83,7 @@ pub fn saved(input:bytes):bool
   length := 1
   window := input[0..length]
   return true
-pub fn forwarded(input:bytes):bool => helper(input[0..1])?
+pub fn forwarded(input:bytes):bool => helper(input[0..1])
 """)
         for entry in ('saved', 'forwarded'):
             self.replay(entry, '00', [], True)

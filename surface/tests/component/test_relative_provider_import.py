@@ -26,6 +26,31 @@ class RelativeProviderImport(unittest.TestCase):
                 names = {row['name'] for row in answer['procedures']}
                 self.assertEqual(names, {'mix', 'hidden'} if within else {'mix'})
 
+    def test_provider_snapshots_follow_the_template_reads_in_the_loaded_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'prices.vive').write_text("""codes Price = Fee3=31 Fee5=41
+codes Items columns low high:u8
+  Sale 3 5
+fragment PriceAt(place dst,syntax item,syntax field)
+  dst = word(Price::Fee{({item}.{field})})
+pub fragment Quote(place dst,syntax field)
+  expand PriceAt(dst,Items::Sale,field)
+""")
+            file = root / 'quote.vive'
+            file.write_text('import prices (Quote)\npub fn price() -> dst:word\n  expand Quote(dst,low)\n')
+            self.assertNotIn('interface', request('provider-sources', path=file))
+            try:
+                run = request('run', path=file, entry='price')
+            except Diagnostic as error:
+                self.assertIn('current public report', error.message)
+                with self.assertRaisesRegex(Diagnostic, 'current public report'):
+                    request('provider-snapshot', path=file)
+            else:
+                self.assertEqual(run['observation']['result'], 31)
+                public = request('provider-snapshot', path=file)['interface']
+                self.assertIn('price', [proc['name'] for proc in public['procedures']])
+
     def test_same_named_external_providers_keep_distinct_type_names(self):
         files = {}
         for name, ty in [('left', 'word'), ('right', 'u8')]:
@@ -42,7 +67,7 @@ class RelativeProviderImport(unittest.TestCase):
             root = Path(directory)
             provider = root / 'provider.vive'
             provider.write_text('import "left.vive", "right.vive", "selected.vive"\n'
-                                'pub fn mix(n:word):word => selected.pick(n)?\n')
+                                'pub fn mix(n:word):word => selected.pick(n)\n')
             left, right, selected = (root / f'{name}.vive' for name in ('left', 'right', 'selected'))
             left.write_text('pub fn pick(n:word):word => n\n')
             right.write_text('pub fn pick(n:word):word => 7\n')

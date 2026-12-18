@@ -6,7 +6,7 @@ ambient fn coordinates = f64.native_expr [x1 + from_u32(x2), x0 * x1 + from_f32(
 pub fn circle_bits angle -> sine cosine
   let x s c:f32
   fp.from_bits x angle ?
-  s, c = circle(x)?
+  s, c = circle(x)
   sine, cosine = s.bits, c.bits
 
 pub fn position_bits first second count sample -> a b c
@@ -24,7 +24,7 @@ pub fn below_bits raw limit -> yes
   let a b:f64
   fp.from_bits a raw
   fp.from_bits b limit
-  return below(a, b)?
+  return below(a, b)
 
 pub fn envelope_bits raw limit other -> yes bits
   let a b c selected:f64
@@ -41,6 +41,6 @@ pub fn scaled_bits narrow wide exponent -> low high
   let x a:f32, y b:f64
   fp.from_bits x narrow ?
   fp.from_bits y wide
-  a = half_scale(x, exponent)?
-  b = full_scale(y, exponent)?
+  a = half_scale(x, exponent)
+  b = full_scale(y, exponent)
   return a.bits, b.bits

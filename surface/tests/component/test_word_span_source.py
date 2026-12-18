@@ -11,7 +11,7 @@ fn flag(input:Words):word => word(input)
 fn select(left:span, tag:bytes, right:span):word
   return left[0] + word(tag[0]) * 10 + right[0] * 100
 pub fn read(input:span, data:bytes, other:span):word
-  return select(other[1..], data, input[..1])? + flag(1)?
+  return select(other[1..], data, input[..1]) + flag(1)
 '''
         row = request('run', path='<source>', entry='read', source=source,
                       inputs=['span:3', 'hex:07', 'span:99,2'])

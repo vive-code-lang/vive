@@ -11,7 +11,7 @@ fn acquire(full:bool):Choice
   return Single(move a)
 
 fn leaf(view older:owner, full:bool):word
-  match acquire(full)?
+  match acquire(full)
     Both(a, b) =>
       using a
       using b
@@ -24,4 +24,4 @@ pub fn run(full:bool):word
   let older:owner
   owner.from older 3 ?
   using older
-  return leaf(older, full)?
+  return leaf(older, full)

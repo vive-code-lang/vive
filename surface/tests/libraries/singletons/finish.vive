@@ -22,4 +22,4 @@ pub fn success_only(n:N):Result<N,Zero>
 
 pub fn repeat(n:N):Result<Done,Zero>
   if !try raw.empty(word(n)) return Err(0)
-  return none(n)?
+  return none(n)

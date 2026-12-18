@@ -11,22 +11,14 @@ namespace Form
 
 private theorem physical (ok : InputName (token s).text) :
     Syntax g coreName s (advance s) :=
-  Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (Grammar.Lexical.physical_member ok.2.2))
+  Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (Grammar.Lexical.physical_member ok.2))
 
 private theorem first (valid : Schema g) (h : Binder false s key t) :
     Syntax g parameter s t := by
   rw [←h.2.2]
   have ok := h.1
-  unfold binderEnd
-  split
-  next mark =>
-    simp only [mark,↓reduceIte] at ok
-    have enclosed : Syntax g braced s (advance (advance (advance s))) :=
-      (Syntax.literal mark).seq ((physical ok.1).seq (Syntax.literal ok.2))
-    exact enclosed.grant (valid.forms _ braced (by simp [named]))
-  next no =>
-    simp [no] at ok
-    exact (physical ok).grant (valid.forms _ coreName (by simp [named]))
+  simp at ok
+  exact (physical ok).grant (valid.forms _ coreName (by simp [named]))
 
 private theorem list {P : Reading α} (render : ∀ {s x t}, P s x t → Syntax g rule s t)
     (h : Series P (Probe true ",") s xs t) :
@@ -79,7 +71,10 @@ private theorem modifier (h : Declared.Mode k s m t) :
     · exact (Syntax.literal (by assumption)).left.right.present
     · exact (Syntax.literal (by assumption)).right.right.present
     · exact .absent
-  · rw [←h.2]; exact .absent
+  · rw [←h.2]
+    split
+    · exact (Syntax.literal (beq_iff_eq.mp (by assumption))).right.right.present
+    · exact .absent
 
 private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
@@ -95,7 +90,7 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
         unfold Declared.Mode at chosen
         split at chosen
         · simpa [←chosen.1,absent] using chosen.2
-        · exact chosen.2
+        · simp [absent] at chosen
       rw [same]
       exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right
     next =>
@@ -125,7 +120,7 @@ theorem optional_names (valid : Schema g)
     exact form_.present.seq (Syntax.literal mark)
 
 private theorem grouped (valid : Schema g)
-    (h : Series (Binder false) (MoreNames false selecting) s xs t) :
+    (h : Series (Binder false) (MoreNames false) s xs t) :
     ∃ u, Syntax g parameter s u ∧ Syntax g (many parameter) u t := by
   induction h with
   | last one end_ =>
@@ -137,7 +132,7 @@ private theorem grouped (valid : Schema g)
     exact ⟨_,first valid one,name_.more rest⟩
 
 theorem binder (valid : Schema g) (mark : Probe true "(" s tuple u)
-    (ns : Parameters tuple u xs t false selecting index?) :
+    (ns : Parameters tuple u xs t false index?) :
     Syntax g (ref "family-parameters") s t := by
   unfold Probe at mark
   split at mark

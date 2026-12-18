@@ -28,7 +28,7 @@ run_cmd
   -- Each mutation still admits the worker. The callback certificate
   -- must detect changed multiplicity, coordinates or requested count.
   let text ← IO.FS.readFile path
-  let invocation := "visit(edit input[logical,1], logical, stop)?"
+  let invocation := "visit(edit input[logical,1], logical, stop)"
   for (old,wrong) in [(invocation, invocation ++ "\n    " ++ invocation),
       ("], logical, stop)", "], 0, stop)"),
       ("..count","..stop"), ("..count","..=count")] do

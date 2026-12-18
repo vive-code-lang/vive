@@ -286,7 +286,7 @@ Supplying procedure parameters leaves all existing procedure bindings intact.
 
 When a procedure parameter or a sibling procedure has the same name as
 a visible numeric table, `rate[i]` indexes the table and takes the error
-exit for an out-of-range index. A call such as `rate(edit amount)?`
+exit for an out-of-range index. A call such as `rate(edit amount)`
 selects the procedure. For a scalar read outside a template with no
 same-named local place, [`indexed_worker`](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
 shows that a known table uses its lexical worker key, independently of
@@ -301,9 +301,14 @@ the file’s procedure bindings.
 
 A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. Put the members after `=` on the header row or indent them below the header. Write each assignment, such as `Blue=7`, on one row. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. In a family-qualified set or a match arm with `as Color`, the enclosing qualifier supplies the family. Publish the family and any requested lookup with `pub codes` or `pub static codes`. Importers can generate workers from public rows. Unmarked families and tables stay in their defining file. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. The C table list and C++ enum use the declared family name across imports. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
-An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. A named source or range shares a logical line with the loop header. Inside parentheses, line breaks can separate a bound from the range marker. The Core checker sees both substituted values. A named static table supplies the same literal rows in source and in a compiled package. Use an inline list for cells that read enclosing static bindings.
+An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. A named source or range shares a logical line with the loop header. Inside parentheses, line breaks can separate a bound from the range marker. The Core checker sees both substituted values. A named static table supplies the same checked cells in source and in a compiled package. Use an inline list for cells that read enclosing static bindings.
 
-An inner statement or operand preserves the selected cell even if it binds a name that appears in the cell. Keywords supplied by an outer row keep their meaning when the inner row reuses the keyword column as a binder.
+Write `static for`, the column names and `in` directly in the
+[Surface template](../../surface/spec/SPEC.md#expand-declarations-at-compile-time).
+The selector reads the enclosing scope before the new row binds its columns.
+Given `static n := 3`, the body of `static for n in ..n` reads 0, 1 and 2
+in turn. After the loop, `n` is 3 again. A supplied cell keeps its own
+scope even when an inner row binds one of its names.
 
 A Surface [column](../../surface/spec/SPEC.md#update-places-and-branch-on-a-condition)
 can select an expression per row. `each` supplies the corresponding
@@ -377,8 +382,8 @@ Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` 
 value toward zero, checks the resulting integer against the destination
 interval, and refuses NaNs and infinities. It uses the IEEE encoding
 without consulting the host rounding mode or changing exception flags.
-The same instruction implements `I(x)?` for `I:integer` and `x:F`
-with `F:float`. [Examples](../tests/integration/ieee_bits/float_int_issuer.vive)
+For `I:integer` and `x:F` with `F:float`, Surface uses this instruction
+for `I(x)` or, where the destination supplies `I`, `.(x)`. [Examples](../tests/integration/ieee_bits/float_int_issuer.vive)
 
 A generic procedure can use the same operations on a type parameter.
 The checked declaration reports an integer requirement on that parameter.
@@ -655,8 +660,10 @@ introduces `data` and `..src:q.Read` introduces `src.data`. Each generated proce
 The Surface reader substitutes a declaration family's trailing defaults
 when the caller omits them. The resulting operands undergo the same name,
 type and ownership checks as explicitly supplied text. A statement fragment
-requires `expand`. Ordinary calls never select fragments. Only the expanded
-procedures enter Core.
+requires `expand`. A parameter in that position supplies one complete
+fragment declaration. Explicit inputs resolve in the caller’s scope and
+defaults in the defining scope. Ordinary calls never select fragments.
+Only the expanded procedures enter Core.
 
 The shared reader can substitute a comma-separated input list such as
 `(base:word, delta:u8)` for one parenthesized text argument of a family
@@ -1083,7 +1090,7 @@ An exit may repeat the result type and its loan origin. If the formal is `found?
 
 When both incoming states hold live read loans, a local reference or typed-slice join retains the union of their immediate parents. A vacant incoming state cannot supply a live value. Forwarding follows field and slice projections. Every alternative MUST lead to a declared origin. A Core call MUST give each `ref<T>` or `slice<T>` input a distinct actual slot. Surface can reborrow one shared reference or slice into several slots. [Returned-reference, slice and join examples](../bench/borrow-origins/README.md)
 Surface can place the temporary lenders of a conditional reference in
-the same slots on either arm. For `if flag then hold(&x)? else &y`,
+the same slots on either arm. For `if flag then hold(&x) else &y`,
 the second arm lends `y` through the same parent slot used by the call.
 The joined child keeps that slot live, and the parent covers both `x` and `y`.
 A bare scalar, record, array or repeated shared argument can fill its parent slot
@@ -1243,7 +1250,7 @@ Only the selected arm evaluates its bounds.
 
 Surface allocation expressions supply a vacant destination to `owner.new`,
 `owner.from`, `buffer.init` or `slots.init`. A storage type argument on an
-initializer such as `buffer.init<T>(n)?` determines the element type of
+initializer such as `buffer.init<T>(n)` determines the element type of
 the destination. Core receives only the destination and its count or
 initial words. Refusal leaves the destination vacant.
 
@@ -1485,7 +1492,7 @@ A call can narrow a view with `view[offset,count]`, as in `call decode input[pos
 
 Each window requires `offset <= parent.len` and `count <= parent.len - offset`. The caller checks every window against the original descriptors before transferring any arguments. Failure takes the ordinary refusal edge with no callee effects. An empty window keeps the parent’s address, even at the end of the view or on a null-backed empty parent. The callee can narrow its window again. Either ordinary return restores the complete parent descriptor and retains completed writes.
 
-A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])?`. It evaluates the coordinates and scalar inputs in written order. A scalar read before a later edit supplies its earlier value, including in an explicit `invoke`. If preflight and callee refusal need different continuations or live places, Surface opens the requested descriptors before dispatch. The caller then retains every untransferred offer on preflight failure and gets the callee's declared places on refusal. Simultaneous writable sibling windows use one checked call to grant the disjoint views.
+A Surface logical caller can compute both window coordinates as expressions, as in `shade(edit packet.tags[0,n])`. It evaluates the coordinates and scalar inputs in written order. A scalar read before a later edit supplies its earlier value, including in an explicit `invoke`. If preflight and callee refusal need different continuations or live places, Surface opens the requested descriptors before dispatch. The caller then retains every untransferred offer on preflight failure and gets the callee's declared places on refusal. Simultaneous writable sibling windows use one checked call to grant the disjoint views.
 
 A Surface tuple such as `left right := row.items[..cut], edit row.items[cut..]` uses the call rule to lend both windows. On an array or buffer it infers a shared and an exclusive typed view of the element. Other windows in this tuple can have their own parents and element layouts. Cuts share one parent only when their selectors resolve to the same layout. The caller preflights each parent’s grants before publishing the tuple. Each grant keeps its captured start and length, including the last element of an inclusive interval. For a contiguous partition of one parent in a tuple, a call or a worker pair, Surface can split each remaining prefix with another two-window call. Calls, tuples and worker groups can split one projected array field. Within one call or tuple, disjoint fields of a typed row can share the selection. When a window edits a row, siblings that repeat its index name or literal reuse the first selection and any common array projections. If any worker requests an edit, the first matching argument opens the array with write access. A shared child still has read access only. Each cut counts units of the original parent, even when the children interpret its octets differently. Each call proves separation at its own cut. Every cut must succeed before the tuple binds its results or the consuming callee or workers enter.
 
@@ -1624,7 +1631,7 @@ child. After the last use of `child`, the caller can pass `data` and
 position requires sole access to the descriptor.
 [Window and position lifetime checks](../bench/mutable-records/check_safety.py)
 
-The [fixed-record library](../std/record_span.vive) checks the start, positive stride and record count by division before creating a position. `record_span_row`, `record_span_u32le` and `record_compare_windows` borrow the descriptor and position for reading. A [returned row](../bench/mutable-records/README.md#read-a-row) has type `bytes@data`. `record_span_swap(data, edit span, i j)?` validates both indices before writing and exchanges complete records, including padding. [Record bounds](../bench/mutable-records/Bounds.lean) · [Rejected alias and projection cases](../bench/mutable-records/check_safety.py)
+The [fixed-record library](../std/record_span.vive) checks the start, positive stride and record count by division before creating a position. `record_span_row`, `record_span_u32le` and `record_compare_windows` borrow the descriptor and position for reading. A [returned row](../bench/mutable-records/README.md#read-a-row) has type `bytes@data`. `record_span_swap(data, edit span, i j)` validates both indices before writing and exchanges complete records, including padding. [Record bounds](../bench/mutable-records/Bounds.lean) · [Rejected alias and projection cases](../bench/mutable-records/check_safety.py)
 
 ### Passing a position with its byte descriptor
 
@@ -1701,9 +1708,9 @@ Once admitted, both children use the same checked operations and sibling-loan ru
 
 #### Editing and forwarding a mutable child
 
-A synchronous call can lend one initialized window of a live buffer or child to a leading `mutslice<T>` parameter. For an editing parameter, `visit(edit parent[lo..hi])?` lends the half-open interval. Core writes `window.call visit parent offset count tail...` with the remaining arguments and the original continuation. The adapter checks the offset against the parent length and the count against the remaining length before adding the offset to the parent's start. An empty interval at the end is valid. The callee receives the original backing and the selected absolute start and count. The caller keeps any completed edits on both ordinary exits. A live shared sibling remains usable.
+A synchronous call can lend one initialized window of a live buffer or child to a leading `mutslice<T>` parameter. For an editing parameter, `visit(edit parent[lo..hi])` lends the half-open interval. Core writes `window.call visit parent offset count tail...` with the remaining arguments and the original continuation. The adapter checks the offset against the parent length and the count against the remaining length before adding the offset to the parent's start. An empty interval at the end is valid. The callee receives the original backing and the selected absolute start and count. The caller keeps any completed edits on both ordinary exits. A live shared sibling remains usable.
 
-For two leading children, `visit(edit parent[a..b], edit parent[c..d])?` uses the `ranges.call` adapter. Both windows MUST name the same parent. They use the bounds and separation rules above. A conditional call checks both windows before choosing a handler exit. If argument preparation refuses, the caller still owns any input marked for transfer. A raw storage adapter that receives a taken input and refuses a grant before entry drops that input if the handler’s refusal mask requires it to be vacant.
+For two leading children, `visit(edit parent[a..b], edit parent[c..d])` uses the `ranges.call` adapter. Both windows MUST name the same parent. They use the bounds and separation rules above. A conditional call checks both windows before choosing a handler exit. If argument preparation refuses, the caller still owns any input marked for transfer. A raw storage adapter that receives a taken input and refuses a grant before entry drops that input if the handler’s refusal mask requires it to be vacant.
 
 The same argument can use `[offset,count]`. An invalid window refuses before callback entry. In a tested call, preparation failure takes the enclosing refusal edge with taken inputs still live. The test branches on the entered handler's outcome. As with indexed edits, the handler can return taken inputs but cannot require a fresh output on refusal. [Checked calls and refusal example](../tests/integration/source_forms/logical_calls/windows.py)
 
@@ -1751,7 +1758,7 @@ In `edit.call`, `split.call` and `ranges.call`, a named frame such as `%State` s
 
 With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../tests/integration/objects/storage.vive)
 
-Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. In a framed callback, `data := child[..]` binds this same view. A shorter window opens a checked range within it. `scan(child[lo..hi])?` lends that range to a synchronous helper. [Child windows](../tests/integration/source_forms/logical_calls/windows.py)
+Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. In a framed callback, `data := child[..]` binds this same view. A shorter window opens a checked range within it. `scan(child[lo..hi])` lends that range to a synchronous helper. [Child windows](../tests/integration/source_forms/logical_calls/windows.py)
 
 The view and its derived references keep the split buffer live. A checked worker may edit, swap, reverse or split only children disjoint from that read. Access to the same child or to the whole buffer requires the read to end. At a control-flow join, an ambiguous read continues to protect the backing. Reading a child’s saved length leaves resident values untouched. A view of the hidden backing cannot be returned from the scoped callback using `slice<T>@child`. [Read the right child, then swap](examples/storage-mutable-child-view.vive) · [Write through a sibling with a live view](examples/storage-live-sibling-view.vive) · [Returned view](../bench/slice-bound-sort/rejected/escape-view.vive)
 
@@ -2712,7 +2719,7 @@ Each admitted integer has a unique representation. Native equality compares exac
 <a id="packed-word-byte-windows"></a>
 #### Reading logical bytes of initialized words
 
-The `WordByteWindow` library record is anchored to an exact shared `slice<word>`. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Construction, reads, subwindows and searches take shared inputs, including their scalar bounds and search keys. For example, `word_byte_window_find(words view, wanted reverse)?` returns the byte offset within `view`. Zero selects forward search and a nonzero `reverse` selects reverse search. A two-byte search returns the first or last neighboring pair wholly inside the window, even when it crosses a word boundary. [Runnable nested window](examples/packed-word-window.vive) · [Rust and Reference checks](../bench/utf8-mutate/README.md)
+The `WordByteWindow` library record is anchored to an exact shared `slice<word>`. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Construction, reads, subwindows and searches take shared inputs, including their scalar bounds and search keys. For example, `word_byte_window_find(words view, wanted reverse)` returns the byte offset within `view`. Zero selects forward search and a nonzero `reverse` selects reverse search. A two-byte search returns the first or last neighboring pair wholly inside the window, even when it crosses a word boundary. [Runnable nested window](examples/packed-word-window.vive) · [Rust and Reference checks](../bench/utf8-mutate/README.md)
 
 <a id="scalar-buffer-slice-append"></a>
 #### Appending a borrowed slice
@@ -2894,7 +2901,7 @@ For `slice`, `slice_match` and `slice_search`, the [public inventory](../../proo
 
 For `slice_sort` the natural worker terminates successfully for every allocation policy, given a valid typed window and representable lengths in its projected keys. It produces a sorted permutation of whole residents with ties in source order. `slice_sort_by` uses a terminating read-only comparator with the exact three-way code or a permitted refusal. On refusal the buffer remains a permutation with ties in their original order. If a large sort has both scratch grants, a comparison refusal preserves the entire original array. Short mixed runs and denied scratch requests select an in-place merge. All paths restore held capacity and account for the precise scratch owner identities. [Stable sort](../../proofs/lean/ViveProofs/Libraries/Resident/Stable/Contract.lean)
 
-For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(rows)?` sorts in place. Each exchange reads and validates both elements before writing either value. Ranges of up to 16 elements use insertion. For a longer range, the shared routine recognizes nondecreasing input, reverses nonincreasing input, and tries a bounded insertion pass on mixed input. At index `i` it allows up to `8 + floor(i/16)` exchanges in that pass. If the next exchange exceeds the credit, the routine partitions around the median of the first, middle and last elements. It recurses on the shorter side, continues on the longer side and uses a heap once a path exhausts its initial budget of `2 * floor(log2(n))` partitions. It uses the view’s existing storage. A refused read may leave earlier successful swaps visible. [View sort](../std/view_sort.vive) · [Shared routines](../std/indexed_sort.vive) · [Typed record client](../tests/integration/object_views/access.vive)
+For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(rows)` sorts in place. Each exchange reads and validates both elements before writing either value. Ranges of up to 16 elements use insertion. For a longer range, the shared routine recognizes nondecreasing input, reverses nonincreasing input, and tries a bounded insertion pass on mixed input. At index `i` it allows up to `8 + floor(i/16)` exchanges in that pass. If the next exchange exceeds the credit, the routine partitions around the median of the first, middle and last elements. It recurses on the shorter side, continues on the longer side and uses a heap once a path exhausts its initial budget of `2 * floor(log2(n))` partitions. It uses the view’s existing storage. A refused read may leave earlier successful swaps visible. [View sort](../std/view_sort.vive) · [Shared routines](../std/indexed_sort.vive) · [Typed record client](../tests/integration/object_views/access.vive)
 
 The [sort reader](../../proofs/lean/ViveProofs/Libraries/IndexedSort.lean) derives the declared key fields from the selected nominal type and checks their generated comparators. For a backed view of representable length and a certified comparator, sorting succeeds exactly when the view has at most one element or all its elements can be decoded. Both outcomes preserve a permutation of the complete decoded values and the positions of malformed elements. The result is ordered on success. For `order_rows` the key is the pair `(page, line)`, and the restricted `stamp` travels with its record. The byte-view caller first checks capacity and alignment. These guarantees apply to the expanded source and callable Reference execution. [Record client](../tests/integration/object_views/access.vive)
 
@@ -3248,7 +3255,7 @@ role. Relative imports and native grant origins use the selected file.
 Two entries in the manifest's source and interface lists MUST NOT select
 the same physical file.
 
-A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
+A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, declared control effects and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application
@@ -3256,27 +3263,21 @@ even when it expands to the same storage type.
 A saved `type` MUST preserve the `derive zero` grant and its readable
 overrides in `emptyValue`. An empty list still grants typed `..0`.
 Overrides of unreadable fields are private.
-A pinned template MUST retain layouts and catalog members read by
-applied defaults through enclosing private columns. When a supplied
-name and a column share a spelling, review each read in its own
-module, including slots that remain open across helper calls.
-When a private static word supplies a name to such an operand,
-review MUST include the declarations it can select and the member
-values of an open `nameof` selection.
-A caller-supplied catalog can name a type or catalog in the
-provider's file. Review these dependencies on the template.
-The same rule applies inside an emitted worker. Review MUST also
-retain the selector values of a published `nameof` binding in the
-surrounding declaration family. A complete name emitted by that
-binding belongs to the instantiation.
-Review MUST keep this scope when the binding leads a longer
-name. A literal prefix keeps the provider's scope.
-When a hole can only read one column, an unrelated private layout
-in either the supplying or receiving module MUST remain outside
-that selection’s contract.
-For an unqualified sequence read, a place in the supplying scope
-can hide a private table. That table contributes no row or column
-promise for this read.
+A public declaration has the same promises whether authored directly
+or issued by a family. For a public worker, `definition` identifies
+the declaring supplier and worker through reexports. The `providers`
+set MUST include reached native authorities, their issuers, transfers,
+storage hooks and associated public operations. Generic applications
+retain the types that select a native frame. A saved `providers`
+promise is exact. Before effects, the compiler MUST check all reachable
+grants even when the buyer saves no promise. These rules apply to
+source and packaged libraries.
+
+Declarations can expose a policy as public data. A declaration
+promise does not specify a private implementation's result, control
+flow or order of operations. To rely on that implementation, review
+and pin the trusted artifact or Git revision.
+
 A pinned `bindings` MUST preserve the selected generic’s default,
 exact tuples, receivers, families, associated types and reachable layouts.
 It includes public target identities and declared bounds. It excludes
@@ -3303,36 +3304,40 @@ A pinned `methods` MUST preserve every saved label and its selected
 worker promises. An additional method is permitted. Pinning only
 `type` leaves the method promises unselected.
 
-A pinned `codes` MUST preserve the ordered member names and integer
-values of a code family and the names and types of its attribute columns.
-Attribute values can change. When a type, code family and table share a
+A pinned `codes` MUST preserve the supplier and original declaration
+in `catalog`, the ordered member names and assignments, and the
+ordered attribute names, storage types and materialized `cells`.
+A private helper or default that supplies the same cells may change.
+
+When a type, code family and table share a
 name, the pin lists their promises independently of declaration order.
 For `bytefields`, `type` MUST preserve the
 extent, field names, offsets and byte formats. For a `packed` declaration
 reachable through the pin, `packet` records each field’s format and
 any fixed offset.
 
-A pinned `template` MUST retain the byte layouts selected by its
-defaults, including a default that supplies a field name. The
-referenced layout comes from the scope that supplied the name.
-Within a generated worker its declared inputs, including grouped
-slots, determine the receiver's type.
-An alias hidden by a byte measurement, fixed format or declared
-packet field MUST remain outside that selection's promise.
+For a nominal type, byte layout or alias, `type.name` MUST identify
+the original public supplier and label. Aliases retain the resolved
+target and the types required to interpret it.
 
-A pinned `table` MUST preserve the selected numeric table’s element type
-and any offsets table and offset type. Scalar names and `Table::column`
-labels select separate promises. A code family’s attributes belong to its
-`codes` promise even when a numeric table shares the family name.
-For a static table this pin MUST preserve
-its column and row counts. Cell values are outside this promise.
+A pinned `table` MUST preserve its original declaration name and ordered
+data. Numeric tables and columns report `type`, `length` and `cells` as
+stored words, with each word written as an unsigned decimal string.
+The pin also preserves any offsets table, its type and each endpoint.
+Scalar names and `Table::column` labels select separate promises.
+A code family’s attributes belong to its `codes` promise even when a
+numeric table shares the family name. For a static table the pin MUST
+preserve the row and column counts and the ordered `rows` after
+the supplier resolves qualified catalog operands. If `Order::First`
+is 3, the row `items[Order::First] Order::First` supplies the cells
+`["items[3]","3"]`. Bare labels keep their spelling.
 
-Within a pinned template and its selection, expansion and input rows,
-`constants`, `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames`
-may gain names. Every saved name MUST retain its complete value in
-the same row. Removing new names from `references` MUST recover
-the saved list in order, including repetitions. The rest of the
-template MUST match the saved declaration.
+A template's definition MUST preserve its declared roles, defaults,
+effects and referenced types. Types or values that depend on an open
+input retain that input. By default a template promise is exact.
+An explicit `"partial":true` in the saved template may omit names inside
+the `referencedTypes` and `referencedFrames` maps. Every named dependency
+and the rest of the header MUST still match in full.
 
 The `requires` list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A conditional type requirement applies when every default in its `when` array is selected. An integer or floating type admits copying and forgetting under the same conditions. Integers are also keys, and every key supports ordering. [Preservation proof](../../proofs/lean/ViveProofs/Packages/Promises/Types.lean)
 
@@ -3340,12 +3345,19 @@ Linking checks the complete union of record declarations in their published orde
 
 A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
 
-An expression reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
+Surface reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. An ordinary Surface expression passes refusal to the active handler or the procedure’s refusal exit. A trailing `?` on the expression is invalid. A physical call can omit its refusal edge only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
 
-Surface emits a checked `drop` when a private input copy requires
-explicit disposal. Both ordinary exits leave that copy with the caller.
-A computed transfer remains with the caller through preparation. On
-propagated refusal, the caller drops it only if the exit returns it.
+A [Surface call](../../surface/spec/SPEC.md#pass-arguments-and-receive-results)
+reads each value input in operand order, including an aggregate or
+a field. Saving a value across a conflicting edit or transfer requires
+copy permission. In a result call to a physical procedure, a bare
+input can supply a private copy to a slot that the procedure overwrites
+or consumes. A complete physical `invoke` can use the original places.
+
+The caller holds each temporary through preparation. On either ordinary
+exit, the frame's live slots determine which copies remain with the
+caller. Surface emits a checked `drop` for those that require disposal.
+A returned loan keeps its lender alive.
 
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 
@@ -3368,7 +3380,7 @@ An opaque record or resource reserves its representation for the defining module
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
 can declare `fn adjust open in edit-row.vive (x:word):word => x +% 1`.
-To call `adjust(x)?`, the sibling must import `row.vive` directly
+To call `adjust(x)`, the sibling must import `row.vive` directly
 or transitively. The two headers must originate in the named files.
 An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
@@ -3969,8 +3981,8 @@ the caller. `state_insert` disposes of a refused item.
 
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
-For a single-resident handle, `expand EnsureState state (make()?)`
-evaluates `make()?` and installs the result only when the handle is
+For a single-resident handle, `expand EnsureState state (make())`
+evaluates `make()` and installs the result only when the handle is
 empty. An occupied handle skips the expression, including its effects
 and possible refusal.
 
@@ -4622,9 +4634,8 @@ Signed and unsigned 32-bit conversions are available for both floating precision
 
 Core raw declarations and logical-frame headers share the checked
 `Vive.Source.Ambient` operation parser and typed signature. After
-`ambient fn add = f64.add`, a logical frame may write `x = add(x,y)?`
-using the ordinary checked assignment/call and refusal-propagation path instead
-of an explicit `invoke`. This header convenience retains input occupancy,
+`ambient fn add = f64.add`, a logical frame may write `x = add(x,y)`
+to assign the result on success. The call preserves input occupancy,
 module-origin grants and existing floating-policy limits. It grants no new
 Surface scalar-0 floating family or resource authority.
 

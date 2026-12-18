@@ -8,8 +8,8 @@ pub fn extreme<T:integer>(a b:T, prefer_max:bool) -> result:T
   if prefer_max then return if a < b then b else a
   return if a < b then a else b
 
-pub fn run_count(a b:Count):Count => extreme(a, b, a % 2 == 0)?
+pub fn run_count(a b:Count):Count => extreme(a, b, a % 2 == 0)
 
-pub fn run_byte(a b:Byte):Byte => extreme(a, b, a % 2 == 0)?
+pub fn run_byte(a b:Byte):Byte => extreme(a, b, a % 2 == 0)
 
-pub fn run_private(a b:Count):Count => Count(extreme(Secret(a), Secret(b), a % 2 == 0)?)
+pub fn run_private(a b:Count):Count => Count(extreme(Secret(a), Secret(b), a % 2 == 0))

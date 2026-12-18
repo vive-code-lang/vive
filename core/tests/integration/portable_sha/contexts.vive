@@ -5,16 +5,16 @@ import std.sha512_rounds (sha512_compress_words)
 import "../../../std/sha_stream.vive" (ShaStream)
 
 fn sha1_compress_portable(context:mutbytes)
-  sha1_compress_words(context[..20], context[28,64])?
+  sha1_compress_words(context[..20], context[28,64])
 
 fn sha256_compress_portable(context:mutbytes)
-  sha256_compress_words(context[..32], context[40,64])?
+  sha256_compress_words(context[..32], context[40,64])
 
 fn sha512_compress_portable(context:mutbytes)
-  sha512_compress_words(context[..64], context[72,128])?
+  sha512_compress_words(context[..64], context[72,128])
 
 fn sha256_compress(context:mutbytes)
-  sha256_compress_portable(..)?
+  sha256_compress_portable(..)
 
 # Exercise the ordinary copy when the bulk worker declines a block.
 fn sha256_try_blocks context:mutbytes input:bytes

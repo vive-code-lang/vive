@@ -2,13 +2,13 @@ pub import "../../stdlib/be/keys.vive" (Width, width, write)
 
 # The Rust adapter uses the returned width to borrow the original suffix.
 pub fn read(input:bytes) -> tag:word count:word value:word
-  decoded := keys.read(input)?
+  decoded := keys.read(input)
   match decoded
     Missing => return 0, 0, 0
     Found(n, x) => return 1, word(n), x
 
 pub fn window(input:bytes, first last:word) -> tag:word count:word value:word
-  return read(input[first..last])?
+  return read(input[first..last])
 
 pub fn window_write(edit output:mutbytes, first last value:word):Width
-  return write(edit output[first..last], value)?
+  return write(edit output[first..last], value)

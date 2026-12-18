@@ -138,7 +138,7 @@ namespace Vive.Core
 
 def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨decl, SSA.build decl code calls, cleanup, occupancy, []⟩
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, [], none⟩
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=

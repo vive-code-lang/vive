@@ -19,7 +19,7 @@ import ViveProofs.Parser.Layout.Static.Total
     Both pass through place-call and static expansion before layout. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic markedInputs privateTokens)
+open Vive.Surface.Frame.Logical (Header prepareBody placeCalls markedInputs privateTokens)
 
 /-- An inline returned value is marked at the first expression token. -/
 def inlineBody (h : Header) :=
@@ -46,6 +46,10 @@ theorem Input.marker (h : Input header path source firstLine sites raw) : EndMar
 namespace CodeScope
 open Frame.Logical.CodeScope Static
 
+private theorem assembledOrdinal (s : Site) (owner? : Option (String × Nat)) :
+    ({s with part := owner?.elim s.part fun (file,line) => SourcePart.assembled file line s.ordinal} : Site).ordinal = s.ordinal := by
+  cases owner? <;> rfl
+
 /-- Joined names retain the operator site and final marker. -/
 private theorem emitted (codes : Frame.Codes) (ts out : Array Token) (i : Nat)
     (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList)
@@ -67,7 +71,7 @@ private theorem emitted (codes : Frame.Codes) (ts out : Array Token) (i : Nat)
       simp only [Array.push_toList]
       exact prior.append (by
         simp [Traced]
-        refine ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr ?_⟩
+        refine ⟨_,mem,rfl,assembledOrdinal _ _,Nat.le_refl _,.inr ?_⟩
         by_cases numeric : ts[i].text = "{" <;> simp [Token.constructorName,Token.through,numeric])
   · cases ok
     exact Traced.finish nonempty prior
@@ -173,7 +177,7 @@ end InputGroup
 /-- Both authored forms supply the terminal marker for static expansion.
     Errors in a default, a static directive or a substituted name keep the path. -/
 theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine sites raw) :
-    (∃ msg, expandStatic codes path (placeCalls raw) = .error msg ∧ Total.Diagnostic path msg) ∨
+    (∃ msg, Static.expand none codes path (placeCalls raw) = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ expanded, Static.Expansion none codes path (placeCalls raw) expanded ∧
       let terms := Frame.selectPaths (Frame.Logical.SetList.delimit (Frame.Logical.renderedNames expanded))
       (∃ selected, Frame.Logical.InputGroup.bind path header.inputGroups terms false (Frame.Logical.InputGroup.available codes.sites) = .ok selected ∧
@@ -209,14 +213,25 @@ def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scop
   ∃ tokens, DelimitedBody path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) (inputs : Header) :=
+  let codes := {codes with codes := {codes.codes with fragmentSites := codes.sites}}
   ∃ placed expanded grouped resolved, Calls.Expansion (Frame.Logical.suppliedIntegers codes.sites raw) 0 (placed : Array Token).toList ∧
     Static.Expansion none codes path placed expanded ∧
     Frame.Logical.InputGroup.bind path inputs.inputGroups (Frame.selectPaths (Frame.Logical.SetList.delimit (Frame.Logical.renderedNames expanded))) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path codes.codes grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes result
 
+private theorem prepare_eq (path : String) (ts : Array Token) (tables : Frame.Family.Scope) (h : Header) :
+    prepareBody path ts tables h = (do
+      let tables := {tables with codes := {tables.codes with fragmentSites := tables.sites}}
+      let expanded ← Static.expand none tables path (placeCalls (Frame.Logical.suppliedIntegers tables.sites ts))
+      let grouped := Frame.Logical.SetList.delimit (Frame.Logical.renderedNames expanded)
+      let qualified ← Frame.Logical.qualifyOperands path tables.codes h.inputGroups
+        (Frame.Logical.InputGroup.available tables.sites) (Frame.selectPaths grouped)
+      Frame.Logical.normalizeBody path (← Frame.Logical.Layout.read path qualified tables.codes)) := by
+  rfl
+
 theorem prepare_iff : prepareBody path raw codes inputs = .ok result ↔ Prepared path codes raw result inputs := by
-  simp only [prepareBody,Frame.Logical.qualifyOperands,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
+  simp only [prepare_eq,Frame.Logical.qualifyOperands,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp [and_assoc,exists_and_left]
 
 /-- Every inserted marker carries the next operand's site. -/
@@ -348,7 +363,7 @@ private theorem integer_sites (sites : Array Frame.RowOrigin) (ts : Array Token)
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
-      WrittenBody path expanded codes result := by
+      WrittenBody path expanded {codes with codes := {codes.codes with fragmentSites := codes.sites}} result := by
   obtain ⟨placed,ts,_,words,calls,sel,group,resolve,normalized⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨names,ends⟩ := rendered_sites ts
@@ -376,10 +391,20 @@ def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Fa
     (sites : Array Frame.RowOrigin) (tokens : Array Token) :=
   ∃ raw, Input h path source firstLine sites raw ∧ Prepared path (Frame.Logical.bodyTables codes sites) raw tokens h
 
+private theorem body_eq (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
+    (sites : Array Frame.RowOrigin) :
+    h.body path source firstLine codes sites = (do
+      let ts ← lex path source firstLine
+      if h.expression.isEmpty then prepareBody path (privateTokens sites ts) (Frame.Logical.bodyTables codes sites) h
+      else if _extra : ts.size > 1 then
+        failAt path ts[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
+      else h.expressionBody path (Frame.Logical.bodyTables codes sites)) := by
+  rfl
+
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
     h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent source.toList ∧
       Prepared path (Frame.Logical.bodyTables codes sites) (inlineBody h).toArray out h := by
-  simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
+  simp only [body_eq,if_neg ne,bind_result,←expression_iff]
   constructor
   · rintro ⟨ts,scan,body⟩
     split at body
@@ -397,21 +422,21 @@ theorem extra_after_inline {source : String} (h : Header) (inline_ : h.expressio
   have found := (loc.tokens.2 x (by simp)).2
   have read : lex path source firstLine = .ok (x::y::rest).toArray := Grammar.Lexer.lex_ok_iff.mpr scan
   refine ⟨found,?_⟩
-  rw [Frame.Logical.Header.body,read]
+  rw [body_eq,read]
   simp [bind,Except.bind,inline_]
 
 theorem malformed_body {source : String} (h : Header)
     (scan : Grammar.Lexer.Scan path (.atPosition firstLine 1) source.toList (.error msg)) :
     h.body path source firstLine codes sites = .error msg := by
   have read : lex path source firstLine = .error msg := Grammar.Lexer.lex_error_iff.mpr scan
-  rw [Frame.Logical.Header.body,read]
+  rw [body_eq,read]
   rfl
 
 theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok result ↔
     Body h path source firstLine codes sites result := by
   unfold Body
   by_cases empty : h.expression.isEmpty = true
-  · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,Grammar.Lexer.lex_ok_iff,prepare_iff]
+  · simp only [body_eq,if_pos empty,bind_result,Grammar.Lexer.lex_ok_iff,prepare_iff]
     constructor
     · rintro ⟨ts,read,prepared⟩
       exact ⟨_,.physical empty ts read,prepared⟩

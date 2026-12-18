@@ -82,7 +82,7 @@ int main(void) {
 
         lexical, values = work / 'lexical.vive', work / 'values.vive'
         values.write_text('pub domain N = 0..=7\npub fn echo(n:N):N => n\npub table stops u8\n  1 3\n')
-        lexical.write_text('pub import "values.vive" as v (stops as marks)\npub fn run(n:v.N):v.N => v.echo(n)?\n')
+        lexical.write_text('pub import "values.vive" as v (stops as marks)\npub fn run(n:v.N):v.N => v.echo(n)\n')
         imported = generate('--interface', report, lexical, '--public-prefix', 'vive_')
         assert imported.returncode == 0, imported.stderr
         entries = read_interface(report, 'embedded', lexical, values)

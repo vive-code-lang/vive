@@ -9,6 +9,9 @@ pub codes HeapTies = KeepEqual MoveEqual
 places: word
 places<T> child:mutview<T>
 
+fragment ExchangeItems place data place i place j
+  view_swap_at data i j
+
 pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn compare_at<T:ord>(child:view<T>, a b) -> order
     left, right := child[a], child[b]
@@ -17,10 +20,10 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
       order = order == 2
 
   fn sift<T:ord> edit child, base start stop
-    expand IndexedSift child compare_at view_swap_at ..
+    expand IndexedSift child compare_at ExchangeItems ..
 
   fn heap<T:ord> child, base end
-    expand IndexedHeap view_swap_at sift ..
+    expand IndexedHeap ExchangeItems sift ..
 
 namespace view_equal
   instantiate ViewHeapSort HeapTies::MoveEqual
@@ -29,7 +32,7 @@ namespace view
   instantiate ViewHeapSort
 
   pub fn heap_move_equal<T:ord> child
-    view_equal_heap(child, 0, child.len)?
+    view_equal_heap(child, 0, child.len)
 
   # Read and validate both complete records before writing either.
   pub fn swap_at<T>(child, a b)
@@ -50,7 +53,7 @@ namespace view
       progress := i - base
       plain := all_bits_valid<T>()
       # Only the probe counts earlier exchanges against this inclusive limit.
-      limit := if plain != 0 then progress else order_repair_credit(progress)? - 1
+      limit := if plain != 0 then progress else order_repair_credit(progress) - 1
       j := i
       while base < j
         before := j - 1
@@ -74,7 +77,7 @@ namespace view
     last := end - 1
     mid := base + ((end - base) >> 1)
     invoke median_index child base .. ?
-    expand Partition child view_compare_at view_swap_at ..
+    expand Partition child view_compare_at ExchangeItems ..
 
   fn quick<T:ord> edit child, base end limit
     expand IndexedQuick child ..
@@ -94,7 +97,7 @@ namespace view
       last := n - 1
       for i in 0..n >> 1
         j := last - i
-        swap_at child i j ?
+        swap_at child i j
       return
     let complete:word
     expand IndexedFinish view_insertion view_quick ..

@@ -12,14 +12,14 @@ fn inner(flow:Flow, gate:Gate, replace:bool):Reply
   if flow == 0
     cause = Reply.Err(0)
   else if flow == 1
-    cause = Reply.Err(Code(leases.check_gate(gate)?))
+    cause = Reply.Err(Code(leases.check_gate(gate)))
   else
     if flow == 2
-      checked := leases.check_gate(gate)?
+      checked := leases.check_gate(gate)
     cause = Reply.Ok(0)
 
   on fail fail
-  return leases.settle(move held, cause, replace)?
+  return leases.settle(move held, cause, replace)
 
 fn outer(flow:Flow, gate:Gate, replace:bool):Reply
   if !try invoke leases.acquire(leases.Port(1), held, issue)
@@ -27,15 +27,15 @@ fn outer(flow:Flow, gate:Gate, replace:bool):Reply
   on fail
     invoke leases.unwind held either
     fail
-  cause := inner(flow, gate, replace)?
+  cause := inner(flow, gate, replace)
 
   on fail fail
-  match leases.settle(move held, cause, replace)?
+  match leases.settle(move held, cause, replace)
     Err(issue) => return Reply.Err(issue)
     Ok(done) =>
       if flow == 3
-        checked := leases.check_gate(gate)?
+        checked := leases.check_gate(gate)
       return Reply.Ok(done)
 
-pub fn run_keep(flow:Flow, gate:Gate):Reply => outer(flow, gate, false)?
-pub fn run_replace(flow:Flow, gate:Gate):Reply => outer(flow, gate, true)?
+pub fn run_keep(flow:Flow, gate:Gate):Reply => outer(flow, gate, false)
+pub fn run_replace(flow:Flow, gate:Gate):Reply => outer(flow, gate, true)

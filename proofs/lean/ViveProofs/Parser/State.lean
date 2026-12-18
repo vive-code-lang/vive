@@ -23,10 +23,15 @@ theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
 theorem advances_selected (base field read) (ok : Advances read) :
     Advances (Vive.Surface.Parser.selectMember base field read) := by
   unfold Vive.Surface.Parser.selectMember
-  cursor_motion advances_application, advances_arguments
+  cursor_motion acceptKeyword, advances_application, advances_arguments
+
+theorem advances_spelling (r : SyntaxResult α) : Advances (typeSpelling r) := by
+  cases r with
+  | ok x => exact Advances.pure x
+  | error e => exact Advances.syntaxError e.token e.message
 
 scoped macro "parser_motion" "[" extra:term,* "]" : tactic =>
-  `(tactic| cursor_motion Option.forall, and_self, advances_number, advances_application,
+  `(tactic| cursor_motion acceptKeyword, Option.forall, and_self, advances_spelling, advances_number, advances_application,
     advances_operandLabel, advances_arguments, advances_brackets, advances_selected, $[$extra:term],*)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/

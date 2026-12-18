@@ -14,6 +14,6 @@ pub fn compute(n:N):Report
   if n == 0 return Report.Empty()
   if n == 1 return Report.Fault(0)
   if n == 2 return Report.Pair(0, 1)
-  return Report.Value(Value(n)?)
+  return Report.Value(Value(n))
 
-pub fn inferred(n:N):Report => accept(Report.Value(n))?
+pub fn inferred(n:N):Report => accept(Report.Value(n))

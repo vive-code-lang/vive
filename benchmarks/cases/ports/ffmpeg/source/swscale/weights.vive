@@ -28,9 +28,9 @@ namespace weight
 
   fn kernel distance mode fone edit scale -> out
     if mode == 1
-      return swf_linear(distance, fone)?
+      return swf_linear(distance, fone)
     # Default FFmpeg cubic B=0 and C=0.6, truncated to 24 fractional bits.
-    return swf_cubic(distance, 0, 10066329, scale)?
+    return swf_cubic(distance, 0, 10066329, scale)
 
 # The table stores a source position and up to a four-word-aligned support per destination.
 
@@ -99,7 +99,7 @@ namespace weight
     let maxpos:word
     if v < dst
       cell = v * pitch
-      maxpos = table[cell]?
+      maxpos = table[cell]
     else
       maxpos = 0x7fffffffffffffff
     let accumulated lo:word
@@ -108,7 +108,7 @@ namespace weight
     guard lo < fs else left_done
     cell = base + lo
     cell = cell + 1
-    v = table[cell]?
+    v = table[cell]
     invoke weight_abs v ?
     accumulated = accumulated + v
     guard accumulated <= cutoff else left_done
@@ -130,7 +130,7 @@ namespace weight
       cell = base + lo
       cell = cell + j
       cell = cell + 1
-      v = table[cell]?
+      v = table[cell]
     else
       v = 0
     cell = base + j
@@ -144,7 +144,7 @@ namespace weight
     count:
     guard 1 < tail else done
     cell = base + tail
-    v = table[cell]?
+    v = table[cell]
     invoke weight_abs v ?
     accumulated = accumulated + v
     guard accumulated <= cutoff else done
@@ -158,7 +158,7 @@ namespace weight
   # quantization. Carry quantization error to the next tap as libswscale does.
   fn normalize edit table work:owner edit src taps base one
     let q
-    orig := table[base]?
+    orig := table[base]
     maxpos := src -% taps
     select.lt maxpos src taps 0 maxpos
     select.lt start orig 0x8000000000000000 orig 0
@@ -176,8 +176,8 @@ namespace weight
       tmp = src -% 1
       select.le pos pos tmp pos tmp
       idx := pos -% start
-      v = table[base +% j +% 1]?
-      prev := work[idx]?
+      v = table[base +% j +% 1]
+      prev := work[idx]
       work[idx] = prev +% v
       sum = sum +% v
       j = j +% 1
@@ -190,7 +190,7 @@ namespace weight
     error = j = 0
     sar half den 1 64
     while j < taps
-      v = work[j]?
+      v = work[j]
       v = v +% error
       rounded := v +% half
       tmp = v -% half

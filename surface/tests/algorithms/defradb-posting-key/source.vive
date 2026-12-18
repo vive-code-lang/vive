@@ -12,7 +12,7 @@ fn short_id(suffix:bytes):word
   width := tag - 245
   if suffix.len != width + 1 return 0
   if suffix[1] == 0 return 0
-  value := be.read(suffix[1..], be.Width(width)?)?
+  value := be.read(suffix[1..], be.Width(width))
   if value <= 109 return 0
   return value
 
@@ -27,7 +27,7 @@ pub fn inspect(key:bytes):Posting
       escape := key[pos + 1]
       if escape == 1
         if key[pos + 2] != 47 return Unsupported()
-        id := short_id(key[pos + 3..])?
+        id := short_id(key[pos + 3..])
         if id == 0 return Unsupported()
         return Found(pos, length, id)
       if escape != 255 return Unsupported()

@@ -27,14 +27,14 @@ pub fn first &pool id -> key:u8[]@pool value:&owner@pool
 
 places policy:BytePool<owner> query:bytes hash selected:word
 
-pub fn lookup &table query -> value:&owner@table => byte_table_get(table query)?
-pub fn cached &table query hash -> value:&owner@table => byte_table_get_hashed(table query hash)?
+pub fn lookup &table query -> value:&owner@table => byte_table_get(table query)
+pub fn cached &table query hash -> value:&owner@table => byte_table_get_hashed(table query hash)
 
 pub fn find &index &policy query -> selected
   invoke byte_index_get .. ?
 
 pub fn find_local edit index edit policy query -> selected
-  return byte_index_get(&index, &policy, query)?
+  return byte_index_get(&index, &policy, query)
 
 pub fn find_cached &index &policy query hash -> selected
   invoke byte_index_get_hashed .. ?
@@ -118,20 +118,20 @@ bind maps.edit_value<Change,word,word> set_count
 pub fn replace_existing(edit m:maps.Map<word,word>, key target:word) -> hit old:word
   request := Change(target)
   previous := 0
-  found := maps.edit(edit m, &key, edit previous, edit request)?
+  found := maps.edit(edit m, &key, edit previous, edit request)
   return found previous
 
 places ids:maps.Map<owner,word> key:owner
 
 pub fn number edit ids take key -> selected ! key
-  return maps.intern(edit ids, move key)?
+  return maps.intern(edit ids, move key)
 
 pub fn one_based edit ids take key -> selected ! key
-  n := maps.intern(edit ids, move key)?
+  n := maps.intern(edit ids, move key)
   return n +% 1
 
 pub fn number_row edit ids take key edit rows:buffer<owner> take initial:owner -> selected ! key initial
-  return maps.intern_row(edit ids, move key, edit rows, move initial)?
+  return maps.intern_row(edit ids, move key, edit rows, move initial)
 
 pub opaque mobile record Tally count:word history:buffer<word> derive zero(count: 7)
 instantiate EmptyValue Tally
@@ -144,4 +144,4 @@ bind EmptyValue<Start> changed_start
 
 static for Row label in [Tally preset, Start custom_start]
   pub fn label edit ids take key edit rows:buffer<Row> -> selected ! key
-    return maps.intern_empty_row(edit ids, move key, edit rows)?
+    return maps.intern_empty_row(edit ids, move key, edit rows)

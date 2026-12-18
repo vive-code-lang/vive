@@ -32,11 +32,6 @@ private theorem run (term : Terminal base.tokens) (read : Readers base) (before 
   have high := low
   unfold rank isMember at high
   simp only [high,↓reduceIte,pure_bind]
-  change Preserves (if ((token s).text == "-" && ((token s).part matches .assembled ..)) then _ else _) s
-  by_cases joined : ((token s).text == "-" && ((token s).part matches .assembled ..)) = true
-  · rw [if_pos joined]
-    exact (After.syntaxError _ _).start
-  rw [if_neg joined]
   let power := rank s
   by_cases repeated : (power == 4 && seen) = true
   · unfold rank isMember at low
@@ -46,9 +41,9 @@ private theorem run (term : Terminal base.tokens) (read : Readers base) (before 
   unfold rank isMember at low
   unfold power rank isMember at repeated
   simp only [low,repeated,Bool.false_eq_true,↓reduceIte,pure_bind]
-  apply (After.discard _ After.take).start.bind
+  apply After.takeKeyword.start.bind
   intro _ u move
-  have from_ := (Consumes.discard _ Consumes.take) _ _ _ move
+  have from_ := Consumes.takeKeyword _ _ _ move
   have inner := before.trans (Span.advance.trans from_)
   have go (q : Parse Expr) (right : Preserves q u) (put : Expr → Expr) (marks) :
       Preserves (q >>= fun x => operators m (put x) marks) u := by

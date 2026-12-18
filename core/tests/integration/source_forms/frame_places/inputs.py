@@ -1,4 +1,5 @@
 """Check named groups, typed inputs and the checked source of each call."""
+import json
 import subprocess
 
 from caller import BIN, check_framed, run, run_cases
@@ -86,17 +87,17 @@ fn score(..left:Point, ..right:Point) -> total:word ! code:word
   if left.x == 0 fail 9
   return 1000 * left.x + 100 * left.view + 10 * right.x + right.view
 fn adjusted(..left:Point, ..right:Point):word
-  if left.x == 2 return score(..left, ..right, right.x: 7)?
-  return score(.., right.x: 3)?
+  if left.x == 2 return score(..left, ..right, right.x: 7)
+  return score(.., right.x: 3)
 fn handled(..a:Point, ..b:Point):word
   if try invoke score(..a ..b right.x: 7 total: n code: why)
     return n
   return why
-pub fn routed(seed:word):word => handled(seed, 2, 3, 4)?
+pub fn routed(seed:word):word => handled(seed, 2, 3, 4)
 pub fn labels(seed:word) -> out:word
   if !try invoke score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
-  return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
+  return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)
 """
     path.write_text(source)
     run_cases(path, labels=[(0, 9), (1, 2468), (2, 4508)], routed=[(0, 9), (1, 1274), (2, 2274)])
@@ -138,7 +139,7 @@ fn grouped(..lot:Lot):word = core(result)
   sub result lot result
   return ok
 end
-pub fn discount(seed:word):word => grouped(Bid(seed,3))?
+pub fn discount(seed:word):word => grouped(Bid(seed,3))
 record Listing bid:Bid derive copy forget
 fn quote(..stock:Offer, edit other:Listing):word = core(result)
   locals stock:Listing
@@ -149,7 +150,7 @@ fn quote(..stock:Offer, edit other:Listing):word = core(result)
 end
 pub fn quoted(x:word):word
   other := Listing(Bid(x,0))
-  return quote(Bid(11,0),edit other)?
+  return quote(Bid(11,0),edit other)
 record Bin items:array<word,2> derive copy forget
 signature Inventory edit bin:Bin
 fn restock(edit value:word)
@@ -160,7 +161,7 @@ fn top_up(..stock:Inventory, index:word) = core
 end
 pub fn inventory(index:word):word
   bin := Bin([5 6])
-  top_up(edit bin,index)?
+  top_up(edit bin,index)
   return bin.items[index]
 fn count(x:word, y:u8) -> value:word => x +% word(y)
 fn consume(take a b:buffer<word>, x:word) -> total:word
@@ -207,7 +208,7 @@ def shared_inputs(work):
     source = """signature edit: item:word
 fn add(view item, view:word) -> total:word
   return item +% view
-pub fn shared(seed:word) -> result:word => add(seed, 2)?
+pub fn shared(seed:word) -> result:word => add(seed, 2)
 fn increment(edit n:word):word
   n +%= 1
   return n
@@ -217,7 +218,7 @@ proc bump(n scale:word, edit bias:Bias, view step:word) ok(=) err(=)
   if step == 1 fail
 pub fn bumps(seed:word):word !{spawn}
   n := seed
-  if !try invoke bump(n, 0x2, 0b10, increment(edit n)?) return n
+  if !try invoke bump(n, 0x2, 0b10, increment(edit n)) return n
   m := seed
   invoke parallel bump(n, 2, 1, ..2) | bump(m, 3, 0x0_0, seed +% 4)?
   return n +% m
@@ -229,6 +230,109 @@ pub fn bumps(seed:word):word !{spawn}
     path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))
     rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
     assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
+
+
+def generated_cut(work):
+    path = work / 'counter.vive'
+    source = """pub family Build name
+  pub frame {name} n:word x:word
+    expose n x
+    state idle n
+instantiate Build Counter
+proc pick(a b c:word, result?:word) -> result
+  return a
+pub fn selected(n:word):word
+  x := 3
+  y := 8
+  let out:word
+  invoke pick(%Counter, y, out)?
+  return out
+pub fn raw(n:word):word = core(result)
+  locals x:word y:word
+  set x 3
+  set y 8
+  call pick %Counter y result ?
+  return ok
+end
+"""
+
+    def uses(text, value):
+        path.write_text(text)
+        run_cases(path, selected=[(42, value)], raw=[(42, value)])
+        report = subprocess.check_output([BIN/'surfaceCompiler', 'api', path])
+        return json.loads(report)['frames']['Counter']
+
+    before = uses(source, 42)
+    other = uses(source.replace('state idle n', 'state idle x'), 42)
+    after = uses(source.replace('n:word x:word', 'x:word n:word'), 3)
+    moved = uses(source.replace('%Counter, y', 'y, %Counter').replace('%Counter y', 'y %Counter'), 8)
+    assert before['states']['idle'] == [0] and other['states']['idle'] == [1]
+    assert before['exposed']['n'] == 0 and after['exposed']['n'] == 1
+    assert moved == before
+
+
+def supplied_group(work):
+    path = work / 'pair.vive'
+    source = """frame Pair n:word x:word
+fn pick(extra a b:word):word => a
+pub fragment Select(place extra, syntax members, place result)
+  invoke pick(extra, members, result)?
+pub fn selected(n:word):word
+  x := 3
+  y := 8
+  let out:word
+  expand Select(y, %Pair, out)
+  return out
+pub family Make name members
+  pub fn {name}(n:word):word
+    x := 3
+    y := 8
+    let out:word
+    invoke pick(y, %{members}, out)?
+    return out
+instantiate Make bound Pair
+"""
+    for slots, value in (('n:word x:word', 42), ('x:word n:word', 3)):
+        path.write_text(source.replace('n:word x:word', slots))
+        run_cases(path, selected=[(42, value)], bound=[(42, value)])
+        report = subprocess.check_output([BIN/'surfaceCompiler', 'api', path])
+        assert b'Pair' not in report
+
+
+def opaque_cut(work):
+    path = work / 'wallet.vive'
+    meter = 'pub record Meter value:word derive copy forget\n'
+    (work / 'maker.vive').write_text(meter)
+    source = """pub opaque record Wallet balance:Meter derive copy forget
+pub family Build name T
+  frame {name} left:T right:Meter
+instantiate Build Pair Meter
+fn first(a b:Meter):word => a.value
+family Price name
+  fn {name}(box:&Wallet):word
+    left := Meter(42)
+    right := Meter(3)
+    let out:word
+    invoke first(%Pair, out)?
+    return out +% box.balance.value
+instantiate Price quote
+pub fn read(seed:word):word
+  box := Wallet(Meter(seed))
+  return quote(&box)
+"""
+    private = 'family Mint name\n  record {name} value:word derive copy forget\ninstantiate Mint Meter\n'
+    for declaration in (meter, 'pub import maker (Meter)\n', private):
+        for order, result in ((('left', 'right'), 47), (('right', 'left'), 8)):
+            fields = {'left': 'left:T', 'right': 'right:Meter'}
+            slots = ' '.join(fields[n] for n in order)
+            path.write_text(declaration + source.replace('left:T right:Meter', slots))
+            run_cases(path, read=[(5, result)])
+            report = subprocess.check_output([BIN/'surfaceCompiler', 'api', path])
+            assert b'balance' not in report and b'Pair' not in report
+            if declaration == private:
+                assert b'Meter' not in report
+            else:
+                assert 'Meter' in [r['name'] for r in json.loads(report)['nominals']]
 
 
 def grouped_cut(work):
@@ -333,8 +437,8 @@ pub fn selected(seed:word):word !{spawn}
         path.write_text(unpassed.replace('.., members', args))
         rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
         assert rejected.returncode == 1 and b'%State' in rejected.stderr, rejected.stderr
-    for call in ('invoke adjust()', 'adjust()'):
-        path.write_text(source.replace('invoke adjust(..)', call))
+    for call in ('invoke adjust()?', 'adjust()'):
+        path.write_text(source.replace('invoke adjust(..)?', call))
         rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
         assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
 
@@ -351,13 +455,13 @@ proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(value,l
 fragment Push(place dest, syntax pair, syntax result)
   edit.call(push, dest, 0, pair, result)?
 pub fn sum(seed:word):word
-  lhs := u8(seed)?
+  lhs := u8(seed)
   rhs:u8 := 7
   rows:u8[1] := ..0
   expand Push(rows, %Parts, amount)
   return word(amount) +% word(rows[0])
 pub fn selected(seed:word):word
-  x := u8(seed)?
+  x := u8(seed)
   rhs:u8 := 7
   rows:u8[1] := ..0
   on fail return word(rows[0]) +% 100
@@ -442,14 +546,14 @@ pub fn sum(n:word):word
   if n != 0
     invoke pair(n, edit, right)?
     guard edit == right
-  advance dst:edit total by:n ?
+  advance dst:edit total by:n
   return total
 fn combine(take item:word, n:word):word => item +% n
 pub fn shadowed(edit:word):word
   move := 1
-  advance(edit move, edit)?
-  advance edit move edit ?
-  return combine(move move, edit)?
+  advance(edit move, edit)
+  advance edit move edit
+  return combine(move move, edit)
 """)
     run_cases(source, sum=[(0, 3), (4, 7)], shadowed=[(7, 22)])
     check_framed(source, 'sum')
@@ -462,7 +566,7 @@ def boolean_names(work):
   if on return `true`
   return 4
 pub fn choices(`true`:word):word
-  `false` := marked(true: `true`, on: true)?
+  `false` := marked(true: `true`, on: true)
   invoke marked(`false`, false, tail)?
   `false` +%= tail
   return `false`
@@ -481,7 +585,7 @@ def grouped_roles(work):
   state Input true
 proc mark(%Bits.Input, `else`:word) ok(%Bits, `else`) err(=)
   add := fn(delta:word):word => `true` +% delta
-  `false` = add(`else`)?
+  `false` = add(`else`)
 proc save(edit dst:word,%Bits.Input, view `else`:word) ok(=) err(=)
   dst = `else`
 proc pass(%Bits.Input, view `else`:word) ok(%Bits,`else`) err(=)
@@ -523,7 +627,7 @@ pub fn captured(seed:word):word
   cells:word[1] := ..0
   forward := fn()
     edit.call(add,cells,0,%Bias)?
-  forward()?
+  forward()
   return value +% cells[0]
 """
     path.write_text(source)
@@ -537,4 +641,4 @@ pub fn captured(seed:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, grouped_destination, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)
+    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, generated_cut, supplied_group, opaque_cut, grouped_cut, grouped_destination, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)

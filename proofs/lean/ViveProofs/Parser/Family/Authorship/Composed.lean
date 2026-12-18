@@ -101,13 +101,15 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
 
 theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (home : (path,text) ∈ texts) (site : Site text n.line) : All texts path rows := by
-  obtain ⟨body_,⟨_,walk⟩,rfl⟩ := h
+  obtain ⟨actual,selected,body_,⟨_,walk⟩,rfl⟩ := h
+  have same : actual.family = u.family := by rw [Declared.resolved_inputs selected]
+  rw [same] at walk ⊢
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   have center : All texts path body_ := by
     refine trace walk at_ (templateSource origin) ?_ (fun _ => ⟨_,home,site⟩)
     rintro _ body env i _ xs capture live ⟨r,copy,rfl⟩ x hit
     rw [List.mem_singleton.mp hit]
-    exact capture.stamped live ⟨r,copy,rfl⟩ at_
+    exact capture.stamped (x := env.record u.family.file body.rows[i]! r) live ⟨r,copy,rfl⟩ at_ (.emitted u.family.definitionId)
   exact ((beginFamily home site _).append center).append (dedent home site)
 
 theorem composed (h : Composed.Plan codes path fs mask b rows) (parent : Body lines i b.body)

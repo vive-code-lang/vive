@@ -3,6 +3,6 @@ pub signature Header size:word
 fn prefix(data:view<u8>, size:word) -> body:bytes@data => data[..size]
 
 pub fragment Total(place sum, syntax data, syntax `take`)
-  header := prefix(data, `take`.size)?
+  header := prefix(data, `take`.size)
   for byte in header
     sum += byte

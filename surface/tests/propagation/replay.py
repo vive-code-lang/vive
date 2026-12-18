@@ -66,7 +66,7 @@ def main():
             generated.write_text(f"""import {path} as api
 domain Flag = 0..=1
 pub fn surface_export({params}) -> tag payload:word
-  match api.{entry}({values})?
+  match api.{entry}({values})
     Ok(value) => return 0, word(value)
     Err(error) => return 1, word(error)
 """)
@@ -135,7 +135,8 @@ pub fn surface_export({params}) -> tag payload:word
             run(f'scalar-{i}-surface', [sys.executable, ROOT / 'surface/vive', 'emit-core', source,
                 '--entry', 'scalar', '--inputs', json.dumps([bool(inputs[0]), *inputs[1:]]), '--output', generated])
             actual, _, _ = execute_core(generated, directory, cc, bins)
-            assert all(value == case['expected'] for value in actual.values()), (case, actual)
+            expected = {'status': 'err'} if case['expected'] == oracle.TRAP else case['expected']
+            assert all(value == expected for value in actual.values()), (case, actual)
             report['standalone'].append({**case, 'observed': actual}); save()
         report.update(status='passed', passed=True, limitations=[
             'Bounded scalar results exclude implicit error conversion, resource cleanup or cancellation.',

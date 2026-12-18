@@ -18,12 +18,12 @@ private theorem begin_ :
     (opening row indent pad).foldl emit ⟨"",o⟩ = initial o row indent pad := by
   simp [opening,emit,initial,mark]
 
-inductive Plan (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
-  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row (min indent (spaces row).length) env pad origin)
+inductive Plan (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → List Segment → Prop
+  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row (min indent (spaces row).length) env pad origin) []
   | interpolated (payload : Payload row raw) (parts : Parts false file origin.number env (column row) raw (.ok ps)) :
-      Plan file origin row indent env pad (opening row indent pad ++ ps)
+      Plan file origin row indent env pad (opening row indent pad ++ ps) ps
 
-theorem Plan.source (h : Plan file origin row indent env pad p) : p.flatMap Segment.original = row.toList := by
+theorem Plan.source (h : Plan file origin row indent env pad p payload) : p.flatMap Segment.original = row.toList := by
   cases h with
   | regular _ => exact Diagnostics.Substitution.originals ..
   | interpolated src parts =>
@@ -31,7 +31,7 @@ theorem Plan.source (h : Plan file origin row indent env pad p) : p.flatMap Segm
     simp [opening,←List.append_assoc]
 
 def Rendered (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) (out : ExpandedRow) :=
-  ∃ p, Plan file origin row indent env pad p ∧ out = p.foldl emit ⟨"",origin⟩
+  ∃ p payload, Plan file origin row indent env pad p payload ∧ out = p.foldl emit ⟨"",origin⟩
 
 theorem rendered_iff :
     expandLine file origin row indent env pad = .ok out ↔ Rendered file origin row indent env pad out := by
@@ -40,53 +40,47 @@ theorem rendered_iff :
   · intro run
     generalize ok : Except.ok out = res at run
     cases run with
-    | ordinary plain => exact ⟨_,.regular plain,Except.ok.inj ok⟩
+    | ordinary plain => exact ⟨_,[],.regular plain,Except.ok.inj ok⟩
     | @assembly raw result payload trace =>
       cases result with
       | error _ => contradiction
       | ok segs =>
-        refine ⟨_,.interpolated payload trace,?_⟩
+        refine ⟨_,segs,.interpolated payload trace,?_⟩
         rw [List.foldl_append,begin_]
         exact Except.ok.inj ok
-  · rintro ⟨segs,h,rfl⟩
+  · rintro ⟨segs,_,h,rfl⟩
     cases h with
     | regular plain => exact .ordinary plain
     | interpolated payload trace =>
       rw [List.foldl_append,begin_]
       exact .assembly payload trace
 
+theorem Plan.rendered (p : Plan file o row indent env pad ps payload) :
+    ∃ out, Rendered file o row indent env pad out := ⟨_,ps,payload,p,rfl⟩
+
 theorem origin (h : expandLine file o row indent env pad = .ok out) :
     out.origin.file = o.file ∧ out.origin.number = o.number := by
-  rw [expandLine_iff] at h
-  generalize ok : Except.ok out = res at h
-  cases h with
-  | ordinary _ => cases ok; exact Diagnostics.Substitution.fold_file _ _
-  | @assembly _ result _ _ =>
-    cases result with
-    | error _ => contradiction
-    | ok segs =>
-      cases ok
-      exact Diagnostics.Substitution.fold_file _ _
+  obtain ⟨ps,payload,_,rfl⟩ := rendered_iff.mp h
+  exact Diagnostics.Substitution.fold_file ps ⟨"",o⟩
 
 open Vive.Surface (failAt Site)
-open Vive.Surface.Frame (expandIn issueNames)
+open Vive.Surface.Frame (expandIn rowIssues)
 
 /-- A row keeps its complete lexical plan. A deferred check adds
     occurrence metadata only. An immediate failure names its column. -/
 inductive Issued (delay : Unit → Bool) (file : String) (o : RowOrigin) (row : String)
-    (indent : Nat) (env : Bindings) (pad : String) : Except String ExpandedRow → Prop
+    (indent : Nat) (env : Bindings) (pad : String) (schema? : Option Vive.Source.Rows.Schema.Shape) : Except String ExpandedRow → Prop
   | scan (failure : Outcome file o row indent env pad (.error msg)) :
-      Issued delay file o row indent env pad (.error msg)
+      Issued delay file o row indent env pad schema? (.error msg)
   | invalid (plan : Rendered file o row indent env pad raw)
-      (check : issueNames delay file row raw = .error col) :
-      Issued delay file o row indent env pad
-        (failAt file (Site.atPosition o.number col) "S_SYNTAX" "joined inputs must form one name")
+      (check : rowIssues delay file row raw schema? = .error issue) :
+      Issued delay file o row indent env pad schema? (issue.problem file o.number)
   | valid (plan : Rendered file o row indent env pad raw)
-      (check : issueNames delay file row raw = .ok notes) :
-      Issued delay file o row indent env pad (.ok (raw.annotate notes))
+      (check : rowIssues delay file row raw schema? = .ok notes) :
+      Issued delay file o row indent env pad schema? (.ok (raw.annotate notes))
 
-theorem issued_iff : expandIn delay file o row indent env pad = result ↔
-    Issued delay file o row indent env pad result := by
+theorem issued_iff : expandIn delay file o row indent env pad schema? = result ↔
+    Issued delay file o row indent env pad schema? result := by
   unfold expandIn
   constructor
   · intro run
@@ -94,7 +88,7 @@ theorem issued_iff : expandIn delay file o row indent env pad = result ↔
     | error msg => rw [read] at run; cases run; exact .scan (expandLine_iff.mp read)
     | ok raw =>
       simp only [read,bind,Except.bind] at run
-      cases check : issueNames delay file row raw with
+      cases check : rowIssues delay file row raw schema? with
       | error col => rw [check] at run; cases run; exact .invalid (rendered_iff.mp read) check
       | ok notes => rw [check] at run; cases run; exact .valid (rendered_iff.mp read) check
   · intro h
@@ -103,7 +97,7 @@ theorem issued_iff : expandIn delay file o row indent env pad = result ↔
     | invalid plan check => simp only [rendered_iff.mpr plan,bind,Except.bind,check]
     | valid plan check => simp only [rendered_iff.mpr plan,bind,Except.bind,check]; rfl
 
-theorem Issued.origin (h : Issued delay file o row indent env pad (.ok out)) :
+theorem Issued.origin (h : Issued delay file o row indent env pad schema? (.ok out)) :
     out.origin.file = o.file ∧ out.origin.number = o.number := by
   cases h with
   | @valid raw notes plan _ =>
@@ -111,10 +105,9 @@ theorem Issued.origin (h : Issued delay file o row indent env pad (.ok out)) :
     cases notes <;> exact mapped
 
 def Refused (file : String) (line : Nat) (env : Bindings) (src : List Char) (msg : String) :=
-  Refusal file line env 1 src msg ∨ ∃ col, failAt file (Site.atPosition line col) "S_SYNTAX" "joined inputs must form one name" =
-    (.error msg : Except String ExpandedRow)
+  Refusal file line env 1 src msg ∨ ∃ issue : Vive.Surface.Frame.RowIssue, issue.problem file line = .error msg
 
-theorem refused (bad : expandIn delay file o row indent env pad = .error msg) :
+theorem refused (bad : expandIn delay file o row indent env pad schema? = .error msg) :
     Refused file o.number env row.toList msg := by
   have run := issued_iff.mp bad
   generalize e : Except.error msg = result at run

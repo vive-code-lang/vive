@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
+import Vive.Source.Selectors
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Family.Workers
+import Vive.Surface.Frame.Family.Effects
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Origins
@@ -60,53 +63,162 @@ inductive CapturedSignature where
   | inputs (group : PublishedInputs) (binders : Array Token)
   | whole (signature : Logical.SignatureTemplate)
 
-structure FragmentHead where
+/-- The lexical slots that open at each row and their exclusive end. -/
+structure FragmentScopes where
   names : Array String
-  tokens? : Option (Array Token)
-
-structure FragmentHeads where
-  written : Array String
-  reserved : Std.HashMap String Bool
-  stop : Nat
-  rows : Array FragmentHead
-  commands : Array String
+  openings : Array (Nat × List String)
 
 structure FragmentLocals where
   keys : Array String := #[]
+  prefixes : Array String := #[]
   workers : WorkerSites := #[]
-  selected? : Option FragmentHeads := none
-  spans : Array (String × List (Nat × Nat)) := #[]
+  scopes? : Option FragmentScopes := none
+  effects : Array TemplateEffect := #[]
 
-/-- Keep only the private static roles bound on this physical body row. -/
-def FragmentLocals.visible (s : FragmentLocals) (j : Nat) (env : Std.HashMap String α) :=
-  s.spans.foldl (init := env) fun visible (key, intervals) =>
-    if intervals.any (fun (first,stop) => first < j && j < stop) then visible
-    else if !intervals.any (·.1 == j) then visible.erase key
-    else
-      -- The binder needs its fresh slot. Its initializer can still
-      -- interpolate the preceding protected input.
-      let hole := "{" ++ key ++ "}"
-      if visible.contains hole then visible else
-        visible["`" ++ key ++ "`"]?.elim visible (visible.insert hole)
+/-- Three operands select a named field. The four-operand form supplies
+    an offset and format separately. Both call spellings use the same reader. -/
+private def byteFieldInput? (ts : Array Token) (i : Nat) : Option Token := do
+  guard (ts[i]?.any (·.text == "bytes"))
+  let (op,c) ← (Pass.finish reference {path := "",tokens := ts,pos := i}).toOption
+  guard (op.text matches "bytes.read" | "bytes.write")
+  let arg : Parse (Option Token) := do
+    let first := (← get).pos
+    discard (skipWord [",",")"])
+    let c ← get
+    return if c.pos == first+1 then c.tokens[first]? else none
+  let (args,_) ← (Pass.finish (parseOperands (fun _ => none) arg) c).toOption
+  guard (args.length == 3)
+  let words := op.text :: args.map (·.elim "" Token.text)
+  let (field,_) ← args.zipIdx.find? (fun (_,k) => Source.operandRole words (k+1) == .selector)
+  field
 
-structure DeclarationFamily where
-  parameters : Array TemplateFormal
+/-- An outcome test and its inline statement can both select fields. -/
+private def byteFieldInputs (raw : Array Token) : List Token :=
+  if !raw.any (·.text == "bytes") then [] else
+    let row := if raw[1]?.any (·.text == ":") then raw.extract 2 raw.size else raw
+    let ts := Logical.placeCalls row
+    let heads := (Logical.Calls.testHead? ts 0).toList ++ [Logical.Calls.inlineStart ts 0 (ts.size-1)]
+    heads.filterMap (byteFieldInput? ts)
+
+/-- Only a whole receiver can name a supplied catalog. A type can
+    see all inputs. A default can see only preceding inputs. -/
+def catalogSlots (params : Array TemplateFormal) (rows : Array (Array Token)) : List String := Id.run do
+  if !params.any (!·.input.captured) then return []
+  let collect := fun (used : Std.HashSet String) (ts : Array Token) => Id.run do
+    if !ts.any (·.text == "::") then return used
+    let mut used := used
+    for i in [1:ts.size] do
+      if ts[i]!.text != "::" then continue
+      if i ≥ 2 then
+        let prev := ts[i-2]!.text
+        if prev == "." || Template.adjacent ts (i-2) &&
+            (Template.nameChar prev.back || prev.back == '`' || prev.back == '}') then continue
+      used := used.insert (slotName ts[i-1]!.text)
+    return used
+  let read := fun used (text : String) =>
+    if !Vive.Text.hasPair text ':' then used else
+      (lex "" text 1).toOption.elim used fun ts => collect used (rowTemplate ts)
+  let mut used := rows.foldl collect {}
+  for p in params do
+    if let .capture (.value (some ty)) := p.input then used := read used ty.val
+  let mut names := []
+  for p in params.toList.reverse do
+    if !p.input.captured && used.contains p.key then names := p.key :: names
+    if let some text := p.default? then used := read used text
+  return names
+
+structure OperandRoles where
+  fragments : List String := []
+  catalogs : List String := []
+  fields : List String := []
+  error? : Option (Token × String) := none
+
+/-- Literal catalog rows can spell directive keywords. Keep their column
+    references in the catalog scan and their names out of the head readers. -/
+def directiveRows (rows : Array (Array Token)) : Array (Array Token) := Id.run do
+  let mut members : Option (Nat × Bool) := none
+  let mut out := Array.mkEmpty rows.size
+  for ts in rows do
+    let head := ts[0]!
+    if head.text == "<eof>" then continue
+    if let some (margin,projected) := members then
+      if margin < head.column then
+        if projected then
+          let op := FamilyDirective.operation ts 0
+          if head.text == "expand" || head.text == "static" && (op == "for" || FamilyDirective.staged (some op)) then
+            out := out.push ts
+        continue
+    let start := (head.text == "pub").toNat
+    let staged := ts[start]!.text == "static"
+    let i := start + staged.toNat
+    let kind := ts[i]!.text
+    members := if (kind matches "codes" | "table") && !Logical.Layout.Line.destination ts[i+1]!.text then
+      some (head.column,staged && (kind == "codes" || ts[ts.size-2]!.text == "="))
+    else none
+    out := out.push ts
+  return out
+
+/-- A fragment input occupies an entire declaration position. A
+    written module path is lexical and cannot take a supplied prefix. -/
+def operandRoles (params : Array TemplateFormal) (rows : Array (Array Token))
+    (heads := directiveRows rows) : OperandRoles := Id.run do
+  let catalogs := catalogSlots params rows
+  let mut used : Std.HashSet String := {}
+  let mut fields : Std.HashSet String := {}
+  let hasInputs := params.any (!·.input.captured)
+  for ts in heads do
+    if hasInputs then
+      for t in byteFieldInputs ts do
+        let key := slotName t.text
+        if catalogs.contains key || used.contains key then
+          return {error? := some (t,s!"use a separate input for byte field '{key}'")}
+        fields := fields.insert key
+    unless ts[0]!.text == "expand" && !Template.adjacent ts 0 do continue
+    let name := ts[1]!
+    let bad := {error? := some (name,"expected a complete fragment name after expand") : OperandRoles}
+    let .ok _ stop := reference {path := "",tokens := ts,pos := 1} | return bad
+    let first := Family.operandKey name.text
+    let input := params.any (·.key == first)
+    let last := ts[stop.pos-1]!
+    let joined := ts[stop.pos]?.any fun t =>
+      t.column == last.endColumn && (t.text.front == '{' || t.text.front == '`')
+    if joined || input && stop.pos > 2 then return bad
+    if catalogs.contains first then
+      return {error? := some (name,s!"use separate inputs for fragment and catalog '{first}'")}
+    if input && fields.contains first then
+      return {error? := some (name,s!"use a separate input for byte field '{first}'")}
+    if input then used := used.insert first
+  let names := fun (keys : Std.HashSet String) =>
+    (params.filterMap fun p => if !p.input.captured && keys.contains p.key then some p.key else none).toList
+  return {fragments := names used, catalogs, fields := names fields}
+
+/-- The authored template and its defining scope travel with a package. -/
+structure TemplateSource where
+  headerText : String := ""
   body : Array String
   file : String
   firstLine : Nat
   indent : Nat
   statements : Bool
   arithmetic : Source.ArithmeticMode
-  locals : FragmentLocals := {}
   assembly : Bool := false
-  literal : Source.AssemblyText.Literals body assembly := ⟨_,rfl⟩
   /-- Private signatures and published inputs keep their declaring scope. -/
   signature? : Option CapturedSignature := none
   /-- An expansion can publish a declaration authored in a separate file. -/
   sourceSite? : Option (String × Nat × Nat) := none
   exported : Bool := false
   roles : RoleDirectives := #[]
+
+structure DeclarationFamily extends TemplateSource where
+  parameters : Array TemplateFormal
+  locals : FragmentLocals := {}
+  literal : Source.AssemblyText.Literals body assembly := ⟨_,rfl⟩
   selectors : {data // data = selectorInputs file firstLine body assembly} := ⟨_,rfl⟩
+  operandData : {data // data = Thunk.mk (fun _ => Frame.operandRoles parameters (FragmentLocals.logicalRows body))} := ⟨_,rfl⟩
+
+def DeclarationFamily.operandRoles (d : DeclarationFamily) := d.operandData.val
+
+def DeclarationFamily.fragmentInputs (d : DeclarationFamily) := d.operandRoles.get.fragments
 
 def DeclarationFamily.head (d : DeclarationFamily) (i : Nat) := AssemblyHead.read d.body[i]!
 
@@ -137,7 +249,7 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
 
 def DeclarationFamily.inputs? (s : DeclarationFamily) :=
   match s.signature? with
-  | some (.inputs group _) => some group
+  | some (.inputs group ..) => some group
   | _ => none
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
@@ -158,7 +270,10 @@ abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 structure TemplateScope where
   direct : DeclarationFamilies := {}
   definitions : Std.HashMap String DeclarationFamilies := {}
-  deriving Inhabited
+  /-- Resolve a local alias in the supplying file or the current module. -/
+  target : Option String → String → String := fun _ name => name
+
+instance : Inhabited TemplateScope := ⟨{}⟩
 
 instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
 
@@ -170,12 +285,12 @@ def TemplateScope.lookup? (s : TemplateScope) (name : String) : Option Declarati
 
 /-- A caller-supplied token keeps its original scope even when
     forwarded by a template with a different lexical environment. -/
-def TemplateScope.at? (s : TemplateScope) (root : String) (origin : Option RowOrigin) (name : Token) :=
-  match origin.bind (·.module? name.column) with
-  | none => s.lookup? name.text
-  | some file =>
-    if file == root then s.lookup? name.text
-    else s.definitions[file]?.bind (·[name.text]?)
+def TemplateScope.supplier? (origin : Option RowOrigin) (column : Nat) :=
+  origin.bind fun row => (row.fragmentBinding? column).map (·.file) <|> row.module? column
+
+@[inline] def TemplateScope.at? (s : TemplateScope) (root : String) (supplier : Option String) (name : String) :=
+  let file := supplier.getD root
+  if file == root then s.lookup? name else s.definitions[file]?.bind (·[name]?)
 
 namespace DeclarationFamily
 
@@ -205,4 +320,5 @@ structure Use where
   privateRoots : PrivateRoots := .pure {}
 
 end DeclarationFamily
+
 end Vive.Surface.Frame

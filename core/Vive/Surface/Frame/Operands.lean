@@ -20,8 +20,13 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
       discard Surface.take
       pure (number.decimal (symbolText site.placeKey))
     else collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
+  let stop := (← get).pos
+  if start.pos+1 < stop && Identifier.validPath word true then
+    Parser.checkTypeWords start.tokens start.pos stop
+    if start.tokens.any (·.text == "-") start.pos stop then
+      syntaxError site "quote each hyphenated name in a place with backticks"
   if word == ".." || cursor.hasPlace word then return word
-  if word.back == '>' then return ← typeSpelling (boundWord start (← get).pos word true)
+  if word.back == '>' then return ← typeSpelling (boundWord start stop word true)
   if site.text == "%" && !calls.bodySites.isEmpty then
     let t := start.tokens[start.pos+1]!
     if let some scope := calls.scopeAt? t.toSite then
@@ -31,16 +36,17 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   if Core.ByteFields.isExtent word then
     let visible := cursor.hasPlace (word.takeWhile (· != '.'))
     match calls.extentAt {site with text := word} (!visible) with
-    | .ok bound => if bound != word then return bound
+    | .ok (some size) => return toString size
+    | .ok none => pure ()
     | .error why => syntaxError site why
   mapArgument (fun path => do
     let root := path.takeWhile (· != '.')
     let visible := cursor.hasPlace root
     if path != root && !(visible && cursor.placeVisible {site with text := root}) then
-      let spelling ← if path == word then typeSpelling (boundWord start (← get).pos path true) else pure path
+      let spelling ← if path == word then typeSpelling (boundWord start stop path true) else pure path
       let fields := spelling.splitOn "."
       let endpoint := cursor.endpoint? {site with text := root} fields.getLast! fun () => ".".intercalate fields.dropLast
-      if let some n := endpoint.bind ScalarEndpoint.value? then return toString n
+      if let some n := endpoint.bind (·.value?) then return toString n
     if !visible && hidden root then
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word

@@ -15,11 +15,11 @@ open Collection (site Origin)
 namespace Output
 
 def SelectedRow (path : String) (b : StaticBlock) (vs : Array String) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody b.body.rows i (environment b.family.names vs)) path (b.body.slot i (environment b.family.names vs)) b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok row)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody b.body.rows i) path (b.body.slot i (environment b.family.names vs)) b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal i (environment b.family.names vs)) "" (b.body.workers.get[i]?.bind (·.schema?)) (.ok row)
 
 def NamedRow (use : Use) (pad : String) (which : Option Vive.Surface.Frame.FamilyInstance) (i : Nat) (row : ExpandedRow) :=
   let d := use.family
-  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body i use.bindings) d.file (Collection.callSite d i use.keys use.bindings use.privateRoots which) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent i use.bindings) pad (.ok row)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body i) d.file (Collection.callSite d i use.keys use.bindings use.privateRoots which) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal i use.bindings) pad (d.locals.workers[i]?.bind (·.schema?)) (.ok row)
 
 theorem selected_row : Reader (fun i => b.body.expandRow path i (environment b.family.names vs)) (SelectedRow path b vs) :=
   fun _ _ => Assembly.issued_iff
@@ -36,13 +36,13 @@ theorem NamedRow.origin (h : NamedRow use pad which i out) :
   Assembly.Issued.origin h
 
 theorem SelectedRow.plan (h : SelectedRow path b vs i out) (live : i < b.body.rows.size) :
-    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody b.body.rows i (environment b.family.names vs)) path (b.body.slot i (environment b.family.names vs)) b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok out) := by
+    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody b.body.rows i) path (b.body.slot i (environment b.family.names vs)) b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal i (environment b.family.names vs)) "" (b.body.workers.get[i]?.bind (·.schema?)) (.ok out) := by
   unfold SelectedRow at h
   rw [getElem!_pos b.body.rows i live] at h
   exact h
 
 theorem NamedRow.plan (h : NamedRow use pad which i out) (source : Origin path file key use.family) (live : i < use.family.body.size) :
-    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody use.family.body i use.bindings) path (Collection.callSite use.family i use.keys use.bindings use.privateRoots which) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad (.ok out) :=
+    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody use.family.body i) path (Collection.callSite use.family i use.keys use.bindings use.privateRoots which) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal i use.bindings) pad (use.family.locals.workers[i]?.bind (·.schema?)) (.ok out) :=
   (source.render_iff live).mp ((named_row ..).mpr h)
 
 def Instance (use : Use) (pad : String) (which : Option Vive.Surface.Frame.FamilyInstance) := Each (NamedRow use pad which) 0 use.family.body.size

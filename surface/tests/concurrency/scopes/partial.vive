@@ -6,8 +6,8 @@ fn stamp(edit cells:mutbytes<u16be> value:word):word
 
 pub fn run(edit data:mutbytes<u16be> low high:word) -> tag value:word !{spawn}
   scope
-    tail := spawn stamp(edit data[high..],3)?
-    middle := spawn stamp(edit data[low..high],2)?
+    tail := spawn stamp(edit data[high..],3)
+    middle := spawn stamp(edit data[low..high],2)
     m := await middle
     n := await tail
     return 0,m*10 + n

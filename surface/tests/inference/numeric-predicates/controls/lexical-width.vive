@@ -1,5 +1,5 @@
 pub domain Bool = 0..=3
 
 fn less<Bool:integer>(x y:Bool enabled:bool):bool => enabled && x < y
-pub fn run(a b:u8):bool => less(i16(a) - i16(b), 0, true)?
-pub fn typed(a b:u8):bool => less(i16(a), i16(b), true)?
+pub fn run(a b:u8):bool => less(i16(a) - i16(b), 0, true)
+pub fn typed(a b:u8):bool => less(i16(a), i16(b), true)

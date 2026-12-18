@@ -10,16 +10,16 @@ pub variant Change = Refused before after:Byte error:Code | Changed before after
 places first last index:Index value:Number
 signature edit: input:mutbytes
 
-pub fn read(input index):Byte => Byte(input[index])?
-pub fn length(input):Index => Index(input.len)?
-pub fn positive(input index):Positive => Positive(input[index])?
+pub fn read(input index):Byte => Byte(input[index])
+pub fn length(input):Index => Index(input.len)
+pub fn positive(input index):Positive => Positive(input[index])
 
 family Snapshot action producer
   pub fn action(input index value):Change
-    before := Byte(input[index])?
+    before := Byte(input[index])
     if try invoke producer(input, word(index), word(value), reply)
-      return Changed(before, Byte(input[index])?, Byte(reply)?)
-    return Refused(before, Byte(input[index])?, Code(reply)?)
+      return Changed(before, Byte(input[index]), Byte(reply))
+    return Refused(before, Byte(input[index]), Code(reply))
 
 instantiate Snapshot change store_byte
 instantiate Snapshot refusal write_then_refuse
@@ -27,12 +27,12 @@ instantiate Snapshot zero_error write_zero_error
 
 pub fn after_store(input index value):Result<Nibble, Code>
   if try invoke store_byte(input, word(index), word(value), reply)
-    return Ok(Nibble(input[index])?)
-  return Err(Code(reply)?)
+    return Ok(Nibble(input[index]))
+  return Err(Code(reply))
 
-fn borrowed(data:bytes, index):Byte => Byte(data[index])?
-pub fn window(input first last index):Byte => borrowed(input[first..last], index)?
-pub fn whole(input):Byte => borrowed(input, 0)?
+fn borrowed(data:bytes, index):Byte => Byte(data[index])
+pub fn window(input first last index):Byte => borrowed(input[first..last], index)
+pub fn whole(input):Byte => borrowed(input, 0)
 
 proc write_zero_error in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
   bytes.store input index value else rejected

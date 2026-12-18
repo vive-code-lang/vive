@@ -51,6 +51,9 @@ theorem operands (h : site.expected e pc = some b) : Operands e pc site.request 
 
 private theorem succeeds {call : LogicalCall α} (safe : call.elidable) : call.apply.success := by
   cases call <;> try contradiction
+  case start b n =>
+    change n ≤ b.size at safe
+    simp [LogicalCall.apply,safe,Reply.success]
   case stop c =>
     change c.unread = [] at safe
     simp [LogicalCall.apply,Core.Compaction.close,safe,Reply.success]

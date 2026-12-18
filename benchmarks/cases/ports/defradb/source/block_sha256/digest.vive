@@ -1,6 +1,6 @@
 import "../sha256/sha256.vive" (sha256_final, sha256_start, sha256_update)
 
 pub fn block_sha256 data:bytes edit context digest:mutbytes
-  sha256_start(context)?
-  sha256_update(.., data)?
-  sha256_final(..)?
+  sha256_start(context)
+  sha256_update(.., data)
+  sha256_final(..)

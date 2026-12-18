@@ -19,8 +19,8 @@ fn settle take item:IterPending
 # Both traces build distinct keys, retaining the prefix on refusal.
 static for (append,T,pending) in [(offer_pending,IterPending,true),(offer,owner,false)]
   fn append edit table:HashMap<owner,T>, id
-    using on fail key := make(id)?
-    data := make(id + 32)?
+    using on fail key := make(id)
+    data := make(id + 32)
     static if pending
       item := IterPending(move data)
       if try map_try_insert(edit table, move key item) return
@@ -32,21 +32,21 @@ static for (append,T,pending) in [(offer_pending,IterPending,true),(offer,owner,
     fail
 
 fn observe key:&owner, item:&IterPending, edit h
-  h = h * 33 + key[0]?
+  h = h * 33 + key[0]
   data := &item.data
-  h = h * 33 + data[0]?
+  h = h * 33 + data[0]
 
 # Borrow the second pair before reading the first.
 fn scan table:&HashMap<owner,IterPending>, edit pos h
   while try invoke map_scan_next(table, pos, key, item)
     if !try invoke map_scan_next(table, pos, other, last)
-      observe(key, item, edit h)?
+      observe(key, item, edit h)
       break
-    observe(key, item, edit h)?
-    observe(other, last, edit h)?
+    observe(key, item, edit h)
+    observe(other, last, edit h)
 
 fn trace n, edit start, steps reserve -> result
-  table := map_init<owner,IterPending>(reserve)?
+  table := map_init<owner,IterPending>(reserve)
   for id in ..n
     if !try offer_pending(edit table, id) break
   h := 7
@@ -77,7 +77,7 @@ end
 
 # Early exit lets the iterator dispose of every unread pair.
 pub fn iter_drop n steps -> result
-  table := map_init<owner,owner>(n)?
+  table := map_init<owner,owner>(n)
   for id in ..n
     if !try offer(edit table, id) break
   using it := map_into_iter(move table)

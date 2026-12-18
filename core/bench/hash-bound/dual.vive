@@ -9,29 +9,29 @@ arithmetic wrapping
 
 # Both policies must remain available when the maps share a key and value type.
 pub fn simultaneous_history n a_seed b_seed cap -> result
-  using on fail a := policy_map_with_capacity_and_hasher<word,word>(cap, rotate_builder(a_seed)?)?
-  using on fail b := policy_map_with_capacity_and_hasher<word,word>(cap, constant_builder(b_seed)?)?
+  using on fail a := policy_map_with_capacity_and_hasher<word,word>(cap, rotate_builder(a_seed))
+  using on fail b := policy_map_with_capacity_and_hasher<word,word>(cap, constant_builder(b_seed))
   for i in ..n
-    policy_map_try_insert(edit a, key_at(i), i + 11)?
-    policy_map_try_insert(edit b, key_at(i), i + 71)?
-  policy_map_reserve(edit a, n + 37)?
-  policy_map_reserve(edit b, n + 37)?
+    policy_map_try_insert(edit a, key_at(i), i + 11)
+    policy_map_try_insert(edit b, key_at(i), i + 71)
+  policy_map_reserve(edit a, n + 37)
+  policy_map_reserve(edit b, n + 37)
 
   on fail fault()
   h := 7
   for i in ..n
     key := key_at(i)
-    a_key av := policy_map_get_key_value(a, &key)?
-    b_key bv := policy_map_get_key_value(b, &key)?
+    a_key av := policy_map_get_key_value(a, &key)
+    b_key bv := policy_map_get_key_value(b, &key)
     h = (33 * h + word(av)) * 33 + word(bv)
-    ka x := policy_map_take_entry(edit a, &key)?
-    kb y := policy_map_take_entry(edit b, &ka)?
+    ka x := policy_map_take_entry(edit a, &key)
+    kb y := policy_map_take_entry(edit b, &ka)
     h = (33 * h + x) * 33 + y
 
   last := 23
-  pa := policy_map_hasher(a)?
-  pb := policy_map_hasher(b)?
-  h = 33 * h + policy_hash(pa, &last)?
-  h = 33 * h + policy_hash(pb, &last)?
+  pa := policy_map_hasher(a)
+  pb := policy_map_hasher(b)
+  h = 33 * h + policy_hash(pa, &last)
+  h = 33 * h + policy_hash(pb, &last)
   drop a, b
   return h

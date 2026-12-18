@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Operands.Words
 
@@ -54,7 +55,6 @@ def adjacent (ts : Array Token) (i : Nat) :=
   let col := ts[i]!.column
   col == prev.column || col == prev.endColumn
 
-def selector (ts : Array Token) (i : Nat) := adjacent ts i && ts[i]!.text != "("
 /-- Braces belonging to an adjacent name interpolation travel with
     the operand until row substitution joins their spelling. Inside a
     logical segment, a physical line break is inside parentheses. -/
@@ -65,7 +65,23 @@ def attached (ts : Array Token) (i : Nat) :=
     | text => !["?","->",";",":=","="].contains text
 
 def symbol (ts : Array Token) (i : Nat) :=
-  placeWord ts[i]!.text || Template.hole ts i
+  Template.namePart placeWord ts[i]! || Template.hole ts i
+
+/-- A group in an assignment contains simple names. Template holes
+    can contribute part or all of one name in a static row. -/
+def namePart (ts : Array Token) (i : Nat) :=
+  symbol ts i || (ts[i]!.text == "}" && i ≥ 2 && Template.hole ts (i-2))
+
+/-- A type list attached to an operation name belongs to the target.
+    Internal spaces and parentheses don't start an argument. -/
+def invokedTypes? (ts : Array Token) (head limit : Nat) : Option (Nat × Nat) := do
+  let member := fun i => adjacent ts i && (ts[i]!.text == "." || namePart ts i)
+  let opener := through limit member (head+1)
+  guard (opener < limit && ts[opener]!.text == "<" && adjacent ts opener)
+  return (opener,Direct.afterTypes ts opener 0)
+
+def selector (ts : Array Token) (types : Option (Nat × Nat)) (i : Nat) :=
+  types.any (fun span => i < span.2) || (adjacent ts i && ts[i]!.text != "(")
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
@@ -102,7 +118,8 @@ def first? (ts : Array Token) (start limit : Nat) (bare := nameHead ts start) : 
   let head := callee ts start limit
   guard (head < limit &&
     if head == start then bare && !editHead ts start limit else symbol ts head && ts[head]!.text != "parallel")
-  let i := through limit (selector ts) (head+1)
+  let types := invokedTypes? ts head limit
+  let i := through limit (selector ts types) (head+1)
   guard (i < limit)
   let word := ts[i]!.text
   guard (!suffix word && !["in","then"].contains word)
@@ -134,11 +151,6 @@ structure Group where
   first : Nat
   limit : Nat
   call : Bool
-
-/-- A group in an assignment contains simple names. Template holes
-    can contribute part or all of one name in a static row. -/
-def namePart (ts : Array Token) (i : Nat) :=
-  symbol ts i || (ts[i]!.text == "}" && i ≥ 2 && Template.hole ts (i-2))
 
 def group? (ts : Array Token) (start limit : Nat) : Option Group := do
   let bare := nameHead ts start
@@ -277,5 +289,10 @@ end Calls
 /-- Normalize statement operands before the ordinary call binder
     interprets modes, fresh results and the failure continuation. -/
 def placeCalls (tokens : Array Token) := Calls.walk tokens 0 0 #[]
+
+private def statementWords : Std.HashSet String :=
+  Calls.reserved.insertMany ["then","or","try","invoke","isolated","permit","fn","move","as"]
+
+def contextual (key : String) := Surface.reserved key || statementWords.contains key
 
 end Vive.Surface.Frame.Logical

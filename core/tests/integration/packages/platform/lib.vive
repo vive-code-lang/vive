@@ -14,7 +14,7 @@ fn locked path:bytes
     invoke os_close other err ?
     fail
   invoke os_close other ignored ?
-  kind := os_error_kind(err)?
+  kind := os_error_kind(err)
   guard kind == 6
 
 fn test_file path:bytes edit dst
@@ -50,7 +50,7 @@ fn listener edit io -> client:Stream
   if try invoke os_accept_timeout(io, 0, client, err)
     invoke os_close client ignored ?
     fail
-  timeout := os_timed_out(err)?
+  timeout := os_timed_out(err)
   guard timeout != 0
   drop err
   invoke os_port io port err ?
@@ -102,16 +102,16 @@ fn test_socket edit dst
 
 pub fn test_path()
   name:u8[5] := ..0
-  size := path_join("dir", "x", name[..])?
+  size := path_join("dir", "x", name[..])
   if try path_join("bad", "xy", name[..]) fail
   guard name[..size] == "dir/x"
-  size = path_join("ignored", "/abs", name[..])?
+  size = path_join("ignored", "/abs", name[..])
   guard name[..size] == "/abs"
 
 pub fn test_process()
   args:u8[11] := ..0
-  at := os_argument(args[..], 0, "-c")?
-  end := os_argument(args[..], at, "exit 17")?
+  at := os_argument(args[..], 0, "-c")
+  end := os_argument(args[..], at, "exit 17")
   if try os_argument(args[..], at, "false\0") fail
   let child:Process
   invoke os_spawn "sh" args[..end] child err ?

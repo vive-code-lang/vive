@@ -18,36 +18,36 @@ pub fn publish_image(port:&ImagePort, edit pixels:buffer<u32>)
   buffer.init empty 0 ?
   data := move pixels
   pixels = move empty
-  port.publish(move data)?
+  port.publish(move data)
 
 fn pixels(capacity:word) -> data:buffer<u32>
   buffer.init data capacity ?
 
 pub fn publish_new(port:&ImagePort, capacity:word)
-  port.publish(pixels(capacity)?)?
+  port.publish(pixels(capacity))
 
 pub fn new_image() -> image:Image => Image(..0)
 
 pub fn resize_image(edit image:Image, count:word)
   if count == 0
     fault()
-  `grow`(edit image.pixels, count)?
+  `grow`(edit image.pixels, count)
 
 fn fill_pixel(edit dst:mutview<u32>, color:u32)
   dst[0] = color
 
 pub fn paint_pixel(edit image:Image, index:word, color:u32)
-  fill_pixel(edit image.pixels[index,1], color)?
+  fill_pixel(edit image.pixels[index,1], color)
 
 pub fn row(image:&Image, first count:word) -> part:u32[]@image
-  return read_pixels(&image.pixels, first, count)?
+  return read_pixels(&image.pixels, first, count)
 
 pub interface Gallery
   fn current(self:&Self) -> image:&Image@self
 pub dynamic Album = Gallery
 
 pub fn first_pixel(album:&Album) -> pixel:u32
-  image := album.current()?
+  image := album.current()
   return image.pixels[0]
 
 pub opaque mobile record ImagePin dispose c release_image_pin id:word
@@ -59,7 +59,7 @@ pub interface Collection
 pub dynamic Catalog = Collection
 
 pub fn image_count(catalog:&Catalog) -> n:word
-  return catalog.count()?
+  return catalog.count()
 
 pub opaque mobile record Ticket dispose c release_ticket id:word
 pub record Print image:Image ticket:Ticket
@@ -83,9 +83,9 @@ pub interface PrintShop
 pub dynamic Printer = PrintShop
 
 pub fn print_page(port:&Printer, page:word)
-  data := pixels(1)?
+  data := pixels(1)
   job := Print(Image(move data), Ticket(page))
-  port.submit(page, move job)?
+  port.submit(page, move job)
 
 pub fn print_number(job:&Print) -> n:word => job.ticket.id
 
@@ -93,7 +93,7 @@ pub fn print_parts(job:&Print) -> whole:&Print@job, ticket:&Ticket@job
   return &job, &job.ticket
 
 pub fn match_pages(edit dst:Print, job:&Print)
-  resize_image(edit dst.image, job.image.pixels.len)?
+  resize_image(edit dst.image, job.image.pixels.len)
 
 pub interface PrintReader
   fn inspect(self:&Self, job:&Print):word
@@ -104,8 +104,8 @@ pub interface Receipts
 pub dynamic Ledger = Receipts
 
 pub fn review_print(port:&PrintReaderIO, log:&Ledger) -> page:word
-  job, ticket := log.current()?
-  return port.inspect(job)?
+  job, ticket := log.current()
+  return port.inspect(job)
 
 # Pages are paired on sheets, including before the requested origin.
 pub fn sheet_index(job:&Print, origin:word) -> index:word
@@ -113,12 +113,12 @@ pub fn sheet_index(job:&Print, origin:word) -> index:word
   sar index page 1 32
 
 pub fn reviewed_sheet(port:&PrintReaderIO, job:&Print, origin:word) -> index:word
-  page := page_offset(port.inspect(job)?, origin)?
+  page := page_offset(port.inspect(job), origin)
   sar index page 1 32
 
 pub fn verify_print(log:&Ledger) -> number:word
   let job:&Print, ticket:&Ticket
-  job, ticket = log.current()?
+  job, ticket = log.current()
   guard job.ticket.id == ticket.id
   return ticket.id
 
@@ -127,7 +127,7 @@ pub interface PrintDesk
 pub dynamic Desk = PrintDesk
 
 pub fn collect_print(desk:&Desk, edit image:Image) -> n:word
-  using job := desk.next(edit image)?
+  using job := desk.next(edit image)
   return job.ticket.id
 
 pub fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
@@ -149,14 +149,14 @@ fn change_color(edit pixel:u32, color:u32) -> previous:u32
   previous, pixel = pixel, color
 
 pub fn recolor(edit store:slots<Image>, i:word, color:u32) -> previous:u32
-  return change_color(edit store[0].pixels[i], color)?
+  return change_color(edit store[0].pixels[i], color)
 
 pub fn project(store:&slots<Image>, first count:word) -> part:u32[]@store
-  pixels := plane(store, 0)?
+  pixels := plane(store, 0)
   slice.open part pixels first count ?
 
 pub fn image_capacity(store:&slots<Image>, index:word) -> room:word
-  pixels := plane(store, index)?
+  pixels := plane(store, index)
   return pixels.capacity
 
 pub variant Binding = Loose | Bound page:word derive copy forget
@@ -169,8 +169,8 @@ pub dynamic Studio = ImagePainter
 pub fn new_spread() -> pages:Spread => Spread(Image(..0), Image(..0), Bound(1))
 
 pub fn paint_images(studio:&Studio, edit left right:Image, count:word)
-  studio.paint(..)?
+  studio.paint(..)
 
 pub fn paint_spread(studio:&Studio, edit pages:Spread, count:word) -> pixels:word
-  paint_images(studio, edit pages.left, edit pages.right, count)?
+  paint_images(studio, edit pages.left, edit pages.right, count)
   return pages.left.pixels.len + pages.right.pixels.len

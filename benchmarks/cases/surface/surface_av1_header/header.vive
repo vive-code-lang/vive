@@ -25,6 +25,6 @@ pub fn header(input:bytes):Header
   return Ok(Span(at + size), Payload(size), Kind((prefix >> 3) & 15))
 
 pub fn observe(input:bytes) -> tag span payload kind:word
-  match header(input)?
+  match header(input)
     Ok(total, size, k) => return 1, word(total), word(size), word(k)
     Err => return ..0

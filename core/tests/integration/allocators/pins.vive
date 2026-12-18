@@ -13,67 +13,67 @@ extern c fn retain page:word = retain_page
 pub opaque record Pair left right:PagePin
 
 fn claim(page:word) -> pin:PagePin
-  retain(page)?
+  retain(page)
   return PagePin(page)
 
 fn advance_pin [trap](x:word):word => x + 1
 
 pub fn opened_pin [trap](x mode:word):word
   if mode >= 4
-    using spare := claim(0)?
-    using pins := Pair(claim(1)?,claim(0)?)
+    using spare := claim(0)
+    using pins := Pair(claim(1),claim(0))
     with move pins as left right
       if mode == 4 && x != 0
         fault()
-      pins = Pair(claim(0)?,claim(0)?)
+      pins = Pair(claim(0),claim(0))
       n := x + 1
       drop right, left
       return n
   if mode >= 2
-    original := claim(1)?
+    original := claim(1)
     with move original as token
       using transferred := PagePin(token)
       if mode == 3
         return x + 1
-      return advance_pin(x)?
-  using first := claim(0)?
-  using pair := Pair(claim(0)?,claim(1)?)
+      return advance_pin(x)
+  using first := claim(0)
+  using pair := Pair(claim(0),claim(1))
   page := 0
   place current = page
   replace := fn()
     page = 0
   with edit pair.right as page
     first.page = current
-    replace()?
+    replace()
     if mode == 1
       return x + 1
-    return advance_pin(x)?
+    return advance_pin(x)
 
 pub fn claim_pair(page:word)
   static expand name in Pair(..)
-    using on fail {name} := claim(page)?
+    using on fail {name} := claim(page)
   drop left, right
 
 pub fn pair_of(first last:word)
-  pair := Pair(claim(first)?, claim(last)?)
+  pair := Pair(claim(first), claim(last))
   drop pair
 
 pub fn marked_pair(first last:word)
-  using on fail left := claim(first)?
-  using on fail right:PagePin := claim(last)?
+  using on fail left := claim(first)
+  using on fail right:PagePin := claim(last)
   guard first == 0
   pair := Pair(move left, move right)
   drop pair
 
 pub fn scoped(mode:word) -> page:word
-  using outer := claim(0)?
-  using first:PagePin := claim(1)?
+  using outer := claim(0)
+  using first:PagePin := claim(1)
     guard first.page == 1
   on fail
-    using fresh := claim(1)?
+    using fresh := claim(1)
     return outer.page
   repeat 2
-    using inner := claim(1)?
+    using inner := claim(1)
     if mode == 0
       continue
     if mode == 1
@@ -92,23 +92,23 @@ fn match_pin(take pin:PagePin, exclusive:u8) -> matched:Accepted
 
 fn submit(take a b:PagePin) ! b
   exclusive := u8(b.page == 1)
-  matched := match_pin(move a, exclusive)?
+  matched := match_pin(move a, exclusive)
   drop b
 
 pub fn transfer_pair(next:word)
-  submit(claim(0)?, claim(next)?)?
+  submit(claim(0), claim(next))
 
 pub fn keep_pins(edit pins:slots<PagePin>, next:word)
-  pins.state_reserve_index(0)?
-  state_insert(edit pins, 0, claim(0)?)?
-  pins.state_reserve_index(next)?
-  state_put(edit pins, next, claim(1)?)?
+  pins.state_reserve_index(0)
+  state_insert(edit pins, 0, claim(0))
+  pins.state_reserve_index(next)
+  state_put(edit pins, next, claim(1))
 
 pub fn remember(edit windows:slots<Window<word>>, i page count:word)
-  retain(page)?
+  retain(page)
   item := Window(PagePin(page), count)
   on fail drop(item)
-  windows.store(i, move item)?
+  windows.store(i, move item)
 
 pub fn amend(edit windows:slots<Window<word>>, i count:word)
   at := i
@@ -116,7 +116,7 @@ pub fn amend(edit windows:slots<Window<word>>, i count:word)
     at += 1
     item.rows = count
     if count == 0
-      remember(edit windows, i, 1, 7)?
+      remember(edit windows, i, 1, 7)
   guard count != 1
 
 fn add_rows(edit windows:slots<Window<word>>, edit item:Window<word>, other accept:word)
@@ -128,7 +128,7 @@ pub fn extend_window(edit windows:slots<Window<word>>, i other accept:word)
   at := i
   expand WithSlot(windows, at, item)
     at = other
-    add_rows(edit windows, edit item, at, accept)?
+    add_rows(edit windows, edit item, at, accept)
 
 pub opaque record Revision stamp:word bytes:buffer<u8>
 
@@ -147,7 +147,7 @@ pub fn revise(grow:word) -> result:word
   let table:slots<Revision>
   slots.init table 1 ?
   on fail drop(table)
-  state_insert(edit table, 0, original()?)?
+  state_insert(edit table, 0, original())
   expand UpdateSlot(table, 0, item)
     invoke paint item.bytes[0,1] ?
     item.stamp += 4
@@ -177,14 +177,14 @@ pub fn reread(erase:word) -> sum:word
   slots.init rows 1 ?
   book := Ledger(move rows)
   on fail drop(book)
-  state_insert(edit book.rows, 0, original()?)?
+  state_insert(edit book.rows, 0, original())
   total := 0
   repeat 2
     slots.has book.rows 0 ?
     row := &book.rows[0]
     total += row.stamp
     if erase != 0
-      withdraw(edit book)?
+      withdraw(edit book)
   drop book
   return total
 
@@ -204,7 +204,7 @@ pub fn positioned(index:word) -> result:word
   let rows:slots<Revision>
   slots.init rows 2 ?
   on fail drop(rows)
-  state_insert(edit rows, 1, original()?)?
+  state_insert(edit rows, 1, original())
   guard index < rows.capacity
   row := &rows[index]
   stamp := row.stamp
@@ -226,7 +226,7 @@ fn resize(edit row:Window<word>, count:word)
   if count == 1 fail
 
 pub fn update(edit windows:slots<Window<word>>, i count:word)
-  resize(edit windows[i], count)?
+  resize(edit windows[i], count)
 
 pub opaque record Counter count:word derive copy forget
 
@@ -238,7 +238,7 @@ fn stamp(edit row:Counter, pin:PagePin, n:word)
 
 pub fn update_inline(i n:word) -> observed:word
   rows:Counter[2] := ..0
-  pin := claim(0)?
+  pin := claim(0)
   success := 0
   if try edit.call(stamp, rows, i, pin, n)
     success = 10
@@ -247,10 +247,10 @@ pub fn update_inline(i n:word) -> observed:word
 
 pub fn resize_box(count:word)
   let box:cell<Window<word>>
-  row := Window(claim(1)?, 7)
+  row := Window(claim(1), 7)
   if try cell.new(box, row)
     using box
-    resize(edit box[0], count)?
+    resize(edit box[0], count)
   else
     drop row
     fail
@@ -260,69 +260,69 @@ pub fn batch(count capacity:word)
   buffer.init windows capacity ?
   using windows
   for i in 0..3
-    vector_push_reserved(edit windows, Window<word>(claim(i % 2)?, 7))?
-  resize(edit windows[1], count)?
+    vector_push_reserved(edit windows, Window<word>(claim(i % 2), 7))
+  resize(edit windows[1], count)
 
 pub record Node pin:PagePin children:slots<Node>
 
-fn node(page:word) -> item:Node => Node(claim(page)?, ..0)
+fn node(page:word) -> item:Node => Node(claim(page), ..0)
 
 pub fn queue(edit roots:slots<Node>, page:word)
-  state_install(edit roots, node(page)?)?
+  state_install(edit roots, node(page))
 
 pub fn child(edit roots:slots<Node>)
-  state_store(edit roots[0].children, 0, node(0)?)?
+  state_store(edit roots[0].children, 0, node(0))
 
 pub opaque mobile record PageOwner pin:PagePin address extent:word
 extern c noescape fn map_page(edit address extent:word) = map_page
 extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
 
 fn stamp_words(edit left right:mutbytes)
-  a := byte_view_mut<u32>(left)?
-  b := byte_view_mut<u32>(right)?
+  a := byte_view_mut<u32>(left)
+  b := byte_view_mut<u32>(right)
   a[0] = 17
   b[0] = 31
 
 pub fn paint_page(write:word) -> size:word
-  using page := PageOwner(claim(1)?, ..0)
-  map_page(edit page.address, edit page.extent)?
-  data := page_bytes(edit page)?
+  using page := PageOwner(claim(1), ..0)
+  map_page(edit page.address, edit page.extent)
+  data := page_bytes(edit page)
   if write != 0
-    stamp_words(edit data[0,4], edit data[4,4])?
+    stamp_words(edit data[0,4], edit data[4,4])
   drop data
   return page.extent
 
 pub mobile record Book page:PageOwner
 
 pub fn open_book() -> book:Book
-  page := PageOwner(claim(1)?, ..0)
+  page := PageOwner(claim(1), ..0)
   on fail drop(page)
-  map_page(edit page.address, edit page.extent)?
+  map_page(edit page.address, edit page.extent)
   return Book(move page)
 
 pub fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
   boundary := count * sizeof<u32>()
-  data := page_bytes(edit book.page)?
-  return byte_views_mut(data, count, boundary, count)?
+  data := page_bytes(edit book.page)
+  return byte_views_mut(data, count, boundary, count)
 
 pub fn mark_book(count:word)
-  using book := open_book()?
-  keys, flags := columns(edit book, count)?
+  using book := open_book()
+  keys, flags := columns(edit book, count)
   keys[0] = 23
   flags[count - 1] = 51
 
 pub fn key_views(keys:view<u32>) -> data:bytes@keys, first:view<u32>@keys
   view.open first keys 0 1 ?
   on fail drop(first)
-  data = view_bytes(keys)?
+  data = view_bytes(keys)
 
 pub record PageRow repr C tag:u8 count:word derive copy forget
 extern region fn counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
 
 pub fn increment_page(index:word) -> value:PageRow
-  using page := PageOwner(claim(1)?, ..0)
-  map_page(edit page.address, edit page.extent)?
-  rows := counters(edit page)?
+  using page := PageOwner(claim(1), ..0)
+  map_page(edit page.address, edit page.extent)
+  rows := counters(edit page)
   rows[index].count += 1
   return rows[index]
 
@@ -330,9 +330,9 @@ pub opaque record PageTable pin:PagePin address count:word
 extern region fn page_table(table:&PageTable) -> rows:bytes[]@table = address count
 
 pub fn inspect_table(index:word) -> value:word
-  using table := PageTable(claim(1)?, ..0)
-  map_page(edit table.address, edit table.count)?
-  rows := page_table(&table)?
+  using table := PageTable(claim(1), ..0)
+  map_page(edit table.address, edit table.count)
+  rows := page_table(&table)
   if index == rows.len return rows.len
   return rows[index][0]
 
@@ -343,7 +343,7 @@ fn note_page(edit item:Window<word>, take pin:PagePin, accept:word)
 
 pub fn note_pin(edit windows:slots<Window<word>>, i accept:word)
   place item = windows[i]
-  note_page(edit item, claim(1)?, accept)?
+  note_page(edit item, claim(1), accept)
 
 pub variant WindowState = Closed remaining:buffer<word> | Open row:Window<word> derive zero
 pub opaque record Location<T> address:word
@@ -361,14 +361,14 @@ pub fn window_layout() -> size alignment:word
   case(state, Closed, remaining)?
   guard remaining.len == 0
   using witness:buffer<WindowState> := ..0
-  size alignment = native_layout(&witness)?
+  size alignment = native_layout(&witness)
 
 pub fn publish_window(address:word) -> dispose:word
-  using on fail value:WindowState := Open(Window<word>(claim(1)?, 27))
-  dispose = publish_at(address, move value)?
+  using on fail value:WindowState := Open(Window<word>(claim(1), 27))
+  dispose = publish_at(address, move value)
 
 fn make_window(seed:&word) -> value:WindowState
-  using on fail pin := claim(1)?
+  using on fail pin := claim(1)
   rows:word := seed
   if rows == 1 then fault()
   guard rows != 0
@@ -378,23 +378,23 @@ fn make_resident_row(seed:&word) -> item:PageRow
   expected:word := seed
   item = PageRow(7,0)
   using on fail item
-  item.count = address_of(&item.tag)?
+  item.count = address_of(&item.tag)
   guard item.count == expected
 
 extern region fn fill_resident_row(address:word, seed:&word) -> disposer:word = initialize via make_resident_row
 
-pub fn place_row(val address:word) -> disposer:word => fill_resident_row(address,&address)?
+pub fn place_row(val address:word) -> disposer:word => fill_resident_row(address,&address)
 
 extern region fn fill_window(address:word, seed:&word) -> disposer:word = initialize via make_window
 
-pub fn build_window(address:word, val rows:word) -> disposer:word => fill_window(address, &rows)?
+pub fn build_window(address:word, val rows:word) -> disposer:word => fill_window(address, &rows)
 
 pub fn read_window(address:word) -> rows field:word
   using owner := Location<WindowState>(address)
-  value := resident_at(&owner)?
+  value := resident_at(&owner)
   case(value, Open, row)?
-  at := address_of(&row.rows)?
-  count := at_word<word>(&owner.address, at)?
+  at := address_of(&row.rows)
+  count := at_word<word>(&owner.address, at)
   return count, at
 
 fn replace_window(edit window:WindowState, take pin:PagePin, mode:word)
@@ -407,6 +407,6 @@ fn replace_window(edit window:WindowState, take pin:PagePin, mode:word)
 extern region fn replace_at(address:word, take pin:PagePin, mode:word) = edit via replace_window
 
 pub fn note_window(address mode:word)
-  replace_at(address, claim(0)?, mode)?
+  replace_at(address, claim(0), mode)
 
-pub fn byte_location(data:bytes) -> raw:word => first_byte(data)?
+pub fn byte_location(data:bytes) -> raw:word => first_byte(data)

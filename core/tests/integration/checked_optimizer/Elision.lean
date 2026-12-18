@@ -355,7 +355,7 @@ private def wholeRows : IO Unit := do
   for n in [2,3] do
     let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn head(src:&u8[2]):bytes => src[..]
 fn pick(a:&u8[2], b:&u8[{n}], i:word):word
-  left := head(a)?
+  left := head(a)
   rows:bytes[] := [left b[..]]
   row := rows[i]
   return row.len")

@@ -7,7 +7,7 @@ domain Small = 0..=1
 fn position(n:Wide):Pos => Pos(n)
 
 pub fn run(store:Store, n:Wide):Wide
-  view row := store.rows[position(n)?]
+  view row := store.rows[position(n)]
   first := Item(row.value)
   second := Item(row.value)
   total:Wide := Wide(first) + Wide(second)
@@ -17,7 +17,7 @@ pub fn run(store:Store, n:Wide):Wide
 pub fn pair(store:Store, n:Wide):Wide
   view items := store.rows
   view mirrors := store.mirrors
-  view row := store.rows[position(n)?]
+  view row := store.rows[position(n)]
   view later := store.child
   checked := Small(n)
   first := Item(row.value)
@@ -26,13 +26,13 @@ pub fn pair(store:Store, n:Wide):Wide
 
 fn helper(store:Store, n:Wide):Wide
   view items := store.rows
-  view twin := store.mirrors[position(n)?]
+  view twin := store.mirrors[position(n)]
   view later := store.child
   value := Item(twin.value)
   return Wide(value)
 
 pub fn called(store:Store, n:Wide):Wide
   view saved := store.child
-  value := helper(store, n)?
+  value := helper(store, n)
   first := Item(saved.value)
   return value + Wide(first)

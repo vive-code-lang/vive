@@ -16,7 +16,7 @@ class NormalByteTools(unittest.TestCase):
 
     def test_context_reports_readonly_access_for_public_and_private_entries(self):
         self.path.write_text('fn helper(input:bytes):bool => true\n' +
-                             SOURCE.replace('return true', 'return helper(input)?'))
+                             SOURCE.replace('return true', 'return helper(input)'))
         for entry in ('run', 'helper'):
             result = context.inspect(self.path, entry)
             self.assertEqual(result['functions'][entry]['parameters'], [['input', 'bytes', 'read']])

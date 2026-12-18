@@ -6,7 +6,7 @@ places: word
 places item:ShiftPending vec:buffer<ShiftPending>
 arithmetic wrapping
 
-fn make id -> item => ShiftPending(owner.from(id, id ^ 90)?)
+fn make id -> item => ShiftPending(owner.from(id, id ^ 90))
 
 fn settle take item edit h
   unpack item data
@@ -21,12 +21,12 @@ fn drain take vec edit h
     invoke vector_release_empty(move vec) or retry
 
 fn remove edit vec, op index -> item
-  if op == 2 return vector_remove(edit vec, index)?
-  return vector_swap_remove(edit vec, index)?
+  if op == 2 return vector_remove(edit vec, index)
+  return vector_swap_remove(edit vec, index)
 
 # Mode 4 retries with the same owner after a refused allocation.
 fn insert edit vec, op index -> h
-  item := make(99)?
+  item := make(99)
   if op == 1
     if try vector_insert_reserved(edit vec, index, move item) return 1
   else
@@ -38,27 +38,27 @@ fn insert edit vec, op index -> h
 
 pub fn shift n spare op index -> result
   h := 0
-  vec := vector_init<ShiftPending>(n + spare)?
+  vec := vector_init<ShiftPending>(n + spare)
   on fail drain(move vec, edit h)
   for i in ..n
-    item := make(i)?
+    item := make(i)
     on fail settle(move item, edit h)
-    vector_push(edit vec, move item)?
+    vector_push(edit vec, move item)
   if op == 2 || op == 3
     if try invoke remove(edit vec, op, index, item)
       h = 1
       settle(move item, edit h)
   else
-    h = insert(edit vec, op, index)?
+    h = insert(edit vec, op, index)
   drain(move vec, edit h)
   return h
 
 # The index and the inserted payload come from the same word.
 pub fn index_alias x -> result
-  using rows := vector_init<word>(3)?
-  vector_push(edit rows, 27)?
-  vector_push(edit rows, 51)?
+  using rows := vector_init<word>(3)
+  vector_push(edit rows, 27)
+  vector_push(edit rows, 51)
   i := x
-  vector_insert_reserved(edit rows, x, move i)?
-  observed := vector_remove(edit rows, x)?
-  return observed * 257 + vector_pop(edit rows)?
+  vector_insert_reserved(edit rows, x, move i)
+  observed := vector_remove(edit rows, x)
+  return observed * 257 + vector_pop(edit rows)

@@ -5,7 +5,7 @@ signature<T> edit: pair:Pair<T>
 places<T> item first second:T
 
 # Allocate before the caller offers either value.
-pub fn pair_prepare<T>() -> pair => Pair(slots.init(2)?)
+pub fn pair_prepare<T>() -> pair => Pair(slots.init(2))
 
 # Refusal always returns the second offer. An occupied first cell
 # leaves no room for the first offer, so release it on that path.
@@ -18,7 +18,7 @@ pub fn pair_fill<T>(pair, take first second) ! second
 pub fn pair_put_first<T>(pair, take item) ! item
   slots.put(pair.cells, 0, item)?
 
-pub fn pair_take_first<T>(pair) -> item => slots.take(pair.cells, 0)?
-pub fn pair_take_second<T>(pair) -> item => slots.take(pair.cells, 1)?
+pub fn pair_take_first<T>(pair) -> item => slots.take(pair.cells, 0)
+pub fn pair_take_second<T>(pair) -> item => slots.take(pair.cells, 1)
 
 pub fn pair_first<T>(pair:&Pair<T>) -> item:&T => &pair.cells[0]

@@ -9,23 +9,23 @@ SOURCE = HERE / 'typed.vive'
 # Use the original word transport to expose invalid tags and discarded fields.
 EXPORTS = """
 pub fn observe_window(input:bytes, first last:Index) -> tag span payload kind:word
-  match window(..)?
+  match window(..)
     Ok(n, size, k) => return 1, word(n), word(size), word(k)
     Err => return ..0
 
 pub fn observe_ignore(input:bytes) -> tag size:word
-  match ignore(..)?
+  match ignore(..)
     Ok(n) => return 0, word(n)
     Err(e) => return 1, word(e)
 """
 EDITS = {
     'span-and-payload-swapped': ('1, word(n), word(size)', '1, word(size), word(n)'),
     'refusal-tagged-as-success': ('Err => return ..0', 'Err => return 1, 0, 0, 0'),
-    'whole-parent-instead-of-window': ('header(input[first..last])?', 'header(input)?'),
-    'missing-inverted-bound': ('=> header(input[first..last])?',
-                               '\n  if first > last return Header.Err()\n  return header(input[first..last])?'),
+    'whole-parent-instead-of-window': ('header(input[first..last])', 'header(input)'),
+    'missing-inverted-bound': ('=> header(input[first..last])',
+                               '\n  if first > last return Header.Err()\n  return header(input[first..last])'),
     'payload-containment-added': ('    return Header.Ok(', '    guard span <= input.len\n    return Header.Ok('),
-    'ignored-selected-field-guard-removed': ('Kind(kind)?', 'Kind(0)?'),
+    'ignored-selected-field-guard-removed': ('Kind(kind)', 'Kind(0)'),
 }
 
 

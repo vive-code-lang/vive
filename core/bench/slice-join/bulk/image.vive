@@ -2,23 +2,23 @@ pub family TransferImage T copies=false apply=buffer.extend_from_slice
   arithmetic wrapping
 
   fn load_words input:bytes, offset n cap:word -> vec:buffer<T>
-    using on fail data := buffer.init<T>(cap)?
+    using on fail data := buffer.init<T>(cap)
     for i in ..n
       at := (offset + i) << 3
-      buffer.put(data, T.from_bits(input.u64le[@at])?)?
+      buffer.put(data, T.from_bits(input.u64le[@at]))?
     return move data
 
   fn write_words out:mutbytes, offset:word, edit vec:buffer<T>
     i := vec.len
     while i != 0
-      item := buffer.take(vec)?
+      item := buffer.take(vec)
       i--
       at := (offset + i) << 3
       out.u64le[@at] = item.bits
 
   fn transfer input:bytes, out:mutbytes, n cap m lo count first stop:word -> result:word
-    using dst := load_words(input, 0, n, cap)?
-    using backing := load_words(input, n, m, m)?
+    using dst := load_words(input, 0, n, cap)
+    using backing := load_words(input, n, m, m)
     # The low two bits encode refusal (0), success (1) or an invalid source view (2).
     flag := 2
     if try slice.open(view, backing, lo, count)
@@ -29,13 +29,13 @@ pub family TransferImage T copies=false apply=buffer.extend_from_slice
         if try apply(dst, view) then flag = 1
       drop view
     length := dst.len
-    write_words(out, 0, edit dst)?
-    write_words(out, cap, edit backing)?
+    write_words(out, 0, edit dst)
+    write_words(out, cap, edit backing)
     return (length << 2) | flag
 
   static if copies
     pub fn copy_case input:bytes, out:mutbytes, n cap m lo count first stop:word -> result:word
-      return transfer(..)?
+      return transfer(..)
   static else
     pub fn append_case input:bytes, out:mutbytes, n cap m first count:word -> result:word
-      return transfer(input, out, n, cap, m, first, count, 0, 0)?
+      return transfer(input, out, n, cap, m, first, count, 0, 0)

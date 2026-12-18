@@ -7,7 +7,7 @@ from surface.tests.native import Diagnostic, request
 SOURCE = """pub domain Count = 0..=9
 pub domain Index = 0..=9
 pub fn consume(n:Count):Count => absent
-pub fn caller(n:Count):Count => consume(n)?
+pub fn caller(n:Count):Count => consume(n)
 pub fn wrong(n:Index, fallback:Count):Count => n
 pub fn healthy(n:Count):Count => n
 """
@@ -42,7 +42,7 @@ class DiagnosticIslands(unittest.TestCase):
         fixed_type = SOURCE.replace('fallback:Count):Count => n', 'fallback:Count):Count => fallback')
         self.assertEqual(check(fixed_leaf), mismatch)
         self.assertEqual(check(fixed_leaf, 'consume', 'caller'), 'checked')
-        bad_call = fixed_leaf.replace('consume(n)?', 'consume(f)?')
+        bad_call = fixed_leaf.replace('consume(n)', 'consume(f)')
         self.assertEqual(check(bad_call, 'consume', 'caller'), ('S_NAME', 4, 41))
         self.assertEqual(check(fixed_type), leaf)
 

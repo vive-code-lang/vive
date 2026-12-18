@@ -9,7 +9,7 @@ places: word
 arithmetic wrapping
 
 fn ticket rank id -> item:Ticket
-  return Ticket(rank, owner.from(id, id ^ 90)?)
+  return Ticket(rank, owner.from(id, id ^ 90))
 
 fn settle take item:Ticket
   unpack item rank box
@@ -23,60 +23,60 @@ fn drain take ring:Ring
 
 fn build n pivot -> ring:Ring
   guard pivot <= n
-  ring = deque_init<Ticket>(n)?
+  ring = deque_init<Ticket>(n)
   on fail drain(move ring)
   for i in ..n
     id := source_id(i, pivot)
-    item := ticket(priority(id), id)?
+    item := ticket(priority(id), id)
     on fail settle(move item)
-    place(edit ring, i, pivot, move item)?
+    place(edit ring, i, pivot, move item)
 
 fn read_id item:&Ticket -> id
   using payload := &item.payload
   return payload[0]
 
 fn lookup view:&Ring needle:&Ticket -> result
-  lo := deque_lower_bound(view, needle)?
-  hi := deque_upper_bound(view, needle)?
-  pos, found := deque_binary_search(view, needle)?
+  lo := deque_lower_bound(view, needle)
+  hi := deque_upper_bound(view, needle)
+  pos, found := deque_binary_search(view, needle)
   h := (((lo * 257 + hi) * 257 + pos) * 2 + found) * 257
   if found != 0
-    using item := deque_get(view, pos)?
-    h += read_id(item)?
+    using item := deque_get(view, pos)
+    h += read_id(item)
   return h
 
 pub fn search_trace n pivot query resident -> result
-  ring := build(n, pivot)?
+  ring := build(n, pivot)
   on fail drain(move ring)
   using view := &ring
     if resident == 0
-      outside := ticket(query, 1000)?
+      outside := ticket(query, 1000)
       on fail settle(move outside)
-      result = lookup(view, &outside)?
+      result = lookup(view, &outside)
       settle(move outside)
     else
-      using needle := deque_get(view, query)?
-      result = lookup(view, needle)?
+      using needle := deque_get(view, query)
+      result = lookup(view, needle)
   drain(move ring)
 
 fn read_run view:&Ring run:DequeRun<Ticket>@view, index -> id
   if !try invoke deque_run_get(view, run, index, item) return 0
   using item
-  return read_id(item)? + 1
+  return read_id(item) + 1
 
 pub fn run_trace n pivot index side -> result
-  ring := build(n, pivot)?
+  ring := build(n, pivot)
   on fail drain(move ring)
   using view := &ring
-    first, second := deque_runs(view)?
+    first, second := deque_runs(view)
     using first
     using second
-    a := deque_run_len(view, first)?
-    b := deque_run_len(view, second)?
+    a := deque_run_len(view, first)
+    b := deque_run_len(view, second)
     value := 0
     if side == 0
-      value = read_run(view, first, index)?
+      value = read_run(view, first, index)
     else
-      value = read_run(view, second, index)?
+      value = read_run(view, second, index)
     result = (a * 257 + b) * 257 + value
   drain(move ring)

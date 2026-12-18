@@ -1,2 +1,2 @@
 pub fn run(input:bytes) -> v0:u8
-  return u8(input[0])?
+  return u8(input[0])

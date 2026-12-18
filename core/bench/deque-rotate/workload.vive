@@ -6,17 +6,17 @@ pub family Rotation name Item owns rotate
   pub fn name(n mode:word):word
     cap := n
     if mode >= 2 then cap += n
-    using q := deque_init<Item>(cap)?
+    using q := deque_init<Item>(cap)
     for i in ..n
       static if owns
-        using on fail item := owner.from(i, i ^ 90)?
+        using on fail item := owner.from(i, i ^ 90)
       static else
         item := i
       if i < n >> 1
-        deque_push_front(edit q, move item)?
+        deque_push_front(edit q, move item)
       else
-        deque_push_back(edit q, move item)?
-    rotate(edit q, n >> 2, mode & 1)?
+        deque_push_back(edit q, move item)
+    rotate(edit q, n >> 2, mode & 1)
     h := 0
     while try invoke deque_pop_front(edit q, item)
       using item

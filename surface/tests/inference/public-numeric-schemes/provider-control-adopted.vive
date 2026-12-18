@@ -3,9 +3,9 @@ import "provider-adopted.vive" (raw_identity)
 
 pub domain N = 0..=2
 
-fn native(x:N):N => N(raw_identity(word(x))?)
-pub fn run(x:N):N => native(x)?
+fn native(x:N):N => N(raw_identity(word(x)))
+pub fn run(x:N):N => native(x)
 
 pub fn deferred<T:integer>(n:T):T
-  ignored := native(0)?
+  ignored := native(0)
   return n

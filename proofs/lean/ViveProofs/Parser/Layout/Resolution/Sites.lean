@@ -16,6 +16,7 @@ private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.memb
 private theorem supplied (located : p t.toSite)
     (piece : Codes.fragment codes path pre t family member mode = .ok xs) : Sites p xs := by
   unfold Codes.fragment at piece
+  dsimp only at piece
   cases mode <;> repeat' first
     | contradiction
     | cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩

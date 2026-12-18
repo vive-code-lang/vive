@@ -6,49 +6,49 @@ pub domain Mode = 0..=2
 
 pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   on fail return 1, 0, 0, 0
-  map := h.init<word,word>(4)?
+  map := h.init<word,word>(4)
   on fail
     drop map
     return 2, 0, 0, 0
   guard mode != 2
   static for k in [first, second, third, fourth]
-    guard insert_if_absent(edit map,k,k+10)? == 1
+    guard insert_if_absent(edit map,k,k+10) == 1
   bits := 0
-  mark(edit bits,1,h.len(map)? == 4)?
+  mark(edit bits,1,h.len(map) == 4)
   if mode == 0
-    room := h.capacity(map)?
-    mark(edit bits,2,room == 6)?
-    drain := h.drain(move map)?
+    room := h.capacity(map)
+    mark(edit bits,2,room == 6)
+    drain := h.drain(move map)
     on fail
       invoke map_drain_discard drain else broken
       return 2, 0, 0, 0
-    mark(edit bits,4,h.drain_len(drain)? == 4)?
+    mark(edit bits,4,h.drain_len(drain) == 4)
     if try invoke h.drain_finish_empty drain recovered
       drop recovered
       return 2, 0, 0, 0
     bits |= 8
-    left := h.drain_len(drain)?
-    mark(edit bits,16,left == 4)?
+    left := h.drain_len(drain)
+    mark(edit bits,16,left == 4)
     invoke map_drain_discard drain else broken
     return 0, left, room, bits | 32
   static for k mask in [first 2, second 4, third 8, fourth 16]
-    mark(edit bits,mask,h.remove(edit map,k)? == k+10)?
-  mark(edit bits,32,h.len(map)? == 0)?
-  mark(edit bits,64,h.is_empty(map)? == 1)?
-  empty := h.drain(move map)?
+    mark(edit bits,mask,h.remove(edit map,k) == k+10)
+  mark(edit bits,32,h.len(map) == 0)
+  mark(edit bits,64,h.is_empty(map) == 1)
+  empty := h.drain(move map)
   on fail
     invoke map_drain_discard empty else broken
     return 2, 0, 0, 0
-  mark(edit bits,128,h.drain_len(empty)? == 0)?
-  rest := h.drain_finish_empty(move empty)?
+  mark(edit bits,128,h.drain_len(empty) == 0)
+  rest := h.drain_finish_empty(move empty)
   on fail
     drop rest
     return 2, 0, 0, 0
-  count := h.len(rest)?
-  mark(edit bits,256,count == 0)?
-  mark(edit bits,512,h.is_empty(rest)? == 1)?
-  capacity := h.capacity(rest)?
-  mark(edit bits,1024,capacity == 6)?
+  count := h.len(rest)
+  mark(edit bits,256,count == 0)
+  mark(edit bits,512,h.is_empty(rest) == 1)
+  capacity := h.capacity(rest)
+  mark(edit bits,1024,capacity == 6)
   drop rest
   return 0, count, capacity, bits | 2048
   broken:

@@ -11,7 +11,7 @@ class StandardWords(unittest.TestCase):
     def test_find_returns_the_imported_option(self):
         source = """import std.words
 import std.option (Option)
-pub fn find(data:span, key:word):Option<word> => words.find(data,key)?
+pub fn find(data:span, key:word):Option<word> => words.find(data,key)
 """
         for key, expected in [(3, dict(tag='Some', payload=[1])), (5, dict(tag='None', payload=[]))]:
             call = request('run', path=SOURCE, source=source, entry='find', inputs=['span:6,3,3', key])
@@ -20,7 +20,7 @@ pub fn find(data:span, key:word):Option<word> => words.find(data,key)?
     def test_equal_bounds_still_require_a_conversion(self):
         source = """import std.words
 pub domain Key = 0..=18446744073709551615
-pub fn count(data:span, key:Key):word => words.count(data,key)?
+pub fn count(data:span, key:Key):word => words.count(data,key)
 """
         with self.assertRaisesRegex(Diagnostic, 'expected word, found Key'):
             request('check', path=SOURCE, source=source)

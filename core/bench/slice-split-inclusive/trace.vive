@@ -5,7 +5,7 @@ places: word
 arithmetic wrapping
 
 fn visit data:owner[], kind limit walk mode stop -> h
-  it := slice_split_inclusive(data)?
+  it := slice_split_inclusive(data)
   let scan:InclusiveScan<owner>@data, probe:InclusiveProbe<owner>@data, item:&owner, part:owner[], low high yes
   sum := 7
   calls := 0
@@ -30,7 +30,7 @@ fn visit data:owner[], kind limit walk mode stop -> h
       drop yes
     using on fail it
     using part
-    read_chunk(part, edit sum)?
+    read_chunk(part, edit sum)
     back ^= alternate
   drop it
   return sum

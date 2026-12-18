@@ -27,7 +27,7 @@ pub fn make(n:Wide, flag:bool):Reply
   if n == 6 return Compared(Left(1, true), Right(4, flag))
   if n == 7 return Trio(Left(2, flag), 1, Right(5, true))
   if n == 8
-    if flag return Produced(2, Left(narrow(n)?, true), false)
+    if flag return Produced(2, Left(narrow(n), true), false)
     return Refused(0)
   if n == 9 && flag return Trio(Left(2, true), Mark(n), Right(5, true))
   return Empty()

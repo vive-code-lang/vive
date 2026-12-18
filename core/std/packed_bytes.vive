@@ -12,25 +12,6 @@ arithmetic wrapping
 # Round up without overflowing at word.max.
 fn extent size -> words => (size >> 3) + ((size & 7) != 0)
 
-# Visit the same encoding for construction, hashing and borrowed lookup.
-fragment PackedWords place src syntax consume place context
-  for i, value in src.u64be
-    expand consume context i value
-  tail := src.len & 7
-  if tail != 0
-    let last:word
-    expand ByteSuffix src tail last
-    expand consume(context, src.u64be.len, last)
-
-fragment StoreWord place data syntax i place value
-  data[i] = value
-
-fragment HashWord place state syntax i place value
-  expand FoldWord state value
-
-fragment MatchWord place store syntax i place value
-  if store[i] != value return 0
-
 # Replace the leading count bytes of wire at offset in one packed word.
 fn replace_octets edit data:owner, slot offset count wire
   shift := 8 * offset
@@ -50,9 +31,15 @@ fn load_word(store:&owner, index count) -> value
 namespace packed
   pub fn from src offset count -> out:PackedBytes
     part := src[offset,count]
-    using on fail data := owner.new(extent(count)?)?
+    using on fail data := owner.new(extent(count))
     size := count
-    expand PackedWords part StoreWord data
+    for i, value in part.u64be
+      data[i] = value
+    tail := part.len & 7
+    if tail != 0
+      let last:word
+      expand ByteSuffix part tail last
+      data[part.u64be.len] = last
     pack out data size
 
   pub fn len key -> size => key.size
@@ -63,7 +50,7 @@ namespace packed
     return (key.data[index >> 3] >> shift) & 255
 
   pub fn write key, out:mutbytes, offset
-    write_prefix(.., key.size)?
+    write_prefix(.., key.size)
 
   # Validate the full destination before writing any part of the prefix.
   pub fn write_prefix key, out:mutbytes, offset size
@@ -83,13 +70,13 @@ namespace packed
           pos += width
       if tail & 1 != 0 then dest[pos] = value >> 56
 
-  pub fn zeroed size -> key:PackedBytes => .(owner.new(extent(size)?)?, size)
+  pub fn zeroed size -> key:PackedBytes => .(owner.new(extent(size)), size)
 
   # The old partial word is already padded. New words are zero-filled.
   pub fn grow edit key:PackedBytes, size
     with edit key as data old
       if old < size
-        words := extent(size)?
+        words := extent(size)
         owner.grow data words ?
         old = size
 
@@ -100,19 +87,19 @@ namespace packed
         slot := index >> 3
         offset := index & 7
         first := min(count, 8 - offset)
-        replace_octets(edit data, slot, offset, first, wire)?
+        replace_octets(edit data, slot, offset, first, wire)
         if first < count
-          replace_octets(edit data, slot + 1, 0, count - first, wire << (first * 8))?
+          replace_octets(edit data, slot + 1, 0, count - first, wire << (first * 8))
 
   pub fn set edit key:PackedBytes, index byte
     guard byte <= 255
-    store_prefix(.., byte << 56, 1)?
+    store_prefix(.., byte << 56, 1)
 
   # Return up to eight bytes before limit, left-aligned and zero-padded.
   pub fn prefix_word key index limit -> window
     guard index < limit, limit <= key.size
     room := limit - index
-    window = load_word(&key.data, index, room)?
+    window = load_word(&key.data, index, room)
     if room < 8
       shift := (8 - room) * 8
       window = (window >> shift) << shift
@@ -128,7 +115,7 @@ namespace packed
       offset := at & 7
       head := min(count, (8 - offset) & 7)
       if head != 0
-        replace_octets(edit data, at >> 3, offset, head, load_word(input, start, head)?)?
+        replace_octets(edit data, at >> 3, offset, head, load_word(input, start, head))
       from := start + head
       words := (count - head) >> 3
       left := (count - head) & 7
@@ -150,7 +137,7 @@ namespace packed
         for i in ..words
           data[write_slot + i] = input[read_slot + i]
       if left != 0
-        replace_octets(edit data, write_slot + words, 0, left, load_word(input, limit - left, left)?)?
+        replace_octets(edit data, write_slot + words, 0, left, load_word(input, limit - left, left))
 
   # Skip four aligned ASCII words together, then count only bytes before limit.
   pub fn ascii_end key start limit -> next
@@ -158,7 +145,7 @@ namespace packed
     guard start <= limit, limit <= key.size
     high := 0x8080808080808080
     mask := high >> ((start & 7) * 8)
-    end_pos := extent(limit)?
+    end_pos := extent(limit)
     slot := start >> 3
     while slot < end_pos
       bits := store[slot] & mask
@@ -189,14 +176,26 @@ namespace packed
   pub fn bytes_hash src -> hash
     let shifted:word
     n := src.len
-    words := extent(n)?
+    words := extent(n)
     state := Fnv64::Offset
     expand FoldWord state words
-    expand PackedWords src HashWord state
+    for i, value in src.u64be
+      expand FoldWord state value
+    tail := src.len & 7
+    if tail != 0
+      let last:word
+      expand ByteSuffix src tail last
+      expand FoldWord state last
     expand FoldWord state n
     expand SplitMix64 state hash shifted
 
   pub fn eq_bytes key src -> equal
     if key.size != src.len return 0
-    expand PackedWords src MatchWord key.data
+    for i, value in src.u64be
+      if key.data[i] != value return 0
+    tail := src.len & 7
+    if tail != 0
+      let last:word
+      expand ByteSuffix src tail last
+      if key.data[src.u64be.len] != last return 0
     return 1

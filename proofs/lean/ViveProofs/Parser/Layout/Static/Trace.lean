@@ -66,28 +66,30 @@ private theorem located (sites env key t headers) : Located t (Frame.RowBinding.
       · first | rfl | exact cell_ordinal t _
       · first | exact .inl rfl | exact .inr rfl
 
-private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
+private theorem selected (sites env ts i) (val : Located a t) :
     Located a (Frame.RowBinding.selected sources sites env ts i key t) := by
   have clear : Located t {t with role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  have renamed (text) : Located t {t with text, role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  have mark (x : Token) (who : Option (String × Nat)) :
+      Located x {x with part := who.elim x.part fun site => SourcePart.assembled site.1 site.2 x.ordinal} := by
+    cases who <;> exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  let chosen := Frame.RowBinding.locate sites env key t sources
+  have marked (who : Option (String × Nat)) :
+      Located a {chosen with part := who.elim chosen.part fun site => SourcePart.assembled site.1 site.2 chosen.ordinal} :=
+    (val.trans (located sites env key t sources)).trans (mark chosen who)
   unfold Frame.RowBinding.selected
   dsimp only
   repeat' first
-    | split
-    | exact val.trans (located ..)
     | exact (val.trans clear).trans (located ..)
-    | exact (val.trans (renamed _)).trans (located ..)
-    | exact src.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-
-private theorem resolved (env ts i) (h : Located a t) :
-    Located a (Frame.RowBinding.resolveCell env ts i t) := by
-  unfold Frame.RowBinding.resolveCell
-  dsimp only
-  repeat' first
+    | exact marked _
     | split
+
+private theorem resolved (ts i) (h : Located a t) :
+    Located a (Frame.RowBinding.resolveCell ts i t) := by
+  unfold Frame.RowBinding.resolveCell
+  repeat' first
     | exact h
-    | refine h.trans ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
-      first | rfl | exact cell_ordinal t _
+    | exact h.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    | split
 
 private theorem joined (ts : Array Token) (i j : Nat) :
     Located ts[i]! {ts[i]! with role := Frame.Template.joinedRole ts i j} := by
@@ -96,79 +98,17 @@ private theorem joined (ts : Array Token) (i j : Nat) :
   repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem composed (env t parts lex) : Located t (Frame.RowBinding.composed env t parts lex) := by
-  have fresh (pending : Frame.LocalMarks) (text : String) (kw : Option String) :
-      let place := {t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}
-      Located t (kw.elim place fun word => {place with text := word,role := .privateWord place.text}) := by
-    cases kw <;> dsimp only [Option.elim] <;> (try split) <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  exact fresh _ _ _
-
-private theorem aliased (read member t) : Located t (Frame.RowBinding.localToken read member t) := by
-  have whole (o : Option (String × String)) :
-      Located t (match o with
-        | none => t
-        | some (slot,key) => {t with text := slot, role := .composed [(0,⟨slot.length,some key,none⟩)]}) := by
-    cases o with
-    | none => exact .refl
-    | some p => cases p; exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  unfold Frame.RowBinding.localToken
-  dsimp only
-  split
-  · split
-    · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-    · split
-      · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-      · exact .refl
-  · split
-    · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-    · have branch {yes no : Token} (b : Bool) (ht : Located t yes) (hf : Located t no) :
-          Located t (if b then yes else no) := by split <;> assumption
-      apply branch
-      · exact .refl
-      · split
-        · exact whole _
-        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-
-private theorem addressed (env lex t) : Located t (Template.addressed env lex t) := by
-  have word (v : Token) : Located v (lex.selectedWord env v) := by
-    unfold Frame.RowBinding.Lexical.selectedWord
-    repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  unfold Template.addressed
-  split
-  · exact .refl
-  · unfold Frame.RowBinding.Lexical.selectedInput
-    dsimp only
-    split
-    · exact word t
-    · dsimp only
-      split
-      · exact word t
-      · rename_i marks _
-        have issued : Located t {t with role := .composed marks} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-        split
-        · exact issued
-        · exact issued.trans (word _)
-
-private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex i t) := by
-  dsimp only [Template.renamed]
-  refine Located.trans ?_ (addressed ..)
-  split
-  · exact .refl
-  · have keep (skip : Bool) (read member) :
-        Located t (if skip then t else Frame.RowBinding.localToken read member t) := by
-      split
-      · exact .refl
-      · exact aliased ..
-    exact keep _ _ _
+  have fresh (pending : Frame.LocalMarks) (text : String) :
+      Located t {t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse} := by
+    split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  exact fresh _ _
 
 theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     Traced p.origins (p.bind row).2.template.toList := by
-  change Traced p.origins (Frame.RowBinding.prepared (p.lexical.boundColumns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (p.lexical.boundColumns p.parent p.selection row).2}).toList
-  rw [Template.prepared_eq,Array.toList_mapIdx,Template.dedent_eq]
+  change Traced p.origins (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).toList
+  rw [Template.dedent_eq]
   intro t hit
-  obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
-  have ok : k < (Frame.rowTemplate p.raw).toList.length := by simpa using inside
-  rw [List.getElem_mapIdx]
+  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp hit
   obtain ⟨i,j,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
   have live := Nat.lt_of_lt_of_le e.bounds.1 e.bounds.2
   have hit : p.raw[i]! ∈ p.raw.toList := by
@@ -176,36 +116,23 @@ theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ hit,?_⟩
   rw [e.origin]
-  refine (joined p.raw i j).trans (Located.trans ?_ (chosen ..))
+  apply (joined p.raw i j).trans
   exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
-
-private theorem declaration (lex : Frame.RowBinding.Lexical) (seen : Located t bound) :
-    Located t (lex.declaration live env tokens i t role bound) := by
-  simp only [Frame.RowBinding.Lexical.declaration,Id.run]
-  repeat' first | exact seen | exact Located.refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩ | split
-
-private theorem worker (lex : Frame.RowBinding.Lexical) (seen : Located t bound) :
-    Located t (lex.workerColumn live env tokens i t role bound) := by
-  have issue (parts : Frame.LocalMarks) :
-      let supplied := {t with role := .composed parts}
-      Located t (Frame.RowBinding.resolveCell env tokens i (Frame.RowBinding.selected lex lex.cells env tokens i
-        supplied (Frame.RowBinding.composed env supplied parts lex))) := by
-    have mark : Located t {t with role := .composed parts} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-    exact resolved _ _ _ (selected _ _ _ _ mark (mark.trans (composed ..)))
-  simp only [Frame.RowBinding.Lexical.workerColumn,Id.run]
-  repeat' first | exact seen | apply issue | split
 
 private theorem copy (src sites env tokens i t) : Located t (Template.resolvedCopy src sites env tokens i t) := by
   unfold Template.resolvedCopy
-  apply worker
+  dsimp only
   split
   · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-  apply declaration
+  have emit (v : Token) (seen : Located t v) :
+      Located t (src.emit (Template.envAt src env tokens i) t v) :=
+    seen.trans ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  apply emit
   apply resolved
   unfold Template.locatedCopy
   split
   · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-  refine selected _ _ _ _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ ?_
+  apply selected
   unfold Template.copy
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
@@ -220,7 +147,6 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,(joined p.raw i j).trans ?_⟩
   refine Located.trans ?_ (copy ..)
-  refine Located.trans ?_ (chosen ..)
   exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 theorem earlier {ts : Array Token} (live : i+1 < ts.size) : ts[i]! ∈ ts.toList.dropLast := by
@@ -297,64 +223,43 @@ theorem Sourced.issued (src : Sourced roots pending ts) (codes : Frame.Family.Sc
     split
     · rename_i marked
       refine ⟨?_,?_⟩
-      · simp only [Array.push_toList,List.dropLast_concat,Array.toList_map,Array.toList_pop]
+      · simp only [Array.push_toList,List.dropLast_concat,Array.toList_mapIdx,Array.toList_pop]
         intro t mem
-        obtain ⟨u,hit,rfl⟩ := List.mem_map.mp mem
-        obtain ⟨x,original,loc⟩ := prior.written _ hit
+        obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
+        obtain ⟨x,original,loc⟩ := prior.written _ (List.getElem_mem hi)
         refine ⟨x,original,loc.trans ?_⟩
-        unfold joinedHyphen
+        unfold Frame.Logical.Static.markedInput
         split
-        · exact .refl
-        · split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+        · unfold joinedHyphen
+          split
+          · exact .refl
+          · split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
       · intro c e
         obtain ⟨size,sites⟩ := prior.template c e
         exact ⟨by simp; omega,sites⟩
     · exact prior
 
-private theorem carried (ok : Frame.RowBinding.Context.carried? c h t scopes = some v) : Located t v := by
-  unfold Frame.RowBinding.Context.carried? at ok
-  obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ok
-  obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
-  cases done
-  exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-
 theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
     let source := ts.extract first last
-    Traced roots ((pending.map (·.enter i names inputs)).elim source fun c => c.body first source names origins inputs).toList := by
+    Traced roots ((pending.map (·.inside i)).elim source fun c => c.body first source.size).toList := by
   intro chunk
-  have part := src.written.trans (slice bound)
   cases pending with
-  | none => exact part
+  | none => exact src.written.trans (slice bound)
   | some c =>
-    change Traced roots ((c.enter i names inputs).body first chunk names origins inputs).toList
+    change Traced roots ((c.inside i).body first chunk.size).toList
     obtain ⟨size,prior⟩ := src.template c rfl
-    simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy]
-    dsimp only
-    rw [Array.toList_mapIdx]
     intro t mem
-    obtain ⟨j,inside,rfl⟩ := List.mem_mapIdx.mp mem
-    have idx : first+j < c.template.size := by
-      simp only [chunk,Array.length_toList,Array.size_extract] at inside
+    simp only [Frame.RowBinding.Context.body,Array.toList_ofFn,List.mem_ofFn] at mem
+    obtain ⟨j,rfl⟩ := mem
+    have idx : first+j.val < c.template.size := by
+      have inside := j.isLt
+      simp only [chunk,Array.size_extract] at inside
       have stop := bound (by omega)
       omega
-    have authored : Origin roots ((c.enter i names inputs).template[first+j]!) := by
-      change Origin roots c.template[first+j]!
-      rw [getElem!_pos c.template (first+j) idx]
-      exact prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem idx))
-    split
-    · rename_i kept origin
-      obtain ⟨_,mem,seen⟩ := authored
-      exact ⟨_,mem,seen.trans (carried origin)⟩
-    split
-    · obtain ⟨_,mem,seen⟩ := authored
-      exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩
-    split
-    · rename_i text mark origin
-      obtain ⟨_,mem,seen⟩ := authored
-      cases mark <;> exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩
-    · split
-      · exact part _ (List.getElem_mem inside)
-      · exact authored
+    change Origin roots c.template[first+j.val]!
+    rw [getElem!_pos c.template (first+j.val) idx]
+    exact prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem idx))
 
 theorem dedent_size (ts : Array Token) (n : Nat) : (Frame.RowBinding.dedent ts n).size = ts.size := by
   simpa using congrArg List.length (Template.dedent_eq ts n)
@@ -371,8 +276,7 @@ theorem prepared (bind : Pattern.Binds p row made) :
   intro c eq
   cases Option.some.inj eq
   refine ⟨?_,p.template row⟩
-  change (Frame.RowBinding.prepared (p.lexical.boundColumns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (p.lexical.boundColumns p.parent p.selection row).2}).size+1 = (made.push p.marker).size
-  rw [Template.prepared_size,Array.size_push,dedent_size,Template.Substituted.size bind]
+  change (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).size + 1 = (made.push p.marker).size
+  rw [Array.size_push,dedent_size,Template.Substituted.size bind]
 
 end ViveProofs.Parser.Layout.Static

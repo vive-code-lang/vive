@@ -12,10 +12,6 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : FileExpor
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   let qualify := fun n => names.codes.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
-    if staticTable r.slice && !tableProjection r.slice then
-      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
-      let .ok d := Surface.Frame.LiteralTable.read file text r.number (fun n => names.tables.getD n n) | return state
-      return state.includeTable (expansion.elim d (locateDeclaration · d))
     let words := catalogWords r.slice
     let head := (nominalHeader words).2
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
@@ -51,11 +47,32 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
+/-- Table operands can refer to private, imported or generated code families.
+    Index those families before reading the literal rows. -/
+def tableHeaders (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
+    (scope : Surface.Frame.Codes) (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
+  if ns.own.tables.isEmpty then {} else
+  (rows.public_ ++ rows.private_).foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
+    unless staticTable r.slice && !tableProjection r.slice do return state
+    let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
+    let name := fun k => ns.tables.getD k k
+    match Surface.Frame.LiteralTable.read file text r.number name scope with
+    | .ok d => return state.includeTable (expansion.elim d (locateDeclaration · d))
+    | .error issue =>
+      let ["static","table",key] := catalogWords r.slice | return state
+      return {state with staticTables := state.staticTables.insert (name (memberName key)) (.invalid issue)}
+
 def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
   let names := ns.toFileExports
-  (codeHeaders file rows.public_ names expansion scope).includeDirect (codeHeaders file rows.private_ names expansion scope)
+  let books := (codeHeaders file rows.public_ names expansion scope).includeDirect (codeHeaders file rows.private_ names expansion scope)
+  match expansion with
+  | none => books
+  | some source =>
+    let local? := fun k => (ns.codes[k]?.bind books.group?) <|> scope.group? k
+    let visible := Surface.Frame.CodeProjection.fragmentScope {scope with indirect := some local?} source
+    {books with staticTables := (tableHeaders file rows ns visible expansion).staticTables}
 
 /-- Keep the authored text and the imported rows that produced its
     expansion together. An expansion error is reported by the header reader. -/
@@ -69,7 +86,7 @@ def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.toOption.join
 
 private def expand (providers : Surface.Frame.Collection.Providers) (file source : String) (families : Surface.Frame.TemplateScope)
     (codes : Surface.Frame.Codes) : ExpandedSource :=
-  ⟨file,source,codes,expandFrame (some file) source families codes providers⟩
+  {file,source,codes,expansion := expandFrame (some file) source families codes providers}
 
 structure ExpandedFiles where
   files : Files
@@ -169,14 +186,21 @@ def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
       view.get client
     {catalog with products}⟩
 
+def Files.literalBooks (files : Files) (external : Surface.Frame.Codes) :=
+  let books := files.inventories.foldl (init := external) fun acc (file,data) =>
+    acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
+  let tables := files.inventories.foldl (init := books.staticTables) fun acc (file,data) =>
+    let ns := files.names.getD file {}
+    acc.insertMany (tableHeaders file data.catalog ns (ns.catalog (.pure books))).staticTables
+  {books with staticTables := tables}
+
 /-- Files in one component see the same imported literals and earlier
     projections. Commit their generated names together before expanding
     dependent files. Each body reuses its original expansion. -/
 def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (external : Surface.Frame.Codes) (symbols : FileSymbols) : Except String ExpandedFiles := do
   let pending := files.declarationSources
-  let literal := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
-    acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
+  let literal := Thunk.mk fun _ => files.literalBooks external
   let mut generated := []
   let mut index := literal
   let mut bound := files
@@ -224,9 +248,6 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       expand files.providers file src (templates file) (bound.headerCatalog visible file)
   return ⟨bound,sources,index,issued⟩
 
-def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
-  (expanded.files.names.getD file {}).catalog expanded.catalog
-
 /-- An instance may use its own sibling types and catalogs. A separate
     template from the same provider still sees the provider's declarations.
     Build the environments only if a dimension or worker uses them. -/
@@ -234,17 +255,19 @@ def generatedBindings (issued : Issued) (own : FileExports)
     (declared? : String → Option FileExports) : Thunk (Std.HashMap Surface.Frame.FamilyInstance FileExports) := Thunk.mk fun _ =>
   let add := fun (sites : Issuers) (siblings : FileExports) (initial : Std.HashMap Surface.Frame.FamilyInstance FileExports) =>
     sites.foldl (init := initial) fun out name src =>
-      let (file,at_) := src.call
-      out.alter at_ fun prior => (prior <|> declared? file).map (·.select siblings name name)
+      match src.call? with
+      | none => out
+      | some (file,at_) => out.alter at_ fun prior => (prior <|> declared? file).map (·.select siblings name name)
   let typed := add issued.nominal {nominals := own.nominals, inherent := own.inherent} {}
   add issued.tables {tables := own.tables} (add issued.codes {codes := own.codes} typed)
 
-def ExpandedFiles.dimensions (expanded : ExpandedFiles) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+def ExpandedFiles.dimensions (expanded : ExpandedFiles) (books : String → Surface.Frame.Codes) :
+    Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut result := {}
   for input in expanded.sources do
     let ns := expanded.files.names.getD input.file {}
     let catalog := Thunk.mk fun _ =>
-      let codes := expanded.codes input.file
+      let codes := books input.file
       input.expansion?.elim codes fun e =>
         let declaration? := input.codes.declaration?
         let issued := expanded.issued.getD input.file {}

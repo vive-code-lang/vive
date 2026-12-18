@@ -31,10 +31,10 @@ class ModuleOutcomes(unittest.TestCase):
     def test_nested_constructor_and_lexical_helper_ignore_declaration_order(self):
         header = 'pub domain N = 0..=7\npub variant Report = Value v:N | Empty derive copy forget\n'
         functions = [
-            'fn work(n:N):Report => accept(Report.Value(n))?',
+            'fn work(n:N):Report => accept(Report.Value(n))',
             'fn accept(r:Report):Report => r',
             'fn Value(val r:Report):N\n  match r\n    Value(n) => return n\n    Empty => return 0',
-            'pub fn run(n:N):N => Value(work(n)?)?',
+            'pub fn run(n:N):N => Value(work(n))',
         ]
         for order in (functions, list(reversed(functions))):
             source = header + '\n'.join(order)
@@ -50,11 +50,11 @@ fn read(val report:Report):word
 fn direct(n:word):Report => Report.Value(n)
 pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
   item:Report := Report.Value(n)
-  first := read(item)?
-  item = Report.Value(n)?
-  local := Value(n)?
+  first := read(item)
+  item = Report.Value(n)
+  local := Value(n)
   invoke Value(n, from_call) ?
-  return first, read(item)?, read(Report.Value(n))?, read(direct(n)?)?, read(local)?, read(from_call)?
+  return first, read(item), read(Report.Value(n)), read(direct(n)), read(local), read(from_call)
 """
         got = request('run', path='sample.vive', source=source, entry='probe', inputs=[2])
         self.assertEqual(got['observation']['result'], [2, 2, 2, 2, 3, 3])
@@ -62,7 +62,7 @@ pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
     def test_case_name_belongs_to_the_author_of_a_fragment_argument(self):
         files = {"provider.vive": """pub variant Report = Empty | Value n:word derive copy forget
 pub fragment Fill(place dst, syntax F=Value)
-  dst = {F}(7)?
+  dst = {F}(7)
 """}
         source = """import provider (Report, Fill)
 fn Value(n:word):Report => Report.Empty()
@@ -85,7 +85,7 @@ variant Choice = Empty | Full n:word derive copy forget
 fn build(self:word, n:word):Choice => Choice.Empty()
 fragment Fill(place dst)
   Choice := 2
-  dst = Choice.Full(7)?
+  dst = Choice.Full(7)
 pub fn probe():word
   let item:Choice
   expand Fill(item)
@@ -157,7 +157,7 @@ pub fn reveal(val e:Envelope):word
       match item
         Stored(n) => return word(n)
 """}
-        source = 'import secret (Envelope)\npub fn run(x:word):word => secret.reveal(Envelope.Box(secret.hide(x)?))?'
+        source = 'import secret (Envelope)\npub fn run(x:word):word => secret.reveal(Envelope.Box(secret.hide(x)))'
         fields = dict(path='client.vive', files=files)
         self.assertEqual(request('run', **fields, source=source, entry='run', inputs=[3])['observation']['result'], 3)
         self.assertEqual(request('run', **fields, source=source, entry='run', inputs=[4])['observation']['status'], 'err')

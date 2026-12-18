@@ -12,7 +12,7 @@ class VectorIndexedRead(VectorCases):
         self.replay('vector-get', 'get')
         self.assertIsNone(roles()['vector_copy_at'][-1]['loanFrom'])
         self.assertEqual(roles()['vector_get'][-1]['loanFrom'], 'vec')
-        self.refuses('fn wrong(vec:&buffer<word>) -> item:&word@vec\n  return v.copy_at(vec, 0)?',
+        self.refuses('fn wrong(vec:&buffer<word>) -> item:&word@vec\n  return v.copy_at(vec, 0)',
                      "'item': expected word, found ref<word>")
 
     def test_narrowing_a_copied_word_settles_the_owner(self):
@@ -30,7 +30,7 @@ class VectorIndexedRead(VectorCases):
                              ('i, &other', 'expects 2 inputs')):
             with self.subTest(args=args):
                 self.refuses('fn wrong(edit vec other:buffer<word>, edit i:word):word => '
-                             f'v.copy_at(&vec, {args})?', reason)
+                             f'v.copy_at(&vec, {args})', reason)
 
     def test_transferring_a_copy_preserves_the_callers_index(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -38,12 +38,12 @@ class VectorIndexedRead(VectorCases):
             path.write_text("""import std.vector as v
 fn once(vec:&v.Vector<word>, take index:word):word => vec[index]
 pub fn run(index:word) -> value after:word
-  using vec := v.init<word>(2)?
-  v.push(edit vec, 11)?
-  v.push(edit vec, 22)?
+  using vec := v.init<word>(2)
+  v.push(edit vec, 11)
+  v.push(edit vec, 22)
   saved := index
   on fail return 0, index
-  item := once(&vec, move saved)?
+  item := once(&vec, move saved)
   return item, index
 """)
             rows = collection_rows(path, [{'inputs': [1]}, {'inputs': [2]}], entry='run')

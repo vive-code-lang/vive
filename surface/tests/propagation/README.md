@@ -1,6 +1,6 @@
 # Invocation and stored errors
 
-In the [program](program.vive), `choose` can refuse with a code. The two arms of `match try choose(..)` in `direct` turn those outcomes into a stored `Result`. Calling `direct(..)?` preserves that tag. Callers can match an `Err` and recover, even when its payload is zero. [Read the rule](../../spec/SPEC.md#s-result-005).
+In the [program](program.vive), `choose` can refuse with a code. The two arms of `match try choose(..)` in `direct` turn those outcomes into a stored `Result`. Calling `direct(..)` preserves that tag. Callers can match an `Err` and recover, even when its payload is zero. [Read the rule](../../spec/SPEC.md#s-result-005).
 
 From the repository root after building Vive, run the focused examples and the full replay with the pinned Lake and a C compiler that supports address and undefined-behavior sanitizers.
 

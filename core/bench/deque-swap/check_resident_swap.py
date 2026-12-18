@@ -100,8 +100,8 @@ def run(out,issuer):
     bad=out/'borrowed-source.vive'
     bad.write_text('''import std.owned_deque (Deque, deque_get, deque_swap)
 fn bad edit q:Deque<word>, left right:word
-  using item := deque_get(&q, left)?
-  deque_swap(edit q, left, right)?
+  using item := deque_get(&q, left)
+  deque_swap(edit q, left, right)
 ''')
     p=sp.run([bins/'vive','check',bad],text=True,capture_output=True);(out/'borrowed-source.stderr').write_text(p.stderr)
     assert p.returncode==1 and 'live read span or reference' in p.stderr,p.stderr

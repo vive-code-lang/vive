@@ -10,7 +10,7 @@ fn field(input:bytes):Field
     ok(value) => return Field.Ok(Byte(value))
     err => return Field.Err()
 
-fn child(input:bytes):Field => field(input[0..1])?
+fn child(input:bytes):Field => field(input[0..1])
 
 pub fn walk(input:bytes, val n:Count, mode:word):Reply
   total:Total := 0
@@ -22,7 +22,7 @@ pub fn walk(input:bytes, val n:Count, mode:word):Reply
     if mode == 3
       i:Count := 0
       i += 1
-    result := child(input[i..i+1])?
+    result := child(input[i..i+1])
     match result
       Err => return Reply.Err()
       Ok(value) => total += Total(value)
@@ -30,6 +30,6 @@ pub fn walk(input:bytes, val n:Count, mode:word):Reply
 
 pub fn first(input:bytes, n:Count):Field
   for i in ..word(n)
-    _ := child(input[i..i+1])?
+    _ := child(input[i..i+1])
     break
-  return field(input)?
+  return field(input)

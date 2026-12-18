@@ -12,8 +12,8 @@ arithmetic wrapping
 
 fn resident_order policy:&ResidentOrder left right:&SortResident -> order:Ordering
   guard left.id != policy.forbidden && right.id != policy.forbidden
-  if policy.reverse == 0 return order_refs(&left.rank, &right.rank)?
-  return order_refs(&right.rank, &left.rank)?
+  if policy.reverse == 0 return order_refs(&left.rank, &right.rank)
+  return order_refs(&right.rank, &left.rank)
 bind compare_by<ResidentOrder,SortResident> resident_order
 
 # Each projected key owns a separate allocation. Only rank determines ordering.
@@ -25,13 +25,13 @@ fn resident_key policy:&ResidentOrder item:&SortResident -> key:ResidentKey
   guard item.id != policy.forbidden
   rank := item.rank
   if policy.reverse != 0 then rank = word.max - rank
-  return ResidentKey(rank, owner.from(tag, tag ^ 90)?)
+  return ResidentKey(rank, owner.from(tag, tag ^ 90))
 bind cache_key<ResidentOrder,SortResident,ResidentKey> resident_key
 
 pub resource MandatoryKey order rank:word id:word ticket:owner
 
 fn mandatory_key policy:&ResidentOrder item:&SortResident -> key:MandatoryKey
-  acquired := resident_key(policy, item)?
+  acquired := resident_key(policy, item)
   unpack acquired rank ticket
   return MandatoryKey(rank, item.id, move ticket)
 bind cache_key<ResidentOrder,SortResident,MandatoryKey> mandatory_key
@@ -45,20 +45,20 @@ fn settle_key policy:&ResidentOrder take key:MandatoryKey
 bind settle_cached_key<ResidentOrder,MandatoryKey> settle_key
 
 fn visit_child edit child:mutslice<SortResident> policy:&ResidentOrder operation rank
-  if operation == 0 return slice_sort_unstable_by(edit child, policy)?
-  if operation == 1 return slice_select_nth_unstable_by(edit child, policy, rank)?
-  if operation == 2 return slice_sort_by(edit child, policy)?
+  if operation == 0 return slice_sort_unstable_by(edit child, policy)
+  if operation == 1 return slice_select_nth_unstable_by(edit child, policy, rank)
+  if operation == 2 return slice_sort_by(edit child, policy)
   if operation == 3
-    return slice_sort_by_cached_key<ResidentOrder,SortResident,ResidentKey>(edit child, policy)?
+    return slice_sort_by_cached_key<ResidentOrder,SortResident,ResidentKey>(edit child, policy)
   if operation == 4
-    return slice_sort_by_cached_key_with_settlement<ResidentOrder,SortResident,MandatoryKey>(edit child, policy)?
-  if operation == 5 return slice_sort(edit child)?
-  if operation == 6 return slice_sort_unstable(edit child)?
-  slice_select_nth_unstable(edit child, rank)?
+    return slice_sort_by_cached_key_with_settlement<ResidentOrder,SortResident,MandatoryKey>(edit child, policy)
+  if operation == 5 return slice_sort(edit child)
+  if operation == 6 return slice_sort_unstable(edit child)
+  slice_select_nth_unstable(edit child, rank)
 
 fn selected_half edit left right:mutslice<SortResident> policy:&ResidentOrder which operation rank
-  if which == 0 return visit_child(edit left, policy, operation, rank)?
-  visit_child(edit right, policy, operation, rank)?
+  if which == 0 return visit_child(edit left, policy, operation, rank)
+  visit_child(edit right, policy, operation, rank)
 
 fn sample_rank n i shape -> rank
   if shape == 0 return i
@@ -80,13 +80,13 @@ fn drain_residents take vec:buffer<SortResident> edit h
 
 fn resident_history n cut which shape reverse forbidden operation rank -> result
   h := 0
-  vec := buffer.init<SortResident>(n)?
+  vec := buffer.init<SortResident>(n)
   scope
-    on fail drain_residents(move vec, edit h)?
+    on fail drain_residents(move vec, edit h)
     for i in ..n
       id := i + 1
-      item := SortResident(sample_rank(n, i, shape)?, id, owner.from(id, id ^ 90)?)
-      on fail fold_item(move item, edit h)?
+      item := SortResident(sample_rank(n, i, shape), id, owner.from(id, id ^ 90))
+      on fail fold_item(move item, edit h)
       buffer.put(vec, item)?
     using order := ResidentOrder(reverse, forbidden)
     using policy := &order
@@ -99,10 +99,10 @@ fn resident_history n cut which shape reverse forbidden operation rank -> result
 
 static for op code in [sort 0, stable 2, cached 3, settled_cached 4]
   pub fn {op}_residents n cut which shape reverse forbidden -> result
-    return resident_history(n, cut, which, shape, reverse, forbidden, code, 0)?
+    return resident_history(n, cut, which, shape, reverse, forbidden, code, 0)
 
 pub fn select_residents n cut which shape reverse forbidden rank -> result
-  return resident_history(n, cut, which, shape, reverse, forbidden, 1, rank)?
+  return resident_history(n, cut, which, shape, reverse, forbidden, 1, rank)
 
 pub fn natural_residents n cut which shape operation rank -> result
-  return resident_history(n, cut, which, shape, 0, 0, operation, rank)?
+  return resident_history(n, cut, which, shape, 0, 0, operation, rank)

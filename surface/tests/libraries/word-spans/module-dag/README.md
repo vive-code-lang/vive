@@ -4,8 +4,8 @@ Both modules expose the same leaf reader and use the same domains. Editing the r
 
 ```vive
 pub fn total(xs:span, a b:Index):Value
-  child := xs[a..b]?
-  return left.pick(child, 0)? + right.pick(child, 1)?
+  child := xs[a..b]
+  return left.pick(child, 0) + right.pick(child, 1)
 ```
 
 Run `python3 -m unittest surface.tests.component.test_word_module_dag` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.

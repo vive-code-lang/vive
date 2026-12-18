@@ -106,10 +106,10 @@ def negatives(tmp):
     path = 'std.vector_transfer (vector_append, vector_split_off)'
     clients = {
         "alias": ("""pub fn bad edit a:buffer<word>
-  vector_append(edit a a)?""", "duplicate slot in call"),
+  vector_append(edit a a)""", "duplicate slot in call"),
         "live-loan": ("""pub fn bad edit v:buffer<word>, x:word -> s:buffer<word>
   using loan := &v
-  return vector_split_off(edit v, x)?""", "live read span or reference"),
+  return vector_split_off(edit v, x)""", "live read span or reference"),
         "discard": ("""pub fn bad take v:buffer<Duty>
   drop v""", "no implicit disposer"),
     }

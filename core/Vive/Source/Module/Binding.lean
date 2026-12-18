@@ -91,10 +91,11 @@ def Files.planHeaders (files : Files) (callers : List String)
   let sources := expanded.sources
   let edges := files.dependencies
   let scopes := callers.map fun file => (file, importsFor edges file)
-  let dimensions := expanded.dimensions
+  let books := fun file => (files.names.getD file {}).catalog expanded.catalog
+  let dimensions := expanded.dimensions books
   let nominalTypes := files.headerTypes types dimensions
-  let bindings ← files.headerScopes sources nominalTypes templates expanded.issued expanded.codes
-  return {files,templates := families,codes := expanded.codes,sources,
+  let bindings ← files.headerScopes sources nominalTypes templates expanded.issued books
+  return {files,templates := families,codes := books,sources,
           dimensions,scopes,bindings}
 
 def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
@@ -239,8 +240,9 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)
     let calls := {calls with instances,frames,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
+    let codes := {ns.catalog catalog with issued := .pure bindings.issued}
     imported.insert file {calls,shapes := layouts,templates := plan.templates file,
-                          inputs? := bindings.inputs?,codes := ns.catalog catalog}
+                          inputs? := bindings.inputs?,codes}
 
 /-- Publish declarations and prepare the bodies using the resolved
     file scopes. Packages can supply their own module members first. -/

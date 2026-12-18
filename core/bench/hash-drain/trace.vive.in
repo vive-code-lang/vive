@@ -1,13 +1,13 @@
 pub fn drain_trace(reserve count holes limit refill:word) -> result:word
-  using table:Table := collection.init(reserve)?
-  fill(edit table, count)?
-  cut(edit table, count, holes)?
+  using table:Table := collection.init(reserve)
+  fill(edit table, count)
+  cut(edit table, count, holes)
   @BEFORE_DRAIN@
   old := collection.len(&table)
   before := collection.capacity(&table)
-  consumed valid seen := drain_until(edit table, count, holes, limit, old)?
+  consumed valid seen := drain_until(edit table, count, holes, limit, old)
   if before != collection.capacity(&table) || collection.len(&table) != 0 then valid = 0
-  fill(edit table, refill)?
+  fill(edit table, refill)
   again := collection.len(&table)
   h := (((7 * 33 + old) * 33 + consumed) * 33 + valid) * 33 + again
   @RECORD_RESIZE@

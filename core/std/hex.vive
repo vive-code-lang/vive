@@ -12,7 +12,7 @@ pub fn hex_decode text:bytes dst:mutbytes -> count:word
     read text[edit i] u8(hi, lo)
     static for digit in [hi, lo]
       byte := digit
-      ascii_radix_digit(byte, edit digit)?
+      ascii_radix_digit(byte, edit digit)
       guard digit < 16
     dst[pos] = hi << 4 | lo
   return size

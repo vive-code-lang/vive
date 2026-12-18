@@ -2,4 +2,4 @@ module main
 import client_a as a
 import client_b as b
 
-pub fn run(x y:a.Count):a.Count => a.run_count(x, y)?
+pub fn run(x y:a.Count):a.Count => a.run_count(x, y)

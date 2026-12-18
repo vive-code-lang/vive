@@ -16,16 +16,16 @@ fn row_next row:&PairRow edit pos:RowPos@row -> item:&word@row
 
 pub fn pair_next a b:&PairRow edit pos:PairPos@a&b, side:word -> item:&word@a|b
   with edit pos
-    if side == 0 then item = row_next(a, edit pos.left)?
-    else item = row_next(b, edit pos.right)?
+    if side == 0 then item = row_next(a, edit pos.left)
+    else item = row_next(b, edit pos.right)
 
 fn walk a b:&PairRow, limit pattern:word -> h:word
   x := 7
   let held:&word
   scope
-    pos := pair_open(a, b)?
+    pos := pair_open(a, b)
     using moved:PairPos@a&b := move pos
-    held = pair_next(a, b, edit moved, 0)?
+    held = pair_next(a, b, edit moved, 0)
     for i in ..limit
       side := pattern >> i & 1
       x *= 33
@@ -37,6 +37,6 @@ fn walk a b:&PairRow, limit pattern:word -> h:word
 
 pub fn pair_run x y count pattern alias:word -> out:word
   using left := PairRow(x, x + 1)
-  if alias != 0 then return walk(&left, &left, count, pattern)?
+  if alias != 0 then return walk(&left, &left, count, pattern)
   using right := PairRow(y, y + 1)
-  return walk(&left, &right, count, pattern)?
+  return walk(&left, &right, count, pattern)

@@ -3,32 +3,32 @@ import std.vector as v
 import std.slice_match (slice_find, slice_contains)
 
 pub fn paired(first second:word) -> rank value:word
-  using vec := v.init<word>(2)?
-  using donor := v.init<word>(1)?
-  v.push(edit vec, word(first))?
-  v.push(edit donor, word(second))?
-  v.append(edit vec, edit donor)?
-  guard v.is_empty(&donor)? == 1
-  guard slice_contains(vec[..], &second)? == 1
-  hit := slice_find(vec[..], &second)?
+  using vec := v.init<word>(2)
+  using donor := v.init<word>(1)
+  v.push(edit vec, word(first))
+  v.push(edit donor, word(second))
+  v.append(edit vec, edit donor)
+  guard v.is_empty(&donor) == 1
+  guard slice_contains(vec[..], &second) == 1
+  hit := slice_find(vec[..], &second)
   saved := vec[1]
-  v.push(edit donor, 37)?
-  v.clear(edit vec)?
+  v.push(edit donor, 37)
+  v.clear(edit vec)
   match hit
     Some(i) => return i, saved
     None => fail
 
 fn length(vec:&v.Vector<word>):word
-  return v.len(vec)?
+  return v.len(vec)
 
 pub fn contains_query(key:word) -> status result:word
-  using data := v.init<word>(1)?
+  using data := v.init<word>(1)
   on fail return 1, 0
-  size := length(&data)?
-  return 0, slice_contains(data[0,size], &key)?
+  size := length(&data)
+  return 0, slice_contains(data[0,size], &key)
 
 pub fn empty_query(key:word) -> status result:word
-  using data := v.init<word>(1)?
+  using data := v.init<word>(1)
   on fail return 1, 0
-  size := length(&data)?
+  size := length(&data)
   return 0, word(size == 0)

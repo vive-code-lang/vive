@@ -44,7 +44,10 @@ theorem Step.groups (h : Step path lines mask fs s e t)
       | .instance_ _ | .repeated _ | .selection _ | .instances _ => True
       | _ => False) : Groups e.rows := by
   cases h with
-  | instance_ _ _ _ made _ | repeated _ _ _ _ made _ =>
+  | repeated _ _ _ _ made _ =>
+    obtain ⟨_,_,_,_,rfl⟩ := made
+    exact .one blockHeader
+  | instance_ _ _ _ made _ =>
     obtain ⟨_,_,rfl⟩ := made
     exact .one blockHeader
   | selection _ _ made _ => exact flat made

@@ -5,7 +5,7 @@ arithmetic wrapping
 
 # Each entry owns its two-word allocation throughout growth.
 fn entry_for(i:word) -> item:Entry
-  using on fail payload := owner.new(2)?
+  using on fail payload := owner.new(2)
   payload[0] = i ^ 90
   payload[1] = i + 17
   return .(i, move payload)
@@ -13,12 +13,12 @@ fn entry_for(i:word) -> item:Entry
 pub fn owned_run(n reserved:word) -> result:word
   cap := 4
   if reserved != 0 && cap < n then cap = n
-  using vec := vector_init<Entry>(cap)?
+  using vec := vector_init<Entry>(cap)
   for i in 0..n
-    vector_push(edit vec, entry_for(i)?)?
+    vector_push(edit vec, entry_for(i))
   digest := 0
   for i in 0..(n >> 1)
-    item := vector_pop(edit vec)?
+    item := vector_pop(edit vec)
     unpack item tag popped
     using popped
     digest = ((digest * 33 + tag) * 33 + popped[0]) * 33 + popped[1]

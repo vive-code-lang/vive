@@ -23,6 +23,6 @@ pub fn caller(x divisor:word) -> value count accepted:word
     flag = 0
   n := box.count
   row := Row(move box, 7)
-  using payload := take_data(move row)?
+  using payload := take_data(move row)
   owner.load value payload 0 ?
   return value, n, flag

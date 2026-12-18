@@ -8,7 +8,7 @@ places: word
 arithmetic wrapping
 
 fn make_duty tag -> d:Duty
-  return Duty(tag, owner.from(tag, tag ^ 90)?)
+  return Duty(tag, owner.from(tag, tag ^ 90))
 
 fn observe take d:Duty, index ordinal, edit result
   unpack d tag payload
@@ -28,10 +28,10 @@ fn release_all take root:Vector<Duty>
     buffer.release_empty root or retry
 
 fn build_four -> root:Vector<Duty>
-  root = buffer.init<Duty>(4)?
+  root = buffer.init<Duty>(4)
   on fail invoke release_all(root) either
   static for tag in [11, 22, 33, 44]
-    item := make_duty(tag)?
+    item := make_duty(tag)
     on fail invoke release_duty(item) either
     buffer.put(root, item)?
 
@@ -40,7 +40,7 @@ fn observe_backing take root:Vector<Duty>, val limit, ordinal, edit result
     while try buffer.take(root, item)
       limit--
       on fail invoke release_all(root) either
-      observe(move item, limit, ordinal, edit result)?
+      observe(move item, limit, ordinal, edit result)
     buffer.release_empty root or retry
 
 # Ordinals 0..3 expose final backing order, 4..5 the two displaced or
@@ -48,39 +48,39 @@ fn observe_backing take root:Vector<Duty>, val limit, ordinal, edit result
 pub fn witness mid li ri selector -> out
   ordinal := selector & 7
   reverse := selector >> 3
-  root := build_four()?
+  root := build_four()
   result := 0
   scope
     on fail invoke release_all(root) either
-    first := make_duty(101)?
+    first := make_duty(101)
     let second:Duty
     scope
       on fail invoke release_duty(first) either
-      second = make_duty(202)?
+      second = make_duty(202)
     scope
       on fail invoke release_duty(second) either
       scope
         on fail invoke release_duty(first) either
-        status := edit_halves(edit root, mid, li, ri, edit first, edit second, reverse)?
+        status := edit_halves(edit root, mid, li, ri, edit first, edit second, reverse)
         if ordinal == 6 then result = status
-      observe(move first, 4, ordinal, edit result)?
-    observe(move second, 5, ordinal, edit result)?
-  observe_backing(move root, 4, ordinal, edit result)?
+      observe(move first, 4, ordinal, edit result)
+    observe(move second, 5, ordinal, edit result)
+  observe_backing(move root, 4, ordinal, edit result)
   return result
 
 # Same-shaped owning halves can legally be joined to the other backing.
 pub fn mixed_witness ordinal -> out
-  a := build_four()?
+  a := build_four()
   let b:Vector<Duty>
   scope
     on fail invoke release_all(a) either
-    b = vector_split_off(edit a, 2)?
+    b = vector_split_off(edit a, 2)
   result := 0
   scope
     on fail invoke release_all(b) either
     scope
       on fail invoke release_all(a) either
-      mix_owned_halves(edit a, edit b, 1)?
-    observe_backing(move a, 2, ordinal, edit result)?
-  observe_backing(move b, 4, ordinal, edit result)?
+      mix_owned_halves(edit a, edit b, 1)
+    observe_backing(move a, 2, ordinal, edit result)
+  observe_backing(move b, 4, ordinal, edit result)
   return result

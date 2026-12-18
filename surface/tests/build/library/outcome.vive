@@ -6,6 +6,6 @@ pub fn choose(n:N):Choice
   return Found(n)
 
 pub fn run(n:N) -> v0:word v1:N
-  match choose(n)?
+  match choose(n)
     Missing => return 0, 0
     Found(value) => return 1, value

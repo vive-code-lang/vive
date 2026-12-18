@@ -2,5 +2,5 @@ import std.search
 
 pub fn bounds(data:span, key:word) -> found:word first:word last:word
   match try search.binary_search(data, key)
-    ok(pos) => return 1, pos, search.upper_bound(data, key)?
+    ok(pos) => return 1, pos, search.upper_bound(data, key)
     err(pos) => return 0, pos, pos

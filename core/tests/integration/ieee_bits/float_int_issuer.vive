@@ -8,11 +8,11 @@ instantiate ScaledIntegerToF32 scaled
 
 domain Count = 1..=7
 domain Large = 9007199254740993..=9007199254740996
-fn to_integer<I:integer,F:float>(x:F):I => I(x)?
+fn to_integer<I:integer,F:float>(x:F):I => I(x)
 
 static for F in [f32, f64]
   static for I in [word, i64, u8, Count, Large]
-    pub fn {F}_as_{I}(x:F):I => to_integer<I,F>(x)?
+    pub fn {F}_as_{I}(x:F):I => to_integer<I,F>(x)
 
 pub proc keep_negative in x:f64 result?:range<-7,-1,i8> ok = result err =
   int.set result -3
@@ -31,8 +31,8 @@ fn bounded<F:float>(bits width:word) -> value:word
   expand TruncateFloatWord F bits negative exp nan value
     guard nan == 0 && exp < width
 
-pub fn truncated(bits width:word):word => bounded<f32>(bits, width)?
-pub fn truncated64(bits width:word):word => bounded<f64>(bits, width)?
+pub fn truncated(bits width:word):word => bounded<f32>(bits, width)
+pub fn truncated64(bits width:word):word => bounded<f64>(bits, width)
 
 static for F in [f16 bf16 f32 f64]
   instantiate IntegralFloat {F}_integral F

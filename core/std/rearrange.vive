@@ -16,6 +16,6 @@ namespace vector
     n := vec.len
     guard first <= middle, middle <= end, end <= n
     if first != middle && middle != end
-      reverse(.., end: middle)?
-      reverse(.., first: middle)?
-      reverse(..)?
+      reverse(.., end: middle)
+      reverse(.., first: middle)
+      reverse(..)

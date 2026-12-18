@@ -11,19 +11,22 @@ def Region (s : Cursor) (out : List String × Array Vive.Surface.Token) (t : Cur
   let op := (token s).text
   let tail := advance s
   let field := (token tail).text
-  Name op false ∧
+  let address := (token s).unquoted.text
+  let extent := (token tail).unquoted.text
+  Name address false ∧
     if op ∈ ["edit","initialize"] ∧ field = "via" then
-      ∃ worker tokens next, Callback tail (["via",worker],tokens) next ∧ (token next).text = "<eof>" ∧
+      (token s).lexical ∧ ∃ worker tokens next, Callback tail (["via",worker],tokens) next ∧ (token next).text = "<eof>" ∧
         ([adapterName op,"-","via",worker],tokens) = out ∧ advance next = t
-    else if field = "<eof>" then ([op,singleExtent op],#[]) = out ∧ advance tail = t
-    else Name field false ∧ (token (advance tail)).text = "<eof>" ∧
-      ([op,field],#[]) = out ∧ advance (advance tail) = t
+    else if field = "<eof>" then ([address,singleExtent (token s)],#[]) = out ∧ advance tail = t
+    else Name extent false ∧ (token (advance tail)).text = "<eof>" ∧
+      ([address,extent],#[]) = out ∧ advance (advance tail) = t
 
 theorem region_iff : Reads regionTarget s words t ↔ Region s words t := by
   simp [regionTarget,Region,reads_ite,accept_bind,callback_iff,←Grammar.Lexical.name_iff,and_assoc,exists_and_left]
   intro _
   by_cases worker : ((token s).text = "edit" ∨ (token s).text = "initialize") ∧ (token (advance s)).text = "via"
   · simp [worker.1,worker.2]
+    intro _
     constructor
     · rintro ⟨row,ts,u,cb,step⟩
       split at step

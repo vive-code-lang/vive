@@ -21,7 +21,7 @@ namespace utf8_borrow
     return (word(data[pos]) & 192) != 128
 
   pub fn is_char_boundary ..View index -> result
-    if index <= stop - first return boundary(.., first + index)?
+    if index <= stop - first return boundary(.., first + index)
     return 0
 
   pub fn byte ..View index -> byte
@@ -32,10 +32,10 @@ namespace utf8_borrow
     guard lo <= hi, hi <= stop - first
     start := first + lo
     end := first + hi
-    guard boundary(.., start)? != 0, boundary(.., end)? != 0
+    guard boundary(.., start) != 0, boundary(.., end) != 0
     return BorrowedStr(start, end)
 
   pub fn split_at_checked ..View mid -> left right:BorrowedStr@data
-    guard is_char_boundary(.., mid)? != 0
+    guard is_char_boundary(.., mid) != 0
     cut := first + mid
     return BorrowedStr(first, cut), BorrowedStr(cut, stop)

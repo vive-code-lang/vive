@@ -86,8 +86,8 @@ run_count = "vive_run_count"
 run_byte = "vive_run_byte"
 """)
             (client / "source.vive").write_text("""import numeric_templates.generic_max as g
-pub fn run_count(a b:g.Count):g.Count => g.run_count(a, b)?
-pub fn run_byte(a b:g.Byte):g.Byte => g.run_byte(a, b)?
+pub fn run_count(a b:g.Count):g.Count => g.run_count(a, b)
+pub fn run_byte(a b:g.Byte):g.Byte => g.run_byte(a, b)
 """)
             library = root / "client.so"
             self.invoke(root, "build", client, "-o", library)

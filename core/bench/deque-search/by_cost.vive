@@ -10,7 +10,7 @@ static for Item owns in [(word, false), (owner, true)]
     mask := (n << 1) - 1
     for i in ..rounds
       needle := (i * 2654435761 + 17) & mask
-      scan := deque_binary_search_by(data)?
+      scan := deque_binary_search_by(data)
       while try invoke deque_search_probe(data, move scan, pending, item)
         using on fail pending
         let key:word
@@ -22,25 +22,25 @@ static for Item owns in [(word, false), (owner, true)]
         if mode == 1 then key = (key >> 1) * 3
         if mode == 2
           before := key < needle
-          scan = deque_partition_answer(data, move pending, before)?
+          scan = deque_partition_answer(data, move pending, before)
         else
           order := 2
           if key == needle then order = 1
           if key < needle then order = 0
-          scan = deque_search_answer(data, move pending, order)?
+          scan = deque_search_answer(data, move pending, order)
       using on fail scan
-      pos, found := deque_search_result(data, move scan)?
+      pos, found := deque_search_result(data, move scan)
       total = total * 257 + ((pos << 1) | found)
 
   pub fn searching_{Item} n pivot rounds mode -> result
-    using ring := deque_init<Item>(n)?
+    using ring := deque_init<Item>(n)
     for i in ..n
       key := source_id(i, pivot) << 1
       static if owns
-        using on fail item := owner.from(key, key ^ 90)?
+        using on fail item := owner.from(key, key ^ 90)
       static else
         item := key
-      place(edit ring, i, pivot, move item)?
+      place(edit ring, i, pivot, move item)
     total := 0
-    queries_{Item}(&ring, n, rounds, mode, edit total)?
+    queries_{Item}(&ring, n, rounds, mode, edit total)
     return total

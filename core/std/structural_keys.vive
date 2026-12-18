@@ -60,8 +60,8 @@ pub fn equal_ref_owner(left right:&owner, edit order)
   guard n == m
   i := 0
   while i < n
-    a = left[i]?
-    b = right[i]?
+    a = left[i]
+    b = right[i]
     guard a == b
     i +%= 1
   order = 1
@@ -84,13 +84,13 @@ pub fn compare_ref_owner(left right:&owner, edit order)
   order = i == right.len
 
 pub fn fold_owner key:owner edit state
-  fold_ref_owner(&key, ..)?
+  fold_ref_owner(&key, ..)
 
 pub fn equal_owner(left right:owner)
   a b := &left, &right
   same := 0
-  equal_ref_owner(a, b, edit same)?
+  equal_ref_owner(a, b, edit same)
   guard same == 1
 
 pub fn compare_owner left right:owner edit order
-  compare_ref_owner(&left, &right, ..)?
+  compare_ref_owner(&left, &right, ..)

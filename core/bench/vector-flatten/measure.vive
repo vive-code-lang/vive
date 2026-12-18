@@ -5,21 +5,21 @@ arithmetic wrapping
 extern c proc meter = rotation_meter in active:word ok = err =
 
 fn build_row<W> table:&RowVector<W,word> index width -> row:FixedArray<W,word>
-  using on fail data := buffer.init<word>(width)?
+  using on fail data := buffer.init<word>(width)
   base := index * width
   for i in ..width
     buffer.put(data, (base + i) * 5 + 11)?
-  shape := r.row_vector_width(table)?
-  return r.fixed_array(shape, move data)?
+  shape := r.row_vector_width(table)
+  return r.fixed_array(shape, move data)
 
 fn flatten_bench<W> take width:FixedWidth<W> n actual -> result ! width
-  table:RowVector<W,word> := r.row_vector_with_capacity(move width, n)?
+  table:RowVector<W,word> := r.row_vector_with_capacity(move width, n)
   on fail fault()
   using on fail table
     for i in ..n
-      r.row_vector_push(edit table, build_row(table, i, actual)?)?
+      r.row_vector_push(edit table, build_row(table, i, actual))
   invoke meter 1 either
-  using flat := r.vector_into_flattened(move table)?
+  using flat := r.vector_into_flattened(move table)
   len := flat.len
   cap := flat.capacity
   invoke meter 0 either
@@ -30,11 +30,11 @@ fn flatten_bench<W> take width:FixedWidth<W> n actual -> result ! width
   return digest
 
 pub fn measure_flatten size n -> result
-  if size == 0 return flatten_bench(r.width_zero()?, n, size)?
-  if size == 1 return flatten_bench(r.width_one()?, n, size)?
-  using one := r.width_one()?
+  if size == 0 return flatten_bench(r.width_zero(), n, size)
+  if size == 1 return flatten_bench(r.width_one(), n, size)
+  using one := r.width_one()
   if size == 8
-    using two := r.width_even(one)?
-    using four := r.width_even(two)?
-    return flatten_bench(r.width_even(four)?, n, size)?
-  return flatten_bench(r.width_odd(one)?, n, size)?
+    using two := r.width_even(one)
+    using four := r.width_even(two)
+    return flatten_bench(r.width_even(four), n, size)
+  return flatten_bench(r.width_odd(one), n, size)

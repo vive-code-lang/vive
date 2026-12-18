@@ -2,10 +2,10 @@ pub domain N = 0..=100
 pub domain R = 0..=10000
 
 fn helper(x:N):R
-  return R(word(x) * word(x))?
+  return R(word(x) * word(x))
 
 pub fn squared(x:N):R
-  return helper(x)?
+  return helper(x)
 
 pub fn stepped(x:N):N
-  return N(word(x) + 1)?
+  return N(word(x) + 1)

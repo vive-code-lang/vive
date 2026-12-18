@@ -24,8 +24,8 @@ def Valid (d : Proc) := (Private d ∨ WorkerName true d.name) ∧ Typing.Signat
 theorem parsed (ran : packageDeclarations modules hs = .ok (s,headers)) (member : d ∈ s.program.procs) :
     WorkerName true d.name := by
   obtain ⟨_,_,more⟩ := bind_ok ran
-  obtain ⟨_,_,more⟩ := bind_ok more
-  obtain ⟨_,ok,done⟩ := bind_ok more
+  obtain ⟨_,ok,more⟩ := bind_ok more
+  obtain ⟨_,_,done⟩ := bind_ok more
   cases done
   exact CoreSyntax.Linked.names ok member
 

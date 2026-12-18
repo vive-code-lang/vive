@@ -12,8 +12,8 @@ fn select(view tree:Tree, take box:b.Box, index:word):word
   on fail drop(box)
   view group := tree.groups[0]
   on fail fail
-  return group.members[release_index(move box, index)?].value
+  return group.members[release_index(move box, index)].value
 
 pub fn run(view tree:Tree, index:word):word
-  box := b.open(11)?
-  return select(tree, move box, index)?
+  box := b.open(11)
+  return select(tree, move box, index)

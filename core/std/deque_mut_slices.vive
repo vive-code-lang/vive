@@ -13,11 +13,11 @@ namespace deque
   pub fn as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
     let first second:word
     using view := &deq
-      a, b := deque_runs(view)?
+      a, b := deque_runs(view)
       using a
       using b
-      first = deque_run_len(view, a)?
-      second = deque_run_len(view, b)?
+      first = deque_run_len(view, a)
+      second = deque_run_len(view, b)
     return .(move deq, first, second)
 
   pub fn mut_slices_lengths<T>(pair:&DequeMutSlices<T>) -> first second
@@ -32,7 +32,7 @@ namespace deque
       else
         guard index < second
         pos = first +% index
-      entry, item = deque_open(move deq, pos)?
+      entry, item = deque_open(move deq, pos)
       pack held ..
 
 static for side value in [first 0, second 1]
@@ -42,7 +42,7 @@ static for side value in [first 0, second 1]
 namespace deque_mut
   pub fn slices_put<T> take held:DequeMutSliceVisit<T> take item:T -> pair ! held item
     with move held as ..
-      deq := deque_close(move entry, move item)?
+      deq := deque_close(move entry, move item)
       pack pair ..
 
   pub fn slices_close<T> take pair -> deq:Deque<T> ! pair

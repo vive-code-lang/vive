@@ -14,27 +14,27 @@ places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 signature Inputs text view pat needle
 
 fn open_split ..Inputs backward policy limit -> iter
-  size := utf8_str_len(text, view)?
+  size := utf8_str_len(text, view)
   let width key
   if limit <= 1
-    width = utf8_str_len(pat, needle)?
+    width = utf8_str_len(pat, needle)
     key = 0
   else
-    width, key = utf8_str_pattern_key(pat, needle)?
-  using on fail hay := utf8_str_get(text, view, 0, size)?
-  pattern := utf8_str_get(pat, needle, 0, width)?
+    width, key = utf8_str_pattern_key(pat, needle)
+  using on fail hay := utf8_str_get(text, view, 0, size)
+  pattern := utf8_str_get(pat, needle, 0, width)
   return Utf8Split(move hay, move pattern, width, key, backward, policy, limit, false)
 
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
 static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind} ..Inputs -> iter => open_split(.., backward, 0, word.max)?
+  pub fn utf8_str_{kind} ..Inputs -> iter => open_split(.., backward, 0, word.max)
 
-  pub fn utf8_str_{kind}n ..Inputs limit -> iter => open_split(.., backward, 0, limit)?
+  pub fn utf8_str_{kind}n ..Inputs limit -> iter => open_split(.., backward, 0, limit)
 
-  pub fn utf8_str_{kind}_terminator ..Inputs -> iter => open_split(.., backward, 1, word.max)?
+  pub fn utf8_str_{kind}_terminator ..Inputs -> iter => open_split(.., backward, 1, word.max)
 
-pub fn utf8_str_split_inclusive ..Inputs -> iter => open_split(.., 0, 2, word.max)?
+pub fn utf8_str_split_inclusive ..Inputs -> iter => open_split(.., 0, 2, word.max)
 
 pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
   guard remaining != 0
@@ -43,7 +43,7 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
   while remaining != 1
     let at
     if width == 0
-      edge := if reverse == 0 then 0 else utf8_str_len(text, hay)?
+      edge := if reverse == 0 then 0 else utf8_str_len(text, hay)
       if !started
         at = edge
       else
@@ -60,13 +60,13 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
       else
         if !try invoke utf8_str_rfind text hay pat pattern at break
     matched:
-    item = utf8_str_take_split(text, edit hay, at, at +% width, reverse, kind)?
+    item = utf8_str_take_split(text, edit hay, at, at +% width, reverse, kind)
     placed:
     # Reverse terminator splits skip one empty segment at the trailing edge.
     if reverse != 0 && kind == 1 && !started
       let size
       using on fail item
-        size = utf8_str_len(text, item)?
+        size = utf8_str_len(text, item)
       if size == 0
         drop(item, at)
         started = true
@@ -75,11 +75,11 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
     remaining -%= 1
     return
 
-  size := utf8_str_len(text, hay)?
+  size := utf8_str_len(text, hay)
   if size == 0
     if reverse == 0
       guard kind == 0
     else
       guard kind != 1 || started
-  item = utf8_str_get(text, hay, 0, size)?
+  item = utf8_str_get(text, hay, 0, size)
   remaining = 0

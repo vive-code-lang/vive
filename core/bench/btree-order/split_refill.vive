@@ -6,23 +6,23 @@ arithmetic wrapping
 
 fn insert edit tree:Map val key
   value := key
-  btree_try_insert(edit tree, move key, move value)?
+  btree_try_insert(edit tree, move key, move value)
 
 # Reserve spare room in the original map. Refill either half independently.
 pub fn split_refill n q lower higher -> result
-  tree:Map := btree_init(n + 8)?
-  on fail btree_drop(move tree)?
+  tree:Map := btree_init(n + 8)
+  on fail btree_drop(move tree)
   for i in ..n
-    insert(edit tree, i * 2 + 1)?
-  upper := btree_split_off(edit tree, &q)?
+    insert(edit tree, i * 2 + 1)
+  upper := btree_split_off(edit tree, &q)
   let h:word
   scope
-    on fail btree_drop(move upper)?
+    on fail btree_drop(move upper)
     if lower != 0
-      insert(edit tree, n * 2 + 3)?
+      insert(edit tree, n * 2 + 3)
     if higher != 0
-      insert(edit upper, n * 2 + 5)?
-    h = btree_len(&tree)? * 65536 + btree_len(&upper)?
-  btree_drop(move upper)?
-  btree_drop(move tree)?
+      insert(edit upper, n * 2 + 5)
+    h = btree_len(&tree) * 65536 + btree_len(&upper)
+  btree_drop(move upper)
+  btree_drop(move tree)
   return h

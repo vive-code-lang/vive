@@ -67,9 +67,9 @@ def refusals(tmp):
     module = "std.owned_deque (Deque, deque_clear, deque_front, deque_truncate)"
     examples = {
         "mandatory": ("resource Held box:owner\nfn bad edit q:Deque<Held> at:word\n"
-                      "  deque_truncate(edit q, at)?", "no implicit disposer"),
-        "borrow": ("fn bad edit q:Deque<word>\n  using item := deque_front(&q)?\n"
-                   "  deque_clear(edit q)?", "has a live read span or reference"),
+                      "  deque_truncate(edit q, at)", "no implicit disposer"),
+        "borrow": ("fn bad edit q:Deque<word>\n  using item := deque_front(&q)\n"
+                   "  deque_clear(edit q)", "has a live read span or reference"),
     }
     for name,(body,reason) in examples.items():
         source = tmp/(name+".vive")

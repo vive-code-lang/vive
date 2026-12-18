@@ -15,14 +15,14 @@ fn equal a b:bytes => a == b
 
 fn matches policy:&Names query:bytes held:&word -> same
   dup i held
-  return equal(policy.rows[i], query)?
+  return equal(policy.rows[i], query)
 
 impl ByteQuery<word> for Names
   digest = digest
   matches = matches
 
 fn append edit policy:Names, query:bytes val hash take initial:Spelling ! initial
-  guard equal(initial query)? != 0
+  guard equal(initial query) != 0
   with edit policy
     invoke vector_push policy.rows initial ?
 
@@ -30,11 +30,11 @@ impl ByteBuilder<Spelling> for Names
   append = append
 
 pub fn name_index():word
-  using index := byte_index_init<Names>(0)?
+  using index := byte_index_init<Names>(0)
   names:Names := ..0
   using names
   # The builder refuses the mismatched input, which we can use again.
-  item := byte_buffer_copy("one")?
+  item := byte_buffer_copy("one")
   if try invoke byte_index_intern(index, names, "two", item, id, unused)
     drop(unused)
     fail
@@ -44,8 +44,8 @@ pub fn name_index():word
   drop(unused)
   guard id == 0
   # Cache the digest for "one". A hit returns our unconsumed "two".
-  hash := digest(&names, "one")?
-  item = byte_buffer_copy("two")?
+  hash := digest(&names, "one")
+  item = byte_buffer_copy("two")
   if !try invoke byte_index_intern_hashed(index, names, "one", hash, item, hit, extra)
     drop(item)
     fail
@@ -57,6 +57,6 @@ pub fn name_index():word
         fail
       drop(result)
       guard hit == 0, second == 1
-  guard byte_index_get(&index, &names, "one")? == 0
-  hash = digest(&names, "two")?
-  return byte_index_get_hashed(&index, &names, "two", hash)?
+  guard byte_index_get(&index, &names, "one") == 0
+  hash = digest(&names, "two")
+  return byte_index_get_hashed(&index, &names, "two", hash)

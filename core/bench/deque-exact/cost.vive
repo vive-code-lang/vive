@@ -5,21 +5,21 @@ pub family ReserveRegion Item owns reserve
   # Only this worker runs between clock markers.
   fn reserve_work edit q:Deque<Item>, extra turns:word
     if turns == 0
-      reserve(edit q, extra)?
+      reserve(edit q, extra)
       return
     repeat turns
-      using on fail item := deque_pop_front(edit q)?
-      deque_push_back(edit q, move item)?
+      using on fail item := deque_pop_front(edit q)
+      deque_push_back(edit q, move item)
 
   pub fn bench_reserve edit out:mutbytes, n cap pivot extra turns:word -> result:word
-    using q := deque_init<Item>(cap)?
-    seed_{Item}s(edit q, n, pivot)?
-    reserve_work(edit q, extra, turns)?
-    actual := deque_capacity(&q)?
+    using q := deque_init<Item>(cap)
+    seed_{Item}s(edit q, n, pivot)
+    reserve_work(edit q, extra, turns)
+    actual := deque_capacity(&q)
     i := n
     while i != 0
       i -= 1
-      using item := deque_pop_back(edit q)?
+      using item := deque_pop_back(edit q)
       static if owns
         tag := item[0]
         guard item[1] == (tag ^ 90)

@@ -16,52 +16,52 @@ fn observe key, data:&owner edit h
 fn collect take pair:KeyValue<word,owner> edit h
   unpack pair key data
   using data
-  observe(key, &data, edit h)?
+  observe(key, &data, edit h)
 
 fn scan edit tree:Tree edit start, limit edit h
-  cur := btree_cursor_seek(move tree, edit start, 0)?
+  cur := btree_cursor_seek(move tree, edit start, 0)
   repeat limit
     if !try invoke btree_cursor_next(move cur, visit, value) break
     on fail fault()
-    key := btree_visit_key_word(edit visit)?
-    observe(key, &value, edit h)?
+    key := btree_visit_key_word(edit visit)
+    observe(key, &value, edit h)
     value[1] = value[1] ^ 7
-    cur = btree_visit_close(move visit, move value)?
+    cur = btree_visit_close(move visit, move value)
   if !try invoke btree_cursor_close(move cur, tree) then fault()
 
 pub fn ordered_map_run n mode -> result
-  using tree := btree_init<word,owner>(0)?
+  using tree := btree_init<word,owner>(0)
   for i in ..n
     key := ordered_index(n, mode, i)
-    btree_try_insert(edit tree, move key, payload(i)?)?
+    btree_try_insert(edit tree, move key, payload(i))
 
   h := 0
   half := n >> 1
   for i in ..half
     key := ordered_index(n, mode, i)
-    data := payload(n + i)?
+    data := payload(n + i)
     if try btree_try_insert(edit tree, move key, move data) fail
     using data
-    observe(key, &data, edit h)?
+    observe(key, &data, edit h)
 
   for i in ..n
     key := ordered_index(n, mode, i)
     if i & 1 != 0 then key += n
-    h = h * 33 + btree_contains(&tree, &key)?
+    h = h * 33 + btree_contains(&tree, &key)
 
   start := 0
   i := 0
   while i < n
     start = ordered_index(n, mode, i)
-    scan(edit tree, edit start, 16, edit h)?
+    scan(edit tree, edit start, 16, edit h)
     i += 127
   start = 0
-  scan(edit tree, edit start, n, edit h)?
+  scan(edit tree, edit start, n, edit h)
   for j in ..half
     key := ordered_index(half, mode, j)
     key *= 2
-    collect(btree_remove_entry(edit tree, &key)?, edit h)?
+    collect(btree_remove_entry(edit tree, &key), edit h)
   guard btree_len(&tree) == n - half
   while try invoke btree_pop_first(edit tree, pair)
-    collect(move pair, edit h)?
+    collect(move pair, edit h)
   return h

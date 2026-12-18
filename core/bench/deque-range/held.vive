@@ -17,12 +17,12 @@ fn drain take q:Ring
     if try deque_release_empty(move q) return
 
 fn push edit q:Ring, id front
-  item := Duty(owner.from(id, id ^ 90)?)
+  item := Duty(owner.from(id, id ^ 90))
   on fail settle(move item)
   if front == 0
-    deque_push_back(edit q, move item)?
+    deque_push_back(edit q, move item)
   else
-    deque_push_front(edit q, move item)?
+    deque_push_front(edit q, move item)
 
 fn pick root:&Ring, start stop back -> id
   if !try invoke deque_range(root, start, stop, iter) return 19
@@ -35,15 +35,15 @@ fn pick root:&Ring, start stop back -> id
   return box[0]
 
 pub fn held_range a b plan back -> result
-  q := deque_init<Duty>(2)?
+  q := deque_init<Duty>(2)
   on fail drain(move q)
-  push(edit q, a, 1)?
-  push(edit q, b, 0)?
+  push(edit q, a, 1)
+  push(edit q, b, 0)
   start, stop := 1, 2
   if plan == 0 then start = 0
   if plan == 2 then stop = 1
   if plan == 3 then stop = 3
   if plan == 4 then stop = 0
-  id := pick(&q, start, stop, back)?
+  id := pick(&q, start, stop, back)
   drain(move q)
   return 7 * 33 + id

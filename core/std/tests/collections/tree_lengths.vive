@@ -9,28 +9,28 @@ import std.btree_set (
 )
 
 fn remaining(tree:&BTreeMap<word,word>, it:BTreeIter<word,word>@tree):word
-  return btree_iter_len(tree, it)?
+  return btree_iter_len(tree, it)
 
 fn left(set:&BTreeSet<word>, it:BTreeSetIter<word>@set):word
-  return btree_set_iter_len(set, it)?
+  return btree_set_iter_len(set, it)
 
 pub fn main()
-  using map := btree_init<word,word>(4)?
-  using set := btree_set_init<word>(4)?
+  using map := btree_init<word,word>(4)
+  using set := btree_set_init<word>(4)
   for i in ..3
-    guard btree_insert_if_absent(edit map, 2 - i, i + 4)? == 1
-    guard btree_set_insert_if_absent(edit set, 2 - i)? == 1
+    guard btree_insert_if_absent(edit map, 2 - i, i + 4) == 1
+    guard btree_set_insert_if_absent(edit set, 2 - i) == 1
   using parent := &map
-  using pairs := btree_iter(parent)?
-  using keys := btree_keys(parent)?
-  using row := btree_iter_next(parent, edit pairs)?
-  using key := btree_keys_next_back(parent, edit keys)?
+  using pairs := btree_iter(parent)
+  using keys := btree_keys(parent)
+  using row := btree_iter_next(parent, edit pairs)
+  using key := btree_keys_next_back(parent, edit keys)
   guard row.key == 0, word(key) == 2
-  guard remaining(parent, pairs)? == 2, btree_projection_len(parent, keys)? == 2
+  guard remaining(parent, pairs) == 2, btree_projection_len(parent, keys) == 2
   using source := &set
-  using members := btree_set_iter(source)?
-  guard left(source, members)? == 3
-  using last := btree_set_iter_next_back(source, edit members)?
-  guard btree_set_is_subset(source, source)? == 1
-  guard btree_set_is_disjoint(source, source)? == 0
-  guard word(last) == 2, left(source, members)? == 2
+  using members := btree_set_iter(source)
+  guard left(source, members) == 3
+  using last := btree_set_iter_next_back(source, edit members)
+  guard btree_set_is_subset(source, source) == 1
+  guard btree_set_is_disjoint(source, source) == 0
+  guard word(last) == 2, left(source, members) == 2

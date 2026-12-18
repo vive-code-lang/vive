@@ -11,28 +11,19 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 
 namespace FamilyDirective
 
-def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) (cell := false) :=
   match RowBinding.bound? env t with
   | none => t
-  | some value => if RowBinding.literal sources env ts i t then t else value
-
-def expressionGroup (t : Token) :=
-  t.text.front == '(' && t.text.back == ')' && (integerCell? t.text).isNone
-
-/-- Each part belongs to the original operand. Its ordinal selects the
-    supplying module at that character offset in the completed argument. -/
-def expressionParts (t : Token) : Array Token :=
-  if !expressionGroup t then #[t] else
-  match lex "" t.text t.line with
-  | .error _ => #[t]
-  | .ok ts => ts.pop.map fun part =>
-    {t with text := part.text, part := .grouped (part.column-1), width := if part.column == t.text.length then t.width else 0}
+  | some value =>
+    if RowBinding.literal sources env ts i t then t
+    else if cell then {value with part := .argument t.part (slotName t.text) 0}
+    else value
 
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   let fields := tokens.extract start (tokens.size-1)
-  let bound := fields.mapIdx fun i t => Logical.renderedName (bindToken sources env fields i t)
-  if bound.any expressionGroup then bound.flatMap expressionParts else bound
+  fields.mapIdx fun i t =>
+    Logical.renderedName (bindToken sources env fields i t)
 
 /-- Keep a substituted minus sign with its numeral. Typed literals already form one cell. -/
 @[inline] def rowNumber (t : Token) :=
@@ -52,21 +43,16 @@ def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
   let first := tokens[start]!
   let whole := tokens[start+1]?.any (·.text == "<eof>")
   if whole && Identifier.valid first.text then ⟨tokens,env⟩
-  else if Family.bracedName first.text && whole then
-    let name := Family.unbraced first.text
-    match Substitution.interpolation env name false with
-    | none => ⟨tokens,env⟩
+  else if whole && (Family.bracedName first.text || quotedName first.text) then
+    let key := slotName first.text
+    match env[key]? with
+    | none => ⟨tokens,{}⟩
     | some value =>
-      if value.front == '[' then ⟨tokens,env.insert first.text value⟩
-      else
-        let key := Source.memberName name
-        ⟨tokens.set! start {first with text := key},env.insert key value⟩
-  else if whole && first.text.front == '`' then
-    -- A list uses the written key. Catalog lookup decodes the root.
-    ⟨tokens,(env[first.text]?).elim {} (env.insert (Source.memberName first.text))⟩
-  -- Substitute operands once. A decoded protected name must not then
-  -- pick up the binding of a bare name with the same spelling.
-  else ⟨tokens.mapIdx (fun i t => if i < start then t else rowNumber (bindToken sources env tokens i t)),{}⟩
+      -- A list keeps its input slot. The catalog reader decodes escapes.
+      ⟨tokens.set! start {first with text := key},env.insert (Source.memberName key) value⟩
+  else
+    let literal := sources.isEmpty && first.text == "["
+    ⟨tokens.mapIdx (fun i t => if i < start then t else rowNumber (bindToken sources env tokens i t literal)),{}⟩
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do
@@ -99,7 +85,7 @@ def selectLoop (books : DeclarationFamily.BookSource) (head : LoopInput)
   return {f with argument?}
 
 /-- Bind the selector in the enclosing scope. The selected row then
-    shadows that scope in its body, including braced-only names. -/
+    shadows that scope in its body. -/
 def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
     (env : Substitution.Bindings) (sources : Array RowOrigin := #[]) : Except String Family := do
   selectLoop books (← loopInput path tokens) env sources
@@ -127,10 +113,6 @@ def readTokens (path : String) (tokens : Array Token) (env : Substitution.Bindin
     return .rows (whenEnabled enabled) none
   | "for" => return .rows (← loop books path tokens env sources) none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
-
-def read (path : String) (input : Except String (Array Token)) (env : Substitution.Bindings)
-    (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin := #[]) : Except String Action := do
-  readTokens path (rowTemplate (← input)) env books previous sources
 
 end FamilyDirective
 end Vive.Surface.Frame

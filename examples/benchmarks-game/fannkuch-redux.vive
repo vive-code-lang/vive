@@ -38,22 +38,22 @@ fn flips(order:slice<word>, edit scratch) -> count
 pub fn fannkuch_redux(edit out:Stream, n)
   guard n > 0
   static expand dest in [permutation, scratch, rotations]
-    using dest := vector_filled(n,0)?
+    using dest := vector_filled(n,0)
   for i in 0..n
     permutation[i] = i
   sign := 1
   let best checksum:word
   best = checksum = 0
   while true
-    f := flips(permutation[0,n], edit scratch)?
+    f := flips(permutation[0,n], edit scratch)
     best .= max(f)
     checksum +%= sign *% f
     sign = 0 -% sign
-    more := next(edit permutation, edit rotations)?
+    more := next(edit permutation, edit rotations)
     if more == 0 break
-  print_signed(edit out, checksum)?
-  write(edit out, "\nPfannkuchen(")?
-  print_number(edit out, n)?
-  write(edit out, ") = ")?
-  print_number(edit out, best)?
-  write(edit out, "\n")?
+  print_signed(edit out, checksum)
+  write(edit out, "\nPfannkuchen(")
+  print_number(edit out, n)
+  write(edit out, ") = ")
+  print_number(edit out, best)
+  write(edit out, "\n")

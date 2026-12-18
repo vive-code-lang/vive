@@ -23,8 +23,8 @@ fn make_offset(code:word) -> next:Offset
 
 pub fn replace_offset(seed:word):word
   let item:Offset
-  if seed != 0 then item = make_offset(seed)?
-  else item = make_offset(17)?
+  if seed != 0 then item = make_offset(seed)
+  else item = make_offset(17)
   if try invoke make_offset(seed *% 2, newer)
     item = move newer
   return item.bits
@@ -249,10 +249,10 @@ pub type Columns = bytes[]
 
 pub fn selected(parts:Columns, i:word):bytes => parts[i]
 
-fn read_cell(src:&cell<u8[4]>, i:word):word => selected([src], i)?[0]
+fn read_cell(src:&cell<u8[4]>, i:word):word => selected([src], i)[0]
 
 pub fn read_selected(left right:bytes, i:word):word
-  row := selected([left right], i)?
+  row := selected([left right], i)
   if row.len == 0 return 0
   return row[0]
 
@@ -260,19 +260,19 @@ fn read_first(parts:bytes[]):word
   return parts[0].u32le[@0]
 
 pub fn assembled(src:u8[], other:bytes, row:word):word
-  return read_first([other src[..4]][row..])?
+  return read_first([other src[..4]][row..])
 
 fn first_two(src:u8[]):bytes => src[..2]
 
 fn suffix(src:&u8[4], n:word):bytes => src[1,n]
 
 fn choose(src:&u8[4], other:u8[], n:word):bytes@src|other
-  part:bytes := if n == 4 then first_two(other)? else suffix(src,n)?
+  part:bytes := if n == 4 then first_two(other) else suffix(src,n)
   return part[..]
 
 pub fn prefixes(n:word, i:word) -> result:word
   input:u8[] := [11 13]
-  parts := [first_two(input)? choose([2 3 5 7],input,n)?]
+  parts := [first_two(input) choose([2 3 5 7],input,n)]
   part := parts[i]
   if part.len == 0 return 42
   return part[part.len - 1]
@@ -287,7 +287,7 @@ fn overlay(edit src:u8[2][2], fallback:bytes, at row n:word):word
 
 pub fn read_grid(at row n:word):word
   using codes:u8[2][2] := .(.(2,3), .(5,7))
-  return overlay(edit codes, "X", at, row, n)?
+  return overlay(edit codes, "X", at, row, n)
 
 pub record LocalRow repr C items:u16[1] derive copy forget
 pub record Sample repr C row:LocalRow derive copy forget
@@ -298,13 +298,13 @@ fn pick_row(src:&Sample, bank:u16[], n:word):word
 
 pub fn read_row(n:word):word
   src := Sample(LocalRow(.(7)))
-  return pick_row(&src, [1 2], n)?
+  return pick_row(&src, [1 2], n)
 
 fn code_at(codes:u16[], i:word):word => codes[i]
 
 pub fn selected_code(group i:word):word
   points:Point[] := if group == 0 then [.(1,7)] else if group == 1 then [.(0,9)] else [.(2,4)]
-  return code_at(if group == 0 then [11 13] else [17 19], points[i].x)?
+  return code_at(if group == 0 then [11 13] else [17 19], points[i].x)
 
 record Stamp code:word derive copy
 record Parcel stamp:Stamp
@@ -316,7 +316,7 @@ fn read_data(data:&owner, i:word):word => data[i]
 
 pub fn count_lent(n i:word):word
   j := 0
-  while j < n && read_data(lend_data(owner.from(j)?)?,i)? == j
+  while j < n && read_data(lend_data(owner.from(j)),i) == j
     j += 1
   return j
 
@@ -327,24 +327,24 @@ fn smaller(a b:&owner, i:word) -> chosen:&owner@a ! limit:&owner@b
   return &a
 
 pub fn choose_lent(n i:word):word
-  p := if i == 0 then lend_data(owner.from(n)?)? else smaller(owner.from(20)?,owner.from(n)?,i-1)?
+  p := if i == 0 then lend_data(owner.from(n)) else smaller(owner.from(20),owner.from(n),i-1)
   return p[0]
 
 pub fn checked_limit(n i:word):word
-  using data := owner.from(n)?
-  p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)?)?,i-1)?
+  using data := owner.from(n)
+  p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)),i-1)
   return p[0]
 
 pub fn limited(n i:word):word
   value := 0
-  match try smaller(lend_data(owner.from(n)?)?,owner.from(20)?,i)
+  match try smaller(lend_data(owner.from(n)),owner.from(20),i)
     ok(found) => value = found[0]
     err(bound) => value = bound[0]
   return value
 
 pub fn limited_frame(n i:word):word
   let found bound:&owner
-  if !try invoke smaller(owner.from(n)?,owner.from(20)?,i,found,bound) return bound[0]
+  if !try invoke smaller(owner.from(n),owner.from(20),i,found,bound) return bound[0]
   return found[0]
 
 fn original_code(stamp:&Stamp, data:&owner, i:word) -> value:&word@stamp
@@ -353,7 +353,7 @@ fn original_code(stamp:&Stamp, data:&owner, i:word) -> value:&word@stamp
 
 pub fn saved_code(code i:word):word
   using packet:Parcel := .(.(code))
-  value := original_code(packet.stamp, lend_data(owner.from(code)?)?, i)?
+  value := original_code(packet.stamp, lend_data(owner.from(code)), i)
   packet.stamp.code = 0
   return value
 
@@ -366,7 +366,7 @@ fn mark_pair(a:&Stamp, b:Stamp[]) -> marks:Marks@a&b
 
 pub fn marked_code(code other:word):word
   using packet:Parcel := .(.(code))
-  marks := mark_pair(packet.stamp, [.(other)])?
+  marks := mark_pair(packet.stamp, [.(other)])
   packet.stamp.code = 0
   unpack marks left right
   unpack left first
@@ -384,7 +384,7 @@ pub fn query_bin(i:word):word
   slots.reserve b.entries 3 ?
   value:word := 17
   slots.put b.entries 1 value ?
-  return read_bin(&b, i)?
+  return read_bin(&b, i)
 
 fn segment(data:word[], pos:word) -> next:word, part:word[]@data
   n := data[pos]
@@ -393,5 +393,5 @@ fn segment(data:word[], pos:word) -> next:word, part:word[]@data
 
 pub fn advance_segment(data:word[], edit pos:word) -> n:word
   let part:word[]
-  pos, part = segment(data, pos)?
+  pos, part = segment(data, pos)
   return part.len

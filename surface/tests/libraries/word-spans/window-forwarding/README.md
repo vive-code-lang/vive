@@ -5,7 +5,7 @@ Clients can pass their own bounds to `read_window`. Calling `read_one` selects t
 ```vive
 pub import "../helpers/window.vive" (Read, read_window)
 
-pub fn read_one(xs:span):Read => read_window(xs, 1, 3, 0)?
+pub fn read_one(xs:span):Read => read_window(xs, 1, 3, 0)
 ```
 
 Run `python3 -m unittest surface.tests.component.test_word_span_window_forwarding` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.

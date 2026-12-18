@@ -19,59 +19,59 @@ fn settle take vec:buffer<Ticket>
 
 fn make_row<W> width:&FixedWidth<W> index bad edit why -> row:FixedArray<W,Ticket>
   why = 3
-  size := r.fixed_width(width)?
+  size := r.fixed_width(width)
   if bad == index + 1 then size++
-  vec := buffer.init<Ticket>(size)?
-  on fail settle(move vec)?
+  vec := buffer.init<Ticket>(size)
+  on fail settle(move vec)
   for i in ..size
-    item := Ticket(owner.from((index + i) & 1)?)
-    on fail close(move item)?
+    item := Ticket(owner.from((index + i) & 1))
+    on fail close(move item)
     buffer.put(vec, item)?
   on fail why = 2
-  return r.fixed_array(width, move vec)?
+  return r.fixed_array(width, move vec)
 
 fn append_one<W> edit table:RowVector<W,Ticket> index bad edit why
-  shape := r.row_vector_width(table)?
-  row := make_row(shape, index, bad, edit why)?
+  shape := r.row_vector_width(table)
+  row := make_row(shape, index, bad, edit why)
   drop shape
   if try invoke r.row_vector_push(table, row) return
   why = 4
-  settle(r.fixed_array_into_vector(move row)?)?
+  settle(r.fixed_array_into_vector(move row))
   fail
 
 fn report_rows<W> table:&RowVector<W,Ticket> edit out:mutbytes
-  n := r.row_vector_len(table)?
-  cap := r.row_vector_capacity(table)?
+  n := r.row_vector_len(table)
+  cap := r.row_vector_capacity(table)
   out.u64le[0] = n
   out.u64le[1] = cap
   if n == 0 return
-  using row := r.row_vector_row(table, n - 1)?
+  using row := r.row_vector_row(table, n - 1)
   out.u64le[2] = row.len
   if row.len != 0 then out.u64le[3] = row[0].box[0]
 
 fn flatten_rows<W> edit out:mutbytes take width:FixedWidth<W> target cap bad -> result ! width
-  table:RowVector<W,Ticket> := r.row_vector_with_capacity(move width, cap)?
+  table:RowVector<W,Ticket> := r.row_vector_with_capacity(move width, cap)
   on fail fault()
   why := 1
   for i in ..target
     if !try invoke append_one(table, i, bad, why) break
     why = 1
   scope
-    on fail settle(r.vector_into_flattened(move table)?)?
-    report_rows(table, edit out)?
+    on fail settle(r.vector_into_flattened(move table))
+    report_rows(table, edit out)
   invoke checkpoint 1 either
-  flat := r.vector_into_flattened(move table)?
+  flat := r.vector_into_flattened(move table)
   invoke checkpoint 2 either
   scope
-    on fail settle(move flat)?
+    on fail settle(move flat)
     out.u64le[4] = flat.len
     out.u64le[5] = flat.capacity
-  settle(move flat)?
+  settle(move flat)
   return why
 
 pub fn flatten_case edit out:mutbytes size target cap bad -> result
-  if size == 0 return flatten_rows(edit out, r.width_zero()?, target, cap, bad)?
-  if size == 1 return flatten_rows(edit out, r.width_one()?, target, cap, bad)?
-  using one := r.width_one()?
-  if size == 2 return flatten_rows(edit out, r.width_even(one)?, target, cap, bad)?
-  return flatten_rows(edit out, r.width_odd(one)?, target, cap, bad)?
+  if size == 0 return flatten_rows(edit out, r.width_zero(), target, cap, bad)
+  if size == 1 return flatten_rows(edit out, r.width_one(), target, cap, bad)
+  using one := r.width_one()
+  if size == 2 return flatten_rows(edit out, r.width_even(one), target, cap, bad)
+  return flatten_rows(edit out, r.width_odd(one), target, cap, bad)

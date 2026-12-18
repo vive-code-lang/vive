@@ -37,7 +37,7 @@ class LoopFailureScopes(unittest.TestCase):
                      "unknown place 'extra'")
 
     def test_success_and_refusal_both_require_settlement(self):
-        self.refusal(READER.replace('    on fail fail\n    return finish(move h,Ok(total),replace)?',
+        self.refusal(READER.replace('    on fail fail\n    return finish(move h,Ok(total),replace)',
                                     '    return Ok(total)'), "'h' must be vacant")
         self.refusal(READER.replace('    on fail invoke p.close_reader(h,ignored) either\n', '', 1),
                      "'h' must be vacant")

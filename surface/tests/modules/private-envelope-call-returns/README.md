@@ -6,8 +6,8 @@ same type for the argument and the return value.
 
 ```vive
 fn middle(take held:Delivery, leaf wrapper:Gate):Delivery
-  returned := relay(move held, wrapper)?
-  return relay(move returned, leaf)?
+  returned := relay(move held, wrapper)
+  return relay(move returned, leaf)
 ```
 
 If `wrapper` refuses, the first call settles the delivery and the

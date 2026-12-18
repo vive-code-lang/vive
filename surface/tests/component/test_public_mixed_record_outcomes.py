@@ -28,7 +28,7 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
     def test_only_public_members_and_declared_fields_cross_modules(self):
         sources = [
             ('Right', 'pub fn swap(a:Left, b:Right):Reply => Compared(b, a)'),
-            ('narrow', 'pub fn secret(n:Wide):Wide => Wide(m.narrow(n)?)'),
+            ('narrow', 'pub fn secret(n:Wide):Wide => Wide(m.narrow(n))'),
             ('3 fields', 'pub fn pack():Reply => Produced(1, 3, false, true)'),
         ]
         for reason, declaration in sources:

@@ -10,9 +10,9 @@ arithmetic wrapping
 
 pub fn extract_case edit out:mutbytes, n layout mask halt limit -> result
   pos := 0
-  list := build_list(..)?
+  list := build_list(..)
   on fail settle_list(move list)
-  scan := list_extract_if(move list)?
+  scan := list_extract_if(move list)
   let visit:ListVisit<Ticket>, item:Ticket
   visited, yielded := 0, 0
   failed:bool := false
@@ -42,8 +42,8 @@ pub fn extract_case edit out:mutbytes, n layout mask halt limit -> result
   invoke list_cursor_close cur list else end_cursor
   closed:
   guard !failed
-  emit(edit out pos, 3, 0)?
-  add_marker(edit list)?
+  emit(edit out pos, 3, 0)
+  add_marker(edit list)
   while true
-    survivors(edit list out pos)?
+    survivors(edit list out pos)
     if try list_release_empty(move list) return pos

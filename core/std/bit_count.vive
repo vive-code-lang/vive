@@ -2,7 +2,7 @@
 
 # Sum adjacent bit counts until each byte holds its own population count.
 # Multiplication collects the total in the top byte of the selected width.
-pub family BitCount name mask shift
+pub family BitCount name static mask static shift
   pub fn name value:word -> count:word
     bits := value & mask
     pairs := (bits -% ((bits >> 1) & 0x5555555555555555)) & mask

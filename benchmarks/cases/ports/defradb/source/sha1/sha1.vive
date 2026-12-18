@@ -22,7 +22,7 @@ namespace sha1
   pub fn final(edit context, digest:mutbytes)
     guard 92 <= context.len
     guard 20 <= digest.len
-    sha1_pad(..)?
+    sha1_pad(..)
     invoke sha1_compress context ?
     pos := 0
     while pos < 20

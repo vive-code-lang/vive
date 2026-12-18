@@ -4,4 +4,4 @@ pub fn valid(src:bytes) -> ok:word
   if try invoke utf8_validate(src, count, error) return 1
   return 0
 
-pub fn present(x:word) -> n:word => valid("ASCII")? +% x
+pub fn present(x:word) -> n:word => valid("ASCII") +% x

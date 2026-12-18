@@ -4,12 +4,12 @@ import workload (Rotation)
 pub fn rotate_method<T> edit q:Deque<T>, count reverse:word
   if reverse == 0
     repeat count
-      using on fail item := deque_pop_front(edit q)?
-      deque_push_back(edit q, move item)?
+      using on fail item := deque_pop_front(edit q)
+      deque_push_back(edit q, move item)
   else
     repeat count
-      using on fail item := deque_pop_back(edit q)?
-      deque_push_front(edit q, move item)?
+      using on fail item := deque_pop_back(edit q)
+      deque_push_front(edit q, move item)
 
 instantiate Rotation rotate_words_run word false rotate_method
 instantiate Rotation rotate_owners_run owner true rotate_method

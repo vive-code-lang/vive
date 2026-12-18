@@ -128,6 +128,7 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (to
     let target ← freshLabel
     for pattern in members do
       if pattern.text == "_" then
+        syntaxP (requireLexical pattern)
         unless members.size == 1 do problem pattern "the default must be a separate match arm"
         defaultArm := some target
       else
@@ -269,14 +270,18 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
       left.branch t targets[0]! targets[1]!
       pure none
   modify fun s => {s with closing := enclosing}
-  let written ← closedArms site block name fun first => do
+  let outcome := do
+    let tag ← peek
+    syntaxP Surface.takeKeyword
+    pure tag
+  let written ← closedArms site block outcome fun first => do
     let mut key := first.text
     let mut bindings := []
     unless parallel && key == "unstarted" do
       bindings ← exitPattern left first
       if let some right := right? then
         expect ","
-        let second ← name
+        let second ← outcome
         key := key ++ ", " ++ second.text
         bindings := bindings ++ (← exitPattern right second)
     mark first.toSite targets[order.idxOf key]!
@@ -344,7 +349,7 @@ private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : C
   return {updated with joins := updated.joins || more}
 
 def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   if placeWord (← peekAt 1).text then
     if ← accept "try" then return ← callMatch t.toSite false block
     if ← accept "parallel" then return ← callMatch t.toSite true block
@@ -378,6 +383,7 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
     if depth == 0 then break
     let head ← take
     unless head.text == "case" do problem head "expected a match arm"
+    syntaxP (requireLexical head)
     ctx ← readCase head ctx block
   if ctx.fallback.isNone then
     if ctx.arms == 0 then problem t "expected a match arm"

@@ -20,14 +20,14 @@ family Walk Cursor step remaining
   fn walk(edit cursor:Cursor<word,word>, mode:Mode, v8 v16 v21:word):word
     seen := 0
     invoke step cursor key value ?
-    observe(edit seen,key,value,v8,v16,v21)?
+    observe(edit seen,key,value,v8,v16,v21)
     invoke remaining cursor left ?
     guard left == 2
     if mode >= 2
       return seen
     for i in 0..2
       invoke step cursor k v ?
-      observe(edit seen,k,v,v8,v16,v21)?
+      observe(edit seen,k,v,v8,v16,v21)
     for j in 0..2
       if try invoke step cursor extra more
         fail
@@ -42,33 +42,33 @@ namespace into
 
 pub fn run(mode:Mode, v8 v16 v21:word, order:Order) -> tag n left observed:word
   on fail return 1, 0, 0, 0
-  map := h.init<word,word>(4)?
+  map := h.init<word,word>(4)
   on fail
     drop map
     return 2, 0, 0, 0
   if order == 0
-    guard insert_if_absent(edit map,16,v16)? == 1
-  guard insert_if_absent(edit map,21,v21)? == 1
-  guard insert_if_absent(edit map,8,v8)? == 1
+    guard insert_if_absent(edit map,16,v16) == 1
+  guard insert_if_absent(edit map,21,v21) == 1
+  guard insert_if_absent(edit map,8,v8) == 1
   if order == 1
-    guard insert_if_absent(edit map,16,v16)? == 1
+    guard insert_if_absent(edit map,16,v16) == 1
   if mode == 0 || mode == 2
-    cursor := h.drain(move map)?
+    cursor := h.drain(move map)
     on fail
       invoke map_drain_discard cursor else broken
       return 2, 0, 0, 0
-    seen := drain_walk(edit cursor,mode,v8,v16,v21)?
+    seen := drain_walk(edit cursor,mode,v8,v16,v21)
     if mode == 2
       invoke map_drain_discard cursor else broken
       return 0, 1, 2, 1
-    empty := h.drain_finish_empty(move cursor)?
+    empty := h.drain_finish_empty(move cursor)
     drop empty
     return 0, 3, 0, seen
-  iter := h.into_iter(move map)?
+  iter := h.into_iter(move map)
   on fail
     drop iter
     return 2, 0, 0, 0
-  bits := into_walk(edit iter,mode,v8,v16,v21)?
+  bits := into_walk(edit iter,mode,v8,v16,v21)
   invoke map_into_discard iter else broken
   if mode == 3
     return 0, 1, 2, 1

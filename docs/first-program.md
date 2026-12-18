@@ -61,8 +61,8 @@ the input is outside `Count`. The function never starts.
 
 The sum is `n * (n + 1) / 2`. At the largest input, `n + 1` exceeds
 `Count` and `20 * 21` exceeds `Total`. Use `Product` to hold values
-through 420. After division, `Total(...)?` checks that the result fits
-and returns an error if it cannot be converted.
+through 420. After division, `Total(...)` checks that the result fits.
+If the conversion refuses, `sum_to` returns an error.
 
 <!-- vive:run -->
 ```sh
@@ -74,7 +74,7 @@ domain Product = 0..=420
 
 pub fn sum_to(n:Count):Total
   x := Product(n)
-  return Total(x * (x + 1) / 2)?
+  return Total(x * (x + 1) / 2)
 VIVE
 ./vive run "$lesson/sum.vive" --entry sum_to --inputs 20
 ```

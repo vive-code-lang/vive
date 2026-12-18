@@ -14,43 +14,43 @@ fn ordered_key n mode i -> key
 
 pub fn traverse n query mode limit -> result
   needle := query
-  tree := btree_init<word,word>(0)?
+  tree := btree_init<word,word>(0)
   let cursor:BTreeCursor<word,word>
   using on fail tree
     for i in ..n
       key := 2 * ordered_key(n, 2, i)
       value := key ^ 90
-      btree_try_insert(edit tree, move key, move value)?
+      btree_try_insert(edit tree, move key, move value)
     # Move the zero binding to an odd key before the bound search.
     if n != 0
       zero := 0
-      pair := btree_remove_entry(edit tree, &zero)?
+      pair := btree_remove_entry(edit tree, &zero)
       unpack pair key value
-      btree_try_insert(edit tree, 1, move value)?
+      btree_try_insert(edit tree, 1, move value)
     if mode == 2
-      cursor = btree_cursor_start(move tree)?
+      cursor = btree_cursor_start(move tree)
     else if mode == 5
-      cursor = btree_cursor_last(move tree)?
+      cursor = btree_cursor_last(move tree)
     else if mode < 3
-      cursor = btree_cursor_seek(move tree, edit needle, mode)?
+      cursor = btree_cursor_seek(move tree, edit needle, mode)
     else
-      cursor = btree_cursor_seek_back(move tree, edit needle, mode - 3)?
+      cursor = btree_cursor_seek_back(move tree, edit needle, mode - 3)
   h := 7
   repeat limit
     if !try invoke btree_cursor_next(move cursor, visit, value) break
     using on fail visit
-    key := btree_visit_key_word(edit visit)?
-    order := btree_visit_cmp(edit visit, edit needle)?
+    key := btree_visit_key_word(edit visit)
+    order := btree_visit_cmp(edit visit, edit needle)
     h = ((h * 257 + key) * 257 + value) * 257 + order
-    cursor = btree_visit_close(move visit, value + 19)?
+    cursor = btree_visit_close(move visit, value + 19)
   using on fail cursor
-    tree = btree_cursor_close(move cursor)?
+    tree = btree_cursor_close(move cursor)
   using tree
-  size := btree_len(&tree)?
+  size := btree_len(&tree)
   h = h * 257 + size
   for i in ..size
     key := if i == 0 then 1 else 2 * i
-    h = h * 257 + btree_copy(&tree, &key)?
+    h = h * 257 + btree_copy(&tree, &key)
   return h
 
 fn trace_set take cursor:BTreeSetCursor<word>, limit edit h -> set:BTreeSet<word>
@@ -58,40 +58,40 @@ fn trace_set take cursor:BTreeSetCursor<word>, limit edit h -> set:BTreeSet<word
   repeat limit
     if !try invoke btree_set_cursor_next(move cursor, visit) break
     h = h * 257 + visit.entry.key
-    cursor = btree_set_visit_close(move visit)?
-  set = btree_set_cursor_close(move cursor)?
+    cursor = btree_set_visit_close(move visit)
+  set = btree_set_cursor_close(move cursor)
 
 fn probe_members edit set:BTreeSet<word>, n edit h
   for i in ..n
     probe := i * 2
     key := probe
     if try btree_set_try_insert(edit set, move key) fail
-    guard key == probe && btree_set_contains(&set, &probe)? == 1
+    guard key == probe && btree_set_contains(&set, &probe) == 1
     other := probe + 1
-    guard btree_set_contains(&set, &other)? == 0
+    guard btree_set_contains(&set, &other) == 0
     if (i & 3) == 1
-      h = h * 257 + btree_set_take(edit set, &probe)?
+      h = h * 257 + btree_set_take(edit set, &probe)
 
 pub fn set_trace n mode -> result
-  set := btree_set_init<word>(0)?
+  set := btree_set_init<word>(0)
   h := 3
   using on fail set
   for i in ..n
-    btree_set_try_insert(edit set, 2 * ordered_key(n, mode, i))?
-  probe_members(edit set, n, edit h)?
-  h = h * 257 + btree_set_len(&set)?
-  set = trace_set(btree_set_cursor(move set, 0)?, n + 1, edit h)
-  set = trace_set(btree_set_cursor(move set, 1)?, n + 1, edit h)
+    btree_set_try_insert(edit set, 2 * ordered_key(n, mode, i))
+  probe_members(edit set, n, edit h)
+  h = h * 257 + btree_set_len(&set)
+  set = trace_set(btree_set_cursor(move set, 0), n + 1, edit h)
+  set = trace_set(btree_set_cursor(move set, 1), n + 1, edit h)
   bound := n
-  set = trace_set(btree_set_cursor_bound(move set, edit bound, 0, 1)?, 5, edit h)
-  set = trace_set(btree_set_cursor_bound(move set, edit bound, 1, 1)?, 5, edit h)
-  set = trace_set(btree_set_cursor_bound(move set, edit bound, 1, 0)?, 5, edit h)
+  set = trace_set(btree_set_cursor_bound(move set, edit bound, 0, 1), 5, edit h)
+  set = trace_set(btree_set_cursor_bound(move set, edit bound, 1, 1), 5, edit h)
+  set = trace_set(btree_set_cursor_bound(move set, edit bound, 1, 0), 5, edit h)
   while try invoke btree_set_pop_first(edit set, first)
     h = h * 257 + first
     if !try invoke btree_set_pop_last(edit set, last) break
     h = h * 257 + last
-  guard btree_set_len(&set)? == 0
-  btree_set_drop(move set)?
+  guard btree_set_len(&set) == 0
+  btree_set_drop(move set)
   return h
 
 pub fn copy_trace src dst count -> result

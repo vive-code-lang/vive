@@ -5,13 +5,13 @@ fn map_read(view:&m.Map<word,owner>, limit mode:word, edit out:mutbytes) -> rows
   on fail
     fault()
   let first:&owner
-  using keys := m.keys(view)?
-    using values := m.values(view)?
-    using second := m.projection_clone(view, values)?
+  using keys := m.keys(view)
+    using values := m.values(view)
+    using second := m.projection_clone(view, values)
     let item:&owner, key:&word, k:word
     if !try invoke m.values_next view second first
       if try invoke m.keys_next view keys key then fault()
-      return 0, m.projection_len(view, values)?, 0xffffffffffffffff
+      return 0, m.projection_len(view, values), 0xffffffffffffffff
     using on fail first
     if mode == 2 then fault()
     pos := 0
@@ -20,33 +20,33 @@ fn map_read(view:&m.Map<word,owner>, limit mode:word, edit out:mutbytes) -> rows
       if !try invoke m.keys_next view keys key
         if try invoke m.values_next view values item then fault()
         break
-      item = m.values_next(view, edit values)?
+      item = m.values_next(view, edit values)
       ref.word k key
       guard k == item[0]
-      remaining := m.projection_len(view, values)?
+      remaining := m.projection_len(view, values)
       invoke write_owner out pos item remaining ?
       drop key
       drop item
       rows +%= 1
-    left = m.projection_len(view, values)?
+    left = m.projection_len(view, values)
   held = first[0]
 
 pub fn map_history(n reserve prune unused limit mode:word, edit out:mutbytes) -> rows left held:word
-  using table := m.init<word,owner>(reserve)?
+  using table := m.init<word,owner>(reserve)
   on fail
     fault()
   for i in ..n
     rank := i *% 17 +% 3
-    using on fail data := make_item(rank)?
-    m.put(edit table, move rank, move data)?
+    using on fail data := make_item(rank)
+    m.put(edit table, move rank, move data)
   if prune != 0
     for i in ..n
       if i & 3 == 0 then continue
       rank := i *% 17 +% 3
-      using removed := m.remove(edit table, rank)?
+      using removed := m.remove(edit table, rank)
   if mode == 1
     view := &table
-    size := m.len(table)?
-    guard m.len(view)? == size
+    size := m.len(table)
+    guard m.len(view) == size
     return 0, size, 0xffffffffffffffff
-  return map_read(table, limit, mode, edit out)?
+  return map_read(table, limit, mode, edit out)

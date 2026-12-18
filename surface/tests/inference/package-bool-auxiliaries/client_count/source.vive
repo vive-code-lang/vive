@@ -2,7 +2,7 @@ module client
 import bool_scheme_library.extrema as e
 
 pub domain Count = 0..=9
-pub fn run(a b:Count):Count => e.extreme(a, b, a % 2 == 0)?
+pub fn run(a b:Count):Count => e.extreme(a, b, a % 2 == 0)
 
 domain Secret = 0..=9
-pub fn run_private(a b:Count):Count => Count(e.extreme(Secret(a), Secret(b), a % 2 == 0)?)
+pub fn run_private(a b:Count):Count => Count(e.extreme(Secret(a), Secret(b), a % 2 == 0))

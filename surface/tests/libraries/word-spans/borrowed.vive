@@ -5,30 +5,31 @@ import std.result (Result)
 pub variant Read<T> = Err | Ok value:T derive copy forget
 pub domain Bit = 0..=1
 
-family Fetch name Width read
+family Fetch name Width operation role=index
   pub fn name(words:span, first last:word, i:u32):Read<Width>
-    part := words[first..last]?
-    match try {read}
+    place role = i
+    part := words[first..last]
+    match try operation(edit part, ..)
       ok(n) => return Read.Ok<Width>(Width(n))
       err => return Read.Err<Width>()
 
-instantiate Fetch read_at u32 raw.read_at(part, word(i))
-instantiate Fetch byte_at u8 raw.read_at(part, word(i))
-instantiate Fetch count_words u32 raw.count_words(part)
-instantiate Fetch tiny_count Bit raw.count_words(part)
-instantiate Fetch retry_cap u32 raw.retry_cap(part, word(i))
-instantiate Fetch fault_read u32 raw.fault_read(part, word(i))
-instantiate Fetch inspect_other u32 raw.inspect_other(part)
+instantiate Fetch read_at u32 raw.read_at
+instantiate Fetch byte_at u8 raw.read_at
+instantiate Fetch count_words u32 raw.count_words
+instantiate Fetch tiny_count Bit raw.count_words
+instantiate Fetch retry_cap u32 raw.retry_cap attempt
+instantiate Fetch fault_read u32 raw.fault_read mode
+instantiate Fetch inspect_other u32 raw.inspect_other
 
 pub fn report_error(words:span, first last:word, i:u32):Result<u8,u8>
-  part := words[first..last]?
-  match try raw.report_error(part)
+  part := words[first..last]
+  match try raw.report_error(edit part)
     ok(n) => return Result.Ok<u8,u8>(u8(n))
     err(n) => return Result.Err<u8,u8>(u8(n))
 
 family Discard name worker
   pub fn name(words:span, first last:word, i:u32):bool
-    ignored := worker(words, first, last, i)?
+    ignored := worker(words, first, last, i)
     return true
 
 instantiate Discard ignore_byte byte_at

@@ -52,12 +52,12 @@ namespace bits
 
   pub fn read_bounded src edit pos, limit width -> value
     guard pos + width <= limit
-    value = bits_read(..)?
+    value = bits_read(..)
 
   # Move the field's sign bit to bit 63 and shift it back arithmetically.
   # A successful zero-width read already has value zero.
   pub fn signed: bits_signature
-    raw := bits_read(..)?
+    raw := bits_read(..)
     shift := 64 -% width
     raw <<%= shift
     sar value raw shift 64
@@ -98,9 +98,9 @@ namespace bits
   pub fn unary_bounded src edit pos, maximum -> value
     cur := pos
     zeros := 0
-    guard unary_continue(src, edit cur, maximum, edit zeros)? == 1
+    guard unary_continue(src, edit cur, maximum, edit zeros) == 1
     pos = cur
     return zeros
 
   pub fn unary src edit pos -> value
-    return unary_bounded(src, edit pos, word.max)?
+    return unary_bounded(src, edit pos, word.max)

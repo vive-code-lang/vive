@@ -149,7 +149,7 @@ including a separate type parameter.
 
 ```vive
 fn shift<T:integer,K:integer>(x:T, k:K):T => x >> k
-pub fn shifted(x:i8, k:i16):i8 => shift(x, k)?
+pub fn shifted(x:i8, k:i16):i8 => shift(x, k)
 ```
 
 `shifted(-7, 1)` gives −4. A count of 256 refuses even when `x` is

@@ -4,7 +4,7 @@ Use `f32` or `f64` to select a floating precision. Import an encoding with `fp.f
 
 Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
-With `fn square<F:float>(y:F):F => y*y` and `x:f32`, `square(0.1)? + x` rounds the literal, product and sum at binary32 precision. The same precision reaches the inner call in `square(square(0.1)? * 2)? + x`. The conversion sets the precision of an open floating result. For example, `f32(square(0.1)?)`, `f32(square(7)?)` and `f32(1 + square(7)?)` use binary32 throughout. In `f32(square<f64>(0.1)?)`, the literal and product round at binary64 before the conversion. A parameter such as `x:&F` lets an open floating expression compute at the selected precision before borrowing the value.
+With `fn square<F:float>(y:F):F => y*y` and `x:f32`, `square(0.1) + x` rounds the literal, product and sum at binary32 precision. The same precision reaches the inner call in `square(square(0.1) * 2) + x`. The conversion sets the precision of an open floating result. For example, `f32(square(0.1))`, `f32(square(7))` and `f32(1 + square(7))` use binary32 throughout. In `f32(square<f64>(0.1))`, the literal and product round at binary64 before the conversion. A parameter such as `x:&F` lets an open floating expression compute at the selected precision before borrowing the value.
 
 ```text
 fn scale(x:f32):f32 => x * 0.98
@@ -35,18 +35,23 @@ A `T:float` parameter takes its precision from the caller. Each parameter
 can use a different precision. The [`rescale` function](../../tests/integration/integers/generic.vive)
 imports bits and converts the result to the precision chosen by its
 [caller](../../tests/integration/integers/precisions.vive).
-In `y:f64 := as_float(x)?`, the argument supplies `I:integer` and
+In `y:f64 := as_float(x)`, the argument supplies `I:integer` and
 the binding supplies `F:float`. The body `F(x)` rounds a signed or
 unsigned integer once, even for an interval without a bit width.
-In the other direction, use `I(x)?` to truncate toward zero and
+In the other direction, use `I(x)` to truncate toward zero and
 check the integer. The physical instruction is `int.cast dst x ?`.
+
+A known numeric destination supplies the type for `.(x)`. In
+`f32(1 + .(x))`, the inner conversion produces an `f32` before
+the addition. With `x:f64` equal to 0.5, the result is 1.5.
+`f32(7 / 2)` computes the integer quotient first and gives 3.0.
 
 Pass a decimal or computed constant from a concrete caller. Here `x` fixes `T` to
 `f32`, so the compiler rounds the square root to binary32 before the call.
 
 ```text
 fn square_add<T:float>(x k:T):T => fma(x, x, k)
-pub fn shifted(x:f32):f32 => square_add(x, static(sqrt(2)))?
+pub fn shifted(x:f32):f32 => square_add(x, static(sqrt(2)))
 ```
 
 ## Compare floating values
@@ -235,9 +240,9 @@ The [ambient test](../../tests/integration/ambient_f32/probe.c)
 checks which bytes were written at a trap and repeats row arithmetic under
 all four rounding modes.
 
-For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions.
+For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions.
 
-`ambient_f64_from_u64(x)?` accepts the full unsigned range in a packed loop.
+`ambient_f64_from_u64(x)` accepts the full unsigned range in a packed loop.
 Integer zero converts to positive zero in every rounding mode, including
 when the word comes from a 32-bit field. Conversion is exact through 2⁵³.
 Larger words can round in the caller's mode and set the inexact flag.

@@ -2,7 +2,7 @@ import std.vector_storage (vector_shrink_to)
 
 # On refusal the owner keeps its capacity. Mark that outcome in the result.
 pub fn budget cap n floor:word -> result:word
-  using vec := buffer.init<word>(cap)?
+  using vec := buffer.init<word>(cap)
   for i in ..n
     buffer.put(vec, i)?
   if try vector_shrink_to(edit vec, floor) return vec.capacity

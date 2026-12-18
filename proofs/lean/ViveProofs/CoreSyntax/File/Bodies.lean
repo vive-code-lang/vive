@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies
+import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Reader
 
 /-! File rows handled directly by the Core declaration reader. A
@@ -56,28 +57,16 @@ def Plain (ctx : Context) (rows : List Row) :=
   ∀ r ∈ rows, Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()
 
 def Block (ctx : Context) (row : Row) (s t : Blocks.State) :=
-  s.read ctx.calls.nominals ctx.file row (ctx.bindOperands row s.current) (ctx.headerScope row s.current) = .ok t
+  s.read ctx.calls.nominals ctx.file row (ctx.bindOperands row) = .ok t
 
-theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
+theorem Block.authored (step : Block ctx r s t) (empty : ctx.sites = #[]) :
     s.read ctx.calls.nominals ctx.file r = .ok t := by
-  have same (line w : Line) : ctx.bindOperands r s.current line = .ok w → w = line := by
-    have mapped (m : Except String Line) : m.map (fun _ => line) = .ok w → w = line := by
-      cases m <;> simp [Except.map,eq_comm]
-    simp [Context.bindOperands,Context.issuedOperands,empty]
-    split
-    · simp [eq_comm]
-    · exact mapped _
-  have frames : ctx.headerScope r s.current = none := by simp [Context.headerScope,empty]
-  simp only [Block,Blocks.State.read,frames] at step ⊢
-  split at step
-  · rename_i start
-    rw [if_pos start]; exact step
-  · rename_i start
-    rw [if_neg start]
-    generalize he : ctx.bindOperands r s.current _ = issued at step
-    cases issued with
-    | error e => simp [Except.bind,Except.map,Bind.bind] at step
-    | ok w => rw [same _ _ he] at step; exact step
+  obtain ⟨margin,b,run,rfl⟩ := (issueRow_iff s).mp step
+  refine (readRow_iff s).mpr ⟨margin,b,?_,rfl⟩
+  simp [Context.bindOperands,Context.issuedOperands,empty] at run
+  split at run
+  · exact run
+  · exact (bind_iff.mp run).choose_spec.2
 
 private def Lift (ctx : Context) (r : Row) (s t : State) := ∃ b, Block ctx r s.blocks b ∧ t = {s with blocks := b}
 

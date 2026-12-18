@@ -63,7 +63,7 @@ def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line)
   if line.words == ["end"] then
     if d.words.head? == some "frame" then line.problem "dedent to end a frame"
     let result ← finishBlock s.result (types.coreBody d)
-    return {s with result, current := none}
+    return {result}
   return {s with current := some {d with body := d.body.push line}}
 
 def instruction (current : Option Declaration) (file : Option String) (row : Rows.Row) : Line :=
@@ -87,11 +87,11 @@ def frameEnd (r : Rows.Row) :=
   | none => s
 
 def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row)
-    (issue : Line → Except String Line := pure) (capture : Option Procedure := none) :=
+    (issue : State → Line → Except String State := fun owner line => owner.add types line) :=
   let line := instruction s.current file row
   if s.current.isNone && row.slice.front.isWhitespace && !line.words.isEmpty then
     line.problem "start a declaration at column 1"
-  else (issue line >>= fun w => s.add types w capture).map (·.dedent row)
+  else (issue s line).map (·.dedent row)
 
 def State.finished (s : State) : Except String Module := do
   if let some d := s.current then

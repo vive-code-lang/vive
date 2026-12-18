@@ -42,13 +42,13 @@ record Window bounds(*):Bounds derive copy forget
 type Row = Window
 signature: row:&Row
 signature Filter mask:word
-fragment CheckMask(v)
-  guard v != (0)
+fragment CheckMask(syntax v)
+  guard (0) != v, v != (0)
 pub fn read(row, ..Filter) -> n:word
   expand CheckMask(mask)
   checked:
   return row.first & mask
-pub fn use_bounds(row, ..Filter) -> n:word => read(..)?
+pub fn use_bounds(row, ..Filter) -> n:word => read(..)
 namespace lane
   signature: input:&Row
   pub fn read(input, ..Filter):word
@@ -59,7 +59,7 @@ namespace lane
 record Slot<T> first:T derive copy forget
 fn slot<T>(row:&Slot<T>) -> n:T => row.first
 static for name scalar in [tiny u8, big word]
-  pub fn name(r:&Slot<scalar>) -> value:scalar => slot(r)?
+  pub fn name(r:&Slot<scalar>) -> value:scalar => slot(r)
 pub fn nested(flag:word):word
   if flag != 0
     saved := flag +% 1
@@ -125,10 +125,11 @@ pub fn nested(flag:word):word
     report = invoke(*args, '--allow-local-renaming')
     assert report['trials'] == [True, False, True, False] and report['joint'], report
 
-    # Expanding v to mask shifts both proposed spans by three characters.
-    changes.write_text(json.dumps([span(' != (0)', ' != 0'), span(' != (0)', ' == 0')]))
+    # One edit grows before both supplied names. The other shrinks after them.
+    changes.write_text(json.dumps([span('(0) != ', '((0)) != '), span('(0) != ', '((0)) == '),
+                                   span(' != (0)', ' != 0'), span(' != (0)', ' == 0')]))
     report = invoke(*args, '--explain')
-    assert report['trials'] == [True, False] and report['joint'], report
+    assert report['trials'] == [True, False, True, False] and report['joint'], report
 
     # Either edit keeps the increment wide. Together they refuse at 255.
     changes.write_text(json.dumps([span('amount:word :=', 'amount :='), span('word(x)', 'x')]))

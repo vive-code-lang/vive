@@ -27,7 +27,7 @@ private theorem step_targets : j ∈ targets (.step op y n) ↔ j = y ∨ j = n 
   by_cases same : y = n <;> simp [targets,same]
 
 private theorem protects (h : ∀ j ∈ targets ins, ¬ during r j) :
-    Protects r i ins mode := by
+    Protects r g i ins mode := by
   cases ins with
   | jump j => exact fun a => (h j (by simp [targets]) a).elim
   | step op y n =>
@@ -98,8 +98,8 @@ structure Checks (p : Order.Program) (q : CheckedProc) where
 def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   let back := deferredIndex fun _ => incoming p.schedule.code
   let writes := deferredIndex fun _ => affected p q
-  letI (r : Lifetime) : Decidable (Certification.Every p.schedule.code (fun i ins => r.Protects i ins .value)) :=
-    decidable_of_iff (Window r.start r.stop (fun i ins => r.Protects i ins .value) p.schedule.code back.get)
+  letI (r : Lifetime) : Decidable (Certification.Every p.schedule.code (fun i ins => r.Protects p.graph i ins .value)) :=
+    decidable_of_iff (Window r.start r.stop (fun i ins => r.Protects p.graph i ins .value) p.schedule.code back.get)
       (window_iff fun _ _ h => protects h)
   let width := q.decl.slotCount
   letI (r : Lifetime) : Decidable (r.Valid p q.decl.slots.length) :=

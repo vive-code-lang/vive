@@ -12,12 +12,12 @@ namespace slice
     edit.call edit_resident child index state ?
 
   pub fn first_mut<P,T> edit child state
-    get_mut(.., index: 0)?
+    get_mut(.., index: 0)
 
   pub fn last_mut<P,T> edit child state
     n := child.len
     guard n != 0
-    get_mut(.., index: n -% 1)?
+    get_mut(.., index: n -% 1)
 
   # Stop at the first refusal. The failing resident has already been restored.
   pub fn iter_mut<P,T> edit child state

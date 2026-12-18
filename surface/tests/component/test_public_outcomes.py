@@ -40,7 +40,7 @@ class PublicOutcomes(unittest.TestCase):
             for before, after, key, wrong in (
                 ('  guard t <= 3\n', '', 'constant-unused-bad-tag', 7),
                 ('    guard a == 0 && b == 0 && c == 0\n', '', 'identity-empty-pad-one', [0, 0, 0, 0]),
-                ('reply(t,a)?, reply(u,b)?', 'reply(u,b)?, reply(t,a)?', 'pick-left-same-contract', [1, 3]),
+                ('reply(t,a), reply(u,b)', 'reply(u,b), reply(t,a)', 'pick-left-same-contract', [1, 3]),
             ):
                 body = body.replace(before, after)
                 row = rows[key]

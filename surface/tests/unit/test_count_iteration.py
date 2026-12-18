@@ -96,7 +96,7 @@ class CountIteration(unittest.TestCase):
         cases = [
             ("for i in ..i\n    continue\n  return 0", "unknown"),
             ("for i in ..2\n    continue\n  return i", "unknown"),
-            ("for i in ..0\n    x := missing()?\n  return 0", "missing"),
+            ("for i in ..0\n    x := missing()\n  return 0", "missing"),
             ("for i in ..n\n    return i\n  return 0", "word"),
             ("for i in ..2\n    return i", "live"),
         ]

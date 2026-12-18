@@ -34,7 +34,7 @@ class ResourceModules(unittest.TestCase):
         original = self.entry.read_text()
         for change, reason in [
             (original + '\nfn inspect(x:w.Lease):word => 0\n', 'w.Lease'),
-            (original + '\nfn fake():word => w.finish(0)?\n', 'w.finish'),
+            (original + '\nfn fake():word => w.finish(0)\n', 'w.finish'),
             (original.replace('):w.Report', '):m.Report'), 'w.Report'),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
@@ -43,7 +43,7 @@ class ResourceModules(unittest.TestCase):
     def test_explicitly_exporting_both_owners_keeps_them_distinct(self):
         text = self.policy.read_text().replace('resource Lease', 'pub resource Lease')
         self.policy.write_text(text.replace('  fn finish(', '  pub fn finish('))
-        use = self.entry.read_text() + '\nfn end(take x:w.Lease)\n  w.finish(move x)?\n'
+        use = self.entry.read_text() + '\nfn end(take x:w.Lease)\n  w.finish(move x)\n'
         request('check', path=self.entry, source=use)
         with self.assertRaisesRegex(Diagnostic, 'm.Lease'):
             request('check', path=self.entry, source=use.replace('w.finish', 'm.finish'))
@@ -58,8 +58,8 @@ class ResourceModules(unittest.TestCase):
     def test_replacing_the_read_owner_changes_the_observed_byte(self):
         case = replay.CASES[0]
         replay.check_model(self.source, self.provider, [case])
-        self.policy.write_text(self.policy.read_text().replace('result = read(edit first)?',
-                                                              'result = read(edit second)?'))
+        self.policy.write_text(self.policy.read_text().replace('result = read(edit first)',
+                                                              'result = read(edit second)'))
         check_calls(self.source, [Call('run', tuple(case['inputs']), [0, 9, 0, 0])], replay.CORE)
 
     def test_caller_owner_survives_work_and_releases_on_refusal(self):
@@ -69,7 +69,7 @@ pub fn held(flow:word):word
   let local:owner
   owner.from local 7 ?
   using local
-  tag value a b := run(flow, 4)?
+  tag value a b := run(flow, 4)
   return value + local[0]
 """)
         check_calls(self.source, [Call('held', (0,), 12, owners=1),

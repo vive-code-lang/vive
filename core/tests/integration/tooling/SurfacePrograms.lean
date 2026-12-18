@@ -14,7 +14,7 @@ open Vive Core Compiler.Correspondence
 
 private def workerSource (earlier : Bool) :=
   let signature := "signature Input(v(..):Cell)\n"
-  let template := "fragment Pick syntax i\n  f := fn(..Input):word => i\n  return f(Cell(1))?\n"
+  let template := "fragment Pick syntax i\n  f := fn(..Input):word => i\n  return f(Cell(1))\n"
   "record Cell i:word derive copy forget\n" ++
     (if earlier then signature ++ template else template ++ signature) ++
     "pub fn run():word\n  expand Pick 40\n"
@@ -22,6 +22,13 @@ private def workerSource (earlier : Bool) :=
 #guard (Compiler.fromSource (workerSource true)).isOk
 #guard !(Compiler.fromSource (workerSource false)).isOk
 
+#guard (Compiler.fromSource "fn price():word => 9
+fragment Read()
+  price := 1
+  return price() + price
+pub fn run():word
+  expand Read()
+").isOk
 
 -- The parenthesized right operand of a shift follows a single
 -- comparison opener. Both operators belong to the expression.
@@ -33,7 +40,7 @@ private def workerSource (earlier : Bool) :=
 fn id<T>(x:T):T
   return x
 fn run(x:Box<word>):Box<word>
-  return id<Box<word>>(x)?
+  return id<Box<word>>(x)
 " (some "nested.vive")).isOk
 
 private def unit (source : String) : IO (Source.Files × Checked) := do
@@ -49,18 +56,18 @@ fn upper<T:integer>(val a:T, val b:T):T
     return b
   return a
 pub fn compute(val x:Word, val limit:Word):Word
-  bound:Word := upper(x, limit)?
+  bound:Word := upper(x, limit)
   saved:Word := x
   while x < bound
-    x = Word(plus(word(x))?)
+    x = Word(plus(word(x)))
   if x == 0
     fail
   if (x == limit) && !(saved == 1)
-    answer:Word := x + Word(plus(word(x))?)
+    answer:Word := x + Word(plus(word(x)))
     return answer
   return saved
 pub fn tiny(val x:Width, val y:Width):Width
-  return upper(x, y)?
+  return upper(x, y)
 fn plus(x:word) -> y:word => x +% 1
 pub fn root(x:Word,y:Word) -> answer:Word
   invoke compute(x,y,answer)?
@@ -94,7 +101,7 @@ private def mixed : IO Unit := do
 /-- Changing an imported worker must invalidate every caller's evidence. -/
 private def mixedProvider : IO Unit := do
   let client := "import \"helper.vive\" (read)
-pub fn run(x:word):word => read(x)?"
+pub fn run(x:word):word => read(x)"
   let arithmetic := "pub fn read(x:word):word => x +% 1"
   let instance_ := "import \"helper.vive\" (Read)
 type Cell = bytes<u24le>
@@ -134,7 +141,7 @@ fn clear(val x:N, val y:N):N
   y = 0
   return x + y
 pub fn copies(val n:N):Result<N,N>
-  r:Result<N,N> := make(n)?
+  r:Result<N,N> := make(n)
   let x:N
   fresh := r
   match fresh
@@ -150,7 +157,7 @@ pub fn copies(val n:N):Result<N,N>
       return Result.Err<N,N>(issue_1)
   r = Result.Err<N,N>(7)
   if x == y
-    return Result.Ok<N,N>(x + clear(x, y)?)
+    return Result.Ok<N,N>(x + clear(x, y))
   return Result.Err<N,N>(6)
 pub fn allocate(val x:word, val y:word) -> data:owner
   owner.from(data,x,y)?"
@@ -160,11 +167,11 @@ pub domain Word = word
 fn first(view b:bytes):Word
   return Word(b[0])
 pub fn subview(view b:bytes, val i:word, val j:word):Word
-  return first(b[i..j])?
+  return first(b[i..j])
 fn get(words:word[]):Word
   return Word(words[0])
 pub fn cut(words:word[], val i:word, val j:word):Word
-  return get(words[i..j])?"
+  return get(words[i..j])"
 
 private def slice := "record Vec data:buffer<u8>
 places: word
@@ -323,9 +330,9 @@ fn choose<T:integer>(val x:T, val y:T):T
     return x
   return y
 pub fn a(val x:A, val y:A):A
-  return choose(x, y)?
+  return choose(x, y)
 pub fn b(val x:B, val y:B):B
-  return choose(x, y)?"
+  return choose(x, y)"
 
 private def packages : IO Unit := do
   let dir ← IO.currentDir
@@ -364,7 +371,7 @@ private def ownedArrayEdit : IO Unit := do
   let (arrays,p) ← unit "fn touch(edit x:owner, mode:word)
   guard mode == 0
 fn edit_row(edit rows:owner[3], i mode:word)
-  touch(edit rows[i], mode)?"
+  touch(edit rows[i], mode)"
   let (g,ids) ← IO.ofExcept (p.prepareRoots "edit_row")
   let some q := g.procs.find? (fun p => p.code.any (· matches .step (.object (.openPrefix ..)) ..))
     | throw (IO.userError "missing fixed-array edit")
@@ -431,13 +438,12 @@ fn probe() -> out:word
   static for row in Row
     static if Row::{row}.action in Action::[Keep Save]
       static value := (if Row::{row}.action in 4..=8 then Action::Keep else 1 / 0)
-      static spelling := nameof(Action, value)
-      out = Action::{spelling}
+      out = value
   return out"
   let mixedRows := (filtered.replace "action:u8<Action>=Skip" "action:u8<Action>=Skip cost:u8 scale:u8=1").replace
     "  A\n  B action: Keep" "  A 4\n  B Keep 7 scale: 2\n  C action: Skip 2"
-  if (Source.parse (filtered.replace "nameof(Action, value)" "nameof(Action, 6)")).isOk then
-    throw (IO.userError "accepted an unassigned code")
+  if (Source.parse (filtered.replace "out = value" "static name := nameof(Action, value)\n      out = Action::{name}")).isOk then
+    throw (IO.userError "used a byte-valued name as a static label")
   let named := "fragment\tSet(place dst, v)
   dst = v
 family\tF(n,v)
@@ -464,8 +470,8 @@ fn probe() -> out:word
     if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")
   let declarationLoop := "family Rows(items)
   static for name value in items
-    static {answer} := value
-    fn name() -> out:word => {answer}
+    static answer := value
+    fn name() -> out:word => answer
 instantiate Rows([(probe, 7)])"
   let selected := "static\tfor(n,v) in [ /* rows
 ] inside comment
@@ -483,7 +489,7 @@ import missing.vive
 codes Other = Ready=1 Waiting=2
 fn waiting() -> n:word => Other::Waiting
 fn probe(Ready:word) -> out:word
-  guard waiting()? == Other::Waiting
+  guard waiting() == Other::Waiting
   select.eq out Ready Choice::Ready Other::Ready Choice::Ready"
   let (flags,p) ← unit "codes Signal
   Ready=1 Error=63
@@ -502,9 +508,9 @@ fn count<T>(take extra:Cells<T>, edit first:Cells<T>, take bias:word) -> n:word
   n = first.len +% extra.len +% bias
   drop(extra)
 fn probe() -> out:word
-  using a:Cells<u8> := through(empty()?)?
+  using a:Cells<u8> := through(empty())
   low, high := 2, 7
-  return count(empty()?, edit a, max(low, high))?"
+  return count(empty(), edit a, max(low, high))"
   for source in [family,table,call,columns,filtered,mixedRows,named,bound,declarationLoop,selected,scopedCodes,nestedProducer] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
@@ -515,7 +521,7 @@ fn probe() -> out:word
   fn decrement(val x:word) -> y:word
     y = x - 1
   fn probe(val x:word) -> y:word
-    y = increment(x)?
+    y = increment(x)
     y = y + 1"
   framedEdits (fileCatalog scope workers) workers
     [("ns_probe","1","2"),("ns_probe","increment","decrement")]
@@ -532,16 +538,16 @@ fn bump edit y -> old
 fn inspect(input:&word, ignored:word) -> out
   ref.word(out,input)
 fn coupled edit b:Box -> out
-  return inspect(&b.left.x,bump(edit b.y)?)?
+  return inspect(&b.left.x,bump(edit b.y))
 fn first val x y -> out => x
 fn projected edit b:Box -> out
-  return first(b.left.x,bump(edit b.left.x)?)?
+  return first(b.left.x,bump(edit b.left.x))
 fn together(wide:&Box, part:&word) -> out
   ref.word(out,part)
   return out +% wide.left.x
 fn share edit b:Box -> out
-  old := bump(edit b.left.x)?
-  return together(&b,&b.left.x)?"
+  old := bump(edit b.left.x)
+  return together(&b,&b.left.x)"
   framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z"),("projected","x","z"),("share","x","z")]
   -- A missing final reassembly can leave the ordinary action
   -- schedule intact while losing the edited field in the output.
@@ -563,7 +569,7 @@ fn count val first last -> n
       break
     n +%= i
 fn swap bytes:mutbytes, big i j -> result
-  x := bytes.u16(big)[@i]?
+  x := bytes.u16(big)[@i]
   bytes.u16(big)[@j] = x
   return x
 fn includes val x -> result
@@ -571,7 +577,7 @@ fn includes val x -> result
   y := x in \"abcd\" || x in [3, 4]
   return if y then 1 else 0
 fn literal dst:mutbytes, pos -> result
-  return dst.write(pos, \"abcdefghijk\")?"
+  return dst.write(pos, \"abcdefghijk\")"
   framedEdits (fileCatalog loops q) q
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
       ("includes", "255", "254"), ("includes", "||", "&&"),
@@ -580,8 +586,8 @@ fn literal dst:mutbytes, pos -> result
   framedEdits (fileCatalog views host) host [("lookup", "before", "after")]
   let (fields,holders) ← unit "record Row keys:word[2] backup:word[2] derive copy forget
 fn first(a b:word[]):word => a[0] +% b[0]
-fn pair(row:Row):word => first(&row.keys, row.backup)?
-fn again(src spare:&word[2]):word => first(&src, spare)?
+fn pair(row:Row):word => first(&row.keys, row.backup)
+fn again(src spare:&word[2]):word => first(&src, spare)
 fn selected(rows:Row[], i j:word):word[]@rows => if i == 0 then rows[j].backup else rows[i].keys
 record Block repr C data:u8[5] rest:u8[5] derive copy forget
 fn codes(rows:view<Block>, i:word):bytes<u16le>@rows => rows[i].data"
@@ -610,7 +616,7 @@ pub fn run(n:word) -> result:word
     return total
   total:word := 0
   for j in 2..n
-    total = total +% add(j)?
+    total = total +% add(j)
   return total"
   framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
   let input ← Source.load "tests/integration/object_views/access.vive"
@@ -625,14 +631,14 @@ pub fn run(n:word) -> result:word
 fn bump(edit rows:mutview<Grid>)
   rows[0].hi += 1
 fn update_row(edit rows:mutview<Grid>, i:word) -> hi:word
-  bump(edit rows[i,1])?
+  bump(edit rows[i,1])
   return rows[i].hi
 fn update_first(edit rows:mutview<Grid>, i n:word) -> hi:word
   invoke update_row(edit rows[i,n],0,hi)?
 fn update(edit cell:Grid)
   cell.lo += 1
 fn choose(edit rows:Grid[2][2], edit i:word, j:word)
-  update(edit rows[i][j])?"
+  update(edit rows[i][j])"
   framedEdits (fileCatalog products p) p [("bump", "hi", "lo"),
     ("update_row", "1", "2"), ("update_first", "n", "i"), ("choose", "j", "i")]
   let (rows,r) ← unit "type Rows = word[2][2][2]
@@ -643,10 +649,10 @@ fn set_hi(src:view<word>, edit dst:mutview<word>)
   dst[0] = 42
   dst[1] = src[0]
 fn captured(edit rows:mutview<Row>, i j:word)
-  set_hi(rows[i].values, edit rows[j].values)?
+  set_hi(rows[i].values, edit rows[j].values)
 fn bounded(edit rows:mutview<Row>, i j n:word)
   dst := rows[i].values
-  set_hi(dst[..n], edit rows[j].values)?
+  set_hi(dst[..n], edit rows[j].values)
 fn check_range(edit rows:mutview<Row>, i j n:word):word
   dst := rows[i].values
   match try set_hi(dst[..n], edit rows[j].values)
@@ -659,8 +665,8 @@ fn bump(edit rows:Rows, i:word, j:u8) -> k:u8
   rows[i][word(j)][word(j)] +%= 1
   return j
 fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
-  prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
-  current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
+  prior := get(rows[i][word(j)], bump(edit rows,i,j))
+  current := rows[i][word(bump(edit rows,i,j))][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
   framedEdits (fileCatalog rows r) r [("assign","j","i"),("captured","i","j"),
     ("bounded","n","j"),("check_range","n","j"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
@@ -669,7 +675,7 @@ opaque record Cell stamp:word
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
   bump := fn(x:word) -> new:word
     return x +% 1
-  groups[index].stamp = bump(17)?
+  groups[index].stamp = bump(17)
   return groups[index].stamp"
   framedEdits (fileCatalog editor r) r [("put", "17", "18")]
   let input ← Source.load "tests/integration/objects/storage.vive"
@@ -735,7 +741,7 @@ fn make(val n) -> cell:Cell
   guard n != 0
   return Cell(n)
 fn transfer(val n) -> cell:Cell
-  using on fail saved := make(n)?
+  using on fail saved := make(n)
     guard saved.value != 2
     return move saved
 fn offer(take a b:Cell) ! b
@@ -743,7 +749,7 @@ fn offer(take a b:Cell) ! b
   guard b.value == 1
   drop b
 fn pair(val n)
-  offer(make(1)?, make(n)?)?"
+  offer(make(1), make(n))"
   framedEdits (fileCatalog owners r) r
     [("revise", "Before", "After"), ("phase", "1", "2"),
      ("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop"),
@@ -794,12 +800,12 @@ fn scalar val n -> out
 fn staged val n -> pos old last
   stage(results)
   pos = n
-  return pos, tick(edit pos)?, pos +% 5
+  return pos, tick(edit pos), pos +% 5
 fn refusal val n -> pos old ! pos old
   pos = n
   if n == 0
-    fail pos, tick(edit pos)?
-  return tick(edit pos)?, pos"
+    fail pos, tick(edit pos)
+  return tick(edit pos), pos"
   for n in ["scalar", "staged", "refusal"] do
     let (g, names) ← IO.ofExcept (p.prepareRoots n)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
@@ -830,9 +836,9 @@ fn plus left right -> out
   return left +% right
 fn caller val n:Tick -> out
   guard n in 0..32
-  if n == 0 || n == bump(edit n)?
+  if n == 0 || n == bump(edit n)
     return n
-  return plus(n,bump(edit n)?)?"
+  return plus(n,bump(edit n))"
   let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
   let .ok (some s) := fileCatalog files p "caller" | throw (IO.userError "missing caller")
@@ -879,7 +885,7 @@ fn bump edit x -> previous
   x +%= 1
 
 fn conditional_bump edit x -> result
-  guard !(x == 0 || bump(edit x)? > 4), x != 0 else missed
+  guard !(x == 0 || bump(edit x) > 4), x != 0 else missed
   return 1
   missed:
   return 0
@@ -887,55 +893,55 @@ fn conditional_bump edit x -> result
 fn read_pair edit x -> low high ! low
   low = x
   guard x < 4
-  high = bump(edit x)?
+  high = bump(edit x)
 
 fn result edit x -> low high ! low
-  low, high = read_pair(edit x)?
+  low, high = read_pair(edit x)
 
 fn observed edit x -> out
-  out = x +% bump(edit x)?
+  out = x +% bump(edit x)
 
 fn tail edit x -> result
-  return bump(edit x)?
+  return bump(edit x)
 
-fn read_first(src:bytes) -> value => src[0]?
+fn read_first(src:bytes) -> value => src[0]
 fn cut(src other:bytes, edit pos) -> value
-  invoke read_first(src[pos,bump(edit pos)?],value)?
+  invoke read_first(src[pos,bump(edit pos)],value)?
 
-fn slices(a b:bytes) -> value => a[0]? +% b[0]?
+fn slices(a b:bytes) -> value => a[0] +% b[0]
 fn cached(src other:bytes, edit pos) -> value
-  invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
+  invoke slices(src[0,pos],src[pos,bump(edit pos)],value)?
 
 fn bounded(src:bytes, edit pos) -> out
   total := 0
-  for i, octet in src over pos..bump(edit pos)? +% 2
+  for i, octet in src over pos..bump(edit pos) +% 2
     if octet == 0 break
     total +%= octet
   return total
 
 fn write_next edit dst:mutbytes edit pos
-  write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
+  write dst[edit pos] u8(bump(edit pos)) u16be(pos)
 
 fn copy edit x y
   x = y
 fn forward edit x y
-  `copy`(.., edit y)?
+  `copy`(.., edit y)
 
 fn add(edit out:word, n:word)
   out +%= n
 fn widen(edit out:word, n:u8)
-  `add`(..)?
+  `add`(..)
 fn pick<T>(first:word, left right:T):T => if first != 0 then left else right
-fn step(back:word, stride:i64):i64 => pick(back, -7, stride)?
+fn step(back:word, stride:i64):i64 => pick(back, -7, stride)
 
 record Counter total spare:word derive copy forget
 fn advance(edit counter:Counter, prior:word)
   counter.total = prior +% 1
 fn update(edit counter:Counter)
-  advance(.., counter.total)?
-fn gap edit counter other:&Counter edit label:bytes -> out => counter.total -% other.total +% label[2]?
+  advance(.., counter.total)
+fn gap edit counter other:&Counter edit label:bytes -> out => counter.total -% other.total +% label[2]
 fn distance edit counter spare:Counter -> out
-  return gap(.., edit spare, edit \"v.1\")?
+  return gap(.., edit spare, edit \"v.1\")
 
 fn decimal val x:f32 -> value:f32
   value = x * (1.5 + -0.25)
@@ -947,10 +953,10 @@ fn plus val x y:i64 -> result:i64
 fn echo val x -> result => x
 fn local_result val x -> result
   if x != 0
-    item := echo(x)?
+    item := echo(x)
     result = item
   else
-    item := echo(2)?
+    item := echo(2)
     result = item"
 
 /-- The left operand must already be saved when the call edits x. The
@@ -964,7 +970,7 @@ fn make(n:word) -> store:Batch
   buffer.init rows n ?
   store = Batch(move rows)
 fn run(n:word) -> count:word
-  " ++ binding ++ " make(n)?
+  " ++ binding ++ " make(n)
   count = cells.rows.len
   drop cells")
     let q ← IO.ofExcept (p.procedure "run")
@@ -982,7 +988,7 @@ fn run(n:word) -> count:word
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
     if name == "observed" then
-      let e := callSyntax.replace "x +% bump(edit x)?" "bump(edit x)? +% x"
+      let e := callSyntax.replace "x +% bump(edit x)" "bump(edit x) +% x"
       let (changed,_) ← unit e
       let .ok (some s) := fileCatalog changed p name | throw (IO.userError "missing edited call")
       let q ← IO.ofExcept (g.procedure name)
@@ -995,7 +1001,7 @@ private def octetEditor : IO Unit := do
 record Pair repr C data spare:u8[4] derive copy forget
 record Packet repr C payload:Pair derive copy forget
 fn first(xs:view<u8>) :u8 => xs[0]
-fn sample(src:&Packet, start count:word) :u8 => first(src.payload.data[start,count])?
+fn sample(src:&Packet, start count:word) :u8 => first(src.payload.data[start,count])
 fn edit_pair(edit pairs:Pair[2], offset:word)
   pairs[1].data.LE16[0] += 3
   pairs[1].data.LE16[offset] = 7

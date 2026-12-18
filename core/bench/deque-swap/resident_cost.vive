@@ -12,15 +12,15 @@ fn pair n shape -> left right
 
 static for T owns in [(word, false), (owner, true)]
   fn build_{T} cap n front -> q:Deque<T>
-    q = deque_init<T>(cap)?
+    q = deque_init<T>(cap)
     # Even a refused fill releases the original items in logical order.
     on fail
-      ignored := drain_{T}(move q, 0)?
+      ignored := drain_{T}(move q, 0)
     expand Fill owns q n front 0
 
   pub fn swap_cost_{T} n front shape spare -> digest
-    q := build_{T}(n + spare, n, front)?
+    q := build_{T}(n + spare, n, front)
     left, right := pair(n, shape)
     h := 13
     if try deque_swap(edit q, left, right) then h = 11
-    return drain_{T}(move q, h)?
+    return drain_{T}(move q, h)

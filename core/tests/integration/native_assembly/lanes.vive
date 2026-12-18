@@ -27,10 +27,10 @@ pub asm fragment WideLane(wide, steps)
     static else
       ..body
     instructions
-      static wide := ( /* )
+      static chunk := ( /* )
           ) */
 wide / divisor)
-      addq ${wide}, %[width]
+      addq ${chunk}, %[width]
 
 pub family LaneProbe(instruction, wide, registers)
   asm fn lanes -> width:word

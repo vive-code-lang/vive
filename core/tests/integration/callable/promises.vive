@@ -16,5 +16,5 @@ pub fn helper(x:&Cell<word>, id:word):word
   invoke release(id) either
   return n
 
-pub fn locked(x:&Cell<word>, id:word):word => helper(x,id)?
+pub fn locked(x:&Cell<word>, id:word):word => helper(x,id)
 bind current<word> locked

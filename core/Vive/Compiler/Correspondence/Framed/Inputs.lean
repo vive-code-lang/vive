@@ -219,22 +219,14 @@ def Input.numberInput (x : Input) (promoteBool := true)
   if promoteBool && shapes.boolean ty then boolWord x.term.site src else pure src
 
 def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
-    (dst expected : Option String) (explicit := false) : Read String := do
+    (dst expected : Option String) : Read String := do
   unless ← (operandContext (← read) (← get)).checkedPayload ty arg.term do
     return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == ty then return ← arg.readAs dst expected
-  let hint := if (arg.term matches .call .. | .propagate ..) && !Surface.Frame.predicateSyntax arg.term then some ty else none
+  let hint := if (arg.term matches .call ..) && !Surface.Frame.predicateSyntax arg.term then some ty else none
   let src ← arg.numberInput false hint
   if dst.isNone && expected.getD ty == ty && (← typeOf src) == some ty then return src
-  if !explicit && ((← typeOf src).bind (← read).source.environment.shapes.floatName?).isSome then
-    throw "a floating argument requires an explicit integer conversion"
   receiveNumber site ty dst expected fun out => castInto site out src
-
-def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
-  if checked then
-    if let some ty := (← typeOf dst).filter (← read).source.environment.shapes.isInteger then
-      return ← arg.convertInteger arg.term.site ty (some dst) none
-  arg.readAs (some dst)
 
 end Vive.Compiler.Correspondence.Framed

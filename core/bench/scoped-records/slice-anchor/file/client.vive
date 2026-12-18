@@ -2,9 +2,9 @@ import file (begin_file, end_file)
 
 pub fn file_case allow refused crash:word -> out:word
   scope
-    using buf := buffer.init<word>(1)?
+    using buf := buffer.init<word>(1)
     using view := buf[..]
-    pos := begin_file(view, allow)?
+    pos := begin_file(view, allow)
     if !try invoke end_file(view, pos, refused)
       while true
         if try invoke end_file(view, pos, 0) break

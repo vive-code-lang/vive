@@ -43,12 +43,12 @@ theorem row_values (p : InstanceScope) (f : Vive.Surface.Frame.Family) (values :
     simp only [InstanceScope.plan,owner,sites,cellRow,addColumns]
 
 def extend (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) :=
-  (parent.selection b).select row.1 row.2
+  (parent.plan b.family b.body.rows).select row.1 row.2
 
 theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) (key value : String) :
     (extend b parent row).values[key]? = some value ↔ Scope.Search (fun item v => item = (key,v)) (fields b row.1)
       (parent.values[key]? = some ·) value := by
-  rw [extend, InstanceScope.selection, row_values]
+  rw [extend,  row_values]
   change (parent.values.insertMany (fields b row.1))[key]? = some value ↔ _
   rw [Vive.Analysis.insertMany_foldl]
   apply Scope.fold (lookup:=fun h : ScopeMap => fun v => h[key]? = some v)
@@ -63,7 +63,7 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String �
     (width : b.family.names.size = row.1.size) :
     (extend b p row).keys = rowKeys p file lines none (b.family.origins row.2).get? (fields b row.1) := by
   have complete : b.family.names.toList.length ≤ row.1.toList.length := by simpa using Nat.le_of_eq width
-  simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,shared,
+  simp only [extend,InstanceScope.plan,RowSelection.select,source,shared,
     InstanceScope.catalogKeys,rowKeys,fields,←Array.foldl_toList]
   conv =>
     lhs
@@ -87,27 +87,26 @@ theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × N
     (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells columns sites covered) :
     (extend b p row).keys =
       rowKeys p file lines b.family.argument? (b.family.origins row.2).get? (fields b row.1) := by
-  simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells,
+  simp only [extend,InstanceScope.plan,RowSelection.select,source,cells,
     cellRow]
   rfl
 
-/-- A protected argument without a module cannot fall through to an
-    outer bare name, even after binding other fields of the row. -/
+/-- The inner cell determines its lexical owner, including absence.
+    An outer declaration cannot supply an owner for the same name. -/
 theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : String → Option CellSite)
-    (hole : key.front = '{') (fresh : ∀ p ∈ rest, p.1 ≠ key)
-    (caller : (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) = none) :
-    (rowKeys scope owner lines arg? sites (prior ++ (key,value)::rest)).find? key = some {} := by
-  have hit : (rowKeys scope owner lines arg? sites (prior ++ (key,value)::rest))[key]? = some {} := by
-    unfold rowKeys Vive.Surface.Frame.FamilyOutput.bindKey
-    rw [List.foldl_append,List.foldl_cons]
-    apply List.foldlRecOn (motive := fun (keys : Vive.Surface.Frame.LocalKeys) => keys[key]? = some {})
-    · simp [hole,caller]
-    · rintro keys kept ⟨label,v⟩ mem
-      have different : label ≠ key := fresh _ mem
-      dsimp only
-      split <;> try split
-      all_goals simp [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,different,kept]
-  simp [Vive.Surface.Frame.LocalKeys.find?,hit]
+    (fresh : ∀ p ∈ rest, p.1 ≠ key) :
+    (rowKeys scope owner lines arg? sites (prior ++ (key,value)::rest))[key]? =
+      (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) := by
+  unfold rowKeys Vive.Surface.Frame.FamilyOutput.bindKey
+  rw [List.foldl_append,List.foldl_cons]
+  dsimp only
+  generalize (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) = role
+  apply List.foldlRecOn (motive := fun (keys : Vive.Surface.Frame.LocalKeys) => keys[key]? = role)
+  · cases role <;> simp
+  · rintro keys kept ⟨label,v⟩ mem
+    have different : label ≠ key := fresh _ mem
+    dsimp only
+    split <;> simp [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,different,kept]
 
 end Composed
 

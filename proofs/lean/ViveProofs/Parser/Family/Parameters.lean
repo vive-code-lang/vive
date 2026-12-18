@@ -47,126 +47,85 @@ theorem Name.span (one : Name s word t) : Span s t ∧ s.pos < t.pos := by
   exact ⟨.advance,Nat.lt_succ_self _⟩
 
 def InputName (word : String) :=
-  word ≠ "true" ∧ word ≠ "false" ∧ Grammar.Lexical.Name (Vive.Source.memberName word) true
+  ¬Frame.Family.keyword word ∧ Grammar.Lexical.Name (Vive.Source.memberName word) true
 
 @[simp] theorem inputName_iff : Frame.Family.inputName word ↔ InputName word := by
-  simp [Frame.Family.inputName,booleanWord,InputName,Grammar.Lexical.name_iff,and_assoc]
+  simp [Frame.Family.inputName,InputName,Grammar.Lexical.name_iff]
 
-@[simp] theorem inputLabel_iff : Reads Frame.Family.inputLabel s n t ↔
-    token s = n ∧ InputName n.text ∧ advance s = t := by
-  unfold Frame.Family.inputLabel readName
-  simp only [reads_bind,reads_take,reads_get,and_assoc,exists_and_left,exists_eq_left']
-  by_cases eq : token s = n <;> split <;> simp_all
+/-- Escaping a grammar word selects an identifier. Its bare spelling cannot bind. -/
+theorem keyword_name (name raw : String) (key : Frame.Family.keyword name)
+    (head : raw.front = '`') (ordinary : ¬Frame.privateName raw)
+    (word : Vive.Source.memberName raw = name) :
+    ¬ InputName name ∧ Frame.Family.operandKey raw = "`" ++ name ++ "`" := by
+  simp [InputName, Frame.Family.operandKey, Frame.Family.bindingName, head, ordinary, word, key]
 
-def binderKey (s : Cursor) :=
-  if (token s).text = "{" then Frame.Family.parameterKey {(token s) with text := "{" ++ (token (advance s)).text ++ "}"}
-  else Frame.Family.parameterKey (token s)
-
-def binderEnd (s : Cursor) :=
-  if (token s).text = "{" then advance (advance (advance s)) else advance s
-
-/-- An expanded static row can bind a rejoined name or a fragment-private symbol. -/
+/-- Each written binder consumes one identifier. An expanded loop
+    can also bind a private local from the issuing fragment. -/
 def Binder (joined : Bool) (s : Cursor) (key : String) (t : Cursor) :=
-  (if (token s).text = "{" then
-    InputName (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
-  else InputName (token s).text ∨ joined ∧ Frame.Family.joinedName (token s).text) ∧
-  binderKey s = key ∧ binderEnd s = t
+  (InputName (token s).text ∨ joined ∧ Frame.privateName (token s).text) ∧
+  Frame.Family.parameterKey (token s) = key ∧ advance s = t
 
 theorem binder_iff : Reads (Frame.Family.parameter joined) s key t ↔ Binder joined s key t := by
-  by_cases open_ : (token s).text = "{"
-  · simpa [Frame.Family.parameter,Binder,binderKey,binderEnd,open_,and_assoc,exists_and_left] using
-      (fun _ _ => and_comm)
-  · by_cases join : joined = true ∧ Frame.Family.joinedName (token s).text = true
-    · simp [Frame.Family.parameter,Binder,binderKey,binderEnd,open_,join,and_assoc,exists_and_left]
-      exact and_comm
-    · simp [Frame.Family.parameter,Binder,binderKey,binderEnd,open_,join,and_assoc,exists_and_left]
-      exact fun _ => and_comm
+  by_cases ok : Frame.Family.inputName (token s).text || joined && Frame.privateName (token s).text
+  all_goals
+    simp [Frame.Family.parameter,readName,Binder,ok,and_assoc,exists_and_left]
+    simp_all [and_comm]
 
 theorem Binder.span (one : Binder joined s key t) : Span s t ∧ s.pos < t.pos := by
   rw [←one.2.2]
-  unfold binderEnd
-  split
-  · exact ⟨(Span.advance.trans .advance).trans .advance,by simp [advance]; omega⟩
-  · exact ⟨.advance,Nat.lt_succ_self _⟩
+  exact ⟨.advance,Nat.lt_succ_self _⟩
 
-def MoreNames (tuple selecting : Bool) (s : Cursor) (b : Bool) (t : Cursor) :=
+def MoreNames (tuple : Bool) (s : Cursor) (b : Bool) (t : Cursor) :=
   if tuple then Probe true "," s b t
-  else if selecting then b = ((token s).text != "in" && (token s).text != "<eof>") ∧ s = t
-  else Probe false "," s b t
+  else b = ((token s).text != "in" && (token s).text != "<eof>") ∧ s = t
 
-theorem moreNames_iff : Reads (Frame.Family.moreNames tuple selecting) s b t ↔ MoreNames tuple selecting s b t := by
-  cases tuple <;> cases selecting <;> cases b <;> simp [Frame.Family.moreNames,MoreNames,Probe,and_assoc,exists_and_left,exists_eq_left',and_comm]
+theorem moreNames_iff : Reads (Frame.Family.moreNames tuple) s b t ↔ MoreNames tuple s b t := by
+  cases tuple <;> cases b <;> simp [Frame.Family.moreNames,MoreNames,Probe,and_assoc,exists_and_left,exists_eq_left',and_comm]
   constructor
   · rintro ⟨a,h1,h2,h3,rfl⟩; exact ⟨h3,h1,h2⟩
   · rintro ⟨h3,h1,h2⟩; exact ⟨token s,h1,h2,h3,rfl⟩
 
-theorem MoreNames.span (h : MoreNames tuple selecting s b t) : Span s t := by
-  unfold MoreNames at h
-  split at h
-  · exact h.span
-  split at h
+theorem MoreNames.span (h : MoreNames tuple s b t) : Span s t := by
+  cases tuple
   · rw [←h.2]; exact .refl
-  · exact h.span
+  · exact Probe.span h
 
-theorem MoreNames.same (h : MoreNames false selecting s b t) : s = t := by
-  cases selecting <;> exact h.2
+theorem MoreNames.same (h : MoreNames false s b t) : s = t := h.2
 
-theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text ≠ "<eof>" := by
-  cases tuple <;> cases selecting <;> simp [MoreNames,Probe] at h
+theorem MoreNames.live (h : MoreNames tuple s true t) : (token s).text ≠ "<eof>" := by
+  cases tuple <;> simp [MoreNames,Probe] at h
   all_goals simp_all
   cases h.2; exact h.1.2
 
-def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false)
-    (index? : Option String := none) :=
-  let columns := Frame.Family.boundNames selection (index?.toList ++ names)
-  let key := if selection && joined && !columns.tail.isEmpty then
-      let roots := Frame.Family.columnRoots t (names.length + index?.isSome.toNat)
-      Frame.Family.columnRole roots
-    else Frame.Family.roleKey
-  (columns.map key).Nodup ∧ ∃ u,
-    Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
+def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined : Bool)
+    (index? : Option String) :=
+  (Frame.Family.boundNames (index?.toList ++ names)).Nodup ∧ ∃ u,
+    Series (Binder joined) (MoreNames tuple) s names u ∧ Required tuple ")" u t
 
-theorem Parameters.distinct (h : Parameters tuple s xs t joined selection index?) :
-    (Frame.Family.boundNames selection (index?.toList ++ xs)).Nodup := by
-  have unique := h.1
-  unfold List.Nodup at unique ⊢
-  rw [List.pairwise_map] at unique
-  exact unique.imp (by intro a b ne eq; exact ne (congrArg _ eq))
-
-private theorem finish_iff (names : Array String) (keys : Cursor → List String) :
+private theorem finish_iff (names : Array String) (keys : List String) :
     Reads (do
-      let c ← get
-      unless Vive.allDistinct (keys c) do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ (keys s).Nodup ∧ names = xs ∧ s = t := by
-  rw [reads_bind]
-  simp only [reads_get,and_assoc,exists_and_left,exists_eq_left']
-  by_cases ok : Vive.allDistinct (keys s) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      unless Vive.allDistinct keys do syntaxError (← peek) "duplicate family parameter"
+      return names) s xs t ↔ keys.Nodup ∧ names = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct keys <;> simp [←CoreSyntax.allDistinct_iff,ok]
 
-theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection (index? := index?)) s names t ↔
-    Parameters tuple s names.toList t joined selection index? := by
+theorem parameters_iff : Reads (Frame.Family.parameters tuple joined index?) s names t ↔
+    Parameters tuple s names.toList t joined index? := by
   unfold Frame.Family.parameters Parameters
   rw [reads_bind]
-  simp only [series_as binder_iff moreNames_iff,require_then,Bool.false_eq_true,ite_false,finish_iff]
+  simp only [series_as binder_iff moreNames_iff,require_then,finish_iff]
   constructor
   · rintro ⟨xs,u,items,_,close,nd,rfl,rfl⟩
     exact ⟨nd,u,items,close⟩
   · rintro ⟨nd,u,items,close⟩
     exact ⟨names,u,items,t,close,nd,rfl,rfl⟩
 
-theorem Parameters.nonempty (h : Parameters tuple s xs t joined selection index?) : xs ≠ [] := by
+theorem Parameters.nonempty (h : Parameters tuple s xs t joined index?) : xs ≠ [] := by
   obtain ⟨_,u,items,_⟩ := h
   exact items.nonempty
 
-theorem Parameters.span (h : Parameters tuple s xs t joined selection index?) : Span s t ∧ s.pos < t.pos := by
+theorem Parameters.span (h : Parameters tuple s xs t joined index?) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_,u,items,close⟩ := h
   obtain ⟨i,lt⟩ := items.span Binder.span MoreNames.span
   exact ⟨i.trans close.span, Nat.lt_of_lt_of_le lt close.span.2⟩
-
-theorem Parameters.single (h : Parameters false s xs t joined false) : xs = [binderKey s] ∧ t = binderEnd s := by
-  obtain ⟨_,u,items,close⟩ := h
-  cases items with
-  | last one stop =>
-    exact ⟨by rw [one.2.1],(one.2.2.trans (stop.2.trans close)).symm⟩
-  | next _ more _ => simp [MoreNames,Probe] at more
 
 end ViveProofs.Parser.Family

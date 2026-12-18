@@ -33,19 +33,19 @@ fn seek view:&Map, query flags neighbor edit h
   if neighbor != 0
     if try invoke btree_bound(view, &first.key, 1, reverse, second)
       using second
-      fold_map(second, edit h)?
+      fold_map(second, edit h)
     else
       h *= 33
-  fold_map(first, edit h)?
+  fold_map(first, edit h)
 
 pub fn bounded_read n mode prune query flags -> result
-  using tree := bounds_map_fixture(n, mode, prune)?
+  using tree := bounds_map_fixture(n, mode, prune)
   h := 7
   if !try seek(&tree, query, flags, 1, edit h) then fault()
   return h
 
 pub fn set_read n mode query flags -> result
-  using tree := bounds_set_fixture(n, mode, 0)?
+  using tree := bounds_set_fixture(n, mode, 0)
   if !try invoke btree_set_bound(&tree, &query, flags & 1, flags >> 1, key) return 17
   using key
   let rank:word
@@ -56,9 +56,9 @@ fn owned_bound edit tree:Map val query, flags edit h
   exclusive := flags & 1
   let cur:BTreeCursor<word,owner>
   if (flags >> 1) == 0
-    cur = btree_cursor_seek(move tree, edit query, exclusive)?
+    cur = btree_cursor_seek(move tree, edit query, exclusive)
   else
-    cur = btree_cursor_seek_back(move tree, edit query, exclusive)?
+    cur = btree_cursor_seek_back(move tree, edit query, exclusive)
   if try invoke btree_cursor_next(move cur, visit, data)
     if !try invoke btree_visit_key_word(edit visit, key) then fault()
     h = h * 33 + key
@@ -71,7 +71,7 @@ fn owned_bound edit tree:Map val query, flags edit h
   invoke btree_cursor_close cur tree else close
 
 pub fn bound_sweep n mixed passes owned -> result
-  using tree := bounds_map_fixture(n, 1, 1)?
+  using tree := bounds_map_fixture(n, 1, 1)
   h := 7
   for pass in ..passes
     for i in ..n
@@ -83,9 +83,9 @@ pub fn bound_sweep n mixed passes owned -> result
       if (i & 63) == 63
         query = 0xffffffffffffffff
       if owned == 0
-        seek(&tree, query, flags, 0, edit h)?
+        seek(&tree, query, flags, 0, edit h)
       else
-        owned_bound(edit tree, query, flags, edit h)?
+        owned_bound(edit tree, query, flags, edit h)
   return h
 
 static table Readers
@@ -99,30 +99,30 @@ static for style Tree Reader Item prefix history kind two_ended in Readers
     upper := (flags >> 3) & 1
     static if two_ended
       match flags & 3
-        0 => return {prefix}_range_all(view)?
-        1 => return {prefix}_range_from(view, &lo, lower)?
-        2 => return {prefix}_range_to(view, &hi, upper)?
-        _ => return {prefix}_range(view, &lo, lower, &hi, upper)?
+        0 => return {prefix}_range_all(view)
+        1 => return {prefix}_range_from(view, &lo, lower)
+        2 => return {prefix}_range_to(view, &hi, upper)
+        _ => return {prefix}_range(view, &lo, lower, &hi, upper)
     static else
       match flags & 3
-        0 => return btree_read_start(view, mask & 1)?
-        1 => return btree_read_from(view, &lo, lower, 0)?
-        _ => return btree_read_from(view, &hi, upper, 1)?
+        0 => return btree_read_start(view, mask & 1)
+        1 => return btree_read_from(view, &lo, lower, 0)
+        _ => return btree_read_from(view, &hi, upper, 1)
 
   fn next_{style} view:&Tree edit scan:Reader@view, i mask -> item:&Item@view
     static if two_ended
-      if ((mask >> i) & 1) == 0 return {prefix}_range_next(view, edit scan)?
-      return {prefix}_range_next_back(view, edit scan)?
+      if ((mask >> i) & 1) == 0 return {prefix}_range_next(view, edit scan)
+      return {prefix}_range_next_back(view, edit scan)
     static else
-      return btree_read_next(view, edit scan)?
+      return btree_read_next(view, edit scan)
 
   # Hold the first item through every subsequent step and read it after close.
   pub fn {history} n mode prune lo hi flags mask limit crash -> result
-    using tree := bounds_{kind}_fixture(n, mode, prune)?
+    using tree := bounds_{kind}_fixture(n, mode, prune)
     using view := &tree
     if !try invoke open_{style}(view, lo, hi, flags, mask, scan)
       guard crash == 2
-      scan = open_{style}(view, lo, hi, flags, mask)?
+      scan = open_{style}(view, lo, hi, flags, mask)
     h := 7
     if limit == 0
       drop(scan)
@@ -151,9 +151,9 @@ static for style Tree Reader Item prefix history kind two_ended in Readers
 
 # Advance and close the original, then consume the independent clone.
 pub fn direction_clone n mode prune lo hi flags mask prefix unused -> result
-  using tree := bounds_map_fixture(n, mode, prune)?
+  using tree := bounds_map_fixture(n, mode, prune)
   using view := &tree
-  cursor := open_dir(view, lo, hi, flags, mask)?
+  cursor := open_dir(view, lo, hi, flags, mask)
   for _ in ..prefix
     if !try invoke btree_read_next(view, edit cursor, pair) break
     drop(pair)
@@ -167,5 +167,5 @@ pub fn direction_clone n mode prune lo hi flags mask prefix unused -> result
   h := 7
   while try invoke btree_read_next(view, edit copy, pair)
     using pair
-    fold_map(pair, edit h)?
+    fold_map(pair, edit h)
   return h

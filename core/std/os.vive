@@ -104,7 +104,7 @@ namespace os
     let parent:bytes
     scope
       on fail fail 22
-      first, _ := path_split(path)?
+      first, _ := path_split(path)
       parent = if first == 0 then "." else path[..first]
     invoke open parent 5 dir error ?
     scope
@@ -128,7 +128,7 @@ namespace os
   pub extern c threadsafe fn pid() -> id = vv_os_pid
 
   pub fn timed_out code -> yes
-    kind := error_kind(code)?
+    kind := error_kind(code)
     return kind == 2
 
   static for (operation, mode) in [(listen, 1), (connect, 0)]
@@ -149,7 +149,7 @@ namespace os
     remaining := millis
     while true
       if try invoke wait_raw(fd, remaining, accepting, out, reason) return
-      guard timed_out(reason)? != 0 or fail reason
+      guard timed_out(reason) != 0 or fail reason
       if millis == word.max continue
       invoke monotonic current error ?
       elapsed := (current -% start) / 1000000
@@ -190,7 +190,7 @@ namespace os
     guard stop < dst.len
     for byte in src
       guard byte != 0
-    byte_copy(src, dst[at,src.len])?
+    byte_copy(src, dst[at,src.len])
     dst[stop] = 0
     return stop + 1
 
@@ -203,7 +203,7 @@ namespace os
     return total
 
   pub fn spawn path args:bytes -> child ! error
-    count := argument_count(args)? or fail 22
+    count := argument_count(args) or fail 22
     invoke spawn_raw .. ?
     return Process(pid)
 
@@ -216,5 +216,5 @@ namespace os
 
   pub fn arg index -> data:buffer<u8> ! error
     invoke arg_size .. ?
-    using on fail data = byte_buffer_zeroed(size)? or fail 12
+    using on fail data = byte_buffer_zeroed(size) or fail 12
     invoke arg_copy index data error ?

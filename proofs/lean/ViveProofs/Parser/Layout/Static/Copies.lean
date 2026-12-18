@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Static.Rules
     its enclosing directive. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (expand enclose)
+open Vive.Surface.Frame.Logical.Static (enclose)
 
 def Earlier (path : String) (n : Nat) :=
   ∀ {pending codes} {ts out : Array Token}, ts.size < n → (expand pending codes path ts = .ok out ↔ Expansion pending codes path ts out)

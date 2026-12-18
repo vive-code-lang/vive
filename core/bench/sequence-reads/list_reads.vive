@@ -4,21 +4,21 @@ import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 places: word
 
 pub fn list_reads_run n mode -> result
-  list := list_init<owner>(n)?
+  list := list_init<owner>(n)
   using on fail list
   for i in ..n
-    list_push_back(edit list, borrow_pair(i)?)?
+    list_push_back(edit list, borrow_pair(i))
   repeat n >> 2
-    list_push_back(edit list, list_pop_front(edit list)?)?
-  h := list_len(&list)?
+    list_push_back(edit list, list_pop_front(edit list))
+  h := list_len(&list)
   using view := &list
     if try invoke list_front(view, first)
       using first
       on fail fault()
-      using last := list_back(view)?
+      using last := list_back(view)
       borrow_fold(first, edit h)
       borrow_fold(last, edit h)
-  cur := list_cursor(move list, mode)?
+  cur := list_cursor(move list, mode)
   while true
     using view := &cur
       if !try invoke list_cursor_current(view, here) break

@@ -16,6 +16,100 @@ def report(source, inputs, **options):
 
 
 class ModuleLexical(unittest.TestCase):
+    def test_data_templates_distinguish_fields_from_schema_clauses(self):
+        source = """family Shapes(`columns`, `derive`, Ty, initial)
+  table Rates
+    columns {columns}:Ty
+    initial
+  pub record Item {derive}:Ty
+    derive copy forget
+instantiate Shapes(fee, amount, u16, 7)
+pub fn report():word
+  r := Item(u16(Rates::fee[0]))
+  return word(r.amount)
+"""
+        self.assertEqual(report(source, []), 7)
+        for clause, declaration in [
+            ('columns', 'table Rates\n    {key} fee:u16\n    7'),
+            ('derive', 'record Item amount:u16 {key} copy forget'),
+        ]:
+            bad = f'family Make(key)\n  {declaration}\ninstantiate Make({clause})'
+            with self.subTest(clause=clause), self.assertRaises(Diagnostic):
+                request('check', path='client.vive', source=bad)
+
+    def test_compound_worker_markers_keep_their_operand_names(self):
+        source = """import std.channel
+family Make(`spawn`, recv)
+  pub fn report():bool !{spawn} => !{spawn}
+  pub proc poll in out?:word @rx ok out err - !{spawn}
+    channel.try-recv recv -> ready waiting
+  ready:
+    channel.close-rx
+    return ok
+  waiting:
+    channel.close-rx
+    return err
+  end
+instantiate Make(true, out)
+"""
+        self.assertIs(report(source, []), False)
+
+    def test_generated_slots_and_labels_keep_the_physical_control_flow(self):
+        source = """family Make(Name, ok, Label)
+  pub proc Name in x:word ok?:word ok = ok err =
+    lt x 100 else bad_{Label}
+    dup ok x
+    return ok
+  bad_{Label}: return err
+  end
+instantiate Make(readOne, out, refused)
+pub fn report(x:word):word => readOne(x)
+"""
+        self.assertEqual(report(source, [97]), 97)
+        refused = request('run', path='client.vive', source=source, entry='report', inputs=[100])
+        self.assertEqual(refused['observation']['status'], 'err')
+        for slot, op, value in [('arg', 'set', 'out?:word'), ('out?:word', 'arg', 'set')]:
+            bad = f"""family Build(arg)
+  pub proc run in {slot} ok out err -
+    {op} out 7
+    return ok
+  end
+instantiate Build({value})
+"""
+            with self.subTest(value=value), self.assertRaises(Diagnostic):
+                request('check', path='client.vive', source=bad)
+
+    def test_generated_header_inputs_fill_types_signatures_and_defaults(self):
+        source = """signature Args(x:word)
+family Make(Name, Inputs, T, initial)
+  pub fn Name(..Inputs, extra:T=initial):word => x +% extra
+instantiate Make(readOne, Args, word, 2)
+pub fn report():word => readOne(5)
+"""
+        self.assertEqual(report(source, []), 7)
+        for bad in (source.replace('..Inputs', 'Inputs').replace('readOne, Args,', 'readOne, ..Args,'),
+                    source.replace('extra:T=initial', 'extra:T').replace('Args, word, 2', 'Args, word=2, 2')):
+            with self.subTest(source=bad), self.assertRaises(Diagnostic):
+                request('check', path='client.vive', source=bad)
+
+    def test_a_name_can_be_generated_after_a_literal_declaration_keyword(self):
+        source = """family Make(Suffix, Name)
+  pub fn Name():word => 7
+instantiate Make(n, readOne)
+pub fn report():word => readOne()
+"""
+        self.assertEqual(report(source, []), 7)
+        with self.assertRaises(Diagnostic):
+            request('check', path='client.vive', source=source.replace('pub fn Name', 'pub f{Suffix} Name'))
+
+    def test_escaped_columns_preserve_worker_keywords(self):
+        source = """static for (`fn`, `move`, `val`) in [(1, 2, 3)]
+  pub fn report():word
+    step := move fn(val `fn`:u8):word => word(`fn` +% 1)
+    return `fn` * 100 + `move` * 10 + `val` + step(255)
+"""
+        self.assertEqual(report(source, []), 123)
+
     def test_nested_row_selectors_keep_their_kind_and_origin(self):
         provider = """record Point x y:word derive copy forget
 codes Point = A B C
@@ -43,7 +137,7 @@ fn sum(row:Counts, val delta:Change):N
     Keep => return row.sum
     Add(x) => return row.sum + x
 pub fn report(n:N):N
-  sum := sum(Counts(4), Change.Add(n))?
+  sum := sum(Counts(4), Change.Add(n))
   return sum
 """
         self.assertEqual(report(source, [3]), 7)
@@ -62,7 +156,7 @@ pub fn report(n:word) -> result:word
         source = """pub record Count value:word active:bool derive copy forget
 pub fn make(n:u8):Count => Count(word(n), n > 0)
 pub fn report(n:u8):word
-  count := make(n)?
+  count := make(n)
   if count.active return count.value
   return 1
 """
@@ -74,7 +168,7 @@ pub fn report(n:u8):word
 pub fn width(e:Edge):i16
   if e.active return i16(e.hi) - i16(e.lo)
   return 0
-pub fn report(x y:u8):i16 => width(Edge(x, y, true))?
+pub fn report(x y:u8):i16 => width(Edge(x, y, true))
 """
         for fields in ('lo hi:u8', 'lo:u8 hi:u8'):
             self.assertEqual(report(source.replace('lo hi:u8', fields), [255, 1]), -254)
@@ -93,7 +187,7 @@ pub opaque record B open in east.vive high low:word
         }
         source = """import west (rank_high)
 import east (rank_low)
-pub fn report():word => rank_high()? + 10 * rank_low()?
+pub fn report():word => rank_high() + 10 * rank_low()
 """
         for provider in ("firm", "relay"):
             for client, row in (("west", "A"), ("east", "B")):
@@ -116,7 +210,7 @@ pub fn peek(val c:Choice):u8
     Selected(x) => return x.n""", 't.Choice.Selected(t.Num(n))'),
         ]
         for declarations, argument in cases:
-            source = f'import types as t\npub fn report(n:u8):u8 => t.peek({argument})?'
+            source = f'import types as t\npub fn report(n:u8):u8 => t.peek({argument})'
             self.assertEqual(report(source, [255], files={'types.vive': base + declarations}), 255)
 
     def test_copyable_and_consumed_records_in_the_same_module(self):
@@ -149,7 +243,7 @@ pub fn peek(val c:Choice):u8
     def test_data_import_checks_transitive_declarations(self):
         files = {
             'inner.vive': 'pub fn copy(n:word) -> out:word => n',
-            'data.vive': 'import inner as i\npub domain Tag = u8\npub fn read(n:word):word => i.copy(n)?',
+            'data.vive': 'import inner as i\npub domain Tag = u8\npub fn read(n:word):word => i.copy(n)',
             'limits.vive': 'pub domain Limit = u16',
             'modes.vive': ('import limits as l\nimport data as d\n'
                            'pub variant Mode = Count n:d.Tag | Timed n:l.Limit derive copy forget'),
@@ -177,15 +271,15 @@ pub fn peek(val c:Choice):u8
             request('check', path='client.vive', source=source, files={'peer.vive': peer})
         self.assertIn('expected word, found Row', caught.exception.message)
 
-    def test_a_selected_keyword_keeps_the_instance_as_issuer(self):
+    def test_a_generated_type_shadows_the_issuers_type(self):
         owner = """type Lane = u16
-pub family Build name kind
-  kind Lane = u8
+pub family Build name Width
+  type Lane = Width
   pub fn name(x:Lane):word => word(x +% 1)
 """
         source = """import owner (Build)
-instantiate Build next type
-pub fn report():word => next(255)?
+instantiate Build next u8
+pub fn report():word => next(255)
 """
         self.assertEqual(report(source, [], files={"owner.vive": owner}), 0)
 
@@ -197,32 +291,23 @@ pub fn report():word => next(255)?
     Size=3
   static for field i in Columns{k}(..)
     fn rank{k}_{field}():word => i
-pub fn report():word => rankA_data()? * 10 + rankB_tail()?
+pub fn report():word => rankA_data() * 10 + rankB_tail()
 """
         self.assertEqual(report(source, []), 1)
 
-    def test_collection_follows_the_whole_binder(self):
+    def test_escaped_in_names_a_column_before_the_separator(self):
         source = """static table Fees
   blue 17
-static for (in, fee) in Fees
-  fn {in}():word => fee
-pub fn report():word => blue()?
-"""
-        self.assertEqual(report(source, []), 17)
-
-    def test_bound_column_keyword_replaces_the_lookup_option(self):
-        source = """family Prices(lookup)
-  codes Rate lookup cents:u8
-    Gold 17
-instantiate Prices(columns)
-pub fn report():word => Rate::Gold.cents
+static for (`in`, fee) in Fees
+  fn `in`():word => fee
+pub fn report():word => blue()
 """
         self.assertEqual(report(source, []), 17)
 
     def test_generated_lookups_keep_their_declaring_catalog(self):
         provider = """codes Prices = Entry=7
-pub family Make(label, kind=codes, verb=lookup)
-  pub kind Tag{label} verb read{label} by `label` columns label:bytes fee:u8<Prices>=Entry
+pub family Make(suffix)
+  pub codes Tag{suffix} lookup read{suffix} by label columns label:bytes fee:u8<Prices>=Entry
     One "one"
     Two "two"
 """
@@ -231,7 +316,7 @@ codes Prices = Entry=31
 static for k in [A B]
   instantiate Make(k)
   codes Flag{k} lookup flag{k} = Cold Hot{k}=7
-pub fn report():word => readA("two")? + 10 * flagB("HotB")? + 100 * TagB::Two.fee
+pub fn report():word => readA("two") + 10 * flagB("HotB") + 100 * TagB::Two.fee
 """
         self.assertEqual(report(source, [], files={"firm.vive": provider}), 771)
 
@@ -247,7 +332,7 @@ static for key in [A B]
     fn rank{key}_{field}():word => i
   static for field i in Via{key}(..)
     fn kept{key}_{field}():word => i
-pub fn report():word => rankA_right()? + 10 * keptB_left()?
+pub fn report():word => rankA_right() + 10 * keptB_left()
 """
         self.assertEqual(report(source, []), 11)
 
@@ -261,7 +346,7 @@ fn read(row:Loan<u16>):word => row.fixed.n +% word(row.actual +% 1)
 pub fn report(n:u16):word
   x := T(7)
   row := Both(x,n)
-  return read(&row)?
+  return read(&row)
 """
         for constructor in ('Both', 'Both<u16>'):
             with self.subTest(constructor=constructor):
@@ -281,7 +366,7 @@ pub fn report(i:word):word
   let rows:Pair[2]
   p := Pair(42,1)
   array.fill rows p
-  collect(&rows[i].first, edit rows[i].second)?
+  collect(&rows[i].first, edit rows[i].second)
   return rows[i].second
 """
         self.assertEqual(report(source, [1], files=files), 42)
@@ -295,7 +380,7 @@ fragment Update(place dst,n:word)
     value = 9
     return 0
   items:Cell[2] := [Cell(1),Cell(3)]
-  v := step(edit items,n)?
+  v := step(edit items,n)
   dst = 100 *% items[0].value +% items[1].value +% v
 pub fn report(i:word) -> result:word
   value := 11
@@ -318,7 +403,7 @@ fn read(event:Loan):word
     Done => return 9
 pub fn report(n:u16):word
   event := Event.Value(n)
-  return read(&event)?
+  return read(&event)
 """
         self.assertEqual(report(source, [65535]), 0)
 

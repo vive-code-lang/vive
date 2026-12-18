@@ -19,31 +19,31 @@ pub fn vector_search_probes<T:key> data queries:&buffer<T>, n mode edit h
     if mode >= 2
       first = if index < 32 then 0 else index - 32
       end = min(n, index + 33)
-    using needle := vector_get(queries, index)?
+    using needle := vector_get(queries, index)
     let pos
     found := 0
     if op == 0
-      pos = vector_lower_bound(data, first, end, needle)?
+      pos = vector_lower_bound(data, first, end, needle)
     else if op == 1
-      pos = vector_upper_bound(data, first, end, needle)?
+      pos = vector_upper_bound(data, first, end, needle)
     else
-      pos found = vector_binary_search(data, first, end, needle)?
+      pos found = vector_binary_search(data, first, end, needle)
     h = (h * 33 + pos) * 33 + found
     op = if op == 2 then 0 else op + 1
 
 pub family Search kind T owns
   pub fn search_{kind}_run(n mode:word) -> result:word
-    using data := buffer.init<T>(n)?
-    using queries := buffer.init<T>(n)?
+    using data := buffer.init<T>(n)
+    using queries := buffer.init<T>(n)
     for i in ..n
       rank := 0
       probe := 0
-      vector_search_rank(i, i / 3, edit rank probe)?
+      vector_search_rank(i, i / 3, edit rank probe)
       static if owns
         let query:owner
         scope
-          using on fail value := owner.from(rank, rank ^ 90)?
-          using on fail query = owner.from(probe, probe ^ 90)?
+          using on fail value := owner.from(rank, rank ^ 90)
+          using on fail query = owner.from(probe, probe ^ 90)
           buffer.put(data, value)?
         using on fail query
         buffer.put(queries, query)?
@@ -51,5 +51,5 @@ pub family Search kind T owns
         buffer.put(data, rank)?
         buffer.put(queries, probe)?
     h := 0
-    vector_search_probes(&data, &queries, n, mode, edit h)?
+    vector_search_probes(&data, &queries, n, mode, edit h)
     return h

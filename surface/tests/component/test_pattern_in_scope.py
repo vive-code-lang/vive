@@ -56,15 +56,15 @@ class PatternInScope(unittest.TestCase):
     def test_binding_and_cleanup_must_respect_each_branch(self):
         source = HERE / "readers.vive"
         text = source.read_text()
-        end = "on fail fail\n  return settle(move held, Reply.Ok(value), replace)?"
+        end = "on fail fail\n  return settle(move held, Reply.Ok(value), replace)"
         edits = [
-            ("read_reader(edit held)?", "read_reader(held)?", "edit reader"),
+            ("read_reader(edit held)", "read_reader(held)", "edit reader"),
             ("value = byte", "value = held", "expected Byte, found Reader"),
             ("prior := Reply.Err(Code(wide))", "prior := Reply.Err(Code(byte))", "unknown place 'byte'"),
-            (end, "on fail fail\n  invoke unwind held either\n  return settle(move held, Reply.Ok(value), replace)?",
+            (end, "on fail fail\n  invoke unwind held either\n  return settle(move held, Reply.Ok(value), replace)",
              "not definitely live"),
             (end, "on fail fail\n  return Reply.Ok(value)", "must be vacant"),
-            (end, "return settle(move held, Reply.Ok(value), replace)?", "ownership states"),
+            (end, "return settle(move held, Reply.Ok(value), replace)", "ownership states"),
         ]
         for old, new, reason in edits:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
@@ -73,7 +73,7 @@ class PatternInScope(unittest.TestCase):
     def test_unused_private_helper_cannot_edit_a_borrowed_reader(self):
         extra = """
 fn stale(held:Reader):Reply
-  return read_reader(edit held)?
+  return read_reader(edit held)
 """
         source = HERE / "readers.vive"
         with self.assertRaisesRegex(Diagnostic, "edit reader"):

@@ -12,7 +12,7 @@ namespace byte
   # Rows may run backward, repeat, overlap or skip the inaccessible gap.
   pub fn rows_readable first prefix_len suffix_at suffix_len width rows pitch
     if width == 0 || rows == 0 return
-    before span := byte_rows_envelope(width, rows, pitch)?
+    before span := byte_rows_envelope(width, rows, pitch)
     low := first - before
     stop := low + span
     if suffix_len == 0
@@ -23,7 +23,7 @@ namespace byte
     if prefix_len == suffix_at || stop <= prefix_len || low >= suffix_at return
     # To jump the gap, the predecessor of suffix_at in the progression
     # of row starts must leave room for a complete row in the prefix.
-    step := i64_magnitude(pitch)?
+    step := i64_magnitude(pitch)
     guard step > width
     edge := suffix_at - 1
     last := edge - (edge - low) % step
@@ -35,13 +35,13 @@ namespace byte
     total := width * rows
     guard total <= dst.len
     if suffix.len == 0 && (rows == 1 || pitch == width)
-      return byte_copy(prefix[first,total], dst)?
-    rows_readable(first, prefix.len, suffix_at, suffix.len, width, rows, pitch)?
+      return byte_copy(prefix[first,total], dst)
+    rows_readable(first, prefix.len, suffix_at, suffix.len, width, rows, pitch)
     at := first
     pos := 0
     if suffix.len == 0
       while pos < total
-        byte_copy_bulk(prefix[at,width], edit dst[pos,width])?
+        byte_copy_bulk(prefix[at,width], edit dst[pos,width])
         pos +%= width
         at +%= pitch
       return pos
@@ -52,12 +52,12 @@ namespace byte
     while pos < total
       row:mutbytes := dst[pos,chunk]
       if at >= prefix.len
-        byte_copy_bulk(suffix[at-%suffix_at,chunk], edit row)?
+        byte_copy_bulk(suffix[at-%suffix_at,chunk], edit row)
       else
         n := min(chunk, prefix.len - at)
-        byte_copy_bulk(prefix[at,n], edit row)?
+        byte_copy_bulk(prefix[at,n], edit row)
         if n < chunk
-          byte_copy_bulk(suffix[..chunk-n], edit row[n..])?
+          byte_copy_bulk(suffix[..chunk-n], edit row[n..])
       pos +%= chunk
       at +%= pitch
     return pos
@@ -68,34 +68,34 @@ namespace byte
     if width == 0 || rows == 0 return
     if rows == 1 || (sstride == width && dstride == width)
       total := width * rows
-      byte_copy_bulk(src[source,total], edit dst[target,total])?
+      byte_copy_bulk(src[source,total], edit dst[target,total])
       return
-    using input := byte_plane(src, source, sstride, ..)?
-    using output := byte_plane_mut(dst, target, dstride, ..)?
+    using input := byte_plane(src, source, sstride, ..)
+    using output := byte_plane_mut(dst, target, dstride, ..)
     for y in ..rows
-      read := byte_plane_row(src, edit input, y)?
-      write := byte_plane_row_mut(dst, edit output, y)?
-      byte_copy_bulk(read, edit write)?
+      read := byte_plane_row(src, edit input, y)
+      write := byte_plane_row_mut(dst, edit output, y)
+      byte_copy_bulk(read, edit write)
 
   # Every row receives the same pattern, so visit them in address order.
   pub fn fill_rows pattern:bytes, dst, start stride width rows
     if width == 0 || rows == 0 return
     guard pattern.len != 0
-    before span := byte_rows_envelope(width, rows, stride)?
+    before span := byte_rows_envelope(width, rows, stride)
     low := start - before
     region:mutbytes := dst[low,span]
-    pitch := i64_magnitude(stride)?
+    pitch := i64_magnitude(stride)
     if rows > 1
       guard width <= pitch
     n := min(pattern.len, width)
-    byte_copy(pattern[..n], region)?
+    byte_copy(pattern[..n], region)
     if n < width
-      byte_repeat_prefix(region[..width], n)?
+      byte_repeat_prefix(region[..width], n)
     # Double complete rows on a packed plane. One more row needs just a move.
     if width == pitch && rows > 2
-      byte_repeat_prefix(region, width)?
+      byte_repeat_prefix(region, width)
       return
     pos := 0
     for _ in 1..rows
       pos +%= pitch
-      byte_move(region, 0, pos, width)?
+      byte_move(region, 0, pos, width)

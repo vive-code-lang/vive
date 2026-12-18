@@ -5,7 +5,7 @@ import Vive.Core.CursorReference
 import Vive.Core.CursorVacancy
 import Vive.Core.Native.BoundsProof
 
-/-! The optimizer retains three reasons to omit a guard. A front read
+/-! Opening at zero is valid even for an empty buffer. A front read
 takes an unread element, a keep fills a hole, and the short close has
 already exhausted its unread suffix. -/
 namespace Vive.Compiler.Optimization.Compaction
@@ -31,6 +31,16 @@ theorem Request.elidable (plan : Optimizer.CursorPlan p w)
     (read : q.inputs s = .ok (cap,call)) (skip : q.skips w pc = true) : call.elidable := by
   obtain ⟨kind,i,j⟩ := q
   cases kind <;> try contradiction
+  case start arg =>
+    cases arg with
+    | reg _ => contradiction
+    | lit n =>
+      change (!(n != 0)) = true at skip
+      have zero : n = 0 := by simpa using skip
+      subst n
+      obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok read
+      cases done
+      exact Nat.zero_le _
   case next =>
     change w.cursors.admits pc i = true at skip
     have valid : incomingArity p w.proc = true := by

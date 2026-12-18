@@ -9,12 +9,12 @@ arithmetic wrapping
 fn shorten<T> edit q:Deque<T>, n mode -> refill
   if mode < 2 return 0
   if mode == 4 || mode == 6
-    deque_clear(edit q)?
+    deque_clear(edit q)
     if mode == 6 return n
   else
     keep := n >> 1
     if mode == 7 then keep = n
-    deque_truncate(edit q, keep)?
+    deque_truncate(edit q, keep)
     if mode == 5 return n - keep
   return 0
 
@@ -22,12 +22,12 @@ static for Item in [word, owner]
   pub fn suffix_{Item} n mode -> result
     front := n >> 2
     if mode == 0 || mode == 2 then front = 0
-    q := deque_init<Item>(n)?
+    q := deque_init<Item>(n)
     h := 7
     using on fail q
-      fill_{Item}(edit q, n, 0, front)?
-      extra := shorten(edit q, n, mode)?
-      h = h * 33 + deque_len(&q)?
-      fill_{Item}(edit q, extra, n, 0)?
-    pop_{Item}(move q, edit h)?
+      fill_{Item}(edit q, n, 0, front)
+      extra := shorten(edit q, n, mode)
+      h = h * 33 + deque_len(&q)
+      fill_{Item}(edit q, extra, n, 0)
+    pop_{Item}(move q, edit h)
     return h

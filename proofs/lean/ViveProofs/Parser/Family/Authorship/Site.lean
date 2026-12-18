@@ -32,15 +32,15 @@ def Captured (src : String) (body : FamilyBody) :=
 
 def Projected (src : String) (r : ExpandedRow) :=
   ∃ w : Vive.Surface.Frame.FamilyOutput.Writer, ∃ body env i out, Captured src body ∧ i < body.rows.size ∧
-    catalogDirective (w.catalogView body env i).head ∧
+    catalogDirective (Vive.Surface.Frame.FamilyOutput.directive body w.mask i) ∧
     w.catalog body env i (Vive.Surface.Frame.FamilyOutput.catalogEnd body i) = .ok out ∧ r ∈ out.toList
 
 def Generated (path src : String) (r : ExpandedRow) :=
   Control r ∨
     (∃ lines rows, Input src lines ∧
     Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []) ∨
-    (r.origin.changes = [] ∧ ((∃ lines start prev fs books index stop ys, Input src lines ∧
-      Projection.Expansion path lines start prev fs books index stop ys ∧ r ∈ ys) ∨ Projected src r))
+    (r.origin.changes = [] ∧ ((∃ lines start prev books index stop ys, Input src lines ∧
+      Projection.Expansion path lines start prev books index stop ys ∧ r ∈ ys) ∨ Projected src r))
 
 def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
   ∃ src raw, (r.origin.file.getD file,src) ∈ texts ∧ Field src r.origin.number raw ∧ (Mapped raw r ∨ Generated file src r)

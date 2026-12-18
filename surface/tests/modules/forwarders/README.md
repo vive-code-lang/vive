@@ -1,6 +1,6 @@
 # Forward arguments by name
 
-In the [current client](bindings.vive), `c.mix(.., delta:0)?` passes
+In the [current client](bindings.vive), `c.mix(.., delta:0)` passes
 the caller's `left` and `right` to the same names in
 [mix](contracts.vive). Write explicit arguments in the target's
 declaration order. The [positional client](explicit.vive) makes the

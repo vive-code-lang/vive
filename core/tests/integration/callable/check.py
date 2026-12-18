@@ -26,7 +26,7 @@ def reject(work, source, reason):
 
 def closures(work):
     source = (HERE / "closure.vive").read_text()
-    reject(work, source.replace("return finish()?", "finish()?\n  return finish()?"),
+    reject(work, source.replace("return finish()", "finish()\n  return finish()"),
            "not definitely live")
     reject(work, source.replace("count = count +% x", "seed = seed +% x"), "requires edit")
     reject(work, source.replace("ref.word(result,current)", "unpack task id\n  ref.word(result,current)"),
@@ -36,18 +36,18 @@ def closures(work):
     for module, op in [("rise", "+%"), ("fall", "-%")]:
         (work / f"{module}.vive").write_text(f"""pub fn step<T:integer>(val x y:T):T
   task := fn => x {op} y
-  return task()?
+  return task()
 """)
     client = work / "steps.vive"
     client.write_text("""import rise
 import fall
 pub fn wide(n:word):word
-  x := rise.step(n,1)?
-  y := rise.step(u8(4),u8(2))?
+  x := rise.step(n,1)
+  y := rise.step(u8(4),u8(2))
   return x +% word(y)
 pub fn narrow(n:u8):u8
-  x := rise.step(n,u8(1))?
-  return fall.step(x,u8(2))?
+  x := rise.step(n,u8(1))
+  return fall.step(x,u8(2))
 """)
     rows = json.loads(subprocess.check_output([BIN / "vive", "coverage", client, "--entries"]))["exports"]
     proofs = {r["sourceName"]: r["proofs"]["sourceFramed"] for r in rows}
@@ -87,7 +87,7 @@ impl Read for Cell
     reject(work, source + """
 fragment store_count()
   count := 1
-  using read:Reader<word> := fn
+  using reader:Reader<word> := fn
     count +%= 1
     return count
 pub fn bad_reader()
@@ -125,7 +125,7 @@ def compare(work, client):
   fn read(self:&Self, step:word=5):word
 pub fn add(n:word):word
   using c:Reader := fn => n +% step
-  return c.read()? +% c.read(3)?
+  return c.read() +% c.read(3)
 
 type Count = word
 interface Decode<Item>
@@ -133,7 +133,7 @@ interface Decode<Item>
 fn narrow(x:Count):u8 => u8(x)
 impl Decode<u8> for Count
   get = narrow
-pub fn decode(x:Count):word => word(Decode.get(x)?)
+pub fn decode(x:Count):word => word(Decode.get(x))
 """)
     shadow = work / "shadow.vive"
     shadow.write_text("""methods Read.get
@@ -148,16 +148,16 @@ impl Read<u16> for T
 impl Read<T> for Row
   get = point
 fn next<T>(p:&T):word
-  expected := word(Read.get<T,u16>(p)? +% 1)
-  guard expected == word(Read.get(p)? +% u16(1))
+  expected := word(Read.get<T,u16>(p) +% 1)
+  guard expected == word(Read.get(p) +% u16(1))
   return expected
 fn score<T:integer>(row:Row, n:T):word
-  p := row.get()?
-  return word(p.value()?) + next(&p)? + word(p.get()? +% 1) + word(n)
-pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)?
+  p := row.get()
+  return word(p.value()) + next(&p) + word(p.get() +% 1) + word(n)
+pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)
 pub fn increment(n:u16):word
   p := T(n)
-  return word(Read.get(&p)? +% 1)
+  return word(Read.get(&p) +% 1)
 """)
     reject(work, shadow.read_text().replace("u16(1)", "1"), "no implementation for 'Read_get<T,word>'")
     private = HERE / "private.vive"

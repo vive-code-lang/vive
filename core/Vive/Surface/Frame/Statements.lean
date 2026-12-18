@@ -20,7 +20,7 @@ private def continuation (op : Operation) : Compile (List String) := do
   if ← accept "or" then
     let site ← peek
     expect "retry"
-    let some target := (← get).retryLabel | problem site "retry target outside a retry block"
+    let some target := (← get).retry | problem site "retry target outside a retry block"
     return ["else",← recoveryTarget target]
   if ← accept "else" then return ["else",← op.refusal (← readLabel).text]
   if ← accept "->" then
@@ -36,7 +36,7 @@ private def cleanupPlaces (site : Site) (op : String) (places : List String) : C
   for place in places do emit site [op,place]
 
 private def readCleanup (t : Token) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   let mut places := #[]
   repeat
     places := places.push (← resolveOperand (← name))
@@ -87,7 +87,7 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit :
   installRecovery handler
 
 private def bindStaticBytes (t : Token) : Compile Unit := do
-  discard take; discard take
+  syntaxP (takeKeyword *> takeKeyword)
   let symbol ← name
   let binding ← if ← accept "as" then name else pure symbol
   let data := symbol.operandName.unquoted.text
@@ -96,9 +96,9 @@ private def bindStaticBytes (t : Token) : Compile Unit := do
   discard <| declare binding "bytes" (some data)
 
 private def usingPlace (t : Token) (closure : Compile Token) (resume : Compile Unit := pure ()) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
-  if failureOnly then discard take; discard take
+  if failureOnly then syntaxP (takeKeyword *> takeKeyword)
   let place ← if Closure.stored (← get).cursor then closure else scopedPlace
   resume
   let action := ["drop",← resolveOperand place]
@@ -106,7 +106,7 @@ private def usingPlace (t : Token) (closure : Compile Token) (resume : Compile U
   else closeOnExit place.toSite action
 
 private def readHandler (t : Token) (statement : Compile Unit) : Compile Unit := do
-  discard take; discard take
+  syntaxP (takeKeyword *> takeKeyword)
   if ← accept "goto" then
     let label ← readLabel
     expect ";"
@@ -126,16 +126,16 @@ private def fallback (t : Token) (statement : Compile Unit) (closure : Compile T
   expect "<dedent>"
 
 private def retryBlock (t : Token) (block : Compile Unit) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   let again ← freshLabel
-  let outer := (← get).retryLabel
+  let outer := (← get).retry
   mark t.toSite again
-  modify fun s => {s with retryLabel := some ⟨again,s.mark⟩}
+  modify fun s => {s with retry := some ⟨again,s.mark⟩}
   block
-  modify fun s => {s with retryLabel := outer}
+  modify fun s => {s with retry := outer}
 
 private def withBlock (contents block : Compile Unit) : Compile Unit := do
-  discard take
+  syntaxP takeKeyword
   if ← accept "ambient" then
     let outer := (← get).ambientArithmetic
     modify fun s => {s with ambientArithmetic := true}
@@ -175,7 +175,8 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
     modify fun s => {s with failureLabel := label}
   checkResultDefaults s l
   l.openings.forM namePlace
-  contents; expect "<eof>"
+  contents
+  syntaxP (Surface.expect "<eof>")
   if ← fallsThrough then
     closeExit start l
     emit start ["return","ok"]
@@ -233,12 +234,16 @@ mutual
     else if (← assignOpened?) then pure ()
     else if ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if t.text == "yield" then
-      discard take
+      syntaxP takeKeyword
       yieldValue t
     else if Logical.Layout.Line.exitWord t.text then
-      logicalExit (← take)
+      syntaxP takeKeyword
+      logicalExit t
     else if t.text == "goto" && next != "(" then
-      discard take; let n ← readLabel; expect ";"; jump t.toSite n.text
+      syntaxP takeKeyword
+      let n ← readLabel
+      expect ";"
+      jump t.toSite n.text
     else if t.text == "guard" then guardEdges
     else if t.text == "static" && nextToken.operandName.text == "bytes" then bindStaticBytes t
     else if t.text == "edit" && placeWord next then discard closure
@@ -297,6 +302,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
     let word := symbolText t
     if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names)
     (scope.insertMany signature.inputRoots)
+  let typeName? := calls.typeName? (Dimension.declared env.codes)
   let values := calls.valueNames? shapes logical.qualifier
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {
@@ -304,7 +310,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
       path,tokens,placeNames := scope,placeVisible := calls.placeVisible
       values?
       encoding? := shapes.encoding? calls
-      typeName? := calls.typeName? (Dimension.declared env.codes)
+      typeName?
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
@@ -318,8 +324,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     (body : Body) (env : Source.FrameInterface) (groupFormals : List Source.Formal)
     (placeTypes : PlaceTypes) (observe := false) : Except String State := do
   let st := initial path file declaration body env groupFormals placeTypes observe
-  let (_,s) ← Pass.finish (compileBody contents) st.physicalBindings
-  return s
+  return (← Pass.finish (compileBody contents) st.physicalBindings).2
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
@@ -352,8 +357,8 @@ def Header.inferExpression (h : Header) (path : String) (env : Source.FrameInter
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (env : Source.FrameInterface) (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
-  let body ← h.body path source firstLine (h.collections env) sites
-  Frame.lower path file h.declaration ⟨body,h.exits⟩ env h.headers.defaults.forBody
+  let tokens ← h.body path source firstLine (h.collections env) sites
+  Frame.lower path file h.declaration ⟨tokens,h.exits⟩ env h.headers.defaults.forBody
 
 end Logical
 

@@ -19,18 +19,18 @@ static for T owned in [word false, owner true]
       ref.word tag item
 
   fn apply_{T} edit heap:BinaryHeap<T>, mode
-    scan := heap_retain(move heap)?
+    scan := heap_retain(move heap)
     on fail
       while !try invoke heap_retain_close(move scan, heap)
         continue
     while try invoke heap_retain_item(&scan, item)
       let tag
       using item
-        tag = read_{T}(item)?
+        tag = read_{T}(item)
       if keep_value(tag, mode) != 0
-        heap_retain_keep(edit scan)?
+        heap_retain_keep(edit scan)
       else
-        heap_retain_discard(edit scan)?
+        heap_retain_discard(edit scan)
     while !try invoke heap_retain_close(move scan, heap)
       continue
 
@@ -48,11 +48,11 @@ static for T owned in [word false, owner true]
           buffer.put cells box ?
         static else
           buffer.put cells tag ?
-      heap = heap_from_vector(move cells)?
+      heap = heap_from_vector(move cells)
     using heap
-    if mode != 0 then apply_{T}(edit heap, mode)?
+    if mode != 0 then apply_{T}(edit heap, mode)
     count := heap_len(&heap)
     if try invoke heap_peek(&heap, peak)
       using peak
-      return count * 33 + read_{T}(peak)?
+      return count * 33 + read_{T}(peak)
     return count * 33

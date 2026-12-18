@@ -7,7 +7,7 @@ places: word
 places<T> item:T vec:buffer<T>
 places<T> scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
-pub fn vector_retain<T> take vec -> scan ! vec => vector_extract_if(move vec, 0, vec.len)?
+pub fn vector_retain<T> take vec -> scan ! vec => vector_extract_if(move vec, 0, vec.len)
 
 namespace vector_retain
   # Read the next original slot before the caller decides whether to move it.

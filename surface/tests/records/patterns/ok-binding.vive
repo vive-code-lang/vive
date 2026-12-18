@@ -1,7 +1,7 @@
 import replies (Wide, Pair, Success, success)
 
 pub fn run(n:Wide, flag:bool):Wide
-  original := success(n, flag)?
+  original := success(n, flag)
   stored := original
   original = Success.Err(0)
   let row:Pair

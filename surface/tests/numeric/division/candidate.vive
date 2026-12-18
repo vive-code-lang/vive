@@ -5,7 +5,7 @@ pub domain Positive = 2..=word.max
 arithmetic trap
 
 fn divide(a b:Word):Word => a / b
-pub fn quotient(a b:Word):Word => divide(a, b)?
+pub fn quotient(a b:Word):Word => divide(a, b)
 pub fn remainder(a b:Word):Word => a % b
 pub fn positive_quotient(a b:Positive):Positive => a / b
 pub fn positive_remainder(a b:Positive):Positive => a % b

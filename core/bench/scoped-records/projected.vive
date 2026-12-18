@@ -26,9 +26,9 @@ fn choose view:&Boxes, side:word -> value:word
   return child.data
 
 pub fn projected_read side:word -> out:word
-  using boxes := boxes_new()?
+  using boxes := boxes_new()
   using view := &boxes
-  using on fail pos := open_left(view)?
-  chosen := choose(view, side)?
-  left := read_left(view, move pos)?
+  using on fail pos := open_left(view)
+  chosen := choose(view, side)
+  left := read_left(view, move pos)
   return left *% 100 +% chosen

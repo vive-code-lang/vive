@@ -8,37 +8,37 @@ arithmetic wrapping
 
 pub fn entry_work n mode hits -> h
   order := mode & 1
-  map := map_init<owner,owner>(if mode & 2 == 0 then 0 else n)?
+  map := map_init<owner,owner>(if mode & 2 == 0 then 0 else n)
   on fail fault()
   h = 0
   for i in ..n
-    key := borrow_pair(ordered_index(n, order, i))?
+    key := borrow_pair(ordered_index(n, order, i))
     if try invoke open_entry(move map, move key, occupied, old, vacant)
       fault()
     on fail fault()
-    map = insert_entry(move vacant, borrow_pair(i)?)?
+    map = insert_entry(move vacant, borrow_pair(i))
 
   for i in ..n
     rank := ordered_index(n, order, i)
     if (i & 3) >= hits then rank += n
-    key := borrow_pair(rank)?
+    key := borrow_pair(rank)
     if try invoke open_entry(move map, move key, occupied, old, vacant)
       on fail fault()
-      using resident := map_occupied_key(&occupied)?
+      using resident := map_occupied_key(&occupied)
         borrow_fold(resident, edit h)
       borrow_fold(&old, edit h)
-      map = map_close(move occupied, borrow_pair(n + i)?)?
+      map = map_close(move occupied, borrow_pair(n + i))
       drop old
     else
       on fail fault()
-      map key = cancel_entry(move vacant)?
+      map key = cancel_entry(move vacant)
       borrow_fold(&key, edit h)
       drop key
 
   for i in ..n
-    query := borrow_pair(i)?
+    query := borrow_pair(i)
     on fail fault()
-    key value := map_remove_entry(edit map, &query)?
+    key value := map_remove_entry(edit map, &query)
     drop query
     borrow_fold(&key, edit h)
     borrow_fold(&value, edit h)

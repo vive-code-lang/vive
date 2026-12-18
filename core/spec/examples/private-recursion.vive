@@ -4,9 +4,9 @@ fn count(n):u8
   if n == 0
     return 0
   if n == 1
-    return 1 + count(0)?
-  return 2 + next(n - 1)?
+    return 1 + count(0)
+  return 2 + next(n - 1)
 
-fn next(n):u8 => count(n)?
+fn next(n):u8 => count(n)
 
-pub fn main():word => word(count(3)?)
+pub fn main():word => word(count(3))

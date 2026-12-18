@@ -23,7 +23,7 @@ def statement_control(source, parameters, types=('Choice', 'Pair')):
         first = next(i for i, row in enumerate(lines) if row.startswith(f'      picked:{ty} := match '))
         expression = lines[first].split(' := ', 1)[1]
         arms = lines[first + 1:first + 3]
-        lines[first:first + 3] = [f'      picked := select{ty}({names})?']
+        lines[first:first + 3] = [f'      picked := select{ty}({names})']
         lines += [f'fn select{ty}({inputs}):{ty}', '  ' + expression]
         lines.extend('    ' + arm.strip().replace(' => ', ' => return ') for arm in arms)
     return '\n'.join(lines) + '\n'
@@ -32,7 +32,7 @@ def statement_control(source, parameters, types=('Choice', 'Pair')):
 def observers(shape, prefix, domains):
     return ''.join(f"""
 pub fn observe_{policy}(flow:{prefix}{domains[0]}, gate:{prefix}{domains[1]}) -> tag payload:word
-  reply := {shape}_{policy}(flow,gate)?
+  reply := {shape}_{policy}(flow,gate)
   match reply
     Ok(value) => return 0,word(value)
     Err(error) => return 1,word(error)

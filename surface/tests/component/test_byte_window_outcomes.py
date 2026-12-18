@@ -15,19 +15,19 @@ pub variant Answer = Err size:N | Ok size first last:N derive copy forget
 fn observe(last:N, input:bytes, first:N):Answer
   lo, hi := word(first), word(last)
   if try invoke probe(input, lo, hi, value)
-    return Ok(N(value)?, first, last)
-  return Err(N(value)?)
+    return Ok(N(value), first, last)
+  return Err(N(value))
 
 pub fn run(input:bytes, first last:N):Answer
-  return observe(last, input[first..last], first)?
+  return observe(last, input[first..last], first)
 
 pub fn ignore(input:bytes, first last:N):bool
-  _ := run(..)?
+  _ := run(..)
   return true
 
 pub fn repeated(input:bytes, first last:N):Answer
-  _ := run(..)?
-  return observe(..)?
+  _ := run(..)
+  return observe(..)
 """
 
 

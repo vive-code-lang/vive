@@ -14,15 +14,15 @@ pub family SetTraversal kind K owned
     reserve := n
     if mode >= 2
       reserve *= 8
-    using on fail set := keys.init<K>(reserve)?
+    using on fail set := keys.init<K>(reserve)
     for i in 0..n
-      using on fail key := {kind}_key(i)?
-      keys.insert_if_absent(edit set, move key)?
+      using on fail key := {kind}_key(i)
+      keys.insert_if_absent(edit set, move key)
     if mode >= 2
       for i in 0..n
         if (i & 3) == 0 continue
-        using key := {kind}_key(i)?
-        using _ := keys.take(edit set, &key)?
+        using key := {kind}_key(i)
+        using _ := keys.take(edit set, &key)
     result = 0
     let hash:word
     if (mode & 1) == 0
@@ -34,7 +34,7 @@ pub family SetTraversal kind K owned
         result += hash
       drop view, set
       return
-    iter := keys.into_iter(move set)?
+    iter := keys.into_iter(move set)
     while try invoke keys.into_next(edit iter, item)
       value.hash hash item
       drop(item)

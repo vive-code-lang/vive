@@ -47,9 +47,9 @@ def trace(case, deny):
 def refusals(tmp):
     module = 'std.vector_storage (vector_clear, vector_truncate)'
     cases = {
-        "truncate-pending": ("Pending", "vector_truncate(edit vec, at)?", "no implicit disposer"),
-        "clear-pending": ("Pending", "vector_clear(edit vec)?", "no implicit disposer"),
-        "truncate-borrowed": ("word", "using view := &vec[0]\n  vector_truncate(edit vec, at)?",
+        "truncate-pending": ("Pending", "vector_truncate(edit vec, at)", "no implicit disposer"),
+        "clear-pending": ("Pending", "vector_clear(edit vec)", "no implicit disposer"),
+        "truncate-borrowed": ("word", "using view := &vec[0]\n  vector_truncate(edit vec, at)",
                               "live read span or reference"),
     }
     for name, (ty, body, reason) in cases.items():

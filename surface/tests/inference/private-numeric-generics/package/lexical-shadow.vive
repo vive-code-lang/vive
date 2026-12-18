@@ -8,5 +8,5 @@ fn same<T:integer>(a:T):T
   snapshot:T := T(a)
   return snapshot
 
-pub fn run_count(a:Count):Count => same(a)?
-pub fn run_byte(a:Byte):Byte => same(a)?
+pub fn run_count(a:Count):Count => same(a)
+pub fn run_byte(a:Byte):Byte => same(a)

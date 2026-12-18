@@ -5,120 +5,120 @@ import "../deque/ring.vive" (Ring, at, size, room, push, mark)
 pub domain Mode = 0..=5
 
 fn fill(edit q:Ring, first second third fourth offset:word)
-  push(edit q, first + offset)?
-  push(edit q, second + offset)?
-  push(edit q, third + offset)?
-  push(edit q, fourth + offset)?
+  push(edit q, first + offset)
+  push(edit q, second + offset)
+  push(edit q, third + offset)
+  push(edit q, fourth + offset)
 
 fn grows(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  fill(edit q, first, second, third, fourth, 11)?
-  mark(edit bits, 1, size(q)? == 4)?
-  mark(edit bits, 2, room(q)? == 4)?
-  mark(edit bits, 4, d.deque_pop_front(edit q)? == first + 11)?
-  mark(edit bits, 8, d.deque_pop_front(edit q)? == second + 11)?
-  push(edit q, third + 21)?
-  push(edit q, fourth + 21)?
-  mark(edit bits, 16, size(q)? == 4)?
-  mark(edit bits, 32, room(q)? == 4)?
-  d.deque_reserve(edit q, extra)?
+  fill(edit q, first, second, third, fourth, 11)
+  mark(edit bits, 1, size(q) == 4)
+  mark(edit bits, 2, room(q) == 4)
+  mark(edit bits, 4, d.deque_pop_front(edit q) == first + 11)
+  mark(edit bits, 8, d.deque_pop_front(edit q) == second + 11)
+  push(edit q, third + 21)
+  push(edit q, fourth + 21)
+  mark(edit bits, 16, size(q) == 4)
+  mark(edit bits, 32, room(q) == 4)
+  d.deque_reserve(edit q, extra)
   bits |= 64
-  mark(edit bits, 128, room(q)? == 8)?
-  mark(edit bits, 256, at(q, 0)? == third + 11)?
-  mark(edit bits, 512, at(q, 1)? == fourth + 11)?
-  mark(edit bits, 1024, at(q, 2)? == third + 21)?
-  mark(edit bits, 2048, at(q, 3)? == fourth + 21)?
-  push(edit q, fourth + 31)?
+  mark(edit bits, 128, room(q) == 8)
+  mark(edit bits, 256, at(q, 0) == third + 11)
+  mark(edit bits, 512, at(q, 1) == fourth + 11)
+  mark(edit bits, 1024, at(q, 2) == third + 21)
+  mark(edit bits, 2048, at(q, 3) == fourth + 21)
+  push(edit q, fourth + 31)
   bits |= 4096
-  mark(edit bits, 8192, size(q)? == 5)?
-  mark(edit bits, 16384, room(q)? == 8)?
+  mark(edit bits, 8192, size(q) == 5)
+  mark(edit bits, 16384, room(q) == 8)
   return bits
 
 fn refused_growth(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  fill(edit q, first, second, third, fourth, 21)?
-  mark(edit bits, 1, size(q)? == 4)?
-  mark(edit bits, 2, room(q)? == 4)?
+  fill(edit q, first, second, third, fourth, 21)
+  mark(edit bits, 1, size(q) == 4)
+  mark(edit bits, 2, room(q) == 4)
   if try d.deque_reserve(edit q, extra)
     fail
   bits |= 4
-  mark(edit bits, 8, size(q)? == 4)?
-  mark(edit bits, 16, room(q)? == 4)?
-  mark(edit bits, 32, at(q, 0)? == first + 21)?
-  mark(edit bits, 64, at(q, 3)? == fourth + 21)?
+  mark(edit bits, 8, size(q) == 4)
+  mark(edit bits, 16, room(q) == 4)
+  mark(edit bits, 32, at(q, 0) == first + 21)
+  mark(edit bits, 64, at(q, 3) == fourth + 21)
   return bits
 
 fn reserve_exact_target(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  push(edit q, first + 31)?
-  push(edit q, second + 31)?
-  mark(edit bits, 1, size(q)? == 2)?
-  mark(edit bits, 2, room(q)? == 4)?
-  d.deque_reserve_exact(edit q, extra)?
+  push(edit q, first + 31)
+  push(edit q, second + 31)
+  mark(edit bits, 1, size(q) == 2)
+  mark(edit bits, 2, room(q) == 4)
+  d.deque_reserve_exact(edit q, extra)
   bits |= 4
-  mark(edit bits, 8, room(q)? == 7)?
-  mark(edit bits, 16, at(q, 0)? == first + 31)?
-  mark(edit bits, 32, at(q, 1)? == second + 31)?
-  push(edit q, third + 31)?
+  mark(edit bits, 8, room(q) == 7)
+  mark(edit bits, 16, at(q, 0) == first + 31)
+  mark(edit bits, 32, at(q, 1) == second + 31)
+  push(edit q, third + 31)
   bits |= 64
-  push(edit q, fourth + 31)?
+  push(edit q, fourth + 31)
   bits |= 128
-  mark(edit bits, 256, size(q)? == 4)?
-  mark(edit bits, 512, room(q)? == 7)?
+  mark(edit bits, 256, size(q) == 4)
+  mark(edit bits, 512, room(q) == 7)
   return bits
 
 fn reserve_noop(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  fill(edit q, first, second, third, fourth, 41)?
-  mark(edit bits, 1, room(q)? == 4)?
-  d.deque_reserve(edit q, 0)?
+  fill(edit q, first, second, third, fourth, 41)
+  mark(edit bits, 1, room(q) == 4)
+  d.deque_reserve(edit q, 0)
   bits |= 2
-  mark(edit bits, 4, size(q)? == 4)?
-  mark(edit bits, 8, room(q)? == 4)?
-  mark(edit bits, 16, at(q, 0)? == first + 41)?
-  mark(edit bits, 32, at(q, 2)? == third + 41)?
-  mark(edit bits, 64, d.deque_pop_back(edit q)? == fourth + 41)?
-  d.deque_reserve(edit q, extra)?
+  mark(edit bits, 4, size(q) == 4)
+  mark(edit bits, 8, room(q) == 4)
+  mark(edit bits, 16, at(q, 0) == first + 41)
+  mark(edit bits, 32, at(q, 2) == third + 41)
+  mark(edit bits, 64, d.deque_pop_back(edit q) == fourth + 41)
+  d.deque_reserve(edit q, extra)
   bits |= 128
-  mark(edit bits, 256, size(q)? == 3)?
-  mark(edit bits, 512, room(q)? == 4)?
+  mark(edit bits, 256, size(q) == 3)
+  mark(edit bits, 512, room(q) == 4)
   return bits
 
 fn reserve_exact_edges(edit q:Ring, first second third fourth extra:word):word
   bits := 0
-  fill(edit q, first, second, third, fourth, 51)?
-  mark(edit bits, 1, size(q)? == 4)?
-  mark(edit bits, 2, room(q)? == 4)?
-  d.deque_reserve_exact(edit q, 0)?
+  fill(edit q, first, second, third, fourth, 51)
+  mark(edit bits, 1, size(q) == 4)
+  mark(edit bits, 2, room(q) == 4)
+  d.deque_reserve_exact(edit q, 0)
   bits |= 4
-  mark(edit bits, 8, room(q)? == 4)?
-  mark(edit bits, 16, at(q, 0)? == first + 51)?
-  mark(edit bits, 32, at(q, 3)? == fourth + 51)?
+  mark(edit bits, 8, room(q) == 4)
+  mark(edit bits, 16, at(q, 0) == first + 51)
+  mark(edit bits, 32, at(q, 3) == fourth + 51)
   if try d.deque_reserve_exact(edit q, extra)
     fail
   bits |= 64
-  guard size(q)? == 4
-  mark(edit bits, 128, room(q)? == 4)?
-  mark(edit bits, 256, at(q, 1)? == second + 51)?
+  guard size(q) == 4
+  mark(edit bits, 128, room(q) == 4)
+  mark(edit bits, 256, at(q, 1) == second + 51)
   return bits
 
 pub fn run(mode:Mode, first second third fourth extra:word) -> tag n cap observed:word
   on fail return 1, 0, 0, 0
-  using q := d.deque_init<word>(4)?
+  using q := d.deque_init<word>(4)
   on fail return 2, 0, 0, 0
   let bits:word
   if mode == 0
-    bits = grows(edit q, first, second, third, fourth, extra)?
+    bits = grows(edit q, first, second, third, fourth, extra)
   else if mode == 1
-    bits = refused_growth(edit q, first, second, third, fourth, extra)?
+    bits = refused_growth(edit q, first, second, third, fourth, extra)
   else if mode == 2
-    bits = reserve_exact_target(edit q, first, second, third, fourth, extra)?
+    bits = reserve_exact_target(edit q, first, second, third, fourth, extra)
   else if mode == 3
-    bits = reserve_noop(edit q, first, second, third, fourth, extra)?
+    bits = reserve_noop(edit q, first, second, third, fourth, extra)
   else if mode == 4
-    bits = reserve_exact_edges(edit q, first, second, third, fourth, extra)?
+    bits = reserve_exact_edges(edit q, first, second, third, fourth, extra)
   else
     return 2, 0, 0, 0
-  length := size(q)?
-  capacity := room(q)?
+  length := size(q)
+  capacity := room(q)
   return 0, length, capacity, bits

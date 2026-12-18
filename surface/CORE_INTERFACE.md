@@ -64,7 +64,7 @@ mask show `bytes@src`. The view must still come from `src`.
 
 With exit masks, assign the live slots before
 `return` or `fail`. Each expression uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
-`a, b = b, u8(n)?` copies the old `b` into `a` only
+`a, b = b, u8(n)` copies the old `b` into `a` only
 after the conversion succeeds. If it refuses, both bytes are unchanged.
 To swap two owners, write `first, second = move second, move first`.
 Each move consumes its source before either destination receives a value.

@@ -7,7 +7,7 @@ from surface.tests.fixtures.mutable_views import MUTABLE, ReborrowClient
 CASES = json.loads((MUTABLE.parent / 'mutable-byte-forwarding/CASES.json').read_text())
 SEEDED = """
 pub fn seeded(input b):Result<byte_reborrow.Word,byte_reborrow.Code>
-  return byte_reborrow.whole(.., a:5)?
+  return byte_reborrow.whole(.., a:5)
 """
 
 

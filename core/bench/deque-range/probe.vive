@@ -15,18 +15,18 @@ fn visit root:&Deque<owner>, start stop mode -> result
   h += 1
   back := mode & 1
   while true
-    h = h * 33 + deque_iter_len(root, iter)?
+    h = h * 33 + deque_iter_len(root, iter)
     if !try invoke next(root, edit iter, back, item) return h
     using item
-    read_range_item(item, edit h)?
+    read_range_item(item, edit h)
     if mode >= 2 then back ^= 1
 
 pub fn range_trace cap n front start stop mode -> result
-  using q := deque_init<owner>(cap)?
+  using q := deque_init<owner>(cap)
   for i in ..n
-    using on fail item := owner.from(i, i ^ 90)?
+    using on fail item := owner.from(i, i ^ 90)
     if i < front
-      deque_push_front(edit q, move item)?
+      deque_push_front(edit q, move item)
     else
-      deque_push_back(edit q, move item)?
-  return visit(&q, start, stop, mode)?
+      deque_push_back(edit q, move item)
+  return visit(&q, start, stop, mode)

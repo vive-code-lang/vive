@@ -14,7 +14,7 @@ extern c proc take = vmqd_take(h:word, dest:word, next?:word) ok dest next err d
 extern c proc release = vmqd_release(h:word, next?:word) ok next err next
 
 fn new_entry -> slot:EmptyEntry
-  h := allocate()?
+  h := allocate()
   pack slot h
 
 fn store_packet take slot:EmptyEntry source:word -> held:HeldEntry ! slot, why:word

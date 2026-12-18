@@ -10,7 +10,7 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 
 def Copy (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody body.rows i env.values) path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal body.indent i env.values) "" (.ok row)
+  Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody body.rows i) path (body.slot i env.values) body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal i env.values) "" (body.workers.get[i]?.bind (·.schema?)) (.ok row)
 
 theorem copy_iff {body : FamilyBody} : body.expandRow path i env.values = .ok r ↔ Copy path body env i r := Assembly.issued_iff
 
@@ -57,14 +57,15 @@ theorem catalog {w : Vive.Surface.Frame.FamilyOutput.Writer} (ok : w.catalog bod
 def definition (f : DeclarationFamily) : FamilyBody :=
   ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal.forMode false,.pure f.locals.workers⟩
 
-def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String) (n : Vive.Surface.Frame.FamilyInstance) : Rules where
+def provider (codes : Codes) (root : String) (path : String) (n : Vive.Surface.Frame.FamilyInstance)
+    (entry : String × Nat) : Rules where
   writer := {
-    codes, root, templates := fs, path, mask := fun _ => false, check := Vive.Surface.Frame.Collection.validate path, instance? := some n
+    codes, root, path, mask := fun _ => false, check := Vive.Surface.Frame.Collection.validate path, instance? := some n
     put := fun _ _ body env i s => do
       let row ← body.expandRow path i env.values
-      return s.push (env.record path body.rows[i]! row)}
+      return s.push (env.record path body.rows[i]! {row with origin.boundary := .emitted entry})}
   accepts b := Collection.Clean b false
-  piece _ body env i _ rows := ∃ r, Copy path body env i r ∧ rows = [env.record path body.rows[i]! r]
+  piece _ body env i _ rows := ∃ r, Copy path body env i r ∧ rows = [env.record path body.rows[i]! {r with origin.boundary := .emitted entry}]
   check := Collection.validate_iff
   emit := by
     intro _ b env i s t
@@ -77,14 +78,20 @@ def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String
       simp only [copy_iff.mpr src,bind,Except.bind]
       exact congrArg Except.ok (Output.flow_iff.mpr flow)
 
-def Expanded (codes : Codes) (root : String) (fs : TemplateScope) (u : Use) (n : Vive.Surface.Frame.FamilyInstance) (rows : List ExpandedRow) :=
-  ∃ body,
-    Trace (provider codes root fs u.family.file n) (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) body ∧
+def Expanded (codes : Codes) (root : String) (fs : TemplateScope) (raw : Use)
+    (n : Vive.Surface.Frame.FamilyInstance) (rows : List ExpandedRow) :=
+  ∃ u, raw.resolveInputs fs (.pure (.ok codes)) root n.line = .ok u ∧ ∃ body,
+    Trace (provider codes root u.family.file n u.family.definitionId) (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) body ∧
     rows = Output.enclosed n.line u.family body
 
-theorem expanded_iff : namedSelection codes root fs u n s = .ok t ↔
-    ∃ rows, Expanded codes root fs u n rows ∧ Output.Flow s rows t := by
-  have eq := Output.enclosed_iff (t := t) (last := Vive.Surface.Frame.FamilyOutput.dedent n.line) (run := perform (provider codes root fs u.family.file n)
+theorem expanded_iff : namedSelection codes root fs raw n s = .ok t ↔
+    ∃ rows, Expanded codes root fs raw n rows ∧ Output.Flow s rows t := by
+  unfold namedSelection Expanded
+  cases raw.resolveInputs fs (.pure (.ok codes)) root n.line
+  · simp [bind,Except.bind]
+  rename_i u
+  simp only [bind,Except.bind,Except.ok.injEq,exists_eq_left']
+  have eq := Output.enclosed_iff (t := t) (last := Vive.Surface.Frame.FamilyOutput.dedent n.line) (run := perform (provider codes root u.family.file n u.family.definitionId)
     (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) (s.push (beginFamily n.line u.family))) perform_iff
   simp only [perform,bind_assoc,pure_bind] at eq
   exact eq

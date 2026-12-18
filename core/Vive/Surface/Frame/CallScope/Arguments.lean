@@ -254,7 +254,7 @@ def computedInput : Expr → Bool
   | .literal .. | .boolean .. | .binary .. | .index .. | .call .. => true
   | .name t => t.isDecimal
   | .unary op _ => !["move","edit","&"].contains op.text
-  | .field root _ | .propagate _ root => computedInput root
+  | .field root _ => computedInput root
   | _ => false
 
 def arithmeticInput : Expr → Bool
@@ -266,7 +266,7 @@ def arithmeticInput : Expr → Bool
 @[inline] def Callable.consumesValue (c : Callable) (f : Source.Formal) :=
   f.byValue && c.frame.logical.any (·.consumed.contains f.name)
 
-private def contextualNumber (e : Expr) := contextualInteger e || contextualFloat e
+private def contextualNumber (e : Expr) := contextualInteger e || (decimalAtom? e).isSome
 
 def scalarInputSyntax (e : Expr) := booleanSyntax e || contextualNumber e
 
@@ -288,7 +288,6 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
 
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
   | .call .. | .unary {text := "..", ..} (.literal _ 0) => true
-  | .propagate _ e => c.needsContext f e
   | e => arithmeticInput e || contextualNumber e || (computedInput e && c.mode f == .take)
 
 namespace Callables

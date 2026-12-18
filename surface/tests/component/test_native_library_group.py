@@ -137,7 +137,7 @@ class NativeLibraryGroup(LibraryCaller):
         (self.root / 'values.vive').write_bytes((HERE / 'modules/values.vive').read_bytes())
         source = self.root / 'entry.vive'
         source.write_text((HERE / 'modules/entry.vive').read_text() +
-                          'fn leak(n:N):R => values.helper(n)?\n')
+                          'fn leak(n:N):R => values.helper(n)\n')
         with self.assertRaises(Diagnostic):
             export_groups.prepare(source, ['square', 'advance'])
 

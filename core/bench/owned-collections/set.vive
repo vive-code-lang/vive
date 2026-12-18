@@ -5,28 +5,28 @@ places: word
 arithmetic wrapping
 
 fn offer edit set:members.Set<Key>, i
-  members.insert_if_absent(edit set, make_key(i)?)?
+  members.insert_if_absent(edit set, make_key(i))
 
 fn take_at edit set:members.Set<Key>, i -> stored:Key
-  using query := make_key(i)?
-  return members.take(edit set, &query)?
+  using query := make_key(i)
+  return members.take(edit set, &query)
 
 pub fn set_run n reserved -> result
-  using set := members.init<Key>(if reserved == 0 then 0 else n)?
+  using set := members.init<Key>(if reserved == 0 then 0 else n)
   for i in ..n
-    offer(edit set, i)?
+    offer(edit set, i)
   even := 0
   while even < n
-    offer(edit set, even)?
+    offer(edit set, even)
     even += 2
 
   digest := 0
   for i in ..(n + 1)
-    using key := make_key(i)?
+    using key := make_key(i)
     digest = digest * 33 + members.contains(&set, &key)
 
   even = 0
   while even < n
-    fold_key(edit digest, take_at(edit set, even)?)?
+    fold_key(edit digest, take_at(edit set, even))
     even += 2
   return digest

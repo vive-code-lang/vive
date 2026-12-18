@@ -11,4 +11,4 @@ pub fn valid(input:bytes) -> v0:bool
   return false
 
 pub fn window(input:bytes, first last:word) -> v0:word v1:word v2:word
-  return validate(input[first..last])?
+  return validate(input[first..last])

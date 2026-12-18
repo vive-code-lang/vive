@@ -16,7 +16,7 @@ class HostSource(unittest.TestCase):
     def test_ordering_on_borrowed_roots(self):
         forward = """import "../../../core/bench/defradb-ordering/host.vive" as roots (Index, Order)
 import "ordering.vive" as host
-pub fn forward(index:Index, order:Order):host.Reply => host.through_core(order, index)?
+pub fn forward(index:Index, order:Order):host.Reply => host.through_core(order, index)
 """
         for row in rows('behavior.json'):
             expected = {'status': 'ok', 'result': {'tag': 'Ok', 'payload': [row['expected']['code']]}}

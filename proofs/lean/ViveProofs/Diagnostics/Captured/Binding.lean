@@ -46,8 +46,7 @@ theorem binding_cache {start : Files} (physical : PhysicalKey start.texts key)
     have origin := Parser.Family.Loader.planned build rows i here
     have member := origin.present
     rw [(named install).1,file] at member
-    unfold ExpandedSource.headers at ready
-    rw [origin.expansion] at ready
+    rw [Parser.Family.Loader.headers_eq origin] at ready
     exact revised edit (.ofPhysical (physical i.source member) ready)
 
 open Parser.Family.Loader in

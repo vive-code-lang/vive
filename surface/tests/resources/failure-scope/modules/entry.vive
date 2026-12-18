@@ -4,8 +4,8 @@ import worker as w
 import mirror as m
 
 pub fn run(a b:w.Arm, x y:w.Value, flow:w.Flow):Result<w.Total,w.Code>
-  return w.run(a, b, x, y, flow)?
+  return w.run(a, b, x, y, flow)
 pub fn mirrored(a b:m.Arm, x y:m.Value, flow:m.Flow):Result<m.Total,m.Code>
-  return m.run(a, b, x, y, flow)?
+  return m.run(a, b, x, y, flow)
 
 fn close_choice():bool => true

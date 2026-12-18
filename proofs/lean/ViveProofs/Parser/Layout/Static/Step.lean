@@ -5,14 +5,15 @@ import ViveProofs.Parser.Layout.Static.Copies
     remainder of the walk. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Static (expand walk scope boundInputs issuedNames Directive Region Level area choose)
+open Vive.Surface.Frame.Logical.Static (scope boundInputs issuedNames Directive Region Level area choose)
 
 theorem start (codes path ts) :
     expand pending codes path ts =
       let selected := boundInputs pending codes ts
       if selected.2.any (·.text == "static") then walk selected.1 codes path selected.2 0 [] #[] else
         (issuedNames selected.1 codes path selected.2 0 selected.2.size).map fun _ => selected.2 := by
-  rw [Vive.Surface.Frame.Logical.Static.expand.eq_1]
+  rw [expand,Vive.Surface.Frame.Logical.Static.expandWith.eq_def]
+  rfl
 
 theorem choose_iff : choose path head i levels test = .ok b ↔ Choice head i levels test b := by
   cases test <;> simp [choose,Choice,otherwise_iff,Option.bind_eq_some]
@@ -35,15 +36,16 @@ private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
 
 theorem finish (stop : ts.size ≤ i+1) :
     walk pending codes path ts i levels acc = .ok (acc.push ts.back!) := by
-  rw [Frame.Logical.Static.walk.eq_1,if_pos stop]
+  rw [walk,Vive.Surface.Frame.Logical.Static.walkWith.eq_1,if_pos stop]
   rfl
 
 private theorem resume_end (pending codes path ts i levels acc) :
     let rest := if i+1 ≥ ts.size then none else some (pending,ts)
-    rest.elim (.ok (acc.push ts.back!)) (fun next => walk next.1 codes path next.2 i levels acc) =
-      walk pending codes path ts i levels acc := by
+    rest.elim (.ok (acc.push ts.back!)) (fun next => Frame.Logical.Static.walkWith next.1 codes path next.2 i levels acc) =
+      Frame.Logical.Static.walkWith pending codes path ts i levels acc := by
   by_cases done : ts.size ≤ i+1
-  · simp [done,finish done]
+  · simp only [done,↓reduceIte,Option.elim]
+    exact (finish done).symm
   · simp [done]
 
 private theorem unpack (codes path ts i levels acc) :
@@ -52,13 +54,14 @@ private theorem unpack (codes path ts i levels acc) :
       else (do
         issuedNames pending codes path ts i (rowEnd ts i)
         if ordinary ts i then (do
-          let row ← Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels)
+          let row ← rowTokens pending i (removed ts i levels) codes path (copiedRow ts i levels)
           walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row))
         else (do
-          let (kind,first) ← Frame.Logical.Static.read codes path ts i
+          let (kind,first) ← read codes path ts i
           let body ← area codes path ts i first
           resume pending codes path ts i levels acc first body kind)) := by
-  rw [Vive.Surface.Frame.Logical.Static.walk.eq_1]
+  unfold walk
+  rw [Vive.Surface.Frame.Logical.Static.walkWith.eq_1]
   simp (config := {zeta := false}) only [Frame.RowBinding.foldM,one_row]
   simp only [resume_end]
   rfl
@@ -66,14 +69,14 @@ private theorem unpack (codes path ts i levels acc) :
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
     walk pending codes path ts i levels acc = (do
       issuedNames pending codes path ts i (rowEnd ts i)
-      let row ← Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels)
+      let row ← rowTokens pending i (removed ts i levels) codes path (copiedRow ts i levels)
       walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row)) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :
     walk pending codes path ts i levels acc = (do
       issuedNames pending codes path ts i (rowEnd ts i)
-      let (kind,first) ← Frame.Logical.Static.read codes path ts i
+      let (kind,first) ← read codes path ts i
       let body ← area codes path ts i first
       resume pending codes path ts i levels acc first body kind) := by
   have cmd : ¬ordinary ts i := fun yes => ordinary_iff.mp yes at_

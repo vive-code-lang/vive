@@ -3,8 +3,8 @@ import ViveProofs.Parser.Family.Assembly.Sequence
 import ViveProofs.Parser.Family.Output.Row
 import ViveProofs.Parser.Family.Assembly.Instruction
 
-/-! The selected stream consists of authored template rows. A local
-    indentation and row binding only change the substitution at that site. -/
+/-! Each rendered instruction and consumed control retains its authored
+    site. A control contributes its decisions and no instruction text. -/
 namespace ViveProofs.Parser.Family.Staged
 open Vive.Surface.Frame (ExpandedRow FamilyBody)
 open Vive.Surface.Frame.DeclarationFamily (Use)
@@ -25,13 +25,13 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
       let row := line.toSubstring.trimLeft
       j ∉ (Vive.Source.AssemblyText.templateRows d.body d.assembly).operands ∧
         ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧ row.front ≠ '|' ∧
-        (j ∈ Vive.Source.AssemblyText.literalRows d.body d.assembly ∨
+        (j ∈ (Vive.Source.AssemblyText.templateRows d.body d.assembly).instructions ∨
          Vive.Surface.Frame.FamilyBody.content line ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
            ["asm", "target", "clobber", "operand", "instructions", "..body"]) := by
   simp only [Vive.Surface.Frame.FamilyAssembly.instruction,Vive.Surface.Frame.DeclarationFamily.head,
     Vive.Surface.Frame.AssemblyHead.read,d.literal.property,
-    Vive.Source.AssemblyText.literalRows,Vive.Source.AssemblyText.TemplateRows.contains]
+    Vive.Source.AssemblyText.TemplateRows.contains]
   by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
   · simp [pipe]
   by_cases operand : (Vive.Source.AssemblyText.templateRows d.body d.assembly).operands.contains j
@@ -41,14 +41,15 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=
   let d := u.family
   let j := p.slot.val
-  if Vive.Surface.Frame.FamilyAssembly.instruction d j then
+  if p.consumed then Except.ok (d.selectionRow j p.env.keys) = result
+  else if Vive.Surface.Frame.FamilyAssembly.instruction d j then
     Assembly.LiteralOutcome d.file (Collection.site d j p.env.keys) d.body[j]! p.indent p.env.values pad result
   else
-    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j p.env.values) d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
-      (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env.values) pad result
+    Assembly.Issued (fun _ => Vive.Surface.Frame.workerBody d.body j) d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
+      (Vive.Surface.Frame.Assembly.bindings d.literal j p.env.values) pad (d.locals.workers[j]?.bind (·.schema?)) result
 
 theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
-  simp only [Pick.line,Emits]
+  cases h : p.consumed <;> simp only [Pick.line,Emits,h,Bool.false_eq_true,↓reduceIte]
   split
   · exact Assembly.literal_row _
   · exact Assembly.issued_iff
@@ -57,25 +58,38 @@ theorem Emits.origin {p : Pick u} (h : Emits p pad (.ok r)) :
     r.origin.file = some u.family.file ∧ r.origin.number = u.family.firstLine+p.slot.val := by
   simp only [Emits] at h
   split at h
+  · cases h; exact ⟨rfl,rfl⟩
+  split at h
   · exact h.origin
   · exact Assembly.Issued.origin h
 
 /-- An instruction keeps its literal scope. Other rows bind worker
     roles under the actual argument environment. -/
 def emittedScope (p : Pick u) :=
-  (p.env.keys, if Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val then none else some p.env.values)
+  (p.env.keys, if p.consumed then none else
+    if Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val then none else some p.env.values)
 
 def emittedSite (p : Pick u) :=
   Collection.site u.family p.slot.val (emittedScope p).1 (emittedScope p).2
 
 theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
     ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (emittedSite p) r ps := by
-  by_cases literal : Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val <;>
-    simp only [Emits,emittedSite,emittedScope,literal,↓reduceIte] at h ⊢
-  · obtain ⟨_,_,mapped⟩ := h.mapping
-    exact ⟨_,mapped⟩
-  · obtain ⟨_,_,mapped⟩ := h.mapping
-    exact ⟨_,mapped.authored⟩
+  cases recorded : p.consumed with
+  | true =>
+    simp only [Emits,recorded,↓reduceIte,Except.ok.injEq] at h
+    subst r
+    simp only [emittedSite,emittedScope,recorded,↓reduceIte]
+    let row := u.family.body[p.slot.val]!
+    let ps : List Diagnostics.Substitution.Segment := [⟨row.toList,some ""⟩]
+    refine ⟨ps,rfl,by simp [ps,row],rfl,?_⟩
+    exact Diagnostics.Substitution.fold_column ps (Collection.site u.family p.slot.val p.env.keys)
+  | false =>
+    by_cases literal : Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val <;>
+      simp only [Emits,emittedSite,emittedScope,recorded,Bool.false_eq_true,literal,↓reduceIte] at h ⊢
+    · obtain ⟨_,_,mapped⟩ := h.mapping
+      exact ⟨_,mapped⟩
+    · obtain ⟨_,_,mapped⟩ := h.mapping
+      exact ⟨_,mapped.fragment,mapped.source,mapped.output,mapped.column⟩
 
 inductive Written (u : Use) (pad : String) : List (Pick u) → List ExpandedRow → Prop where
   | nil : Written u pad [] []

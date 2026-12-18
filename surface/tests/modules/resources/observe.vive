@@ -7,7 +7,7 @@ instantiate ReportWords worker_words w.Report
 instantiate ReportWords mirror_words m.Report
 
 pub fn run(flow value:word) -> tag first second third:word
-  return worker_words(e.run(w.Flow(flow), w.Value(value))?)?
+  return worker_words(e.run(w.Flow(flow), w.Value(value)))
 
 pub fn mirrored(flow value:word) -> tag first second third:word
-  return mirror_words(e.mirrored(m.Flow(flow), m.Value(value))?)?
+  return mirror_words(e.mirrored(m.Flow(flow), m.Value(value)))

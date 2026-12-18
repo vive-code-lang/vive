@@ -40,7 +40,7 @@ namespace slice_fill
   pub fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
     let current:SliceFillVisit<T>
     with move edit as scan seed
-      if remaining(&scan)? <= 1 fail
+      if remaining(&scan) <= 1 fail
       invoke visit scan current old ?
       pack visit current seed
 
@@ -60,7 +60,7 @@ namespace slice_fill
   # caller receives the unused seed; on a nonempty range it receives the old last value.
   pub fn last<T>(take edit) -> vec, retired:T ! edit
     with move edit as scan retired
-      left := remaining(&scan)?
+      left := remaining(&scan)
       guard left <= 1
       if left != 0 then invoke replace scan retired ?
       invoke finish .. either

@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Declarations
 import ViveProofs.Parser.Family.Lines.Defaults
-import ViveProofs.Parser.Family.Lines.ProjectedInputs
-import ViveProofs.Parser.Family.Lines.Staged
+import ViveProofs.Parser.Family.Lines.StaticInputs
 import ViveProofs.Parser.Family.Fragment.Series
 import ViveProofs.Parser.Family.Fragment.Locals
 
@@ -27,7 +26,7 @@ open Vive.Surface.Frame in
 private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bindings) (n : Nat) (a : FamilyFragment.Active) :
     Environment (u.scoped n a).bindings := by
   intro key value bound
-  rcases Fragment.scoped_binding bound with original | ⟨i,_,_,mode⟩
+  rcases Fragment.scoped_binding bound with original | ⟨i,_,rfl,_⟩
   · exact h _ _ original
   have nums : Written ((n :: a.root :: a.parents.map Prod.snd).map toString) := by
     intro _ hit
@@ -35,10 +34,7 @@ private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bi
     exact number j
   have stem := ((by decide : Single privateStem).append (nums.join (by decide : Single "_"))).append
     (by decide : Single "_")
-  have addr : Single (Fragment.localValue n a i) := stem.append (number i)
-  rcases mode with ⟨_,rfl,_⟩ | ⟨_,_,rfl,_⟩
-  · exact addr
-  · exact ((by decide : Single "{").append addr).append (by decide : Single "}")
+  exact stem.append (number i)
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem captured_text (r : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture) :
@@ -98,7 +94,7 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
   have begin_ := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
     (binder (v:=v) env (binding (key:=v.formal) env (by decide : Single "")))
-  change Single (captured r _ v).text
+  change Single (captured _ _ v).text
   rw [captured_text]
   cases eq : v.supplied? with
   | none => exact (begin_.append body).append (by decide : Single "")
@@ -161,19 +157,26 @@ end Invocation
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) (line : Single r.text) :
     OutputRows kids := by
   obtain ⟨scope,vals⟩ : Environment u.bindings ∧ Saved u := by
-    obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
-    dsimp only [Saved,Fragment.scopedIn]
-    exact completed (scopedBindings (arguments parsed) _ _) (omitted parsed).scoped (saved parsed).scoped_
+    obtain ⟨raw,parsed,selected⟩ := h.2.1.1
+    let issued := Fragment.scopedIn fs raw r.origin.number active
+    obtain ⟨env,values,defaults⟩ : Environment issued.bindings ∧ Saved issued ∧ Omitted issued := by
+      dsimp only [issued,Fragment.scopedIn,Saved,Omitted]
+      have scope := scopedBindings (arguments parsed) r.origin.number active
+      split
+      · exact ⟨scope,(saved parsed).scoped_,(omitted parsed).scoped⟩
+      · obtain ⟨full,vs⟩ := completed scope (omitted parsed).scoped (saved parsed).scoped_
+        exact ⟨full,vs,(omitted parsed).scoped⟩
+    refine ⟨resolveInputs selected defs.2 env defaults,?_⟩
+    rw [Declared.resolved_inputs selected]
+    exact values
   have books : Projection.Available u.books := by rw [h.2.1.collections]; exact defs.2
   obtain ⟨rows,got,rfl⟩ := h.2.2
   have body := provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line)
   apply (assigned scope vals line).append
   apply Invocation.groupRows
-  split
-  · intro row hit
-    obtain ⟨original,mem,rfl⟩ := List.mem_map.mp hit
-    exact body original mem
-  · exact projectInputs_single body
+  intro row hit
+  obtain ⟨original,mem,rfl⟩ := List.mem_map.mp hit
+  exact body original mem
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 

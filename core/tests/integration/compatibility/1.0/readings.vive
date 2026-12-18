@@ -11,4 +11,10 @@ fn summarize(val initial:Meter, meter again:Meter, previous:word):word
 
 pub fn readings(seed:word):word
   station := Station(Meter(seed))
-  return summarize(station.meter, ..station, again:station.meter, previous:reset(edit station)?)?
+  initial := station.meter
+  previous := reset(edit station)
+  return summarize(initial, ..station, again:station.meter, previous:previous)
+
+pub fn ordered_readings(seed:word):word
+  station := Station(Meter(seed))
+  return summarize(station.meter, ..station, again:station.meter, previous:reset(edit station))

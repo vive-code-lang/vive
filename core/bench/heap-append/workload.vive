@@ -31,21 +31,21 @@ pub family Append kind Item owned
 
   pub fn append_{kind}_run n mode -> result
     split, cap := 0, 0
-    append_split(n, mode, edit split, edit cap)?
+    append_split(n, mode, edit split, edit cap)
     rest := n - split
     let x y:Vector<Item>, a b:BinaryHeap<Item>
     buffer.init x cap ?
     using on fail x
       buffer.init y rest ?
       using on fail y
-      fill(edit x, n - 1, 0, split)?
-      fill(edit y, n - 1, split, n)?
-      a = heap_from_vector(move x)?
+      fill(edit x, n - 1, 0, split)
+      fill(edit y, n - 1, split, n)
+      a = heap_from_vector(move x)
     if !try invoke heap_from_vector(move y, b) then fault()
     using a
     using b
     on fail fault()
-    merge_heaps(edit a, edit b)?
+    merge_heaps(edit a, edit b)
     h := heap_len(&b)
     for i in ..16
       if !try invoke heap_pop(edit a, item) break
