@@ -198,6 +198,11 @@ Choosing `word` can change a later generic worker and its required
 grant. When the referents already agree, taking a snapshot can release
 a fresh owner at the arm exit, before the next call.
 
+If `pick(&row)` returns a loan and `use` takes `&u8`,
+`use(pick(&row), advance(edit row))` refuses the overlapping edit
+even when `pick` infers its result type. Write `saved:u8 := pick(&row)`
+and then `use(saved, advance(edit row))` to lend the earlier byte.
+
 Given `fn first<T>(a b:T):T => a` and `ready()` returning `bool`,
 `first(ready(), 1)` fails even when the destination is a `word`.
 Write `first(ready(), true)` to select `bool` or

@@ -3332,7 +3332,8 @@ be a name, a field or an indexed element. A generic read or `val`
 input infers the scalar type from a shared loan. With `n:&u8` and
 `fn sum<I:integer>(a b:I):I => a +% b`, `sum(n, 1)` and
 `sum(&n, 1)` use `u8`. In `sum(n, u16(1))`, the sum uses `u16`.
-A reference input keeps the loan live through the call. Reading a
+A reference input keeps the loan live through the call, including
+when it supplies the referent type for a nested call. Reading a
 value leaves any other live loan in force.
 [Read before a later edit](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 

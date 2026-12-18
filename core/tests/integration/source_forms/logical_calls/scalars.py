@@ -1077,6 +1077,26 @@ pub fn caller(n:u8, flag:bool) -> direct matched wide:word => inspect(&n, &n, fl
         assert observe(fn, 254, False) == (0, 1, 255)
         self.check_framed("sourceProgram")
 
+    def test_inferred_reference_result_retains_its_lender(self):
+        source = """fn pick<T>(x:&u8):&T@x
+  fail
+fn same(x:&u8):&u8@x => &x
+bind pick<u8> same
+fn fee(v:&u8,n:u8):word => word(v) + n
+fn bump(edit x:u8):u8
+  x = x +% 1
+  return x
+pub fn caller(n:u8):word
+  value := n
+  return fee(u8(pick(&value)),bump(edit value))
+"""
+        fn = self.export(source, [c.c_uint8], outputs=1)
+        assert observe(fn, 23) == (47,)
+        self.check_framed("sourceProgram")
+        for call in ("pick(&value)", "pick<u8>(&value)"):
+            self.source.write_text(source.replace("u8(pick(&value))", call))
+            self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_returned_reference_supplies_its_scalar_precision(self):
         fn = self.export("""fn hold<T>(x:&T):&T@x => &x
 fn step<I:integer>(x:I):I => x +% 1

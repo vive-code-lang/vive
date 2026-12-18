@@ -944,8 +944,6 @@ private def Evidence.integer (k : Evidence) := k matches .signed | .digits | .co
 
 private def Evidence.width (k : Evidence) := if k matches .signed then "i64" else "word"
 
-private def OperandWidth.needsLoanType (w : OperandWidth) := !w.literalData && !(w.kind matches .typed)
-
 private def selectionPrefix : Expr → Bool
   | .binary op .. => extremum op.text
   | _ => false
@@ -964,21 +962,13 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
     if let some target := ty <|> hint then
       if let some formal := h.calls.storageType? target then
         if let some t ← h.borrowedValue? formal e then return (some t,some t)
-      let loan := h.scalarLoan? target
-      if choice then
-        if let some scalar := loan then
-          if ← h.lendsResult e false then return (some target,hint)
-          return (some scalar,some scalar)
-      if h.shapes.isWord (loan.getD target) && (choice || (arithmeticInput e && contextualOperand e)) then
+      if let some scalar := h.scalarLoan? target then
+        if ← h.lendsResult e false then return (some target,hint)
+        if !choice && h.shapes.isWord scalar && ((← h.width e).kind matches .signed) then
+          return (ty,hint)
+        return (some scalar,some scalar)
+      if h.shapes.isWord target && (choice || (arithmeticInput e && contextualOperand e)) then
         return (some "word",some "word")
-      if let some scalar := loan then
-        let w ← h.width e
-        if !(w.kind matches .signed) then
-          unless ← h.lendsResult e false do return (some scalar,some scalar)
-        if w.needsLoanType then
-          if arithmeticInput e then return (some scalar,hint)
-          if h.shapes.fixedInteger scalar || (h.shapes.floatName? scalar).isSome then
-            return (some scalar,some scalar)
   return (ty,hint)
 
 /-- A scalar slot preserves the width and written arguments of a

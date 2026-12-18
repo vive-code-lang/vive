@@ -5021,7 +5021,9 @@ When a call argument, generic field or array element needs a scalar,
 `&place` supplies its current value just like a named or returned loan. If
 `first<T>(a b:T)` returns `a`, then `first(&x, bump(edit x))` returns
 the earlier value of `x`. Passing `&x` to a reference input keeps
-the loan live and rules out the overlapping edit. Detached scalar
+the loan live and rules out the overlapping edit. The same applies
+to a loan returned by a call, even when its type is inferred.
+Pass `u8(pick(&x))` to lend a copy of the byte. Detached scalar
 inputs to a physical expression call also take snapshots. A complete
 physical `invoke` binds the declared frame slots.
 [Scalar argument examples](../core/tests/integration/source_forms/logical_calls/scalars.py)
