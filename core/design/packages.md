@@ -5569,9 +5569,10 @@ interface forwards type arguments to a public worker, the approval
 includes that worker and its arguments. Extracting a private forwarding
 worker preserves the association.
 
-For an exclusive slice, the operation names the authored procedure and
-its type arguments even when a bounded worker calls the host. Earlier
-draft reports could omit these `operations`. Repack the suppliers,
+If a helper passes its exclusive slice to an imported `debit<u16>`,
+the authority lists the public `debit` and its `u16` argument even
+when a private specialization makes the host call. Earlier draft
+reports could omit these `operations`. Repack the suppliers,
 compare each operation with its C symbol or disposer, and check the
 charges on both exits before approving the revised `providers`.
 

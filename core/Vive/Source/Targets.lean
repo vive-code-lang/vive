@@ -112,10 +112,12 @@ where
 def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) :=
   mapApplications words (mapName resolve)
 
-def ofInstruction : Instruction → List String
-  | .invoke call => [name call.target]
-  | .supplied call => [name call.target]
-  | .text words => selected words name
+@[inline] def ofInstructionAs (project : String → α) : Instruction → List α
+  | .invoke call => [project call.target]
+  | .supplied call => [project call.target]
+  | .text words => selected words project
+
+def ofInstruction (ins : Instruction) := ofInstructionAs name ins
 
 def mapInstruction [Monad m] (ins : Instruction) (resolve : String → m String) : m Instruction := do
   match ins with

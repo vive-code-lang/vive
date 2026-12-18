@@ -1112,14 +1112,17 @@ pub fn debit<T>(edit child:mutslice<word>):word => {first}()
 fn premium(edit child:mutslice<word>):word => {second}()
 bind debit<u16> premium
 """
-    client = """pub fn price():word
+    client = """fn premiumPrice(edit child:mutslice<word>):word => debit<u16>(edit child)
+pub fn price():word
   using data:buffer<word> := ..0
   first := debit<u8>(edit data[..])
-  second := debit<u16>(edit data[..])
+  second := premiumPrice(edit data[..])
   return first *% 100 +% second
 """
     original = source.format(first="east", second="west")
     supplier = package(work, "rates", original)
+    version = supplier / "vive.toml"
+    version.write_text(version.read_text().replace('version="1"', 'version="1<2"'))
     app = package(work, "payer", "import rates (debit)\n" + client, "rates")
     offer = invoke(app, "contract", "--entry", "price")
     sample = work / "inline.vive"
@@ -1184,9 +1187,10 @@ bind levy<u16> premium
 """
     override = "bind levy<u8> local\n"
     client = """pub import rates (levy as bid, premium)
+fn charge(edit child:mutslice<word>):word => bid<u8>(edit child)
 pub fn buy():word
   using data:buffer<word> := ..0
-  return bid<u8>(edit data[..])
+  return charge(edit data[..])
 """
     verify, pin = loan_clients(work, "rates", "bid", client)
     app = work / "watcher"
@@ -1199,6 +1203,8 @@ pub fn buy():word
     bindings = dict(interface["contracts"]["bindings"])[names["bid"]]
     assert {target for _, target in bindings["targets"]} == {None, names["premium"]}
     assert invoke(app, "run", "--entry", "buy")["result"] == 11
+    verify(source.replace("levy<u16> premium", "levy<u16> local") + "bind levy<u8> premium\n")
+    assert invoke(app, "run", "--entry", "buy")["result"] == 7
     pin(offer["bid"], client)
     verify(source + override)
     verify(source, "bid.bindings changed")

@@ -82,9 +82,8 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   refine ⟨c,?_⟩
   rw [←last]
   cases Except.ok.inj done
-  have notes : metadata (annotated c ln) = metadata (annotated c original) :=
-    congrArg (annotated c) same
-  exact put final (annotated c ln) notes orig_ _ c.op
+  have notes := congrArg (fun l => metadata (annotated c l)) same
+  exact put (original := annotated c original) final (annotated c ln) notes (c.carried orig_) _ c.op
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/

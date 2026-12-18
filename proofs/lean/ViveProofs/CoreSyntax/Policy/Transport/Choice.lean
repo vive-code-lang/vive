@@ -65,12 +65,27 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   selected : callTarget p methods decl inferred = .ok (target,types)
   issued : ∃ frame, resolveCall p methods (.ofProc frame) decl inferred actuals inputs = .ok (operation target types actuals)
 
-/-- On dispatch, preserve the requested method's inferred types and spawn
-    authority even if the implementation has fewer parameters. -/
+/-- The lexical request names the original call. If that name is an alias
+    and dispatch replaces the method, the physical row identifies the
+    requested declaration so the role can travel to another package. -/
+def Choice.carrier (c : Choice p scope methods d ln inv) : Invocation :=
+  {inv with target := if c.target.name == c.decl.name || c.key == c.decl.name then inv.target else c.decl.name}
+
+/-- Keep the inferred operands and spawn authority of the declaration. -/
 def annotated (c : Choice p scope methods d ln inv) (site : Line) :=
   {site with
+    content := if c.target.name == c.decl.name || c.key == c.decl.name then site.content else .invoke c.carrier
     requiresSpawn := site.requiresSpawn || c.decl.spawn? == some true
     resolvedCall := if c.target.name == c.decl.name then site.resolvedCall else some c.inferred}
+
+theorem Choice.carried (c : Choice p scope methods d ln inv) (hit : site.content.call? = .ok (some inv)) :
+    (annotated c site).content.call? = .ok (some c.carrier) := by
+  unfold annotated
+  dsimp only
+  split
+  · rename_i direct
+    simpa only [Choice.carrier,direct,↓reduceIte] using hit
+  rfl
 
 theorem Choice.typed (c : Choice p scope methods d ln inv) :
     ∃ frame args, callTypes c.decl (.ofProc frame) c.spelled args methods = .ok c.inferred := by
