@@ -171,7 +171,7 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
       (c.placeExpr (site.token parts.head!))
     let e ← Parser.postfix base
     return (ordinaryWindow? (fun _ => false) e).elim (.resident e) (fun (a,n) => .window src a n)
-  let selected := (memberPath? c.values? src site).filter fun p => (fieldPath p).1 matches .index ..
+  let selected := (memberPath? c.values? src site).filter Expr.isIndexed
   return selected.elim (.place src) CallOperand.resident
 
 /-- Keep computations and typed selectors as written. Physical names

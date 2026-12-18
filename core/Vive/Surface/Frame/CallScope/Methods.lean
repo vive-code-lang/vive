@@ -118,7 +118,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let place := fields.foldl (fun e key => selectedField cursor.values? e (t.toSite.token key)) start
   let named ← typeOf (selectedPath cursor.values? key)
   let some ty ←
-    if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named
+    if named.isNone && place.isIndexed then indexedType place else pure named
     | return none
   if s.writesBytes t.selectorSite ty method then return none
   let target ← liftM <| s.requireMethod cursor.path t.selectorSite ty method

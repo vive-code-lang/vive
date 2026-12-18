@@ -124,8 +124,7 @@ private def OperandContext.acceptsWidth (h : OperandContext m) (t : Core.Ty)
 /-- A typed alternative can hide an unresolved choice. -/
 private def OperandContext.nestedWidth? (h : OperandContext m) (e : Expr) (ty : String) : Option Core.Ty := do
   let .call {text := "if word", ..} ⟨[_,a,b]⟩ := e | none
-  let choice := fun x : Expr => x matches .call {text := "if word", ..} _
-  guard (choice a || choice b)
+  guard (a.isChoice || b.isChoice)
   let v := (h.shapes.scalarLoan? ty).getD ty
   (h.shapes.scalar? v).filter (·.intDomain?.isSome)
 
@@ -149,7 +148,7 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (declared : Nat) 
     if fresh then
       if let some node ← h.yieldNetwork? e then return {ty? := none,loan := some false,node? := some node}
   if let some t ← h.yieldType? e then
-    let choice := e matches .call {text := "if word", ..} _
+    let choice := e.isChoice
     if !scalar && choice && (h.calls.storageType? t).any Callables.choiceView then
       if let some infer := h.valueType? then
         let actual ← infer e

@@ -162,7 +162,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let calls := (← get).calls
   let requested := target.bind calls.storageType?
   if !(e matches .unary ..) && (requested matches some (.slice _)) &&
-      Callables.entireWindow first count && ((fieldPath parent).1 matches .index ..) then
+      Callables.entireWindow first count && parent.isIndexed then
     if let some loan ← eval.lendCell? parent dest from_ false then return loan
   let some source := calls.storageType? from_ | invalidWindow site from_
   let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested layout

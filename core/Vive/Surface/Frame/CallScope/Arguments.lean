@@ -280,7 +280,7 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
   let some carrier := shapes.scalar? target | declared
   if !shapes.integerCarrier carrier then some target
   else if target != "word" &&
-      (arithmeticInput e || (e matches .call {text := "if word", ..} _) || booleanSyntax e || contextualInteger e) then some target
+      (arithmeticInput e || e.isChoice || booleanSyntax e || contextualInteger e) then some target
   else declared
 
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool

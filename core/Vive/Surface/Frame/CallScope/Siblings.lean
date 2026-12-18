@@ -461,7 +461,7 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables) (place : 
   -- first can otherwise reserve the parent of the next result.
   let project := windows.dropLast.any fun e => match e with
     | .window root _ first count => match (fieldPath root).1 with
-      | .index p .. => ((fieldPath p).1 matches .index ..) || !Callables.entireWindow first count
+      | .index p .. => p.isIndexed || !Callables.entireWindow first count
       | _ => false
     | _ => false
   let related (e x : Expr) := sameWindowParent place e x || (project && sharesResident place e x true)

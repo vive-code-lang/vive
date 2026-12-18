@@ -94,11 +94,17 @@ variable {keep : Expr → Bool} {read : List String → Parse String} {rule : Re
 def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
   ∀ {s n t}, Reads (read [",",")","[","=>"]) s n t ↔ rule s n t
 
+private theorem indexed_members (e : Expr) (tail : List String) :
+    e.isIndexed = ((e.members Token.text false tail).1 matches .index ..) := by
+  cases e <;> try rfl
+  case field base t => exact indexed_members base (t.text :: tail)
+
 private theorem place_using (root : ReadsRoot read rule) :
     Reads (Frame.parsePlaceOperand read) s x t ↔ Place rule ReadExpr s x t := by
   unfold ReadsRoot at root
   simp [Frame.parsePlaceOperand,Place,root,reads_ite,postfix_iff,residentBase,and_assoc,exists_and_left]
-  rfl
+  rw [show Expr.isIndexed = (fun e => (Frame.fieldPath e).1 matches .index ..) from
+    funext fun e => indexed_members e []]
 
 private theorem computed_iff :
     Reads (Frame.computedOperand? keep) s (some e) t ↔ Computed keep ReadExpr s e t := by

@@ -60,6 +60,8 @@ def membership (op : String) := op == "in []" || op == "in bytes" || (inclusiveR
 /-- A synthesized integer has a location but no authored spelling. -/
 def Expr.literalAt (site : Site) (n : Nat) : Expr := .literal (site.token "") n
 
+def Expr.isChoice (e : Expr) := e matches .call {text := "if word", ..} _
+
 def Expr.site : Expr → Site
   | .literal t _ => t.toSite
   | .boolean s _ | .index _ s _ | .window _ s .. => s
@@ -83,6 +85,11 @@ def Expr.bareName? : Expr → Option Token
   | .field base t => if written && t.constructorName.isSome then (src,rest)
     else base.members key written (key t::rest)
   | _ => (src,rest)
+
+/-- A field of an indexed item still uses that item's coordinates. -/
+def Expr.isIndexed : Expr → Bool
+  | .field src _ => src.isIndexed
+  | e => e matches .index ..
 
 @[inline] def Expr.placePath? (src : Expr) (key : Token → α) : Option (Token × List α) :=
   match src.members key with

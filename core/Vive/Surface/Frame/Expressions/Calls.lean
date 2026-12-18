@@ -40,7 +40,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
         if st.calls.aggregatePlace st.shapes st.types st.logical.readOnly callee f path then return some (n,keys)
     return none
   -- An indexed loan evaluates its subscripts as a regular borrow expression.
-  if marker == "&" && mode == marker && ((fieldPath arg).1 matches .index ..) then return none
+  if marker == "&" && mode == marker && arg.isIndexed then return none
   let place := placePath (if arg matches .window .. then wireSource arg else arg)
   let reason ← match place with
     | some (n,_) =>
@@ -428,7 +428,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         let bits := (← bitField? bindingType a).isSome
         let range := if bits then none else some arg
         let source := residentRoot arg
-        let row := (fieldPath source).1 matches .index ..
+        let row := source.isIndexed
         let cut := range matches some (.window ..)
         let typed? ← byteProjection? (if cut then source else a)
         if row || cut then

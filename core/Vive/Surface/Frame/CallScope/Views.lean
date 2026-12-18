@@ -149,6 +149,8 @@ def expressionResult [Monad m] (calls : Callables) (place : String → String) (
   if sources.names.any Core.ByteLiterals.quoted then return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 
+def viewDescriptor (ty : Core.Ty) := ty.isWindow || (ty matches .slice _)
+
 def entireWindow (first count : Expr) :=
   first matches .literal _ 0 && count matches .name {text := "..", ..}
 
@@ -178,9 +180,9 @@ def literalLenders [Monad m] (calls : Callables) (place : String → String) (ty
 def initialType [Monad m] (calls : Callables) (sig : Source.Signature) (place : String → String)
     (lookup : String → Option String) (ty : String) (e : Expr)
     (captured? : String → String → Option String) (resolve : Producer m) : m String := do
-  unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
+  unless e.isChoice && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
-  let intermediate := (target.isWindow || target matches .slice _) && intermediateView true e false
+  let intermediate := viewDescriptor target && intermediateView true e false
   let stored := target.readsOctets
   unless stored || (target matches .slice _ | .packedBytes true _) || intermediate do return ty
   let some sources ← (windowSources? place (producers calls place captured? resolve) e {}).run | return ty
@@ -241,8 +243,6 @@ def octetSequence (ty : Core.Ty) : Bool :=
 
 def byteStorage (ty : Core.Ty) : Bool :=
   ty.octetCarrier.isByteView || octetSequence ty
-
-def viewDescriptor (ty : Core.Ty) := ty.isWindow || (ty matches .slice _)
 
 def choiceView (ty : Core.Ty) :=
   ty.isWindow || ty.sliceElement?.isSome
@@ -305,26 +305,6 @@ private def indexedSource? : Expr → Option Expr
   | .field src _ => indexedSource? src
   | .index src .. => indexedSource? src <|> some src
   | _ => none
-
-private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
-    Expr → m (Option Core.Ty)
-  | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
-    let some ty ← windowChoice? declared yes | return none
-    return if (← windowChoice? declared no) == some ty then some ty else none
-  | .window place .. => do
-    let some ty ← declared place |
-      -- Cutting an octet slice again keeps it a slice. A computed
-      -- writable view cannot pass its permissions through a shared cut.
-      return (← windowChoice? declared place).filter (· == .slice .octet)
-    if ty matches .owner | .ref .owner | .span then return some .span
-    if let .view _ elem := ty then return some (.view false elem)
-    if let .array _ elem := ty then
-      if let some src := indexedSource? place then
-        if (← declared src) matches some (.view ..) then return some (.view false elem)
-    return (sharedElement? ty).map Core.Ty.slice
-  | e@(.name _) | e@(.call ..) => do
-    return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
-  | _ => pure none
 
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
@@ -397,15 +377,6 @@ where
     | .window parent .. | .field parent .. => evaluated parent
     | .call .. | .awaitTask .. => true
     | _ => false
-
-/-- Hold a selected descriptor so its coordinates run once and subsequent
-    bounds use its layout. Here we inspect only the place types. -/
-def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
-    (e : Expr) : m (Option Core.Ty) := do
-  unless (indexedSource? e).isSome || (e matches .call {text := "if word", ..} _) do return none
-  if let some (_,ty) ← s.byteReceiver? declared e then
-    if ty.byteCarrier == .bytes || ty.isByteView && (e matches .call ..) then return some ty
-  windowChoice? declared e
 
 def byteFieldType? (s : Callables) (ty : String) (key : Token) : Option String := do
   guard (s.byteName key)
@@ -505,6 +476,36 @@ def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty)
       return ("view.open",.view writable elem)
     return ("slice.open",.slice elem)
 
+/-- Hold a selected view only when the arms agree. A cut of a
+    computed descriptor can retain packed units or an octet slice. -/
+def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option Core.Ty) := do
+  if e.isChoice then return ← infer e
+  unless e.isIndexed do return none
+  return (← stored e).filter (·.byteCarrier == .bytes)
+where
+  stored (term : Expr) : m (Option Core.Ty) := do
+    if let .field src key := term then
+      if let some (_,role) ← s.byteField? declared src key then return role.view? false
+    declared term
+  infer : Expr → m (Option Core.Ty)
+    | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+      let some ty ← infer yes | return none
+      return if (← infer no) == some ty then some ty else none
+    | .window place .. => do
+      let ty? ← if (place matches .window ..) || place.isChoice then
+          pure ((← infer place).filter (fun t => t.isByteView || t == .slice .octet))
+        else stored place
+      let some ty := ty? | return none
+      if let .array _ elem := ty then
+        if let some src := indexedSource? place then
+          if (← declared src) matches some (.view ..) then return some (.view false elem)
+      return (inline typedWindow? ty false none).map Prod.snd
+    | term => do
+      return (← stored term).filter fun ty =>
+        if term matches .name _ | .call .. then ty.isView || (ty matches .slice _)
+        else ty.isByteView
+
 def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
     Option (String × String) := do
   let (op,ty) ← typedWindow? (← s.storageType? parent) edit (dest.bind s.storageType?)
@@ -539,7 +540,7 @@ def traversal {m} [Monad m] (declared : Expr → m (Option Core.Ty))
 
 /-- Hold the selected descriptor while later arguments run. -/
 def selectedWindow? (e : Expr) : Option Expr :=
-  if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
+  if e.isChoice then some (fullWindow e) else none
 
 /-- Only a type alias can hide the shared or exclusive slice constructor. -/
 private def sliceInput (s : Callables) (edit : Bool) (ty : String) : Bool := Id.run do
@@ -590,7 +591,7 @@ def indexedLoan? (s : Callables) (target : Option String) (src : String) (view :
   let ty ← target
   guard (ty != "word" && ty != src && unanchored ty != src)
   let dst ← s.storageType? ty
-  guard (dst.isWindow || (dst matches .slice _))
+  guard (viewDescriptor dst)
   let item ← s.storageType? src
   if view then
     guard (dst.isWindow && (item matches .array ..))

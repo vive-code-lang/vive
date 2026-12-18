@@ -289,7 +289,7 @@ private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.
 private def OperandContext.suppliesShape (e : Expr) (formal : Core.Ty) : m Bool := do
   let ty := formal.referent
   if ty matches .var _ then
-    return !((formal matches .ref _) && (e matches .call {text := "if word", ..} _))
+    return !((formal matches .ref _) && e.isChoice)
   let .call t xs := e | return false
   if let .named n _ := ty then
     if ((h.shapes.lookup? n).bind (·.case? t.operandName.text)).isSome then return false
@@ -417,18 +417,22 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x => h.inspect expected x
   | e@(.call {text := "if word", ..} ⟨[_,x,y]⟩) =>
     h.reuse (.written expected h.valueType?.isSome) e <| do
-      let item := h.writtenChoice x y (← h.inspect expected x) (← h.inspect expected y)
-      let some first := item.spelling? | return item
-      unless (h.calls.storageType? first).any Callables.byteStorage do return item
+      let a ← h.inspect expected x
+      let b ← h.inspect expected y
+      let item := h.writtenChoice x y a b
+      -- An octet slice can describe an array cut backed by an indexed view.
+      unless item.spelling? == some (Core.Ty.slice .octet).spelling do return item
+      -- A held parent must agree with each nested choice. When a
+      -- child already checked this spelling, its check still holds.
+      if x.isChoice && a.spelling? == item.spelling? || y.isChoice && b.spelling? == item.spelling? then return item
       let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
       return {item with spelling? := some (h.calls.spelling ty)}
   | .literal .. => pure (unknown .digits)
   | .boolean .. => pure (fixedType "bool")
   | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
   | e@(.window parent ..) | e@(.unary {text := "edit", ..} (.window parent ..)) => do
-    if let some ty := h.declared e then return fixedType ty
-    if (parent.members id).1 matches .index .. then
-      if let some query := h.valueType? then return fixedType (← query e)
+    if let some query := h.valueType? then
+      if parent.isIndexed then return fixedType (← query e)
     let src ← h.inspect (some openArgument) parent
     return ⟨src.spelling?.bind (fun t => (h.calls.window? t (e matches .unary ..)).map Prod.snd),.typed⟩
   | e@(.field parent field) | e@(.unary {text := "edit", ..} (.field parent field)) => do
@@ -833,7 +837,7 @@ private def OperandContext.borrowedValue? (target : String) (e : Expr) : m (Opti
   let .ref t := formal | return none
   unless t matches .named .. | .array .. | .buf _ | .var _ do return none
   if ← h.lendsResult e then return none
-  if e matches .call {text := "if word", ..} _ then
+  if e.isChoice then
     if (← h.sharedChoice? e).isNone then return none
   return some (h.calls.spelling t)
 
@@ -990,7 +994,7 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
 @[inline] def OperandContext.inputReceiver (c : Callable) (e : Expr) (f : Source.Formal)
     (hint : Option String) : m (Option String × Option String) := do
   let ty := c.inputType? h.calls h.shapes e f hint
-  let choice := e matches .call {text := "if word", ..} _
+  let choice := e.isChoice
   if arithmeticInput e || (e matches .call ..) then
     if let some target := ty <|> hint then
       if let some t ← h.borrowedValue? target e then return (some t,some t)
@@ -1008,7 +1012,7 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
     a shared view before a later operand reads their parents. -/
 def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
     (declared : Expr → m (Option Core.Ty)) : m (Option String) := do
-  unless e matches .call {text := "if word", ..} _ do return none
+  unless e.isChoice do return none
   let h ← context
   let some dst := h.calls.storageType? ty | return none
   unless Callables.viewDescriptor dst do return none
@@ -1033,7 +1037,7 @@ def inputView? (e : Expr) (ty : String) (context : m (OperandContext m))
     computed operand. A call can accept the result hint directly. -/
 @[inline] def OperandContext.needsInputSlot (e : Expr) (ty : String) : m Bool := do
   let some carrier := h.shapes.scalar? ty
-    | return (e matches .call {text := "if word", ..} _) && (h.scalarLoan? ty).isSome
+    | return e.isChoice && (h.scalarLoan? ty).isSome
   if carrier == .boolean || h.shapes.integerCarrier carrier false then return !(e matches .name _)
   if carrier == .word || resultCall e then return false
   return (← h.width e).floatContext e
@@ -1069,7 +1073,7 @@ private def OperandContext.defaultInteger (ty : String) :=
   return (decimalAtom? e).isSome || (← h.evidence e).takesFloat
 
 def OperandContext.untypedInteger (e : Expr) : m Bool := do
-  if e matches .call {text := "if word", ..} _ then
+  if e.isChoice then
     if let some result ← h.network .value e then
       return (TypeNet.literalEvidence result .typed).integer
   return (← h.width e).kind.integer
