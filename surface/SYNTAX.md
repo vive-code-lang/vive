@@ -3906,6 +3906,8 @@ that result. Otherwise bind the owners before the choice or read
 a scalar value in the arm. The arm releases its other temporary
 owners before the choice continues. A match can keep the owners for
 one loan and read a scalar for another position in the same tuple.
+A loan yielded to `_` still runs and releases its temporary owners
+at the arm exit.
 One arm can lend a fresh buffer through a slice and another
 through a reference to the whole buffer. Both keep the same owner type.
 See [`choose_lent`](../core/tests/integration/place_values/values.vive)

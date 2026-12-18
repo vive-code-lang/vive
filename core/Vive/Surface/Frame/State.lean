@@ -66,8 +66,12 @@ def BlockValue.lenders? (b : Option BlockValue) (dst : String) :=
   b.bind fun block => block.join?.bind (·.homes.lookup dst)
 
 def BlockValue.yielded (destinations : Array String) : BlockValue → BlockValue
-  | .slots names _ join keep reads =>
-    .slots names (destinations.map some) {join with yields := join.yields+1} keep reads
+  | .slots names _ join keep reads => Id.run do
+    let mut homes := join.homes
+    unless homes.isEmpty do
+      for n in names, dst in destinations do
+        if n.text == "_" then homes := homes.filter (·.1 != dst)
+    return .slots names (destinations.map some) {join with homes, yields := join.yields+1} keep reads
   | b => b
 
 def BlockValue.owners (result : Option BlockValue) : Except String (List String) := do

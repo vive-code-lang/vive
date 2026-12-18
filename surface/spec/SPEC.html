@@ -2963,7 +2963,9 @@ Extra reborrows leave the acquisition order unchanged.
 A match checks each yielded operand separately. If a later arm supplies a scalar
 value in one position, earlier loans in that position are read
 before the next operand. The arm releases the owners of those
-snapshots on exit. Owners backing other loans survive the join.
+snapshots on exit. A loan yielded to <code>_</code> still evaluates at its
+operand. Its temporary owners are released on that arm's exit.
+Owners backing surviving loans stay live across the join.
 Only the selected arm acquires owners. Each scope releases them
 in reverse order. Bind the owners before the choice if the types
 or order differ. Creating the owners first can allocate or refuse

@@ -1100,7 +1100,8 @@ loan occupy matching slots in acquisition order. When a call opens
 a slice of a fresh array or buffer, the owner slot has the type of
 the whole array or buffer. A tuple yield that
 supplies a scalar snapshot emits the read at that operand and releases
-its temporary owners at the arm exit. Each surviving loan retains
+its temporary owners at the arm exit. A loan in an ignored tuple
+position also releases its temporary owners there. Each surviving loan retains
 its owners in the enclosing scope. Each arm starts with the
 obligations left by the test.
 [Surface reference choices](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)

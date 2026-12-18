@@ -34,22 +34,22 @@ def yieldValue (t : Token) : Compile Unit := do
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slots names places join keep inferred =>
-    let destinations ← if names.size > 1 then do
-        if places.isEmpty then withScope do
-          let here ← State.mark <$> get
-          let slots ← tupleValues names true #[] true
-          closeYield here
-          return slots
-        else tupleValues names false places inferred.isSome
-      else do
-        let value ← syntaxP resultOperand
-        expect ";"
-        let dst ← if let some dst := places[0]?.join then
-            if inferred.isSome then yieldSlot dst value else pure dst
-          else freshSlot (← initialHint value true)
-        yieldOperand (some dst) value (expressionTo dst value) (fun _ => dst)
-        pure #[dst]
-    modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.yielded destinations)}
+    let save : Array String → Compile Unit := fun slots =>
+      modify fun s => {s with blockValue? := s.blockValue?.map (BlockValue.yielded slots)}
+    if names.size > 1 then
+      if places.isEmpty then withScope do
+        let here ← State.mark <$> get
+        save (← tupleValues names true #[] true)
+        closeYield here
+      else save (← tupleValues names false places inferred.isSome)
+    else
+      let value ← syntaxP resultOperand
+      expect ";"
+      let dst ← if let some dst := places[0]?.join then
+          if inferred.isSome then yieldSlot dst value else pure dst
+        else freshSlot (← initialHint value true)
+      yieldOperand (some dst) value (expressionTo dst value) (fun _ => dst)
+      save #[dst]
     closeYield keep
     Expressions.jump t.toSite join.label
 

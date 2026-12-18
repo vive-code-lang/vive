@@ -38,23 +38,22 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => exitValue site ok false values
   | .slots names places join keep inferred =>
-    let destinations ← if names.size > 1 then do
-        let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
-        let slots ← if places.isEmpty then nested do
-            let here := markOf (← get).scope.closing
-            let slots ← tuple names.toList true es [] true
-            closeYield here
-            return slots
-          else tuple names.toList false es places.toList inferred.isSome
-        pure slots.toArray
-      else do
-        let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-        let dst ← if let some dst := places[0]?.join then
-            if inferred.isSome then yieldSlot dst e else pure dst
-          else temporary (← initialHint e true)
-        discard <| yieldOperand (some dst) e (valueInto e dst) (fun _ => dst)
-        pure #[dst]
-    modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.yielded destinations)}
+    let save : Array String → Read Unit := fun slots =>
+      modify fun s => {s with blockValue? := s.blockValue?.map (Surface.Frame.BlockValue.yielded slots)}
+    if names.size > 1 then
+      let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
+      if places.isEmpty then nested do
+        let here := markOf (← get).scope.closing
+        save (← tuple names.toList true es [] true).toArray
+        closeYield here
+      else save (← tuple names.toList false es places.toList inferred.isSome).toArray
+    else
+      let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
+      let dst ← if let some dst := places[0]?.join then
+          if inferred.isSome then yieldSlot dst e else pure dst
+        else temporary (← initialHint e true)
+      discard <| yieldOperand (some dst) e (valueInto e dst) (fun _ => dst)
+      save #[dst]
     closeYield keep
     goto site join.label
 

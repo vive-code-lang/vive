@@ -741,8 +741,13 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in range(3)] == [173, 194, 75]
         self.check_framed("sourceOwnership", "selectedExecution")
         outside = source.replace("  price tax :=", "  held:u8 := 7\n  price tax :=")
-        self.source.write_text(outside.replace("amount(issue(u8(7)))", "&held"))
+        mixed = outside.replace("amount(issue(u8(7)))", "&held")
+        self.source.write_text(mixed)
         self.assert_rejected([VIVE, "check", self.source], "Bind the owners")
+        ignored = mixed.replace("price tax :=", "_ tax :=").replace("word(price) * 10 + tax", "tax")
+        fn = self.export(ignored, [WORD], outputs=1)
+        assert [observe(fn, n)[0] for n in range(3)] == [3, 4, 5]
+        self.check_framed("sourceOwnership", "selectedExecution")
 
     def test_selected_loan_infers_the_named_constructor_field(self):
         fn = self.export("""record Item<T> mark:T data:owner
