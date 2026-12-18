@@ -4333,16 +4333,19 @@ pub fn quote():word => width<Current>()
 
     def test_template_types_keep_their_commas_and_lexical_counts(self):
         seller = """codes Fee = Width=2
+pub fragment First(place dst,x:array<u8, Fee::Width + 1>)
+  dst = word(x[0])
 pub fragment Size(place dst,p:bool,q:bool,syntax enabled=true,syntax T=array<u8,Fee::Width+1>)
   if p && q && enabled
     dst = sizeof<T>()
 """
-        source = """import model (Size)
+        source = """import model (First, Size)
 codes Fee = Width=3
 record Pair<L,R> left:L right:R derive copy forget
 pub fn quote():word
   n := 0
-  dst := 1
+  dst := 0
+  expand First(dst,[u8(1),u8(0),u8(0)])
   expand Size(n,n<dst,dst>[0][0],..)
   expand Size(..,true,dst<n,(n > dst),Pair<u8[2],array<u8, (Fee::Width + 3)>>)
   return n *% 10 +% dst

@@ -1597,7 +1597,9 @@ record can hold borrowed fields.</p>
 explicit type arguments. Core calls the three types <code>ref&lt;T&gt;</code>,
 <code>array&lt;T,n&gt;</code> and <code>slice&lt;T&gt;</code>. For example, <code>sizeof&lt;u8[4]&gt;()</code> returns 4.
 Counts in <code>T[n]</code> and <code>array&lt;T,n&gt;</code> use the same arithmetic in calls, aliases
-and fields. A parenthesized count in a type argument can span lines in
+and fields. If <code>Lane</code> names a catalog in the fragment’s module, the
+capture <code>x:array&lt;u8,Lane::First + 1&gt;</code> uses that catalog.
+A parenthesized count in a type argument can span lines in
 an indented or <code>=&gt;</code> body. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets <code>width</code> to <code>u8(3)</code>,
 <code>array&lt;u8,width&gt;</code> has three elements. The count

@@ -710,7 +710,11 @@ records the type even when an earlier `syntax C=Coin` supplies
 it to `word(C(255) +% 1)`. With `syntax I=rates, syntax T=Price, n=I.{T}.max`,
 the approval includes `rates.Price`. With `static level=2` before
 `syntax T=Price{level}`, the same default selects `rates.Price2`.
-The caller can still supply either name or a different level.
+With `static base=u8(255), static level=(base +% 3)`, the byte sum
+wraps to 2. The approval records `rates.Price2` and keeps
+`(base +% 3)` as the default for `level`. Supplying `u8(0)` for
+`base` selects `rates.Price3`. The caller can also override either
+name or the level.
 If the module or type name is required, the caller chooses the type.
 
 A bare syntax path and a syntax list keep their labels. For example,
@@ -2588,8 +2592,11 @@ just as `p:Measures` does. In `syntax T=Measures, p=make<{T}>(1)`,
 the earlier default supplies the type. A quoted input also works, as in
 ``syntax `word`=Measures, p=make<`word`>(1)``. If `Tier::Base` is 2,
 `static n=Tier::Base, p=make<Measures{n}>(1)` exposes `Measures2`
-and its provider roles. If `n` is required, the type stays open. Other
-literal type arguments still count. Opaque storage stays private.
+and its provider roles. Writing `p=make<Measures{(Tier::Base)}>(1)`
+exposes the same type. A calculation can use earlier input defaults.
+If `n` is required, a name computed from `n`
+stays open. Other literal type arguments still count. Opaque storage
+stays private.
 `package contract --entry` uses the same public names as a full review.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.

@@ -117,7 +117,7 @@ pub fragment Pick(place out, place src, syntax path=Label.bit_width, syntax rows
     out += src.{key} +% price
 pub fragment ReadPrice(place out, place src, syntax I=rates, syntax T=Header, syntax field=I.{T}.tag)
   bytes.read(out,src,field)?
-pub fragment Maximum(place out, syntax I=rates, static level=2, syntax T=Amount{level}, n=I.{T}.max)
+pub fragment Maximum(place out, syntax I=rates, static base=u8(255), static level=(base +% 3), syntax T=Amount{level}, n=I.{T}.max)
   out = word(n)
 pub fn quote() -> out:word
   expand Maximum(out)

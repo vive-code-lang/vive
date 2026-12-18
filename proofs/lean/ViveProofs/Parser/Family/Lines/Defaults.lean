@@ -17,6 +17,44 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   dsimp only
   split <;> exact h
 
+open Std DHashMap.Internal Vive.Surface.Frame.Substitution in
+/-- Restricting the role map keeps the entry of each bound name. -/
+private theorem visible_key (keys : LocalKeys) (env : Bindings) {n v : String} (hit : env[n]? = some v) :
+    (keys.filter fun k _ => env.contains k)[n]? = keys[n]? := by
+  change DHashMap.Const.get? (keys.inner.filter fun k _ => env.contains k) n = DHashMap.Const.get? keys.inner n
+  rw [DHashMap.Const.get?_eq_get?,DHashMap.Const.get?_eq_get?]
+  apply Option.ext
+  intro entry
+  simp only [Option.mem_def,← DHashMap.mem_toList_iff_get?_eq_some,DHashMap.toList,Raw.toList_eq_toListModel,DHashMap.filter]
+  rw [Raw₀.toListModel_filter.mem_iff]
+  simp [Std.HashMap.contains_eq_isSome_getElem?,hit]
+
+open Diagnostics.Substitution Vive.Surface.Frame.Substitution in
+/-- Literal tokens cannot read an input key. For a substituted token the
+    environment already contains that name, even for a braced hole. -/
+private theorem parts_visible (env : Bindings) (src : String) (keys : LocalKeys) (xs : List Char) (q : Qualifier) :
+    let full := some {source := src,keys : LocalRow}
+    let earlier := some {source := src,keys := keys.filter fun k _ => env.contains k : LocalRow}
+    parts env xs q earlier = parts env xs q full := by
+  intro full earlier
+  have binding (mode : Qualifier) n label joins count :
+      mode.binding? env n label joins earlier count = mode.binding? env n label joins full count := by
+    unfold Qualifier.binding?
+    cases h : env[n]? with
+    | none => rfl
+    | some _ => simp only [earlier,full,Option.bind,visible_key keys env h]; rfl
+  have hole n embedded count : holeCell env n embedded earlier count = holeCell env n embedded full count := rfl
+  have next (mode : Qualifier) c cs :
+      Diagnostics.Substitution.token mode env c cs earlier = Diagnostics.Substitution.token mode env c cs full := by
+    simp only [Diagnostics.Substitution.token,quotedBinding,binding,hole]
+    repeat' first | rfl | split
+    rename_i hit
+    obtain ⟨_,h,_⟩ := Option.map_eq_some.mp (Option.filter_eq_some.mp hit).1
+    simp only [renderHole,earlier,full,Option.bind,visible_key keys env h]
+  induction xs, q using parts.induct env full none with
+  | case1 => simp [parts]
+  | case2 => rw [parts,parts,next]; congr 1
+
 open Diagnostics.Substitution in
 /-- Default operands see the keys of inputs available at the parameter. -/
 theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
@@ -26,8 +64,12 @@ theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : Lo
   unfold DeclarationFamily.markedText
   dsimp only
   rw [scan_eq]
-  apply String.ext
-  exact fold_text _ _
+  cases family.statement? <;> simp only [Option.map]
+  · apply String.ext
+    exact fold_text _ _
+  · rw [parts_visible env src keys src.toList .bare]
+    apply String.ext
+    exact fold_text _ _
 
 theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily)
     (decl : family.statements = false) :

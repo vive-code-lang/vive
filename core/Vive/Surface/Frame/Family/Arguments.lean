@@ -81,7 +81,10 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
         valueEnd ts bare outer start (j+1) angle fuel typed
       | none =>
         if typed then do
-          let depth ← Parser.angleDepth (if i == start then "<" else ts[i-1]!.text) t.text angle 0
+          let prior := if i == start then "<" else ts[i-1]!.text
+          -- An array count inside angle brackets admits the same operators as T[n].
+          let depth ← Parser.angleDepth prior t.text angle 0 <|>
+            if angle == 0 then none else Parser.angleDepth prior t.text angle 1
           valueEnd ts bare outer start (i+1) depth fuel true
         else
           let end_ := if t.text == "<" && outer && i ≥ angle && i > start then

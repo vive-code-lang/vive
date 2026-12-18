@@ -1776,7 +1776,9 @@ Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
 Counts in `T[n]` and `array<T,n>` use the same arithmetic in calls, aliases
-and fields. A parenthesized count in a type argument can span lines in
+and fields. If `Lane` names a catalog in the fragment’s module, the
+capture `x:array<u8,Lane::First + 1>` uses that catalog.
+A parenthesized count in a type argument can span lines in
 an indented or `=>` body. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
