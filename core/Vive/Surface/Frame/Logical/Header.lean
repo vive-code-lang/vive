@@ -202,6 +202,16 @@ def prepend (shared ts : Array Token) : Array Token := Id.run do
 
 end InputGroup
 
+/-- The role names introduced by the selected signature. A captured
+    input group follows the signature's type binders. -/
+def signatureRoles (scope : HeaderScope) (name : Token) : List String := Id.run do
+  let some sig := signatureFor? scope.signatures scope.defaults name | return []
+  let i := InputGroup.start sig.tokens + 1
+  if sig.tokens[i]?.any (·.text == "<captured>") then
+    if let some (.ok ps) := scope.defaults.groups.at? sig.tokens[i+1]! then
+      return ps.val.map (fun p => p.inputPath.headD p.name) ++ sig.names
+  return sig.names
+
 /-- Expand the written signature once for local declarations, protocol
     inputs and the publication plan. Keep the original source sites. -/
 def signatureHeader (s : HeaderScope) (path : String) (ts : Array Token) : Except String (Array Token) := do

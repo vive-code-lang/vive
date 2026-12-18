@@ -1472,15 +1472,6 @@ private def Document.inputSites (d : Document) (row : Array Token) (worker : Boo
   let computed := generated && ts.any (fun t => t.text.contains '{') arg body
   return (if computed then ts.extract arg body else #[],sites)
 
-open Surface.Frame.Logical in
-private def suppliedNames (scope : Surface.Frame.HeaderScope) (frame : Source.Signature) (t : Token) : List String := Id.run do
-  let some sig := signatureFor? scope.signatures scope.defaults t | return []
-  if sig.names.isEmpty && sig.tokens[1]?.any (·.text == "<captured>") then
-    let some (.ok ps) := scope.defaults.groups.at? sig.tokens[2]! | return []
-    return inputRoots ps.val
-  let labels := Surface.Frame.inputLabels frame.logical
-  return sig.names.map fun n => (Surface.Frame.inputLabel labels n).takeWhile (· != '.')
-
 open Surface.Frame in
 /-- Resolve an authored signature through its lexical parameter and any import. -/
 private def signatureKey (env : Substitution.Bindings) (t : Token) :=
@@ -1568,11 +1559,13 @@ def Index.suppliedSites (idx : Index) (units : List Source.Module) (docs : Std.H
             for (name,(t,_)) in words do
               if t.text.contains '{' && !groups.any (fun g => g.1.column == t.column && g.1.line == t.line) then
                 fields := fields.insert name (doc.atToken t)
+          let labels := if groups.isEmpty then {} else Surface.Frame.inputLabels frame.logical
           for (t,last,flat) in groups do
             unless flat do continue
             let supplied := suppliedToken expansion (t.line + n - line) t
             let loc := doc.atSpan (t,last)
-            for name in suppliedNames scope frame supplied do
+            for slot in Surface.Frame.Logical.signatureRoles scope supplied do
+              let name := (Surface.Frame.inputLabel labels slot).takeWhile (· != '.')
               if startsName name then fields := fields.insert name loc
           return fields
         let key := if site.any (fun s => s.file.any (· != file)) then worker file name else name

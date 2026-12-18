@@ -362,10 +362,10 @@ pub fn marker [checked]:a.Use => Cell[0]
         uses = [values[10], values[11], location("middle", 13, load, "a.Source{k}")]
         assert len(values[17]) == len(uses) and all(site in values[17] for site in uses), values[17]
 
-    get = "pub fn get(..First, ..Second):word => x +% y"
+    get = "pub fn get<T:integer>(..First, ..Second):T => x +% y"
     frame = "pub frame Pair left:word keep:owner"
     (project / "arithmetic.vive").write_text(
-        f"module arithmetic\nsignature First(x:word)\nsignature Second(y:word)\n{get}\n{frame}\n  state part left\n  expose left\n")
+        f"module arithmetic\nsignature First<T>(x:T)\nsignature Second<T>(y:T)\n{get}\n{frame}\n  state part left\n  expose left\n")
     same = "  fn read{k}: Value => Value"
     call = "pub fn calculate(n:word):word => a.get(x:n, y:n) +% read1(Value:n, spare:0)"
     use = "pub proc use(a:Item, %a.Pair.part, out?:word) ok(a, %a.Pair.part, out) err(a, %a.Pair.part)"
