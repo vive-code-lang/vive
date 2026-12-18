@@ -58,6 +58,8 @@ Choose the source context before starting a session. In VS Code, set `vive.langu
 
 Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. You can navigate to functions in source dependencies even when a packed caller includes their signatures. Object-only dependencies supply signatures.
 
+When expanding a template exposes an error in a source dependency, the server marks the token in that file. For a packed dependency, it reports the error in the open document and includes the original source address.
+
 **Other LSP clients** can run `vive lsp` from the wheel or `./vive lsp` from a checkout over standard input and output. For a mixed-language example, launch `vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
 The server checks open buffers together, including the selected Core provider and its imports. A package module can import a new sibling file before you save it. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. Inspection checks each proposed line against the captured provider and its imports.

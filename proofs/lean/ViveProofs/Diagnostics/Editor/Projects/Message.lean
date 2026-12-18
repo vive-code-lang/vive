@@ -22,14 +22,13 @@ private theorem preferred {op : IO α} {fallback : IO.Error → IO α} (h : Retu
   change op u = .ok x v at h
   rw [h]
 
-private theorem moved {file : String} (nonempty : ¬file.isEmpty) (match_ : (Problem.inFiles (Project.locations r active) msg).file = file)
+private theorem moved {file : String} (known : file ∈ Project.locations r active) (nonempty : ¬file.isEmpty)
+    (match_ : (Problem.inFiles (Project.locations r active) msg).file = file)
     (pref : msg.startsWith file) (found : Returned (overlayPath (Project.onDisk r file)) u path_ v) :
-    Returned (Project.locate r active msg) u (path_.toString ++ msg.drop file.length) v := by
-  unfold Project.locate
-  rw [match_]
+    Returned (Project.locate r active deps msg) u (path_.toString ++ msg.drop file.length) v := by
   have flag : ¬(file.isEmpty || !msg.startsWith file) := by simp [nonempty,pref]
-  rw [if_neg flag]
-  simp only [proceed]
+  have local_ : ¬file ∉ Project.locations r active := fun h => h known
+  simp only [Project.locate, match_, if_neg flag, if_neg local_, proceed]
   refine then_.mpr ⟨path_.toString,v,preferred ?_,rfl⟩
   exact then_.mpr ⟨path_,v,found,rfl⟩
 
@@ -39,18 +38,18 @@ private theorem moved {file : String} (nonempty : ¬file.isEmpty) (match_ : (Pro
 theorem addressed {file : String} (nonempty : ¬file.isEmpty) (known : file ∈ Project.locations r active)
     (longest : Maximal (Project.locations r active) (render (some file) n a why) file)
     (found : Returned (overlayPath (Project.onDisk r file)) u path_ v) :
-    Returned (Project.locate r active (render (some file) n a why)) u (render (some path_.toString) n a why) v := by
+    Returned (Project.locate r active deps (render (some file) n a why)) u (render (some path_.toString) n a why) v := by
   have sel := (congrArg Problem.file (recognized_render known longest)).trans (address ..).1
   obtain ⟨tail,fmt⟩ := suffix n a why
   have pref : (render (some file) n a why).startsWith file := by rw [fmt,String.append_assoc]; exact starts ..
-  have out := moved nonempty sel pref found
+  have out := moved (deps := deps) known nonempty sel pref found
   simpa only [fmt,String.append_assoc,dropped] using out
 
 theorem presented {idx : Index} {s : Server} {file : String} (nonempty : ¬file.isEmpty) (known : file ∈ Project.locations r active)
     (longest : Maximal (Project.locations r active) (render (some file) n a why) file)
     (found : Returned (overlayPath (Project.onDisk r file)) u (FilePath.mk idx.doc.path) v)
     (maximal : Maximal (paths idx s) (render (some idx.doc.path) n a why) idx.doc.path) (live : s.docs[idx.doc.path]? = some f) :
-    ∃ message json, Returned (Project.locate r active (render (some file) n a why)) u message v ∧
+    ∃ message json, Returned (Project.locate r active deps (render (some file) n a why)) u message v ∧
       Published idx s (Problem.atAddress idx.doc.path n a why) message f json := by
   obtain ⟨j,shown⟩ := direct maximal live
   exact ⟨_,j,addressed nonempty known longest found,shown⟩

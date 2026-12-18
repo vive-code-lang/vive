@@ -21,7 +21,7 @@ structure Complaint (spec : PackageInput) (texts : Overlay) (msg : String) where
   reason : IO.Error
   inputs : Available table spec.dependencies deps
   issued : State.Raised (Project.check spec deps (earlier table spec) texts) start reason failure
-  located : Returned (Project.locate spec.request texts.keys reason.toString) failure msg stop
+  located : Returned (Project.locate spec.request texts.keys deps reason.toString) failure msg stop
 
 /-- A package propagated this exact message through its first rejected
     dependency. All its preceding dependency lookups succeeded. -/

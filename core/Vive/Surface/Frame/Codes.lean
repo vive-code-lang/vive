@@ -86,21 +86,14 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
 
 /-- Named rows contain labels or materialized values. A copied reference
     could resolve against a different catalog in every importing module. -/
-private def unresolvedCell? (row : Source.Line) :=
-  row.words.find? fun cell =>
-    !Core.ByteLiterals.quoted cell && !Core.ByteLiterals.packed cell && Text.hasPair cell ':'
-
 def checkNamedRow (row : Source.Line) : Except String Unit := do
-  if let some cell := unresolvedCell? row then
-    invalidCodeRow row s!"unresolved catalog value '{cell}' in named table"
+  for cell in row.words do
+    if !Core.ByteLiterals.quoted cell && !Core.ByteLiterals.packed cell && Text.hasPair cell ':' then
+      invalidCodeRow row s!"unresolved table value '{cell}'. Repack the library from source"
 
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
-  if d.words matches ["static","table",_] then
-    for row in d.body do
-      if let some cell := unresolvedCell? row then
-        let file := row.file.getD "<source>"
-        throw s!"unresolved table value '{cell}' in {file}, line {row.number}. Repack the library from source"
+  if d.words matches ["static","table",_] then d.body.forM checkNamedRow
   return codes.includeTable d
 
 namespace CodeColumns

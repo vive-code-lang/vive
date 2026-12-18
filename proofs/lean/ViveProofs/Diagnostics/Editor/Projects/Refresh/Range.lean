@@ -23,7 +23,7 @@ theorem Complaint.address {file : String} (i : Complaint spec texts msg) (raw : 
     msg = render (some path_.toString) n addr why := by
   have loc := i.located
   rw [raw] at loc max_
-  have moved := addressed nonempty known max_ found
+  have moved := addressed (deps := i.deps) nonempty known max_ found
   exact (EStateM.Result.ok.inj (loc.symm.trans moved)).1
 
 private theorem full (from_ : FilePath) (abs_ : (FilePath.mk file).isAbsolute) : (from_ / file).toString = file := by

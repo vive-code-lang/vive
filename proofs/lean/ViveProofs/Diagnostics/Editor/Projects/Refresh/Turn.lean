@@ -33,7 +33,7 @@ inductive Review (texts : Overlay) (s : PackageInput) (t : Table) (u : IO.RealWo
   | produced (supplied : gather t s = .ok deps) (source : Returned (Project.check s deps (earlier t s) texts) u img v) :
       Review texts s t u (.ok img) v
   | rejected (supplied : gather t s = .ok deps) (failure : State.Raised (Project.check s deps (earlier t s) texts) u error at_)
-      (mapped : Returned (Project.locate s.request texts.keys error.toString) at_ msg v) :
+      (mapped : Returned (Project.locate s.request texts.keys deps error.toString) at_ msg v) :
       Review texts s t u (.error msg) v
 
 inductive Change (texts : Overlay) (c : Option String) (s : PackageInput) (cache : Cache) (u : IO.RealWorld) : Cache → IO.RealWorld → Prop
@@ -65,13 +65,13 @@ theorem handled {op : IO α} (test : State.Raised op u err st) (reason : IO.Erro
 
 theorem attempt {spec : PackageInput} (input_ : gather tab spec = .ok deps) :
     Returned (examined (Project.check spec deps (earlier tab spec) texts)
-        (fun e => Project.locate spec.request texts.keys e.toString)) u result v ↔ Review texts spec tab u result v := by
+        (fun e => Project.locate spec.request texts.keys deps e.toString)) u result v ↔ Review texts spec tab u result v := by
   constructor
   · intro read
     cases h : Project.check spec deps (earlier tab spec) texts u with
     | ok img t =>
       unfold Returned at read
-      have gave := passed (op := Project.check spec deps (earlier tab spec) texts) h (fun e => Project.locate spec.request texts.keys e.toString)
+      have gave := passed (op := Project.check spec deps (earlier tab spec) texts) h (fun e => Project.locate spec.request texts.keys deps e.toString)
       cases gave.symm.trans read
       exact .produced input_ h
     | error e t =>

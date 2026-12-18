@@ -71,11 +71,20 @@ def locations (r : SourceRequest) (active : List String) : List String :=
   let files := active ++ r.sources ++ r.logicalFiles ++ r.contract.toList ++ r.providers.flatMap fun (a,b) => [a,b]
   files.flatMap fun file => [file,documentKey r file,(FilePath.mk r.directory / file).toString]
 
-/-- Resolve a package diagnostic to the same canonical name as the
-    client's buffer. Preserve the address, code and reason after it. -/
-def locate (r : SourceRequest) (active : List String) (message : String) : IO String := do
-  let file := (Problem.inFiles (locations r active) message).file
+/-- A dependency can provide a live document or only an archived location.
+    Show archive errors on the open buffer and keep the original address. -/
+def locate (r : SourceRequest) (active : List String) (deps : List PackageImage) (message : String) : IO String := do
+  let files := locations r active
+  let issue := Problem.inFiles files message
+  let file := issue.file
   if file.isEmpty || !message.startsWith file then return message
+  if file ∉ files then
+    if let some doc := deps.findSome? (·.docs[file]?) then
+      return doc.path ++ message.drop file.length
+    if deps.any (fun d => d.unit.headers.any (·.file == some file) || d.templates.any (·.2.file == file)) then
+      let reason := s!"{issue.message} ({file}:{issue.line}:{issue.column})"
+      return issue.code.elim reason fun code =>
+        Surface.Frame.LocatedMessage.render none 1 (.token 1) (code ++ ": " ++ reason)
   let path := onDisk r file
   let target ← try pure (← Surface.ModuleGraph.overlayPath path).toString catch _ => pure path
   return target ++ message.drop file.length
@@ -219,7 +228,7 @@ def refresh (project : Project) (texts : Std.HashMap String String) (changed : O
       | .error e => pure (.error e)
       | .ok deps => do
         try pure (.ok (← check spec deps old texts))
-        catch e => pure (.error (← locate r texts.keys e.toString))
+        catch e => pure (.error (← locate r texts.keys deps e.toString))
     images := images.insert r.identity result
   return {project with images}
 

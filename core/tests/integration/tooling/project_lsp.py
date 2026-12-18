@@ -1224,14 +1224,14 @@ pub fn grouped() -> result:word
     ], "--project", project)
     assert values[2] == location("rates/lib", 0, supplier, "fee"), values[2]
 
-    def table_reports(*edits):
+    def buyer_reports(*edits, target="lib"):
         stream = [message("initialize", {"capabilities": {}}, 1), open_file("lib"), *edits,
                   message("shutdown", id=2), message("exit")]
         proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
         return [m["params"]["diagnostics"] for m in replies(BytesIO(proc.stdout))
-                if m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == doc("lib")["uri"]]
+                if m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == doc(target)["uri"]]
 
-    reports = table_reports(open_file("rates/lib", supplier.replace("  3", "  7")))
+    reports = buyer_reports(open_file("rates/lib", supplier.replace("  3", "  7")))
     assert reports[0] == [] and any("prices.table changed" in d["message"] for d in reports[-1]), reports
 
     # The two opaque lookups can have the same native code but disagree on width.
@@ -1245,7 +1245,22 @@ pub fn grouped() -> result:word
         cli = subprocess.run([*command, "pack", project, "--cache", leaf / "cache", "-o", output],
                              capture_output=True, text=True)
         assert cli.returncode == 1 and label in cli.stderr and not output.exists(), cli.stderr
-        assert any("rates@1/lib.vive" in d["message"] for d in table_reports()[-1])
+        assert any("rates@1/lib.vive" in d["message"] for d in buyer_reports()[-1])
+
+    # Only the buyer's expansion exposes an unbound name in the supplier.
+    (rates / "lib.vive").write_text("pub fragment Put(place dst)\n  dst = secret\n")
+    (project / "lib.vive").write_text("import rates (Put)\npub fn use():word\n"
+                                      "  secret := 3\n  x := 0\n  expand Put(x)\n  return x\n")
+    subprocess.run([*command, "pack", rates, "-o", project / "rates.vpkg"],
+                   check=True, stdout=subprocess.DEVNULL)
+    for dependency, target in (("rates", "rates/lib"), ("rates.vpkg", "lib")):
+        manifest.write_text(spec + f'name="buyer"\n[dependencies]\nrates="{dependency}"\n')
+        issue, = buyer_reports(target=target)[-1]
+        assert issue["code"] == "S_NAME" and "secret" in issue["message"], issue
+        if dependency == "rates":
+            assert issue["range"]["start"] == at(1, 8), issue
+        else:
+            assert "rates@1/lib.vive:2:9" in issue["message"], issue
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 

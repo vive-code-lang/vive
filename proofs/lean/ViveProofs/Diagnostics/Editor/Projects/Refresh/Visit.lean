@@ -12,7 +12,7 @@ open Returned
 def consider (texts : Overlay) (spec : PackageInput) (t : Table) : IO Image :=
   match gather t spec with
   | .error e => pure (.error e)
-  | .ok deps => examined (Project.check spec deps (earlier t spec) texts) (fun e => Project.locate spec.request texts.keys e.toString)
+  | .ok deps => examined (Project.check spec deps (earlier t spec) texts) (fun e => Project.locate spec.request texts.keys deps e.toString)
 
 def visit (texts : Overlay) (changed : Option String) (spec : PackageInput) (prev : Cache) : IO (ForInStep Cache) := do
   if skip changed spec prev then return .yield prev
