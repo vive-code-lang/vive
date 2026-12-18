@@ -4502,8 +4502,10 @@ Shared interface inputs, member signatures, receivers and associated
 types in `impl` or `dynamic` follow the same lexical scoping rules.
 
 A type parameter, including an interface’s `Self`, shadows named types
-in the scope that supplied the parameter name. A literal from another
-scope must resolve there. Pass a type argument to a template to use
+in the scope that supplied the parameter name. In
+`record Pair<Pair,B> front:Pair back:B`, the first field uses the
+parameter. `Pair(...)` still constructs the record. A literal from
+another scope must resolve there. Pass a type argument to a template to use
 the caller’s parameter in that scope. For example, a
 fragment’s private `Tag = u8` keeps its width inside a caller with
 `<Tag:integer>`. Passing the caller’s `Tag` as `Shape` selects the

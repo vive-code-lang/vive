@@ -3948,8 +3948,10 @@ negative range endpoint or subtraction in an array count stays in the type.
 Shared interface inputs, member signatures, receivers and associated
 types in <code>impl</code> or <code>dynamic</code> follow the same lexical scoping rules.</p>
 <p>A type parameter, including an interface’s <code>Self</code>, shadows named types
-in the scope that supplied the parameter name. A literal from another
-scope must resolve there. Pass a type argument to a template to use
+in the scope that supplied the parameter name. In
+<code>record Pair&lt;Pair,B&gt; front:Pair back:B</code>, the first field uses the
+parameter. <code>Pair(...)</code> still constructs the record. A literal from
+another scope must resolve there. Pass a type argument to a template to use
 the caller’s parameter in that scope. For example, a
 fragment’s private <code>Tag = u8</code> keeps its width inside a caller with
 <code>&lt;Tag:integer&gt;</code>. Passing the caller’s <code>Tag</code> as <code>Shape</code> selects the

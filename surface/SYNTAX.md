@@ -815,6 +815,7 @@ Given `record Pair<A,B> front:A back:B derive copy forget` and
 `x:u8`, `[Pair(255 +% 1,3), .(x,4)]` has type `Pair<u8,word>[2]`.
 `Pair` identifies the record and `x` sets the width of `front`, so
 the sum wraps to zero. The elements can appear in either order.
+Renaming the type parameter `A` to `Pair` gives the same array.
 
 When only integer literals determine the type, a negative literal
 selects `i64`. Both `first(1, -2)` and `[-2, 1]` use `i64` for

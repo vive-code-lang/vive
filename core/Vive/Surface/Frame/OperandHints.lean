@@ -251,7 +251,8 @@ private def NamedConstructor.signature (c : NamedConstructor) (calls : Callables
   let typeParams := c.shape.parameters
   let inputs := fields.map fun (name,ty) =>
     Source.Field.slot {name,type := some ty,live := true,mode := .value}
-  let result := calls.spelling (.named c.family (typeParams.map .var))
+  let family := if typeParams.contains c.family then Core.TypeExpr.nominalPrefix ++ c.family else c.family
+  let result := calls.spelling (.named family (typeParams.map .var))
   let out := Source.Field.slot {name := anonymousResult, type := some result, live := false}
   let roles := (constructorCall? c.shape.constructorDefaults).getD {}
   let frame := { (default : Source.Signature) with entry := inputs ++ [out], logical := some {roles with success := [anonymousResult]}}

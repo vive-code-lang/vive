@@ -1058,7 +1058,7 @@ pub fn caller(first second) -> seen left right
             self.assert_rejected([VIVE, "check", bad], "requires 2 positional elements")
 
     def test_array_elements_share_a_family_and_field_width(self):
-        fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
+        fn = self.export("""record Pair<Pair,B> front:Pair back:B derive copy forget
 pub fn caller(x:u8) -> first second input:word
   a := [Pair(255 +% 1,3), .(x,4)]
   b := [.(x,4), Pair(255 +% 1,3)]
