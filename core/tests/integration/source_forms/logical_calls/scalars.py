@@ -1870,6 +1870,16 @@ pub fn caller(word:word) -> ok wide shifted:word
             self.source.write_text(text)
             self.assert_rejected([VIVE, "check", self.source], "'Lane' conflicts with a type")
 
+    def test_unary_arithmetic_uses_its_receiving_slot(self):
+        fn = self.export("""pub fn caller(x:i16) -> low signed:word
+  byte:u8 := ~(.(x) +% 1)
+  delta:i16 := -(.(x) + 1)
+  return byte.bits, delta.bits
+""", [c.c_int16], outputs=2)
+        assert observe(fn, 255) == (255, WORD(-256).value)
+        assert not fn(256, c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceProgram")
+
     def test_integer_complement(self):
         fn = self.export("""places: word
 type Byte = u8

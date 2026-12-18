@@ -89,7 +89,7 @@ def Term.callInput (arg : Term) : Read Input := do
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
     let a ← if ← (operandContext (← read) (← get)).untypedInteger input.term
-      then input.toInput.number input.toInput dst else input.toInput.numberInput false
+      then input.toInput.number input.toInput dst dst else input.toInput.numberInput false
     let context := (← dst.mapM typeOf).join <|> expected
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
@@ -116,7 +116,7 @@ private def negative (e : Expr) (t : Token) (input : Term) : Term :=
       if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
         let out ← if let some out := dst then pure out else temporary ty
         return ← put t.toSite (some out) ("-" ++ toString n)
-    let v ← input.toInput.number input.toInput dst
+    let v ← input.toInput.number input.toInput dst dst
     minus t v dst expected
   {value with hint? := some fun _ => do
     if Surface.Frame.negativeAtom e then return "i64"

@@ -92,7 +92,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
         let dst ← if let some dst := dest then pure dst else freshSlot ty
         return ← assignSlot op.toSite (some dst) ("-" ++ toString n)
   if op.text == "~" then
-    let x ← if ← (operandContext (← get)).untypedInteger arg then eval.intOperand arg arg dest else eval.numberInput arg false
+    let x ← if ← (operandContext (← get)).untypedInteger arg then eval.intOperand arg arg dest dest else eval.numberInput arg false
     let context := (← dest.mapM placeType).join <|> expected
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
@@ -108,7 +108,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   match op.text with
   | "@" => problem op "expected a scalar packed layout for a byte address"
   | "-" =>
-    let x ← eval.intOperand arg arg dest
+    let x ← eval.intOperand arg arg dest dest
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
