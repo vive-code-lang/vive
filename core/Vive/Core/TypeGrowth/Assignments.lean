@@ -49,16 +49,10 @@ theorem represent (ok : ∀ n ∈ names ts, (Ty.var n).subst env ∈ values n) :
   exact hit n ((member _ _).mpr (List.mem_flatMap.mpr ⟨t,h,pos⟩))
 
 theorem ground_iff (t : Ty) (w : Bool) : isGround t ↔ variables t w = [] := by
-  induction t using Ty.rec (motive_2 := fun ts =>
-    (∀ t ∈ ts, isGround t) ↔ (ts.flatMap fun t => variables t true) = []) generalizing w
-  case nil => simp
-  case cons x xs one rest => simp only [List.forall_mem_cons,List.flatMap_cons,List.append_eq_nil_iff,one true,rest]
-  case named n ts ih =>
-    rw [isGround, Ty.anyTerm.eq_def]
-    simpa [isGround, variables, Ty.anyTerms_eq, List.any_eq_false] using ih
-  all_goals rw [isGround, Ty.anyTerm.eq_def]
-  all_goals simp [Ty.inner?, variables]
-  all_goals rename_i ih; simpa [isGround] using ih true
+  simp [isGround,Typing.Nominals.anyTerm_eq,List.any_eq_false,List.eq_nil_iff_forall_not_mem,variable_iff]
+  constructor
+  · exact fun h n m => Bool.noConfusion (h _ m)
+  · intro h x m; cases x <;> first | rfl | exact False.elim (h _ m)
 
 theorem ground (ok : isGround t) : t.subst env = t := by
   have empty : parameters t = [] := by simp [parameters,(ground_iff t false).mp ok]
@@ -67,11 +61,7 @@ theorem ground (ok : isGround t) : t.subst env = t := by
 def expanding (t : Ty) := (variables t).any Prod.snd
 
 theorem growth_of (other : ¬∃ n, t = Ty.var n) (exists_ : ¬isGround t) : expanding t := by
-  have nonempty : variables t ≠ [] := fun empty => exists_ ((ground_iff t false).mpr empty)
-  cases h : variables t with
-  | nil => contradiction
-  | cons v rest =>
-    have mem : v ∈ variables t := h ▸ List.mem_cons_self
-    exact List.any_eq_true.mpr ⟨v,mem,under other mem⟩
+  obtain ⟨v,m⟩ := List.exists_mem_of_ne_nil _ (mt (ground_iff t false).mpr exists_)
+  exact List.any_eq_true.mpr ⟨v,m,under other m⟩
 
 end Vive.Core.TypeGrowth

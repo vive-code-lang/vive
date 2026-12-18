@@ -25,41 +25,30 @@ end
 theorem depths_le : depths ts ≤ d ↔ ∀ t ∈ ts, depth t ≤ d := by
   induction ts <;> simp_all [depths,Nat.max_le]
 
-private def Below (env : Env) (limit : Nat) (uses : List (String × Bool)) :=
-  ∀ v ∈ uses, depth ((Ty.var v.1).subst env) ≤ limit
-
-private theorem bounded_subst (t : Ty) (env : Env) (limit : Nat) : ∀ wrap, Below env limit (variables t wrap) →
-    depth (t.subst env) ≤ depth t + limit := by
-  induction t using Ty.rec (motive_2 := fun ts => Below env limit (ts.flatMap fun t => variables t true) →
-    depths (ts.map (·.subst env)) ≤ depths ts + limit)
-  case nil => simp [depths]
-  case cons x xs one rest bound =>
-    simp only [List.flatMap_cons] at bound
-    have a := one true (fun v m => bound v (List.mem_append_left _ m))
-    have b := rest (fun v m => bound v (List.mem_append_right _ m))
-    simp only [depths,List.map_cons]
-    omega
-  case var n =>
-    intro wrap ok
-    have := ok (n,wrap) (by simp [variables])
-    simpa [depth] using this
-  case named name ts ih =>
-    intro wrap ok
-    have := ih (by simpa [variables] using ok)
-    simp only [Ty.subst,depth]
-    omega
-  case array ih | arrayPrefix ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
-    compact ih | ref ih | slice ih =>
-    intro wrap ok
-    have := ih true (by simpa [variables] using ok)
-    simp only [Ty.subst,depth]
-    omega
-  all_goals simp [Ty.subst,depth]
+open Typing.Nominals (terms parts self)
 
 theorem substitution (t : Ty) (env : Env) (limit : Nat)
     (h : ∀ n g, (n,g) ∈ variables t → depth ((Ty.var n).subst env) ≤ limit) :
-    depth (t.subst env) ≤ depth t + limit :=
-  bounded_subst t env limit false fun ⟨n,g⟩ m => h n g m
+    depth (t.subst env) ≤ depth t + limit := by
+  let bound := fun n => depth ((Ty.var n).subst env) ≤ limit
+  have ok : ∀ n, Ty.var n ∈ terms t → bound n := fun n m => h n _ (term_marked m)
+  clear h
+  induction t using Ty.rec (motive_2 := fun ts =>
+    (∀ n, Ty.var n ∈ ts.flatMap terms → bound n) →
+    depths (ts.map (·.subst env)) ≤ depths ts + limit)
+  case nil => simp [depths]
+  case cons x xs one rest given =>
+    simp only [List.flatMap_cons] at given
+    have := one (fun n m => given n (List.mem_append_left _ m))
+    have := rest (fun n m => given n (List.mem_append_right _ m))
+    simp only [depths,List.map_cons]
+    omega
+  case var n => simpa [depth,bound] using ok n (self _)
+  all_goals try solve | simp [Ty.subst,depth]
+  all_goals rw [terms] at ok
+  all_goals rename_i ih
+  all_goals have := ih (by simpa [parts] using ok)
+  all_goals simp only [Ty.subst,depth]; omega
 
 def limit (root template rank : Nat) := root + template*(rank+1)
 
@@ -74,7 +63,7 @@ theorem argument (r : Vertex → Nat) (env : Env) (fits : Fits root template r c
     depth (t.subst env) ≤ limit root template (r (callee,param)) := by
   by_cases copy : ∃ n, t = .var n
   · obtain ⟨n,rfl⟩ := copy
-    have mark := link_ n false (by simp [variables])
+    have mark := link_ n false (by simp [variable_iff,self])
     have le : r (caller,n) ≤ r (callee,param) := mark
     exact Nat.le_trans (fits n) (expands le)
   let before := root + template * r (callee,param)
