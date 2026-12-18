@@ -492,6 +492,48 @@ pub fn lookup(rows:Row[], first stop key:word) -> found:word
 
 open Vive.C.Mapped.Body in
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub host Point value:word
+pub proc scan in val a:slice<Point> val b:slice<Point> val first:word val stop:word out?:word ok = out err =
+  locals i:word p:Point q:Point x:word y:word
+  set i first
+loop:
+  get p a i else short
+  get q b i else short
+  field x p Point.value
+  field y q Point.value
+  clear p
+  clear q
+  eq x y -> next done
+next:
+  add i i 1
+  lt i stop -> loop done
+done:
+  set out i
+  return ok
+short:
+  return err
+end")
+  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+  let raw ← IO.ofExcept (req.emit input "scan")
+  let cert ← IO.ofExcept (Vive.Compiler.Rendered.Host.Profile.read input "scan" req (.ok raw))
+  let hot := cert.hot.artifact
+  let defs := parseUnit hot.product.unit.definitions
+  let space : Space := ⟨fun _ => 8,fun p _ => some (.integer p.toNat),fun _ => none⟩
+  for (n,m,stop,expected) in [(5,5,5,some 5),(5,3,5,none),(1,5,0,none),(5,5,0,some 2)] do
+    let cells := [Datum.sequence ⟨4096,n⟩,.sequence ⟨4096,m⟩,.word 1,.word stop]
+    let .returned ok result := Vive.C.Mapped.Body.run space defs 60
+      (start defs hot.result.image.wrapper.call.target (cells[·]?)) | throwError "incomplete post-test loop"
+    unless ok == expected.isSome && expected.all (fun v => result 4 == some (.word v)) do
+      throwError "wrong first lap or refusal"
+  for (before,after_) in [("s11.len /","s10.len /"),("laps >= UINT64_C(4)","laps >= UINT64_C(0)"),
+      ("if (!(s5 < s10.len)) goto L16; ",""),("if (s5 < a3) goto L5_ordered_0_5","if (s5 < a3) goto L5_ordered_0_6")] do
+    let changed := raw.unit.definitions.map (·.replace before after_)
+    let bad := {raw with unit := {raw.unit with definitions := changed}}
+    if (Vive.Compiler.Rendered.Host.Profile.side input "scan" req (.ok bad) true).isOk then
+      throwError "accepted changed post-test loop at {before}"
+
+open Vive.C.Mapped.Body in
+run_cmd
   let name := "sum_pairs"
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   let cert ← IO.ofExcept (Host.Profile.verifyFiles files name)

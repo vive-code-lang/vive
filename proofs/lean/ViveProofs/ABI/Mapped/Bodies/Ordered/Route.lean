@@ -93,11 +93,10 @@ theorem elided {scope : Scope} (sound : Sound (some scope) s) (fits : bounded sc
   apply aligned sound rfl
   cases sound with
   | @active _ c _ ready lt =>
-    obtain ⟨eq,slope,offset⟩ := fits
-    have range := ready.base.inside lt f slope offset
-    have view : s src = some (.sequence c.view) := eq ▸ ready.base.2.1
+    obtain ⟨used,slope,offset⟩ := fits
+    obtain ⟨v,view,range⟩ := ready.base.inside lt f used slope offset
     simp only [Block.execute,Body.Expr.eval,view,Known.word ready.known h,Known.word ready.known g]
-    have no : ¬c.view.count ≤ eval c.i f := Nat.not_le.mpr range
-    cases access : e.load space c.view (eval c.i f) <;> simp [no,access,project]
+    have no : ¬v.count ≤ eval c.i f := Nat.not_le.mpr range
+    cases access : e.load space v (eval c.i f) <;> simp [no,access,project]
 
 end ViveProofs.ABI.Mapped.Bodies.Ordered

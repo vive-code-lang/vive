@@ -33,17 +33,32 @@ theorem Agreed.holds (h : Agreed row s post) (current : Holds schema space mem r
 
 private theorem Agreed.base (h : Agreed row s post) (know : initialized g row) (saved : Base g ctx s) :
     Base g ctx post := by
-  obtain ⟨_,slot⟩ := slice know.2.2
-  exact saved.update (h _ (List.mem_map.mpr ⟨_,know.2.1,rfl⟩)) (h _ (List.mem_map.mpr ⟨_,slot,rfl⟩))
+  apply saved.update (h _ (List.mem_map.mpr ⟨_,know.2.1,rfl⟩))
+  intro i used
+  obtain ⟨_,slot⟩ := slice (know.2.2 i used)
+  exact h _ (List.mem_map.mpr ⟨_,slot,rfl⟩)
 
-private theorem load (current : Holds schema space mem row s slots) (have_ : initialized g row) :
-    ∃ lo hi v, s g.counter = some (.word lo) ∧ s g.limit = some (.word hi) ∧ s g.view = some (.sequence v) := by
-  obtain ⟨ty,kind⟩ := slice have_.2.2
-  obtain ⟨lo,left,_⟩ := current.word (arg := .reg g.counter) have_.1
-  obtain ⟨hi,right,_⟩ := current.word (arg := .reg g.limit) have_.2.1
-  obtain ⟨v,_,found,_,rep⟩ := current.get kind
-  cases rep
-  exact ⟨lo,hi,_,left,right,found⟩
+private theorem capacity (current : Holds schema space mem row s slots) (have_ : ∀ i ∈ views, sequence row i) :
+    Gate.fits hi scale s views = some false ∨ Gate.fits hi scale s views = some true ∧ Covered s hi scale views := by
+  induction views with
+  | nil => exact .inr ⟨rfl,by simp [Covered]⟩
+  | cons i vs ih =>
+    obtain ⟨_,kind⟩ := slice (have_ i (.head _))
+    obtain ⟨v,_,found,_,rep⟩ := current.get kind
+    have cell : ∃ desc, s i = some (.sequence desc) := by
+      cases rep
+      exact ⟨_,found⟩
+    obtain ⟨desc,found⟩ := cell
+    by_cases ok : hi ≤ desc.count / scale
+    · rcases ih (fun k inside => have_ k (.tail _ inside)) with miss | ⟨yes,covered⟩
+      · left; simp [Gate.fits,found,ok,miss]
+      right
+      refine ⟨by simp [Gate.fits,found,ok,yes],?_⟩
+      intro k used
+      rcases List.mem_cons.mp used with rfl | rest
+      · exact ⟨_,found,ok⟩
+      · exact covered _ rest
+    · left; simp [Gate.fits,found,ok]
 
 private theorem distance (lo hi : UInt64) : (Gate.distance lo hi).toNat = hi.toNat-lo.toNat := by
   have := lo.toNat_lt
@@ -53,19 +68,34 @@ private theorem distance (lo hi : UInt64) : (Gate.distance lo hi).toNat = hi.toN
 
 private theorem probe (current : Holds schema space mem row s slots) (read : initialized g row) (scale : g.scale ≠ 0) :
     g.select s = some none ∨ ∃ ctx, g.select s = some (some ctx.laps) ∧
-      s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance ctx := by
-  obtain ⟨lo,hi,v,left,right,slot⟩ := load current read
+      s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance ctx ∧ ¬ctx.laps < g.minimum := by
+  obtain ⟨lo,left,_⟩ := current.word (arg := .reg g.counter) read.1
+  obtain ⟨hi,right,_⟩ := current.word (arg := .reg g.limit) read.2.1
   let count := Gate.distance lo hi
   by_cases short : Gate.distance lo hi < g.minimum
-  · left
-    simp [guard,Gate.select,ofCell left,ofCell right,short]
-  by_cases ok : hi ≤ v.count / g.scale
-  · right
-    refine ⟨⟨lo,hi,v,0,count⟩,?_,left,rfl,⟨right,slot,ok⟩,?_⟩
-    · simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok,count]
-    · exact distance lo hi
-  · left
-    simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok]
+  · left; simp [guard,Gate.select,ofCell left,ofCell right,short]
+  rcases capacity (hi := hi) (scale := g.scale) current read.2.2 with miss | ⟨fit,covered⟩
+  · left; simp [guard,Gate.select,ofCell left,ofCell right,short,scale,miss]
+  right
+  refine ⟨⟨lo,hi,0,count⟩,?_,left,rfl,⟨right,covered⟩,distance lo hi,short⟩
+  simp [guard,Gate.select,ofCell left,ofCell right,short,scale,fit,count]
+
+/-- A positive minimum makes the first post-test lap eligible to read
+    every preflighted view, before executing the first comparison. -/
+theorem firstLap (current : Holds schema space mem row s slots) (legal : Legal vs row r forms)
+    (direct : r.iteration = none ∧ r.gate.minimum > 0) :
+    r.gate.select s = some none ∨ ∃ n, r.gate.select s = some (some n) ∧ Sound (some ⟨r,forms⟩) s := by
+  rcases probe current legal.2.2.2.1 legal.1 with miss | ⟨c,go,tick,zero,base,balance,long⟩
+  · exact .inl miss
+  obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero legal
+  have eq : s = after_ := by simpa [direct.1,Body.seed] using ran
+  subst after_
+  have active : c.active := balance.same.mp (by
+    have pos := direct.2
+    rw [zero]
+    simp only [UInt64.lt_iff_toNat_lt] at *
+    omega)
+  exact .inr ⟨_,go,.active ⟨base,clocks,balance,known⟩ active⟩
 
 def Prepared (space : Space) (vs : Vars) (row : Row) (r : Region) (entry : Bool) (forms : Forms) (s : Cells) :=
   r.execute entry space s vs .specified = r.slow.run space s ∨
@@ -79,7 +109,7 @@ theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mo
   obtain ⟨scale,_,_,loaded,private_,_,_,cells⟩ := legal
   cases entry with
   | true =>
-    rcases probe current loaded scale with cold | ⟨c,go,tick,zero,base,balance⟩
+    rcases probe current loaded scale with cold | ⟨c,go,tick,zero,base,balance,_⟩
     · left; simp [Region.execute,cold]
     · right
       obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero plan

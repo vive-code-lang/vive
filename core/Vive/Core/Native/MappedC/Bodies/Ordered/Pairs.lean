@@ -30,7 +30,7 @@ def routes (a b : Branch) := canonical a.yes = canonical b.yes ∧ canonical a.n
 instance : Decidable (routes a b) := by unfold routes; infer_instance
 
 def bounded (s : Scope) (src : Nat) (a : Affine) :=
-  s.region.gate.view = src ∧ a.slope = s.region.gate.scale ∧ a.offset < a.slope
+  src ∈ s.region.gate.views ∧ a.slope = s.region.gate.scale ∧ a.offset < a.slope
 instance : Decidable (bounded s src a) := by unfold bounded; infer_instance
 
 inductive Paired (vs : Vars) (row : Row) : Mode → Block → Block → Prop where
@@ -41,6 +41,9 @@ inductive Paired (vs : Vars) (row : Row) : Mode → Block → Block → Prop whe
       Paired vs row (some s) (.assign d (.item v e x) dst) (.get d v e y (canonical dst) fail)
   | ordered (plan : Legal vs row r forms) (running : Always vs s r forms entry) (same : routes r.slow r.fast) :
       Paired vs row s (.ordered r entry) (head r.slow)
+  | guarded (miss : Paired vs row none cold base) (hit : Paired vs row (some ⟨r,forms⟩) hot base)
+      (plan : Legal vs row r forms) (direct : r.iteration = none ∧ r.gate.minimum > 0) :
+      Paired vs row s (.guarded r cold hot) base
 
 private def modified (vs : Vars) (row : Row) :
     (s : Mode) → (b base : Block) → Option (PLift (Paired vs row s b base))
@@ -56,6 +59,12 @@ private def modified (vs : Vars) (row : Row) :
   | _,_,_ => none
 
 def pair (vs : Vars) (row : Row) (s : Mode) (b base : Block) : Option (PLift (Paired vs row s b base)) :=
-  if same : rename b = some base then some ⟨.plain same⟩ else modified vs row s b base
+  match b with
+  | .guarded r cold hot => do
+    let fs ← seed vs r
+    let a ← pair vs row none cold base
+    let b ← pair vs row (some ⟨r,fs⟩) hot base
+    Analysis.Premises.check? (Paired.guarded a.down b.down)
+  | other => if same : rename other = some base then some ⟨.plain same⟩ else modified vs row s other base
 
 end Vive.Core.Native.MappedC.Bodies.Ordered

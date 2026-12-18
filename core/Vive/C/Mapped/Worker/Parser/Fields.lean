@@ -59,7 +59,7 @@ private def exits : Block → Option (List String)
   | .call c => some (c.yes :: c.no :: c.fault?.toList)
   | .ret _ | .negative _ => some []
   | .fragment f => some (Scalar.Effects.edges (.transfer f))
-  | .ordered .. | .owner .. => none
+  | .ordered .. | .guarded .. | .owner .. => none
 
 /-- A jump before a whole use closes the partition. A jump after a
     whole use can open it. Check the choice on every reachable edge. -/

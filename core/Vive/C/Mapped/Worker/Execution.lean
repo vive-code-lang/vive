@@ -11,6 +11,8 @@ open Vive.Core.IR (Arg)
 def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) : Option Point :=
   match b with
   | .ordered r entry => r.execute entry m s vs helpers
+  | .guarded r cold hot => do
+    if (← r.gate.select s).isSome then hot.execute m s vs helpers else cold.execute m s vs helpers
   | .jump l => some ⟨l,s⟩
   | .extract src first ids next miss => do
     let .tagged tag start fields ← s src | none

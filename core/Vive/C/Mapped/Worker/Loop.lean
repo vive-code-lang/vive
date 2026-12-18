@@ -10,13 +10,18 @@ namespace Vive.C.Mapped.Body
 
 def Gate.distance (start limit : UInt64) := if limit > start then limit-start else 0
 
+def Gate.fits (limit scale : UInt64) (s : Cells) : List Nat → Option Bool
+  | [] => some true
+  | i :: more => do
+    let .sequence v ← s i | none
+    if limit ≤ v.count / scale then fits limit scale s more else return false
+
 def Gate.select (g : Gate) (s : Cells) : Option (Option UInt64) := do
   let limit ← word s (.reg g.limit)
   let laps := distance (← word s (.reg g.counter)) limit
   if laps < g.minimum then return none
-  let .sequence v ← s g.view | none
   guard (g.scale != 0)
-  return if limit ≤ v.count / g.scale then some laps else none
+  return if ← Gate.fits limit g.scale s g.views then some laps else none
 
 def Branch.run (b : Branch) (m : Space) (s : Cells) : Option Point := do
   return ⟨if ← b.test.eval m s then b.yes else b.no,s⟩

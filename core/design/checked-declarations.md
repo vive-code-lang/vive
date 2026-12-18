@@ -1023,6 +1023,14 @@ cursor with the checked stop. In the [record lookup](../../proofs/lean/checks/Ma
 a cursor already past the stop reads no record, even if the capacity
 test selects the loop without bounds checks.
 
+A post-test loop reads its first record before comparing the advanced
+cursor with the stop. For an increasing unit step, the fast path
+requires a positive distance to the stop and checks that each guarded
+slice covers the interval. The [proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Ordered/Pretest.lean)
+covers the first operation on either path. In the [two-slice scan](../../proofs/lean/checks/MappedC.lean),
+a cursor already past the stop still attempts one lap. A short slice
+can refuse on that lap or on a later one.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library

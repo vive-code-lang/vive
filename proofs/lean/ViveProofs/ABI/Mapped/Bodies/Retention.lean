@@ -158,7 +158,14 @@ theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = 
     (move_ : b.execute m s w.vars = some pt) : Same w s pt.cells := by
   intro i fixed
   have h := preserved hit fixed
-  cases b with
+  clear hit
+  induction b with
+  | guarded r cold hot ihCold ihHot =>
+    obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp move_
+    obtain ⟨cold_,hot_⟩ := Bool.and_eq_true_iff.mp h
+    split at next
+    · exact ihHot next hot_
+    · exact ihCold next cold_
   | ordered r entry => exact region_keeps (of_decide_eq_true h) move_
   | owner _ | ret _ | call _ | negative _ => contradiction
   | jump _ => cases move_; rfl

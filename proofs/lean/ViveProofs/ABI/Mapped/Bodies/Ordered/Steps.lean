@@ -44,10 +44,23 @@ private theorem hot (eq : r.execute entry space s vs .specified = r.fast.run spa
 theorem prepare_step (current : Holds schema space mem row s slots) (sound : Sound m s)
     (paired : Paired vs row m b base) :
     ∃ pre, Holds schema space mem row pre slots ∧ Realizes space vs m s b base pre := by
-  cases paired with
+  induction paired generalizing s slots with
   | plain eq => exact ⟨s,current,plain sound eq⟩
   | word l r => exact ⟨s,current,cached sound l r⟩
   | «omit» l r ok => exact ⟨s,current,elided sound ok l r⟩
+  | guarded miss hit legal direct ihCold ihHot =>
+    rcases firstLap current legal direct with cold | ⟨_,hot,ready⟩
+    · obtain ⟨pre,holds,realizes⟩ := ihCold current .outside
+      refine ⟨pre,holds,?_⟩
+      intro pt run_
+      obtain ⟨pt',ran,same,mode,inside,sound⟩ := realizes pt run_
+      exact ⟨pt',by simp [Block.execute,cold,ran],same,mode,by simp [edges,inside],sound⟩
+    · obtain ⟨pre,holds,realizes⟩ := ihHot current ready
+      refine ⟨pre,holds,?_⟩
+      intro pt run_
+      obtain ⟨pt',ran,same,mode,inside,sound⟩ := realizes pt run_
+      have selected := legal.2.2.2.2.2.1
+      exact ⟨pt',by simp [Block.execute,hot,ran],same,mode,by simp [edges,selected,inside],sound⟩
   | ordered legal visit targets =>
     rcases prepare current sound legal visit with cold | ⟨pre,ctx,exec,same,ready⟩
     · exact ⟨s,current,fallback cold⟩

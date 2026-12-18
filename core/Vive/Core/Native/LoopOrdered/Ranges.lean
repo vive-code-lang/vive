@@ -217,11 +217,22 @@ def fitsWords (xs : List String) (high : UInt64) :=
   "(" ++ String.intercalate " | " xs ++ ") <= " ++ word high.toNat
 
 def countedGuard (e : Operands) (c : Counted) (minimum : Nat) (needsCount := true) : String :=
-  let count := if needsCount then [countGuard e c minimum] else []
+  let t := c.trip
+  -- For a host-slice walk that advances by one before comparing, a
+  -- positive distance admits the first cell. Other starts use the fallback.
+  let post := t.postTest && t.phase == 1 && t.step == 1 && t.relation == .less &&
+    !c.fit.separate.isEmpty && c.fit.separate.all fun s =>
+      counterCell t.counter s && (e.proc.decl.slots[s.view]!.ty matches .host (.slice _))
+  let count := if post then
+      [distanceGuard (e.arg t.limit) (e.place t.counter) (word (max 1 minimum))]
+    else if needsCount then [countGuard e c minimum] else []
+  let separate := if post then
+      c.fit.separate.toList.map fun s => windowGuard e t.limit ⟨s.view,0,s.width⟩
+    else c.fit.separate.toList.map (spanGuard e.place e.arg)
   let inputs := if c.fields.inputs.isEmpty then [] else [fitsWords (c.fields.inputs.map e.place) c.fields.high]
   let conditions := inputs ++ (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
     count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
-    (c.fit.separate.toList.map (spanGuard e.place e.arg)).eraseDups ++ e.separate c.spans
+    separate.eraseDups ++ e.separate c.spans
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
 /-- Each outstanding access is a cell at the same ordinal. Its capacity

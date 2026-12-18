@@ -17,7 +17,7 @@ abbrev Mode := Option Scope
 def initial (r : Region) : Updates := r.iteration.elim [] Iteration.initial
 def advances (r : Region) : Updates := r.iteration.elim [] Iteration.advance
 def clock (r : Region) : List Nat := r.iteration.elim [] fun it => [it.lap,it.laps]
-def protectedSlots (r : Region) := r.gate.limit :: r.gate.view :: clock r
+def protectedSlots (r : Region) := r.gate.limit :: (r.gate.views ++ clock r)
 def seed (vs : Vars) (r : Region) := written vs [(r.gate.counter,.coordinate)] (initial r)
 
 def slowTest (g : Gate) := Test.cmp .lt (.reg g.counter) (.reg g.limit)
@@ -36,7 +36,7 @@ instance : Decidable (privateCells r forms) := by unfold privateCells; infer_ins
 
 def sequence (row : Row) (slot : Nat) := row.any fun (i,ty) => i == slot && (ty matches .host (.slice _))
 def initialized (g : Gate) (row : Row) :=
-  (g.counter,.word) ∈ row ∧ (g.limit,.word) ∈ row ∧ sequence row g.view
+  (g.counter,.word) ∈ row ∧ (g.limit,.word) ∈ row ∧ ∀ v ∈ g.views, sequence row v
 instance : Decidable (initialized g row) := by unfold initialized; infer_instance
 
 def Legal (vs : Vars) (row : Row) (r : Region) (forms : Forms) :=
@@ -77,6 +77,8 @@ def edges (vs : Vars) (s : Mode) : Block → List (String × Mode)
   | .assign d e dst => [(dst,Mode.store vs s d e)]
   | .get d v elem idx yes no => [(yes,Mode.store vs s d (.item v elem idx)),(no,s)]
   | .branch _ yes no => [(yes,s),(no,s)]
+  | .guarded r cold hot =>
+    edges vs none cold ++ edges vs ((seed vs r).map (Scope.mk r)) hot
   | .ordered r _ =>
     [(r.slow.yes,none),(r.slow.no,none),(r.fast.yes,(seed vs r).map (Scope.mk r)),(r.fast.no,none)]
 

@@ -46,7 +46,7 @@ def Test.compatible (vs : Vars) : Test → Bool
 
 def Region.compatible (vs : Vars) (r : Region) :=
   let g := r.gate
-  vs.word (.reg g.counter) && vs.word (.reg g.limit) && vs.type? g.view == some .sequence &&
+  vs.word (.reg g.counter) && vs.word (.reg g.limit) && g.views.all (fun v => vs.type? v == some .sequence) &&
     r.slow.test.compatible vs && r.fast.test.compatible vs
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool
@@ -76,6 +76,7 @@ def Block.compatible (vs : Vars) (registry : Thunk Resources.Registry) : Block �
   | .negative calls => calls.all fun a => idle vs registry.get a
   | .owner op => ownerTypes vs op
   | .ordered r _ => r.compatible vs
+  | .guarded r cold hot => r.compatible vs && cold.compatible vs registry && hot.compatible vs registry
   | .inject i _ first ids _ | .extract i first ids .. =>
     match vs.type? i with
     | some (.product _ (.arms _ fields)) => fieldsMatch vs registry fields first ids

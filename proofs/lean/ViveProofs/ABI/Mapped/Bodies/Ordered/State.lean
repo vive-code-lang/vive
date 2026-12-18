@@ -13,7 +13,6 @@ open Body (Cells Vars Space Span Gate Region Iteration Updates Branch Block)
 structure Cursor where
   i : UInt64
   limit : UInt64
-  view : Span
   lap : UInt64
   laps : UInt64
 
@@ -40,8 +39,11 @@ theorem Balance.next (h : Balance ctx) (active : ctx.active) : Balance ctx.next 
   simp [Cursor.next,UInt64.toNat_add]
   omega
 
+def Covered (s : Cells) (limit scale : UInt64) (views : List Nat) :=
+  ∀ i ∈ views, ∃ v, s i = some (.sequence v) ∧ limit ≤ v.count / scale
+
 def Base (g : Gate) (c : Cursor) (s : Cells) :=
-  s g.limit = some (.word c.limit) ∧ s g.view = some (.sequence c.view) ∧ c.limit ≤ c.view.count / g.scale
+  s g.limit = some (.word c.limit) ∧ Covered s c.limit g.scale g.views
 
 def Clock (it : Option Iteration) (c : Cursor) (s : Cells) :=
   ∀ x, it = some x → s x.lap = some (.word c.lap) ∧ s x.laps = some (.word c.laps)
@@ -67,21 +69,23 @@ theorem Sound.give (h : Sound x s) (sub : inherits x y) : Sound y s := by
       exact .active ⟨eq ▸ ready.base,eq ▸ ready.clock,ready.balance,fun {_ _} h => ready.known (less h)⟩ active
 
 theorem Base.inside {g : Gate} (h : Base g ctx s) (active : ctx.active) (f : Affine)
-    (slope : f.slope = g.scale) (offset : f.offset < f.slope) : eval ctx.i f < ctx.view.count := by
-  have limit := h.2.2
+    (used : slot ∈ g.views) (slope : f.slope = g.scale) (offset : f.offset < f.slope) :
+    ∃ v, s slot = some (.sequence v) ∧ eval ctx.i f < v.count := by
+  obtain ⟨v,view,limit⟩ := h.2 slot used
+  refine ⟨v,view,?_⟩
   rw [←slope,UInt64.le_iff_toNat_le,UInt64.toNat_div] at limit
-  have hi := ctx.view.count.toNat_lt
+  have hi := v.count.toNat_lt
   have lower := Nat.mul_le_mul_right f.slope.toNat (Nat.succ_le_of_lt (show ctx.i.toNat < ctx.limit.toNat from active))
   rw [Nat.succ_mul] at lower
   have upper := Nat.mul_le_mul_right f.slope.toNat limit
-  have largest := Nat.div_mul_le_self ctx.view.count.toNat f.slope.toNat
+  have largest := Nat.div_mul_le_self v.count.toNat f.slope.toNat
   change f.offset.toNat < f.slope.toNat at offset
   simp only [UInt64.lt_iff_toNat_lt,eval,UInt64.toNat_add,UInt64.toNat_mul]
   omega
 
 theorem Base.update {g : Gate} (h : Base g ctx s) (limit : s' g.limit = s g.limit)
-    (view : s' g.view = s g.view) : Base g ctx s' :=
-  ⟨limit.trans h.1,view.trans h.2.1,h.2.2⟩
+    (view : ∀ i ∈ g.views, s' i = s i) : Base g ctx s' :=
+  ⟨limit.trans h.1,fun i in_ => by rw [view i in_]; exact h.2 i in_⟩
 
 theorem same (h : i ≠ dst) : Body.put s dst v i = s i := by simp [Body.put,h]
 
@@ -119,8 +123,9 @@ theorem Sound.store (h : Sound x s) (hit : e.eval space s vs = some val) :
     split
     · exact .outside
     rename_i write_
-    simp only [protectedSlots,List.mem_cons,not_or] at write_
-    have base := ready.base.update (s' := Body.put s dst val) (same (Ne.symm write_.1)) (same (Ne.symm write_.2.1))
+    simp only [protectedSlots,List.mem_cons,List.mem_append,not_or] at write_
+    have base := ready.base.update (s' := Body.put s dst val) (same (Ne.symm write_.1))
+      (fun i mem => same (fun eq => write_.2.1 (eq ▸ mem)))
     have tick : Clock t.region.iteration c (Body.put s dst val) := by
       intro it at_
       simp [clock,at_] at write_

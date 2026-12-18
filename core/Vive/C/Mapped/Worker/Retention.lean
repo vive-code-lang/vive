@@ -9,6 +9,7 @@ namespace Vive.C.Mapped.Body
 
 def Block.keeps (vs : Vars) (i : Nat) : Block → Bool
   | .owner op => i != op.destination && some i != op.second
+  | .guarded _ cold hot => cold.keeps vs i && hot.keeps vs i
   | .ordered r _ => decide (i ∉ destinations r.iteration)
   | .extract _ _ ids .. => decide (i ∉ ids)
   | .product op _ => decide (i ∉ op.writes)

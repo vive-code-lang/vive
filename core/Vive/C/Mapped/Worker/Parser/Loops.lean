@@ -17,40 +17,59 @@ private def label (vs : Vars) (ts : Tokens) : Option ((String × Block) × Token
   let (b,ts) ← block vs ts
   return ((key,b),ts)
 
-private def fit (vs : Vars) (counter : Nat) (minimum : UInt64) (hi size width : Scalar.Expr) : Option Gate := do
+private def fit (vs : Vars) (counter : Nat) (minimum : UInt64) (hi : Scalar.Expr) (checks : List Scalar.Expr) :
+    Option Gate := do
   let .reg limit ← operand vs hi | none
+  let .binary .le _ (.binary .div _ width) :: _ := checks | none
   let .lit scale ← operand vs width | none
-  return ⟨counter,limit,minimum,← extent vs size,scale⟩
+  let views ← checks.mapM fun test => do
+    let .binary .le bound (.binary .div size divisor) := test | none
+    guard (decide (bound = hi ∧ divisor = width))
+    extent vs size
+  return ⟨counter,limit,minimum,views,scale⟩
 
 private def gate (vs : Vars) (local_ : String) (g : Scalar.Ordered.Guard) : Option Gate := do
-  let ⟨[],.inline hi lo,[.binary .ge laps min_,.binary .le bound (.binary .div size width)]⟩ := g | none
-  guard (decide (hi = bound ∧ laps = .load (.outer (.name local_))))
+  let ⟨[],.inline hi lo,.binary .ge laps min_ :: checks⟩ := g | none
+  guard (decide (laps = .load (.outer (.name local_))))
   let .reg counter ← operand vs lo | none
   let .lit minimum ← operand vs min_ | none
-  fit vs counter minimum hi size width
+  fit vs counter minimum hi checks
 
 private def fallback (vs : Vars) (ts : Tokens) : Option Branch := do
   let ((_,.branch test yes no),_) ← label vs ts | none
   return ⟨test,yes,no⟩
 
+/-- In a pre-test loop the entry jumps to the comparison. In a
+    post-test loop it executes the first block before reaching the test. -/
 private def simple (vs : Vars) (entry : String) (ts : Tokens) (accept : Test → Option Gate) :
     Option (Labels × Tokens) := do
   let (first,ts) ← Scalar.Parser.jump ts
   let (body,.symbol "}" :: .symbol "}" :: rest) := Scalar.TokenReader.many (label vs) ts | none
-  let some (.branch test yes no) := body.lookup first | none
-  let loop : Region := ⟨← accept test,none,← fallback vs rest,⟨test,yes,no⟩⟩
-  let entries := body.map fun (key,b) => (key,if key == first then Block.ordered loop false else b)
-  return ((entry,.ordered loop true)::entries,rest)
+  let hot ← body.lookup first
+  let ((start,cold),_) ← label vs rest
+  let (latch,loop,begin_) ← match hot,cold with
+    | .branch test yes no,.branch t y n => do
+      let r : Region := ⟨← accept test,none,⟨t,y,n⟩,⟨test,yes,no⟩⟩
+      pure (first,r,Block.ordered r true)
+    | _,_ => do
+      let (key,fast) ← body.findSome? fun (key,b) => do
+        let .branch test yes no := b | none
+        guard (yes == first)
+        return (key,Branch.mk test yes no)
+      let r : Region := ⟨← accept fast.test,none,{fast with yes := start},fast⟩
+      pure (key,r,Block.guarded r cold hot)
+  let entries := body.map fun (key,b) => (key,if key == latch then Block.ordered loop false else b)
+  return ((entry,begin_)::entries,rest)
 
 /-- A capacity-only dispatch gets its cursor from the selected comparison.
     Its threshold is zero even when the cursor starts past the limit. -/
 private def direct (vs : Vars) (entry : String) (ts : Tokens) : Option (Labels × Tokens) := do
   let .symbol "{" :: .name "if" :: .symbol "(" :: ts := ts | none
-  let (.binary .le hi (.binary .div size width),.symbol ")" :: .symbol "{" :: body) ←
+  let (check@(.binary .le hi _),.symbol ")" :: .symbol "{" :: body) ←
     Scalar.Parser.expression {} ts | none
   simple vs entry body fun test => do
     let .cmp .lt (.reg counter) _ := test | none
-    fit vs counter 0 hi size width
+    fit vs counter 0 hi [check]
 
 private def automatic (vs : Vars) (first : Nat) (xs : List Scalar.Variable) : Option Vars :=
   xs.zipIdx.mapM fun (v,i) => do
