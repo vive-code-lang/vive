@@ -5569,6 +5569,12 @@ interface forwards type arguments to a public worker, the approval
 includes that worker and its arguments. Extracting a private forwarding
 worker preserves the association.
 
+For an exclusive slice, the operation names the authored procedure and
+its type arguments even when a bounded worker calls the host. Earlier
+draft reports could omit these `operations`. Repack the suppliers,
+compare each operation with its C symbol or disposer, and check the
+charges on both exits before approving the revised `providers`.
+
 With `dispose via finish`, each host reached by a public `finish`
 names that worker in `operations`. This holds for fixed residents
 such as `Grain` in `reserve<Grain,T>` even while `T` is open.

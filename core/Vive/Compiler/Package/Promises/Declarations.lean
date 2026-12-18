@@ -139,9 +139,11 @@ def providers (units : List Unit) (records : List Record) (members : List Member
   let lookup := Core.deferredIndex fun _ =>
     let sites := members.map fun m => ProviderContract.Site.mk m.signature m.calls m.storage m.callTypes? m.methodSites? m.storageTypes?
     let workers := Thunk.mk fun _ => sites.map (·.worker)
-    let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers
+    let adapters := principalWorkers units
+    let sources := Std.HashMap.ofList (adapters.map Prod.swap)
+    let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers sources
       (fun public_ roots => closure (operands slots public_ ++ types ++ roots))
-    ProviderContract.authorities records sites (principalWorkers units) methods id spell roles
+    ProviderContract.authorities records sites adapters methods id spell roles
   return lookup
 
 /-- Generic calls can select a fixed authority even while other operands remain open. -/

@@ -103,7 +103,7 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
       (Compiler.Package.callTypes? q) (Compiler.Package.methodSites? q i.checked.methods)
       (Compiler.Package.storageTypes? q.decl)
   let types ← fileFrameRoots frames i.files
-  let (names,roles) := links.authorityNames exposed (Thunk.mk fun _ => sites.map (·.worker))
+  let (names,roles) := links.authorityNames exposed (Thunk.mk fun _ => sites.map (·.worker)) i.workerNames
     (fun public_ roots => metadata.closure public_ (types ++ roots))
   let hosts := Compiler.ProviderContract.authorities i.checked.records sites [] i.checked.methods links.origin names roles
   let publicWorkers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)

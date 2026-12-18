@@ -1105,6 +1105,41 @@ bind fee<Local> charge
             assert offers["current"]["ownerReads"] == ([] if binding else [{"position": 0, "withoutDestinations": []}])
 
 
+def exclusive_authorities(work):
+    source = """extern c threadsafe fn east() -> n:word = pay_east effect pure
+extern c threadsafe fn west() -> n:word = pay_west effect pure
+pub fn debit<T>(edit child:mutslice<word>):word => {first}()
+fn premium(edit child:mutslice<word>):word => {second}()
+bind debit<u16> premium
+"""
+    client = """pub fn price():word
+  using data:buffer<word> := ..0
+  first := debit<u8>(edit data[..])
+  second := debit<u16>(edit data[..])
+  return first *% 100 +% second
+"""
+    original = source.format(first="east", second="west")
+    supplier = package(work, "rates", original)
+    app = package(work, "payer", "import rates (debit)\n" + client, "rates")
+    offer = invoke(app, "contract", "--entry", "price")
+    sample = work / "inline.vive"
+    sample.write_text(original + client)
+    api = json.loads(subprocess.check_output([ROOT / "vive", "api", sample, "--entry", "price"]))
+    for facts in (offer["price"], api["functions"][0]):
+        roles = {}
+        for row in facts["providers"]:
+            op, = row["operations"]
+            assert op["declaration"].endswith("debit")
+            roles[row["leaf"]["external"]["symbol"]] = op["types"][0]["kind"]
+        assert roles == {"pay_east": "u8", "pay_west": "u16"}
+    (app / "api.json").write_text(json.dumps(offer))
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(app)
+    (supplier / "lib.vive").write_text(source.format(first="west", second="east"))
+    invoke(app, error="price.providers changed")
+
+
 def imported_exclusive_binding(work):
     package(work, "market", """pub method fee<R>(child:mutslice<word> out?:word) ok = out err =
 pub fn cost(edit child:mutslice<word>):word
@@ -3813,6 +3848,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
+    run(exclusive_authorities)
     run(imported_exclusive_binding)
     run(exclusive_bindings)
     run(partially_applied_binding)
