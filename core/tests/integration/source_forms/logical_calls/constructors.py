@@ -543,11 +543,13 @@ record Box<T> v:T derive copy forget
 fn inside<T>(b:Box<T>):T => b.v
 fn keep<T>(a b:T):T => a
 fn size<A,B>(r:Row<A,B>, n:B):word => sizeof<B>()
+fn read<B,A>(n:B, r:Row<A,B>):B => r.tag
 pub fn caller() -> storage wrapped width:word
   whole := keep<Row<u8,word>>(inside(Box(Row(u8(3),0))), .(0,u16(5)))
   fresh := keep(Row(255,u16(2)), .(u8(5),0))
   fixed := size([.(0,u8(1)), fresh][0], 255)
-  return size(whole,255), word(fresh.value +% 1), fixed
+  next := read(fixed, Row(u16(2),fresh.value +% 1))
+  return size(whole,255), next, fixed
 """, [])
         assert observe(fn) == (8, 0, 2)
         self.check_framed("sourceProgram", "selectedExecution")
