@@ -81,13 +81,13 @@ def import_edges(product, review=None):
     for _, edit in image["residents"]:
         edges.add("proc/" + edit["target"])
     opened = set(admission_bodies(image))
+    calls = {n for m in image["members"] if m["signature"]["name"] in opened for n in m["calls"]}
     for name, reads in product["dependencies"]:
         if name in opened:
-            edges.update("proc/" + n for n in reads["calls"])
+            calls.update(reads["calls"])
             edges.update("type/" + n for n in reads["records"])
-    for m in image["members"]:
-        if m["signature"]["name"] in opened:
-            edges.update("proc/" + n for n in m["calls"])
+    # An expanded template can call a helper private to its declaring file.
+    edges.update(kind + n for n in calls - own for kind in ("proc/", "impl/"))
     return sorted(edges)
 
 

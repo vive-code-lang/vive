@@ -219,6 +219,21 @@ pub fn size() -> n:word
         invoke(lib, error="Read.template changed")
 
 
+def private_mapper_import(work):
+    package(work, "owner", """proc unchanged in x:word ok = err =
+  return ok
+end
+pub family Copy(name)
+  pub map {name} u8 u8 unchanged
+""")
+    package(work, "bridge", "import owner (Copy)\ninstantiate Copy(copy_bytes)\n", "owner")
+    app = package(work, "app", "pub import bridge (copy_bytes)\n", "bridge")
+    # Opening the generated map needs the private mapper's signature.
+    result = subprocess.run([ROOT/"vive", "package", "check", app, "--cache", work/"cache"],
+                            check=True, capture_output=True, text=True)
+    assert "PANIC" not in result.stderr, result.stderr
+
+
 def packed_callback_grant(work):
     lib = package(work, "dispatch", """import hooks (tick)
 fn pick<T>(x:f64):f64
@@ -1273,7 +1288,7 @@ fn trim(i:word):word => spare(i)
 if __name__ == "__main__":
     run(archive_placements)
     run(static_types, packed_callback_grant)
-    run(public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
+    run(private_mapper_import, public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
         private_constructor_lookup, public_signatures,
         grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
         generated_columns, supplied_columns, column_dimensions, first_publication, issued_workers, fixed_defaults, dimension_defaults, table_dependencies)
