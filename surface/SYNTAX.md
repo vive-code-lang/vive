@@ -1370,6 +1370,11 @@ Given `fn pick<T>(x:u8):T`, `u16(1) +% pick(u8(n))` and
 fits in a byte before entering the worker. With `p:bool` and no
 other width, `p ^ pick(u8(n))` selects `pick<word>`.
 
+Given `fn amount<I:integer>():I`,
+`v:u8 := if p then true else amount()` selects `amount<u8>`.
+The Boolean arm cannot supply an integer width. Without `:u8`,
+write `amount<u8>()` to choose the worker.
+
 An inferred field or array element keeps the selected type arguments.
 The same rule applies when an alias names the record or array.
 For `type Reverse<A,B> = Pair<B,A>`, a field of type `Pair<T[1],T>`

@@ -39,6 +39,7 @@ structure Node where
   negative : Bool := false
   fractional : Bool := false
   floatBound : Bool := false
+  integerBound : Bool := false
   deriving Inhabited
 
 structure Graph where
@@ -58,7 +59,7 @@ private def create (n : Node) : Build Key := do
   return i
 
 def fresh : Build Key := create {}
-def parameter (floatBound : Bool) : Build Key := create {floatBound}
+def parameter (floatBound integerBound : Bool) : Build Key := create {floatBound,integerBound}
 def floating : Build Key := create {fractional := true}
 def number (negative := false) : Build Key := create {integer := true,negative}
 private def application (head : Ty) (args : List Key) : Build Key := do
@@ -197,6 +198,7 @@ private def merge (i j : Key) (a b : Node) : Build Unit := do
     negative := a.negative || b.negative
     fractional := a.fractional || b.fractional
     floatBound := a.floatBound || b.floatBound
+    integerBound := a.integerBound || b.integerBound
     needs := if ty.isSome then [] else requests}
 
 private def unify (x y : Key) : Build Unit := do
@@ -302,6 +304,8 @@ def alternative (x y : Key) : Build Key := do
     let b ← node (← root y)
     if b.openNumber && a.predicate then return ← numericResult y
     if a.openNumber && b.predicate then return ← numericResult x
+    if a.predicate && b.untyped && b.integerBound then return y
+    if b.predicate && a.untyped && a.integerBound then return x
   unify x y
   root x
 

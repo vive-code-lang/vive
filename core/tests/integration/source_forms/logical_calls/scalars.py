@@ -1256,6 +1256,28 @@ pub fn caller(x k:u8) -> mask stride wrapped selected:word
         assert observe(fn, 1, 8) == (254, 256, 1, 0)
         self.check_framed()
 
+    def test_numeric_choice_respects_the_workers_integer_bound(self):
+        source = """fn pick<T:integer>(edit fee:word):T
+  fail
+fn byte(edit fee:word):u8
+  fee += 7
+  return 255
+bind pick<u8> byte
+pub fn caller(flag:bool) -> selected matched cost:word
+  fee := 0
+  a:u8 := if flag then true else pick(edit fee)
+  b:u8 := match flag
+    true => true
+    false => pick(edit fee)
+  return a, b, fee
+"""
+        fn = self.export(source, [c.c_bool], outputs=3)
+        assert observe(fn, True) == (1, 1, 0)
+        assert observe(fn, False) == (255, 255, 14)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("a:u8 :=", "a :="))
+        self.assert_rejected([VIVE, "check", self.source])
+
     def test_numeric_peer_selects_a_worker_with_independent_inputs(self):
         fn = self.export("""fn ask<T:integer>(edit fee:word,x:u8):T
   fail

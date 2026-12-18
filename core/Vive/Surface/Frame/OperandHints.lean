@@ -585,7 +585,8 @@ private def OperandContext.netFields (arm : String) (args : List (Expr × Option
 private def bindInputs (c : Callable) (row : List (Core.Ty × Producer)) :
     TypeNet.Build TypeNet.Bindings := do
   let bounds := c.declaredBounds
-  let keys ← c.typeParams.mapM fun p => TypeNet.parameter (bounds.contains (.floating,p))
+  let keys ← c.typeParams.mapM fun p =>
+    TypeNet.parameter (bounds.contains (.floating,p)) (bounds.contains (.integer,p))
   let bindings := Std.HashMap.ofList (c.typeParams.zip keys)
   for (formal,value) in row do
     TypeNet.argument bindings formal (← value)

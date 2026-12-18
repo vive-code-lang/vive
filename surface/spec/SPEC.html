@@ -1374,6 +1374,10 @@ other width is given. For <code>p:bool</code>, both <code>p ^ pick(u8(n))</code>
 <code>pick(.(n)) ^ p</code> select <code>pick&lt;word&gt;</code>. The default cannot supply a
 missing numeric conversion target. Comparing two open workers still
 requires an operand type.</p>
+<p>A predicate cannot satisfy an <code>integer</code> constraint on a worker result.
+In a choice with a Boolean peer, an integer destination can supply
+the missing width. With <code>fn amount&lt;I:integer&gt;():I</code>,
+<code>v:u8 := if p then true else amount()</code> selects <code>amount&lt;u8&gt;</code>.</p>
 <p>A literal supplies a default only for the parameter it initializes.
 Given <code>fn emit&lt;U,I:integer&gt;(flag:U):I =&gt; 1</code>, the argument in
 <code>emit(7)</code> supplies <code>U</code>. The array <code>[emit(7),u8(255)]</code> has <code>u8</code>
