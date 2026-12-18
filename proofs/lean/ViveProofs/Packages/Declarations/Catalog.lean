@@ -88,6 +88,13 @@ private theorem selected_choices {methods : MethodTable}
     exact ⟨⟨_,rfl⟩,same.2,run⟩
   next => cases accept
 
+theorem same_keys [BEq α] [Hashable α] [LawfulBEq α] (a b : List α) :
+    Vive.Compiler.Package.differentKey? a b = none ↔ ∀ k, k ∈ a ↔ k ∈ b := by
+  unfold Vive.Compiler.Package.differentKey?
+  have both (x y : Option α) : (x <|> y) = none ↔ x = none ∧ y = none := by cases x <;> simp
+  simp [Vive.Analysis.withMembers,both,List.find?_eq_none]
+  exact ⟨fun ⟨l,r⟩ k => ⟨l k,r k⟩,fun h => ⟨fun k => (h k).mp,fun k => (h k).mpr⟩⟩
+
 structure Catalog (units : List Image) (out : Image) : Prop where
   headers : Batch units (·.headers) (fun h => h.file.getD "") (Normalized.header ∘ headerContract) out.headers
   records : Batch units (·.records) Record.name id out.records
@@ -104,11 +111,14 @@ theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,records,ok⟩ := Result.bind_ok ok
   obtain ⟨_,slices,ok⟩ := Result.bind_ok ok
   obtain ⟨_,residents,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,methods,finish⟩ := Result.bind_ok ok
+  obtain ⟨table,methods,finish⟩ := Result.bind_ok ok
   cases finish
-  obtain ⟨_,merged,step⟩ := Result.bind_ok methods
+  obtain ⟨joint,merged,step⟩ := Result.bind_ok methods
   obtain ⟨_,choices,finish⟩ := Result.bind_ok step
-  cases finish
+  have eq : joint = table := by
+    dsimp only at finish
+    split at finish <;> obtain ⟨_,_,finish⟩ := Result.bind_ok finish <;> cases finish <;> rfl
+  subst table
   refine ⟨batch headers,batch records,batch slices,batch residents,merged,?_⟩
   intro unit inside choice recorded
   exact selected_choices choices choice (List.mem_flatMap.mpr ⟨unit,inside,recorded⟩)

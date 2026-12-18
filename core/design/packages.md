@@ -4983,7 +4983,8 @@ tuple. Otherwise it calls `rank_by_value<word>` in the worker’s module.
 An exact binding for `rank_by_value<word>` therefore applies to both
 the receiver and a direct call. A parameterized interface implementation
 does the same with the receiver constructor’s type arguments. A compiled
-supplier records each fixed choice independently. If a worker gains
+supplier can retain a fixed default or forwarding choice. An exact
+application can already call its selected worker directly. If a worker gains
 an override, a generic caller holding a value across the call can gain
 a `disposeOnFault` obligation in `requires`.
 
@@ -4994,9 +4995,14 @@ A specialization can change what a call returns or charges.
 
 If the client reexports `rank_by_value` as `rank`, inspect
 `bindings.targets` with `vive package contract CLIENT --entry rank`.
-The client can still see an override from a compiled dependency after
-the live supplier removes it. To remove that override, rebuild each
-dependency that carries it and review the client’s contract again.
+When two dependencies carry the same declaration, both must carry
+the same bindings owned by it, even if the client imports nothing
+from one of them. A generic worker owns its specializations. A method
+or policy binding belongs to the nominal receiver for a named type, and to
+the callee for a primitive receiver. After changing
+`rank_by_value<word>`, rebuild the dependencies that carry the earlier
+binding set and review the client’s contract again. Distinct nominal
+receivers can still add their own bindings.
 `vive package interface CLIENT` lists the same specialization in
 `contracts.bindings`, with `null` for a private target’s name.
 
@@ -5716,9 +5722,21 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-Format 6 covers both ordinary declarations and declarations issued by a
-family. [Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
-in dependency order and check the new contracts and fees.
+Format 7 requires all suppliers of a shared declaration to agree on
+the bindings it owns, including when a family issued the declaration.
+An earlier archive can combine different binding sets and lose the
+information needed to tell which supplier contributed each one.
+[Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
+from their sources, starting with the leaves. Choose each intended
+specialization and review the new contract. Check the fees and edits
+on both exits, even when the client’s saved approval still matches.
+
+For a mutable-slice operation, check `bindings.targets` and
+`bindings.default` in its new offer. An older approval can omit
+specializations or report a default for a required method such as
+`visit_mut_chunk`, `visit_mut_chunk_pair`, `visit_mut_chunk_rows`
+or `visit_disjoint_mut`. Removing an override to match an older
+approval can change the charge or turn a refusal into a success.
 
 For a shared declaration, `logicalCall.formals` preserves its public
 labels and modes even when the implementation renames its slots.
@@ -5997,24 +6015,28 @@ the new workers.
 The combined bindings must preserve the implementation a checked worker
 selected for a call with known type arguments. This includes private
 workers outside the selected entry. For example, a reader that uses
-the default for `price<word>` can share a supplier with an added
-`price<u8>` binding if their declarations agree. Adding a binding
-for `price<word>` conflicts with the reader's selection.
+the default for `price<word>` keeps that choice when you specialize
+the ordinary worker `price` for `u8`. Repack every dependency that
+supplies the earlier `price` declaration before combining them.
+Specializing `price` for `word` also changes the reader’s choice.
 
 An archive can record a choice while some type arguments remain open.
-Suppose the ordinary helper `ask<A,B>` calls `levy<Local,A,B>`, which
-has a default and one override for `levy<Local,u16,u8>`. A call from
+Suppose the ordinary helper `ask<A,B>` calls a policy `levy<Local,A,B>`
+with a default and one override for `levy<Local,u16,u8>`. A call from
 `quote<T>` to `ask<T,T>` always selects the helper and the default.
-The archive records both choices. Adding `levy<Local,u8,u16>`
-preserves those choices. An override for `levy<Local,u16,u16>` or
-`ask<u16,u16>` conflicts, even if this buyer calls only `quote<u8>`.
-A policy call with an open receiver can still select a new implementation.
+Adding `levy<Local,u8,u16>` preserves both recorded choices. You
+still need to repack dependencies that supply the earlier `Local`
+declaration because that receiver owns the binding. An override for
+`levy<Local,u16,u16>` or `ask<u16,u16>` conflicts with a recorded
+choice even if this buyer calls only `quote<u8>`. A policy call with
+an open receiver can still select a new implementation.
 
 Both opaque and retained bodies follow this rule. An archived binding
 can also conflict with a worker checked against a live supplier. If you
-see `conflicting compiled application`, use matching suppliers and
-repack the affected dependencies. Rebuild older archives that lack
-these selections with `vive package pack DIR -o NAME.vpkg`.
+see `conflicting compiled application` or `conflicting registrations`,
+select the intended bindings and repack the affected dependencies with
+`vive package pack DIR -o NAME.vpkg`. Compare the results, charges
+and edits on both exits even if the caller’s earlier approval matches.
 
 A method or policy can acquire an implementation from the module that
 defines the receiver type. In the example below, `price` calls `step<R>`

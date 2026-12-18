@@ -4,6 +4,7 @@ import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.ABI
 import Vive.Core.AdmissionInstances
+import Vive.Core.Methods
 import Vive.Core.Check.Admission
 import Vive.Core.Check.Declarations
 import Vive.Core.ByteLiterals
@@ -70,18 +71,82 @@ def checkChoices (methods : MethodTable) (choices : List (ProcInstance × Option
       let label := Surface.Driver.SelectionNames.spell {} call.spelling
       throw s!"conflicting compiled application '{label}'. Repack the dependencies with matching bindings."
 
+private inductive Registration where
+  | exact (types : List Ty)
+  | receiver (type : Ty)
+  | family (name : String)
+  deriving DecidableEq, Hashable
+
+private def Registration.first? : Registration → Option Ty
+  | .exact types => types.head?
+  | .receiver ty => some ty
+  | .family n => some (.named n [])
+
+open Core.Methods (Registrar)
+
+/-- Find a key that occurs on only one side, regardless of order or repeats. -/
+def differentKey? [BEq α] [Hashable α] [LawfulBEq α] (a b : List α) : Option α :=
+  let missing := fun (x y : List α) =>
+    Analysis.withMembers x.length y fun has => x.find? (!has ·)
+  missing a b <|> missing b a
+
+/-- Comparing positive targets alone misses a withdrawal. Attribute each
+    registration as in Methods.checkOwner, independently of the target's
+    origin. Two copies of an owning declaration must supply the same keys. -/
+def checkRegistrations (policies : List String)
+    (suppliers : List (MethodTable × List (String × String × String) × List Record)) : Result _root_.Unit := do
+  let policies := Std.HashSet.ofList policies
+  let mut prior : Std.HashMap Registrar (List (String × Registration)) := {}
+  for (methods,workers,records) in suppliers do
+    let mut issued : Std.HashMap Registrar (List (String × Registration)) := {}
+    for (name,row) in methods do
+      let keys := row.targets.map (Registration.exact ∘ Prod.fst) ++
+        row.receivers.map (Registration.receiver ∘ Prod.fst) ++
+        row.families.map (Registration.family ∘ Prod.fst)
+      for key in keys do
+        let owner := Core.Methods.registrar name (policies.contains name) key.first?
+        issued := issued.insert owner ((name,key) :: issued.getD owner [])
+    let owners := workers.map (fun (n,file,_) => (Registrar.worker n,file)) ++
+      records.map (fun r => (Registrar.nominal r.name,r.origin))
+    for (owner,file) in owners do
+      let keys := issued.getD owner []
+      if let some held := prior[owner]? then
+        if held == keys then continue
+        if let some (name,_) := differentKey? held keys then
+          let label := Surface.Driver.SelectionNames.spell {} name
+          let label := if label != name then label else
+            match suppliers.findSome? fun (_,ws,_) => ws.lookup name with
+            | some (origin,source) => origin ++ "#" ++ source
+            | none => name
+          throw s!"conflicting registrations from '{file}' for '{label}'. Repack the dependencies with matching bindings."
+      prior := prior.insert owner keys
+
 def coalesce (units : List Unit) : Result Unit := do
-  let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
+  let workers := units.flatMap (·.members)
+  let members ← unionWith workers Member.key Member.merge
   let choices := units.flatMap (·.choices?.getD [])
+  let shapes := units.flatMap (·.records)
+  let headers ← unionHeaders (units.flatMap (·.headers))
+  let records ← unionBy shapes (·.name) id
   return {
     choices? := if choices.isEmpty then none else some choices
-    headers := ← unionHeaders (units.flatMap (·.headers))
-    records := ← unionBy (units.flatMap (·.records)) (·.name) id
+    headers, records
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice
     residents := ← unionBy (units.flatMap (·.residents)) Prod.fst id
     methods := ← (do
       let methods ← mergeMethods units
       checkChoices methods choices
+      if !methods.isEmpty && (workers.length != members.length || shapes.length != records.length) then
+        let policies := members.filterMap fun m =>
+          if m.signature.isMethod || m.signature.policyDefault then some m.signature.name else none
+        -- Extra checked bodies requested for a table carry no declarations.
+        let suppliers := units.filterMap fun u =>
+          if u.headers.isEmpty then none else
+            let workers := u.members.filterMap fun m =>
+              let d := m.signature
+              if d.params.isEmpty then none else some (d.name,d.origin,d.sourceName)
+            some (u.methods,workers,u.records)
+        checkRegistrations policies suppliers
       return methods)
     members }
 

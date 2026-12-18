@@ -1407,6 +1407,8 @@ bind price<u16> billed
 
     source = supplier / "lib.vive"
     source.write_text(original + "bind price<u8> billed\n")
+    invoke(buyer, error="conflicting registrations")
+    invoke(reader, "pack", "--body", "quote", "-o", archive)
     assert not invoke(buyer, "contract", "--entry", "quote")["quote"]["providers"]
     source.write_text(original + "bind price<word> billed\n")
     invoke(buyer, error="conflicting compiled application")
@@ -1442,6 +1444,8 @@ pub fn quote<T>(edit n:word):word => ask<T,T>(edit n)
     # Both the ordinary call and the policy call share two type arguments.
     body = supplier / "lib.vive"
     body.write_text(source + "bind levy<Local,u8,u16> charge\nbind ask<u8,u16> charge\n")
+    invoke(buyer, error="conflicting registrations")
+    invoke(reader, "pack", "-o", archive)
     invoke(buyer)
     for target in ("ask<u16,u16>", "levy<Local,u16,u16>"):
         body.write_text(source + f"bind {target} charge\n")
@@ -1495,10 +1499,21 @@ pub fn price(n:word):word
         assert local["routed"]["readOnly"] == local["direct"]["readOnly"] == []
         assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 44
 
-    # Only the packed reader still binds keep<u8,u8,u8> to charge.
     body.write_text(source)
+    invoke(buyer, error="conflicting registrations from 'supplier@1/lib.vive'")
+
+    # A different issuer can still extend the policy for its own receiver.
+    (reader / "lib.vive").write_text("""import supplier (keep)
+pub record Coin
+fn tax(edit n:word):word
+  n = n +% 5
+  return 7
+bind keep<Coin,u8,u8> tax
+""")
+    invoke(reader, "pack", "-o", archive)
     (buyer / "lib.vive").write_text("""pub import supplier (keep as bid)
-pub fn price(edit n:word):word => bid<u8,u8,u8>(edit n)
+import reader (Coin)
+pub fn price(edit n:word):word => bid<Coin,u8,u8>(edit n)
 """)
     grant = invoke(buyer, "contract", "--entry", "bid")
     assert grant["bid"] == invoke(buyer, "contract")["bid"]
@@ -1507,7 +1522,8 @@ pub fn price(edit n:word):word => bid<u8,u8,u8>(edit n)
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="bid.json"'))
     assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["edits"] == {"n": 37}
     (_, binding), = invoke(buyer, "interface")["contracts"]["bindings"]
-    assert binding["targets"] == [[["octet"] * 3, None]]
+    (types, target), = binding["targets"]
+    assert target is None and types[1:] == ["octet", "octet"]
 
 
 def callback_storage(work):

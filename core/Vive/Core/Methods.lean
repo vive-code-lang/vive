@@ -44,19 +44,36 @@ def receiverType (b : MethodBinding) (m : Proc) : Result (Option Ty) := do
     let [policy@(.named ..)] := b.types | throw "a receiver binding needs exactly one concrete nominal policy"
     pure (some policy)
 
+inductive Registrar where
+  | worker (name : String)
+  | nominal (name : String)
+  deriving BEq, Hashable
+
+/-- A policy with a nominal receiver belongs to that type. Ordinary
+    specializations and primitive policies belong to the operation. -/
+def registrar (name : String) (policy : Bool) (first : Option Ty) : Registrar :=
+  if policy then
+    match first with
+    | some (.named n _) => .nominal n
+    | _ => .worker name
+  else .worker name
+
 def checkOwner (names : Thunk (RecordIndex records)) (b : MethodBinding) (m : Proc) : Result Unit := do
-  if m.isMethod || m.policyDefault then
-    let some policy := b.types.head? | throw "a policy binding needs its receiver type"
-    if let .named name _ := policy then
-      let owner ← Check.requireRecord name (names.get.val name)
-      unless owner.origin == b.origin do
-        throw s!"only the defining module of '{name}' may bind this policy"
-    else unless m.origin == b.origin do
-      throw s!"only the defining module of '{m.name}' may bind a primitive receiver"
-  else
-    unless !m.params.isEmpty && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
-      throw s!"'{b.method}' is not an ordinary generic procedure"
-    unless m.origin == b.origin do throw s!"only the defining module of '{b.method}' may specialize it"
+  let policy := m.isMethod || m.policyDefault
+  match registrar m.name policy b.types.head? with
+  | .nominal name =>
+    let owner ← Check.requireRecord name (names.get.val name)
+    unless owner.origin == b.origin do
+      throw s!"only the defining module of '{name}' may bind this policy"
+  | .worker _ =>
+    if policy then
+      unless b.types.head?.isSome do throw "a policy binding needs its receiver type"
+      unless m.origin == b.origin do
+        throw s!"only the defining module of '{m.name}' may bind a primitive receiver"
+    else
+      unless !m.params.isEmpty && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
+        throw s!"'{b.method}' is not an ordinary generic procedure"
+      unless m.origin == b.origin do throw s!"only the defining module of '{b.method}' may specialize it"
 
 /-- Instantiate the method's formals in the implementation's scope. -/
 def assignments (b : MethodBinding) (m dest : Proc) :=
