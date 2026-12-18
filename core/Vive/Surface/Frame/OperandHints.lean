@@ -844,6 +844,22 @@ def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
     | _ => pure ()
   return first
 
+/-- Two predicates can select 0 or 1 directly for a word XOR.
+    An open numeric operand must receive its width from its peer. -/
+def OperandContext.booleanXor (dst : Option String)
+    (expr : α → Expr) (ty : α → m String) (x y : α) (numericPeer : Option α := none) : m Bool := do
+  if dst.any h.shapes.boolean then return true
+  if predicateSyntax (expr x) && predicateSyntax (expr y) && dst.any h.shapes.isWord then return false
+  let (a,b) := if expr x matches .name .. | .literal .. then (x,y) else (y,x)
+  let isBoolean := fun operand => do
+    if (← h.unresolved? [expr operand]).isSome then return false
+    return h.shapes.boolean (← ty operand)
+  unless ← isBoolean a do return false
+  -- A numeric XOR with a Boolean right operand has a numeric left operand.
+  if let some other := numericPeer then
+    if ← isBoolean other then return false
+  isBoolean b
+
 private def fixedHead : Expr → Bool
   | .binary _ a _ | .unary _ a => fixedHead a
   | e => fixedPlace e || (e matches .boolean ..)

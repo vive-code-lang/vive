@@ -939,12 +939,14 @@ pub fn caller(x:f32, n:i8) -> bits amount:word
 
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
-pub fn caller(x k:u8) -> mask stride wrapped:word
+pub fn caller(x k:u8) -> mask stride wrapped selected:word
   flipped := x ^ ~0
   step := 1 << k
-  return flipped, step, first(255 +% 1, x) + x
-""", [c.c_uint8, c.c_uint8])
-        assert observe(fn, 1, 8) == (254, 256, 1)
+  toggled := (&x) ^ (if k < 8 then .(step) else 0)
+  return flipped, step, first(255 +% 1, x) + x, toggled
+""", [c.c_uint8, c.c_uint8], outputs=4)
+        assert observe(fn, 1, 7) == (254, 128, 1, 129)
+        assert observe(fn, 1, 8) == (254, 256, 1, 1)
         self.check_framed()
 
     def test_generic_operand_takes_the_width_of_its_peer(self):

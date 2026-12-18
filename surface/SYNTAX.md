@@ -4963,6 +4963,7 @@ field `row.n` is read and widened only when `row.bit` is true.
 With `src:&u8`, `v := if inc then .(n) +% 1 else src` stores a byte.
 If `inc` is true, it converts `n` to `u8` and wraps 255 to zero.
 Otherwise it copies the byte from `src`.
+Similarly, `src ^ (if inc then .(n) else 0)` uses eight-bit XOR.
 For a writable scalar `x`, `x = if keep then &x else &y` reads the
 chosen value before replacing `x`. A separate live loan of `x` still prevents the write.
 An ordinary input can lend its value to `read`.

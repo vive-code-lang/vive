@@ -151,7 +151,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
 private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
     (numericPeer : Option Expr := none) : Compile Bool := do
   if op.text != "^" then return false
-  (← get).shapes.booleanXor (← dest.mapM placeType).join id numberType lhs rhs numericPeer
+  (operandContext (← get)).booleanXor (← dest.mapM placeType).join id numberType lhs rhs numericPeer
 
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do

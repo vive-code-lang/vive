@@ -27,19 +27,6 @@ def zeroOnRight? (e : Expr) (swapped : Bool) : Option Bool := do
 
 def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 
-/-- Two predicates can select 0 or 1 directly for a word XOR.
-    When inferring the representation, inspect a scalar leaf first. -/
-def RecordShapes.booleanXor {m} [Monad m] (shapes : RecordShapes) (dst : Option String)
-    (expr : α → Expr) (ty : α → m String) (x y : α) (numericPeer : Option α := none) : m Bool := do
-  if dst.any shapes.boolean then return true
-  if predicateSyntax (expr x) && predicateSyntax (expr y) && dst.any shapes.isWord then return false
-  let (a,b) := if expr x matches .name .. | .literal .. then (x,y) else (y,x)
-  if !shapes.boolean (← ty a) then return false
-  -- A numeric XOR with a Boolean right operand has a numeric left operand.
-  if let some other := numericPeer then
-    if shapes.boolean (← ty other) then return false
-  return shapes.boolean (← ty b)
-
 inductive PredicateForm where
   | bits | literals
 

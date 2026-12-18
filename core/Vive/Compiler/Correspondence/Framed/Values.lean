@@ -566,8 +566,7 @@ private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
 
 private def InfixOp.isXor (s : InfixOp) (dst : Option String) (peer : Option Input := none) : Read Bool := do
   if s.op.text != "^" then return false
-  let shapes := (← read).source.environment.shapes
-  shapes.booleanXor (← dst.mapM typeOf).join Input.term Input.numberType s.left s.right peer
+  (operandContext (← read) (← get)).booleanXor (← dst.mapM typeOf).join Input.term Input.numberType s.left s.right peer
 
 private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (ready : Option String) : Read String := do
   match target with
