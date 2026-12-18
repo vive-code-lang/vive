@@ -85,7 +85,7 @@ and build artifacts.
 | `baseline_run`, `candidate_run` | Numeric IDs from the two wheel run URLs. |
 | `candidate_revision` | Full commit ID shown by the candidate wheel run. |
 | `draft_sources` | Enable this to time draft 491 workloads with a compatible baseline wheel. Only the baseline source checkout changes. |
-| `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. |
+| `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. Choose `placement` separately to [compare function offsets](../../../README.md#compare-function-placement). |
 | `target` | Choose `both` for the paired study, or `linux` or `macos` to collect a missing target without repeating the other host. |
 
 The artifact for each platform records the two wheel commits and the
@@ -95,7 +95,12 @@ study revision and toolchain. The `builds/` and `native/` directories
 contain separate reports. When both run, the library build timings
 finish before preparation of the runtime suite.
 
-After timing, the study runs the [Surface authoring checks](../../../../surface/authoring/README.md#check-current-source-before-a-lock)
+The `placement` diagnostic runs only its fixed cases. Download the
+`placement-<platform>` artifact and inspect `placement/placement.json`
+and `placement/comparison.tsv`. This diagnostic skips authoring checks
+and does not replace the full comparison.
+
+After ordinary timing, the study runs the [Surface authoring checks](../../../../surface/authoring/README.md#check-current-source-before-a-lock)
 against the installed candidate only. The baseline need not support these
 clients. Inspect `authoring/` for the JSON reports and exit codes from
 `prelock`, `syntax_trial` and `recovery_trial`. A failed client fails the

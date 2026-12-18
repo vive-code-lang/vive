@@ -26,7 +26,7 @@ on:
       study:
         description: Measurements to run
         type: choice
-        options: [both, builds, native]
+        options: [both, builds, native, placement]
         default: both
 permissions:
   contents: read
@@ -104,14 +104,14 @@ jobs:
             done
           } | tee "$RESULTS/tools.txt"
       - name: Compare native library builds
-        if: inputs.study != 'native'
+        if: inputs.study == 'both' || inputs.study == 'builds'
         run: |
           ./benchmarks/bench study core-paired-builds -- \
             --before "$BASELINE_TREE" "$BASELINE_VIVE" \
             --after "$CANDIDATE_TREE" "$CANDIDATE_VIVE" \
             --out "$RESULTS/builds" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Prepare native runtime studies
-        if: inputs.study != 'builds'
+        if: inputs.study == 'both' || inputs.study == 'native' || inputs.study == 'placement'
         run: |
           rustc --version | tee -a "$RESULTS/tools.txt"
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -125,19 +125,26 @@ jobs:
             printf '#!/bin/sh\nexec "$BASELINE_VIVE" "$@"\n' > "$bin/surfaceCompiler"
             chmod +x "$bin/surfaceCompiler"
           fi
-      - name: Compare native program runtime
-        if: inputs.study != 'builds'
-        run: |
           "$CC" --version | tee -a "$RESULTS/tools.txt"
           "$CXX" --version | tee -a "$RESULTS/tools.txt"
           printf '#include <stdbool.h>\n#include <stdalign.h>\n#include <stddef.h>\n' | "$CC" -std=c11 -x c -fsyntax-only -
           printf '#include <cstddef>\n' | "$CXX" -std=c++20 -x c++ -fsyntax-only -
+      - name: Compare native program runtime
+        if: inputs.study == 'both' || inputs.study == 'native'
+        run: |
           python -m benchmarks.paired \
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
             --out "$RESULTS/native" '*'
+      - name: Compare fixed workloads at matched function offsets
+        if: inputs.study == 'placement'
+        run: |
+          python -m benchmarks.placement \
+            --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
+            --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
+            --out "$RESULTS/placement"
       - name: Check Surface authoring on the installed candidate
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.study != 'placement' }}
         run: |
           # Keep the study clients and tokenizer setup outside both timed arms.
           out="$RESULTS/authoring"
@@ -158,6 +165,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: comparison-${{ env.PLATFORM }}
+          name: ${{ inputs.study == 'placement' && 'placement' || 'comparison' }}-${{ env.PLATFORM }}
           path: ${{ runner.temp }}/results/
           if-no-files-found: error
