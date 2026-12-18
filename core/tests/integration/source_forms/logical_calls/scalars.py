@@ -1222,13 +1222,14 @@ pub fn caller(which:word, start:u8):word
   first second kept := match which
     0 => a, b, loan
     1 => a, stamp(edit x[0]), loan
+    3 => issue(a, b, loan)
     _ => issue(u8(31), b, loan)
   x[0] = 1
   y = 2
   return first.bits +% 256 *% second.bits +% kept.bits
 """
         fn = self.export(source, [WORD, c.c_uint8], outputs=1)
-        for key, left, right in ((0, 7, 17), (1, 7, 23), (2, 31, 17)):
+        for key, left, right in ((0, 7, 17), (1, 7, 23), (2, 31, 17), (3, 7, 17)):
             assert observe(fn, key, 7)[0] == left + 256 * right + 19
         assert not fn(1, 222, c.byref(WORD()))
         self.check_framed("sourceProgram")

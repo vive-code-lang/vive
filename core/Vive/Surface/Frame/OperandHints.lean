@@ -88,6 +88,11 @@ private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Forma
 def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) (complete : Bool) :=
   (!complete || c.logical) && (s.readType? c f).any scalarRead
 
+private def OperandContext.readInputType (c : Callable) (f : Source.Formal) (ty : String) : String :=
+  match h.scalarLoan? ty with
+  | some t => if (h.calls.readType? c f).any scalarRead then t else ty
+  | none => ty
+
 /-- Read a scalar place at a detached operand. An address in a complete
     physical frame or at a reference input still supplies the loan. -/
 def Callables.InputViews.valuePlace? (v : Callables.InputViews) (c : Callable) (complete : Bool)
@@ -423,10 +428,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
     return ⟨some (TypeNames.substitute (c.typeParams.map (·,openArgument)) ty),kind⟩
   let mut provided := #[]
   for ((f,_,_),actual) in rows do
-    let actual := match h.scalarLoan? actual with
-      | some t => if (h.calls.readType? c f).any scalarRead then t else actual
-      | none => actual
-    provided := provided.push (f,actual)
+    provided := provided.push (f,h.readInputType c f actual)
   let some (_,first) := provided[0]? | return unknown kind
   let ty := if c.frame.member.isNone && c.typeParams.contains ty && provided.all
       (fun (f,t) => f.type == out.type && t == first) then some first
@@ -550,7 +552,7 @@ def OperandContext.yieldCall (h : OperandContext m) (c : Callable) (args : List 
   let some row := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args | return c
   let mut known := #[]
   for (f,e,_) in row do
-    if let some ty ← h.yieldType? e then known := known.push (f,ty)
+    if let some ty ← h.yieldType? e then known := known.push (f,h.readInputType c f ty)
   return (h.calls.inferStorage c known).toOption.getD c
 
 private abbrev Producer := TypeNet.Build TypeNet.Key
