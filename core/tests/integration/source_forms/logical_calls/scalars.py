@@ -1658,7 +1658,8 @@ pub fn caller(p:bool) -> a b c d e f g h i j k:word
 
     def test_comparisons_select_a_worker_from_the_other_operand(self):
         fn = self.export("""type Flag = bool
-fn next<T>(edit n:word):T
+type Value<T> = T
+fn next<T>(edit n:word):Value<T>
   fail
 fn flag(edit n:word):bool
   n = n *% 10 +% 1
