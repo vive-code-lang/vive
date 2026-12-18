@@ -18,11 +18,10 @@ def integerSpelling (ty : Option String) (n : Int) : String :=
     if (StaticWord.integer? name).isSome then atom else "(" ++ atom ++ ")"
   | none => digits
 
-/-- A sign or closing parenthesis distinguishes a supplied integer from
-    plain digits. Inspect the window before copying its text. -/
-@[inline] def integerCandidate (s : String) (start := 0) (stop := s.utf8ByteSize) :=
-  start+1 < stop && (Lexer.byteAt s start == Lexer.ascii '-' ||
-    Lexer.byteAt s (stop-1) == Lexer.ascii ')')
+/-- Only a grouped or converted cell needs its integer value restored.
+    A bare sign must stay with its digits, including in floating `-0`. -/
+@[inline] def groupedInteger (s : String) :=
+  1 < s.utf8ByteSize && Lexer.byteAt s (s.utf8ByteSize-1) == Lexer.ascii ')'
 
 private def signedNumeral? (s : String) : Option Int := do
   let neg := s.front == '-'
@@ -31,8 +30,8 @@ private def signedNumeral? (s : String) : Option Int := do
 
 /-- Read a whole supplied literal or its parenthesized stored spelling. -/
 private def integerText? (s : String) : Option (Option String × Int) := do
-  guard (integerCandidate s)
   if s.front == '-' then return (none,← signedNumeral? s)
+  guard (groupedInteger s)
   let mut content := s.toSubstring
   for _ in [:s.utf8ByteSize] do
     if content.front != '(' then break

@@ -347,6 +347,9 @@ pub fn caller() -> signed zero:word
   b:f64 := 0.0
   expand Set(a)
   expand Set(b,-0.0)
+  before := b.bits
+  expand Set(b,-0)
+  guard b.bits == before
   return a.bits,b.bits
 """, [], outputs=2)
         self.assertEqual(observe(fn), (2**64 - 128, 2**63))

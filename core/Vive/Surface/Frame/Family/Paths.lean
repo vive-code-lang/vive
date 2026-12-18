@@ -79,7 +79,7 @@ def Family.operandCell (s : String) :=
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def Selector.plain (t : Token) : List Token :=
-  match integerCell? t.text with
+  match if groupedInteger t.text then integerCell? t.text else none with
   | some (ty,n) => [{t with text := toString n, role := ty.elim t.role TokenRole.integer}]
   | none =>
     if Family.compoundCell t.text (· == '-') && !t.text.front.isDigit then
@@ -97,7 +97,7 @@ def selectorParts (t : Token) : List Token :=
 private def selected (ts : Array Token) := Id.run do
   let mut field := false
   for t in ts do
-    if (field && privateName t.text) || Family.compoundCell t.text (· == '-') || integerCandidate t.text then return true
+    if (field && privateName t.text) || Family.compoundCell t.text (· == '-') || groupedInteger t.text then return true
     field := t.text == "."
   return false
 
