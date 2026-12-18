@@ -1087,6 +1087,26 @@ pub fn caller(high:u16) -> inferred explicit fraction:word
         assert observe(fn, 7) == (256, 256, 0x3f800000)
         self.check_framed()
 
+    def test_arithmetic_keeps_independent_worker_inputs_separate(self):
+        header = """type Pick<T> = T
+record Item<A,B> cost:A tag:B derive copy forget
+fn price<A,B>(p:Item<A,B>):Pick<A> => p.cost
+fn spend<T:integer>(xs:T[], fee:T):word => (xs[0] +% fee).bits
+pub fn caller(tag:u16):word
+"""
+        fn = self.export(header + """  row := [price(Item(255,tag)) +% 2,u8(255)]
+  guard row[0] +% row[1] == 0
+  return spend(if tag == 0 then [.(1)] else [2,3],u8(255))
+""", [c.c_uint16], outputs=1)
+        assert observe(fn, 0) == (0,)
+        assert observe(fn, 1) == (1,)
+        self.check_framed("sourceProgram")
+        for value in ("[price(Item(255,tag)) +% 2,.(255)][0].bits",
+                      "[-price(Item(0,tag)),.(255)][0].bits",
+                      "spend(if tag == 0 then [.(1)] else [2,3],255)"):
+            self.source.write_text(header + f"  return {value}\n")
+            self.assert_rejected([VIVE, "check", self.source], ".(...) needs")
+
     def test_negative_literal_sets_the_default_integer_type(self):
         fn = self.export("""record Pair<T> a b:T derive copy forget
 fn same<T>(x:T):T => x
