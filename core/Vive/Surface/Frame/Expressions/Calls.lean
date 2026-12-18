@@ -523,7 +523,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
             continue
         pure (a,arg,mode,bits,typed?)
       else pure (input,input,"",false,none)
-    if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
+    saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let prior ← get
     let path := pathOf prior
     let calls := prior.calls
@@ -539,8 +539,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let reader := callee.mode f == .read
     let temporary := computed && callee.mode f == .take
     let home := prior.choiceLenders?.bind (·.slots.lookup (a.site,f.name))
-    if let some ⟨slot,some ty⟩ := home then
-      modify fun st => {st with types := st.types.insert slot ty}
+    modify fun st => match home with
+      | some ⟨slot,some ty⟩ => {st with types := st.types.insert slot ty}
+      | _ => st
     let grant := home.map (·.slot)
     let before := if (f.byValue || (!complete && detach) || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
       then some prior.types else none
