@@ -215,18 +215,18 @@ private inductive Need where
 
 private def evidence (x : Except String α) : Except Need α := Except.mapError (fun _ => .evidence) x
 
+private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
+
 /-- Select a supplied type that can receive all fresh scalar operands. -/
 private def choose (n : Node) : Except Need (Option Application) := do
   let candidates := n.typed
   let v :: vs := candidates | return n.ty
-  if n.computed && n.integer && candidates.all (· == .boolean) then return n.ty
+  if n.computed && (n.integer || n.numericRequest) && candidates.all (· == .boolean) then return n.ty
   let prefer := fun a b => if fits a b then b else a
   let app := n.ty.getD {head := vs.foldl prefer v}
   unless app.args.isEmpty && candidates.all (fits · app.head) do
     throw Need.evidence
   return some app
-
-private def Node.numericRequest (n : Node) := n.needs.any (fun | .fields "" vs _ => (vs.filterMap id).length == 1 | .retained v _ => v | _ => false)
 
 private def Request.inputs (req : Request) : List Key :=
   match req with

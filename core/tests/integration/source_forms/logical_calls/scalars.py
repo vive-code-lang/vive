@@ -1211,8 +1211,9 @@ pub fn caller(p:bool) -> sum mixed selected inverted field grouped:word
         assert observe(fn, True) == (263, 9, 263, 5, 263, 8)
         assert observe(fn, False) == (263, 8, 7, 5, 7, 14)
         self.check_framed()
-        self.source.write_text(source.replace("bill(p +% 1, p)", "bill(p +% 1, .(7))"))
-        self.assert_rejected([VIVE, "check", self.source], "needs an expected")
+        for call in ("bill(p +% 1, .(7))", "bill(p +% .(7), p)"):
+            self.source.write_text(source.replace("bill(p +% 1, p)", call))
+            self.assert_rejected([VIVE, "check", self.source], "needs an expected")
 
     def test_a_fresh_predicate_uses_integer_storage_from_the_same_call(self):
         fn = self.export("""record Pair<A,B> front:A back:B derive copy forget
