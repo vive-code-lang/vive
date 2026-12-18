@@ -306,4 +306,60 @@ theorem literal_column {scope : Vive.Surface.Frame.Codes}
   cases read
   exact ⟨group,i,raw,found,ordinal chosen,literal_member payload,rfl⟩
 
+/-- A tuple prints the stored value. Source cells also have the
+    declared unsigned, IEEE or byte meaning in the supplier's scope. -/
+def TupleValue (codes : Vive.Surface.Frame.Codes) (attrs : CodeGroup.Attributes)
+    (col : Column) (raw token : String) :=
+  ∃ value, (match attrs with
+    | .compiled _ => value = raw
+    | .source .. => ViveProofs.CodeColumns.Meaning (attrs.scope codes) col raw value) ∧
+    token = match col.encoding with
+      | .bytes => byteToken value
+      | .unsigned _ | .floating _ => "word(" ++ value ++ ")"
+
+/-- Position zero names the member. Every following position uses the
+    corresponding column in the prepared schema and the same source row. -/
+theorem tuple_column {token : String}
+    (found : group.attributes = some attrs)
+    (read : Vive.Surface.Frame.CodeColumns.bindings codes group n = .ok rows)
+    (atRow : rows[i]? = some row) (atCell : row[j+1]? = some token) :
+    ∃ d cols col raw,
+      Vive.Surface.Frame.CodeColumns.readAttributes attrs = .ok d ∧
+      Vive.Surface.Frame.CodeColumns.columns d id = .ok cols ∧
+      cols[j]? = some col ∧ d.body[i+1]!.words[j+1]? = some raw ∧
+      TupleValue codes attrs col raw token := by
+  unfold Vive.Surface.Frame.CodeColumns.bindings at read
+  simp only [found] at read
+  obtain ⟨d,prepared,read⟩ := bind_ok read
+  obtain ⟨fields,layout,read⟩ := bind_ok read
+  split at read <;> try contradiction
+  simp only [pure_bind] at read
+  obtain ⟨⟨name,_⟩,_,read⟩ := Vive.Core.Result.mapIdxM_source read atRow
+  split at read <;> try contradiction
+  obtain ⟨items,ok,equal⟩ := (ViveProofs.CodeColumns.readCells_iff ..).mp read
+  rw [←Array.getElem?_toList,equal] at atCell
+  have pick : items[j]? = some token := by simpa using atCell
+  obtain ⟨⟨col,raw⟩,hit,read⟩ := Vive.Core.Result.mapM_source ok pick
+  rw [ViveProofs.CodeColumns.Scope.declaration_index group found prepared] at layout
+  have both : fields[j]? = some col ∧ d.body[i+1]!.words[j+1]? = some raw := by
+    simpa [List.getElem?_zip_eq_some] using hit
+  refine ⟨d,fields,col,raw,prepared,layout,both.1,both.2,?_⟩
+  cases attrs with
+  | compiled => exact ⟨raw,rfl,(Except.ok.inj read).symm⟩
+  | source =>
+    obtain ⟨data,value,printed⟩ := bind_ok read
+    exact ⟨data,(ViveProofs.CodeColumns.cell_iff _ col).mp value,(Except.ok.inj printed).symm⟩
+
+/-- When an archive holds a source field's checked encoding, both
+    suppliers issue the same tuple token. -/
+theorem TupleValue.archived {token saved : String}
+    (authored : TupleValue codes (.source src names pending) col raw token)
+    (encoded : ViveProofs.CodeColumns.Meaning (codes.inOwner names) col raw data)
+    (archived : TupleValue other (.compiled doc) col data saved) : token = saved := by
+  obtain ⟨value,h,rfl⟩ := authored
+  obtain ⟨_,rfl,rfl⟩ := archived
+  have a := (ViveProofs.CodeColumns.cell_iff (site := doc.header) _ col).mpr h
+  have b := (ViveProofs.CodeColumns.cell_iff (site := doc.header) _ col).mpr encoded
+  rw [Except.ok.inj (a.symm.trans b)]
+
 end ViveProofs.Parser.Family.Projection
