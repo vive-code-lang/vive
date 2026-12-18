@@ -355,6 +355,16 @@ def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Sco
   let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts (ctx.toHeaderBindings.roleTypes s.calls.knowsType)
   return ({s with signatures := hdr.signatures,defaults := hdr.defaults}, ts.back!.line-r.number)
 
+/-- A binding writes type arguments directly after the operation name. -/
+def annotatedBinding (row : Substring) :=
+  (RowHead.after? row "bind").any (Frame.TypeNames.hasSlotNotation · false)
+
+/-- Carry slot notation into the body reader without changing the header words. -/
+def Scope.annotateSlots (s : Scope) (used : Bool) : Scope :=
+  if !used || s.calls.nominals.annotatedSlots then s else
+    let nominals := {s.calls.nominals with annotatedSlots := true}
+    {s with calls := {s.calls with nominals}}
+
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
   let starts := RowHead.begins slice
@@ -386,7 +396,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := (ctx.toHeaderBindings.roleTypes s.calls.knowsType)}
     return {s with defaults}
-  return s
+  return s.annotateSlots (annotatedBinding slice)
 
 def mapHead (row : Substring) := RowHead.begins (RowHead.bare row) ["map"]
 
@@ -433,12 +443,6 @@ def annotatedOperands (row : Substring) :=
       guard (tail.front == ':')
       RowHead.dropPrefix? (tail.drop 1).trimLeft "type."
     args.any (Frame.TypeNames.hasSlotNotation · false)
-
-/-- Carry slot notation into the body reader without changing the header words. -/
-def Scope.annotateSlots (s : Scope) (used : Bool) : Scope :=
-  if !used || s.calls.nominals.annotatedSlots then s else
-    let nominals := {s.calls.nominals with annotatedSlots := true}
-    {s with calls := {s.calls with nominals}}
 
 def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String) (body : Bool) : Except String Scope := do
   let line : Line := ⟨r.number,visibleHeader words,ctx.file,1⟩

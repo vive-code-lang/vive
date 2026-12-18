@@ -15,8 +15,9 @@ def familyHead (s : Substring) :=
     Collect those spellings before publishing imported or standalone frames. -/
 def Headers.Head.annotated (head : Headers.Head) :=
   let row := head.source
-  head.slots && (Surface.Frame.TypeNames.hasSlotNotation row ||
-    ((RowHead.after? head.bare "method").isSome && Rows.nesting row 0 != 0))
+  if head.slots then Surface.Frame.TypeNames.hasSlotNotation row ||
+    ((RowHead.after? head.bare "method").isSome && Rows.nesting row 0 != 0)
+  else Headers.annotatedBinding row
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/

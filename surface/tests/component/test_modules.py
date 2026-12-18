@@ -887,6 +887,15 @@ pub fn run() -> dst:word
         fields['files']['model.vive'] = fields['files']['model.vive'].replace('inspect', 'helper')
         self.assertEqual(request('api', entry='query', **fields), after)
 
+    def test_array_binding_in_a_module_without_nominal_types(self):
+        source = """fn score<T>(x:T):word => 99
+fn first(x:u8[1]):word => x[0].bits
+bind score<u8[1]> first
+pub fn go(x:u8):word => score([x])
+"""
+        result = request('run', path='score.vive', source=source, entry='go', inputs=[3])
+        self.assertEqual(result['observation']['result'], 3)
+
     def test_api_tracks_a_changed_private_receiver_on_the_same_method(self):
         model = """record Left item:word
 record Right item:word
