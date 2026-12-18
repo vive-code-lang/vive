@@ -797,6 +797,8 @@ literal's type from another argument or the result.
 With `fn first<T>(a b:T):T => a`, write
 `item := first(9, u16(n))`. The second argument supplies the type
 of the first. Likewise, `first(1.5, f32(2))` uses `f32` for both.
+With `p q:bool`, `v:word := first(!p, !q)` calls `first<bool>`
+before converting the result to a word.
 This works through a nested call. With `fn pick<U,T>(key:U value:T):T => value`,
 `first(pick(n, 1), f32(2))` gives `1` the type `f32` even if `n` is a word.
 If input groups `keys` and `items` supply `key` and `value`,

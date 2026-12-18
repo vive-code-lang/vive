@@ -1641,6 +1641,8 @@ to inferred fields and array elements. Given
 `fn first<T>(a b:T):T => a`, `first(true, u8(7))` yields `u8(1)`.
 The typed integer supplies the width. `first(true, 7)` is invalid because
 `7` cannot initialize a `bool`. Write `first<word>(true, 7)` to select `word`.
+With `p q:bool`, `v:word := first(!p, !q)` selects `first<bool>`
+and converts its result to a word.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.
 

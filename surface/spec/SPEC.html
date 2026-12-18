@@ -1485,6 +1485,8 @@ to inferred fields and array elements. Given
 <code>fn first&lt;T&gt;(a b:T):T =&gt; a</code>, <code>first(true, u8(7))</code> yields <code>u8(1)</code>.
 The typed integer supplies the width. <code>first(true, 7)</code> is invalid because
 <code>7</code> cannot initialize a <code>bool</code>. Write <code>first&lt;word&gt;(true, 7)</code> to select <code>word</code>.
+With <code>p q:bool</code>, <code>v:word := first(!p, !q)</code> selects <code>first&lt;bool&gt;</code>
+and converts its result to a word.
 Use an explicit conversion for a nominal domain or a range that
 excludes either Boolean value.</p>
 <p>For <code>fn sum&lt;T:integer&gt;(a b:T):T =&gt; a +% b</code>,
