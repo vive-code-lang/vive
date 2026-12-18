@@ -830,7 +830,9 @@ pub proc save:Save
     fail
   saved = Saved(0)
 pub proc choose:Choose
-  result = if side == 0 then &a.value else &b.value
+  left := &a.value
+  picked := if side == 0 then left else &b.value
+  result = picked
 """)
     client = """import loans as q (Ports as Pair)
 frame Inputs a:word b:word
