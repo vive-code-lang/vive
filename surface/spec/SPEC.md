@@ -6999,8 +6999,13 @@ For `x:u8` equal to 255 and `on:bool` true,
 comparison, a call result and a shared Boolean supply the same value.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` converts `x`
 to a byte for the comparison. The sum is a word equal to 255 or 256.
-Given `p:bool`, `p ^ false` has type `bool`.
-An integer arm can make the choice numeric. For example,
+Bitwise `^`, `&` and `|` use the same integer width rules, even for two
+Booleans. With `p q:bool`, `p ^ q` defaults to `word`. A typed integer
+peer or receiver can set another width. In `fee(p ^ q)` this selects
+the `word` worker of `fee<T>(v:T)`. Write `fee(p != q)` to select the
+`bool` worker. Inequality evaluates both operands once in written order,
+including reads through loans. For three predicates, `(p ^ q ^ r) != 0`
+is true if an odd number are true.
 `v := (if p then true else 255 +% 1) ^ p` gives the word 0 or 256.
 In `v:u8 := (if p then true else .(n)) ^ p`, the destination gives
 the conversion and the XOR their width. A true `p` gives 0 without

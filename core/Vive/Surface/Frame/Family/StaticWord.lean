@@ -165,9 +165,7 @@ def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
 
 def dataHint (kind : Option IntegerOp) (a b : Hint) :=
   let h := if kind.any IntegerOp.shifts then a else Hint.join a b
-  if h matches .boolean then
-    if kind == some .xor then h else .literal false true
-  else h
+  if h matches .boolean then .literal false true else h
 
 def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then Hint.join (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
@@ -507,7 +505,6 @@ where
       | .ok b =>
         if op.text == "&&" || op.text == "||" then
           check x (.error x.site) (if b then bool else .error y.site)
-        else if op.text == "^" && b then check x word bool
         else
           let next := if op.text == ":" && !b then .error y.site
             else if (comparison? op.text).isSome then bool else word

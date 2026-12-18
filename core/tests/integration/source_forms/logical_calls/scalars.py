@@ -414,7 +414,7 @@ pub fn caller(n:i8,k:u8) -> shifted total ok:word
         fn = self.export("""fn choose<T:float>(a:&T):T
   c := a + 0.5
   return max(c, a)
-fn choose_bool(x:&bool):bool => x ^ true
+fn choose_bool(x:&bool):bool => x != true
 pub fn caller(bits:word, flag:bool) -> sum flipped before:word
   x := f32.from_bits(bits)
   before = x.bits
@@ -2100,6 +2100,25 @@ pub fn caller(on:bool, n:i16):word
         assert observe(fn, False, 1) == (0,)
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("255 +% on", "on +% !on").replace("u8(n)", ".(n)"))
+        self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
+
+    def test_predicate_xor_uses_its_integer_peer(self):
+        source = """fn first<T>(x y:T):T => x
+fn fee<T>(x:T):word => 99
+fn truth(x:bool):word => 30 +% word(x)
+fn wide(x:word):word => 20 +% x
+fn narrow(x:u8):word => 10 +% word(x)
+bind fee<bool> truth
+bind fee<word> wide
+bind fee<u8> narrow
+pub fn caller(p:bool,n:word) -> plain short parity:word
+  return fee(p ^ false), fee(first(p ^ false,u8(n))), fee((p ^ true ^ false) != 0)
+"""
+        fn = self.export(source, [c.c_bool, WORD])
+        assert observe(fn, True, 7) == (21, 11, 30)
+        assert observe(fn, False, 7) == (20, 10, 31)
+        self.check_framed()
+        self.source.write_text(source.replace("u8(n)", ".(n)"))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 
     def test_boolean_arm_leaves_a_checked_integer_conversion_open(self):

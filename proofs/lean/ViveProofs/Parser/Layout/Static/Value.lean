@@ -66,7 +66,6 @@ theorem boolean_binary (closed : Option Frame.StaticWord.Scope) (op : Token) (x 
       let b ← isBoolean y closed
       if op.text == "&&" || op.text == "||" then
         if !a then .error x.site else if !b then .error y.site else .ok true
-      else if op.text == "^" && b then .ok a
       else if op.text == ":" && !b then .error y.site
       else .ok (comparison? op.text).isSome) := by
   rw [isBoolean,isBoolean.check]

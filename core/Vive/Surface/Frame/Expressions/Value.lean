@@ -158,11 +158,6 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   emit t.toSite ["select.lt",r,x,y,yes,no]
   return r
 
-private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
-    (numericPeer : Option Expr := none) : Compile Bool := do
-  if op.text != "^" then return false
-  (operandContext (← get)).booleanXor (← dest.mapM placeType).join lhs rhs numericPeer
-
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
   if rhs matches .binary .. then
@@ -177,59 +172,36 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
             let place ← resolveOperand n
             let held : ScalarRead := {place,saved := place,start,stop := st.lines.size}
             modify fun s => {s with observed := s.observed.map fun o => {o with reads := o.reads.push held}}
-        step t x y (.number dst ty) none
+        step t x y dst ty none
       let y ← ops.foldlM (fun y (t,x) => do
         let slot ← issue t x y none none
         return Expr.name (t.toSite.token slot)) last
       return ← issue op lhs y dest expected
-  if ← booleanXor op lhs rhs dest then
-    scalarResult op.toSite "bool" dest expected fun out =>
-      discard <| walk [] [] op lhs rhs (.xor out)
-  else
-    let widths ← infixWidths lhs (computedOperands <$> get)
-    walk widths [] op lhs rhs (.number dest expected)
+  let widths ← infixWidths lhs (computedOperands <$> get)
+  walk widths [] op lhs rhs dest expected
 where
-  step (op : Token) (lhs rhs : Expr) (target : InfixReceiver) (left : Option String) : Compile String := do
-    match target with
-    | .xor out =>
-      let input := fun e => eval.input e (some "bool") (some "bool")
-      let (x,y) ← Observe.group do
-        let slot ← match left with | some x => pure (x,false) | none => inputSlot (input lhs)
-        let x ← holdBefore lhs slot rhs
-        return (x,← input rhs)
-      emit op.toSite ["bool-xor",out,x,y]
-      return out
-    | .number dest expected =>
-      if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected left
-      let kind := IntegerOp.parse? op.text
-      let shifted := kind.any IntegerOp.shifts
-      let (x,y) ← eval.pair lhs rhs dest (shifted := shifted) (ready := left) (expected := expected)
-      let (y,x) ← if kind.isSome && !shifted then
-          (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
-        else pure (y,x)
-      arithmetic op x y dest expected
+  step (op : Token) (lhs rhs : Expr) (dest expected left : Option String) : Compile String := do
+    if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected left
+    let kind := IntegerOp.parse? op.text
+    let shifted := kind.any IntegerOp.shifts
+    let (x,y) ← eval.pair lhs rhs dest (shifted := shifted) (ready := left) (expected := expected)
+    let (y,x) ← if kind.isSome && !shifted then
+        (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
+      else pure (y,x)
+    arithmetic op x y dest expected
 
   -- Select the left operand's width before descending. A completed
   -- arithmetic result occupies its own slot before the right operand runs.
   walk (widths : List OperandWidth) (rest : List (String → Compile String)) (op : Token) (lhs rhs : Expr)
-      (target : InfixReceiver) : Compile String :=
-    let start := do rest.foldlM (fun x advance => advance x) (← step op lhs rhs target none)
-    match lhs with
-    | .binary child a b =>
-      let next := fun x => step op lhs rhs target (some x)
-      match target with
-      | .xor _ =>
-        if child.text != "^" then start else do
-          walk [] (next::rest) child a b (.xor (← freshSlot "bool"))
-      | .number dest expected => do
-        let peer := if op.text == "^" then some rhs else none
-        if !arithmeticOperator child.text || (← booleanXor child a b none peer) then start
-        else
-          let ty ← widths.head?.bindM fun w => do
-            (computedOperands (← get)).infixReceiver w op lhs rhs
-              (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
-          walk widths.tail (next::rest) child a b (.number (← ty.mapM freshSlot) none)
-    | _ => start
+      (dest expected : Option String) : Compile String := do
+    let start := do rest.foldlM (fun x advance => advance x) (← step op lhs rhs dest expected none)
+    let .binary child a b := lhs | start
+    unless arithmeticOperator child.text do return ← start
+    let next := fun x => step op lhs rhs dest expected (some x)
+    let ty ← widths.head?.bindM fun w => do
+      (computedOperands (← get)).infixReceiver w op lhs rhs
+        (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
+    walk widths.tail (next::rest) child a b (← ty.mapM freshSlot) none
 
 private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out : String) : Compile Bool := do
   let arm := fun

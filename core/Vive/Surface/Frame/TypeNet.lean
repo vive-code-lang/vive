@@ -288,19 +288,14 @@ private def numericResult (key : Key) : Build Key := do
 def numericOperand (i : Key) : Build Key := do
   if (← node i).predicate then calculation false else numericResult i
 
-inductive GroupRole where
-  | choice | numeric | xor
-  deriving BEq
+def arithmetic (x y : Key) : Build Key := do
+  if (← node x).predicate then return ← numericOperand y
+  unless (← node y).predicate do link x y
+  numericResult x
 
 /-- An integer alternative can receive a predicate without narrowing
     the literal domain. Other peers still determine missing arguments. -/
-def alternative (x y : Key) (role := GroupRole.choice) : Build Key := do
-  if role != .choice then
-    -- Two predicates keep a Boolean XOR. Other arithmetic still needs a width.
-    if (← node x).predicate then
-      return ← if role == .xor then numericResult y else numericOperand y
-    unless (← node y).predicate do link x y
-    return ← numericResult x
+def alternative (x y : Key) : Build Key := do
   if (← node x).untyped || (← node y).untyped then
     drain
     let a ← node (← root x)

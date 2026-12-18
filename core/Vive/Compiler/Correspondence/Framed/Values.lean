@@ -569,25 +569,10 @@ private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
   stages.foldlM (fun ty k =>
     binaryType k.op k.left.term k.right.term (pure ty) (k.right.typeHint true) k.context) (← first.left.typeHint true)
 
-private def InfixOp.isXor (s : InfixOp) (dst : Option String) (peer : Option Input := none) : Read Bool := do
-  if s.op.text != "^" then return false
-  (operandContext (← read) (← get)).booleanXor (← dst.mapM typeOf).join s.left.term s.right.term (peer.map Input.term)
-
-private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (ready : Option String) : Read String := do
-  match target with
-  | .number dst expected =>
-    if Surface.Frame.extremum s.op.text then return ← selectNumber s.op s.left s.right expected dst ready
-    let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready expected
-    calculate s.op x y dst expected
-  | .xor out =>
-    let source ← match ready with
-      | some x => pure (x,false)
-      | none => inputSlot (s.left.pass "bool" (some "bool"))
-    let held ← holdBefore s.left.term source s.right.term
-    let right ← s.right.pass "bool" (some "bool")
-    consumes [held]
-    effect s.op.toSite "bool-xor" [out,held.saved,right]
-    return out
+private def InfixOp.issue (s : InfixOp) (dst expected ready : Option String) : Read String := do
+  if Surface.Frame.extremum s.op.text then return ← selectNumber s.op s.left s.right expected dst ready
+  let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready expected
+  calculate s.op x y dst expected
 
 /-- Allocate contextual receivers outside-in. Complete each prefix and
     account for its read before issuing the next arithmetic operation. -/
@@ -602,34 +587,22 @@ private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : 
         if let .name n := child.left.term then
           let place ← name n.text
           consumes [{place,saved := place,start}]
-        child.issue (.number dst ty) none
+        child.issue dst ty none
       let y ← ops.foldlM (fun y (t,x) => do
         let slot ← issue ⟨t,x.toInput,y⟩ none none
         return (named (t.toSite.token slot)).toInput) last.toInput
       return ← issue {s with right := y} dst expected
-  if ← s.isXor dst then
-    receiveNumber s.op.toSite "bool" dst expected fun out =>
-      discard <| descend s prev [] (.xor out) []
-  else
-    let widths ← Surface.Frame.infixWidths s.left.term s.context
-    descend s prev widths (.number dst expected) []
+  let widths ← Surface.Frame.infixWidths s.left.term s.context
+  descend s prev widths dst expected []
 where
   descend (s : InfixOp) (prev : List InfixOp) (widths : List Surface.Frame.OperandWidth)
-      (target : Surface.Frame.InfixReceiver) (later : List (InfixOp × Surface.Frame.InfixReceiver)) : Read String := do
-    let complete := do
-      later.foldlM (fun x (k,receiver) => k.issue receiver (some x)) (← s.issue target none)
-    let child :: tail := prev | complete
-    let later := (s,target) :: later
-    match target with
-    | .xor _ =>
-      if child.op.text != "^" then complete
-      else descend child tail [] (.xor (← temporary "bool")) later
-    | .number dst expected =>
-      if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
-      let ty ← widths.head?.bindM fun w => do
-        (← s.context).infixReceiver w s.op s.left.term s.right.term
-          s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
-      descend child tail widths.tail (.number (← ty.mapM (temporary ·)) none) later
+      (dst expected : Option String) (later : List (InfixOp × Option String × Option String)) : Read String := do
+    let child :: tail := prev |
+      later.foldlM (fun x (k,out,ty) => k.issue out ty (some x)) (← s.issue dst expected none)
+    let ty ← widths.head?.bindM fun w => do
+      (← s.context).infixReceiver w s.op s.left.term s.right.term
+        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
+    descend child tail widths.tail (← ty.mapM (temporary ·)) none ((s,dst,expected) :: later)
 
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=
   let stage : InfixOp := ⟨op,x.1.toInput,y.1.toInput⟩

@@ -360,10 +360,6 @@ def contextualInteger (e : Expr) := (literalSign? e).isSome
 def integerDefault? (e : Expr) :=
   (literalSign? e).map fun signed => if signed then "i64" else "word"
 
-inductive InfixReceiver where
-  | number (dest expected : Option String)
-  | xor (out : String)
-
 private def untyped : Expr → Bool
   | .boolean .. => true
   | e => contextualInteger e

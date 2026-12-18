@@ -233,7 +233,7 @@ pub fn caller(x:Label<word>) -> result:word
 """)
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "131072", "--fuel", "262144"])
         assert json.loads(result) == {"status": "ok", "result": 0x40400000}
-        self.source.write_text("pub fn caller(b:bool):bool => b" + " ^ b" * 8191 + "\n")
+        self.source.write_text("pub fn caller(b:bool):bool => (b" + " ^ b" * 8191 + ") != 0\n")
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "true"])
         assert json.loads(result) == {"status": "ok", "result": 0}
 

@@ -4095,7 +4095,11 @@ With `on:bool` true, `(255 +% on) +% u8(1)` takes its width from
 `u8(1)` and yields 1. Storing `n := 255 +% on` first gives the word 256.
 With `n:u8` and `x:word`, `sum := 255 +% (n == .(x))` checks that
 `x` fits in a byte. Equal bytes give the word 256.
-For `p:bool`, `p ^ false` gives a Boolean.
+With `p q:bool`, `p ^ q` gives the word 0 or 1 unless an integer peer
+or receiver sets a width. Use `p != q` for a Boolean or `(p ^ q ^ r) != 0`
+for odd parity. A generic call can select a different worker for each type.
+To update an indexed Boolean, bind an effectful index once and write
+`flags[i] = flags[i] != q`.
 `(if p then true else 2) ^ p` gives the word 0 or 2.
 An integer arm or destination can set the width of a conversion inside XOR.
 Both `if p then .(n) ^ p else u8(3)` and `v:u8 := (if p then true else .(n)) ^ p`

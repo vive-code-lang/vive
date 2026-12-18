@@ -125,11 +125,6 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   if left == "bool" && right == "bool" then return "bool"
   return (h.shapes.selectionType? a b left right).getD "word"
 
-@[inline] private def OperandContext.binaryScalar (op : String) (a b : Expr) (x y : String)
-    (mixed := true) : String :=
-  if op == "^" && h.shapes.boolean x && h.shapes.boolean y then "bool"
-  else h.shapes.operandType a b x y (mixed && commonArithmetic op)
-
 private def Callables.peerParameter? (s : Callables) (c : Callable) (raw : String) : Option String := do
   if c.typeParams.contains raw then return raw
   guard (!s.aliases.isEmpty && raw.back == '>')
@@ -515,10 +510,10 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
         return ⟨a.map arithmeticType,left.kind⟩
       let right ← right
       let b := right.spelling?.map number
-      if op.text != "^" && a == some "bool" && b == some "bool" then return ⟨none,.digits⟩
+      if a == some "bool" && b == some "bool" then return ⟨none,.digits⟩
       if b.isNone && a == some "bool" then return right
       if a.isNone && b == some "bool" then return left
-      let ty := (a <|> b).map fun t => h.binaryScalar op.text x y (a.getD t) (b.getD t)
+      let ty := (a <|> b).map fun t => h.shapes.operandType x y (a.getD t) (b.getD t) (commonArithmetic op.text)
       return ⟨ty,left.kind.join right.kind⟩
   | e@(.index parent ..) => do
     if let some ty := h.declared e then return fixedType ty
@@ -743,9 +738,7 @@ private def OperandContext.network (h : OperandContext m) (read : Access) : Expr
       if let some neg := literalSign? e then return some (TypeNet.calculation neg)
     let some a ← h.network .value x | return none
     let some b ← h.network .value y | return none
-    return some <| do
-      let i ← a
-      TypeNet.alternative i (← b) (if op.text == "^" then .xor else .numeric)
+    return some <| do TypeNet.arithmetic (← a) (← b)
   | e@(.unary _ x) => do
     unless arithmeticInput e do return ← h.netOrdinary read e
     if !contextualOperand e then
@@ -768,7 +761,7 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
     builds := b :: builds
   let group : TypeNet.Build (List TypeNet.Key) := do
     let i ← match valueChoice, builds with
-      | true, [a,b] => do TypeNet.alternative (← a) (← b) (if choice then .choice else .numeric)
+      | true, [a,b] => do (if choice then TypeNet.alternative else TypeNet.arithmetic) (← a) (← b)
       | _, _ => do
         let i ← TypeNet.fresh
         for b in builds do TypeNet.link i (← b)
@@ -893,25 +886,6 @@ def OperandContext.unresolved? (xs : List Expr) : m (Option Expr) := do
     | .contextual => first := first <|> some e
     | _ => pure ()
   return first
-
-/-- Two predicates can select 0 or 1 directly for a word XOR.
-    An open numeric operand must receive its width from its peer. -/
-def OperandContext.booleanXor (dst : Option String) (x y : Expr)
-    (numericPeer : Option Expr := none) : m Bool := do
-  if dst.any h.shapes.boolean then return true
-  if predicateSyntax x && predicateSyntax y && dst.any h.shapes.isWord then return false
-  let (a,b) := if x matches .name .. | .literal .. then (x,y) else (y,x)
-  let isBoolean := fun operand => do
-    if operand matches .call .. then
-      if let some b ← h.network .value operand then
-        let result := TypeNet.infer (do return [← b])
-        return result.toOption.join == some [.boolean]
-    return (← h.inspect none operand).spelling?.any fun t => h.shapes.numberType h.calls.storageType? t == "bool"
-  unless ← isBoolean a do return false
-  -- A numeric XOR with a Boolean right operand has a numeric left operand.
-  if let some other := numericPeer then
-    if ← isBoolean other then return false
-  isBoolean b
 
 structure OperandWidth where
   kind : Evidence
@@ -1150,7 +1124,7 @@ def OperandContext.selection? [MonadLiftT (Except String) m]
   if mixed then
     if let some ty ← h.integerContext? a b x y then return ty
     if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
-  return h.binaryScalar op a b x y mixed
+  return h.shapes.operandType a b x y (mixed && commonArithmetic op)
 
 /-- Explicit loans and choices can require a numeric receiving slot. -/
 def needsNumberSlot : Expr → Bool

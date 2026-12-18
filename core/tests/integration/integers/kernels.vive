@@ -158,7 +158,7 @@ pub fn advance_byte(x:i8, advance:word) -> result:i16
   if advance != 0
     result = x +% 1
 
-pub fn flags_differ(x:bool, y:bool) -> result:bool => x ^ y
+pub fn flags_differ(x:bool, y:bool) -> result:bool => x != y
 pub fn wrapping(x:u16, y:u16) -> result:u16 => x *% y
 pub fn unsigned(x:u64, y:u64) -> result:u64 => x * y
 pub fn quotient(x:i64, y:i64) -> result:i64 => x / y
