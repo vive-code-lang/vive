@@ -46,8 +46,10 @@ class Session:
         return json.loads(dest.read_bytes())
 
     def contract(self, packages, images, entry):
+        # Bodies can change without changing any input to the publication reader.
         store, key = self.store, packages[-1].key
-        inputs = store.expected("admission-graph", key)
+        headers = [[p.key, store.expected("header", p.key), store.expected("logical", p.key)] for p in packages]
+        inputs = [self.identity, headers]
         saved = store.json("public-contract", key)
         if saved and saved[0] == inputs:
             report = saved[1]

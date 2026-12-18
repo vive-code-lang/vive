@@ -2607,7 +2607,8 @@ and pin the type if its provider roles matter to the buyer. Opaque
 storage stays private.
 The first `package contract` query reads the whole public interface
 from the admitted package and its suppliers. `--entry` selects one row
-of that report. Later queries can reuse the report from the package cache.
+of that report. The cache can reuse it after a body edit if the compiler,
+ordered suppliers, checked headers and published names are unchanged.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
 Each host call lists its slots in order. A function pointer and the view
