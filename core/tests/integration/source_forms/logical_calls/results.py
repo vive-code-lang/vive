@@ -119,6 +119,31 @@ pub fn caller(n:i8,x:u8) -> before after wrapped:word
         self.source.write_text(source.replace("read<Drawing>", "read<Drawing,u16>"))
         self.assert_rejected([VIVE, "check", self.source], "no implementation")
 
+    def test_receiver_sets_scalar_width_beside_a_fresh_item(self):
+        source = """record Bill base:word derive copy forget
+record Item<T> price:T derive copy forget
+interface Seller<Price>
+  fn charge(self:&Self,extra:Price,item:Item<Price>):word
+fn subtotal(self:&Bill,extra:u16,item:Item<u16>):word => self.base +% word(extra) +% word(item.price)
+impl Seller<u16> for Bill
+  charge = subtotal
+methods Seller.charge
+fn hold<T>(x:&T):&T@x => &x
+pub fn caller(on:bool,x y:u8,n:i16):word
+  on fail return 900
+  bill := Bill(31)
+  amount := bill.charge(if on then &x else &y, Item(.(n)))
+  return amount +% bill.charge(hold(on ^ false), Item(1))
+"""
+        fn = self.export(source, [c.c_bool, c.c_uint8, c.c_uint8, c.c_int16], outputs=1)
+        assert observe(fn, True, 13, 42, 258) == (335,)
+        assert observe(fn, False, 13, 42, 258) == (363,)
+        assert observe(fn, False, 13, 42, -1) == (900,)
+        self.check_framed("sourceProgram")
+        stored = source.replace("  amount := bill.charge", "  item := Item(x)\n  amount := bill.charge")
+        self.source.write_text(stored.replace("Item(.(n)))", "item)"))
+        self.assert_rejected([VIVE, "check", self.source], "u16", "u8")
+
     def test_variant_selector(self):
         fn = self.export("""variant Choice<T> = Left value:T | Right value:T derive copy forget
 

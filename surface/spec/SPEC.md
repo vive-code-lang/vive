@@ -9121,6 +9121,13 @@ adds at that width before widening. With `methods Read.get`,
 `word(p.get() +% 1)` does the same.
 [Executable cases](../../core/tests/integration/callable/check.py)
 
+If a receiver fixes `Price` to `u16`, a `Price` argument widens
+a `u8` read to `u16`. For a Boolean `p`, fresh arithmetic such
+as `p ^ false` also uses `u16` there, even through a shared loan.
+For an `Item<Price>` argument, `Item(.(n))` checks that `n` fits
+in `u16`. A stored `Item<u8>` keeps its type.
+[Executable case](../../core/tests/integration/source_forms/logical_calls/results.py)
+
 A receiver whose type is a procedure parameter stays
 generic even if a nominal with the same name implements the interface.
 If the operands and result leave an associated type open, supply the

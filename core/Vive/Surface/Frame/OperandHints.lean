@@ -194,9 +194,9 @@ private structure PeerWidth (α : Type) where
 /-- A computed argument can owe its width to a field or a loan of
     another argument. Gather all scalar occurrences before matching it. -/
 private def OperandContext.writtenPeers (c : Callable) (inputs : TypeEvidence) :
-    TypeEvidence × Core.TypeBindings.Env := Id.run do
-  let some (_,first) := inputs[0]? | return (inputs,[])
-  if inputs.all (fun (f,t) => t == first && !f.type.any (appliedParameter c.typeParams)) then return (inputs,[])
+    TypeEvidence := Id.run do
+  let some (_,first) := inputs[0]? | return inputs
+  if inputs.all (fun (f,t) => t == first && !f.type.any (appliedParameter c.typeParams)) then return inputs
   let source := {h.calls with parameters := openArgument :: h.calls.parameters}
   let mut widths : Core.TypeBindings.Env := []
   let widen := fun (bs : Core.TypeBindings.Env) p (t : Core.Ty) =>
@@ -209,7 +209,7 @@ private def OperandContext.writtenPeers (c : Callable) (inputs : TypeEvidence) :
     widths := Core.TypeBindings.gather (m := Id) widen widths formal.referent item
   let selected : TypeEvidence := widths.toArray.map fun (p,t) =>
     ({name := "", type := some p, live := false},h.calls.spelling t)
-  return (selected ++ inputs,widths)
+  return selected ++ inputs
 
 /-- Matched method inputs include the receiver. An indexed receiver
     is already the first argument in the syntax. -/
@@ -429,7 +429,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   let some (_,first) := provided[0]? | return unknown kind
   let ty := if c.frame.member.isNone && c.typeParams.contains ty && provided.all
       (fun (f,t) => f.type == out.type && t == first) then some first
-    else h.calls.inferredResult? c (h.writtenPeers c provided).1 #[] true
+    else h.calls.inferredResult? c (h.writtenPeers c provided) #[] true
   let some t := ty | return unknown kind
   unless openFields t do return fixedType t
   let scope := {h.calls with parameters := openArgument :: h.calls.parameters}
@@ -1462,26 +1462,17 @@ def OperandHints.nestedHints
       let offered := f.type.map (TypeNames.substitute (c.typeParams.map (·,openArgument)))
       if let some ty := (← h.toOperandContext.inspect offered (h.term x)).spelling? then
         known := known.push (f,ty)
-  let (ordered,widths) := h.toOperandContext.writtenPeers c known
-  let wider := known.filterMap fun (f,ty) => do
-    guard (c.mode f matches .read | .value)
-    let old ← h.shapes.scalar? ty
-    let .var p ← f.type.bind (h.calls.formalType? c) | none
-    let t ← widths.lookup p
-    guard (scalarFit old t false).promotion?.isSome
-    return f.name
-  known := ordered
+  known := h.toOperandContext.writtenPeers c known
   for (f,ty?) in outputs do
     if let some ty := ty? then known := known.push (f,ty)
   if known.isEmpty then return hints
   let some (resolved,bindings) := h.calls.substitution? c known #[] | return hints
   for (f,x) in resolved.inputs.zip args do
-    let promote := wider.contains f.name
-    if promote || (!hints.contains f.name && resolved.needsContext f (h.term x)) then
-      let ty := f.type.map (TypeNames.substitute bindings)
+    let ty := f.type.map (TypeNames.substitute bindings)
+    let scalar := (resolved.mode f matches .read | .value) && (ty.bind h.shapes.scalar?).isSome
+    if scalar || (!hints.contains f.name && resolved.needsContext f (h.term x)) then
       let slot := {f with type := ty}
-      let hint := if promote then ty else resolved.inputType? h.calls h.shapes (h.term x) slot (resolved.inputHint slot)
-      let some target := hint | continue
+      let some target := resolved.inputType? h.calls h.shapes (h.term x) slot (resolved.inputHint slot) | continue
       hints := hints.insert f.name target
   return hints
 
@@ -1503,7 +1494,7 @@ private def OperandHints.arguments (proc : Callable) (values : List α) : m (Typ
       -- A sole input has no competing defaults or destination.
       if inputs matches [_] then return (#[(f,ty)],#[])
       peers ← h.addPeer peers x (f,ty)
-  let (selected,_) := h.toOperandContext.writtenPeers proc peers.typed
+  let selected := h.toOperandContext.writtenPeers proc peers.typed
   return (selected,peers.defaults)
 
 /-- Fields fix scalar storage, then supply their written arguments

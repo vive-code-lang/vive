@@ -8418,6 +8418,12 @@ implementation. For a <code>u16</code> result, <code>word(Read.get(&amp;p) +% 1)
 adds at that width before widening. With <code>methods Read.get</code>,
 <code>word(p.get() +% 1)</code> does the same.
 <a href="../../core/tests/integration/callable/check.py">Executable cases</a></p>
+<p>If a receiver fixes <code>Price</code> to <code>u16</code>, a <code>Price</code> argument widens
+a <code>u8</code> read to <code>u16</code>. For a Boolean <code>p</code>, fresh arithmetic such
+as <code>p ^ false</code> also uses <code>u16</code> there, even through a shared loan.
+For an <code>Item&lt;Price&gt;</code> argument, <code>Item(.(n))</code> checks that <code>n</code> fits
+in <code>u16</code>. A stored <code>Item&lt;u8&gt;</code> keeps its type.
+<a href="../../core/tests/integration/source_forms/logical_calls/results.py">Executable case</a></p>
 <p>A receiver whose type is a procedure parameter stays
 generic even if a nominal with the same name implements the interface.
 If the operands and result leave an associated type open, supply the
