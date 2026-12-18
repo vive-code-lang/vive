@@ -98,13 +98,14 @@ def aliasShape? (s : Callables) (shapes : RecordShapes) (name : String) (decl : 
 /-- Resolve every prepared body against the original layouts. Only a
     local or peer layout can expose more fields than a published alias. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
+  let typeScope? := s.aliasScope.map (·.resolved)
   match s.layoutScope? shapes with
-  | none => shapes
+  | none => {shapes with typeScope?}
   | some types =>
     -- Specialization changes types. The target layout already indexed every field name.
     let direct := types.foldAliases (fun out name decl =>
       (s.aliasShape? shapes name decl).elim out (out.insert name)) shapes.direct
-    {shapes with direct}
+    {shapes with direct,typeScope?}
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

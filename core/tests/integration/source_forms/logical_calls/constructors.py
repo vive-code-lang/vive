@@ -612,12 +612,19 @@ fn next<I:integer>(tag:Tag<I,bytes<P>>, n:I):word => word(n +% 1)
 pub fn caller(n:word) -> inline array_ sliced:word
   left:Tag<u8,bytes<P>> := n
   right:Tag<u16,bytes<P>> := n
+  static if Tag<u8,bytes<P>>.bit_width != 64
+    refuse
   row := [left]
   cut := row[..]
   return next(shared(id(left), right), 255), next(row[0], 255), next(cut[0], 255)
 """, [WORD])
         assert observe(fn, 17) == (0, 0, 0)
         self.check_framed("sourceProgram")
+
+        self.source.write_text("""type Tag<I,F> = word
+pub fn caller():word => Tag<u8,bytes<Missing>>.max.bits
+""")
+        self.assert_rejected([VIVE, "check", self.source], "Missing")
 
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool

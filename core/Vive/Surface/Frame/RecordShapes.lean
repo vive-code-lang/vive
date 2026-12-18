@@ -100,6 +100,8 @@ structure RecordShapes where
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none
   scalarSlots : Std.HashMap String Core.Ty := {}
+  /-- Applied scalar aliases need the declaring scope even when a member folds to a literal. -/
+  typeScope? : Option (Thunk (Except String Core.TypeScope)) := none
   deriving Inhabited
 
 def RecordShapes.declared? (scope : RecordShapes) (name : String) :=
@@ -257,16 +259,11 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   if let some t := shapes.scalarSlots[ty]? then return t
   let head := Text.before ty '<'
-  if head == "range" then return ← (Core.parseTy [] ty).toOption
-  let shape ← shapes.lookup? head
-  -- A transparent scalar either has fixed storage or forwards a
-  -- parameter. Erased arguments can include a file-local packet.
-  let some i := shape.parameterIndex? | return ← shape.aliasAtom.filter (·.isScalar)
-  if shape.parameters matches [_] then
-    return ← shapes.scalar? (ty.extract (ty.next head.endPos) (ty.prev ty.endPos))
-  let (_,args) ← (Core.typeApplication ty).toOption
-  shapes.scalar? (← args[i]?)
-partial_fixpoint
+  if head != "range" then
+    guard (((shapes.lookup? head).bind (·.aliasAtom)).isSome)
+  let params := shapes.procedure?.elim [] (·.params)
+  let scope ← shapes.typeScope?.elim (some {}) (fun types => types.get.toOption)
+  (shapes.carrier? (← (scope.resolve params ty).toOption)).filter shapes.scalarCarrier
 
 /-- A local slot's applied type can recur at each enclosing call. -/
 def RecordShapes.withSlotType (shapes : RecordShapes) (ty : String) : RecordShapes := Id.run do
