@@ -136,14 +136,14 @@ def destination (key : Key) (hint : Ty) : Build Unit := do
   let (hint,key) ← receive hint key
   link key (← buildTerm true {} hint)
 
-
-private def root (i : Key) (g : Graph) : Except String (Key × Graph) := do
-  let n := g.nodes[i]!
-  if n.parent == i then return (i,g)
-  let (r,g) ← root n.parent g
-  if n.parent == r then return (r,g)
-  return (r,{g with nodes := g.nodes.set! i {n with parent := r}})
+/-- Unions by rank bound parent depth. The same lookup works on a
+    shared worker snapshot without rewriting its nodes. -/
+private def leader (nodes : Array Node) (i : Key) : Key :=
+  let j := nodes[i]!.parent
+  if j == i then i else leader nodes j
 partial_fixpoint
+
+@[inline] private def root (i : Key) : Build Key := return leader (← get).nodes i
 
 def construct (arm : String) (fields : Inputs) (forward : Inputs → FieldMap) : Build Key :=
   create {needs := [.fields arm fields forward]}
@@ -247,18 +247,18 @@ decreasing_by have := List.sizeOf_lt_of_mem part.property; simp_wf; omega
 
 /-- Follow result slots, and also the supplied fields of any open
     constructor when preparing to reuse a worker's result. -/
-private def dependencies (nodes : Array Node) (wanted : List Key) (requests := false) : Except String (List Key) := do
-  let canon := fun k => Prod.fst <$> root k {nodes}
+private def dependencies (nodes : Array Node) (roots : List Key) (requests := false) : Except String (List Key) := do
+  let canon := leader nodes
   let children := fun j =>
     let n := nodes[j]!
     let fields := if requests then n.needs.flatMap Request.inputs else []
-    ((n.ty.elim [] Application.args) ++ fields).mapM canon
-  let (order,cycle) ← Vive.Analysis.Postorder.ofRoots (← wanted.mapM canon) children
+    Except.ok (((n.ty.elim [] Application.args) ++ fields).map canon)
+  let (order,cycle) ← Vive.Analysis.Postorder.ofRoots roots children
   if cycle then throw "recursive type"
   return order
 
 private def fixFields (key : Key) : Build Unit := do
-  let order ← liftM <| dependencies (← get).nodes [key]
+  let order ← liftM <| dependencies (← get).nodes [← root key]
   for k in order do
     let n ← node k
     let .ok ty := choose n | throw "incompatible worker fields"
@@ -346,28 +346,25 @@ private def close (n : Node) : Except Need Application := do
   unless n.integer do throw Need.evidence
   return {head := if n.negative then .ofIntDomain (.full ⟨true,.u64⟩) else .word}
 
-private def flatten : Build Unit := do
-  for i in [: (← get).nodes.size] do discard <| root i
-
 /-- Supply the window's element type while keeping the producer's
     array or buffer and any shared reference to it. -/
 def windowParent? (producer : Build Key) (elem : Ty) : Option Ty := do
   let (k,g) ← (producer.run {}).toOption
   let (_,g) ← (drain g).toOption
-  let (i,g) ← (root k g).toOption
+  let typeAt := fun i => g.nodes[leader g.nodes i]!.ty
   let container : Ty → Option Ty
     | .array n _ => some (.array n elem)
     | .buf _ => some (.buf elem)
     | _ => none
-  let source ← g.nodes[i]!.ty
+  let source ← typeAt k
   if source.head matches .ref _ then
-    let (j,g) ← (root source.args.head! g).toOption
-    return .ref (← container (← g.nodes[j]!.ty).head)
+    return .ref (← container (← typeAt source.args.head!).head)
   container source.head
 
 private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (List Ty) := do
-  let canon := fun i => nodes[i]!.parent
-  let order ← evidence <| dependencies nodes wanted
+  let canon := leader nodes
+  let roots := wanted.map canon
+  let order ← evidence <| dependencies nodes roots
   let mut types := Array.replicate nodes.size Ty.word
   for i in order do
     let t ← close nodes[i]!
@@ -376,12 +373,7 @@ private def assemble (nodes : Array Node) (wanted : List Key) : Except Need (Lis
       | .named name _ => Ty.named name args
       | other => args.head?.elim other other.withInner
     types := types.set! i result
-  return wanted.map fun i => types[canon i]!
-
-private def prepare (net : Graph) : Except Need (Array Node) := do
-  let (_,net) ← evidence <| drain net
-  let (_,net) ← evidence <| flatten net
-  return net.nodes
+  return roots.map fun i => types[i]!
 
 /-- Classify just the worker's returned parameter before selecting a default.
     Other fields can have independent types or still need a receiver. -/
@@ -389,8 +381,8 @@ def literalEvidence (worker : Producer) (fallback : Evidence) (numeric := false)
   let .ok (i,net) := worker.run {} | return fallback
   let mut v := net.nodes[i]!
   unless net.pending.isEmpty do
-    let .ok ns := prepare net | return fallback
-    v := ns[ns[i]!.parent]!
+    let .ok (_,g) := drain net | return fallback
+    v := g.nodes[leader g.nodes i]!
   unless v.untyped do return if numeric && v.predicate then .digits else .typed
   if v.fractional || v.floatBound then return .floating
   if v.numericRequest then return .contextual
@@ -399,7 +391,8 @@ def literalEvidence (worker : Producer) (fallback : Evidence) (numeric := false)
 
 private def selectArgs (inputs : Build (List Key)) : Except Need (List Ty) := do
   let (wanted,net) ← evidence <| inputs.run {}
-  assemble (← prepare net) wanted
+  let (_,net) ← evidence <| drain net
+  assemble net.nodes wanted
 
 /-- Unknown syntax needs the ordinary checker. A digit-only default
     cannot supply the target of an anonymous numeric conversion. -/
@@ -446,7 +439,7 @@ private def replay (ns : Array Node) (i : Key) : Except String Producer := do
   for j in order do ids := ids.insert j ids.size
   return do
     let start ← modifyGet fun g : Graph => (g.nodes.size, g)
-    let key := fun k => start + ids[ns[k]!.parent]!
+    let key := fun k => start + ids[leader ns k]!
     for j in order do discard (create ((ns[j]!).rename key))
     return key i
 
@@ -454,9 +447,6 @@ private def replay (ns : Array Node) (i : Key) : Except String Producer := do
     that still need their nominal type. Copies share no inference variables. -/
 def summarize (value : Build Key) : Option (Build Key) := do
   let (i,net) ← ((retain value).run {}).toOption
-  let n := net.nodes[i]!
-  if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
-  let ((),net) ← (flatten net).toOption
   (replay net.nodes i).toOption
 
 -- Keep the lazy graph shared across the array traversal.
@@ -464,7 +454,7 @@ def summarize (value : Build Key) : Option (Build Key) := do
     (i : Nat) : Producer := fun net => do
   let (keys,g) ← snapshot.get
   let key := keys[i]!.get!
-  let value ← replay g.nodes g.nodes[key]!.parent
+  let value ← replay g.nodes (leader g.nodes key)
   value net
 
 /-- All outputs of a forwarded worker start from the same inputs.
@@ -474,7 +464,6 @@ def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Array (O
     let args ← inputs
     let keys ← types.mapM fun t => t.mapM (term args)
     drain
-    flatten
     return keys
   let snapshot := Thunk.mk fun _ => build.run {}
   types.mapIdx fun i t => t.map fun _ => projectionAt snapshot i
