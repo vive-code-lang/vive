@@ -59,7 +59,9 @@ def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Opti
     (place : Expr) := walk place #[]
 where
   walk : Expr → Array Expr → Option String
-    | .name t, path => do path.foldrM step (← lookup t.text)
+    | .name t, path => do
+      guard (!t.isColumn)
+      path.foldrM step (← lookup t.text)
     | e@(.field base _), path | e@(.index base ..), path => walk base (path.push e)
     | e@(.unary op base), path =>
       if op.text == "edit" || op.text == "move" then walk base path

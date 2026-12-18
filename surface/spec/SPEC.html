@@ -3879,7 +3879,9 @@ column label remain separate identifiers. For example, <code>A_B::x[i]</code>
 and <code>A::B_x[i]</code> select different columns. Neither creates a source
 binding named <code>A_B_x</code>. In one file, a code family and a numeric table
 can share a name if their column labels are distinct. Each declaration
-has its own visibility.</p>
+has its own visibility. With a local array named <code>Rates</code>, <code>Rates[i]</code> reads
+its element. <code>Rates::cost[i]</code> still reads the column and supplies its
+value type to a generic constructor.</p>
 <p>Quote a hyphenated name when declaring a column table or a flat <code>f32</code>
 or <code>f64</code> table. Quote it again in imports and lookups. For example,
 <code>`Rate-2`::amount[i]</code> and <code>Rate_2::amount[i]</code> select distinct tables.

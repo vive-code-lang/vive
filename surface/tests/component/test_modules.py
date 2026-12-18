@@ -3560,6 +3560,18 @@ pub fn read(x:u8) -> out:word
                 with self.assertRaises(Diagnostic):
                     request("api", path="seller.vive", source=seller.replace("`Rate-2`", "Rate-2"))
 
+    def test_indexed_column_and_local_array_keep_their_own_widths(self):
+        source = """table Rates
+  columns cost:u8
+  255
+record Box<T> value:T derive copy forget
+pub fn read() -> a b:word
+  Rates:u8[1] := [255]
+  return word(Box(Rates[0]).value +% 1), Box(Rates::cost[0]).value +% 1
+"""
+        result = request("run", path="app.vive", source=source, entry="read")
+        self.assertEqual(result["observation"]["result"], [0, 256])
+
     def test_unused_named_table_rejects_unresolved_columns(self):
         for cell in ("row[Offer::First.missing]", "Offer::price[0]"):
             source = f"""codes Offer columns price:u8
