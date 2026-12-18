@@ -601,18 +601,22 @@ pub fn caller(k:word):word
 fn pair<T:integer,U:integer>(edit bill:word) -> b:U c:T[1] d:Pair<T,U>
   bill += 100 * T.bit_width + U.bit_width
   return U(2),[T(1)],Pair(T(1),U(2))
+fn seeded<T:integer,U:integer>(edit bill:word,x:T) -> b:U c:T[1] d:Pair<T,U>
+  return pair<T,U>(edit bill)
 fn choose<T:integer,U:integer>(k:word):word
   bill := 0
   let b:T
   let c:U[1]
   b c _ = match k
     0 => pair<U,T>(edit bill)
+    1 => seeded(edit bill,U(1))
     _ => pair(edit bill)
   return bill
 pub fn caller(k:word):word => choose<u16,u8>(k)
 """, [WORD], outputs=1)
         assert observe(fn, 0) == (816,)
         assert observe(fn, 1) == (816,)
+        assert observe(fn, 2) == (816,)
         self.check_framed("sourceProgram")
 
     def test_generic_loan_fixes_a_discarded_scalar(self):

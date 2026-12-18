@@ -19,12 +19,16 @@ private def openParameter (ty : Option Core.Ty) : Option String := do
   return name
 
 def OperandContext.yieldRoles (h : OperandContext m) (c : Callable) (args : Array Expr) : m (List YieldRole) := do
-  let c ← h.yieldCall c args.toList
-  let refused := Std.HashSet.ofList (c.failureResults.map (·.name))
-  return c.successResults.map fun f =>
-    let ty := f.type.bind (h.calls.formalType? c)
-    let hint := c.inputHint f
-    ⟨ty matches some (.ref _),refused.contains f.name,hint,if hint.isNone then ty else none⟩
+  let chosen ← h.yieldCall c args.toList
+  let refused := Std.HashSet.ofList (chosen.failureResults.map (·.name))
+  let results := chosen.successResults
+  -- Until an output is known, keep the worker formal in its own scope.
+  let formals := if chosen.typeParams.isEmpty || chosen.typeParams == c.typeParams then results else c.successResults
+  return results.zipWith (fun f formal =>
+    let hint := chosen.inputHint f
+    let ty := if hint.isSome then f.type.bind (h.calls.formalType? chosen)
+      else formal.type.bind (h.calls.formalType? c)
+    ⟨ty matches some (.ref _),refused.contains f.name,hint,if hint.isNone then ty else none⟩) formals
 
 /-- A destination shared with refusal and the fields of a structured
     result keep their declared types on publication. They can fix an
