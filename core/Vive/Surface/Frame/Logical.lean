@@ -267,15 +267,16 @@ end InputGroup
   let ts ← InputGroup.bind path groups ts false available
   return markedInputs (← CodeScope.resolve path codes ts)
 
-/-- Inside a bracketed operand list, recover a supplied integer
-    before its parentheses can open a call or split a membership cell.
-    Keep casts in type arguments and parentheses written by the author. -/
-def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) : Option (String × Nat) := do
+/-- A supplied sign or repeated integer stays one literal. Inside a
+    bracketed list, also recover whole inserted casts so parentheses
+    cannot open a call or split a membership cell. -/
+def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (literal : Bool) : Option (String × Nat) := do
   let t := ts[i]!
-  guard (t.text == "(" || ts[i+1]!.text == "(")
-  let prev := ts[i-1]!.text
-  guard (prev == "[" || ((prev == ")" || prev == "]" || prev.front.isDigit || placeWord prev) &&
-    Column.separated ts i))
+  unless literal do
+    guard (t.text == "(" || ts[i+1]!.text == "(")
+    let prev := ts[i-1]!.text
+    guard (prev == "[" || ((prev == ")" || prev == "]" || prev.front.isDigit || placeWord prev) &&
+      Column.separated ts i))
   let row ← sites[t.sourceLine-1]?
   let inside := fun (k : Token) => Replacement.read row.changes row.cache (k.sourceColumn-1)
     false fun _ _ offset => t.sourceColumn + offset == k.sourceColumn
@@ -285,14 +286,15 @@ def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) : Op
     t.line == u.line && ts[j-1]!.endColumn == u.column && inside u) (i+1)
   guard (stop > i+1)
   let text := String.join ((ts.extract i stop).toList.map (·.text))
-  guard (primitiveCell? text).isSome
+  guard ((t.text == "-" && stop == i+2 && ts[i+1]!.isDecimal) || (primitiveCell? text).isSome)
   return (text,stop-(i+1))
 
 /-- Keep the original stream until a supplied integer changes it. -/
 def collectIntegers (sites : Array RowOrigin) (ts : Array Token) (i depth : Nat) (out : Array Token) : Array Token :=
   if h : i+1 < ts.size then
     let t := ts[i]
-    match if depth == 0 then none else insertedInteger? sites ts i with
+    let literal := !t.lexical && (t.text == "-" || ts[i-1]!.text == "..")
+    match if depth == 0 && !literal then none else insertedInteger? sites ts i literal with
     | none =>
       let next := if t.text == "[" then depth+1 else if t.text == "]" then depth-1 else depth
       collectIntegers sites ts (i+1) next (if out.isEmpty then out else out.push t)

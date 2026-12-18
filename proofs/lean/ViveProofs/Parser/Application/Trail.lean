@@ -19,11 +19,40 @@ theorem Separated.tail (h : Separated (x :: xs)) : Separated xs := by
   rintro a b ⟨left,right,eq⟩
   exact h _ _ ⟨x :: left,right,congrArg (x :: ·) eq⟩
 
+open Grammar.Lexer in
+private theorem minusTail (h : Lexeme ('-' :: cs)) :
+    cs = [] ∨ cs = ['%'] ∨ cs = ['>'] := by
+  cases h with
+  | name n => exact False.elim ((by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '-') n.1)
+  | number n => exact False.elim ((by decide : ¬Digit none '-') n.first)
+  | quoted q _ => exact False.elim ((by decide : ¬Quote '-') q)
+  | punctuation p =>
+    cases p with
+    | one _ => simp
+    | two hit => simp [doubles] at hit; simpa using hit
+    | three hit => simp [shift] at hit
+
+theorem noNegativeCell (word : String) (h : word = "<eof>" ∨ Grammar.Lexer.Lexeme word.toList) :
+    negativeCell word = false := by
+  unfold negativeCell
+  rcases h with eq | h
+  · rw [eq]; decide
+  cases word with | mk cs =>
+    cases cs with
+    | nil => decide
+    | cons c tail =>
+      by_cases neg : c = '-'
+      · subst c
+        rcases minusTail h with rfl | rfl | rfl <;> decide
+      · change (c == '-' && _) = false
+        simp [neg]
+
 /-- Numeric pieces in a type argument have a complete numeric spelling. -/
-def Numbers (xs : List Token) := ∀ t ∈ xs, t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
+def Numbers (xs : List Token) := ∀ t ∈ xs, (t.text.front.isDigit ∨ negativeCell t.text) → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
 theorem Numbers.located (stream : Grammar.Lexer.LocatedStream site src ts) : Numbers ts := by
   intro t member start
+  simp only [noNegativeCell t.text (stream.member member),Bool.false_eq_true,or_false] at start
   rcases stream.member member with eof | lexeme
   · rw [eof] at start
     contradiction
@@ -128,13 +157,14 @@ inductive TrailParts : Nat → Bool → List Mark → Prop
 
 private def ready (t : Token) := decide (t.text ∉ ["<",","])
 
-private theorem data_of (h : Vive.Identifier.valid (Vive.Source.memberName t.text) true ∨ t.text.front.isDigit ∨ t.text ∈ punctuation)
-    (number : t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t) : Data t := by
-  rcases h with name | digit | mark
+private theorem data_of (h : Vive.Identifier.valid (Vive.Source.memberName t.text) true ∨ t.text.front.isDigit ∨ negativeCell t.text ∨ t.text ∈ punctuation)
+    (number : (t.text.front.isDigit ∨ negativeCell t.text) → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t) : Data t := by
+  rcases h with name | digit | sign | mark
   · left
     rw [Grammar.Lexical.core_name_iff]
     exact Grammar.Lexical.physical_member ((Grammar.Lexical.name_iff _ true).mp name)
-  · exact .inr ((number digit).imp_right .inl)
+  · exact .inr ((number (.inl digit)).imp_right .inl)
+  · exact .inr ((number (.inr sign)).imp_right .inl)
   · exact .inr (.inr (.inr mark))
 
 /-- A typed literal starts at the preceding primitive. Its complete
@@ -270,7 +300,7 @@ private theorem Trail.parts (h : Trail prev d count ts) (sep : Separated (prev :
       simp [Pending,Parser.countAfter,ready,ne,comma,square,outside] at next
       have item : Data t := data_of (by
         simp [piece,comma,square] at part
-        rcases part with ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
+        rcases part with ok | ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
       rcases next with tail | ⟨_,typed⟩
       · exact .atom item tail
       · cases ready prev <;> first | exact typed.1 | exact typed.2

@@ -34,35 +34,6 @@ structure LexicalInput (s : Cursor) : Prop where
   bytes : ∀ tok ∈ s.tokens.toList, Vive.Core.ByteLiterals.quoted tok.text → vocabulary.token "BYTE-STRING" tok
   separated : Applications.Separated s.tokens.toList
 
-open Grammar.Lexer in
-private theorem minusTail (h : Lexeme ('-' :: cs)) :
-    cs = [] ∨ cs = ['%'] ∨ cs = ['>'] := by
-  cases h with
-  | name n => exact False.elim ((by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '-') n.1)
-  | number n => exact False.elim ((by decide : ¬Digit none '-') n.first)
-  | quoted q _ => exact False.elim ((by decide : ¬Quote '-') q)
-  | punctuation p =>
-    cases p with
-    | one _ => simp
-    | two hit => simp [doubles] at hit; simpa using hit
-    | three hit => simp [shift] at hit
-
-private theorem noNegativeCell (tok : Token) (h : tok.text = "<eof>" ∨ Grammar.Lexer.Lexeme tok.text.toList) :
-    tok.negativeCell = false := by
-  unfold Token.negativeCell
-  rcases h with eq | h
-  · rw [eq]; decide
-  generalize tok.text = w at *
-  cases w with | mk cs =>
-    cases cs with
-    | nil => decide
-    | cons c tail =>
-      by_cases neg : c = '-'
-      · subst c
-        rcases minusTail h with rfl | rfl | rfl <;> decide
-      · change (c == '-' && _) = false
-        simp [neg]
-
 /-- Spellings and type arguments in the surrounding lexical scope. -/
 structure Scope (g : Rules) (s : Cursor) : Prop where
   decimals : Decimals s.tokens
@@ -86,7 +57,7 @@ theorem Scope.of_lex (scanned : lex path text line = .ok s.tokens) (lexical : Le
     rw [←span.tokens]
     exact last.member
   refine ⟨lex_decimals scanned, ?_, ?_, ?_, ?_, ?_⟩
-  · exact fun span => noNegativeCell _ (Grammar.Lexer.lex_member scanned (member span))
+  · exact fun span => Applications.noNegativeCell _ (Grammar.Lexer.lex_member scanned (member span))
   · intro u span
     exact operandName_self _ (Family.private_inaccessible (Grammar.Lexer.lex_member scanned (member span)))
   · intro u span n

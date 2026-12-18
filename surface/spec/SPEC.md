@@ -1987,7 +1987,7 @@ supplies the first input. [Named operands and defaults](../../proofs/lean/VivePr
 
 Named operands immediately after a range override individual positions. In `request(.., count: limit)`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each override names one position inside the range, in declaration order. After several fixed input groups, labels for trailing operands can follow the last group’s overrides. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-A result call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a local `static n := u8(7)`, `gate(..n)` keeps the same `u8` worker as `gate(n)` even when the receiver is wider. A numeric conversion uses one copy. For example, `i8(..-7)` gives −7 and `u8(..256)` is out of range. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+A result call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For `static n := u8(7)`, `gate(..n)` keeps the same `u8` worker as `gate(n)` even when the receiver is wider. A primitive integer from a template input or row works the same way. A numeric conversion uses one copy. For example, `i8(..-7)` gives −7 and `u8(..256)` is out of range. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 A range marker belongs to the written argument list. The expression
 `(..0)` initializes one value of the expected type. In a call to
@@ -4193,11 +4193,14 @@ backticks. Backticks escape an identifier such as `` `if` ``.
 
 A literal with a leading minus, such as `-1` or `-0.0`, is one
 `syntax` operand. A public default such as `syntax n=-1` keeps
-its written spelling in the declaration.
+its written spelling in the declaration. With `syntax n=-0.0`,
+`f32(..n)` and `f32(n)` both give negative zero.
 
 Write a negative integer as one cell, as in `-1`. A primitive integer cell such as `i8(-128)`
 keeps its type through generated rows and fragment arguments. For a supplied
 negative integer `n`, `[sample(n) sample n]` has three operands. Only the first calls a procedure.
+With `static n=-5`, `range<n,0,i16>` has lower bound −5 and `v:i8 := .(..n)`
+initializes `v` to −5. To negate a negative bound with `-n`, use a typed cell such as `i8(-5)`.
 A generated tuple preserves token gaps on each physical line.
 In `(i8(-128), -1)`, keep `i8(` and the bare `-1` intact.
 Whitespace after either opening parenthesis, after the typed

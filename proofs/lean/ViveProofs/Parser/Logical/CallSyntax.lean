@@ -21,6 +21,7 @@ private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g s)
       .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,n⟩)
     exact number num.left
   | decimal mark => exact number (AngleSyntax.lexical ((Grammar.Lexical.float_iff _).mpr (scope.decimals.at mark))).right
+  | supplied _ neg _ => rw [scope.signs .refl] at neg; contradiction
   | boolean pos word =>
     cases unsigned pos
     rcases word with h|h <;> exact (AngleSyntax.literal h).grant (forms.get _ _ (by simp [shapes]))

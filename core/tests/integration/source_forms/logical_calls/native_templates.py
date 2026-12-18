@@ -339,6 +339,9 @@ pub fn caller() -> explicit implicit:word
     def test_signed_syntax_inputs_keep_their_sign_through_defaults(self):
         fn = self.export("""pub fragment Set(place dst, syntax n=-128, syntax value=n)
   dst = value
+  previous := dst.bits
+  dst = .(..value)
+  guard dst.bits == previous
 pub fn caller() -> signed zero:word
   a:i8 := 0
   b:f64 := 0.0

@@ -338,16 +338,10 @@ def spelling (input : TemplateInput) (bare : Bool) : Parse String :=
     return if input matches .capture .constant then tokenText s last.pos else ""
   else textual
 
-/-- A supplied minus belongs to its literal. Group the complete
-    operand for expansion while keeping the authored default. -/
-def boundSpelling (f : TemplateFormal) (text : String) :=
-  if !f.input.captured && text.front == '-' && Substitution.numberSpelling text then
-    "(" ++ text ++ ")" else text
-
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
   let text ← spelling f.input (bare || f.key == "..")
-  return ⟨f,boundSpelling f text,start,← get,none⟩
+  return ⟨f,text,start,← get,none⟩
 
 /-- The explicit prefix follows the formals from the left. Inputs after
     a forwarding range align from the right. If a possible type ends in
@@ -407,7 +401,7 @@ def binding (origin : Option RowOrigin) (key : String) : String × LocalKey :=
 def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
   let src ← f.default?
   guard (!src.contains '\n')
-  return ⟨f,boundSpelling f src,s,s,some {}⟩
+  return ⟨f,src,s,s,some {}⟩
 
 /-- A range inside a worker also offers the lexical role at the marker. -/
 @[inline] def rangeRoles (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal)

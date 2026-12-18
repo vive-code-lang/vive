@@ -3438,14 +3438,29 @@ pub fn run():word
         source = """fn gate<T>(v:T):T => v
 fn fee(v:u8):u8 => 13
 bind gate<u8> fee
+pub family Make(static rate=u8(7))
+  pub fn issued():u16 => gate(..rate)
+instantiate Make
 pub fn run():word
   static n := u8(7)
   typed:u16 := gate(..n)
   bare:u16 := gate(..7)
+  guard typed == issued()
   return typed.bits + bare.bits
 """
         call = dict(path="repeat.vive", source=source, entry="run")
         self.assertEqual(request("run", **call)["observation"]["result"], 20)
+
+    def test_supplied_negative_is_a_range_bound_and_a_repeated_literal(self):
+        source = """pub family Make(static n=-5)
+  pub fn exact(value:range<n,n,i16>):word => word(i16(value) + 7)
+  pub fn run():word
+    item:i8 := .(..n)
+    return exact(n) + word(i16(item) + 7) + sizeof<range<n,n,i16>>()
+instantiate Make
+"""
+        call = dict(path="bounded.vive", source=source, entry="run")
+        self.assertEqual(request("run", **call)["observation"]["result"], 6)
 
     def test_negative_cell_cannot_open_a_call_on_the_previous_operand(self):
         for cell in ("i8(-5)", "-5"):

@@ -13,10 +13,17 @@ open Vive.Surface
 open Vive.Surface.Parser (primary)
 open Grammar.Lexical (Integer)
 
+def SignedCell (s : Cursor) (e : Expr) : Prop :=
+  let digits := {token s with text := (token s).text.drop 1}
+  if digits.isDecimal then e = .unary {token s with text := "-"} (.name digits)
+  else ∃ n, Integer digits.text n ∧ e = .unary {token s with text := "-"} (.literal digits n)
+
 inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
   | integer (digit : (token s).text.front.isDigit) (plain : (token s).isDecimal = false)
       (num : Integer (token s).text n) : FillLiteral negative s (.literal (token s) n)
   | decimal (dec : (token s).isDecimal) : FillLiteral negative s (.name (token s))
+  | supplied (pos : negative = false) (cell : (token s).negativeCell) (num : SignedCell s e) :
+      FillLiteral negative s e
   | boolean (pos : negative = false) (bool : (token s).text = "true" ∨ (token s).text = "false") :
       FillLiteral negative s (.boolean (token s).toSite ((token s).text == "true"))
 
@@ -80,8 +87,20 @@ private theorem numeric (d : (token s).text.front.isDigit) :
   cases dec : (token s).isDecimal <;>
     simp [d,unquoted,integer_read,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]
 
+theorem signedCell_iff (cell : (token s).negativeCell) :
+    Reads (primary (token s) (token s).text) s e t ↔ SignedCell s e ∧ t = advance s := by
+  have mark : (token s).text.front = '-' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp cell).1
+  have digit : (token s).text.front.isDigit = false := by rw [mark]; decide
+  have unquoted : Vive.Core.ByteLiterals.quoted (token s).text = false := by
+    simp [Vive.Core.ByteLiterals.quoted,Vive.Core.ByteLiterals.binary,mark]
+  have decimal : (token s).isDecimal = false := by simp [Token.isDecimal,Token.isBase10,digit]
+  rw [primary] <;> try solve | intro h; unfold Token.negativeCell negativeCell at cell; rw [h] at cell; contradiction
+  by_cases dec : ({token s with text := (token s).text.drop 1} : Token).isDecimal = true <;>
+    simp [SignedCell,dec,digit,decimal,unquoted,cell,integer_read,eq_comm,and_assoc,exists_and_left] <;>
+    simp [and_comm,and_left_comm,and_assoc]
+
 private def permitted (negative : Bool) (s : Cursor) :=
-  (token s).text.front.isDigit || (!negative && ((token s).text == "true" || (token s).text == "false"))
+  (token s).text.front.isDigit || (!negative && ((token s).negativeCell || (token s).text == "true" || (token s).text == "false"))
 
 private theorem truth (h : (token s).text = "true" ∨ (token s).text = "false") :
     Reads (primary (token s) (token s).text) s e t ↔
@@ -90,14 +109,16 @@ private theorem truth (h : (token s).text = "true" ∨ (token s).text = "false")
 
 private theorem fill_iff : permitted negative s ∧ Reads (primary (token s) (token s).text) s e t ↔
     FillLiteral negative s e ∧ t = advance s := by
-  simp only [permitted,Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq]
+  simp only [or_assoc,permitted,Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq]
   constructor
-  · rintro ⟨d | ⟨pos,word⟩,read⟩
+  · rintro ⟨d | ⟨pos,cell|word⟩,read⟩
     · obtain ⟨value,rfl⟩ := (numeric d).mp read
       split at value
       · subst e; exact ⟨.decimal (by assumption),rfl⟩
       · obtain ⟨_,num,rfl⟩ := value
         exact ⟨.integer d (Bool.eq_false_iff.mpr (by assumption)) num,rfl⟩
+    · obtain ⟨num,rfl⟩ := (signedCell_iff cell).mp read
+      exact ⟨.supplied pos cell num,rfl⟩
     · obtain ⟨rfl,rfl⟩ := (truth word).mp read
       exact ⟨.boolean pos word,rfl⟩
   · rintro ⟨value,rfl⟩
@@ -106,11 +127,12 @@ private theorem fill_iff : permitted negative s ∧ Reads (primary (token s) (to
     | decimal dec =>
       have d := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp dec).1).1
       exact ⟨.inl d, (numeric d).mpr ⟨by simp [dec],rfl⟩⟩
-    | boolean pos word => exact ⟨.inr ⟨pos,word⟩,(truth word).mpr ⟨rfl,rfl⟩⟩
+    | supplied pos cell num => exact ⟨.inr ⟨pos,.inl cell⟩,(signedCell_iff cell).mpr ⟨num,rfl⟩⟩
+    | boolean pos word => exact ⟨.inr ⟨pos,.inr word⟩,(truth word).mpr ⟨rfl,rfl⟩⟩
 
 private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
-  simp only [permitted,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at h
-  rcases h with digit | ⟨_,yes|no⟩
+  simp only [or_assoc,permitted,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at h
+  rcases h with digit | ⟨_,cell|yes|no⟩
   · intro projected_
     have allowed := (Bool.and_eq_true_iff.mp projected_).1
     simp only [Frame.placeWord,Frame.quotedName,Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
@@ -122,6 +144,14 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
       contradiction
     · rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp quote).1] at digit
       contradiction
+  · intro projected_
+    have mark : (token s).text.front = '-' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp cell).1
+    have allowed := (Bool.and_eq_true_iff.mp projected_).1
+    have distinct : '-' ≠ Vive.Identifier.privatePrefix.front := by decide
+    simp [Frame.placeWord,Frame.quotedName,Frame.placeName,Frame.privateName,Vive.Identifier.privateName,mark,distinct] at allowed
+    have initial := ((Grammar.Lexical.name_iff _ _).mp allowed).initial
+    rw [mark] at initial
+    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '-') initial
   · simp [projected,booleanWord,yes]
   · simp [projected,booleanWord,no]
 
@@ -230,7 +260,7 @@ theorem argument_iff : Reads Parser.argument s e t ↔ CallActual ReadExpr 1 s e
         obtain ⟨valid,read⟩ := fill_iff.mpr ⟨value,rfl⟩
         have start : (token (advance s)).text ∉ [")",",","-"] := by
           simp only [List.mem_cons,List.not_mem_nil,or_false]
-          rintro (w | w | w) <;> unfold permitted at valid <;> rw [w] at valid <;> contradiction
+          rintro (w | w | w) <;> unfold permitted Token.negativeCell negativeCell at valid <;> rw [w] at valid <;> contradiction
         simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at start
         exact .inr ⟨by simp [start.1,start.2.1],.inr ⟨excludes_source valid,.inr ⟨start.2.2,valid,_,_,read,rfl,rfl⟩⟩⟩
       | neg minus value =>

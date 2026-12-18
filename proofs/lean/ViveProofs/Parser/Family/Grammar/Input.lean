@@ -107,6 +107,8 @@ private theorem closingMark (h : Lexeme (c :: tail)) (mark : z = ']' ∨ z = ')'
     typed integer can reach the cell reader only through substitution. -/
 private theorem digitStart {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList)
     (num : NumberOrGroup word) : word.front.isDigit := by
+  have absent := Applications.noNegativeCell word atom
+  simp only [NumberOrGroup,absent,Bool.false_eq_true,or_false] at num
   rcases num with digit | group
   · exact digit
   have mark : word.back = ']' ∨ word.back = ')' := group.imp And.right And.left
@@ -183,7 +185,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
     apply (Lexical.core_name_iff _).mpr
     apply physical atom
     simpa [Frame.Family.placeCell,notPath atom] using key
-  · exact fun num => Applications.Numbers.located got _ mem (digitStart atom num)
+  · exact fun num => Applications.Numbers.located got _ mem (.inl (digitStart atom num))
 
 end Form
 

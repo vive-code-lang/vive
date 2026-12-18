@@ -16,7 +16,7 @@ def integerSpelling (ty : Option String) (n : Int) : String :=
   | some name =>
     let atom := name ++ "(" ++ digits ++ ")"
     if (StaticWord.integer? name).isSome then atom else "(" ++ atom ++ ")"
-  | none => if n < 0 then "(" ++ digits ++ ")" else digits
+  | none => digits
 
 /-- A sign or closing parenthesis distinguishes a supplied integer from
     plain digits. Inspect the window before copying its text. -/

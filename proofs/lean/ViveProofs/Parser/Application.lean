@@ -20,7 +20,7 @@ theorem no_number (h : ¬ Grammar.Lexer.Digit none (w.toList.headD ' ')) :
     | nil => contradiction
     | cons => exact h d.1
 
-def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ [",",".","["]
+def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ negativeCell w ∨ w ∈ [",",".","["]
 
 def punctuation := [".","::","+","-","*","/","%"]
 
@@ -32,7 +32,7 @@ def countPiece (prior w : String) (level : Nat) : Prop :=
   match w with
   | "]" => level = 2
   | ")" => level > 2
-  | _ => Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
+  | _ => Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ negativeCell w ∨ w ∈ punctuation ∨ w = "("
 
 def Depth (prior w : String) (before after level : Nat) : Prop :=
   if level > 0 then countPiece prior w level ∧ before = after else

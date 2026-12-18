@@ -291,8 +291,11 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
   else if word == "(" then level+1
   else if word == ")" then level-1 else if word == "]" then 0 else level
 
+@[inline] def negativeCell (s : String) :=
+  s.front == '-' && (s.get ⟨1⟩).isDigit
+
 @[inline] def Parser.angleWord (word : String) :=
-  Identifier.valid (Source.memberName word) true || word.front.isDigit
+  Identifier.valid (Source.memberName word) true || word.front.isDigit || negativeCell word
 
 @[inline] def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
   if level > 0 then

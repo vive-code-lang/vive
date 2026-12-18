@@ -152,7 +152,8 @@ def qualified (root : Token) (symbol : String) (bare : Bool) : Parse String := d
 /-- Forward a bound table, expression or typed integer as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
 def groupCell (s : String) :=
-  (s.front == '[' && s.back == ']') || (s.back == ')' && (s.front == '(' || (primitiveCell? s).isSome))
+  (s.front == '[' && s.back == ']') ||
+    ((s.back == ')' || negativeCell s) && (s.front == '(' || (primitiveCell? s).isSome))
 
 def value (bare := false) : Parse String := do
   let t ← take

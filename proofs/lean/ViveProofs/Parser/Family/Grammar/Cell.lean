@@ -61,7 +61,7 @@ private theorem writtenIndex (src : Input s) (read : Vive.Surface.Frame.Family.i
   · rename_i close
     obtain ⟨x,fit,_⟩ := Option.map_eq_some.mp read
     have mark := eq_of_beq close
-    have num : NumberOrGroup (token s).text := .inr (.inr ⟨mark,.inr ⟨x,(primitive_iff ..).mp fit⟩⟩)
+    have num : NumberOrGroup (token s).text := .inr (.inr ⟨.inl mark,.inr ⟨x,(primitive_iff ..).mp fit⟩⟩)
     have bare : Grammar.Lexer.BareWord (token s).text := by
       rcases (src.at_ rfl).number num with int | fp
       · exact Grammar.Lexer.numeral_bare ((Grammar.Lexical.int_iff _).mp int)
@@ -235,7 +235,7 @@ theorem textual (valid : Schema g) (read : Declared.Textual s text t) : Syntax g
 
 private theorem argument (valid : Schema g)
     (h : Declared.Selected f bare s x t) : Syntax g actual s t := by
-  obtain ⟨_,read,_⟩ := h
+  have read := h.1
   unfold Declared.Spelling at read
   split at read
   · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))

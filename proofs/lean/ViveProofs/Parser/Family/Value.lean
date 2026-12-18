@@ -259,7 +259,7 @@ theorem primitive_iff (w : String) (n : Int) :
 
 def NumberOrGroup (word : String) :=
   word.front.isDigit ∨
-    (word.front = '[' ∧ word.back = ']') ∨ (word.back = ')' ∧ (word.front = '(' ∨ ∃ n, PrimitiveNumber word n))
+    (word.front = '[' ∧ word.back = ']') ∨ ((word.back = ')' ∨ negativeCell word) ∧ (word.front = '(' ∨ ∃ n, PrimitiveNumber word n))
 
 def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text

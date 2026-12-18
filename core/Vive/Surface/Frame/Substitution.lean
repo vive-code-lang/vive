@@ -225,18 +225,17 @@ def NameIssue.note (bad : NameIssue) (site : String × Nat) (key : LocalKey) (i 
   let prior := (key.parameters.lookup i).getD []
   {key with parameters := (i,(site,.malformed bad.column) :: prior) :: key.parameters}
 
-def numberSpelling (value : String) : Bool := Id.run do
-  let magnitude := if value.front == '-' then value.drop 1 else value
-  unless magnitude.front.isDigit do return false
-  let .ok #[t,_] := lex "" magnitude 1 | return false
-  return t.text == magnitude
-
 /-- A later evaluation can fill a placeholder. It cannot remove
     a separator already emitted outside it. -/
 def nameSpelling (value : String) : Bool := Id.run do
   let text := (value.replace Identifier.privatePrefix "_").replace "`" ""
   if !text.contains '{' then
-    return Source.validMember value || value != text && Identifier.valid text || numberSpelling value
+    if Source.validMember value || value != text && Identifier.valid text then return true
+    -- A value or length can be a complete numerical literal.
+    let magnitude := if value.front == '-' then value.drop 1 else value
+    unless magnitude.front.isDigit do return false
+    let .ok #[t,_] := lex "" magnitude 1 | return false
+    return t.text == magnitude
   let mut depth := 0
   for c in text.toList do
     if c == '{' then depth := depth+1

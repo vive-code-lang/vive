@@ -48,9 +48,7 @@ def Head (child : ExprRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor)
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then
       ∃ n, Integer (token s).text n ∧ e = .literal (token s) n ∧ t = advance s
-    else if (token s).negativeCell then
-      let digits := {token s with text := (token s).text.drop 1}
-      ∃ n, Integer digits.text n ∧ e = .unary {token s with text := "-"} (.literal digits n) ∧ t = advance s
+    else if (token s).negativeCell then SignedCell s e ∧ t = advance s
     else Applications.Qualified child s e t
 
 def Atom (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
@@ -90,8 +88,8 @@ theorem head_lifts (f : Substitution child other lo hi) (word) :
     exact .known .advance ⟨n,val,eq,rfl⟩
   simp only [num,↓reduceIte] at h ⊢
   by_cases neg : (token s).negativeCell = true <;> simp only [neg,↓reduceIte] at h ⊢
-  · obtain ⟨n,val,eq,rfl⟩ := h
-    exact .known .advance ⟨n,val,eq,rfl⟩
+  · obtain ⟨eq,rfl⟩ := h
+    exact .known .advance ⟨eq,rfl⟩
   · exact Applications.substitute (f 1) h
 
 theorem atom_lifts (f : Substitution child other lo hi) :
@@ -124,10 +122,11 @@ theorem head_iff : Reads (primary (token s) word) s e t ↔ Head ReadExpr word s
         simp only [eq_comm,and_comm,and_assoc,and_left_comm] <;> simp
     · rename_i digit
       split
-      · rename_i negative
-        rw [primary] <;> try assumption
-        simp [quoted,decimal,digit,negative,reads_bind,reads_discard,integer_read,and_assoc,exists_and_left,eq_comm] <;>
-          simp only [eq_comm,and_comm,and_assoc,and_left_comm] <;> simp
+      · rename_i neg
+        have val := signedCell_iff (e:=e) (t:=t) neg
+        rw [primary] at val <;>
+          try solve | intro h; unfold Token.negativeCell negativeCell at neg; rw [h] at neg; contradiction
+        rw [primary] <;> assumption
       · exact Applications.qualified_iff (by simp_all [headWords]) (by simp_all) (by simp_all) (by simp_all)
 
 end Logical

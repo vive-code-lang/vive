@@ -8,11 +8,15 @@ open Vive.Surface
 open scoped Pass.Recursion
 
 private theorem After.literalHead (tok : Token)
-    (allowed : tok.text.front.isDigit ∨ tok.text = "true" ∨ tok.text = "false") :
+    (allowed : tok.text.front.isDigit ∨ tok.negativeCell ∨ tok.text = "true" ∨ tok.text = "false") :
     After base (Vive.Surface.Parser.primary tok tok.text) := by
-  rcases allowed with digit | word | word
+  rcases allowed with digit | cell | word | word
   · rw [Vive.Surface.Parser.primary] <;> try solve | intro h; rw [h] at digit; contradiction
     simp only [digit,↓reduceIte]
+    resolve After.number
+  · rw [Vive.Surface.Parser.primary] <;>
+      try solve | intro h; unfold Token.negativeCell negativeCell at cell; rw [h] at cell; contradiction
+    simp only [cell,↓reduceIte]
     resolve After.number
   all_goals rw [word,Vive.Surface.Parser.primary]; preserves
 
@@ -52,9 +56,9 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
       intro neg
       apply After.bind _ _ After.peek
       intro tok
-      by_cases valid : (tok.text.front.isDigit || (!neg && (tok.text == "true" || tok.text == "false"))) = true
+      by_cases valid : (tok.text.front.isDigit || (!neg && (tok.negativeCell || tok.text == "true" || tok.text == "false"))) = true
       · simp only [valid, ↓reduceIte, pure_bind]
-        simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at valid
+        simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,or_assoc] at valid
         have h := literalHead tok (base:=base) (valid.imp_right And.right)
         exact After.bind _ _ h (fun _ => After.pure _)
       · simp only [valid, ↓reduceIte]

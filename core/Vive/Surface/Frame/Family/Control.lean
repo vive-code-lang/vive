@@ -25,12 +25,6 @@ def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
   fields.mapIdx fun i t =>
     Logical.renderedName (bindToken sources env fields i t)
 
-/-- Keep a substituted minus sign with its numeral. Typed literals already form one cell. -/
-@[inline] def rowNumber (t : Token) :=
-  if t.text.front == '-' && (primitiveCell? t.text).isSome then
-    {t with text := "(" ++ t.text ++ ")"}
-  else t
-
 structure Selector where
   tokens : Array Token
   env : Substitution.Bindings
@@ -52,7 +46,7 @@ def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
       ⟨tokens.set! start {first with text := key},env.insert (Source.memberName key) value⟩
   else
     let literal := sources.isEmpty && first.text == "["
-    ⟨tokens.mapIdx (fun i t => if i < start then t else rowNumber (bindToken sources env tokens i t literal)),{}⟩
+    ⟨tokens.mapIdx (fun i t => if i < start then t else bindToken sources env tokens i t literal),{}⟩
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do
