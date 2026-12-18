@@ -663,6 +663,22 @@ pub fn caller(x:u8, on:bool) -> left right back:word
         assert observe(fn, 7, False) == (7, 7, 4)
         self.check_framed("sourceProgram")
 
+    def test_choice_defaults_each_variant_field_inside_an_array(self):
+        for last, expected in [(1, 1), (-1, 2**64 - 1)]:
+            fn = self.export(f"""variant Pair<A,B> = Item front:A back:B | Empty derive copy forget
+record Box<T> rows:T[1] derive copy forget
+pub fn caller(x:u8, phase:word):word
+  z := if phase == 0 then Box([.Item(x,2)]) else (
+    if phase == 1 then Box([Pair.Item(3,1)]) else Box([Pair.Item(255 +% 1,{last})]))
+  match z.rows[0]
+    Item(a,b) => return a.bits +% b.bits
+    Empty => return 33
+""", [c.c_uint8, WORD], outputs=1)
+            assert observe(fn, 7, 0) == (9,)
+            assert observe(fn, 7, 1) == (4,)
+            assert observe(fn, 7, 2) == (expected,)
+            self.check_framed("sourceProgram")
+
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool
 type Key<P,T> = T

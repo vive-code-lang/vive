@@ -1524,8 +1524,9 @@ For `y:u16`, `word(y +% y)` keeps the addition at 16 bits and gives
 the field word storage.
 A named constructor in either arm can identify the family of a fresh
 choice. With `record Byte n:u8`, `if flag then .(7) else Byte(0)`
-selects a `Byte`. When the arms share a record family, each can supply
-typed fields before either defaults its literals. With `x:Tag<u8>`
+selects a `Byte`. When the arms share a record or variant family, each can
+supply typed fields before either defaults its literals. This applies
+inside array elements too. With `x:Tag<u8>`
 and `y:Tag<u16>`, `if flag then .(0,y) else Row(x,0)` selects
 `Row<Tag<u8>,Tag<u16>>`. For a record `Pair<A,B>` with fields of types
 `A` and `B`, let `x:u8`. Then `if flag then Pair(255 +% 1,3) else Pair(x,4)`

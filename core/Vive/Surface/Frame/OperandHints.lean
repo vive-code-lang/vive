@@ -347,7 +347,9 @@ private def Callables.receiving? (s : Callables) (c : Callable) (f out : Source.
   let decl ← f.type
   let some target := expected | return decl
   if f.type == out.type || (target == openArgument && c.typeParams.contains decl) then return target
-  if expected == out.type || target == openArgument then return decl
+  if expected == out.type then return decl
+  if target == openArgument then
+    return TypeNames.substitute (c.typeParams.map (·,openArgument)) decl
   let some (_,args,_) := s.substitution? c #[(out,target)] #[] (lexical := true) | return decl
   return TypeNames.substitute args decl
 
