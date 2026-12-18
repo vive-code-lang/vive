@@ -452,7 +452,7 @@ private def OperandContext.writtenChoice (a b : Expr)
   let (some x,some y) := (l.spelling?,r.spelling?) | do
     let ty := l.spelling? <|> r.spelling?
     let missing := if l.spelling?.isNone then l.kind else r.kind
-    if (missing matches .contextual) && ty.any h.readsBoolean then return ⟨none,missing⟩
+    if ty.any h.readsBoolean then return ⟨none,missing⟩
     return ⟨ty,kind⟩
   let (x,y) := h.choiceArms x y
   return ⟨some (h.scalarChoice a b x y),kind⟩

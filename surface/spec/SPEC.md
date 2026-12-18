@@ -5527,7 +5527,7 @@ with a fixed integer type keeps that type in later static and runtime
 expressions. A literal without a fixed type takes the width of its use.
 
 A predicate contributes zero or one to integer arithmetic. Its numeric peer
-sets the width through a choice, a shift or a computed interval bound.
+sets the width through a choice, a complement, a shift or a computed interval bound.
 For example, both `static n := min(true +% 255, u8(7))` and
 `n := min(true +% 255, u8(7))` give a byte of value zero. The byte
 also sets the width in `(true <<% 8) in u8(1)..=u8(1)`, which is true.

@@ -1381,14 +1381,15 @@ fn id<T>(v:T):T => v
 fn bill<T>(v cue:T):word => 99
 fn charge(v cue:word):word => v +% 7
 bind bill<word> charge
-pub fn caller(p:bool) -> sum mixed selected inverted field grouped:word
+pub fn caller(p:bool) -> sum mixed selected inverted field grouped folded:word
   quoted := bill(Quote(if p then 255 +% 1 else p).amount, p)
   line := bill((if p then Quote(p) else Quote(255 +% 1)).amount, p)
-  return bill(id(255) +% id(1), p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p), bill(~id(1), p), quoted, line
+  nested := bill(~(if p then p else 1 +% 2), p)
+  return bill(id(255) +% id(1), p), bill(p +% 1, p), bill(if p then 255 +% 1 else p, p), bill(~id(1), p), quoted, line, nested
 """
-        fn = self.export(source, [c.c_bool], outputs=6)
-        assert observe(fn, True) == (263, 9, 263, 5, 263, 8)
-        assert observe(fn, False) == (263, 8, 7, 5, 7, 263)
+        fn = self.export(source, [c.c_bool], outputs=7)
+        assert observe(fn, True) == (263, 9, 263, 5, 263, 8, 5)
+        assert observe(fn, False) == (263, 8, 7, 5, 7, 263, 3)
         self.check_framed()
         for call in ("bill(p +% 1, .(7))", "bill(p +% .(7), p)"):
             self.source.write_text(source.replace("bill(p +% 1, p)", call))
