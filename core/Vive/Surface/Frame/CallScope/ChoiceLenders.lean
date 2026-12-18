@@ -188,7 +188,7 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
     same type immediately. Unresolved terms wait for the final width. -/
 def OperandContext.directYield? (h : OperandContext m) (current : Option String) (e : Expr) : m (Option String) := do
   if current == some "word" then return current
-  let some ty ← h.yieldType? e | return none
+  let some ty ← h.matchPeer? e | return none
   if let some prev := current then return if ty == prev then current else none
   return (some ty).filter h.shapes.isScalar
 

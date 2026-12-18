@@ -2755,7 +2755,8 @@ suppose the other arm yields <code>issue(edit fee, .(n))</code> and the match
 result is declared <code>u16</code>. The call uses <code>u16</code> in either order of the
 nested arms. To select a narrower worker and its checked input, write
 the type argument on the call.
-A proposed width must also admit every nested alternative. In
+A proposed width must also admit every nested alternative. In an
+inferred match, a later typed arm can supply the common width. In
 <code>if p then b else (if q then true else 17)</code>, the range of <code>b</code>
 excludes 0. It cannot supply the other arm's width even though
 it admits 17. With the same <code>u16</code> destination, <code>issue</code> still uses <code>u16</code>.

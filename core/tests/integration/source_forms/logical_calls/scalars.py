@@ -1765,6 +1765,8 @@ pub fn caller(on:bool) -> expanded current stored:word
 
     def test_match_predicate_and_disjoint_range_need_a_common_type(self):
         for choice in ("match n\n    1 => flag\n    2 => level\n    _ => u8(3)",
+                       "match n == 0\n    false => if n == 2 then level else (if flag then flag else level)\n"
+                       "    true => u8(3)",
                        "if n == 0 then u8(3) else (if flag then &flag else &level)"):
             source = f"""type Level = range<3,7,u8>
 pub fn caller(n:word):word
