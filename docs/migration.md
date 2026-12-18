@@ -217,6 +217,9 @@ With `x:word` and `x _ = match tag`, an arm yielding
 `T, Cell<T>` can use the declared word width for the conversion.
 In a fresh match, write `rate(edit fee, word(n)), Cell(1)` to keep
 the word fees on both arms. Removing the conversion can select narrower workers.
+A separate field with type `u8` still selects a byte worker for a result
+linked to that field. A checked byte conversion refuses inputs above 255
+before that worker runs.
 
 For predicates `p` and `q`, use `p != q` to keep a Boolean result.
 Both operands run once in written order. For odd parity use

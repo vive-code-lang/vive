@@ -500,6 +500,28 @@ pub fn caller(k n:word):word
         self.source.write_text(source.replace("let x:word\n  x _ =", "x _ :="))
         self.assert_rejected([VIVE, "check", self.source], "needs an expected type")
 
+    def test_discarded_fields_keep_independent_conversion_widths(self):
+        source = """record Fields<A,B> first:A second:B derive copy forget
+fn amount<T:integer>(x:T,edit fee:word):T
+  fee += T.bit_width
+  return x
+fn quote<A:integer,B:integer>() -> x:A y:B z:Fields<A,B>
+  return 3,5,Fields<A,B>(7,9)
+pub fn caller(k n:word):word
+  fee := 0
+  let x y:word
+  on fail return fee
+  x y _ = match k
+    0 => quote()
+    _ => amount(.(n),edit fee),amount(.(n),edit fee),Fields(7,u8(9))
+  return fee +% 100
+"""
+        for worker in ("quote()", "quote<word,u8>()"):
+            fn = self.export(source.replace("=> quote()", "=> " + worker), [WORD, WORD], outputs=1)
+            assert observe(fn, 1, 255)[0] == 172
+            assert observe(fn, 1, 256)[0] == 64
+            self.check_framed("sourceProgram")
+
     def test_discarded_product_keeps_supplied_fields_and_call_receivers(self):
         source = """record Cell<A,B> first:A second:B derive copy forget
 fn tag<T:integer>(n:word,edit paid:word) -> x:T y:Cell<word,T>

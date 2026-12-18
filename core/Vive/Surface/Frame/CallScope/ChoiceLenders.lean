@@ -353,6 +353,10 @@ private def OperandContext.structuredRows (h : OperandContext m)
           let peer := ty.map (fun t => TypeNet.scalar t.referent) <|> hint.node?.map TypeNet.scalarValue
           if let some p := peer then key ← TypeNet.alternative (!inferred) key (← p)
       supplied := supplied.insert i key
+    -- A conversion needs its destination before unrelated fields close.
+    for place in places, i in [:arity] do
+      if let (some k, some dst) := (supplied[i]?,place.bind h.calls.storageType?) then
+        TypeNet.destination k dst.referent
     return slots
   if positions.any (fun i => shapes[i]!.isNone) then
     -- The declared place can still type a conversion that has no peer.
@@ -378,8 +382,9 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
-  let rows ← if inferred || places.any Option.isNone then
-      liftM (h.structuredRows names.size rows places inferred)
+  let rows ← if inferred || places.any Option.isNone then do
+      let receivers ← if inferred then pure #[] else places.mapM fun p => do return (← p.mapM typeOf).join
+      liftM (h.structuredRows names.size rows receivers inferred)
     else pure rows
   let repeated := rows.any fun row => !Vive.allDistinct (row.toList.filterMap (·.parameter?))
   let mut linked : Std.HashMap Nat (Option String × Option String) := {}
