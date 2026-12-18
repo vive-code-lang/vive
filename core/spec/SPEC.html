@@ -736,10 +736,13 @@ when they belong to one planned object. Public/exported workers and workers
 required by other units or native objects retain linkable definitions.
 Archive placement uses producer-wide caller information, including generic,
 method and resident references.
-<code>objectCalls</code> and <code>archiveWorkers</code> carry native closure and producer-ownership
-information; they are not optional effect summaries. Keep the package driver
-and compiler protocol paired. Placement preserves the declared exits,
-writebacks, faults and grants; native rendering and linking remain trusted.</p>
+<code>objectCalls</code> lists native imports. <code>workerEntries</code> identifies available
+replacements and local or separate worker requests. Only workers reached by
+selected calls or prebuilt imports become implicit roots for grant checking.
+<code>archiveWorkers</code> carries producer ownership. These inputs are independent of
+optional effect summaries. Keep the package driver and compiler protocol paired.
+Placement preserves declared exits, writebacks, faults and grants. Native
+rendering and linking remain trusted.</p>
 </section><section class="chapter"><h2 id="operations-and-outcome-edges">Operations and outcome edges</h2>
 <p><a id="vc-003"></a></p>
 <h3 id="vc-003-every-outcome-has-a-contract"><span class="rule-id"><a href="#vc-003">VC-003</a> · <a href="../../surface/spec/SPEC.html#vc-003" aria-label="Surface rule VC-003">Surface rule</a></span>Every outcome has a contract</h3>

@@ -2246,7 +2246,9 @@ In `native.local`, `native.inline` and `native.separate`, the names after
 `#` may be separated by whitespace. Each name selects one concrete worker
 from the same package-relative source. For example, the entry above
 selects `read.vive#compact` and `read.vive#extended`.
-In `local`, a worker gets a separate unit with the same import policy as a
+Placement applies only to workers reached by the selected calls. Naming
+an unused binding here does not add a host grant. In `local`, a reachable
+worker gets a separate unit with the same import policy as a
 local export. No C entry is added. Leave the dispatcher out of `local` to
 avoid requesting another copy of both paths in its unit. As with other
 workers, the usual small-body optimizations can still apply at call sites.
@@ -5783,7 +5785,10 @@ its declaration, even if their native objects are identical.
 See the [replacement example](../tests/integration/packages/native_objects.py).
 
 When a live supplier and an archive share a worker, the native plan
-tracks edits to the live body. If both paths supply checked bodies,
+tracks edits to the live body. A library or executable follows the selected
+calls from its entries, including imports made by prebuilt objects. A host grant
+needed only by an unselected binding stays out of that build. Repacking also
+keeps workers for later buyers. If both paths supply checked bodies,
 they must agree. A packed reader can already contain code inlined from
 the old body. Repack the reader to update that code.
 

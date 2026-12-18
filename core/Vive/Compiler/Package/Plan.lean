@@ -54,6 +54,8 @@ structure LinkRequest where
   debugInfo : Option Bool := none
   sourceDirs : Option (List (String × String)) := none
   objectCalls : List (String × List String) := []
+  /-- Local or separate entries for reached workers and native imports (symbol, name). -/
+  workerEntries : Option (List (String × String)) := none
   executable : Option Bool := none
   archiveWorkers : List String := []
   separate : Option (List String) := none

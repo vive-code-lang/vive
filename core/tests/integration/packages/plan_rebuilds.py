@@ -372,6 +372,38 @@ pub fn probe(n:word):word
         assert value(ctypes.CDLL(str(target)), "probe", 7) == (True, 7 + k)
 
 
+def unused_native_binding(work):
+    """The packed u8 call needs the grant only when the buyer selects it."""
+    base = package(work, "base", """extern c threadsafe fn host() -> n:word = tick_row effect pure
+pub fn pick<T>(n:word):word => n
+fn alternate(n:word):word => n +% host()
+bind pick<u8> alternate
+""")
+    reader = package(work, "reader", """import base (pick)
+pub fn relay<T>(n:word):word => pick<T>(n)
+pub fn sample(n:word):word => relay<u8>(n)
+""", "base")
+    with (reader / "vive.toml").open("a") as manifest:
+        manifest.write('[native]\ntrust=["base@1/lib.vive"]\n')
+    invoke(reader, "pack", "-o", work / "reader.vpkg")
+    source = "import reader (relay)\npub fn probe(n:word):word => relay<word>(n)\n"
+    client = package(work, "client", source, "base")
+    with (client / "vive.toml").open("a") as manifest:
+        manifest.write('reader={artifact="../reader.vpkg"}\n[exports]\nprobe="vive_probe"\n')
+    target = work / "probe.so"
+    invoke(client, "build", "-o", target)
+    assert value(ctypes.CDLL(str(target)), "probe", 7) == (True, 7)
+    (client / "lib.vive").write_text(source.replace("relay<word>", "relay<u8>"))
+    invoke(client, "build", "-o", target, error="requires host trust for declaring module 'base@1/lib.vive'")
+
+    # Naming a separate worker in the supplier cannot select the u8 binding.
+    with (base / "lib.vive").open("a") as source_file:
+        source_file.write("pub fn direct(n:word):word => pick<word>(n)\n")
+    with (base / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\ndirect="vive_direct"\n[native]\nseparate=["lib.vive#alternate"]\n')
+    invoke(base, "build", "-o", work / "direct.so")
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -545,5 +577,6 @@ if __name__ == "__main__":
     run(toolchain_edits)
     run(concurrent_generations)
     run(shared_graphs, live_worker)
+    run(unused_native_binding)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

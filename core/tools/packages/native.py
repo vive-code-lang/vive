@@ -87,8 +87,9 @@ class NativeBuild:
                 roots = scope["roots"] or roots
                 scope["roots"] = roots
             needed = index.reachable(roots)
-            entries = self.exports.roots + [e for e in self.workers.roots if e["name"] in needed]
-            request = dict(packages=project.images.link_inputs(project.packages, needed), exports=entries,
+            workers = [(e["symbol"], e["name"]) for e in self.workers.roots if e["name"] in needed]
+            request = dict(packages=project.images.link_inputs(project.packages, needed),
+                           exports=self.exports.roots, workerEntries=workers,
                            selection=scope, separate=list(self.workers.separate), trusted=self.root.trusted,
                            optimize=args.profile == "release", archiveWorkers=archive_workers,
                            debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),

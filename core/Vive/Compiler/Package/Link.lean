@@ -81,26 +81,44 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
            localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses := {names := single}, boundEntries
            entries := entries.filter (wanted mask), nodes }
 
-/-- An implicit drop needs a stable entry across object boundaries, including
-    when a value escapes into an opaque host store. Only link reachable drops. -/
-private def cleanupRoots (p : Checked) (roots : List String) : Result (List Export) := do
-  unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return []
-  let some select := StorageProvider.required? p.records | return []
-  let index := p.proceduresByName
-  let edges := fun (inst : ProcInstance) => do
-    let calls ← p.indexedCallees index inst
-    let q := index[inst.name]!
-    let bindings := q.decl.params.zip inst.types
-    let storage ← select (q.decl.slots.map fun s => s.ty.subst bindings)
-    let drops := storage.filterMap (·.2.callee?)
-    return calls ++ drops.map fun n => (⟨n,[]⟩ : ProcInstance)
-  let used ← ProcInstance.reachableFromRoots (roots.map fun n => ⟨n,[]⟩) edges
-  let names := Std.HashSet.ofList (used.map (·.name))
+private inductive LinkTarget where
+  | source (inst : ProcInstance)
+  | object (symbol : String)
+  deriving BEq, Hashable
+
+/-- A selected call can reach an implicit drop or an opaque object. Follow
+    the object's imports until a checked definition replaces it. -/
+private def implicitRoots (p : Checked) (r : LinkRequest) : Result (List Export) := do
   let targets := (p.records.filterMap (·.disposer)).eraseDups
-  return targets.filterMap fun d => do
+  let select := if targets.any (fun d => (StorageProvider.worker? d).isSome)
+    then StorageProvider.required? p.records else none
+  let entries := r.workerEntries.getD []
+  if select.isNone && entries.isEmpty then return []
+  let replacements := Std.HashMap.ofList entries
+  let objects := Std.HashMap.ofList r.objectCalls
+  let index := p.proceduresByName
+  let roots := rootsFor r.selection r.exports
+  let methods := p.methodReader roots.length
+  let source := fun n => LinkTarget.source ⟨n,[]⟩
+  let edges : LinkTarget → Result (List LinkTarget)
+    | .object symbol =>
+      if let some n := replacements[symbol]? then return [source n]
+      else return (objects.getD symbol []).map .object
+    | .source inst => do
+      let calls ← p.indexedCallees index inst methods.select
+      let q := index[inst.name]!
+      let calls := calls.map LinkTarget.source ++ ((installedSymbol? q).map LinkTarget.object).toList
+      let some storage := select | return calls
+      let bindings := q.decl.params.zip inst.types
+      let drops ← storage (q.decl.slots.map fun s => s.ty.subst bindings)
+      return calls ++ (drops.filterMap (·.2.callee?)).map source
+  let used ← Analysis.Reachable.extendFromRoots (roots.map source) edges {}
+  let cleanup := targets.filterMap fun d => do
     let name ← StorageProvider.worker? d
-    guard (names.contains name)
-    return {name, symbol := StorageProvider.symbol d}
+    guard (used.contains (source name))
+    return ({name, symbol := StorageProvider.symbol d} : Export)
+  return cleanup ++ entries.filterMap fun (symbol,name) =>
+    if used.contains (source name) then some {name, symbol, host := false, localBodies := true} else none
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (config : LinkConfig := {}) : Result LinkPlan := do
@@ -115,15 +133,14 @@ def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan 
   let program ← link units
   r.planLinked program units
 
-/-- Disposing a record is an implicit call. Make it an ordinary private
-    link root before selecting workers and grants. -/
+/-- Make implicit calls ordinary link roots before selecting workers and grants. -/
 def LinkRequest.explicitRoots (r : LinkRequest) (program : Checked) : Result LinkRequest := do
   for e in r.exports do
     if e.host then Native.HostABI.checkSymbol e.symbol
-  let cleanup ← cleanupRoots program (rootsFor r.selection r.exports)
-  if cleanup.isEmpty then return r
-  let selection := r.selection.map fun s => {s with roots := s.roots ++ cleanup.map (·.name)}
-  return {r with exports := r.exports ++ cleanup,selection}
+  let extra ← implicitRoots program r
+  if extra.isEmpty then return r
+  let selection := r.selection.map fun s => {s with roots := s.roots ++ extra.map (·.name)}
+  return {r with exports := r.exports ++ extra,selection}
 
 def LinkRequest.compileSources (request : LinkRequest) (units : List Unit) : Result LinkPlan := do
   let program ← link units

@@ -784,10 +784,13 @@ when they belong to one planned object. Public/exported workers and workers
 required by other units or native objects retain linkable definitions.
 Archive placement uses producer-wide caller information, including generic,
 method and resident references.
-`objectCalls` and `archiveWorkers` carry native closure and producer-ownership
-information; they are not optional effect summaries. Keep the package driver
-and compiler protocol paired. Placement preserves the declared exits,
-writebacks, faults and grants; native rendering and linking remain trusted.
+`objectCalls` lists native imports. `workerEntries` identifies available
+replacements and local or separate worker requests. Only workers reached by
+selected calls or prebuilt imports become implicit roots for grant checking.
+`archiveWorkers` carries producer ownership. These inputs are independent of
+optional effect summaries. Keep the package driver and compiler protocol paired.
+Placement preserves declared exits, writebacks, faults and grants. Native
+rendering and linking remain trusted.
 
 ## Operations and outcome edges
 
