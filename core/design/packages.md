@@ -4849,10 +4849,12 @@ while that frame stays the same. To supply a specific public frame or
 signature, expose the chosen declaration with `pub import` and save
 the contract under its exported name.
 
-If workers are generated from a public static table `Prices`, save
-`Prices.table` to pin its rows. Reordering rows can leave a worker’s
-frame and result unchanged while changing the published table. Pinning
-the table leaves the worker free to change how it uses those rows.
+Suppose `pub family Build(rows=Prices)` uses a public static table to
+generate `pub type Item`. Saving `Build.template` preserves the syntax
+default `Prices`. Save `Prices.table` to pin the table’s original issuer
+and ordered rows. Save `Item.type` to pin the generated type. A different
+supplier or row order can produce the same type. The private loop can
+change as long as the declarations you saved still match.
 
 ### Review fragment exits and blocks
 
