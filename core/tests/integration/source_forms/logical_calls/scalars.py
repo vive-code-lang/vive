@@ -2561,18 +2561,21 @@ fn bit(edit paid:word,k:u8):bool
 bind pick<bool> bit
 fn hold<T>(x:&T):&T@x => &x
 fn pass<T>(x:T):T => x
-pub fn caller(p:bool,n:word) -> visits value advanced parity selected shifted:word
+record Row<A,B> value:A tag:B derive copy forget
+fn front<A,B>(r:&Row<A,B>):&A@r => &r.value
+pub fn caller(p:bool,n:word) -> visits value advanced parity selected shifted tagged:word
   paid := 0
   mask := ~u8(if p then pick(edit paid,.(n)) else false)
   next := u8(~(hold(if p then pick(edit paid,.(n)) else false) +% 1))
   last := u8(~(pass(hold(if p then pick(edit paid,.(n)) else false)) ^ false))
   inner := u8(if p then hold(pick(edit paid,.(n))) else false)
   moved := u8(~((if p then pick(edit paid,.(n)) else false) <<% word(9)))
-  return paid, mask, next, last, inner, moved
+  row := u8(~(front(Row(if p then pick(edit paid,u8(n)) else false,u16(7))) +% 1))
+  return paid, mask, next, last, inner, moved, row
 """
-        fn = self.export(source, [c.c_bool, WORD], outputs=6)
-        assert observe(fn, True, 7) == (5, 254, 253, 254, 1, 253)
-        assert observe(fn, False, 300) == (0, 255, 254, 255, 0, 255)
+        fn = self.export(source, [c.c_bool, WORD], outputs=7)
+        assert observe(fn, True, 7) == (6, 254, 253, 254, 1, 253, 253)
+        assert observe(fn, False, 300) == (0, 255, 254, 255, 0, 255, 254)
         self.check_framed()
         for prefix in ("~", "~hold"):
             self.source.write_text(source.replace("~u8", prefix))

@@ -433,7 +433,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   let some t := ty | return unknown kind
   unless openFields t do return fixedType t
   let scope := {h.calls with parameters := openArgument :: h.calls.parameters}
-  if scope.storageType? t == some (.var openArgument) then
+  if (scope.storageType? t).map Core.Ty.referent == some (.var openArgument) then
     return ⟨expected.filter (· == openArgument),kind⟩
   return ⟨ty,kind⟩
 

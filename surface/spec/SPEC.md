@@ -7199,6 +7199,8 @@ width. To flip eight bits, write `~u8(if p then pick(.(n)) else false)`.
 A loan of that choice also needs an integer conversion before `~`.
 With `hold<T>(x:&T):&T@x`, the same Boolean worker is selected by
 `u8(if p then hold(pick(.(n))) else false)`.
+If a worker borrows that result from `Row<T, U>`, a known tag type
+`U` still leaves `T` open to inference from the choice.
 In `u8(~(id(choice) ^ 1))`, the identity call supplies 0 or 1
 to the XOR. Both integer operations use eight bits.
 In `u8(~(choice <<% word(9)))`, the shift also uses eight bits.
