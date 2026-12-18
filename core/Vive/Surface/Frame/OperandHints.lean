@@ -797,10 +797,14 @@ private def OperandWidth.floatContext (w : OperandWidth) (e : Expr) :=
 private def residentLoan (t : Token) : Bool :=
   t.isIntrinsic && (ResidentRead.ofName? t.text matches some .loan)
 
-private def OperandContext.lendsResult (h : OperandContext m) :
-    Expr → m Bool
+def mixedAggregateChoice : String :=
+  "A choice cannot mix an aggregate value and a shared loan. Borrow the value with &place, or copy the referent first with dup saved loan if it is copyable."
+
+/-- With places disabled, only a shared reference supplies a loan. -/
+def OperandContext.lendsResult (h : OperandContext m) (e : Expr) (places := true) : m Bool :=
+  match e with
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    if ← h.lendsResult a then return ← h.lendsResult b
+    if ← h.lendsResult a places then return ← h.lendsResult b places
     return false
   | .unary {text := "&", ..} _ => pure true
   | e@(.call t ⟨args⟩) => do
@@ -809,7 +813,8 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     let some (c,_) ← h.lexicalCallee? t args | return false
     let [out] := c.successResults | return false
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
-  | e => pure ((h.declaredStorage? e).any fun t => t matches .ref _ | .named .. | .array ..)
+  | e => pure ((h.declaredStorage? e).any fun t =>
+      (t matches .ref _) || (places && (t matches .named .. | .array ..)))
 
 /-- A value producer constructs its own storage before a shared input borrows it. -/
 private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Option String) := do

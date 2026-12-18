@@ -227,7 +227,12 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return ty
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ← save (← ({operandContext (← get) with valueType? := some (bindingHint true)} : OperandContext Compile).choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)) none
+      let h : OperandContext Compile := {operandContext (← get) with valueType? := some (bindingHint true)}
+      let ty ← h.choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)
+      if (h.calls.storageType? ty).any (fun u => u.referent matches .named .. | .array ..) then
+        if (← h.lendsResult a false) != (← h.lendsResult b false) then
+          syntaxP <| parseError t "S_TYPE" mixedAggregateChoice
+      return ← save ty none
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}

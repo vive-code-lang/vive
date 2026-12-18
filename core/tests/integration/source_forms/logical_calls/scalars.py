@@ -703,9 +703,9 @@ pub fn caller(first:bool):word
         for place in ("x", "y"):
             self.source.write_text(late.replace("x.cell = 7", f"{place}.cell = 7"))
             self.assert_rejected([VIVE, "check", self.source], "live loan")
-        for arms in ("a else y", "y else a"):
+        for arms in ("a else y", "y else a", "y else (if first then b else a)"):
             self.source.write_text(source.replace("a else b", arms))
-            self.assert_rejected([VIVE, "check", self.source])
+            self.assert_rejected([VIVE, "check", self.source], "&", "dup ")
 
     def test_selected_aggregate_values_lend_their_earlier_contents(self):
         source = """record Row cell:word derive copy forget
