@@ -125,7 +125,7 @@ structure Step where
     if s.get stop == '}' then
       match holeCell env name q.embedded locals (s.utf8ByteSize-i.byteIdx) with
       | some v => ⟨s.next stop, some (name.length+2,renderHole locals name v)⟩
-      | none => {stop}
+      | none => {stop := s.next stop}
     else {stop}
   else {stop := j}
 

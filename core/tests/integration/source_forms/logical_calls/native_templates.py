@@ -7,6 +7,20 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_literal_name_suffix_survives_a_later_selection(self):
+        fn = self.export("""fn readtail():word => 11
+fn read2():word => 22
+static for (root,tail) in [(read,2)]
+  fn together():word => {root}tail()
+static for tail in [2]
+  pub fn caller() -> early late pieces:word
+    early = together()
+    static for root in [read]
+      late = {root}tail()
+      pieces = {root}{tail}()
+""", [])
+        self.assertEqual(observe(fn), (11, 11, 22))
+
     def test_static_integer_in_bare_operands(self):
         fn = self.export("""fn next(width:word):word => width +% 1
 static for label T in [byte u8, half u16]

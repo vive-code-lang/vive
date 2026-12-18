@@ -88,7 +88,7 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     if (cs.drop name.length).head? == some '}' then
       match holeCell env (String.mk name) q.embedded locals (width (c::cs)) with
       | some v => ⟨c::name ++ ['}'],some (renderHole locals (String.mk name) v)⟩
-      | none => ⟨c::name,none⟩
+      | none => ⟨c::name ++ ['}'],none⟩
     else ⟨c::name,none⟩
   else ⟨[c],none⟩
 
@@ -277,14 +277,14 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
     simp only [show holeEnd s ⟨i⟩ = ⟨j + width (holeName cs)⟩ from hole_end input,holePart.extract,isChar holePart.advance '}' (by decide)]
     split
     · rename_i yes
-      cases holeCell env (String.mk (holeName cs)) q.embedded locals (width (c::cs)) <;>
-        simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'
       have next := holePart.advance
       rw [eq] at next
-      apply String.Pos.ext
-      simpa [j,Nat.add_assoc] using next.next
+      cases holeCell env (String.mk (holeName cs)) q.embedded locals (width (c::cs)) <;>
+        simp [Segment.atByte,j,Nat.add_assoc] <;>
+        apply String.Pos.ext <;>
+        simpa [j,Nat.add_assoc] using next.next
     · simp [Segment.atByte,j,Nat.add_assoc]
   · simp [Segment.atByte,j]
 
