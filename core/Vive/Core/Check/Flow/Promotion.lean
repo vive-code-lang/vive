@@ -60,7 +60,11 @@ private theorem retiring (types : Array Slot) (results : List Nat) (s : Live) (o
     Current s (retireWindows types results s op) := by
   unfold retireWindows
   split <;> try exact Rebased.refl
+  dsimp only
   split <;> first | exact Rebased.refl | exact swept _ Rebased.refl
+
+theorem promote_no_end (h : Typing.endingSlots op = []) : promote c (.step op y n) row = row := by
+  simp [promote,retireWindows,h]
 
 theorem promote_rebases (c : Config) (ins : Instr) (input : Payload) :
     Rebased input.live (promote c ins input).live := by

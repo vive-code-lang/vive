@@ -78,10 +78,6 @@ theorem logical (g : Typing.Env) (f : Live) (op : Op) :
     rw [List.isEmpty_iff.mp none_,empty]
   rfl
 
-private theorem no_end {op : Op} (group : ∀ ids, op ≠ .endLoans ids) (drop : ∀ i, op ≠ .drop i) :
-    Typing.endingSlots op = [] := by
-  cases op <;> first | rfl | exact (group _ rfl).elim | exact (drop _ rfl).elim
-
 private theorem old_slot (vacant : WindowOrigins.checkedSources types scheduled f ends i = []) (old : (image ed)[i]! = f[i]!) :
     (image (rebaseWindow types scheduled f ends ed j))[i]! = f[i]! := by
   unfold rebaseWindow
@@ -121,10 +117,11 @@ theorem orphan {xs : List Nat} (member : i ∈ xs) (on : Active f (Typing.ending
   · rename_i absent
     rw [List.isEmpty_iff.mp absent] at member
     contradiction
+  dsimp only
   split
-  all_goals first
-    | exact seen xs none on vacant rfl (.inl member)
-    | rw [no_end (by assumption) (by assumption)] at on; simp [Active,WindowOrigins.active] at on
+  · rename_i no
+    simp [Active,WindowOrigins.active,List.isEmpty_iff.mp no] at on
+  exact seen xs none on vacant rfl (.inl member)
 
 theorem agree (g : Typing.Env) (f : Live) (op : Op)
     (valid : Productive g.slots (Typing.scheduled op) f (Typing.endingSlots op) (Typing.returnedWindows g)) :
@@ -134,9 +131,10 @@ theorem agree (g : Typing.Env) (f : Live) (op : Op)
   split
   · rename_i nobody
     rw [List.isEmpty_iff.mp nobody]; rfl
+  dsimp only
   split
-  all_goals first
-    | exact swept _ none (fun _ _ => rfl) valid
-    | rw [no_end (by assumption) (by assumption),empty]; rfl
+  · rename_i no
+    rw [List.isEmpty_iff.mp no,empty]; rfl
+  exact swept _ none (fun _ _ => rfl) valid
 
 end Vive.Core.Check.Flow.Retirement
