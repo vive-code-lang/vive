@@ -98,9 +98,6 @@ structure YieldHint where
   loan : Option Bool
   node? : Option TypeNet.Producer := none
   parameter? : Option String := none
-  read? : Option TypeNet.Producer := none
-
-private def YieldHint.value? (hint : YieldHint) := hint.read? <|> hint.node?
 
 def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false) : m YieldHint := do
   -- A fresh product contributes its fields even when one arm alone
@@ -122,15 +119,10 @@ def OperandContext.yieldHint (h : OperandContext m) (e : Expr) (scalar := false)
       if let some node ← h.yieldNetwork? e then return {ty? := none,loan := loan,node? := some node}
     return {ty? := some (unanchored t),loan}
   let loan ← h.sharedChoice? e
-  let node? ← h.yieldNetwork? e scalar
-  -- A peer can require a value from a nested loan choice. Read each
-  -- alternative before joining widths, while retaining the held graph.
-  let choice := e matches .call {text := "if word", ..} _
-  let read? ← if choice && !scalar && loan != some false then h.yieldNetwork? e true else pure none
-  return {ty? := none,loan,node?,read?}
+  return ⟨none,loan,← h.yieldNetwork? e (scalar || loan.isNone),none⟩
 
 def YieldRole.hint (r : YieldRole) : YieldHint :=
-  {ty? := r.ty?.map unanchored,loan := some r.loan,parameter? := r.parameter?}
+  ⟨r.ty?.map unanchored,some r.loan,none,r.parameter?⟩
 
 def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Array Expr)
     (actual : Nat → m (Option String)) : m (Array YieldHint) := do
@@ -145,8 +137,7 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
   let shared := column.all (·.loan == some true)
   let value := fun t => (h.shapes.scalarLoan? t).getD t
   let first :: rest := column.filterMap (·.ty?) | do
-    let nodes := column.map (if shared then YieldHint.node? else YieldHint.value?)
-    let inferred ← liftM (h.calls.yieldType? nodes shared)
+    let inferred ← liftM (h.calls.yieldType? (column.map (·.node?)) shared)
     return if shared then inferred else inferred.map value
   if let some t := h.calls.storageType? first then
     if Callables.byteStorage t then
@@ -166,10 +157,10 @@ def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint)
   for t in rest do
     let next := value t
     if (h.shapes.widening? chosen next).isSome then chosen := next
-  if h.shapes.boolean chosen && column.any (·.value?.isSome) &&
+  if h.shapes.boolean chosen && column.any (·.node?.isSome) &&
       rest.all (fun t => h.shapes.boolean (value t)) then
     let peer := some (TypeNet.scalar .boolean)
-    if let some t ← liftM (h.calls.yieldType? (peer :: column.map YieldHint.value?)) then return some t
+    if let some t ← liftM (h.calls.yieldType? (peer :: column.map (·.node?))) then return some t
   return some chosen
 
 /-- A completed ordinary scalar keeps its role. Lower peers of the
@@ -253,7 +244,7 @@ private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin
   let known := early.filterMap id ++ late.filterMap (·.ty?)
   let values := known.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
   Id.run <| h.yieldWidth? values fun _ =>
-    let nodes := late.map YieldHint.value?
+    let nodes := late.map (·.node?)
     if numeral then pure (some (TypeNet.number false) :: nodes) else pure nodes
 
 /-- A numeral is unchanged by widening. Check its original site

@@ -54,7 +54,7 @@ private def hintRow (arity : Nat) (es : Array Expr) (declared : Array (Option St
         return {ty?,loan := some (ty?.any h.calls.reborrows)}
     if let some call ← expressionCall? es[0]! false then
       return ← h.yieldHints call.callee call.args fun i => do return (← declared[i]?.join.mapM placeType).join
-  es.mapIdxM fun i e => h.yieldHint e (declared[i]?.join.isSome)
+  es.mapM fun e => h.yieldHint e (!declared.isEmpty)
 
 private def finishArms : Compile Unit := do
   let arms := (← get).delayed.reverse
