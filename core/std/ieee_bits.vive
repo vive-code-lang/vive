@@ -7,11 +7,11 @@ places: word
 static for F I fraction in IEEEFormats
   static infinity := (1 << (I.bit_width - 1)) - (1 << fraction)
   static quiet := infinity | (1 << (fraction - 1))
-  pub fn {F}_bits_is_finite bits -> yes => (bits & infinity) != infinity
+  pub fn {F}_bits_is_finite bits -> yes:bool => (bits & infinity) != infinity
 
   # Inspect the integer representation, including signaling NaNs. Keep
   # all input bits on other encodings, including infinities and signed zeros.
-  pub fn {F}_bits_is_nan bits -> yes => (bits & I.max.bits) > infinity
+  pub fn {F}_bits_is_nan bits -> yes:bool => (bits & I.max.bits) > infinity
 
   pub fn {F}_bits_canonical bits -> value
     magnitude := bits & I.max.bits
@@ -44,7 +44,7 @@ pub fn f64_bits_ge left right -> yes => f64.from_bits(left) >= f64.from_bits(rig
 # Test the complete little-endian binary32 fields in a byte view. Ignore the
 # final one to three bytes, which cannot contribute an arithmetic operand.
 pub fn f32_view_finite(data:bytes)
-  finite := 1
+  finite:u32 := 1
   for x in data.u32le
     finite &= f32_bits_is_finite(x)
   guard finite != 0

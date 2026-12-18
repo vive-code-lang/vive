@@ -110,6 +110,7 @@ def extrema(lib):
 
 
 def classify16(lib):
+    infinite = word_op(lib, 'half_is_infinite')
     out = C.c_uint64()
     predicates = {
         fmt: [word_op(lib, f'{fmt}_bits_{op}') for op in ('is_finite', 'is_nan', 'canonical')]
@@ -119,6 +120,7 @@ def classify16(lib):
         x = struct.unpack('<e', bits.to_bytes(2, 'little'))[0]
         bf = struct.unpack('<f', struct.pack('<I', bits << 16))[0]
         tagged = bits | (1 << 32)
+        assert infinite(tagged, out) and out.value == math.isinf(x)
         for fmt, value, qnan in (('f16', x, 0x7e00), ('bf16', bf, 0x7fc0)):
             expected = math.isfinite(value), math.isnan(value), qnan if math.isnan(value) else tagged
             for fn, want in zip(predicates[fmt], expected):

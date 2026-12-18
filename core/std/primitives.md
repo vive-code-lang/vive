@@ -736,14 +736,17 @@ Each reads its input once and masks it to the width of `F`. Choose
 Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operations.
 `f64_bits_ge(x, y)` returns 1 when `f64.from_bits(x) >= f64.from_bits(y)`
 and 0 otherwise. Both zeros compare equal and either NaN makes it false.
-`f32_bits_is_nan(raw)` returns 1 for a quiet or signaling NaN and 0 otherwise.
+`f32_bits_is_nan(raw)` is true for a quiet or signaling NaN.
 `f32_bits_canonical(raw)` replaces any NaN with `f32.nan.bits`. It returns
 the original word for every other encoding, including both zeros and both
 infinities. The same operations are available for `f16`, `bf16` and `f64`.
 Each predicate examines the low bits of its encoding. For example,
-`f16_bits_is_nan(0xbc007c01)` returns 1. The canonical half NaNs are
+`f16_bits_is_nan(0xbc007c01)` returns `true`. The canonical half NaNs are
 `0x7e00` for binary16 and `0x7fc0` for bfloat16. Each format's
-`_bits_is_finite` returns 1 for finite encodings, including subnormals.
+`_bits_is_finite` is true for finite encodings, including subnormals.
+Both classifiers return `bool`. For example,
+`!f16_bits_is_finite(raw) && !f16_bits_is_nan(raw)` tests for either
+infinity. Use `word(f16_bits_is_nan(raw))` to select a `word` worker.
 For a floating-point variable `x`, pass `x.bits`. Call
 `f32_view_finite(data)` to reject a byte view containing infinity or NaN
 in any complete little-endian binary32 field. It ignores a trailing partial field.

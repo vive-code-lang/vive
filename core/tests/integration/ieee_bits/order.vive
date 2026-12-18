@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.ieee_bits (f16_bits_is_finite, f16_bits_is_nan)
 import std.ieee_order (FloatNumberKey)
 type Bits32 = u32
 instantiate FloatNumberKey rank32 Bits32 f32.inf.bits
 instantiate FloatNumberKey rank64 u64 f64.inf.bits
+
+pub fn half_is_infinite(raw:word):bool => !f16_bits_is_finite(raw) && !f16_bits_is_nan(raw)
 
 type Sample<T> = T
 fn below<F:float>(a b:Sample<F>):bool => a < b
