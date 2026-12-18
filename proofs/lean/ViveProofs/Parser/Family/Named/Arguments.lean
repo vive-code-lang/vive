@@ -10,7 +10,7 @@ namespace Declared
 open Frame (TemplateFormal)
 open Frame.DeclarationFamily (Operand operand valueEnd actuals defaultOperand defaultsHere)
 
-open Frame.DeclarationFamily (valueEnd lastPart partner? endAt atToken)
+open Frame.DeclarationFamily (valueEnd lastPart partner? valueExtent atToken)
 
 def Part (word : String) := ¬ lastPart word ∧ partner? word = none
 
@@ -59,18 +59,18 @@ theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angl
             exact ih (advance s) step
           · exact ih (advance s) ok
 
-theorem run (s : Cursor) (bare) (text := false) : Run s {s with pos := endAt bare s text} := by
-  unfold endAt
+theorem run (s : Cursor) (bare) (text := false) : Run s {s with pos := (valueExtent bare s text).1} := by
+  unfold valueExtent
   dsimp only
   generalize (if text then (Frame.DeclarationFamily.inputTypes? s.tokens s.pos).getD 0 else 0) = angle
   cases found : valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size with
   | none => exact .stop
   | some j => exact stopped s found
 
-def Capture (bare : Bool) (s t : Cursor) (text := false) := endAt bare s text ≠ s.pos ∧ {s with pos := endAt bare s text} = t
+def Capture (bare : Bool) (s t : Cursor) (text := false) := (valueExtent bare s text).1 ≠ s.pos ∧ {s with pos := (valueExtent bare s text).1} = t
 
 theorem capture_iff : Reads (Frame.DeclarationFamily.valueSpan bare text) s () t ↔ Capture bare s t text := by
-  by_cases h : endAt bare s text = s.pos <;>
+  by_cases h : (valueExtent bare s text).1 = s.pos <;>
     simp [Frame.DeclarationFamily.valueSpan,Capture,h,and_assoc,exists_and_left]
 
 theorem Capture.run (h : Capture b s t text) : Run s t := by

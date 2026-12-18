@@ -4437,6 +4437,26 @@ pub fn quote():word
         query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
         self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 38)
 
+    def test_fragment_captures_keep_array_counts_inside_specialized_calls(self):
+        seller = """codes Fee = Width=2
+fn width<T,U>():word => 0
+pub fragment Count(place dst,value:word,p:bool,q:bool)
+  if p && q
+    dst = value
+"""
+        source = """import model (Count)
+codes Fee = Width=3
+fn width<T,U>():word => sizeof<T>() +% sizeof<U>()
+pub fn quote():word
+  dst := 0
+  array := 1
+  z := 2
+  expand Count(..,width<u8,array<u8,(Fee::Width + 1)>>(),array<z+1,z>(array))
+  return dst
+"""
+        query = dict(path="app.vive", source=source, files={"model.vive": seller}, entry="quote")
+        self.assertEqual(request("run", inputs=[], **query)["observation"]["result"], 5)
+
     def test_explicit_arguments_bind_nested_counts_in_both_call_forms(self):
         generated = """family Supply name
   pub codes name = Base=3

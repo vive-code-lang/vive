@@ -112,7 +112,6 @@ structure Inputs where
   types : Thunk Substitution.Bindings
   family : DeclarationFamily
   keys : LocalKeys
-  defaulted : Std.HashSet String
 
 def introducer : TemplateBinding → String
   | .place => "place "
@@ -169,7 +168,8 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let marked := {scope with keys := keys.insert key head.2}
   let p := ExpandedRow.mk pad {site.origin with
     fragment := some marked,
-    defaultInput := env.defaulted.contains v.formal}
+    -- Omitted operands have an empty span. A forwarded input spans the marker.
+    defaultInput := v.start == v.stop}
   let row := p.replace removed head.1
   let row := match v.supplied? with
     | none => {row with text := row.text ++ expr}
@@ -184,7 +184,7 @@ def captureInputs (u : Use) : Inputs :=
     let names := params.get
     let erase := u.bindings.keys.filter (!names.contains ·)
     erase.foldl (·.erase ·) u.bindings
-  ⟨u.bindings,params,types,u.family,u.keys,u.defaulted⟩
+  ⟨u.bindings,params,types,u.family,u.keys⟩
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u

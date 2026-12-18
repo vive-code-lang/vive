@@ -68,9 +68,6 @@ def Use.completed (u : Use) : Use :=
   let s := u.omitted.foldl (DefaultScope.fill u.family) ⟨u.bindings,u.keys,u.values,visible⟩
   {u with bindings := s.bindings,keys := s.keys,values := s.values}
 
-def Use.defaulted (u : Use) : Std.HashSet String :=
-  u.omitted.foldl (init := {}) fun keys d => keys.insert d.key
-
 def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run do
   let bindings := u.bindings.insert x.key x.text
   let omitted := if x.begin_.pos == x.last.pos then

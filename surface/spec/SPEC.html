@@ -3916,6 +3916,9 @@ type as one template input to use the client’s names. For example,
 <code>expand Size(out, Pair&lt;u8, array&lt;u8, (Lane::First + 1)&gt;&gt;)</code> supplies two
 inputs. Commas inside the type stay within the second input. The same
 rule applies in <code>instantiate</code> and in a declared type default.
+A specialized call such as <code>width&lt;u8,array&lt;u8,(Lane::First + 1)&gt;&gt;()</code>
+likewise supplies one captured value. Its count uses the names visible
+where the call was written.
 Shared interface inputs, member signatures, receivers and associated
 types in <code>impl</code> or <code>dynamic</code> follow the same lexical scoping rules.</p>
 <p>A type parameter, including an interface’s <code>Self</code>, shadows named types

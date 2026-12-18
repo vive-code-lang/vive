@@ -61,6 +61,37 @@ def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD (Cursor.terminal ts)
 
 private def separated (a b : Token) := a.line < b.line || a.endColumn < b.column
 
+/-- Captures see raw type operands. After an array constructor opens,
+    its count can include catalog selections and arithmetic before
+    numeric lowering. Keep the ordinary call grammar everywhere else. -/
+private def capturedTypes? (ts : Array Token) (open_ : Nat) : Option Nat := do
+  let mut depth := 1
+  let mut level := 0
+  let mut array := 0
+  let mut pending := true
+  for i in [open_+1:ts.size] do
+    let t := ts[i]!
+    let word := t.operandName.text
+    if array == 0 then
+      let prev := ts[i-1]!
+      let prior := prev.operandName.text
+      let next ← Parser.angleDepth prior word depth level
+      -- At the first possible input boundary, require a call or member
+      -- before reading further type operands.
+      if pending && (word == "," || separated prev t) then
+        guard ((atToken ts (Logical.Direct.afterTypes ts i depth)).text matches "(" | ".")
+        pending := false
+      if word == "<" && prior == "array" then array := next
+      level := Parser.countAfter level word
+      depth := next
+    else
+      depth := Logical.Direct.depth depth word
+      if depth < array then array := 0
+    if depth == 0 then
+      guard ((atToken ts (i+1)).text matches "(" | ".")
+      return i+1
+  none
+
 /-- An attached group can contain brackets and nested commas. For an
     annotation the angle is its type depth. For an actual operand it
     marks the end of a specialized call, excluding comparisons. -/
@@ -84,13 +115,13 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
           let prior := if i == start then "<" else ts[i-1]!.text
           -- An array count inside angle brackets admits the same operators as T[n].
           let depth ← Parser.angleDepth prior t.text angle 0 <|>
-            if angle == 0 then none else Parser.angleDepth prior t.text angle 1
+            if angle == 0 then none else Parser.angleDepth prior t.text angle (Parser.countAfter 0 "[")
           valueEnd ts bare outer start (i+1) depth fuel true
         else
           let end_ := if t.text == "<" && outer && i ≥ angle && i > start then
             let name := ts[i-1]!
-            if Identifier.valid name.text || name.text.front == '`' then
-              (Parser.applicationEnd ts i name t).getD 0
+            if (Identifier.valid name.text || name.text.front == '`') && Parser.applicationStart name t then
+              (capturedTypes? ts i).getD 0
             else 0
           else angle
           valueEnd ts bare outer start (i+1) end_ fuel
@@ -117,13 +148,13 @@ def inputTypes? (ts : Array Token) (start : Nat) : Option Nat := do
   guard ((next.text matches "," | ")" | "<eof>" | "[") || separated close next)
   return stop
 
-def endAt (bare : Bool) (s : Cursor) (text := false) :=
+@[inline] def valueExtent (bare : Bool) (s : Cursor) (text := false) :=
   let angle := if text then (inputTypes? s.tokens s.pos).getD 0 else 0
-  (valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size).getD s.pos
+  ((valueEnd s.tokens bare true s.pos s.pos angle s.tokens.size).getD s.pos, angle != 0)
 
 def valueSpan (bare : Bool) (text := false) : Parse Unit := do
   let s ← get
-  let i := endAt bare s text
+  let i := (valueExtent bare s text).1
   if i == s.pos then syntaxError (← peek) "expected a fragment input"
   set {s with pos := i}
 
@@ -314,23 +345,25 @@ def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
     a forwarding range align from the right. If a possible type ends in
     a value capture, keep the expression boundaries within that span. -/
 def suffix (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : List Bool :=
-  scan s fields false s.tokens.size s.tokens.size
+  (scan s fields false s.tokens.size s.tokens.size).1
 where
-  scan (s : Cursor) (fields : List TemplateFormal) (tail : Bool) (limit : Nat) : Nat → List Bool
-    | 0 => []
+  scan (s : Cursor) (fields : List TemplateFormal) (tail : Bool) (limit : Nat) : Nat → List Bool × List TemplateFormal
+    | 0 => ([],fields)
     | fuel+1 =>
       let pos := if paren && (atToken s.tokens s.pos).text == "," then s.pos+1 else s.pos
-      if pos ≥ limit then [] else
+      if pos ≥ limit then ([],fields) else
       let cursor := {s with pos}
       let text := tail || fields.head?.any (fun f => !f.input.captured)
-      let stop := endAt (!paren) cursor text
-      if stop == pos then [] else
+      let (stop,typed) := valueExtent (!paren) cursor text
+      if stop == pos then ([],fields) else
       let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
-      let next := if tail then fields else if gap then fields.reverse else fields.drop 1
-      let rest := scan {s with pos:=stop} next (tail || gap) limit fuel
-      if tail && endAt (!paren) cursor < stop && fields[rest.length]?.any (·.input.captured) then
-        scan s [] false stop fuel ++ rest
-      else gap :: rest
+      let reverse := gap && fields.any (fun f => !f.input.captured)
+      let next := if tail then fields else if reverse then fields.reverse else fields.tail
+      let (rest,left) := scan {s with pos:=stop} next (tail || reverse) limit fuel
+      if tail && typed && left.head?.any (·.input.captured) then
+        let pieces := (scan s [] false stop fuel).1
+        (pieces ++ rest,left.drop pieces.length)
+      else (gap :: rest,left.tail)
 
 /-- A marked private column forwards its selected root. -/
 def roleAlias? (lookup : String → Option StatementInput) (name : String) : Option String := do

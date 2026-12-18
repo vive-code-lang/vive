@@ -4468,6 +4468,9 @@ type as one template input to use the client’s names. For example,
 `expand Size(out, Pair<u8, array<u8, (Lane::First + 1)>>)` supplies two
 inputs. Commas inside the type stay within the second input. The same
 rule applies in `instantiate` and in a declared type default.
+A specialized call such as `width<u8,array<u8,(Lane::First + 1)>>()`
+likewise supplies one captured value. Its count uses the names visible
+where the call was written.
 Shared interface inputs, member signatures, receivers and associated
 types in `impl` or `dynamic` follow the same lexical scoping rules.
 
