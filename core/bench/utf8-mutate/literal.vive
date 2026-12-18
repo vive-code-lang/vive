@@ -6,7 +6,7 @@ import std.utf8 (Utf8String, utf8_string_from_bytes)
 import std.utf8_view (Utf8Str, utf8_str_ends_with, utf8_str_starts_with, utf8_str_strip_prefix, utf8_str_strip_suffix)
 
 proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
-  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern rest:Utf8Str@text prefix:word suffix:word side:word tag:word used:word
+  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern rest:Utf8Str@text prefix:bool suffix:bool bit:word side:word tag:word used:word
   lt mode 0x8000000000000000 -> original split_iter
 split_iter:
   call measure_split_iter text pattern out packed mode result ?
@@ -48,8 +48,10 @@ absent:
   set tag 1
 write:
   bytes.write out 0 u64le tag else held_both
-  bytes.write out 8 u64le prefix else held_both
-  bytes.write out 16 u64le suffix else held_both
+  bool-word bit prefix
+  bytes.write out 8 u64le bit else held_both
+  bool-word bit suffix
+  bytes.write out 16 u64le bit else held_both
   bytes.write out 24 u64le side else held_both
   bytes.write out 32 u64le packed else held_both
   bytes.write out 40 u64le used else held_both

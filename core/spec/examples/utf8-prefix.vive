@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.utf8_borrow (utf8_borrow_is_char_boundary, utf8_from_bytes)
+
+pub fn prefix_length(data:bytes, limit:word):word
+  using view := utf8_from_bytes(data)
+  n := min(limit, data.len)
+  while !utf8_borrow_is_char_boundary(data, view, n)
+    n -= 1
+  return n
+
+pub fn main():word => prefix_length("xé", 2)

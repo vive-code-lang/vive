@@ -24,10 +24,10 @@ namespace utf8_string
     encoded := byte_vector_from_bytes(src)
     pack text encoded
 
-  pub fn is_empty ..StringRead -> result
+  pub fn is_empty ..StringRead -> result:bool
     return utf8_string_len(..) == 0
 
-  pub fn is_char_boundary ..StringRead, index -> result
+  pub fn is_char_boundary ..StringRead, index -> result:bool
     size := utf8_string_len(..)
     if index >= size return index == size
     return (byte_vector_get(&encoded, index) & 192) != 128
@@ -68,7 +68,7 @@ namespace utf8_string
 
   pub fn truncate edit text(..), length
     if length >= utf8_string_len(&text) return
-    guard is_char_boundary(&text, length) == 1
+    guard is_char_boundary(&text, length)
     byte_vector_truncate(edit encoded, length)
 
   static for op in [reserve, reserve_exact]
@@ -88,14 +88,14 @@ namespace utf8_string
     byte_vector_append_word(edit encoded, wire, count)
 
   pub fn insert edit text(..), at, scalar:Utf8Scalar
-    guard is_char_boundary(&text, at) == 1
+    guard is_char_boundary(&text, at)
     wire, count := utf8_scalar_encode(scalar)
     byte_vector_insert_word(edit encoded, at, wire, count)
 
   fn boundary_range ..StringRead first stop
     guard first <= stop
-    guard is_char_boundary(text, first) == 1
-    guard is_char_boundary(text, stop) == 1
+    guard is_char_boundary(text, first)
+    guard is_char_boundary(text, stop)
 
   pub fn delete_range edit text(..), first stop
     boundary_range(&text, first, stop)
@@ -118,7 +118,7 @@ namespace utf8_string
   # Put the suffix in its own exactly sized string. The original keeps its
   # allocation and changes length only after the complete suffix is ready.
   pub fn split_off edit text(..), at -> tail:Utf8String
-    guard is_char_boundary(&text, at) == 1
+    guard is_char_boundary(&text, at)
     size := utf8_string_len(&text)
     using on fail tail = with_capacity(size - at)
     append_range(edit tail, &text, at, size)
@@ -129,7 +129,7 @@ namespace utf8_string
     return byte_vector_prefix_word(&encoded, from)
 
   # Byte comparison can start inside a scalar without making a string view.
-  pub fn equal_bytes ..StringRead start, pattern:&Utf8String, from count -> equal
+  pub fn equal_bytes ..StringRead start, pattern:&Utf8String, from count -> equal:bool
     return byte_vector_equal_range(&encoded, start, &pattern.encoded, from, count)
 
 # A checked mutable range holds the original string exclusively until finish.

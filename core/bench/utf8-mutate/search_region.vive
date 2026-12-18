@@ -76,7 +76,7 @@ failed:
 end
 
 proc marked_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
-  locals at:word left:Utf8Str@text right:Utf8Str@text n:word size:word room:word
+  locals at:word left:Utf8Str@text right:Utf8Str@text n:word size:word room:word has:bool
   call search_meter 1 0 ?
   eq op 0 -> forward other
 forward:
@@ -91,7 +91,8 @@ found:
 rest:
   eq op 2 -> contains split
 contains:
-  call utf8_str_contains text view pattern needle sample else failed
+  call utf8_str_contains text view pattern needle has else failed
+  bool-word sample has
   jump finish
 split:
   eq op 3 -> first last

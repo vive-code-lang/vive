@@ -4,7 +4,7 @@ import std.utf8_search (utf8_str_contains, utf8_str_find, utf8_str_rfind, utf8_s
 import std.utf8_view (Utf8Str)
 
 pub proc measure_search in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
-  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern left:Utf8Str@text right:Utf8Str@text f:word r:word has:word side:word tag:word n:word m:word used:word room:word
+  locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern left:Utf8Str@text right:Utf8Str@text f:word r:word has:bool bit:word side:word tag:word n:word m:word used:word room:word
   and first packed 65535
   shr stop packed 16
   and stop stop 65535
@@ -46,7 +46,8 @@ emit:
   bytes.write out 0 u64le tag else held_both
   bytes.write out 8 u64le f else held_both
   bytes.write out 16 u64le r else held_both
-  bytes.write out 24 u64le has else held_both
+  bool-word bit has
+  bytes.write out 24 u64le bit else held_both
   bytes.write out 32 u64le n else held_both
   bytes.write out 40 u64le used else held_both
   bytes.write out 48 u64le mode else held_both

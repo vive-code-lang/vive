@@ -5,15 +5,18 @@ import std.utf8_view (Utf8Str, utf8_str_ends_with, utf8_str_len, utf8_str_starts
 extern c proc meter = text_meter in active:word sample:word ok = err =
 
 proc measure_literal in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word result?:word ok = result err =
-  locals part:Utf8Str@text used:word
+  locals part:Utf8Str@text used:word equal:bool
   call meter 1 0 ?
   eq op 0 -> starts more
 starts:
-  call utf8_str_starts_with text view pattern needle result -> end failed
+  call utf8_str_starts_with text view pattern needle equal -> encode failed
 more:
   eq op 1 -> ends strip
 ends:
-  call utf8_str_ends_with text view pattern needle result -> end failed
+  call utf8_str_ends_with text view pattern needle equal -> encode failed
+encode:
+  bool-word result equal
+  jump end
 strip:
   eq op 2 -> prefix suffix
 prefix:

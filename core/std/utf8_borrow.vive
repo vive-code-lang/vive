@@ -14,15 +14,15 @@ pub fn utf8_from_bytes data:bytes -> view:BorrowedStr@data ! valid error:word
 namespace utf8_borrow
   arithmetic wrapping
   pub fn len ..View -> size => stop - first
-  pub fn is_empty ..View -> empty => stop - first == 0
+  pub fn is_empty ..View -> empty:bool => stop - first == 0
 
-  fn boundary data:bytes first stop pos -> result
-    if pos == first || pos == stop return 1
+  fn boundary data:bytes first stop pos -> result:bool
+    if pos == first || pos == stop return true
     return (word(data[pos]) & 192) != 128
 
-  pub fn is_char_boundary ..View index -> result
+  pub fn is_char_boundary ..View index -> result:bool
     if index <= stop - first return boundary(.., first + index)
-    return 0
+    return false
 
   pub fn byte ..View index -> byte
     guard index < stop - first
@@ -32,10 +32,10 @@ namespace utf8_borrow
     guard lo <= hi, hi <= stop - first
     start := first + lo
     end := first + hi
-    guard boundary(.., start) != 0, boundary(.., end) != 0
+    guard boundary(.., start), boundary(.., end)
     return BorrowedStr(start, end)
 
   pub fn split_at_checked ..View mid -> left right:BorrowedStr@data
-    guard is_char_boundary(.., mid) != 0
+    guard is_char_boundary(.., mid)
     cut := first + mid
     return BorrowedStr(first, cut), BorrowedStr(cut, stop)

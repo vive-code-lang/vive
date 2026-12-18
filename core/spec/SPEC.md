@@ -1201,6 +1201,11 @@ A shared binary heap iterator retains its heap across either traversal direction
 
 #### UTF-8 strings and cursors
 
+UTF-8 emptiness, character-boundary, whitespace, ASCII, equality and
+literal membership tests return `bool`. Byte lengths, offsets and the
+validated byte count from `utf8_validate` return `word`.
+[Clip a prefix at a character boundary](examples/utf8-prefix.vive)
+
 The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined workers can share octet references and slices under the [structural sharing rule](#vc-008). [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
 
 A shared octet slice supports `slice.read` with the eleven byte layouts (including [Surface packed reads](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)), plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)

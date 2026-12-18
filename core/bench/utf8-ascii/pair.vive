@@ -4,7 +4,7 @@ import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word)
 import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_get)
 
 proc compare_views in left:ref<Utf8String> right:ref<Utf8String> a0:word a1:word b0:word b1:word result?:word ok = result err =
-  locals left_all:Utf8Str@left right_all:Utf8Str@right a:Utf8Str@left b:Utf8Str@right first:word second:word equal:word
+  locals left_all:Utf8Str@left right_all:Utf8Str@right a:Utf8Str@left b:Utf8Str@right first:bool second:bool equal:bool bit:word
   call utf8_as_str left left_all ?
   call utf8_str_get left left_all a0 a1 a -> right_view left_failed
 right_view:
@@ -16,10 +16,13 @@ compare:
   call utf8_str_is_ascii left a first else failed
   call utf8_str_is_ascii right b second else failed
   call utf8_str_eq_ignore_ascii_case left a right b equal else failed
-  mul result first 4
-  mul second second 2
-  add result result second
-  add result result equal
+  bool-word bit first
+  mul result bit 4
+  bool-word bit second
+  mul bit bit 2
+  add result result bit
+  bool-word bit equal
+  add result result bit
   drop b
   drop a
   return ok

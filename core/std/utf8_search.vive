@@ -176,10 +176,10 @@ static for op reverse in [find 0, rfind 1]
   pub fn utf8_str_{op} ..Pair -> at
     return literal_search(.., reverse)
 
-pub fn utf8_str_contains ..Pair -> found
+pub fn utf8_str_contains ..Pair -> found:bool
   match try utf8_str_find(..)
-    ok(_) => return 1
-    err => return 0
+    ok(_) => return true
+    err => return false
 
 pub static table Utf8Splits
   split 0, rsplit 1

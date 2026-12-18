@@ -1,16 +1,18 @@
 import std.utf8_borrow (BorrowedStr, utf8_borrow_byte, utf8_borrow_get, utf8_borrow_is_char_boundary, utf8_borrow_is_empty, utf8_borrow_len, utf8_borrow_split_at_checked, utf8_from_bytes)
 
 proc fold_text(text:bytes, view:BorrowedStr@text, index:word, h:word) ok = err =
-  locals size:word empty:word boundary:word at:word byte:word
+  locals size:word empty:bool boundary:bool bit:word at:word byte:word
   call utf8_borrow_len text view size ?
   call utf8_borrow_is_empty text view empty ?
   call utf8_borrow_is_char_boundary text view index boundary ?
   mul h h 33
   add h h size
   mul h h 33
-  add h h empty
+  bool-word bit empty
+  add h h bit
   mul h h 33
-  add h h boundary
+  bool-word bit boundary
+  add h h bit
   call utf8_borrow_byte text view index byte -> indexed absent
 absent:
   set byte 256

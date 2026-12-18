@@ -31,6 +31,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
   | .openWindow addr => do return (← Region.prepare? f addr).request.question
   | .openSpan _ i a z => do
     return .fits (← locate? f i).source (← word? f a) (← word? f z)
+  | .scalar _ (.integer ⟨.eq,_,_⟩ a b) => do return .cmp .eq (← word? f a) (← word? f b)
   | .scalar _ (.octetOfWord a) => do return .cmp .lt (← word? f a) 256
   | .divmod _ _ _ d => do return .cmp .eq (← word? f d) 0
   | .releaseEmpty i => do return .empty (← locate? f i).source

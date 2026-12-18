@@ -23,25 +23,25 @@ signature Pattern pattern needle
 namespace utf8
   pub fn as_str text -> view => Utf8Str(0, utf8_string_len(text))
   pub fn str_len ..Text -> size => stop -% first
-  pub fn str_is_empty ..Text -> empty => stop -% first == 0
+  pub fn str_is_empty ..Text -> empty:bool => stop -% first == 0
 
 # Both views retain their own source and positions. Suffix matching computes
 # its start only after checking that the pattern fits.
 
-fn literal_edge ..Text ..Pattern suffix -> equal
+fn literal_edge ..Text ..Pattern suffix -> equal:bool
   count := needle.stop -% needle.first
-  if count > stop -% first return 0
+  if count > stop -% first return false
   start := if suffix != 0 then stop -% count else first
   return utf8_string_equal_bytes(text, start, pattern, needle.first, count)
 
-signature str_signature ..Text ..Pattern -> equal
+signature str_signature ..Text ..Pattern -> equal:bool
 static for (kind, value) in [(starts, 0), (ends, 1)]
   pub fn utf8_str_{kind}_with: str_signature
     equal = literal_edge(.., value)
 
 namespace utf8
   arithmetic wrapping
-  pub fn str_is_char_boundary ..Text index -> result
+  pub fn str_is_char_boundary ..Text index -> result:bool
     size := stop - first
     if index >= size return index == size
     return utf8_string_is_char_boundary(text, first + index)
@@ -104,9 +104,9 @@ namespace utf8
     end := first + hi
     if lo != 0
       guard lo != size else build
-      guard utf8_string_is_char_boundary(text, start) != 0
+      guard utf8_string_is_char_boundary(text, start)
     if hi != size && hi != lo
-      guard utf8_string_is_char_boundary(text, end) != 0
+      guard utf8_string_is_char_boundary(text, end)
     build:
     return Utf8Str(start, end)
 
@@ -167,7 +167,7 @@ namespace utf8_str
 namespace
   arithmetic wrapping
   fn strip_literal_edge ..Text ..Pattern suffix -> part
-    guard literal_edge(..) != 0
+    guard literal_edge(..)
     size := stop - first
     count := needle.stop - needle.first
     if suffix == 0 return utf8_str_get(text, view, count, size)
@@ -184,7 +184,7 @@ namespace utf8
   pub fn str_split_at_checked ..Text mid -> left right:Utf8Str@text
     guard mid <= stop - first
     cut := first + mid
-    guard utf8_string_is_char_boundary(text, cut) != 0
+    guard utf8_string_is_char_boundary(text, cut)
     return Utf8Str(first, cut), Utf8Str(cut, stop)
 
 pub opaque record Utf8Chars anchored Utf8String start front back:word
@@ -313,7 +313,7 @@ namespace utf8_string
   pub fn remove edit text:Utf8String at -> scalar
     let end
     using held := &text
-      guard utf8_string_is_char_boundary(held, at) == 1
+      guard utf8_string_is_char_boundary(held, at)
       using chars:Utf8Chars@held := Utf8Chars(at, at, utf8_string_len(held))
       scalar = utf8_chars_next(held, edit chars)
       end = chars.front

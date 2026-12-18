@@ -24,6 +24,18 @@ The example creates a cursor with `utf8_str_lines` and clones its position. It t
 
 Use `utf8_as_str` to borrow a view of an owned string. Check its byte length or emptiness, test a character boundary, or take nested half-open ranges and checked splits. A raw descriptor also supports slicing and splitting without copying, and a refused range leaves the original view available. In `"xé"`, the range `[1, 3)` contains `"é"`. Offset 2 falls inside its encoding, so it cannot end a text range. Character iterators traverse from either end and yield scalars or pairs of a relative byte index and a scalar. A byte iterator can stop inside a scalar. [Owned views](../utf8_view.vive) · [Raw views](../utf8_borrow.vive) · [D57 descriptor rule](../../bench/utf8/positions.md)
 
+Emptiness and character-boundary tests return `bool` for a string or
+either view. Use them directly in `if`, `while` and `guard`. The
+[prefix example](../../spec/examples/utf8-prefix.vive) starts at a byte
+limit and backs up to the nearest boundary. For `"xé"` and a limit of 2,
+it returns 1. The empty string has a boundary at 0.
+
+ASCII, Unicode whitespace, literal prefix, suffix, containment and
+equality tests also return `bool`, including `byte_vector_equal_range`.
+A physical `call` needs a `bool` output slot. To encode the answer as
+0 or 1, use `bool-word` as in the [view client](../../bench/utf8-view/client.vive).
+The `valid` output of `utf8_validate` counts bytes and has type `word`.
+
 For a byte consumer, `utf8_string_as_bytes` lends the string's entire initialized prefix and `utf8_str_as_bytes` lends the selected range. Even an empty slice retains its owner. [Byte-slice example](../../bench/owned-octets/real_string.vive)
 
 [Byte vector queries](../byte_vector.vive) take a shared reference. For example, `byte_vector_len(&vec)` reads the byte count. To append bytes from another owner, call `byte_vector_extend_range(edit dst, &src, start, count)`. Pass an existing reference or slice directly. Only the destination needs `edit`.

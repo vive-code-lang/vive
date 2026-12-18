@@ -229,7 +229,7 @@ namespace byte_vector
     with edit vec as data cap
       buffer.extend_from_slice data part ?
 
-  pub fn equal_range(left:&ByteVector, start, right:&ByteVector, from count) -> equal
+  pub fn equal_range(left:&ByteVector, start, right:&ByteVector, from count) -> equal:bool
     return left.data[start, count] == right.data[from, count]
 
   # Change ASCII letters in the original allocation. Other octets keep their bit pattern.

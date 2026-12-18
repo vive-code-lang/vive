@@ -31,9 +31,9 @@ namespace utf8_scalar
 
   # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
   # nonbreaking spaces. The narrower ASCII predicate has a different set.
-  pub fn is_whitespace scalar -> yes
+  pub fn is_whitespace scalar -> yes:bool
     code := scalar.value
     if code < 128 return code == 32 || code -% 9 < 5
     if code < 0x2000 return code in [0x85, 0xa0, 0x1680]
     if code > 0x200a && code -% 0x2028 >= 2 return code in [0x202f, 0x205f, 0x3000]
-    return 1
+    return true

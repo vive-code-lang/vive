@@ -17,7 +17,7 @@ invalid:
 end
 
 pub proc owned in src:bytes dst:mutbytes index:word offset:word result?:word ok = result err =
-  locals text:Utf8String view:ref<Utf8String> size:word empty:word boundary:word
+  locals text:Utf8String view:ref<Utf8String> size:word empty:bool boundary:bool bit:word
   call utf8_string_from_bytes src text else refused
   ref.local view text
   call utf8_string_len view size else release
@@ -25,9 +25,11 @@ pub proc owned in src:bytes dst:mutbytes index:word offset:word result?:word ok 
   call utf8_string_is_char_boundary view index boundary else release
   call utf8_string_write view dst offset else release
   shl result size 2
-  shl empty empty 1
-  add result result empty
-  add result result boundary
+  bool-word bit empty
+  shl bit bit 1
+  add result result bit
+  bool-word bit boundary
+  add result result bit
   drop view
   drop text
   return ok

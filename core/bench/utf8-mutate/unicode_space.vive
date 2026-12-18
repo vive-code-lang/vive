@@ -159,9 +159,10 @@ held:
 end
 
 pub proc white_scalar in val code:word yes?:word ok = yes err =
-  locals scalar:Utf8Scalar
+  locals scalar:Utf8Scalar space:bool
   call utf8_scalar_from_word code scalar ?
-  call utf8_scalar_is_whitespace scalar yes else held
+  call utf8_scalar_is_whitespace scalar space else held
+  bool-word yes space
   drop scalar
   return ok
 held:
