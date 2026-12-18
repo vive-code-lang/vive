@@ -117,6 +117,20 @@ pub fn caller(n:u8) -> next inferred explicit:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
+    def test_generic_result_alias_keeps_a_negative_input_signed(self):
+        fn = self.export("""type Same<T> = T
+fn sample<T>(edit n:word,x:T):Same<T>
+  n = n +% 1
+  return x
+pub fn caller(p:bool) -> bits visits:word
+  n := 0
+  v := sample(edit n,-1) +% p
+  return v.bits & 511,n
+""", [c.c_bool], outputs=2)
+        assert observe(fn, False) == (511, 1)
+        assert observe(fn, True) == (0, 1)
+        self.check_framed("sourceProgram")
+
     def test_alias_result_uses_the_workers_slot_type(self):
         fn = self.export("""type Mark<I> = I
 fn next<I:integer>(x:u8,v:I):Mark<I> => I(sizeof<I>())

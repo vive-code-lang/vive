@@ -430,7 +430,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       return {item with kind := .digits}
   let kind := if params.isEmpty then .typed else kind.join bound
   if rows.isEmpty then
-    unless ty.back == '>' && h.aggregate ty do return unknown kind
+    unless ty.back == '>' && (result matches some (.array ..) | some (.named ..)) do return unknown kind
     return ⟨some (TypeNames.substitute (c.typeParams.map (·,openArgument)) ty),kind⟩
   let mut provided := #[]
   for ((f,_,_),actual) in rows do
