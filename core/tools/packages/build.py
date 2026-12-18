@@ -290,8 +290,6 @@ def declaration_query(packages, images, entry, *, contract):
         if contract:
             unit = dict(headers=[], slices=[], members=[], methods=image["methods"], residents=[], records=[])
             request["units"].append(unit)
-            if routes := image.get("routes"):
-                unit["routes"] = [r for r in routes if r[0] in needed]
             # A dependency can extend the selected method. Its associated
             # types need not appear in any slot of the generic frame.
             for n, row in unit["methods"]:

@@ -51,18 +51,6 @@ def Member.key (m : Member) : Result String :=
   if m.workerName == n then .ok n
   else .error s!"package member '{n}' contains a checked body named '{m.workerName}'"
 
-/-- A missing route on a shared worker means its original calls stand. -/
-def mergeRoutes (units : List Unit) : Result (List (String × String × List String)) := do
-  let routes ← unionBy (units.flatMap (·.routes?.getD [])) Prod.fst id
-  if routes.isEmpty || units.length < 2 then return routes
-  let redirected := Std.HashSet.ofList (routes.map Prod.fst)
-  for u in units do
-    let own := Std.HashSet.ofList ((u.routes?.getD []).map Prod.fst)
-    for m in u.members do
-      let n := m.signature.name
-      if redirected.contains n && !own.contains n then throw (callConflict m.signature)
-  return routes
-
 /-- An additional binding may specialize new applications. Existing
     workers can occur both inlined and as links, so their compiled
     selections must agree with the combined table. -/
@@ -89,11 +77,9 @@ theorem checkedMethods_ok (ok : checkedMethods units = .ok methods) : mergeMetho
 
 def coalesce (units : List Unit) : Result Unit := do
   let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
-  let routes ← mergeRoutes units
   let choices := units.flatMap (·.choices?.getD [])
   return {
     choices? := if choices.isEmpty then none else some choices
-    routes? := if routes.isEmpty then none else some routes
     headers := ← unionHeaders (units.flatMap (·.headers))
     records := ← unionBy (units.flatMap (·.records)) (·.name) id
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice

@@ -38,19 +38,18 @@ def selected_workers(edges, seeds):
 def selection_inputs(image):
     """Index actual host grants, including those reached through opaque workers."""
     storage = bool(image["records"]) or any(not d["procedure"] for h in image["headers"] for d in h["declarations"])
-    calls = {m["signature"]["name"]: m["calls"] for m in image["members"] if m["calls"]}
-    # A concrete application retains its authored body and its actual callees.
-    for name, (body, children) in image.get("routes", ()):
-        calls[name] = children if name == body else [body, *children]
-    workers = []
+    workers, calls = [], {}
     for m in image["members"]:
         frame = m["signature"]
         name = frame["name"]
         if m["abi"]["grants"] or "storageTypes" in m:
             workers.append(name)
         # Keep the declared callback frame even after redirecting its calls.
-        if (cb := frame["callback"]) and cb[0] not in calls[name]:
-            calls[name] = [*calls[name], cb[0]]
+        children = m["calls"]
+        if (cb := frame["callback"]) and cb[0] not in children:
+            children = [*children, cb[0]]
+        if children:
+            calls[name] = children
     # Body calls select physical adapters. Their authored frame belongs
     # to the slice source. Keep the group together in either direction.
     for s in image["slices"]:
@@ -58,7 +57,7 @@ def selection_inputs(image):
         calls[name] = [n for _, n in s["entries"]]
         for n in calls[name]:
             calls[n] = [name, *calls.get(n, ())]
-    # A typed callback can reach an open method without a stored route.
+    # Typed calls can reach an open method.
     # Retain candidate frames so the checker can apply the actual arguments.
     for name, row in image["methods"]:
         calls[name] = [*calls.get(name, ()), *method_targets(row)]

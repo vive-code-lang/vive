@@ -45,25 +45,18 @@ private theorem contract_stable (x : Vive.Source.Module) : header (headerContrac
     split <;> rfl
   rw [commute,header_stable]
 
-private theorem routes (us : List Image) :
-    Vive.Compiler.Package.mergeRoutes (us.map image) = Vive.Compiler.Package.mergeRoutes us := by
-  unfold Vive.Compiler.Package.mergeRoutes
-  simp only [List.flatMap_map,List.forIn_map,List.length_map,image,member,signature_name]
-  rfl
-
 theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce us).map image := by
   have hs (xs : List Vive.Source.Module) : unionHeaders (xs.map header) = (unionHeaders xs).map (List.map header) := by
     exact Declarations.transport_rows (f := header) (key := fun h => h.file.getD "")
       (value := header ∘ headerContract) (fun _ => rfl) contract_stable xs
   have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name)
       (value := slice) (fun _ => rfl) slice_stable xs
-  simp only [coalesce,Vive.Compiler.Package.checkedMethods,table,routes,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
+  simp only [coalesce,Vive.Compiler.Package.checkedMethods,table,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
   rfl
 
 private theorem joinedHeaders (h : coalesce us = .ok d) :
     unionHeaders (us.flatMap (·.headers)) = .ok d.headers := by
   rw [coalesce] at h
-  obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨_,read,h⟩ := Result.bind_ok h
   obtain ⟨_,_,h⟩ := Result.bind_ok h

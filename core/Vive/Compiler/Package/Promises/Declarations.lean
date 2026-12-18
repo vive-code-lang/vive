@@ -130,13 +130,12 @@ def providers (units : List Unit) (records : List Record) (members : List Member
   let types ← headerTypes.get
   let lookup := Core.deferredIndex fun _ =>
     let sites := members.map fun m => ProviderContract.Site.mk m.signature m.calls m.storage m.callTypes? m.methodSites? m.storageTypes?
-    let routes := units.flatMap (·.routes?.getD [])
     let adapters := (units.flatMap (·.slices)).filterMap fun s =>
-      (s.entries.lookup "").map fun n => (s.source.name,s.source.name,[n])
+      (s.entries.lookup "").map fun n => (s.source.name,n)
     let workers := Thunk.mk fun _ => sites.map (·.worker)
     let (spell,roles) := Surface.Driver.SelectionNames.authorityNames {} exposed workers
       (fun public_ roots => closure (operands slots public_ ++ types ++ roots))
-    ProviderContract.authorities records sites (routes ++ adapters) methods id spell roles
+    ProviderContract.authorities records sites adapters methods id spell roles
   return .pure fun name => lookup.get.get name
 
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/

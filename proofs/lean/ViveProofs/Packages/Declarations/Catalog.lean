@@ -95,7 +95,6 @@ structure Catalog (units : List Image) (out : Image) : Prop where
 
 theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,headers,ok⟩ := Result.bind_ok ok
   obtain ⟨_,records,ok⟩ := Result.bind_ok ok
   obtain ⟨_,slices,ok⟩ := Result.bind_ok ok

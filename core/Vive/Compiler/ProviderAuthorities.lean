@@ -22,8 +22,6 @@ private structure Direct where
   storage : List Json
   cleanup : List String
 
-private abbrev Calls := List (String × String × List String)
-
 private structure Node where
   key : String
   use : ProcInstance
@@ -32,42 +30,39 @@ private structure Node where
 
 /-- Carry type arguments where they select a native frame or a method.
     Public method bindings identify a capability without naming its implementation. -/
-private def instances (edges : Calls) (methods : MethodTable) (site? : String → Option Site) (stored : Bool)
+private def instances (edges : List (String × List String)) (methods : MethodTable) (site? : String → Option Site) (stored : Bool)
     (spell : String → String) (public? : String → Option String) : (String → String) × List Node := Id.run do
   let choices := (methods.index edges.length).read
   let typed := fun n => (site? n).any fun s =>
     stored && s.storageTypes?.isSome || s.methodSites?.isSome || s.worker.nativeLeaf.isSome && !s.worker.params.isEmpty ||
       s.children.any (fun k => (choices.lookup k).isSome || (public? k).isSome)
   unless edges.any (typed ·.1) do
-    return (id,edges.map fun (n,_,cs) => ⟨n,⟨n,[]⟩,cs,[]⟩)
-  let needed := Package.Dependencies.flags.analyze edges fun (n,_,cs) => ⟨n,cs,if typed n then 1 else 0⟩
+    return (id,edges.map fun (n,cs) => ⟨n,⟨n,[]⟩,cs,[]⟩)
+  let needed := Package.Dependencies.flags.analyze edges fun (n,cs) => ⟨n,cs,if typed n then 1 else 0⟩
   let calls := Std.HashMap.ofList edges
   let inspect := fun (i : ProcInstance) =>
     let s := site? i.name
     let args := ((s.bind (·.callTypes?)).getD []).toArray
-    let children := (calls[i.name]?).elim [] Prod.snd
+    let children := calls.getD i.name []
     let params := s.elim [] (·.worker.params)
     let bindings := if i.types.isEmpty then params.zipIdx.map fun (p,j) => (p,Ty.var (toString j))
       else params.zip i.types
-    let authored := (s.elim [] Site.children).toArray
     let replaced := Std.HashMap.ofList ((s.bind (·.methodSites?)).getD [])
-    let next := children.zipIdx.map fun (n,j) =>
-      let key := authored[j]?.getD n
+    let next := children.zipIdx.map fun (key,j) =>
       let previous := replaced[j]?
       let method := previous.isSome || (choices.lookup key).isSome
       let label? := s.bind fun _ => public? (previous.elim key Prod.fst)
-      if !method && label?.isNone && needed.getD n 0 == 0 then (ProcInstance.mk n [],none) else
+      if !method && label?.isNone && needed.getD key 0 == 0 then (ProcInstance.mk key [],none) else
         let call := ProcInstance.ofCall key (args[j]?.getD []) bindings
         let target := ((choices.choice call ProcedureBindings.receiverTarget?).resolve call).toOption.getD call
-        let name := if n == key then target.name else n
-        let types := if needed.getD name 0 == 0 then [] else target.types
+        let target := if needed.getD target.name 0 == 0 then {target with types := []} else target
         let selection := previous.elim call fun (k,ts) => ProcInstance.ofCall k ts bindings
         let role? := label?.map fun label =>
           let types := selection.types.map fun t => Declarations.asJson toJson (Declarations.typeJsonAs spell t)
           Json.mkObj [("declaration",toJson label),("types",toJson types)]
-        (ProcInstance.mk name types,role?)
+        (target,role?)
     (i,next)
-  let roots := edges.map fun (n,_,_) => ProcInstance.mk n []
+  let roots := edges.map fun (n,_) => ProcInstance.mk n []
   let reached := Analysis.Reachable.foldFromRoots roots inspect (fun row => .ok (row.2.map Prod.fst))
     (fun rows row => row :: rows) []
   let rows := (reached.map (·.value)).toOption.get!
@@ -81,21 +76,22 @@ private def instances (edges : Calls) (methods : MethodTable) (site? : String �
 /-- Follow checked calls, including concrete dispatch redirects and stored
     disposers. Reachability uses worker keys. Only provider facts leave the graph. -/
 def authorities (records : List Record) (sites : List Site)
-    (routes : Calls) (methods : MethodTable) (origin spell : String → String)
+    (adapters : List (String × String)) (methods : MethodTable) (origin spell : String → String)
     (role? : String → Option String) : Thunk (String → Json) :=
   let layouts := deferredIndex fun _ => Record.byName records
   let hooks := deferredIndex fun _ => Std.HashMap.ofList <| records.flatMap fun r =>
     (StorageProvider.ofRecord r).filterMap fun s =>
       (storage? origin spell r s).map fun row => (StorageProvider.key r.name s,row)
   let workers := Std.HashMap.ofList (sites.map fun s => (s.worker.name,s))
-  let routed := Std.HashMap.ofList routes
-  let site? := fun n => workers[(routed[n]?).elim n Prod.fst]?
+  let adapted := Std.HashSet.ofList (adapters.map Prod.fst)
+  let site? := fun n => workers[n]?
   let signature? := fun n => workers[n]?.map Site.worker
   let edges := sites.filterMap fun s =>
     let n := s.worker.name
-    if routed.contains n then none else some (n,n,s.children)
+    if adapted.contains n then none else some (n,s.children)
+  let aliases := adapters.map fun (name,worker) => (name,[worker])
   let select? := StorageProvider.required? records
-  let (root,edges) := instances (routes ++ edges) methods site? select?.isSome spell role?
+  let (root,edges) := instances (aliases ++ edges) methods site? select?.isSome spell role?
   let sources := Std.HashMap.ofList <| edges.filterMap fun ⟨n,i,children,_⟩ => do
     let site ← site? i.name
     let d := if i.types.isEmpty then site.worker else applied site.worker i.types

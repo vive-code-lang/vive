@@ -89,7 +89,7 @@ structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Pro
   fault : m.mayFault = m.abi.mayFault
   safe : m.workerSafe = m.abi.workerSafe
 
-theorem described {get : DescribeMember} (ran : describeMember p deps names = .ok (storage,get)) :
+theorem described {get : DescribeMember} (ran : describeMember p deps names = .ok get) :
     ∃ selected, publicationGraph p = .ok selected ∧ ∀ source q without needs,
       Describes p selected deps false source q without needs (get source q without needs (SavedFrame.capture q)) := by
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
@@ -137,7 +137,7 @@ structure Published (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.Ha
   toImage : ∀ row ∈ s.rows, ∃ m ∈ members, FromRow s g deps hidden row m
 
 theorem published {get : DescribeMember} (checked : checkPackage program env memo = .ok s)
-    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) s.selected = .ok (storage,get)) :
+    (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) s.selected = .ok get) :
     ∃ g, Published s g deps hidden (s.rows.map (publishRow get hidden s.requirements)) := by
   unfold describeMember at ok
   rw [selected_graph checked] at ok
@@ -280,7 +280,7 @@ private theorem resolved (ran : link (unit :: deps) = .ok p) (hit : m ∈ unit.m
 
 theorem refreshed (ran : refresh unit deps = .ok result) : ∃ p g, Refreshed unit result deps p g := by
   obtain ⟨p,linked,more⟩ := Result.bind_ok ran
-  obtain ⟨⟨_,describe⟩,marked,done⟩ := Result.bind_ok more
+  obtain ⟨describe,marked,done⟩ := Result.bind_ok more
   obtain ⟨g,selected,good⟩ := described marked
   let updated := fun (m : Member) =>
     let q := p.proceduresByName[m.signature.name]!

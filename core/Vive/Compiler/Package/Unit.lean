@@ -61,8 +61,6 @@ structure Unit where
   methods : MethodTable
   residents : List (String × ResidentCall)
   records : List Record
-  /-- Concrete worker, authored body and its ordered calls when dispatch redirects it. -/
-  routes? : Option (List (String × String × List String)) := none
   /-- Applied defaults and forwarded implementations in compiled workers. -/
   choices? : Option (List (ProcInstance × Option ProcInstance)) := none
 

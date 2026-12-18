@@ -2,7 +2,7 @@
 import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Memo
 import Vive.Frontend.Linked
-import Vive.Core.Declarations.Routes
+import Vive.Core.Check
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.EffectSummary
 
@@ -142,7 +142,7 @@ def callbackGraph (p : Checked) : Checked :=
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → SavedFrame → Member
 
 def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
-    (prepared : Option Checked := none) (summaries := true) : Result (StorageUses × DescribeMember) := do
+    (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
   let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
   let inputs := InputPlan.analyze graph
@@ -158,7 +158,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
   let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
   let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
   let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
-  return (storage, fun source q withoutRefusal requirements frame =>
+  return fun source q withoutRefusal requirements frame =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
@@ -169,7 +169,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
       callTypes? := callTypes? q
       methodSites? := if abi.grants.isEmpty then none else methodSites? q p.methods
       effects := if summaries then some (effects.published n abi.symbol) else none
-      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe })
+      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String) :=
   if origins.isEmpty then program else
@@ -280,19 +280,18 @@ def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins
   let snap ← Core.checkPackage program deps (packageMemo issuer saved)
   let p := snap.checked
   let rows := snap.rows
-  let (storage,describe) ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
+  let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
   let published := publicationRows describe hidden snap.requirements saved rows
   let members := published.1
   let own := Std.HashSet.ofList (headers.filterMap (·.file))
   let methods := publishMethods p.methods deps.methods
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
-  let ((reads,applications,overrides),routes?,choices?) ← (do
+  let ((reads,applications,overrides),choices?) ← (do
     unless methods.isEmpty do checkChoices p.methods (dep.choices?.getD [])
     let choices ← closedChoices p members
     let observations ← reads p members
-    let routes ← snap.selection.routes p (members.map (·.signature.name))
-    return (observations,if routes.isEmpty then none else some (storage.routes routes),choices))
-  let image := {headers, slices := snap.slices, members, methods, residents, routes?, choices?, records := p.records.filter (own.contains ·.origin)}
+    return (observations,choices))
+  let image := {headers, slices := snap.slices, members, methods, residents, choices?, records := p.records.filter (own.contains ·.origin)}
   let cache := published.2
   let dependencies := rows.map fun row =>
     (row.member.checked.decl.name, {
@@ -314,7 +313,7 @@ def admit (issuer : Admission.Issuer) (modules : List Source.Module) (dependenci
 def refresh (unit : Unit) (dependencies : List Unit) : Result Unit := do
   let p ← link (unit :: dependencies)
   let byName := p.proceduresByName
-  let (_,describe) ← describeMember p dependencies (unit.members.map (·.signature.name))
+  let describe ← describeMember p dependencies (unit.members.map (·.signature.name))
   let members := unit.members.map fun m =>
     let q := byName[m.signature.name]!
     describe m.signature q m.withoutRefusal m.requirements (SavedFrame.capture q)

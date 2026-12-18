@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.TypeNames
-import Vive.Core.Declarations.Routes
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.FrameBindings
 import Vive.Surface.Driver.FrameData
@@ -93,8 +92,6 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
     Except String (String → Json) := do
   let resident := i.checked.records.any Core.StorageProvider.has
   unless resident || i.checked.procs.any (·.decl.nativeLeaf.isSome) do return fun _ => .arr #[]
-  let routes ← if i.checked.methods.isEmpty then pure []
-    else i.selection.routes i.checked (i.checked.procs.map (·.decl.name))
   let exposed := i.files.exports.values
   let storage ← if resident then do
     let selected ← Compiler.Package.publicationGraph i.checked i.selection.graph?
@@ -107,11 +104,10 @@ private def Input.authorities (i : Input) (links : SelectionNames) (metadata : F
     Compiler.ProviderContract.Site.mk worker (Compiler.Package.calls q ++ hooks.1) hooks.2
       (Compiler.Package.callTypes? q) (Compiler.Package.methodSites? q i.checked.methods)
       (Compiler.Package.storageTypes? q.decl)
-  let routes := Compiler.Package.StorageUses.routes storage routes
   let types ← fileFrameRoots frames i.files
   let (names,roles) := links.authorityNames exposed (Thunk.mk fun _ => sites.map (·.worker))
     (fun public_ roots => metadata.closure public_ (types ++ roots))
-  let hosts := Compiler.ProviderContract.authorities i.checked.records sites routes i.checked.methods links.origin names roles
+  let hosts := Compiler.ProviderContract.authorities i.checked.records sites [] i.checked.methods links.origin names roles
   let publicWorkers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
   return fun n => hosts.get (publicWorkers.getD n n)
 

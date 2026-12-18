@@ -82,7 +82,7 @@ def share_imports(unit, body_keys, encoded_body):
     for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
                          ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
                          ("choices", lambda row: json.dumps(row[0], sort_keys=True)),
-                         ("routes", itemgetter(0)), ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
+                         ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
         if unit.get(field):
             unit[field] = list(shared_rows(unit[field], label))
     unit["methods"] = shared_methods(unit["methods"])

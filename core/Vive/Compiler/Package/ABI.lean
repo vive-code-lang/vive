@@ -157,10 +157,6 @@ def storageUses (p graph : Checked) : Result StorageUses := do
     uses := uses.insert n ((sites.flatMap Prod.fst).eraseDups,ordered (sites.flatMap Prod.snd).eraseDups)
   return uses
 
-def StorageUses.routes (uses : StorageUses) (routes : List (String × String × List String)) :=
-  if uses.isEmpty then routes else
-    routes.map fun (n,body,children) => (n,body,children ++ (uses.getD body ([],[])).1)
-
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/
 def orderedGrants (names : List String) := names.mergeSort.eraseReps

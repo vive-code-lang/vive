@@ -65,7 +65,7 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
     change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.issuer {})); return Job.mk r.issuer prog env b r.memoRecords) = _
     rw [Cost.Cache.binds] at bound
     rw [bound]; rfl
-  obtain ⟨⟨_,describe⟩,ok,rest⟩ := Result.bind_ok done
+  obtain ⟨describe,ok,rest⟩ := Result.bind_ok done
   obtain ⟨_,_,finished⟩ := Result.bind_ok rest
   simp only [Vive.Compiler.Package.publicationRows_eq] at finished
   let print := publishRow describe r.hidden s.requirements

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Names
 import ViveProofs.Packages.Enumeration
+import ViveProofs.Packages.Declarations.Catalog
 
 /-! Every implementation tuple, receiver override and family in a
     linked method table comes from an input package. Merging compatible
@@ -210,16 +211,8 @@ theorem Catalog.compose (first : Catalog raw middle) (second : Catalog middle re
    fun n b => (second.values n b).trans ((Catalog.before unique).trans (first.values n b)),
    fun n b => (second.stored n b).trans ((Catalog.before unique).trans (first.values n b))⟩
 
-theorem coalesced {units : Images} (ok : coalesce units = .ok u) : mergeMethods units = .ok u.methods := by
-  obtain ⟨_,_,step⟩ := Result.bind_ok ok
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,methods,done⟩ := Result.bind_ok step
-  cases done
-  exact checkedMethods_ok methods
+theorem coalesced {units : Images} (ok : coalesce units = .ok u) : mergeMethods units = .ok u.methods :=
+  (ViveProofs.Packages.Declarations.coalesced ok).methods
 
 theorem imported_catalog (first : coalesce units = .ok u) (read : imported [u] = .ok lib) :
     Catalog (submitted units) lib.methods := by
