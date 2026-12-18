@@ -959,6 +959,7 @@ private def OperandContext.infixWidth (e : Expr) : m OperandWidth := do
 /-- Keep each open prefix until a fixed operand supplies its width. -/
 def infixWidths (e : Expr) (context : m (OperandContext m)) : m (List OperandWidth) := do
   let .binary op x y := e | return []
+  unless arithmeticOperator op.text do return []
   let h ← context
   let seed := fun a => do
     let w ← h.infixWidth a

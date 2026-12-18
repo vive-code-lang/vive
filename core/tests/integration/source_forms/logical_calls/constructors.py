@@ -1358,7 +1358,7 @@ pub fn caller(x:u8) -> same split mark:word
 pub fn caller(p q:bool) -> total reversed inside:word
   on fail return 9,9,9
   n:u8 := (if p then [Row(1,p)][0].tag else 255 +% 1) +% p
-  v := u8(p +% (if p then [Row(1,p)][0].tag else 255 +% 1))
+  v := u8((Row(1,p).tag != false) +% (if p then [Row(1,p)][0].tag else 255 +% 1))
   return n, v, u8(0) in (if q then [Row(1,p)][0].tag else 255 + 1)..=u8(7)
 """, [c.c_bool, c.c_bool])
         self.assertEqual(observe(fn, True, True), (2, 2, 0))

@@ -1431,6 +1431,9 @@ both have type `Item<bool>`. Each arm lends the `data` field.
 An initializer can select a field or element of a call result. For
 a copyable `old:Box<u8>`, `sourceFramed` reads the addition in
 `Box(value:id(old).value +% 1)` as `u8` arithmetic. It wraps 255 to zero.
+In the [projected predicate example](../tests/integration/source_forms/logical_calls/constructors.py),
+`Row(1,p).tag != false` gives a Boolean operand. The reader uses
+the surrounding byte width for the sum.
 
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
