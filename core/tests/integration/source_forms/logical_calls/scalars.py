@@ -711,6 +711,25 @@ pub fn caller(n:word):word
         assert not fn(999, c.byref(WORD()))
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_a_slice_of_a_copied_field_keeps_the_copy(self):
+        source = """record Packet row:word[2] seal:owner
+fn issue(n:word):Packet => Packet([n,7],owner.from(n))
+fn keep<T>(v:&T):&T@v => &v
+fn point(xs:word[],i:word):&word@xs => &xs[i]
+pub fn caller(p:bool,i:word):word
+  spare := 31
+  r := match p
+    true => point(keep(keep(issue(5)).row),i)
+    _ => &spare
+  return word(r)
+"""
+        fn = self.export(source, [c.c_bool, WORD], outputs=1)
+        assert observe(fn, True, 1) == (7,)
+        assert observe(fn, False, 2) == (31,)
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(source.replace("keep(issue(5)).row", "&keep(issue(5)).row"))
+        self.assert_rejected([VIVE, "check", self.source], "Borrowing arms must keep")
+
     def test_float_choice_reads_a_fresh_loan_beside_a_value(self):
         source = """record Ticket<F> data:owner amount:F
 fn issue<F:float>(x:F):Ticket<F> => Ticket(owner.from(1),x)

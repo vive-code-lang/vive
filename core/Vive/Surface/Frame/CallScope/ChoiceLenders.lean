@@ -110,9 +110,10 @@ private partial def loanInputs (h : OperandHints m Expr)
   let mut hints := none
   for f in c.inputs, arg in actuals do
     unless parents.contains f.name && ((arg matches .call ..) || (projectedCall? arg).isSome) do continue
-    -- A relay shares its input's width. Other generic calls resolve
-    -- the input group before assigning storage for any one owner.
-    let forwards := (c.inputs matches [_]) && f.type == (c.successResults.head?.bind (·.type)).map unanchored
+    -- A reference relay can copy a field or element. When its result
+    -- supplies a slice, resolve the projection before that conversion.
+    let forwards := (c.inputs matches [_]) && f.type == (c.successResults.head?.bind (·.type)).map unanchored &&
+      (!(arg matches .field .. | .index ..) || calls.reborrows result || !f.type.any calls.reborrows)
     if !forwards && hints.isNone && !c.typeParams.isEmpty then hints := some (← h.nestedHints c actuals [some result])
     let fixed := f.type.filter fun ty => !needsTypeArgument c.typeParams ty
     let target := if forwards then some result else hints.bind (fun widths => widths[f.name]?) <|> fixed

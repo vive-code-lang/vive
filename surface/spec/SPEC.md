@@ -3365,7 +3365,10 @@ types in the same order. When an input borrows a fresh array
 or buffer as a slice, the owner keeps its array or buffer type.
 For example, one arm can lend an element through a `u8[]` input
 and another through `&buffer<u8>` if both acquire a `buffer<u8>`.
-Extra reborrows leave the acquisition order unchanged.
+Extra reborrows leave the acquisition order unchanged. If a shared
+reader lends a copy of an array field, opening a slice of its result
+borrows that copy. The arm releases the fresh record unless
+another surviving loan needs it.
 A match checks each yielded operand separately. If a later arm supplies a scalar
 value in one position, earlier loans in that position are read
 before the next operand. The arm releases the owners of those

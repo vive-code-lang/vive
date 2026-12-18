@@ -3908,6 +3908,10 @@ that result. Otherwise bind the owners before the choice or read
 a scalar value in the arm. The arm releases its other temporary
 owners before the choice continues. In `&xs[i]`, the loan borrows `xs`.
 If a call lends the array, the element loan keeps its backing owners.
+Suppose `keep<T>(v:&T):&T@v` returns a loan and `row` is a copyable
+array field. `keep(keep(issue(5)).row)` lends a copy of the row.
+`keep(&keep(issue(5)).row)` lends the original row. Opening a slice
+of either loan preserves that choice.
 An owner used to compute `i` may differ across arms. A match can keep
 the owners for one loan and read a scalar for another position in the same tuple.
 A loan yielded to `_` still runs and releases its temporary owners
