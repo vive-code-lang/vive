@@ -12,7 +12,7 @@ import time
 from tempfile import TemporaryDirectory
 
 from core.tools.packages.admission import sources_current
-from core.tools.packages.build import Session, compiler_binary, declaration_query
+from core.tools.packages.build import Session, compiler_binary
 from core.tools.packages.cache import Store, file_stamps, files_current, stamp
 from core.tools.packages.compiler import package_compiler
 from core.tools.packages.manifest import encode, public_names, resolve
@@ -78,9 +78,8 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False, exp
         session = Session(store, work, compiler, [str(binary), stamp(binary)], None, defaultdict(list))
         project = session.admit(packages, located=False)
         images = project.images
-        request = declaration_query(packages, images, None, contract=True)
-        contracts = session.query('contract', request)
-        exports = dict(public_names(package.identity, request['logical'], 'core'))
+        contracts = session.contract(packages, images, None)
+        exports = dict(public_names(package.identity, images.logical_interfaces(packages), 'core'))
         nodes = images.call_graph(packages, None)['nodes']
         workers, effects = {}, {}
         direct_calls = {} if explain_calls else None
