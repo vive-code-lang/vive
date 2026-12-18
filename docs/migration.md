@@ -613,11 +613,25 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Update dependencies first. An older `.vpkg` can omit an alias’s type
-arguments, a worker’s method selections or its native storage providers.
-Even a library that exports only declarations needs a new archive.
-Run `vive package pack DIR -o NAME.vpkg` from the provider's source
-with the same `--body` selections, or obtain a new build from the provider.
+Format 6 requires rebuilding every earlier `.vpkg`, including libraries
+that use no policies. A format 4 archive can promise that a generic
+worker cannot fault even though a later client can select a policy
+implementation that traps. The compiler rejects the archive before
+checking a client's saved approval.
+
+Start with suppliers that have no dependencies. From reviewed source,
+run `vive package pack DIR -o NAME.vpkg` with the original `--body`
+selections and native inputs, or obtain a new build from the supplier.
+Inspect `vive package contract NAME.vpkg --entry NAME` for each entry
+you rely on. Check its effects and test the actual fee. Rebuilding can
+select a different arithmetic width even if a saved approval still
+matches. [Make the width explicit](#keep-the-intended-arithmetic-width)
+when needed and repack the supplier. Once its behavior is correct,
+rebuild its consumers in dependency order, keeping their existing
+approvals. If a promise fails on the new archive, review the changed
+contract before deciding whether to replace the promise. Format 6
+preserves the saved approval schema and the native calling convention.
+
 Review exports, grants and any minimum compiler version using
 the [package guide](../core/design/packages.md#choose-a-language-and-compiler-release).
 

@@ -5704,8 +5704,9 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-The archive uses the same format for ordinary declarations and those
-issued by a family.
+Format 6 covers both ordinary declarations and declarations issued by a
+family. [Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
+in dependency order and check the new contracts and fees.
 
 For a shared declaration, `logicalCall.formals` preserves its public
 labels and modes even when the implementation renames its slots.
