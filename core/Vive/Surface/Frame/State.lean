@@ -24,7 +24,8 @@ inductive YieldTarget where
 
 structure YieldJoin where
   widths : Array (Option String) := #[]
-  peers : List (Array String) := []
+  peers : List (Array (Option String)) := []
+  literals : List (Nat × Token × Nat) := []
   target : YieldTarget
   types : Array String := #[]
   homes : List (String × OwnerSlots) := []

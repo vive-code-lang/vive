@@ -127,6 +127,10 @@ private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token)
     (fresh : Bool) (exit? : Option Bool := none) : Compile Unit := do
   let join ← if let some ok := exit? then pure (YieldTarget.exit ok) else YieldTarget.jump <$> freshLabel
   let result ← withTarget (.slots names places {target := join} (← get).mark places.isEmpty) block
+  if let some complete := result.bind (·.join?) then
+    unless complete.literals.isEmpty do
+      if let some (t,err) := (Expressions.operandContext (← get)).outsidePeer? complete names.size then
+        syntaxP <| Surface.parseError t "S_TYPE" err
   if let .jump dest := join then Expressions.mark site dest
   if let some {promotion? := some (domain,dst,src),target := .jump next,..} := result.bind (·.join?) then
     integerInto site (some domain) dst src

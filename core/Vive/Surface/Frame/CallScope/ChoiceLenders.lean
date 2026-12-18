@@ -174,9 +174,15 @@ def OperandContext.readyRow? (h : OperandContext m) (b : BlockValue) (es : Array
   let slots ← places.mapM fun place => return (← place.mapM typeOf).join
   unless slots.any (·.any h.shapes.isInteger) do return some b
   let row ← if es.size > 1 then es.mapM h.yieldType? else do pure ((← forward).map (·.ty?))
-  let some ts := row.mapM id | return none
-  let join := if row == slots then {join with widths := Array.replicate places.size none, peers := []}
-    else if join.peers.head? == some ts then join else {join with peers := ts :: join.peers}
+  let mut literals := join.literals
+  for i in [:row.size] do
+    if row[i]!.isNone then
+      let some (.literal t n) := es[i]? | return none
+      unless slots[i]?.join.any h.shapes.isInteger do return none
+      literals := (i,t,n) :: literals
+  let peers := if join.peers.head? == some row then join.peers else row :: join.peers
+  let join := if row == slots then {join with widths := Array.replicate places.size none, peers := [], literals := []}
+    else {join with peers,literals}
   return some (.slots names places join keep false)
 
 /-- Boolean peers may select an open worker. A numeric operand still
@@ -188,6 +194,27 @@ def OperandContext.yieldWidth? {n : Type → Type} [Monad n] (h : OperandContext
     let result := h.calls.yieldType? (peer :: (← pending ()))
     return result.toOption.join.filter h.shapes.boolean
   return h.shapes.commonInteger? values
+
+private def OperandContext.columnWidth? (h : OperandContext m) (join : YieldJoin)
+    (i : Nat) (rows : List (Array YieldHint)) : Option String :=
+  let early := join.peers.reverse.filterMap (·[i]?)
+  let late := rows.filterMap (·[i]?)
+  let known := early.filterMap id ++ late.filterMap (·.ty?)
+  let values := known.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
+  Id.run <| h.yieldWidth? values fun _ =>
+    let nodes := late.map (·.node?)
+    if early.contains none then pure (some (TypeNet.number false) :: nodes) else pure nodes
+
+/-- A numeral is unchanged by widening. Check its original site
+    against the selected width even if all the arms were streamed. -/
+def OperandContext.outsidePeer? (h : OperandContext m) (join : YieldJoin) (arity : Nat) : Option (Token × String) := Id.run do
+  let domains := (Array.range arity).map fun i =>
+    let ty? := join.widths[i]?.getD (h.columnWidth? join i [])
+    ty?.bind fun ty => (h.shapes.integerDomain? ty).map (ty,·)
+  for (i,t,n) in join.literals.reverse do
+    if let some (ty,d) := domains[i]?.join then
+      unless d.contains (.ofNat n) do return some (t,s!"'{n}' is outside {h.calls.nominals.visible ty}")
+  return none
 
 def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (rows : List (Array YieldHint)) (fresh : String → m String) (typeOf : String → m (Option String))
@@ -207,10 +234,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
       let width? := do
         let dst ← dest
         guard (h.shapes.isInteger dst)
-        let peers := rows.filterMap fun row => row[i]?.bind (·.ty?)
-        let all := join.peers.reverse.filterMap (·[i]?) ++ peers
-        let values := all.toArray.map fun t => (h.shapes.scalarLoan? t).getD t
-        let width ← Id.run <| h.yieldWidth? values fun _ => pure (rows.map fun row => row[i]?.bind (·.node?))
+        let width ← h.columnWidth? join i rows
         guard (h.shapes.widening? width dst).isSome
         return width
       widths := widths.push width?

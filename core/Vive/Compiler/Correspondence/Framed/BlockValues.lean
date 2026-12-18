@@ -123,6 +123,9 @@ private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (p
   finishArms
   modify fun s => {s with delayed := pending}
   let result := (← get).blockValue?
+  if let some complete := result.bind (·.join?) then
+    unless complete.literals.isEmpty do
+      if let some (_,err) := (operandContext (← read) (← get)).outsidePeer? complete names.size then throw err
   if let .jump dest := join then mark site dest
   if let some {promotion? := some (domain,dst,src),target := .jump next,..} := result.bind (·.join?) then
     integerInto site (some domain) dst src

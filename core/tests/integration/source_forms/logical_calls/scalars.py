@@ -1142,6 +1142,7 @@ pub fn caller(select:word):word
   return n +% 1, 13
 fn quote(n:word,edit fee:word) -> price:word,count:word=700
   return match n
+    2 => 1, 5
     0 => u8(7)
     _ => issue(.(n),edit fee)
 pub fn caller(n:word):word
@@ -1151,9 +1152,12 @@ pub fn caller(n:word):word
   return value + paid * 100 + fee
 """, [WORD], outputs=1)
         assert observe(fn, 0)[0] == 70007
+        assert observe(fn, 2)[0] == 501
         assert observe(fn, 255)[0] == 1301
         assert observe(fn, 300)[0] == 9000
         self.check_framed("sourceProgram")
+        self.source.write_text(self.source.read_text().replace("2 => 1, 5", "2 => 256, 5"))
+        self.assert_rejected([VIVE, "check", self.source], "'256' is outside u8")
 
     def test_match_combines_private_arguments_in_distinct_payload_scopes(self):
         (self.work / "seller.vive").write_text("""record Chip n:word derive copy forget
