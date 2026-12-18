@@ -626,6 +626,18 @@ pub fn caller():word => Tag<u8,bytes<Missing>>.max.bits
 """)
         self.assert_rejected([VIVE, "check", self.source], "Missing")
 
+    def test_folded_member_checks_the_arguments_of_an_opaque_type(self):
+        (self.work / "keys.vive").write_text("pub opaque record Key<T> item:T derive copy forget\n")
+        source = """import keys (Key)
+type Tag<K> = u8
+pub fn caller():word => Tag<Key<u8>>.max.bits
+"""
+        fn = self.export(source, [], outputs=1)
+        assert observe(fn) == (255,)
+        for invalid in ("Key", "Missing"):
+            self.source.write_text(source.replace("Key<u8>", invalid))
+            self.assert_rejected([VIVE, "check", self.source], invalid)
+
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool
 type Key<P,T> = T

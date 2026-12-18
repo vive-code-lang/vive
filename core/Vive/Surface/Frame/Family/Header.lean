@@ -187,7 +187,7 @@ def Scope.atSite (s : Scope) (site : Site) :=
   {s with codes := s.codes.atSite site, site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
-  {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?, typeScope? := s.aliases.map (·.resolved)},
+  {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?, typeScope? := s.aliases.map (·.members)},
    lexical? := some s.typeAt?, wrapping := s.wrapping, aliases := s.aliases}
 
 /-- A caller may supply the whole field selector as one syntax argument. -/

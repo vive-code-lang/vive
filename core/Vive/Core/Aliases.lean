@@ -88,9 +88,13 @@ private abbrev Aliases := Std.HashMap String (List String × Ty)
 
 structure TypeScope where
   private aliases : Aliases := {}
-  private records : Option (Std.HashMap String Nat) := none
+  private records : Option (String → Option Nat) := none
   private hosts : Std.HashSet String := {}
   deriving Inhabited
+
+/-- Close nominal applications using the declarations of the active scope. -/
+def TypeScope.withRecords (scope : TypeScope) (arity? : String → Option Nat) :=
+  {scope with records := some arity?}
 
 /-- The prepared symbolic body associated with an alias name. -/
 abbrev TypeScope.alias? (scope : TypeScope) (n : String) : Option (List String × Ty) := scope.aliases[n]?
@@ -137,7 +141,7 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
     arity n params.length ts.length
     return if params.isEmpty then template else template.subst (params.zip ts) (expand := true)
   if let some records := scope.records then
-    let some count := records[n]? |
+    let some count := records n |
       if let some p := n.dropPrefix? TypeExpr.parameterPrefix then
         throw s!"No type named '{p}' in the defining scope. Import it where it is used. Declare '{p}' as a type parameter if the procedure is generic."
       if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
@@ -204,7 +208,7 @@ def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result Ty
   let mut declarations : Std.HashMap String Alias := {}
   for a in aliases do
     if declarations.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
-    if scope.records.any (·.contains a.name) then throw s!"{a.location}: '{a.name}' names both a record and an alias"
+    if scope.records.any (fun arity? => (arity? a.name).isSome) then throw s!"{a.location}: '{a.name}' names both a record and an alias"
     declarations := declarations.insert a.name a
   let mut result := scope
   for a in aliases do
@@ -250,6 +254,7 @@ def TypeScope.ofHeaders (aliases : List Alias) (hosts : List String) : Result Ty
   ({hosts := .ofList hosts} : TypeScope).bindAliases aliases
 
 def TypeScope.prepare (aliases : List Alias) (records : RecordArities) (hosts : List String) : Result TypeScope :=
-  ({records := some (.ofList records.reverse), hosts := .ofList hosts} : TypeScope).bindAliases aliases
+  let arities := Std.HashMap.ofList records.reverse
+  ({records := some (arities[·]?), hosts := .ofList hosts} : TypeScope).bindAliases aliases
 
 end Vive.Core

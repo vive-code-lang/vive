@@ -98,7 +98,7 @@ def aliasShape? (s : Callables) (shapes : RecordShapes) (name : String) (decl : 
 /-- Resolve every prepared body against the original layouts. Only a
     local or peer layout can expose more fields than a published alias. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
-  let typeScope? := s.aliasScope.map (·.resolved)
+  let typeScope? := s.aliasScope.map (·.members)
   match s.layoutScope? shapes with
   | none => {shapes with typeScope?}
   | some types =>

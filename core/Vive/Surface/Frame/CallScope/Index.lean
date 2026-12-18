@@ -170,12 +170,19 @@ def bindAliases (s : Callables) : Callables :=
   let hosts := s.hostNames
   let parsed := Thunk.mk fun _ => definitions.reverse.mapM fun l =>
     Core.problemAt l.location (Core.parseAlias l.location l.words)
+  let records := s.typeOrigins
+  let arity? := fun name => do
+    let row ← (records[name]?).bind List.head?
+    let (_,_,kind :: raw :: _) := Source.recordModifiers row.words | none
+    guard (kind == "record" || kind == "resource" || kind == "variant")
+    if raw.back != '>' then return 0
+    return (← (Core.typeApplication raw).toOption).2.length
   definitions.foldl (fun out d => Id.run do
     let "type" :: name :: "packed" :: cells := d.words | return out
     let .ok (id,fields) := Core.packedDeclaration name cells | return out
     let keys := fields.fold (fun keys key _ => keys.insert key) out.packetKeys
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
-    {s with aliasScope := some (AliasScope.prepare parsed hosts)}
+    {s with aliasScope := some (AliasScope.prepare parsed hosts arity?)}
 
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with
