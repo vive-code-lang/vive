@@ -1481,7 +1481,7 @@ The typed second field keeps its own width. A destination alias
 supplies the arguments of its expansion. For a result `Frame<T>`, a
 `Frame<Pair<u8,u16>>` destination can fill missing arguments of `T`.
 For a shared input `&T`, a stored value supplies its type as a peer.
-A fresh record or fixed array follows the rules for `T`. The call
+A fresh scalar, record or fixed array follows the rules for `T`. The call
 borrows the completed value.
 For example, suppose `lent<A,B>` takes `&Trio<A,A,B>` and returns
 the third field. In `[lent(.(x,x,.(x))), lent(.(x,x,u8(249)))]`,

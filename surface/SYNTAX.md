@@ -891,7 +891,9 @@ an opaque paired position, both results must name the same two views
 in the same order, even if you import only the functions.
 An `&u16` input gives `7` the type `u16`.
 With `&f32`, a decimal such as `0.1` rounds to binary32. Pass `true`
-or a predicate such as `!flag` to an `&bool` input.
+or a predicate such as `!flag` to an `&bool` input. If `read` takes
+`&bool` and `pick<T>()` returns `T`, `read(pick())` lends the value
+returned by `pick<bool>()`.
 With `x:u8`, pass `Pair(x,1)` or `.(x,1)` to an `&Pair<u8,u16>`
 input. The caller gives `1` the type `u16` and lends the pair.
 If `loan := &row`, pass `loan` directly to a procedure with this input.

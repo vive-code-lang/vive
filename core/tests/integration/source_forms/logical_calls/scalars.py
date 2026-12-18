@@ -1115,6 +1115,29 @@ pub fn caller(flag:bool):word
         assert observe(fn, False)[0] == 0x4B800000
         self.check_framed("sourceEvaluation", "selectedExecution")
 
+    def test_shared_input_lends_a_fresh_scalar_of_the_selected_type(self):
+        fn = self.export("""fn hold<T>(x:&T):&T@x => &x
+fn id<T>(x:T):T => x
+fn ask<T>(edit paid:word):T
+  fail
+fn next_flag(edit paid:word):bool
+  paid += 1
+  return paid == 1
+fn next_word(edit paid:word):word
+  paid += 7
+  return paid
+bind ask<bool> next_flag
+bind ask<word> next_word
+pub fn caller(start:word) -> flag amount:word
+  paid := start
+  first:bool := id(hold(ask(edit paid)))
+  second:word := hold(ask(edit paid))
+  return word(first), second
+""", [WORD])
+        assert observe(fn, 0)[:2] == (1, 8)
+        assert observe(fn, 1)[:2] == (0, 9)
+        self.check_framed("sourceProgram")
+
     def test_shared_literal_takes_the_width_of_a_typed_peer(self):
         fn = self.export("""fn shared<T:integer>(a:&T, b:T):word => word(a +% b)
 pub fn caller(x:u8):word => shared(2, x)

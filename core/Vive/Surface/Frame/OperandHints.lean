@@ -796,7 +796,7 @@ private def OperandContext.borrowedValue? (formal : Core.Ty) (e : Expr) : m (Opt
     let some producer ← h.network .hold e | return none
     return (TypeNet.windowParent? producer elem).map h.calls.spelling
   let .ref t := formal | return none
-  unless (e matches .call ..) && (t matches .named .. | .array .. | .buf _ | .var _) do return none
+  unless (e matches .call ..) && (t.isScalar || (t matches .named .. | .array .. | .buf _ | .var _)) do return none
   if ← h.lendsResult e then return none
   if e matches .call {text := "if word", ..} _ then
     if (← h.sharedChoice? e).isNone then return none
@@ -1277,7 +1277,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (formal
   let declared := h.declared e
   let some ty ← if declared.isSome then pure declared
     else if ((computed && applied) || (← h.toOperandContext.lendsResult e)) && !contextualOperand e then
-      some <$> h.ordinary x
+      if (← h.toOperandContext.evidence e) matches .typed then some <$> h.ordinary x else pure none
     else pure none | return precision
   let loan := h.toOperandContext.scalarLoan? ty
   if applied then

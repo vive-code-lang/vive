@@ -1338,7 +1338,7 @@ The typed second field keeps its own width. A destination alias
 supplies the arguments of its expansion. For a result <code>Frame&lt;T&gt;</code>, a
 <code>Frame&lt;Pair&lt;u8,u16&gt;&gt;</code> destination can fill missing arguments of <code>T</code>.
 For a shared input <code>&amp;T</code>, a stored value supplies its type as a peer.
-A fresh record or fixed array follows the rules for <code>T</code>. The call
+A fresh scalar, record or fixed array follows the rules for <code>T</code>. The call
 borrows the completed value.
 For example, suppose <code>lent&lt;A,B&gt;</code> takes <code>&amp;Trio&lt;A,A,B&gt;</code> and returns
 the third field. In <code>[lent(.(x,x,.(x))), lent(.(x,x,u8(249)))]</code>,
