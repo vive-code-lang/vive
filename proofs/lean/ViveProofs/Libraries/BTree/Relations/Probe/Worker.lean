@@ -21,7 +21,7 @@ theorem loop (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (i : Nat) (c
   by_cases done_ : t.a.n ≤ i
   · obtain ⟨_,end_⟩ := Read.finished (m:=m) (pol:=pol) g.read_Job h done_
     refine At.call g.read_ (g.body.site 2) (·.set 5 none) end_ rfl (restore_set rfl) ?_
-    refine At.set (g.body.site 11) 1 rfl ?_
+    refine At.write (g.body.site 11) 3 1 rfl ?_
     refine dropPath (g.body.site 12) t.a i c rfl ?_
     exact At.finish (g.body.site 13) (args t w (some true)) rfl
       ⟨true,rfl,rfl,rfl,fun _ => Trees.empty done_,fun _ => rfl⟩
@@ -42,7 +42,7 @@ theorem loop (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (i : Nat) (c
       intro holds
       have claim := hit.trans (holds i (Nat.le_refl _) lt)
       cases yes <;> cases w <;> contradiction
-    refine At.set (g.body.site 7) 0 rfl ?_
+    refine At.write (g.body.site 7) 3 0 rfl ?_
     refine dropPath (g.body.site 8) t.a (i+1) d rfl ?_
     exact At.finish (g.body.site 9) (args t w (some false)) rfl
       ⟨false,rfl,rfl,sameRetire same,by simp [answer,no]⟩

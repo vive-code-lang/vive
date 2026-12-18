@@ -36,7 +36,7 @@ private theorem scan (u : Trees) (order_ : t.a.projection = u.a.projection)
       exact At.finish (g.body.site 30) (args t w none) rfl result
     | some v =>
       refine erase (g.body.site 37) rfl ?_
-      refine At.set (g.body.site 25) (number v) rfl ?_
+      refine Resident.Stable.move (g.body.site 25) (val:=.word (number v)) rfl ?_
       exact At.finish (g.body.site 26) (args t w (some v)) rfl result
   · intro alt
     have job : Merge.Layout p g.merge.proc u.a.projection := order_ ▸ g.mergeJob
@@ -50,7 +50,7 @@ private theorem scan (u : Trees) (order_ : t.a.projection = u.a.projection)
       exact At.finish (g.body.site 30) (args t w none) rfl result
     | some v =>
       refine erase (g.body.site 39) rfl ?_
-      refine At.set (g.body.site 28) (number v) rfl ?_
+      refine Resident.Stable.move (g.body.site 28) (val:=.word (number v)) rfl ?_
       exact At.finish (g.body.site 29) (args t w (some v)) rfl result
 
 private theorem search (active : Active t w) (unsettled : Boundary.cut t w none) (s : Bank) :
@@ -81,7 +81,7 @@ theorem select (active : Active t w) (s : Bank) : PC p pol q t w m 12 (bank t w 
   | some b =>
     refine Merge.test (g.body.site 13) false (by cases b <;> rfl) ?_
     refine erase (g.body.site 35) rfl ?_
-    refine At.set (g.body.site 14) (number b) rfl ?_
+    refine Scan.testBit (g.body.site 14) b rfl ?_
     exact At.finish (g.body.site 15) (args t w (some b)) rfl
       ⟨_,rfl,rfl,Boundary.pick cut active.l active.r,[],.edge active cut,.done⟩
 

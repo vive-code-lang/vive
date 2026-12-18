@@ -33,22 +33,22 @@ theorem worker : Scan.Result p pol q m t w [firstWidth t,secondWidth t] := by
   let b := t.b
   obtain ⟨_,l,mid,first_,claim⟩ := Cursor.Open.start (pol:=pol) (m:=m) g.start_Job a 0 t.left
   apply Scan.result
-  refine Produces.start g.body (n:=11) (s:=base t w Bank.empty) ?_ rfl
+  refine Produces.start g.body (n:=10) (s:=base t w Bank.empty) ?_ rfl
   refine At.set (g.body.site 0) 0 rfl ?_
   refine At.call g.start_ (g.body.site 1) (·.set 4 (l.map (path a 0))) first_ rfl (restore_set rfl) ?_
   cases l with
   | none =>
-    exact At.finish (g.body.site 33) (args t w none) rfl ⟨none,rfl,rfl,decided_none,.denied (Range.rejected claim)⟩
+    exact At.finish (g.body.site 32) (args t w none) rfl ⟨none,rfl,rfl,decided_none,.denied (Range.rejected claim)⟩
   | some u =>
     obtain ⟨_,r,last,second,added⟩ := Cursor.Open.start (pol:=pol) (m:=mid) g.start_Job b 0 t.right
     refine At.call g.start_ (g.body.site 2) (·.set 5 (r.map (path b 0))) second rfl (restore_set rfl) ?_
     cases r with
     | none =>
-      refine dropPath (g.body.site 32) a 0 u rfl ?_
-      exact At.finish (g.body.site 33) (args t w none) rfl
+      refine dropPath (g.body.site 31) a 0 u rfl ?_
+      exact At.finish (g.body.site 32) (args t w none) rfl
         ⟨none,rfl,rfl,decided_none,Bill.take claim (.denied (Range.rejected added))⟩
     | some v =>
-      have route (bank : Bank) : At p pol q 11 3 last (fresh t w 0 0 u v bank)
+      have route (bank : Bank) : At p pol q 10 3 last (fresh t w 0 0 u v bank)
           (spec t pol w m [firstWidth t,secondWidth t]) :=
         (left g (drive t w g 0 0).2 u v claim.next added.next bank).weaken fun _ _ _ ⟨ans,ok,vals,done_,res⟩ =>
           ⟨some ans,ok,vals,decided_some res,by rw [done_,ok];exact Bill.take claim (Bill.take added .done)⟩

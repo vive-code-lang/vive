@@ -142,26 +142,26 @@ namespace set
     return &btree_read_next(map, edit cursor).key
 
   # Subset wants every key present (1). Disjoint wants every key absent (0).
-  fn relation_probe<K> small other:&BTreeMap<K,word> want -> yes
+  fn relation_probe<K> small other:&BTreeMap<K,word> want -> yes:bool
     using cursor := btree_read_start(small, 0)
     while try invoke read_key(small, cursor, key)
-      if btree_contains(other, key) != want return 0
-    return 1
+      if btree_contains(other, key) != want return false
+    return true
 
   # Merge the streams in key order. Skip smaller right keys. A smaller
   # left key is absent (0), and an equal key is present (1).
-  fn relation_merge<K> left right:&BTreeMap<K,word> want -> yes
+  fn relation_merge<K> left right:&BTreeMap<K,word> want -> yes:bool
     using a := btree_read_start(left, 0)
     using b := btree_read_start(right, 0)
-    if !try invoke read_key(left, a, x) return 1
+    if !try invoke read_key(left, a, x) return true
     while try invoke read_key(right, b, y)
       while true
         ref.cmp order x y
         if order == 2 break
-        if order != want return 0
-        if !try invoke read_key(left, a, x) return 1
+        if order != want return false
+        if !try invoke read_key(left, a, x) return true
         if want == 1 break
-    return word(want == 0)
+    return want == 0
 
   fn edge_order<K> a:&BTreeMap<K,word> a_last, b:&BTreeMap<K,word> b_last -> order
     ref.cmp(order, set_map_edge(a, a_last), set_map_edge(b, b_last))
@@ -177,15 +177,15 @@ namespace set
         if order != 2 return word(order == 0)
     return 2
 
-  fn relation<K> left right:&BTreeSet<K> want -> yes
+  fn relation<K> left right:&BTreeSet<K> want -> yes:bool
     a := &left.map
     b := &right.map
     n := btree_len(a)
     m := btree_len(b)
-    if m < n && want == 1 return 0
-    if n == 0 || m == 0 return 1
+    if m < n && want == 1 return false
+    if n == 0 || m == 0 return true
     decision := relation_bounds(..)
-    if decision != 2 return decision
+    if decision != 2 return decision == 1
     # Only disjointness can still have a smaller right side.
     if m < n
       n, m = m, n
@@ -194,11 +194,11 @@ namespace set
     return relation_merge(a, b, want)
 
 namespace btree_set_is
-  pub fn subset<K> ..Reader other -> yes:bool => set_relation(set, other, 1) == 1
+  pub fn subset<K> ..Reader other -> yes:bool => set_relation(set, other, 1)
 
   pub fn superset<K> ..Reader other -> yes:bool => subset(other, set)
 
-  pub fn disjoint<K> ..Reader other -> yes:bool => set_relation(set, other, 0) == 1
+  pub fn disjoint<K> ..Reader other -> yes:bool => set_relation(set, other, 0)
 
 pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 

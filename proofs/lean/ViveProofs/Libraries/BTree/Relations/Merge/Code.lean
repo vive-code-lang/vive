@@ -14,39 +14,38 @@ namespace Merge
 open Resident.Stable.Scratch (retire)
 
 def code (start_ read_ rank : String) : List Instr :=
-  [.step (.set 10 (.lit 0)) 1 1,
-   .step (.call start_ [] [0, 10, 4] []) 2 33,
-   .step (.call start_ [] [1, 10, 5] []) 3 32,
+  [.step (.set 9 (.lit 0)) 1 1,
+   .step (.call start_ [] [0, 9, 4] []) 2 32,
+   .step (.call start_ [] [1, 9, 5] []) 3 31,
    .step (.call read_ [] [0, 4, 6] []) 8 4,
-   .step (.set 3 (.lit 1)) 5 5,
+   .step (.scalar 3 (.boolSet true)) 5 5,
    .step (.drop 5) 6 6,
    .step (.drop 4) 7 7,
    .ret true,
-   .step (.call read_ [] [1, 5, 7] []) 9 34,
+   .step (.call read_ [] [1, 5, 7] []) 9 33,
    .step (.set 8 (.lit 1)) 10 10,
    .step (.call rank [] [6, 7, 8] []) 11 11,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 35 36,
+   .step (.cmp .eq (.reg 8) (.lit 2)) 34 35,
    .jump 26,
-   .step (.cmp .eq (.reg 8) (.reg 2)) 18 37,
-   .step (.set 3 (.lit 0)) 15 15,
+   .step (.cmp .eq (.reg 8) (.reg 2)) 18 36,
+   .step (.scalar 3 (.boolSet false)) 15 15,
    .step (.drop 5) 16 16,
    .step (.drop 4) 17 17,
    .ret true,
-   .step (.call read_ [] [0, 4, 6] []) 23 38,
-   .step (.set 3 (.lit 1)) 20 20,
+   .step (.call read_ [] [0, 4, 6] []) 23 37,
+   .step (.scalar 3 (.boolSet true)) 20 20,
    .step (.drop 5) 21 21,
    .step (.drop 4) 22 22,
    .ret true,
-   .step (.cmp .eq (.reg 2) (.lit 1)) 39 25,
+   .step (.cmp .eq (.reg 2) (.lit 1)) 38 25,
    .jump 26,
    .jump 9,
    .jump 8,
-   .step (.select .eq 9 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) 28 28,
-   .step (.set 3 (.reg 9)) 29 29,
-   .step (.drop 5) 30 30,
-   .step (.drop 4) 31 31,
+   .step (bitTest 3 2 false) 28 28,
+   .step (.drop 5) 29 29,
+   .step (.drop 4) 30 30,
    .ret true,
-   .step (.drop 4) 33 33,
+   .step (.drop 4) 32 32,
    .ret false,
    .step (.endLoans [6]) 27 27,
    .step (.endLoans [7]) 12 12,
@@ -59,7 +58,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   start_ : Target p
   read_ : Target p
   rank : Target p
-  body : Body q (code start_.name read_.name rank.name) 7
+  body : Body q (code start_.name read_.name rank.name) 6
   start_Job : Cursor.Open.Layout p start_.proc key false
   read_Job : Read.Layout p read_.proc
   rankJob : StructuralKeys.Related .order p rank.proc key
@@ -68,7 +67,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   let start_ ← target p q 1
   let read_ ← target p q 3
   let rank ← target p q 10
-  let body ← body? q (code start_.name read_.name rank.name) 7
+  let body ← body? q (code start_.name read_.name rank.name) 6
   return ⟨start_,read_,rank,body.down,
     ← Cursor.Open.inspect p start_.proc key false,
     ← Read.inspect p read_.proc,
@@ -97,7 +96,7 @@ theorem transport (eq : t.holds w i j ↔ t.holds w l r) (one : a.path.Same u.pa
   rw [after_]; unfold last_; rw [sameRetire one,sameRetire two]
 
 abbrev PC (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) (a b : Tape)
-    (k : Nat) (s : Bank) := At p pol q 11 k m s (post t w i j a b m)
+    (k : Nat) (s : Bank) := At p pol q 10 k m s (post t w i j a b m)
 
 def Entry (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) :=
   ∀ (a b : Tape), Prepared t.a 0 a i → Prepared t.b 0 b j → ∀ s, PC p q pol m t w i j a b 3 (fresh t w i j a b s)

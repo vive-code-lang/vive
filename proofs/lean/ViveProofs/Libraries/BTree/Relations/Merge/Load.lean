@@ -28,7 +28,7 @@ theorem left (g : Layout p q t.a.projection) (go : Need p q pol m t w i j) : Ent
   by_cases done_ : t.a.n ≤ i
   · obtain ⟨_,end_⟩ := Read.finished (m:=m) (pol:=pol) g.read_Job ca done_
     refine At.call g.read_ (g.body.site 3) (·.set 6 none) end_ rfl (restore_set rfl) ?_
-    refine At.set (g.body.site 4) 1 rfl ?_
+    refine At.write (g.body.site 4) 3 1 rfl ?_
     exact At.rebase (finish (g.body.site 5) (g.body.site 6) (g.body.site 7) (yes:=true)
       ⟨fun _ => Trees.empty done_,fun _ => rfl⟩ i j) rfl
   have lt := Nat.lt_of_not_ge done_
@@ -45,11 +45,10 @@ theorem right (g : Layout p q t.a.projection) (go : Compare p q pol m t w i j) :
   · obtain ⟨_,end_⟩ := Read.finished (m:=m) (pol:=pol) g.read_Job cb done_
     refine At.call g.read_ (g.body.site 8) (·.set 7 none) end_ rfl (restore_set rfl) ?_
     have yes : t.holds w i j ↔ w = false := Trees.noRight ca.bound done_
-    refine At.clear (g.body.site 34) 6 rfl ?_
-    refine At.write (g.body.site 27) 9 (number (!w)) (by cases w <;> rfl) ?_
-    refine At.set (g.body.site 28) (number (!w)) rfl ?_
+    refine At.clear (g.body.site 33) 6 rfl ?_
+    refine Scan.testBit (g.body.site 27) w rfl ?_
     have res : answer (t.holds w i j) (!w) := by simp [answer,yes]
-    exact At.rebase (finish (g.body.site 29) (g.body.site 30) (g.body.site 31) res (i+1) j) rfl
+    exact At.rebase (finish (g.body.site 28) (g.body.site 29) (g.body.site 30) res (i+1) j) rfl
   have lt := Nat.lt_of_not_ge done_
   obtain ⟨_,v,read_,next_,same⟩ := Read.worker (pol:=pol) (m:=m) g.read_Job cb lt
   let val := path t.b (j+1) v

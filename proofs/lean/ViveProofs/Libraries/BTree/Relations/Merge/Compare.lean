@@ -32,7 +32,7 @@ private theorem consume (equal : Bool)
     (eq : t.holds w i j ↔ w = equal ∧ t.holds w (i+1) (if equal then j+1 else j)) (s : Bank) :
     PC p q pol m t w i j a b 11 ((pair_ t w i j a b s).put 8 (number equal)) := by
   refine test (g.body.site 11) false (by cases equal <;> rfl) ?_
-  refine At.clear (g.body.site 36) 6 rfl ?_
+  refine At.clear (g.body.site 35) 6 rfl ?_
   refine At.branch (g.body.site 13) (w=equal) (by cases equal <;> cases w <;> rfl) ?_ ?_
   · intro expected
     have tail_ : t.holds w i j ↔ t.holds w (i+1) (if equal then j+1 else j) :=
@@ -40,8 +40,8 @@ private theorem consume (equal : Bool)
     by_cases done_ : t.a.n ≤ i+1
     · obtain ⟨_,end_⟩ := Read.finished (m:=m) (pol:=pol) g.read_Job ca done_
       refine At.call g.read_ (g.body.site 18) (·.set 6 none) end_ rfl (restore_set rfl) ?_
-      refine At.clear (g.body.site 38) 7 rfl ?_
-      refine At.set (g.body.site 19) 1 rfl ?_
+      refine At.clear (g.body.site 37) 7 rfl ?_
+      refine At.write (g.body.site 19) 3 1 rfl ?_
       have yes := tail_.mpr (Trees.empty done_)
       exact At.rebase (finish (g.body.site 20) (g.body.site 21) (g.body.site 22) (yes:=true)
         ⟨fun _ => yes,fun _ => rfl⟩ (i+1) (j+1)) rfl
@@ -56,20 +56,20 @@ private theorem consume (equal : Bool)
       refine At.weaken (At.rebase (go u b next_ cb) rfl) ?_
       exact fun _ _ _ => transport tail_ same (.refl _)
     · refine test (g.body.site 23) true rfl ?_
-      refine At.clear (g.body.site 39) 7 rfl (At.jump (g.body.site 24) (At.jump (g.body.site 26) ?_))
+      refine At.clear (g.body.site 38) 7 rfl (At.jump (g.body.site 24) (At.jump (g.body.site 26) ?_))
       refine At.weaken (At.rebase (go u b next_ cb) rfl) ?_
       exact fun _ _ _ => transport tail_ same (.refl _)
   intro ne
   have no : ¬t.holds w i j := fun h => ne (eq.mp h).1
-  refine At.clear (g.body.site 37) 7 rfl ?_
-  refine At.set (g.body.site 14) 0 rfl ?_
+  refine At.clear (g.body.site 36) 7 rfl ?_
+  refine At.write (g.body.site 14) 3 0 rfl ?_
   exact At.rebase (finish (g.body.site 15) (g.body.site 16) (g.body.site 17) (yes:=false)
     (by simp [answer,no]) (i+1) (j+1)) rfl
 
 private theorem more (go : Need p q pol m t w i (j+1)) (cmp : t.tieRank i j 2) (s : Bank) :
     PC p q pol m t w i j a b 11 ((pair_ t w i j a b s).put 8 2) := by
   refine test (g.body.site 11) true rfl ?_
-  refine At.clear (g.body.site 35) 7 rfl (At.jump (g.body.site 12) (At.jump (g.body.site 26) ?_))
+  refine At.clear (g.body.site 34) 7 rfl (At.jump (g.body.site 12) (At.jump (g.body.site 26) ?_))
   refine At.weaken (At.rebase (go a b ca cb) rfl) ?_
   exact fun _ _ _ => transport (Trees.greater cmp cb.bound) (.refl _) (.refl _)
 

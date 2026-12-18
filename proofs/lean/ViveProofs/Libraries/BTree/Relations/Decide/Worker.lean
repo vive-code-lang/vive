@@ -17,7 +17,7 @@ include g
 
 private theorem sizes (s : Bank) : PC p pol q t w m 4 (bank t w s) := by
   have yes (plan : Plan t w []) (holds : t.holds w 0 0) : PC p pol q t w m 10 (clear (bank t w s)) := by
-    refine At.set (g.body.site 10) 1 rfl ?_
+    refine At.write (g.body.site 10) 3 1 rfl ?_
     exact At.finish (g.body.site 11) (args t w (some true)) rfl
       ⟨_,rfl,rfl,picked ⟨fun _ => holds,fun _ => rfl⟩ plan⟩
   have check_ (size : t.b.n < t.a.n → w = false) : PC p pol q t w m 8 (bank t w s) := by
@@ -42,7 +42,7 @@ private theorem sizes (s : Bank) : PC p pol q t w m 4 (bank t w s) := by
         have bound := Trees.cardinality t 0 0 h
         omega
       refine erase (g.body.site 31) rfl ?_
-      refine At.set (g.body.site 6) 0 rfl ?_
+      refine At.write (g.body.site 6) 3 0 rfl ?_
       exact At.finish (g.body.site 7) (args t w (some false)) rfl
         ⟨_,rfl,rfl,picked (by simp [answer,false_]) (.cardinality lt sub_)⟩
     · intro apart
