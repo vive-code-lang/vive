@@ -606,6 +606,22 @@ pub family Make item apps=[(probe,share.Job,item)]
 
 
 def static_amount_inputs(work):
+    # The two members have the same ordinal. Only one supplies the approved row.
+    case = work / "member-price"
+    case.mkdir()
+    for name, amount in (("west", 2), ("east", 17)):
+        package(case, name, f"pub codes Rate columns amount:u8\n  At {amount}\n")
+    source = """pub import west as Q (Rate as Prices)
+pub family Build(name,k=Q.Rate::At,width=k.amount)
+  pub type name = u8[width]
+"""
+    client = "pub import rates (Build)\ninstantiate Build(Item)\n"
+    verify, pin = loan_clients(case, "rates", "Build", client, "west", "east")
+    verify(source)
+    pin(invoke(case / "watcher", "contract", "--entry", "Build")["Build"], client)
+    verify(source.replace("Q.Rate::At", "Prices::At"))
+    verify(source.replace("west", "east"), "Build.template changed")
+
     # Approve the issued price. A private arithmetic change that leaves
     # this default unchanged keeps the same offer.
     for name, term, result in [

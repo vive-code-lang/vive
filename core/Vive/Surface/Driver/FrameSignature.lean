@@ -259,13 +259,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       let render := labels.spell ∘ exitText paths owner
       ⟨c.frame.entry.map (labels.spell ∘ entryText paths owner (!c.logical)),ok.map render,err.map render⟩) }
 
-/-- A forwarded input can reach several kinds of declaration. -/
-private structure RoleIndex where
-  fragments : Std.HashSet String := {}
-  catalogs : Std.HashSet String := {}
-  fields : Std.HashSet String := {}
-
-private def templateParameter (roles : RoleIndex) (spell : String → String) (labels : Thunk (Std.HashSet String))
+private def templateParameter (roles : OperandRoles) (spell : String → String) (labels : Thunk (Std.HashSet String))
     (f : TemplateFormal) (bound? : Option String) : Json :=
   let (mode,ty) := match f.input with
     | .text =>
@@ -448,7 +442,7 @@ private def formulaTerms (chars : Array Char) (ts : Array Token)
 
 /-- An open count may still contain literal catalog references. Keep
     its operators and input names when a complete width is unavailable. -/
-private def templateCount? (defaults : StaticWord.Scope) (ts : Array Token) : Option String := do
+private def templateCount? (defaults : StaticWord.Scope) (ts : Array Token) (interval := false) : Option String := do
   let symbolic := ts.any (·.text.contains '{')
   guard (!symbolic || ts.any (·.text.contains ':'))
   let codes ← defaults.codes.get.toOption
@@ -457,23 +451,28 @@ private def templateCount? (defaults : StaticWord.Scope) (ts : Array Token) : Op
   let ts := if !formulas then ts else
     let (words,labels) := formulaTerms #[] ts (some codes)
     catalogLabels words labels
-  if symbolic && (!formulas || ts.any (·.text.contains '{')) then
+  if interval || symbolic && (!formulas || ts.any (·.text.contains '{')) then
     let words ← openOperands? codes ts
     return String.join (words.toList.map Token.text)
   (Dimension.required codes ts).toOption
 
-/-- Normalize an annotated array without changing the defaults of any
+/-- Resolve array counts and range bounds without changing the defaults of any
     inputs it references. A supplied operand keeps its own type. -/
-private def templateArray? (defaults : StaticWord.Scope) (ty : String) : Option String := do
+private def templateBounds? (defaults : StaticWord.Scope) (ty : String) : Option String := do
   guard (ty.contains ',')
   let ts ← (lex "" ty 1).toOption
-  guard (ts.any (fun t => Logical.Rows.arrayHead t.text))
+  let interval := ts.any (·.text == "range")
+  guard (interval || ts.any (fun t => Logical.Rows.arrayHead t.text))
   let mut counts : TypeNames := {}
   for dim in Dimension.uses ts false do
     let terms := ts.extract dim.first dim.stop
     if let some n := templateCount? defaults terms then
       counts := counts.insert (Dimension.key terms) n
-  return counts.resolve ty
+  let ty := counts.resolve ty
+  if interval && ty.contains ':' then
+    let bounds ← (lex "" ty 1).toOption
+    return (templateCount? defaults bounds.pop true).getD ty
+  return ty
 
 private def syntaxInput (p : TemplateFormal) := p.input matches .text | .capture .constant
 
@@ -560,7 +559,7 @@ private def defaultPath? (owner : TypeNames) (names : Substitution.Bindings)
 /-- Literal annotations belong to the definition. An annotation sees all
     syntax and static inputs. A default sees only earlier ones. -/
 private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports) (types : Thunk TypeNames)
-    (defaults? : Option StaticWord.Scope) (roles : RoleIndex) (references : List String)
+    (defaults? : Option StaticWord.Scope) (roles : OperandRoles) (references : List String)
     (names? : Option Substitution.Bindings) : TypeBindings × List String := Id.run do
   let defining := scope.nominals
   let mut bound : TypeBindings := {}
@@ -629,12 +628,12 @@ private def templateCaptures (f : DeclarationFamily) (scope : Source.FileExports
         let name := types.get.getD symbol symbol
         let root := Text.before name '.'
         if slots.contains root then "`" ++ root ++ "`" ++ name.drop root.length else name
-    let array? := defaults?.bind (templateArray? · ty)
-    let shown := if atom then rename ty ty else TypeNames.mapConstructors rename (array?.getD ty)
+    let bounds? := defaults?.bind (templateBounds? · ty)
+    let shown := if atom then rename ty ty else TypeNames.mapConstructors rename (bounds?.getD ty)
     -- Keep the issuer before selecting a shorter name for display.
     let roots := if atom then [ty] else typeRoots [ty]
     let declared := roots.filterMap fun n => owner.nominal? (templateRoot inputs p n) <|> defaultPath? owner names defaults? n
-    if array?.isSome || shown != ty || !declared.isEmpty then bound := bound.insert p.key shown
+    if bounds?.isSome || shown != ty || !declared.isEmpty then bound := bound.insert p.key shown
     fixed := declared ++ fixed
     used := used.insertMany roots
   return (bound,Analysis.unique fixed)
@@ -1086,15 +1085,24 @@ def templateHeader (f : DeclarationFamily) (types : Thunk TypeNames := .pure {})
   let (kind,params,roots) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types.get spell,inputs.val.map (·.ty))
     | none =>
-      let inputs := f.operandRoles.get
-      let roles : RoleIndex := ⟨.ofList inputs.fragments, .ofList inputs.catalogs, .ofList inputs.fields⟩
+      let roles := f.operandRoles.get
       let displayType := fun key => spell (types.get.getD key key)
       let (args,used,books,names?) := if defaults?.isNone then (f.parameters,[],[],none) else
         defaultArguments f defining.nominals displayType spell defaults?
       let suppliers := {roles with catalogs := books.foldl (·.insert ·) roles.catalogs}
       let (captures,roots) := templateCaptures f defining types defaults? suppliers used names?
       let lexical := Core.deferredIndex fun _ => declaredLabels f
-      let params := args.map fun p => templateParameter roles spell lexical p captures[p.key]?
+      let params := args.mapIdx fun i p =>
+        let data := templateParameter roles spell lexical p captures[p.key]?
+        -- The whole member can supply its ordinal or any of its columns.
+        let member? : Option String := do
+          guard (!p.input.captured && p.default?.any String.isNat)
+          let (family,label) ← Codes.parts? (← f.parameters[i]!.default?)
+          let group ← (← (← defaults?).codes.get.toOption).group? family
+          let name := Source.labelName label
+          guard (group.attributes.isSome && group.byName.contains name)
+          return spell group.family ++ "::" ++ name
+        member?.elim data (data.setObjVal! "member" ∘ Json.str)
       (if f.statements then "fragment" else "family",params,roots)
   let data := Json.mkObj [
     ("kind",.str kind), ("public",toJson f.exported), ("parameters",.arr params),

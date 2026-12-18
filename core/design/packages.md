@@ -616,6 +616,12 @@ In `pub signature Tagged(key:Narrow)`, the entry for `Narrow` also
 gives the `target` application. Changing it to `Tag<u64>` changes
 what a caller can infer from `key`, so the signature pin refuses it.
 
+A fragment’s typed inputs include their effective interval bounds. With
+private `codes Bound = Top=3`, `x:range<0,Bound::Top,u8>` appears as
+`range<0,3,u8>`. Changing `Top` to 4 requires a new template approval,
+even though the representation remains `u8`. This also applies inside
+an array or another type argument.
+
 Create `schema/vive.toml` with one source file.
 
 ```toml
@@ -4798,6 +4804,17 @@ With typed columns, inspect `codes.columns` and `codes.cells` alongside
 the ordered members. A member’s number can be a row index while its
 charge is a cell. Publish a separate catalog when a buyer needs to
 approve a single rate independently of the other rows.
+
+A whole member of a catalog with columns can supply a row or its number.
+Suppose you write `pub import west as Q (Rate as Prices)` and
+`pub family Build(name,k=Q.Rate::At,width=k.amount)`. If `At`
+is member 0 in `west@1`, `k` reports `"default":"0"` and
+`"member":"west@1::Rate::At"`. The width stays `k.amount`.
+Save `Prices.codes` to preserve the amounts. For just the ordinal,
+use `static k=Q.Rate::At`. For a fixed default width, write
+`pub family Build(name,width=Q.Rate::At.amount)`.
+Override it with `instantiate Build(Alt,Prices::Other.amount)`. Passing
+`Prices::Other` alone would supply its row number.
 
 #### Review the index separately
 

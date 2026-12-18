@@ -4531,6 +4531,23 @@ pub fn quote():word => width<Current>()
         self.assertEqual(grants[0], grants[1])
         self.assertNotEqual(grants[0], grants[2])
 
+    def test_capture_type_reports_lexical_range_endpoints(self):
+        header = "pub import book (Quote)\ncodes Bound = Top=9\n"
+        use = "pub fn probe() -> dst:word\n  expand Quote(dst,[0,4])\n"
+        for limit in (3, 4):
+            book = f"""codes Bound = Top={limit}
+pub fragment Quote(place dst,x:array<range<0,`Bound`::`Top`,u8>,2>)
+  dst = word(x[1])
+"""
+            q = dict(path="app.vive", files={"book.vive": book})
+            slot = request("api", source=header, **q)["templates"]["Quote"]["parameters"][1]
+            self.assertEqual(slot["type"], f"array<range<0,{limit},u8>,2>")
+            if limit == 3:
+                with self.assertRaises(Diagnostic):
+                    request("run", source=header + use, entry="probe", **q)
+            else:
+                self.assertEqual(request("run", source=header + use, entry="probe", **q)["observation"]["result"], 4)
+
     def test_template_types_keep_their_commas_and_lexical_counts(self):
         seller = """codes Fee = Width=2
 pub fragment First(place dst,x:array<u8, Fee::Width + 1>)

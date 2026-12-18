@@ -87,7 +87,7 @@ private def explicitType : Nat → String → String
       if width.isEmpty then return "slice<" ++ item ++ ">"
       return arrayType item width
     let raw := ty.takeWhile (· != '<')
-    let head := if raw.contains '`' then ".".intercalate ((raw.splitOn ".").map Source.memberName) else raw
+    let head := if raw.contains '`' && !raw.contains ':' then ".".intercalate ((raw.splitOn ".").map Source.memberName) else raw
     if raw == ty then return (typedBound? ty).elim head toString
     let .ok args := Core.TypeExpr.applicationArgs ty raw | return ty
     if head == "array" then
