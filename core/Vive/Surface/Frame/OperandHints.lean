@@ -837,8 +837,8 @@ private def OperandContext.solvePeers [MonadLiftT (Except String) m] (peers : Li
         for b in builds do TypeNet.link i (← b)
         pure i
     if let some actual := target.bind h.calls.storageType? then
-      -- A checked unsigned conversion follows signed literal arithmetic.
-      unless valueChoice && actual.intDomain?.any (·.lo ≥ 0) && (← TypeNet.needsSignedWidth i) do
+      -- Choose the arithmetic domain before converting its result.
+      unless valueChoice && (← TypeNet.integerBeforeConversion i actual) do
         TypeNet.destination i actual
     return [i]
   let some [t] ← liftM (TypeNet.infer group) | return none

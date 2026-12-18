@@ -305,10 +305,13 @@ def alternative (x y : Key) : Build Key := do
   unify x y
   root x
 
-def needsSignedWidth (key : Key) : Build Bool := do
+def integerBeforeConversion (key : Key) (dst : Ty) : Build Bool := do
   drain
   let n ← node (← root key)
-  return n.untyped && n.negative
+  unless n.untyped do return false
+  if dst matches .fp _ then
+    return n.computed && n.integer && !(n.fractional || n.floatBound || n.numericRequest)
+  return n.negative && dst.intDomain?.any (·.lo ≥ 0)
 
 private def close (n : Node) : Except Need Application := do
   if let some t ← choose n then return t
