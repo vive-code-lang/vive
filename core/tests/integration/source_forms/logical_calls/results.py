@@ -476,6 +476,18 @@ pub fn caller(x:word) -> value:word
 """)
         self.assert_rejected(export, "must be vacant")
 
+    def test_await_widens_the_completed_scalar(self):
+        fn = self.export("""fn next(n:u8):u8 => n +% 1
+pub fn caller(n:u8) -> result:word !{spawn}
+  scope
+    child := spawn next(n)
+    result = await child
+    return
+  else return 99
+""", [c.c_uint8], outputs=1)
+        assert [observe(fn, n)[0] for n in (3, 255)] == [4, 0]
+        self.check_framed()
+
     def test_discarded_task_output(self):
         fn = self.export("""fn pair(k:word) -> first last:word
   return k, k + 1

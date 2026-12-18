@@ -1458,7 +1458,9 @@ keeps the same lender slot when the reader binds `hit`.
 For a [task scope](../../surface/spec/examples/tasks.vive),
 `sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)
 each worker’s inputs, the five ways a join can finish, the denial handler
-and the results each `await` exposes. A scope needs a continuation only
+and the results each `await` exposes. For a [single scalar result](../tests/integration/source_forms/logical_calls/results.py),
+it checks the read at the worker's width and any widening into the receiving slot.
+A scope needs a continuation only
 when its body or its denial handler can fall through. For a [private input copy](../../surface/tests/concurrency/scopes/inputs.vive),
 it checks disposal if a later argument fails and on either dispatcher exit.
 It shares the numbering of worker formals and the layout of nested

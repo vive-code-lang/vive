@@ -689,7 +689,8 @@ private def fold (e : Expr) : Term :=
       let [src] := task.results | throw "expected one task result"
       effect op.toSite "unpack" [task.ticket]
       let some out := dst | return src
-      if (← typeOf src).any (← read).isScalar then return ← put op.toSite dst src
+      if (← typeOf src).any (← read).isScalar then
+        return ← (named (op.toSite.token src)).toInput.readAs dst
       publishValue op.toSite src out
       return out
   | .name n => {named n with readPath? := if n.text == ".." then paths?.map (· n) else none}
