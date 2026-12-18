@@ -931,8 +931,8 @@ def OperandContext.contextualScalar? [MonadLiftT (Except String) m]
   return (← h.solvePeers (e :: other.toList) true (← target) .value compared).filter fun ty =>
     (h.shapes.scalar? ty).any (· != .boolean)
 
-private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
-    m (Option (TypeNet.Build TypeNet.Bindings)) := do
+private def OperandContext.inputProducers (c : Callable) (inputs : List (Source.Formal × Expr)) (selected := false) :
+    m (Option (List (Core.Ty × TypeNet.Producer))) := do
   let mut row := []
   for (f,e) in inputs do
     unless f.type.any (needsTypeArgument c.typeParams) do continue
@@ -941,22 +941,26 @@ private def OperandContext.inputGraph (c : Callable) (inputs : List (Source.Form
       else h.network (if selected && (mode matches .value) then .selected else mode) e
     let some build := build | return none
     row := (formal,build) :: row
-  return some (bindInputs c row)
+  return some row
 
 /-- Project individual results from one input graph. An unresolved
     conversion in one parameter cannot take a default from another. -/
 def OperandContext.yieldGraph? (h : OperandContext m) (c : Callable) (args : Array Expr) :
-    m (Option (Core.Ty → TypeNet.Producer)) := do
+    m (Option (Array (Option TypeNet.Producer))) := do
   let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args.toList | return none
-  let some graph ← h.inputGraph c (slots.map fun (f,e,_) => (f,e)) true | return none
-  return some fun ty => do TypeNet.term (← graph) ty
+  let some row ← h.inputProducers c (slots.map fun (f,e,_) => (f,e)) true | return none
+  let graph := bindInputs c row
+  let types := c.successResults.toArray.map fun f => f.type.bind (h.calls.formalType? c)
+  if (c.typeParams matches [_]) && (row matches [] | [_]) then
+    return some (types.map fun t => t.map fun ty => do TypeNet.term (← graph) ty)
+  return some (TypeNet.projections graph types)
 
 private def OperandContext.netInputs [MonadLiftT (Except String) m] (c : Callable) (inputs : List (Source.Formal × Expr))
     (outputs : List (Source.Formal × Option String) := []) :
     m (Option (List Core.Ty)) := do
-  let some graph ← h.inputGraph c inputs | return none
+  let some row ← h.inputProducers c inputs | return none
   let group : TypeNet.Build (List TypeNet.Key) := do
-    let bindings ← graph
+    let bindings ← bindInputs c row
     for (f,dst) in outputs do
       let some actual := dst.bind h.calls.storageType? | continue
       let some formal := f.type.bind (h.calls.formalType? c) | continue

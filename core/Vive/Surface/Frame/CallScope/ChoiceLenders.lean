@@ -138,9 +138,8 @@ def OperandContext.yieldHints (h : OperandContext m) (c : Callable) (args : Arra
   let hints := roles.toArray.map YieldRole.hint
   unless hints.any (·.ty?.isNone) do return hints
   let some graph ← h.yieldGraph? c args | return hints
-  return (hints.zip c.successResults.toArray).map fun (hint,f) =>
-    if hint.ty?.isSome then hint else
-      {hint with node? := (f.type.bind (h.calls.formalType? c)).map graph}
+  return (hints.zip graph).map fun (hint,node?) =>
+    if hint.ty?.isSome then hint else {hint with node?}
 
 def OperandContext.yieldColumn? (h : OperandContext m) (column : List YieldHint) : m (Option String) := do
   let shared := column.all (·.loan == some true)

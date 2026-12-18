@@ -432,6 +432,18 @@ private def Node.rename (key : Key → Key) (n : Node) : Node :=
     ty := n.ty.map fun t => {t with args := t.args.map key}
     needs := n.needs.map (Request.rename key)}
 
+private def replay (ns : Array Node) (i : Key) : Except String Producer := do
+  let n := ns[i]!
+  if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
+  let order ← dependencies ns [i] true
+  let mut ids : Std.HashMap Key Key := {}
+  for j in order do ids := ids.insert j ids.size
+  return do
+    let start ← modifyGet fun g : Graph => (g.nodes.size, g)
+    let key := fun k => start + ids[ns[k]!.parent]!
+    for j in order do discard (create ((ns[j]!).rename key))
+    return key i
+
 /-- A worker supplies a compact result plan, including any constructors
     that still need their nominal type. Copies share no inference variables. -/
 def summarize (value : Build Key) : Option (Build Key) := do
@@ -439,16 +451,27 @@ def summarize (value : Build Key) : Option (Build Key) := do
   let n := net.nodes[i]!
   if n.needs.isEmpty && n.ty.all (·.args.isEmpty) then return create n
   let ((),net) ← (flatten net).toOption
-  let ns := net.nodes
-  let order ← (dependencies ns [i] true).toOption
-  let mut ids := Array.replicate ns.size 0
-  for j in order, index in [:order.length] do ids := ids.set! j index
-  let plan : Producer := do
-    let start := (← get).nodes.size
-    let key := fun k => start + ids[ns[k]!.parent]!
-    for j in order do discard (create ((ns[j]!).rename key))
-    return key i
-  return plan
+  (replay net.nodes i).toOption
+
+-- Keep the lazy graph shared across the array traversal.
+@[noinline] private def projectionAt (snapshot : Thunk (Except String (Array (Option Key) × Graph)))
+    (i : Nat) : Producer := fun net => do
+  let (keys,g) ← snapshot.get
+  let key := keys[i]!.get!
+  let value ← replay g.nodes g.nodes[key]!.parent
+  value net
+
+/-- All outputs of a forwarded worker start from the same inputs.
+    Copy only the constraints reachable from the requested output. -/
+def projections (inputs : Build Bindings) (types : Array (Option Ty)) : Array (Option Producer) :=
+  let build : Build (Array (Option Key)) := do
+    let args ← inputs
+    let keys ← types.mapM fun t => t.mapM (term args)
+    drain
+    flatten
+    return keys
+  let snapshot := Thunk.mk fun _ => build.run {}
+  types.mapIdx fun i t => t.map fun _ => projectionAt snapshot i
 
 /-- Positions sharing an open parameter in one arm remain linked
     through all other arms. Parameter names are local to each arm. -/
