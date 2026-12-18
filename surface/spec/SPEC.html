@@ -3757,6 +3757,10 @@ includes every member. In <code>maskof(Color, Red, Blue: enabled)</code>, the
 <code>Red</code> bit is set unconditionally. The <code>Blue</code> bit is set if <code>enabled</code>
 is true. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.</p>
+<p>A mask with a conditional member supplies a word to integer arithmetic.
+For <code>codes Flags = Low=0</code>, <code>u8(255) +% maskof(Flags, Low:on)</code>
+is 256 when <code>on</code> is true. Converting the mask to <code>u8</code> before
+addition makes the sum wrap to 0.</p>
 <p>A qualified member passed to a helper MUST retain its catalog.
 If a mask selects rows in a published <code>static codes</code> declaration,
 its <code>codes</code> promise preserves the resulting members and cells.

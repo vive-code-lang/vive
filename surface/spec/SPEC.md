@@ -4249,6 +4249,11 @@ includes every member. In `maskof(Color, Red, Blue: enabled)`, the
 is true. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.
 
+A mask with a conditional member supplies a word to integer arithmetic.
+For `codes Flags = Low=0`, `u8(255) +% maskof(Flags, Low:on)`
+is 256 when `on` is true. Converting the mask to `u8` before
+addition makes the sum wrap to 0.
+
 A qualified member passed to a helper MUST retain its catalog.
 If a mask selects rows in a published `static codes` declaration,
 its `codes` promise preserves the resulting members and cells.

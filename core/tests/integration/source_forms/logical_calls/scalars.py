@@ -1620,6 +1620,16 @@ pub fn caller() -> mask:word size:word lower:word
         assert observe(fn) == (8, 12, WORD(-2).value)
         self.check_framed()
 
+    def test_conditional_mask_width_in_worker_arguments(self):
+        fn = self.export("""codes Flags = Low=0
+fn amount<T:integer>(x:T):word => word(x)
+pub fn caller(on:bool) -> wide narrow:word
+  return amount(u8(255) +% maskof(Flags,Low:on)), amount(u8(255) +% u8(maskof(Flags,Low:on)))
+""", [c.c_bool], outputs=2)
+        assert observe(fn, True) == (256, 0)
+        assert observe(fn, False) == (255, 255)
+        self.check_framed()
+
     def test_binary_layout_parameters(self):
         fn = self.export("""packed Header tag:u8[0b10]
 record Row repr C align 0b1000 tag:u8 derive copy forget

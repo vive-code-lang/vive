@@ -2668,6 +2668,8 @@ pub fn observe(changed:u8):word
 ```
 
 Any nonzero byte sets bit 12 of the result, giving 4096.
+The conditional mask supplies a word to arithmetic, even inside a
+generic call. Convert the mask first if you need a narrower sum.
 In `changed << 12`, the left operand fixes the shift width at eight
 bits. Checked arithmetic refuses that shift. Wrapping arithmetic
 shifts by four, so an input of 1 gives 16. To shift a multibit value
