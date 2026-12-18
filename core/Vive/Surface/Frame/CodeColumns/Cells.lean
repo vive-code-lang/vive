@@ -146,12 +146,9 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let inputs := row.words.tail
     unless inputs.length == fields.size do invalidCodeRow row (arityError name fields.size inputs)
     readCells cols inputs ((Array.mkEmpty arity).push name) fun col raw => do
-      match attrs,col.encoding with
-      | .compiled _,.bytes => pure (byteToken raw)
-      | .source .., .bytes => do
-        if raw.front == '(' then return byteToken (← cell codes row col raw)
-        return raw
-      | .compiled _,_ => pure raw
-      | .source .., _ => cell codes row col raw
+      let data ← if attrs matches .compiled _ then pure raw else cell codes row col raw
+      return match col.encoding with
+        | .bytes => byteToken data
+        | .unsigned _ | .floating _ => "word(" ++ data ++ ")"
 
 end Vive.Surface.Frame.CodeColumns

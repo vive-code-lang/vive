@@ -4647,6 +4647,41 @@ pub fn size() -> out:word
         with self.assertRaises(Diagnostic):
             request("run", path="app.vive", source=source.replace("[u8(255)+1]", "[u8(256)-1]"), entry="size")
 
+    def test_a_byte_column_issues_the_same_literal_by_name_and_tuple(self):
+        for spelling in ('"X"', r'b"\x58"', '("X" "")'):
+            book = f"pub codes Fee columns label:bytes\n  At {spelling}\n"
+            app = """import book (Fee)
+pub static table Named
+  Fee::At.label
+static for (_,value) in Fee
+  pub static table Issued
+    value
+pub fn main():word => 0
+"""
+            tables = request("api", path="app.vive", source=app, files={"book.vive": book})["tables"]
+            self.assertEqual(tables["Named"]["rows"], [[r'b"\x58"']])
+            self.assertEqual(tables["Issued"]["rows"], tables["Named"]["rows"])
+
+    def test_a_float_column_tuple_keeps_the_width_of_its_bit_word(self):
+        source = """codes Weights columns cost:f32
+  At 1.4e-45
+pub fn probe() -> result:word
+  static for (_,bits) in Weights
+    result = bits -% u8(2)
+"""
+        row = request("run", path="app.vive", source=source, entry="probe")
+        self.assertEqual(int(row["observation"]["result"]), (1 << 64) - 1)
+
+    def test_an_imported_column_keeps_word_width_in_a_tuple(self):
+        book = "pub codes Fee columns cost:u8\n  At 255\n"
+        source = """import book (Fee)
+pub fn probe() -> dst:word
+  static for (_,price) in Fee
+    dst = price +% u8(1)
+"""
+        row = request("run", path="app.vive", source=source, files={"book.vive": book}, entry="probe")
+        self.assertEqual(row["observation"]["result"], 256)
+
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9
 codes Right = First=3 Second=2

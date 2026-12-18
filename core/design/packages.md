@@ -754,8 +754,11 @@ The cell keeps its word width. With
 `syntax bonus=u8(1),static n=(Fee::At.amount +% bonus)`, the default
 shows `(word(255) +% bonus)` and `n` is 256. Use `u8(Fee::At.amount)`
 to wrap the addition at eight bits.
-Byte columns use escaped byte literals.
-Floating columns use `f32.from_bits(n)` or `f64.from_bits(n)`, so
+Byte columns use escaped byte literals. Selecting a byte column by name
+or through a `static for` tuple gives a public table the same bytes and
+spelling. For example, a cell authored as `"X"` appears as `b"\x58"`.
+In a tuple, a floating column yields `word(n)` with its IEEE bits.
+Fixed floating defaults use `f32.from_bits(n)` or `f64.from_bits(n)`, so
 equal rounded values give the same default. A caller-selected member
 such as `Fee::{key}.amount` remains an expression.
 
@@ -1621,8 +1624,9 @@ pub fn total_cost(counts:word[]):word
 
 A tuple binds the name and columns in order. Each `_` skips one binding.
 `static for member in Action` still binds just the name. Unsigned
-values bind as word literals, floating values as their IEEE bit words,
-and byte values as quoted literals.
+values keep word width. If `price` is 255, `price +% u8(1)` is 256.
+Write `u8(price) +% u8(1)` for an eight-bit sum. Floating values bind
+as their IEEE bit words and byte values as quoted literals.
 The same bindings work through an imported package header or in a
 [derived table](#derive-a-lookup-from-several-code-families).
 
