@@ -10,14 +10,6 @@ namespace Vive.Surface.Frame.Callables
 private def referenceMode (s : Callables) (f : Source.Formal) (actual : Option String) :=
   if f.type.any s.reborrows && !actual.any s.reborrows then "&" else ""
 
-/-- A stored field cannot contain a reference. A named input may
-    already be a reference, in which case it passes through. -/
-def forwardedMode (s : Callables) (c : Callable) (lookup : String → Option String)
-    (f : Source.Formal) (e : Expr) : String :=
-  match c.mode f with
-  | .read => s.referenceMode f (if let .name n := e then lookup n.text else none)
-  | mode => mode.argument
-
 structure Receiver where
   place : Expr
   ty : String

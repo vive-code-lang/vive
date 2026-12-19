@@ -268,6 +268,38 @@ pub fn inventory(index:word):word
   top_up(edit bin,index)
   return bin.items[index]
 fn count(x:word, y:u8) -> value:word => x +% word(y)
+record AddOn fee:u8 derive copy forget
+fn bump(edit value:word):word
+  value +%= 1
+  return 1
+proc collect(base:word, tick:word) ok(=) err(=)
+  base +%= tick
+  if base == 2 fail
+pub fn adjusted(seed:word):word
+  price := Price(seed)
+  addon := AddOn(7)
+  place base = price.base
+  place y = addon.fee
+  bill := fn():word
+    invoke count(price.base,y,due)?
+    return due
+  if !try invoke collect(..,bump(edit base))
+    return bill() +% 1000
+  return bill()
+record Purse items:buffer<word>
+fn tally(view base:&word, view items:buffer<word>, tick:word):word
+  return base +% items[0] +% tick
+fn read_base(view base:&word,tick:word):word => base +% tick
+pub fn receipt(seed:word):word
+  slots:word[2] := ..0
+  slots[1] = seed
+  place base = slots[1]
+  let cash:buffer<word>
+  buffer.repeat(cash,1,7)?
+  using purse := Purse(move cash)
+  place items = purse.items
+  invoke tally(..,bump(edit base),total)?
+  return total +% read_base(..,bump(edit base))
 fn consume(take a b:buffer<word>, x:word) -> total:word
   total = a.len +% b.len +% x
   drop(a,b)
@@ -278,7 +310,10 @@ pub fn initialize(seed:word):word
   return n +% total
 """)
     run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)], quoted=[(19, 19)],
-              inventory=[(0, 6), (1, 7), (2, None)], initialize=[(2, 9), (2**64 - 1, 99)])
+              inventory=[(0, 6), (1, 7), (2, None)], initialize=[(2, 9), (2**64 - 1, 99)],
+              adjusted=[(0, 1009), (3, 12)], receipt=[(3, 16)])
+    check_framed(path, "receipt")
+    check_framed(path, "adjusted")
     check_framed(path, "discount")
     check_framed(path, "quoted")
     check_framed(path, "inventory")

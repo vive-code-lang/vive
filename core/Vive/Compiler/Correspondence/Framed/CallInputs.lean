@@ -133,7 +133,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
   let given ← if form matches .forwarded then
-    Input.grouped c.caller.exits.inputGroups c.signature.frame.logical given fields (·.name) (c.caller.views.forwardedMode c.signature)
+    Input.grouped c.caller.exits.inputGroups c.signature.frame.logical given fields (·.name) c.signature.forwardedMode
   else pure given
   if (form matches .named) || (given.length < fields.length && c.signature.frame.logical.any (·.defaults?.isSome)
       && !given.any (Surface.Frame.rangeArgument ·.term)) then
@@ -144,7 +144,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input := Id.run do
   let some gap := grouped.find? (fun a => a.spelling == "..") | return []
   let field := Input.inferred c.caller grouped gap c.signature.frame.logical
-  return c.signature.inputs.map (fun f => field.get f.name (c.caller.views.forwardedMode c.signature f) f.byValue)
+  return c.signature.inputs.map (fun f => field.get f.name (c.signature.forwardedMode f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given

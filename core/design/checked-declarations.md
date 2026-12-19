@@ -1545,6 +1545,22 @@ two stored methods forward `%Rate` alongside two explicitly named
 operands. The marker selects the original members. The names select
 a local parameter and a local variable.
 
+A place alias for a record field follows the same rule. In
+`projected_inputs`, `place base = price.base` lets `..` supply
+`price.base` to the physical parameter of `collect`. The later
+argument edits that field before the call. The callee updates it again
+on both exits. The nested `bill` reads the updated base and the
+additional fee through a scalar alias.
+
+In `receipt` the same `..` supplies a shared scalar loan and a
+buffer. Just as when naming both places, `tally` sees the earlier
+base through an implicit loan and reads the original buffer without
+copying it. The value expression `read_base(..,bump(edit base))`
+reads the indexed place again before the second bump. Explicit
+`&base` conflicts with the edit in the later argument. To lend an
+original noncopyable field to a reference parameter in a value
+expression, borrow it explicitly, as in `show(&stock)`.
+
 Each individual parameter uses its selected place in argument order,
 including when preparing joined workers. In `captured_timing`, the same
 marker supplies a value and then an editable place. Starting at 3,
