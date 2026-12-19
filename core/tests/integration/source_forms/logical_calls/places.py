@@ -1857,20 +1857,48 @@ pub fn caller(text:bytes, cut:word):word
         assert out.value == 99
         self.check_framed()
 
-    def test_indexed_value_and_explicit_result_edit(self):
+    def test_indexed_physical_input_and_local_snapshot(self):
         fn = self.export("""proc bump(cell:word,out?:word) ok(=,out) err(=)
   cell = cell +% 1
   out = cell
-pub fn caller(n:word):word
+pub fn caller(n:word) -> saved first second stored:word
   rows:word[1] := ..0
   rows[0] = n
-  let a:word
-  invoke bump(rows[0],a)?
-  b := bump(edit rows[0])
-  return a *% 100 +% b *% 10 +% rows[0]
-""", [WORD])
-        assert observe(fn, 2)[0] == 333
+  prior := rows[0]
+  let a b:word
+  invoke bump(prior,a)?
+  invoke bump(rows[0],b)?
+  c := bump(edit rows[0])
+  return a,b,c,rows[0]
+""", [WORD], outputs=4)
+        assert observe(fn, 2) == (3, 3, 4, 4)
         self.check_framed("sourceProgram", "sourceResidentEdit")
+
+    def test_partial_group_edits_two_fields_of_one_captured_row(self):
+        fn = self.export("""record Price base fee:word derive copy forget
+frame Invoice base:word fee:word
+fn bump(edit n:word):word
+  n +%= 1
+  return 1
+proc collect(val prior:word, %Invoice, view tick:word)
+  base +%= tick
+  fee +%= 3 +% prior
+  if base == 2 fail
+pub fn caller(seed:word) -> accepted amount paid:word
+  rows:Price[2] := ..0
+  rows[0].base = seed
+  index := 0
+  place item = rows[index]
+  place base = item.base
+  place prior = item.base
+  index = 1
+  if !try invoke collect(.., item.fee, bump(edit base))
+    return 0,rows[0].base,rows[0].fee
+  return 1,rows[0].base,rows[0].fee
+""", [WORD])
+        assert observe(fn, 0) == (0, 2, 3)
+        assert observe(fn, 3) == (1, 5, 6)
+        self.check_framed("sourceProgram")
 
     def test_imported_layout_does_not_bind_local_editor_inputs(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
