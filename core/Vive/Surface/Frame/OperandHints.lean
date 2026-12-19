@@ -924,8 +924,8 @@ private def OperandContext.scalarEvidence (e : Expr) (numeric : Bool) : m Eviden
   if !numeric && (fixedPlace e || (e matches .boolean ..)) then return .typed
   let v ← h.inspect none e
   if numeric && v.spelling?.any h.readsBoolean then return .digits
-  unless v.spelling?.all openFields do return v.kind
   let .call t args := e | return v.kind
+  if t.text == "." || v.spelling?.any (!openFields ·) then return v.kind
   unless numeric do
     if (← h.lexicalCallee? t args.toList).isNone then return v.kind
   let some b ← h.network .value e | return v.kind
