@@ -98,7 +98,7 @@ namespace vec
 
   pub proc push(%Vector)
     if !try owner.store(data, length, value)
-      invoke seq_grow(..)?
+      invoke seq_grow(%Vector)?
       data[length] = value
     length++
 
