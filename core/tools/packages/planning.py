@@ -287,6 +287,7 @@ def computed_rows(plan, units):
 
 def joined_unit(first, group):
     return dict(first, members=[u["symbol"] for u in group],
+                definitions=sorted({n for u in group for n in u["definitions"]}),
                 revision=[[u["symbol"], u["revision"]] for u in group],
                 runtime=any(u["runtime"] for u in group),
                 calls=sorted({n for u in group for n in u["calls"]}))

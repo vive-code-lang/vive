@@ -435,7 +435,7 @@ def parse_args(args):
     p.add_argument("--emit-dir", type=Path)
     p.add_argument("--header", type=Path, help="write the library's public C declarations to this file")
     p.add_argument("--body", action="append", default=[],
-                   help="publish a checked body by procedure name or MODULE.MEMBER, or * for all available bodies")
+                   help="publish a checked body by exported name, MODULE.MEMBER or worker key, or * for all available bodies")
     p.add_argument("-o", "--output", type=Path)
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)

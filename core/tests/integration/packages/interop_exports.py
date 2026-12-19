@@ -3,6 +3,7 @@ import shutil
 import subprocess
 
 from check import HERE, ROOT, invoke, run
+from scoped_imports import package
 
 
 def native_returns(tmp):
@@ -197,5 +198,24 @@ int main(void) {
     subprocess.run([tmp/'read'], check=True)
 
 
+def inline_disposer_group(tmp):
+    """A second host sharing the buffer disposer also pins its inline definitions."""
+    cache, archive = tmp / "pricing-cache", tmp / "packed.vpkg"
+    rates = package(tmp, "rates", "pub fn fee(n:word):word => n +% 3\n")
+    packed = package(tmp, "packed", "pub import rates (fee)\npub fn quote(n:word):word => fee(n)\n", "rates")
+    buyer = package(tmp, "buyer", """import packed (fee, quote)
+pub fn pay(edit data:buffer<u8>, n:word):word => quote(n)
+pub fn current(data:&buffer<u8>, n:word):word => fee(n)
+""", "rates")
+    with (buyer / "vive.toml").open("a") as f:
+        f.write('packed={artifact="../packed.vpkg"}\n[exports]\ncurrent="vive_rate"\npay="vive_pay"\n'
+                '[native]\ninline=["vive_rate"]\n')
+    invoke(packed, cache, "pack", "-o", archive)
+    (rates / "lib.vive").write_text("pub fn fee(n:word):word => n +% 7\n")
+    invoke(buyer, cache, "build", error="rates@1/lib.vive::fee")
+    invoke(packed, cache, "pack", "--body", "fee", "-o", archive)
+    invoke(buyer, cache, "build", "-o", tmp / "rates.so")
+
+
 if __name__ == "__main__":
-    run(native_returns, open_edits, archived_lender)
+    run(native_returns, open_edits, archived_lender, inline_disposer_group)

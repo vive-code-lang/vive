@@ -545,9 +545,9 @@ The selected file takes the original file's role in `packet`. Its own
 directory determines relative imports, and diagnostics refer to the
 selected file. This rule applies to both `sources` and `interface`.
 A packed dependency retains its public
-contracts. Reference needs a checked body for every reachable worker.
-When several archives supply the same worker, one copy of the body
-suffices if their contracts agree. Use a published name such as
+contracts. Reference needs one matching body for each reachable
+worker. A [native link](#what-a-library-publishes) also checks definitions
+already embedded in callers. Use a published name such as
 `--body packet.valid` or include every body with
 `./vive package pack "$packet" --body '*' -o packets.vpkg`.
 If a relay publishes the worker as `Amount`, pack the relay with
@@ -5839,6 +5839,34 @@ in target and bytes. When the dependency graph stays the same, editing
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
 
+A prebuilt caller can already contain a worker's implementation. For
+example, two readers may inline the same private `charge` when they
+compile their quotes. Giving the worker the same summary and native
+object in both archives cannot establish which definition each quote
+used. An object entry in `package.json` lists embedded worker symbols
+under `definitions`, including those used to compute initializers.
+The archive can still omit optional checked bodies.
+
+If another issuer embeds the same worker, or the consumer uses a
+checked definition of it, each embedding issuer must supply that
+worker's matching checked body. This also applies when repacking.
+If two relays forward the same prebuilt quote, the linker can choose
+the copy with all the required bodies. Splitting its fee and rebate
+bodies between relays can let you call the opaque quote yet prevent
+you from repacking it with both definitions. A native call to a
+separate symbol follows the selected worker.
+
+For `Cannot compare an embedded implementation`, rebuild each listed
+dependency from the intended sources. Copy the exact `--body`
+argument in the diagnostic, including its shell quoting, and repeat
+it on any intermediate packs. For example, `--body 'charge@stock@1/lib.vive'`
+can select one private worker. The printed key works even when the
+worker came through a private import or shares its source label with
+another generated entry. `--body '*'` shares every available checked
+definition, including unrelated private ones. A new consumer approval
+cannot resolve a difference between two implementations. See the
+[paid invoice example](../tests/integration/packages/native_objects.py).
+
 A packed private procedure keeps its declared sibling even when that
 file is absent. The sibling must import the owner to call it. Selecting
 `std.btree` directly or through `std.btree_set` gives its private names
@@ -6049,7 +6077,8 @@ Even without `--body`, a relay can retain a checked body for a worker
 it never compiled. Suppose a new provider ships only a native object
 for `premium` that charges 17. The relay supplies only the earlier
 checked body that charges 11. If the declarations, bindings and other
-checked facts agree, the buyer can compile the relay’s body and pay
+checked facts agree and no prebuilt caller embedded the charge of 17,
+the buyer can compile the relay’s body and pay
 11 under the same approval. A call from a prebuilt object to the
 `premium` symbol also uses that selection. When no archive supplied
 the body together with the object, repacking builds the object from
