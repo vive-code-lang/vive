@@ -8,9 +8,7 @@ import Vive.Core.Result.Lists
 namespace Vive.Core.Check.CallTyping
 open Result
 
-def Brand (d f : Proc) (a s : Slot) :=
-  a.brand = s.brand ∨ (d.origin = f.origin ∧
-    a.brand.all (·.owner == f.origin) ∧ s.brand.all (·.owner == f.origin))
+export Typing (Brand)
 
 def Frame (d f : Proc) (bs : Substitution) (pair : Actual × Slot) :=
   let s := pair.2
@@ -71,10 +69,11 @@ private theorem one (ok : checkFrameArg (.ofProc d) original f bs i w arg = .ok 
   repeat' first | split at ok | contradiction
   all_goals
     rename_i given
-    simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,and_assoc] at given
-    rcases given with same | ⟨_,owner,left,right⟩
+    simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,and_assoc,Option.isNone_iff_eq_none] at given
+    rcases given with same | ⟨left,free | ⟨_,owner,right⟩⟩
     · exact .inl same
-    · exact .inr ⟨owner,owner ▸ left,owner ▸ right⟩
+    · exact .inr ⟨left,.inl free⟩
+    · exact .inr ⟨left,.inr ⟨owner,right⟩⟩
 
 private theorem arguments (ok : checkFrameArgs (.ofProc d) requested target bs xs fs = .ok ()) (positions : Order i xs) :
     Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d target bs a := by
