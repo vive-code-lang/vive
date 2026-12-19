@@ -6,6 +6,25 @@ from check import run
 from scoped_imports import invoke, package
 
 
+def indexed_frame(work):
+    tariff = """pub frame Rate rate:word unit:word
+  expose rate unit
+pub proc debit(edit charge:word, %Rate)
+  charge +%= rate *% 10 +% unit
+"""
+    purchase = """pub fn total(seed:word):word
+  rows:word[2] := ..0
+  rate := seed
+  unit := 1
+  invoke debit(edit rows[1], rate, unit)?
+  return rows[1]
+"""
+    till = package(work, "till", tariff + purchase)
+    assert invoke(till, "run", "--entry", "total", "--inputs", "3")["result"] == 31
+    buyer = package(work, "buyer", "import till (debit)\n" + purchase, "till")
+    invoke(buyer, error="frame mismatch")
+
+
 def declaration_names(work):
     firm = package(work, "firm", """pub type Cell = u8
 dynamic Reader(cursor)
@@ -415,4 +434,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, selected_defaults, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, selected_defaults, type_namespaces, registered_type_annotations, selected_families, indexed_frame)

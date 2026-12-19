@@ -84,8 +84,14 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
   let label := some (name path)
   -- An expanded instruction can belong to a template in another source file.
   let locate := fun (l : Line) => {l with file := if l.file == some path then label else l.file.map name}
+  -- Indexed editors can already have individual slots from a named frame.
+  let relocate := fun (p : Procedure) =>
+    {p with frame.entry := p.frame.entry.map fun
+      | .slot f@{brand := some b,..} => .slot {f with brand := some {b with owner := name b.owner}}
+      | f => f}
   return {m with file := label, declarations := m.declarations.map fun d =>
-    {d with header := locate d.header, body := d.body.map locate, callSites := d.callSites.map fun (i,fs) => (i,fs.map (·.map name))}}
+    {d with header := locate d.header, body := d.body.map locate, procedure := d.procedure.map relocate,
+            callSites := d.callSites.map fun (i,fs) => (i,fs.map (·.map name))}}
 
 /-- Schedule translations in source order. The collector can defer a
     diagnostic until its caller has checked that file's package boundary. -/

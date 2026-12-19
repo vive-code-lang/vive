@@ -104,6 +104,11 @@ can identify its declaration as `wire@1/lib.vive::Token`. The report
 uses the same notation for a private frame and for types that appear
 only on success or refusal. These labels carry no import rights.
 
+An [indexed edit](../tests/integration/packages/import_types.py) keeps
+each frame slot’s defining file. A caller in that file can pass individual
+places to a local handler. An importer cannot build the same frame from
+its own places, even if all field names are exposed.
+
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if
