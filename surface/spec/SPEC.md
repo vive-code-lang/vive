@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.519 / contract 531.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`.
+> **Paired edition 0.1-draft.520 / contract 532.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ee66feecd538746c943c48076a6fabecaa274766`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -7814,7 +7814,7 @@ test `value in low..=high` is false if the bounds are reversed.
 #### Shipping an integer procedure in a package
 
 <a id="s-infer-005"></a>
-**S-INFER-005 - Required generic bodies.** An exported generic procedure uses the [checked package mechanism](../../core/design/packages.md). Its required body and inferred requirements MUST survive packing without optional summaries. The caller can specialize the archived procedure at a local nominal type without the original source file. Rebuilding the archive with a changed body MUST invalidate dependent instances even if the header is unchanged.
+**S-INFER-005 - Required generic bodies.** An exported generic procedure uses the [checked package mechanism](../../core/design/packages.md). Packing MUST retain its required body and inferred requirements even if no client has requested an instance yet. The caller can specialize the archived procedure at a local nominal type without the original source file. Rebuilding the archive with a changed body MUST invalidate dependent instances even if the header is unchanged.
 
 <a id="s-infer-006"></a>
 **S-INFER-006 - Fixed parameter types.** Integer procedures can mix fixed and generic parameters. In `fn choose<T:integer>(left:bool, a b:T):T => if left then a else b`, `left` is a value argument. Changing it selects a different branch of the same instance. All occurrences of `T` MUST agree at the call. If the inputs and result leave a parameter undetermined, supply the full type list explicitly.
@@ -8596,7 +8596,7 @@ On transfer out of a scope, preserve the loans required by the selected continua
 
 Liveness asks whether the backing still exists. Validity asks whether the fact the caller relies on still holds. Advancing a cursor can invalidate a row view even while the cursor stays open. Resizing storage, resetting an arena or changing a generation can invalidate a witness. The checker must track which operations invalidate each fact. Generation-checked keys identify their issuer and generation. A finite key space needs an exhaustion policy because permanent rejection of stale keys limits reuse.
 
-The checker can preserve a fact across a helper call when the checked body establishes it on the relevant exit. For example, `insert_or_default` starts with an empty sparse table. Its helper inspects the table through a joined worker and attempts an insertion. Every refusal path preserves the original table, so the caller can still insert the default into the known vacant slot. A write before refusal invalidates that inference, including with a warm package cache. Package admission uses bodies in the same unit. Optional optimization summaries from other units carry no additional typing authority. [Insertion with a fallback](../../core/tests/integration/typed_modules/frame.vive) · [Core validity models](../../core/spec/SPEC.md#vc-006)
+The checker can preserve a fact across a helper call when the checked body establishes it on the relevant exit. For example, `insert_or_default` starts with an empty sparse table. Its helper inspects the table through a joined worker and attempts an insertion. Every refusal path preserves the original table, so the caller can still insert the default into the known vacant slot. A write before refusal invalidates that inference, including with a warm package cache. Package admission uses bodies in the same unit. Call summaries from other units carry no additional typing authority. [Insertion with a fallback](../../core/tests/integration/typed_modules/frame.vive) · [Core validity models](../../core/spec/SPEC.md#vc-006)
 
 ## Records, sums and generic code
 
@@ -9194,6 +9194,60 @@ publish the same promises as fresh admission. See the
 [open and fixed applications](../../core/design/packages.md#what-the-compiler-reuses)
 and the [approval procedure](../../core/design/packages.md#pin-a-public-promise).
 
+Suppliers of the same declaration MUST agree on the entire set
+of bindings it owns, including their worker targets and associated
+types. An ordinary generic owns its specializations even when the
+first type argument is nominal. For a method or policy, the nominal
+receiver’s declaration owns the binding. With a primitive receiver
+the method or policy itself owns the binding. Registrations from
+different owners combine, even when they select the same worker.
+
+Compare resolved declarations regardless of import names or
+supplier order. Check every copy, including two compiled dependencies.
+A copy with no bindings must agree with the others too. An added,
+missing or redirected exact tuple, receiver binding or implementation
+family conflicts even if no requested entry uses it. The checks
+on compiled applications, assumptions, native grants, inlined bodies
+and definitions still apply.
+
+For a shared worker, each supplier MUST keep the issued call
+summary with the worker. All copies MUST agree on the summary.
+For example, a compiled caller may have used a guarantee about
+the returned index to omit a bounds check. Repacking an object
+MUST preserve the evidence for that check.
+
+A linked program MUST use one implementation of each worker.
+Before admission, repacking or discarding duplicate definitions,
+compare every shared checked body in its normalized Core form.
+A native call by symbol MUST select the same implementation
+regardless of which other entries the client exports.
+
+Native objects for the same symbol MUST agree on the target and
+object bytes, embedded definitions, outgoing calls, foreign function
+signatures and runtime requirements. Their locations inside the
+archives are immaterial.
+
+A supplier MUST record the definitions embedded in each native
+object, including initializers and workers grouped in the same unit.
+When a build uses a checked definition of the same worker or
+another issuer also embeds it, each embedding issuer MUST provide
+the matching checked body. Apply the same rule when repacking.
+A later repack cannot make another issuer’s body evidence for
+the original object. Equal summaries or identical native objects
+do not establish this agreement. Refuse ambiguous overlaps,
+including distinct opaque issuers that embed the same worker.
+
+For a public name, `vive package contract DIR --entry NAME` reports
+the corresponding entry in the complete contract. For an exclusive
+slice, the public name’s `bindings` describe the bounded worker’s
+registered implementations. If the caller reaches a native authority
+through this worker, the authority’s `operations` identifies the
+public callee and its type arguments. A type that the supplier names in
+its public binding descriptions keeps that name in the operation.
+This includes methods of exported types. A reexport can publish a
+registration only if that registration is in its dependency graph.
+Public binding lists omit generated closure receivers.
+
 A reviewed type includes public parameterized alias applications in readable
 fields and reachable aliases. The declared supplier and the resolved type
 are both part of the public interface.
@@ -9259,7 +9313,7 @@ and the rest of the header MUST still match in full.
 
 For an integer parameter, the package contract records requirements on its type, carrier and bounds. The promise covers each distinct goal and the set of default selections it depends on. A replacement may relax a type requirement or limit it to fewer callers. A pinned integer or floating type already permits copying and forgetting. Integers are also keys, and every key supports ordering. The archive carries the generic body so a client can check each concrete instance, including instances at domains private to the client. [Inspect and pack an integer procedure](../design/private-domain-generics.md#import-an-integer-procedure)
 
-An optional optimizer summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. [Bounds checks in the optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
+A call summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. [Bounds checks in the optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
 
 #### Declaring spawn authority
 

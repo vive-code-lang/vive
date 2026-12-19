@@ -6,6 +6,69 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 520 / contract 532 — Use consistent workers and bindings across suppliers
+
+### Rebuild overlapping suppliers together
+
+Under VC-012 and S-MODULE-023, two copies of the same declaration must agree on the bindings it owns. An ordinary generic owns its specializations. A nominal receiver owns its implementations of a method or policy. For a primitive receiver the method or policy owns the binding. Registrations from different owners still combine. This applies to two compiled dependencies as well as a source dependency and an archive.
+
+Reissue every earlier compiled package. A format 6 archive could already have combined conflicting copies of one owner. Once combined, matching and conflicting copies could produce the same archive. Format 8 requires the check before issuance. The saved approval schema and native calling convention are unchanged.
+
+Suppose a supplier publishes `levy<T>`. Its default always succeeds and charges 7. A worker selected by `bind levy<u8> premium` charges 3, can refuse, and charges another 6 on success. You remove the binding from the supplier and call `levy<u8>`. In draft 519, adding a compiled dependency that still carried the old binding could make the same call charge 9 on success or 3 on refusal, even if no code called that dependency.
+
+Vive refuses that combination. After you remove the specialization everywhere and rebuild, both requests succeed and charge 7. An approval for the concrete caller can still match. To detect removal of the tuple, pin `bindings` on the public generic as well. That approval omits private worker names and bodies. Run both requests to check their actual charges and results.
+
+Adding a binding in just one copy or changing its target also conflicts. [Repack the affected dependencies](../migration.md#rebuild-packages-and-proofs). Use `vive package contract CLIENT --entry NAME` to select that entry from the complete offer. Keep your earlier approval until you’ve reviewed any changed obligations.
+
+### Use one implementation throughout a build
+
+A compiled caller can embed another worker’s body. A dependency can also [retain an earlier checked body](../../core/design/packages.md#what-the-compiler-reuses) even if you packed it without `--body`. A binding approval leaves the worker’s implementation open.
+
+For example, two brokers call the same private `charge` through different instances of a generic. One broker’s object embeds the worker. Another carries a checked body for use when the buyer instantiates the generic. If you change the fee from 17 to 11 in just one broker, subtracting the two prices could give 6. Either consistent deployment gives 0.
+
+Vive refuses such a build. This also applies when two separate suppliers embed the worker and neither supplies its checked body. Even identical standalone native objects cannot establish which definition each caller embedded.
+
+If Vive reports `Cannot compare an embedded implementation`, decide whether you can share that definition. To do so, repack each listed supplier with the diagnostic’s exact `--body` argument and shell quoting. Keep that body through each intervening repack. For the broker in this example, use `--body 'charge@stock@1/lib.vive'`. The archive then includes the private worker’s checked implementation. Review what you distribute.
+
+To keep the worker opaque, use one supplier and remove the route requiring a separate body. Rebuild all callers and test the complete buyer.
+
+When two archives supply the same native symbol, Vive compares the target, object bytes and recorded requirements. Even identical machine code can come with different lists of embedded definitions or calls by symbol. Rebuild the affected suppliers together for the same target, using the same sources, profiles and body selections. If two copies of a caller were compiled with different access to a helper’s body, make it available to both or let both call the helper by symbol.
+
+On successful coalescing, the [worker proofs](../../proofs/lean/ViveProofs/Packages/Registrations/Workers.lean) establish agreement on the summaries and checked bodies supplied to Core. The [binding proof](../../proofs/lean/ViveProofs/Packages/Registrations.lean) establishes that an absent binding stays absent after linking if every contributor supplies headers and the owning declaration. Use intact archives from trusted builds. The package driver, C compiler and native linker remain trusted.
+
+### Keep the facts used by compiled callers
+
+Remove `--no-summaries` from calls to `vive package pack`. Each worker carries its issued call summary in `interface.json`. There is no separate `optimization.json`. You can still deliver an object without an optional checked body. Generic definitions needed to make new instances still travel with the package under S-INFER-005.
+
+VC-005 and VC-012 require agreement on the facts a compiled caller could have used. For example, a reader can omit a bounds check if a successful index worker guarantees eight bytes are available. A different implementation with the same signature might guarantee only two. Earlier archives could erase the evidence for the omitted check. Vive refuses to combine those suppliers, even if the caller’s earlier approval would match.
+
+If the compiler reports conflicting effects, choose the intended worker and rebuild the dependencies that carry it. Test short inputs with the complete set of suppliers.
+
+### Review mutable slice approvals
+
+Check specializations of functions that edit a mutable slice. An earlier approval could omit an override of the slice worker. The updated `bindings` field reports it under the public function or its reexport. If you keep the override, you may need to renew the approval. Removing the override to recover a matching approval can change what the function does or charges. For a public slice worker, `--body MODULE.NAME` selects the checked implementation behind that name.
+
+The standard library declares the following methods without a default.
+Their corrected `bindings.default` is `false`. Review approvals that
+recorded `true` and check which implementation your call selects.
+
+| Standard module | Methods to review |
+| --- | --- |
+| [`std.slice_visit_mut`](../../core/std/slice_visit_mut.vive) | `visit_mut_chunk` |
+| [`std.slice_chunks_mut`](../../core/std/slice_chunks_mut.vive) | `visit_mut_chunk`, `visit_mut_chunk_pair` |
+| [`std.slice_chunk_rows`](../../core/std/slice_chunk_rows.vive) | `visit_mut_chunk_rows` |
+| [`std.slice_disjoint_mut`](../../core/std/slice_disjoint_mut.vive) | `visit_disjoint_mut` |
+
+Under VC-012 and VC-013, check the caller’s `providers` too when a public procedure takes a mutable slice and reaches native code. Earlier reports could omit the procedure from an authority’s `operations`. Each operation now identifies the public callee and its type arguments, even through a private import. An approval that pins only the caller’s `providers` can now fail, even when the symbols are unchanged.
+
+For example, `moveIn<u8>` can reach one C function and `moveOut<word>` another. Exchanging the functions keeps both authorities available. An earlier approval could miss the change, even if it turned a successful edit into a partial edit and a refusal. Compare each operation with the symbol it reaches and exercise both exits before [approving the revised providers](../../core/design/packages.md#review-native-authorities). The approval leaves the order and number of calls to the program.
+
+A type named in the supplier’s published `bindings.referencedTypes` can also appear in `operations`. This includes methods of exported types. Review approvals that hid such a name or pinned compiler-generated closure receivers. Public binding lists now omit those generated receivers. If two arguments are private and their public descriptions look identical, a `providers` approval can still match after the two roles exchange fees. Publish the relevant binding through the supplier or a reexport if clients need to distinguish them. Otherwise, pin the supplier revision and test the price under each role.
+
+### Check edits after a refused binary16 conversion
+
+Under VC-003 and VC-013, a caller that handles refusal from a binary16 conversion keeps any edits it makes on that path. Widening an encoding above 65,535 refuses. With a C driver that lacks binary16 support, either direction can refuse. Rebuild callers that use these conversions and test their recovery path. The [example](../../core/tests/integration/ambient_f32/half.vive) inserts a word on refusal and reads the new length after the helper returns.
+
 ## Draft 519 / contract 531 — Check forwarded workers and protect open places
 
 VC-012, VC-013 and S-MODULE-023 cover the promises a package publishes and the host grants a client needs. A caller can supply a new method binding. A generic worker that forwards `pick<T>` cannot promise freedom from faults, worker safety, isolation or an empty effect set just because every binding visible to the supplier has those properties. This also applies to a reexport and to a method with a default. Check the selected worker and its grants for a concrete call.
@@ -12233,3 +12296,5 @@ Interface review at `145394ecc387c75301a03ee49ca2f38586924670`: Keep inferred ty
 Interface review at `9ffe70c0116a450364c10e4e1b168d398e4c0b7b`: Reviewed transparent alias parameters, nominal identity, hyphenated names, lexical binding, authored parameter modes, closed public template defaults and typed catalog selections in both source readers. Checked signed template inputs and literal suffixes, fixed worker inputs, fresh result conversions, expected numeric types and typed peers, inferred loans, scheduled retirement of intermediate references, scalar reads in operand order, array and loan notation on specialization bindings, repeated fields, expression refusals and ambient arithmetic against the paired grammar and source fixtures. Reviewed issued declarations, ordered data, method choices and reached host grants across live and archived suppliers, including storage hooks and rebuilds. Compared the public coverage results and the retained Core policy checks. Reconciled the proof inventory for catalog rows, native loops, declarations, authority propagation and the affected obligations. Compared the anonymous numeric conversion rule against source revision `b460b22652`. At engineering revision `bdd33607e9`, the same 2,065 of 3,692 tracked file queries and all 32 admitted package queries retained their public coverage verdicts. Previously accepted forms that changed in additional source probes include repeated arrays of `Twin(.(x), 0)` and `id(if t then .(x) else .(x))`. Writing `word(x)` for the intended word inputs preserved the selected specialization. Reviewed Boolean predicates, the physical result slots, native consumer examples, retained permissions and updated authored library proofs. A caller can select a different worker and calculate at a different width under the same permissions. The migration gives a worked example and an operand-level conversion. The Boolean `os_timed_out` still proves its rendered worker and source claims. Its two optional export reports, previously marked unsupported, no longer appear. The C export still requires foreign trust. Compared inferred worker prices with explicit specializations and earlier approvals. Reversed and reordered match arms with fresh, typed and discarded results, shared product fields, scalar loans and late refusals. Confirmed prior edits and disposal of temporary owners. Tested byte widths, packed cuts, writable views and indexed shared reads. Compared cached and fresh readers before and after adding and removing a specialized worker from a partially applied receiver. Checked that a discarded result retains its type across the arms. Compared statement branches that deliberately pay different fees. Checked caller-bound generic types in typed and borrowed results. At source revision `9ffe70c011`, 155,793 file and 10,771 package coverage verdicts, including their first unsupported sites, agree with engineering revision `163a94ed8d`. Repeated the `ticket<word>` migration in the installed Linux x86-64 compiler and checked the edit at the refusal boundary.
 
 Interface review at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`: Reviewed forwarded workers, package promises and partial type applications, detached fields in both openings, cursor and filter proofs, result places, vacant defaults, the format-6 rebuild and nested call handling.
+
+Interface review at `ee66feecd538746c943c48076a6fabecaa274766`: Reviewed the format 8 implementation and agreement proofs for shared bindings, call summaries and checked bodies. Compared complete and selected offers, native embedding records, returned index bounds, repacks and earlier approvals for ordinary and slice workers. Checked partial edits, authority names and conversion refusals. Reviewed result publication and typed reads, including changes to operand inference, generated loops, loan checks, declaration lookup and numeric bounds for array edits.

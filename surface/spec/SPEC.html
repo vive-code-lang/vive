@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.519 / contract 531<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8c35e8e4bd6205fd92ab49261e64aacdc86a42a2">8c35e8e</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.520 / contract 532<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ee66feecd538746c943c48076a6fabecaa274766">ee66fee</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -7160,7 +7160,7 @@ Equality, ordering and interval membership produce <code>bool</code>. The inclus
 test <code>value in low..=high</code> is false if the bounds are reversed.</p>
 <h4 id="shipping-an-integer-procedure-in-a-package">Shipping an integer procedure in a package</h4>
 <p><a id="s-infer-005"></a>
-<strong>S-INFER-005 - Required generic bodies.</strong> An exported generic procedure uses the <a href="../../core/design/packages.md">checked package mechanism</a>. Its required body and inferred requirements MUST survive packing without optional summaries. The caller can specialize the archived procedure at a local nominal type without the original source file. Rebuilding the archive with a changed body MUST invalidate dependent instances even if the header is unchanged.</p>
+<strong>S-INFER-005 - Required generic bodies.</strong> An exported generic procedure uses the <a href="../../core/design/packages.md">checked package mechanism</a>. Packing MUST retain its required body and inferred requirements even if no client has requested an instance yet. The caller can specialize the archived procedure at a local nominal type without the original source file. Rebuilding the archive with a changed body MUST invalidate dependent instances even if the header is unchanged.</p>
 <p><a id="s-infer-006"></a>
 <strong>S-INFER-006 - Fixed parameter types.</strong> Integer procedures can mix fixed and generic parameters. In <code>fn choose&lt;T:integer&gt;(left:bool, a b:T):T =&gt; if left then a else b</code>, <code>left</code> is a value argument. Changing it selects a different branch of the same instance. All occurrences of <code>T</code> MUST agree at the call. If the inputs and result leave a parameter undetermined, supply the full type list explicitly.</p>
 <p><a href="../../core/tests/integration/integers/generic.vive">Integer examples</a> · <a href="https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#s-infer-003">Earlier numeric scheme rules</a></p>
@@ -7861,7 +7861,7 @@ pub fn omit_tag(src:bytes) -&gt; data:bytes@src
 <p><a id="vc-006"></a></p>
 <h3 id="vc-006-liveness-is-not-validity"><span class="rule-id"><a href="#vc-006">VC-006</a> · <a href="../../core/spec/SPEC.html#vc-006" aria-label="Core rule VC-006">Core rule</a></span>Liveness is not validity</h3>
 <p>Liveness asks whether the backing still exists. Validity asks whether the fact the caller relies on still holds. Advancing a cursor can invalidate a row view even while the cursor stays open. Resizing storage, resetting an arena or changing a generation can invalidate a witness. The checker must track which operations invalidate each fact. Generation-checked keys identify their issuer and generation. A finite key space needs an exhaustion policy because permanent rejection of stale keys limits reuse.</p>
-<p>The checker can preserve a fact across a helper call when the checked body establishes it on the relevant exit. For example, <code>insert_or_default</code> starts with an empty sparse table. Its helper inspects the table through a joined worker and attempts an insertion. Every refusal path preserves the original table, so the caller can still insert the default into the known vacant slot. A write before refusal invalidates that inference, including with a warm package cache. Package admission uses bodies in the same unit. Optional optimization summaries from other units carry no additional typing authority. <a href="../../core/tests/integration/typed_modules/frame.vive">Insertion with a fallback</a> · <a href="../../core/spec/SPEC.html#vc-006">Core validity models</a></p>
+<p>The checker can preserve a fact across a helper call when the checked body establishes it on the relevant exit. For example, <code>insert_or_default</code> starts with an empty sparse table. Its helper inspects the table through a joined worker and attempts an insertion. Every refusal path preserves the original table, so the caller can still insert the default into the known vacant slot. A write before refusal invalidates that inference, including with a warm package cache. Package admission uses bodies in the same unit. Call summaries from other units carry no additional typing authority. <a href="../../core/tests/integration/typed_modules/frame.vive">Insertion with a fallback</a> · <a href="../../core/spec/SPEC.html#vc-006">Core validity models</a></p>
 </section><section class="chapter"><h2 id="records-sums-and-generic-code">Records, sums and generic code</h2>
 <p><a id="vc-007"></a></p>
 <h3 id="vc-007-values-compose-their-duties"><span class="rule-id"><a href="#vc-007">VC-007</a> · <a href="../../core/spec/SPEC.html#vc-007" aria-label="Core rule VC-007">Core rule</a></span>Values compose their duties</h3>
@@ -8471,6 +8471,53 @@ After a binding or implementation changes, an incremental build MUST
 publish the same promises as fresh admission. See the
 <a href="../../core/design/packages.md#what-the-compiler-reuses">open and fixed applications</a>
 and the <a href="../../core/design/packages.md#pin-a-public-promise">approval procedure</a>.</p>
+<p>Suppliers of the same declaration MUST agree on the entire set
+of bindings it owns, including their worker targets and associated
+types. An ordinary generic owns its specializations even when the
+first type argument is nominal. For a method or policy, the nominal
+receiver’s declaration owns the binding. With a primitive receiver
+the method or policy itself owns the binding. Registrations from
+different owners combine, even when they select the same worker.</p>
+<p>Compare resolved declarations regardless of import names or
+supplier order. Check every copy, including two compiled dependencies.
+A copy with no bindings must agree with the others too. An added,
+missing or redirected exact tuple, receiver binding or implementation
+family conflicts even if no requested entry uses it. The checks
+on compiled applications, assumptions, native grants, inlined bodies
+and definitions still apply.</p>
+<p>For a shared worker, each supplier MUST keep the issued call
+summary with the worker. All copies MUST agree on the summary.
+For example, a compiled caller may have used a guarantee about
+the returned index to omit a bounds check. Repacking an object
+MUST preserve the evidence for that check.</p>
+<p>A linked program MUST use one implementation of each worker.
+Before admission, repacking or discarding duplicate definitions,
+compare every shared checked body in its normalized Core form.
+A native call by symbol MUST select the same implementation
+regardless of which other entries the client exports.</p>
+<p>Native objects for the same symbol MUST agree on the target and
+object bytes, embedded definitions, outgoing calls, foreign function
+signatures and runtime requirements. Their locations inside the
+archives are immaterial.</p>
+<p>A supplier MUST record the definitions embedded in each native
+object, including initializers and workers grouped in the same unit.
+When a build uses a checked definition of the same worker or
+another issuer also embeds it, each embedding issuer MUST provide
+the matching checked body. Apply the same rule when repacking.
+A later repack cannot make another issuer’s body evidence for
+the original object. Equal summaries or identical native objects
+do not establish this agreement. Refuse ambiguous overlaps,
+including distinct opaque issuers that embed the same worker.</p>
+<p>For a public name, <code>vive package contract DIR --entry NAME</code> reports
+the corresponding entry in the complete contract. For an exclusive
+slice, the public name’s <code>bindings</code> describe the bounded worker’s
+registered implementations. If the caller reaches a native authority
+through this worker, the authority’s <code>operations</code> identifies the
+public callee and its type arguments. A type that the supplier names in
+its public binding descriptions keeps that name in the operation.
+This includes methods of exported types. A reexport can publish a
+registration only if that registration is in its dependency graph.
+Public binding lists omit generated closure receivers.</p>
 <p>A reviewed type includes public parameterized alias applications in readable
 fields and reachable aliases. The declared supplier and the resolved type
 are both part of the public interface.
@@ -8526,7 +8573,7 @@ An explicit <code>"partial":true</code> in the saved template may omit names ins
 the <code>referencedTypes</code> and <code>referencedFrames</code> maps. Every named dependency
 and the rest of the header MUST still match in full.</p>
 <p>For an integer parameter, the package contract records requirements on its type, carrier and bounds. The promise covers each distinct goal and the set of default selections it depends on. A replacement may relax a type requirement or limit it to fewer callers. A pinned integer or floating type already permits copying and forgetting. Integers are also keys, and every key supports ordering. The archive carries the generic body so a client can check each concrete instance, including instances at domains private to the client. <a href="../design/private-domain-generics.md#import-an-integer-procedure">Inspect and pack an integer procedure</a></p>
-<p>An optional optimizer summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. <a href="../../core/design/loop-optimizer.md#when-a-check-can-disappear">Bounds checks in the optimizer</a></p>
+<p>A call summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. <a href="../../core/design/loop-optimizer.md#when-a-check-can-disappear">Bounds checks in the optimizer</a></p>
 <h4 id="declaring-spawn-authority">Declaring spawn authority</h4>
 <p><a id="s-effect-001"></a>
 <strong>S-EFFECT-001 — Spawn authority.</strong> A public <code>fn</code>, <code>proc</code> or method that can launch Vive workers MUST declare <code>!{spawn}</code>. Write the bound once, after the result and refusal clauses, before an expression body or provider binding. For example, in <code>pub fn pair(take a b:Job) -&gt; x y:Value ! a b !{spawn}</code>, <code>! a b</code> returns the jobs on refusal. The separate <code>!{spawn}</code> authorizes launch. An inline body keeps the same implicit result with or without the authority bound. A <a href="../../core/spec/SPEC.html#packed-byte-maps">packed-byte map</a> follows these rules as a generated procedure. Write its bound last.</p>
@@ -10294,5 +10341,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 8c35e8e4bd6205fd92ab49261e64aacdc86a42a2 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ee66feecd538746c943c48076a6fabecaa274766 -->
 </body></html>

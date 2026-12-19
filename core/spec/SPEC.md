@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.519 / contract 531.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`.
+> **Paired edition 0.1-draft.520 / contract 532.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ee66feecd538746c943c48076a6fabecaa274766`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -775,9 +775,9 @@ A [Surface input](../../surface/spec/SPEC.md#s-infer-001) gets its type and acce
 
 #### Calls across package boundaries
 
-The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. A driver inherits its declared callback’s mandatory read conditions under the bound type arguments. Release and file API reports distinguish a body’s own read conditions from those passed to a selected method. An application found only while checking unreachable instructions carries `"reachable":false`. The same marker on an `ownerRead` duty means only such checks request preservation of that input. On either entry, `checkedBy` lists alternative paths through input checks. A mandatory loan reached by a positional input check can carry `ifChecked` conditions on inputs and type arguments. A replacement can restrict when such an obligation applies. Optional effect summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. [Package format and build profile](../design/packages.md)
+The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. A driver inherits its declared callback’s mandatory read conditions under the bound type arguments. Release and file API reports distinguish a body’s own read conditions from those passed to a selected method. An application found only while checking unreachable instructions carries `"reachable":false`. The same marker on an `ownerRead` duty means only such checks request preservation of that input. On either entry, `checkedBy` lists alternative paths through input checks. A mandatory loan reached by a positional input check can carry `ifChecked` conditions on inputs and type arguments. A replacement can restrict when such an obligation applies. Issued call summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. [Package format and build profile](../design/packages.md)
 
-A package module lists its files under `sources`. An optional `interface` declares ordinary function headers without bodies. `implements NAME in FORMALS` names all frame positions, marking each vacant place with `?`. It inherits the declaration’s types, input permissions and exits. The published header uses the declared role names for arguments and loan roots. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A Surface body resolves local types, signatures and short calls in its own scope. A labelled call names its worker explicitly. An instruction label such as `places:` or `signature:` belongs to the body through its closing `end`. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
+A package module lists its files under `sources`. An optional `interface` declares ordinary function headers without bodies. `implements NAME in FORMALS` names all frame positions, marking each vacant place with `?`. It inherits the declaration’s types, input permissions and exits. The published header uses the declared role names for arguments and loan roots. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A Surface body resolves local types, signatures and short calls in its own scope. A labelled call names its worker explicitly. An instruction label such as `places:` or `signature:` belongs to the body through its closing `end`. A source or compiled import must supply the mandatory call contract. Call summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 
 Package native placement can group a private worker with its callers
 when they belong to one planned object. Public/exported workers and workers
@@ -788,7 +788,7 @@ method and resident references.
 replacements and local or separate worker requests. Only workers reached by
 selected calls or prebuilt imports become implicit roots for grant checking.
 `archiveWorkers` carries producer ownership. These inputs are independent of
-optional effect summaries. Keep the package driver and compiler protocol paired.
+the issued call summaries. Keep the package driver and compiler protocol paired.
 Placement preserves declared exits, writebacks, faults and grants. Native
 rendering and linking remain trusted.
 
@@ -3331,6 +3331,60 @@ publish the same promises as fresh admission. See the
 [open and fixed applications](../../core/design/packages.md#what-the-compiler-reuses)
 and the [approval procedure](../../core/design/packages.md#pin-a-public-promise).
 
+Suppliers of the same declaration MUST agree on the entire set
+of bindings it owns, including their worker targets and associated
+types. An ordinary generic owns its specializations even when the
+first type argument is nominal. For a method or policy, the nominal
+receiver’s declaration owns the binding. With a primitive receiver
+the method or policy itself owns the binding. Registrations from
+different owners combine, even when they select the same worker.
+
+Compare resolved declarations regardless of import names or
+supplier order. Check every copy, including two compiled dependencies.
+A copy with no bindings must agree with the others too. An added,
+missing or redirected exact tuple, receiver binding or implementation
+family conflicts even if no requested entry uses it. The checks
+on compiled applications, assumptions, native grants, inlined bodies
+and definitions still apply.
+
+For a shared worker, each supplier MUST keep the issued call
+summary with the worker. All copies MUST agree on the summary.
+For example, a compiled caller may have used a guarantee about
+the returned index to omit a bounds check. Repacking an object
+MUST preserve the evidence for that check.
+
+A linked program MUST use one implementation of each worker.
+Before admission, repacking or discarding duplicate definitions,
+compare every shared checked body in its normalized Core form.
+A native call by symbol MUST select the same implementation
+regardless of which other entries the client exports.
+
+Native objects for the same symbol MUST agree on the target and
+object bytes, embedded definitions, outgoing calls, foreign function
+signatures and runtime requirements. Their locations inside the
+archives are immaterial.
+
+A supplier MUST record the definitions embedded in each native
+object, including initializers and workers grouped in the same unit.
+When a build uses a checked definition of the same worker or
+another issuer also embeds it, each embedding issuer MUST provide
+the matching checked body. Apply the same rule when repacking.
+A later repack cannot make another issuer’s body evidence for
+the original object. Equal summaries or identical native objects
+do not establish this agreement. Refuse ambiguous overlaps,
+including distinct opaque issuers that embed the same worker.
+
+For a public name, `vive package contract DIR --entry NAME` reports
+the corresponding entry in the complete contract. For an exclusive
+slice, the public name’s `bindings` describe the bounded worker’s
+registered implementations. If the caller reaches a native authority
+through this worker, the authority’s `operations` identifies the
+public callee and its type arguments. A type that the supplier names in
+its public binding descriptions keeps that name in the operation.
+This includes methods of exported types. A reexport can publish a
+registration only if that registration is in its dependency graph.
+Public binding lists omit generated closure receivers.
+
 A pinned `bindings` MUST preserve the selected generic’s default,
 exact tuples, receivers, families, associated types and reachable layouts.
 It includes public target identities and declared bounds. It excludes
@@ -3396,7 +3450,7 @@ The `requires` list records integer requirements for each generic type. A litera
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 
-A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
+A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. Without applicable evidence and a valid proof, the caller keeps the ordinary check. Such summaries give no typing authority.
 
 Surface reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. An ordinary Surface expression passes refusal to the active handler or the procedure’s refusal exit. A trailing `?` on the expression is invalid. A physical call can omit its refusal edge only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
 
@@ -6057,10 +6111,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/8c35e8e4bd6205fd92ab49261e64aacdc86a42a2/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ee66feecd538746c943c48076a6fabecaa274766/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 8c35e8e4bd6205fd92ab49261e64aacdc86a42a2:core/Vive/Core/Check.lean
+git show ee66feecd538746c943c48076a6fabecaa274766:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

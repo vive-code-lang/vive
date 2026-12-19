@@ -613,11 +613,11 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Format 6 requires rebuilding every earlier `.vpkg`, including libraries
-that use no policies. A format 4 archive can promise that a generic
-worker cannot fault even though a later client can select a policy
-implementation that traps. The compiler rejects the archive before
-checking a client's saved approval.
+Format 8 requires rebuilding every earlier `.vpkg`. Format 6
+could combine different bindings owned by the same declaration.
+An archive could also lose evidence that a compiled caller used
+to omit a bounds check. The compiler rejects earlier archives
+before checking a client’s saved approval.
 
 Start with suppliers that have no dependencies. From reviewed source,
 run `vive package pack DIR -o NAME.vpkg` with the original `--body`
@@ -629,7 +629,7 @@ matches. [Make the width explicit](#keep-the-intended-arithmetic-width)
 when needed and repack the supplier. Once its behavior is correct,
 rebuild its consumers in dependency order, keeping their existing
 approvals. If a promise fails on the new archive, review the changed
-contract before deciding whether to replace the promise. Format 6
+contract before deciding whether to replace the promise. Format 8
 preserves the saved approval schema and the native calling convention.
 
 Before repacking, [review receiver and interface bindings](../core/design/packages.md#review-procedure-obligations).
@@ -648,6 +648,33 @@ example, a library used the default for `Rate<word>`. If you add
 `bind Rate<word> flat`, rebuild that library against the new binding,
 even if the call is in a private worker your program never uses.
 Refreshing the lock or changing an approval leaves the archived selection intact.
+
+If suppliers disagree on bindings owned by a shared declaration,
+rebuild the dependencies that carry it together. Two archives can
+disagree even if the program never calls either of them. A new
+specialization in just one copy also counts. See the
+[example with an earlier fee](spec/CHANGES.md#rebuild-overlapping-suppliers-together).
+
+Drop `--no-summaries` from pack commands. Each worker keeps its
+issued call summary even when supplied as an object without its body.
+If two suppliers disagree on effects, choose one definition and repack
+both. A compiled reader could already have
+[omitted a bounds check](spec/CHANGES.md#keep-the-facts-used-by-compiled-callers)
+based on the earlier worker’s guarantee.
+
+An earlier build could embed one implementation in a native caller
+and select another elsewhere. Format 8 refuses such an overlap.
+If you can share that implementation, repack each listed supplier
+with the exact `--body` argument in the diagnostic. [Carry it through each relay](spec/CHANGES.md#use-one-implementation-throughout-a-build).
+
+If a procedure takes a mutable slice, inspect the bindings under its
+public name. [Review the affected standard methods](spec/CHANGES.md#review-mutable-slice-approvals).
+Removing an override to make an earlier approval match can change
+which worker runs. Earlier native approvals could also omit the
+public slice callee from `operations`. Check [which native symbols
+it can call](../core/design/packages.md#review-native-authorities)
+and the effects on both exits before renewing `providers`. Review
+any earlier binding list that included generated closure receivers.
 
 When refreshing a [public promise](../core/design/packages.md#pin-a-public-promise),
 check the input and result types in `frame.logical.slotTypes`. If a slot
