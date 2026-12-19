@@ -1,0 +1,209 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+index bc7ac290e92..bf0c0266743 100644
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -383,18 +383,21 @@ namespace tree
+         node = nodes[node + 10]
+     owner.new path words ?
+ 
+-  # Every frame holds its terminal key offset plus nine. At a leaf the
+-  # second word is another encoded offset. At a branch it is the number
+-  # of separators remaining after the pending one, from zero through eight.
+-  fn push_path edit path depth, node count child reverse pos
+-    last := node + 9 + (if reverse == 0 then count else 1)
+-    here := node + 10 + pos
+-    if child != 0 then here = if reverse == 0 then last - here else pos
+-    static for field in [last, here]
+-      path[depth] = field
+-      depth++
+-
+-  fn spine edit nodes:&owner edit path depth, start reverse
++  # Cache the newest run's far edge at the stack origin. Each open
++  # branch saves its own pending count and far edge after the cache.
++  # Depth counts branch words in its high bits and pending leaf keys
++  # in the low four. Visiting a leaf only decrements that count.
++  fn push_path edit path depth, node count child reverse pos floor
++    base := floor + (depth >> 4)
++    edge := if reverse == 0 then node + count + 1 else node
++    left := if reverse == 0 then count - pos else pos + 1
++    path[floor] = edge
++    if child != 0
++      path[base + 2] = edge
++      path[base + 1] = left
++    depth += if child == 0 then left else 32
++
++  fn spine edit nodes:&owner edit path depth, start reverse floor
+     node := start
+     while node != 0
+       count := nodes[node]
+@@ -415,7 +418,7 @@ namespace tree
+     invoke path view .. ?
+     using on fail path
+     depth := 0
+-    invoke spine view .. root reverse ?
++    invoke spine view .. root reverse 0 ?
+     direction := reverse
+     pack cur .. direction
+ 
+@@ -450,7 +453,7 @@ namespace tree
+       invoke bound_step .. ?
+       pos := if reverse == 0 then cut else cut - 1
+       if pos < count
+-        push_path(..)
++        push_path(.., 0)
+       node = next
+     used = depth
+ 
+@@ -466,29 +469,31 @@ static for (kind, direction) in [(seek, 0), (seek_back, 1)]
+ 
+ namespace tree
+   arithmetic wrapping
+-  fn advance nodes:&owner edit path depth, reverse -> slot
+-    guard depth != 0
+-    frame := depth - 2
+-    next := depth - 1
+-    last := path[frame]
++  fn advance nodes:&owner edit path depth, reverse floor -> slot
++    base := floor + (depth >> 4)
++    left := depth & 15
++    if left != 0
++      edge := path[floor]
++      depth--
++      key := if reverse == 0 then edge - left else edge + left
++      return nodes[key]
++    guard depth >= 32
++    next := base - 1
+     pos := path[next]
+-    if pos >= 9
+-      if pos == last then depth = frame
+-      else path[next] = if reverse == 0 then pos + 1 else pos - 1
+-      return nodes[pos - 9]
+-    if pos == 0 then depth = frame
++    far := path[base]
++    if pos == 1 then depth -= 32
+     else path[next] = pos - 1
+-    at := if reverse == 0 then last - pos else last + pos
+-    child := nodes[at + word(reverse == 0)]
+-    spine(.., child, reverse)
+-    return nodes[at - 9]
++    at := if reverse == 0 then far - pos else far + pos
++    child := nodes[at + 9 + word(reverse == 0)]
++    spine(.., child, reverse, floor)
++    return nodes[at]
+ 
+ namespace btree
+   arithmetic wrapping
+   # Leave the slot vacant until the visit closes. Retain always
+   # lends in the forward direction.
+   fn lend<K,V> reverse edit cur(tree path depth) -> slot, key, value
+-    using on fail slot = tree_advance(&tree.nodes, ..)
++    using on fail slot = tree_advance(&tree.nodes, .., 0)
+     slots.take tree.entries slot item ?
+     unpack item ..
+ 
+@@ -610,13 +615,15 @@ namespace tree
+ 
+   fn side_try_clone edit side(..) -> copy:TreeSide
+     using on fail other := owner.new(path.len)
+-    for i in ..depth
++    # Copy the cached edge and the open branches of a live side.
++    used := if depth == 0 then 0 else (depth >> 4) +% 1
++    for i in ..used
+       other[i] = path[i]
+     return .(move other, depth)
+ 
+   fn side_next edit nodes:&owner edit side, reverse edit handle
+     with edit side as ..
+-      if try invoke advance(..)
++      if try invoke advance(.., 0, slot)
+         handle = slot +% 1
+       else
+         handle = 0
+@@ -629,7 +636,7 @@ namespace tree
+       static else
+         using on fail path := path(..)
+         depth := 0
+-        invoke spine .. root reverse ?
++        invoke spine .. root reverse 0 ?
+       pack side ..
+       next := 0
+       side_next(.., edit next)
+@@ -868,7 +875,7 @@ namespace btree_into
+   pub fn iter<K,V> take tree -> iter ! tree
+     split := tree.links.len >> 1
+     with move tree as ..
+-      front, back := 0, split
++      front, back := 0, 0
+       pack iter nodes entries links ..
+ 
+   pub fn len<K,V>(&iter) -> left => iter.entries.len
+@@ -882,11 +889,11 @@ static for step reverse depth in IntoEnds
+     current := &iter
+     guard current.entries.len != 0
+     view := &nodes
+-    # With unread entries left, a stack at its floor has yet to open.
++    # Each depth is relative to its side of the shared path.
+     select.nz floor reverse split 0
+-    if depth == floor
+-      invoke tree_spine view path depth root reverse ?
+-    slot := tree_advance(view, edit path, edit depth, reverse)
++    if depth == 0
++      invoke tree_spine view path depth root reverse floor ?
++    slot := tree_advance(view, edit path, edit depth, reverse, floor)
+     slots.take entries slot pair ?
+ 
+ pub fn btree_into_release_empty<K,V> take iter ! iter
+@@ -1054,7 +1061,7 @@ namespace btree
+         with move cursor as ..
+           if removed != 0
+             view := &tree.nodes
+-            while try invoke tree_advance(view, ..)
++            while try invoke tree_advance(view, .., 0, slot)
+               while !try owner.store(tree.links, slot, head)
+                 continue
+               head = slot + 1
+@@ -1072,7 +1079,7 @@ namespace btree_retain_read
+   pub fn next<K,V> [wrapping] take scan -> visit ! scan
+     let slot
+     with edit scan.cursor as ..
+-      invoke tree_advance &tree.nodes .. ?
++      invoke tree_advance &tree.nodes .. 0 slot ?
+     pack visit ..
+ 
+   pub fn key<K,V> edit visit:&BTreeReadVisit<K,V> -> key:&K => &visit.scan.cursor.tree.entries[visit.slot].key
+@@ -1166,7 +1173,7 @@ namespace tree
+   fn chain_handles edit nodes:&owner edit path depth links, count -> head
+     prev := 0
+     repeat count
+-      slot := advance(.., 0)
++      slot := advance(.., 0, 0)
+       links[slot] = prev
+       prev = slot + 1
+     return prev
+@@ -1180,7 +1187,7 @@ namespace tree
+     kept := total - count
+     low := if high == 0 then count else kept
+     depth := 0
+-    invoke spine &nodes small.nodes depth root 0 ?
++    invoke spine &nodes small.nodes depth root 0 0 ?
+     moving := chain_handles(&nodes, edit small.nodes, .., low)
+     staying := chain_handles(&nodes, edit small.nodes, .., total - low)
+     if high != 0 then moving, staying = staying, moving
+@@ -1238,7 +1245,7 @@ namespace btree
+   # Walk both spines from the front. The output owns the original pairs in
+   # dense, ascending slots.
+   fn take_next<K,V> edit iter(..) -> item
+-    slot := tree_advance(&nodes, edit path, edit front, 0)
++    slot := tree_advance(&nodes, edit path, edit front, 0, 0)
+     slots.take entries slot item ?
+ 
+   fn put_next<K,V> edit entries take item
+@@ -1263,7 +1270,7 @@ namespace btree
+     right := btree_into_iter(move other)
+     unpack result ..
+     static for iter in [left, right]
+-      while !try invoke tree_spine(&iter.nodes, iter.path, iter.front, iter.root, 0)
++      while !try invoke tree_spine(&iter.nodes, iter.path, iter.front, iter.root, 0, 0)
+         continue
+     # Advance only the side just written. If it runs out, the opposite
+     # pair is still live and must go first when draining that side.

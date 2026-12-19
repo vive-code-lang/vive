@@ -64,8 +64,8 @@ jobs:
           DRAFT_SOURCES: ${{ inputs.draft_sources }}
           STUDY: ${{ inputs.study }}
         run: |
-          if [[ "$STUDY" == variants && ( "$BASELINE_RUN" != 50394411538 || "$CANDIDATE_RUN" != 50394411538 || "$DRAFT_SOURCES" != false ) ]]; then
-            echo "::error::Use run 50394411538 for both variants inputs and disable draft sources."
+          if [[ "$STUDY" == variants && ( "$BASELINE_RUN" != "$CANDIDATE_RUN" || "$DRAFT_SOURCES" != false ) ]]; then
+            echo "::error::Use the same wheel run for both variants inputs and disable draft sources."
             exit 1
           fi
           results="$RUNNER_TEMP/results"
@@ -148,7 +148,7 @@ jobs:
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
             --out "$RESULTS/placement"
-      - name: Compare library variants with the draft 519 compiler
+      - name: Compare library edits with the same stock compiler
         if: inputs.study == 'variants'
         run: |
           python -m benchmarks.variants \

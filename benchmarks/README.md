@@ -131,8 +131,8 @@ table lookups and unaligned signed integer to float conversion on both
 hosts. On macOS it also runs
 ordered set and map retention with all, none and half of the residents
 kept, both stored DocID workers and the empty owned hash map. On Linux it
-also runs the packet FIFO and the four head positions and four phases of the
-wrapping queue.
+also runs checked byte addition, H.264 NAL parsing, the packet FIFO and
+the four head positions and four phases of the wrapping queue.
 
 ```sh
 python3 -m benchmarks.placement \
@@ -179,8 +179,8 @@ local file paths.
 
 ### Measure an isolated library edit
 
-Use [the draft 519 library study](studies/core/stdlib_variants/README.md)
-to test B-tree, hash map and SHA-1 edits with one installed compiler.
+Use [the library study](studies/core/stdlib_variants/README.md) to test
+B-tree, byte lookup, hash map and SHA-1 edits with one installed compiler.
 It compares each edit to the stock library at matched function offsets.
 
 ## Check and diagnose

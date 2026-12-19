@@ -1,0 +1,81 @@
+diff --git a/core/std/native/byte_translate.vive b/core/std/native/byte_translate.vive
+index f626cf9a4ff..9e8f12ae1b4 100644
+--- a/core/std/native/byte_translate.vive
++++ b/core/std/native/byte_translate.vive
+@@ -102,34 +102,40 @@ pub asm fragment Translate grid count n load key store value
+       dec %[rows]
+       jnz 5b
+ 
+-asm fn translate_blocks:ByteTable
+-  expand Translate 0 src_len 1 vmovdqu8 zmm4 vmovdqu8 zmm4
+-  # Only the matching quarter of the table replaces the result.
++# Both callers fit the full output and at least one vector per row.
++# Start at the last block, then overlap at offset zero for a partial block.
++asm fragment Neon grid count
+   target aarch64 __ARM_NEON
+-  clobber x[9..13] v[0..3] v[16..32]
+-  instructions .. remaining step:x[11..13] quarter:v0.16b key:v1.16b value:v2.16b
++  clobber x9 v[0..3] v[16..32]
++  static if grid != 0
++    operand scratch rows src dst
++  instructions .. quarter:v0.16b key:v1.16b value:v2.16b
+     mov x9, %[table]
+     ld1 {v16.16b-v19.16b}, [x9], #64
+     ld1 {v20.16b-v23.16b}, [x9], #64
+     ld1 {v24.16b-v27.16b}, [x9], #64
+     ld1 {v28.16b-v31.16b}, [x9]
+-    mov x9, %[src]
+-    mov x10, %[dst]
+-    mov remaining, %[src_len]
+-    sub step, remaining, #1
+-    and step, step, #15
+-    add step, step, #1
+     movi quarter, #64
+-    1: ld1 {v1.16b}, [x9], step
++    1: mov x9, %[{count}]
++    2: subs x9, x9, #16
++    csel x9, x9, xzr, hs
++    ldr q1, [%[src], x9]
+     tbl value, {v16.16b-v19.16b}, key
+     .irp bank, v20.16b-v23.16b, v24.16b-v27.16b, v28.16b-v31.16b
+     sub key, key, quarter
+     tbx value, {\bank}, key
+     .endr
+-    st1 {v2.16b}, [x10], step
+-    subs remaining, remaining, step
+-    mov step, #16
+-    b.ne 1b
++    str q2, [%[dst], x9]
++    cbnz x9, 2b
++    static if grid != 0
++      add %[src], %[src], %[pitch]
++      add %[dst], %[dst], %[{count}]
++      subs %[rows], %[rows], #1
++      b.ne 1b
++
++asm fn translate_blocks:ByteTable
++  expand Translate 0 src_len 1 vmovdqu8 zmm4 vmovdqu8 zmm4
++  expand Neon 0 src_len
+ end
+ 
+ # Map the source into the destination prefix. If a table entry or a
+@@ -142,6 +148,10 @@ pub fn byte_translate src table:bytes dst:mutbytes
+ 
+ signature TranslateRows ..ByteTable rows count pitch:word
+ 
++asm fn translate_neon:TranslateRows
++  expand Neon 1 count
++end
++
+ static for kind n load key store value in VectorRows
+   asm fn translate_{kind}:TranslateRows
+     expand Translate 1 count ..
+@@ -160,6 +170,8 @@ fn translate_row_blocks src table:bytes width:word val rows count:word pitch:wor
+       if cells <= src.len
+         if try invoke translate_blocks(src[0,cells], ..) return
+     rows count = 1, cells
++  if width == 1 && count >= 16
++    if try invoke translate_neon(..) return
+   static for kind n _ _ _ _ in VectorRows
+     if width == n
+       translate_{kind}(..)

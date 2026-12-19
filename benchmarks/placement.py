@@ -23,7 +23,7 @@ CASES = {
     "Darwin": [f"btree-retain-region-{collection}-{action}"
                for collection in ("set", "map") for action in ("keep", "remove", "half")]
               + ["db-docid-v5-stored-journal", "db-docid-v5-stored-journal-native", "hash-map-owned-empty"],
-    "Linux": ["mkv-packet-fifo"] + ["wrap-words-head-" + h for h in ("zero", "quarter", "half", "three-quarters")]
+    "Linux": ["mkv-packet-fifo", "opt-checked-byte-add-*", "h264-nal-plan-*"] + ["wrap-words-head-" + h for h in ("zero", "quarter", "half", "three-quarters")]
              + ["wrap-words-phase-" + p for p in ("fill", "rotate", "grow", "drain")],
 }
 MAC = platform.system() == "Darwin"
