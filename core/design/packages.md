@@ -61,7 +61,9 @@ The shorter commands select the package driver for a directory or a manifest pat
 
 Every source package, including each dependency, declares `language = "1"` under `[package]`. A standalone file uses language 1 when you pass it to a Vive 1.x compiler. A package's `version` identifies the package in dependencies, grants and diagnostics. For example, a library named `codec` with `version = "7"` still uses language 1 and its identity is `codec@7`.
 
-To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
+Set `min_compiler` to the earliest 1.x release that supports your package. Write all three components, for example `"1.0.0"`. The driver compares them numerically in every source manifest, including dependencies whose compiled packages are cached. A 1.0.0 compiler accepts `min_compiler = "1.0.0"` and refuses `"1.0.1"`. Omit the field when the `language` declaration is sufficient.
+
+`vive --version` includes the Git revision for a wheel build. The suffix does not affect the version comparison. An untagged 1.0.0 build from the [wheel workflow](../../.github/workflows/wheels.yml) is a development candidate. Pin its full revision during evaluation. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) applies to published releases.
 
 For a [draft project](../../docs/migration.md), update each dependency’s sources and manifest, check the package and rebuild its `.vpkg` archive. Then update and check the dependent project.
 

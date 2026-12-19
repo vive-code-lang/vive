@@ -831,16 +831,18 @@ def dependency_language(work):
     package(work, "adapter", "", "codec")
     client = package(work, "consumer", "", "adapter")
     source = '[package]\nname="codec"\nversion="7"\nlanguage="1"\nmin_compiler="1.0.0"\n'
+    version = tomllib.loads((ROOT / "core/lakefile.toml").read_text())["version"]
+    prefix, patch = version.rsplit(".", 1)
+    future = f"{prefix}.{int(patch) + 1}"
     manifest.write_text(source)
-    if tomllib.loads((ROOT / "core/lakefile.toml").read_text())["version"].startswith("0."):
-        assert str(manifest) in invoke(client, error="requires Vive 1.0.0")
-        manifest.write_text(source.removesuffix('min_compiler="1.0.0"\n'))
     assert "codec@7" in invoke(client)["packages"]
     # A warm build must still check each dependency's requirements.
     for changed, error in (
         (source.replace('language="1"', ''), "missing package.language"),
         (source.replace('language="1"', 'language="2"'), "unsupported package.language"),
-        (source.replace("1.0.0", "1.9999.0"), "requires Vive 1.9999.0"),
+        (source.replace("1.0.0", future), f"requires Vive {future}"),
+        (source.replace("1.0.0", "1.0"), "min_compiler must name a 1.x release"),
+        (source.replace("1.0.0", "2.0.0"), "min_compiler must name a 1.x release"),
     ):
         manifest.write_text(changed)
         assert str(manifest) in invoke(client, error=error)
