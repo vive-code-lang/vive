@@ -83,6 +83,16 @@ def relocatable(compiler, source, obj):
     return functions(obj)
 
 
+def assembly_flags(cc_args):
+    # LLVM tunes the default x86-64 C target as "generic". The standalone
+    # assembler takes its tuning from -march, which affects alignment NOPs.
+    plan = subprocess.run([*cc_args, "-###"], capture_output=True, text=True, check=True)
+    flags = cc_args[:-4]
+    if '"-target-cpu" "x86-64"' in plan.stderr:
+        flags = [*flags, "-march=generic"]
+    return flags
+
+
 def variants(folder, arm, cc_args, entry, offsets):
     """Compile one set of instructions, then translate a fixed layout as a whole."""
     base = folder / (arm + ".o")
@@ -97,7 +107,7 @@ def variants(folder, arm, cc_args, entry, offsets):
         return LABEL.sub(lambda m: before.get(m[1], "") + m[0], asm)
 
     # The template determines the first legal multiple of 128 for each function.
-    cc = cc_args[:-4]
+    cc = assembly_flags(cc_args)
     grid = relocatable(cc, pad(dict.fromkeys(names, ".p2align 7\n")), folder / ("grid-" + arm + ".o"))
     slots = {s: f".org {anchor}+{grid[s]-grid[anchor]}\n" for s in names[1:]}
     result, bodies = {}, []
@@ -110,7 +120,7 @@ def variants(folder, arm, cc_args, entry, offsets):
         origin, data = text_bytes(obj)
         if offset == "natural":
             if data != text_bytes(base)[1]:
-                raise ValueError(f"{arm} natural object differs from the ordinary worker")
+                raise ValueError(f"{folder.name}/{arm} natural object differs from the ordinary worker")
         else:
             bodies.append(data[addresses[labels[anchor]] - origin:])
         result[offset] = (obj, tag + entry, labels)
