@@ -295,6 +295,19 @@ pub fn report():word => rankA_data() * 10 + rankB_tail()
 """
         self.assertEqual(report(source, []), 1)
 
+    def test_imported_product_keeps_fields_with_private_wire_argument(self):
+        provider = """packed Packet tag:u16le
+pub record Box<T> id:word payload:T
+pub type Message = Box<bytes<Packet>>
+"""
+        source = """import owner (Message)
+static codes Fields
+  static for field i in Message(..)
+    field=i
+pub fn report():word => Fields::payload
+"""
+        self.assertEqual(report(source, [], files={"owner.vive": provider}), 1)
+
     def test_escaped_in_names_a_column_before_the_separator(self):
         source = """static table Fees
   blue 17
