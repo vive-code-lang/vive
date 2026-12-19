@@ -541,14 +541,19 @@ uses the frame. A private type alias can keep its name when its width
 changes. Check each worker’s slots for the resolved types.
 A re-export such as `State as Buffer` points to the same row.
 
-In the frame’s defining file, you can lend its members to an
-imported worker. Both the requested worker and its selected
-implementation must take ordinary slots at those positions.
-The same type, access, loan and exit rules apply to direct calls
-and indexed edits. Importing or re-exporting the frame cannot
-grant this permission.
-Callers outside the defining file need the original group.
-Same-named locals cannot supply its private fields. If a sibling
+At each position the requested worker and selected implementation
+must agree on the field identity. To pass a place under a different
+identity, the caller’s file must define every frame involved. This
+includes passing an ordinary place to a grouped parameter or a
+group member to an ordinary parameter. A worker in another file
+may use the caller’s own frame this way. Importing or re-exporting
+a frame gives no ownership of its representation. The same type,
+state, access, loan and exit rules apply to scalar and indexed edits.
+
+Callers outside the defining file need the original field at each
+position. Two fields of the same type from the same supplier
+can still have different identities. Keep their declared order.
+Local names cannot replace a frame’s private fields. If a sibling
 file also declares a type named `State`, keep one declaration private
 or give the two public members distinct names. If a client reports
 the conflict in a packed dependency, rebuild the provider’s archive.

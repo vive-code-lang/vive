@@ -179,12 +179,14 @@ where `pay` takes `bill` and `%Rate`. If another file defines
 the frame, forward the original frame. Exposed labels alone
 cannot supply that storage.
 
-The file that defines a frame can lend its members to an imported
-worker’s ordinary parameters, including edits and vacant results.
-The requested and selected workers must both take ordinary places
-at those positions. Importing or re-exporting the frame gives no
-such permission. Older compilers could refuse a scalar edit that
-worked through an array element.
+If you call a worker in another file, check who defines the frames
+at each position. When the field identities differ, your file must
+define every frame involved at that position. This lets you lend
+your own members to ordinary parameters. It also lets you pass
+individual places or another of your own bound groups when the
+worker requests a frame your file defines. Importing or re-exporting
+a frame gives no such permission. Older compilers could refuse a
+scalar edit that worked through an array element.
 
 For an ordinary parameter, `..` uses the visible place with the
 same name. When `..` covers a whole grouped parameter, it
