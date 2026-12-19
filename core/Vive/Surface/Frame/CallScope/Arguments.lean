@@ -67,7 +67,7 @@ def Callable.argumentFields (c : Callable) (leading : Nat) :=
 
 def sameCut (s : Callables) : List Source.Field → List String → Bool
   | .group g :: fs, n :: ns => (FrameSyntax.storageKey g == n || (Source.hasMarker n '%' &&
-      (s.frame? g).any fun left => (s.frame? n).any fun right => left.1.key == right.1.key)) && sameCut s fs ns
+      (s.frame? g).any fun left => (s.frame? n).any fun right => left.1.fields.length == right.1.fields.length)) && sameCut s fs ns
   | _ :: fs, n :: ns => !Source.hasMarker n '%' && sameCut s fs ns
   | [],[] => true
   | _,_ => false

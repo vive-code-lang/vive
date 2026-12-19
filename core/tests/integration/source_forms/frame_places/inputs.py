@@ -593,6 +593,18 @@ proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(value,l
   value = rhs
   guard lhs != 0
   total = u16(lhs) +% u16(rhs)
+frame Count units:u8
+frame Receipt rate:u8 charge:u16
+  state Due rate
+proc deliver(%Count, %Receipt.Due) ok(%Count,%Receipt) err(=)
+  rows:u8[1] := ..0
+  invoke push(edit rows[0], %Count, %Receipt)?
+pub fn delivered(seed:word):word
+  units := u8(seed)
+  rate:u8 := 7
+  let charge:u16
+  invoke deliver(units, rate, charge)?
+  return word(charge)
 fragment Push(place dest, syntax pair, syntax result)
   edit.call(push, dest, 0, pair, result)?
 proc sum_parts(%Parts, answer?:word) ok(=,answer) err(=)
@@ -614,7 +626,13 @@ pub fn selected(seed:word):word
 """
     path.write_text(source)
     run_cases(path, sum=[(42, 56), (255, 269), (256, None)], selected=[(42, 57), (255, 107), (256, None)])
+    run_cases(path, delivered=[(42, 49), (0, None)])
+    check_framed(path, 'delivered')
     check_framed(path, 'selected')
+    check_framed(path, 'sum')
+    path.write_text(source.replace('edit.call(push, dest, 0, pair, result)?',
+                                   'invoke push(edit dest[0], pair, result)?'))
+    run_cases(path, sum=[(42, 56), (0, None)])
     check_framed(path, 'sum')
     path.write_text(source.replace('expand Push(rows, %Parts, amount)', 'edit.call(push, rows, 0, 2, rhs, amount)?'))
     run_cases(path, sum=[(42, 16)])

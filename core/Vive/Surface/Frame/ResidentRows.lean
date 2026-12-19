@@ -169,9 +169,9 @@ def ResidentCall.limits (plan : ResidentCall) (w : ResidentWindows) :=
   (plan.inner.push plan.outer).flatMap fun f =>
     f.limits.map fun (a,n,stop) => (actual a,actual n,actual stop)
 
-/-- A cut can name a group while the target declares ordinary slots.
-    The relay keeps those slots in order and the caller supplies their
-    one original marker. A declaration group keeps its identity. -/
+/-- Preserve the declared frame when the cuts align. Otherwise give
+    the editor the selected slots and project both exits. A supplied
+    marker still passes its original places in order. -/
 private def relayFields (calls : Callables) (c : Callable) (args : List String) :
     Callable × List (Source.Field × Option String) := Id.run do
   -- A lexical target already has its lifted declaration, including captures.
@@ -188,14 +188,13 @@ private def relayFields (calls : Callables) (c : Callable) (args : List String) 
       let cols := rest.take group.fields.length
       rest := rest.drop group.fields.length
       if let first::more := cols then
-        if cols.all (fun | .slot f => f.brand.isNone | _ => false) then
-          fields := fields.push (first,arg)
-          for col in more do fields := fields.push (col,none)
-          continue
+        fields := fields.push (first,arg)
+        for col in more do fields := fields.push (col,none)
+        continue
     else rest := rest.tail
     fields := fields.push (field,arg)
   let row := fields.toList
-  let bound := {c with frame.entry := row.map Prod.fst}
+  let bound := c.atEntry calls (row.map Prod.fst)
   return (bound.withDeclaredGrants c calls,row)
 
 /-- A leaf supplies its whole resident. Each enclosing editor projects
