@@ -5840,6 +5840,13 @@ signatures and runtime requirements. When the dependency graph stays the same, e
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
 
+Even if two vendors use the same archive, one can instantiate a
+generic again while the other forwards the original instance. If the
+archive omits a helper body, the new object may call that helper where
+the original embedded it. Have both vendors call the supplier's
+concrete entries, or share the helper with `--body` when packing the
+supplier and rebuild both vendors.
+
 A prebuilt caller can already contain a worker's implementation. For
 example, two readers may inline the same private `charge` when they
 compile their quotes. Giving the worker the same summary and native
