@@ -3204,8 +3204,10 @@ After the record declaration, the same loop can generate declarations,
 code members or table rows. An alias such as `type Layout = Identity<Color>`
 can use an imported `type Identity<K> = K`. It exposes the fields of
 `Color` visible in this file. A generic record has the same labels for
-all its arguments. A family can use a record, table or code family
-it emitted earlier in the same call. If an imported family emits a
+all its arguments. For `type Message = Box<bytes<Packet>>`, `Message(..)`
+visits the visible fields of `Box` even if the named wire format
+`Packet` is private to the provider. A family can use a record, table
+or code family it emitted earlier in the same call. If an imported family emits a
 new `Rate`, tables it wrote before that point still use the provider’s
 `Rate`. Later tables use the new one. Write the keyword and visibility
 in the family body. For example, `pub type Name = u8` inside

@@ -113,7 +113,7 @@ def Products.read (p : Products) (path : String) (rows : LocalNames.Members) (ty
   let route := {b.typeName?.getD dimension with counts := dimension.counts}
   let add := fun (acc : Products) (r : Rows.HeaderRow) => Id.run do
     let (_,_,kind :: _) := recordModifiers (nominalHeader (lineTokens r.slice)).2 | return acc
-    unless ["record","type","resource","host"].contains kind do return acc
+    unless ["record","type","resource","host","packed"].contains kind do return acc
     let source := r.slice.str
     let text := source.extract r.slice.startPos ⟨(Rows.bodyEnd source r.after (Rows.nesting r.slice 0)).byte⟩
     let .ok d := indentedProduct path text r.number {defaultType := some "vacant"} codes
