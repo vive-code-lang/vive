@@ -740,8 +740,24 @@ fn charge(edit total:word,edit fee:u16)
   total +%= word(fee)
   fee +%= 10
 bind debit<u16> charge
+pub method pay<T>(%Coin) ok = err =
+pub proc topUp(%Coin)
+  fee +%= 10
+frame Notes fee:u16
+proc present<T>(%Notes)
+  invoke pay<T>(%Notes)?
+pub fn lend<T>(n:u16):word
+  fee := n
+  invoke pay<T>(fee)?
+  invoke present<T>(fee)?
+  return word(fee)
 """)
-    app = package(work, "accounts", """import charges (debit)
+    app = package(work, "accounts", """import charges (Coin,debit,pay,topUp,lend)
+record Wallet n:word derive copy forget
+proc forward(%Coin)
+  invoke topUp(%Coin)?
+bind pay<Wallet> forward
+pub fn through(seed:word):word => lend<Wallet>(u16(seed))
 frame Rate fee:u16
 proc collect(edit total:word,%Rate)
   invoke debit(edit total,%Rate)?
@@ -755,6 +771,15 @@ pub fn bill(seed:word):word
   return total *% 100 +% word(fee)
 """, provider.name)
     assert invoke(app, "run", "--entry", "bill", "--inputs", "7")["result"] == 2427
+    # The issuer supplies an ordinary slot and a member of another frame it owns.
+    assert invoke(app, "run", "--entry", "through", "--inputs", "7")["result"] == 27
+    # A specialization cannot require a frame identity for the ordinary fee slot.
+    source = provider / "lib.vive"
+    valid = source.read_text()
+    source.write_text(valid.replace("fn charge(edit total:word,edit fee:u16)",
+                                    "proc charge(edit total:word,%Coin) ok(=) err(=)"))
+    invoke(app, "run", "--entry", "bill", "--inputs", "7", error="different frame field identity")
+    source.write_text(valid)
     pack_dependency(provider, app)
     invoke(app)
     # An importer cannot lend a provider's private field as an ordinary slot.

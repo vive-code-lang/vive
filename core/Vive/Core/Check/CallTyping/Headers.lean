@@ -11,7 +11,7 @@ open Admission Typing
 def header (q : Proc) := {callBoundary q with byteMap := none}
 
 private def acceptsPair (g : Env) (q : Proc) (ts : List Ty) (v : Nat × Slot) :=
-  Brand g.caller q (g.slot v.1) v.2 ∧ ((!v.2.live ∧ (g.ty v.1).isWindow) → g.ty v.1 = v.2.ty.subst (q.params.zip ts))
+  Brand g.caller.origin (g.slot v.1) v.2 ∧ ((!v.2.live ∧ (g.ty v.1).isWindow) → g.ty v.1 = v.2.ty.subst (q.params.zip ts))
 
 private def allowed (g : Env) (use_ : WindowActual) :=
   (g.ty use_.slot = use_.formal ∨ (g.ty use_.slot).lendsView use_.formal) ∧

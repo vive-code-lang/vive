@@ -63,7 +63,7 @@ theorem Checks.application (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args)
   · rintro ⟨j,s⟩ m
     obtain ⟨idx,w,mem⟩ := original m
     obtain ⟨brand,result⟩ := h.frame _ mem
-    change Brand g.caller f (g.slot j) s ∧ ((!s.live ∧ (g.ty j).isWindow) → g.ty j = s.ty.subst (f.params.zip ts))
+    change Brand g.caller.origin (g.slot j) s ∧ ((!s.live ∧ (g.ty j).isWindow) → g.ty j = s.ty.subst (f.params.zip ts))
     rw [scope.types j idx]
     refine ⟨?_,fun hold => (result hold).1⟩
     unfold Brand

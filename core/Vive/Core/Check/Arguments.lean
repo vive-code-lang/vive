@@ -149,7 +149,7 @@ def Check.callTarget (p : Program) (methods : MethodLookup) (d : Proc) (types : 
   unless target.params.isEmpty do throw s!"'{name}' expects {target.params.length} type arguments"
   return (target,[])
 
-def Check.checkFrameArg (d : Caller) (requested target : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow)
+def Check.checkFrameArg (d : Caller) (requested : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow)
     (formal : Slot) : Result Unit := do
   if window.isSome && !formal.ty.isWindow then throw "a projected argument requires a view formal"
   let slot := d.slot i
@@ -158,8 +158,7 @@ def Check.checkFrameArg (d : Caller) (requested target : Proc) (bindings : List 
       throw "a view result needs its exact descriptor type"
   let actual := slot.brand
   let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
-  unless actual == formal.brand || owned actual && (formal.brand.isNone ||
-      d.origin == requested.origin && d.origin == target.origin && owned formal.brand) do
+  unless actual == formal.brand || owned actual && owned formal.brand do
     throw s!"frame mismatch calling '{requested.name}' at '{formal.name}'"
 
 /-- Visit the issued slots in declaration order. Both lists must end
@@ -169,7 +168,7 @@ def Check.checkFrameArgs (d : Caller) (requested target : Proc) (bindings : List
   match actuals,formals with
   | [], [] => pure ()
   | (i,w) :: more, f :: fs => do
-    checkFrameArg d requested target bindings i w f
+    checkFrameArg d requested bindings i w f
     checkFrameArgs d requested target bindings more fs
   | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
 

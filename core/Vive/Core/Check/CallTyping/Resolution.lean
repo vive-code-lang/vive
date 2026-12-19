@@ -10,10 +10,10 @@ open Result
 
 export Typing (Brand)
 
-def Frame (d f : Proc) (bs : Substitution) (pair : Actual × Slot) :=
+def Frame (d : Proc) (bs : Substitution) (pair : Actual × Slot) :=
   let s := pair.2
   let v := slotAt d pair.1.1
-  Brand d f v s ∧ ((!s.live ∧ v.ty.isWindow) → v.ty = s.ty.subst bs ∧ pair.1.2 = none)
+  Brand d.origin v s ∧ ((!s.live ∧ v.ty.isWindow) → v.ty = s.ty.subst bs ∧ pair.1.2 = none)
 
 def Access (d f : Proc) (ts : List Ty) (xs : List Actual) :=
   let ws := projections xs
@@ -24,7 +24,7 @@ def Access (d f : Proc) (ts : List Ty) (xs : List Actual) :=
 structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : Prop where
   size : ts.length = f.params.length
   formed : ∀ t ∈ ts, Typing.Formed (findDecl? p.records Record.name) d.params false t
-  frame : ∀ a ∈ xs.zip f.args, Frame d f (f.params.zip ts) a
+  frame : ∀ a ∈ xs.zip f.args, Frame d (f.params.zip ts) a
   access : Access d f ts xs
 
 inductive Destination (p : Program) (methods : MethodLookup) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
@@ -53,8 +53,8 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
     rw [←(findDecl?_member at_).2] at read selection
     exact .concrete selection read (List.isEmpty_iff.mp closed)
 
-private theorem one (ok : checkFrameArg (.ofProc d) original f bs i w arg = .ok ()) :
-    Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isWindow) := by
+private theorem one (ok : checkFrameArg (.ofProc d) original bs i w arg = .ok ()) :
+    Frame d bs ((i,w),arg) ∧ (w.isSome → arg.ty.isWindow) := by
   simp only [checkFrameArg,Caller.ofProc,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win
@@ -69,14 +69,10 @@ private theorem one (ok : checkFrameArg (.ofProc d) original f bs i w arg = .ok 
   repeat' first | split at ok | contradiction
   all_goals
     rename_i given
-    simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,and_assoc,Option.isNone_iff_eq_none] at given
-    rcases given with same | ⟨left,free | ⟨_,owner,right⟩⟩
-    · exact .inl same
-    · exact .inr ⟨left,.inl free⟩
-    · exact .inr ⟨left,.inr ⟨owner,right⟩⟩
+    simpa only [Brand,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] using given
 
 private theorem arguments (ok : checkFrameArgs (.ofProc d) requested target bs xs fs = .ok ()) (positions : Order i xs) :
-    Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d target bs a := by
+    Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d bs a := by
   induction positions generalizing fs with
   | nil => cases fs <;> first | contradiction | exact ⟨.nil,by simp⟩
   | @cons j a xs at_ more ih =>
