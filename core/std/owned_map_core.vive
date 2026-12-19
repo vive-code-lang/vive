@@ -334,7 +334,7 @@ namespace map
     let keys:slots<HmDisjointKey<K>>, ticket:HmDisjointKey<K>
     n := queries.len
     using positions := owner.new(n)
-    hm_disjoint_plan ..
+    hm_disjoint_plan &map ..
     slots.init keys n ?
     on fail
       retry
