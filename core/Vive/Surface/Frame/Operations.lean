@@ -112,7 +112,7 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let (cut,actuals) ← callActuals start layout skip args operands
   let st ← get
   let (layout,actuals) ← if skip == 0 then pure (cut,actuals) else
-    match Closure.boundCut st.calls st.file st.signature.entry st.outer st.bindings actuals some (fun _ n => n) with
+    match Closure.boundCut st.calls st.file st.outer st.bindings actuals some (fun _ n => n) with
     | .ok (some row) => pure (layout.atCut st.calls skip row,row)
     | .ok none => pure (cut,actuals)
     | .error why => problem start why

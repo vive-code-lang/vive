@@ -973,7 +973,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   -- Resolve captured storage before selecting resident columns.
   -- Individual arguments can still use the same labels for local places.
   let replace := fun (a : FrameActual) n => {a with value := .place n}
-  let (args,layout) ← match Closure.boundCut st.calls st.file st.signature.entry st.outer st.bindings args place replace with
+  let (args,layout) ← match Closure.boundCut st.calls st.file st.outer st.bindings args place replace with
     | .error why => problem target why
     | .ok none => pure (args,layout)
     | .ok (some row) =>
@@ -1064,7 +1064,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     let places ← raw.mapM resolveFramePlace
     let places ← writebackWords (fun t => outputPlace t "word") places writes
     let st ← get
-    match policy.opcode st.calls st.file st.signature.entry (names?.getD raw) with
+    match policy.opcode st.calls st.file (names?.getD raw) with
     | .ok kind => return kind :: symbol :: Source.Call.given places
     | .error why => problem target why
   let inputs := if writes.isEmpty then actual else actual.map (fun l => (l.callee.stagedInputs writes).layout)

@@ -155,7 +155,7 @@ def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := 
 abbrev captureUse (n : String) (mode : CallMode) := captureAs n mode false
 
 def State.captureCall (st : State) (c : Callable) (skip : Nat) (args : List String) : Compile Unit := do
-  for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature st.outer skip args) do captureUse n mode
+  for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.outer skip args) do captureUse n mode
 
 def lexicalWorker? (target : String) : Compile (Option LocalCall) := do
   let st ← get

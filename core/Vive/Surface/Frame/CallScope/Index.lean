@@ -84,6 +84,7 @@ structure Callables where
   implementations : List Implementation := []
   associated : Associations := {}
   frames : Std.HashMap String FrameSyntax.Frame := {}
+  boundFrames : Thunk (Std.HashSet String) := .pure {}
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
   aliases : List Source.Line := []
@@ -110,12 +111,24 @@ def declaresLocal (workers : Std.HashMap String α) (name : String) :=
 
 namespace Callables
 
-def frame? (s : Callables) (marker : String) : Option (FrameSyntax.Frame × Option String) := do
+@[inline] private def resolveFrame? (frames : Std.HashMap String FrameSyntax.Frame) (nominals : TypeNames)
+    (marker : String) : Option (FrameSyntax.Frame × Option String) := do
   let label := marker.drop 1
-  let find := fun n => s.frames[s.nominals.getD n n]?
+  let find := fun n => frames[nominals.getD n n]?
   if let some f := find label then return (f,none)
   let (name,state) ← Identifier.qualified label
   return (← find name,some state)
+
+def frame? (s : Callables) (marker : String) := resolveFrame? s.frames s.nominals marker
+
+/-- Resolve written frame identities once per lexical scope, on first use. -/
+def bindFrames (s : Callables) (entry : List Source.Field) : Callables := Id.run do
+  if s.frames.isEmpty then return s
+  let frames := s.frames
+  let nominals := s.nominals
+  let keys := Thunk.mk fun _ =>
+    Std.HashSet.ofList (Frontend.Layouts.frameKeys entry fun n => (resolveFrame? frames nominals n).map (·.1.key))
+  return {s with boundFrames := keys}
 
 /-- Bodies see the defining file’s places or the words it exposed.
     Core still checks each state and the identity of every physical slot. -/

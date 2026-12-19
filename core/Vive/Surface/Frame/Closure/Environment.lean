@@ -228,16 +228,15 @@ def memberAlias (g : FrameSyntax.Frame) (n : String) :=
 /-- A marker lends the places of one declaration. A lexical worker can
     forward the frame intact. In a stored worker each member follows its
     own fixed alias through projection and nested capture. -/
-def boundCut (calls : Callables) (file : Option String) (entry : List Source.Field) (outer : Std.HashSet String)
+def boundCut (calls : Callables) (file : Option String) (outer : Std.HashSet String)
     (bindings : Std.HashMap String String) (args : List α)
     (place : α → Option String) (replace : α → String → α) : Except String (Option (List α)) := do
   if calls.frames.isEmpty || !args.any (fun a => (place a).any (Source.hasMarker · '%')) then return none
-  let owned := Frontend.Layouts.frameKeys entry fun k => (calls.frame? k).map (·.1.key)
   let mut row := #[]
   let mut expanded := false
   for a in args do
     let some g := (place a).bind (forwardedGroup? calls) | row := row.push a; continue
-    if owned.contains g.key || outer.contains ("%" ++ g.key) then row := row.push a; continue
+    if calls.boundFrames.get.contains g.key || outer.contains ("%" ++ g.key) then row := row.push a; continue
     let names := g.fields.map fun f => memberAlias g f.name
     unless !names.isEmpty && names.all bindings.contains do
       if file.any (· != g.origin) then

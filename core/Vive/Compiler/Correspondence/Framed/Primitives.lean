@@ -40,7 +40,7 @@ private def boundCut (args : List α) (place : α → Option String) (replace : 
     Read (Option (List α)) := do
   let c ← read
   let env ← get
-  liftM <| Surface.Frame.Closure.boundCut c.calls c.source.declaration.header.file c.writtenEntry
+  liftM <| Surface.Frame.Closure.boundCut c.calls c.source.declaration.header.file
     env.uses.outer env.scope.names.bindings args place replace
 
 private def boundPlaces (row : List String) : Read (List String) := do
@@ -173,7 +173,7 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
   let c ← read
-  let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry
+  let kind ← liftM (op.policy.opcode c.calls (some c.origin)
     (if op.operands.contains ".." then args.supplied else op.operands))
   let command := effect site kind (args.symbol :: Source.Call.given args.places) edge
   let some rows := args.windows? | return ← command
@@ -408,7 +408,7 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
     discard <| p.callee.resident p.inputs (some dest) none (some edge) (some p.outputs)
   else
     let c ← read
-    let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry op.operands)
+    let kind ← liftM (op.policy.opcode c.calls (some c.origin) op.operands)
     issueFrame p.callee site p.inputs edge (some p.outputs) kind op.writebacks
 
 end Vive.Compiler.Correspondence.Framed
