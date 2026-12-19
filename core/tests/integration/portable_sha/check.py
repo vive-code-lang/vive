@@ -6,6 +6,7 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,14 @@ def blocks(family):
     }
     block = b"abc\x80" + bytes(hashlib.new(family).block_size - 5) + b"\x18"
     yield (bytes.fromhex(iv[family]) + (3).to_bytes(8, "big") + block,)
+
+
+def sha1_schedule_tail(block):
+    words = list(struct.unpack(">16I", block))
+    for _ in range(64):
+        value = words[-3] ^ words[-8] ^ words[-14] ^ words[-16]
+        words.append(((value << 1) | (value >> 31)) & 0xffffffff)
+    return struct.pack(">16I", *words[-16:])
 
 
 def updates():
@@ -111,6 +120,12 @@ def main():
             portable = f"  call {family}_compress_portable data ?\n  return ok\nend\n"
             file.write_text(source + header + portable)
             expected = schedule(file, "run_block", frames)
+            if family == "sha1":
+                for (before,), (status, after) in zip(frames, expected, strict=True):
+                    if len(before) < 92:
+                        assert status == "err" and after == before
+                    else:
+                        assert status == "ok" and after[28:92] == sha1_schedule_tail(before[28:92])
             status, context = expected[-1]
             assert status == "ok" and context.startswith(hashlib.new(family, b"abc").digest())
             if resident is None:

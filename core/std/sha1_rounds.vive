@@ -8,16 +8,26 @@ namespace sha1
     v := u32.from_bits(value)
     return word(v << count | v >> (32 - count))
 
-  # After the first sixteen words the block holds a rolling schedule.
-  fn schedule block round -> value
-    slot := round & 15
-    w := block.u32be[slot]
-    if round >= 16
-      static for back in [3 8 14]
-        w ^= block.u32be[(round - back) & 15]
-      w = rotate(w, 1)
-      block.u32be[slot] = w
-    return w
+  fn mix phase b c d -> value
+    return if phase == 0 then (c ^ d) & b ^ d else if phase == 2 then (b | c) & d | b & c else b ^ c ^ d
+
+  # p0..p7 hold the sixteen schedule words in pairs, oldest pair first.
+  fn rounds phase key edit p0 p1 p2 p3 p4 p5 p6 p7 a b c d e
+    pair := phase * 10
+    repeat 10
+      if pair >= 8
+        # The four lags are 16, 14, 8 and 3. The last straddles p6 and p7.
+        p0 ^= p1 ^ p4 ^ ((p6 << 32) | (p7 >> 32))
+        # Rotate each 32-bit word left by one.
+        p0 = ((p0 << 1) & 0xfffffffefffffffe) | ((p0 >> 31) & 0x0000000100000001)
+      rotated := rotate(b, 30)
+      first := mix(phase, b, c, d) + e + key + (p0 >> 32)
+      second := mix(phase, a, rotated, c) + d + key + p0
+      first = (rotate(a, 5) + first) & u32.max
+      second = (rotate(first, 5) + second) & u32.max
+      a b c d e = second, first, rotate(a, 30), rotated, c
+      pair++
+      p0 p1 p2 p3 p4 p5 p6 p7 = p1, p2, p3, p4, p5, p6, p7, p0
 
   # The five big-endian state words accumulate the result. The 64-byte
   # message block keeps the final sixteen words of the schedule.
@@ -25,13 +35,11 @@ namespace sha1
     let a b c d e
     read state[0] u32be(a, b, c, d, e)
     block := edit ring[..64]
-    round := 0
+    let p0 p1 p2 p3 p4 p5 p6 p7
+    read block[0] u64be(p0, p1, p2, p3, p4, p5, p6, p7)
     static for phase, key in [0x5a827999 0x6ed9eba1 0x8f1bbcdc 0xca62c1d6]
       # Choose, parity, majority and parity each run for twenty rounds.
-      repeat 20
-        f := if phase == 0 then (c ^ d) & b ^ d else if phase == 2 then (b | c) & d | b & c else b ^ c ^ d
-        next := (rotate(a, 5) + f + e + key + schedule(..)) & u32.max
-        a b c d e = next, a, rotate(b, 30), c, d
-        round++
+      rounds(phase, key, ..)
+    write block[0] u64be(p0, p1, p2, p3, p4, p5, p6, p7)
     static for index, value in [a b c d e]
       state.u32be[index] = (state.u32be[index] + value) & u32.max

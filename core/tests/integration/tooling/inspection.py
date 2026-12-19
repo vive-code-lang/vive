@@ -819,8 +819,8 @@ def scoped_frames():
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
     assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
-    schedule, = query("coverage", "std/sha1_rounds.vive", "sha1_schedule")["exports"]
-    assert schedule["proofs"]["referenceFrame"]["status"] == "proved", schedule
+    compress, = query("coverage", "std/sha1_rounds.vive", "sha1_compress_words")["exports"]
+    assert compress["proofs"]["referenceFrame"]["status"] == "proved", compress
     lock, = query("coverage", "std/tests/sync/lock.vive", "after_error")["exports"]
     assert lock["proofs"]["progress"]["status"] == "proved", lock
     lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]
