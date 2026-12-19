@@ -696,6 +696,13 @@ pub fn caller(edit typed:mutview<u8>, edit raw:mutbytes)
             done = fn(c.byref(typed), 1, c.byref(raw), 1)
             self.assertEqual((done, typed.value, raw.value), (ok, 254, expected))
 
+    def test_literal_arm_and_nested_window_have_framed_evidence(self):
+        self.source.write_text("""pub fn caller(src:bytes, first:bool):word
+  chosen := if first then "a.b" else src[1..][1..]
+  return chosen[0]
+""")
+        self.check_framed("byteAuthority")
+
     def test_literal_lends_to_a_nested_window_choice(self):
         source = """fn tail(data:bytes<u16be>) -> part:bytes@data => data.bytes[1..]
 pub fn caller(src:bytes, first:bool):word
