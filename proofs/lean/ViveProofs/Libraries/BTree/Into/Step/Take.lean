@@ -29,13 +29,13 @@ private theorem remove_ (v : Arena) (c : Cursor) (ok : Residents v.toStore x c.c
 
 theorem consume (g : Layout p q b) (ok : Consuming v s x) (active : x.live)
     (t : Tape) (ready : (zone v b).Ready t ((x.next b).cut b)) (ch : (zone v b).Changed (s.side b) t)
-    (u : Bank) : PC p pol q m v x s b 17 (found v x s b t u) := by
+    (u : Bank) : PC p pol q m v x s b 18 (found v x s b t u) := by
   let i := x.rank b
   let out := s.take b (v.slot i) t
   have member : x.has i := x.pick_in (d:=b) (by simp [Interval.pick,active,i])
   have effect : Effect v x s b out := by simp only [Effect,active,↓reduceIte]; exact ⟨t,rfl,ch⟩
   have close_ := finished (m:=m) (pol:=pol) g (ok.next active b ready ch) effect active
-  refine remove_ (b:=b) v s ok.items member (g.body.site 17) (by cases b <;> rfl) rfl ?_
+  refine remove_ (b:=b) v s ok.items member (g.body.site 18) (by cases b <;> rfl) rfl ?_
   exact At.rebase close_ (by cases b <;> rfl)
 
 end Step

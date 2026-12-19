@@ -29,34 +29,32 @@ def openPost (args : Option Tape → Slots) (v : Arena) (r : UInt64) (k : Nat)
 namespace Edge
 
 def code (path spine : String) : List Instr :=
-  [.step (.unpack 0 [8,9,10,11,12,13,14,15]) 1 1,
-   .step (.borrow 4 8 ⟨false,[]⟩) 2 2,
-   .step (.set 5 (.reg 11)) 3 3,
-   .step (.call path [] [4,5,3] []) 4 13,
-   .step (.set 6 (.lit 0)) 5 5,
-   .step (.call spine [] [4,3,6,11,1] []) 14 15,
-   .step (.set 7 (.reg 1)) 7 7,
-   .step (.pack 0 [8,9,10,11,12,13,14,15]) 8 8,
-   .step (.pack 2 [0,3,6,7]) 9 9,
+  [.step (.borrow 4 0 ⟨false,[0]⟩) 1 1,
+   .step (.scalar 5 (.project 0 ⟨false,[3]⟩)) 2 2,
+   .step (.call path [] [4,5,3] []) 3 11,
+   .step (.set 6 (.lit 0)) 4 4,
+   .step (.scalar 7 (.project 0 ⟨false,[3]⟩)) 5 5,
+   .step (.call spine [] [4,3,6,7,1] []) 12 13,
+   .step (.set 8 (.reg 1)) 7 7,
+   .step (.pack 2 [0,3,6,8]) 8 8,
    .ret true,
-   .step (.drop 3) 11 11,
-   .step (.pack 0 [8,9,10,11,12,13,14,15]) 12 12,
+   .step (.drop 3) 10 10,
    .ret false,
-   .step (.endLoans [4]) 11 11,
+   .step (.endLoans [4]) 10 10,
    .step (.endLoans [4]) 6 6,
-   .step (.endLoans [4]) 10 10]
+   .step (.endLoans [4]) 9 9]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   path : Target p
   spine : Target p
-  body : Body q (code path.name spine.name) 13
+  body : Body q (code path.name spine.name) 6
   allocate : Body path.proc Path.code 4
   descend : Spine.Layout p spine.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 3
+  let a ← target p q 2
   let b ← target p q 5
-  return ⟨a,b,(← body? q (code a.name b.name) 13).down,(← body? a.proc Path.code 4).down,← Spine.inspect p b.proc⟩
+  return ⟨a,b,(← body? q (code a.name b.name) 6).down,(← body? a.proc Path.code 4).down,← Spine.inspect p b.proc⟩
 
 def args (v : Arena) (r : UInt64) : Option Tape → Slots
   | none => #[some v.object,word r,none]
@@ -66,29 +64,27 @@ theorem worker (w : Layout p q) (r : UInt64) (tree : Shape v z) :
     Produces p pol (Machine.frame q (args v r none)) m (openPost (args v r) v r (first r 0 v.n) pol z m) := by
   let init := (Bank.empty.set 0 (some v.object)).put 1 r
   obtain ⟨_,s,mem,get,receipt⟩ := Path.worker (p:=p) (pol:=pol) (m:=m) w.allocate v tree
-  refine Produces.start w.body (n:=16) (s:=init) ?_ rfl
-  refine Records.unpack (w.body.site 0) (Replace.original v) rfl ?_
-  refine At.borrow (w.body.site 1) v.table rfl ?_
-  refine At.set (w.body.site 2) v.root.toUInt64 rfl ?_
-  refine At.call w.path (w.body.site 3) (·.set 3 (s.bind Resident.Stable.Indices.slot)) get rfl (restore_set rfl) ?_
+  refine Produces.start w.body (n:=9) (s:=init) ?_ rfl
+  refine At.borrow (w.body.site 0) v.table rfl ?_
+  refine At.write (w.body.site 1) 5 v.root.toUInt64 rfl ?_
+  refine At.call w.path (w.body.site 2) (·.set 3 (s.bind Resident.Stable.Indices.slot)) get rfl (restore_set rfl) ?_
   cases s with
   | none =>
-    refine At.clear (w.body.site 13) 4 rfl ?_
-    refine Records.pack (w.body.site 11) (Replace.original v) rfl ?_
-    exact At.finish (w.body.site 12) (args v r none) rfl ⟨none,rfl,rfl,.refused receipt⟩
+    refine At.clear (w.body.site 11) 4 rfl ?_
+    exact At.finish (w.body.site 10) (args v r none) rfl ⟨none,rfl,rfl,.refused receipt⟩
   | some path =>
     let zone := region v r path.size
     have fit : path.size < UInt64.size := receipt.size ▸ fits v tree
     obtain ⟨_,out,ran,ready,eq⟩ := Spine.worker (pol:=pol) (m:=mem) w.descend zone ⟨path,0⟩
       (from_root tree) (init_ready path fit) (init_room path receipt.size)
-    refine At.set (w.body.site 4) 0 rfl ?_
+    refine At.set (w.body.site 3) 0 rfl ?_
+    refine At.write (w.body.site 4) 7 v.root.toUInt64 rfl ?_
     refine At.call w.spine (w.body.site 5) (fun b => (b.set 3 out.path.slot).set 6 (reg out.used))
       ran rfl (restore_pair rfl) ?_
-    refine At.clear (w.body.site 14) 4 rfl ?_
+    refine At.clear (w.body.site 12) 4 rfl ?_
     refine At.set (w.body.site 6) r rfl ?_
-    refine Records.pack (w.body.site 7) (Replace.original v) rfl ?_
-    refine Records.pack (w.body.site 8) (fields v.object r out) rfl ?_
-    exact At.finish (w.body.site 9) (args v r out) rfl
+    refine Records.pack (w.body.site 7) (fields v.object r out) rfl ?_
+    exact At.finish (w.body.site 8) (args v r out) rfl
       ⟨some out,rfl,rfl,.ready receipt eq.toSame (Current.transfer ready eq.toSame)⟩
 
 end Edge

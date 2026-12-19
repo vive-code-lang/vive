@@ -28,7 +28,7 @@ private theorem position : x.cut b = (zone v b).at_ (x.rank b) := by
   simpa [Region.at_] using (Traversal.live low (Range.visit_eq ok.items.hi active b)).2
 
 private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : (zone v b).Changed (s.side b) t)
-    (u : Bank) : PC p pol q m v x s b 16 (walking v x s b t u) := by
+    (u : Bank) : PC p pol q m v x s b 17 (walking v x s b t u) := by
   let h := zone v b
   let i := x.rank b
   have here : i < h.v.n := by simpa [h] using Range.inside (back:=b) ok.items.hi active
@@ -38,9 +38,9 @@ private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : 
     cases b <;> simp [h,i,zone,Region.past,past,Interval.next,Interval.cut,Interval.rank,active]
   rw [eq] at valid
   simp only [Advance.args,h,zone_arena,zone_dir] at ran
-  refine At.call g.take (g.body.site 16) (fun a => ((a.set 11 out.path.slot).set (depthSlot b) (reg out.used)).set 8 (reg (v.slot i)))
+  refine At.call g.take (g.body.site 17) (fun a => ((a.set 12 out.path.slot).set (depthSlot b) (reg out.used)).set 9 (reg (v.slot i)))
     ran (by cases b <;> rfl) (Resident.restore_three (by cases b <;> rfl)) ?_
-  refine At.clear (g.body.site 22) 5 (by cases b <;> rfl) ?_
+  refine At.clear (g.body.site 23) 5 (by cases b <;> rfl) ?_
   exact At.rebase (consume g ok active out valid (ch.trans changed)) (by cases b <;> rfl)
 
 variable (fit : Fits v z)
@@ -66,7 +66,8 @@ private theorem prime (blank : (s.side b).used = (zone v b).floor) (first_ : x.c
   obtain ⟨_,out,ran,valid,changed⟩ := Spine.worker (pol:=pol) (m:=m) g.spine h t tree empty capacity
   have ready : h.Ready out (x.cut b) := by simpa [first_,start,Region.first,h] using valid
   simp only [Spine.args,h,zone_arena,zone_dir] at ran
-  refine At.call g.open_ (g.body.site 15) (fun a => (a.set 11 out.path.slot).set (depthSlot b) (reg out.used))
+  refine At.set (g.body.site 15) v.root.toUInt64 (by cases b <;> rfl) ?_
+  refine At.call g.open_ (g.body.site 16) (fun a => (a.set 12 out.path.slot).set (depthSlot b) (reg out.used))
     ran (by cases b <;> rfl) (restore_pair (by cases b <;> rfl)) ?_
   exact At.rebase (advance g ok active out ready changed) (by cases b <;> rfl)
 

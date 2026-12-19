@@ -18,7 +18,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
       (args v (x.next b) out (Step.output v x b)) m ∧ Consuming v out (x.next b) ∧ Step.Effect v x s b out := by
   let a := Bank.empty.set 0 (some (value v s x))
   have proof : Produces p pol (Machine.frame q (args v x s none)) m (Step.answer v x s b m) := by
-    refine Produces.start g.body (n:=17) (s:=a) ?_ rfl
+    refine Produces.start g.body (n:=18) (s:=a) ?_ rfl
     refine Records.unpack (g.body.site 0) (Step.fields v s x) rfl ?_
     refine At.set (g.body.site 1) (dir b) rfl ?_
     refine Records.pack (g.body.site 2) (Step.fields v s x) rfl ?_
@@ -27,7 +27,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
     refine At.borrow (g.body.site 5) (.indexed x.length s.cells) rfl ?_
     refine At.write (g.body.site 6) 3 x.length.toUInt64 rfl ?_
     refine Resident.dropRef (g.body.site 7) (.indexed x.length s.cells) rfl ?_
-    refine At.clear (g.body.site 20) 2 rfl ?_
+    refine At.clear (g.body.site 21) 2 rfl ?_
     refine testZero (g.body.site 8) ok.items.fits rfl ?_ ?_
     · intro no
       have blank : ¬x.live := by unfold Interval.length at no; unfold Interval.live; omega
