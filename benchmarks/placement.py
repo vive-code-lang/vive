@@ -18,6 +18,7 @@ from .catalog import MODULE
 from .measure import median_interval, orders
 
 
+ROWS = ["lookup-u8-padded-native", "lookup-u16-padded-native", "opt-i32-f32-unaligned"]
 CASES = {
     "Darwin": [f"btree-retain-region-{collection}-{action}"
                for collection in ("set", "map") for action in ("keep", "remove", "half")]
@@ -285,7 +286,13 @@ def arguments(description):
     return parser.parse_args()
 
 
-def measure(before, after, cases, out, smoke, *, inspect=None):
+def instructions(out, key, arm, obj):
+    args = ["otool", "-tvV"] if MAC else ["objdump", "-dr"]
+    text = command([*args, obj.name], cwd=obj.parent)
+    (out / f"{key}-{arm}.txt").write_text(text)
+
+
+def measure(before, after, cases, out, smoke):
     with TemporaryDirectory(prefix="vive-placement-") as tmp:
         work = Path(tmp)
         args = argparse.Namespace(before=before, after=after, out=work / "paired", cases=cases)
@@ -293,15 +300,14 @@ def measure(before, after, cases, out, smoke, *, inspect=None):
         paired.measure(args, work)
         offsets = ["natural", "0", "48"] if smoke else ["natural", *map(str, range(0, 128, 16))]
         controlled(work, args.out, out, args.seed, offsets)
-        if inspect:
-            for key, product in load(work / "verification/build.json")["products"].items():
-                for arm in ("before", "after"):
-                    inspect(out, key, arm, Path(product["arms"][arm]["object"]))
+        for key, product in load(work / "verification/build.json")["products"].items():
+            for arm in ("before", "after"):
+                instructions(out, key, arm, Path(product["arms"][arm]["object"]))
 
 
 def main():
     args = arguments(__doc__)
-    measure(args.before, args.after, CASES[platform.system()], args.out, args.smoke)
+    measure(args.before, args.after, CASES[platform.system()] + ROWS, args.out, args.smoke)
 
 
 if __name__ == "__main__":

@@ -38,12 +38,6 @@ def environment(root, python, package):
     return interpreter, site / package.name / "std"
 
 
-def instructions(out, key, arm, obj):
-    args = ["otool", "-tvV"] if placement.MAC else ["objdump", "-dr"]
-    text = command([*args, obj.name], cwd=obj.parent)
-    (out / f"{key}-{arm}.txt").write_text(text)
-
-
 def main():
     args = placement.arguments(__doc__)
     os.environ.pop("VIVE_LIBRARY_ROOT", None)
@@ -57,7 +51,7 @@ def main():
                 patch = PATCHES / (name + ".patch")
                 target = args.out / name
                 command(["git", "-C", std, "apply", "-p3", patch])
-                placement.measure(args.before, (tree, interpreter), cases, target, args.smoke, inspect=instructions)
+                placement.measure(args.before, (tree, interpreter), cases, target, args.smoke)
                 shutil.copyfile(patch, target / "change.patch")
                 command(["git", "-C", std, "apply", "-R", "-p3", patch])
 

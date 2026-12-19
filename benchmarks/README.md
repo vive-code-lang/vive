@@ -126,10 +126,12 @@ prepares this baseline when you select draft sources.
 
 Use the two checked wheel installations and source trees from the paired
 comparison above. Prepare the same pinned inputs when using draft 491.
-The [placement study](placement.py) has fixed workloads. On macOS it runs
+The [placement study](placement.py) repeats padded byte and 16-bit
+table lookups and unaligned signed integer to float conversion on both
+hosts. On macOS it also runs
 ordered set and map retention with all, none and half of the residents
 kept, both stored DocID workers and the empty owned hash map. On Linux it
-runs the packet FIFO and the four head positions and four phases of the
+also runs the packet FIFO and the four head positions and four phases of the
 wrapping queue.
 
 ```sh
@@ -170,8 +172,10 @@ locations of the same worker.
 
 The full study uses seeds 101 and 202 and 15 blocks per seed. A local
 `--smoke` run uses seed 101, four blocks, a 0.2 ms calibration target
-and the natural, 0 and 48 placements. Builds are temporary. The two
-reports contain no binaries or local file paths.
+and the natural, 0 and 48 placements. Each kernel has a `-before.txt` and an `-after.txt` file with the
+disassembled object code. Compare these files when a ratio stays high at
+every offset. Builds are temporary. The output contains no binaries or
+local file paths.
 
 ### Measure an isolated library edit
 
