@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.520 / contract 532.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c`.
+> **Paired edition 0.1-draft.521 / contract 533.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `11273447c79ab84f6bff055d5079e081e3060c29`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -196,7 +196,7 @@ proc price(%`Line-item`.empty) -> %`Line-item`.`in-stock`
   `unit-price` = 7
 pub fn main():word
   let `unit-price`:word
-  invoke price(%`Line-item`)?
+  invoke price(`unit-price`)?
   return `unit-price`
 ```
 
@@ -312,10 +312,11 @@ A named frame can occupy any position in the entry list. For example,
 both exits. Use `-> %Counter` to return only that state on success or
 `! %Counter` on failure. An omitted exit inherits the full entry live
 set. Use `ok(…) err(…)` to list individual places alongside states on
-an exit. Use `invoke add(delta, %Counter)?` to pass every slot of
+an exit. If the caller binds the same frame, `invoke add(delta, %Counter)?` passes every slot of
 `Counter`. A frame operand takes the complete name, including any module
 qualifier. Only entry and exit declarations can select a state.
-The `signature` command suggests the visible name or `..` for a hidden layout.
+The `signature` command suggests a visible marker or `..` for a hidden
+layout. Either form requires the corresponding bound frame.
 Each name in `%Frame.state` is one identifier. Enclose a
 name that spells a Boolean literal in backticks.
 
@@ -934,6 +935,23 @@ A consumer forwarding that signature returns the filled `saved` slot
 on success. Consumers cannot name hidden members in their own bodies
 or masks. A private name in a loan or mask must identify a single
 hidden member among the defining file’s own groups in that signature.
+
+The file defining a frame can pass its members to an imported
+worker’s ordinary parameters, including edits and vacant results.
+It can also supply individual places to a worker that uses the
+caller’s frame. Suppose this file defines both `Rates` and
+`Twin`. For an imported worker taking `%Twin`, you can write
+`%Rates` explicitly if its places are compatible. A range `..`
+covering the whole group still requires a bound `%Twin`.
+
+At each position the requested and selected parameters MUST
+agree on the field identity. To change the identity of the
+place at that position, the original caller’s file MUST define
+every frame involved. An implicit reference or view keeps its
+lender’s field identity when the call is checked. Scalar and
+indexed calls follow the same rule. Importing or reexporting a frame does not grant this
+authority. An importer can copy an exposed word to a local
+and pass that independent value.
 [Source and archive examples](../../core/tests/integration/packages/import_templates.py)
 
 An interface method resolves signatures and place defaults
@@ -1990,7 +2008,7 @@ and occupancy checks happen when the place is used. Moving a new collection
 into the owner therefore makes the alias refer to the replacement at the
 captured position. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
-An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range, including in a signature imported from a source or packed package. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
+An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A range covering a complete grouped formal such as `%State` MUST forward a bound frame of the same declaration. This also applies to a signature imported from a source or packed package. Count each member when locating the ends of the range. If explicit operands cover part of a group, the range supplies the remaining places by their individual names, subject to the same visibility and ownership rules. `edit.call` counts the selected resident first. `split.call` and `ranges.call` count both children. You can explicitly pass another bound frame with compatible slots, as in [`invoke seq_grow(%Vector)?`](../../core/std/sequence.vive). An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
 In an instruction body, a statement fragment MUST receive each named
 caller place as a syntax input, including vacant slots with inferred
@@ -2031,7 +2049,7 @@ For `proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word)
 `total` to `score`. Use `invoke` to pass a named storage frame.
 [Window and interleaved result](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
-A result call can forward any one contiguous run of matching input names. In `next = read(.., width)`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
+A result call can forward any one contiguous run of matching input names. In `next = read(.., width)`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. Each forwarded place MUST behave like the corresponding named operand. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)` supplies `packet.data`. If that field needs an explicit borrow, write `read(&packet.data, n)` or `read(..packet, data: &packet.data, n)`. A range cannot add an implicit `&` that naming the place would omit. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
 
 A caller with qualified inputs can write `read(..left, width)`.
 Each forwarded name selects a member of `left`. A single range
@@ -2113,33 +2131,54 @@ one individual role per member. Supply the complete frame name, such
 as `%State` or `%lib.State`, in direct calls and joined workers.
 Only declarations can select a state with a suffix.
 For `echo(item, %State, answer)`, [`invoke echo(input, .., answer: echoed)?`](../../core/tests/integration/source_forms/frame_places/inputs.py)
-forwards `%State` and writes the answer to `echoed`.
+forwards the caller’s bound `%State` and writes the answer to `echoed`.
 In a complete frame, individual inputs also accept expressions,
 windows and explicit modes alongside groups and capabilities.
 An input can select an element or window of a computed sequence, as in
 `invoke echo((values(k))[i], out)?`.
 For example, `invoke score(%State, values[..1], edit total, seed +% 1, first)?`
 lends the first element of `values`, edits `total` and writes `first`.
-Suppose `%G` has fields `left` and `right`. If the caller takes `%G`,
-the marker passes that frame. Otherwise it supplies the caller’s
-ordinary `left` and `right` places in order. Other frames in the
-header do not change this rule. For example, [`invoke mark(edit rows[0], %G)?`](../../core/tests/integration/source_forms/logical_calls/places.py)
-binds `left` to `edit lo` and `right` to `view hi` inside a closure.
-The same cut works in `edit.call`. Slots in a grouped signature retain their
-declared identity across imports.
-An enclosing `%G.Input` lets a local function borrow the group with that
-state. Borrowing an exposed member of an imported frame keeps the same
-group identity, including for a quoted word such as `` `true` ``.
-A local binding that shadows a member keeps its own
-storage. The worker must return the borrowed slots in the declared state.
-A stored function that reads an exposed word copies its value.
-In a shared method, `invoke first(%G, out)?` passes the captured members
-even if a local shadows one of them. A reference input can lend a
-stored member back to the method for a result anchored to `self`.
-In `invoke parallel sum(%G, a) | sum(%G, b)?`, if neither the caller
-nor `sum` declares `%G`, each worker receives the ordinary members in field order.
-The caller copies scalar reads before launch. Both workers can read
-the same scalar while editing [disjoint places](../../core/tests/integration/source_forms/logical_calls/places.py).
+A Surface operand `%G` MUST name a frame bound in the caller’s
+signature or captured from such a binding. The marker passes those
+places in field order, including vacant destinations. An import alias
+or reexport preserves the declaration. Another layout with the same
+fields is a different declaration. Declaring a layout alone does not
+bind its places. Neither an explicit marker nor `..` can assemble an unbound
+frame by looking up its field names. To construct the frame in
+its defining file, pass the individual places in order. To call a
+worker that requires an imported frame, bind and forward the
+original declaration. Exposing the fields does not let another
+file reconstruct the supplier’s frame. If the frame name is
+private, a public signature can carry the binding. For example,
+when the supplier declares `pub proc get:Call`, a client can
+declare `proc forward:Call` and use `invoke get(..)?` without
+naming the private layout. An explicit marker can
+pass a different bound group where individual places are allowed.
+Check whether the caller may supply each original place before
+copying any value. Ownership, visibility, occupancy and type
+rules still apply.
+
+For a generic call with an indexed place, the editor MUST keep the
+individual roles and types selected for that invocation. This also
+applies when a bound group supplies only result destinations. See the
+[indexed calls](../../core/tests/integration/source_forms/frame_places/inputs.py).
+
+An enclosing `%G.Input` lets a local function borrow the group in
+that state. Borrowing an exposed member of an imported frame keeps
+the same identity, including for a quoted word such as `` `true` ``.
+The worker must return the borrowed slots in the declared state.
+A stored function that copies an exposed word keeps that value
+in the receiver. The captured member then denotes that field.
+
+In a shared method, a marker MUST retain the captured places even
+through a nested capture. Suppose the caller binds `%Rate` with
+members `rate` and `unit`, and a local also named `rate` shadows
+the first member. In `invoke debit(edit rows[rate], %Rate)` the
+index uses the local. The marker still passes the captured members.
+A reference input can lend one of those fields back to the method
+for a result anchored to `self`. In a parallel invocation, the caller
+copies scalar reads before launch. Workers can read the same scalar
+while editing [disjoint places](../../core/tests/integration/source_forms/logical_calls/places.py).
 A local function can also forward `%G` after one or two edited windows.
 An exposed word such as `pos` can select a resident or a boundary.
 For example, [`invoke mark(edit rows[..pos], edit rows[pos..], %G)?`](../../core/tests/integration/source_forms/logical_calls/windows.py)
@@ -2153,12 +2192,27 @@ with a live cost and a vacant receipt in `Pair.Pending`,
 `invoke bill(price, issued, .., out:total)?` binds both members
 and forwards `fee`. A member keeps its declared identity and
 occupancy even when the caller supplies individual places.
-Given `fn sum<T:integer>(a b:T, k:word=6) -> out:T` and a two-field
-frame `Pair`, `invoke sum(%Pair, out:x)?` supplies `a` and `b`,
+Given `fn sum<T:integer>(a b:T, k:word=6) -> out:T` and a bound
+frame `Pair` with two members, `invoke sum(%Pair, out:x)?` supplies `a` and `b`,
 uses 6 for `k` and infers the type of `x` from their types.
-A direct call lends the storage in `%Pair` when the worker starts.
-An edit to a member during argument evaluation is visible to the worker.
-[Input positions and snapshots](../../core/tests/integration/source_forms/logical_calls/places.py)
+When a bound frame supplies individual parameters, each parameter
+determines how the corresponding place is used. Scalar value
+inputs MUST be read in argument order. In
+`invoke sum(%Pair, change(edit left), out)?` the worker receives
+the earlier value of `left`. To pass the updated value, evaluate
+`k := change(edit left)` first and call `invoke sum(%Pair, k, out)?`.
+The same rule applies in stored methods. Prepare both arms of
+`invoke parallel` in source order before launch. If preparation fails,
+neither worker starts and earlier edits remain visible.
+After launch, a worker can refuse while its sibling still
+writes. See [preparation and worker exits](#join-two-procedures).
+Edits and loans follow the rules for naming the original places
+individually. If an operand lends a snapshot, the loan cannot
+escape the snapshot’s lifetime. A later edit of an active lender
+can cause rejection. Passing a whole frame to a grouped parameter
+preserves the member identities and access permissions.
+[Worked example](../SYNTAX.md#pass-a-bound-storage-frame) and
+[input positions and snapshots](../../core/tests/integration/source_forms/logical_calls/places.py).
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in
 a logical call, including nested projections, borrows and fresh typed
@@ -2781,8 +2835,8 @@ constrain a read-only literal
 before it defaults to `word` or `i64`. The literal must fit the
 selected type. A decimal literal rounds once to the selected floating
 precision and defaults to `f64` if none is supplied. [Width examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
-A named frame occupies one position. Edits and
-transfers keep the caller's place and type.
+A bound frame supplies one place per member for type inference.
+Edits and transfers keep the caller's place and type.
 [Grouped example](../../core/tests/integration/source_forms/frame_places/inputs.py)
 
 In a logical procedure, `a b := p(x)` binds both results in the
@@ -2953,6 +3007,17 @@ including in arithmetic passed to a call that forwards several results.
 For a position with a declared integer destination, Boolean arms can determine an open worker result. If every independently typed peer supplies a Boolean and the remaining operands can take that type, select the Boolean worker and widen its result. For example, with a `word` destination and arms `pick()` and `if p then pick() else true`, both calls can select `pick<bool>()`. An integer constraint, arithmetic or an anonymous integer conversion still needs an integer width.
 
 When a match assigns or returns multiple results, determine the integer widths from corresponding positions across arms. Where that position receives a value, use the referent of a scalar loan when resolving the arms, including a loan from a forwarded call. A forwarded call contributes the result types fixed by its own inputs. Its open type arguments can take their widths from the corresponding positions in other arms. Positions with the same open parameter of one call share a width. If the supplied scalar domains conflict and none admits every alternative, give fresh positions a common type explicitly. If no input, peer or receiving place determines an open result type, specify a type argument even when only one arm yields a value. In an assignment, a declared integer place can supply a missing width for a discarded position linked to it, including a type argument of a discarded record or array. Fixed fields from different arms can jointly determine the type of that product. The temporary allocated for `_` supplies no type of its own. To keep a loan in a fresh position, the arms must determine a compatible referent. If these sets overlap across calls, use the common supplied width of their union before defaulting literals or resolving conversions. A declared destination that requires the exact structure of a forwarded result can fix a type parameter. For example, a destination of type `Cell<u16>` for `Cell<T>` fixes an open `T` to `u16` in the other result positions of that worker. A destination of type `&u8` receiving a loan `&T` similarly fixes `T` to `u8`. A parameter fixed this way, by inputs, by explicit type arguments or by a named place on refusal contributes its result types without linking positions. Compute each selected operand at its width before widening it to the declared result type. The order of edits, reads and publication is the same as for an ordinary tuple. A forward that also writes a named place on refusal keeps that place and its declared width. An explicit `return` or `fail` inside an arm takes its own exit and supplies no type information to the match.
+
+Reordering disjoint arms MUST keep the specialization. Suppose one
+worker returns `T, T, Cell<U>`, another returns `T, U, Cell<U>` and
+a third arm yields `u8(1), true, Cell(4)`. Both workers have open
+integer parameters. The first links the two scalar positions, so the
+second position takes `u8`. The second worker links that position
+to the field of `Cell`. Both calls therefore select `<u8,u8>`.
+If the third arm instead starts with `.(n)` and no typed peer
+or destination supplies a numeric type, name it, for example
+`u8(n)`. Give explicit type arguments and compatible peers to
+select wider workers. See the [linked result example](../../core/tests/integration/source_forms/logical_calls/results.py).
 
 In a match that infers a tuple, each record or array position first contributes its independently determined fields. These can fix type arguments shared with other results of a forwarded call. A type parameter in a written type argument, operand or receiving place belongs to the enclosing declaration even if a worker parameter has the same name. Each scalar occurrence of a fixed argument can widen independently. Linked scalar positions can also determine a field left open by the arms, before literals take their default types. When their supplied domains conflict, the receiving positions must agree on a fallback type. Otherwise specify a worker type argument. In an assignment, a record or array in a discarded position can also contribute field types. A declared scalar can supply a missing conversion type even when a discarded field contains an untyped literal. Resolving that conversion preserves the types supplied by other fields of the product. A slice, view or container such as a buffer can likewise determine its element type. Records, arrays, slices, views and containers need a common type at each result position, including loans to them and positions discarded with `_`. Use explicit type arguments when the common fields are underdetermined. If different arms need different types for a discarded result, put each assignment inside a statement match. [Tuple and field example](../../core/tests/integration/source_forms/logical_calls/results.py)
 
@@ -3648,16 +3713,39 @@ Once the call starts, `if try` selects the branch for its exit.
 [Computed inputs](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 In an ordinary whole-frame call inside a logical procedure, a subscript
-with one coordinate selects a resident for an `edit` input. It can name
-a field of that resident. For example, `if try invoke insert(store[i].values,
+with one coordinate can select a resident or one of its fields for editing. For example, `if try invoke insert(store[i].values,
 store[i].edits, item, count)` binds the output `count` on success.
 A chain of subscripts follows the same selection rules. An optional
 `edit` or `move` marker on a frame argument MUST agree with the
 receiving formal. `take` also denotes a move in this position.
-For an unmarked physical scalar input in `proc bump(cell:word,out?:word)`,
-`invoke bump(rows[i],dst)?` reads the indexed value. To write back through
-that input, use the [result call](../../core/tests/integration/source_forms/logical_calls/places.py)
-`dst = bump(edit rows[i])`.
+The same selection applies to an unmarked physical storage parameter.
+In `proc bump(cell:word,out?:word)`, `invoke bump(rows[i],dst)?`
+lends that cell to the worker. The [result call](../../core/tests/integration/source_forms/logical_calls/places.py)
+`dst = bump(edit rows[i])` also lends the cell. Each ordinary exit
+MUST leave the selected cell live. An invalid or conflicting edit
+cannot use a value copy instead. A direct argument captures its
+index at that argument. Given `place cell = rows[i]`, passing
+`cell` or forwarding it with `..` keeps the index from the binding.
+
+A cut can still lead to an existing cell. In `rows[..1][i].bits`,
+if `bits` names a stored field, each cut MUST fit its parent and
+`i` MUST fit the final cut. For example, index 1 fails even on a
+two-row parent. The cut keeps its normal access and representation
+requirements. The cell must be writable and have the type the
+worker requires.
+
+A computed operand still supplies a value. Examples include
+`steps[i].bits` when `steps` holds integers, a packed read such
+as `data.u16be[i]`, and a subscript on a fresh array.
+To pass a separate word, bind `prior := rows[i]` before the call
+and use `invoke bump(prior,dst)?`. To read a word at this argument,
+write `invoke bump(word(rows[i]),dst)?`. If that read fails,
+later arguments do not run. For example, editing `rows[0,count][i]`
+in a local array first opens the cut. If `count` exceeds the
+array length, later arguments do not run. If the cut opens,
+the caller evaluates the remaining arguments before testing
+the captured index against the cut.
+
 For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
 window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied
@@ -5026,7 +5114,12 @@ A declaration loop or a projection into `static codes` or `static table`
 can use an imported product or one already declared in the file.
 `static for (field, index) in Limits(..)` also binds the zero-based
 position. Write the declaration name even for a generic record. Type
-arguments do not affect the field names. Substituted accesses use the
+arguments do not affect the field names. For example,
+`type Message = Box<bytes<Packet>>` lets `Message(..)` select the
+visible fields of `Box` even if the supplier keeps the wire layout
+`Packet` private. This selects labels only. You cannot construct
+a `Box` whose type argument is a borrowed byte view.
+Substituted accesses use the
 types and permissions of their actual places. Enumeration cannot reveal
 private layouts, select a variant case or inspect a type parameter.
 A name without `(..)` selects a table or code family. Adding a catalog
@@ -8528,7 +8621,7 @@ For a typed mutable view, `edit.call(update_sample, rows, i, visits, mode)` pass
 
 `edit.call` can edit a resident of a fixed `T[N]` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
-For `edit.call`, `split.call` and `ranges.call`, write the handler, store and coordinates explicitly. In `edit.call wire.extent box 0 wire.extent ?`, the first `wire.extent` names an imported handler. The last can read a grouped input with the same name. The store supplies the handler’s first resident or first two children. In the remaining places, `..` fills one contiguous sequence. It forwards required places by name and uses each optional scalar’s declared default, even if a local has the same name. Supply a position explicitly to override its default. A named frame occupies one position. A logical caller can infer a fresh output’s type from the store and the other inputs. An explicit destination can rename that output. In a fragment, forwarded names refer to the fragment’s inputs and locals. Pass a named frame to the fragment as a `syntax` argument.
+For `edit.call`, `split.call` and `ranges.call`, write the handler, store and coordinates explicitly. In `edit.call wire.extent box 0 wire.extent ?`, the first `wire.extent` names an imported handler. The last can read a grouped input with the same name. The store supplies the handler’s first resident or first two children. In the remaining places, `..` fills one contiguous sequence. It forwards required places by name and uses each optional scalar’s declared default, even if a local has the same name. Supply a position explicitly to override its default. A range covering a complete grouped formal requires the [same bound frame](#forward-named-places-and-select-continuations). Count individual members when positioning explicit slots. A logical caller can infer a fresh output’s type from the store and the other inputs. An explicit destination can rename that output. In a fragment, forwarded names refer to the fragment’s inputs and locals. Pass a named frame to the fragment as a `syntax` argument.
 
 - `edit.call replace_at holder 0 .. previous ?` edits cell zero, passes `index` and `value`, and binds `old` to `previous`. [Editor example](../../core/tests/integration/objects/storage.vive)
 - `split.call pick rows 1 .. x ?` passes the two children, forwards `index` and binds `item` to `x`. With the same handler, `ranges.call(pick, rows, 1, 2, 0, 1, ..) ?` selects the two ranges in the given order and names the output `item`. [Pair example](../../core/tests/integration/source_forms/logical_calls/windows.py)
@@ -10576,6 +10669,17 @@ The research target is to solve equivalent tasks with at most half the tokens of
 ### VC-020 - Both layers evolve under one contract
 
 Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
+
+The compiler reviewed for draft 521 declares version `1.0.0`.
+At the time of review, this was an untagged development candidate
+awaiting release. It accepts `min_compiler = "1.0.0"` and refuses
+`min_compiler = "1.0.1"`, including in dependency manifests.
+
+This compiler reads and writes `.vpkg` format 10. An earlier
+archive may retain a place or width choice that changes a charge or
+conversion even under an unchanged approval.
+[Rebuild suppliers in dependency order](../../docs/migration.md#rebuild-packages-and-proofs)
+and keep the existing approvals while checking each client.
 
 Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [manual update guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 

@@ -151,7 +151,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Typed calls, aliases and loans fix literal widths. Give incomparable arms a common integer type. A Boolean peer can select `bill<bool>` for a word result. `bill<word>(edit fee)` selects the word worker. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
+`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Typed calls, aliases and loans fix linked tuple, literal and predicate widths. Annotate conflicting arms. A Boolean peer can select `bill<bool>` even for word. Force word with `bill<word>(edit fee)`. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
@@ -244,7 +244,7 @@ Calls, indexing and conversions propagate refusal to the active handler. Branch 
 | `invoke parse src y ?` | `else bad` branches on refusal. Unbound `_` ignores a vacant scalar on either exit. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Result calls to `fn` and `proc` bind live inputs by position or name. `invoke` includes vacancies in frame order, then fresh `->` and `!` places. `()` passes none. Quote names that match instructions in statements and tests, e.g. `` `set`(x,y) ``. In expressions quote procedures named `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
+Bind live inputs by name or position. `invoke` includes vacancies in frame order, then fresh `->` and `!` places. `()` passes none. `%G` selects bound places. `..` matches frames by declaration. Values are read in order. In statements and tests quote instruction names like `` `set`(x,y) ``. In expressions quote `lane.avg`, `T.from_bits`, `owner.new` and `owner.from`.
 
 `bounds.vive`
 
@@ -1121,7 +1121,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 
 | Context | Meaning of the range |
 | --- | --- |
-| `f(..)` | Forward required group or record paths like `price.base`. Optional inputs use defaults. Transfer with `item: move item`. |
+| `f(..)` | Forward places like `price.base`. Defaults apply. Write `item: move item` or `data: &data`. |
 | `f(a, .., z)` | Fill the gap. Keep the comma before z. |
 | `f(..row, n: limit)`, `invoke f(..row, out)?` | Read paths like `row.group.x` or use defaults. Shared loans allow scalar reads. Labels override. Name frame destinations. |
 | `f(..0)`, `return ..0` | Initialize each missing place independently. |
@@ -1335,7 +1335,7 @@ pub fn rgb(i:word): word
 
 Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Named tables bind `Rate::At` where written and keep `p.x` literal. An unsigned column such as `Rate::At.cost` supplies a `word`, including in static arithmetic. `[be"AB"]` supplies one packed `u16`.
 
-`static for field in Color(..)` visits fields. Their names bind where you write `(..)`, even in defaults. Bare `Color` selects table or code rows. Supply caller names with `Color(..)`, inline lists or collections you wrote in this file. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
+`static for field in Color(..)` visits visible fields through aliases. `(..)` binds names even in defaults. Bare `Color` selects table or code rows. Supply caller names with `Color(..)`, inline lists or this file’s collections. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members, labels and separators stay literal.
 
 Ranges and names share the logical header line. Parenthesize multiline ranges.
 
@@ -1829,7 +1829,7 @@ int main() {
 - In `[exports]`, map entries to unique ASCII C identifiers starting with `vive_`. Group with `[[exports]]`, `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
 - Named `[[module]]` entries list `sources`. Share declarations through an `interface` file. Quote dotted export names.
 - Build with `./vive build DIR --kind shared -o FILE --header HEADER` or stage C with `./vive package emit DIR -o OUTDIR`. Link the listed units and runtime.
-- After `./vive package pack DIR -o codec.vpkg`, use `codec = { artifact = "../codec.vpkg" }` with unchanged imports. Repack conflicting suppliers. `--body NAME` shares that implementation.
+- After `./vive package pack DIR -o codec.vpkg`, use `codec = { artifact = "../codec.vpkg" }` without editing imports. Repack incompatible archives. `--body NAME` shares that implementation.
 - `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` generates a C header. After `struct vive_f_result r = vive_f(7);`, read the unnamed result `r.out0` if `r.ok`.
 - `./vive emit-core-export FILE --entry f --export-name e -o low.vive` exports `e`. In `= core`, quote `else`, `true` and `false` slots, as in `` `else`.base ``. Use `= core(out)` for anonymous results. Print C with `./vive export low.vive e vive_f`. Grant copied C bindings with `--trust-foreign-module low.vive`.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`. A refusal payload gives `Result<T,E>`. `values` names public copyable records and variants. Match `values::Reply::Ok(n)`. Spell keywords like `r#type`. Edits take `&mut T`. A returned loan keeps its named inputs borrowed.

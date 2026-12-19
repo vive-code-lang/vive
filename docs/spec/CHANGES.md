@@ -6,6 +6,313 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 521 / contract 533 — Require bound frames, correct inferred widths and rebuild suppliers
+
+### Check the compiler release separately from the paired edition
+
+Under VC-020, the compiler for this edition declares version `1.0.0`.
+At the time of review, this was an untagged development candidate
+awaiting release. Each source manifest still needs `language = "1"`.
+Set `min_compiler = "1.0.0"` if your package needs that release.
+This compiler refuses a minimum of
+`"1.0.1"`, even in a cached dependency. Run `vive --version` and
+record the full revision when trying an untagged build. See the
+[package version rules](../../core/design/packages.md#choose-a-language-and-compiler-release).
+
+### Breaking change for unbound Surface frame operands
+
+Under VC-002, VC-005, VC-012, VC-015 and S-FRAME-001, an explicit `%G` in a
+Surface call now requires a frame bound to that declaration.
+Reexports and nested captures keep the original places, including
+vacant destinations and lenders. A second layout with the same
+member names is a different declaration. The low-level Core
+operand syntax is unchanged.
+
+When `..` covers a whole group, it forwards only a binding of that
+same frame. To pass a different bound frame with compatible places,
+write its marker. For example, `vec_push` calls
+`invoke seq_grow(%Vector)?` to supply `Deque`’s slots. At
+individual formals, `..` still forwards the matching lexical places.
+
+If you declared only a layout, pass individual places where
+permitted. To call a worker requiring an imported frame, bind
+and pass that declaration. Exposing its fields does not let you
+reconstruct the supplier’s frame. A public signature can carry
+a private frame for forwarding with `..`. In the
+[purchase example](../../core/tests/integration/compatibility/1.0/purchase.vive),
+replace `%Quote` with `item, shipping`. Remove an unused layout.
+
+### Breaking change for reads through a frame
+
+When `%G` supplies individual parameters, each parameter
+determines how the worker uses that place. A scalar value input
+is read at its argument position, including in a stored method
+or a parallel call. Check access to the original place before
+copying its value. Edits, loans and vacant destinations follow
+the rules for naming the individual places. Both arms of a
+parallel call prepare their inputs in source order. If preparation
+fails, neither worker starts. After launch, one worker can
+refuse while the other still writes. See [parallel exits](../../surface/spec/SPEC.md#join-two-procedures).
+A grouped parameter keeps the frame’s storage, states and access rules.
+
+Suppose `%G` holds `left = 1` and `right = 2`. The worker
+`total` adds three scalar value inputs. If `change` sets
+`left` to 100 and returns 1, then
+`invoke total(%G, change(edit left), out)?` now gives 4.
+In draft 520 a direct call could give 103, and an edit in
+the second arm of `invoke parallel` could change the first
+worker’s input. To pass the updated value and keep 103,
+compute the third argument first.
+
+```vive
+extra := change(edit left)
+invoke total(%G, extra, out)?
+```
+
+A later edit can conflict with a loan taken by an earlier
+argument. If the worker needs the updated storage, finish
+the edit before calling it. A result cannot keep a loan on
+a temporary after that temporary’s lifetime.
+
+If the same place supplies an ordinary value and a writable
+member of a grouped parameter, the compiler can reject the
+repeated argument. To read a copyable value before the edit,
+write `prior := cash` and pass `prior` for the value input.
+
+In a `proc`, a bare storage parameter such as `amount:word`
+can be edited. A shared receiver cannot lend writable storage,
+even to a parallel worker that currently only reads it. If
+you own that worker and intend a read, declare
+`view amount:word`. Use `val amount:word` for a private
+copy, or pass a separate local if you cannot change the worker.
+
+If the call affects a charge, check the amount and both exits.
+An unchanged approval cannot detect a change in when an input
+is read. See the [worked example](../../surface/SYNTAX.md#pass-a-bound-storage-frame).
+
+### Use a frame across files
+
+The original caller can lend its frame to an imported worker’s
+ordinary parameters. Conversely, an imported worker can require a
+frame defined by the caller. In the defining file, pass individual
+places or explicitly name another compatible frame owned there.
+For example, if this file owns both `Rates` and `Twin`, it can
+pass `%Rates` to a worker taking `%Twin`. A range covering
+`%Twin` still forwards that exact frame. Older compilers could
+admit an indexed edit and reject the corresponding scalar call.
+
+At each position the requested procedure and selected worker
+must agree on the field identity. If the argument has a different
+identity, the original caller must own every frame involved at that
+position. For example, if a supplier requires its own two-field
+frame, a consumer cannot swap the fields even when they have
+the same type. A generated editor, reexport or specialization
+gives another file no such rights. The type, access, loan and exit rules
+still apply. See [source and archive calls](../../core/tests/integration/packages/import_templates.py).
+
+An importer could previously use an implicit reference, slice or
+mutable view to read or edit a supplier’s hidden member. This
+also affected handwritten Core. Such calls now fail the same
+identity check as direct access. If clients need to inspect
+or change that storage, publish a procedure in the defining
+file and have clients call it with the whole frame. Rebuild the
+supplier and review any earlier charges or changes to private
+storage. See the [implicit loan examples](../../core/tests/integration/packages/import_types.py).
+
+When a signature supplies a frame member, **Go to Definition**
+opens the signature name in the caller’s header. A local with
+the same name has its own definition inside its block. See the
+[editor guide](../../editors/vive/README.md).
+
+### Breaking change for references supplied by ranges
+
+The ranges `..` and `..packet` now supply ordinary missing
+arguments in the same way as naming the corresponding places.
+A range no longer inserts an extra `&`. When an earlier
+`read(..packet, limit)` relied on that extra borrow of a
+noncopyable field, write `read(&packet.data, limit)` or
+override only that input with
+`read(..packet, data: &packet.data, limit)`. The same choice
+matters for a returned loan or a shared input to a joined worker.
+An explicit borrow can conflict with later edits of its lender.
+In the [B-tree cursor](../../core/std/btree.vive), both directions
+of seek use `tree_bound_path(&nodes, &entries, ..)`. The range
+supplies the remaining inputs.
+
+### Recheck forwarded places and handler arguments
+
+If `place rate = row.amount` and an individual `proc` parameter
+can edit `rate`, forwarding it with `..` must lend the field.
+Earlier builds could pass a detached copy. A worker could charge
+the wrong amount or update that copy, leaving `row.amount`
+unchanged even on success. To migrate on an affected compiler,
+write `rate` explicitly. For a record range such as `..price`,
+name the matching field, such as `price.base`.
+Precomputing a later argument can fix
+the price and still lose the update. Check the field on both
+exits. See the [projected inputs](../../core/tests/integration/source_forms/frame_places/inputs.py).
+
+Count individual storage positions to find the ends of a range.
+If explicit operands supply part of a group, `..` looks up the
+remaining places by name. In `edit.call`, the selected element
+occupies the first position. In `split.call` and `ranges.call`,
+the children occupy the first two positions. In the
+[fee example](../../core/tests/integration/source_forms/logical_calls/results.py),
+`edit.call(fee, rows, 0, %Pay, .., lo, hi)` supplies two inputs
+from the bound `%Pay`. Only `middle` remains to be forwarded.
+Draft 520 used the local `b = 9` instead. It charged 12,945 and
+succeeded even when `middle` was zero. With `middle = 0` this
+compiler charges 12,045 and refuses. To migrate on an older compiler,
+write `middle` in place of `..`. Check the payment and exit
+even if the approved contract is unchanged.
+
+### Breaking change for indexed arguments to physical procedures
+
+Suppose a `proc` can write its bare `rate:word` parameter.
+In a complete `invoke`, an array cell passed for that parameter
+now keeps the worker’s edits on both exits. This includes a
+`place` alias or a matching `..` argument. The alias keeps the
+coordinate selected when it was declared. Both exits must keep
+the selected cell live.
+
+Draft 520 specified a value copy for an unmarked indexed scalar.
+A call that consumes the cell, requires a different type or
+conflicts with another edit can now fail to compile.
+To keep the earlier snapshot, bind
+`prior := rows[i]` before the call and pass `prior`. If earlier
+arguments have effects, evaluate those first. For a word, you can
+also pass `word(rows[i])` to read at that argument.
+
+Start with the value 1 and let a later argument add 100 to the cell.
+If the worker adds 17 and refuses at 118, the cell now holds
+118 on refusal. Earlier compilers could pass the old value 1,
+succeed and leave the cell at 101. Computing the later argument
+first changed the exit but still lost the worker’s edit.
+
+A failed read skips later arguments. In a resident edit the
+caller captures the index, evaluates later arguments, then
+tests the selection. On a two-cell array, if `i = 2` and a
+later argument charges 17, a read skips that charge. The edit
+charges 17 even though the worker cannot start.
+
+For a local array, `rows[0,count][i]` opens a cut before the
+edit. A cut larger than the array skips later arguments.
+An index outside a valid cut fails after they run.
+A packed byte read or a computed property, such as `.bits` on
+an integer, still supplies a separate value.
+
+To keep the edits on an older compiler, declare `edit rate:word`
+in the receiving procedure. If you cannot change the procedure
+and the first parameter is the cell, save its coordinate, compute
+the other arguments and use `edit.call`. Check the missing-cell
+path too. In `if try edit.call` a failed selection takes the
+refusal branch.
+See the [indexed call rules](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields).
+
+### Recheck captured places and both exits
+
+In a shared method, `invoke debit(edit rows[rate], %Rate)`
+uses the visible `rate` for the index. The marker passes the
+original members of the bound frame, even if locals shadow their
+names. An indexed call also keeps the generic slot types and
+returned loans selected for that invocation.
+
+In draft 520, a call charging `100 * word(rate) + word(unit)` and refusing
+equal inputs could silently use locals 5 and 9 instead of captured
+1 and 1. It charged 509 and succeeded. The intended charge was 101
+followed by refusal. Cached builds, the source reader and an approval
+for the whole package or entry could all agree on the wrong result.
+Naming type arguments or using a scalar edit does not fix nested
+captures. On an older compiler, give the locals distinct names and
+pass the intended operands explicitly. Rebuild with this compiler
+and check the charges, writes and both exits. A loan returned from
+a method must still come from its declared lender.
+See the [call and loan examples](../../core/tests/integration/source_forms/logical_calls/places.py).
+
+### Enumerate products with a named wire argument
+
+VC-002 and S-FRAME-003 apply the same visible field order in a
+declaration, code family, table or procedure. For
+`type Message = Box<bytes<Packet>>`, `Message(..)` visits the fields
+of `Box`. An imported alias can use its supplier’s private `Packet`
+without exposing that wire layout. `Box` still cannot store a
+borrowed byte view. The product itself must be visible.
+For declaration-level selectors it must also be imported or declared
+earlier in the file. See the
+[imported product example](../../surface/tests/component/test_module_lexical.py).
+
+If draft 520 rejected a bound indexed call or a field selector with
+`unknown record`, retry it with this compiler.
+
+### Breaking change for compiled packages
+
+The compiler reads and writes `.vpkg` format 10. Rebuilding only the
+buyer leaves a previously selected worker in the supplier’s object
+code or retained body. This compiler rejects an earlier archive
+before checking the buyer’s approval. Start with the suppliers that
+have no dependencies. From reviewed source, run
+`vive package pack DIR -o NAME.vpkg` with the original target, native
+inputs and `--body` choices, or obtain a new archive from each
+supplier. Rebuild each relay before its clients. Keep their existing
+approvals. The approval schema and C calling convention are unchanged. Follow the
+[package migration steps](../migration.md#rebuild-packages-and-proofs).
+
+### Review charges and conversions in tuple matches
+
+Under VC-002 and VC-015, disjoint match arms keep the same
+specializations in any order. If a forwarded worker uses one open
+integer parameter for two results, both positions share a width.
+A typed peer can determine that width across several workers, even
+when one arm supplies a predicate and a field with an untyped literal.
+In the [linked result example](../../core/tests/integration/source_forms/logical_calls/results.py),
+the inferred worker bills 808 and converts its input to `u8`.
+It accepts 255 and refuses 256. The edit to the bill survives refusal.
+
+In draft 520, reversing the arms in this example could select a
+worker that billed 6,464 and accepted 256. For other types, a call
+that used to refuse can now succeed. Some combinations of signed
+and unsigned widths caused one order to fail to compile.
+The earlier compiler also sometimes accepted `.(n)` without
+a typed peer or destination. If the type is missing, name it,
+for example `u8(n)`. To keep a particular worker width, give it
+explicit type arguments and use compatible peers. Compare
+`providers` in `vive package contract BUYER` with the saved approval.
+Review any changed public specialization before approving it. Exercise
+the charge and both exits even when the approval is unchanged. The
+width of a private worker can change without changing the public
+contract.
+
+### Check byte-window coverage
+
+If `vive coverage` crashed when one branch selected a literal and
+another selected a window such as `src[1..][1..]`, retry it with
+this compiler. The [byte window example](../../core/tests/integration/source_forms/logical_calls/windows.py)
+now reports `sourceFramed` and `byteAuthority`.
+
+### Recheck standard library coverage
+
+The [ordered tree proofs](../../proofs/lean/checks/Ordered.lean)
+follow the cursor’s direct loan on the node arena and the root
+value read before searching entries, consuming a cursor or
+splitting a tree. In the [byte index](../../core/std/byte_index.vive),
+`intern` lends `&policy` explicitly when hashing a key.
+
+The [hash map](../../core/std/owned_map_core.vive) tests whether a
+key is present without reading its value. On an empty map,
+`map.contains` returns false without hashing the key.
+The disjoint update planner receives `&map` explicitly. The
+[split calls](../../core/tests/integration/tooling/hash.vive) retain
+their `librarySemantics` proof for `map_get_disjoint_mut`.
+
+The [portable SHA-1 compressor](../../core/std/README.md#compress-a-sha-block)
+advances the schedule two rounds at a time. It still writes the last
+sixteen words to the block on success. The private `sha1_schedule`
+helper is gone. Run
+`vive coverage core/std/sha1_rounds.vive sha1_compress_words` to see
+the `referenceFrame` proof. If a worker has no comparison that
+becomes a fixed branch, its coverage report omits
+`nativeWordDecisions`.
+
 ## Draft 520 / contract 532 — Use consistent workers and bindings across suppliers
 
 ### Rebuild overlapping suppliers together
@@ -12300,3 +12607,5 @@ Interface review at `8c35e8e4bd6205fd92ab49261e64aacdc86a42a2`: Reviewed forward
 Interface review at `ee66feecd538746c943c48076a6fabecaa274766`: Reviewed the format 8 implementation and agreement proofs for shared bindings, call summaries and checked bodies. Compared complete and selected offers, native embedding records, returned index bounds, repacks and earlier approvals for ordinary and slice workers. Checked partial edits, authority names and conversion refusals. Reviewed result publication and typed reads, including changes to operand inference, generated loops, loan checks, declaration lookup and numeric bounds for array edits.
 
 Interface review at `a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c`: Reviewed the package interface reader’s treatment of multiple bounded methods with a shared receiver. Each method reports its own parameter names and bounds. The shared-worker and native approval rules of draft 520 are unchanged.
+
+Interface review at `11273447c79ab84f6bff055d5079e081e3060c29`: Reviewed the pre-1.0 Surface change that requires a bound declaration for an explicit frame operand or a range forwarding a whole group. Scalar value inputs supplied by a bound group now read in argument order, including in parallel calls. The source readers follow nested captures and indexed arguments to the selected places, types, exit permissions and lenders. Handwritten Core keeps its operand syntax. Changing a frame field identity across files requires the original caller to own every affected frame, with matching requested and selected parameter identities. A synthesized reference or view retains its lender’s field identity. A Surface range preserves the ordinary place and borrow rules for an aliased, indexed or projected argument. A writable physical parameter now preserves edits to selected storage on both exits. Cuts retain their own bounds and computed operands still supply values. An indexed handler counts each place when locating a range. Editor definitions and references use the resolved signature. The review covers visible product aliases, linked widths in disjoint match arms and how earlier calls could charge a different amount or take another exit. Internal changes share operand descriptions, preserve byte-window bindings in the proof reader, check frame updates against their evidence and derive worker facts from saved headers. This untagged compiler declares version 1.0.0 and checks the minimum in source manifests. Package format 10 requires rebuilding earlier supplier bodies and objects. The approval schema and C calling convention are unchanged. Also reviewed explicit loans in tree cursors, byte indexing and disjoint map edits, ordered tree proofs for the changed cursor, entry and split layouts, map membership, the paired SHA-1 schedule, their proof and inspection changes, and the migrated examples.

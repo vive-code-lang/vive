@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.520 / contract 532.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c`.
+> **Paired edition 0.1-draft.521 / contract 533.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `11273447c79ab84f6bff055d5079e081e3060c29`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -609,15 +609,41 @@ An ordinary call binds its operands to the callee’s named formals in declarati
 
 In a Surface procedure, `invoke f(...)` supplies the physical frame.
 `invoke f()` supplies no places. `invoke f(..)` forwards same-named places
-and storage groups in the declared order. Each arm of `invoke parallel`
-uses the same rules. If `%G` supplies ordinary places for individual
-worker inputs, the caller copies each scalar read before launch.
-Each storage member takes one position when a caller names results,
-forwards an input range or uses a default. A generic worker can infer
-a fresh result type from the ordinary members. In a direct call
-`%G` lends the places after argument evaluation.
-A frame bound by either signature retains its field identities.
-Use the complete storage name even when forwarding captured members.
+and storage groups in the declared order. A Surface `%G` operand
+requires a frame bound to that declaration. Import aliases and
+reexports keep its identity. Two layouts with identical members
+are different declarations. Each member occupies one argument position
+when the worker takes individual arguments. A group in the
+worker’s signature can also receive individual places in order
+where its defining declaration permits this. A worker requiring
+an imported frame retains the supplier’s storage identity.
+A range `..` covering a whole group MUST forward a frame of that
+same declaration. If explicit operands cover part of a group,
+the range uses the remaining slots’ lexical names. Each field counts
+as one place when locating the ends of the range. The selected
+element occupies the first place in `edit.call`. Two child views
+occupy the first two places in `split.call` and `ranges.call`.
+Where compatible, pass a different bound group by writing its marker.
+A range supplying an individual place follows the ordinary argument
+rules. Write `&place` explicitly if a shared loan requires it.
+
+When a frame supplies individual parameters, each parameter
+determines how to use its place. A scalar value input MUST be
+read at its argument position. Prepare the arms of `invoke parallel`
+in source order before launch. If preparing an argument fails,
+neither worker starts and earlier edits remain visible. After
+launch, a worker can refuse while its sibling still writes.
+See [preparation and worker exits](../../surface/spec/SPEC.md#join-two-procedures).
+If a later argument edits the place,
+the worker still receives the earlier value. The caller MUST have
+permission to supply the original place before a value can be copied.
+Edits and loans use the same place or snapshot as an explicit
+operand. A loan on a temporary cannot escape its lifetime.
+Passing a whole group to a grouped parameter preserves its slot
+identities and permissions.
+A member copied into a stored method resides in the receiver.
+When passing the captured frame, each nested method keeps the
+member’s identity and uses the corresponding stored place. See the [Surface call rules](../../surface/spec/SPEC.md#pass-arguments-and-receive-results).
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots
@@ -625,7 +651,16 @@ directly, use `if try invoke f(...)`. Handwritten Core uses `call`.
 In a Surface result call to a physical procedure, a scalar value
 can initialize a private slot even when the callee edits that slot.
 To lend the original place, pass `edit x` in the result call or `x`
-in the complete frame of an `invoke`.
+in the complete frame of an `invoke`. Given a writable physical
+parameter `rate:word`, passing `rows[i]` in the complete frame
+selects that cell for editing. Each ordinary exit MUST retain the
+cell. The [indexed editor](#editing-and-forwarding-a-mutable-child)
+keeps completed writes even on refusal. A place alias or range
+that supplies the cell follows the same rule. For a cut,
+use the original storage type to resolve the field. Keep each
+cut and its bounds when selecting the cell. When the worker
+needs a separate word, the caller can bind `prior := rows[i]`
+first and pass `prior`.
 When a shared input borrows a fresh owner, the caller retains that owner.
 Core checks its disposal on both exits. A loan still backed by that owner
 prevents disposal. If a result can borrow the owner, a Surface result
@@ -682,6 +717,11 @@ can accept a literal list of rows. In a logical procedure,
 `static for field in Row(..)` visits a visible product's fields.
 `(field, index)` adds a zero-based index. Expansion produces ordinary
 operations in field order and keeps the procedure’s refusal edges.
+A declaration-level selector on an alias such as
+`type Message = Box<bytes<Packet>>` uses the visible fields of `Box`.
+The named wire type `Packet` keeps its defining identity and can
+remain private to the supplier. Opaque product fields stay hidden.
+`Box` still cannot store a borrowed byte view.
 No runtime type description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 A file can declare Core procedures and indented Surface functions. Each function lowers to a Core procedure with an entry frame and two exits. File imports resolve relative to the declaring file. A module import such as `import std.search as s` selects the [installed library](../../surface/spec/SPEC.md#s-module-001) when the package provides no replacement. An optimizer snapshot retains the selected source files and import edges. Importing a module grants no native capability. [Entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
@@ -849,6 +889,17 @@ literal defaults in calls, array elements and choices. Each arm of a
 choice can supply different arguments. Only the selected arm runs.
 Checked slots must agree after alias expansion. When a choice retains
 a scalar loan, a value input reads the selected referent at its own type.
+
+For a tuple match, collect the types supplied at each position and
+preserve the links between positions that use the same open worker
+parameter. Reordering disjoint arms MUST keep the specialization.
+In the [linked result example](../tests/integration/source_forms/logical_calls/results.py),
+a worker returns `T, T, Cell<U>` and another returns `T, U, Cell<U>`.
+An arm yielding `u8(1), true, Cell(4)` fixes the linked integer
+parameters to `u8` for both workers. The second worker writes 808
+to the bill before converting its input to `u8`. If the input is
+256, the conversion refuses, the bill stays 808 and the output
+destination stays untouched.
 
 After a peer fixes an open parameter, a computed numeric
 argument can initialize storage of the formal's referent type.
@@ -3474,11 +3525,34 @@ Local type declarations and explicit specializations in physical procedures use 
 
 Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares a layout private to this file. Use `pub frame` to publish the name. A layout and a named type cannot share a name in one file. A module cannot publish both under the same name. After `import meter (State as Reading)`, `%Reading` names that same layout. With `import meter`, write `%meter.State`. Resolve the complete label first, then try the last component as a state. A procedure import alone does not select its layout's name. Indent any clauses under the layout. `expose` permits selected word fields as arguments. `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. Use `%Name` for all fields, `%Name.state` for a declared live subset or `%Name.empty` for none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
+When a Surface call combines a bound frame with an indexed place,
+the generated editor MUST use the individual slot roles and types
+selected for that invocation. The marker keeps the frame’s original
+places, including vacant destinations and stored fields that lend a
+reference. A local with the same name cannot replace a captured
+member. An index outside the marker uses its ordinary lexical
+binding. Both exit masks and loan origins refer to the selected
+places. See the [indexed calls](../tests/integration/source_forms/frame_places/inputs.py).
+
 For an issued layout key, a lexical marker can pass `FrameSyntax.resolve` only if the supplied name table resolves its label. The [frame binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Groups/Scope.lean) covers lexical selections with or without a state.
 
 The header requires a name and at least one field. Each field needs its own type annotation. In a generated frame, each type name resolves where it was supplied. Publishing the layout preserves those bindings. A live state can list fields with a declared storage type. For example, in `frame Counter value:word count:u8`, both slots keep their types in every state. Only fields declared with `:word` are eligible for `expose`. A `:vacant` field keeps its physical position in every layout and cannot be listed as live in a named state. A raw worker in the declaring file can fill the slot and name it on an explicit exit. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 
-A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. A whole signature binds its defining file’s masks and loan roots to the physical slots of the named frame. Different imported frames may have hidden members with the same name. A caller can use that name for its own formal. An individual exit token written by the caller selects the visible formal regardless of input order. In a call, a marker for a layout absent from the caller’s entry supplies ordinary places in that layout’s field order. This does not give the places a frame identity. Grouped calls and exits retain each frame’s own storage and ownership checks.
+The file defining a frame can pass its members as ordinary places
+or supply individual places for its own frame in another file’s
+procedure. At each argument position the requested procedure
+and selected worker MUST agree on the field identity, including
+its absence for an ordinary parameter. An argument with the
+same field identity can cross files. If the identities differ,
+the original caller’s file MUST define every frame involved at
+that position. An implicit reference, slice or element view
+keeps the original member’s field identity for this check.
+A generated editor, reexport or specialization
+cannot confer this authority. Type, occupancy, access, loans
+and both exit masks still apply.
+[Cross-file calls](../tests/integration/packages/import_templates.py)
+
+Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. A whole signature binds its defining file’s masks and loan roots to the physical slots of the named frame. Different imported frames may have hidden members with the same name. A caller can use that name for its own formal. An individual exit token written by the caller selects the visible formal regardless of input order. In a handwritten Core call, a marker for a layout absent from the caller’s entry supplies ordinary places in that layout’s field order. A Surface marker requires a bound frame. This does not give the places a frame identity. Grouped calls and exits retain each frame’s own storage and ownership checks.
 
 `Vive.Compiler.check` admits parsed modules, including their source origins, frame identities and private visibility. `Vive.Compiler.fromSource` admits one in-memory source module. For an in-memory root and its sibling files, call `Vive.Source.Files.embedded` and then `Vive.Compiler.fromFiles`. Both paths read the same comments and preserve the same character positions as the file loader. Surface must preserve its nominal and private boundaries when it lowers source. The numeric control’s API fingerprint applies to that control.
 
@@ -5959,6 +6033,17 @@ Core checks the captures, mobile types and ordinary exit states of joined worker
 
 Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
 
+The compiler reviewed for draft 521 declares version `1.0.0`.
+At the time of review, this was an untagged development candidate
+awaiting release. It accepts `min_compiler = "1.0.0"` and refuses
+`min_compiler = "1.0.1"`, including in dependency manifests.
+
+This compiler reads and writes `.vpkg` format 10. An earlier
+archive may retain a place or width choice that changes a charge or
+conversion even under an unchanged approval.
+[Rebuild suppliers in dependency order](../../docs/migration.md#rebuild-packages-and-proofs)
+and keep the existing approvals while checking each client.
+
 Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [manual update guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 
 The paired specs and shared manifest describe one reviewed contract revision. Any change to observable semantics, input/output contexts, capabilities, private visibility, host transport or supported admission paths requires a paired review and conformance update. Pure placement/performance changes may preserve the contract but must not inherit unrelated new proof claims.
@@ -6111,10 +6196,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/11273447c79ab84f6bff055d5079e081e3060c29/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show a525fb4f5744d0b7f41cf37dfe2db2ba0fa8ca9c:core/Vive/Core/Check.lean
+git show 11273447c79ab84f6bff055d5079e081e3060c29:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
