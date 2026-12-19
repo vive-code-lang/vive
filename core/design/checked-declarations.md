@@ -1789,10 +1789,12 @@ each selected editor’s arguments and both exits.
 For a lexical function, the reader includes captured places in the lifted
 signature before checking the selected editor. Private resident and bound slots stay live on both exits.
 When an [indexed invocation](../tests/integration/source_forms/frame_places/inputs.py)
-supplies a storage group for generic inputs or results, the editor keeps
-the individual roles and their types selected from the caller’s places.
-If the caller declares the group, its original member places supply the types.
-The invocation still forwards the whole group.
+passes a declared or captured frame, its original member places supply
+the generic input and result types. When the group boundaries align, the
+editor keeps the callee’s declared states. If the caller groups the same
+positions differently, the editor uses the selected individual slots and
+projects both exits through them. Each slot keeps its type, ownership and
+live state.
 [`Retains.exits`](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Origin.lean)
 proves that every uniquely named input or output forwarded to the worker
 has the live state required by the original mask on each exit.
