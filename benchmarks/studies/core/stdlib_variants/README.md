@@ -7,11 +7,16 @@ side uses the wheel as installed. The study copies the package into a
 temporary environment, patches its library for the other side, and undoes
 that patch before applying the next one. Neither input tree is edited.
 
-| Workloads | Edits tested separately |
+The [first study](https://github.com/vive-code-lang/vive/tree/b5e690254b14825332b6a4b1b3d97ce9ab021c5b/benchmarks/studies/core/stdlib_variants)
+tested seven edits on this setup. See its
+[Linux and macOS results](https://github.com/vive-code-lang/vive/actions/runs/50417530886).
+This follow-up tests four edits on the same workloads.
+
+| Workloads | Candidate |
 | --- | --- |
-| B-tree retention, keeping all, none or half of a set or map | Restore the earlier cursor that stores the node and position. Alternatively, require a complete two-word frame and load its position first. |
-| Owned hash map, empty, singleton, growing and two reserved sizes | Skip probing an empty map in `contains` only, or in the shared lookup. |
-| Stored UUIDv5 from a journal, portable and native SHA-1 | Inline the rolling schedule, run each phase in two groups of ten, or combine both edits. |
+| B-tree retention, keeping all, none or half of a set or map | Keep a two-word path frame and use the entry count to detect removals. The two variants differ only in which word they store first. |
+| Owned hash map, empty, singleton, growing and two reserved sizes | Return false for an empty table and answer membership from the probe without projecting a value. |
+| Stored UUIDv5 from a journal, portable and native SHA-1 | Process two rounds at a time. Hold the sixteen schedule words in eight pairs and reuse the same worker for each phase. |
 
 Use the [placement study setup](../../../README.md#compare-function-placement)
 with a clean draft 519 source tree and its matching wheel from

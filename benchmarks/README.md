@@ -176,7 +176,7 @@ reports contain no binaries or local file paths.
 ### Measure an isolated library edit
 
 Use [the draft 519 library study](studies/core/stdlib_variants/README.md)
-to test seven B-tree, hash map and SHA-1 edits with one installed compiler.
+to test B-tree, hash map and SHA-1 edits with one installed compiler.
 It compares each edit to the stock library at matched function offsets.
 
 ## Check and diagnose

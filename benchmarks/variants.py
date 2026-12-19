@@ -14,9 +14,9 @@ from .catalog import MODULE
 BASE = "48c3600fa1939bf5095aa952906e435182a9d691"
 PATCHES = MODULE / "studies/core/stdlib_variants"
 GROUPS = [
-    (("btree-original", "btree-frame"), ["btree-retain-region-*"]),
-    (("map-contains", "map-lookup"), ["hash-map-owned-*"]),
-    (("sha1-inline", "sha1-group", "sha1-both"), ["db-docid-v5-stored-journal*"]),
+    (("btree-low-first", "btree-high-first"), ["btree-retain-region-*"]),
+    (("map-direct",), ["hash-map-owned-*"]),
+    (("sha1-pairs",), ["db-docid-v5-stored-journal*"]),
 ]
 
 
