@@ -2019,6 +2019,29 @@ pub fn caller(val `else` right:word) -> answer:word
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
         self.check_framed("sourceProgram")
 
+    def test_resident_handler_reads_and_borrows_the_same_frame_member(self):
+        fn = self.export("""record Index row:word derive copy forget
+frame Price price:word
+fn charge(edit total:word, first local:word, last:&word)
+  total = first *% 10000 +% local *% 100 +% word(last)
+interface Receipt
+  fn read(self:&Self):word
+proc collect(edit bill:word, %Price)
+  index := Index(0)
+  using slip:Receipt := fn
+    due:word[1] := ..0
+    price := 11
+    edit.call(charge,due,index.row,%Price,price,%Price)?
+    return due[0]
+  bill = Receipt.read(&slip)
+pub fn caller(amount:word):word
+  bill := 0
+  invoke collect(bill,amount)?
+  return bill
+""", [WORD], outputs=1)
+        assert observe(fn, 2) == (21102,)
+        self.check_framed("sourceResidentEdit")
+
     def test_parallel_targets_keep_their_imported_name(self):
         (self.work / "wire.vive").write_text("pub fn extent(n:word):word => n +% 1\n")
         text = """import "wire.vive"

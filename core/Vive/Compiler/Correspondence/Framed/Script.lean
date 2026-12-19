@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Commands
 import Vive.Compiler.Correspondence.Framed.Programs
+import Vive.Compiler.Correspondence.Framed.EditCall.Roles
 
 /-! Bind the independently read commands as a typed script. Table qualification
     may rename the offset and payload workers. All other traversal components
@@ -8,6 +9,16 @@ import Vive.Compiler.Correspondence.Framed.Programs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface.Frame (CountLoop)
 open Core (Result)
+
+private def Program.loans (p : Program) (script : Frame.Script) : Result (List Frame.ReadUse) := do
+  let workers := p.workerProjections.toList.filterMap fun w =>
+    (script.labels.val.lookup w.input.ready).bind (w.input.openedLoan? script)
+  let mut live := workers ++ (← outstanding script p.calls)
+  for w in p.editors ++ p.pairs.map (·.call) do
+    let entry ← w.opening script
+    for f in entry.projections do
+      if f.kind = .loan then live := ⟨f.src,f.dst,f.first,entry.key⟩ :: live
+  return live
 
 /-- Core resolves the primitive operands, indexed fields, call grants
     and frame layouts of the interpreted actions in the ordinary way. -/
@@ -20,9 +31,7 @@ def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name
   let script ← Frame.scriptFrom s input name origin locals (p.lines origin)
     {calculations := p.calculations,reads := p.reads,predicates := p.predicates,counts} {} scope
   let children := (s.slice?.bind (·.original?)).elim [] (fun d => (Core.ExclusiveSlices.children d).map (·.name))
-  let workers := p.workerProjections.toList.filterMap fun w =>
-    (script.labels.val.lookup w.input.ready).bind (w.input.openedLoan? script)
-  return {script with loans := workers ++ (← outstanding script p.calls), children}
+  return {script with loans := ← p.loans script, children}
 
 def shapeOf (l : CountLoop) : CountLoop := {l with tables := none}
 

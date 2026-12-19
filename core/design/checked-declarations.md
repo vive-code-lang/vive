@@ -1812,6 +1812,14 @@ of literals for editable and unmarked `proc` parameters. It also
 checks arguments after a frame group such as `%Pair`, which can
 occupy several slots. For these arguments `sourceFramed` can remain
 unsupported if a host previously received the same word.
+In the [receipt example](../tests/integration/source_forms/logical_calls/places.py),
+`edit.call(charge,due,index.row,%Price,price,%Price)` selects the row
+from a captured record. The handler receives a copy of the captured
+price, the local `price` and a loan of the captured price.
+When Core projects a captured field for a storage callback,
+[`Projection.Ready`](../Vive/Compiler/Correspondence/Framed/EditCall/Dispatch.lean)
+checks its declared path and that the copy or loan remains available
+until the call. The `sourceFramed` check matches each argument by position.
 For storage calls that use a declared handler’s parameter modes, the
 [handler theorem](../../proofs/lean/ViveProofs/Surface/StorageInputs.lean)
 proves that Surface can replace a word with a slot only for a bound

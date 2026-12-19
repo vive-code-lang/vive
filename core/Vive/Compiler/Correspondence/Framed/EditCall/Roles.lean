@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.EditCall.Syntax
 import Vive.Compiler.Correspondence.Framed.CallLocations
 import Vive.Compiler.Correspondence.ResidentEdit.Worker
@@ -48,21 +49,28 @@ def memberSlots (layouts : Frame.Schemas) (file : String) (labels roles : List S
     scope.forEntry (d.procedure.elim [] fun p => (p.frame.bindFrames scope.names).entry) (some file)
   Frontend.Layouts.bindArguments {caller with roles := labels} (some file) roles
 
-def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
-  let roles := if s.layouts.modules.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>
-    if script.operands.get.val.contains key then some n else none
-  let slots ← memberSlots s.layouts file roles w.state (some s.declaration)
-  slots.mapM (Capture.operand script)
+structure Projection where
+  root : String
+  fields : List String
+  src : Nat
+  dst : Nat
+  path : Core.PlacePath
+  kind : Frame.Lifetime.Access
+  first : Nat
+
+def Projection.place (x : Projection) := ".".intercalate (x.root :: x.fields)
 
 structure Opening where
   key : Nat
   loans : List Grants.Route
+  projections : List Projection
 
-/-- Implicit loans precede the callback. Stop at the first
-    other statement, including any branch or unrelated call. -/
+/-- The call entry follows its field snapshots and implicit loans.
+    Stop at any other lexical command, including a branch. -/
 def Plan.opening (w : Plan) (s : Frame.Script) : Result Opening := do
   let first ← Capture.lookup s w.key
   let mut loans := []
+  let mut projections := []
   for i in [first:s.forms.size] do
     match s.forms[i]? with
     | some (.effect (.borrow dst src ⟨false,[]⟩) _) =>
@@ -71,18 +79,40 @@ def Plan.opening (w : Plan) (s : Frame.Script) : Result Opening := do
       loans := ⟨⟨src,{},src⟩,dst,.elements n ty⟩ :: loans
     | some (.effect (.host (.shareBytes dst src)) _) =>
       loans := ⟨⟨src,{},src⟩,dst,.shared⟩ :: loans
+    | some (.effect op .next) =>
+      let projection := match op with
+        | .scalar dst (.project src path) => some (dst,src,path,Frame.Lifetime.Access.field)
+        | .borrow dst src path => some (dst,src,path,Frame.Lifetime.Access.loan)
+        | _ => none
+      let some (dst,src,path,kind) := projection | break
+      let _ :: slot :: root :: fields := s.frame.body[i]!.words | break
+      unless FieldProjection.isActual slot do break
+      let (root,fields) := s.operands.get.val.projection root fields
+      projections := ⟨root,fields,src,dst,path,kind,i⟩ :: projections
     | _ => break
-  return ⟨first + loans.length,loans⟩
+  return ⟨first + loans.length + projections.length,loans,projections⟩
 
-/-- The same actual may supply several different descriptors. Recover
-    each issued slot by its position and its lexical source. -/
-def Opening.slots (x : Opening) (s : Frame.Script) (args : List Arg) : List Arg := Id.run do
-  if x.loans.isEmpty then return args
-  let some (.effect (.call _ _ ids _) _) := s.forms[x.key]? | return args
-  let state := (ids.drop (ids.length - args.length)).toArray
-  return args.mapIdx fun j a =>
-    let loan := x.loans.find? fun r => a == .reg r.slot && state[j]? == some r.target
-    (loan.map (fun r => .reg r.target)).getD a
+/-- Repeated actuals can supply different descriptors and snapshots.
+    Match each by its position and lexical source. -/
+def Opening.slots (x : Opening) (s : Frame.Script) (names : List String) : Result (List Arg) := do
+  if x.loans.isEmpty && x.projections.isEmpty then return ← names.mapM (Capture.operand s)
+  let some (.effect (.call _ _ ids _) _) := s.forms[x.key]? | throw "missing storage invocation"
+  let state := (ids.drop (ids.length - names.length)).toArray
+  let loans := Std.HashMap.ofList (x.loans.map fun r => (r.target,r.slot))
+  let fields := Std.HashMap.ofList (x.projections.map fun p => (p.dst,p.place))
+  names.zipIdx.mapM fun (name,j) => do
+    let some dst := state[j]? | throw "missing storage operand"
+    let src := loans.getD dst dst
+    if fields[src]? == some name && !s.operands.get.val.contains name then return .reg dst
+    let arg ← Capture.operand s name
+    return if arg == .reg src then .reg dst else arg
+
+def Plan.operands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script)
+    (opening : Opening) : Result (List Arg) := do
+  let roles := if s.layouts.modules.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>
+    if script.operands.get.val.contains key then some n else none
+  let extra ← memberSlots s.layouts file roles w.state (some s.declaration)
+  opening.slots script (w.index :: extra)
 
 structure Roles extends Opening where
   child : Bool
@@ -98,19 +128,19 @@ structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : Ch
     (expected := target s w) : Prop where
   key : w.opening script = .ok r.toOpening
   receiver : Owner s w script q r.child r.receiver
-  pos : Capture.operand script w.index = .ok r.pos
   layouts : r.layouts = s.layouts
-  state : (w.extraOperands s q.decl.origin script).map (r.toOpening.slots script) = .ok r.state
+  operands : w.operands s q.decl.origin script r.toOpening = .ok (r.pos :: r.state)
   handler : expected = .ok r.handler
 
 def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (expected := target s w) :
     Result {r // Resolved s w script q r expected} := do
   let recv ← owner s w script q
-  match mark : w.opening script, index : Capture.operand script w.index,
-        extra : w.extraOperands s q.decl.origin script, expected with
-  | .ok at_,.ok i,.ok xs,.ok n =>
-    return ⟨⟨at_,recv.val.1,recv.val.2,i,at_.slots script xs,n,s.layouts⟩,mark,recv.property,index,rfl,by rw [extra]; rfl,rfl⟩
-  | .error e,_,_,_ | _,.error e,_,_ | _,_,.error e,_ | _,_,_,.error e => throw e
+  let ⟨at_,mark⟩ ← Result.attach (w.opening script)
+  match supplied : w.operands s q.decl.origin script at_ with
+  | .ok (i :: xs) =>
+    let ⟨n,hit⟩ ← Result.attach expected
+    return ⟨⟨at_,recv.val.1,recv.val.2,i,xs,n,s.layouts⟩,mark,recv.property,rfl,supplied,hit⟩
+  | .ok [] => throw "missing storage coordinate"
+  | .error why => throw why
 
 end Vive.Compiler.Correspondence.Framed.EditCall
-

@@ -23,6 +23,13 @@ def Opening.check (x : Opening) (g : Checked) (q : CheckedProc) (args : List Nat
       return ⟨used,.issued r rfl rfl rfl flow.down end_.down⟩
     none) x.loans
 
+/-- Each supplied snapshot selects the named field and remains
+    available until the selected callback takes its arguments. -/
+abbrev Projection.Ready (x : Projection) (p : Frame.Order.Program) (q : CheckedProc) (key : Nat) :=
+  (Capture.operand p.script x.root).toOption = some (.reg x.src) ∧
+  (FieldLoan.inputPath p x.src x.fields).toOption = some x.path ∧
+  (Frame.Lifetime.mk (.reg x.src) (.reg x.dst) x.first key).Available p q (.selected x.kind x.path)
+
 structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : Roles) where
   name : String
   types : List Ty
@@ -35,6 +42,7 @@ structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : R
   found : p.graph.findProc? name = some callee
   ordinary : callee.decl.nativeLeaf = none
   issued : r.toOpening.Issued p.graph q args
+  projected : ∀ x ∈ r.projections, x.Ready p q r.key
   supplied : CallOperands.supplied (available p.graph q pc) args r.arguments
   requested : Selection.instanceOf p.context.named callee.decl.name = some adapter
   params : r.handler.types ≠ [] → adapter.types = r.handler.types
@@ -50,7 +58,9 @@ def dispatch (p : Frame.Order.Program) (q : CheckedProc) (r : Roles) (homes : Fr
         if h : callee.decl.nativeLeaf.isNone ∧ supplied (availableFrom p.graph q homes.val pc) args r.arguments ∧
             (r.handler.types ≠ [] → adapter.types = r.handler.types) then do
           let some loans := r.toOpening.check p.graph q args | throw s!"different storage grants at {pc}"
-          return ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,loans.down,
+          let projected ← Certification.all (fun x => if ready : x.Ready p q r.key then .ok (PLift.up ready)
+            else .error s!"different storage field '{x.place}' at {pc}") r.projections
+          return ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,loans.down,projected.down,
             by simpa only [available,homes.property] using h.2.1,requested,h.2.2⟩
         else .error s!"different storage operands at {pc} for '{r.handler.name}'"
       | none => .error s!"missing storage instance at {pc}"
