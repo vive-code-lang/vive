@@ -226,10 +226,11 @@ def contract_query(packages, images):
     """Use the same complete declaration units as the approval reader."""
     headers = [images.header(pkg) for pkg in supplier_order(reversed(packages))]
     return dict(identity=packages[-1].identity, logical=images.logical_interfaces(packages),
-                units=[{field: image[field] for field in UNIT_FIELDS} for image in headers],
+                units=[dict({field: image[field] for field in UNIT_FIELDS}, selectorTypes=image.get("selectorTypes"))
+                       for image in headers],
                 templates=[row for image in headers for row in image.get("templates", ())],
                 templateBindings=[row for image in headers for row in image.get("templateBindings", ())],
-                publicSlots=[], entry=None)
+                entry=None)
 
 
 def signature_query(packages, images, entry):

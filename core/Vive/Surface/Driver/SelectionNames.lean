@@ -63,6 +63,10 @@ def target (names : SelectionNames) (text : String) : String :=
     names.origin file ++ "#" ++ names.spell label else names.spell key
   n ++ names.spell (text.extract head.endPos text.endPos)
 
+def publicWorkers (modules : List Source.FileExports) :=
+  Std.HashSet.ofList <| modules.flatMap fun m =>
+    m.procedures.values ++ m.inherent.values.flatMap (·.values)
+
 /-- Name only public operations and the types visible through their slots,
     declared aliases and readable fields. The declaration view excludes opaque storage. -/
 def authorityNames (names : SelectionNames) (modules : List Source.FileExports)
@@ -70,8 +74,7 @@ def authorityNames (names : SelectionNames) (modules : List Source.FileExports)
     (closure : Std.HashSet String → List String → Source.Reachable.Paths) :
     (String → String) × (String → Option String) :=
   let authored := fun n => sources.getD n n
-  let operations := Core.deferredIndex fun _ => Std.HashSet.ofList <| modules.flatMap fun m =>
-    m.procedures.values ++ m.inherent.values.flatMap (·.values)
+  let operations := Core.deferredIndex fun _ => publicWorkers modules
   let visible := Core.deferredIndex fun _ =>
     let slots := workers.get.flatMap fun w =>
       if operations.get.contains (authored w.name) then Core.Declarations.typeReferences (w.args.map (·.ty)) else []

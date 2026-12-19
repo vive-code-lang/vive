@@ -13,5 +13,9 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
   localFiles : Bool := false
+  selectors : Option (List String) × List String := (none,[])
+
+def Admitted.image (a : Admitted) : Unit :=
+  {a.product.image with selectorTypes? := a.selectors.1}
 
 end Vive.Compiler.Package

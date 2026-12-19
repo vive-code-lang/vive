@@ -5007,6 +5007,10 @@ binding set and review the client’s contract again. Distinct nominal
 receivers can still add their own bindings.
 `vive package interface CLIENT` lists the same specialization in
 `contracts.bindings`, with `null` for a private target’s name.
+Both commands omit generated closure receivers. Renaming a private function
+that creates a closure leaves the binding list unchanged. If an older
+approval includes a generated receiver, review the named selections before
+updating that approval.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
@@ -5561,8 +5565,13 @@ by two callbacks changes the approval even if the same two pools remain
 reachable from the entry.
 
 An authority’s `operations` names public callees that reach it and
-gives their type arguments. Suppose `decode<Score>` can call one C
-symbol and `encode<Score>` another. Exchanging those symbols changes
+gives their type arguments. Types listed in a public worker’s `bindings`
+keep their names here, including bindings published under an exported
+type’s methods. A registration on an imported operation counts when
+the registering package or a package that depends on it reexports the
+operation. An independent reexport cannot publish that registration.
+Suppose `decode<Score>` can call one C symbol and
+`encode<Score>` another. Exchanging those symbols changes
 the approval even though the entry can still reach both. The same
 rule applies to ordinary and generated workers. When a receiver or
 interface forwards type arguments to a public worker, the approval
@@ -5572,9 +5581,10 @@ worker preserves the association.
 If a helper passes its exclusive slice to an imported `debit<u16>`,
 the authority lists the public `debit` and its `u16` argument even
 when a private specialization makes the host call. Earlier draft
-reports could omit these `operations`. Repack the suppliers,
-compare each operation with its C symbol or disposer, and check the
-charges on both exits before approving the revised `providers`.
+reports could omit these `operations` or hide a published selector’s type
+name. Repack the suppliers, compare each operation with its C symbol
+or disposer, and check the charges on both exits before approving the
+revised `providers`.
 
 With `dispose via finish`, each host reached by a public `finish`
 names that worker in `operations`. This holds for fixed residents

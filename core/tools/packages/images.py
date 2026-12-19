@@ -17,6 +17,8 @@ def declarations(images):
     """Collect physical declarations in package order. Select workers separately."""
     unit = {field: [] if field == "members" else [row for image in images for row in image[field]]
             for field in UNIT_FIELDS}
+    if selectors := sorted({n for image in images for n in image.get("selectorTypes", ())}):
+        unit["selectorTypes"] = selectors
     if choices := [row for image in images for row in image.get("choices", ())]:
         unit["choices"] = choices
     return unit

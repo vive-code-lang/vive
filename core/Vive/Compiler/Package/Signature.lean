@@ -18,14 +18,11 @@ structure DeclarationRequest where
 
 structure ContractRequest extends DeclarationRequest where
   units : List Unit
-  /-- Distinct checked slot types across public workers in the admitted graph. -/
-  publicSlots : List Ty
   deriving FromJson
 
 def ContractRequest.report (r : ContractRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
   let (published,shapes) := Promises.published r.identity modules r.units r.templates r.templateBindings
-    (publicSlots := r.publicSlots)
   Promises.describe published (r.entry.map fun n => [n]) shapes
 
 structure SignatureRequest extends DeclarationRequest where

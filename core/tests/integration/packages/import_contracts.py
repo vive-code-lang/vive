@@ -1106,9 +1106,10 @@ bind fee<Local> charge
 
 
 def exclusive_authorities(work):
-    source = """extern c threadsafe fn east() -> n:word = pay_east effect pure
+    hosts = """extern c threadsafe fn east() -> n:word = pay_east effect pure
 extern c threadsafe fn west() -> n:word = pay_west effect pure
-pub fn debit<T>(edit child:mutslice<word>):word => {first}()
+"""
+    source = hosts + """pub fn debit<T>(edit child:mutslice<word>):word => {first}()
 fn premium(edit child:mutslice<word>):word => {second}()
 bind debit<u16> premium
 """
@@ -1140,6 +1141,44 @@ pub fn price():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     invoke(app)
     (supplier / "lib.vive").write_text(source.format(first="west", second="east"))
+    invoke(app, error="price.providers changed")
+
+    # The tariff declares the operation. Its clients own the registrations.
+    package(work, "tariff", """pub record Meter n:word derive copy forget
+pub method Meter_debit<T>(read meter:&Meter out?:word) ok = out err =
+""")
+    nominal = hosts + """import tariff (Meter, Meter_debit)
+record Basic
+record Plus
+fn basic(meter:&Meter):word => {first}()
+fn plus(meter:&Meter):word => {second}()
+bind Meter_debit<Basic> basic
+bind Meter_debit<Plus> plus
+pub fn price():word
+  meter := Meter(0)
+  return Meter_debit<Basic>(&meter) *% 100 +% Meter_debit<Plus>(&meter)
+"""
+    package(work, "rates", nominal.format(first="east", second="west"), "tariff")
+    listing = "pub import tariff (Meter)\n"
+    shelf = package(work, "shelf", listing, "tariff")
+    manifest.write_text(manifest.read_text() + 'shelf="../shelf"\n')
+    (app / "lib.vive").write_text("pub import rates (price)\n")
+
+    def approve():
+        offer = invoke(app, "contract")
+        (app / "api.json").write_text(json.dumps(offer))
+        invoke(app)
+        return {row["leaf"]["external"]["symbol"]: op["types"][0]["name"]
+                for row in offer["price"]["providers"] for op in row["operations"] if op["types"]}
+
+    assert approve() == {"pay_east": "", "pay_west": ""}
+    # The same listing now publishes the two registrations under Meter.debit.
+    package(work, "shelf", listing, "tariff", "rates")
+    invoke(app, error="price.providers changed")
+    debit = invoke(shelf, "contract", "--entry", "Meter")["Meter"]["methods"]["debit"]
+    basic, plus = sorted(debit["bindings"]["referencedTypes"])
+    assert approve() == {"pay_east": basic, "pay_west": plus}
+    (supplier / "lib.vive").write_text(nominal.format(first="west", second="east"))
     invoke(app, error="price.providers changed")
 
 

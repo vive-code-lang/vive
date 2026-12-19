@@ -229,7 +229,8 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
   Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),
     ("templates",toJson prepared.templates),("templateBindings",toJson admitted.templateBindings),
     ("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("logicalUses",toJson prepared.uses),
+    ("selectorTypes",toJson admitted.selectors.1),
+    ("logicalUses",toJson (admitted.selectors.2 ++ prepared.uses)),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) (openTables? : Option OpenTables := none)

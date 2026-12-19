@@ -26,7 +26,8 @@ def signature_key(sig):
 
 def selection_inputs(image):
     """Index actual host grants, including those reached through opaque workers."""
-    storage = bool(image["records"]) or any(not d["procedure"] for h in image["headers"] for d in h["declarations"])
+    storage = bool(image["records"] or image.get("selectorTypes")) or any(
+        not d["procedure"] for h in image["headers"] for d in h["declarations"])
     workers, calls = [], {}
     for m in image["members"]:
         frame = m["signature"]
@@ -308,15 +309,27 @@ def public_bindings(project, public):
     declarations = {value[0]["name"]: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}
     methods = {}
-    for provider in providers:
+    unnamed = set()
+    for pkg, provider in zip(project.packages, providers):
+        private = {r["name"] for key, r in provider.items() if key.startswith("type/") and r["isPrivate"]}
+        if private:
+            named = defining_types(project.images.header(pkg), private)
+            unnamed.update(private.difference(n for n, _ in named))
         for name, row in provider["bindings"]:
             if name in public:
                 methods.setdefault(name, []).append(row)
+
+    def receiver(key):
+        if isinstance(key, list):
+            key = key[0] if key else None
+        return key.get("named", {}).get("name") if isinstance(key, dict) else key
+
     bindings = []
     for name, rows in methods.items():
         # A dependency can extend a method or repeat a shared archive's targets.
         def entries(kind):
-            return {encode(k): (k, v) for row in rows for k, v in row[kind]}.values()
+            return {encode(k): (k, v) for row in rows for k, v in row[kind]
+                    if receiver(k) not in unnamed}.values()
 
         targets = [[types, public[target]["name"] if target in public else None]
                    for types, target in entries("targets")]

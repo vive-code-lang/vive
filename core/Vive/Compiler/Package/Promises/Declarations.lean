@@ -130,6 +130,42 @@ def principalWorkers (units : List Unit) : List (String × String) :=
   (units.flatMap (·.slices)).filterMap fun s =>
     (s.entries.lookup "").map fun n => (s.source.name,n)
 
+private def bindingRoots (b : ProcedureBindings) :=
+  Declarations.typeReferences <| b.targets.flatMap Prod.fst ++ b.receivers.map Prod.fst ++
+    b.families.flatMap (fun (n,f) => Ty.named n [] :: f.associated)
+
+private def unnamedTypes (frames : List Source.Declaration) :=
+  Core.deferredIndex fun _ => Std.HashSet.ofList <| frames.filterMap fun d =>
+    if d.procedure.isNone && d.sourceName?.isNone && d.header.words.head? == some "private"
+    then Surface.Frame.TypeNames.declared? d else none
+
+/-- Lifted closures implement the interface for a receiver no caller can name. -/
+private def namedBindings (unnamed : Thunk (Std.HashSet String)) (b : ProcedureBindings) :=
+  let named : Ty → Bool
+    | .named n _ => !unnamed.get.contains n
+    | _ => true
+  {b with
+    targets := b.targets.filter fun (ts,_) => ts.head?.all named
+    receivers := b.receivers.filter fun (t,_) => named t
+    families := b.families.filter fun (n,_) => !unnamed.get.contains n}
+
+/-- Capture selector names in the graph that publishes their bindings. Only
+    imported policies can gain registrations outside their declaring package. -/
+def issuedSelectors (modules : List Source.FileExports) (own : Unit) (deps : List Unit) :=
+  let units := own :: deps
+  let visible := Core.deferredIndex fun _ => Surface.Driver.SelectionNames.publicWorkers modules
+  let sources := Core.deferredIndex fun _ => Std.HashMap.ofList ((principalWorkers units).map Prod.swap)
+  let offered := fun n => visible.get.contains (sources.get.getD n n)
+  let imported := Std.HashSet.ofList <| deps.flatMap fun u => u.members.filterMap fun m =>
+    let d := m.signature
+    if (d.isMethod || d.policyDefault) && offered d.name then some d.name else none
+  let unnamed := Core.deferredIndex fun _ =>
+    (unnamedTypes (units.flatMap fun u => u.headers.flatMap (·.declarations.toList))).get
+  let select := fun (public_ : String → Bool) (u : Unit) => u.methods.flatMap fun (n,b) =>
+    if public_ n then bindingRoots (namedBindings unnamed b) else []
+  let roots := select offered own ++ if imported.isEmpty then [] else deps.flatMap (select imported.contains)
+  (if roots.isEmpty then none else some (Std.HashSet.ofList roots).toList, imported.toList.map ("bindings/" ++ ·))
+
 def providers (units : List Unit) (records : List Record) (members : List Member)
     (exposed : List Source.FileExports) (methods : MethodTable) (slots : SlotTypes)
     (headerTypes : Thunk (Result (List String))) (closure : List String → Source.Reachable.Paths) :
@@ -153,7 +189,7 @@ def grants (hosts : Thunk ProviderContract.Report) (m : Member) : List String :=
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
     (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
-    (pinned? : Option Json := none) (publicSlots : List Ty := []) :
+    (pinned? : Option Json := none) :
     List Published × DeclarationRows :=
   -- Admission compares repeated interfaces and keeps the first supplier.
   -- Read its data once, including the companion columns of a row table.
@@ -207,7 +243,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let policies ← mergeMethods units
     let sources := Std.HashMap.ofList ((principalWorkers units).map Prod.swap)
     let authored := fun n => sources.getD n n
-    let methods := Analysis.toMap policies fun (n,row) => (authored n,row)
+    let unnamed := unnamedTypes frames
+    let methods := Analysis.toMap policies fun (n,row) => (authored n,namedBindings unnamed row)
     -- Open implementations can constrain their arguments. Preserve the
     -- positions without publishing a private worker's parameter names.
     let bounds := Core.deferredIndex fun _ => Std.HashMap.ofList <| members.filterMap fun m => do
@@ -221,15 +258,13 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       -- A caller can also pin a generic before its first exact override.
       let default? : Option ProcedureBindings := if d.params.isEmpty then none else some {hasDefault := true}
       let some b := methods[d.name]? <|> default? | return none
-      let types := b.targets.flatMap Prod.fst ++ b.receivers.map Prod.fst ++
-        b.families.flatMap (fun (n,f) => Ty.named n [] :: f.associated)
-      return some ((methodBindings target b).mergeObj (Json.mkObj (refs (Declarations.typeReferences types) none)))
+      return some ((methodBindings target b).mergeObj (Json.mkObj (refs (bindingRoots b) none)))
     let scopes := Core.deferredIndex fun _ => Std.HashMap.ofList bindings
     let exposed := modules.map (·.exports)
     let headerTypes := Thunk.mk fun _ =>
       Surface.Driver.publicFrameRoots storage exposed templates fun file => (scopes.get.getD file {}).nominals
     let hosts ← providers units records members exposed policies slots headerTypes
-      (fun names => Declarations.typeClosure edges.get scope.get (names ++ Declarations.typeReferences publicSlots))
+      (fun names => Declarations.typeClosure edges.get scope.get (names ++ units.flatMap (·.selectorTypes?.getD [])))
     let params := fun (w : Published) (claim? : Option Json) =>
       -- A newly public name must not drop an earlier pin of its unnamed layout.
       let prior := saved claim? "referencedTypes"
