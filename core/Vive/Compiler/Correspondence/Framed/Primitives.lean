@@ -56,7 +56,7 @@ private def callPlaces (site : Site) (target : String) (signature : Option Calla
     unless f.typeParams.isEmpty || c.calls.frames.isEmpty || !args.any (Source.hasMarker · '%') do
       let env ← get
       if let some (expanded,bindings) := Surface.Frame.Closure.workerFields? c.calls c.source.environment.shapes
-          env.types c.writtenEntry f env.scope.names.bindings args some (fun _ n => n) then
+          env.types c.writtenEntry f false (some c.origin) env.scope.names.bindings args some (fun _ n => n) then
         modify fun s => {s with scope.names.bindings := bindings}
         let resolved ← Surface.Frame.Closure.inferredGroup c.calls f (expanded.map some)
           nameType (c.source.defaults.hint? c.calls.nominals)
@@ -329,7 +329,7 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
         | _ => none
       let values := worker && xs.any (· matches .resident ..)
       match Surface.Frame.Closure.workerFields? calls ctx.source.environment.shapes env.types
-          ctx.writtenEntry original env.scope.names.bindings xs place
+          ctx.writtenEntry original worker (some ctx.origin) env.scope.names.bindings xs place
           (fun _ n => Surface.Frame.Closure.receiverOperand values site n) with
       | none => pure (bound,xs)
       | some (expanded,bindings) =>

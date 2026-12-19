@@ -969,7 +969,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
   let values := joined && args.any (fun a => a.value matches .resident ..)
   let some (expanded,bindings) := Closure.workerFields? st.calls st.shapes st.types st.signature.entry
-    original st.bindings args place (fun a n => {a with value := Closure.receiverOperand values target.toSite n})
+    original joined st.file st.bindings args place (fun a n => {a with value := Closure.receiverOperand values target.toSite n})
     | return (args,some layout,names?)
   modify fun s => {s with bindings}
   let c ← if joined then pure original else
