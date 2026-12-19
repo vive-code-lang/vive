@@ -34,6 +34,25 @@ pub proc relay(edit cash:word[2], %Rate)
     invoke(buyer, error="frame mismatch")
 
 
+def implicit_frame_loans(work):
+    for storage, formal, charge in [
+        ("word", "view x:&word", "return word(x)"),
+        ("word[2]", "view x:word[]", "return x[0]"),
+        ("word[2]", "edit x:mutview<word>", "x[0] +%= 10\n  return x[0]"),
+    ]:
+        relay = f"""fn price({formal}):word
+  {charge}
+pub proc relay in %Secret out?:word ok = out err =
+  call price %Secret out ?
+  return ok
+end
+"""
+        till = package(work, "till", f"pub frame Secret rate:{storage}\n" + relay)
+        invoke(till)
+        buyer = package(work, "buyer", "import till (Secret)\n" + relay, "till")
+        invoke(buyer, error="frame mismatch")
+
+
 def declaration_names(work):
     firm = package(work, "firm", """pub type Cell = u8
 dynamic Reader(cursor)
@@ -443,4 +462,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, selected_defaults, type_namespaces, registered_type_annotations, selected_families, indexed_frame)
+    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, selected_defaults, type_namespaces, registered_type_annotations, selected_families, indexed_frame, implicit_frame_loans)

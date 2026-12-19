@@ -549,6 +549,8 @@ group member to an ordinary parameter. A worker in another file
 may use the caller’s own frame this way. Importing or re-exporting
 a frame gives no ownership of its representation. The same type,
 state, access, loan and exit rules apply to scalar and indexed edits.
+When a call borrows a place or opens a view of its elements, the
+implicit loan keeps the field identity of the original place.
 
 Callers outside the defining file need the original field at each
 position. Two fields of the same type from the same supplier

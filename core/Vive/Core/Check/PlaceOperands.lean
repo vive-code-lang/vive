@@ -146,9 +146,9 @@ def Builder.project (b : Builder) (site : Line) (token name : String) (fields : 
   let line := {site with content := FieldProjection.words temp name fields borrow}
   ({b.push slot with before := b.before.push line},temp)
 
-def Builder.borrow (b : Builder) (site : Line) (token : String) (ty : Ty) : Builder × String :=
+def Builder.borrow (b : Builder) (site : Line) (token : String) (src : Slot) : Builder × String :=
   let temp := s!"borrow {token} at {b.slots.size}"
-  let loan : Slot := {name := temp, ty := .ref ty, location := some site.location}
+  let loan : Slot := {name := temp, ty := .ref src.ty, brand := src.brand, location := some site.location}
   let line : Line := {location := site.location, content := ["ref.local",temp,token]}
   ({b.push loan with before := b.before.push line},temp)
 
@@ -204,8 +204,8 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (declared : DeclaredSlots d := .direct d) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
     if let some i := b.position? token then
-      let ty := b.slots[i]!.ty
-      if !(ty matches .ref _) then return b.borrow site token ty
+      let src := b.slots[i]!
+      if !(src.ty matches .ref _) then return b.borrow site token src
   fieldActual records d site b token formal byValue declared
 
 def measurePath? (path : List String) : Option (List String × String) := do
@@ -260,11 +260,12 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
 def lendsRange (src dst : Ty) : Bool :=
   (inline src.sliceElement?).any dst.viewsElement
 
-def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) : Builder :=
+/-- An implicit loan keeps the lender's identity for the frame check. -/
+def Builder.lend (b : Builder) (line : Line) (src : Slot) (ty : Ty) : Builder :=
   let j := b.slots.size
   let name := s!"element loan {j}"
-  let slot : Slot := {name, ty, location := some line.location}
-  let loan : Line := {location := line.location, content := ["lend elements",name,src]}
+  let slot : Slot := {name, ty, brand := src.brand, location := some line.location}
+  let loan : Line := {location := line.location, content := ["lend elements",name,src.name]}
   {b.push slot with viewInputs := true, before := b.before.push loan}
 
 /-- Before opening a byte window on resident octets, borrow the
@@ -296,11 +297,11 @@ def operation (records : List Record) (d : Proc) (site : Line) (initial : Builde
       let (b,ref) := b.fieldRef line token root fields ty
       return (b,{line with content := ["read.place",dst,ref,attr] ++ edge})
   let "view.open" :: dst :: root :: args := line.words | return (b,line)
-  let src ← b.index root
-  if b.slots[src]!.ty.isWindow then return (b,line)
+  let src := b.slots[← b.index root]!
+  if src.ty.isWindow then return (b,line)
   let ty := windowParent b.slots[← b.index dst]!.ty
-  unless lendsRange b.slots[src]!.ty ty do return (b,line)
-  let b := b.lend line root ty
+  unless lendsRange src.ty ty do return (b,line)
+  let b := b.lend line src ty
   return (b,{line with content := ["view.open",dst,b.slots.back!.name] ++ args})
 
 structure Expansion where

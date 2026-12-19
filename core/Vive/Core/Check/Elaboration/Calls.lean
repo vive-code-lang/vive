@@ -133,7 +133,7 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
     -- A synthesized slice takes the lender's element type. The call then
     -- compares it with the formal, in the same order as an explicit slice.
     let ty := if ty matches .slice _ then (src.ty.sliceElement?.map Ty.slice).getD ty else ty
-    let descriptor : Slot := {name := temp, ty, location := some line.location}
+    let descriptor : Slot := {name := temp, ty, brand := src.brand, location := some line.location}
     let builder := {current.push descriptor with viewInputs := true, before := current.before.push opener}
     {args.push temp j with builder}
   | .place n i w, .loan src ty kind stride =>
@@ -142,7 +142,7 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
     let j := args.loans.getD key current.slots.size
     let shared :=
       if j == current.slots.size then
-        let builder := {current with toBuilder := current.toBuilder.lend line src.name ty}
+        let builder := {current with toBuilder := current.toBuilder.lend line src ty}
         {args with builder, loans := args.loans.insert key j}
       else if ty.isExclusiveView then
         {args with builder := current.modify j (fun s => {s with ty}) (fun _ => rfl)}
