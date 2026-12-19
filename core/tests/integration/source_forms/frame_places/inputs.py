@@ -241,11 +241,14 @@ def generated_cut(work):
 instantiate Build Counter
 proc pick(a b c:word, result?:word) -> result
   return a
-pub fn selected(n:word):word
-  x := 3
+proc choose(%Counter, out?:word) ok(=,out) err(=)
+  x = 3
   y := 8
-  let out:word
   invoke pick(%Counter, y, out)?
+pub fn selected(n:word):word
+  a := n
+  b := n
+  invoke choose(a, b, out)?
   return out
 pub fn raw(n:word):word = core(result)
   locals x:word y:word
@@ -262,6 +265,8 @@ end
         report = subprocess.check_output([BIN/'surfaceCompiler', 'api', path])
         return json.loads(report)['frames']['Counter']
 
+    # Both positions start at n. Assigning x inside choose keeps the named values
+    # fixed when the family changes the order of its fields.
     before = uses(source, 42)
     other = uses(source.replace('state idle n', 'state idle x'), 42)
     after = uses(source.replace('n:word x:word', 'x:word n:word'), 3)
@@ -277,18 +282,24 @@ def supplied_group(work):
 fn pick(extra a b:word):word => a
 pub fragment Select(place extra, syntax members, place result)
   invoke pick(extra, members, result)?
-pub fn selected(n:word):word
-  x := 3
+proc choose(%Pair, out?:word) ok(=,out) err(=)
+  x = 3
   y := 8
-  let out:word
   expand Select(y, %Pair, out)
+pub fn selected(n:word):word
+  a := n
+  b := n
+  invoke choose(a, b, out)?
   return out
 pub family Make name members
-  pub fn {name}(n:word):word
-    x := 3
+  proc via(%{members}, out?:word) ok(=,out) err(=)
+    x = 3
     y := 8
-    let out:word
     invoke pick(y, %{members}, out)?
+  pub fn {name}(n:word):word
+    a := n
+    b := n
+    invoke via(a, b, out)?
     return out
 instantiate Make bound Pair
 """
@@ -309,11 +320,13 @@ pub family Build name T
 instantiate Build Pair Meter
 fn first(a b:Meter):word => a.value
 family Price name
-  fn {name}(box:&Wallet):word
-    left := Meter(42)
-    right := Meter(3)
-    let out:word
+  proc select_pair(%Pair, out?:word) ok(=,out) err(=)
+    right = Meter(3)
     invoke first(%Pair, out)?
+  fn {name}(box:&Wallet):word
+    a := Meter(42)
+    b := Meter(42)
+    invoke select_pair(a, b, out)?
     return out +% box.balance.value
 instantiate Price quote
 pub fn read(seed:word):word
@@ -349,16 +362,18 @@ proc assign(delta:word, %State) ok(delta, %State) err(delta, %State)
   data = delta
 fragment Fill(place delta, syntax members)
   invoke assign(.., members)?
+proc fill_state(%State, view seed:word)
+  delta := 7
+  expand Fill(seed, %State)
 pub fn filled(seed:word):word
   held := 1
   data := 11
-  delta := 7
-  expand Fill(seed, %State)
+  invoke fill_state(data, held, seed)?
   return data
 pub fn placed(seed:word):word
   held := seed
   data := 11
-  invoke via(%State)?
+  invoke via(data, held)?
   return data
 proc one(item:word, delta:word, %State)
   held +%= item
@@ -369,19 +384,21 @@ proc two(a b:mutslice<word>, delta:word, %State)
   if delta == 7 fail
 fragment Pair(place rows, place delta, syntax state)
   split.call(two, rows, 1, .., state) ?
-pub fn handlers(seed:word):word
+proc pair_state(%State, view seed:word)
   let rows:buffer<word>
   buffer.init rows 1 ?
   using rows
   x := 13
   buffer.put rows x ?
-  data := 10
-  held := 1
   delta := seed +% 7
   edit.call(one, rows, 0, seed, ..) ?
   expand Pair(rows, seed, %State)
   if try ranges.call(two, rows, 0, 1, 1, 1, ..)
     held +%= 42
+pub fn handlers(seed:word):word
+  data := 10
+  held := 1
+  invoke pair_state(data, held, seed)?
   return data +% held
 proc echo<T>(item:T, %State, answer?:T) ok(item,%State,answer) err(=)
   data +%= 1
@@ -391,9 +408,7 @@ proc advance<T>(item:T, view bias:word, %State, val step:word)
   data +%= bias +% step
 proc combine<T,I:integer>(item:T, view base:I, %State, val fee:I, total?:I) ok(item,base,%State,fee,total) err(=)
   total = base +% fee
-pub fn inferred(seed:word):word
-  data := 11
-  held := 7
+proc infer_state(%State, view seed:word, result?:word) ok(=,result) err(=)
   input := seed
   invoke echo(input, .., answer: echoed)?
   let rows:buffer<u8>
@@ -410,36 +425,48 @@ pub fn inferred(seed:word):word
   edit.call(combine, rows, 0, wide, %State, step, second) ?
   edit.call(combine<u8>, rows, 0, wide, %State, 255, third) ?
   guard first == 256, second == 256, third == 256
-  return echoed +% word(byte) +% data +% word(step)
+  result = echoed +% word(byte) +% data +% word(step)
+pub fn inferred(seed:word):word
+  data := 11
+  held := 7
+  invoke infer_state(data, held, seed, result)?
+  return result
 frame Counter rounds:u8
 proc score(%State, view xs:view<word>, edit sum:word, %Counter, view bias:word, answer?:word) ok(%State,xs,sum,%Counter,bias,answer) err(=)
   rounds +%= 1
   sum +%= bias
   answer = xs[0] +% sum
 fn head(xs:view<word>):word => xs[0]
+proc select_state(%State, %Counter, view seed:word, result?:word) ok(=,result) err(=) !{spawn}
+  values:word[2] := [seed,7]
+  total := 0
+  invoke score(%State, values[..1], edit total, %Counter, seed +% 1, first)?
+  invoke parallel score(%State, values[..1], edit total, %Counter, first +% 1, second) | head(values[1..2], third)?
+  result = second +% third +% word(rounds)
 pub fn selected(seed:word):word !{spawn}
   data := 0
   held := 7
-  values:word[2] := [seed,7]
-  total := 0
   rounds := u8(255)
-  invoke score(%State, values[..1], edit total, %Counter, seed +% 1, first)?
-  invoke parallel score(%State, values[..1], edit total, %Counter, first +% 1, second) | head(values[1..2], third)?
-  return second +% third +% word(rounds)
-frame OctetRate low:vacant
-frame Receipt wide:vacant
+  invoke select_state(data, held, rounds, seed, result)?
+  return result
+frame OctetRate low:u8
+frame Receipt wide:u16
+  state Due
 fn levy<T:integer,U:integer>(amount:T, edit cash:U) -> rebate:T
   cash +%= 1
   return amount +% 1
+proc charge(edit cash:u16[1], %OctetRate, %Receipt.Due, result?:word) ok(cash,%OctetRate,%Receipt,result) err(=)
+  high := u16(255)
+  invoke levy(%OctetRate, edit cash[0], small)?
+  invoke levy(high, edit cash[0], %Receipt)?
+  result = word(small) +% word(wide)
 pub fn rates(seed:word):word
   low := u8(255)
-  high := u16(255)
+  let wide:u16
   cash:u16[1] := ..0
   cash[0] = u16(seed)
-  invoke levy(%OctetRate, edit cash[0], small)?
-  let wide:u16
-  invoke levy(high, edit cash[0], %Receipt)?
-  return word(cash[0]) +% word(small) +% word(wide)
+  invoke charge(edit cash, low, wide, result)?
+  return word(cash[0]) +% result
 frame Counts true:u8 false:u8
   state First true
 fn tick<T:integer,U:integer>(edit cursor:U, count:T) -> next:T
@@ -451,7 +478,7 @@ proc count_next(%Counts.First) ok(%Counts) err(=)
 pub fn counted(seed:word):word
   `true` := u8(seed)
   let `false`:u8
-  invoke count_next(%Counts)?
+  invoke count_next(`true`, `false`)?
   return word(`false`)
 """
     path.write_text(source)
@@ -460,6 +487,11 @@ pub fn counted(seed:word):word
               counted=[(23, 24), (255, 0)])
     for name in ('placed', 'filled', 'handlers', 'inferred', 'selected', 'rates', 'count_next', 'counted'):
         check_framed(path, name)
+    for unbound in ('%Counts', '..'):
+        path.write_text(source.replace('count_next(`true`, `false`)', f'count_next({unbound})'))
+        rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and b'%Counts' in rejected.stderr, rejected.stderr
+        assert b'`true`, `false`' in rejected.stderr, rejected.stderr
     for args in ('..', '.., %State'):
         unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')
         path.write_text(unpassed.replace('.., members', args))
@@ -482,12 +514,15 @@ proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(value,l
   total = u16(lhs) +% u16(rhs)
 fragment Push(place dest, syntax pair, syntax result)
   edit.call(push, dest, 0, pair, result)?
+proc sum_parts(%Parts, answer?:word) ok(=,answer) err(=)
+  rows:u8[1] := ..0
+  expand Push(rows, %Parts, amount)
+  answer = word(amount) +% word(rows[0])
 pub fn sum(seed:word):word
   lhs := u8(seed)
   rhs:u8 := 7
-  rows:u8[1] := ..0
-  expand Push(rows, %Parts, amount)
-  return word(amount) +% word(rows[0])
+  invoke sum_parts(lhs, rhs, answer)?
+  return answer
 pub fn selected(seed:word):word
   x := u8(seed)
   rhs:u8 := 7
@@ -645,18 +680,20 @@ proc add(edit cell:word, %Bias)
   cell +%= `else`
 pub fn shifted(`else`:word):word
   cells:word[1] := ..0
-  invoke add(edit cells[0], %Bias)?
-  invoke add(edit cells[0], %Bias)?
+  invoke add(edit cells[0], `else`)?
+  invoke add(edit cells[0], `else`)?
   return cells[0]
-pub fn captured(seed:word):word
-  `else` := seed
+proc forward_bias(%Bias, out?:word) ok(=,out) err(=)
   value := 0
   invoke add(value, %Bias)?
   cells:word[1] := ..0
   forward := fn()
     edit.call(add,cells,0,%Bias)?
   forward()
-  return value +% cells[0]
+  out = value +% cells[0]
+pub fn captured(seed:word):word
+  invoke forward_bias(seed, out)?
+  return out
 """
     path.write_text(source)
     run_cases(path, shifted=[(42, 84)], captured=[(42, 84)])
