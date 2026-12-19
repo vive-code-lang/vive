@@ -206,6 +206,7 @@ class NativeBuild:
             symbol = name
             if name != "*" and name not in index.private:
                 symbol, _ = selected_member(self.root, header, name, bodies=index)
+                symbol = self.project.images.principal(self.project.packages, symbol)
             requested[symbol] = name
         return distribution.assemble(self.project, artifacts, requested, target=self.tools.target,
                                      sources=lock(self.project.packages), data=self.data,

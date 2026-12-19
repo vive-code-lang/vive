@@ -1213,6 +1213,9 @@ pub fn buy():word
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
   return n
+pub fn sample():word
+  using data:buffer<word> := ..0
+  return quantity(edit data[..])
 pub fn paired(edit left right:mutslice<word>, n:word=7):word
   return n
 pub fn measured(edit left right:mutslice<word>, n:word) -> value:word ! code:word
@@ -1247,7 +1250,7 @@ pub fn pair():word
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
     archive = work / "quantity.vpkg"
-    invoke(provider, "pack", "-o", archive)
+    invoke(provider, "pack", "--body", "api.quantity", "-o", archive)
     for lib in (provider, archive):
         sig, = invoke(lib, "signature", "--entry", "api.quantity")["signatures"]
         child, count = sig["parameters"]

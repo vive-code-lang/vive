@@ -265,6 +265,10 @@ class Images:
                 paths[selection] = str(path)
             return paths[selection]
 
+    def principal(self, packages, name):
+        slices = (s for pkg in reversed(packages) for s in self.header(pkg)["slices"])
+        return next((bounded_worker(s) for s in slices if s["source"]["name"] == name), name)
+
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
 

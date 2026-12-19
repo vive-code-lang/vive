@@ -23,7 +23,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, defining_types, procedure_key, public_interface, signature_key, signatures
-from .images import UNIT_FIELDS, bounded_worker, supplier_order
+from .images import UNIT_FIELDS, supplier_order
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
 
@@ -94,8 +94,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if entry and args.action in ("run", "inspect", "calls"):
         entry, module = selected_member(root, images.header(root), entry)
         if args.action in ("inspect", "calls"):
-            slices = (s for pkg in reversed(packages) for s in images.header(pkg)["slices"])
-            entry = next((bounded_worker(s) for s in slices if s["source"]["name"] == entry), entry)
+            entry = images.principal(packages, entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":

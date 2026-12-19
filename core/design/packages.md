@@ -5889,6 +5889,9 @@ shows that every source field pair uses the object form.
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Call summaries | Reuse checked facts about memory, returned indices and both exits. A worker carries its summary even if it has no available body. |
 
+For an operation taking a writable slice, use its public name or reexport
+with `--body` to include the worker shown by `vive package calls ROOT --entry NAME`.
+
 A concrete worker can forward a read-only scalar to a private generic
 helper. The archive records the permission checked at the concrete type,
 so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
