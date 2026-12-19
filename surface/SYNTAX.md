@@ -645,6 +645,37 @@ In an expression call with a parameter of type `&Row`, `packet.row`
 lends a copy of the field value. Write `&packet.row` to lend the
 original field.
 
+An editable physical input can also receive a place in indexed storage.
+The caller saves the coordinate, evaluates the later arguments, then
+checks that the cell is present before starting the worker.
+
+<!-- vive:check -->
+```vive
+fn prepare(edit cell:word):word
+  cell += 4
+  return 2
+proc credit(cell:word, amount:word) ok(=) err(=)
+  cell += amount
+pub fn main():word
+  balances:word[2] := .(3 8)
+  i := 0
+  place cell = balances[i]
+  i = 1
+  invoke credit(.., prepare(edit cell))?
+  return balances[0]
+```
+
+`place cell` saves index 0. Here `..`, `cell` and `balances[0]` each
+pass the first balance to `credit`. The later argument changes it from
+3 to 7. The worker adds 2, so `main()` returns 9. If the cell is absent
+after the arguments run, the caller takes its current failure edge.
+The worker has yet to start, and completed argument edits remain.
+
+To pass the word’s value at its argument position, write
+`invoke credit(word(cell), prepare(edit cell))?`. The worker adds 2 to
+its own copy, so the first balance stays at 7. To save the value before
+the entire call, bind `prior := cell` and pass `prior`.
+
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)` forwards the local `data` and supplies `n` for
 `limit`. In `count(.. packet limit: n)`, the space after `..` still
