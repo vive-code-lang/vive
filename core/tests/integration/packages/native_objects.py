@@ -457,6 +457,47 @@ def helper_objects(work):
     assert "vive_compute" in observe(src, "import-again", (17, 12))
 
 
+def carried_price(work):
+    from scoped_imports import package
+    work = work / "carried-price"
+    work.mkdir()
+    cache = work / "cache"
+
+    def pack(provider, buyer):
+        name = provider.name
+        invoke(provider, cache, "pack", "-o", work / f"{name}.vpkg")
+        with (buyer / "vive.toml").open("a") as f:
+            f.write(f'{name}={{artifact="../{name}.vpkg"}}\n')
+
+    # The prebuilt quote calls an opaque fee through its worker symbol.
+    rate = package(work, "rate", "pub fn fee():word => 11\n")
+    quote = package(work, "quote", "import rate (fee)\npub fn value():word => fee()\n")
+    relay = package(work, "relay", "pub import quote (value)\n")
+    pack(rate, quote)
+    pack(quote, relay)
+
+    # An unused supplier carries the checked fee, with no native fee object.
+    (rate / "lib.vive").write_text("pub fn fee():word => 3\n")
+    shelf = package(work, "shelf", "pub fn marker():word => 0\n", "rate")
+    pack(shelf, relay)
+    for step in ("live", "packed"):
+        bill = package(work, "bill", "pub import relay (value)\n")
+        if step == "packed":
+            pack(relay, bill)
+            with ZipFile(work / "relay.vpkg") as archive:
+                assert not any(name.startswith("bodies/") for name in archive.namelist())
+        with (bill / "vive.toml").open("a") as f:
+            if step == "live":
+                f.write('relay="../relay"\n')
+            f.write('[exports]\nvalue="vive_value"\n')
+        lib = work / (step + ".so")
+        invoke(bill, cache, "build", "-o", lib)
+        value = ctypes.CDLL(str(lib)).vive_value
+        value.restype = ctypes.c_bool
+        out = ctypes.c_uint64()
+        assert value(ctypes.byref(out)) and out.value == 3
+
+
 def emit_selected_supplier(work):
     provider, app, cache = work/"supplier", work/"choice", work/"choice-cache"
     provider.mkdir()
@@ -503,4 +544,4 @@ def shared_checked_body(work):
 
 
 if __name__ == "__main__":
-    run(loop_helpers, literal_objects, transpose_providers, helper_objects, emit_selected_supplier, shared_checked_body)
+    run(loop_helpers, literal_objects, transpose_providers, helper_objects, carried_price, emit_selected_supplier, shared_checked_body)

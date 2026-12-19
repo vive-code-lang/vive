@@ -242,10 +242,28 @@ def archive_relocations(packages, images, installed):
     """Resolve native imports against live workers before using embedded objects."""
     if not installed:
         return []
-    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
-    return [worker_entry(m) for pkg in packages if missing or not pkg.binary
-            for m in images.header(pkg)["members"]
-            if m["abi"]["symbol"] in missing or not pkg.binary and m["abi"]["symbol"] in installed]
+
+    def collect():
+        missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
+        roots, carried, paired = {}, {}, set()
+        for pkg in packages:
+            for m in images.header(pkg)["members"]:
+                symbol = m["abi"]["symbol"]
+                if symbol in missing or symbol in installed and not pkg.binary:
+                    roots[symbol] = m
+                elif symbol in installed and m["hasBody"]:
+                    if symbol in pkg.archive["objects"]:
+                        paired.add(symbol)
+                    else:
+                        carried[symbol] = m
+        # Otherwise a dormant checked body can be lost when repacking an
+        # opaque object, or selected only when a second export calls it.
+        for symbol, m in carried.items():
+            if symbol not in paired:
+                roots.setdefault(symbol, m)
+        return [worker_entry(m) for m in roots.values()]
+
+    return images.store.derive("archive-relocations", packages[-1].key, "admission-graph", collect)
 
 
 def split_selectors(names):

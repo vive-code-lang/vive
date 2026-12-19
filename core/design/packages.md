@@ -6035,7 +6035,11 @@ it never compiled. Suppose a new provider ships only a native object
 for `premium` that charges 17. The relay supplies only the earlier
 checked body that charges 11. If the declarations, bindings and other
 checked facts agree, the buyer can compile the relay’s body and pay
-11 under the same approval. To update a fixed charge, rebuild every
+11 under the same approval. A call from a prebuilt object to the
+`premium` symbol also uses that selection. When no archive supplied
+the body together with the object, repacking builds the object from
+the selected body. See the [carried price example](../tests/integration/packages/native_objects.py).
+To update a fixed charge, rebuild every
 dependency that carries the earlier worker and test the buyer with
 the complete set of suppliers.
 
