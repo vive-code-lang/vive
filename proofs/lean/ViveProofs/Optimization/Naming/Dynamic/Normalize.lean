@@ -66,7 +66,7 @@ private theorem supplied {path : Routes cfg} (src : Supplied cfg p) :
     intro e arc
     change path.enters p.block e at arc
     rw [site] at arc
-    have mem : e ∈ rs.map Prod.fst := by rw [order]; exact List.mem_reverse.mpr (path.listed arc)
+    have mem : e ∈ rs.map Prod.fst := by rw [order]; exact path.listed arc
     obtain ⟨⟨_,k⟩,m,rfl⟩ := List.mem_map.mp mem
     have picked := lookup (key:=.param pc i) m
     exact ⟨keys.symm ▸ mem,(inputs rs).mpr (List.mem_map_of_mem (f:=Prod.snd) picked),

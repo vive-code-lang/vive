@@ -111,7 +111,7 @@ structure CFG where
   fixedInputs : Array Bool
   effects : Array SiteEffects
   predecessors : Array (List Edge)
-  heads : Array Nat
+  hasSuccessor : Nat → Bool
   fixed_eq : fixedInputs = unchangedInputs entry effects
 
 end Vive.Core.SSA.Builder

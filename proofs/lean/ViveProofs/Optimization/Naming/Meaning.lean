@@ -76,10 +76,4 @@ theorem common {self : Value} {norm : α → Value} {vs : List α}
     · exact .inr rfl
     simpa using List.all_eq_true.mp all _ mem
 
-theorem row_for {edges : List Edge} (order : (rows : List (Edge × Value)).map Prod.fst = edges.reverse) (mem : e ∈ edges) :
-    ∃ v, (e,v) ∈ rows := by
-  have hit : e ∈ rows.map Prod.fst := order.symm ▸ List.mem_reverse.mpr mem
-  obtain ⟨⟨_,v⟩,found,rfl⟩ := List.mem_map.mp hit
-  exact ⟨v,found⟩
-
 end ViveProofs.Optimization.Naming

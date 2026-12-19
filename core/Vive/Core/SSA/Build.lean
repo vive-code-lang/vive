@@ -72,11 +72,11 @@ def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc 
 
 def assemble (layout : Array Slot) (preserve : Nat → Core.Instr → Bool) (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
     (code : Array Core.Instr) (calls : Signatures) : Graph :=
-  let named := nameValues cfg code.size
+  let named := nameValues cfg
   let protected_ := scopedReads layout
   let sites := code.mapIdx fun pc ins =>
     assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins protected_
-  Graph.ofSites sites cfg.heads named.2.val named.1.val calls cfg.fixedInputs
+  Graph.ofSites sites (blockHeads code cfg.predecessors) named.2.val named.1.val calls cfg.fixedInputs
 
 end Builder
 
@@ -116,7 +116,7 @@ theorem build_sites (d : Proc) (code : Array Core.Instr) (calls : Signatures) (k
 def Graph.Generated (g : Graph) := ∀ param ∈ g.parameters, Parameter.Built param
 
 private theorem generated_assembly : (assemble layout preserve cfg live returns code calls).Generated :=
-  (nameValues cfg code.size).2.property
+  (nameValues cfg).2.property
 
 theorem generated (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :
     (build d code calls retained).Generated := by

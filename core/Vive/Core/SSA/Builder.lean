@@ -125,13 +125,15 @@ def recordEdges (pc : Nat) (preds : Array (List Edge)) (outs : List (Nat × Exit
     let effects := effects.push (footprint deferred pc ins (returns ins) cleanup calls retained)
     let preds := recordEdges pc preds (successors ins)
     (effects,preds)) init
-  (effects,preds.modify 0 (.entry :: ·))
+  -- Share one ordered edge list across all parameters of a join.
+  (effects,(preds.modify 0 (.entry :: ·)).map List.reverse)
 
 @[inline] def configure (deferred : Nat → Bool) (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
     (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : CFG :=
   let inventory := collect deferred code live returns cleanup calls retained
   let entry := slots.map (·.live)
-  ⟨entry,unchangedInputs entry inventory.1,inventory.1,inventory.2,blockHeads code inventory.2,rfl⟩
+  let hasSuccessor : Nat → Bool := fun pc => code[pc]! matches .step .. | .jump ..
+  ⟨entry,unchangedInputs entry inventory.1,inventory.1,inventory.2,hasSuccessor,rfl⟩
 
 def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
   let exits := ExitSlots.ofDecl d

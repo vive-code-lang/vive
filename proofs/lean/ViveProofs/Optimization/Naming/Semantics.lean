@@ -16,21 +16,13 @@ theorem described {path : Routes cfg} (n : Nat) : Described path n := by
       obtain ⟨e,mem,_⟩ := arrived.before
       rw [none_] at mem
       contradiction
-    | sole one src =>
-      obtain ⟨m,lt,d,relay⟩ := arrived.sole one
-      exact (Described.incoming (ih m lt) base d src).next (by omega) relay
-    | common rows order read merge =>
+    | common take found read =>
       obtain ⟨e,mem,possible,m,lt,sent⟩ := arrived.before
-      obtain ⟨incoming,row⟩ := row_for order mem
-      have seen := Described.incoming (ih m lt) base sent (read _ _ row)
-      rcases common merge row with self | other
-      · change incoming = .param pc i at self
-        rw [self] at seen
-        obtain ⟨l,le,prior⟩ := seen.reached.parameter base
-        exact (ih l (by omega) base prior (.common rows order read merge)).next (by omega) .refl
-      change incoming = key at other
-      rw [other] at seen
-      exact seen.next (by omega) (.via arrived.width possible)
+      have seen := Described.incoming (ih m lt) base sent (read e mem)
+      split at seen
+      · exact seen.next (by omega) (.via arrived.width possible)
+      obtain ⟨l,le,prior⟩ := seen.reached.parameter base
+      exact (ih l (by omega) base prior (.common take found read)).next (by omega) .refl
 
 theorem delivered {path : Routes cfg} (base : Ground v)
     (sent : Delivered path v n e i) (src : Incoming cfg e i key) :

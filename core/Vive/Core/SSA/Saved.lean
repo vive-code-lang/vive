@@ -4,7 +4,7 @@ import Vive.Core.SSA.Substitution
 import Vive.Core.SSA.Values
 import Std.Data.TreeMap.Lemmas
 
-/-! The sparse memo table retains the derivation of each queried name.
+/-! The sparse table retains the derivation of each recorded name.
     At the end of a walk the table undergoes one shared substitution
     built from the ordered, predecessor-labelled block parameters. -/
 namespace Vive.Core.SSA.Builder
@@ -31,11 +31,6 @@ def Stored.empty (size : Nat) : Stored cfg :=
     rw [row_lookup,Values.lookup,Array.getElem?_replicate] at hit
     split at hit <;> simp at hit⟩
 
-@[inline] def Stored.find (s : Stored cfg) (pc i : Nat) : Option (Name cfg pc i) :=
-  match h : s.val[pc]![i]? with
-  | none => none
-  | some v => some ⟨v,s.2 pc i v h⟩
-
 @[inline] def Stored.record (s : Stored cfg) (pc slot : Nat) (value : Name cfg pc slot) : Stored cfg :=
   ⟨s.1.record pc slot value.val,by
     intro k i x found
@@ -58,8 +53,8 @@ theorem rename_row (t : Std.TreeMap Nat Value) (f : Value → Value) (i : Nat) :
 
 def aliases (ps : Array Parameter) := ({} : Substitution).simplify ps
 
-/-- Both naming walks can reuse a substitution and the proof that a
-    supplied parameter batch generated it. Only the table is stored. -/
+/-- The check for alternative homes can reuse a substitution and the
+    proof that a supplied parameter batch generated it. -/
 structure Aliases (cfg : CFG) where
   table : Substitution
   generated : ∃ ps : Parameters cfg, aliases ps.val = table

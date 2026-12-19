@@ -6,7 +6,7 @@ import Vive.Core.SSA.Columns
 /-! A derivation of a demanded SSA name before parameter normalization.
     Each definition belongs to an entry, an instruction exit, a copy
     or a join. Names propagate through individual incoming edges.
-    A recursive query can terminate at its own provisional parameter. -/
+    A returning edge can carry the block’s provisional parameter. -/
 namespace Vive.Core.SSA.Builder
 
 mutual
@@ -14,10 +14,11 @@ mutual
     | fixed (hold : cfg.fixedInputs[i]! = true) : Named cfg pc i (.input i)
     | parameter : Named cfg pc i (.param pc i)
     | orphan (none_ : cfg.predecessors[pc]! = []) : Named cfg pc i .vacant
-    | sole (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg e i v) : Named cfg pc i v
-    | common (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
-        (sources : ∀ e w, (e,w) ∈ rows → Incoming cfg e i w)
-        (eq : (Value.param pc i).commonBy? Prod.snd rows = some v) : Named cfg pc i v
+    /-- At least one edge supplies the chosen name. Every incoming edge
+        supplies either that name or the block’s provisional parameter. -/
+    | common (take : Edge → Bool) (source : ∃ e ∈ cfg.predecessors[pc]!, take e)
+        (inputs : ∀ e ∈ cfg.predecessors[pc]!, Incoming cfg e i (if take e then v else .param pc i)) :
+        Named cfg pc i v
 
   inductive Incoming (cfg : CFG) : Edge → Nat → Value → Prop where
     | entry : Incoming cfg .entry i (if cfg.entry[i]! then .input i else .vacant)
@@ -31,19 +32,11 @@ end
 abbrev Name (cfg : CFG) (pc i : Nat) := {v // Named cfg pc i v}
 abbrev InputName (cfg : CFG) (e : Edge) (i : Nat) := {v // Incoming cfg e i v}
 
-instance : Nonempty (Name cfg pc i) := ⟨⟨_,.parameter⟩⟩
-
-instance : Nonempty (InputName cfg e i) :=
-  match e with
-  | .entry => ⟨⟨_,.entry⟩⟩
-  | .from pc exit =>
-    match h : cfg.effects[pc]!.definition exit i with
-    | none => ⟨⟨_,.kept h .parameter⟩⟩
-    | some (.value v) => ⟨⟨v,.write h⟩⟩
-    | some (.copy _) => ⟨⟨_,.copied h .parameter⟩⟩
+theorem Named.sole (one : cfg.predecessors[pc]! = [e]) (src : Incoming cfg e i v) : Named cfg pc i v :=
+  .common (fun _ => true) ⟨e,by simp [one],rfl⟩ (by simpa [one])
 
 inductive Supplied (cfg : CFG) : Parameter → Prop where
-  | pack (pc i : Nat) (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
+  | pack (pc i : Nat) (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!)
       (sources : ∀ e v, (e,v) ∈ rows → Incoming cfg e i v) :
       Supplied cfg (Parameter.pack (.param pc i) (rows.map Prod.fst) rows.length rows)
 

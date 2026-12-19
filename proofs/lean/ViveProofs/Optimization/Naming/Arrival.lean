@@ -72,13 +72,6 @@ theorem Arrived.before {path : Routes cfg} (a : Arrived path v n pc i) :
     ∃ e ∈ cfg.predecessors[pc]!, path.enters pc e ∧ ∃ m < n, Delivered path v m e i := by
   cases a with | via _ arc h => exact ⟨_,path.listed arc,arc,_,Nat.lt_succ_self _,h⟩
 
-theorem Arrived.sole {path : Routes cfg} (a : Arrived path v n pc i) (one : cfg.predecessors[pc]! = [e]) :
-    ∃ m < n, Delivered path v m e i ∧ Relay (On path e i) (At path pc i) := by
-  obtain ⟨u,mem,arc,m,lt,got⟩ := a.before
-  rw [one] at mem
-  cases List.mem_singleton.mp mem
-  exact ⟨m,lt,got,.via a.width arc⟩
-
 theorem Delivered.inherit {path : Routes cfg} (a : Delivered path v n (.from k side) i) (no : Keeps i (changes cfg.effects[k]! side)) :
     Arrived path v n k i := by
   cases a with

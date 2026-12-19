@@ -15,10 +15,10 @@ def links (code : Array Vive.Core.Instr) (live : Array Bool) (preds : Preds) (pc
 
 theorem preds_eq (code : Array Vive.Core.Instr) :
     (collect deferred code live ret clean calls kept).2 =
-      ((List.range code.size).foldl (links code live) (Array.replicate code.size [])).modify 0 (.entry :: ·) := by
+      (((List.range code.size).foldl (links code live) (Array.replicate code.size [])).modify 0 (.entry :: ·)).map List.reverse := by
   unfold collect
   dsimp only
-  apply congrArg (fun edges : Preds => edges.modify 0 (.entry :: ·))
+  apply congrArg (fun edges : Preds => (edges.modify 0 (.entry :: ·)).map List.reverse)
   apply foldInvariant (P:=fun n (s : Array SiteEffects × Preds) =>
     s.2 = (List.range n).foldl (links code live) (Array.replicate code.size []))
   · rfl
@@ -65,10 +65,15 @@ private theorem all (xs : List Nat) (s : Preds) (hi : j < s.size) :
     rw [List.foldl_cons,ih _ (by simpa [links,width] using hi),links,items _ s hi]
     simp [or_assoc]
 
+private theorem member_order (preds : Preds) (i : Nat) :
+    e ∈ (preds.map List.reverse)[i]! ↔ e ∈ preds[i]! := by
+  simp only [getElem!_def,Array.getElem?_map]
+  cases preds[i]? <;> simp
+
 theorem predecessors (code : Array Vive.Core.Instr) (inside : j < code.size) :
     e ∈ (collect deferred code live ret clean calls kept).2[j]! ↔ (j = 0 ∧ e = .entry) ∨
       ∃ pc, pc < code.size ∧ ∃ side, (j,side) ∈ outputs code live pc ∧ e = .from pc side := by
-  rw [preds_eq,prepended _ (by simpa [count] using inside),all _ _ (by simpa using inside)]
+  rw [preds_eq,member_order,prepended _ (by simpa [count] using inside),all _ _ (by simpa using inside)]
   simp [getElem!_def,inside,eq_comm,or_comm]
 
 end ViveProofs.Optimization.Naming

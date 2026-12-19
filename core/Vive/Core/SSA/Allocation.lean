@@ -312,7 +312,7 @@ theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (r
   rfl
 
 private theorem assembly_origins : Builder.Origins cfg (assemble layout preserve cfg live returns code calls).values :=
-  (Builder.nameValues cfg code.size).1.property
+  (Builder.nameValues cfg).1.property
 
 /-- Every sparse name in the emitted table comes from an entry, a
     reaching definition or a provisional join, followed by one shared
