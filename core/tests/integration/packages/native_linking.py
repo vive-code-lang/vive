@@ -450,12 +450,16 @@ def receiver_methods(work):
     observe(work/"source-receiver.so")
     implementation = provider/"lib.vive"
     original = implementation.read_text()
-    implementation.write_text(original.replace("proc discard<U>", "proc discard<U:ord>"))
+    implementation.write_text(original.replace("proc discard<U>", "proc discard<U:ord>") + """
+pub method dispose<P,V> in p:ref<P> item:V result?:word ok p result err p
+bind dispose<Policy,_> discard
+""")
     report = invoke(provider, work/"receiver-cache", "interface")
     api = report["contracts"]
-    finish = report["modules"]["policies@1/"]["core"]["finish"]
-    receiver = dict(api["bindings"])[finish]["methodReceiverBindings"]
-    assert receiver[0]["bounds"] == [["order", "T"]], receiver
+    for name, parameter in (("finish", "T"), ("dispose", "V")):
+        method = report["modules"]["policies@1/"]["core"][name]
+        receiver = dict(api["bindings"])[method]["methodReceiverBindings"]
+        assert receiver[0]["bounds"] == [["order", parameter]], receiver
     assert "discard@" not in json.dumps(api) and "settle@" not in json.dumps(api)
     invoke(provider, work/"receiver-cache", "pack", "-o", work/"ordered.vpkg")
     invoke(client, work/"receiver-cache", "check", error="does not satisfy the order bound")

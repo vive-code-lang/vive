@@ -319,7 +319,7 @@ def public_bindings(project, public):
             if name in public:
                 methods.setdefault(name, []).append(row)
 
-    def receiver(key):
+    def receiver_name(key):
         if isinstance(key, list):
             key = key[0] if key else None
         return key.get("named", {}).get("name") if isinstance(key, dict) else key
@@ -329,7 +329,7 @@ def public_bindings(project, public):
         # A dependency can extend a method or repeat a shared archive's targets.
         def entries(kind):
             return {encode(k): (k, v) for row in rows for k, v in row[kind]
-                    if receiver(k) not in unnamed}.values()
+                    if receiver_name(k) not in unnamed}.values()
 
         targets = [[types, public[target]["name"] if target in public else None]
                    for types, target in entries("targets")]
