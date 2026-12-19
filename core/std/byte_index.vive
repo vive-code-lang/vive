@@ -38,7 +38,7 @@ namespace byte_index
     expand ReadOrdinal ..
 
   pub fn intern<P,A> edit index policy, query take initial -> selected unused ! initial
-    hash := ByteQuery.digest<P,word>(..)
+    hash := ByteQuery.digest<P,word>(&policy, query)
     invoke intern_hashed .. ?
 
   # Reuse the raw ByteQuery.digest with the same policy and spelling. The
