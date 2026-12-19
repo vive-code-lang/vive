@@ -67,29 +67,40 @@ def ForwardsViews (p : Checked) :=
   ∀ q ∈ p.procs, ∀ i s, q.decl.args[i]? = some s → s.ty.isView →
     ∀ ins ∈ q.code.toList, ∀ child ∈ Typing.forwards i ins, ViewInput p child
 
-private def positions (p : Checked) (seen : Seen) : Shared :=
-  .ofList ((seen.toList.map key).filter (fun k => decide (ViewInput p k)))
-
-private theorem relevant {pos : Input} : pos ∈ positions p seen ↔ (∃ k ∈ seen, key k = pos) ∧ ViewInput p pos := by
-  simp [positions,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+/-- Keep the positions needed by the execution graph. Each selected position
+    has a bank check and covers all required children of that check. -/
+theorem Plan.positions (read : Plan p seed) (wanted : Input → Prop) (root : wanted (key seed)) :
+    ∃ used : Shared, key seed ∈ used ∧ ∀ pos ∈ used.toList, ∃ k children, key k = pos ∧ wanted pos ∧
+      forwarding p.methods (index p.proceduresByName) k = .ok children ∧
+      ∀ v ∈ children.map key, wanted v → v ∈ used := by
+  classical
+  obtain ⟨⟨seen,covered⟩,first⟩ := read
+  let used := Std.HashSet.ofList ((seen.toList.map key).filter (fun x => decide (wanted x)))
+  have mem (v) : v ∈ used ↔ (∃ k ∈ seen.toList, key k = v) ∧ wanted v := by
+    simp [used,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  refine ⟨used,(mem _).mpr ⟨⟨seed,by simpa using first,rfl⟩,root⟩,?_⟩
+  intro pos hit
+  obtain ⟨⟨k,m,e⟩,need⟩ := (mem _).mp (Std.HashSet.mem_toList.mp hit)
+  obtain ⟨xs,run,inside⟩ := covered _ m
+  refine ⟨k,xs,e,need,run,?_⟩
+  intro v child value
+  obtain ⟨j,m,e⟩ := List.mem_map.mp child
+  exact (mem _).mpr ⟨⟨j,inside _ m,e⟩,value⟩
 
 theorem Plan.shares (read : Plan p seed) (type_ : ViewInput p (key seed)) (plain : p.methods = [])
     (all : Reached p on) (children : ForwardsViews p) : ∃ used, key seed ∈ used ∧ Retains p on used := by
-  obtain ⟨seen,covered,plan⟩ := read
-  refine ⟨positions p seen,relevant.mpr ⟨⟨seed,covered,rfl⟩,type_⟩,?_⟩
-  intro pos m
-  obtain ⟨⟨⟨inst,i⟩,k,rfl⟩,q,found,s,slot,ty⟩ := relevant.mp (show pos ∈ positions p seen by simpa using m)
+  obtain ⟨used,first,positions⟩ := read.positions (ViewInput p) type_
+  refine ⟨used,first,fun pos m => ?_⟩
+  obtain ⟨⟨inst,i⟩,_,rfl,⟨q,found,s,slot,ty⟩,run,inside⟩ := positions pos m
   have mem := (findDecl?_member found).1
   have bound := (List.getElem?_eq_some_iff.mp slot).1
-  obtain ⟨kids,run,inside⟩ := plan _ k
   obtain ⟨initial_,sites,scope_,safe⟩ := forwarding_safe plain found bound run
   refine ⟨q,found,s,slot,bank_provider initial_ ty,fun loc present on_ => ?_⟩
   rw [←(findDecl?_member found).2] at on_
   obtain ⟨place_,forward_⟩ := safe _ (all _ mem _ scope_ _ present on_)
   refine ⟨bank_keeps ty bound place_,fun child carried => ?_⟩
   have ins : loc.1 ∈ q.code.toList := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp present)
-  obtain ⟨target,edge,mapped⟩ := List.mem_map.mp (forward_ carried)
-  exact relevant.mpr ⟨⟨target,inside _ edge,mapped⟩,children _ mem _ _ slot ty _ ins _ carried⟩
+  exact inside _ (forward_ carried) (children _ mem _ _ slot ty _ ins _ carried)
 
 end BankEffects
 end Vive.Core

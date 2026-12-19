@@ -1,7 +1,8 @@
 import Vive.Core.FieldProjection
-import Vive.Core.Check.BankEffects
+import Vive.Core.Check.Sharing.BankPlan
 import Vive.Core.IR.SlotCounts
 import Vive.Analysis.Indexed.Array
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
@@ -170,6 +171,12 @@ private def copyFailure (caller : CheckedProc) (slots : Array Slot) (slot : Nat)
       return s!"input '{name}' requires edit. '{target.sourceName}' may write its field. Declare 'edit {name}' to update the caller's place. If the type permits copying, use 'val {name}' to work on a copy."
   return s!"{slots[slot]!.name} requires a read-only or value parameter. Supply a writable place for '{target.sourceName}.{target.args[pos]!.name}'."
 
+/-- Successful checks carry their evidence across call sites. -/
+structure Inspected (p : Checked) where
+  banks : BankEffects.Checks (BankEffects.forwarding p.methods (BankEffects.index p.proceduresByName)) :=
+    ⟨{},by simp [Analysis.Reachable.Closed]⟩
+  scalars : Std.DHashMap Formal (fun k => PLift (acceptsReadOnly p p.proceduresByName[k.1]! k.2 (.indexed p))) := {}
+
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
     checked program can use that result. -/
@@ -177,45 +184,41 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
   let byName := deferredIndex fun _ => program.proceduresByName
   let ctx := Forwarding.indexed program byName
   let tables := deferredIndex fun _ => BankEffects.index byName.get
+  let bank := fun k => BankEffects.forwarding program.methods tables.get k
   let reader : Reader program := ⟨⟨ctx,rfl⟩,cache⟩
-  let mut shared : Std.HashSet BankEffects.Formal := {}
-  let mut verified : Std.HashSet Formal := {}
-  for (caller, source) in program.procs.zip sources do
+  discard <| Analysis.Indexed.foldPairsM program.procs sources ({} : Inspected program) fun seen _ caller source => do
     let firstLiteral := source.slotCount
     let calls := candidateCalls caller firstLiteral
-    if calls.isEmpty then continue
+    if calls.isEmpty then return seen
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
-    for ⟨pc,inst,args,distinct⟩ in calls do
+    calls.foldlM (init := seen) fun seen ⟨pc,inst,args,distinct⟩ => do
       let selected := candidateArguments slots firstLiteral args distinct
-      if selected.isEmpty then continue
-      let location := caller.decl.body[pc]!.location
+      if selected.isEmpty then return seen
+      let location := fun _ : Unit => caller.decl.body[pc]!.location
       let scalar := deferredIndex fun _ =>
         let target := byName.get[inst.name]!
         reader.withInputs target (target,·)
-      for ⟨slot,position,use⟩ in selected do
-        let actual := slots[slot]!
+      selected.foldlM (init := seen) fun seen ⟨slot,position,use⟩ => do
         match use with
         | .shareBank =>
-          if BankEffects.needsSelection program caller.decl inst.types then continue
-          let key := (inst,position)
-          if shared.contains key then continue
-          let trace := BankEffects.shared program.methods tables.get key shared.contains
-          let reached ← problemAt location (trace.mapError fun why =>
-            s!"repeated view slot '{actual.name}' shares its auxiliary bank with {why}")
-          for x in reached do shared := shared.insert x
+          if BankEffects.needsSelection program caller.decl inst.types then return seen
+          match BankEffects.request bank seen.banks (inst,position) with
+          | .ok more => return {seen with banks := more.val}
+          | .error why => problemAt (location ()) (.error s!"repeated view slot '{slots[slot]!.name}' shares its auxiliary bank with {why}")
         | .copyField =>
           let target := byName.get[inst.name]!
           unless StorageInputs.acceptsCopy ctx target position do
-            throw s!"{location}: {copyFailure caller slots slot target.decl position}"
+            throw s!"{location ()}: {copyFailure caller slots slot target.decl position}"
+          return seen
         | .readValue =>
           let key := (inst.name,position)
-          if verified.contains key then continue
+          if seen.scalars.contains key then return seen
+          if ok : scalar.get.2 position then return {seen with scalars := seen.scalars.insert key ⟨ok⟩}
+          let target := scalar.get.1
+          let actual := slots[slot]!
           let what := if FieldProjection.isActual actual.name then actual.name
             else if isLiteralSlot actual.name then "a word literal" else s!"repeated '{actual.name}'"
-          let (target,read) := scalar.get
-          unless read position do
-            problemAt location (.error s!"{what} requires a verified read-only scalar parameter. '{target.decl.sourceName}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument.")
-          verified := verified.insert key
+          problemAt (location ()) (.error s!"{what} requires a verified read-only scalar parameter. '{target.decl.sourceName}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument.")
 
 def checkUses (program : Checked) (sources : List Proc) : Result Unit := do
   let cache : Requests program := ⟨_,rfl⟩
