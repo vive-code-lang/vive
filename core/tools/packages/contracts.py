@@ -158,7 +158,12 @@ def caller_signature(signature, frames):
     return s
 
 
-def contract_index(image):
+def contract_index(image, *, cached=False):
+    # Saved object keys are sorted. Preserve that order in projected fields
+    # and in the first diagnostic for overlapping declarations.
+    def order(fields):
+        return dict(sorted(fields.items())) if cached else fields
+
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
@@ -200,7 +205,7 @@ def contract_index(image):
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
-        worker = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"], abi["readOnly"], obligations,
+        worker = [order(s), m["withoutRefusal"], m["mayFault"], m["workerSafe"], abi["readOnly"], obligations,
                   abi["isolated"], abi["byteBankWrites"], abi["resourceFlow"], abi["grants"], abi["ownerReads"],
                   abi["withoutDestinations"], abi["fp"], abi["clobbersFP"], abi["parallel"], abi["retained"]]
         if checks := abi.get("conditionalReads"):
@@ -212,16 +217,16 @@ def contract_index(image):
             r = dict(r, typeHeader=type_headers[name])
         if name in field_defaults:
             r = dict(r, fieldDefaults=field_defaults[name])
-        index["type/" + name] = r
+        index["type/" + name] = order(r)
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
     for file, scope in image.get("templateBindings", ()):
         index["templateScope/" + file] = scope
-    index["vocabulary"] = vocabulary + [dict(s, source=caller_signature(s["source"], frames)) for s in image["slices"]]
+    index["vocabulary"] = vocabulary + [dict(s, source=order(caller_signature(s["source"], frames))) for s in image["slices"]]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
         index["module/" + name] = module
-    return index
+    return order(index)
 
 
 def same_declaration(key, a, b):
@@ -269,7 +274,7 @@ def public_interface(project):
     for pkg in reversed(project.packages):
         if not missing:
             break
-        index = project.index(pkg)
+        index = project.index(pkg, workers=workers)
         found = wanted & index.keys()
         contracts.update((k, index[k]) for k in sorted(found))
         bounded = {}
@@ -351,17 +356,8 @@ def public_bindings(project, public):
     return bindings
 
 
-def archive_revisions(image, revision):
-    index = contract_index(image)
-    native = {m["signature"]["name"]: [m["abi"], m["effects"]] for m in image["members"]}
-    return dict(revision=revision, index=index, native=native, opened=dict.fromkeys(admission_bodies(image), revision))
-
-
 def declaration_versions(index, old, revision):
     """Track what expansion, native layout and source diagnostics can each observe."""
-    def declarations(api):
-        return {k for k in api if not k.startswith(("proc/", "impl/"))}
-
     def labels(record):
         if record and not record["isResource"] and (not record["isPrivate"] or record["openCases"]):
             if record["cases"]:
@@ -371,11 +367,11 @@ def declaration_versions(index, old, revision):
     def layout(record):
         return dict(record, typeHeader=None, fieldDefaults=None, fields=[dict(f, location=None) for f in record["fields"]])
 
-    prior = old.get("index", {})
     static = old.get("static_version", 0)
     located = old.get("structure_version", 0)
     native = old.get("layout_version", located)
-    for key in declarations(index) | declarations(prior):
+    prior = old.get("data", {})
+    for key in index.keys() | prior.keys():
         before, after = prior.get(key), index.get(key)
         if before == after:
             continue
@@ -390,21 +386,21 @@ def declaration_versions(index, old, revision):
             if before and after and layout(before) == layout(after):
                 continue
         native = revision
-    return dict(static_version=static, structure_version=located, layout_version=native)
+    return dict(data=index, static_version=static, structure_version=located, layout_version=native)
 
 
-def source_revisions(image, old, checked):
+def source_revisions(image, index, previous, old, checked):
     revision = old.get("revision", 0) + 1
-    index = contract_index(image)
     changed = set(checked)
-    # A changed callee can alter a caller's inferred requirements or
-    # effects even when its own occupancy proof was reused.
-    summaries = {m["signature"]["name"]: [m["abi"], m["effects"], m["requirements"]]
-                 for m in image["members"]}
-    prior = old.get("summaries", {})
+    # A reused frame can have new requirements or effects after a callee edit.
+    def summaries(header):
+        return {m["signature"]["name"]: (m["abi"], m["effects"], m["requirements"])
+                for m in header["members"]}
+
+    prior = summaries(previous) if previous else {}
     versions = {n: revision if n in changed or prior.get(n) != v else old["versions"][n]
-                for n, v in summaries.items()}
+                for n, v in summaries(image).items()}
     opened = old.get("opened", {})
-    return dict(revision=revision, index=index, summaries=summaries, versions=versions,
+    return dict(revision=revision, versions=versions,
                 opened={n: revision if n in changed else opened.get(n, revision) for n in admission_bodies(image)},
                 **declaration_versions(index, old, revision))

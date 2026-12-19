@@ -9,7 +9,7 @@ import time
 from . import contracts, dependencies
 from .cache import file_stamps, files_current, stamp
 from .compiler import write
-from .images import Images, SavedFrames, supplier_order
+from .images import Images, SavedFrames, admission_bodies, supplier_order
 from .manifest import SDK_ROOT, closure, encode
 
 INDEX_SOURCES = (__file__, contracts.__file__, dependencies.__file__, Path(__file__).with_name("distribution.py"))
@@ -126,15 +126,20 @@ class CheckedPackages:
     def __init__(self, packages, images, located):
         self.packages, self.images, self.located = packages, images, located
         self._indices, self.installed, self.body_versions, self.structure = {}, {}, {}, {}
-        self.receipts = []
+        self.receipts, self.supplied = [], {}
         self._archive_generations = {}
 
-    def index(self, package):
-        # Public interface and program queries may need declarations even
-        # when the ordered graph and all its admissions remain unchanged.
-        if package.key not in self._indices:
-            self._indices[package.key] = self.images.store.json("admission", package.key)["index"]
-        return self._indices[package.key]
+    def declarations(self, package, image):
+        index = self._indices[package.key] = contracts.contract_index(image)
+        return {k: v for k, v in index.items() if not k.startswith(("proc/", "impl/"))}
+
+    def index(self, package, *, workers=None):
+        key = package.key
+        if key not in self._indices:
+            if workers is not None and workers.isdisjoint(self.supplied[key]):
+                return self.images.store.json("admission", key)["data"]
+            self._indices[key] = contracts.contract_index(self.images.header(package), cached=True)
+        return self._indices[key]
 
     @cached_property
     def call_index(self):
@@ -164,11 +169,10 @@ class CheckedPackages:
         return True
 
     def record(self, i, package, state):
-        self._indices[package.key] = state["index"]
         row = dict(generation=self.images.store.expected("admission", package.key), files=state["files"])
         if package.binary:
             version = state["revision"]
-            bodies = {n[5:]: version for n in state["index"] if n.startswith("proc/")}
+            bodies = {n[5:]: version for n in self.index(package) if n.startswith("proc/")}
             row.update(versions=bodies, structure_version=version, layout_version=version)
         else:
             for key in ("versions", "aliases", "structure_version", "layout_version"):
@@ -189,6 +193,7 @@ class CheckedPackages:
         self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
         # structure tracks each archive revision. Track the live body separately
         # when the same worker arrives through a packed reader.
+        self.supplied[package.key] = row["versions"]
         for name, version in row["versions"].items():
             if not package.binary or name not in self.body_versions:
                 self.body_versions[name] = [package.key, version]
@@ -227,8 +232,8 @@ class PackageReader:
 
         _, image = read(pkg.path)
         revision = old.get("revision", 0) + 1
-        state = contracts.archive_revisions(image, revision)
-        state.update(files=files, index_stamp=index_stamp)
+        state = dict(revision=revision, files=files, index_stamp=index_stamp, data=self.project.declarations(pkg, image),
+                     opened=dict.fromkeys(admission_bodies(image), revision))
         self.store.save("admission", pkg.key, encode(state))
         self.images.put(pkg, image)
         return state
@@ -270,6 +275,7 @@ class PackageReader:
                 self.store.save("admission", pkg.key, encode(old))
             return old, {}
 
+        previous = self.images.header(pkg) if old else None
         queries = uses.keys() | {"native/" + n for n in observed}
         deps = self.visibility.imports(self.scope, queries, reviewed)
         if same_admission:
@@ -279,7 +285,8 @@ class PackageReader:
         else:
             image, state, report = self.check(old, deps, queries)
             state.update(compiler=self.compiler_id, manifest=manifest, inputs=inputs)
-        state.update(contracts.source_revisions(image, old, report.get("checked", ())))
+        data = self.project.declarations(pkg, image)
+        state.update(contracts.source_revisions(image, data, previous, old, report.get("checked", ())))
         self.store.save("admission", pkg.key, encode(state))
         return state, report
 
@@ -405,7 +412,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
             for (idx, package), (state, report) in zip(batch, list(results)):
                 project.record(idx, package, state)
-                visibility.publish(idx, state)
+                visibility.publish(idx, state, project.index(package))
                 for field, values in report.items():
                     stats[field].extend(values)
     store.save("admission-graph", graph_key, encode(dict(inputs=inputs, receipts=project.receipts)))

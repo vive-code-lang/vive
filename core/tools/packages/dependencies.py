@@ -103,7 +103,7 @@ class Visibility:
         for i, p in enumerate(packages):
             self.scopes[p.key] = Scope(i, [self.scopes[d.key] for d in p.dependencies])
 
-    def publish(self, i, state):
+    def publish(self, i, state, index):
         pkg = self.packages[i]
         owners = self.owners
         self.revisions[i] = [pkg.key, state["revision"]]
@@ -111,7 +111,7 @@ class Visibility:
         self.edges[i] = state.get("edges", ())
         if version := state.get("static_version", state["revision"]):
             owners["static/" + pkg.identity][i] = [pkg.key, version]
-        for key, value in visible_entries(pkg, state["index"]):
+        for key, value in visible_entries(pkg, index):
             if key == "bindings":
                 for name, row in value:
                     owners["bindings/" + name][i] = row
@@ -152,11 +152,10 @@ class Visibility:
                     if not pkg.dependencies:
                         break
             owners[key][i] = value
-        binary = pkg.binary
-        workers = state["native"] if binary else state["summaries"]
-        for n, worker in workers.items():
-            owners["native/" + n][i] = worker if binary else worker[:2]
-            owners["full/" + n][i] = self.revisions[i] if binary else [pkg.key, state["versions"][n]]
+        for member in self.images.header(pkg)["members"]:
+            n = member["signature"]["name"]
+            owners["native/" + n][i] = [member["abi"], member["effects"]]
+            owners["full/" + n][i] = self.revisions[i] if pkg.binary else [pkg.key, state["versions"][n]]
         for n, revision in state["opened"].items():
             owners["body/" + n][i] = [pkg.key, revision]
 

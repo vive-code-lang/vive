@@ -6323,7 +6323,10 @@ named types they use in a stable traversal order, including type arguments
 and nested fields. Moving a record declaration leaves a procedure's
 admission intact. Changing only the source line of a record field
 preserves the native plan while debug builds and reports use the new
-location. An unchanged build skips admission.
+location. An unchanged build skips admission. The driver reads a
+supplier's worker contracts and summaries from its checked header.
+A request for just data declarations, such as reexported types,
+can use the admission record without loading those workers.
 
 When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
