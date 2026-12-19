@@ -5788,6 +5788,10 @@ before launching a parallel pair. Forwarding a field with `..` or
 `..price` could lose edits to the original place. In a handler,
 `..` could choose the wrong local between groups. An implicit
 loan could let an importer read or change a private field.
+An earlier rule gave an unmarked physical input the value
+of an indexed cell. Passing the cell now lets the worker edit
+it on either exit. Review any effects of later inputs, even
+when the saved index is out of bounds.
 Reissuing unchanged source can reject the call or change its
 charge, selected provider or exit under the same client approval.
 

@@ -722,6 +722,28 @@ borrow when a result must refer to that field. An explicit
 `&base` can prevent a later argument from editing `base`.
 See the [projected inputs](../core/tests/integration/source_forms/frame_places/inputs.py).
 
+Review [indexed inputs](../core/tests/integration/source_forms/logical_calls/places.py)
+in complete calls. Consider a `proc write` that takes an
+unmarked physical `rate:word` and keeps it on both exits.
+The earlier rule read a copy in
+`invoke write(rows[i], delta)?`. The new rule saves the
+coordinate and opens the cell after evaluating the inputs.
+`place rate = rows[i]` saves the coordinate at the binding.
+Passing `rate` or `..` then selects that same cell. A later
+argument can change its contents, pay a fee or replace the
+storage before the worker starts. If the selection fails, the
+caller retains completed edits and charges. If the worker
+starts, its edits reach the cell on success and refusal.
+
+To keep the earlier snapshot, write `prior := rows[i]` and
+pass `prior`. Evaluate earlier inputs first if they have effects.
+For a word, `word(rows[i])` reads the value at its argument
+position. A `val` formal also takes a value. To request
+writeback on either compiler, declare `edit rate:word`.
+The compiler rejects unsupported indexed edits, including
+conflicting loans. Recheck [proof coverage](../core/design/checked-declarations.md#check-proof-coverage)
+when a call gains writeback.
+
 Check `..` between groups in `edit.call`, `split.call` and
 `ranges.call`. In the [handler example](../core/tests/integration/source_forms/logical_calls/results.py),
 `edit.call(fee, rows, 0, %Pay, .., lo, hi)` passes the two
