@@ -235,10 +235,10 @@ theorem projected_slot (s : Callables) (layout : CallLayout) (skip : Nat) (args 
     let c := layout.callee
     let result := layout.atCut s skip args
     result = layout ∨ ∃ fields row,
-      (c.argumentFields skip).flatMapM (CallLayout.atCut.expand s c.modulePath) = some fields ∧
-      result.callee.frame.entry = c.storageRoles.take skip ++ row ∧
+      c.frame.entry.flatMapM (CallLayout.atCut.expand s c.modulePath) = some fields ∧
+      result.callee.frame.entry = fields.take skip ++ row ∧
       ∀ (i : Nat) slot, row[i]? = some (.slot slot) →
-        fields[((args.take i).map (roleWidth s)).sum]? = some (.slot slot) := by
+        fields[skip + ((args.take i).map (roleWidth s)).sum]? = some (.slot slot) := by
   dsimp only
   unfold CallLayout.atCut
   dsimp only [Id.run]
@@ -251,7 +251,7 @@ theorem projected_slot (s : Callables) (layout : CallLayout) (skip : Nat) (args 
     split
     · rename_i row read
       obtain ⟨rest,rfl,slots⟩ := collected read
-      refine .inr ⟨fields,_,expanded,?_,slots⟩
+      refine .inr ⟨fields,_,expanded,?_,by simpa only [List.getElem?_drop] using slots⟩
       split <;> simp_all [Callable.layout,Callable.atEntry]
     · exact .inl rfl
   · exact .inl rfl
