@@ -436,6 +436,11 @@ structure Inputs where
   calls : Std.HashMap String LocalCall
   fields : List (String × NamedPlace)
   projections : Std.HashMap String String
+  /-- Declaration aliases to unprojected, already visible physical slots. -/
+  roles : List (String × NamedPlace)
+
+def Inputs.allFields (s : Inputs) :=
+  if s.roles.isEmpty then s.fields else s.fields ++ s.roles
 
 def captureTypes (types : Std.HashMap String String) (captures : Array Capture) :=
   captures.foldl (fun ts c => ts.insert c.name c.ty) types
@@ -544,14 +549,15 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   let projected := s.projected.toList ++ members.map fun name => (name,name)
   let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage stored)
-  let fields := if grouped || roles.isEmpty then fields else fields ++ roles
   -- Earlier workers can reuse their operands while the same names are visible.
-  let direct := !grouped && fields.isEmpty && projected.isEmpty
+  let direct := !grouped && fields.isEmpty && projected.isEmpty &&
+    (roles.isEmpty || s.bindings.isEmpty && roles.all fun p => outer.contains p.2.root)
   let hidden := s.calls.fold (init := #[]) fun hidden _ call =>
     call.actuals.foldl (fun acc (name,_) =>
       if direct && s.bindings.isEmpty && outer.contains name then acc else acc.push name) hidden
   if direct && hidden.isEmpty then
-    return ⟨visible,{all := captures},outer,s.calls,aliases,{}⟩
+    return ⟨visible,{all := captures},outer,s.calls,aliases,{},roles⟩
+  let fields := if grouped || roles.isEmpty then fields else fields ++ roles
   -- Give aliases and shadowed backing places stable lexical identities.
   unless grouped do captures := captures.qsort fun a b => a.name < b.name
   let mut names : Std.HashMap String String := .emptyWithCapacity size
@@ -578,7 +584,7 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
     outer := outer.erase parent
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
   -- Groups expand after all individual captures, keeping their read-only indices.
-  return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections⟩
+  return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections,[]⟩
 
 /-- Apply lender types after the worker has identified the places it uses. -/
 def borrowedCaptures (refs : List (String × String)) (xs : List Capture) :=
@@ -641,7 +647,7 @@ def Inputs.onReceiver (s : Inputs) (env : Environment) (xs : List Capture)
   let unused := fun n =>
     let key := SourceSlots.operandLabel n
     s.outer.contains key && !paths.contains key
-  let fields := (s.fields.filter fun p => !p.2.inputs.any unused).map fun (key,path) =>
+  let fields := (s.allFields.filter fun p => !p.2.inputs.any unused).map fun (key,path) =>
     let resolved := path.capture actual
     (key,match paths[SourceSlots.operandLabel path.root]? with
       | some slot => {resolved with root := slot.root, fields := slot.fields ++ path.fields}
@@ -650,7 +656,7 @@ def Inputs.onReceiver (s : Inputs) (env : Environment) (xs : List Capture)
   let calls := calls.map fun _ call =>
     {call with actuals := call.actuals.map fun (n,m) => (actual n,m)}
   let projections := (s.projections.filter fun _ n => !unused n).map fun _ n => actual n
-  let inputs := {s with captures := {},outer := {},calls,fields := aliases ++ fields,projections}
+  let inputs := {s with captures := {},outer := {},calls,fields := aliases ++ fields,projections,roles := []}
   let receiverInput : Logical.Parameter := {name := receiver,ty := self.type.get!}
   return (inputs,{h with declaration := h.declaration.withFrame frame, inputs := receiverInput :: h.inputs})
 

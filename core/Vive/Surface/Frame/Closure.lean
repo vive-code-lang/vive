@@ -21,8 +21,8 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     bindings.members
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
-  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := inputs
-  let h := capturedLoans h fields
+  let ⟨lexical,captures,outer,localCalls,fields,projections,roles⟩ := inputs
+  let h := capturedLoans h inputs.allFields
   let sig := h.declaration.procedure.get!.frame
   let logical := h.exits s.logical.arithmetic s.logical.qualifier
   let types := sig.formals.foldl (fun ts f => ts.insert f.name (f.type.getD "word"))
@@ -36,7 +36,12 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
       liftM (expr.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
+  let memberFields := Std.HashMap.ofList roles
   let child : State := {
+    -- Nested captures use the same fixed roots as ordinary named places.
+    bindings := roles.foldl (fun names (key,p) =>
+      (names.insert key p.root).insert ("#" ++ p.root) p.root)
+      (.emptyWithCapacity (2 * memberFields.size))
     slotLabels := h.declaration.sourceSlots
     calls
     observed := s.observed.map fun _ => {}
@@ -45,7 +50,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     editor?, blockValue? := editor?.map fun _ => .resident, capturePass := pass
     reserved := s.reserved.union outer, logical
     tables := s.tables, codes := s.codes, shapes, placeTypes := s.placeTypes
-    cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := {},
+    cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := memberFields,
                              placeVisible := calls.placeVisible}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
