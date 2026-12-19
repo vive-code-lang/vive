@@ -700,6 +700,28 @@ frame. An unbound marker in older source could edit an outer
 place hidden by a local. Check which storage changes on both
 exits. See the [shared method examples](../core/tests/integration/source_forms/logical_calls/places.py).
 
+Review imported frames that pass private storage to a worker
+taking a reference, slice or view. An older compiler could let
+an importer read a hidden field or edit its elements through an
+implicit loan. An edit could survive even when the worker
+refused. These calls now fail the frame identity check. Use a
+[supplier operation](../core/tests/integration/packages/import_types.py)
+that takes the original frame and lends its own storage.
+
+Check physical inputs supplied by `..` or a record range such
+as `..price`. With `place base = price.base`, forwarding
+`base` to a plain `proc` parameter lends `price.base`. An
+earlier range could pass a copy, charging the old amount after
+another argument changed it. The worker’s edits could also be
+lost on either exit. To keep the original storage on either
+compiler, pass `base` or `price.base` explicitly. An ordinary
+range uses the same loan rules as the named argument. If
+`show(stock)` would copy an owned buffer, `show(..)` also
+refuses. Write `show(&stock)` to lend it. Use an explicit
+borrow when a result must refer to that field. An explicit
+`&base` can prevent a later argument from editing `base`.
+See the [projected inputs](../core/tests/integration/source_forms/frame_places/inputs.py).
+
 Check `..` between groups in `edit.call`, `split.call` and
 `ranges.call`. In the [handler example](../core/tests/integration/source_forms/logical_calls/results.py),
 `edit.call(fee, rows, 0, %Pay, .., lo, hi)` passes the two

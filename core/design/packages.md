@@ -5784,10 +5784,12 @@ of disjoint tuple match arms. A shared method could also pass a
 shadowing local for a captured group member, including in nested
 methods and calls with indexed edits. An earlier worker could read
 a grouped value after a later argument had changed it, including
-before launching a parallel pair. A handler’s `..` could
-choose the wrong local between groups. Reissuing unchanged source
-can change a charge, the selected provider or whether a call
-succeeds, even under the same client approval.
+before launching a parallel pair. Forwarding a field with `..` or
+`..price` could lose edits to the original place. In a handler,
+`..` could choose the wrong local between groups. An implicit
+loan could let an importer read or change a private field.
+Reissuing unchanged source can reject the call or change its
+charge, selected provider or exit under the same client approval.
 
 All copies of a declaration must agree on the bindings
 it owns, including declarations issued by a family. Each worker also
