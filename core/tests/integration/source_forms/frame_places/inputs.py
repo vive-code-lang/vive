@@ -440,11 +440,25 @@ pub fn rates(seed:word):word
   let wide:u16
   invoke levy(high, edit cash[0], %Receipt)?
   return word(cash[0]) +% word(small) +% word(wide)
+frame Counts true:u8 false:u8
+  state First true
+fn tick<T:integer,U:integer>(edit cursor:U, count:T) -> next:T
+  cursor +%= 1
+  return count +% 1
+proc count_next(%Counts.First) ok(%Counts) err(=)
+  rows:u16[1] := ..0
+  invoke tick(edit rows[0], %Counts)?
+pub fn counted(seed:word):word
+  `true` := u8(seed)
+  let `false`:u8
+  invoke count_next(%Counts)?
+  return word(`false`)
 """
     path.write_text(source)
     run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],
-              inferred=[(17, 836)], selected=[(0, 11), (4, 27)], rates=[(254, 512), (65535, 257)])
-    for name in ('placed', 'filled', 'handlers', 'inferred', 'selected', 'rates'):
+              inferred=[(17, 836)], selected=[(0, 11), (4, 27)], rates=[(254, 512), (65535, 257)],
+              counted=[(23, 24), (255, 0)])
+    for name in ('placed', 'filled', 'handlers', 'inferred', 'selected', 'rates', 'count_next', 'counted'):
         check_framed(path, name)
     for args in ('..', '.., %State'):
         unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')

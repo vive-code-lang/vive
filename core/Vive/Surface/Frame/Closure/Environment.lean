@@ -237,13 +237,17 @@ def receiverCut (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap
     return members fields group
 
 /-- Expose individually declared roles for type inference and worker inputs.
-    A group bound on either side keeps its marker and its field identities. -/
+    A joined worker keeps groups owned by either declaration. A direct
+    call can consult the caller's bound places without forwarding them individually. -/
 def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
-    (entry : List Source.Field) (original : Callable)
+    (entry : List Source.Field) (original : Callable) (joined : Bool) (file : Option String)
     (bindings : Std.HashMap String String) (args : List α)
     (place : α → Option String) (replace : α → String → α) : Option (List α × Std.HashMap String String) := do
-  let groups := Frontend.Layouts.frameKeys (entry ++ original.frame.entry) fun k => (calls.frame? k).map (·.1.key)
-  let forwarded? (x : α) := ((place x).bind (forwardedGroup? calls)).filter fun g => !groups.contains g.key
+  let keys := fun fields => Frontend.Layouts.frameKeys fields fun k => (calls.frame? k).map (·.1.key)
+  let owned := keys entry
+  let groups := keys original.frame.entry
+  let forwarded? (x : α) := ((place x).bind (forwardedGroup? calls)).filter fun g =>
+    !groups.contains g.key && !(joined && owned.contains g.key)
   let receiver := (receiverFields? shapes types).getD {}
   let mut expanded := false
   let mut fixed := bindings
@@ -253,7 +257,10 @@ def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashM
     | none => row := row.push a
     | some group =>
       expanded := true
-      for member in members receiver group do
+      let names := if owned.contains group.key then
+          calls.groupMembers file entry group SourceSlots.operandName
+        else members receiver group
+      for member in names do
         let (key,next) := fixedOperand fixed member
         fixed := next
         row := row.push (replace a key)
