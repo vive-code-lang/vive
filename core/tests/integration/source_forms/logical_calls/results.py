@@ -625,6 +625,28 @@ pub fn caller(k:word):word
             assert observe(fn, 1)[0] == 64
             self.check_framed("sourceProgram")
 
+    def test_linked_predicate_keeps_the_supplied_width(self):
+        worker = """record Cell<T> item:T derive copy forget
+fn left<T:integer,U:integer>() -> x y:T row:Cell<U>
+  return 1,2,Cell<U>(4)
+fn right<T:integer,U:integer>(edit bill:word,n:word) -> x:T y:U row:Cell<U>
+  bill = T.bit_width *% 100 +% U.bit_width
+  return T(n),2,Cell<U>(4)
+pub fn caller(edit bill:word,k:word,n:word):word
+  x y row := match k
+"""
+        arms = ["    0 => left()", "    1 => right(edit bill,n)", "    2 => u8(1),true,Cell(4)"]
+        for order in (arms, arms[::-1]):
+            source = worker + "\n".join(order) + "\n    _ => fail\n  return word(x)\n"
+            fn = self.export(source, [c.POINTER(WORD), WORD, WORD], outputs=1)
+            bill = WORD(0)
+            assert observe(fn, c.byref(bill), 1, 255) == (255,)
+            assert bill.value == 808
+            bill, out = WORD(0), WORD(99)
+            assert not fn(c.byref(bill), 1, 256, c.byref(out))
+            assert (bill.value, out.value) == (808, 99)
+            self.check_framed("sourceProgram")
+
     def test_linked_product_checks_both_receivers(self):
         source = """type Band = range<2,9,u8>
 fn pair<T:integer>(edit fee:word) -> a b:T c:T[1]

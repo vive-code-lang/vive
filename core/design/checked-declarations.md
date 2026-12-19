@@ -1649,6 +1649,15 @@ In [`deque_run`](../bench/owned-collections/deque.vive), either arm of
 an `if` expression pops a `Value`. The reader infers that result type
 from the type of `edit queue` in each arm.
 
+In a [tuple match](../tests/integration/source_forms/logical_calls/results.py),
+a worker returning two values of the same open integer type links their
+positions. A `u8` in the first position can give a predicate in the
+second position its width. Another worker can use that width for its
+second result and a field of `Cell(4)` together. Reordering disjoint
+arms keeps the specialization, including any edit made before a
+conversion refuses. To select a wider specialization, give the worker
+explicit type arguments.
+
 For an indexed result such as `return rows[j].keys`, the receiving type
 selects an array value, a loan of the stored sequence or an object-view
 projection. The [reader](../Vive/Compiler/Correspondence/Framed/Storage.lean)
