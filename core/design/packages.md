@@ -498,9 +498,11 @@ Package and file calls with `--entry` use the same
 the declared roles. Public call examples use the printed import and the
 names it exports. Select `--entry layout.count-rows` by the raw name.
 Call examples and source types quote hyphenated components, as in
-`` layout.`count-rows` `` and ``layout.`row-size`[]``. With `import tools.meter`, the call can read
+`` layout.`count-rows` `` and ``layout.`row-size`[]``. With `import tools.meter`
+and a bound `%meter.State`, the call can read
 `invoke meter.step(%meter.State) else refused`. If that import omits a
-required frame name, the example uses `(..)` to forward matching slots.
+required frame name, the example uses `(..)`. A grouped parameter
+requires a frame bound by that same declaration.
 Use `file.vive#worker` to select a private helper
 in the root package. The path names its implementation file relative to
 the manifest. For a generated worker, name the file that instantiates it.
@@ -520,18 +522,31 @@ edited group member, the JSON `edits` key is the full path such as
 
 To share a layout, declare `pub frame State` in its defining file
 and select it with `import device (State, step)`. With `import device`,
-use `%device.State` or `%device.State.ready`. For a named module,
-`import device.meter as gauge` gives you `%gauge.State`. A layout consumes
-one argument in both source and packed dependencies. For a worker taking
-`delta` and `%State`, `invoke step(seed, ..)?` passes `seed` and
-forwards the group. The package contract lists the marker in
-`frame.logical.formals` and its checked fields in `frame.slots`.
+declare a parameter such as `%device.State` or `%device.State.ready`.
+For a named module, `import device.meter as gauge` gives you
+`%gauge.State`. A bound group counts as one argument in calls to
+source and packed workers. If `step` takes `delta` and `%State`,
+`invoke step(seed, ..)?` passes `seed` and forwards the caller’s
+frame from the same declaration. To name the group explicitly,
+write `invoke step(seed, %State)?`. Importing the layout alone
+cannot supply those places. If a bound group supplies ordinary
+parameters, the worker receives each argument in its declared mode.
+A value is read at that argument’s position, including in a parallel
+call. The package contract lists the marker
+in `frame.logical.formals` and its checked fields in `frame.slots`.
 In `package interface`, look up the layout in the module’s `nominals`.
 The matching `frame` row in `contracts.vocabulary` lists the defining
 file, declared field types, exposed names and states, even if no worker
 uses the frame. A private type alias can keep its name when its width
 changes. Check each worker’s slots for the resolved types.
 A re-export such as `State as Buffer` points to the same row.
+
+In the frame’s defining file, you can lend its members to an
+imported worker. Both the requested worker and its selected
+implementation must take ordinary slots at those positions.
+The same type, access, loan and exit rules apply to direct calls
+and indexed edits. Importing or re-exporting the frame cannot
+grant this permission.
 Callers outside the defining file need the original group.
 Same-named locals cannot supply its private fields. If a sibling
 file also declares a type named `State`, keep one declaration private
@@ -5756,7 +5771,18 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-Format 8 requires all copies of a declaration to agree on the bindings
+Format 10 requires rebuilding all earlier archives. A format 8 worker
+can retain an unintended integer specialization chosen by the order
+of disjoint tuple match arms. A shared method could also pass a
+shadowing local for a captured group member, including in nested
+methods and calls with indexed edits. An earlier worker could read
+a grouped value after a later argument had changed it, including
+before launching a parallel pair. A handler’s `..` could
+choose the wrong local between groups. Reissuing unchanged source
+can change a charge, the selected provider or whether a call
+succeeds, even under the same client approval.
+
+All copies of a declaration must agree on the bindings
 it owns, including declarations issued by a family. Each worker also
 carries its checked call summary, even when it ships as a native object
 without a body. Older archives can lose the facts used to compile a
@@ -6066,10 +6092,10 @@ updates readers that use its bounds or layout. When the optimizer knows
 the index at a call site, it replaces the read with the selected value
 or follows the refusal edge. It tracks the provider's body in the
 reader's recipe, so editing a value can also rebuild that reader.
-Packed readers call the provider even when a package with only reexports
-rebuilds a reader from source alongside its prebuilt copy. A later link
-can change a word table’s values, length and cell width while keeping
-its checked signature.
+Packed readers of a flat word table call the provider even when a
+package with only reexports rebuilds the reader from source alongside
+its prebuilt copy. A later link can change the values, length and
+cell width while keeping the checked signature.
 If the link includes a source supplier and a packed reader with an earlier
 copy of that supplier, the public table offer and a new archive use the
 source supplier's data. A saved table promise still pins the exact
@@ -6081,6 +6107,12 @@ publish the lookup itself. In the editor and at the command line,
 two archives supplying the same public or private table MUST agree on
 its declaration, even if their native objects are identical.
 See the [replacement example](../tests/integration/packages/native_objects.py).
+
+A worker that traverses table rows can embed the row data. If the
+compiler cannot compare that worker with another copy, repack each
+supplier named in the diagnostic with the indicated `--body NAME`.
+After editing the rows, rebuild the supplier and its readers in
+dependency order.
 
 When a live supplier and an archive share a worker, the native plan
 tracks edits to the live body. A library or executable follows the selected

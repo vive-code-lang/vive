@@ -163,6 +163,63 @@ If the conversion is in the fragment body, edit the provider's source
 and [repack it](#rebuild-packages-and-proofs). Build the client with
 its saved approval to check that the worker still requests the same grants.
 
+## Forward a declared frame
+
+In a Surface call, `%Rate` forwards a frame the caller declares
+or captures. It passes the original places even when a local
+shadows a member. Re-exporting a frame under another name
+preserves its identity. A second layout with the same members is
+a different declaration.
+
+If the compiler reports an unbound frame, check what the callee
+expects. For ordinary parameters or fresh results, name the
+individual places in declaration order. In the frame’s defining
+file, `invoke pay(bill, rate, unit)?` can supply individual slots
+where `pay` takes `bill` and `%Rate`. If another file defines
+the frame, forward the original frame. Exposed labels alone
+cannot supply that storage.
+
+The file that defines a frame can lend its members to an imported
+worker’s ordinary parameters, including edits and vacant results.
+The requested and selected workers must both take ordinary places
+at those positions. Importing or re-exporting the frame gives no
+such permission. Older compilers could refuse a scalar edit that
+worked through an array element.
+
+For an ordinary parameter, `..` uses the visible place with the
+same name. When `..` covers a whole grouped parameter, it
+forwards a frame bound by that same declaration. If a positional
+argument covers part of the group, `..` uses the remaining
+members’ individual names in the caller’s scope.
+
+To supply a different bound group, write its own marker if the
+callee accepts those places. The
+[vector implementation](../core/std/sequence.vive) uses
+`invoke seq_grow(%Vector)?` because the receiving declaration
+takes `%Deque`.
+
+A marker selects the original places. Each parameter determines how
+the worker receives its argument. Value arguments are read in order,
+including across the arms of `invoke parallel`. Editable arguments,
+loans and grouped storage keep their usual access and lifetime rules.
+
+In the [worked example](../surface/SYNTAX.md#pass-a-bound-storage-frame),
+`invoke add(%Pair, change(edit left), out)?` now gives 4, just like
+passing `left, right` individually. An earlier build could read
+`left` after `change` and give 103. To keep 103, write
+`k := change(edit left)` before `invoke add(%Pair, k, out)?`.
+
+Passing a captured place to a plain physical parameter such as
+`n:word` in a `proc` lends its storage. A stored method now
+needs a writable receiver to do this in `invoke parallel`,
+just as in a direct call. If the worker only reads the input,
+declare `view n:word` or `val n:word`. For an edit, keep the
+writable receiver. If a worker takes both a scalar value and a
+group that edits the same place, the compiler may report a
+repeated argument. For a word named `cash`, write `prior := cash`
+first and pass `prior` for the value. See the
+[captured calls](../core/tests/integration/source_forms/frame_places/inputs.py).
+
 ## Replace an opened record or variant
 
 When `with edit` or `with move` detaches a record or variant’s fields,
@@ -613,11 +670,41 @@ Build and run the client against the new headers and library.
 ## Rebuild packages and proofs
 
 Set `language = "1"` under `[package]` in each source manifest.
-Format 8 requires rebuilding every earlier `.vpkg`. Format 6
-could combine different bindings owned by the same declaration.
-An archive could also lose evidence that a compiled caller used
-to omit a bounds check. The compiler rejects earlier archives
-before checking a client’s saved approval.
+Format 10 rejects all earlier `.vpkg` files before checking the
+client’s saved approval. A format 8 supplier can retain an incorrect
+width in a generic tuple match, even behind a private worker. In
+[the linked predicate example](../core/tests/integration/source_forms/logical_calls/results.py),
+the corrected worker uses `u8` in either arm order. At 256 it charges
+808 and refuses. An earlier worker could charge 6,464 and succeed.
+To keep the wider behavior, select `<word,word>` explicitly.
+If an anonymous conversion such as `.(n)` has no typed peer,
+name the intended type, for example `u8(n)`.
+
+Check [frame forwarding](#forward-a-declared-frame) in shared methods,
+including nested captures and calls with indexed edits. Suppose a
+method captures `%Rate` with both members set to 1. A worker
+charges 100 times the rate plus the unit and refuses equal
+inputs. With locals named `rate` and `unit` holding 5 and 9,
+`invoke debit(edit rows[0], %Rate)` charges 101 and refuses.
+An earlier build could charge 509 and succeed. The index may use
+a local while the marker still passes the captured members.
+
+Warm caches, whole or single-entry approvals and the source reader
+can all agree on that wrong choice. On an affected compiler, give
+the locals distinct names and pass the intended operands individually.
+A scalar edit or explicit type arguments cannot fix nested captures.
+On the corrected compiler, keep the marker to pass the captured
+frame. An unbound marker in older source could edit an outer
+place hidden by a local. Check which storage changes on both
+exits. See the [shared method examples](../core/tests/integration/source_forms/logical_calls/places.py).
+
+Check `..` between groups in `edit.call`, `split.call` and
+`ranges.call`. In the [handler example](../core/tests/integration/source_forms/logical_calls/results.py),
+`edit.call(fee, rows, 0, %Pay, .., lo, hi)` passes the two
+members of `%Pay` and fills the gap with `middle`. An earlier
+build used the local `b = 9`, charged 12,945 and succeeded.
+With `middle = 0`, the worker charges 12,045 and refuses.
+Write `middle` in place of `..` to select it on either compiler.
 
 Start with suppliers that have no dependencies. From reviewed source,
 run `vive package pack DIR -o NAME.vpkg` with the original `--body`
@@ -629,7 +716,7 @@ matches. [Make the width explicit](#keep-the-intended-arithmetic-width)
 when needed and repack the supplier. Once its behavior is correct,
 rebuild its consumers in dependency order, keeping their existing
 approvals. If a promise fails on the new archive, review the changed
-contract before deciding whether to replace the promise. Format 8
+contract before deciding whether to replace the promise. Format 10
 preserves the saved approval schema and the native calling convention.
 
 Before repacking, [review receiver and interface bindings](../core/design/packages.md#review-procedure-obligations).
@@ -663,7 +750,7 @@ both. A compiled reader could already have
 based on the earlier worker’s guarantee.
 
 An earlier build could embed one implementation in a native caller
-and select another elsewhere. Format 8 refuses such an overlap.
+and select another elsewhere. The compiler refuses such an overlap.
 If you can share that implementation, repack each listed supplier
 with the exact `--body` argument in the diagnostic. [Carry it through each relay](spec/CHANGES.md#use-one-implementation-throughout-a-build).
 
