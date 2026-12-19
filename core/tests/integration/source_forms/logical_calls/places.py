@@ -2161,6 +2161,33 @@ pub fn caller(val left right:word) -> out:word
             assert observe(fn, 1, 2)[0] == expected
             self.check_framed("sourceProgram")
 
+    def test_marker_spans_a_value_and_an_editable_group(self):
+        fn = self.export("""frame Rate count:word cost:word
+frame Ledger paid:word
+fn bump(edit n m:word):word
+  n +%= 8
+  m +%= 9
+  return 1
+proc charge(val n:word, %Ledger, view fee:word)
+  paid +%= n +% fee
+  if n == 0 fail
+proc settle(%Rate)
+  place saved = count
+  place balance = cost
+  scope
+    count := 7
+    cost := 11
+    if !try invoke charge(%Rate, bump(edit saved, edit balance))
+      balance +%= 100
+pub fn caller(seed:word):word
+  count := seed
+  cost := 0
+  invoke settle(count, cost)?
+  return cost
+""", [WORD], outputs=1)
+        assert [observe(fn, n)[0] for n in (0, 2)] == [110, 12]
+        self.check_framed("sourceProgram")
+
     def test_joined_workers_reject_a_state_on_a_frame_operand(self):
         self.source.write_text("""frame Pair left:word right:word
   state live left right
