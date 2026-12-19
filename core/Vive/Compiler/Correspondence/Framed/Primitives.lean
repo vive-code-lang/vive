@@ -210,7 +210,11 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let n := kind.extraBounds
   let places := EditCall.places written
-  let fields := places.take n ++ signature.elim [] (fun t => (t.argumentFields kind.roles).map Surface.Frame.frameKey)
+  let calls := (← read).calls
+  let positions := (places.take n).map (fun x => (x,[])) ++ signature.elim [] (fun t =>
+    calls.handlerFields t kind.roles (places.drop n) (fun f => (Surface.Frame.frameKey f,[])) fun name members =>
+      (name,members.map Surface.Frame.frameKey))
+  let fields := positions.map Prod.fst
   let defaults := signature.elim {} (·.handlerDefaults)
   match h : forwarded places (EditCall.operands range? fields defaults) id with
   | .error why => throw why
@@ -222,7 +226,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
       if let some sig := signature then
         let ctx ← read
         ctx.requestCall sig kind.roles values names.argument
-    return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
+    return ⟨positions,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 
 /-- Literal and substituted handlers can belong to different files on one line. -/
 def Operation.handler (op : Operation) (c : Context) (name : String) : Except String String :=

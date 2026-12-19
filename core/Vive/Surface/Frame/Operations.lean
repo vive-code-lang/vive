@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Expressions.Emit
@@ -86,7 +87,7 @@ private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
   let s ← get
   if tokens.isEmpty then return (if skip == 0 then layout else layout.atCut s.calls skip row,row)
   let c := layout.callee
-  let fields := c.argumentFields skip
+  let fields := s.calls.handlerFields c skip row id (fun n _ => .group n)
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
     let defaults := c.handlerDefaults
     omitted.mapM fun

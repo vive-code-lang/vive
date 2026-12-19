@@ -99,9 +99,8 @@ def CallLayout.atCut (layout : CallLayout) (s : Callables) (skip : Nat) (args : 
   let c := layout.callee
   let fields := c.argumentFields skip
   if sameCut s fields args then return layout
-  let some slots := fields.flatMapM (expand c.modulePath) | return layout
-  let some row := collect slots args [] | return layout
-  let entry := if skip == 0 then row else c.storageRoles.take skip ++ row
+  let some slots := c.frame.entry.flatMapM (expand c.modulePath) | return layout
+  let some entry := collect (slots.drop skip) args (slots.take skip).reverse | return layout
   let c := {c with columns? := if skip == 0 then some slots else none}
   return (c.atEntry s entry).layout
 where
@@ -162,7 +161,8 @@ def Callable.fixedInputs? (c : Callable) (bindings : Std.HashMap String String) 
     input. A forwarded group can hide several captures behind one marker. -/
 def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String) (caller : Source.Signature)
     (outer : Std.HashSet String) (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
-  let fields := (c.argumentFields skip).flatMap fun f => (CallLayout.atCut.expand s c.modulePath f).getD [f]
+  let fields := c.frame.entry.flatMap fun f => (CallLayout.atCut.expand s c.modulePath f).getD [f]
+  let fields := fields.drop skip
   let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) => Id.run do
     unless Source.hasMarker n '%' do return [(n,dst)]
     let some (g,_) := s.frame? n | return []
