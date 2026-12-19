@@ -102,6 +102,7 @@ def CallLayout.atCut (layout : CallLayout) (s : Callables) (skip : Nat) (args : 
   let some slots := fields.flatMapM (expand c.modulePath) | return layout
   let some row := collect slots args [] | return layout
   let entry := if skip == 0 then row else c.storageRoles.take skip ++ row
+  let c := {c with columns? := if skip == 0 then some slots else none}
   return (c.atEntry s entry).layout
 where
   expand (file : Option String) : Source.Field → Option (List Source.Field)

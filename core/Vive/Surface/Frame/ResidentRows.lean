@@ -172,18 +172,14 @@ def ResidentCall.limits (plan : ResidentCall) (w : ResidentWindows) :=
 /-- A cut can name a group while the target declares ordinary slots.
     The relay keeps those slots in order and the caller supplies their
     one original marker. A declaration group keeps its identity. -/
-private def relayFields (calls : Callables) (target : String) (c : Callable) (args : List String) :
+private def relayFields (calls : Callables) (c : Callable) (args : List String) :
     Callable × List (Source.Field × Option String) := Id.run do
   -- A lexical target already has its lifted declaration, including captures.
   let cut := if c.lexical && !calls.frames.isEmpty then
       ((c.writtenFrame args).layout.atCut calls 0 args).callee else c
   let row := cut.storageRoles.zipWith (fun f n => (f,some n)) args
   if calls.frames.isEmpty || !cut.frame.hasGroups then return (c,row)
-  let .ok (some d) := if c.lexical then .ok (some c) else calls.lookup target | return (c,row)
-  let declared := d.storageRoles
-  if sameCut calls declared args then return (c,row)
-  let some slots := declared.flatMapM (CallLayout.atCut.expand calls d.modulePath)
-    | return (c,row)
+  let some slots := cut.columns? | return (c,row)
   let mut rest := slots
   let mut fields := #[]
   for (field,arg) in row do
@@ -208,7 +204,7 @@ private def relayFields (calls : Callables) (target : String) (c : Callable) (ar
 def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shapes : RecordShapes)
     (place : String → String) (calls : Callables) (caller : Source.Signature) (target : String)
     (callee : Callable) (actuals : List String) : Option (Callable × ResidentCall) := Id.run do
-  let (callee,fields) := relayFields calls target callee actuals
+  let (callee,fields) := relayFields calls callee actuals
   let mut rows := []
   let mut row := Identifier.privatePrefix ++ "row"
   let mut children := Array.replicate rs.size ([] : List (String × String))
