@@ -475,7 +475,9 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   alternatives site test.branch (yes.readArm picked) (no.readArm picked)
   modify fun st => {st with choiceLenders? := prior}
   unless lits.isEmpty do
-    modify fun s => {s with scope.names.bindings := lits.foldl (·.erase ·) s.scope.names.bindings}
+    -- The branch evidence retains the original names while the reader removes local aliases.
+    let bindings := lits.foldl (·.erase ·) (← get).scope.names.bindings
+    modify fun s => {s with scope.names.bindings := bindings}
     return ← put site (some out) picked
   return out
 
