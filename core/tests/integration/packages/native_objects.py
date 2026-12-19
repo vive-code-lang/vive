@@ -84,7 +84,16 @@ pub fn second() -> out:word
         changed = observe(step, values)
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
-    invoke(app, cache, "pack", "-o", work/"readers.vpkg")
+    # A reexport-only pack can rebuild these readers from an identical live copy.
+    from scoped_imports import package
+    relay = package(work, "relay", "pub import readers (read, bump, second)\n")
+    book = package(work, "book", "pub import relay (read, bump, second)\n", "readers")
+    for provider, buyer in ((app, relay), (relay, book)):
+        name = provider.name
+        invoke(provider, cache, "pack", "-o", work / f"{name}.vpkg")
+        with (buyer / "vive.toml").open("a") as f:
+            f.write(f'{name}={{artifact="../{name}.vpkg"}}\n')
+    invoke(book, cache, "pack", "-o", work / "book.vpkg")
     old = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
     invoke(data, cache, "pack", "-o", work/"prices.vpkg")
     source.unlink()
@@ -99,6 +108,11 @@ pub fn second() -> out:word
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     (consumer/"lib.vive").write_text("pub import readers (read, bump, second)\npub import literal (prices)\n")
+    saved = (consumer / "vive.toml").read_text()
+    (consumer / "vive.toml").write_text(saved.replace('artifact="../readers.vpkg"', 'package="book",artifact="../book.vpkg"'))
+    source.write_text("pub table prices u16\n  3 17\n")
+    observe("repacked", [3, 17], consumer)
+    (consumer / "vive.toml").write_text(saved)
     source.write_text(f"pub table prices u64\n  {larger[0]}\n")
     current = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
     assert current["cells"] == [str(larger[0])]

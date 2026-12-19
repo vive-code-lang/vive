@@ -307,8 +307,10 @@ def select(args, packages, images, installed, data):
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     for entry in archive_relocations(packages, images, installed):
         # Repacking a module of reexports may have no local call roots.
-        roots = exports if args.action == "pack" and entry["symbol"] in installed else workers.roots
-        roots.append(entry)
+        if args.action == "pack" and entry["symbol"] in installed:
+            exports.append(dict(entry, localBodies=False))
+        else:
+            workers.roots.append(entry)
     resolve_formals(exports, (images.header(p) for p in reversed(packages)))
     if not exports and not data.versions and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")

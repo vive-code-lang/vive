@@ -6006,8 +6006,10 @@ updates readers that use its bounds or layout. When the optimizer knows
 the index at a call site, it replaces the read with the selected value
 or follows the refusal edge. It tracks the provider's body in the
 reader's recipe, so editing a value can also rebuild that reader.
-Packed readers call the provider. A later link can change a word table’s
-values, length and cell width while keeping its checked signature.
+Packed readers call the provider even when a package with only reexports
+rebuilds a reader from source alongside its prebuilt copy. A later link
+can change a word table’s values, length and cell width while keeping
+its checked signature.
 If the link includes a source supplier and a packed reader with an earlier
 copy of that supplier, the public table offer and a new archive use the
 source supplier's data. A saved table promise still pins the exact
