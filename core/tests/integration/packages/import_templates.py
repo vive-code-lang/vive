@@ -816,14 +816,18 @@ pub proc advance(%First, %right.State.live)
     names = api["modules"]["both@1/"]["nominals"]
     assert frame[1][1] == names["Buffer"] and frame in api["contracts"]["vocabulary"]
     step, = invoke(app, "signature", "--entry", "step")["signatures"]
-    calls = {c["form"]: c["text"] for c in step["calls"]}
-    caller = package(work, "relay", f"""{calls['import']}
-pub proc advance(%both.Buffer)
+
+    def advance(signature, extra=""):
+        calls = {c["form"]: c["text"] for c in signature["calls"]}
+        return f"""{calls['import']}
+{extra}pub proc advance(%both.Buffer)
   {calls['explicit']}
   return
   refused:
   fail
-""", "both")
+"""
+
+    caller = package(work, "relay", advance(step), "both")
     invoke(caller)
     assert step["frame"]["entry"] == ["%Buffer"]
 
@@ -831,7 +835,13 @@ pub proc advance(%both.Buffer)
     # must not be read as a state of the unrelated local frame both.
     (caller / "lib.vive").write_text("pub import both as provider (step)\npub frame both n:word\n")
     step, = invoke(caller, "signature", "--entry", "step")["signatures"]
-    assert "step(..)" in step["calls"][-1]["text"]
+    # Bind the original storage through a second import and use the
+    # suggested call. State has identical fields but a different owner.
+    source = advance(step, "import both\n")
+    buyer = package(work, "wallet", source, "relay", "both")
+    invoke(buyer)
+    (buyer / "lib.vive").write_text(source.replace("%both.Buffer", "%both.State"))
+    invoke(buyer, error="unbound frame")
 
     (app / "lib.vive").write_text(client.replace("step(%First)", "step(%right.State)"))
     invoke(app, error="frame mismatch")
