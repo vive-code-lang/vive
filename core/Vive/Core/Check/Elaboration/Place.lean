@@ -48,7 +48,7 @@ inductive Actual (rs : List Record) (d : Proc) (line : Line) (b : Builder) (key 
   | reuse {path : List String} (hit : b.entryFields[path]? = some ref) : Actual rs d line b key (b,ref)
   | place (hit : b.place rs d root fields = .ok (out,i)) : Actual rs d line b key (out,out.slots[i]!.name)
   | project (name fields ty borrow) : Actual rs d line b key (b.project line key name fields ty borrow)
-  | borrow (ty) : Actual rs d line b key (b.borrow line key ty)
+  | borrow (src) : Actual rs d line b key (b.borrow line key src)
 
 private theorem field_cases (ok : fieldActual rs d line b key formal snap = .ok pair) :
     Actual rs d line b key pair := by
@@ -121,8 +121,8 @@ inductive Opened (b : Builder) (site : Line) : Builder × Line → Prop where
   | view (op : site.words = "view.open" :: dst :: src :: args)
       (source : b.index src = .ok i) (target : b.index dst = .ok j)
       (storage : ¬b.slots[i]!.ty.isWindow) (compatible : lendsRange b.slots[i]!.ty (windowParent b.slots[j]!.ty)) :
-    Opened b site (b.lend site src (windowParent b.slots[j]!.ty),
-      {site with content := ["view.open",dst,(b.lend site src (windowParent b.slots[j]!.ty)).slots.back!.name] ++ args})
+    Opened b site (b.lend site b.slots[i]! (windowParent b.slots[j]!.ty),
+      {site with content := ["view.open",dst,(b.lend site b.slots[i]! (windowParent b.slots[j]!.ty)).slots.back!.name] ++ args})
   | measure (dst token root : String) (fields : List String) (ty : Ty) (attr : String) (edge : List String) :
       Opened b site ((b.fieldRef site token root fields ty).1,
         {site with content := ["read.place",dst,(b.fieldRef site token root fields ty).2,attr] ++ edge})
