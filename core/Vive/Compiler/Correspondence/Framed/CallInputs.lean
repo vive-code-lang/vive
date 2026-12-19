@@ -2,6 +2,7 @@
 import Vive.Analysis.Indexed.Monadic
 import Vive.Compiler.Correspondence.Framed.Storage
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.Closure.Environment
 import Vive.Compiler.Correspondence.Framed.Grants.Partition
 
 /-! A logical call separates evaluation of its live inputs from binding
@@ -726,6 +727,18 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let owed := state.owed.advance (← get).scope.rescue.closing f.name
       let pending : Bool := i < last
       let state := {state with owed}
+      -- A full frame lends its bound places at dispatch. Repeated
+      -- aliases must not acquire separate operand-time snapshots.
+      if complete then
+        let key? := match arg.term with
+          | .name n | .unary {text := "%",..} (.name n) => some n.text
+          | _ => none
+        if let some key := key?.filter (·.startsWith Surface.Frame.Closure.memberPrefix) then
+          let first ← checkpoint arg.term.site
+          let place ← name key
+          request place (c.signature.captureMode f)
+          let v : NamedInput := ⟨f.name,place,none,first,← checkpoint arg.term.site,none⟩
+          return {state with actual := state.actual.push v}
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
       else if (arg.term matches .unary {text := "&", ..} _) && !(e matches .unary ..) then

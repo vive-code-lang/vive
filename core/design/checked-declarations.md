@@ -1532,6 +1532,24 @@ relates every individual slot to the operand at its original position.
 For joined workers, [`worker_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 shows that replacing the individual operands reconstructs any complete
 row with the same storage markers, followed by hidden closure inputs.
+
+A Surface operand such as `%Rate` lends storage bound to that frame
+declaration. A grouped position in `..` also requires the matching
+declaration. To assemble a new frame in its defining file, pass
+individual places in field order. Imports and re-exports retain the
+original declaration.
+In the [captured debit](../tests/integration/source_forms/frame_places/inputs.py),
+two stored methods forward `%Rate` alongside two explicitly named
+operands. The marker selects the original members. The names select
+a local parameter and a local variable. In `captured_timing`,
+the marker lends the updated rate while the ordinary value argument
+retains the earlier rate. Starting at 3, `charge` receives 103 and 3 for the
+two rates. Its `src => saved` writeback publishes the result on success
+and leaves `saved` unchanged on refusal.
+Surface and the framed reader share the [marker binding rule](../Vive/Surface/Frame/Closure/Environment.lean).
+The proof checks the resulting operands against the installed commands.
+The expected debit and refusal are tested separately.
+
 The [`selected` example](../tests/integration/source_forms/frame_places/inputs.py)
 combines a named group, a window, an edit and a computed input.
 Result and grant positions refer to the expanded physical declaration.

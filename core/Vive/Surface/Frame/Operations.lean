@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Expressions.Emit
-import Vive.Surface.Frame.OperationSyntax
+import Vive.Surface.Frame.Closure.Environment
 
 /-! Elaborate physical calls, worker launches and primitive operations.
     A logical caller can use a fresh destination of the inferred type. -/
@@ -110,7 +110,13 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     | if named then problem start s!"unknown signature for {start.text}" else pure (start.text,args)
   let skip := store.elim 0 (·.1.roles)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
-  let (layout,actuals) ← callActuals start layout skip args operands
+  let (cut,actuals) ← callActuals start layout skip args operands
+  let st ← get
+  let (layout,actuals) ← if skip == 0 then pure (cut,actuals) else
+    match Closure.boundCut st.calls st.file st.signature.entry st.outer st.bindings actuals some (fun _ n => n) with
+    | .ok (some row) => pure (layout.atCut st.calls skip row,row)
+    | .ok none => pure (cut,actuals)
+    | .error why => problem start why
   let c := layout.callee
   let values ← c.widenInputs (← get).calls (← get).shapes (c.argumentFields skip) actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d

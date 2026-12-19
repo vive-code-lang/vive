@@ -27,6 +27,7 @@ def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame
     ⟨visible,names.bindings,names.place,s.scope.fieldNames,names.projections,s.types,ctx.source.environment.shapes,ctx.localCalls⟩
   let groups := b.groups? ctx.calls ctx.writtenEntry
   let inputs := enclosing.inputs shadow storage bindings.aliases groups b.spec.isSome
+    bindings.members
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let projections := inputs.projections.insertMany h.inputGroups.members
   let scope : Scope := {declared := inputs.visible.union formals, names := {projections}}

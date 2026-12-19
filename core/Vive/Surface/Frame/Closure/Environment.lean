@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface
+import Vive.Surface.Spelling
 import Vive.Surface.Frame.Emit
 import Vive.Surface.Frame.OperationSyntax
 
@@ -211,79 +212,70 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
     consumed := .ofList (m.consumed.names ++ (captures.filter (·.mode == .take)).map (·.name))}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
-private def receiverFields? (shapes : RecordShapes) (types : Std.HashMap String String) := do
-  let fields ← ((types[Environment.receiverSlot]?).bind shapes.referent?).bind (·.product)
-  return fields.byName.get
-
-private def members (captured : Std.HashMap String String) (group : FrameSyntax.Frame) :=
-  group.fields.map fun f =>
-    if captured.contains f.name then Environment.receiverSlot ++ "." ++ f.name else SourceSlots.operandName f.name
-
 private def forwardedGroup? (calls : Callables) (n : String) : Option FrameSyntax.Frame := do
   guard (Source.hasMarker n '%')
   let (group,state) ← calls.frame? n
   guard state.isNone
   return group
 
-/-- A stored method forwards the original members of a captured frame
-    even when a local shadows one of the receiver's fields. -/
-def receiverCut (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
-    (args : List String) : List String := Id.run do
-  if calls.frames.isEmpty || !args.any (Source.hasMarker · '%') then return args
-  let some fields := receiverFields? shapes types | return args
-  return args.flatMap fun n => Id.run do
-    let some group := forwardedGroup? calls n | return [n]
-    unless group.fields.any (fun f => fields.contains f.name) do return [n]
-    return members fields group
+def memberPrefix := Identifier.privatePrefix ++ "%"
 
-/-- Expose individually declared roles for type inference and worker inputs.
-    A joined worker keeps groups owned by either declaration. A direct
-    call can consult the caller's bound places without forwarding them individually. -/
-def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
-    (entry : List Source.Field) (original : Callable) (joined : Bool) (file : Option String)
+/-- The declaration and member together name an unspellable alias.
+    It follows the same projection and recapture rules as other places. -/
+def memberAlias (g : FrameSyntax.Frame) (n : String) :=
+  memberPrefix ++ g.key ++ ":" ++ n
+
+/-- A marker lends the places of one declaration. A lexical worker can
+    forward the frame intact. In a stored worker each member follows its
+    own fixed alias through projection and nested capture. -/
+def boundCut (calls : Callables) (file : Option String) (entry : List Source.Field) (outer : Std.HashSet String)
     (bindings : Std.HashMap String String) (args : List α)
-    (place : α → Option String) (replace : α → String → α) : Option (List α × Std.HashMap String String) := do
-  let keys := fun fields => Frontend.Layouts.frameKeys fields fun k => (calls.frame? k).map (·.1.key)
-  let owned := keys entry
-  let groups := keys original.frame.entry
-  let forwarded? (x : α) := ((place x).bind (forwardedGroup? calls)).filter fun g =>
-    !groups.contains g.key && !(joined && owned.contains g.key)
-  let receiver := (receiverFields? shapes types).getD {}
+    (place : α → Option String) (replace : α → String → α) : Except String (Option (List α)) := do
+  if calls.frames.isEmpty || !args.any (fun a => (place a).any (Source.hasMarker · '%')) then return none
+  let owned := Frontend.Layouts.frameKeys entry fun k => (calls.frame? k).map (·.1.key)
+  let mut row := #[]
   let mut expanded := false
+  for a in args do
+    let some g := (place a).bind (forwardedGroup? calls) | row := row.push a; continue
+    if owned.contains g.key || outer.contains ("%" ++ g.key) then row := row.push a; continue
+    let names := g.fields.map fun f => memberAlias g f.name
+    unless !names.isEmpty && names.all bindings.contains do
+      if file.any (· != g.origin) then
+        let name := (Source.preferredNames calls.nominals.bindings).getD g.key g.name
+        throw s!"unbound frame '%{spellPlace name}'. Supply storage bound to this imported frame."
+      let labels := g.fields.map fun f => spellName f.name
+      throw s!"unbound frame '%{spellName g.name}'. Pass the individual places ({", ".intercalate labels}) in declaration order."
+    expanded := true
+    for n in names do row := row.push (replace a n)
+  return if expanded then some row.toList else none
+
+/-- A bound frame can supply individual generic inputs. Infer fresh
+    results from the physical members while retaining the marker. -/
+def inferredGroup? [Monad m] (calls : Callables) (file : Option String) (original : Callable)
+    (args : List (Option String)) (bindings : Std.HashMap String String)
+    (install : Std.HashMap String String → m Unit)
+    (typeOf : String → m (Option String)) (declared : String → Option String) : m (Option Callable) := do
+  let groups := Frontend.Layouts.frameKeys original.frame.entry fun k => (calls.frame? k).map (·.1.key)
   let mut fixed := bindings
   let mut row := #[]
-  for a in args do
-    match forwarded? a with
-    | none => row := row.push a
-    | some group =>
-      expanded := true
-      let names := if owned.contains group.key then
-          calls.groupMembers file entry group SourceSlots.operandName
-        else members receiver group
-      for member in names do
-        let (key,next) := fixedOperand fixed member
-        fixed := next
-        row := row.push (replace a key)
-  guard expanded
-  return (row.toList,fixed)
-
-/-- Reading a receiver projection as a value needs the field expression
-    as well as the name used by the complete frame. -/
-def receiverOperand (value : Bool) (site : Site) (n : String) : CallOperand :=
-  let root := Environment.receiverSlot
-  if value && n.startsWith (root ++ ".") then
-    .resident (.field (.name (site.token root)) (site.token (n.drop (root.length+1))))
-  else .place n
-
-/-- In a direct call the group still lends its storage. Consult the
-    individual types to allocate fresh results without staging its reads. -/
-def inferredGroup [Monad m] (calls : Callables) (original : Callable) (places : List (Option String))
-    (typeOf : String → m (Option String)) (declared : String → Option String) : m Callable := do
+  let mut expanded := false
+  for arg in args do
+    let some g := arg.bind (forwardedGroup? calls) | row := row.push arg; continue
+    if groups.contains g.key then row := row.push arg; continue
+    expanded := true
+    let physical := Frontend.Layouts.physical file g
+    for f in g.fields do
+      let (key,next) := fixedOperand fixed (SourceSlots.operandName (physical.get f.name))
+      fixed := next
+      row := row.push (some key)
+  unless expanded do return none
+  install fixed
+  let places := row.toList
   let names := places.map (·.getD "")
   let layout := (original.writtenFrame names).layout.atCut calls 0 names
   let (fields,slots) := layout.individuals 0 places
   let pairs := (fields.zip slots).filterMap fun (f,n) => n.map (f,·)
   let resolved ← calls.inferPlaces original none pairs typeOf declared
-  return resolved.toOption.getD original
+  return some (resolved.toOption.getD original)
 
 end Vive.Surface.Frame.Closure
