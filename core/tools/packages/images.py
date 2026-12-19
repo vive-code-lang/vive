@@ -236,14 +236,19 @@ class Images:
             out.write("]," + encode(header)[1:])
 
     def admission_paths(self, packages, full=False):
-        # A repack can carry two copies of a worker no current entry calls.
-        # Supply their checked bodies for Core's normalized comparison.
-        shared, seen = set(), set()
+        # Equal encodings decode identically. Supply differing copies to
+        # Core even when no current entry needs their definitions.
+        shared, first = set(), {}
         if not full and len(packages) > 1 and any(p.binary for p in packages):
-            for pkg in packages:
-                bodies = {m["signature"]["name"] for m in self.header(pkg)["members"] if m["hasBody"]}
-                shared.update(bodies & seen)
-                seen.update(bodies)
+            for p in packages:
+                for member in self.header(p)["members"]:
+                    d = member["signature"]
+                    if member["hasBody"] and not d["params"]:
+                        n = d["name"]
+                        prior = first.setdefault(n, p.key)
+                        if prior != p.key and n not in shared:
+                            if self.encoded_body(encode([p.key, n])) != self.encoded_body(encode([prior, n])):
+                                shared.add(n)
         shared = frozenset(shared)
         return [self.admission_path(p, full, shared) for p in packages]
 
