@@ -185,6 +185,36 @@ private def Binding.contractRoles (b : Binding) (calls : Callables) (scope : Hea
 structure WorkerBindings where
   aliases : List (String × NamedPlace) := []
   supplied : Std.HashMap String WorkerOwner := {}
+  members : List (String × NamedPlace) := []
+
+private def relabel (h : Logical.Header) (bindings : WorkerBindings) (names held : List (String × String)) :
+    Logical.Header × WorkerBindings := Id.run do
+  if names.isEmpty && held.isEmpty then return (h,bindings)
+  let groups := h.inputGroups
+  let keys := Std.HashMap.ofList (held ++ names)
+  let key := fun n =>
+    if let some slot := keys[n]? then slot else
+    if !n.contains '.' then n else
+    let root := n.takeWhile (· != '.')
+    keys[root]?.elim n fun slot => slot ++ n.drop root.length
+  let path := fun (xs : List String) => match xs with
+    | [] => []
+    | root :: fields => key root :: fields
+  let inputGroups := if groups.widths.isEmpty then groups else
+    Source.InputGroups.ofPaths (groups.paths.toList.map fun (slot,xs) => (key slot,path xs))
+  -- A named coordinate can refer to a formal renamed with its worker.
+  let coordinate := fun (i : Expr) => match i with
+    | .name t => Expr.name {t with text := key t.text}
+    | .unary op (.name t) => .unary op (.name {t with text := key t.text})
+    | _ => i
+  let param := fun (p : Logical.Parameter) => {p with
+    name := key p.name, ty := mapAnchors p.ty key, inputPath := path p.inputPath
+    opening? := p.opening?.map fun r => {r with
+      target.text := key r.target.text, items := r.items.map fun (i,fs) => (coordinate i,fs)}}
+  let d := h.declaration.withFrame (h.frame.relabel key)
+  let aliases := bindings.aliases.map fun (n,path) => (n,{path with root := keys.getD (SourceSlots.operandLabel path.root) path.root})
+  return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
+                  inputGroups, inputs := h.inputs.map param, outputs := h.outputs.map param, failure := h.failure.map key},{bindings with aliases})
 
 /-- A worker gets private slots for its own formals. A label supplied
     from another scope binds only uses of that operand. An editor yields
@@ -217,31 +247,7 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
   let names := (roots ++ frame.formals.map (·.name)).filterMap fun n =>
     let root := root n
     if root.front == '#' || given.contains root then none else some (n,workerKey b.fn.toSite n)
-  if names.isEmpty && held.isEmpty then return (h,{aliases,supplied})
-  let keys := Std.HashMap.ofList (held ++ names)
-  let key := fun n =>
-    if let some slot := keys[n]? then slot else
-    if !n.contains '.' then n else
-    let root := n.takeWhile (· != '.')
-    keys[root]?.elim n fun slot => slot ++ n.drop root.length
-  let path := fun (xs : List String) => match xs with
-    | [] => []
-    | root :: fields => key root :: fields
-  let inputGroups := if roots.isEmpty then groups else
-    Source.InputGroups.ofPaths (groups.paths.toList.map fun (slot,xs) => (key slot,path xs))
-  -- A named coordinate can refer to a formal renamed with its worker.
-  let coordinate := fun (i : Expr) => match i with
-    | .name t => Expr.name {t with text := key t.text}
-    | .unary op (.name t) => .unary op (.name {t with text := key t.text})
-    | _ => i
-  let param := fun (p : Logical.Parameter) => {p with
-    name := key p.name, ty := mapAnchors p.ty key, inputPath := path p.inputPath
-    opening? := p.opening?.map fun r => {r with
-      target.text := key r.target.text, items := r.items.map fun (i,fs) => (coordinate i,fs)}}
-  let d := h.declaration.withFrame (frame.relabel key)
-  let aliases := aliases.map fun (n,path) => (n,{path with root := keys.getD (SourceSlots.operandLabel path.root) path.root})
-  return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
-                  inputGroups, inputs := h.inputs.map param, outputs := h.outputs.map param, failure := h.failure.map key},{aliases,supplied})
+  return relabel h {aliases,supplied} names held
 
 /-- A public worker label can also name a capture. Keep the private
     role distinct for lenders and expose its label to named calls. -/
@@ -442,6 +448,32 @@ def Binding.groups? (b : Binding) (s : Callables) (entry : List Source.Field) : 
     let key := "%" ++ g.key
     return ⟨key,key,key ++ state.elim "" ("." ++ ·),.read⟩
 
+/-- A marker retains each physical slot even if a worker's formal
+    shadows its label. Only the formal gets a new slot. -/
+def Binding.boundHeader (b : Binding) (h : Logical.Header) (bindings : WorkerBindings) (calls : Callables)
+    (entry : List Source.Field) (outer : Std.HashSet String) (types : Std.HashMap String String)
+    (file : Option String) (hidden : Bool) : Logical.Header × WorkerBindings := Id.run do
+  if calls.frames.isEmpty then return (h,bindings)
+  let lexical := b.spec.isNone && !b.moveAll
+  if lexical && !hidden && bindings.aliases.isEmpty &&
+      !h.frame.formals.any (fun f => types.contains (SourceSlots.operandName f.name)) then return (h,bindings)
+  let markers := Frontend.Layouts.frameKeys entry some ++ outer.toList.filter (Source.hasMarker · '%')
+  let mut members := []
+  for n in markers do
+    let some (g,_) := calls.frame? n | continue
+    let physical := Frontend.Layouts.physical file g
+    for f in g.fields do
+      let root := SourceSlots.operandName (physical.get f.name)
+      let some ty := types[root]? | continue
+      members := (memberAlias g f.name,{ty,root,fields := [] : NamedPlace}) :: members
+  let bindings := {bindings with members}
+  if members.isEmpty || !lexical then return (h,bindings)
+  let held := Std.HashSet.ofList (members.map fun (_,p) => SourceSlots.operandLabel p.root)
+  let shadowed := h.frame.formals.filter (held.contains ·.name)
+  let aliases := shadowed.map fun f => (f.name,{ty := f.type.getD "word",root := f.name,fields := [] : NamedPlace})
+  let names := shadowed.map fun f => (f.name,workerKey b.fn.toSite f.name)
+  return relabel h {bindings with aliases := aliases ++ bindings.aliases} names []
+
 /-- Imported members keep their declared brand even when used by name.
     Stored and moving workers capture individual values. Within the
     declaring file a worker can borrow a member on its own. -/
@@ -467,7 +499,8 @@ def Candidates.modes (cs : Candidates) (s : Callables) (file : Option String)
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
 def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
-    (aliases : List (String × NamedPlace)) (declared? : Option (List Capture)) (stored : Bool) : Inputs := Id.run do
+    (aliases : List (String × NamedPlace)) (declared? : Option (List Capture)) (stored : Bool)
+    (roles : List (String × NamedPlace) := []) : Inputs := Id.run do
   let bound := Std.HashSet.ofList (aliases.map Prod.fst)
   let shadow := fun key => hide key || !aliases.isEmpty && bound.contains key
   let size := s.visible.size + (declared?.getD []).length
@@ -497,11 +530,20 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
     outer := outer.insert g.name
     groups := groups.push g
   let visible := outer.insertMany workers
+  -- A lexical shadow hides a name, but the frame still occupies its
+  -- physical slot. A deeper worker can capture that slot by marker.
+  if grouped then
+    for (_,p) in roles do
+      let name := SourceSlots.operandLabel p.root
+      if outer.contains name then continue
+      outer := outer.insert name
+      captures := captures.push ⟨name,p.root,p.ty,.read⟩
   let root := storage.headD ""
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
   let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage stored)
+  let fields := if grouped || roles.isEmpty then fields else fields ++ roles
   -- Earlier workers can reuse their operands while the same names are visible.
   let direct := !grouped && fields.isEmpty && projected.isEmpty
   let hidden := s.calls.fold (init := #[]) fun hidden _ call =>
@@ -526,7 +568,8 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   for (f,call) in s.calls do
     let actuals := call.actuals.map fun (name,mode) => (SourceSlots.operandName (names.get! name),mode)
     calls := calls.insert f {call with actuals}
-  let fields := fields.map fun (key,path) => (key,path.capture names.get!)
+  let fields := fields.map fun (key,path) =>
+    (key,path.capture (SourceSlots.operandName ∘ names.get!))
   let mut projections := {}
   for (member,actual) in projected do
     let root :: fields := member.splitOn "." | continue
@@ -599,7 +642,7 @@ def Inputs.onReceiver (s : Inputs) (env : Environment) (xs : List Capture)
     s.outer.contains key && !paths.contains key
   let fields := (s.fields.filter fun p => !p.2.inputs.any unused).map fun (key,path) =>
     let resolved := path.capture actual
-    (key,match paths[path.root]? with
+    (key,match paths[SourceSlots.operandLabel path.root]? with
       | some slot => {resolved with root := slot.root, fields := slot.fields ++ path.fields}
       | none => resolved)
   let calls := s.calls.filter fun _ call => !call.actuals.any (unused ∘ Prod.fst)

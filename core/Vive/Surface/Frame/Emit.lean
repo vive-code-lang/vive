@@ -471,7 +471,8 @@ def State.physicalBindings (s : State) : State :=
     {s with signature := s.signature.relabel SourceSlots.operandName
             logical := s.logical.operandNames, types := Source.operandTypes s.types
             newlyDeclared := s.newlyDeclared.map SourceSlots.operandName
-            bindings := s.bindings.insertMany aliases, slotLabels := aliases.map Prod.swap ++ s.slotLabels}
+            bindings := s.bindings.insertMany (aliases.filter fun a => !s.cursor.fieldNames.contains a.1)
+            slotLabels := aliases.map Prod.swap ++ s.slotLabels}
 
 def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted := false) :
     Source.Declaration := Id.run do

@@ -19,13 +19,13 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := exits}}
   let aliases := SourceSlots.protectedNames.filter fun (n,_) =>
-    r.scope.declared.contains n && !r.scope.fieldNames.contains n
+    r.outer.contains n || r.scope.declared.contains n && !r.scope.fieldNames.contains n
   let protect := !aliases.isEmpty
   let (ctx_, state) := initial (if protect then source.operandNames else source) ctx.origin
   let state := r.enter state
   let state := if protect then
     {state with types := Source.operandTypes state.types
-                scope.names.bindings := state.scope.names.bindings.insertMany aliases}
+                scope.names.bindings := state.scope.names.bindings.insertMany (aliases.filter fun a => !r.scope.fieldNames.contains a.1)}
   else state
   ({ctx_ with calls := r.targets, localCalls := r.calls}, state)
 
@@ -78,6 +78,8 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
   let parent ← get
+  let (h,bindings) := b.boundHeader h bindings ctx.calls ctx.writtenEntry parent.uses.outer parent.types site.file
+    (!scope.names.bindings.isEmpty || !scope.fieldNames.isEmpty)
   let path := parent.program.scopePath ++ [parent.nextChild]
   let editor? := b.selection?.map fun _ =>
     Surface.Frame.EditTarget.nested stem parent.editor? ctx.source.signature ctx.source.body.logical

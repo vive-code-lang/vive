@@ -5,6 +5,87 @@ import subprocess
 from caller import BIN, check_framed, run, run_cases
 
 
+def captured_debits(work):
+    path = work / 'captured.vive'
+    source = """frame Rate true:u8 unit:u16
+frame Other true:u8 unit:u16
+fn debit<T:integer,U:integer>(edit bill:word,n:T,scale:U,x:u8,y:u16)
+  bill = word(n)*%1000 +% word(scale)*%100 +% word(x)*%10 +% word(y)
+  if word(n) == word(scale) fail
+fn raise(edit x:u8)
+  x +%= 1
+interface Ticket
+  fn pay(self:&Self):word
+record Fee amount:word derive copy forget
+proc quote(edit price:word,%Rate)
+  fee := Fee(7)
+  sell := fn(val `true`:u8):word
+    invoke raise(edit `true`)?
+    using seller:Ticket := fn
+      using buyer:Ticket := fn
+        unit := u16(9)
+        bills:word[1] := ..0
+        if !try invoke debit(edit bills[0],%Rate,`true`,unit)
+          return bills[0] +% 10000
+        return bills[0] +% fee.amount
+      return Ticket.pay(&buyer)
+    return Ticket.pay(&seller)
+  price = sell(u8(4))
+pub fn purchase(seed:word):word
+  `true` := u8(seed)
+  unit := u16(1)
+  price := 0
+  invoke quote(price,`true`,unit)?
+  return price
+"""
+    # The marker supplies the original pair. The individual places supply
+    # the lexical parameter and local, even after two stored captures.
+    path.write_text(source)
+    run_cases(path, purchase=[(1, 11159), (3, 3166)])
+    check_framed(path, 'purchase')
+    path.write_text(source.replace('invoke debit(edit bills[0],', 'edit.call(debit,bills,0,'))
+    run_cases(path, purchase=[(1, 11159), (3, 3166)])
+    path.write_text(source.replace('%Rate,`true`,unit)', '%Rate,%Other)'))
+    error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert error.returncode == 1 and b"unbound frame '%Other'" in error.stderr, error.stderr
+    assert b"(`true`, unit)" in error.stderr, error.stderr
+    path.write_text(source.replace("invoke raise(edit `true`)?", "`true` := u8(6)"))
+    error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert error.returncode == 1 and b"duplicate local" in error.stderr, error.stderr
+
+
+def captured_timing(work):
+    path = work / 'timing.vive'
+    path.write_text("""frame Fare rate:word fee:word
+fn shift(edit value:word):word
+  value +%= 100
+  return 0
+fn charge(first fee second delta:word,edit total:word)
+  total +%= first +% fee +% second +% delta
+  if second == 1 fail
+interface Meter
+  fn read(edit self:Self):word
+proc stage(edit paid:word,%Fare) ok(paid, fee) err(paid, fee)
+  using meter:Meter := fn
+    src := 0
+    saved := 7
+    if try invoke charge(%Fare,rate,shift(edit rate),src => saved)
+      return saved
+    return saved +% 1000
+  paid = Meter.read(edit meter)
+pub fn ask(seed:word):word
+  total := 0
+  rate := seed
+  fee := 2
+  invoke stage(total,rate,fee)?
+  return total
+""")
+    # The first rate is 103 at dispatch. The second was read before
+    # shift. Refusal leaves the staged destination unchanged.
+    run_cases(path, ask=[(3, 108), (1, 1007)])
+    check_framed(path, 'ask')
+
+
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""arithmetic wrapping
@@ -669,4 +750,4 @@ pub fn captured(seed:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, generated_cut, supplied_group, opaque_cut, grouped_cut, grouped_destination, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)
+    run(captured_debits, captured_timing, named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, generated_cut, supplied_group, opaque_cut, grouped_cut, grouped_destination, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)

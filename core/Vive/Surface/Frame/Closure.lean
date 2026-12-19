@@ -13,10 +13,12 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     (receiver? : Option (Environment × List Capture) := none) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
+  let scope := scope.insertMany (bindings.aliases.map Prod.fst)
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
   let inputs := enclosing.inputs shadow storage bindings.aliases (b.groups? s.calls s.signature.entry) b.spec.isSome
+    bindings.members
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := inputs
@@ -157,6 +159,8 @@ def read (run : Compile Unit) : Compile Token := do
   let ty? ← b.selection?.bindM (fun e => nameType e.store)
   let (h,bindings) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?
     parent.placeTypes parent.logical ty? env worker)
+  let (h,bindings) := b.boundHeader h bindings parent.calls parent.signature.entry parent.outer parent.types parent.file
+    (!parent.bindings.isEmpty || !parent.cursor.fieldNames.isEmpty)
   let tokens ← if h.expression.isEmpty then syntaxP (readBlock t.text) else pure #[]
   discard <| accept ";"
   let storage ← match b.selection? with

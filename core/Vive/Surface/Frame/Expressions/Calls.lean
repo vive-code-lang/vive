@@ -399,6 +399,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- Finish the physical input checks before descending into an expression.
     -- A nested call would otherwise keep each check on the stack.
     let input := args[i]
+    -- A frame lends storage at call entry, after all computed arguments.
+    if complete then
+      if let .name n := input then
+        if n.text.startsWith Closure.memberPrefix then
+          let place ← resolveOperand n
+          captureUse place (callee.captureMode f)
+          names := names.insert f.name place
+          continue
     let (a,arg,mode,bits,typed?) ←
       if input matches .name .. | .field .. | .index .. | .window .. | .unary .. then do
         let mut a := input
@@ -958,25 +966,30 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
           if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
   let names? := if permitted then some (frameNames supplied) else none
   let args := frameResidents target supplied layout.callee views (← get).cursor
-  if (!joined && declared.callee.typeParams.isEmpty) || st.calls.frames.isEmpty then
-    return (args,some layout,names?)
+  if st.calls.frames.isEmpty then return (args,some layout,names?)
   let place (a : FrameActual) := match a.value with
     | .place n => if a.mode?.isNone then some n else none
     | _ => none
-  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,some layout,names?)
+  -- Resolve captured storage before selecting resident columns.
+  -- Individual arguments can still use the same labels for local places.
+  let replace := fun (a : FrameActual) n => {a with value := .place n}
+  let (args,layout) ← match Closure.boundCut st.calls st.file st.signature.entry st.outer st.bindings args place replace with
+    | .error why => problem target why
+    | .ok none => pure (args,layout)
+    | .ok (some row) =>
+      let names := frameNames row
+      pure (row,(declared.callee.writtenFrame names).layout.atCut st.calls 0 names)
   let original := declared.callee
-  if joined && !st.outer.isEmpty then
-    st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
-  let values := joined && args.any (fun a => a.value matches .resident ..)
-  let some (expanded,bindings) := Closure.workerFields? st.calls st.shapes st.types st.signature.entry
-    original joined st.file st.bindings args place (fun a n => {a with value := Closure.receiverOperand values target.toSite n})
-    | return (args,some layout,names?)
-  modify fun s => {s with bindings}
-  let c ← if joined then pure original else
-    Closure.inferredGroup st.calls original (expanded.map place) nameType st.resultHint?
-  let inputs := if joined then expanded else args
-  let names := frameNames inputs
-  return (inputs,some ((c.writtenFrame names).layout.atCut st.calls 0 names),names?)
+  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,some layout,names?)
+  if joined then
+    if !st.outer.isEmpty then
+      st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
+    return (args,some layout,names?)
+  if original.typeParams.isEmpty then return (args,some layout,names?)
+  let some c ← Closure.inferredGroup? st.calls st.file original (args.map place) st.bindings
+    (fun bindings => modify fun s => {s with bindings}) nameType st.resultHint? | return (args,some layout,names?)
+  let names := frameNames args
+  return (args,some ((c.writtenFrame names).layout.atCut st.calls 0 names),names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WorkerCaptures := none)
@@ -1051,7 +1064,6 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     let places ← raw.mapM resolveFramePlace
     let places ← writebackWords (fun t => outputPlace t "word") places writes
     let st ← get
-    let places := Closure.receiverCut st.calls st.shapes st.types places
     match policy.opcode st.calls st.file st.signature.entry (names?.getD raw) with
     | .ok kind => return kind :: symbol :: Source.Call.given places
     | .error why => problem target why
