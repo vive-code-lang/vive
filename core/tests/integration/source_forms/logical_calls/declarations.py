@@ -667,7 +667,7 @@ proc add:Add
 pub fn caller(read:word) -> a b c:word
   n := 17
   count := 3
-  invoke add(..)?
+  invoke add(.., count)?
   return count, read, n
 """
         assert observe(self.export(source, [WORD]), 22) == (42, 22, 17)
