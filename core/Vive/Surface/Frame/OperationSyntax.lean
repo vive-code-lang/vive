@@ -258,7 +258,7 @@ def CallHead.read (worker := false) : Parse CallHead := do
 
 /-- Index physical inputs before value staging. An explicit operand
     takes precedence over an identically named member of a marker. -/
-private def permitInputs (calls : Callables) (file : Option String) (entry : List Source.Field)
+private def permitInputs (calls : Callables) (file : Option String)
     (args : List String) : Except String (List (String × Nat)) := do
   let mut listed := #[]
   let mut members := #[]
@@ -267,16 +267,16 @@ private def permitInputs (calls : Callables) (file : Option String) (entry : Lis
     let index := listed.size + members.size
     if Source.hasMarker n '%' then
       let some (group,_) := calls.frame? n | throw s!"unknown frame '{n}'"
-      let fields := calls.groupMembers file entry group SourceSlots.operandName
+      let fields := frameMembers file group SourceSlots.operandName
       members := members ++ (fields.zipIdx index).toArray
     else listed := listed.push (n,index)
   return (listed ++ members).toList
 
 @[inline] def CallPrefix.opcode (policy : CallPrefix) (calls : Callables) (file : Option String)
-    (entry : List Source.Field) (args : List String) : Except String String := do
+    (args : List String) : Except String String := do
   match policy with
   | .permit items =>
-    let names ← permitInputs calls file entry args
+    let names ← permitInputs calls file args
     return Core.Effects.callSpelling (← items.mapM (permitActual names))
   | .isolated => return "call.isolated"
   | .invoke | .primitive => return "call"

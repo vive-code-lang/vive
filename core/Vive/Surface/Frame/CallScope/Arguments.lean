@@ -149,17 +149,14 @@ def Callable.fixedInputs? (c : Callable) (bindings : Std.HashMap String String) 
     | _ => actuals := actuals.push n
   return (actuals.toList,fixed)
 
-/-- A bound import retains private member names. An unbound marker
-    supplies ordinary places with the same labels, in field order. -/
-@[inline] def Callables.groupMembers (s : Callables) (file : Option String) (entry : List Source.Field)
-    (group : FrameSyntax.Frame) (visit : String → α) : List α :=
-  let bound := Frontend.Layouts.frameKeys entry fun k => (s.frame? k).map (·.1.key)
-  let file := if bound.contains group.key then file else none
-  Frontend.Layouts.withSlots file ⟨group,none⟩ fun name _ => group.fields.map fun f => visit (name f.name)
+/-- Resolve the members of a bound frame in its declaration's layout. -/
+@[inline] def frameMembers (file : Option String) (group : FrameSyntax.Frame) (visit : String → α) : List α :=
+  let slots := Frontend.Layouts.physical file group
+  group.fields.map fun f => visit (slots.get f.name)
 
 /-- A lexical closure captures each place in the mode of the corresponding
     input. A forwarded group can hide several captures behind one marker. -/
-def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String) (caller : Source.Signature)
+def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String)
     (outer : Std.HashSet String) (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
   let fields := c.frame.entry.flatMap fun f => (CallLayout.atCut.expand s c.modulePath f).getD [f]
   let fields := fields.drop skip
@@ -168,7 +165,7 @@ def Callable.captureArguments (c : Callable) (s : Callables) (file : Option Stri
     let some (g,_) := s.frame? n | return []
     let key := "%" ++ g.key
     if outer.contains key then return List.replicate g.fields.length (key,dst)
-    return s.groupMembers file caller.entry g (·,dst)
+    return frameMembers file g (·,dst)
   let mut uses := []
   for field in fields, (n,dst) in names do
     let .slot f := field | continue

@@ -151,6 +151,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let (calls,shapes) := source.environment.calls.enter source.declaration.procedure.get!.name source.environment.shapes
   let source := {source with environment := {source.environment with shapes}}
   let source := if !source.signature.protectedSlots.isEmpty then source.operandNames else source
+  let calls := calls.bindFrames source.declaration.procedure.get!.frame.entry
   let sig := source.signature
   let declared := sig.formals
   let types := sig.withTypes fun typeOf =>
@@ -197,7 +198,7 @@ def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) 
 
 def Context.requestCall (ctx : Context) (c : Surface.Frame.Callable) (skip : Nat) (args : List String)
     (name : String → String := id) : Read Unit := do
-  for (n,m) in ← liftM (c.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer skip args) do
+  for (n,m) in ← liftM (c.captureArguments ctx.calls ctx.source.declaration.header.file (← get).uses.outer skip args) do
     request (name n) m
 
 private def mention (place : String) : Read Unit := do

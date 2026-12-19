@@ -394,6 +394,7 @@ def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : Recor
     Captures and caller aliases stay in their own lexical scopes. -/
 def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes : RecordShapes)
     (shadow : String → Bool) (bindings : WorkerBindings) : Callables := Id.run do
+  let calls := calls.bindFrames h.declaration.procedure.get!.frame.entry
   let site := b.fn.toSite
   let owners := (calls.workerScope? site).toList
   if owners.isEmpty then

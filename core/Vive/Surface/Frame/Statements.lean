@@ -293,6 +293,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let proc := declaration.procedure.get!
   let (calls,shapes) := env.calls.enter proc.name env.shapes
   let signature := proc.frame
+  let calls := calls.bindFrames signature.entry
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := signature.withTypes fun typeOf =>
