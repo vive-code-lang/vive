@@ -9,8 +9,7 @@ open Adapter
 private theorem held (x : Point s) (view : f[i]? = some (.object .parent)) :
     liveAt ((env x).slots f) i = .ok (.byteView x.req.view) := (env x).live view rfl
 
-private def primitive (s : Option Path) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (readerEnv s) op f m) :=
+private def primitive (s : Option Path) : ReadPrimitive (readerEnv s) := fun op f m =>
   match op with
   | .len dst i =>
     if h : f[i]? = some (.object .parent) then

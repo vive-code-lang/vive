@@ -26,8 +26,7 @@ private theorem borrow (x : Input true) (h : f.object? i=some (.ref (.atom .rows
   change runOp policy (e.slots f) m _ = _
   rw [Pool.borrow _ hold addr,row,Env.put];rfl
 
-private def primitive (cached b : Bool) (op : Op) (f : Template Mark Part) (m) :
-    Option (Adapter.Effect (world cached b) op f m) :=
+private def primitive (cached b : Bool) : ReadPrimitive (world cached b) := fun op f m =>
   match b,op with
   | true,.borrowCell j i ptr =>
     if h : f.object? i=some (.ref (.atom .rows)) ∧ f.number? ptr=some (.ref .ordinal) then

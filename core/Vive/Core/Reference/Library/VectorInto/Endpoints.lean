@@ -33,7 +33,7 @@ theorem Begins.executes (h : Begins q) (r : Start) : (begin_ r).runs p q 3 := by
   rw [frame,entry_vacant_locals h.vacant]
   exact ⟨t,(step (h.site 0) src).trans ((step (h.site 1) save).trans (ret (h.site 2))),rfl⟩
 
-def begin? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation begin_ p q) := do
+def begin? [DecidableEq Instr] : Adapter.Certify begin_ := fun _ q => do
   let cert ← body? q startCode 1
   return ⟨⟨3,0⟩,Begins.executes cert.down⟩
 
@@ -82,8 +82,7 @@ theorem Certificate.executes (h : Certificate k q) (r : Request) : (k.call r).ru
     · exact (step (h.site 4) wrap).trans (ret (h.site 5))
     · exact (step (h.site 2) wrap).trans (ret (h.site 3))
 
-def certify? [DecidableEq Instr] (k : Query) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation k.call p q) := do
+def certify? [DecidableEq Instr] (k : Query) : Adapter.Certify k.call := fun _ q => do
   let cert ← body? q k.code 1
   return ⟨⟨4,0⟩,by cases k <;> exact Certificate.executes cert.down⟩
 

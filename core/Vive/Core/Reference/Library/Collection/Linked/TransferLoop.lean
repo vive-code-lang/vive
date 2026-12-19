@@ -76,7 +76,7 @@ theorem runs (c : Kernel p q) (x : Pair) (b : Bool) (n : Nat) (h : x.fits n) :
   rw [show c.cost.bound n=c.bound n+1 by unfold cost bound Adapter.Cost.bound; dsimp; omega,Machine.frame,entry_vacant_locals c.body.vacant]
   exact done.before (Library.step (ok:=true) (c.body.site 0) rfl)
 end Kernel
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let c ← kernel? p q
   return ⟨c.cost,fun x => c.runs x.pair x.reverse x.n x.ready⟩
 end Transfer

@@ -81,7 +81,7 @@ private theorem within (x : Given b) (l : Located f src) (h : viewable l.source.
   · rfl
   · simp only [↓reduceIte,access,Adapter.Env.put]; rfl
 
-def access? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def access? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .borrowCell dst src a => do
     let l ← locate? f src

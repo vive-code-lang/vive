@@ -31,7 +31,7 @@ private theorem compared (r : Input) (h : Body q Comparison.order.code 2) :
       exact ⟨_,rfl,Comparison.order.compares h a b 1⟩
 
 variable [DecidableEq Instr]
-def read? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+def read? : Certify Input.spec := fun p q => do
   let w ← Worker.find? p q 3 (fun cmp => body? cmp Comparison.order.code 2)
   let h ← body? q (VectorCompare.code w.name) 2
   return ⟨⟨10,0⟩,fun r => r.toInput.executes w h.down (compared r w.cert.down)⟩

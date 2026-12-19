@@ -6,7 +6,7 @@ import Vive.Core.Reference.Library.Order.Typed
 namespace Vive.Core.Reference.Library.Order
 
 open Adapter
-private def calculate (k : Case q d) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (env k) op a b) :=
+private def calculate (k : Case q d) : ReadCalculation (env k) := fun op a b =>
   match op,a,b with
   | .xor,.ref (.raw i),.lit w =>
     if h : w = sign then some ⟨.ref (.biased i),fun _ => by subst w; rfl⟩ else none

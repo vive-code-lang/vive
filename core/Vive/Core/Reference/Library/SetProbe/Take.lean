@@ -110,7 +110,7 @@ private theorem read (x : Input α) (h : f.object? i=some (.ref (.atom .old))) (
     rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans x.inside (cap_fit x.fits)),x.row.read _ inside,x.item];rfl
   dsimp only;rw [row.borrow ((world α x).arg a) elem,Env.put];rfl
 
-private def primitive (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world α) op f m) :=
+private def primitive : ReadPrimitive (world α) := fun op f m =>
   match op with
   | .load j i p =>
     if h : f.object? i=some (.atom .dir) ∧ f.number? p=some (.ref .addr) then
@@ -137,7 +137,7 @@ private def reader (p : Checked) : Reader (world α) p where
     | .add,.ref .dirs,.ref .idx => some ⟨.ref .addr,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_ => none
 
-def certify? (α : Type) [Resident α] (p : Checked) (q : CheckedProc) : Option (Implementation (spec (α:=α)) p q) := do
+def certify? (α : Type) [Resident α] : Certify (spec (α:=α)) := fun p q => do
   let c ← (reader (α:=α) p).check q (frame false) (frame true) true
   return ⟨c.cost,c.executes⟩
 
@@ -167,8 +167,7 @@ private def filterFrame (op : Action) (out : Bool) : Frame :=
   | .keep => if out then #[.vacant,(scan false .addr).symbol] else #[probe.symbol,.vacant]
   | .take => if out then #[.vacant,(scan true .ptr).symbol,atom .item] else #[probe.symbol,.vacant,.vacant]
 
-def action? (α : Type) [Resident α] (op : Action) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (action (α:=α) op) p q) := do
+def action? (α : Type) [Resident α] (op : Action) : Certify (action (α:=α) op) := fun p q => do
   let c ← (reader (α:=α) p).check q (filterFrame op false) (filterFrame op true) true
   return ⟨c.cost,fun x => by cases op <;> exact c.executes x⟩
 

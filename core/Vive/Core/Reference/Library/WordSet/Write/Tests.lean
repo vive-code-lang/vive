@@ -50,7 +50,7 @@ private theorem wide (x : Group K k) (h : k.adds) :
 private theorem plus (x : Group K k) (h : k.adds) : (env K k x).scalar (index k)+1=encode (Supply.index (src x)) := by
   rw [index_ x h]; exact (UInt64.ofNat_add ..).symm
 
-private def step (k : Path true) (yes : k.adds) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (env K k) op a b) :=
+private def step (k : Path true) (yes : k.adds) : ReadCalculation (env K k) := fun op a b =>
   match op,a,b with
   | .band,.ref .hash,.ref (.mask q) =>
     if h : q=k.issued ∧ k.issued then some ⟨.ref .ptr,fun x => by obtain ⟨rfl,t⟩ := h; exact start_ x t⟩ else none

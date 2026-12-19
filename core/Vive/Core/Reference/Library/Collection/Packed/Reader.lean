@@ -23,7 +23,7 @@ def prepare? (f : Frame) (dst : Nat) (i val : Arg) (layout : ByteLayout) : Optio
     return ⟨req,fun x _ _ => store (Load.bytes x l view).1 (wordValue x h) (wordValue x read)⟩
   none
 
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .byteStore dst i v layout => do
     let t ← prepare? f dst i v layout

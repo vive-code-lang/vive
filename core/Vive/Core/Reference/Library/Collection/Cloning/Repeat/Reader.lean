@@ -94,8 +94,7 @@ def make : Adapter.Implementation Request.spec p q where
       exact (done.before trip).extend (by omega)
 omit b
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify Request.spec := fun _ q => do
   let body ← body? q code 7
   return make body.down
 

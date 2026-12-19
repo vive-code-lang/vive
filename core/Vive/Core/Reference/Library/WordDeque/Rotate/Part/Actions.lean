@@ -11,7 +11,7 @@ private theorem direction (x : Input α (.move d)) : IR.Cmp.le.eval x.val.a x.va
   have side : (x.val.a.toNat ≤ x.val.b.toNat) ↔ d=.left := by cases d <;> split at ord <;> simp_all
   simpa [side] using cmp_le x.val.a.toNat_lt x.val.b.toNat_lt
 
-def compare (t : Phase) (op : IR.Cmp) (a b : Number Term) : Option (Comparison (env (α:=α) t) op a b) :=
+def compare (t : Phase) : ReadComparison (env (α:=α) t) := fun op a b =>
   match t,op,a,b with
   | .move d,.le,.ref (.var .left),.ref (.var .right) => some ⟨decide (d=.left),direction⟩
   | .stop,.eq,.ref (.var .rest),.lit n =>
@@ -37,7 +37,7 @@ private theorem address (x : Input α t) (s : Frame) (mark : s.number? arg = som
   rw [val] at raw
   exact .ofWord raw (Nat.lt_of_le_of_lt fits x.val.valid.word)
 
-def primitive (t : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) t) op f m) :=
+def primitive (t : Phase) : ReadPrimitive (env (α:=α) t) := fun op f m =>
   match t,op with
   | t,.select cmp i a b yes no => selection t cmp i a b yes no f m
   | .move d,.smoveWithin i a b c =>

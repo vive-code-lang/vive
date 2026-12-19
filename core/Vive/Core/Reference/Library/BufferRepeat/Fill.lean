@@ -79,8 +79,8 @@ def Request.spec (r : Request wordCopy) : Adapter.Call :=
     ⟨frame r.live,r.mem,r.policy,count,true,frame (r.live ++ (List.replicate count r.value).toArray),r.mem⟩
   else ⟨frame r.live,r.mem,r.policy,0,false,frame r.live,r.mem⟩
 
-def read? [DecidableEq Instr] (wordCopy : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (Request.spec (wordCopy:=wordCopy)) p q) := do
+def read? [DecidableEq Instr] (wordCopy : Bool) :
+    Adapter.Certify (Request.spec (wordCopy:=wordCopy)) := fun _ q => do
   let ⟨c⟩ ← worker? q
   return ⟨⟨2,0⟩,fun r => by
     simp only [Adapter.Cost.bound,Nat.zero_mul,Nat.add_zero]

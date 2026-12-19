@@ -117,8 +117,7 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Mapper p
   let b ← body? q (code worker.name) 7
   return ⟨worker,b.down⟩
 
-def bulk? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def bulk? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let c ← read? p q
   return ⟨⟨10,8⟩,c.executes⟩
 end Vive.Core.Reference.Library.ByteCopy.Transfer.Bulk

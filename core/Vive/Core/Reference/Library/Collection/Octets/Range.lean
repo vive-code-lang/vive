@@ -62,7 +62,7 @@ private theorem loaded (x : Given b) (where_ : Location) {f : Frame} (slot : f.s
   cases yes_
   · rw [if_neg (of_decide_eq_false room)]; rfl
   · rw [if_pos (of_decide_eq_true room),out,if_pos rfl,Adapter.Env.put]; rfl
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .borrowCell dst src a => fetch? b dst src a f m
   | .octetLoad dst src a l => do

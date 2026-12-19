@@ -48,7 +48,7 @@ private def close (b : Bool) (f : Frame) (i) (h : f.object? i=some (.atom .row))
     have z : Sparse.count x.val.rest=0 := x.val.vacant x.property
     have src : liveAt ((world false x).slots f) i=.ok x.val.row := (world false x).held h
     simp only [runOp,src,Request.row,Sparse.entry,z,Sparse.size,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op s m =>
   match op with
   | .drop i =>
     s.release? (.atom .dir) 0 1 (fun _=>rfl) <|>

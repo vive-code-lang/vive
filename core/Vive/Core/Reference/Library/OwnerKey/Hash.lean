@@ -40,8 +40,7 @@ private def calls [DecidableEq Instr] (p : Checked) : Summarize (env (K:=K)) p :
       exact c.run x.key 0,by intro z;contradiction⟩
   none
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Implementation (spec (K:=K)) p q) := do
+def certify? [DecidableEq Instr] : Certify (spec (K:=K)) := fun p q => do
   let reader : Reader (env (K:=K)) p := {worker:=calls p,calculate:=Formula.calculate values}
   let c ← reader.check q (args .vacant) (args (.word (.ref (Digest.finish folded)))) true
   return ⟨c.cost,fun x => c.executes x⟩

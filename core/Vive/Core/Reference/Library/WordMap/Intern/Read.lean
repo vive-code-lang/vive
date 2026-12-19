@@ -17,8 +17,7 @@ def spec := layout.spec (fun x : Subtype (numbering (K:=K)) => Write.spec .copyO
 private abbrev Numbered (s : Case) := {x : Write.Sample s K // numbering x.r}
 private abbrev world (s : Case) (x : Numbered (K:=K) s) := Write.env x.val
 
-private def count? (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world (K:=K) s) op f m) := match op with
+private def count? (s : Case) : Adapter.ReadPrimitive (world (K:=K) s) := fun op f m => match op with
   | .slen n i =>
     if h : f.object? i=some (.ref (.atom .original)) then
       some ⟨true,f.set! n (store .proposal),m,fun x => by
@@ -33,8 +32,7 @@ private def count? (s : Case) (op : Op) (f : Frame) (m : Nat) :
     else none
   | _ => none
 
-def certify? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Implementation (spec (K:=K)) p q) :=
+def certify? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] : Certify (spec (K:=K)) := fun p q =>
   let c := Write.snapshotsFor (K:=K) (some .word) p numbering fun r h => by
     rw [h.1]
     exact fun k => Snapshot.Represents.word k.value

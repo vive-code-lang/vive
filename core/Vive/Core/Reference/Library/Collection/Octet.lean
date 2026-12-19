@@ -43,7 +43,7 @@ private theorem narrow (x : Given b) (a : Scalar) (v : readArg ((world b x).slot
   · rw [if_pos (of_decide_eq_true small)]
     simp only [out,↓reduceIte,Adapter.Env.put]; rfl
 
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .scalar d (.wordOfOctet i) => widen? b f m d i _ fun _ _ h => by
     rw [scalarResult,h]

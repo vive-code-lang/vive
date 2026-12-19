@@ -46,7 +46,7 @@ private def borrow (b : Bool) (m j slot a) (row : f.object? slot=some .queries)
        x.val.r.get x.val.i x.property.1,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
 
 variable (K) in
-def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world K k) op f m) :=
+def primitive (k : Phase) : ReadPrimitive (world K k) := fun op f m =>
   match k,op with
   | k,.clear i => some ⟨true,f.set! i .vacant,m,fun _ => by simp only [runOp,Env.put,Env.value,pure,Except.pure]⟩
   | k,.endLoans loans => some ⟨true,f.clear loans,m,fun _ => by simp only [runOp,Env.clear,pure,Except.pure];rfl⟩

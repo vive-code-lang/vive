@@ -28,14 +28,14 @@ private theorem equal (x : Entry K s) : IR.Cmp.eq.eval x.val.cap.toUInt64 x.val.
     UInt64.toNat_ofNat_of_lt' (cap_fit x.val.valid.fits),decide_eq_true_eq,(known x).same]
 private theorem large (x : Entry K s) : IR.Cmp.lt.eval x.val.t.cap.toUInt64 x.val.cap.toUInt64=s.grows :=
   (cmp_lt (cap_fit x.val.valid.fits) (cap_fit x.val.fits)).trans (known x).grows
-def compareEnter (s : Status) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (startEnv K s) op a b) :=
+def compareEnter (s : Status) : ReadComparison (startEnv K s) := fun op a b =>
   match op,a,b with
   | .eq,.ref .cap,.ref .oldCap => some ⟨decide (s=.keep),equal⟩
   | .lt,.ref .oldCap,.ref .cap => some ⟨s.grows,large⟩
   | .eq,.ref .free,.lit n =>
     if h : n=0 ∧ s.grows then some ⟨s.dense,fun x => by obtain ⟨rfl,h⟩ := h; exact free x h⟩ else none
   | _,_,_ => none
-def calcEnter (s : Status) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (startEnv K s) op a b) :=
+def calcEnter (s : Status) : ReadCalculation (startEnv K s) := fun op a b =>
   match op,a,b with
   | .add,.ref .cap,.ref .cap => some ⟨.ref .dirs,fun _ => (UInt64.ofNat_add ..).symm⟩
   | .add,.ref .dirs,.ref .cap => some ⟨.ref .size,fun _ => (UInt64.ofNat_add ..).symm⟩
@@ -51,7 +51,7 @@ private theorem loop (x : Point K d k) : IR.Cmp.lt.eval x.val.i.toUInt64 x.val.s
     have len := x.val.extent
     rw [Ne,v,←List.length_eq_zero_iff]; omega
   exact (cmp_lt x.val.bound x.val.sized).trans (decide_eq_decide.mpr e)
-def compareLoop (k : Kind d) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (scan K k) op a b) :=
+def compareLoop (k : Kind d) : ReadComparison (scan K k) := fun op a b =>
   match op,a,b with
   | .lt,.ref .i,.ref .top => some ⟨decide (k.pick≠.end_),loop⟩
   | _,_,_ => none
@@ -61,7 +61,7 @@ private theorem bucket_ (x : Point K d k) :
   rw [x.val.same,bucket_word]; rfl
 private theorem offset (x : Point K d k) : (dirs x.val.src.cap).toUInt64+x.val.acc.top.toUInt64=(dirs x.val.acc.cap+x.val.acc.top).toUInt64 := by
   rw [x.val.same]; exact (UInt64.ofNat_add ..).symm
-def calcLoop (k : Kind d) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (scan K k) op a b) :=
+def calcLoop (k : Kind d) : ReadCalculation (scan K k) := fun op a b =>
   match op,a,b with
   | .band,.ref .hash,.ref .mask => some ⟨.ref .head,bucket_⟩
   | .add,.ref .i,.lit n => if h : n=1 then some ⟨.ref .inc,fun _ => by subst n; exact (UInt64.ofNat_add ..).symm⟩ else none

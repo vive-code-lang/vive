@@ -66,8 +66,7 @@ private theorem small (d : Point q t) : d.i + ahead t < UInt64.size := by
   | lap _ => have := d.inside; change d.i+1 < 2^64;omega
   | batch _ _ => have := d.path.2.1; change d.i+8 < 2^64;omega
 
-def compare (q : Query) (t : Turn) (op : IR.Cmp) (a b : Num) :
-    Option (Comparison (world (q:=q) (t:=t)) op a b) :=
+def compare (q : Query) (t : Turn) : ReadComparison (world (q:=q) (t:=t)) := fun op a b =>
   match q,t,op,a,b with
   | _,_,.le,.ref .given,.lit 255 => some ⟨true,fun d => decide_eq_true (byte_fits d.r.b)⟩
   | _,t,.le,.ref (.loaded side),.lit k =>
@@ -106,8 +105,7 @@ def compare (q : Query) (t : Turn) (op : IR.Cmp) (a b : Num) :
     some ⟨false,fun d => by subst k; exact (guard_ d (Nat.le_of_eq d.path)).trans (decide_eq_false (Nat.not_lt_of_ge (Nat.le_of_eq d.path.symm)))⟩ else none
   | _,_,_,_,_ => none
 
-def calculate (q : Query) (t : Turn) (op : IR.Bin) (a b : Num) :
-    Option (Calculation (world (q:=q) (t:=t)) op a b) :=
+def calculate (q : Query) (t : Turn) : ReadCalculation (world (q:=q) (t:=t)) := fun op a b =>
   match t,op,a,b with
   | _,.add,.ref .low,.lit n => some ⟨.ref (.plus n.toNat),fun d => word_sum d.i n⟩
   | t,.sub,.ref .high,.lit n => if h : t.moving ∧ n.toNat = width t.chunk then

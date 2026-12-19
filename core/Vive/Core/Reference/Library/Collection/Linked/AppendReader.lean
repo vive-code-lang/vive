@@ -27,13 +27,13 @@ private theorem which (x : Input k) :
   rw [cmp_le (small _) (small _),←reverseSide x]
   unfold reverse; by_cases lt : x.val.src.length<x.val.dst.length <;> simp_all <;> omega
 
-private def compare (k : Checks) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (world k) op a b) :=
+private def compare (k : Checks) : ReadComparison (world k) := fun op a b =>
   match op,a,b with
   | .eq,.ref (.len i),.lit v => if h : v=0 then some ⟨empty k i,fun x => by subst v; exact check x i⟩ else none
   | .le,.ref (.len false),.ref .total => some ⟨true,larger⟩
   | .le,.ref (.len false),.ref (.len true) => some ⟨!k.rev,which⟩
   | _,_,_ => none
-private def calculate (k : Checks) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (world k) op a b) :=
+private def calculate (k : Checks) : ReadCalculation (world k) := fun op a b =>
   match op,a,b with
   | .add,.ref (.len false),.ref (.len true) => some ⟨.ref .total,fun x => by
       change x.val.dst.length.toUInt64+x.val.src.length.toUInt64=(total (current x)).toUInt64

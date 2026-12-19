@@ -59,8 +59,7 @@ private def summary (k : Step) (t : Path) (c : Implementation Push.action p proc
     rw [show o.ok = t.grant from grant x] at run
     rcases t with ⟨_,_ | _⟩ <;> cases k <;> exact run,by intro h; contradiction⟩
 
-private def compare (k : Step) (t : Path) (op : IR.Cmp) (a b : Number Bool) :
-    Option (Comparison (env k t) op a b) :=
+private def compare (k : Step) (t : Path) : ReadComparison (env k t) := fun op a b =>
   match k,op,a,b with
   | .put,.eq,.ref false,.lit n =>
     if h : n = 0 then some ⟨!t.allowed,fun x => by

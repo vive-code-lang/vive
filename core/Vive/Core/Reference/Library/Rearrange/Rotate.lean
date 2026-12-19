@@ -114,7 +114,7 @@ theorem Certificate.executes (h : Certificate p q) (x : Split) : (rotate x).runs
   · simp only [decide_eq_false valid,if_neg valid]
     exact (h.refuses x.fits valid).extend (by omega)
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation rotate p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify rotate := fun p q => do
   let cert ← Certificate.read? p q
   return ⟨⟨31,6⟩,cert.executes⟩
 

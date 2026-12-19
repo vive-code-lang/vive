@@ -53,7 +53,7 @@ private theorem replace : x.spec.runs p q (a.cert.cost.bound 0+5) := by
   exact rest.before ((step (c.site 0) init).trans (step (c.site 1) test))
 
 omit c in
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+def certify? [DecidableEq Instr] : Certify Input.spec := fun p q => do
   let a ← Worker.find? p q 3 (Edit.certify? p)
   let c ← body? q (code a.name) 2
   return ⟨⟨a.cert.cost.bound 0+5,0⟩,fun x => replace x a c.down⟩

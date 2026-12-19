@@ -40,7 +40,7 @@ private def access? (w : Widths) (l : ByteLayout) : (n : Number Term) → Option
     else none
   | _ => none
 
-private def primitive (w : Widths) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (w:=w)) op f m) :=
+private def primitive (w : Widths) : ReadPrimitive (env (w:=w)) := fun op f m =>
   match op with
   | .len dst i =>
     if h : f.object? i = some () then

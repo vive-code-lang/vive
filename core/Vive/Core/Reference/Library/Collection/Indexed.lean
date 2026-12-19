@@ -47,8 +47,8 @@ private def compare (b : Branch c) (holds : valid s c.spec) (op : IR.Cmp) (a z :
 
 private abbrev Target (s : Source) := {item : Term // ∀ r, value r item = value r (element s pos)}
 
-private def snapshot (cell : Target s) (b : Branch c) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world b ∘ widen (s:=s) (words:=words) b) op f m) :=
+private def snapshot (cell : Target s) (b : Branch c) :
+    Adapter.ReadPrimitive (world b ∘ widen (s:=s) (words:=words) b) := fun op f m =>
   match op with
   | .set dst (.reg src) =>
     let t := cell.val.symbol
@@ -110,8 +110,8 @@ def replace? (words : Bool) (format : Dense.Edit.Format) (p : Checked) (q : Chec
 def tagged (format : Dense.Edit.Format) (x : Request s words) : Adapter.Call :=
   format.returned ((Sequence.copyAt s).spec x.val)
 
-def reply? (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (tagged (s:=s) (words:=words) format) p q) :=
+def reply? (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) :
+    Adapter.Certify (tagged (s:=s) (words:=words) format) := fun p q =>
   let c := Sequence.copyAt s
   let direct := paths c s words c.spec (fun _ => rfl) (access s dense _) p
   format.read? direct (fun _ _ => ⟨_,rfl⟩) q

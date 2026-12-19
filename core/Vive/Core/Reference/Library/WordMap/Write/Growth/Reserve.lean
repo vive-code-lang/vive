@@ -31,8 +31,8 @@ theorem meaning (x : Write.Sample s K) :
     rw [stayed,old]
     cases s <;> first | contradiction | rfl
 
-def reserve? [Home.Select K] [DecidableEq Instr] (s : Case) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (fun x : Write.Sample s K => spec pack x.r) p q) := do
+def reserve? [Home.Select K] [DecidableEq Instr] (s : Case) :
+    Certify (fun x : Write.Sample s K => spec pack x.r) := fun p q => do
   let pat := pattern s
   let c ← (reader pack p s).check q pat.args pat.out pat.ok (final:=pat.final)
   return ⟨c.cost,fun x => by

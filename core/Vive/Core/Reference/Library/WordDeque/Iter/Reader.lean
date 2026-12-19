@@ -60,7 +60,7 @@ private theorem borrow (x : Input α (.active w)) (f : Frame) (src : Image.locat
       Resident.loaned (values x) _ rfl rfl
     rw [x.val.valid.borrow (x.val.inside.last_live ok) h pos,Env.put,item_]
 
-private def special (s : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s:=s)) op f m) :=
+private def special (s : Case) : ReadPrimitive (env (α:=α) (s:=s)) := fun op f m =>
   match s,op with
   | .active _,.borrowCell j i a => do
     let side := f.number? a = some (.ref .back)

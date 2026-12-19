@@ -82,8 +82,7 @@ private theorem forward (x : Current α q .left w) :
 private theorem backward (x : Current α q .right w) : IR.Cmp.eq.eval x.val.r.deq.head.toUInt64 0 = w :=
   (isZero (x.val.r.valid.add (Nat.zero_le _))).trans (active _ x.property).2
 
-def compare (q : Operation) (k : Phase) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (α:=α) q k) f a b) := match k,f,a,b with
+def compare (q : Operation) (k : Phase) : ReadComparison (env (α:=α) q k) := fun f a b => match k,f,a,b with
   | .start e,.le,.ref .input,.ref .len => some ⟨decide (e ≠ .invalid),enabled_⟩
   | .start e,.eq,.ref .input,.lit n => if h : n = 0 then some ⟨decide (e = .skip),fun x => by subst n; exact empty x⟩ else none
   | .start e,.eq,.ref .cap,.ref .len => if h : e ≠ .invalid ∧ e ≠ .skip then some ⟨decide (e = .full),fun x => full_ x h⟩ else none
@@ -129,8 +128,7 @@ private theorem prior (x : Current α q .right w) :
     rw [if_neg nz]; exact word_sub (Nat.pos_of_ne_zero nz)
   · rw [if_pos (of_decide_eq_true h)]; exact word_sub positive
 
-def calculate (q : Operation) (k : Phase) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (α:=α) q k) f a b) := match k,f,a,b with
+def calculate (q : Operation) (k : Phase) : ReadCalculation (env (α:=α) q k) := fun f a b => match k,f,a,b with
   | .start e,.sub,.ref .len,.ref .input => if h : e ≠ .invalid then some ⟨.ref .rest,fun x => sub x h⟩ else none
   | .start e,.sub,.ref .len,.ref .rest => if h : e ≠ .invalid then some ⟨.ref .input,fun x => reverseSub x h⟩ else none
   | .start .full,.add,.ref .head,.ref b =>

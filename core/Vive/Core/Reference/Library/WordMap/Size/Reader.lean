@@ -23,8 +23,8 @@ private theorem bigger (x : Sample q s K) :
     IR.Cmp.lt.eval x.val.table.len.toUInt64 ((env x).number (arg q)) = s.prefer := by
   rw [counted,cmp_lt x.val.len_fit x.val.count_fit,prefer]
 
-private def compare (q : Operation) (s : Status) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (K:=K) (q := q) (s := s)) f a b) := match f,a,b with
+private def compare (q : Operation) (s : Status) :
+    ReadComparison (env (K:=K) (q := q) (s := s)) := fun f a b => match f,a,b with
   | .le,.ref .count,.ref .need =>
     if h : q = .reserve then some ⟨s.active,fun x => by subst q; exact activate x⟩ else none
   | .lt,a,.ref .capacity =>
@@ -33,8 +33,8 @@ private def compare (q : Operation) (s : Status) (f : IR.Cmp) (a b : Number Mark
     if h : b = arg q then some ⟨s.prefer,fun x => by rw [h]; exact bigger x⟩ else none
   | _,_,_ => none
 
-private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (K:=K) (q := q) (s := s)) f a b) := match f,a,b with
+private def calculate (q : Operation) (s : Status) :
+    ReadCalculation (env (K:=K) (q := q) (s := s)) := fun f a b => match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun x => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>
@@ -44,8 +44,8 @@ private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Ma
     if h : q = .reserve then some ⟨.ref .need,fun _ => by subst q; exact word_sum _ _⟩ else none
   | _,_,_ => none
 
-private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (K:=K) (q := q) (s := s)) op f m) := match op with
+private def primitive (q : Operation) (s : Status) :
+    ReadPrimitive (env (K:=K) (q := q) (s := s)) := fun op f m => match op with
   | .slen .. => f.indexedLength? (.atom false) .count fun _ => .direct
   | op => structured? values op f m
 

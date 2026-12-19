@@ -35,7 +35,7 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
 private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
   (pat .seek b).worker Subtype.val (meaning .seek b) (scan? p)
 
-private def primitive (b : Bool) (op : Op) (s : Walk.Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
+private def primitive (b : Bool) : Adapter.ReadPrimitive (world b) := fun op s m =>
   match op with
   | .slen .. => s.indexedLength? (.ref (.atom .row)) .count fun _ => .borrowed
   | other => structured? (env b) other s m
@@ -65,6 +65,6 @@ private def reader (p : Checked) (b : Bool) : Reader (world b) p where
 def paths (kind : Query) (p : Checked) : Cases (operation kind) Bool Mark Part p :=
   ⟨[false,true],by decide,found,world,pat kind,meaning kind,reader p⟩
 end Caller
-def certify? (kind : Query) (p : Checked) (q : CheckedProc) : Option (Implementation (operation kind) p q) :=
+def certify? (kind : Query) : Certify (operation kind) := fun p q =>
   (Caller.paths kind p).certify? q
 end Vive.Core.Reference.Library.SetScan

@@ -60,7 +60,7 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
 private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
   (pat .bucket b).worker Subtype.val (meaning .bucket b) (Walk.certify? p)
 
-private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op s m =>
   match op with
   | .slen .. => s.indexedLength? (.ref (.atom .row)) .len fun _ => .borrowed
   | other => structured? (env b) other s m

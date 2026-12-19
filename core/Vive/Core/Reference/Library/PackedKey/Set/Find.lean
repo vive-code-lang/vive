@@ -11,7 +11,7 @@ private theorem steps (r : Request) : scheme.invariant.potential (entered r)=2+r
     2+(r.count+(r.count+(1+r.count)*(WordSet.locate r.t r.base.key).before.length))
   omega
 
-def find? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation Request.spec p q) := do
+def find? [DecidableEq Instr] : Certify Request.spec := fun p q => do
   if v : VacantLocals q 8 then
     let c ← (checker p).certify? q
     return c.implementation v 2 fun x => by

@@ -21,7 +21,7 @@ def repeated (c : Zeroed p q) : Adapter.Implementation (spec .zero) p q where
     have eq : Mode.zero.result r=Reference.request r.policy r.mem r.len := rfl
     simp only [Adapter.Cost.bound,Nat.zero_mul,Nat.add_zero,Adapter.Call.runs,spec,eq,out]
     exact h
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec .zero) p q) :=
+def read? [DecidableEq Instr] : Adapter.Certify (spec .zero) := fun p q =>
   if let some h := BufferRepeat.zeroed? p q then some (repeated h) else Plain.read? true p q
 end Zero
 

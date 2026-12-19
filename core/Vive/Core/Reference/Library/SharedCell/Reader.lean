@@ -56,7 +56,7 @@ private theorem read {slots : Cells} (eq : slots[i]? = some (atom c)) (s : Sampl
     liveAt ((world s).slots slots) i = .ok (c.value s) :=
   (world s).live eq rfl
 
-def primitive (op : Op) (s : Cells) (m : Nat) : Option (Adapter.Effect world op s m) :=
+def primitive : ReadPrimitive world := fun op s m =>
   match op with
   | .take i j =>
     if h : s[i]? = some (atom .full) then

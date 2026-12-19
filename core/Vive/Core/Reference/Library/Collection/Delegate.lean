@@ -25,7 +25,7 @@ def packet (env : Env W V) (input : Nat) (s : Pattern W V) (units : Nat) :=
         rw [bound.1,bound.2]; exact enough,by intro h; contradiction⟩
     else none
 def lift {c : Collection.Contract} (spec : I → Call) (encode : I → Collection.Input) (h : ∀ x,c.spec (encode x)=spec x)
-    (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+    : Certify spec := fun p q =>
   (c.certify? p q).map (fun impl => ⟨impl.cost,fun x => by rw [←h]; exact impl.executes (encode x)⟩)
 end Delegate
 

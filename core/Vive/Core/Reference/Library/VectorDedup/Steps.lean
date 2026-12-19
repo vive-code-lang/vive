@@ -68,15 +68,15 @@ theorem Keeps.executes (h : Keeps q) (r : Input (Window × Value)) : (distinct r
   rw [frame,entry_vacant_locals h.vacant]
   exact ⟨out,(step (h.site 0) split_).trans ((step (h.site 1) put).trans ((step (h.site 2) save).trans (ret (h.site 3)))),rfl⟩
 
-def next? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation next p q) := do
+def next? [DecidableEq Instr] : Adapter.Certify next := fun _ q => do
   let cert ← body? q nextCode 1
   return ⟨⟨4,0⟩,Pairs.executes cert.down⟩
 
-def same? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation same p q) := do
+def same? [DecidableEq Instr] : Adapter.Certify same := fun _ q => do
   let cert ← body? q sameCode 1
   return ⟨⟨3,0⟩,Skips.executes cert.down⟩
 
-def distinct? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation distinct p q) := do
+def distinct? [DecidableEq Instr] : Adapter.Certify distinct := fun _ q => do
   let cert ← body? q distinctCode 1
   return ⟨⟨4,0⟩,Keeps.executes cert.down⟩
 

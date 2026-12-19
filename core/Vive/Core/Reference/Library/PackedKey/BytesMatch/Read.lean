@@ -64,7 +64,7 @@ private theorem equal :
   rw [frame,entry_vacant_locals c.vacant,blank]
   exact (Returns.before (inspectSize x c) ((step (c.site 0) size).trans (step (c.site 1) len))).extend (by omega)
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   let c ← body? q code 35
   return ⟨⟨43,10⟩,fun x => equal x c.down⟩
 

@@ -70,7 +70,7 @@ theorem hashes : goal p r (30+10*count r) (frame q (args r none)) := by
 
 def spec (r : Query) : Adapter.Call := ⟨args r none,r.mem,r.policy,count r,true,out r,r.mem⟩
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   let c ← body? q code 34
   return ⟨⟨30,10⟩,hashes c.down⟩
 

@@ -12,7 +12,7 @@ def clear (r : Request) : Adapter.Call :=
 private def clearCode (trim : ProcInstance) : List Instr :=
   [.step (.set 1 (.lit 0)) 1 1,.step (callOp trim [0,1]) 2 2,.ret true]
 
-def clear? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation clear p q) := do
+def clear? [DecidableEq Instr] : Adapter.Certify clear := fun p q => do
   let trim ← Worker.find? p q 1 read?
   let h ← body? q (clearCode trim.target) 1
   return ⟨⟨7,3⟩,fun r => by

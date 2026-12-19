@@ -199,7 +199,7 @@ theorem executes : (spec r).runs p q ((cost g).bound (spec r).units) := by
     simp only [spec,cost,allocationCost,transferCost,Adapter.Cost.bound];omega
   rw [fuel];exact getCap.before (step (g.body.site 0) borrow)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let cap ← Library.Worker.find? p q 1 (Metric.read? true p)
   let size ← Library.Worker.find? p q 2 (Metric.read? false p)
   let init ← Library.Worker.find? p q 8 (Init.Round.certify? p)
@@ -232,7 +232,7 @@ private theorem executes (b : Body q (code w.name) 1) (r : Request Value) :
     simp only [fitSpec,cost,Adapter.Cost.bound];omega
   rw [fuel]; exact called.before (step (b.site 0) set_)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation fitSpec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify fitSpec := fun p q => do
   let shrink ← Library.Worker.find? p q 1 (Shrink.read? p)
   return ⟨cost shrink,executes shrink (←body? q (code shrink.name) 1).down⟩
 end Fit

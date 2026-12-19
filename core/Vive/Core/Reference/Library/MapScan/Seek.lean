@@ -54,7 +54,7 @@ private def lend (f : Frame) (m j i a)
     have idx : readArg (e.slots f) a=.ok x.val.pos.toUInt64 := e.arg addr
     have hit : x.val.hit.isSome := by rw [x.property.2.2];rfl
     dsimp only;rw [x.val.borrow hit src idx,Env.put];rfl⟩
-private def primitive (k : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world k) op f m) :=
+private def primitive (k : Case) : ReadPrimitive (world k) := fun op f m =>
   match k,op with
   | k, .scap n i =>
     if h : f.object? i=some (.ref (.atom .row)) then

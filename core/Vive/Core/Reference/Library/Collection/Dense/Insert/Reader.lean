@@ -51,12 +51,11 @@ theorem Certificate.executes (h : Certificate q) (r : Request) :
     simp only [spec,↓reduceIte,valid,false_and,Adapter.Call.runs]
     exact ((bad.before (step (h.site 2) check)).before (measured h r)).extend (by decide)
 
-def insert? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec true) p q) := do
+def insert? [DecidableEq Instr] : Adapter.Certify (spec true) := fun _ q => do
   let worker ← read? q
   return ⟨⟨8,4⟩,Certificate.executes worker.down⟩
 
-def reserved? [DecidableEq Instr] (indexed : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (spec indexed) p q) :=
+def reserved? [DecidableEq Instr] (indexed : Bool) : Adapter.Certify (spec indexed) := fun p q =>
   match indexed with
   | true => insert? p q
   | false => push? p q

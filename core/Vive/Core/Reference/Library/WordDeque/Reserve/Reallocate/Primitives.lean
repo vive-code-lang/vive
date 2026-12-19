@@ -48,7 +48,7 @@ private theorem higher (x : Ready α s) (h : s.mode.run = .high) (src : f.object
     rw [x.val.r.valid.head_high]; exact address x n
   rw [(held x src).transfer (address x a) (address x b) end_ movable,Env.put]; rfl
 
-def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s:=s)) op f m) :=
+def primitive (s : Case) : ReadPrimitive (env (α:=α) (s:=s)) := fun op f m =>
   match op,m with
   | .reserve i a,0 =>
     if h : f.object? i = some .incoming ∧ f.number? a = some (.ref .newCap) then

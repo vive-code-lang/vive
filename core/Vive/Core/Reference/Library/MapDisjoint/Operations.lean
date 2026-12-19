@@ -68,7 +68,7 @@ private def release (s : Side) (f : Frame) (m i) (row : f.object? i=some (.atom 
       cases s <;> simp only [Side.cells,Array.size_map] <;> rfl⟩
   else none
 
-def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world k) op f m) :=
+def primitive (k : Phase) : ReadPrimitive (world k) := fun op f m =>
   match k,op with
   | k,.slen dst i => do
     let ⟨s,src⟩ ← Side.read? f i

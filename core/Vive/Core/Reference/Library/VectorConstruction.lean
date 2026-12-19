@@ -38,7 +38,7 @@ private def given (n : UInt64) (p : Checked) : Cases (fixed n) Bool Empty Empty 
       (fun s => ⟨s.val,n⟩) (fun _ => Nat.le_refl _) (by rintro ⟨s,rfl⟩;rfl) (read? p) }
 
 private def copiesRule (model input : String) (spec : I → Call)
-    (read : ∀ p q, Option (Implementation spec p q)) :=
+    (read : Certify spec) :=
   Raw.rule ("Collection.Cloning.Repeat." ++ model) ("A slice of fewer than 2^64 copyable residents and " ++ input)
     "Returns the ordered concatenation of the requested copies with exact capacity"
     "A length overflow refuses before allocation. A denial leaves the result vacant."
@@ -73,8 +73,7 @@ private def workerSpec (x : Request) : Call :=
   let s := x.spec
   {s with args := args none x.n x.value, out := args (result none s.ok x.n x.value) x.n x.value}
 
-private def worker? (p : Checked) (q : CheckedProc) :
-    Option (Implementation workerSpec p q) := do
+private def worker? : Certify workerSpec := fun _ q => do
   let h ← BufferRepeat.worker? q
   return ⟨⟨3,0⟩,fun _ => Worker.bounded h.down⟩
 

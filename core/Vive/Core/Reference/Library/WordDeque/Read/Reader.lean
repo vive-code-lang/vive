@@ -31,7 +31,7 @@ private theorem drop (x : Input α s) (f : Frame) (src : f.object? i = some owne
   have deq : liveAt ((env x).slots f) i = .ok x.val.deq.owner := (env x).held src
   simp only [runOp,deq,Env.put,Env.value,bind,Except.bind,pure,Except.pure]
 
-private def special (s : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s := s)) op f m) :=
+private def special (s : Bool) : ReadPrimitive (env (α:=α) (s := s)) := fun op f m =>
   match s,op,m with
   | true,.borrowCell j i a,m =>
     if h : Image.located f i false ∧ f.number? a = some (.ref .bucket) then

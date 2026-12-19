@@ -18,7 +18,7 @@ def hash (r : Query) : Call :=
 def equal (x : BytesMatch.Input) : Call :=
   {BytesMatch.spec x with args:=matched x none,out:=matched x (word x.value)}
 
-def hash? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation hash p q) := do
+def hash? [DecidableEq Instr] : Certify hash := fun p q => do
   let sub ← Worker.find? p q 0 (BytesHash.certify? p)
   let c ← body? q (ByteProbe.callCode sub.name [1,2]) 0
   return ⟨sub.cert.cost.next.next,fun x => by
@@ -28,7 +28,7 @@ def hash? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implemen
 private def equalCode (name : String) : List Instr :=
   [.step (.call name [] [2,1,4] []) 1 3, .step (.scalar 3 (.wordOfBool 4)) 2 2, .ret true, .ret false]
 
-def equal? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation equal p q) := do
+def equal? [DecidableEq Instr] : Certify equal := fun p q => do
   let sub ← Worker.find? p q 0 (BytesMatch.certify? p)
   let c ← body? q (equalCode sub.name) 1
   return ⟨sub.cert.cost.next.next.next,fun x => by

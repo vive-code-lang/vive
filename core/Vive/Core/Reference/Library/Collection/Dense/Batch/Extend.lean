@@ -43,8 +43,7 @@ theorem Extends.executes (h : Extends p q) (r : Request) :
   rw [entry_vacant_locals h.body.vacant]
   exact result.before (step (h.body.site 0) size)
 
-def extend? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.extend p q) := do
+def extend? [DecidableEq Instr] : Adapter.Certify Request.extend := fun p q => do
   let w ← Worker.find? p q 1 (provider? p)
   let b ← body? q (code w.target) 1
   let h : Extends p q := ⟨w,b.down⟩

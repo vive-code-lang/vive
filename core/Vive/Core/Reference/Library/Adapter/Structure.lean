@@ -62,8 +62,7 @@ def Structured.read (s : Structured W V) (src : Nat) (path : PlacePath) :
 variable {I : Type}
 abbrev World.structured (env : World I W V) := fun x => (env x).structured
 
-def structured? (e : World I W V) (op : Op) (s : Structured W V) (m : Nat) :
-    Option (Effect e.structured op s m) := match op with
+def structured? (e : World I W V) : ReadPrimitive e.structured := fun op (s : Structured W V) m => match op with
   | .borrow dst src path => do
     let ⟨payload,h⟩ ← s.read src path
     return ⟨true,s.set! dst (.object (.ref payload)),m,fun x => by

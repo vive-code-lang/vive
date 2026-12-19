@@ -64,7 +64,7 @@ private theorem endLoop (x : Input α (.loop s b)) :
   · have a := more x.property
     simp; omega
 
-def compare (k : Phase) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env (α:=α) k) op a b) :=
+def compare (k : Phase) : ReadComparison (env (α:=α) k) := fun op a b =>
   match k,op,a,b with
   | .start t,.eq,.ref .front,.ref .back => some ⟨decide (t ≠ .busy),ended⟩
   | .start t,.eq,.ref .width,.lit n =>
@@ -87,7 +87,7 @@ private theorem stride_ (x : Before α .front b) :
   change x.val.d.base.len+x.val.d.width ≤ x.val.d.v.cap at bound
   exact word_sub (show 1 ≤ x.val.d.v.cap by omega)
 
-def calculate (k : Phase) (f : IR.Bin) (a b : Number Mark) : Option (Calculation (env (α:=α) k) f a b) :=
+def calculate (k : Phase) : ReadCalculation (env (α:=α) k) := fun f a b =>
   match k,f,a,b with
   | .start _,.sub,.ref .stop,.ref .first => some ⟨.ref .width,fun x => word_sub x.val.valid.selected.order⟩
   | .start (.travel ..),.sub,.ref .len,.ref .first => some ⟨.ref .suffix,length⟩

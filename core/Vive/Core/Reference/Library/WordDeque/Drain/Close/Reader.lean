@@ -26,7 +26,7 @@ private theorem move (x : Input α (.loop s b)) (f : Frame)
   dsimp only
   rw [slot.move src_ dst_ (t.valid.position t.atSource) (t.valid.position t.atTarget) live vacant,eq,Env.put]; rfl
 
-private def action (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) k) op f m) :=
+private def action (k : Phase) : ReadPrimitive (env (α:=α) k) := fun op f m =>
   match k,op with
   | .start t,op => (metrics t).effect? op f m
   | .loop ..,.smove i a j b =>

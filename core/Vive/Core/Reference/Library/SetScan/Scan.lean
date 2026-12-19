@@ -54,7 +54,7 @@ private def put (f : Frame) (m i a j) (s : f.object? i=some (.atom .taken))
     change runOp e.policy (e.slots f) (e.memory m) (.sput i a j)=_
     simp only [runOp,readIndexed,row_,Table.taken,idx,vac,item,put_,bind,Except.bind,pure,Except.pure,Env.put];rfl⟩
 
-private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (world k) op f m) :=
+private def primitive (k : Phase) : ReadPrimitive (world k) := fun op f m =>
   match k,op with
   | k,.stake i a j =>
     if h : f.object? i=some (.atom .row) ∧ f.number? a=some (.ref .slot)
@@ -86,14 +86,14 @@ def reader (p : Checked) (k : Phase) : Reader (world k) p where
 private def checker (own : Bool) (p : Checked) : Flow.Flexible (scheme own) p :=
   ⟨phases,covers,reader p,sound own⟩
 
-private def loop? (own : Bool) (p : Checked) (q : CheckedProc) : Option (Implementation (payload own) p q) := do
+private def loop? (own : Bool) : Certify (payload own) := fun p q => do
   if vac : VacantLocals q (locals own) then
     let c ← (checker own p).certify? q
     return c.implementation vac 2 fun x => by
       refine ⟨entered x,?_⟩
       cases own <;> exact ⟨rfl,rfl,rfl,rfl⟩
   none
-def scan? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := loop? false p q
-def visit? (p : Checked) (q : CheckedProc) : Option (Implementation (Adapter.Visit.call ∘ Request.visit) p q) :=
+def scan? : Certify spec := fun p q => loop? false p q
+def visit? : Certify (Adapter.Visit.call ∘ Request.visit) := fun p q =>
   Adapter.Visit.certify? Request.visit (loop? true p) q
 end Vive.Core.Reference.Library.SetScan.Walk

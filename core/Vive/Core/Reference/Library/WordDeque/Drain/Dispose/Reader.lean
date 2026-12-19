@@ -46,8 +46,7 @@ private theorem drop (x : Input α b) (f : Frame) (h : f.object? i = some (.atom
   have slot : liveAt ((env whole b x).slots f) i = .ok ((values whole x).object k) := (env whole b x).held h
   simp only [runOp,slot,Env.put,Env.value,bind,Except.bind,pure,Except.pure]
 
-def dropping (whole b : Bool) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) whole b) op f m) :=
+def dropping (whole b : Bool) : ReadPrimitive (env (α:=α) whole b) := fun op f m =>
   match op,m with
   | .drop i,0 =>
     if h : f.object? i = some (.atom .item) then some ⟨true,f.set! i .vacant,1,fun x => drop x f h⟩ else none
@@ -62,7 +61,7 @@ private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (env (�
 private def check [DecidableEq Instr] (p : Checked) : Flow.Check (scheme (α:=α)) p :=
   ⟨[false,true],by intro s; cases s <;> decide,reader p,sound⟩
 
-def closeAll? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation (closeAll (α:=α)) p proc) := do
+def closeAll? [DecidableEq Instr] : Certify (closeAll (α:=α)) := fun p proc => do
   if h : VacantLocals proc 1 then
     let c ← (check (α:=α) p).certify? proc
     return c.implementation h 1 fun x => ⟨⟨_,choose x⟩,rfl,rfl,rfl,rfl⟩

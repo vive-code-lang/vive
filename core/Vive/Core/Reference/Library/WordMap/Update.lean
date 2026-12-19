@@ -132,8 +132,7 @@ private def worker [DecidableEq Instr] [QueryKey.Reader K] (p : Checked) (k : Mo
         have ok : s.val.change.ok=b.2 := congrArg Prod.snd s.property
         unfold Counter.Input.spec;rw [ok];rfl) (Counter.certify? true p) q f m
 
-private def primitive (k : Mode) (b : Arm) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world (K:=K) k b) op f m) := match op with
+private def primitive (k : Mode) (b : Arm) : ReadPrimitive (world (K:=K) k b) := fun op f m => match op with
   | .stake i ptr d =>
     if h : b.1 ∧ f.object? i=some (.atom .cells) ∧ f.number? ptr=some (.ref .pos) then
       some ⟨true,(f.set! i (atom .taken)).set! d (.object (bucket k false)),m,fun s=>by

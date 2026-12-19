@@ -39,7 +39,7 @@ private theorem take (s : Side) (x : Input α true) (f : Frame) (h : f.object? i
     ⟨_,(env s true x).arg a,r.ring.physical_word (bound x s)⟩
   rw [slot.take p (r.ring.position (bound x s)) (r.live (live x) s),r.consumed (live x) s,output,Env.put,Env.put,rendered]; rfl
 
-private def transfer (s : Side) (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) s b) op f m) :=
+private def transfer (s : Side) (b : Bool) : ReadPrimitive (env (α:=α) s b) := fun op f m =>
   match b,op with
   | true,.stake i a j =>
     if h : f.object? i = some (.atom .old) ∧ f.number? a = some (.ref .pos) then

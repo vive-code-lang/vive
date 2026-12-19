@@ -87,8 +87,7 @@ theorem Writes.executes (h : Writes p q) (w : Window) : w.spec.runs p q (20+3*w.
     simp [Window.ok,show ¬w.stop ≤ w.dst.cap by omega]
   simp [Window.spec,Window.trim,bad,range,WriteRange.args,Window.args]
 
-def write? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Window.spec p q) := do
+def write? [DecidableEq Instr] : Adapter.Certify Window.spec := fun p q => do
   let w ← Worker.find? p q 6 (Prepare.read? p)
   let b ← body? q (code w.target) 4
   let h : Writes p q := ⟨w,b.down⟩

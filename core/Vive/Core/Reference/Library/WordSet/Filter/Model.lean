@@ -105,8 +105,7 @@ theorem taken (v : Probe K) : v.take.token=v.raw.scan v.raw.after v.raw.ptr := b
   rw [owner];rfl
 
 def spec (op : SetProbe.Take.Action) (v : Probe K) := SetProbe.Take.action op v.raw
-def certify? (op : SetProbe.Take.Action) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (spec (K:=K) op) p q) := do
+def certify? (op : SetProbe.Take.Action) : Adapter.Certify (spec (K:=K) op) := fun p q => do
   let c ← SetProbe.Take.action? K op p q
   return ⟨c.cost,fun v => c.executes v.raw⟩
 end Probe

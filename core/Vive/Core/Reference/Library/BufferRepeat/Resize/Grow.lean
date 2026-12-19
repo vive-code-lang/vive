@@ -54,8 +54,7 @@ theorem Grows.executes (c : Grows p q) (r : Request w) :
     have done := c.fill.call (c.body.site 1) pass filled (by change 3≤3; decide) rfl tail
     exact (done.before (step (c.body.site 0) acquired)).extend (by omega)
 
-def grow? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (grow (w:=w) true) p q) := do
+def grow? [DecidableEq Instr] (w : Bool) : Adapter.Certify (grow (w:=w) true) := fun p q => do
   let c ← Grows.read? p q
   return ⟨⟨5,0⟩,fun r => by simpa [Adapter.Cost.bound] using c.executes r⟩
 

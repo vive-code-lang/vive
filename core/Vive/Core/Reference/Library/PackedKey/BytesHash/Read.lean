@@ -58,7 +58,7 @@ private theorem hashes :
   have e := opens r a c (leading r a c)
   exact Returns.extend e (by omega)
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let a ← Worker.find? p q 1 (fun w => body? w Extent.code 3)
   let c ← body? q (code a.name) 32
   return ⟨⟨55,8⟩,fun r => hashes r a c.down⟩

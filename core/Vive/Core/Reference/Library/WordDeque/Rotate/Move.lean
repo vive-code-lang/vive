@@ -47,8 +47,7 @@ private theorem move (x : Current α q d b) (f : Frame) (h : Image.located f i f
     (r.valid.vacant i₂.1 i₂.2),moved d r.valid on spare,Env.put]
   rfl
 
-private def moving (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) q k) op f m) := match k,op with
+private def moving (q : Operation) (k : Phase) : ReadPrimitive (env (α:=α) q k) := fun op f m => match k,op with
   | .loop dir (.step _),.smove i a j b =>
     if h : i=j ∧ Image.located f i false ∧ f.number? a = some (.ref (fromKey dir)) ∧ f.number? b = some (.ref (toKey dir)) then
       some ⟨true,f.set! i (atom true),m,fun x => by

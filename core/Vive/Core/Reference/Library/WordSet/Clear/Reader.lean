@@ -85,7 +85,7 @@ def paths [DecidableEq Instr] (p : Checked) : Cases spec Bool Mark Part p where
       | .eq,.ref .count,.lit n => if h : n=0 then some ⟨b,fun x => by subst n; exact test x⟩ else none
       | _,_,_ => none }
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+def certify? [DecidableEq Instr] : Certify spec := fun p q =>
   (paths p).certify? q
 
 /-- Observe the same count test through a shared receiver. -/

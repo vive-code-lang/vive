@@ -20,7 +20,7 @@ private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 
   rw [Machine.frame,entry_vacant_locals vac]
   exact h.extend le
 
-def worker? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := do
+def worker? : Certify spec := fun p q => do
   if vac : VacantLocals q 18 then
     let c ← (checker p).certify? q
     return ⟨price c.rate,run c vac⟩
@@ -45,7 +45,7 @@ private theorem meaning (b : Bool) (x : Sample accepts b) :
   have h : x.val.batch.aligned=b := x.property
   simp only [spec,h];cases b <;>rfl
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+def certify? : Certify spec := fun p q =>
   let paths : Cases spec Bool Unit Arg p := ⟨[false,true],by decide,accepts,public_,pattern,meaning,fun _ => {}⟩
   paths.forward? (worker? p) q
 

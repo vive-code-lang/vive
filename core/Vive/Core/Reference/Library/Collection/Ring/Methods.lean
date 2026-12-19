@@ -7,7 +7,7 @@ namespace Vive.Core.Reference.Library.Collection.Ring.Methods
 open Adapter.Raw
 
 private def op (name input success refusal : String) (spec : I → Adapter.Call)
-    (reader : ∀ p q, Option (Adapter.Implementation spec p q)) :=
+    (reader : Adapter.Certify spec) :=
   rule ("Vive.Core.Reference.Library.Collection.Ring."++name) input success refusal
     "Preserves the ring's head, capacity and Reference memory" "constant" spec reader
 

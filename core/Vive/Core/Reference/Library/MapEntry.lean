@@ -128,7 +128,7 @@ private def put (b : Bool) (f : Frame) (m i pos v)
       cases cell <;> rw [slot] at h <;> cases h
       · simp only [value,filled,Env.put,↓reduceIte,pure,Except.pure];rfl
       · rfl⟩
-private def primitive (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op f m =>
   match op with
   | .slen .. => f.indexedLength? (.atom .row) .size fun _ => .direct
   | .sput i a v =>

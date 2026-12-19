@@ -29,7 +29,7 @@ private theorem returns (x : Input) (a : Worker p (Implementation Request.spec p
   exact call.before (step (c.site 0) size_)
 
 variable [DecidableEq Instr]
-def whole? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+def whole? : Certify Input.spec := fun p q => do
   let a ← Worker.find? p q 1 (certify? p)
   let c ← body? q (code a.name) 1
   return ⟨⟨a.cert.cost.fixed+3,a.cert.cost.rate⟩,fun x=>by

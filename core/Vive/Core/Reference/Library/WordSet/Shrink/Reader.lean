@@ -22,8 +22,7 @@ private theorem needed (x : Group K fit s) (h : s.issued) :
   · simp only [lt,decide_true,↓reduceIte,Nat.max_eq_right (Nat.le_of_lt lt),floor]; simp
   · simp only [lt,decide_false,Bool.false_eq_true,↓reduceIte,Nat.max_eq_left (Nat.le_of_not_gt lt)]; rfl
 
-private def compare (fit : Bool) (s : Status) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env K fit s) op a b) :=
+private def compare (fit : Bool) (s : Status) : ReadComparison (env K fit s) := fun op a b =>
   match op,a,b with
   | .lt,n,.ref .cap =>
     if e : n=arg fit then some ⟨s.issued,fun x => by

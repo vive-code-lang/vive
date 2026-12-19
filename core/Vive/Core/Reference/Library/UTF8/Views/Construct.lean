@@ -80,7 +80,7 @@ def worker (c : Constructor p q) : Adapter.Implementation spec p q where
     change c.validation.cert.cost.bound r.len+1+(c.copy.cert.cost.bound r.len+3) ≤
       c.copy.cert.cost.fixed+c.validation.cert.cost.fixed+4+(c.copy.cert.cost.rate+c.validation.cert.cost.rate)*r.len
     simp only [Adapter.Cost.bound,Nat.add_mul]; omega
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let v ← Library.Worker.find? p q 0 (UTF8.Raw.raw? p)
   let copy ← Library.Worker.find? p q 3 (ByteCopy.Vector.read? p)
   let b ← body? q (code v.name copy.name) 3

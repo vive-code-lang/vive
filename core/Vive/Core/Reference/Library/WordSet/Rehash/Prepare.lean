@@ -40,7 +40,7 @@ private def drop (f : Frame) (h : f.object? i=some .dir) : Adapter.Effect (start
   ⟨true,f.set! i .vacant,3,fun x => by
     have l : liveAt ((startEnv K .row x).slots f) i=.ok x.val.dir.owner := (startEnv K .row x).held h
     dsimp only; rw [runOp,l,Env.put]; rfl⟩
-private def prim (s : Status) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (startEnv K s) op f m) :=
+private def prim (s : Status) : ReadPrimitive (startEnv K s) := fun op f m =>
   match s,op,m with
   | .row,.drop i,2 => if h : f.object? i=some .dir then some (drop f h) else none
   | s,.scap _ i,m => if h : f.object? i=some .old then some (load s f h m) else none

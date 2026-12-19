@@ -59,12 +59,12 @@ private def path (p : Checked) (k) : Reader (world K k) p :=
       | _,_,_,_ => none}
 private def checker (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,path p,sound⟩
 
-private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
+private def loop? : Certify (spec (K:=K)) := fun p q => do
   if v : VacantLocals q 9 then
     let c ← (checker (K:=K) p).certify? q
     return c.implementation v 2 fun x => ⟨entered x,rfl,rfl,rfl,Nat.add_comm ..⟩
   none
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) :=
+def certify? : Certify (spec (K:=K)) := fun p q =>
   Adapter.Visit.certify? move (loop? p) q
 end Vive.Core.Reference.Library.WordSet.Filter.Next

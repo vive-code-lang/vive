@@ -46,7 +46,7 @@ private def lookup [Hash.Select K] [Find.Compare K] (p : Checked) (k : Path true
 
 private def sizeFrame (b : Bool) (n : Slot) := #[n,if b then lit 2 else reg .need]
 private def growSpec (b : Bool) := if b then Growth.stepSpec true else Growth.spec
-private def grow? (b : Bool) (p : Checked) (q : CheckedProc) : Option (Implementation (growSpec b) p q) :=
+private def grow? (b : Bool) : Certify (growSpec b) := fun p q =>
   match b with | true => Growth.Step.raw? true p q | false => Growth.raw? p q
 private def planCall (c : Implementation (growSpec b) p q) (k : Path b) (yes : k.ready) :
     Summary (env K k) p (entry (env K k) q (sizeFrame b (reg .cap))) 0 :=

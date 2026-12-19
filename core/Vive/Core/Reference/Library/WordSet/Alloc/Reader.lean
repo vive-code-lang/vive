@@ -48,7 +48,7 @@ private def rollback (s : Status) (f : Frame) (h : f.object? i=some false) :
     Adapter.Effect (env (s:=s)) (.releaseEmpty i) f 2 :=
   ⟨true,f.set! i .vacant,3,fun x => by
     dsimp only; rw [Env.put]; exact release ((env x).held h)⟩
-private def prim (s : Status) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (s:=s)) op f m) :=
+private def prim (s : Status) : ReadPrimitive (env (s:=s)) := fun op f m =>
   match op,m with
   | .sinit _ v,0 => if h : f.number? v=some (.ref .cap) then some (getCells s f h) else none
   | .alloc _ v,1 => if h : f.number? v=some (.ref .size) then some (getDir s f h) else none

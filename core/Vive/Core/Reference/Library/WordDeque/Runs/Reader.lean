@@ -88,7 +88,7 @@ private theorem borrow (x : Given α true) (f : Frame) (h : Image.located f s fa
   rw [←x.val.inside.contiguous _ (of_decide_eq_true x.property)] at off
   rw [x.val.valid.borrow (Input.within x.property) (measures.holds x h) off,Env.put]; rfl
 
-private def effect (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) b) op f m) :=
+private def effect (b : Bool) : ReadPrimitive (env (α:=α) b) := fun op f m =>
   match b,op with
   | true,.borrowCell dst s a =>
     if h : Image.located f s false ∧ f.number? a=some (.ref .pos) then

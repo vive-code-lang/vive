@@ -34,7 +34,7 @@ private theorem initial (x : Request) (h : VacantLocals q 25) :
   change Flow.Site.mk 0 ((values (first x)).slots (row.enter 25)) (x.after 0)=_
   rw [x.zero,Env.enter _ _ h];rfl
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Request.spec p q) := do
+def certify? : Certify Request.spec := fun p q => do
   if h : VacantLocals q 25 then
     let c ← (paths p).certify? q
     return c.implementation h 2 fun x => by

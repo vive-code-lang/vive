@@ -33,7 +33,7 @@ private def finish (i m : Nat) (has : f.object? i=some (.atom .scratch))
     simp only [runOp,src,free,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
 
 variable (K) in
-def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world K k) op f m) :=
+def primitive (k : Phase) : ReadPrimitive (world K k) := fun op f m =>
   match k,op,m with
   | k,.len j i,m =>
     if h : f.object? i=some (.atom .view) then

@@ -127,7 +127,7 @@ def extend (w : Worker p) (b : shape q true w.name) : Adapter.Implementation (sp
     change Returns _ _ (w.cert.cost.fixed+5) (Machine.frame q (s.args true)) _ _ _ _
     rw [frame_ b]
     exact next.before (step (b.site 0) len)
-def read? [DecidableEq Instr] (extend_ : Bool) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec extend_) p q) :=
+def read? [DecidableEq Instr] (extend_ : Bool) : Adapter.Certify (spec extend_) := fun p q =>
   match extend_ with
   | false => (body? q (code false "") 3).map fun b=>make b.down
   | true => do

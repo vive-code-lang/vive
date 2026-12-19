@@ -139,7 +139,7 @@ theorem Certificate.block (h : Certificate q) (pre mid post : List Value) (bound
     (by rw [left,right]; omega) (by rw [right]; simp)
   simpa only [left,right,Nat.add_sub_cancel_left,reversed_segment] using use_
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation reverse p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify reverse := fun _ q => do
   let cert ← body? q code 3
   return ⟨⟨7,3⟩,Certificate.executes cert.down⟩
 

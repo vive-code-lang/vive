@@ -17,10 +17,10 @@ structure Contract where
   meaning : Meaning
   Input : Type
   spec : Input → Call
-  read? : (p : Checked) → (proc : CheckedProc) → Option (Implementation spec p proc)
+  read? : Certify spec
 
 def rule {I : Type} (name input success refusal frame unit : String) (spec : I → Call)
-    (read? : (p : Checked) → (proc : CheckedProc) → Option (Implementation spec p proc)) : Contract :=
+    (read? : Certify spec) : Contract :=
   ⟨⟨name,input,success,refusal,frame,unit⟩,I,spec,read?⟩
 
 abbrev Registry := (name : String) → (types : List Ty) → Option Contract

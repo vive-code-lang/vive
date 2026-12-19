@@ -71,7 +71,7 @@ def paths (p : Checked) : Flow.Flexible scheme p where
   reader := reader p
   sound := sound
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+def certify? : Certify Input.spec := fun p q => do
   if h : VacantLocals q 25 then
     let c ← (paths p).certify? q
     return c.implementation h 2 fun x => by

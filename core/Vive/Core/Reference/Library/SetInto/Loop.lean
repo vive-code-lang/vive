@@ -18,7 +18,7 @@ private def transfer (k : Phase) (f : Frame) (m j i a)
     have idx : readArg (e.slots f) a=.ok (x.val.past+x.val.offset).toUInt64 := e.arg addr
     exact x.val.skip x.property.1 x.property.2 src idx⟩
   | .enter _ => none
-private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (world k) op f m) :=
+private def primitive (k : Phase) : ReadPrimitive (world k) := fun op f m =>
   match op with
   | .slen .. => f.indexedLength? (.atom .row) .len fun _ => .direct
   | .stake i a j =>
@@ -37,7 +37,7 @@ private def reader (p : Checked) (k : Phase) : Reader (world k) p where
 
 private def checker (p : Checked) (pc : Nat) : Flow.Flexible (scheme pc) p := ⟨phases,covers,reader p,sound pc⟩
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec .next) p q) := do
+def certify? : Certify (spec .next) := fun p q => do
   if vac : VacantLocals q 4 then
     let pc ← q.code.findSome? fun | .step (.stake ..) _ retry => some retry | _ => none
     let c ← (checker p pc).certify? q

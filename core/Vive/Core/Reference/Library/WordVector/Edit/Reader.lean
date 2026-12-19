@@ -96,8 +96,7 @@ def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certif
     let raw := cases_ p q form.scalar
     form.format.read? (flow:=q.flow) raw (fun _ _ => ⟨_,rfl⟩) proc
 
-def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
-    Option (Implementation (q.spec words) p proc) :=
+def direct? (q : Operation) (words : Bool) : Certify (q.spec words) := fun p proc =>
   (cases_ p q words).certify? proc
 
 end Vive.Core.Reference.Library.WordVector.Edit

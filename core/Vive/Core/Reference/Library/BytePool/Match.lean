@@ -81,8 +81,7 @@ private theorem projected (x : Input) (view : liveAt s i=.ok (.byteView x.pair.l
   have byElement : (ObjectShape.OpenMode.toBytes != ObjectShape.OpenMode.fromBytes)=true := rfl
   simp [runOp,objectOp,bind,Except.bind,pure,Except.pure,raw,zero,size,opening,ObjectShape.Opening.byElement,byElement,Entry.image,Nat.not_le.mpr fit,Input.pair]
 
-private def primitive (b : Bool) (op : Op) (f : Template Mark Obj) (m : Nat) :
-    Option (Adapter.Effect (world b) op f m) := match op with
+private def primitive (b : Bool) : Adapter.ReadPrimitive (world b) := fun op f m => match op with
   | .len .. =>
     f.length? (.atom .slice) .size fun x=>by
       refine ⟨x.val.item.size.toNat,?_,UInt64.ofNat_toNat⟩

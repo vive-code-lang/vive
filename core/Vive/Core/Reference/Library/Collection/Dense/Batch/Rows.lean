@@ -91,8 +91,7 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
   rw [Adapter.Call.runs,start.1,start.2.1,start.2.2,Machine.frame,entry_vacant_locals h.body.vacant]
   exact (result.before (step (h.body.site 0) seed)).extend (by unfold fixed;omega)
 
-def pushSlice? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.pushSlice p q) := do
+def pushSlice? [DecidableEq Instr] : Adapter.Certify Request.pushSlice := fun p q => do
   let copy ← Worker.find? p q 1 (Cloning.Repeat.read? p)
   let push ← Worker.find? p q 2 (Insert.offer? true false p)
   let b ← body? q (code copy.target push.target) 2

@@ -42,7 +42,7 @@ theorem Finalize.executes (h : Finalize q) (x : Consuming) : (release x).runs p 
   unfold releaseSteps
   split <;> omega
 
-def release? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation release p q) := do
+def release? [DecidableEq Instr] : Adapter.Certify release := fun _ q => do
   let cert ← body? q releaseCode 3
   return ⟨⟨6,0⟩,fun x => by simpa [Adapter.Cost.bound] using Finalize.executes cert.down x⟩
 

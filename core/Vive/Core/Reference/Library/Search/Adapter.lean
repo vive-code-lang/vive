@@ -114,8 +114,7 @@ private def worker? [DecidableEq Instr] (status : Option Bool) (p : Checked) :
   if upper : s = kernelArgs .upper then return upper ▸ summary k.down .upper
   none
 
-private def compare? (status : Option Bool) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (status := status)) f a b) :=
+private def compare? (status : Option Bool) : ReadComparison (env (status := status)) := fun f a b =>
   match f,a,b with
   | .eq, .ref (.cut .lower), .ref (.cut .upper) => some ⟨!(status == some true), cuts⟩
   | .eq, .ref .candidate, .ref .key =>

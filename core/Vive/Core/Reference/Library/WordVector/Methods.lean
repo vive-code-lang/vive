@@ -73,8 +73,7 @@ def trim :=
     "Retains capacity and the length input" "removed residents"
     Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?) {width:=2,total:=true} (fun _ => rfl)
 open Library.Collection.Dense in
-private def offered? (grow indexed : Bool) (p : Checked) (proc : CheckedProc) :
-    Option (Implementation (Insert.offer grow indexed) p proc) :=
+private def offered? (grow indexed : Bool) : Certify (Insert.offer grow indexed) := fun p proc =>
   match grow with
   | true => Insert.offer? true indexed p proc
   | false => (Insert.reserved? indexed p proc).orElse fun _ => Insert.offer? false indexed p proc

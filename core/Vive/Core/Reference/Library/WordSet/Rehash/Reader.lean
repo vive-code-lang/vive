@@ -25,7 +25,7 @@ private def discard (d : Bool) (f : Frame) (h : f.object? i=some .orig) :
   ⟨true,f.set! i .vacant,2,fun x => by
     have v : liveAt ((terminal K d x).slots f) i=.ok x.val.src.t.dir.owner := (terminal K d x).held h
     dsimp only; rw [runOp,v,Env.put]; cases d <;> rfl⟩
-private def cleanup (k : Kind d) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (scan K k) op f m) :=
+private def cleanup (k : Kind d) : ReadPrimitive (scan K k) := fun op f m =>
   match d,k,op,m with
   | false,.stop,.releaseEmpty i,0 => if h : f.object? i=some .src then some (empty f h) else none
   | true,.stop,.drop i,0 => if h : f.object? i=some .orig then some (discard true f h) else none

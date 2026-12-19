@@ -83,7 +83,7 @@ theorem projected (r : Input) : layout.spec push.spec r = action r := by
   · rw [(push.denied r h).1]; rfl
   · rfl
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation action p q) := do
+def read? [DecidableEq Instr] : Certify action := fun p q => do
   let c ← (Insert.cases_ (α:=Value) p push).project? layout q
   return ⟨c.cost,fun r => by simpa only [projected] using c.executes r⟩
 end Push

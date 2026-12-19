@@ -43,7 +43,7 @@ private def calculate (b : Branch c) (op : IR.Bin) (x y : Adapter.Number Scalar)
   some ⟨(Formula.binary op (Formula.get x) (Formula.get y)).asNumber,fun r => by
     rw [bitsValue,number,number]; exact (Formula.evalWith_binary ..).symm⟩
 
-def acquire? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def acquire? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .alloc j a => Issue.create? b .owner j a f m
   | .init j a => Issue.create? b .buffer j a f m

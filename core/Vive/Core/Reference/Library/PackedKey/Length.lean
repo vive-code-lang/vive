@@ -20,7 +20,7 @@ private theorem reports (c : Body q code 0) (x : Input) : (spec x).runs p q 2 :=
   rw [frame,entry_vacant_locals c.vacant,Array.replicate_zero,Array.append_empty]
   exact ⟨v,(step (c.site 0) read_).trans (ret (c.site 1)),rfl⟩
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   let c ← body? q code 0
   return ⟨⟨2,0⟩,reports c.down⟩
 

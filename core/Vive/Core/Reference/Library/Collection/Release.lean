@@ -51,7 +51,7 @@ private theorem forget (x : Given b) {f : Frame} (slot : f.slot i=some t) (h : s
   rw [runOp,Adapter.Structured.live (symbols b x) slot,Adapter.Env.put]
   simp only [show t.value (symbols b x)=value x.val t from valued ..,loan _ h,Adapter.Env.value,bind,Except.bind,pure,Except.pure]
 
-def release? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def release? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op (f : Frame) m =>
   match op with
   | .drop i => match e : f.slot i with
     | some t => if h : b.out.trace[m]?=some (.drop t) then

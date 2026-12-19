@@ -84,8 +84,7 @@ def Request.spec (r : Request) : Adapter.Call :=
   let tail := r.items.toList.drop r.length.toNat
   ⟨frame r.items,r.mem,r.policy,tail.length,true,frame (kept r.items r.length),discard r.mem tail⟩
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let c ← read? q
   return ⟨⟨4,3⟩,fun r => by
     simpa only [Request.spec,Adapter.Call.runs,Adapter.Cost.bound,List.length_drop,Array.length_toList,Nat.add_comm] using

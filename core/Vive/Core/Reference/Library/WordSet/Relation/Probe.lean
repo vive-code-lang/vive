@@ -33,7 +33,7 @@ private def access (k : Phase) (f : Frame) (m j i a)
     change runOp e.policy (e.slots f) (e.memory m) (.borrowCell j i a)=.ok ⟨false,e.slots f,e.memory m⟩
     simp only [runOp,src,WordDeque.Image.storage,idx,data,bind,Except.bind,pure,Except.pure]; rfl⟩
   | _ => none
-private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (world K k) op f m) :=
+private def primitive (k : Phase) : ReadPrimitive (world K k) := fun op f m =>
   match op with
   | .borrowCell j i a =>
     if h : f.object? i=some (.ref (.atom .row)) ∧ f.number? a=some (.ref .slot)
@@ -74,7 +74,7 @@ private def reader [Hash.Select K] [Find.Compare K] (p : Checked) (k : Phase) : 
 
 private def checker [Hash.Select K] [Find.Compare K] (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,reader p,sound⟩
 
-def certify? [Hash.Select K] [Find.Compare K] (p : Checked) (q : CheckedProc) : Option (Implementation (Visit.spec (K:=K)) p q) := do
+def certify? [Hash.Select K] [Find.Compare K] : Certify (Visit.spec (K:=K)) := fun p q => do
   if vac : VacantLocals q 5 then
     let c ← (checker (K:=K) p).certify? q
     return c.implementation vac 2 fun x => ⟨entered x,rfl,rfl,rfl,rfl⟩

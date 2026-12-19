@@ -71,7 +71,7 @@ def worker (t : Target p) (b : Shape q .vector t.name) : Adapter.Implementation 
     change Returns _ _ (t.cert.cost.fixed+8+6*r.len) (Machine.frame q (args .vector r none)) _ _ _ _
     rw [Machine.frame,entry_vacant_locals b.vacant]
     exact done.extend (by change t.cert.cost.fixed+1+(6+6*r.len)+1≤_; omega)
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec .vector) p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify (spec .vector) := fun p q => do
   let t ← Library.Worker.find? p q 1 (Round.read? p)
   let b ← body? q (code t.name .vector) 7
   return worker t b.down

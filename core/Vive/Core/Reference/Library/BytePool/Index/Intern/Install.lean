@@ -6,8 +6,7 @@ import Vive.Core.Reference.Library.BytePool.Index.Intern.Frame
 namespace Vive.Core.Reference.Library.BytePool.Index.Intern
 open Machine Adapter
 
-def primitive (cached : Bool) (s : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world cached s) op f m) :=
+def primitive (cached : Bool) (s : Phase) : ReadPrimitive (world cached s) := fun op f m =>
   match op with
   | .slen .. => f.indexedLength? (.atom .cells) .count fun _ => .direct
   | .sput i pos j =>

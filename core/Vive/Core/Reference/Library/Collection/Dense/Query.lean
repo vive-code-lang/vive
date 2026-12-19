@@ -35,8 +35,7 @@ theorem agrees (q : Query) (x : Receiver) : q.contract.spec x.val = q.observed x
   · rfl
   · exact Handle.dense.empty_exact _ x.property
 
-def certify? (q : Query) (f : Edit.Format) (p : Checked) (proc : CheckedProc) :
-    Option (Adapter.Implementation (f.returned ∘ q.observed) p proc) := do
+def certify? (q : Query) (f : Edit.Format) : Adapter.Certify (f.returned ∘ q.observed) := fun p proc => do
   let d ← f.read? (q.contract.paths p) (fun _ _ => ⟨_,rfl⟩) proc
   return ⟨d.cost,fun x => by
     have run := d.executes x.val

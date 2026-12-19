@@ -46,7 +46,7 @@ private def take (b : Bool) (m i a j) (src : f.object? i=some (.atom .row))
       have pair : (x.pair hit).record x.read=x.item.bucket := by rw [Cursor.fields hit];rfl
       dsimp only
       rw [Table.take row idx fit (Cursor.chosen hit),pair,if_pos rfl,Env.put,Env.put];rfl⟩
-private def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world K k) op f m) :=
+private def primitive (k : Phase) : ReadPrimitive (world K k) := fun op f m =>
   match k,op with
   | .back b,.shas i a =>
     if h : f.object? i=some (.atom .row) ∧ f.number? a=some (.ref .addr) then
@@ -90,7 +90,7 @@ private def reader (p : Checked) (k) : Reader (world K k) p where
 
 private def checker (p : Checked) (loc : Sites) : Flow.Flexible (scheme K loc) p := ⟨phases,covers,reader p,sound loc⟩
 
-private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
+private def loop? : Certify (spec (K:=K)) := fun p q => do
   if v : VacantLocals q 10 then
     let back ← q.code.findIdx? (· matches .step (.shas ..) ..)
     let seek ← q.code.findIdx? (· matches .step (.stake ..) ..)
@@ -110,7 +110,7 @@ private def pattern (b : Bool) : Pattern Unit Arg :=
   ⟨args,b,if b then #[.vacant,.object .visit,.object .item] else args,0⟩
 private theorem meaning (b) (v : Sample (Cursor.live (K:=K)) b) : (pattern b).eval (caller b v)=spec v.val := by
   unfold spec;rw [v.property];cases b <;> rfl
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) :=
+def certify? : Certify (spec (K:=K)) := fun p q =>
   let paths : Cases spec Bool Unit Arg p := ⟨[false,true],by decide,Cursor.live,caller,pattern,meaning,fun _ => {}⟩
   paths.forward? (loop? p) q
 end Vive.Core.Reference.Library.WordMap.Filter.Walk

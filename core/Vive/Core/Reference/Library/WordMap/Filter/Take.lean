@@ -57,7 +57,7 @@ private def worker (p : Checked) : Summarize (world K) p := fun q f m => do
   if h : f=frame .hole .pos ∧ m=0 then
     return h.1 ▸ h.2 ▸ close (← Remove.Close.certify? p q)
   none
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
+def certify? : Certify (spec (K:=K)) := fun p q => do
   let r : Reader (world K) p := {primitive:=structured? env,worker:=worker p}
   let c ← r.check q before out true
   return ⟨c.cost,fun v => by rw [←meaning v];exact c.executes v⟩

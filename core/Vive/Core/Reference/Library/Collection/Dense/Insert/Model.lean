@@ -57,7 +57,7 @@ def spec (indexed : Bool) (r : Request) : Adapter.Call :=
 
 def pushCode : List Instr := [.step (.put 0 1) 1 2,.ret true,.ret false]
 
-def push? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec false) p q) := do
+def push? [DecidableEq Instr] : Adapter.Certify (spec false) := fun _ q => do
   let h ← body? q pushCode 0
   return ⟨⟨2,0⟩,fun r => by
     let before := slots r.cap r.items none r.item

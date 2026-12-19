@@ -18,8 +18,7 @@ def ask (r : Request w) : Collection.Capacity.Request .vector where
   policy := r.policy
   mem := r.mem
 
-def provider? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Reserve p q) :=
+def provider? [DecidableEq Instr] : Adapter.Certify Reserve := fun p q =>
   Delegate.lift (c:=Collection.Capacity.resize .vector (.reserve false)) Reserve Collection.Capacity.Request.input
     (Collection.Capacity.exact .vector (.reserve false) (by intro _; simp)) p q
 

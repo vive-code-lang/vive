@@ -37,7 +37,7 @@ private theorem loaded (x : Input k) (i : Nat) :
     (view x).wordAt x.r.mem i .u64le = wordAt x.r (x.pos+i) := by
   simp only [view,wordAt,ByteView.wordAt,Nat.add_assoc]
 
-private def primitive (k : Nat) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (k:=k)) op f m) :=
+private def primitive (k : Nat) : ReadPrimitive (env (k:=k)) := fun op f m =>
   match op with
   | .len dst src =>
     if h : f.object? src=some () then

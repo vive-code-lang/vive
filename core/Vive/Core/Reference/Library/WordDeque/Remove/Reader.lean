@@ -55,7 +55,7 @@ private theorem take (x : Input α s) (ok : s.found) (f : Frame)
   have src : Image.Holds ((env x).slots f) i x.val.deq.image := metrics.holds x held
   have idx := more x ok
   rw [src.take addr (v.position at_) (v.live idx),v.erased idx,got,Env.put,Env.put,item_value]; rfl
-private def extract (s : Case) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s := s)) op f m) :=
+private def extract (s : Case) : ReadPrimitive (env (α:=α) (s := s)) := fun op f m =>
   match op with
   | .stake i a j =>
     if h : s.found ∧ Image.located f i .original ∧ f.number? a = some (.ref .bucket) then

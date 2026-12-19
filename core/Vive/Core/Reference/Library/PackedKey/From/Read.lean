@@ -40,7 +40,7 @@ private theorem creates (w : Worker p (fun z => PLift (Body z Extent.code 3))) (
       ⟨_,(step (c.site 0) first).trans (ret (c.site 52)),rfl⟩
     exact no.extend (by omega)
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let w ← Worker.find? p q 1 (fun z => body? z Extent.code 3)
   let c ← body? q (code w.name) 33
   return ⟨⟨47,7⟩,creates w c.down⟩

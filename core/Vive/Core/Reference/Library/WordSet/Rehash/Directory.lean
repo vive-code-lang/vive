@@ -52,7 +52,7 @@ private theorem save (x : Live K d) (h : f.object? i=some .head) (a : f.number? 
     (follow x a) ((live K d x).arg b)
   dsimp only; rw [v,Env.put]; rfl
 
-def store? (d : Bool) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (live K d) op f m) :=
+def store? (d : Bool) : ReadPrimitive (live K d) := fun op f m =>
   match op with
   | .load j i p =>
     if h : f.object? i=some .dir ∧ f.number? p=some (.ref .head) then

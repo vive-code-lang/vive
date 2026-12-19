@@ -45,8 +45,7 @@ private theorem put (x : Group K .same) (row : f.object? i = some (.atom .taken)
   dsimp only
   rw [owner.put (address x at_) (inside x) missing value,Env.put,Env.put]; rfl
 
-private def edit? (k : Path true) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env K k) op f m) :=
+private def edit? (k : Path true) : ReadPrimitive (env K k) := fun op f m =>
   match k,op with
   | .same,.stake i a j =>
     if h : f.object? i = some (.atom (.row false)) ∧ f.number? a = some (.ref .found) then
@@ -94,7 +93,7 @@ private theorem meaning (k : Path true) (x : Group K k) : (pattern k).eval (env 
   simp only [Pattern.eval,pattern,Env.slots,List.map_toArray,List.map_cons,List.map_nil,node]
   cases k.ok <;> cases k.dup <;> rfl
 
-def certify? [Hash.Select K] [Find.Compare K] (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) :=
+def certify? [Hash.Select K] [Find.Compare K] : Certify (spec (K:=K)) := fun p q =>
   let writes := paths (K:=K) p true false
   Cases.certify? (spec := spec) {writes with
     pattern := pattern

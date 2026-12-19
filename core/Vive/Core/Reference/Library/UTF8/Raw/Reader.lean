@@ -29,7 +29,7 @@ private theorem all (x : Input (.enter (.scan b))) :
   simp only [IR.Cmp.eval,beq_iff_eq,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' x.cur.r.sized,
     UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (ASCII.limit _) x.cur.r.sized)]
 
-private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (env (k:=k)) op f m) :=
+private def primitive (k : Phase) : ReadPrimitive (env (k:=k)) := fun op f m =>
   match k,op with
   | _,.len dst i =>
     if h : f.object? i = some () then

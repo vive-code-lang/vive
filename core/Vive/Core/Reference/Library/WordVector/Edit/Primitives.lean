@@ -68,8 +68,8 @@ private theorem takeLast (x : Input .swapRemove k true) (src : f.object? i = som
   simp [Operation.observed,Operation.update,Operation.swapped,
     valid,Request.back,Request.owner]
 
-def primitive (q : Operation) (form : Bool) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (q:=q) (k:=form) (s:=s)) op f m) :=
+def primitive (q : Operation) (form : Bool) (s : Bool) :
+    Adapter.ReadPrimitive (env (q:=q) (k:=form) (s:=s)) := fun op f m =>
   match q,s,op with
   | .release,_,.drop i =>
     if h : f.object? i = some (.atom .original) ∧ m = 0 then

@@ -29,7 +29,7 @@ private def reader (p : Checked) : Reader world p where
       else none
     | _ => none
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+def certify? : Certify Input.spec := fun p q => do
   let c ← (reader p).check q (row false) (row true) true
   return ⟨c.cost,c.executes⟩
 end Vive.Core.Reference.Library.PackedKey.Blend

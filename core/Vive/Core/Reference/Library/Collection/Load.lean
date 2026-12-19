@@ -65,7 +65,7 @@ private theorem packed (x : Given b) (l : Located f i) (k : byteStore l)
   · rw [if_neg (Nat.not_lt.mpr (of_decide_eq_true known))]
     simp only [out,↓reduceIte,Adapter.Env.put]; rfl
 
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op,m with
   | .load j i a,m => do
     let l ← locate? f i

@@ -5,8 +5,7 @@ import Vive.Core.Reference.Library.BytePool.Append.State
 namespace Vive.Core.Reference.Library.BytePool.Append
 open Machine Adapter
 
-private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) :
-    Option (Adapter.Effect (world b) op s m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op s m =>
   match op with
   | .len .. =>
     s.length? (.atom .query) .len (fun _=>⟨_,rfl,rfl⟩) <|>

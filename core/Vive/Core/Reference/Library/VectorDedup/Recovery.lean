@@ -89,12 +89,12 @@ theorem Finishes.executes (h : Finishes p q) (r : Request) : (finish r).runs p q
   simp only [Window.restored,Core.Compaction.unread_mk]
   split <;> omega
 
-def begin? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation begin_ p q) := do
+def begin? [DecidableEq Instr] : Adapter.Certify begin_ := fun p q => do
   let child ← Worker.find? p q 4 Compaction.Finish.certify?
   let body ← body? q (startCode child.name) 2
   return ⟨⟨6,0⟩,Begins.executes ⟨child,body.down⟩⟩
 
-def finish? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation finish p q) := do
+def finish? [DecidableEq Instr] : Adapter.Certify finish := fun p q => do
   let child ← Worker.find? p q 2 Compaction.Finish.certify?
   let body ← body? q (finishCode child.name) 2
   return ⟨⟨8,2⟩,Finishes.executes ⟨child,body.down⟩⟩

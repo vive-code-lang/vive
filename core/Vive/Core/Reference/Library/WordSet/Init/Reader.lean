@@ -67,7 +67,7 @@ def paths (p : Checked) : Cases spec Status Mark Part p where
   meaning := meaning
   reader s := {primitive := structured? (env s),worker := calls p s}
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+def certify? : Certify spec := fun p q =>
   (paths p).certify? q
 
 end Vive.Core.Reference.Library.WordSet.Init

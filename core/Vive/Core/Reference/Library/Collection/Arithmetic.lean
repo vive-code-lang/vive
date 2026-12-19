@@ -26,7 +26,7 @@ private def zero? (b : Branch c) (d : Scalar) : Option (Fact b (.cmp .eq d 0)) :
   | .lit n => some ⟨n == 0,fun _ => rfl⟩
   | v => ask b (.cmp .eq v 0)
 
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .divmod q r a d => do
     let ⟨i,h⟩ ← Adapter.Reader.number f a

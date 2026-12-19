@@ -174,7 +174,7 @@ private theorem address (x : Input (some first)) :
 
 private def bucket : Part := .tuple [num .hash,.atom .key,.atom .value]
 
-private def primitive (b : Option Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+private def primitive (b : Option Bool) : ReadPrimitive (world b) := fun op f m =>
   match b,op with
   | b,.drop i =>
     f.release? (.atom .key) 0 2 (fun _ => rfl) <|>

@@ -46,8 +46,7 @@ private def paths (p : Checked) (all : List K) (covers : ∀ k, k ∈ all)
   reader _ := {}
 
 def inspect? (l : Forward) (fits_ : ∀ r, l.fits (spec r))
-    (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :
-    Option (Implementation spec p q) :=
+    (read : Certify spec) : Certify spec := fun p q =>
   if h : l.total then
     (paths p [()] (by intro k;cases k;decide) (fun _ => ()) (fun _ => l.pattern true) (fun r => by
       simpa [fits,pattern,h] using fits_ r)).forward? (read p) q
@@ -63,7 +62,7 @@ private def predicate (inputs : Nat) (hit : Bool) : Pattern Nat Empty :=
     answers lets a caller branch on the result or widen it to a word. -/
 def predicate? (inputs : Nat) (hit : I → Bool)
     (agrees : ∀ x, (predicate inputs (hit x)).eval (world (spec x)) = spec x)
-    (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :=
+    (read : Certify spec) (p : Checked) (q : CheckedProc) :=
   (paths p [false,true] (by decide) hit (predicate inputs) agrees).forward? (read p) q
 
 private theorem initial (c : Call) : (world c).slots (slots {width:=c.args.size} 0) = c.args := by
@@ -88,12 +87,12 @@ theorem ofWidth (size : Width spec n) (x) : fits {width:=n} (spec x) := by
   rw [args,out] at z
   simp only [fits,pattern,Pattern.eval,a,z];rfl
 
-def read? (n : Nat) (size : Width spec n) (read : ∀ p q, Option (Implementation spec p q)) :
-    ∀ p q, Option (Implementation spec p q) :=
+def read? (n : Nat) (size : Width spec n) (read : Certify spec) :
+    Certify spec :=
   inspect? {width:=n} (ofWidth size) read
 
 def total? (n : Nat) (size : Width spec n) (ok : ∀ x, (spec x).ok = true)
-    (read : ∀ p q, Option (Implementation spec p q)) : ∀ p q, Option (Implementation spec p q) :=
+    (read : Certify spec) : Certify spec :=
   inspect? {width:=n,total:=true} (by
     intro r
     have h := ofWidth size r

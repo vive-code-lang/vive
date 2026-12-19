@@ -75,15 +75,15 @@ theorem removes (h : Body q removeCode 0) (r : Start) : (remove r).runs p q 2 :=
   rw [frame,entry_vacant_locals h.vacant]
   exact ⟨t,(step (h.site 0) open_).trans (ret (h.site 1)),rfl⟩
 
-def start? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation start p q) := do
+def start? [DecidableEq Instr] : Adapter.Certify start := fun _ q => do
   let h ← body? q startCode 0
   return ⟨⟨3,0⟩,starts h.down⟩
 
-def keep? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation keep p q) := do
+def keep? [DecidableEq Instr] : Adapter.Certify keep := fun _ q => do
   let h ← body? q keepCode 0
   return ⟨⟨3,0⟩,keeps h.down⟩
 
-def remove? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation remove p q) := do
+def remove? [DecidableEq Instr] : Adapter.Certify remove := fun _ q => do
   let h ← body? q removeCode 0
   return ⟨⟨2,0⟩,removes h.down⟩
 

@@ -75,8 +75,7 @@ def paths [DecidableEq Instr] (p : Checked) : Cases spec Label Mark (Payload Mar
       change x.val.inside ∧ x.val.fresh.len+x.val.tail.length ≤ x.val.fresh.cap
       exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp yes).1,by simp [Request.fresh,Capacity.State.len]⟩)
 
-def tagged? [DecidableEq Instr] (format : Edit.Format) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (tagged format) p q) :=
+def tagged? [DecidableEq Instr] (format : Edit.Format) : Certify (tagged format) := fun p q =>
   format.read? (paths p) (fun _ _ => ⟨_,rfl⟩) q
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths p).certify? q

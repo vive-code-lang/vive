@@ -30,7 +30,7 @@ private def lend (base : Cases (call : Probe.Input → Call) Bool W (Payload W D
       rw [Function.comp_apply,←base.meaning b x]
       simp only [Pattern.eval,includePolicy,slots _ _ (exact_ b x)] }
 
-def certify? [DecidableEq Instr] (take : Bool) (p : Checked) (q : CheckedProc) : Option (Implementation (spec take) p q) :=
+def certify? [DecidableEq Instr] (take : Bool) : Certify (spec take) := fun p q =>
   match take with
   | false => (lend (Borrow.paths .pair p) (fun _ _=>rfl)).certify? q
   | true => (lend (Erase.paths true p) (fun _ _=>rfl)).certify? q

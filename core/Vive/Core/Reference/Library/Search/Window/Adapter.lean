@@ -130,8 +130,7 @@ private theorem inside (d : Sample state) (h : state ≠ .reversed) :
   | beyond => exact decide_eq_false d.facts.2
   | ready => exact decide_eq_true (projected d.facts.1).2.1
 
-private def compare? (state : State) (q : Query) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env q (status := state)) f a b) :=
+private def compare? (state : State) (q : Query) : ReadComparison (env q (status := state)) := fun f a b =>
   match f,a,b with
   | .le, .ref .first, .ref .last => some ⟨state != .reversed,ordered⟩
   | .le, .ref .last, .ref .size =>
@@ -159,8 +158,7 @@ private def openChild (ordered : state ≠ .reversed) {s : Frame} (source : s.ob
       rw [UInt64.toNat_sub_of_le _ _ h,Span.project,dif_neg (by omega)]
       rfl⟩
 
-private def primitive (q : Query) (state : State) (op : Op) (s : Frame) (m : Nat) :
-    Option (Adapter.Effect (env q (status := state)) op s m) := do
+private def primitive (q : Query) (state : State) : ReadPrimitive (env q (status := state)) := fun op s m => do
   match op with
   | .len dst src =>
     if h : s.object? src = some (.atom .parent) then

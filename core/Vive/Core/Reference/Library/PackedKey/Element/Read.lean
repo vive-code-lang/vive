@@ -77,7 +77,7 @@ private theorem gets : (spec x).runs p q 12 := by
   exact next.before ((step (c.site 0) size).trans (step (c.site 1) test))
 
 omit c in
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   let c ← body? q code 8
   return ⟨⟨12,0⟩,fun x => gets x c.down⟩
 

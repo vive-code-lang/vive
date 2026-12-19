@@ -61,8 +61,7 @@ theorem Copies.executes (h : Copies p q) (r : Request) :
   rw [entry_vacant_locals h.body.vacant]
   exact run.extend (by omega)
 
-def range? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def range? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let worker ← Worker.find? p q 8 (Transfer.Bulk.read? p)
   let body ← body? q (code worker.name) 3
   let h : Copies p q := ⟨worker,body.down⟩

@@ -69,7 +69,7 @@ private theorem four (x : Group q s) (h : s≠.refused) :
   simp only [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' (prod_fit _ _ ((active x).mpr h))]
   exact decide_eq_decide.mpr (tiny x h)
 
-private def prim (q : Bool) (s : Stage) (op : Op) (f : Template Bool Unit) (m) : Option (Adapter.Effect (env q s) op f m) :=
+private def prim (q : Bool) (s : Stage) : ReadPrimitive (env q s) := fun op f m =>
   match op with
   | .divmod i j (.lit a) (.lit b) =>
     if h : b≠0 then some ⟨true,(f.set! i (lit (a/b))).set! j (lit (a%b)),m,fun _ => by

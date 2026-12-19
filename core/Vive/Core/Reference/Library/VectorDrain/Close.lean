@@ -69,7 +69,7 @@ theorem Closes.executes (h : Closes p q) (r : Request) : (close r).runs p q (12+
   rw [shape,Core.Compaction.unread_mk]
   exact walk h kept holes xs
 
-def close? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation close p q) := do
+def close? [DecidableEq Instr] : Adapter.Certify close := fun p q => do
   let h ← Closes.read? p q
   return ⟨⟨12,7⟩,h.executes⟩
 
@@ -100,7 +100,7 @@ theorem Discards.executes (worker : Discards p q) (r : Request) :
   rw [frame,entry_vacant_locals h.vacant]
   exact run.extend (by omega)
 
-def discard? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation discardAll p q) := do
+def discard? [DecidableEq Instr] : Adapter.Certify discardAll := fun p q => do
   let worker ← Discards.read? p q
   return ⟨⟨15,7⟩,worker.executes⟩
 

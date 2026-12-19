@@ -20,7 +20,7 @@ private theorem step (r : Given .full) : IR.Cmp.le.eval r.val.i.toUInt64 2305843
   rw [UInt64.toNat_ofNat_of_lt' (show r.val.i<2^64 by omega)]
   change r.val.i≤2^61-1;omega
 
-def compare (s : Phase) (op : IR.Cmp) (a b : Number F) : Option (Adapter.Comparison (world s) op a b) :=
+def compare (s : Phase) : ReadComparison (world s) := fun op a b =>
   match s,op with
   | .enter sz _,.le =>
     if h : a=.ref n ∧ b=.ref size then some ⟨sz,fun r=>by rw [h.1,h.2];exact enter r⟩ else none
@@ -39,7 +39,7 @@ private theorem fragment (r : Given (.tail k)) : r.val.x.count &&& 7=k.val.toUIn
   rw [←(last r).2.2]
   simpa [Request.tail,Request.n] using Extent.tailSize _ r.val.x.count.toNat_lt
 
-def calculate (s : Phase) (op : IR.Bin) (a b : Number F) : Option (Calculation (world s) op a b) :=
+def calculate (s : Phase) : ReadCalculation (world s) := fun op a b =>
   match s,op with
   | .tail t,.band =>
     if h : a=.ref n ∧ b=.lit 7 then some ⟨.lit t.val.toUInt64,fun r=>by rw [h.1,h.2];exact fragment r⟩

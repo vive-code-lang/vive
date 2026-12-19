@@ -30,7 +30,7 @@ theorem reserve (r : Request) (more_ : r.more) (got : liveAt slots p = .ok (view
   all_goals simp [runOp,destinationOp,arena_,pos,Request.final,Request.store,Request.ok,more_,Request.reserved,
     Request.arena,Destination.claim?,cell,word,bind,Except.bind,pure,Except.pure]
 
-private def primitive (op : Op) (s : State) (m : Nat) : Option (Adapter.Effect (@env more ok) op s m) :=
+private def primitive : ReadPrimitive (@env more ok) := fun op s m =>
   match op with
   | .len d i =>
     if h : s.object? i = some .jobs then

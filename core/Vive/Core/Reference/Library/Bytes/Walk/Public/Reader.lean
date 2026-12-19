@@ -30,7 +30,7 @@ private theorem recovery (x : Input k) : IR.Cmp.eq.eval x.val.flow.val.toUInt64 
   apply Bool.eq_iff_iff.mpr
   simp [IR.Cmp.eval,←UInt64.toNat_inj,Point.repr small,←enabled x]
 
-private def compare? (k : Branch) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env k) op a b) :=
+private def compare? (k : Branch) : ReadComparison (env k) := fun op a b =>
   match op,a,b with
   | .eq,.ref (.param .flow),.lit n =>
     if h : n = 1 then some ⟨k.enabled,fun x => by cases h; exact recovery x⟩ else none
@@ -38,7 +38,7 @@ private def compare? (k : Branch) (op : IR.Cmp) (a b : Number Mark) : Option (Co
     if h : limit a ≤ n then some ⟨true,fun x => decide_eq_true (UInt64.le_trans (bounded x.val a) h)⟩ else none
   | _,_,_ => none
 
-private def calculate? (k : Branch) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (env k) op a b) :=
+private def calculate? (k : Branch) : ReadCalculation (env k) := fun op a b =>
   match op,a,b with
   | .mul,.ref (.param .length),.lit n =>
     if h : n = 100 then some ⟨.ref .scaled,fun x => by

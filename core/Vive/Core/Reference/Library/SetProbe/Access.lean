@@ -47,7 +47,7 @@ private theorem borrow {policy : RunPolicy} (x : Input K (.visit b)) (h : f.obje
   simp only [runOp,addr,hold,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' fit,data,Env.put]
   rfl
 
-def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (world K k) op f m) :=
+def primitive (k : Phase) : ReadPrimitive (world K k) := fun op f m =>
   match k,op with
   | v,.load j i p =>
     if h : atMeta f i ∧ f.number? p=some (.ref .ptr) then load v f m j i p h.1 h.2 else none

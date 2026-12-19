@@ -25,7 +25,7 @@ theorem Finishes.empty (h : Finishes q) (r : Request) (noItems : r.value.pending
   have done_ := h.executes (p:=p) ⟨r,by rw [noItems]; decide⟩
   simpa only [finish,Adapter.Call.runs,noItems,beq_self_eq_true,↓reduceIte] using done_
 
-def finish? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation finish p q) := do
+def finish? [DecidableEq Instr] : Adapter.Certify finish := fun _ q => do
   let h ← body? q finishCode 2
   return ⟨⟨5,0⟩,Finishes.executes h.down⟩
 

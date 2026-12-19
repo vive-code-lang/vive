@@ -99,8 +99,7 @@ theorem meaning (q : Query) (y : Sample s) : (pattern q s).eval (world s y)=spec
 
 private def entry := loan (.tuple [.word (.ref .start),.word (.ref .size),.atom .value])
 
-private def primitive (s : State) (op : Op) (f : Template Mark Data) (m : Nat) :
-    Option (Adapter.Effect (world s) op f m) := match op with
+private def primitive (s : State) : ReadPrimitive (world s) := fun op f m => match op with
   | .len .. => f.length? (.ref (.atom .rows)) .length (fun y=>⟨_,y.r.pool.length rfl,rfl⟩)
   | .drop i => f.release? (.atom .index) 0 1 (fun _=>rfl) <|> structured? env (.drop i) f m
   | .borrowCell dst i a =>

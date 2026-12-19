@@ -57,7 +57,7 @@ def paths [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (k : Mode) (p 
 def remove (x : Remove.Sample true K) : Call :=
   ⟨#[some (ticket x.table x.query true x.read),none,none],x.mem,x.policy,x.bound,true,
     #[none,some ((Remove.result x.table x.key).owner x.read),some (KeyForm.stored x.key)],x.mem⟩
-def remove? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation (remove (K:=K)) p q) := do
+def remove? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] : Certify (remove (K:=K)) := fun p q => do
   let c ← (Remove.reader (K:=K) p true).check q #[.object (mark true),.vacant,.vacant]
     #[.vacant,Remove.map true,.object (.atom .key)] true
   return ⟨c.cost,fun x => by

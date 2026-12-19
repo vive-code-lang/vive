@@ -29,7 +29,7 @@ theorem View.executes (h : View q) (r : Request) : (slice r).runs p q 4 := by
   exact (step (h.site 0) borrow).trans ((step (h.site 1) view).trans
     ((step (h.site 3) end_).trans (ret (h.site 2))))
 
-def view? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation slice p q) := do
+def view? [DecidableEq Instr] : Adapter.Certify slice := fun _ q => do
   let cert ← body? q viewCode 1
   return ⟨⟨4,0⟩,View.executes cert.down⟩
 

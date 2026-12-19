@@ -71,8 +71,7 @@ private theorem seam {first dest : Arg} (x : Input α k) (cross : k.cross) (f : 
   rw [src.move from_ to_ (v.position rt) (v.position lt) live (v.vacancy_at lt),
     v.moving_hole lt rt adj,Env.put]; rfl
 
-def movement (k : Route) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) (k:=k)) op f m) := match op with
+def movement (k : Route) : ReadPrimitive (env (α:=α) (k:=k)) := fun op f m => match op with
   | .smoveWithin i a b c =>
     slide? k (k.leg true) (fun x => path x true) i a b c f m <|>
     slide? k (k.leg false) (fun x => path x false) i a b c f m

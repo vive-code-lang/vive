@@ -81,7 +81,7 @@ private theorem zeroed : (spec x).runs p q 10 := by
   exact e
 
 omit c in
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let a ← Worker.find? p q 0 (fun w => body? w Extent.code 3)
   let c ← body? q (code a.name) 3
   return ⟨⟨10,0⟩,fun x => zeroed x a c.down⟩

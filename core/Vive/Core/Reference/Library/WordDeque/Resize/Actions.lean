@@ -56,7 +56,7 @@ private theorem put (x : Active α .resize t) (f : Frame) (h : f.object? i = som
   rw [slot.put (position x p) (ok.position r.bounded) (ok.gap_empty r.live r.bounded) live,
     ok.fill_gap r.live (Nat.le_refl _),added,Env.put,Env.put]; rfl
 
-private def changing (k : Kind) (s : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) k s) op f m) :=
+private def changing (k : Kind) (s : Phase) : ReadPrimitive (env (α:=α) k s) := fun op f m =>
   match k,s,op with
   | .resize,.start t,op => (prepared t).effect? op f m
   | .cut,.loop _,.stake i a j =>

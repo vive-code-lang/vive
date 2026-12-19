@@ -37,7 +37,6 @@ def resume (v : Held) : Call :=
 inductive Mark where | offset | next | mode deriving DecidableEq
 inductive Data where | active | other | item deriving DecidableEq
 private abbrev Part := Payload Mark Data
-private abbrev Frame := Structured Mark Data
 private def owner : Part := .atom .active
 private def other : Part := .atom .other
 private def item : Part := .atom .item
@@ -53,7 +52,7 @@ private def env (x : Input) : Env Mark Data where
 private abbrev world := World.structured env
 private def reader (p : Checked) : Reader world p where primitive := structured? env
 
-def start? (k : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation (start k) p q) := do
+def start? (k : Mode) : Certify (start k) := fun p q => do
   let out := token (cursor (.lit 0)) (.lit k.code)
   let c ← (reader p).check q #[owner.symbol,other.symbol,.vacant] #[.vacant,.vacant,out] true
   return ⟨c.cost,c.executes⟩
@@ -77,7 +76,7 @@ private def path (p : Checked) (b) : Reader (branch b) p :=
       | .eq,.ref .mode,.lit n =>
         if h : n=4 then some ⟨b,fun x => by subst n;exact (right x.val.mode).trans x.property⟩ else none
       | _,_,_ => none}
-def close? (p : Checked) (q : CheckedProc) : Option (Implementation close p q) :=
+def close? : Certify close := fun p q =>
   let c : Cases close Bool Mark Part p := ⟨[false,true],by decide,swapped,branch,pattern,meaning,path p⟩
   c.certify? q
 
@@ -89,7 +88,7 @@ private def worker (p : Checked) : Summarize borrowing p := fun q f m => do
     return ⟨true,#[.vacant,restored.symbol],0,c.cost,false,fun x => by
       rw [h.1,h.2];exact c.executes ⟨x.val.active,x.property⟩,by intro z;contradiction⟩
   none
-def resume? (p : Checked) (q : CheckedProc) : Option (Implementation resume p q) := do
+def resume? : Certify resume := fun p q => do
   let r : Reader borrowing p := {(reader p).specialize Subtype.val with worker:=worker p}
   let c ← r.check q #[token item (.ref .mode),.vacant] #[.vacant,token restored (.ref .mode)] true
   return ⟨c.cost,c.executes⟩

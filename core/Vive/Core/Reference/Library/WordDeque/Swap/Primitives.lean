@@ -80,8 +80,7 @@ private theorem put (x : Input α q s) (ok : q.eligible x.val) (held : f.object?
     x.val.valid.filled ok.1 (Operation.other ok)
   rw [slot.put (secondAddr x ok pos) (secondBound x ok) empty key,saved,placed,Env.put,Env.put]; rfl
 
-def primitive (q : Operation) (s : Tags) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) (q:=q) (t:=s)) op f m) := do
+def primitive (q : Operation) (s : Tags) : ReadPrimitive (env (α:=α) (q:=q) (t:=s)) := fun op f m => do
   if ok : s.ok q then
     match op with
     | .shas i a =>

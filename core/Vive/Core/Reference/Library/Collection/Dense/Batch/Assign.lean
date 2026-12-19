@@ -119,8 +119,7 @@ theorem Assigns.executes (h : Assigns p q) (r : Request) : r.assign.runs p q (h.
     have done := ((h.replace r m).before (step (h.body.site 5) grant)).before begin_
     exact done.extend (by unfold Adapter.Cost.bound;omega)
 
-def assign? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.assign p q) := do
+def assign? [DecidableEq Instr] : Adapter.Certify Request.assign := fun p q => do
   let w ← Worker.find? p q 6 (Truncate.clear? p)
   let b ← body? q (code w.target) 2
   let h : Assigns p q := ⟨w,b.down⟩

@@ -55,8 +55,7 @@ private def le (s : Route) (a b : Mark) (cond : Prop) [Decidable cond]
     change IR.Cmp.le.eval (loc x a).toUInt64 (loc x b).toUInt64 = _
     rw [cmp_le (bounded x a) (bounded x b)]
     simp only [h x]⟩
-def compare (s : Route) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (α:=α) (s:=s)) op a b) := match op,a,b with
+def compare (s : Route) : ReadComparison (env (α:=α) (s:=s)) := fun op a b => match op,a,b with
   | .le,.ref .len,.ref .high => some (le s .len .high _ oneRun)
   | .le,.ref .high,.ref .free =>
     if h : s ≠ .keep then some (le s .high .free _ (fun x => first x h)) else none
@@ -79,8 +78,7 @@ private theorem interval (x : Input α s) (k : Mark) :
     (env x).number (key (position s)) + (env x).scalar k = (dest (ring x) s+loc x k).toUInt64 := by
   rw [address,place]; exact (UInt64.ofNat_add ..).symm
 
-def calculate (s : Route) (op : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (α:=α) (s:=s)) op a b) := match op,a,b with
+def calculate (s : Route) : ReadCalculation (env (α:=α) (s:=s)) := fun op a b => match op,a,b with
   | .sub,.ref .cap,.ref .head => some ⟨.ref .high,fun x => word_sub x.val.valid.head_le⟩
   | .sub,.ref .cap,.ref .len => some ⟨.ref .free,fun x => word_sub x.val.valid.bound⟩
   | .sub,.ref .len,.ref .high =>

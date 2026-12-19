@@ -90,7 +90,7 @@ theorem executes : a.spec.runs p q ((cost g).bound a.spec.units) := by
     simp only [cost,Adapter.Cost.bound,Loop.fuel,spec];omega
   rw [fuel]; exact call.before ((step (g.body.site 0) unpack).trans (step (g.body.site 1) len))
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let reserve ← Library.Worker.find? p q 2 (Reserve.worker? p · .reserve Value)
   let move ← Library.Worker.find? p q 6 (Loop.inspect? p)
   let g := Kernel.mk reserve move (←body? q (code q reserve.name move.name) 7).down

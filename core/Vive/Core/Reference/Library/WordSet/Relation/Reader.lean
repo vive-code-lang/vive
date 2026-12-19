@@ -98,7 +98,7 @@ private def paths [Laws K] (q) (p : Checked) (calls : (b : Bool) → Summarize (
     compare f x y := match f,x,y with
       | .lt,.ref (.size true),.ref (.size false) => some ⟨b,compare⟩
       | _,_,_ => none }⟩
-private def primary? [Laws K] [Hash.Select K] [Find.Compare K] (q) (p : Checked) (proc : CheckedProc) : Option (Implementation (spec (K:=K) q) p proc) :=
+private def primary? [Laws K] [Hash.Select K] [Find.Compare K] (q) : Certify (spec (K:=K) q) := fun p proc =>
   (paths q p (fun b => worker q b p)).certify? proc
 private def reverseCall (b) (c : Implementation (spec (K:=K) .subset) p proc) :
     Summary (world K .superset b) p (entry (world K .superset b) proc (frame true .vacant)) 0 :=
@@ -109,7 +109,7 @@ private def reverse [Laws K] [Hash.Select K] [Find.Compare K] (p : Checked) (b) 
     let c ← primary? .subset p proc
     return h.1 ▸ h.2 ▸ reverseCall b c
   none
-def certify? [Laws K] [Hash.Select K] [Find.Compare K] (q : Query) (p : Checked) (proc : CheckedProc) : Option (Implementation (spec (K:=K) q) p proc) :=
+def certify? [Laws K] [Hash.Select K] [Find.Compare K] (q : Query) : Certify (spec (K:=K) q) := fun p proc =>
   match q with
   | .superset => (paths .superset p (reverse p)).certify? proc
   | other => primary? other p proc

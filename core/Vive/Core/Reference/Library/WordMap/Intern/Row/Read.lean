@@ -30,8 +30,7 @@ private theorem dispose (y : Run (K:=K) b) (ok : b.ok) (kept : !b.reserve) :
   · change _ = release y.x.rows.item (release (KeyForm.stored y.x.query) y.x.room.mem)
     rw [y.prev kept];rfl
 
-private def primitive (b : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world (K:=K) b) op f m) := match op with
+private def primitive (b : Phase) : Adapter.ReadPrimitive (world (K:=K) b) := fun op f m => match op with
   | .slen .. => f.indexedLength? (.atom .cells) .count fun _ => .direct
   | .len .. =>
     f.length? (.atom .rows) .length (fun _=>⟨_,rfl,rfl⟩) <|>

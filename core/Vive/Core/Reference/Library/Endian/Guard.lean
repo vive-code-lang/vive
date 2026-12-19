@@ -34,7 +34,7 @@ private theorem bound (v : UInt8) (h : (255:UInt64) ≤ k) : IR.Cmp.le.eval v.to
   rw [UInt64.le_iff_toNat_le,UInt8.toNat_toUInt64]
   exact Nat.le_trans (Nat.le_of_lt_succ v.toNat_lt) (UInt64.le_iff_toNat_le.mp h)
 
-def compare (s : Format) (t : Route) (op : IR.Cmp) (a b : Key) : Option (Comparison (env s t) op a b) :=
+def compare (s : Format) (t : Route) : ReadComparison (env s t) := fun op a b =>
   match s,t,op,a,b with
   | _,.zero,.le,.lit k,.ref .input => if h : k=1 then some ⟨false,fun x => by subst k; exact small x⟩ else none
   | _,.large,.le,.lit k,.ref .input => if h : k=1 then some ⟨true,fun x => by subst k; exact nonzero x⟩ else none

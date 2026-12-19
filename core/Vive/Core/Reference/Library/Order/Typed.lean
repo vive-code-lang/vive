@@ -55,8 +55,7 @@ private def relation? (r : Reader (env k) p) (h : d.narrow = some t) (f : IR.Cmp
       rfl⟩
   | _,_ => none
 
-def typed? (r : Reader (env k) p) (h : d.narrow = some t) (op : Op) (s : Structured Mark ArgName) (m : Nat) :
-    Option (Adapter.Effect (env k) op s m) :=
+def typed? (r : Reader (env k) p) (h : d.narrow = some t) : ReadPrimitive (env k) := fun op s m =>
   match op with
   | .scalar dst (.integer ⟨fn,src,out⟩ (.reg a) (.reg b)) => do
     if eq : src = t.rep ∧ out = .word then

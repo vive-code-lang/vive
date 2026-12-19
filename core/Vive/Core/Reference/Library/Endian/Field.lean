@@ -83,7 +83,7 @@ private theorem invalidWidth (x : Input t) (bad : t = .zero ∨ t = .large) :
     simp [widths,IntDomain.contains,IntDomain.decode_word] <;> omega
   simp [IntOp.eval,IntFn.checked,rejected]
 
-def primitive (s : Format) (t : Route) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env s t) op f m) :=
+def primitive (s : Format) (t : Route) : ReadPrimitive (env s t) := fun op f m =>
   match t,op,m with
   | t,.scalar dst (.integer ⟨.bits,src,dom⟩ (.reg i) (.lit 0)),m => recode s t f m dst i src dom
   | t,.scalar dst (.integer ⟨.cast,src,dom⟩ (.reg i) (.lit 0)),m =>

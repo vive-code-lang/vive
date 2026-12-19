@@ -109,8 +109,7 @@ theorem Certificate.executes (h : Certificate p q) (x : Input) :
     (begin_ x).runs p q (h.cost.bound (x.dst.len+x.src.len)) :=
   ((bounded h x).before (inspect h x)).extend (by unfold quota cost Adapter.Cost.bound;dsimp;omega)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation begin_ p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify begin_ := fun p q => do
   let proof ← certify? p q
   return ⟨proof.cost,proof.executes⟩
 

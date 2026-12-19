@@ -50,8 +50,7 @@ theorem Shape.reserved (h : Shape q true) (r : Request) :
     have result := h.run (p:=p) (r:=r) ok
     exact (result.before before_).extend (by omega)
 
-def reserved? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Reserved p q) := do
+def reserved? [DecidableEq Instr] : Adapter.Certify Reserved := fun _ q => do
   let b ← body? q (prelude true "" ++ loop true) (index true)
   return ⟨⟨9,6⟩,Shape.reserved b.down⟩
 open BufferRepeat.Resize (Reserve provider?)
@@ -89,8 +88,7 @@ theorem Grows.executes (h : Grows p q) (r : Request) :
   rw [entry_vacant_locals h.body.vacant]
   exact (result.before (step (h.body.site 0) len)).extend (by unfold outcome; omega)
 
-def ordinary? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Ordinary p q) := do
+def ordinary? [DecidableEq Instr] : Adapter.Certify Ordinary := fun p q => do
   let w ← Worker.find? p q 1 (provider? p)
   let b ← body? q (prelude false w.name ++ loop false) (index false)
   let h : Grows p q := ⟨w,b.down⟩

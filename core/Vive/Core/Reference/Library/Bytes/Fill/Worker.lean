@@ -91,7 +91,7 @@ private def scalar? (p : Checked) (proc : CheckedProc) (pc low high : Nat) :
     simp only [Call.runs,spec,Cost.bound,Nat.add_assoc]
     exact go (sweep.runs r.val saved)⟩
 
-def read? (p : Checked) (proc : CheckedProc) : Option (Implementation spec p proc) := do
+def read? : Certify spec := fun p proc => do
   let fast ← (reader p true).check proc fields fields true (final:=1)
   for pc in [:proc.code.size] do
     if let some (lo,hi) := Edit.Loop.iterators proc.code[pc]! then

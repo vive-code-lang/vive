@@ -31,8 +31,7 @@ def point (c : Contract) (r : Input) (ok : full (c.spec r)) : Domain c := ⟨r,b
   simp [choices,admitted,classify,Diagram.outcome]
   exact ⟨ok,c.result.trace_consistent (Question.test r)⟩⟩
 def certifyTrips? (trips : Nat) (c : Contract) (encode : I → Input) (spec : I → Adapter.Call)
-    (h : ∀ x,c.spec (encode x)=spec x) (width : ∀ x, full (spec x)) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation spec p q) := do
+    (h : ∀ x,c.spec (encode x)=spec x) (width : ∀ x, full (spec x)) : Adapter.Certify spec := fun p q => do
   let f := family c p
   let checked ← {f with reader:=fun b => {(f.reader b) with trips}}.certify? q
   return ⟨checked.cost,fun x => by

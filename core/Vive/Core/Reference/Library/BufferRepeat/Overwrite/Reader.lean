@@ -109,8 +109,7 @@ theorem Writes.executes : r.spec.runs p q (17+3*r.spec.units) := by
     simp only [Adapter.Call.runs,Request.spec,no,Bool.false_eq_true,↓reduceIte] at init ⊢
     exact ⟨r.measured,init.trans (ret (h.body.site 8)),r.publicSlots⟩
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let h ← Writes.read? p q
   return ⟨⟨17,3⟩,h.executes⟩
 end Vive.Core.Reference.Library.BufferRepeat.Overwrite

@@ -113,8 +113,8 @@ def Test.text (d : Test) :=
 
 variable [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr]
 
-private def case? (o : Offers K) (d : Test) (b : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (fun x : Subtype (chooses (K:=K) d b) => apply o (b==d.yes) x.val) p q) :=
+private def case? (o : Offers K) (d : Test) (b : Bool) :
+    Certify (fun x : Subtype (chooses (K:=K) d b) => apply o (b==d.yes) x.val) := fun p q =>
   let c := (Write.paths (K:=K) p (action (b==d.yes))).restrict (chooses d b)
   let r := fun (k : Write.Case) =>
     let prior := c.reader k
@@ -125,7 +125,7 @@ private def case? (o : Offers K) (d : Test) (b : Bool) (p : Checked) (q : Checke
       primitive := fun op f m => prior.primitive op f m <|> snapshot.effect? op f m}
   ({c with reader := r}).project? (layout o) q
 
-def certify? (o : Offers K) (d : Test) (p : Checked) (q : CheckedProc) : Option (Implementation (spec o d) p q) := do
+def certify? (o : Offers K) (d : Test) : Certify (spec o d) := fun p q => do
   let a ← case? o d true p q
   let b ← case? o d false p q
   return ⟨a.cost.join b.cost,fun x => by

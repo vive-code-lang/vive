@@ -90,8 +90,7 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Copies p
   let worker ← Worker.find? p q 11 (Bulk.read? p)
   let b ← body? q (code worker.name) 3
   return ⟨worker,b.down⟩
-def copy? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def copy? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let h ← read? p q
   return ⟨⟨15,8⟩,h.executes⟩
 end Vive.Core.Reference.Library.ByteCopy.Transfer

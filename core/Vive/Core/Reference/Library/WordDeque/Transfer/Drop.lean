@@ -91,8 +91,7 @@ private theorem executes (b : Body q code 0) (r : Request Value) :
     rw [←release]; rfl
   exact ⟨_,(step (b.site 0) free).trans (ret (b.site 1)),rfl⟩
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   return ⟨cost,executes (←body? q code 0).down⟩
 
 end Vive.Core.Reference.Library.WordDeque.Transfer.Drop

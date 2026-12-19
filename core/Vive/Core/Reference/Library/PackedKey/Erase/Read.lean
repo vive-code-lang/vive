@@ -43,8 +43,7 @@ private def worker? [DecidableEq Instr] (b : Bool) (p : Checked) :
         exact c.executes (sample x),by intro no;contradiction⟩
   none
 
-private def primitive (b : Bool) (op : Op) (f : WordMap.Remove.Frame) (m : Nat) :
-    Option (Adapter.Effect (world b) op f m) :=
+private def primitive (b : Bool) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .drop j => f.release? (.atom .key) 0 1 (fun _=>rfl) <|> structured? (env b) (.drop j) f m
   | op => structured? (env b) op f m

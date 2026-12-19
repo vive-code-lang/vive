@@ -52,7 +52,7 @@ theorem returned (t : Target) (d : Request) (f : Frame) (x : Given b) :
       t.output ((world b x).slots f) none (some (d.result x.val).table) (some (if t.edit.shared then (d.result x.val).item.reference else (d.result x.val).item)) := by
   unfold installed Target.output
   cases t.edit <;> simp only [Edit.shared,Bool.false_eq_true,↓reduceIte,Adapter.Env.put] <;> rfl
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) := do
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m => do
   let ⟨t,e⟩ ← target? op
   let ⟨d,sound⟩ ← prepare? t f
   let ⟨ok,decision⟩ ← ask b (.edit d)

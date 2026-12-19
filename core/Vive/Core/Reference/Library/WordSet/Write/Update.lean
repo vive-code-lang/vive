@@ -66,7 +66,7 @@ private theorem put (x : Group K k) (y : k.adds) (h : f.object? i=some (.atom (r
     exact e.live key rfl
   dsimp only; rw [have_.put pos size (Supply.old (sound x)) value,Env.put,Env.put]; rfl
 
-def place? (k : Path true) (yes : k.adds) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (env K k) op f m) :=
+def place? (k : Path true) (yes : k.adds) : ReadPrimitive (env K k) := fun op f m =>
   match op with
   | .load j i p =>
     if h : f.object? i=some (.atom (dir k)) then

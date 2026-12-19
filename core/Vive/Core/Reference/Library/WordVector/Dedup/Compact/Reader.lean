@@ -49,7 +49,7 @@ theorem Certificate.compacts (c : Certificate p q) (r : Receiver) :
   change ticks+11*xs.length+7 ≤ 7+15*xs.length
   omega
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let c ← certify? p q
   return ⟨c.cost,c.compacts⟩
 

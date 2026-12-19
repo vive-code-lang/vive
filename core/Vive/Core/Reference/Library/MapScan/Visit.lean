@@ -8,7 +8,6 @@ open Adapter
 inductive Mark where | mask | width | start | pos | left | rest | hash deriving DecidableEq
 inductive Data where | row | hole | key | item deriving DecidableEq
 private abbrev Part := Payload Mark Data
-private abbrev Frame := Structured Mark Data
 private def num (m : Mark) : Part := .word (.ref m)
 private def state (hole : Bool) : Part :=
   if hole then .tuple [.atom .hole,num .mask,num .pos,num .rest]
@@ -33,7 +32,7 @@ private theorem meaning (b) (v : Input b) : (pat b).eval (world b v)=spec v.val 
   have hit : v.val.hit.isSome=b := v.property
   unfold spec;rw [hit];cases b <;> rfl
 
-private def primitive (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op f m =>
   match b,op with
   | true,.sfind j i a w =>
     if h : f.object? i=some (.atom .row) ∧ f.number? a=some (.ref .start) ∧ f.number? w=some (.ref .width) then
@@ -81,7 +80,7 @@ private def reader (p : Checked) (b) : Reader (world b) p where
         rw [e,UInt64.add_sub_cancel]⟩ else none
     | _,_,_,_ => none
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+def certify? : Certify spec := fun p q =>
   let paths : Cases spec Bool Mark Part p := ⟨[false,true],by decide,live,world,pat,meaning,reader p⟩
   paths.certify? q
 end Vive.Core.Reference.Library.MapScan.Mutable

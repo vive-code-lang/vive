@@ -51,7 +51,7 @@ private theorem drop (x : Live K true) (h : f.object? i=some .key) :
     runOp policy (e.slots f) m (.drop i)=.ok ⟨true,e.slots (f.set! i .vacant),m⟩ := by
   have key : liveAt ((live K true x).slots f) i=.ok (.reference (WordDeque.Resident.value x.val.key)) := (live K true x).held h
   simp only [runOp,key,Env.put,release,bind,Except.bind,pure,Except.pure]; rfl
-def payload? (k : Kind d) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (scan K k) op f m) :=
+def payload? (k : Kind d) : ReadPrimitive (scan K k) := fun op f m =>
   match d,k,op with
   | true,.word,.borrowCell i j p =>
     if h : f.object? j=some .src ∧ f.number? p=some (.ref .i) then

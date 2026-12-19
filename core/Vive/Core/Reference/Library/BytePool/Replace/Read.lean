@@ -12,8 +12,7 @@ private def compare (b : Bool) (op : IR.Cmp) (lhs rhs : Number Mark) : Option (C
   | .lt,.ref .id,.ref .count => some ⟨b,fun x=>x.val.guard_.trans x.property⟩
   | _,_,_ => none
 
-private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) :
-    Option (Adapter.Effect (world b) op s m) :=
+private def primitive (b : Bool) : ReadPrimitive (world b) := fun op s m =>
   match op with
   | .len .. =>
     s.length? (.atom .rows) .count fun x=>by

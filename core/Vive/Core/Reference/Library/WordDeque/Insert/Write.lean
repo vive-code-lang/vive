@@ -43,7 +43,7 @@ private theorem put (x : Input α s) (ok : q.accepted x.val) (f : Frame) (src : 
     valid.filling_hole idx space _
   rw [store.put addr (valid.position range) empty live,effect,set,Env.put,Env.put]; rfl
 
-def write (q : Operation) (s : Label) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) q (s := s)) op f m) :=
+def write (q : Operation) (s : Label) : ReadPrimitive (env (α:=α) q (s := s)) := fun op f m =>
   match op with
   | .sput i a j =>
     if h : s.ok q ∧ f.object? i = some (.atom (slot q)) ∧ f.number? a = some (.ref (position q)) ∧

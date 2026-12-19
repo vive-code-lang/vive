@@ -145,7 +145,7 @@ theorem Begins.executes (h : Begins p q) (x : Input) : (begin_ x).runs p q (38+6
   · rw [if_neg good,Rearrange.Rotate.refusal]
     split <;> first | omega | split <;> omega
 
-def begin? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation begin_ p q) := do
+def begin? [DecidableEq Instr] : Adapter.Certify begin_ := fun p q => do
   let cert ← Begins.read? p q
   return ⟨⟨38,6⟩,cert.executes⟩
 

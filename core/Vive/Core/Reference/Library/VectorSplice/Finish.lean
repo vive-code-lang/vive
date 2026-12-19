@@ -141,8 +141,7 @@ theorem Certificate.executes (h : Certificate p q) (x : Finishing) :
     exact (recover.before (step (h.body.site 0) split_)).extend (by
       simp only [w,r,cost,Adapter.Cost.bound];omega)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation finish p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify finish := fun p q => do
   let proof ← certify? p q
   return ⟨proof.cost,proof.executes⟩
 

@@ -41,7 +41,7 @@ theorem Recovery.executes (h : Recovery p q) (r : Request) : (remaining r).runs 
   simp only [Core.Compaction.Finish.cost,Core.Compaction.pending_size]
   split <;> omega
 
-def recover? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation remaining p q) := do
+def recover? [DecidableEq Instr] : Adapter.Certify remaining := fun p q => do
   let cert ← Recovery.read? p q
   return ⟨⟨7,2⟩,cert.executes⟩
 

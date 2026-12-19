@@ -33,8 +33,7 @@ theorem holds (r : Metrics env key α) (x : I) (h : located f i key) :
   | inl a => left; rw [←r.stored x]; exact (env x).structured.held a
   | inr a => right; rw [←r.stored x]; exact (env x).structured.held a
 
-def effect? [DecidableEq W] [DecidableEq V] (r : Metrics env key α) (op : Op) (f : Structured W V) (m : Nat) :
-    Option (Adapter.Effect env.structured op f m) :=
+def effect? [DecidableEq W] [DecidableEq V] (r : Metrics env key α) : ReadPrimitive env.structured := fun op f m =>
   match op with
   | .slen j i =>
     if h : located f i key then

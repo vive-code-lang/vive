@@ -19,15 +19,24 @@ abbrev Calculation (e : World I W V) (f : IR.Bin) (a b : Number W) :=
 /-- The offset is a machine word and the symbolic base is a natural number. -/
 theorem word_sum (base : Nat) (offset : UInt64) : base.toUInt64 + offset = (base+offset.toNat).toUInt64 := by simp
 
+abbrev ReadComparison (e : World I W V) :=
+  (f : IR.Cmp) → (a b : Number W) → Option (Comparison e f a b)
+
+abbrev ReadCalculation (e : World I W V) :=
+  (f : IR.Bin) → (a b : Number W) → Option (Calculation e f a b)
+
+abbrev ReadPrimitive (e : World I W V) :=
+  (op : Op) → (s : Template W V) → (m : Nat) → Option (Effect e op s m)
+
 abbrev Summarize (e : World I W V) (p : Checked) :=
   (proc : CheckedProc) → (s : Template W V) → (m : Nat) → Option (Summary e p (entry e proc s) m)
 
 structure Reader (e : World I W V) (p : Checked) where
   /-- Extra passes for a loop whose trip count is fixed within this class of inputs. -/
   trips : Nat := 0
-  compare : (f : IR.Cmp) → (a b : Number W) → Option (Comparison e f a b) := fun _ _ _ => none
-  calculate : (f : IR.Bin) → (a b : Number W) → Option (Calculation e f a b) := fun _ _ _ => none
-  primitive : (op : Op) → (s : Template W V) → (m : Nat) → Option (Effect e op s m) := fun _ _ _ => none
+  compare : ReadComparison e := fun _ _ _ => none
+  calculate : ReadCalculation e := fun _ _ _ => none
+  primitive : ReadPrimitive e := fun _ _ _ => none
   worker : Summarize e p := fun _ _ _ => none
   window? : (s : Template W V) → (args : List Nat) → (windows : List CallWindow) →
     Option (Binding e s args windows) := fun _ _ _ => none
@@ -57,7 +66,7 @@ private def prepare? (r : Reader e p) (s : Template W V) (args : List Nat) :
 /-- The tests `x < y` and `y ≤ x` take opposite edges. Equality survives a swap. -/
 private def dual : IR.Cmp → IR.Cmp | .eq => .eq | .lt => .le | .le => .lt
 
-def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+def eitherOrder (r : Reader e p) : ReadComparison e := fun f a b =>
   r.compare f a b <|> do
     let ⟨v,eq⟩ ← r.compare (dual f) b a
     return ⟨if f == .eq then v else !v,fun x => by
@@ -65,7 +74,7 @@ def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Compari
       have h := IR.WordRelation.flip_sound ((IR.Cmp.edge_iff ..).mpr (eq x))
       cases f <;> cases v <;> exact h⟩
 
-private def equivalent (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+private def equivalent (r : Reader e p) : ReadComparison e := fun f a b =>
   eitherOrder r f a b <|> do
     let z ← wordTest? f a b
     let via (g : IR.Cmp) (k : UInt64) : Option (Comparison e f a b) := do
@@ -83,7 +92,7 @@ private def equivalent (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (
     -- Checking the interval rejects the wrapped successor of the largest word.
     via .eq 0 <|> via .le z.limit <|> via .lt (z.limit+1)
 
-private def cmp (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+private def cmp (r : Reader e p) : ReadComparison e := fun f a b =>
   match a,b with
   | .lit x, .lit y => some ⟨f.eval x y, fun _ => rfl⟩
   | x,y =>
@@ -102,7 +111,7 @@ where
   flip (f : IR.Bin) (comm : ∀ x y, f.eval x y = f.eval y x) : Option (Calculation e f a b) :=
     (r.calculate f b a).map fun c => ⟨c.val,fun x => (comm _ _).trans (c.property x)⟩
 
-private def bin (r : Reader e p) (f : IR.Bin) (a b : Number W) : Option (Calculation e f a b) :=
+private def bin (r : Reader e p) : ReadCalculation e := fun f a b =>
   match a,b with
   | .lit x, .lit y => some ⟨.lit (f.eval x y), fun _ => rfl⟩
   | x,y => r.calculate f x y <|> transpose r x y f
@@ -217,7 +226,7 @@ private def integer? (r : Reader e p) (f : IntOp) (a b : Number W) : Option (Int
     none
   | _,_,_ => none
 
-private def scalar? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) : Option (Effect e op s m) :=
+private def scalar? (r : Reader e p) : ReadPrimitive e := fun op s m =>
   match op with
   | .scalar dst (.copy src) => do
     let ⟨sym,h,filled⟩ ← occupied? s src
@@ -250,8 +259,7 @@ private def scalar? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) : Op
   | _ => none
 
 /-- Check one local primitive using the symbolic inputs and library-specific facts. -/
-@[nospecialize] def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
-    Option (Effect e op s m) := do
+@[nospecialize] def effect? (r : Reader e p) : ReadPrimitive e := fun op s m => do
   match op with
   | .set dst arg =>
     let some ⟨a,h⟩ := number s arg | r.primitive (.set dst arg) s m

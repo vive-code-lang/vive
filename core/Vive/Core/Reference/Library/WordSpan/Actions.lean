@@ -26,8 +26,7 @@ private theorem load (x : Cursor q) (on : x.active) (f : Frame) (src : f.object?
   dsimp only
   simp only [runOp,readWords,v,w,UInt64.toNat_ofNat_of_lt' x.fit_pos,term,Env.put,bind,Except.bind,pure,Except.pure]; rfl
 
-def primitive (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env q k) op f m) := match k,op with
+def primitive (q : Operation) (k : Phase) : ReadPrimitive (env q k) := fun op f m => match k,op with
   | k,.len j i =>
     if h : f.object? i = some (.atom ()) then some ⟨true,f.set! j (reg .len),m,fun x => length_ (cursor q k x) f h⟩ else none
   | .loop (.more _),.load j i a =>
@@ -66,7 +65,7 @@ private theorem match_ (x : Live q b) (h : q ≠ .total) : IR.Cmp.eq.eval x.val.
     simp only [IR.Cmp.eval,beq_iff_eq,decide_eq_true_eq]; rfl
   exact eq.trans test
 
-def compare (q : Operation) (k : Phase) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env q k) op a b) :=
+def compare (q : Operation) (k : Phase) : ReadComparison (env q k) := fun op a b =>
   match q,k,op,a,b with
   | _,.loop s,.lt,.ref .i,.ref .len => some ⟨decide (s ≠ .done),enter⟩
   | .total,.loop (.more p),.le,.ref k,.ref .added =>
@@ -75,7 +74,7 @@ def compare (q : Operation) (k : Phase) (op : IR.Cmp) (a b : Number Mark) : Opti
   | q,.loop (.more p),.eq,.ref .item,.ref .key => if h : q ≠ .total then some ⟨p,fun x => match_ x h⟩ else none
   | _,_,_,_,_ => none
 
-def calculate (q : Operation) (k : Phase) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (env q k) op a b) :=
+def calculate (q : Operation) (k : Phase) : ReadCalculation (env q k) := fun op a b =>
   match q,op,a,b with
   | _,.add,.ref .i,.lit w =>
     if h : w=1 then some ⟨.ref .next,fun _ => by subst w; exact (UInt64.ofNat_add ..).symm⟩ else none

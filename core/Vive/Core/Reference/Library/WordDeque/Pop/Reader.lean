@@ -56,8 +56,8 @@ private theorem take (x : Input α (.live w)) (q : Operation) (f : Frame) (src :
   have addr : Image.Address ((env q x).slots f) arg slot := ⟨_,off,v.physical_word bound⟩
   rw [h.take addr (v.position bound) (v.live lt),v.popped live q.side,removed,Env.put,Env.put,item_value]; rfl
 
-private def special (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) q (s := s)) op f m) := match s,op with
+private def special (q : Operation) (s : Case) :
+    ReadPrimitive (env (α:=α) q (s := s)) := fun op f m => match s,op with
   | .live _,.stake i a j =>
     if h : Image.located f i .source ∧ f.number? a = some (.ref (idx q.side)) then
       some ⟨true,removed α f i j,m,fun x => take x q f h.1 h.2⟩ else none

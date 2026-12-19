@@ -146,12 +146,10 @@ private def paths [DecidableEq Instr] (w : Bool) (p : Checked) :
       rw [UInt64.toNat_ofNat_of_lt' x.val.toRequest.fits]
       exact x.property)
 
-def extracted? [DecidableEq Instr] (form : ReplyKind) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (extracted form) p q) :=
+def extracted? [DecidableEq Instr] (form : ReplyKind) : Certify (extracted form) := fun p q =>
   form.format.read? (paths form.scalar p) (fun _ _ => ⟨_,rfl⟩) q
 
-def remove? [DecidableEq Instr] (words : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (selected (w:=words)) p q) :=
+def remove? [DecidableEq Instr] (words : Bool) : Certify (selected (w:=words)) := fun p q =>
   (paths words p).certify? q
 
 end Vive.Core.Reference.Library.Collection.Dense.Edit

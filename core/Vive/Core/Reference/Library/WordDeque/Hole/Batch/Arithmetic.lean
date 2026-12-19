@@ -29,8 +29,7 @@ private theorem winds (x : Input α k) :
   rw [cmp_lt fit (trip x).fit]
   exact crosses x
 
-def compare (k : Route) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (α:=α) (k:=k)) op a b) := match op,a,b with
+def compare (k : Route) : ReadComparison (env (α:=α) (k:=k)) := fun op a b => match op,a,b with
   | .eq,.ref .stride,.lit n =>
     if h : n = 1 then some ⟨k.forward,fun x => by subst n; exact forward x⟩ else none
   | .lt,.ref n,.ref .count =>
@@ -56,8 +55,7 @@ private theorem retreat (x : Input α k) (p : Path (trip x) l) (go : ¬k.forward
   rw [word_sub (by omega)]; congr 1; omega
 
 private def leg? (k : Route) (l : Leg) (p : ∀ x : Input α k, Path (trip x) l)
-    (op : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (α:=α) (k:=k)) op a b) := match op,a,b with
+    : ReadCalculation (env (α:=α) (k:=k)) := fun op a b => match op,a,b with
   | .add,.ref (.pos i inc),.ref n =>
     if h : k.forward ∧ i=l.src ∧ n=l.width then
       some ⟨.ref (.pos l.dst inc),fun x => by obtain ⟨go,rfl,rfl⟩ := h; exact advance x (p x) go inc⟩ else none
@@ -90,8 +88,7 @@ private theorem rest (x : Input α k) (yes : k.cross) :
   rw [gap x true]
   exact word_sub (of_decide_eq_true ((crosses x).trans yes))
 
-def calculate (k : Route) (op : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (α:=α) (k:=k)) op a b) := match op,a,b with
+def calculate (k : Route) : ReadCalculation (env (α:=α) (k:=k)) := fun op a b => match op,a,b with
   | .sub,.ref .cap,.lit n =>
     if h : n=1 then some ⟨.ref .last,fun x => by subst n; exact last x⟩ else none
   | .sub,.ref .last,.ref (.pos .start false) =>

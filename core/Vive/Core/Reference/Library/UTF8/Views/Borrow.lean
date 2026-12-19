@@ -62,7 +62,7 @@ def implementation (t : Validator p) (b : Body q (code t.name) 1) : Adapter.Impl
     rw [show t.cert.cost.fixed+4+t.cert.cost.rate*r.len=t.cert.cost.bound r.len+1+3 by unfold Adapter.Cost.bound; omega,
       Machine.frame,entry_vacant_locals b.vacant]
     exact call_
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let t ← Library.Worker.find? p q 0 (Raw.raw? p)
   let body ← body? q (code t.name) 1
   return implementation t body.down

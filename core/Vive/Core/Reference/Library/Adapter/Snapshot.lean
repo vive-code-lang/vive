@@ -95,7 +95,7 @@ private def pick (s : Structured W V) (i : Nat) :
   | some (.atom a) => if yes : r.accepts a then some ⟨a,rfl,yes⟩ else none
   | _ => none
 
-def effect? (op : Op) (s : Structured W V) (m : Nat) : Option (Adapter.Effect e op s m) :=
+def effect? : Adapter.ReadPrimitive e := fun op s m =>
   match op with
   | .drop i => do
     let ⟨v,live,plain⟩ ← r.pick s i

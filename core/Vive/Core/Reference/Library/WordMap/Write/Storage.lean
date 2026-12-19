@@ -71,15 +71,13 @@ private theorem exchange (x : Sample .hit K) (cells : f.object? a = some (.atom 
 namespace Growth
 variable (pack : Pack K)
 
-def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (K:=K) pack (s := s)) op f m) := match op with
+def primitive (s : Case) : ReadPrimitive (env (K:=K) pack (s := s)) := fun op f m => match op with
   | .slen .. => f.indexedLength? (.atom .original) .count fun _ => .direct
   | op => structured? (values pack) op f m
 
 end Growth
 
-def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (K:=K) (s := s)) op f m) := match op with
+def primitive (s : Case) : ReadPrimitive (env (K:=K) (s := s)) := fun op f m => match op with
   | .sput a i b =>
     if h : s.ok ∧ s ≠ .hit ∧ f.object? a = some (.atom (ready s)) ∧
         f.object? b = some bucket ∧ f.number? i = some (.ref (position s)) then

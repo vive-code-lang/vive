@@ -35,6 +35,9 @@ structure Implementation (spec : I → Call) (p : Checked) (q : CheckedProc) whe
   cost : Cost
   executes : ∀ x, (spec x).runs p q (cost.bound (spec x).units)
 
+/-- Accept a procedure only with a budget and proof for every input. -/
+abbrev Certify (spec : I → Call) := (p : Checked) → (q : CheckedProc) → Option (Implementation spec p q)
+
 /-- Use a proved worker at the arguments and initial memory of its symbolic pattern. -/
 @[inline] def Pattern.worker [DecidableEq W] [DecidableEq V] {e : World K W V} {spec : I → Call}
     (t : Pattern W V) (request : K → I) (meaning : ∀ x, t.eval (e x) = spec (request x))

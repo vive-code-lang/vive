@@ -42,8 +42,7 @@ private theorem discard (a : State s) (b : Bool) :
   · change release (.record [.word 1,a.val.value]) a.val.memory=release a.val.value a.val.memory
     simp [release]
 
-private def primitive (cached : Bool) (s : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (world cached s) op f m) :=
+private def primitive (cached : Bool) (s : Phase) : ReadPrimitive (world cached s) := fun op f m =>
   match op with
   | .drop i =>
     f.release? (unused (s.getD false)) 1 (if s.getD false then 3 else 1) (fun x=>discard x (s.getD false)) <|>

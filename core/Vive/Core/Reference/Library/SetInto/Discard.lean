@@ -83,7 +83,7 @@ private theorem loop (c : Certificate p q) (x : Request) :
 termination_by x.len
 decreasing_by change x.advance.len<x.len;have := x.step e;omega
 
-private def check? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation (spec false) p q) := do
+private def check? [DecidableEq Instr] : Certify (spec false) := fun p q => do
   let take ← Worker.find? p q 0 (SetInto.certify? .next p)
   let c : Certificate p q := ⟨take,(← body? q (code take.target) 1).down⟩
   return ⟨c.cost,fun x => by
@@ -108,12 +108,11 @@ private def calls [DecidableEq Instr] (p : Checked) : Summarize world p := fun q
     return ⟨true,#[.vacant],1,c.cost,false,fun x => by rw [h.1,h.2];exact c.executes x,by intro h;contradiction⟩
   none
 
-private def primitive (op : Op) (f : Structured Bool Bool) (m : Nat) : Option (Adapter.Effect world op f m) := match op with
+private def primitive : Adapter.ReadPrimitive world := fun op f m => match op with
   | .drop .. => f.release? (.atom true) 1 2 (fun _=>rfl)
   | op => structured? env op f m
 
-def certify? [DecidableEq Instr] (wrapped : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (spec wrapped) p q) := do
+def certify? [DecidableEq Instr] (wrapped : Bool) : Certify (spec wrapped) := fun p q => do
   let reader : Reader world p := {worker:=calls p,primitive:=primitive}
   let c ← reader.check q (args wrapped) #[.vacant] true (final:=if wrapped then 2 else 1)
   return ⟨c.cost,fun x => by cases wrapped <;> exact c.executes x⟩

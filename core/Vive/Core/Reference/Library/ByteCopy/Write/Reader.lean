@@ -62,8 +62,7 @@ theorem Writes.executes (h : Writes p q) (r : Request) : r.spec.runs p q (29+8*r
     simp [Request.ok,show ¬r.stop ≤ r.cap by omega]
   simp [Request.spec,bad,Request.range,WriteRange.args,Request.args,Bytes.view]
 
-def write? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation Request.spec p q) := do
+def write? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let prep ← Worker.find? p q 6 (Collection.Dense.Batch.Prepare.read? p)
   let add ← Worker.find? p q 7 (fun x => body? x (Append.prelude true "" ++ Append.loop true) (Append.index true))
   let copy ← Worker.find? p q 11 (Transfer.read? p)

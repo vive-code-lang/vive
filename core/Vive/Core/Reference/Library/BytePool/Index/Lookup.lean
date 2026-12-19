@@ -13,11 +13,11 @@ private def mix (x : Request) : Call :=
   let key := some (Value.reference (.word x.key.raw))
   ⟨#[key,none],x.r.mem,x.r.policy,0,true,#[key,x.probe.hash],x.r.mem⟩
 
-private def mix? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation mix p q) := do
+private def mix? [DecidableEq Instr] : Certify mix := fun _ q => do
   let c ← body? q WordMap.Candidate.hashCode 1
   return ⟨⟨3,0⟩,fun x => WordMap.Candidate.hashed (k:=x.key.raw) c.down⟩
 
-private def probe? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := do
+private def probe? [DecidableEq Instr] : Certify spec := fun p q => do
   let c ← certify? p q
   return ⟨c.cost,runs c⟩
 

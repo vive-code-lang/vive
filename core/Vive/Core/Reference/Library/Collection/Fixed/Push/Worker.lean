@@ -94,7 +94,7 @@ theorem Kernel.runs (g : Kernel p q) (r : Request) : (spec r).runs p q (g.cost.b
   have b : runOp r.policy (pending r {}) r.mem (.cmp .lt (.reg 5) (.lit 18446744073709551615)) =
       .ok ⟨decide r.space,pending r {},r.mem⟩ := rfl
   exact (step_ g r).before ((step (g.body.site 0) a).trans (step (g.body.site 1) b))
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) :=
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q =>
   (inspect? p q).map fun g => ⟨g.cost,g.runs⟩
 end Push
 end Fixed

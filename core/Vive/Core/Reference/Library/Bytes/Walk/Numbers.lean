@@ -59,8 +59,7 @@ private theorem guard (d : Point (some p)) (cast : p.casts) :
   apply Bool.eq_iff_iff.mpr
   simpa [IR.Cmp.eval,UInt64.le_iff_toNat_le,Point.repr small] using (not_congr eq).symm
 
-private def split? (s : Option Path) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (readerEnv s) op a b) := match s,op,a,b with
+private def split? (s : Option Path) : ReadComparison (readerEnv s) := fun op a b => match s,op,a,b with
   | some p,.lt,.ref .offset,.ref (.param .count) => some ⟨p.more,more⟩
   | some p,.le,.ref (.param .length),.ref .key =>
     if h : p.more then some ⟨!p.lends,fun x => outside x h⟩ else none
@@ -72,8 +71,7 @@ private def split? (s : Option Path) (op : IR.Cmp) (a b : Number Mark) :
     if h : n = 2 ∧ p.casts then some ⟨p != .trap,fun x => by rw [h.1]; exact guard x h.2⟩ else none
   | _,_,_,_ => none
 
-def compare? (s : Option Path) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (readerEnv s) op a b) := do
+def compare? (s : Option Path) : ReadComparison (readerEnv s) := fun op a b => do
   if let some proof := split? s op a b then return proof
   match op,a,b with
   | .le,.ref .key,.ref .past => return ⟨true,fun x => by
@@ -84,8 +82,7 @@ def compare? (s : Option Path) (op : IR.Cmp) (a b : Number Mark) :
     none
   | _,_,_ => none
 
-def calculate? (s : Option Path) (op : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (readerEnv s) op a b) := match op,a,b with
+def calculate? (s : Option Path) : ReadCalculation (readerEnv s) := fun op a b => match op,a,b with
   | .add,.ref (.param .first),.ref .offset =>
     some ⟨.ref .key,fun d => by change d.req.first.val.toUInt64+d.i.toUInt64 = (d.req.first.val+d.i).toUInt64; simp⟩
   | .add,.ref .key,.lit n =>

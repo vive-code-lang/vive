@@ -38,7 +38,7 @@ private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (world 
 private def checker [DecidableEq Instr] (p : Checked) : Flow.Flexible scheme p :=
   ⟨[false,true],by decide,reader p,sound⟩
 
-private def loop [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation Drain.close p q) := do
+private def loop [DecidableEq Instr] : Certify Drain.close := fun p q => do
   if vac : VacantLocals q 1 then
     let c ← (checker p).certify? q
     return c.implementation vac 1 fun x => ⟨node x,rfl,rfl,rfl,rfl⟩
@@ -50,7 +50,7 @@ private def worker [DecidableEq Instr] (p : Checked) : Summarize context p := fu
     let c ← loop p q
     return h.1 ▸ h.2 ▸ useLoop c
   none
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation Drain.close p q) := do
+def certify? [DecidableEq Instr] : Certify Drain.close := fun p q => do
   let check : Reader context p := {worker:=worker p}
   let c ← check.check q args out true (final:=2)
   return ⟨c.cost,c.executes⟩

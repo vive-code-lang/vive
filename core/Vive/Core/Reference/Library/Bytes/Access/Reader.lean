@@ -48,8 +48,7 @@ structure Focus where
 
 variable {probe extra}
 
-def Focus.effect [DecidableEq W] (focus : Focus probe extra) (op : Op) (s : Frame W) (m : Nat) :
-    Option (Adapter.Effect (world probe extra) op s m) :=
+def Focus.effect [DecidableEq W] (focus : Focus probe extra) : ReadPrimitive (world probe extra) := fun op s m =>
   match op,m with
   | .len dst i,m =>
     if src : s[i]? = some object then some ⟨true,s.set! dst (reg .extent),m,fun x => by

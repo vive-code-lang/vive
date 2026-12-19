@@ -22,8 +22,7 @@ private theorem full (x : Sample s K) (absent : s ≠ .hit) :
   rw [cmp_le cap (Nat.lt_trans (Nat.lt_succ_self _) x.r.need_fit),←x.space absent]
   simp only [Request.spare,←decide_not,Nat.not_lt]
 
-private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (K:=K) pack (s := s)) f a b) := match f,a,b with
+private def calculate (s : Case) : ReadCalculation (env (K:=K) pack (s := s)) := fun f a b => match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun _ => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>

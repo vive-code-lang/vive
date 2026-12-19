@@ -43,7 +43,7 @@ private theorem meaning (x : Write.Sample s K) (fresh : s≠.hit) :
   · rw [written rfl,width];rfl
 
 def certify? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (s : Case) (fresh : s≠.hit)
-    (p : Checked) (q : CheckedProc) : Option (Implementation (fun x : Write.Sample s K => spec x.r) p q) := do
+    : Certify (fun x : Write.Sample s K => spec x.r) := fun p q => do
   let pat := pattern s
   let reader := (paths (K:=K) p .tryInsert).reader s
   let c ← reader.check q pat.args pat.out pat.ok (final:=pat.final)

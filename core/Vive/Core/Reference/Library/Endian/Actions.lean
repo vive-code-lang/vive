@@ -45,7 +45,7 @@ private theorem rest (x : Input t) (h : i<8) :
     IR.Bin.shr.eval (remaining x.val.value 0) (bits i).toUInt64 = remaining x.val.value i := by
   rw [initial,IR.Bin.eval,small h]; exact high _ h
 
-def calculate (s : Format) (t : Route) (op : IR.Bin) (a b : Key) : Option (Calculation (env s t) op a b) :=
+def calculate (s : Format) (t : Route) : ReadCalculation (env s t) := fun op a b =>
   match s,op,a,b with
   | .big,.shl,.ref (.acc i),.lit k =>
     if h : k=8 then some ⟨.ref (.part i),fun _ => by subst k; rfl⟩ else none

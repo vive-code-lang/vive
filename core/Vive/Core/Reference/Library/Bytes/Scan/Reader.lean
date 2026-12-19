@@ -43,7 +43,7 @@ private theorem readable {k : Phase s} (x : Input k) (h : permitted k b) :
       change x.val.i+8≤_; omega
     · change s.length x.val.r-8+8≤_; omega
 
-private def primitive (k : Phase s) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env k) op f m) :=
+private def primitive (k : Phase s) : Adapter.ReadPrimitive (env k) := fun op (f : Frame) m =>
   match op with
   | .len dst src => match h : f.object? src with
     | some (.data b) =>
@@ -77,7 +77,7 @@ private def primitive (k : Phase s) (op : Op) (f : Frame) (m : Nat) : Option (Ad
     | _ => none
   | other => Formula.primitive (fun x : Input k => values k.stage x.val) other f m
 
-private def paired (k : Phase .common) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env k) op f m) :=
+private def paired (k : Phase .common) : Adapter.ReadPrimitive (env k) := fun op (f : Frame) m =>
   match op with
   | .openWindow ⟨dst,src,at_,n,none⟩ => match from_ : f.object? src with
     | some (.data b) =>
@@ -157,7 +157,7 @@ private def reader (p : Checked) : (s : Mode) → (k : Phase s) → Reader (env 
 
 private def checker (s : Mode) (p : Checked) : Flow.Flexible (scheme s) p := ⟨phases s,covers,reader p s,sound s⟩
 
-def raw? (s : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation (spec s) p q) := do
+def raw? (s : Mode) : Certify (spec s) := fun p q => do
   if v : VacantLocals q 24 then
     let c ← (checker s p).certify? q
     return c.implementation v 5 fun x => by

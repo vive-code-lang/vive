@@ -67,7 +67,7 @@ private def toFront (x : Input α .front) := toward_front (wrappedPath x (by dec
 private def toBack (x : Input α .back) := toward_back (wrappedPath x (by decide)) (path x).2.2
 private def packed (x : Input α .full) := already_packed (wrappedPath x (by decide)) (path x).2.2
 
-def movement (s : Route) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env (α:=α) (s:=s)) op f m) :=
+def movement (s : Route) : ReadPrimitive (env (α:=α) (s:=s)) := fun op f m =>
   match s,op with
   | .front,.smoveWithin i x y z =>
     move? .front i x y z f m .old .shifted .zero .low .high (fun r => (toFront r).1) <|>

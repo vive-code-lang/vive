@@ -66,7 +66,7 @@ theorem loop (c : Kernel p q) (xs : List Node) (x : Full) (h : x.items=xs) :
       simp [cost,Adapter.Cost.bound,Nat.mul_add]; omega
     rw [sum]; exact start
 end Kernel
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let c ← read? p q
   return ⟨c.cost,fun x => by
     unfold Adapter.Call.runs; rw [Machine.frame,entry_vacant_locals c.body.vacant]

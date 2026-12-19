@@ -56,7 +56,7 @@ def reader (p : Checked) (k : Phase) : Reader (world K k) p where
 
 private def checker (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,reader K p,sound⟩
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
+def certify? : Certify (spec (K:=K)) := fun p q => do
   if vac : VacantLocals q 11 then
     let c ← (checker p).certify? q
     return c.implementation vac 2 fun x => ⟨start x,rfl,rfl,rfl,rfl⟩

@@ -12,7 +12,7 @@ def edge (init : Bool) (x : Request) : Call :=
 private def pattern (init : Bool) : Pattern Mark Part :=
   let move := fun (a b : Part) => Pattern.mk #[a.symbol,.vacant] true #[.vacant,b.symbol] 0
   if init then move (owner false) (token false (.word (.lit 0))) else move (token false (num .slot)) (owner false)
-def edge? (init : Bool) (p : Checked) (q : CheckedProc) : Option (Implementation (edge init) p q) := do
+def edge? (init : Bool) : Certify (edge init) := fun p q => do
   let c ← (Walk.reader p .enter).check q (pattern init).args (pattern init).out true
   return ⟨c.cost,fun x => by cases init <;> exact c.executes ⟨⟨x,#[]⟩,trivial⟩⟩
 
@@ -50,7 +50,7 @@ private theorem meaning (v : Found) : close.eval (world .key (input v))=resume v
     rw [position,n]
   dsimp only [resume];rw [←key,←cur];rfl
 
-def resume? (p : Checked) (q : CheckedProc) : Option (Implementation resume p q) := do
+def resume? : Certify resume := fun p q => do
   let c ← (Walk.reader p .key).check q close.args close.out true
   return ⟨c.cost,fun v => by rw [←meaning v];exact c.executes (input v)⟩
 end Vive.Core.Reference.Library.SetScan.Owning

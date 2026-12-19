@@ -99,7 +99,7 @@ private def cases (p : Checked) : Cases Request.spec Route Key Bool p where
   meaning k d := by unfold Request.spec; rw [d.property]; cases k <;> rfl
   reader := reader p
 
-def read? (p : Checked) (proc : CheckedProc) : Option (Implementation Request.spec p proc) := do
+def read? : Certify Request.spec := fun p proc => do
   let [view,a,b,c] := proc.decl.args | none
   guard (view.live && view.ty == .mutbytes && [a,b,c].all (fun x => x.live && (x.ty matches .word | .integer (.fixed _ ⟨false,.u64⟩))))
   (cases p).certify? proc

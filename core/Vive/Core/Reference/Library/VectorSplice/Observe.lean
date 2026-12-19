@@ -73,8 +73,7 @@ theorem Certificate.executes (h : Certificate k p q) (r : Request) : (observe k 
     rw [frame,entry_vacant_locals h.body.vacant]
     exact read.before (step (h.body.site 0) take)
 
-def read? [DecidableEq Instr] (k : Query) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (observe k) p q) := do
+def read? [DecidableEq Instr] (k : Query) : Adapter.Certify (observe k) := fun p q => do
   let proof ← certify? k p q
   return ⟨⟨8,0⟩,fun r => by simpa [Adapter.Cost.bound] using proof.executes r⟩
 

@@ -85,7 +85,7 @@ private def start? (p : Checked) (proc : CheckedProc) (low high pc tail : Nat) :
     let begin ← pre.land? l.first
     admit p proc l t w begin
 
-def packed? (p : Checked) (proc : CheckedProc) : Option (Implementation (spec .reverse) p proc) := do
+def packed? : Certify (spec .reverse) := fun p proc => do
   let low ← proc.code.findSome? fun | .step (.byteLoad _ _ (.reg i) .u64le) .. => some i | _ => none
   let high ← proc.code.findSome? fun | .step (.byteLoad _ _ (.reg i) .u64be) .. => some i | _ => none
   let [pc,tail] := proc.code.toList.filterMap (fun | .jump i => some i | _ => none) | none

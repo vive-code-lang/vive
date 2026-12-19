@@ -102,8 +102,7 @@ private theorem no_wrap (x : Sample s) (go : s.inside) : IR.Cmp.le.eval x.i.toUI
   rw [cmp_le x.fit (show x.i+1 < 2^64 by omega)]
   simp
 
-private def compare (s : Phase) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (s := s)) f a b) := match f,a,b with
+private def compare (s : Phase) : ReadComparison (env (s := s)) := fun f a b => match f,a,b with
   | .lt,.ref .pos,.ref .len => if h : s ≠ .setup then some ⟨s.inside,fun x => gate x h⟩ else none
   | .eq,.ref .cell,.ref .key => if h : s.inside then some ⟨s == .hit,fun x => x.match_ h⟩ else none
   | .le,.ref .pos,.lit n =>
@@ -116,8 +115,7 @@ private def compare (s : Phase) (f : IR.Cmp) (a b : Number Mark) :
   | .le,.ref .pos,.ref .next => if h : s.inside then some ⟨true,fun x => no_wrap x h⟩ else none
   | _,_,_ => none
 
-private def primitive (s : Phase) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (s := s)) op f m) := match op with
+private def primitive (s : Phase) : ReadPrimitive (env (s := s)) := fun op f m => match op with
   | .len dst i =>
     if h : f[i]? = some ref then
       some ⟨true,f.set! dst (reg .len),m,fun x => by

@@ -66,7 +66,7 @@ private def reader [DecidableEq Instr] (k : Mode) (p : Checked) (b : Bool) : Rea
 
 private def checker [DecidableEq Instr] (k : Mode) (p : Checked) : Flow.Check (scheme k) p :=
   ⟨[false,true],by decide,reader k p,sound k⟩
-private def loop? [DecidableEq Instr] (k : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation k.spec p q) := do
+private def loop? [DecidableEq Instr] (k : Mode) : Certify k.spec := fun p q => do
   if vac : VacantLocals q 2 then
     let c ← (checker k p).certify? q
     return c.implementation vac 1 fun x => by
@@ -93,12 +93,12 @@ private def worker [DecidableEq Instr] (k) (p : Checked) : Summarize (context k)
     let c ← loop? k p q
     return h.1 ▸ h.2 ▸ summary k c
   none
-def certify? [DecidableEq Instr] (k : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation k.spec p q) := do
+def certify? [DecidableEq Instr] (k : Mode) : Certify k.spec := fun p q => do
   let check : Reader (context k) p := {worker:=worker k p}
   let c ← check.check q (input k) (output k) true (final:=1)
   return ⟨c.cost,fun x => by cases k <;> exact c.executes x⟩
 
-def discard? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation discardDrain p q) := do
+def discard? [DecidableEq Instr] : Certify discardDrain := fun p q => do
   let check : Reader (context .discardIter) p :=
     {worker:=worker .discardIter p,primitive:=structured? (env .discardIter)}
   let c ← check.check q #[.object (.tuple [.atom false])] #[.vacant] true (final:=1)

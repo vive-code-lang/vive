@@ -10,7 +10,7 @@ def Request.digest (x : Request) (v : Option Value) := #[x.probe.policy,x.probe.
 def hash (x : Request) : Call :=
   {Digest.spec x.r with args:=x.digest none,out:=x.digest (word x.key.raw)}
 
-def hash? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation hash p q) := do
+def hash? [DecidableEq Instr] : Certify hash := fun p q => do
   let sub ← Worker.find? p q 0 (Digest.certify? p)
   let c ← body? q (ByteProbe.callCode sub.name [1,2]) 0
   return ⟨sub.cert.cost.next.next,fun x => by

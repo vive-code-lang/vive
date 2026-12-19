@@ -73,7 +73,7 @@ private theorem edits : x.spec.runs p q 12 := by
   exact rest.before ((step (c.site 0) open_).trans (step (c.site 1) test))
 
 omit c in
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation Request.spec p q) := do
+def certify? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let a ← Worker.find? p q 2 (fun w => body? w Extent.code 3)
   let c ← body? q (code a.name) 3
   return ⟨⟨12,0⟩,fun x => edits x a c.down⟩

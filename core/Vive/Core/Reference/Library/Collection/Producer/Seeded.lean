@@ -79,7 +79,7 @@ theorem Clones.runs (h : Clones opening p q) (x : I) :
 
 def seeded? [DecidableEq Instr] (opening : I → Opening)
     (read? : (p : Checked) → (q : CheckedProc) → Option (Adapter.Implementation (spec opening false) p q))
-    (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec opening true) p q) := do
+    : Adapter.Certify (spec opening true) := fun p q => do
   let start ← Library.Worker.find? p q 0 (read? p)
   let end_ ← Library.Worker.find? p q 1 (fun c => body? c close 1)
   let found ← body? q (code start.name end_.name) 2

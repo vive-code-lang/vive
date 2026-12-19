@@ -127,7 +127,7 @@ theorem executes : (spec r).runs p q ((cost g).bound (spec r).units) := by
     rw [if_neg ok] at no
     exact ((refused g r _).before no).extend (by simp only [cost,Adapter.Cost.bound];omega)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let create ← Library.Worker.find? p q 4 (Init.Round.certify? p)
   let move ← Library.Worker.find? p q 7 (Loop.inspect? p)
   let g := Kernel.mk create move (←body? q (code q create.name move.name) 7).down

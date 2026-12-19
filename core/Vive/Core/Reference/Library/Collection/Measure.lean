@@ -64,7 +64,7 @@ def inspect? (z : StorageMeasure) (b : Branch c) (dst src : Nat) (f : Frame) (m 
 
 end Measure
 
-def measure? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def measure? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .len j i => Measure.inspect? .len b j i f m
   | .capacity j i => Measure.inspect? .capacity b j i f m

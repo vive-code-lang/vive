@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.Adapter.Structure
     including the one-based weight and signal penalty. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
-open Adapter (Reader Comparison Calculation)
+open Adapter (Reader Comparison ReadComparison ReadCalculation)
 variable {c : Config}
 
 private theorem more (s : State c) (h : s.i < c.size) : IR.Cmp.lt.eval s.i.toUInt64 c.count := by
@@ -27,7 +27,7 @@ private def bound (phase : Phase) : Option (Comparison (env c phase) .lt (.ref .
   | .completed => some ⟨false,fun s => ended _ s.property⟩
   | _ => none
 
-private def compare (phase : Phase) (f : IR.Cmp) (a b : Num) : Option (Comparison (env c phase) f a b) :=
+private def compare (phase : Phase) : ReadComparison (env c phase) := fun f a b =>
   match phase,f,a,b with
   | ph,.lt,.ref .index,.lit t => if h : c.count = t then h ▸ bound ph else none
   | .building sel trigger,.eq,.ref .index,.lit t => if h : t = c.position then
@@ -38,7 +38,7 @@ private def compare (phase : Phase) (f : IR.Cmp) (a b : Num) : Option (Compariso
       some ⟨pause,fun s => by rw [h]; exact s.property.2⟩ else none
   | _,_,_,_ => none
 
-private def calculate (phase : Phase) (f : IR.Bin) (a b : Num) : Option (Calculation (env c phase) f a b) :=
+private def calculate (phase : Phase) : ReadCalculation (env c phase) := fun f a b =>
   match phase,f,a,b with
   | _,.add,.ref .index,.lit t =>
     if h : t = 1 then some ⟨.ref .next,fun s => by rw [h]; exact (UInt64.ofNat_add _ _).symm⟩ else none

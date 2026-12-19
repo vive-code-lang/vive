@@ -209,12 +209,11 @@ private def paths [DecidableEq Instr] (g w i : Bool) (p : Checked) :
       rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt x.val.valid x.val.fit)]
       exact congrArg Label.order x.property)
 
-def tagged? [DecidableEq Instr] (g w i : Bool) (format : Edit.Format) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (replied (w:=w) g i format) p q) :=
+def tagged? [DecidableEq Instr] (g w i : Bool) (format : Edit.Format) :
+    Certify (replied (w:=w) g i format) := fun p q =>
   format.read? (flow:=.offer) (paths g w i p) (fun _ _ => ⟨_,rfl⟩) q
 
-def offer? [DecidableEq Instr] (grow indexed : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (offer grow indexed) p q) := do
+def offer? [DecidableEq Instr] (grow indexed : Bool) : Certify (offer grow indexed) := fun p q => do
   let d ← (paths grow false indexed p).certify? q
   return ⟨d.cost,fun r => d.executes ⟨r,by intro z;contradiction⟩⟩
 

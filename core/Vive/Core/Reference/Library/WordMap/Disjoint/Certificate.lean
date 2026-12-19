@@ -27,8 +27,7 @@ private theorem meaning (b : Bool) (x : Sample (accepts (K:=K)) b) :
   have h : (x.val.outcome==.accepted)=b := x.property
   simp only [Request.result,h];cases b <;>rfl
 
-def open? [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Implementation (Request.result (K:=K)) p q) :=
+def open? [QueryKey.Reader K] [DecidableEq Instr] : Certify (Request.result (K:=K)) := fun p q =>
   let paths : Cases (Request.result (K:=K)) Bool Unit Arg p :=
     ⟨[false,true],by decide,accepts,public_,pattern,meaning,fun _ => {}⟩
   paths.forward? (certify? p) q

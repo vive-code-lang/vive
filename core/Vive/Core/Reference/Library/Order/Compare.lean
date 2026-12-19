@@ -18,8 +18,7 @@ private def status? (k : Case q d) (m : Mark) :
     | none => none
   else none
 
-private def bounds (k : Case q d) (op : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env k) op a b) := match op,a,b with
+private def bounds (k : Case q d) : ReadComparison (env k) := fun op a b => match op,a,b with
   | .le,.lit w,.ref m => do
     if eq : w = d.minimum.toUInt64 then
       let ⟨s,known⟩ ← status? k m
@@ -45,7 +44,7 @@ theorem evaluates (x : Input k) (f : IR.Cmp) (i j : ArgName) :
     simp [operand,raw,keyOf,IR.Cmp.eval,Trial.value,Domain.read,Domain.rank,lower,atMost,←inject d.isSigned]
 
 private def trial (k : Case q d) (t : Trial) (ok : Bool) (h : ∀ x : Input k, t.value d x.request = ok)
-    (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env k) op a b) :=
+    : ReadComparison (env k) := fun op a b =>
   if eq : op = t.op ∧ a = .ref (operand t.op d t.a) ∧ b = .ref (operand t.op d t.b) then
     some ⟨ok,fun x => by obtain ⟨rfl,rfl,rfl⟩ := eq; exact (evaluates x ..).trans (h x)⟩ else none
 
@@ -53,7 +52,7 @@ private theorem decisions (x : Input k) (h : k.val = .pass a b) : test q d x.req
   have known := path k x
   rw [h] at known; exact known.2
 
-private def check (k : Case q d) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env k) op a b) :=
+private def check (k : Case q d) : ReadComparison (env k) := fun op a b =>
   match h : k.val with
   | .pass p r =>
     trial k (first q) p (fun x => (decisions x h).1) op a b <|>

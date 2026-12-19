@@ -92,8 +92,7 @@ theorem Certificate.executes (h : Certificate p q) (x : Closing) :
   rw [Core.Compaction.unread_mk]
   exact walk h _ ready holes xs
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation close p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify close := fun p q => do
   let proof ← certify? p q
   return ⟨proof.cost,proof.executes⟩
 

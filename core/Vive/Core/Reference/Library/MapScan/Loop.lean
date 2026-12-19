@@ -11,7 +11,7 @@ theorem index (x : Input .refill) : x.val.g.toUInt64.toNat=x.val.g :=
 private theorem source (x : Input k) (s : Frame) (h : s.object? i=some (.ref (.atom .row))) :
     liveAt ((world k x).slots s) i=.ok (.reference x.val.t.row) :=
   (world k x).held h
-def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world k) op f m) :=
+def primitive (k : Phase) : ReadPrimitive (world k) := fun op f m =>
   match k,op with
   | .refill, .scap n i =>
     if h : f.object? i=some (.ref (.atom .row)) then
@@ -80,7 +80,7 @@ private def reader (p : Checked) (k : Phase) : Reader (world k) p where
 
 private def checker (p : Checked) (pc : Nat) : Flow.Flexible (scheme pc) p := ⟨phases,covers,reader p,sound pc⟩
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Request.lendBucket p q) := do
+def certify? : Certify Request.lendBucket := fun p q => do
   if vac : VacantLocals q 9 then
     let pc ← q.code.findSome? fun | .step (.borrowCell ..) _ retry => some retry | _ => none
     let c ← (checker p pc).certify? q

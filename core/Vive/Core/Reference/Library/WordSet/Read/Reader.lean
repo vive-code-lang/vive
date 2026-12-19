@@ -11,7 +11,7 @@ open Adapter
 variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 private def metric (b) : WordDeque.Image.Metrics (env (K:=K) b) .old K :=
   ⟨fun x => x.val.t.row,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
-private def release? (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world K b) op f m) := match op with
+private def release? (b : Bool) : ReadPrimitive (world K b) := fun op f _ => match op with
   | .drop .. =>
     f.release? (owner false) 0 1 (fun _=>rfl) <|>
     f.release? (.atom .resident) 0 2 (fun _=>rfl)
@@ -25,7 +25,7 @@ def paths (p : Checked) (spec : Request K → Call) (pat : Bool → Pattern Mark
     (m : ∀ b x, (pat b).eval (world K b x)=spec x.val) : Cases spec Bool Mark Part p :=
   ⟨[true,false],by decide,Request.has,world K,pat,m,reader p⟩
 
-def certify? (q : Query) (p : Checked) (proc : CheckedProc) : Option (Implementation (spec (K:=K) q) p proc) :=
+def certify? (q : Query) : Certify (spec (K:=K) q) := fun p proc =>
   (paths p _ (pattern q) (meaning q)).certify? proc
 
 end Vive.Core.Reference.Library.WordSet.Read

@@ -112,8 +112,7 @@ theorem Opens.shrink (h : Opens p q) (r : Request) (le : r.stop.toNat ≤ r.live
   rw [if_neg (Nat.not_lt_of_ge le),zero] at pre
   exact ((post.before (step (h.body.site 6) test)).before pre).extend (by unfold fixed; omega)
 
-def open? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (spec false) p q) := do
+def open? [DecidableEq Instr] : Adapter.Certify (spec false) := fun p q => do
   let reserve ← Library.Worker.find? p q 3 (Resize.provider? p)
   let trim ← Library.Worker.find? p q 7 Truncate.read?
   let found ← body? q (code reserve.name trim.name) 2

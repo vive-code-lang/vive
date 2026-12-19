@@ -61,7 +61,7 @@ def build : Adapter.Implementation spec p q where
     exact (invoke_.before (step (b.body.site 0) len)).extend bound
 omit b
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let measure ← Library.Worker.find? p q 1 (Measure.read? p)
   let copy_ ← Library.Worker.find? p q 7 (fun q=>body? q Cloning.Repeat.code 7)
   let body ← body? q (code measure.name copy_.name) 9

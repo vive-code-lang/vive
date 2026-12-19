@@ -33,8 +33,7 @@ theorem Certificate.executes (c : Certificate p q) (r : Input) :
   have limit := budget r.keys
   exact (c.worker.executes r.cap fit walk_).extend (by rw [List.length_map];omega)
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let worker ← Natural.read? p q
   let cmp ← OwnerKey.Equal.certify? worker.cmp.proc
   return ⟨⟨7,18⟩,Certificate.executes ⟨worker,cmp.down⟩⟩

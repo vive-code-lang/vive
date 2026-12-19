@@ -52,7 +52,7 @@ def make (b : Reader p q) : Adapter.Implementation Request.spec p q where
       have refused := bad b h
       simp only [Request.spec,eq,Capacity.retained,Bool.false_eq_true,↓reduceIte]
       exact refused.extend (by omega)
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation Request.spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify Request.spec := fun p q => do
   let t ← Library.Worker.find? p q 4 (Opening.check? p)
   let c ← body? q (code t.name) 4
   return make ⟨t,c.down⟩
@@ -107,7 +107,7 @@ def build (t : Target p) (c : Body q (code t.name) 3) : Adapter.Implementation s
     change Returns _ _ (t.cert.cost.fixed+4) (Machine.frame q (args r r.before)) _ _ _ _
     rw [Machine.frame,entry_vacant_locals c.vacant]
     exact t.call (c.site 0) pass (t.cert.executes r) fits restore (continuation c)
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun p q => do
   let t ← Library.Worker.find? p q 0 (Within.read? p)
   let c ← body? q (code t.name) 3
   return build t c.down

@@ -47,7 +47,7 @@ def service [DecidableEq Instr] (p : Checked) (c : Contract) : Costed.Service (c
     if typed : Mutation.shape (capture src)=some .compact then
       Delegate.service m (layout m src) (call m src) (bound h) (meaning typed) (read? p) proc slots m
     else none
-def certify? [DecidableEq Instr] (c : Contract) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec c) p q) :=
+def certify? [DecidableEq Instr] (c : Contract) : Adapter.Certify (spec c) := fun p q =>
   (Costed.cases_ (service p c)).certify? q
 def lift? [DecidableEq Instr] (c : Contract) (encode : I → Input) (out : I → Adapter.Call)
     (agree : ∀ x,spec c (encode x)=out x) (full : ∀ x,Reachable.full (out x)) (p : Checked) :=

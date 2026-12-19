@@ -45,8 +45,7 @@ private theorem executes (b : Body q (code capacity) 1) (r : Request Value) :
   exact ⟨done,(step (b.site 0) borrow).trans ((step (b.site 1) read).trans
     ((step (b.site 2) drop).trans (ret (b.site 3)))),rfl⟩
 
-def read? [DecidableEq Instr] (capacity : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation (spec capacity) p q) := do
+def read? [DecidableEq Instr] (capacity : Bool) : Adapter.Certify (spec capacity) := fun _ q => do
   return ⟨fixedCost,executes (←body? q (code capacity) 1).down⟩
 
 end Metric
@@ -85,8 +84,7 @@ private theorem executes (b : Body q code 2) (r : Request Value) :
     exact ⟨begin_,(step (b.site 0) unpack).trans ((step (b.site 1) retain).trans
       ((step (b.site 3) pack).trans (ret (b.site 4)))),rfl⟩
 
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Adapter.Implementation spec p q) := do
+def read? [DecidableEq Instr] : Adapter.Certify spec := fun _ q => do
   return ⟨fixedCost,executes (←body? q code 2).down⟩
 
 end Empty

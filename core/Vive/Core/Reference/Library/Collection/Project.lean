@@ -37,7 +37,7 @@ private theorem span (x : Given b) (l : Located f i) (k : Load.wordStore l)
 
 
 
-def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
+def effect? (b : Branch c) : Adapter.ReadPrimitive (world b) := fun op f m =>
   match op with
   | .openSpan j i a z => do
     let l ← locate? f i

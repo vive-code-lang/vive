@@ -42,8 +42,7 @@ private theorem drop (x : Input α s) (q : Operation) (f : Frame) (src : f.objec
     rw [←role x q]; exact (env x).held src
   simp only [runOp,slot,inert,Env.put,Env.value,bind,Except.bind,pure,Except.pure]
 
-private def settle (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (α:=α) (s:=s)) op f m) :=
+private def settle (q : Operation) (s : Case) : ReadPrimitive (env (α:=α) (s:=s)) := fun op f m =>
   match op with
   | .drop i =>
     if h : f.object? i = some (token q) then some ⟨true,f.set! i .vacant,m,fun x => drop x q f h⟩ else none

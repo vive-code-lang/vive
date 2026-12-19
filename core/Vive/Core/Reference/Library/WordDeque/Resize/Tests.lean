@@ -43,7 +43,7 @@ private theorem wrap (x : Input α k (.loop (.more b))) :
   have cap := x.val.r.valid.word
   exact (equals (by change _ < 2^64; omega) cap).trans (progresses _ x.property).2
 
-def compare (k : Kind) (s : Phase) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env (α:=α) k s) op a b) :=
+def compare (k : Kind) (s : Phase) : ReadComparison (env (α:=α) k s) := fun op a b =>
   match s,op,a,b with
   | .start t,.lt,.ref .target,.ref .len => some ⟨decide (t = .cut),cuts⟩
   | .start t,.lt,.ref .len,.ref .target => some ⟨growing t,grows⟩
@@ -59,7 +59,7 @@ private theorem addSize (x : Before (α:=α) (.grow b)) : x.val.a-x.val.deq.len.
   have h : x.val.deq.len ≤ x.val.a.toNat := Nat.le_of_lt (holds x.property).1
   simpa [need,target] using word_sub h
 
-def calculate (k : Kind) (s : Phase) (op : IR.Bin) (a b : Number Mark) : Option (Calculation (env (α:=α) k s) op a b) :=
+def calculate (k : Kind) (s : Phase) : ReadCalculation (env (α:=α) k s) := fun op a b =>
   match k,s,op,a,b with
   | .cut,.start .cut,.sub,.ref .len,.ref .target => some ⟨.ref .count,dropSize⟩
   | .cut,.start .cut,.add,.ref .oldHead,.ref .target =>
