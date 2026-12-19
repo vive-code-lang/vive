@@ -438,11 +438,15 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
 
 def immediateWord (name : String) := Core.wordLiteral? name matches .ok (some _)
 
-/-- A full frame inherits the declared mode. A loan already has a
-    marker, and a word immediate has no editable place. -/
-def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : FrameActual) : Expr :=
+/-- A full frame inherits the declared mode. A physical input can
+    edit an indexed place. A loan or a computed selector such as
+    a scalar's bits supplies no editable element. -/
+def Callable.frameInput (c : Callable) (v : Callables.InputViews) (site : Site) (f : Source.Formal) (arg : FrameActual) : Expr :=
   let e := arg.operand site
-  let marker := (c.mode f).argument
+  let mode := c.mode f
+  let stored := mode == .frame && e.isIndexed && (v.shapes.placeEvidence v.lookup (Expressions.storedReceiver e)).isSome &&
+    !(f.type.bind (v.calls.formalType? c)).any Core.Ty.isBorrowed
+  let marker := if stored then "edit" else mode.argument
   let keep := match e with
     | .name n => marker == "edit" && immediateWord n.text
     | .unary op _ => op.text == "&"

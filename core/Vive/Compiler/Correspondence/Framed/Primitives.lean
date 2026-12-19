@@ -151,7 +151,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
     (arg : Surface.Frame.CallOperand) :=
-  let e := c.signature.frameInput site f {value:=arg,mode?:=none}
+  let e := c.signature.frameInput c.caller.views site f {value:=arg,mode?:=none}
   -- A bare physical place lends its storage, including writeback.
   let e := match c.signature.mode f, e with
     | .frame, .name n =>
