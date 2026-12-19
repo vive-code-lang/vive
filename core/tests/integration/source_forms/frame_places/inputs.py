@@ -426,11 +426,25 @@ pub fn selected(seed:word):word !{spawn}
   invoke score(%State, values[..1], edit total, %Counter, seed +% 1, first)?
   invoke parallel score(%State, values[..1], edit total, %Counter, first +% 1, second) | head(values[1..2], third)?
   return second +% third +% word(rounds)
+frame OctetRate low:vacant
+frame Receipt wide:vacant
+fn levy<T:integer,U:integer>(amount:T, edit cash:U) -> rebate:T
+  cash +%= 1
+  return amount +% 1
+pub fn rates(seed:word):word
+  low := u8(255)
+  high := u16(255)
+  cash:u16[1] := ..0
+  cash[0] = u16(seed)
+  invoke levy(%OctetRate, edit cash[0], small)?
+  let wide:u16
+  invoke levy(high, edit cash[0], %Receipt)?
+  return word(cash[0]) +% word(small) +% word(wide)
 """
     path.write_text(source)
     run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],
-              inferred=[(17, 836)], selected=[(0, 11), (4, 27)])
-    for name in ('placed', 'filled', 'handlers', 'inferred', 'selected'):
+              inferred=[(17, 836)], selected=[(0, 11), (4, 27)], rates=[(254, 512), (65535, 257)])
+    for name in ('placed', 'filled', 'handlers', 'inferred', 'selected', 'rates'):
         check_framed(path, name)
     for args in ('..', '.., %State'):
         unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')

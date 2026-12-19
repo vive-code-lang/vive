@@ -1779,6 +1779,9 @@ uses one editor for two cuts of `data` and another for `spare`.
 each selected editor’s arguments and both exits.
 For a lexical function, the reader includes captured places in the lifted
 signature before checking the selected editor. Private resident and bound slots stay live on both exits.
+When an [indexed invocation](../tests/integration/source_forms/frame_places/inputs.py)
+supplies a storage group for generic inputs or results, the editor keeps
+the individual roles and their types selected from the caller’s places.
 [`Retains.exits`](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Origin.lean)
 proves that every uniquely named input or output forwarded to the worker
 has the live state required by the original mask on each exit.

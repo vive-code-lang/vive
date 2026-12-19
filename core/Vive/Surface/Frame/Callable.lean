@@ -50,6 +50,8 @@ structure Callable where
   declaredBounds : List (Core.TypeBound × String) := []
   binders : List (String × Site) := []
   inferred : List String := []
+  /-- Selected individual roles before a whole-frame cut projects its markers. -/
+  columns? : Option (List Source.Field) := none
   deriving Inhabited
 
 /-- The receiver fixes these arguments, in the interface's declaration order. -/
@@ -217,7 +219,8 @@ def editorExits (c : Callable) (inputs : List Source.Formal) : Source.Exit × So
   let slot := fun field => match Source.Signature.liveSlot? field with
     | some (name,some ty) => name ++ ":" ++ typeOf ty
     | _ => field
-  {c with frame := TypeNames.mapFrame c.frame typeOf slot}
+  {c with frame := TypeNames.mapFrame c.frame typeOf slot
+          columns? := c.columns?.map (·.map (TypeNames.mapField typeOf))}
 
 def specialize (c : Callable) (args : List String)
     (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
