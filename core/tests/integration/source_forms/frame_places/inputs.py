@@ -275,6 +275,13 @@ fn bump(edit value:word):word
 proc collect(base:word, tick:word) ok(=) err(=)
   base +%= tick
   if base == 2 fail
+record Entry repr C bits:word derive copy forget
+pub fn encoded(seed:word):word
+  rows:Entry[2] := [Entry(seed),Entry(9)]
+  steps:u32[1] := .(2)
+  if !try invoke collect(rows[..1][seed & 1].bits,steps[0].bits)
+    return 1000 +% rows[0].bits
+  return rows[0].bits
 pub fn adjusted(seed:word):word
   price := Price(seed)
   addon := AddOn(7)
@@ -311,7 +318,9 @@ pub fn initialize(seed:word):word
 """)
     run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)], quoted=[(19, 19)],
               inventory=[(0, 6), (1, 7), (2, None)], initialize=[(2, 9), (2**64 - 1, 99)],
-              adjusted=[(0, 1009), (3, 12)], receipt=[(3, 16)])
+              adjusted=[(0, 1009), (3, 12)], receipt=[(3, 16)],
+              encoded=[(0, 1002), (1, None), (2, 4)])
+    check_framed(path, "encoded")
     check_framed(path, "receipt")
     check_framed(path, "adjusted")
     check_framed(path, "discount")

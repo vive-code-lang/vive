@@ -1021,7 +1021,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     let arg := actual.value
     if let .slot f := field then
       if f.live then
-        inputs := inputs.push (c.frameInput target.toSite f actual)
+        inputs := inputs.push (c.frameInput st.inputViews target.toSite f actual)
         continue
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)
@@ -1101,14 +1101,14 @@ private def readWorker : Compile WorkerJob := do
   return ⟨t,c,args⟩
 
 /-- A full frame inherits the declared mode even if no marker was written. -/
-private def WorkerJob.fields (job : WorkerJob) (place : String → String) : Array (WorkerField String) := Id.run do
+private def WorkerJob.fields (job : WorkerJob) (s : State) : Array (WorkerField String) := Id.run do
   let some layout := job.layout? | return #[]
   let mut windows := #[]
   for a in job.args, field in layout.callee.frame.entry do
     let .slot f := field | continue
     if f.live && (a.value matches .resident ..) then
-      windows := windows.push (layout.callee.frameInput job.target.toSite f a)
-  return WorkerField.edits place windows
+      windows := windows.push (layout.callee.frameInput s.inputViews job.target.toSite f a)
+  return WorkerField.edits s.path windows
 
 private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : WorkerCaptures) :
     Compile (WorkerOperands × WorkerRelease × WorkerCaptures) := do
@@ -1154,7 +1154,7 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
     | .inl args => return .single start.toSite (← emitOp args)
     | .inr p =>
       let c := p.signature
-      let offered := p.values.map fun (f,_,e) => c.frameInput start.toSite f (.input e)
+      let offered := p.values.map fun (f,_,e) => c.frameInput s.inputViews start.toSite f (.input e)
       let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
       let names := p.values.map fun (f,_) => given.names.get! f.name
       let tokens ← p.supply op names (fun x => captureWord start.toSite x)
@@ -1172,8 +1172,8 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     let lhs ← readWorker
     expect "|"
     let rhs ← readWorker
-    let place := (← get).path
-    let (a,left,cuts) ← eval.frameWorker lhs {fields := lhs.fields place ++ rhs.fields place}
+    let st ← get
+    let (a,left,cuts) ← eval.frameWorker lhs {fields := lhs.fields st ++ rhs.fields st}
     let (b,right,_) ← eval.frameWorker rhs cuts
     let jobs ← parallelWorkers (site.token "parallel") a b
     modify fun s => {s with closing := enclosing}

@@ -1552,6 +1552,16 @@ argument edits that field before the call. The callee updates it again
 on both exits. The nested `bill` reads the updated base and the
 additional fee through a scalar alias.
 
+In `encoded`, `rows[..1][seed & 1].bits` selects a stored word.
+The physical call edits it on both exits. Index 1 falls outside
+the window even though the array holds two entries, so the caller
+fails before `collect` runs. `steps[0].bits` computes a word
+from a `u32`, so it supplies that value. To read a word when the
+argument is reached, use `word(rows[..1][seed & 1].bits)`. To read
+it before preparing any arguments, bind
+`prior := rows[..1][seed & 1].bits` first. The callee can then edit
+`prior` without changing the row.
+
 In `receipt` the same `..` supplies a shared scalar loan and a
 buffer. Just as when naming both places, `tally` sees the earlier
 base through an implicit loan and reads the original buffer without
