@@ -1,0 +1,84 @@
+diff --git a/core/std/btree.vive b/core/std/btree.vive
+--- a/core/std/btree.vive
++++ b/core/std/btree.vive
+@@ -391,7 +391,7 @@ namespace tree
+     here := node + 10 + pos
+     if child != 0 then here = if reverse == 0 then last - here else pos
+-    static for field in [last, here]
+-      path[depth] = field
+-      depth++
++    path[depth + 1] = here
++    path[depth] = last
++    depth += 2
+ 
+   fn spine edit nodes:&owner edit path depth, start reverse
+@@ -468,19 +468,21 @@ namespace tree
+   arithmetic wrapping
+   fn advance nodes:&owner edit path depth, reverse -> slot
+-    guard depth != 0
++    guard depth >= 2
+     frame := depth - 2
+     next := depth - 1
+-    last := path[frame]
+     pos := path[next]
++    last := path[frame]
+     if pos >= 9
++      leaf := nodes[pos - 9]
+       if pos == last then depth = frame
+       else path[next] = if reverse == 0 then pos + 1 else pos - 1
+-      return nodes[pos - 9]
++      return leaf
+     if pos == 0 then depth = frame
+     else path[next] = pos - 1
+     at := if reverse == 0 then last - pos else last + pos
+     child := nodes[at + word(reverse == 0)]
++    separator := nodes[at - 9]
+     spine(.., child, reverse)
+-    return nodes[at - 9]
++    return separator
+ 
+ namespace btree
+@@ -1017,11 +1019,13 @@ namespace
+ # Ordered retains leave the cursor's original node index intact while the
+ # predicate runs. Each retained slot links to the previous retained slot.
+-# One linear rebuild after the first removal replaces only the node index.
+-pub opaque record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head removed:word
+-pub opaque record BTreeRetainVisit<K,V> cursor:BTreeCursor<K,V> head removed slot:word key:K
++# If the entry count fell, finish rebuilds only the node index.
++pub opaque record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head initial:word
++pub opaque record BTreeRetainVisit<K,V> cursor:BTreeCursor<K,V> head initial slot:word key:K
+ 
+ namespace btree
+   arithmetic wrapping
+-  pub fn retain<K,V> take tree -> scan ! tree => .(btree_cursor_start(move tree), 0, 0)
++  pub fn retain<K,V> take tree -> scan ! tree
++    initial := tree.entries.len
++    return .(btree_cursor_start(move tree), 0, initial)
+ 
+   namespace retain
+@@ -1047,5 +1051,4 @@ namespace btree
+         owner.store cursor.tree.links slot cursor.tree.free ?
+         cursor.tree.free = slot + 1
+-        removed = 1
+         pack scan ..
+ 
+@@ -1053,5 +1056,6 @@ namespace btree
+       with move scan as ..
+         with move cursor as ..
+-          if removed != 0
++          slots.len count tree.entries
++          if count != initial
+             view := &tree.nodes
+             while try invoke tree_advance(view, ..)
+@@ -1059,5 +1063,4 @@ namespace btree
+                 continue
+               head = slot + 1
+-            slots.len count tree.entries
+             invoke tree_repack tree.nodes tree.links head count false tree.root tree.top_node ?
+             tree.free_node = 0
+@@ -1090,5 +1093,4 @@ namespace btree_retain_read
+         slots.take entries slot item ?
+         free = slot +% 1
+-        scan.removed = 1
+ 
+ namespace tree
