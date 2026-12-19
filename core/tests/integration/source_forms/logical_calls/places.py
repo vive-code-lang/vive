@@ -2084,7 +2084,7 @@ proc compute(%G, ..Cost, result?:word) ok(=,result) err(=) !{spawn}
   run := fn(..cost:Cost):word !{spawn}
     k := 11
     invoke total(%G, ..cost, out:z)?
-    invoke parallel total(left, right, ..cost, .., k:4, out:a) | shift(.., %G, b)?
+    invoke parallel total(%G, ..cost, .., k:4, out:a) | shift(.., %G, b)?
     return z +% a +% b
   result = run(x, y)
 pub fn caller(left right:word, ..cost:Cost) -> result:word !{spawn}
@@ -2138,21 +2138,26 @@ pub fn caller(left right:u8) -> answer:word !{spawn}
         assert observe(fn, 253, 2)[0] == 30
         self.check_framed("sourceProgram")
 
-    def test_frame_positions_preserve_direct_storage_during_type_inference(self):
-        source = """frame G left:word right:word
+    def test_frame_members_snapshot_ordinary_values_in_argument_order(self):
+        for statement, expected in (
+            ("invoke total(%G, change(edit left), out)?", 4),
+            ("invoke total(left, right, change(edit left), out)?", 4),
+            ("k := change(edit left)\n  invoke total(%G, k, out)?", 103),
+            ("invoke grouped(%G, change(edit left), out)?", 103),
+        ):
+            fn = self.export(f"""frame G left:word right:word
 fn total<T:integer>(a b:T, k:word) -> out:T
   return a +% b +% T(k)
+proc grouped(%G, view k:word, out?:word) ok(=,out) err(=)
+  out = left +% right +% k
 fn change(edit left:word):word
   left = 100
   return 1
 proc compute(%G, out?:word) ok(=,out) err(=)
-  invoke total(%G, change(edit left), out)?
+  {statement}
 pub fn caller(val left right:word) -> out:word
   invoke compute(left, right, out)?
-"""
-        explicit = source.replace("total(%G,", "total(left, right,")
-        for body, expected in ((source, 103), (explicit, 4)):
-            fn = self.export(body, [WORD, WORD])
+""", [WORD, WORD])
             assert observe(fn, 1, 2)[0] == expected
             self.check_framed("sourceProgram")
 
