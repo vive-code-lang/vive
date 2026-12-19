@@ -592,14 +592,20 @@ def Inputs.onReceiver (s : Inputs) (env : Environment) (xs : List Capture)
     (c.name,{ty := c.ty,root := receiver,fields := [site.token field.name] : NamedPlace})) (receiverFields xs)
   let paths := Std.HashMap.ofList aliases
   let actual := fun n => (paths[SourceSlots.operandLabel n]?).elim n NamedPlace.spelling
-  let fields := s.fields.map fun (key,path) =>
+  -- A grandchild can only reuse aliases, workers and opened siblings
+  -- backed by the fields actually stored in this receiver.
+  let unused := fun n =>
+    let key := SourceSlots.operandLabel n
+    s.outer.contains key && !paths.contains key
+  let fields := (s.fields.filter fun p => !p.2.inputs.any unused).map fun (key,path) =>
     let resolved := path.capture actual
     (key,match paths[path.root]? with
       | some slot => {resolved with root := slot.root, fields := slot.fields ++ path.fields}
       | none => resolved)
-  let calls := s.calls.map fun _ call =>
+  let calls := s.calls.filter fun _ call => !call.actuals.any (unused ∘ Prod.fst)
+  let calls := calls.map fun _ call =>
     {call with actuals := call.actuals.map fun (n,m) => (actual n,m)}
-  let projections := s.projections.map fun _ n => actual n
+  let projections := (s.projections.filter fun _ n => !unused n).map fun _ n => actual n
   let inputs := {s with captures := {},outer := {},calls,fields := aliases ++ fields,projections}
   let receiverInput : Logical.Parameter := {name := receiver,ty := self.type.get!}
   return (inputs,{h with declaration := h.declaration.withFrame frame, inputs := receiverInput :: h.inputs})

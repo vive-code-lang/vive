@@ -309,6 +309,29 @@ pub fn total(rate:word) -> n:word
         assert invoke(app, *args, cache=cache)["result"] == 48
 
 
+def nested_worker_captures(work):
+    app = package(work, "orders", """interface Order
+  fn spend(self:&Self):word
+record Note amount:word derive copy forget
+record Grid rows:word[1] scale:word derive copy forget
+pub fn bill(`true`:word):word
+  note := Note(2)
+  grid:Grid := ..0
+  grid.scale = 13
+  prior := fn():word => `true`
+  fee := 7
+  edit grid.rows[0] as item?
+    using top:Order := fn
+      using middle:Order := fn
+        using bottom:Order := fn => note.amount
+        return bottom.spend()
+      return middle.spend() +% fee
+    item = top.spend() +% grid.scale
+  return grid.rows[0] +% prior()
+""")
+    assert invoke(app, "run", "--entry", "bill", "--inputs", "3")["result"] == 25
+
+
 def closure_bindings(work):
     authored = "impl Fetch for Coin\n  get = value\n"
     source = """pub interface Fetch
@@ -365,4 +388,4 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))
 if __name__ == "__main__":
     run(qualified_selections, explicit_selections, packed_diamond, private_worker_width, partial_layout_queries,
         receiver_calls, qualified_receivers, template_qualifiers, template_selection, projected_inputs,
-        conversion_input, closure_bindings)
+        conversion_input, closure_bindings, nested_worker_captures)
