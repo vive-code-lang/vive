@@ -717,13 +717,18 @@ pub proc both(%State, count:word, %Sample) ok(%State,count,%Sample) err(=) !{spa
     invoke(app)
     pack_dependency(provider, app)
     invoke(app, cache="cold")
-    (app / "lib.vive").write_text("""import gauges (State, Apply)
+    source = app / "lib.vive"
+    forged = """import gauges (State as Meter, Apply, step)
 pub fn forge(seed:word):word
   data := 7
   count := 0
-  expand Apply(seed, %State)
+  expand Apply(seed, %Meter)
   return data
-""")
+"""
+    source.write_text(forged)
+    invoke(app, error="unbound frame")
+    # Individual places still need the provider's field identities.
+    source.write_text(forged.replace("expand Apply(seed, %Meter)", "invoke step(seed, data, count)?"))
     invoke(app, error="frame mismatch")
 
 
