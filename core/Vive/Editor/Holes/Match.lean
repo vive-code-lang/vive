@@ -341,7 +341,7 @@ private def preservesLoans (ctx : Context) (q : CheckedProc) (ts : List Ty)
 private def sharedInputs (ctx : Context) (f : Frame) (logical : Bool) (target : CheckedProc)
     (ts : List Ty) (indices : List Nat) (reads : Thunk ScalarReads) : Bool := Id.run do
   let p := ctx.program.checked
-  for (i,k) in ScalarInputs.candidateArguments f.slots f.slots.size indices do
+  for ⟨i,k,_⟩ in ScalarInputs.candidateArguments f.slots f.slots.size indices do
     if f.slots[i]!.ty.isView then
       unless BankEffects.needsSelection p f.body ts do
         let key := (ProcInstance.mk target.decl.name ts,k)

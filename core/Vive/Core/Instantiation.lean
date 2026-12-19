@@ -71,12 +71,13 @@ private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas :
     (selecting := false) : List (ProcInstance × Nat) :=
   let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
   let first := if arena.isSome then 0 else q.decl.requiredReadOnly.foldl min q.decl.args.length
-  (ScalarInputs.candidateCalls q q.decl.slotCount first).flatMap fun (_,site,args) =>
+  (ScalarInputs.candidateCalls q first).flatMap fun ⟨_,site,args,distinct⟩ =>
     let declared := args.zipIdx.filter fun x => q.decl.requiredReadOnly.contains x.1
-    let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args
-    let reads := (declared ++ actuals).filterMap fun (slot,i) =>
+    let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args distinct
+    let read (slot i : Nat) : Option (ProcInstance × Nat) :=
       let ty := slots.get[slot]!.ty
       if ty.isScalar || (selecting && ty.owns) then some (site,i) else none
+    let reads := declared.filterMap (fun (s,i) => read s i) ++ actuals.filterMap (fun a => read a.slot a.position)
     arena.elim reads fun stored => reads ++ args.zipIdx.filterMap fun (slot,i) =>
       let ty := slots.get[slot]!.ty
       if ty.owns && stored.contains ty then some (site,i) else none

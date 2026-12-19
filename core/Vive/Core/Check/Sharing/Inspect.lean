@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Sharing.BankPlan
 import Vive.Core.Check.Sharing.Guarded
+import Vive.Core.Check.Frames
 
 /-! Each previously inspected argument supplies the certificate
     for a later use of the same formal, including another caller. -/
@@ -49,22 +50,21 @@ private theorem remember (old : Known p ⟨shared,seen⟩) (ok : Established p k
   · exact eq_of_beq same ▸ ok
   exact old.1 _ mem
 
-private def Required (p : Checked) (caller : Proc) (slots : Array Slot) (inst : ProcInstance) (arg : Nat × Nat) :=
-  if slots[arg.1]!.ty.isView then
-    BankEffects.needsSelection p caller inst.types = false → BankEffects.Plan p (inst,arg.2)
-  else if slots[arg.1]!.ty.owns then
+private def Required (p : Checked) (caller : Proc) (inst : ProcInstance) (arg : ActualCheck) :=
+  match arg.use with
+  | .shareBank => BankEffects.needsSelection p caller inst.types = false → BankEffects.Plan p (inst,arg.position)
+  | .copyField =>
     let target := p.proceduresByName[inst.name]!
-    arg.2 ∈ target.decl.requiredReadOnly ∨ StorageInputs.ReadPlan (.indexed p) target arg.2
-  else Established p (inst.name,arg.2)
+    arg.position ∈ target.decl.requiredReadOnly ∨ StorageInputs.ReadPlan (.indexed p) target arg.position
+  | .readValue => Established p (inst.name,arg.position)
 
-private abbrev Candidate := Nat × ProcInstance × List Nat
-private def Site (p : Checked) (caller : Proc) (slots : Array Slot) (first : Nat) (c : Candidate) :=
-  ∀ arg ∈ candidateArguments slots first c.2.2, Required p caller slots c.2.1 arg
+private def Site (p : Checked) (caller : Proc) (slots : Array Slot) (first : Nat) (c : CandidateCall) :=
+  ∀ arg ∈ candidateArguments slots first c.args c.distinct, Required p caller c.target arg
 
 private def Each (p : Checked) (pair : CheckedProc × Proc) :=
   let first := pair.2.slotCount
   let q := pair.1
-  ∀ call ∈ candidateCalls q q.decl.slotCount first, Site p q.decl (ValueInputs.bodyScope q.decl).slots.toArray first call
+  ∀ call ∈ candidateCalls q first, Site p q.decl (ValueInputs.bodyScope q.decl).slots.toArray first call
 
 private theorem inspected (ok : checkCalls p sources = .ok ()) :
     ∀ pair ∈ p.procs.zip sources, Each p pair := by
@@ -73,7 +73,7 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
   obtain ⟨_,outer,_⟩ := bind_ok ok
   exact (maintaining (Known p) (Each p) outer (by simp [Known,BankEffects.Closed]) (by
     rintro ⟨q,src⟩ ⟨shared,seen⟩ state initial h
-    by_cases empty : (candidateCalls q q.decl.slotCount src.slotCount).isEmpty <;>
+    by_cases empty : (candidateCalls q src.slotCount).isEmpty <;>
       simp only [empty,if_true,if_false,pure_bind] at h
     · cases h
       exact ⟨_,rfl,initial,by simp [Each,List.isEmpty_iff.mp empty]⟩
@@ -82,20 +82,17 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
     let slots := (ValueInputs.bodyScope q.decl).slots.toArray
     let first := src.slotCount
     refine ⟨_,rfl,maintaining (Known p) (Site p q.decl slots first) calls initial ?_⟩
-    rintro ⟨pc,inst,args⟩ ⟨shared,seen⟩ state initial h
-    by_cases empty : (candidateArguments (ValueInputs.bodyScope q.decl).slots.toArray src.slotCount args).isEmpty <;>
+    rintro ⟨pc,inst,args,distinct⟩ ⟨shared,seen⟩ state initial h
+    by_cases empty : (candidateArguments (ValueInputs.bodyScope q.decl).slots.toArray src.slotCount args distinct).isEmpty <;>
       simp only [empty,if_true,if_false,pure_bind] at h
     · cases h
       exact ⟨_,rfl,initial,by simp [Site,slots,first,List.isEmpty_iff.mp empty]⟩
     obtain ⟨_,args,h⟩ := bind_ok h
     cases h
-    refine ⟨_,rfl,maintaining (Known p) (Required p q.decl slots inst) args initial ?_⟩
-    rintro ⟨slot,i⟩ ⟨shared,seen⟩ state initial h
-    split at h
-    · rename_i view
-      change slots[slot]!.ty.isView = true at view
-      simp only [Required,view,if_true]
-      split at h
+    refine ⟨_,rfl,maintaining (Known p) (Required p q.decl inst) args initial ?_⟩
+    rintro ⟨slot,i,k⟩ ⟨shared,seen⟩ state initial h
+    cases k <;> simp only [Required] at h ⊢
+    · split at h
       · rename_i defer
         cases h
         exact ⟨_,rfl,initial,fun known => Bool.noConfusion (defer.symm.trans known)⟩
@@ -109,23 +106,13 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
       have found := of_mapError (of_mapError trace)
       obtain ⟨closed,plan⟩ := initial.2.extend found insert
       exact ⟨_,rfl,⟨initial.1,closed⟩,fun _ => plan⟩
-    rename_i ordinary
-    change ¬slots[slot]!.ty.isView = true at ordinary
-    simp only [Required,ordinary,if_false]
-    split at h
-    · rename_i owner
-      change slots[slot]!.ty.owns = true at owner
-      simp only [owner,if_true]
-      split at h <;> try contradiction
+    · split at h <;> try contradiction
       rename_i requested
       cases h
       refine ⟨_,rfl,initial,?_⟩
       simp only [StorageInputs.acceptsCopy,Bool.or_eq_true,List.contains_iff_mem,
         Bool.and_eq_true,Option.isNone_iff_eq_none] at requested
       exact requested.imp_right fun ok => StorageInputs.reviewed ok.2
-    rename_i value
-    change ¬slots[slot]!.ty.owns = true at value
-    simp only [value,if_false]
     split at h
     · rename_i cached
       cases h
@@ -138,51 +125,33 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
 
 theorem repeated_candidate (hit : q.code[(pc : Nat)]? = some (.step (.call n ts args ws) y z))
     (repeated : ¬args.Nodup) :
-    (pc,ProcInstance.mk n ts,args) ∈ candidateCalls q count first := by
+    ({pc,target:=⟨n,ts⟩,args} : CandidateCall) ∈ candidateCalls q first := by
   exact List.mem_filterMap.mpr ⟨(.step (.call n ts args ws) y z,pc),
-    List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),by simp [allDistinct_iff,repeated]⟩
+    List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),by simp [repeated]⟩
 
-private theorem repeated_checked (p : Checked) (scan : checkCalls p sources = .ok ())
-    (len : p.procs.length = sources.length) (member : q ∈ p.procs)
-    (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
-    (repeat_ : ¬args.Nodup) (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot)
-    (sort : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar ∨
-      ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView) :
-    Required p q.decl (ValueInputs.bodyScope q.decl).slots.toArray ⟨name,ts⟩ (slot,index) := by
-  rw [←List.map_fst_zip (Nat.le_of_eq len)] at member
-  obtain ⟨⟨q,src⟩,mem,rfl⟩ := List.mem_map.mp member
-  let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  have calls := inspected scan (q,src) mem
-  have selected := calls _ (repeated_candidate hit repeat_)
-  have present : (slot,index) ∈ candidateArguments slots src.slotCount args := by
-    refine List.mem_filterMap.mpr ⟨(slot,index),pos,if_pos ?_⟩
-    simp only [repeatedSlots,Bool.or_eq_true,Bool.and_eq_true]
-    exact .inr ⟨sort,decide_eq_true many⟩
-  exact selected _ present
-
+/-- Each repeated actual checks either the auxiliary bank of its view or
+    preservation of the value at this formal position. -/
 theorem repeated_plan (p : Checked) (scan : checkCalls p sources = .ok ())
     (len : p.procs.length = sources.length) (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
-    (repeat_ : ¬args.Nodup) (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot)
-    (scalar : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar)
-    (target : p.findProc? name = some f) : ReadPlan p (name,index) := by
-  have accepted := repeated_checked p scan len member hit repeat_ pos many (.inl scalar)
-  let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  have safe : slots[slot]!.ty.isView = false ∧ slots[slot]!.ty.owns = false := by
-    change slots[slot]!.ty.isScalar = true at scalar
-    cases eq : slots[slot]!.ty <;> rw [eq] at scalar <;> first | exact ⟨rfl,rfl⟩ | contradiction
-  change Required p q.decl slots _ _ at accepted
-  simp only [Required,safe.1,safe.2,Bool.false_eq_true,if_false] at accepted
-  exact accepted f target
-
-theorem repeated_bank (p : Checked) (scan : checkCalls p sources = .ok ())
-    (len : p.procs.length = sources.length) (member : q ∈ p.procs)
-    (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
-    (repeat_ : ¬args.Nodup) (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot)
-    (view : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView)
-    (ready : BankEffects.needsSelection p q.decl ts = false) : BankEffects.Plan p (⟨name,ts⟩,index) := by
-  have accepted := repeated_checked p scan len member hit repeat_ pos many (.inr view)
-  simp only [Required,view,if_true] at accepted
-  exact accepted ready
+    (pos : (slot,index) ∈ args.zipIdx) (many : 1 < args.count slot) :
+    if ((env p q.decl {}).ty slot).isView then
+      BankEffects.needsSelection p q.decl ts = false → BankEffects.Plan p (⟨name,ts⟩,index)
+    else ∀ f, p.findProc? name = some f → ReadPlan p (name,index) := by
+  rw [←List.map_fst_zip (Nat.le_of_eq len)] at member
+  obtain ⟨⟨q,src⟩,mem,rfl⟩ := List.mem_map.mp member
+  have again : ¬args.Nodup := fun h => Nat.not_lt_of_ge (Vive.Analysis.ListCounts.nodup_iff.mp h slot) many
+  have selected := inspected scan (q,src) mem _ (repeated_candidate hit again)
+  let ty := ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty
+  have plan := selected ⟨slot,index,if ty.isView then .shareBank else .readValue⟩
+    (by
+      simp only [candidateArguments,@decide_eq_false _ (decideDistinct args) again,Bool.false_eq_true,if_false]
+      exact List.mem_filterMap.mpr ⟨(slot,index),pos,if_pos (decide_eq_true many)⟩)
+  have same : ty = (env p q.decl {}).ty slot := by
+    unfold ty
+    rw [Admission.bodyScope_type]
+    cases h : q.decl.slots[slot]? <;> simp [env,Env.ty,Env.slot,getElem!_def,h]
+  rw [same] at plan
+  split <;> rename_i h <;> simpa only [h,if_true,if_false,Required,Established] using plan
 
 end Vive.Core.ScalarInputs

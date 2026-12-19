@@ -6,7 +6,6 @@ import Vive.Core.Reference.Typing.Code
 import Vive.Core.Requirements.Duties
 import Vive.Core.Check.Requirements
 import Vive.Core.Check.Sharing.Inspect
-import Vive.Core.Check.Sharing.Repeated
 import ViveProofs.Typing.Producer.Headers
 import ViveProofs.Typing.Producer.Operands
 
@@ -80,17 +79,16 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (seed : key ∈ repeated (.step (.call name ts args ws) y z)) :
     Offer p on key := by
-  obtain ⟨slot,index,manyArgs,pos,many,rfl⟩ := repeated_call seed
+  obtain ⟨slot,index,pos,many,rfl⟩ := repeated_call seed
+  obtain ⟨_,len,done,_⟩ := passed
+  have plan := repeated_plan p done len member hit pos many
+  split at plan
+  · rename_i view
+    exact .inr (bank q member pc name ts args ws y z hit slot index pos many view)
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
-  obtain ⟨_,callee,app⟩ := typed.1
-  rcases app.repeated_type many with scalar | descriptor
-  · obtain ⟨_,len,done,_⟩ := passed
-    obtain ⟨f,found,_⟩ := Option.map_eq_some'.mp callee
-    have visible : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar := by
-      rw [ValueInputs.body_type]
-      cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using scalar
-    exact .inl (repeated_plan p done len member hit manyArgs pos many visible found)
-  exact .inr (bank q member pc name ts args ws y z hit slot index pos many descriptor)
+  obtain ⟨_,callee,_⟩ := typed.1
+  obtain ⟨f,found,_⟩ := Option.map_eq_some'.mp callee
+  exact .inl (plan f found)
 
 theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode p)
     (bank : BankSharing p on) (passed : Scanned p)
@@ -165,14 +163,10 @@ theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode p)
     (plain : p.methods = []) (reached : BankEffects.Reached p on)
     (scanned : Scanned p) : BankSharing p on := by
   intro q member pc name ts args ws y z hit slot index pos many ty
-  have repeated_ : ¬args.Nodup := fun d =>
-    Nat.not_lt_of_ge (Vive.Analysis.ListCounts.nodup_iff.mp d slot) many
-  have actual : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView := by
-    rw [ValueInputs.body_type]
-    cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using ty
   obtain ⟨sources,len,run,_⟩ := scanned
-  have plan := repeated_bank p run len member hit repeated_ pos many actual (by simp [BankEffects.needsSelection,plain])
-  exact plan.shares (produced_view ok member hit pos ty) plain reached (carries ok)
+  have plan := repeated_plan p run len member hit pos many
+  rw [if_pos ty] at plan
+  exact (plan (by simp [BankEffects.needsSelection,plain])).shares (produced_view ok member hit pos ty) plain reached (carries ok)
 
 theorem scanned_shares {o : Admission.Origin} (ok : o.Produces input mode p)
     (mono : Monomorphic p) (plain : p.methods = []) (scanned : Scanned p)

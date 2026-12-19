@@ -123,20 +123,41 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
         if input.ty.isScalar && !read i then
           throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 
-def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) :=
+structure CandidateCall where
+  pc : Nat
+  target : ProcInstance
+  args : List Nat
+  distinct : Decidable args.Nodup := decideDistinct args
+
+def candidateCalls (caller : CheckedProc) (firstLiteral : Nat) : List CandidateCall :=
+  let allOriginal := caller.decl.slotCount == firstLiteral
   Analysis.Indexed.filterMapArray caller.code fun pc ins =>
     match ins with
     | .step (.call name types args _) .. =>
-      if allDistinct args && (slotCount == firstLiteral || args.all (· < firstLiteral)) then none
-      else some (pc,⟨name,types⟩,args)
+      let distinct := decideDistinct args
+      if @decide _ distinct && (allOriginal || args.all (· < firstLiteral)) then none
+      else some ⟨pc,⟨name,types⟩,args,distinct⟩
     | _ => none
 
-def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Nat) :=
-  withRepeatedSlots 0 args fun repeated => Analysis.Indexed.filterMap args fun i slot =>
+/-- Each selected position needs one check against the linked worker. -/
+inductive InputUse where
+  | shareBank | copyField | readValue
+
+structure ActualCheck where
+  slot : Nat
+  position : Nat
+  use : InputUse
+
+def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Nat)
+    (distinct : Decidable args.Nodup := decideDistinct args) : List ActualCheck :=
+  let choose (repeated : Nat → Bool) : List ActualCheck := Analysis.Indexed.filterMap args fun i slot =>
     let actual := slots[slot]!
-    if (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
-      (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
-      ((actual.ty.isScalar || actual.ty.isView) && repeated slot) then some (slot,i) else none
+    if repeated slot then some ⟨slot,i,if actual.ty.isView then .shareBank else .readValue⟩
+    else if slot < firstLiteral then none
+    else if FieldProjection.isActual actual.name && !actual.ty.isBorrowed then
+      some ⟨slot,i,if actual.ty.owns then .copyField else .readValue⟩
+    else if actual.ty.isScalar && isLiteralSlot actual.name then some ⟨slot,i,.readValue⟩ else none
+  if @decide _ distinct then choose (fun _ => false) else withRepeatedSlots 0 args choose
 
 private def copyFailure (caller : CheckedProc) (slots : Array Slot) (slot : Nat) (target : Proc) (pos : Nat) : String := Id.run do
   let src? := caller.code.findSome? fun
@@ -161,19 +182,20 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
   let mut verified : Std.HashSet Formal := {}
   for (caller, source) in program.procs.zip sources do
     let firstLiteral := source.slotCount
-    let calls := candidateCalls caller caller.decl.slotCount firstLiteral
+    let calls := candidateCalls caller firstLiteral
     if calls.isEmpty then continue
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
-    for (pc, inst, args) in calls do
-      let selected := candidateArguments slots firstLiteral args
+    for ⟨pc,inst,args,distinct⟩ in calls do
+      let selected := candidateArguments slots firstLiteral args distinct
       if selected.isEmpty then continue
       let location := caller.decl.body[pc]!.location
       let scalar := deferredIndex fun _ =>
         let target := byName.get[inst.name]!
         reader.withInputs target (target,·)
-      for (slot, position) in selected do
+      for ⟨slot,position,use⟩ in selected do
         let actual := slots[slot]!
-        if actual.ty.isView then
+        match use with
+        | .shareBank =>
           if BankEffects.needsSelection program caller.decl inst.types then continue
           let key := (inst,position)
           if shared.contains key then continue
@@ -181,11 +203,11 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
           let reached ← problemAt location (trace.mapError fun why =>
             s!"repeated view slot '{actual.name}' shares its auxiliary bank with {why}")
           for x in reached do shared := shared.insert x
-        else if actual.ty.owns then
+        | .copyField =>
           let target := byName.get[inst.name]!
           unless StorageInputs.acceptsCopy ctx target position do
             throw s!"{location}: {copyFailure caller slots slot target.decl position}"
-        else
+        | .readValue =>
           let key := (inst.name,position)
           if verified.contains key then continue
           let what := if FieldProjection.isActual actual.name then actual.name

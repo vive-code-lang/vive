@@ -19,6 +19,14 @@ def repeated : Instr → List Input
       Analysis.Indexed.filterMap xs fun j i => if shared i then some (n,j) else none
   | _ => []
 
+theorem repeated_call (entry : key ∈ repeated (.step (.call name ts args ws) y z)) :
+    ∃ i j, (i,j) ∈ args.zipIdx ∧ 1 < args.count i ∧ key = (name,j) := by
+  simp only [repeated] at entry
+  split at entry <;> try contradiction
+  obtain ⟨⟨i,j⟩,pos,eq⟩ := List.mem_filterMap.mp entry
+  simp [repeatedSlots] at eq
+  exact ⟨i,j,pos,eq.1,eq.2.symm⟩
+
 def forwards (pos : Nat) : Instr → List Input
   | .step (.call n _ args _) .. =>
     Analysis.Indexed.filterMap args fun j i => if i == pos then some (n,j) else none

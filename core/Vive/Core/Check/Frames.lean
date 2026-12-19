@@ -40,6 +40,14 @@ theorem bodyScope_layout (d : Proc) : layout (ValueInputs.bodyScope d) = layout 
   intro s _
   split <;> rfl
 
+theorem bodyScope_type (d : Proc) (i : Nat) :
+    (ValueInputs.bodyScope d).slots.toArray[i]!.ty = d.slots.toArray[i]!.ty := by
+  have types := congrArg (fun xs : List Slot => xs.map (·.ty)) (bodyScope_layout d)
+  simp only [layout,List.map_map,Function.comp_def,home_ty] at types
+  have item := congrArg (fun xs : List Ty => xs[i]?) types
+  simp only [List.getElem?_map] at item
+  cases a : (ValueInputs.bodyScope d).slots[i]? <;> cases b : d.slots[i]? <;> simp [a,b,getElem!_def] at item ⊢; exact item
+
 theorem Body.layout (b : Body) : Admission.layout b.decl = Admission.layout b.input :=
   (bodyScope_layout _).symm
 

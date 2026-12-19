@@ -43,11 +43,6 @@ private theorem guard_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? 
   rw [name,known _ mem]
   rfl
 
-private theorem argument (d : Proc) (p : Checked) (i : Nat) :
-    ((ValueInputs.bodyScope d).slots.toArray[i]!).ty = (env p d plan).ty i := by
-  rw [ValueInputs.body_type]
-  cases h : d.slots[i]? <;> simp [env,Env.ty,Env.slot,getElem!_def,h]
-
 private theorem repeat_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? p all = .ok (some g))
     (align : Matches g s) (targets : Packages.Preparation.Targets g) (vis : Requirements.Visits g notes)
     (read : Scanned s) (methods_ : s.methods = g.methods) (member : q ∈ g.procs) (impl : q.LocalBody)
@@ -61,22 +56,17 @@ private theorem repeat_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph?
   obtain ⟨target,here⟩ := Option.isSome_iff_exists.mp valid.2
   obtain ⟨mapped,found,_⟩ := align _ (findDecl?_member here).1
   rw [(findDecl?_member here).2] at found
-  obtain ⟨slot,index,manyArgs,pos,many,rfl⟩ := repeated_call req
-  obtain ⟨_,made⟩ := check_bodies src
-  have old := ((sourceGraph_workers keep).2.2 q member).1
-  rcases (produced_operator (plan:={}) made old hit).resolved with resolved | absent <;> try contradiction
-  obtain ⟨_,_,app⟩ := resolved.1
+  obtain ⟨slot,index,pos,many,rfl⟩ := repeated_call req
   obtain ⟨_,len,scan,_⟩ := read
-  have type_ := argument (plan:={}) q.decl p slot
-  have body_type : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty = (env p q.decl {}).ty slot := by rwa [←frame.decl]
-  rcases app.repeated_type many with number | descriptor
-  · have scalar_ : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty.isScalar := by rwa [body_type]
-    have plan := repeated_plan s scan len (findDecl?_member chosen).1 at_ manyArgs pos many scalar_ found
-    exact scalar align targets (input_scope src keep) (shape src keep) vis plan valid.2
-  have view : ((ValueInputs.bodyScope r.decl).slots.toArray[slot]!).ty.isView := by rwa [body_type]
-  have plan := repeated_bank s scan len (findDecl?_member chosen).1 at_ manyArgs pos many view (by simp [BankEffects.needsSelection,zero])
-  exact bank src keep align targets methods_ (shape src keep) vis plan
-    (target_view keep (produced_view made old hit pos descriptor) valid)
+  have plan := repeated_plan s scan len (findDecl?_member chosen).1 at_ pos many
+  rw [←frame.decl] at plan
+  split at plan
+  · rename_i view
+    obtain ⟨_,made⟩ := check_bodies src
+    have old := ((sourceGraph_workers keep).2.2 q member).1
+    exact bank src keep align targets methods_ (shape src keep) vis (plan (by simp [BankEffects.needsSelection,zero]))
+      (target_view keep (produced_view made old hit pos view) valid)
+  exact scalar align targets (input_scope src keep) (shape src keep) vis (plan _ found) valid.2
 
 theorem sharing {unit : Admission.Prepared} {n : Notes} (accepted : Vive.Core.check raw = .ok unit.checked)
     (stage : Admission.Safety unit s visits) (keep : sourceGraph? unit.checked all = .ok (some g))

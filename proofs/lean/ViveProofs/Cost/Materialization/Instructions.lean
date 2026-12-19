@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.KeyRequests.Sites
-import Vive.Core.Check.Sharing.Repeated
+import Vive.Core.Check.Frames
 import Vive.Core.KeyLower.Clone
 
 /-! Feasible source calls have their concrete symbol, and borrowed key readers retain their referent in the body-visible frame. Reification is total on these inputs. -/
@@ -37,7 +37,7 @@ private theorem borrowed (key : Site q (kind,j)) (read : kind.isBorrowedOp) (ok 
   have h := (key.typed ok member).1
   change (Check.slotAt q.decl j).ty = if kind.isBorrowedOp then _ else _ at h
   rw [if_pos read] at h
-  rw [←Check.indexedSlot,ValueInputs.body_type,Check.indexedSlot,h,Ty.subst]
+  rw [←Check.indexedSlot,Admission.bodyScope_type,Check.indexedSlot,h,Ty.subst]
   exact ⟨_,rfl⟩
 
 def Inputs (p : Checked) (named : List (ProcInstance × String)) (d : Proc) (bs : List (String × Ty)) : Instr → Prop
