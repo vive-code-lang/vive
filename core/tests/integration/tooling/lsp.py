@@ -180,6 +180,16 @@ def session(work):
     ask(97, "references", "groups", 12, len("fn "), context={"includeDeclaration": False})
     ask(116, "signatureHelp", "groups", 21, indexed.index("3"))
     row = "  return id.read_id() +% x.read()"
+    open_file("tally", """frame Counter count:word
+signature Tally(edit total:word, %Counter)
+pub proc sum: Tally
+  if true
+    count := 9
+    total += count
+  total += count
+""")
+    ask("counter-input", "definition", "tally", 6, 11)
+    ask("counter-local", "definition", "tally", 5, 13)
     open_file("ids", "places: word\ndomain ID = word\n"
               "fn ID_read(x:ID):word => word(x) +% 3\nfn word_read(x:word) => x +% 7\n"
               f"methods ID_read as read_id, word_read as read\nfn result(x):word\n  id := ID(x)\n{row}\n")
@@ -525,6 +535,8 @@ pub fn main():word
     assert values["layout-payload"] == values["packet-layout"] == values[34]
     assert values["packet-stream"]["range"]["start"] == at(0, len("pub packed Packet "))
     assert values["group-layout"] == values[34]
+    assert values["counter-input"]["range"]["start"] == at(2, 14)
+    assert values["counter-local"]["range"]["start"] == at(4, 4)
     assert values["group-stream"] == values["packet-stream"]
     assert [r["range"]["start"] for r in values["layout-uses"]] == [at(3, len("fn read(src:"))]
     assert not values["order"], values["order"]
