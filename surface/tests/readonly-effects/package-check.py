@@ -24,17 +24,17 @@ sys.path.insert(0, str(ROOT))
 from core.tools.packages import distribution
 from core.tools.packages.cache import namespace, snapshot
 
-KEEP = 'proc keep in x:word ok = err =\n  eq x x ?\n  return ok\nend\n'
-DEPENDENCY = KEEP+'''proc touch_ok in x:word ok = err =
+KEEP = 'pub proc keep in x:word ok = err =\n  eq x x ?\n  return ok\nend\n'
+DEPENDENCY = KEEP+'''pub proc touch_ok in x:word ok = err =
   add x x 1
   return ok
 end
-proc touch_err in x:word ok = err =
+pub proc touch_err in x:word ok = err =
   add x x 1
   return err
 end
 '''
-WRAPPER = '''proc probe in val seed:word result?:word ok = result err =
+WRAPPER = '''pub proc probe in val seed:word result?:word ok = result err =
   locals x:word
   set x seed
   call relay x -> accepted refused
@@ -60,10 +60,10 @@ def once(text, before, after):
 
 def client(target='keep', mode='ordinary'):
     if mode == 'Core':
-        helper = f'private proc relay in x:word ok = err =\n  call {target} x ?\n  return ok\nend\n'
+        helper = f'proc relay in x:word ok = err =\n  call {target} x ?\n  return ok\nend\n'
     else:
-        helper = f'private fn relay({"edit " if mode == "edit" else ""}x:word)\n  invoke {target}(x) ?\n'
-    return helper+'\n'+WRAPPER
+        helper = f'fn relay({"edit " if mode == "edit" else ""}x:word)\n  invoke {target}(x) ?\n'
+    return f'import readonly_dep ({target})\n'+helper+'\n'+WRAPPER
 
 
 def digest(path):
@@ -124,9 +124,9 @@ def main():
         changed_ok = once(DEPENDENCY,'  eq x x ?\n','  add x x 1\n')
         changed_err = once(changed_ok,KEEP.replace('  eq x x ?\n','  add x x 1\n'),
                            KEEP.replace('  eq x x ?\n','  add x x 1\n').replace('return ok','return err'))
-        require([s for s in DEPENDENCY.splitlines() if s.startswith('proc ')] ==
-                [s for s in changed_ok.splitlines() if s.startswith('proc ')] ==
-                [s for s in changed_err.splitlines() if s.startswith('proc ')], 'mutation changes authored signature')
+        require([s for s in DEPENDENCY.splitlines() if s.startswith('pub proc ')] ==
+                [s for s in changed_ok.splitlines() if s.startswith('pub proc ')] ==
+                [s for s in changed_err.splitlines() if s.startswith('pub proc ')], 'mutation changes authored signature')
         versions = dict(keep=client(),touch_ok=client('touch_ok'),touch_err=client('touch_err'),
                         edit=client('touch_err','edit'),Core=client('touch_err','Core'))
         package = lambda action,where=consumer,*flags: list(map(str,[ROOT/'vive','package',action,where,'--cache',cache,*flags]))
@@ -151,7 +151,7 @@ def main():
         commands = {}
         for label,action,_version,_exit,_expected in phases:
             if action == 'pack':
-                argv = package('pack',dep,'--profile','dev','--cc',cc,'--no-summaries','--emit-dir',out/'provider-c','-o',archive)
+                argv = package('pack',dep,'--profile','dev','--cc',cc,'--emit-dir',out/'provider-c','-o',archive)
             elif action == 'declarations':
                 request = {'valid-Lean-reader':unit_paths,'old-Core-Lean-reader':old_paths,
                            'old-Source-Lean-reader':old_source_paths}[label]
@@ -189,7 +189,7 @@ def main():
                 result=subprocess.run(commands[label],cwd=ROOT,env=env,capture_output=True,text=True,timeout=60)
                 receipt=dict(id=label,argv=commands[label],expected_exit=expected_exit,exit=result.returncode,
                              stdout=result.stdout,stderr=result.stderr,seconds=time.monotonic()-started,
-                             fixture_hashes={str(p):digest(p) for p in (dep_file,client_file,consumer/'vive.toml')})
+                             fixture_inputs={str(p):p.read_text() for p in (dep_file,client_file,consumer/'vive.toml')})
             except subprocess.TimeoutExpired as error:
                 decode=lambda v:v.decode(errors='replace') if isinstance(v,bytes) else v or ''
                 receipt=dict(id=label,argv=commands[label],expected_exit=expected_exit,exit=None,status='timeout',
@@ -247,11 +247,12 @@ def main():
                 (out/'archive-interface.json').write_text(json.dumps(image,indent=2)+'\n')
                 (out/'archive-package.json').write_text(json.dumps(metadata,indent=2)+'\n')
                 with ZipFile(archive) as zipped:
-                    require('optimization.json' not in zipped.namelist(),'optional summaries unexpectedly published')
                     require(all(v['path'] in zipped.namelist() for v in metadata['objects'].values()),'native archive objects missing')
                     require(all('bodies/'+str(i)+'.json' not in zipped.namelist() for i in range(len(image['members']))),'provider body unexpectedly published')
                 require(metadata['objects'] and len(image['members'])==3 and all(m['body'] is None for m in image['members']),'actual bodyless compiled provider required')
-                permissions={m['signature']['name']:m['abi']['readOnly'] for m in image['members']}
+                workers = {m['signature']['name']: m['abi']['readOnly'] for m in image['members']}
+                export = image['logical']['readonly_dep@1/']['core']
+                permissions = {name: workers[target] for name, target in export.items()}
                 require(permissions==dict(keep=[0],touch_ok=[],touch_err=[]),'producer permissions differ')
                 unit.write_text(json.dumps(image));unit_paths.write_text(json.dumps([str(unit)]))
                 missing=copy.deepcopy(image);del missing['members'][0]['signature']['requiredReadOnly']

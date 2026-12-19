@@ -1,4 +1,9 @@
-"""Focused archive-only package numeric definitions, native guards and cache edits."""
+"""Historical replay for the source and tool revisions in QUALIFIED.md.
+
+Run this frozen packet with its original checkout and compiler. It uses
+--no-summaries and expects generic definitions without worker bodies.
+For current source, run python3 -m unittest surface.tests.component.test_package_numeric_schemes
+"""
 import argparse
 from collections import Counter
 import hashlib

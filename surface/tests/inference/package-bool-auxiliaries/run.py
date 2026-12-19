@@ -1,4 +1,9 @@
-"""Frozen package Bool auxiliaries; optional existing Source control parity."""
+"""Historical replay for the source and tool revisions in QUALIFIED.md.
+
+Run this frozen packet with its original checkout and compiler. It uses
+--no-summaries and expects generic definitions without worker bodies.
+For current source, run python3 -m unittest surface.tests.component.test_package_bool_auxiliaries
+"""
 import argparse
 from collections import Counter
 import hashlib

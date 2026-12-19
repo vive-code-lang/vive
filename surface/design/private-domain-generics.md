@@ -88,15 +88,14 @@ From the directory containing both packages, run these commands.
 ```sh
 vive package contract steps
 vive package run client --entry run
-vive package pack steps -o steps.vpkg --no-summaries
+vive package pack steps -o steps.vpkg
 ```
 
 The contract lists the requirements in `step.requires`. The run
 returns 7. Replace the dependency with
 `steps = { artifact = "../steps.vpkg" }` and repeat the run. The
-archive includes the required generic body even without optional
-optimizer summaries, so the client can still instantiate `step`
-without the producer’s sources.
+archive includes the required generic body, so the client can still
+instantiate `step` without the producer’s sources.
 
 To prevent a library update from silently requiring a wider carrier
 or a narrower choice of domains, [pin its public contract](../../core/design/packages.md#pin-a-public-promise).

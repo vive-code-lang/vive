@@ -85,7 +85,7 @@ def pack_dependencies(project, cc, cache):
     for name in ("wire", "index", "journal"):
         source = project / name
         subprocess.run([ROOT/"vive", "package", "pack", source, "--cc", cc,
-                        "--no-summaries", "--cache", cache, "-o", project/f"{name}.vpkg"],
+                        "--cache", cache, "-o", project/f"{name}.vpkg"],
                        check=True, stdout=subprocess.DEVNULL)
         shutil.rmtree(source)
         for manifest in project.glob("*/vive.toml"):
