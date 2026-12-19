@@ -11,13 +11,8 @@ open Diagnostics.Editor (Returned)
 namespace Files
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
-private def termNames (state : PlanFile.State) : List Recipe → Array String
-  | [] => state.terms.map fun t => t.key.1
-  | r :: rs => termNames (PlanFile.encode state r).1 rs
-
 def reported (plan : LinkPlan) : Json :=
-  let summary := (toJson {plan with units := []}).setObjVal! "units" (.arr (plan.units.map Recipe.summary).toArray)
-  summary.setObjVal! "termNames" (toJson (termNames {} plan.units))
+  (toJson {plan with units := []}).setObjVal! "units" (.arr (plan.units.map Recipe.summary).toArray)
 
 /-- The writes completed in order on the same handle. -/
 def Writes (h : IO.FS.Handle) : List String → IO.RealWorld → IO.RealWorld → Prop
@@ -51,9 +46,9 @@ def Stream (headers pieces : IO.FS.Handle) (state : PlanFile.State) :
 
 private theorem published (hs ps : IO.FS.Handle) (rs : List Recipe) (state : PlanFile.State) (prev : Array Json) :
     Returned (PlanFile.writeRows hs ps rs state prev) u out v ↔
-      Stream hs ps state rs u v ∧ out = ((prev.toList ++ rs.map Recipe.summary).toArray,termNames state rs) := by
+      Stream hs ps state rs u v ∧ out = (prev.toList ++ rs.map Recipe.summary).toArray := by
   induction rs generalizing u state prev with
-  | nil => simp [PlanFile.writeRows,Returned.given,Stream,termNames,eq_comm,and_comm]
+  | nil => simp [PlanFile.writeRows,Returned.given,Stream,eq_comm,and_comm]
   | cons r rs ih =>
     simp only [PlanFile.writeRows,Stream]
     constructor
@@ -61,10 +56,10 @@ private theorem published (hs ps : IO.FS.Handle) (rs : List Recipe) (state : Pla
       obtain ⟨_,a,add,ran⟩ := Returned.then_.mp ran
       obtain ⟨_,b,head,more⟩ := Returned.then_.mp ran
       obtain ⟨sent,eq⟩ := (ih _ _).mp more
-      exact ⟨⟨a,b,(parts ..).mp add,head,sent⟩,by simpa [termNames] using eq⟩
+      exact ⟨⟨a,b,(parts ..).mp add,head,sent⟩,by simpa using eq⟩
     · rintro ⟨⟨a,b,add,head,sent⟩,eq⟩
       exact Returned.then_.mpr ⟨(),a,(parts ..).mpr add,Returned.then_.mpr
-        ⟨(),b,head,(ih _ _).mpr ⟨sent,by simpa [termNames] using eq⟩⟩⟩
+        ⟨(),b,head,(ih _ _).mpr ⟨sent,by simpa using eq⟩⟩⟩
 
 def Written (output : String) (rs : List Recipe) (u v : IO.RealWorld) :=
   ∃ h a p b, Returned (IO.FS.Handle.mk (output ++ ".recipes") .write) u h a ∧
@@ -82,7 +77,7 @@ theorem publish_plan (output : String) (plan : LinkPlan) :
     obtain ⟨put,eq⟩ := (published h p plan.units {} #[]).mp rows
     exact ⟨⟨h,a,p,b,openH,openP,put⟩,by rw [eq];rfl⟩
   · rintro ⟨⟨h,a,p,b,openH,openP,put⟩,rfl⟩
-    have rows := (published (out := ((plan.units.map Recipe.summary).toArray,termNames {} plan.units)) h p plan.units {} #[]).mpr ⟨put,rfl⟩
+    have rows := (published (out := (plan.units.map Recipe.summary).toArray) h p plan.units {} #[]).mpr ⟨put,rfl⟩
     exact Returned.then_.mpr ⟨_,v,Returned.then_.mpr ⟨h,a,openH,Returned.then_.mpr ⟨p,b,openP,rows⟩⟩,rfl⟩
 
 private def plan (input output : String) : IO PUnit := do

@@ -1,6 +1,6 @@
 """Track definition reads and ABI dependencies separately for each native object."""
 from collections import Counter, defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 import json
 
@@ -13,17 +13,10 @@ def unit_key(project, symbol):
 
 
 @dataclass
-class Term:
-    text: str
-    slot: int | None = field(default=None, compare=False)
-    name: str | None = field(default=None, compare=False)
-
-
-@dataclass
 class Recipe:
     header: str
-    records: list[Term]
-    bodies: list[Term]
+    records: list[str]
+    bodies: list[str]
 
     @staticmethod
     def load(row, term):
@@ -78,13 +71,15 @@ class Recipes:
     def get(self, name, project=None):
         project = project or self.project
         row = self.store.json(self.kind, unit_key(project, name))
-        if row is None:
-            return None
+        if row is not None:
+            return self.load(project, row)
+
+    def load(self, project, row):
         terms = self.terms[project]
 
         def term(i):
             if i not in terms:
-                terms[i] = Term(self.store.get("plan-term", unit_key(project, i)), i)
+                terms[i] = self.store.get("plan-term", unit_key(project, i))
             return terms[i]
         return Recipe.load(row, term)
 
@@ -104,74 +99,61 @@ class Recipes:
                     for j, term in enumerate(terms):
                         if j:
                             file.write(sep)
-                        file.write(term.text)
+                        file.write(term)
                 file.write("\n]}\n")
             if grouped:
                 file.write("]")
 
-    def save(self, results, counts, names, retired):
+    def save(self, results, counts, retired):
         # Only recycle slots already vacant in the previous snapshot.
         store, project = self.store, self.project
         free = [i for i, count in enumerate(counts) if not count]
         terms = self.terms[project]
+        slots = {}
         released = set()
 
-        def release(slot):
-            counts[slot] -= 1
-            if not counts[slot]:
-                released.add(slot)
+        def release(row):
+            for i in row[1] + row[2]:
+                counts[i] -= 1
+                if not counts[i]:
+                    released.add(i)
 
-        def retain(term):
-            if term.slot is None:
-                if not free:
-                    free.append(len(counts))
+        def retain(text):
+            i = slots.get(text)
+            if i is None:
+                if free:
+                    i = free.pop()
+                else:
+                    i = len(counts)
                     counts.append(0)
-                    names.append(None)
-                term.slot = free.pop()
-                names[term.slot] = term.name
-                terms[term.slot] = term
-                store.save("plan-term", unit_key(project, term.slot), term.text)
-            counts[term.slot] += 1
-            return term.slot
+                slots[text] = i
+                terms[i] = text
+                store.save("plan-term", unit_key(project, i), text)
+            counts[i] += 1
+            return i
 
         for name in retired:
             key = unit_key(project, name)
-            _, records, bodies = store.json(self.kind, key)
-            for slot in records + bodies:
-                release(slot)
+            release(store.json(self.kind, key))
             # Keep the generation so an old render cannot match a new reader.
             store.save(self.kind, key, None)
 
         for result in results:
             for unit, recipe in zip(result["units"], result["recipes"], strict=True):
-                name = unit["symbol"]
-                old = self.get(name)
-                if old is not None:
-                    # Try the same position first. If imports moved, a name
-                    # selects one candidate. Only equal terms can share a slot.
-                    for current, prior in ((recipe.records, old.records), (recipe.bodies, old.bodies)):
-                        by_name = None
-                        for i, t in enumerate(current):
-                            if t.slot is not None:
-                                continue
-                            p = prior[i] if i < len(prior) else None
-                            if p is None or (names[p.slot] is not None and names[p.slot] != t.name):
-                                if by_name is None:
-                                    by_name = {names[x.slot]: x for x in prior}
-                                p = by_name.get(t.name)
-                            if p is not None and t == p:
-                                t.slot = p.slot
-                                names[p.slot] = t.name
-                                terms[p.slot] = t
+                key = unit_key(project, unit["symbol"])
+                prior = store.json(self.kind, key)
+                if prior is not None:
+                    old = self.load(project, prior)
+                    # Equal encodings share a slot even when imports move.
+                    for i in prior[1] + prior[2]:
+                        slots.setdefault(terms[i], i)
                     if recipe == old:
                         continue
-                    for t in old.records + old.bodies:
-                        release(t.slot)
+                    release(prior)
                 row = [recipe.header, list(map(retain, recipe.records)), list(map(retain, recipe.bodies))]
-                store.save(self.kind, unit_key(project, name), encode(row))
+                store.save(self.kind, key, encode(row))
         for i in released:
             if not counts[i]:
-                names[i] = None
                 store.save("plan-term", unit_key(project, i), None)
 
     def rendered(self, unit, previous):
@@ -194,8 +176,7 @@ def read(path):
     """Preserve the compiler's sharing across all recipes of one plan."""
     result = json.loads(path.read_bytes())
     with path.with_name(path.name + ".parts").open(encoding="utf-8") as rows:
-        terms = [Term(row.removesuffix("\n"), name=name)
-                 for row, name in zip(rows, result.pop("termNames"), strict=True)]
+        terms = [row.removesuffix("\n") for row in rows]
     with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
         result["recipes"] = (Recipe.load(json.loads(row), terms.__getitem__) for row in list(rows))
     return result
@@ -415,7 +396,7 @@ def _replace_copies(result, units, target, readers, saved):
     previous = saved(target)
     before, after = previous.bodies[0], new.bodies[0]
     if (previous.header != new.header or previous.records != new.records or
-            _interface(before.text) != _interface(after.text)):
+            _interface(before) != _interface(after)):
         return False
     reachable = {n for n, _ in result["nodes"]}
     recipes = [new]
@@ -534,7 +515,6 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
 
     plan = store.json("link-plan", project, {})
     counts = plan.get("termUses", [])
-    names = plan.get("termNames") or [None] * len(counts)
     results, retired = None, set()
     if changed is not None:
         results = refresh(plan, changed, compile_plan, fact, inline, None if located else recipes.get)
@@ -547,8 +527,7 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
                     order=[r["symbol"] for r in result["units"]], termUses=counts)
         retired.difference_update(plan["order"])
         results = [result]
-    plan["termNames"] = names
-    recipes.save(results, counts, names, retired)
+    recipes.save(results, counts, retired)
     for result in results:
         for name, boundary in result["facts"]:
             key = unit_key(project, name)

@@ -170,9 +170,9 @@ end PlanFile
 
 /-- Stream each recipe's new parts before the header that refers to them. -/
 def PlanFile.writeRows (headers parts : IO.FS.Handle) (rows : List Recipe)
-    (state : PlanFile.State) (units : Array Json) : IO (Array Json × Array String) := do
+    (state : PlanFile.State) (units : Array Json) : IO (Array Json) := do
   match rows with
-  | [] => return (units, state.terms.map (fun t => t.key.1))
+  | [] => return units
   | r :: rs =>
     let (next,row) := PlanFile.encode state r
     row.parts.forM parts.putStrLn
@@ -180,10 +180,9 @@ def PlanFile.writeRows (headers parts : IO.FS.Handle) (rows : List Recipe)
     PlanFile.writeRows headers parts rs next (units.push r.summary)
 
 def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
-  let (units, keys) ← IO.FS.withFile (output ++ ".recipes") .write fun headers =>
+  let units ← IO.FS.withFile (output ++ ".recipes") .write fun headers =>
     IO.FS.withFile (output ++ ".parts") .write fun parts =>
       PlanFile.writeRows headers parts plan.units {} #[]
-  let summary := (toJson {plan with units := []}).setObjVal! "units" (.arr units)
-  return summary.setObjVal! "termNames" (toJson keys)
+  return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
 
 end Vive.Compiler.Package
