@@ -208,15 +208,18 @@ private def decideProjections (q : Proc) (ws : List CallWindow) : Decidable (∀
     decidable_of_iff ((∀ v ∈ w :: rest, Found slots[v.position]? (·.live = true)) ∧ q.projectsPosition (w :: rest) = false)
       (by simp only [slots,List.getElem?_toArray,Proc.projectsPosition_eq,List.any_eq_false,projectable_iff,forall_and])
 
-private def ownedBrand (origin : String) (s : Slot) := s.brand.all (·.owner == origin)
+/-- A defining file can lend its own fields as ordinary places.
+    A branded formal requires its identity or the defining file's authority. -/
+abbrev Brand (d f : Proc) (a s : Slot) :=
+  a.brand = s.brand ∨ a.brand.all (·.owner == d.origin) ∧
+    (s.brand = none ∨ d.origin = f.origin ∧ s.brand.all (·.owner == d.origin))
 
 def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows : List CallWindow) : Prop :=
   ts.length = q.params.length ∧ args.length = q.args.length ∧
   (∀ t ∈ ts, Formed g.record g.caller.params false t) ∧
   (windows.map (·.position)).Nodup ∧
   (∀ pair ∈ args.zip q.args, let actual := g.slot pair.1; let formal := pair.2
-    (actual.brand = formal.brand ∨ (g.caller.origin = q.origin ∧
-      ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
+    Brand g.caller q actual formal ∧
     (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
   (∀ w ∈ windows, Projectable q w) ∧
   (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).lendsView a.formal) ∧

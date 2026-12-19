@@ -732,6 +732,39 @@ pub fn forge(seed:word):word
     invoke(app, error="frame mismatch")
 
 
+def owned_members(work):
+    provider = package(work, "charges", """pub frame Coin fee:u16
+pub policy fn debit<T:integer>(edit total:word,edit fee:T)
+  total +%= 1
+fn charge(edit total:word,edit fee:u16)
+  total +%= word(fee)
+  fee +%= 10
+bind debit<u16> charge
+""")
+    app = package(work, "accounts", """import charges (debit)
+frame Rate fee:u16
+proc collect(edit total:word,%Rate)
+  invoke debit(edit total,%Rate)?
+  cash:word[1] := ..0
+  invoke debit(edit cash[0],edit fee)?
+  total +%= cash[0]
+pub fn bill(seed:word):word
+  total := 0
+  fee := u16(seed)
+  invoke collect(edit total,fee)?
+  return total *% 100 +% word(fee)
+""", provider.name)
+    assert invoke(app, "run", "--entry", "bill", "--inputs", "7")["result"] == 2427
+    pack_dependency(provider, app)
+    invoke(app)
+    # An importer cannot lend a provider's private field as an ordinary slot.
+    (app / "lib.vive").write_text("""import charges (Coin as Rate, debit)
+pub proc collect(edit total:word,%Rate)
+  invoke debit<u16>(edit total,%Rate)?
+""")
+    invoke(app, error="frame mismatch")
+
+
 def scoped_frames(work):
     source = """pub frame State n:word
   state live n
@@ -1327,5 +1360,5 @@ if __name__ == "__main__":
     run(static_types, packed_callback_grant)
     run(private_mapper_import, public_templates, fragment_lookups, packed_selection, archive_fragments, handler_scope, private_domain_diagnostic,
         private_constructor_lookup, public_signatures,
-        quoted_import_calls, grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
+        quoted_import_calls, grouped_imports, owned_members, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
         generated_columns, supplied_columns, column_dimensions, first_publication, issued_workers, fixed_defaults, dimension_defaults, table_dependencies)

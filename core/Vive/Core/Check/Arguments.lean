@@ -158,8 +158,8 @@ def Check.checkFrameArg (d : Caller) (requested target : Proc) (bindings : List 
       throw "a view result needs its exact descriptor type"
   let actual := slot.brand
   let owned := fun (b : Option Vive.Core.IR.FieldIdentity) => b.all (·.owner == d.origin)
-  unless actual == formal.brand || (d.origin == requested.origin && d.origin == target.origin &&
-      owned actual && owned formal.brand) do
+  unless actual == formal.brand || owned actual && (formal.brand.isNone ||
+      d.origin == requested.origin && d.origin == target.origin && owned formal.brand) do
     throw s!"frame mismatch calling '{requested.name}' at '{formal.name}'"
 
 /-- Visit the issued slots in declaration order. Both lists must end
