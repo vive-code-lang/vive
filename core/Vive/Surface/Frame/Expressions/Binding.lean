@@ -61,8 +61,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   let inputs := callee.inputs
   let form := argumentForm args id
   let args ← if form matches .forwarded then do
-    let mode := (← get).inputViews.forwardedMode callee
-    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
+    let expanded ← expandArguments t args.toList inputs (·.name) callee.forwardedMode (·.byValue) callee.frame.logical
     pure expanded.toArray
   else pure args
   if (form matches .named) || (args.size < inputs.length && callee.frame.logical.any (·.defaults?.isSome)) then

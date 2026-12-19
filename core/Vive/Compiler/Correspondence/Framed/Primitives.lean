@@ -154,7 +154,9 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
   let e := c.signature.frameInput site f {value:=arg,mode?:=none}
   -- A bare physical place lends its storage, including writeback.
   let e := match c.signature.mode f, e with
-    | .frame, .name n => if env.hasPlace n.text || env.scope.names.bindings.contains n.text then .unary (site.token "edit") e else e
+    | .frame, .name n =>
+      let held := fun key => env.hasPlace key || env.scope.names.bindings.contains key
+      if held n.text || (n.text.contains '.' && held (n.text.takeWhile (· != '.'))) then .unary (site.token "edit") e else e
     | _, _ => e
   (term e).callInput
 

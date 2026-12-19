@@ -326,8 +326,8 @@ def Callables.InputViews.projectedOperand (v : Callables.InputViews) : Expr → 
     | none => true
   | src => compoundOperand src
 
-def Callables.InputViews.forwardedMode (views : Callables.InputViews) (c : Callable) :=
-  views.calls.forwardedMode c views.lookup
+def Callable.forwardedMode (c : Callable) (f : Source.Formal) (_ : Expr) :=
+  (c.mode f).argument
 
 /-- A constructor field, value parameter or fresh transfer supplies a
     destination for typed zero. Other inputs keep the scalar literal. -/
@@ -363,10 +363,9 @@ def frameSource (s : State) (label : Token) (c : Callable) (views : Callables.In
     if let .fill e := source then return .input (filledValue e f.byValue (c.mode f).argument)
     guard (f.live || (source matches .fields _))
     let e ← suppliedOperand s label source
-    if let .scope := source then
-      if let .name t := e then return .atName t
-    let borrow := views.forwardedMode c f e == "&"
-    return .input (if borrow then .unary (e.site.token "&") e else e)
+    if !views.projectedOperand e then
+      if let some t := storagePlace? e then return .atName t
+    return .input e
   | _ => none
 
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
@@ -395,9 +394,10 @@ private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.Inp
     guard (f.mode == .read || f.byValue)
     let loan := c.logical && ((views.lookup name).bind views.shapes.scalarLoan?).isSome
     guard (loan || name.contains '.' || cursor.fieldNames[name]?.any fun path =>
-      path.projected && (views.lookup path.root).any views.calls.reborrows)
+      path.projected && (c.logical || (views.lookup path.root).any views.calls.reborrows))
     let root :: keys := name.splitOn "." | none
-    guard (cursor.hasPlace root && !views.calls.reborrows ty)
+    guard ((cursor.hasPlace root || (root.startsWith "#" && (views.lookup root).isSome)) &&
+      !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
     guard (loan || (views.calls.storageType? actual).any Core.Ty.isScalar)
     let mut place := cursor.placeExpr {origin with text := root}
