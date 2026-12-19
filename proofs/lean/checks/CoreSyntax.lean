@@ -87,7 +87,7 @@ private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : 
 instantiate Build(State,word)
 pub fn caller():word
   value := 0
-  invoke setValue(%State)?
+  invoke setValue(value)?
   return value"
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
   let schema := "family Layout(Name, Slot)
