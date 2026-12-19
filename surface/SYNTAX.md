@@ -518,6 +518,38 @@ zero. `Cursor(..row)` takes each field from `row` if present.
 Missing fields use their defaults. `Cursor(..0)` explicitly supplies
 zeros even when the declaration gives other defaults.
 
+### Pass a bound storage frame
+
+A `frame` declares a layout. A procedure with `%Pair` in its signature
+has storage for that frame. Inside the procedure, pass `%Pair` to
+supply its places in order, even if a local has the same name as a
+member. If you have individual places, name them as arguments. Here
+`main` supplies `left, right` and `sample` passes its bound `%Pair`.
+
+<!-- vive:check -->
+```vive
+frame Pair left:word right:word
+fn add(a b k:word):word => a +% b +% k
+fn change(edit left:word):word
+  left = 100
+  return 1
+proc sample(%Pair, out?:word) ok(=,out) err(=)
+  invoke add(%Pair, change(edit left), out)?
+pub fn main():word
+  left := 1
+  right := 2
+  invoke sample(left, right, out)?
+  return out
+```
+
+`main()` returns 103. The worker reads the places in `%Pair` when it
+starts, after `change` has set `left` to 100. If you write
+`invoke add(left, right, change(edit left), out)?`, the first argument
+supplies the scalar value 1 before `change` runs, so the result is 4.
+To get 103 with individual arguments, write `k := change(edit left)`
+on the preceding line and call `invoke add(left, right, k, out)?`.
+An argument for an editable slot still supplies the place itself.
+
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)`
@@ -536,10 +568,13 @@ Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. `invoke step()?` supplies no
 places. The same rule applies to each arm of `invoke parallel`.
-If `step` declares a storage group `%State`, pass it with
-`invoke step(%State)?` or forward it with `invoke step(..)?`.
-You can also supply its individual places on either side of a gap.
-Count every member, including any vacant destination.
+If `step` takes `%State` and you have that frame, write
+`invoke step(%State)?` or `invoke step(..)?`. The gap requires the
+same frame declaration, including through an import or re-export.
+If your frame is `%Other` and its slots fit, write
+`invoke step(%Other)?`. With individual places, supply each one
+explicitly, including any vacant destination. They can appear on
+either side of a gap.
 To pass the group through a fragment, declare `syntax members`, pass
 `%State` to `expand` and write `invoke step(members)?` in the fragment.
 [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
@@ -5497,17 +5532,16 @@ For `fn get(self:&Self) -> value:&word@self`, write
 Keep `task` live until the caller finishes using the loan.
 The [field example](../core/tests/integration/callable/implement.vive)
 lends either field of a copied record or a separate input.
-Use `invoke first(%G, out)?` to pass the captured members of frame
-`G` in order. The [shared method](../core/tests/integration/source_forms/logical_calls/places.py)
+If the enclosing procedure takes `%G`, use `invoke first(%G, out)?`
+to pass its captured members. The [shared method](../core/tests/integration/source_forms/logical_calls/places.py)
 lends a stored member even when a local shadows its name.
-Use `invoke parallel sum(%G, a) | sum(%G, b)?` when both workers
-read the same ordinary scalar inputs. Each gets its own copy.
-Any places they edit must be disjoint.
-If `G` supplies the first two inputs of
-`fn sum<T:integer>(a b:T, k:word=6) -> out:T`, write
-`invoke sum(%G, out:x)?`. The two inputs determine the type of
-`x` and `k` defaults to 6. A direct call lends the places in `%G`
-after evaluating the other arguments.
+Use `invoke parallel sum(left, right, a) | sum(left, right, b)?` when
+both workers read the same ordinary scalar values. Each gets its own
+copy. Any places they edit must be disjoint.
+If your [bound frame](#pass-a-bound-storage-frame) `%G` supplies the
+first two inputs of `fn sum<T:integer>(a b:T, k:word=6) -> out:T`,
+write `invoke sum(%G, out:x)?`. The two inputs determine the type of
+`x` and `k` defaults to 6.
 An inner stored function reads its captures when you create it.
 In the [nested example](../core/tests/integration/source_forms/logical_calls/declarations.py),
 `early` supplies its stored copy of `row`. The lexical function `late`
