@@ -344,14 +344,16 @@ private def OperandContext.structuredRows (h : OperandContext m)
     let promoted ← peers.mapM fun (i,k) => do return (i,← TypeNet.retain (pure k))
     let mut supplied : Std.HashMap Nat TypeNet.Key := {}
     for (i,k) in promoted do
-      let mut key := k
-      if let some other := supplied[i]? then key ← TypeNet.alternative (!inferred) key other
-      else
+      let peer ← if let some other := supplied[i]? then pure other else do
+        -- Resolve the alternatives of this column before linking any worker's
+        -- parameter. A predicate can stand beside an integer without fixing it.
+        let mut value ← TypeNet.fresh
         for hint in rows.filterMap (·[i]?) do
           let ty := hint.ty?.bind h.calls.storageType?
           let peer := ty.map (fun t => TypeNet.scalar t.referent) <|> hint.node?.map TypeNet.scalarValue
-          if let some p := peer then key ← TypeNet.alternative (!inferred) key (← p)
-      supplied := supplied.insert i key
+          if let some p := peer then value ← TypeNet.alternative (!inferred) value (← p)
+        pure value
+      supplied := supplied.insert i (← TypeNet.alternative (!inferred) k peer)
     -- A conversion needs its destination before unrelated fields close.
     let receivers := (List.range places.size).filterMap fun i => do
       let k ← supplied[i]?
