@@ -27,23 +27,23 @@ def frame (x : Entry.Needle v) (a d : Fields) (s : Bank) : Bank
   | 3 => reg (high x).toNat
   | 4 => reg v.n
   | 5 => reg (staying x).n
-  | 32 => d.nodes.slot
-  | 33 => some d.slots
-  | 34 => d.links.slot
-  | 35 => reg d.root
-  | 36 => word d.topNode
-  | 37 => word d.freeNode
-  | 38 => word d.top
-  | 39 => word d.free
-  | 40 => a.nodes.slot
-  | 41 => some a.slots
-  | 42 => a.links.slot
-  | 43 => reg a.root
-  | 44 => word a.topNode
-  | 45 => word a.freeNode
-  | 46 => word a.top
-  | 47 => word a.free
-  | 48 => reg 0
+  | 33 => d.nodes.slot
+  | 34 => some d.slots
+  | 35 => d.links.slot
+  | 36 => reg d.root
+  | 37 => word d.topNode
+  | 38 => word d.freeNode
+  | 39 => word d.top
+  | 40 => word d.free
+  | 41 => reg 0
+  | 42 => a.nodes.slot
+  | 43 => some a.slots
+  | 44 => a.links.slot
+  | 45 => reg a.root
+  | 46 => word a.topNode
+  | 47 => word a.freeNode
+  | 48 => word a.top
+  | 49 => word a.free
   | k => s k
 
 def target_ (nodes links : Indices) (top i : Nat) (cells : Array (Option Value)) : Fields :=
@@ -52,11 +52,11 @@ def target_ (nodes links : Indices) (top i : Nat) (cells : Array (Option Value))
 def sending (x : Entry.Needle v) (links w l : Indices) (top n : Nat) (src dst : Array (Option Value)) (s : Bank) :=
   let a := {old v with slots:=.indexed (v.n-((moving x).n-n)) src, links:=links}
   let b := frame x a (target_ w l top ((moving x).n-n) dst) s
-  ((b.set 10 (reg ((moving x).prev n))).set 13 (reg ((staying x).prev (staying x).n))).set 16 (reg n)
+  ((b.set 11 (reg ((moving x).prev n))).set 14 (reg ((staying x).prev (staying x).n))).set 17 (reg n)
 
 def recycle (x : Entry.Needle v) (dst : Arena) (w l : Indices) (cells : Array (Option Value)) (stop head i : Nat) (s : Bank) :=
   let a := {target_ w l stop (staying x).n cells with top:=v.top,free:=head.toUInt64}
-  (frame x a {old dst with top:=0} s).set 28 (reg i)
+  (frame x a {old dst with top:=0} s).set 29 (reg i)
 
 theorem load (w : Indices) (site : q.code[pc]? = some (.step (.load dst src index) y z))
     (pos : i<w.size) (fit : i<UInt64.size) (val : w.map i=j)
@@ -68,6 +68,6 @@ theorem load (w : Indices) (site : q.code[pc]? = some (.step (.load dst src inde
   rw [Resident.Stable.loadTable held read pos fit,packed_set]
 
 abbrev Runs (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (P : Post)
-    (pc : Nat) (patch : Bank → Bank) := ∀ s, At p pol q 49 pc m (patch s) P
+    (pc : Nat) (patch : Bank → Bank) := ∀ s, At p pol q 50 pc m (patch s) P
 
 end ViveProofs.Libraries.BTree.Divide.Bulk
