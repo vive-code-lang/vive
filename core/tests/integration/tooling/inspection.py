@@ -234,10 +234,12 @@ def forward_inputs():
     assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
     policy, = inspect(match, "caller", "visit(edit early, 0)", "isolated invoke visit(edit early, 0)?")["trials"]
     assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]
-    # Both forms typecheck, but forwarding lends the field instead of a copy.
-    loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)")
-    trial, = loan["trials"]
-    assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
+    # Forwarding samples the same word. An explicit field loan keeps its original place.
+    copy = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(&src.first, src.second)")
+    assert copy["shorter"]["trial"]["line"].strip() == "return joined(..src)"
+    assert copy["shorter"]["trial"]["sameBody"]
+    loan, = copy["trials"]
+    assert loan["admitted"] and not loan["sameBody"]
     for name in ("copy", "sampled_word", "sampled_float", "shared_first"):
         entry, = query("coverage", path, name)["exports"]
         proof = entry["proofs"]["sourceFramed"]
