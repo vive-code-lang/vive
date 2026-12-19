@@ -53,7 +53,7 @@ def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
   return InputEdits.targets backing? s.path call.callee inputs.toList captures
 
 /-- A scalar actual needs a snapshot only before an editing operand. -/
-private def editsInput (e : Expr) : Compile Bool := do
+def editsInput (e : Expr) : Compile Bool := do
   let s ← get
   let bound := fun name => s.localCalls.contains name || s.calls.contains name
   s.shapes.editsInput s.calls.nominals e callAt bound
@@ -63,16 +63,6 @@ def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   let s ← get
   let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types, none⟩
   InputEdits.affects s.path backing s.isScalar resident editedOperands src index
-
-/-- An operand before the last possible edit must be read early.
-    Index zero has no predecessor, so it also represents no later edits. -/
-@[inline] def lastInputEdit (xs : Array α) (input : α → Expr)
-    (edits : Expr → Compile Bool := editsInput) : Compile Nat := do
-  for h : j in [1:xs.size] do
-    have : 1 ≤ j ∧ j < xs.size := ⟨h.1, h.2.1⟩
-    let i := xs.size - j
-    if ← edits (input xs[i]) then return i
-  return 0
 
 /-- A move into a temporary vacates only its source. Keeping unrelated
     indices in place preserves the connection between a load and an edit. -/

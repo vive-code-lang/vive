@@ -135,8 +135,7 @@ def CallFrame.prepare (site : Site) (worker : Callee) (inputs : Bindings) (outs 
   let vacants := callee.frame.formals.filter (!·.live)
   let st ← get
   let ctx ← read
-  let results := (destinations.getD []).map Prod.snd
-  let reuse := Surface.Frame.Callables.freshResults results declared st.newlyDeclared
+  let reuse := Surface.Frame.Callables.freshResults declared st.newlyDeclared (destinations.any (· matches _ :: _ :: _))
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get

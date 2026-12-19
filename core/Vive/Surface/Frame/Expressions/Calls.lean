@@ -12,10 +12,10 @@ import Vive.Surface.Spelling
 
 namespace Vive.Surface.Frame
 
-private def CallOperand.edits : CallOperand → Nat
-  | .place _ => 0
-  | .window _ a b => (mayEdit a).toNat + (mayEdit b).toNat
-  | .resident e => (mayEdit e).toNat
+private def CallOperand.edits : CallOperand → Bool
+  | .place _ => false
+  | .window _ a b => mayEdit a || mayEdit b
+  | .resident e => mayEdit e
 
 namespace Expressions
 
@@ -385,7 +385,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let s ← get
   let grants := if complete && !callee.logical then {} else
     InputEdits.editSlots s.path args ((s.localCalls[t.text]?.map (·.actuals)).getD [])
-  let last ← lastInputEdit args id
+  let last ← lastEditM args editsInput
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
   let physical := !complete && !callee.logical
@@ -746,7 +746,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       bound := bound.insert f.name n
       destinations := destinations.push n
   let singleVisit := (← get).singleVisit
-  let reuse := Callables.freshResults destinations.toList declared (← get).newlyDeclared
+  let reuse := Callables.freshResults declared (← get).newlyDeclared (destinations.size > 1)
   let mut fresh := #[]
   for f in formals do
     unless f.live do
@@ -924,18 +924,17 @@ private inductive BoundFrame where
 /-- Core can supply implicit grants and expand physical member lists.
     Without one operand per declared role, only places and cuts remain. -/
 private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : List FrameActual) : Compile BoundFrame := do
-  let mut edits := args.foldl (fun n a => n + a.value.edits) 0
+  let last := lastEdit args (·.value.edits)
   let mut saved : WindowCaptures := {}
   let mut actuals := #[]
   for actual in args do
     let arg := actual.value
-    edits := edits - arg.edits
     match arg with
     | .place n => actuals := actuals.push n
     | .window root first count =>
       let width := windowCount (.name (target.toSite.token root)) root count
       let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
-      let (lo,n,next) ← windowBounds eval.coordinateInput first width (edits > 0) saved stride
+      let (lo,n,next) ← windowBounds eval.coordinateInput first width (actuals.size < last) saved stride
       saved := next
       actuals := actuals.push s!"{root}[{lo},{n}]"
     | .resident _ => problem target "computed arguments require an expanded signature"
@@ -1004,7 +1003,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     if let .slot f := field then
       capture := capture || match a.value with
         | .place _ => cuts?.isSome && f.byValue
-        | .window .. => cuts?.isSome || separate || a.value.edits != 0 || f.type.any child ||
+        | .window .. => cuts?.isSome || separate || a.value.edits || f.type.any child ||
             Sibling.maySplit args (·.value) st.path a.value
         | .resident .. => true
     if let some mark := a.mode? then

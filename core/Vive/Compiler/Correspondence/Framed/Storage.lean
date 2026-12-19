@@ -463,21 +463,20 @@ structure Indexed.Inputs extends ResidentSource where
 
 private abbrev Pairing := Surface.Frame.ScalarRead × Windows.Coordinate
 
-private def positions (affects : IndexEffects) (rhs? : Option Expr) (remaining : Nat) : (xs : List Input) →
+private def positions (affects : IndexEffects) (rhs? : Option Expr) (last : Nat) : (xs : List Input) →
     Read {ps : List Pairing // (ps.map Prod.snd).map Windows.Coordinate.expr = xs.map Input.term}
   | [] => pure ⟨[],rfl⟩
   | x :: xs => do
     let ctx ← read
-    let count := if ctx.editsInput x.term then remaining - 1 else remaining
     let state ← get
     let scope := PlaceScope.mk state.scope.names state.types ctx.source.environment.shapes
     let first ← checkpoint x.term.site
-    let later := if count > 0 then none else rhs?
+    let later := if last > 0 then none else rhs?
     let index ← inputSlot x.coordinateInput (later.elim true mayWrite)
     let ready ← checkpoint x.term.site
     let r ← later.elim (hold x.term index) (holdBeforeWith (affects ctx (← get) false) x.term index)
     let c := Windows.Coordinate.mk x.term scope index.1 r.saved first ready ready
-    let rest ← positions affects rhs? count xs
+    let rest ← positions affects rhs? (last - 1) xs
     return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 
 /-- The same route either exchanges a typed value or edits the bytes of
@@ -595,7 +594,7 @@ private def replacement (affects : IndexEffects) (eval : Expr → Option String 
   let names := (← get).scope.names
   let ctx ← read
   let saved ← positions affects (if block?.isSome then none else some rhs.term)
-    (target.terms.countP (ctx.editsInput ·.term)) target.terms
+    (Surface.Frame.lastEdit target.terms (ctx.editsInput ·.term)) target.terms
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
   let st ← get

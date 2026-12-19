@@ -66,7 +66,7 @@ def yieldOperand (dst : String) (e : Expr) (work : Read α) : Read α := do
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) (yielding := false)
     (widths : Array (Option String) := #[]) : Read (List Held) := stageOperands do
-  if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
+  if exprs matches _ :: _ :: _ then
     if let some slots ← siblingResults? (some destinations) exprs exit_ then
       let at_ ← checkpoint exprs.head!.site
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩

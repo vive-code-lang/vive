@@ -371,14 +371,11 @@ def inlineResult (s : Callables) (ty dst : String) : Bool :=
   ty == dst || (!ty.contains '@' && !dst.contains '@' &&
     (s.storageType? ty).any fun t => s.storageType? dst == some t)
 
-/-- No earlier binding can fill the anonymous return slot. For a tuple,
-    index vacancies introduced before or after argument evaluation.
-    Repeated destinations need ordered publication. -/
-def freshResults (targets before after : List String) : Analysis.NameIndex Bool :=
-  if targets matches [] | [_] then
-    ⟨fun n => n == anonymousResult || before.contains n || after.contains n⟩
-  else if Vive.allDistinct targets then ⟨(Std.HashSet.ofList (before ++ after)).contains⟩
-  else ⟨fun _ => false⟩
+/-- Index the distinct tuple slots declared before or during argument
+    evaluation. A sole anonymous result has no earlier binding. -/
+def freshResults (before after : List String) (tuple := false) : Analysis.NameIndex Bool :=
+  if tuple then ⟨(Std.HashSet.ofList (before ++ after)).contains⟩
+  else ⟨fun n => n == anonymousResult || before.contains n || after.contains n⟩
 
 structure ResultPlace where
   ty : String

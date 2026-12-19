@@ -103,7 +103,7 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
   let out ← match dest with | some d => pure d | none => freshSlot path.ty
   -- Each loan checks its outer coordinate before the next index runs.
   -- Copy the parent only if a later index could replace its storage.
-  if (← lastInputEdit path.steps IndexedStep.index (editsStorage true e)) == 0 then
+  if (← lastEditM path.steps (editsStorage true e ·.index)) == 0 then
     if view then
       let place ← path.receiver e.site
       accessView e.site place.path path.ty path.steps (fun _ step => eval.coordinateInput step.index) .read out

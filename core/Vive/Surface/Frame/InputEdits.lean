@@ -43,6 +43,19 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
 /-- Loan decisions keep every call, even a numeric conversion. -/
 def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
 
+/-- Only inputs before the last possible edit need early reads.
+    Zero has no predecessor, so it also represents no later edits. -/
+@[inline] def lastEditM [Monad m] (xs : Array α) (edits : α → m Bool) : m Nat :=
+  go xs.size (Nat.le_refl _)
+where
+  @[specialize] go (n : Nat) (h : n ≤ xs.size) : m Nat := do
+    match n with
+    | j+2 => if ← edits xs[j+1] then return j+1 else go (j+1) (by omega)
+    | _ => return 0
+
+@[inline] def lastEdit (xs : List α) (edits : α → Bool) :=
+  Id.run (lastEditM xs.toArray edits)
+
 def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (types : TypeNames) (e : Expr)
     (resolve : Token → m String) (declared : String → Bool) : m Bool :=
   let bound := fun t name => do return (← resolve t) != name || declared name

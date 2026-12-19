@@ -150,20 +150,18 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later yielding : 
 
 private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) (yielding := false)
     (widths : Array (Option String) := #[]) : Compile (Array (String × String)) := Observe.group do
-  let single := destinations.length == 1
-  let distinct := single || Vive.allDistinct destinations
+  let single := destinations matches [_]
   let prepare := do
-    if !single && distinct then
+    if !single then
       if let some slots ← Expressions.evaluator.lendResults? (some destinations) values exit_ then
         return slots.map fun dst => (dst,dst)
-    let mut edits := values.countP mayEdit
+    let last := lastEdit values mayEdit
     let mut staged := #[]
     let mut published := {}
-    for (dst,e) in destinations.zip values do
-      if mayEdit e then edits := edits - 1
-      let later := edits != 0
+    for dst in destinations, e in values do
+      let later := staged.size < last
       let width := widths[staged.size]?.join
-      let held ← if !single && distinct && width.isNone then readyWord? dst e later published else pure none
+      let held ← if !single && width.isNone then readyWord? dst e later published else pure none
       let operand := held.elim (stagePlace dst e single exit_ later yielding width) pure
       let src ← if yielding then yieldOperand dst e operand else operand
       staged := staged.push (dst,src)

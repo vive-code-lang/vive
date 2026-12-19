@@ -72,14 +72,12 @@ def simple : Surface.Expr → Read (Option String)
 def prepare (dst : List String) (args : List Surface.Expr) (source : α → String)
     (stage : Nat → String → Surface.Expr → Bool → Option String → Read α) :
     Read {values : List α // independent [] (dst.zip (values.map source)) = true} := do
-  let select := Vive.allDistinct dst
-  let mut writes := args.countP mayWrite
+  let last := Surface.Frame.lastEdit args mayWrite
   let mut written := []
   let mut values := #[]
-  for (n,e) in dst.zip args do
-    if mayWrite e then writes := writes - 1
-    let later := writes > 0
-    let simpleWord := select && !((← typeOf n).any (· != "word")) &&
+  for n in dst, e in args do
+    let later := values.size < last
+    let simpleWord := !((← typeOf n).any (· != "word")) &&
       !(later && (e matches .name _))
     let ready ← if simpleWord then simple e else pure none
     let v ← stage values.size n e later (ready.filter (!written.contains ·))

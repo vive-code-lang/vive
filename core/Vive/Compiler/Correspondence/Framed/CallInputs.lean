@@ -677,7 +677,6 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
 /-- Keep the current loans and their cleanup obligations in one frame.
     The fold calls the reader once before advancing to the next operand. -/
 private structure InputState where
-  pending : Nat
   scan : Bool
   views : Array (Surface.Frame.WorkerField NamedInput)
   held : Windows.Saved
@@ -706,7 +705,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
       return (hints,st,rows)
     let (hints,st,rows) ← prepare
-    let edits := fun (x : Input) => ctx.editsInput x.term
+    let last := Surface.Frame.lastEdit args (ctx.editsInput ·.term)
     let buffers := scope.inputViews ctx
     let original := frameArguments buffers c.signature complete authored
     let grants := if complete && !c.signature.logical then {} else
@@ -721,12 +720,12 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       else fun _ => true
     let scan := cuts?.isNone && terms.size > 1
     let start : InputState :=
-      ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
-    let step (state : InputState) (_ : Nat) (item : Source.Formal × Input) (e : Expr) : Read InputState := do
+      ⟨scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
+    let step (state : InputState) (i : Nat) (item : Source.Formal × Input) (e : Expr) : Read InputState := do
       let (f,arg) := item
       let owed := state.owed.advance (← get).scope.rescue.closing f.name
-      let pending := if edits arg then state.pending - 1 else state.pending
-      let state := {state with owed, pending}
+      let pending : Bool := i < last
+      let state := {state with owed}
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
       else if (arg.term matches .unary {text := "&", ..} _) && !(e matches .unary ..) then
@@ -742,12 +741,12 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let path := selection.parent
           let owner ← name path.receiver
           let first ← checkpoint arg.term.site
-          let pin := pending > 0 || cuts?.isSome || Surface.Frame.mayEdit arg.term
+          let pin := pending || cuts?.isSome || Surface.Frame.mayEdit arg.term
           let (rows,indices,next) ← captureRows scope state.residents f arg path owner state.held pin
           let mut held := next
           let mut grant? := none
           if let some w := arg.window? then
-            let (grant,next) ← residentBounds w path owner indices (pending > 0) held
+            let (grant,next) ← residentBounds w path owner indices pending held
             held := next
             grant? := some grant
           else held := {held with slots := {}}
@@ -756,7 +755,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let slot := fun key =>
         (state.actual.find? (·.formal == key)).map (·.actual) <|> Surface.Frame.LocalCall.lender? ctx.localCalls c.target.text key
       let (f,hint) := c.signature.inputStorage f hints slot scope.names.place (terms[·]?)
-      let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
+      let later := pending || (cuts?.isSome && arg.window?.isSome)
       let state := if state.scan && (arg.window?.isSome || (arg.actual matches .field .. | .unary _ (.field ..))) then
         {state with views := Surface.Frame.WorkerField.edits scope.names.place terms, scan := false}
       else state
@@ -785,7 +784,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       else state.reads
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       return {state with views, held := next, actual := state.actual.push v, reads}
-    let ⟨_,_,views,held,inputs,reads,residents,owed⟩ ←
+    let ⟨_,views,held,inputs,reads,residents,owed⟩ ←
       Analysis.Indexed.foldPairsM (fields.zip args) original start step
     let mut actual := inputs
     for ⟨pos,_,ty,op⟩ in reads.pending do

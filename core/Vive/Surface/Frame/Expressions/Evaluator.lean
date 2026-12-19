@@ -174,7 +174,7 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)
     (operand : Nat → Expr → Compile String := fun _ => eval.wordInput) : Compile (Array String) := Observe.group do
-  let last ← lastInputEdit args id
+  let last ← lastEditM args editsInput
   args.mapIdxM fun i arg => do hold arg (← inputSlot (operand i arg) (i < last))
 
 /-- Interpret a set subject's canonical encoding after evaluating it in

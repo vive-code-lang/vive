@@ -341,7 +341,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           fetch out
           return out
         -- Preserve an earlier scalar until the destructive read succeeds.
-        let vacant := Callables.freshResults dest.toList [] st.newlyDeclared
+        let vacant := Callables.freshResults [] st.newlyDeclared
         return ← scalarResult t.toSite ty dest expected fun out => do
           if dest != some out || (st.singleVisit && vacant.get out) then
             beginResult t.toSite out ty

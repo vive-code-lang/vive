@@ -133,7 +133,7 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
 
 private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : Compile (Array String) := do
-  let lastEdit ← lastInputEdit steps IndexedStep.index
+  let lastEdit ← lastEditM steps (editsInput ·.index)
   let mut indices := #[]
   for step in steps do
     let next := if indices.size < lastEdit then none else later

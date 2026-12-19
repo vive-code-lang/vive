@@ -352,7 +352,7 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
         let out ← result dst ty
         fetch out
         return out
-      let vacant := Surface.Frame.Callables.freshResults dst.toList [] st.newlyDeclared
+      let vacant := Surface.Frame.Callables.freshResults [] st.newlyDeclared
       return ← receiveNumber token.toSite ty dst expected fun out => do
         if dst != some out || (st.singleVisit && vacant.get out) then
           beginResult token.toSite out ty
