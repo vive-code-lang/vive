@@ -208,7 +208,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
         return ← x.eval (some (← temporary ty))
   if Surface.Frame.scalarPlaceRead x.term then
-    if let some ty := (← dst.mapM typeOf).join <|> expected then
+    if let some ty ← receivingType dst expected then
       let shapes := (← read).source.environment.shapes
       if (shapes.scalar? ty).isSome then
         let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)

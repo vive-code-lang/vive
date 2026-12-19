@@ -87,7 +87,7 @@ def construct? (token : Surface.Token) (terms : List Term)
   let args := terms.map Term.toInput
   let site := token.toSite
   let key := token.text
-  let expected := (← dst.mapM typeOf).join <|> expected
+  let expected ← receivingType dst expected
   let expected ← if key == "[]" && expected.isNone then some <$> arrayType args else pure expected
   let some (ty, layout) ← constructorType? token expected | do
     if Surface.Frame.contextualConstructor key then throw s!"unknown value constructor '{key}'"

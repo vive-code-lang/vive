@@ -14,7 +14,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   let some step := path.steps.back? | throw "expected a host selection"
   let from_ ← base.eval none
   let ctx ← read
-  let directly := (← target.mapM typeOf).join.bind ctx.calls.hostType? == some path.type
+  let directly := (← target.bindM typeOf).bind ctx.calls.hostType? == some path.type
   let dst ← if directly then pure target.get! else
     temporary (ctx.calls.hostStorage step.type)
   match step with

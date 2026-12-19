@@ -223,7 +223,7 @@ def Evaluator.openByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
   eval.withPackedView base ty.isExclusiveView fun owner _ => do
     emit e.site ["bytes.len",count,owner]
     let mut src := owner
-    if let some raw := (← get).calls.rawBridge? (← placeType owner) ty (← dest.mapM placeType).join then
+    if let some raw := (← get).calls.rawBridge? (← placeType owner) ty (← dest.bindM placeType) then
       src ← freshSlot raw.spelling
       emit e.site ["bytes.window",src,owner,"0",count,"?"]
     emit e.site ["bytes.window",dst,src,"0",count,"?"]
@@ -231,7 +231,7 @@ def Evaluator.openByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
 
 def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
     (dest expected : Option String) : Compile String := do
-  if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
+  if let some given := (← receivingType dest expected).bind (← get).calls.storageType? then
     if given.isByteView && !ty.lendsView given then
       problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
   eval.openByteView e base ty dest

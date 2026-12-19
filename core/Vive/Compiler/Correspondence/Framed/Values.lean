@@ -103,7 +103,7 @@ private def unaryHint (e : Expr) (t : Token) (arg : Input) : Read String := do
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let context := (← dst.mapM typeOf).join <|> expected
+    let context ← receivingType dst expected
     let a ← unaryInput input.toInput t dst context
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
@@ -123,9 +123,9 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
 private def negative (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
     if let some n := Surface.Frame.decimalAtom? e then
-      let ty := (← dst.mapM floatPlace?).join
+      let ty ← dst.bindM floatPlace?
       if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
-    let context := (← dst.mapM typeOf).join <|> expected
+    let context ← receivingType dst expected
     if let some n := Surface.Frame.negatedInteger? e then
       if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
         let out ← if let some out := dst then pure out else temporary ty
@@ -150,7 +150,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
   else if e.windowEnd?.isSome || e.bytePosition?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.toInput.readAs dst expected
-    let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
+    let some ty ← receivingType dst expected | throw "..0 needs a destination type"
     let ctx ← read
     let shape ← liftM (ctx.calls.zeroLayout ctx.source.environment.shapes ty)
     zero site.toSite shape dst
@@ -288,7 +288,7 @@ private def convertNumber (token : Token) (args : List Input) (ty : String)
   let arg := arg.conversionArg
   let shapes := (← read).source.environment.shapes
   let kind := shapes.scalar? ty
-  if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
+  if kind == some .word && (← dst.bindM typeOf).any shapes.narrowsWord then
     throw "word conversion needs an unsigned word destination"
   if let some precision := kind.bind shapes.floatSpelling? then
     return ← receiveNumber token.toSite ty dst expected fun out =>
@@ -300,7 +300,7 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
   let ctx ← read
   let contextual : Read (Option String) := do
     if let some out ← copyBytes? token args dst then return out
-    let context := (← dst.mapM typeOf).join <|> expected
+    let context ← receivingType dst expected
     if token.text == "." then
       if let some ty := context.filter (fun ty => (ctx.source.environment.shapes.bitType? ty).isSome) then
         return ← convertNumber token args ty dst context
@@ -324,7 +324,7 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
         return out
     if let some op := token.floatIntrinsic? then
       unless args.length == op.arity do throw "incorrect floating operand count"
-      let context := (← dst.mapM floatPlace?).join <|> expected.filter (fun ty => (ctx.source.environment.shapes.floatName? ty).isSome)
+      let context := (← dst.bindM floatPlace?) <|> expected.filter (fun ty => (ctx.source.environment.shapes.floatName? ty).isSome)
       let ty ← context.elim (floatInputType args) pure
       let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
       return ← floatArithmetic token.toSite ty target inputs dst
@@ -492,7 +492,7 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
       rememberLender e ty
     let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      let context := (← dst.mapM typeOf).join <|> expected
+      let context ← receivingType dst expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
         let h := (operandHints (← read) (← get) [yes.toInput,no.toInput]).toOperandContext
@@ -534,7 +534,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst ready : Opt
     let reads := [← hold a.term (x,false), ← hold b.term (← input b,false)]
     consumes reads
     return reads.map (·.saved)
-  let receiver := (← dst.mapM typeOf).join <|> expected
+  let receiver ← receivingType dst expected
   let h := (operandHints ctx (← get) [a,b]).toOperandContext
   let selected ← h.selection? a.term b.term a.numberType b.numberType receiver readyType
   if let some ty := selected.filter (· != "word") then
@@ -585,7 +585,7 @@ private def InfixOp.issue (s : InfixOp) (dst expected ready : Option String) : R
     account for its read before issuing the next arithmetic operation. -/
 private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : Option String) : Read String := do
   if s.right.term matches .binary .. then
-    let receiver := (← dst.mapM typeOf).join <|> expected
+    let receiver ← receivingType dst expected
     let h := operandContext (← read) (← get)
     if let some (last,ops) := h.scalarTail? s.left.term s.right.term receiver named numeral then
       -- Each left slot must survive every command in its right operand.
@@ -608,7 +608,7 @@ where
       later.foldlM (fun x (k,out,ty) => k.issue out ty (some x)) (← s.issue dst expected none)
     let ty ← widths.head?.bindM fun w => do
       (← s.context).infixReceiver w s.op s.left.term s.right.term
-        s.right.numberType (Option.join <$> dst.mapM typeOf) expected
+        s.right.numberType (dst.bindM typeOf) expected
     descend child tail widths.tail (← ty.mapM (temporary ·)) none ((s,dst,expected) :: later)
 
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=

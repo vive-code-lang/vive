@@ -59,7 +59,7 @@ def floatResult (site : Site) (ty : String) (dest : Option String)
   return out
 
 def isBoolean (dest : Option String) : Compile Bool := do
-  return (← dest.mapM placeType).join.any (← get).shapes.boolean
+  return (← dest.bindM placeType).any (← get).shapes.boolean
 
 def assignSlot (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
@@ -140,7 +140,7 @@ def castInto (site : Site) (dst src : String) : Compile Unit := do
     promotion only once the operation has produced a value. -/
 def scalarResult (s : Site) (ty : String) (dest expected : Option String)
     (write : String → Compile Unit) : Compile String := do
-  let target := ((← dest.mapM placeType).join <|> expected).getD ty
+  let target := (← receivingType dest expected).getD ty
   let fit := (← get).shapes.integerFit (some ty) (some target)
   if let .wider d := fit then
     let out ← dest.elim (freshSlot target) pure

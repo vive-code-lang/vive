@@ -18,7 +18,7 @@ def hostPath? (e : Expr) : Compile (Option Host.Path) := do
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
   let mut source ← resolveOperand path.root
   let calls := (← get).calls
-  let target := (← dest.mapM placeType).join.bind calls.hostType?
+  let target := (← dest.bindM placeType).bind calls.hostType?
   for h : i in [:path.steps.size] do
     let step := path.steps[i]
     let out ← if i+1 == path.steps.size && target == some step.type then pure dest.get!

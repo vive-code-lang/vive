@@ -71,7 +71,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     (dest expected : Option String) : Compile String := do
   if op.text == ".." then
     unless arg matches .literal _ 0 do return ← eval.value arg dest expected
-    let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
+    let some ty ← receivingType dest expected | problem op "..0 needs a destination type"
     let ctx ← get
     let layout ← match ctx.calls.zeroLayout ctx.shapes ty with
       | .ok x => pure x
@@ -83,7 +83,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     emit op.toSite [instruction,src,dst]
     return dst
   if op.text == "&" then return ← eval.borrow op arg dest
-  let context := (← dest.mapM placeType).join <|> expected
+  let context ← receivingType dest expected
   if op.text == "-" then
     if let .literal _ n := arg then
       match (← get).shapes.negativeType? n context with
@@ -132,7 +132,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       | .wider d => promoteInteger a.site x ty d
       | _ => pure x
     Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
-  let target := (← dest.mapM placeType).join <|> expected
+  let target ← receivingType dest expected
   let h := computedOperands s
   let selected ← h.selection? a b (numberType a) (numberType b) target readyType
   if let some ty := selected.filter (· != "word") then
@@ -157,7 +157,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       let x ← if immediateNumber a && immediateNumber b then assignSlot a.site (some (← freshSlot ty)) x else pure x
       let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
       pick x y out
-  if let some ty := (← dest.mapM integerType?).join then
+  if let some ty ← dest.bindM integerType? then
     problem t s!"{t.text} operand does not fit {ty}"
   let #[x,y] ← inputs "word" eval.wordInput | problem t "min and max take two words"
   let r ← resultPlace dest
@@ -168,7 +168,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
   if rhs matches .binary .. then
-    let receiver := (← dest.mapM placeType).join <|> expected
+    let receiver ← receivingType dest expected
     if let some (last,ops) := (operandContext (← get)).scalarTail? lhs rhs receiver Expr.name Expr.literal then
       -- Each left operand is read before the suffix emits any commands.
       let start := (← get).lines.size
@@ -208,7 +208,7 @@ where
         let rest := (fun x => step op lhs rhs dest expected (some x)) :: rest
         let w :: tail := widths | walk [] rest child a b none none
         let ty ← (computedOperands (← get)).infixReceiver w op lhs rhs
-          (numberType rhs) (Option.join <$> dest.mapM placeType) expected
+          (numberType rhs) (dest.bindM placeType) expected
         walk tail rest child a b (← ty.mapM freshSlot) none
     | _ => start
 
@@ -244,7 +244,7 @@ def ownerPlan? (e : Expr) (picked ty : String) (homes : OwnerSlots := [])
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) : Compile String := do
-  let context := (← dest.mapM placeType).join <|> expected
+  let context ← receivingType dest expected
   let contextual : Compile (Option String) := do
     if let some x ← eval.contextual? t args context dest then return x
     if t.intrinsic "static" then
@@ -319,7 +319,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       if let some op := t.floatIntrinsic? then
         unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
         let shapes := (← get).shapes
-        let context := (← dest.mapM floatType?).join <|> expected.filter (fun ty => (shapes.floatName? ty).isSome)
+        let context := (← dest.bindM floatType?) <|> expected.filter (fun ty => (shapes.floatName? ty).isSome)
         let ty ← context.elim (floatInputType (bindingHint true) args) pure
         let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
         return ← floatArithmetic t.toSite ty t.text inputs.toList dest
@@ -422,14 +422,14 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     return ← eval.readByteView e base ty dest expected
   if booleanSyntax e then return ← eval.booleanValue e dest expected
   if let some t := decimalAtom? e then
-    let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
+    let ty := (← receivingType dest expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then
       let out ← dest.elim (freshSlot (ty.getD "f64")) pure
       return ← floatConstant t e (some out)
   -- A scalar receiver can read a loan or widen an integer. Typed
   -- operations publish through scalarResult.
   if (dest.isSome || expected.isSome) && scalarPlaceRead e then
-    let target := (← dest.mapM placeType).join <|> expected
+    let target ← receivingType dest expected
     if let some ty := target then
       let shapes := (← get).shapes
       if (shapes.scalar? ty).isSome then

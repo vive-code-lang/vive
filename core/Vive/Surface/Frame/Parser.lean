@@ -140,6 +140,10 @@ def placeType (name : String) : Compile (Option String) := do
   let st ← get
   return st.shapes.placeType? st.types name
 
+/-- A resolved destination supplies its own type before a contextual hint. -/
+@[inline] def receivingType (dst hint : Option String) : Compile (Option String) := do
+  return (← dst.bindM placeType) <|> hint
+
 @[inline] private def nameTypeAt (source? : Option Token) (name : String) : Compile (Option String) := do
   let ty ← placeType (← readName false source? name)
   let st ← get

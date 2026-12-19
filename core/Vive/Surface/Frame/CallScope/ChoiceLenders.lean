@@ -70,7 +70,7 @@ def OperandContext.yieldRow? (h : OperandContext m) (block : Option BlockValue) 
   let some (.slots names places join _ inferred) := block | return none
   let actual := fun (i : Nat) => !inferred && names[i]?.any (·.text != "_")
   let roles ← h.fixedResults roles fun i => do
-    let ty := (← places[i]?.join.mapM typeOf).join
+    let ty ← places[i]?.join.bindM typeOf
     if actual i then return ty
     return ty.filter fun t => (h.calls.storageType? t).any productType
   let mut targets := places
@@ -216,7 +216,7 @@ def OperandContext.directYield? (h : OperandContext m) (current : Option String)
 def OperandContext.hasInteger (h : OperandContext m) (places : Array (Option String))
     (typeOf : String → m (Option String)) : m Bool := do
   for place in places do
-    if (← place.mapM typeOf).join.any h.shapes.isInteger then return true
+    if (← place.bindM typeOf).any h.shapes.isInteger then return true
   return false
 
 /-- Use the declared slot for each payload of an exit. An edit worker
@@ -241,7 +241,7 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es 
   let .slots names places join keep inferred := target | return none
   if names.size < 2 then
     let value := es[0]!
-    let current := (← places[0]?.join.mapM typeOf).join
+    let current ← places[0]?.join.bindM typeOf
     if inferred then return (← h.directYield? current value).map fun ty => (target,some ty)
     unless current.any h.shapes.isInteger do return some (target,none)
     let some t ← h.matchPeer? value | return none
@@ -251,7 +251,7 @@ def OperandContext.readyYield? (h : OperandContext m) (target : BlockValue) (es 
   if inferred then return none
   if !join.widths.isEmpty then return some (target,none)
   if places.any (·.isNone) then return none
-  let slots ← places.mapM fun place => return (← place.mapM typeOf).join
+  let slots ← places.mapM (Option.bindM typeOf)
   unless slots.any (·.any h.shapes.isInteger) do return some (target,none)
   let row ← if es.size > 1 then es.mapM h.matchPeer? else do pure ((← forward).map (·.ty?))
   let mut literals := join.literals
@@ -380,7 +380,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     (label : m String) : m BlockValue := do
   let .slots names places join keep inferred := target | return target
   let rows ← if inferred || places.any Option.isNone then do
-      let receivers ← if inferred then pure #[] else places.mapM fun p => do return (← p.mapM typeOf).join
+      let receivers ← if inferred then pure #[] else places.mapM (Option.bindM typeOf)
       liftM (h.structuredRows names.size rows receivers inferred)
     else pure rows
   let repeated := rows.any fun row => !Vive.allDistinct (row.toList.filterMap (·.parameter?))
@@ -392,7 +392,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
       let mut slot := width
       if slot.isNone && (inferred || indices.any (fun i => places[i]?.join.isNone)) then
         if !inferred then
-          let dests ← indices.mapM fun i => do return (← places[i]?.join.mapM typeOf).join
+          let dests ← indices.mapM fun i => places[i]?.join.bindM typeOf
           if let dst :: others := dests.filterMap id then
             if h.shapes.isInteger dst && others.all (h.calls.inlineResult dst) then slot := some dst
         if slot.isNone then
@@ -419,7 +419,7 @@ def OperandContext.yieldBindings (h : OperandContext m) (target : BlockValue)
     for i in [:places.size] do
       let place := places[i]!
       if place.isNone then slots := slots.set! i (← newSlot i)
-      let dest := (← place.mapM typeOf).join
+      let dest ← place.bindM typeOf
       let width? := if let some dst := dest.filter (fun t => h.shapes.isInteger t) then
         (supplied i).filter fun ty => (h.shapes.widening? ty dst).isSome
         else none

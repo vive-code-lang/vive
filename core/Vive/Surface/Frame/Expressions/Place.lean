@@ -228,7 +228,7 @@ def accessView (site : Site) (root target : String) (steps : Array IndexedStep)
 def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → Compile String)
     (edit : Bool) (dest hint : Option String) : Compile String := do
   let calls := (← get).calls
-  let target := ((← dest.mapM placeType).join <|> hint).bind calls.storageType?
+  let target := (← receivingType dest hint).bind calls.storageType?
   let ty := Callables.projectedType window.elem edit target
   let mutable := ty.isExclusiveView
   if dest.isSome && target.any (·.byteCarrier != ty) then

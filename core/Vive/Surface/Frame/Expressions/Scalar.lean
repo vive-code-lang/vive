@@ -327,7 +327,7 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     let types := (← get).shapes
     let left ← placeType x
     let right ← placeType y
-    let context := (← dest.mapM placeType).join <|> expected
+    let context ← receivingType dest expected
     if let some ty := context.filter types.boolean then
       conversionError t (dest.getD anonymousResult) ty s!"'{t.text}' produces an integer"
     if let some ty := types.fixedOperation? t.text left right context then

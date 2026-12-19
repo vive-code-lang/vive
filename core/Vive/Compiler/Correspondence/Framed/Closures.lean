@@ -72,7 +72,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let ⟨stem,worker,target⟩ := ctx.workerName .closure (toString (← get).helperCount)
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (Surface.Frame.Closure.Environment.resolve ctx.calls site · stem name.params))
-  let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
+  let ty? ← b.selection?.bindM (fun e => nameType e.store)
   let (h,bindings) ← liftM (b.header ctx.origin site ctx.calls reader.typeName?
     ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope

@@ -331,7 +331,7 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   let dst ← result target ty.spelling
   let (owner,size) ← wholeSize site src
   let mut root := owner
-  if let some raw := (← read).calls.rawBridge? (← nameType owner) ty (← target.mapM typeOf).join then
+  if let some raw := (← read).calls.rawBridge? (← nameType owner) ty (← target.bindM typeOf) then
     root ← temporary raw.spelling
     effect site "bytes.window" [root,owner,"0",size] .propagate
   openRange site "bytes.window" dst root "0" size
@@ -406,7 +406,7 @@ def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst s
     of integer domains allows a different receiving width. -/
 def receiveNumber (site : Site) (ty : String) (dst expected : Option String)
     (produce : String → Read Unit) : Read String := do
-  let target := ((← dst.mapM typeOf).join <|> expected).getD ty
+  let target := (← receivingType dst expected).getD ty
   match (← read).source.environment.shapes.integerFit (some ty) (some target) with
   | .identity =>
     let out ← result dst ty

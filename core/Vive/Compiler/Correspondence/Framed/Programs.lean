@@ -223,6 +223,10 @@ def Environment.hasPlace (s : Environment) (key : String) : Bool :=
 def typeOf (place : String) : Read (Option String) := do
   return (← read).source.environment.shapes.placeType? (← get).types place
 
+/-- A resolved destination supplies its own type before a contextual hint. -/
+@[inline] def receivingType (dst hint : Option String) : Read (Option String) := do
+  return (← dst.bindM typeOf) <|> hint
+
 def nameType (key : String) : Read (Option String) := do
   let ty ← typeOf (← name key)
   let st ← get

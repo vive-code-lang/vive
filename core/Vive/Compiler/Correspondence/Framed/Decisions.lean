@@ -35,7 +35,7 @@ def Input.coordinateInput (x : Input) : Read String := do
 private def booleanPeer (other : Input) (dst : Option String) (peer : Read String) :
     Read (Option (String × Core.IntDomain)) := do
   let hints := (operandHints (← read) (← get) [other]).toOperandContext
-  let some name ← hints.booleanType? other.term peer (Option.join <$> dst.mapM typeOf) | return none
+  let some name ← hints.booleanType? other.term peer (dst.bindM typeOf) | return none
   let some t := (← read).source.environment.shapes.scalar? name | return none
   if t.intDomain?.isNone then return none
   let some domain := (Surface.Frame.scalarFit .boolean t false).promotion? | throw "incompatible Boolean peer"
@@ -59,12 +59,12 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
     if let some t := ctx.calls.arrayField? ctx.source.environment.shapes s.types s.scope.names.place x.term then
       return ← name t.text
   let peer := do
-    if let some ty := (← saved.mapM typeOf).join then return ty
+    if let some ty ← saved.bindM typeOf then return ty
     other.numberType
   if Surface.Frame.booleanSyntax x.term then
     return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst peer).map Prod.fst))
   let h := (operandHints ctx (← get) [x,other]).toOperandContext
-  if let some ty ← h.peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
+  if let some ty ← h.peerType? x.term other.term peer (dst.bindM typeOf) then
     return ← x.atWidth ty
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||

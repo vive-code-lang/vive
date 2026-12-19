@@ -89,7 +89,7 @@ def computedOperands (s : State) :=
 private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile String) :
     Compile (Option (String × Core.IntDomain)) := do
   let hints := computedOperands (← get)
-  let some name ← hints.booleanType? other peer (Option.join <$> dest.mapM placeType) | return none
+  let some name ← hints.booleanType? other peer (dest.bindM placeType) | return none
   let some ty := (← get).shapes.scalar? name | return none
   if ty.intDomain?.isNone then return none
   let some domain := (scalarFit .boolean ty false).promotion? |
@@ -107,7 +107,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other (saved.map placeType) then
     return toString n
-  let target := Option.join <$> dest.mapM placeType
+  let target := dest.bindM placeType
   if let some n ← wordPeer? resolve e other (numberType other) then
     return toString n
   -- Keep a direct array field in place when both operands are reads.
@@ -117,13 +117,13 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if let some t := s.calls.arrayField? s.shapes s.types s.path e then
       return ← resolveOperand t (required := false)
   let peer := do
-    if let some ty := (← saved.mapM placeType).join then return ty
+    if let some ty ← saved.bindM placeType then return ty
     numberType other
   if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
   if let some ty ← (computedOperands (← get)).peerType? e other peer target then
     return ← eval.atWidth e ty
   if let some n := negatedInteger? e then
-    if (← dest.mapM integerType?).join.isSome ||
+    if (← dest.bindM integerType?).isSome ||
         (!integerAtom other && (← isFixedInteger (← peer))) then
       return "-" ++ toString n
     return ← eval.word e (dest.map fun _ => "word")
@@ -140,7 +140,7 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     holdBefore lhs slot rhs
   let source := ready.elim lhs fun name => Expr.name (lhs.site.token name)
   let peer := if shifted then none else some rhs
-  let target := do return (← dest.mapM placeType).join <|> expected
+  let target := receivingType dest expected
   let solved ←
     letI := operandLift (lhs.site.token "")
     (computedOperands (← get)).contextualScalar? source peer target compared
@@ -293,7 +293,7 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
 /-- A predicate can select literal outcomes directly in the receiver.
     Nominal integer results require the caller to name the conversion. -/
 def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option String) (explicit := false) : Compile String := do
-  let ty := ((← dest.mapM placeType).join <|> expected).getD "word"
+  let ty := (← receivingType dest expected).getD "word"
   let shapes := (← get).shapes
   let scalar := shapes.scalar? ty
   if !explicit && scalar.any shapes.booleanNeedsConstructor then booleanError e dest ty
@@ -437,7 +437,7 @@ def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
 def Evaluator.application? (eval : Evaluator) (e : Expr) (hint dest : Option String) : Compile (Option String) := do
   match e with
   | .call t args =>
-    let context := (← dest.mapM placeType).join <|> hint
+    let context ← receivingType dest hint
     if let some x ← eval.contextual? t args context dest then return some x
     eval.callResult? t args context dest
   | _ => return none

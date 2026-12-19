@@ -97,7 +97,7 @@ def calculate (t : Token) (a b : String) (dst : Option String)
   let types := (← read).source.environment.shapes
   let left ← typeOf a
   let right ← typeOf b
-  let context := (← dst.mapM typeOf).join <|> expected
+  let context ← receivingType dst expected
   let op? := intOp ((← read).arithmetic.word == .wrapping) t.text
   let checked := (op?.bind Core.IntFn.parse?).any (·.checked)
   if let some ty := types.fixedOperation? t.text left right context then

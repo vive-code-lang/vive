@@ -82,7 +82,7 @@ private abbrev Input.fromPlace := Input.selectedPlace none
 def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
-    let ty := (← dst.mapM floatPlace?).join
+    let ty ← dst.bindM floatPlace?
     if t.isBase10 && ty.isSome then return ← decimal t.toSite e dst
     put t.toSite dst (toString n)
 
@@ -237,7 +237,7 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     holdBefore a.term slot b.term
   let source := ready.elim a.term fun name => Expr.name (a.term.site.token name)
   let peer := if shifted then none else some b.term
-  let target := do return (← dst.mapM typeOf).join <|> expected
+  let target := receivingType dst expected
   if let some ty ← (operandHints (← read) (← get) [a,b]).toOperandContext.contextualScalar? source peer target compared then
     let input : Input → Read String := fun x => do
       let src ← x.atWidth ty

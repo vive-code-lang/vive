@@ -154,7 +154,7 @@ def read (run : Compile Unit) : Compile Token := do
     if parent.calls.parameters.contains t.text || key?.any (fun key => (parent.calls.byteDeclaration? key).isNone) then
       problem t s!"closure '{t.text}' conflicts with a type. Rename the closure."
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
-  let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
+  let ty? ← b.selection?.bindM (fun e => nameType e.store)
   let (h,bindings) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?
     parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then syntaxP (readBlock t.text) else pure #[]
