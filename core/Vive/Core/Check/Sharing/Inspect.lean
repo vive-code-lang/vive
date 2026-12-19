@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Sharing.Banks
 import Vive.Core.Check.Sharing.Guarded
 import Vive.Core.Check.Frames
 
@@ -70,9 +71,14 @@ theorem repeated_plan (p : Checked) (scan : checkCalls p sources = .ok ())
   · split at h
     · rename_i defer
       exact fun known => Bool.noConfusion (defer.symm.trans known)
+    have closed := seen.banks.property.closed
+    split at h
+    · rename_i cached
+      exact fun _ => ⟨_,Std.HashSet.mem_iff_contains.mpr cached,closed⟩
     split at h <;> try contradiction
     rename_i more ran
-    exact fun _ => ⟨_,more.property⟩
+    obtain ⟨ok,first⟩ := Analysis.Reachable.extendFromRoots_closed closed ran
+    exact fun _ => ⟨more,Std.HashSet.mem_toList.mp (first List.mem_cons_self),ok⟩
   split at h
   · rename_i cached
     exact required (seen.scalars.get (name,index) cached).down

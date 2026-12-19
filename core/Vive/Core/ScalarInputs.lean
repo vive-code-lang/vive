@@ -1,5 +1,5 @@
 import Vive.Core.FieldProjection
-import Vive.Core.Check.Sharing.BankPlan
+import Vive.Core.Check.BankEffects
 import Vive.Core.IR.SlotCounts
 import Vive.Analysis.Indexed.Array
 import Vive.Analysis.Indexed.Monadic
@@ -173,8 +173,7 @@ private def copyFailure (caller : CheckedProc) (slots : Array Slot) (slot : Nat)
 
 /-- Successful checks carry their evidence across call sites. -/
 structure Inspected (p : Checked) where
-  banks : BankEffects.Checks (BankEffects.forwarding p.methods (BankEffects.index p.proceduresByName)) :=
-    ⟨{},by simp [Analysis.Reachable.Closed]⟩
+  banks : {seen // BankEffects.Inspected p seen} := ⟨{},.empty⟩
   scalars : Std.DHashMap Formal (fun k => PLift (acceptsReadOnly p p.proceduresByName[k.1]! k.2 (.indexed p))) := {}
 
 /-- Repeated positions and literals have no separate caller places available
@@ -202,8 +201,10 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
         match use with
         | .shareBank =>
           if BankEffects.needsSelection program caller.decl inst.types then return seen
-          match BankEffects.request bank seen.banks (inst,position) with
-          | .ok more => return {seen with banks := more.val}
+          let key := (inst,position)
+          if seen.banks.val.contains key then return seen
+          match run : Analysis.Reachable.extendFromRoots [key] bank seen.banks.val with
+          | .ok more => return {seen with banks := ⟨more,.extend seen.banks.property run⟩}
           | .error why => problemAt (location ()) (.error s!"repeated view slot '{slots[slot]!.name}' shares its auxiliary bank with {why}")
         | .copyField =>
           let target := byName.get[inst.name]!

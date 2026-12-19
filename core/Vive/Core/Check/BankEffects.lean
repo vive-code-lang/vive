@@ -105,6 +105,13 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
   Analysis.Reachable.reachableFromRoots [key] fun x =>
     if stop x then .ok [] else forwarding methods tables x
 
+/-- Only a successful bank check can extend a caller's cache. -/
+inductive Inspected (p : Checked) : Std.HashSet Formal → Prop where
+  | empty : Inspected p {}
+  | extend (known : Inspected p seen)
+      (run : Analysis.Reachable.extendFromRoots [key] (forwarding p.methods (index p.proceduresByName)) seen = .ok more) :
+      Inspected p more
+
 def demand (p : Checked) (banked : String → Bool) :=
   p.procs.flatMap fun q =>
     if !banked q.decl.name then [] else Analysis.Indexed.filterMap q.decl.args fun i s =>

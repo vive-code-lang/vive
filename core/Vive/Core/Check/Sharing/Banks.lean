@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Check.Sharing.BankRead
-import Vive.Core.Check.Sharing.BankPlan
 import Vive.Core.Check.Names
 
 /-! A view descriptor can be shared when every
@@ -52,6 +52,17 @@ theorem Typing.Application.formal_view (app : Application g q ts args ws)
   exact Ty.window_view (Ty.lends_windows borrow).2
 
 namespace BankEffects
+open Analysis.Reachable
+
+/-- The position belongs to a set closed under bank forwarding. -/
+def Plan (p : Checked) (seed : Formal) :=
+  ∃ seen, seed ∈ seen ∧ Closed (forwarding p.methods (index p.proceduresByName)) seen
+
+theorem Inspected.closed (h : Inspected p seen) : Closed (forwarding p.methods (index p.proceduresByName)) seen := by
+  induction h with
+  | empty => simp [Closed]
+  | extend _ run ih => exact (extendFromRoots_closed ih run).1
+
 open Typing
 
 def ViewInput (p : Checked) (k : Input) :=
@@ -74,7 +85,7 @@ theorem Plan.positions (read : Plan p seed) (wanted : Input → Prop) (root : wa
       forwarding p.methods (index p.proceduresByName) k = .ok children ∧
       ∀ v ∈ children.map key, wanted v → v ∈ used := by
   classical
-  obtain ⟨⟨seen,covered⟩,first⟩ := read
+  obtain ⟨seen,first,covered⟩ := read
   let used := Std.HashSet.ofList ((seen.toList.map key).filter (fun x => decide (wanted x)))
   have mem (v) : v ∈ used ↔ (∃ k ∈ seen.toList, key k = v) ∧ wanted v := by
     simp [used,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
