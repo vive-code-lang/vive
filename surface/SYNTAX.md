@@ -542,13 +542,22 @@ pub fn main():word
   return out
 ```
 
-`main()` returns 103. The worker reads the places in `%Pair` when it
-starts, after `change` has set `left` to 100. If you write
-`invoke add(left, right, change(edit left), out)?`, the first argument
-supplies the scalar value 1 before `change` runs, so the result is 4.
-To get 103 with individual arguments, write `k := change(edit left)`
-on the preceding line and call `invoke add(left, right, k, out)?`.
-An argument for an editable slot still supplies the place itself.
+`main()` returns 4. `%Pair` selects the original places `left` and
+`right`. The parameters of `add` take scalar values, so the caller
+reads 1 for `a` and 2 for `b`. Then `change` sets `left` to 100
+and returns 1 for `k`. Here `invoke add(left, right, change(edit left), out)?`
+gives the same result. To pass the updated value of `left`, write
+`k := change(edit left)` on the preceding line and call
+`invoke add(%Pair, k, out)?`. That gives 103.
+
+When a frame supplies individual arguments, each parameter uses its
+place as if you had named that place. An edit requires permission
+to edit it. A returned loan must come from its declared lender.
+An imported frame’s private members stay private even if the worker
+only needs their values. A grouped parameter keeps its declared
+storage, including the live and vacant slots on each exit.
+`invoke parallel` prepares the workers in source order and reads
+each scalar value at its argument position before launch.
 
 ### Forward arguments by name
 
@@ -573,8 +582,9 @@ If `step` takes `%State` and you have that frame, write
 same frame declaration, including through an import or re-export.
 If your frame is `%Other` and its slots fit, write
 `invoke step(%Other)?`. With individual places, supply each one
-explicitly, including any vacant destination. They can appear on
-either side of a gap.
+explicitly, including any vacant destination. When a positional
+argument supplies part of the group, a gap can fill the remaining
+positions by their individual names.
 To pass the group through a fragment, declare `syntax members`, pass
 `%State` to `expand` and write `invoke step(members)?` in the fragment.
 [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
