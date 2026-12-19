@@ -11,7 +11,7 @@ namespace Vive.Core
 structure IntRep where
   signed : Bool
   width : IR.WordWidth
-  deriving Inhabited, Repr, DecidableEq
+  deriving Inhabited, Repr, DecidableEq, Hashable
 
 namespace IntRep
 
@@ -82,7 +82,7 @@ structure IntDomain where
   rep : IntRep
   lo : Int
   hi : Int
-  deriving Inhabited, Repr, DecidableEq
+  deriving Inhabited, Repr, DecidableEq, Hashable
 
 namespace IntDomain
 

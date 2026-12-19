@@ -40,16 +40,25 @@ theorem anyTerm_eq (test : Ty → Bool) (t : Ty) :
   case cons u us one rest => simp only [List.any_cons, List.flatMap_cons, List.any_append, rest, one]
   all_goals rw [Ty.anyTerm.eq_def, terms]; simp_all [parts, Ty.inner?, Ty.anyTerms_eq]
 
+theorem foldTerms_eq (visit : σ → Ty → σ) (acc : σ) (t : Ty) :
+    t.foldTerms visit acc = (terms t).foldl visit acc := by
+  induction t using Ty.rec (motive_2 := fun ts => ∀ acc,
+    ts.foldl (Ty.foldTerms visit) acc = (ts.flatMap terms).foldl visit acc) generalizing acc
+  case nil => simp
+  case cons u us one rest acc => simp only [List.foldl_cons, List.flatMap_cons, List.foldl_append, rest, one]
+  all_goals rw [Ty.foldTerms.eq_def, terms]; simp_all [parts, Ty.inner?]
+
 def onNamed (visit : σ → String → List Ty → σ) (acc : σ) : Ty → σ
   | .named n args => visit acc n args
   | _ => acc
 
 theorem foldNamed_eq (visit : σ → String → List Ty → σ) (acc : σ) (t : Ty) :
-    t.foldNamed visit acc = (terms t).foldl (onNamed visit) acc := by
-  induction t using Ty.rec (motive_2 := fun ts => ∀ acc,
-    ts.foldl (Ty.foldNamed visit) acc = (ts.flatMap terms).foldl (onNamed visit) acc) generalizing acc
-  case nil => simp
-  case cons u us one rest acc => simp only [List.foldl_cons, List.flatMap_cons, List.foldl_append, rest, one]
-  all_goals rw [Ty.foldNamed.eq_def, terms]; simp_all [parts, Ty.inner?, onNamed]
+    t.foldNamed visit acc = (terms t).foldl (onNamed visit) acc :=
+  foldTerms_eq (onNamed visit) acc t
+
+theorem collectTerms_eq (f : Ty → Option α) (t : Ty) : t.collectTerms f = (terms t).filterMap f := by
+  simp only [Ty.collectTerms, foldTerms_eq]
+  have h := List.foldl_filterMap (l := terms t) (f := f) (init := []) (g := fun (xs : List α) x => x :: xs)
+  simpa using congrArg List.reverse h.symm
 
 end Vive.Core.Typing.Nominals

@@ -70,7 +70,7 @@ class PrivateIntegerPackages(PackageCase):
             client.mkdir()
             shutil.copyfile(GENERIC / "package/vive.toml", provider / "vive.toml")
             shutil.copyfile(GENERIC / "candidate.vive", provider / "bump-cache.vive")
-            self.invoke(root, "pack", provider, "--no-summaries", "-o", root / "numbers.vpkg")
+            self.invoke(root, "pack", provider, "-o", root / "numbers.vpkg")
             provider.rename(root / "offline")
             (client / "vive.toml").write_text("""[package]
 language = "1"

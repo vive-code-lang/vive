@@ -1546,6 +1546,11 @@ side of the group. A named role such as `places row:q.Item` selects the
 same imported type for a fresh call result or `slots.take` destination
 as for `let row`. The [module example](../tests/integration/typed_modules/check.py)
 uses the result types to select two implementations of `build`.
+When `sourceFramed` is proved for a logical call,
+[`CallOutputs.Delivered.worker`](../Vive/Compiler/Correspondence/Framed/Delivered.lean)
+identifies a worker slot for every bound result on the exit. If the slot
+has no window parent and returns a value, the destination holds that
+value when publication finishes.
 For read-only and value inputs,
 [`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 shows that each changed operand comes from the selected integer
@@ -1707,6 +1712,12 @@ In a [tested edit](../tests/integration/source_forms/logical_calls/windows.py),
 a shared prefix can become too long after another operand edits the cut.
 The caller checks that prefix with the original bound before transferring the row.
 
+In the [indexed row update](../tests/integration/source_forms/logical_calls/windows.py),
+`Ledger<N>` derives `copy forget`. When choosing the fixed-array editor,
+an `integer` or `float` bound on `N` supplies both permissions for its fields.
+For the tested `u8` worker, `sourceFramed` follows the replacement of
+`rows[k].first` and the refusal when `k` is out of range.
+
 For a [nested edit](../tests/integration/objects/packets.vive) such as
 `exchange_image`, the [native planner](../Vive/Core/Native/WorkerPrototype.lean)
 can expose a private indexed edit at its only call site. If the caller
@@ -1842,6 +1853,12 @@ two results to the comparison in the generic body. The same rule
 covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
 its literal value, so a loop over fixed-width cells can still use
 that width when selecting a lane map.
+
+A generic integer cast can read a slot that becomes a register argument
+at a concrete width. Both forms respect the same field scope. In the
+[scalar tests](../tests/integration/source_forms/logical_calls/scalars.py),
+`total<T:integer>` updates `pair.left` and reads `word(pair.right)`.
+At `u16`, `selectedLink` matches the cast of the preserved sibling.
 
 A wrapping word shift with two literal operands can produce a literal
 without a temporary. In [`shifted_mask`](../tests/integration/integers/kernels.vive),

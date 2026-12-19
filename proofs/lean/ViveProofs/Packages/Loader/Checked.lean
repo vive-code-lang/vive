@@ -15,7 +15,7 @@ def Reviewed (r : SourceRequest) (deps : List Vive.Compiler.Package.Unit)
   | none => a.sources = before
   | some file => ∃ u expected v reads,
     Returned (Vive.JsonInput.readFile (System.FilePath.mk r.directory / file)) u expected v ∧
-    contractReads r before a.product deps expected = Except.ok reads ∧
+    contractReads r before a.image deps expected = Except.ok reads ∧
     a.sources = {before with uses := reads ++ before.uses}
 
 theorem retained (run : Returned (LoadedSources.admit loaded r deps old) u a v) :

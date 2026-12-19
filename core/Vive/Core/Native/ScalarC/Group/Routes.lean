@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Scalar.Invocation
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.ScalarC.Image
 import Vive.Core.Typing.Rules
 import Vive.Core.Optimize.ResultTables
@@ -25,6 +26,15 @@ abbrev Entry (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   Typing.body q ∧ Workers.Signature q w ∧ VacantLocals q q.decl.locals.length ∧
     (∀ s ∈ q.decl.locals, s.live = false) ∧ w.entry = C.label 0 ∧ 0 ∈ pcs
 
+/-- Preserve first-match lookup, including an unbound place's sentinel. -/
+private def addresses (w : Worker) : {read // read = w.address} :=
+  let positions := Analysis.Indexed.firstPositions w.vars Variable.place
+  let absent := w.vars.length
+  ⟨fun place => positions[place]?.getD absent, by
+    funext place
+    simp only [positions,absent,Analysis.Indexed.firstPositions_eq,Worker.address,List.idxOf,
+      List.findIdx_eq_getD_findIdx?,List.findIdx?_map,List.length_map,Function.comp_def]⟩
+
 structure Member (p : Checked) (texts : List String) where
   key : Key
   proc : CheckedProc
@@ -34,6 +44,9 @@ structure Member (p : Checked) (texts : List String) where
   pcs : List Nat
   entry : Entry proc definition.worker pcs
   resultTables : Thunk (ResultTables.Index proc)
+  -- All checks for this worker share its frame and the address lookup.
+  frame : Workers.Frame proc definition.worker pcs
+  addresses : Thunk {read // read = definition.worker.address}
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
@@ -42,7 +55,9 @@ def member (p : Checked) (texts : List String) (key : Key)
   match src : p.findProc? key.1, Worker.locateIndexed index key.2 with
   | some q,some ⟨d,dst⟩ =>
     let pcs := Workers.positions q d.worker
-    if h : Entry q d.worker pcs then .ok ⟨key,q,src,d,dst,pcs,h,Thunk.mk fun _ => ResultTables.plan q⟩
+    if h : Entry q d.worker pcs then
+      .ok ⟨key,q,src,d,dst,pcs,h,Thunk.mk (fun _ => ResultTables.plan q),
+        .prepare d.worker.labelIndex pcs ⟨h.2.1,h.2.2.2.2⟩, Thunk.mk (fun _ => addresses d.worker)⟩
     else .error s!"{key.1}: unsupported scalar frame"
   | none,_ => .error s!"{key.1}: missing source worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
@@ -86,19 +101,10 @@ def Route (w : Worker) (site : Invocation) (params : List Variable) (slots : Lis
     site.referent w.address (w.address parent.place) = if child.pointer then some j else none
   | _,_,_ => False
 
-abbrev Enter (w : Worker) (site : Invocation) (args : List Nat) (arity : Nat)
+abbrev Enter (caller : Member p texts) (site : Invocation) (args : List Nat) (arity : Nat)
     (params : List Variable) (slots : List α) (mode : Modes α) :=
-  site.separate w.address ∧ args.length = arity ∧ site.args.length = args.length ∧
-    (∀ pair ∈ args.zipIdx, Route w site params slots mode pair.1 pair.2)
-
-/-- Preserve first-match lookup, including an unbound place's sentinel. -/
-private def addresses (w : Worker) : {read // read = w.address} :=
-  let positions := Analysis.Indexed.firstPositions w.vars Variable.place
-  let absent := w.vars.length
-  ⟨fun place => positions[place]?.getD absent, by
-    funext place
-    simp only [positions,absent,Analysis.Indexed.firstPositions_eq,Worker.address,List.idxOf,
-      List.findIdx_eq_getD_findIdx?,List.findIdx?_map,List.length_map,Function.comp_def]⟩
+  site.separate caller.worker.address ∧ args.length = arity ∧ site.args.length = args.length ∧
+    (∀ pair ∈ args.zipIdx, Route caller.worker site params slots mode pair.1 pair.2)
 
 private def references (site : Invocation) (addr : Address) : {read // read = site.referent addr} :=
   let cell := fun (arg : Actual) => if arg.pointer then some (addr arg.place) else none
@@ -110,30 +116,24 @@ private def references (site : Invocation) (addr : Address) : {read // read = si
     funext arg
     cases eq : arg.pointer <;> simp [cell,eq]⟩
 
-private def allRoutes (w : Worker) (site : Invocation) (args : List Nat)
-    (params : List Variable) (slots : List α) (mode : Modes α)
-    (addr : {read // read = w.address}) (refs : {read // read = site.referent addr.val})
-    (locals : Workers.Bindings w) [∀ i j p c s, Decidable (mode i j p c s)] :
-    Decidable (∀ pair ∈ args.zipIdx, Route w site params slots mode pair.1 pair.2) := by
+instance (caller : Member p texts) (site args arity params slots) (mode : Modes α) [∀ i j p c s, Decidable (mode i j p c s)] :
+    Decidable (Enter caller site args arity params slots mode) := by
+  let addr := caller.addresses.get
+  letI : Decidable (site.separate caller.worker.address) := by
+    rw [← addr.property]
+    exact decideDistinct _
+  -- The reference lookup belongs to this invocation and serves all its arguments.
+  let refs := deferredIndex fun _ => references site addr.val
   let children := Analysis.Indexed.ordinals params
   let formals := Analysis.Indexed.ordinals slots
   let actuals := Analysis.Indexed.ordinals site.args
-  letI (i j : Nat) : Decidable (Route w site params slots mode i j) := by
+  letI (i j : Nat) : Decidable (Route caller.worker site params slots mode i j) := by
     unfold Route
-    rw [← locals.property,children.property,formals.property]
+    rw [← caller.frame.vars.property,children.property,formals.property]
     split
-    · rw [← addr.property,← refs.property,actuals.property]
+    · rw [← addr.property,← refs.get.property,actuals.property]
       infer_instance
     · infer_instance
-  infer_instance
-
-instance (w site args arity params slots) (mode : Modes α) [∀ i j p c s, Decidable (mode i j p c s)] :
-    Decidable (Enter w site args arity params slots mode) := by
-  let addr := addresses w
-  letI : Decidable (site.separate w.address) := by
-    rw [← addr.property]
-    exact decideDistinct _
-  letI := allRoutes w site args params slots mode addr (references site addr.val) (Workers.indexedBinding w)
   unfold Enter
   infer_instance
 
@@ -151,41 +151,41 @@ abbrev ProvidesAfter (args : List Nat) (q : Proc) (before after_ : Typing.Frame)
   (∀ i ∈ List.range after_.size, Typing.Holds after_ i true → i ∉ args → Typing.Holds before i true) ∧
   (∀ pos ∈ args.zipIdx, Typing.Holds after_ pos.1 true → q.args[pos.2]?.any (q.liveOnExit ok))
 
-private def providedExit (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool)
-    (has : {member // member = args.contains}) (live : {get // get = q.liveOnExit ok}) :
-    Decidable (ProvidesAfter args q before after_ ok) := by
-  letI := Analysis.decideMembers has
+instance (args q before after_ ok) : Decidable (ProvidesAfter args q before after_ ok) := by
+  let passed := deferredIndex fun _ => Analysis.indexedMembers args.length args
+  let live := deferredIndex fun _ => Analysis.indexedMembers args.length (if ok then q.yes else q.no)
+  letI := Analysis.decideMembers passed.get
   let slots := Analysis.Indexed.ordinals q.args
-  unfold ProvidesAfter
-  rw [←live.property]
+  unfold ProvidesAfter Proc.liveOnExit
+  rw [← live.get.property]
   simp only [slots.property]
+  -- Scan the masks directly. Only newly occupied slots need an argument lookup.
+  refine @instDecidableAnd _ _ (@Typing.decideRange _ _ ?_) inferInstance
+  intro i
+  dsimp only
+  rw [Decidable.imp_iff_not_or,Decidable.imp_iff_or_not,Decidable.not_not]
+  letI (mask : Typing.Frame) : Decidable (Typing.Holds mask i true) := by
+    unfold Typing.Holds
+    cases mask[i]? <;> simp [Typing.Found] <;> infer_instance
   infer_instance
-
-instance (args q before after_ ok) : Decidable (ProvidesAfter args q before after_ ok) :=
-  providedExit args q before after_ ok (Analysis.indexedMembers after_.size args)
-    ⟨q.withExitMask ok args.length (fun has a => has a.name),rfl⟩
 
 abbrev Provided (b : Bridge p texts) (notes : Typing.Notes) (ok : Bool) :=
   ProvidesAfter b.args b.callee.proc.decl (b.mask notes b.pc) (b.mask notes (b.resumes ok)) ok
-
-instance (b : Bridge p texts) : Decidable (b.Provided notes ok) := by unfold Provided; infer_instance
 
 abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : Bool) :=
   returns b.callee ok → b.site.exit ok = C.label (b.resumes ok) ∧ b.resumes ok ∈ b.caller.pcs ∧
     (ok = false → Typing.refuses (Typing.env p b.caller.proc.decl notes.plan) b.pc (info notes b.caller.proc b.pc)
       (.call b.callee.key.1 types b.args [])) ∧ b.Provided notes ok
 
-instance (b : Bridge p texts) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
-
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
   b.site.symbol = b.callee.key.2 ∧
-  Enter b.caller.worker b.site b.args b.callee.worker.params.length b.callee.worker.params b.callee.proc.decl.args (b.mode notes claims) ∧
+  Enter b.caller b.site b.args b.callee.worker.params.length b.callee.worker.params b.callee.proc.decl.args (b.mode notes claims) ∧
   b.Exit notes types true ∧ b.Exit notes types false
 
 instance validate (b : Bridge p texts) (notes claims types)
     [DecidablePred (· ∈ b.caller.pcs)] [DecidablePred (· ∈ claims)] : Decidable (b.Valid notes claims types) := by
   letI (i j : Nat) (x y : Variable) (s : Slot) : Decidable (b.mode notes claims i j x y s) := by unfold mode; infer_instance
-  unfold Valid
+  unfold Valid Exit Provided
   infer_instance
 
 end Bridge

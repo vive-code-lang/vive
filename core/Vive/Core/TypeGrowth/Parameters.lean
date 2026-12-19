@@ -12,12 +12,17 @@ def parameters (t : Ty) := (variables t).map Prod.fst
 /-- An occurrence carries the growth bit when its parameter lies under a constructor. -/
 theorem variable_iff (t : Ty) (outer) :
     (name,g) ∈ variables t outer ↔ Ty.var name ∈ terms t ∧ g = (outer || t != .var name) := by
-  induction t using Ty.rec (motive_2 := fun ts =>
-    (name,g) ∈ ts.flatMap (fun x => variables x true) ↔ Ty.var name ∈ ts.flatMap terms ∧ g = true) generalizing outer
-  case nil => simp
-  case cons t ts one rest => simp only [List.flatMap_cons,List.mem_append,one,rest,Bool.true_or,or_and_right]
-  all_goals rw [mem_terms]; simp [*,parts,variables,Lean.Grind.bne_eq_decide_not_eq]
-  rintro rfl; simp
+  unfold variables
+  split
+  · rw [terms]; simp [parts, eq_comm]
+    rintro rfl; simp
+  · rename_i other
+    rw [Typing.Nominals.collectTerms_eq, List.mem_filterMap, bne_iff_ne.mpr (other name), Bool.or_true]
+    constructor
+    · rintro ⟨x,m,h⟩
+      split at h <;> simp_all
+    · rintro ⟨h,rfl⟩
+      exact ⟨.var name,h,rfl⟩
 
 theorem occurrence (seen : (n,g) ∈ variables t w) : Ty.var n ∈ terms t :=
   ((variable_iff t w).mp seen).1

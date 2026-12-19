@@ -97,8 +97,8 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
       | _ => acc
     let api := if aliases.isEmpty then m.publish else m.publish.setObjVal! "nominalAliases" (Lean.Json.mkObj aliases)
     logical := (key,api) :: logical
-  let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
-    ((files.names.getD file {}).methodBindings f.scope.calls.methods).fold (fun acc _ target => acc.push target) out
-  return {scope,logical := Lean.Json.mkObj logical,methods}
+  let methods : Std.HashSet String := files.preparedFrames.fold (init := {}) fun out file f =>
+    ((files.names.getD file {}).methodBindings f.scope.calls.methods).fold (fun acc _ target => acc.insert target) out
+  return {scope,logical := Lean.Json.mkObj logical,uses := methods.toList.map ("proc/" ++ ·)}
 
 end Vive.Surface.Package

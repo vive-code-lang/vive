@@ -17,7 +17,7 @@ class PackageNumericSchemes(PackageCase):
     def offline(self, root, name='library', archive='scheme-library.vpkg', *, body=None):
         package = root / name
         options = ['--body', body] if body else []
-        self.invoke(root, 'pack', package, '--no-summaries', *options, '-o', root / archive)
+        self.invoke(root, 'pack', package, *options, '-o', root / archive)
         hidden = package.rename(root / (name + '-offline'))
         try:
             yield

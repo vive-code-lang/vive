@@ -27,7 +27,6 @@ structure YieldJoin where
   peers : List (Array (Option String)) := []
   literals : List (Nat × Token × Nat) := []
   target : YieldTarget
-  types : Array String := #[]
   homes : List (String × OwnerSlots) := []
   yields : Nat := 0
   retained : List String := []
@@ -153,8 +152,6 @@ abbrev Observation := Source.TaskObservation
 structure State.Procedure where
   procedure : String := ""
   shapes : RecordShapes := {}
-  /-- Absent spellings, newest first. Frame snapshots share this list. -/
-  missingCalls : List String := []
   tables : Tables := {}
   logical : LogicalExits
   placeTypes : PlaceTypes := {}

@@ -296,7 +296,7 @@ def prepare(source, prepared, compiler, selected, env):
             contexts.append(dict(kind='fixture', path=str(manifest), source=str(repo / src)))
         return leaf
 
-    def pack(folder, filename, args):
+    def pack(folder, filename, args=()):
         cache = prepared.parent / 'pack-cache' / folder.relative_to(prepared)
         cmd = [source / 'vive', 'package', 'pack', folder, '--cache', cache, *args,
                '-o', folder.parent / filename]
@@ -308,7 +308,7 @@ def prepare(source, prepared, compiler, selected, env):
         if not any(selected(p.relative_to(source)) for p in (source / repo).rglob('vive.toml')):
             continue
         library = stage(repo, 'library', 'library/source.vive')
-        pack(library, archive, ['--no-summaries'])
+        pack(library, archive)
         for label in ('byte', 'count'):
             folder = f'client_{label}'
             client = stage(repo, folder, f'{folder}/source.vive')

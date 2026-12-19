@@ -84,11 +84,8 @@ def readByteFiles (files : Option (List (String × String))) : IO BytePayloads :
 
 /-- An importer of an opaque worker needs the nominals in its frame. It does
     not need the local places or callees of the already checked body. -/
-private partial def typeNames (names : Std.HashSet String) : Ty → Std.HashSet String
-  | .named n ts => ts.foldl typeNames (names.insert n)
-  | .host (.record n) | .host (.slice (.record n)) => names.insert n
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t =>
-    typeNames names t
+private def typeNames := Ty.foldTerms fun (names : Std.HashSet String) ty => match ty with
+  | .named n _ | .host (.record n) | .host (.slice (.record n)) => names.insert n
   | _ => names
 
 private def interfaceTypes (u : Unit) : List String := Id.run do
@@ -218,23 +215,7 @@ private def dataReads (image : Unit) : Json :=
     let names := linkedByteNames b.decl
     if names.isEmpty then none else some (m.signature.name,toJson (Std.HashSet.ofList names).toList)
 
-/-- Name resolution observes both selected declarations and higher-priority
-    spellings whose absence determined the selection. -/
-private structure NameQueries where
-  calls : List String
-  types : List String
-
-private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
-  let prepared := result.sources
-  let mut calls := Std.HashSet.ofArray prepared.methods
-  for m in result.modules do
-    for d in m.declarations do
-      for name in d.missingCalls?.getD [] do
-        calls := calls.insert name
-  return ⟨calls.toList,[]⟩
-
 def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json :=
-  let queries := admitted.nameQueries
   let result := admitted.product
   let prepared := admitted.sources
   -- Only shared declarations can rename the public formals in their body.
@@ -248,7 +229,8 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
   Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),
     ("templates",toJson prepared.templates),("templateBindings",toJson admitted.templateBindings),
     ("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
+    ("selectorTypes",toJson admitted.selectors.1),
+    ("logicalUses",toJson (admitted.selectors.2 ++ prepared.uses)),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) (openTables? : Option OpenTables := none)

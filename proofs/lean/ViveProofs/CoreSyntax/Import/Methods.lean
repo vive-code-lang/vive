@@ -19,7 +19,7 @@ open Source.Targets (name bound)
 theorem unrelated_namespace (s : Callables) (q f : String)
     (ordinary : s.memberTarget? (s.nominals.call f) = none)
     (other : ∀ c, s.own[q ++ name (s.nominals.call f)]? = some c → c.qualifier ≠ q) :
-    (s.resolveTarget q f).toOption.map Prod.fst = some (s.nominals.call f) := by
+    s.resolveTarget q f = .ok (s.nominals.call f) := by
   have miss : (s.own[q ++ name (s.nominals.call f)]?).any (·.qualifier == q) = false := by
     cases h : s.own[q ++ name (s.nominals.call f)]? with
     | none => rfl
@@ -32,7 +32,7 @@ theorem selected_worker (s : Callables) (q f : String) (scope : FileScope)
     (ordinary : s.memberTarget? (s.nominals.call f) = none)
     (home : s.fileScope = some scope)
     (selected : scope.selections.contains (name (s.nominals.call f))) :
-    (s.resolveTarget q f).toOption.map Prod.fst = some (s.nominals.call f) := by
+    s.resolveTarget q f = .ok (s.nominals.call f) := by
   simp only [Callables.resolveTarget,Callables.namespaceTarget,ordinary,home,Option.any_some,selected,Bool.or_true,
     Bool.false_eq_true,↓reduceIte]
   repeat first | rfl | split

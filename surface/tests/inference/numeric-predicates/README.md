@@ -12,7 +12,7 @@ From the repository root, compare the same arguments both ways.
 samples=surface/tests/inference/numeric-predicates
 work=$(mktemp -d)
 cp -R "$samples/client_count" "$work/"
-./vive package pack "$samples/library" --cache "$work/cache" --no-summaries -o "$work/predicate-library.vpkg"
+./vive package pack "$samples/library" --cache "$work/cache" -o "$work/predicate-library.vpkg"
 ./vive package run "$work/client_count" --cache "$work/cache" --entry client.direct --inputs '[2,3]'
 ./vive package run "$work/client_count" --cache "$work/cache" --entry client.run_same --inputs '[2,3]'
 ```

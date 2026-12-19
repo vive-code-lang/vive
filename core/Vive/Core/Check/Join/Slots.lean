@@ -36,25 +36,22 @@ private theorem joinReads_result (hit : SlotState.joinReads? a b n = some t) :
     rw [States.collect, eq]
     exact Option.some.inj hit.symm
   subst t
-  exact ⟨x, y, rfl, States.plain_collect (i := p) (by rw [States.parents_collect, eq]; exact List.mem_cons_self)⟩
+  exact ⟨x, y, rfl, States.collected_plain _ _⟩
 
 private theorem joinReads_complete (diff : a ≠ b) (ha : States.BoundedRead n a) (hb : States.BoundedRead n b) :
     a.joinReads? b n = some (States.collect n (a.parents ++ b.parents)) := by
   have h : (List.range n).filter (a.parents ++ b.parents).contains ≠ [] := by
     intro eq
-    have left : a.parents = [] := by
-      cases nil : a.parents <;> try rfl
-      rename_i x tail
-      have here : x ∈ a.parents := by simp [nil]
-      have has : x ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [ha.2 x here,here]
+    have lost {s} (valid : States.BoundedRead n s) (sub : s.parents ⊆ a.parents ++ b.parents) :
+        s = .unresolved := by
+      apply States.lost valid.1
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro i hi
+      have has : i ∈ (List.range n).filter (a.parents ++ b.parents).contains :=
+        List.mem_filter.mpr ⟨List.mem_range.mpr (valid.2 i hi),List.contains_iff_mem.mpr (sub hi)⟩
       rw [eq] at has; contradiction
-    have right : b.parents = [] := by
-      cases nil : b.parents <;> try rfl
-      rename_i x tail
-      have here : x ∈ b.parents := by simp [nil]
-      have has : x ∈ (List.range n).filter (a.parents ++ b.parents).contains := by simp [hb.2 x here,here]
-      rw [eq] at has; contradiction
-    exact diff ((States.lost ha.1 left).trans (States.lost hb.1 right).symm)
+    exact diff ((lost ha (fun _ h => List.mem_append_left _ h)).trans
+      (lost hb (fun _ h => List.mem_append_right _ h)).symm)
   rw [joinReads_shape, ha.1, hb.1]
   unfold States.collect
   cases eq : (List.range n).filter (a.parents ++ b.parents).contains <;> first | rfl | rw [eq] at h; contradiction
@@ -77,10 +74,7 @@ private theorem ordinary_rank (h : unprojected s) : slotRank n s = States.rank n
   split at h <;> first | contradiction | rfl
 
 private theorem canonical_rank (plain : States.Plain n s) : slotRank n s ≤ n+1 := by
-  have bound := List.length_filter_le (fun i => !s.parents.contains i) (List.range n)
   rw [ordinary_rank (unprojected_plain plain), States.rank, if_pos plain]
-  simp only [List.length_range] at bound
-  unfold States.missing
   split <;> omega
 
 private theorem joinReads_rank {slot : Slot} (loan : slot.ty.isLoan) (merged : SlotState.joinReads? a b n = some t) :
@@ -349,7 +343,7 @@ theorem Below.typed (valid : Mergeable slot n a) (h : Below slot n a b) : States
     | some f =>
       have plain : States.Plain n (.borrowed p) := by
         rw [← one_parent p (valid.bound p List.mem_cons_self)]
-        exact States.plain_collect (States.mem_collect.mpr ⟨valid.bound p List.mem_cons_self,List.mem_cons_self⟩)
+        exact States.collected_plain _ _
       exact .inr (.inr ⟨rfl,valid.projected _ _ rfl,plain,fun _ h => h⟩)
   exact .inr (.inr ⟨read,loan,plain,fun k h => sub k (valid.bound k h) h⟩)
 

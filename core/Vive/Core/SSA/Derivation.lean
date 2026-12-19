@@ -5,7 +5,7 @@ import Vive.Core.SSA.Columns
 
 /-! A derivation of a demanded SSA name before parameter normalization.
     Each definition belongs to an entry, an instruction exit, a copy
-    or a join. Traversal within a block uses the indexed last write.
+    or a join. Names propagate through individual incoming edges.
     A recursive query can terminate at its own provisional parameter. -/
 namespace Vive.Core.SSA.Builder
 
@@ -14,11 +14,7 @@ mutual
     | fixed (hold : cfg.fixedInputs[i]! = true) : Named cfg pc i (.input i)
     | parameter : Named cfg pc i (.param pc i)
     | orphan (none_ : cfg.predecessors[pc]! = []) : Named cfg pc i .vacant
-    | write (hit : cfg.previous pc i = some (atPC,.value v)) : Named cfg pc i v
-    | copied (hit : cfg.previous pc i = some (atPC,.copy src)) (source : Named cfg atPC src v) : Named cfg pc i v
-    | rewind (distinct : cfg.heads[pc]! ≠ pc) (none_ : cfg.previous pc i = none) (start : Named cfg cfg.heads[pc]! i v) : Named cfg pc i v
     | sole (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg e i v) : Named cfg pc i v
-    | earlier (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg cfg.sharedIncoming[pc]! i v) : Named cfg pc i v
     | common (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
         (sources : ∀ e w, (e,w) ∈ rows → Incoming cfg e i w)
         (eq : (Value.param pc i).commonBy? Prod.snd rows = some v) : Named cfg pc i v
@@ -31,11 +27,6 @@ mutual
     | kept (none_ : cfg.effects[pc]!.definition exit i = none) (source : Named cfg pc i v) :
         Incoming cfg (.from pc exit) i v
 end
-
-theorem Named.head {cfg : CFG} (none_ : cfg.previous pc i = none) (start : Named cfg cfg.heads[pc]! i v) : Named cfg pc i v := by
-  by_cases eq : cfg.heads[pc]! = pc
-  · rw [eq] at start; exact start
-  exact .rewind eq none_ start
 
 abbrev Name (cfg : CFG) (pc i : Nat) := {v // Named cfg pc i v}
 abbrev InputName (cfg : CFG) (e : Edge) (i : Nat) := {v // Incoming cfg e i v}

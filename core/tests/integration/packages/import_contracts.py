@@ -993,7 +993,7 @@ end
     def verify(body, error=None):
         (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", str(work / "scalars.vpkg"))
+        invoke(lib, "pack", "-o", str(work / "scalars.vpkg"))
         invoke(packed, error=error)
 
     verify(source)
@@ -1032,7 +1032,7 @@ bind inspect<word,word> alternate
     relay = packed / "lib.vive"
     swapped = relay.read_text()
     relay.write_text(swapped.replace("read ctx:", "ctx:"))
-    invoke(packed, "pack", "--no-summaries", "-o", work / "reader.vpkg")
+    invoke(packed, "pack", "-o", work / "reader.vpkg")
     relay.write_text(swapped)
     with zipfile.ZipFile(work / "reader.vpkg") as archive:
         members = json.loads(archive.read("interface.json"))["members"]
@@ -1105,9 +1105,156 @@ bind fee<Local> charge
             assert offers["current"]["ownerReads"] == ([] if binding else [{"position": 0, "withoutDestinations": []}])
 
 
+def exclusive_authorities(work):
+    hosts = """extern c threadsafe fn east() -> n:word = pay_east effect pure
+extern c threadsafe fn west() -> n:word = pay_west effect pure
+"""
+    source = hosts + """pub fn debit<T>(edit child:mutslice<word>):word => {first}()
+fn premium(edit child:mutslice<word>):word => {second}()
+bind debit<u16> premium
+"""
+    client = """fn premiumPrice(edit child:mutslice<word>):word => debit<u16>(edit child)
+pub fn price():word
+  using data:buffer<word> := ..0
+  first := debit<u8>(edit data[..])
+  second := premiumPrice(edit data[..])
+  return first *% 100 +% second
+"""
+    original = source.format(first="east", second="west")
+    supplier = package(work, "rates", original)
+    version = supplier / "vive.toml"
+    version.write_text(version.read_text().replace('version="1"', 'version="1<2"'))
+    app = package(work, "payer", "import rates (debit)\n" + client, "rates")
+    offer = invoke(app, "contract", "--entry", "price")
+    sample = work / "inline.vive"
+    sample.write_text(original + client)
+    api = json.loads(subprocess.check_output([ROOT / "vive", "api", sample, "--entry", "price"]))
+    for facts in (offer["price"], api["functions"][0]):
+        roles = {}
+        for row in facts["providers"]:
+            op, = row["operations"]
+            assert op["declaration"].endswith("debit")
+            roles[row["leaf"]["external"]["symbol"]] = op["types"][0]["kind"]
+        assert roles == {"pay_east": "u8", "pay_west": "u16"}
+    (app / "api.json").write_text(json.dumps(offer))
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(app)
+    (supplier / "lib.vive").write_text(source.format(first="west", second="east"))
+    invoke(app, error="price.providers changed")
+
+    # The tariff declares the operation. Its clients own the registrations.
+    package(work, "tariff", """pub record Meter n:word derive copy forget
+pub method Meter_debit<T>(read meter:&Meter out?:word) ok = out err =
+""")
+    nominal = hosts + """import tariff (Meter, Meter_debit)
+record Basic
+record Plus
+fn basic(meter:&Meter):word => {first}()
+fn plus(meter:&Meter):word => {second}()
+bind Meter_debit<Basic> basic
+bind Meter_debit<Plus> plus
+pub fn price():word
+  meter := Meter(0)
+  return Meter_debit<Basic>(&meter) *% 100 +% Meter_debit<Plus>(&meter)
+"""
+    package(work, "rates", nominal.format(first="east", second="west"), "tariff")
+    listing = "pub import tariff (Meter)\n"
+    shelf = package(work, "shelf", listing, "tariff")
+    manifest.write_text(manifest.read_text() + 'shelf="../shelf"\n')
+    (app / "lib.vive").write_text("pub import rates (price)\n")
+
+    def approve():
+        offer = invoke(app, "contract")
+        (app / "api.json").write_text(json.dumps(offer))
+        invoke(app)
+        return {row["leaf"]["external"]["symbol"]: op["types"][0]["name"]
+                for row in offer["price"]["providers"] for op in row["operations"] if op["types"]}
+
+    assert approve() == {"pay_east": "", "pay_west": ""}
+    # The same listing now publishes the two registrations under Meter.debit.
+    package(work, "shelf", listing, "tariff", "rates")
+    invoke(app, error="price.providers changed")
+    debit = invoke(shelf, "contract", "--entry", "Meter")["Meter"]["methods"]["debit"]
+    basic, plus = sorted(debit["bindings"]["referencedTypes"])
+    assert approve() == {"pay_east": basic, "pay_west": plus}
+    (supplier / "lib.vive").write_text(nominal.format(first="west", second="east"))
+    invoke(app, error="price.providers changed")
+
+
+def imported_exclusive_binding(work):
+    package(work, "market", """pub method fee<R>(child:mutslice<word> out?:word) ok = out err =
+pub fn cost(edit child:mutslice<word>):word
+  return 7
+fn debit(edit child:mutslice<word>):word
+  return 17
+pub family Special name
+  pub opaque record name
+  bind fee<name> debit
+""")
+    source = """pub import market (fee as bid)
+import market (cost, Special)
+pub opaque record Coin
+bind bid<Coin> cost
+instantiate Special Token
+"""
+    client = """pub import teller (bid, Coin, Token)
+pub fn buy():word
+  using data:buffer<word> := ..0
+  first := bid<Coin>(edit data[..])
+  return first *% 100 +% bid<Token>(edit data[..])
+"""
+    verify, pin = loan_clients(work, "teller", "bid", client, "market")
+    verify(source)
+    app = work / "watcher"
+    assert invoke(app, "run", "--entry", "buy")["result"] == 717
+    pin(invoke(app, "contract", "--entry", "bid")["bid"], client)
+    verify(source)
+    teller = work / "teller"
+    (teller / "lib.vive").write_text(source + "bind bid<u8> cost\n")
+    invoke(teller, error="'market@1/fee' may bind a primitive receiver")
+
+
+def exclusive_bindings(work):
+    source = """pub fn levy<T>(edit child:mutslice<word>):word
+  return 3
+pub fn premium(edit child:mutslice<word>):word
+  return 7
+fn local(edit child:mutslice<word>):word
+  return 11
+bind levy<u16> premium
+"""
+    override = "bind levy<u8> local\n"
+    client = """pub import rates (levy as bid, premium)
+fn charge(edit child:mutslice<word>):word => bid<u8>(edit child)
+pub fn buy():word
+  using data:buffer<word> := ..0
+  return charge(edit data[..])
+"""
+    verify, pin = loan_clients(work, "rates", "bid", client)
+    app = work / "watcher"
+    verify(source + override)
+    offer = invoke(app, "contract")
+    targets = offer["bid"]["bindings"]["targets"]
+    assert {row.get("definition") for _, row in targets} == {None, offer["premium"]["definition"]}
+    interface = invoke(app, "interface")
+    names = next(iter(interface["modules"].values()))["core"]
+    bindings = dict(interface["contracts"]["bindings"])[names["bid"]]
+    assert {target for _, target in bindings["targets"]} == {None, names["premium"]}
+    assert invoke(app, "run", "--entry", "buy")["result"] == 11
+    verify(source.replace("levy<u16> premium", "levy<u16> local") + "bind levy<u8> premium\n")
+    assert invoke(app, "run", "--entry", "buy")["result"] == 7
+    pin(offer["bid"], client)
+    verify(source + override)
+    verify(source, "bid.bindings changed")
+
+
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
   return n
+pub fn sample():word
+  using data:buffer<word> := ..0
+  return quantity(edit data[..])
 pub fn paired(edit left right:mutslice<word>, n:word=7):word
   return n
 pub fn measured(edit left right:mutslice<word>, n:word) -> value:word ! code:word
@@ -1142,7 +1289,7 @@ pub fn pair():word
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
     archive = work / "quantity.vpkg"
-    invoke(provider, "pack", "--no-summaries", "-o", archive)
+    invoke(provider, "pack", "--body", "api.quantity", "-o", archive)
     for lib in (provider, archive):
         sig, = invoke(lib, "signature", "--entry", "api.quantity")["signatures"]
         child, count = sig["parameters"]
@@ -1372,7 +1519,7 @@ import issuer (Shared as Direct)
 pub fn total():word => Direct(0) +% Shared::Charge
 """, "quoted", "issuer")
     offer = invoke(buyer, "contract", "--entry", "Shared")
-    invoke(relay, "pack", "--no-summaries", "-o", work / "quoted.vpkg")
+    invoke(relay, "pack", "-o", work / "quoted.vpkg")
     manifest = buyer / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../quoted"', '{artifact="../quoted.vpkg"}'))
     # Both imports carry the same two outputs of one application.
@@ -1407,6 +1554,8 @@ bind price<u16> billed
 
     source = supplier / "lib.vive"
     source.write_text(original + "bind price<u8> billed\n")
+    invoke(buyer, error="conflicting registrations")
+    invoke(reader, "pack", "--body", "quote", "-o", archive)
     assert not invoke(buyer, "contract", "--entry", "quote")["quote"]["providers"]
     source.write_text(original + "bind price<word> billed\n")
     invoke(buyer, error="conflicting compiled application")
@@ -1442,6 +1591,8 @@ pub fn quote<T>(edit n:word):word => ask<T,T>(edit n)
     # Both the ordinary call and the policy call share two type arguments.
     body = supplier / "lib.vive"
     body.write_text(source + "bind levy<Local,u8,u16> charge\nbind ask<u8,u16> charge\n")
+    invoke(buyer, error="conflicting registrations")
+    invoke(reader, "pack", "-o", archive)
     invoke(buyer)
     for target in ("ask<u16,u16>", "levy<Local,u16,u16>"):
         body.write_text(source + f"bind {target} charge\n")
@@ -1450,12 +1601,62 @@ pub fn quote<T>(edit n:word):word => ask<T,T>(edit n)
     invoke(buyer, error="quote.ensures")
 
 
+def nested_worker_overrides(work):
+    source = """pub record Coin
+pub method levy<R,U>(out?:word) ok = out err =
+fn low<U>():word => 3
+fn high<U>():word => 5
+fn inner<U>():word => low<U>()
+fn forward<U>():word => inner<U>()
+fn plain<U>():word => forward<U>()
+bind levy<Coin,_> plain
+pub fn ask<R,U>():word => levy<R,U>()
+fn premium():word => 7
+bind ask<Coin,u16> premium
+"""
+    supplier = package(work, "supplier", source)
+    reader = package(work, "reader", """import supplier (Coin,ask)
+pub fn quote<T>():word => ask<Coin,T>()
+""", "supplier")
+    override = "bind levy<Coin,u8> premium\n"
+
+    def issue(text, cache):
+        (supplier / "lib.vive").write_text(text)
+        archive = work / "reader.vpkg"
+        invoke(reader, "pack", "-o", archive, cache=cache)
+        with zipfile.ZipFile(archive) as packed:
+            return json.loads(packed.read("interface.json")).get("choices", [])
+
+    fixed = issue(source, "add")
+    buyer = package(work, "nested", "import reader (quote)\npub fn price():word => quote<word>()\n")
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text() + 'reader={artifact="../reader.vpkg"}\n')
+    grant = invoke(buyer, "contract")
+    (buyer / "api.json").write_text(json.dumps(grant))
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    assert invoke(buyer, "run", "--entry", "price")["result"] == 3
+    opened = issue(source + override, "withdraw")
+    assert fixed != opened
+    assert issue(source, "withdraw") == fixed
+    assert issue(source + override, "add") == opened
+    changed = source.replace("=> low<U>()", "=> high<U>()")
+    updated = issue(changed, "fresh")
+    assert fixed != updated
+    assert issue(changed, "withdraw") == updated
+    issue(source, "retire")
+    assert issue(changed + "bind low<word> premium\n", "retire") == updated
+    assert invoke(buyer, "run", "--entry", "price")["result"] == 5
+
+
 def receiver_worker_overrides(work):
     source = """pub record Local
 pub method levy<R,K,A,B>(n:word out?:word) ok = out err =
 pub policy fn keep<K,A,B>(edit n:word):word => 7
 fn charge(edit n:word):word
   n = n +% 5
+  return 7
+fn discount(edit n:word):word
+  n = n +% 2
   return 7
 bind levy<Local,_,_,_> keep
 """
@@ -1494,6 +1695,36 @@ pub fn price(n:word):word
         local = invoke(buyer, "contract")
         assert local["routed"]["readOnly"] == local["direct"]["readOnly"] == []
         assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["result"] == 44
+
+        body.write_text(source + initial + f"bind {changed} discount\n")
+        operation = changed.partition("<")[0]
+        invoke(buyer, error=f"conflicting registrations from 'supplier@1/lib.vive' for 'supplier@1::{operation}'. Repack")
+
+    body.write_text(source)
+    invoke(buyer, error="conflicting registrations from 'supplier@1/lib.vive'")
+
+    # A different issuer can still extend the policy for its own receiver.
+    (reader / "lib.vive").write_text("""import supplier (keep)
+pub record Coin
+fn tax(edit n:word):word
+  n = n +% 5
+  return 7
+bind keep<Coin,u8,u8> tax
+""")
+    invoke(reader, "pack", "-o", archive)
+    (buyer / "lib.vive").write_text("""pub import supplier (keep as bid)
+import reader (Coin)
+pub fn price(edit n:word):word => bid<Coin,u8,u8>(edit n)
+""")
+    grant = invoke(buyer, "contract", "--entry", "bid")
+    assert grant["bid"] == invoke(buyer, "contract")["bid"]
+    (buyer / "bid.json").write_text(json.dumps(grant))
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="bid.json"'))
+    assert invoke(buyer, "run", "--entry", "price", "--inputs", "32")["edits"] == {"n": 37}
+    (_, binding), = invoke(buyer, "interface")["contracts"]["bindings"]
+    (types, target), = binding["targets"]
+    assert target is None and types[1:] == ["octet", "octet"]
 
 
 def callback_storage(work):
@@ -1719,7 +1950,7 @@ pub fn rate():word
     buyer = package(work, "receipt", "pub import quote (rate,Order)\n", "quote")
     offer = invoke(buyer, "contract")
     archive = work / "quote.vpkg"
-    invoke(relay, "pack", "--no-summaries", "-o", archive)
+    invoke(relay, "pack", "-o", archive)
     assert invoke(archive, "contract") == offer
 
     manifest = buyer / "vive.toml"
@@ -1872,7 +2103,7 @@ def loan_clients(work, name, member, client, *dependencies, native=False):
     def verify(body, error=None):
         (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", work / f"{name}.vpkg")
+        invoke(lib, "pack", "-o", work / f"{name}.vpkg")
         invoke(packed, cache="packed-cache", error=error)
 
     # Apply the same promise to the source and packed re-exports.
@@ -2087,7 +2318,7 @@ pub table Rows u8 offsets starts u16
     facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows, Fields as Weights)\n", "prices")
     offers = invoke(facade, "contract")
     archive = work / "stats.vpkg"
-    invoke(facade, "pack", "--no-summaries", "-o", archive)
+    invoke(facade, "pack", "-o", archive)
     for key in ["Totals::rate", "Rows", "Weights"]:
         assert invoke(archive, "contract", "--entry", key) == {key: offers[key]}
     (facade / "api.json").write_text(json.dumps(offers))
@@ -2637,7 +2868,7 @@ end
     (lib / "lib.vive").write_text(template)
     invoke(app)
     artifact = work / "stable.vpkg"
-    invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
+    invoke(lib, "pack", "-o", str(artifact))
     assert invoke(artifact, "contract", "--entry", "compute") == baseline
 
     # An open policy for T cannot impose a requirement on U instead.
@@ -3665,11 +3896,14 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
+    run(exclusive_authorities)
+    run(imported_exclusive_binding)
+    run(exclusive_bindings)
     run(partially_applied_binding)
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults, private_provider_layout,
         shared_numeric_predicate, computed_columns, folded_price_inputs, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, shared_partial_dispatch, receiver_worker_overrides, policy_diamond, selected_policy_promises, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
+        issued_protocol_member, issued_method_binding, closed_method_choices, private_storage_call, generated_calls, shared_generation, shared_dispatch, shared_partial_dispatch, nested_worker_overrides, receiver_worker_overrides, policy_diamond, selected_policy_promises, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         static_amount_inputs, private_fragment_inputs, issued_fragment_cells, generated_host_bindings, supplied_disposers,
         callback_authorities, callback_storage, generic_storage_authorities, routed_callback_disposal, callback_bindings,

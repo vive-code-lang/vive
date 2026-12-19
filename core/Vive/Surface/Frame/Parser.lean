@@ -158,23 +158,13 @@ def isFloatType (ty : String) : Compile Bool :=
 def isFixedInteger (ty : String) : Compile Bool := do
   return (← get).shapes.fixedInteger ty
 
-private def rememberMiss (name : String) : Compile Unit :=
-  modify fun st => {st with missingCalls := name :: st.missingCalls}
-
-def hasCall (name : String) : Compile Bool := do
-  if (← get).calls.contains name then return true
-  rememberMiss name
-  return false
-
-private def trackTarget (site? : Option Token) : Except String (String × Option String) → Compile String
+private def checkedCall (site? : Option Token) : Except String α → Compile α
   | .error reason => do problem (site?.getD (← peek)) reason
-  | .ok (target,missing) => do
-    if let some key := missing then rememberMiss key
-    return target
+  | .ok target => pure target
 
 def callTarget (name : String) : Compile String := do
   let st ← get
-  trackTarget none (st.calls.resolveTarget st.logical.qualifier name (declaresLocal st.localCalls name))
+  checkedCall none (st.calls.resolveTarget st.logical.qualifier name (declaresLocal st.localCalls name))
 
 /-- Bind numeric parameters, template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
@@ -208,7 +198,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
 
 def callAt (t : Token) : Compile String := do
   let st ← get
-  trackTarget (some t) (st.calls.targetAt st.logical.qualifier t (declaresLocal st.localCalls t.text))
+  checkedCall (some t) (st.calls.targetAt st.logical.qualifier t (declaresLocal st.localCalls t.text))
 
 /-- Carry the written call name through qualification and specialization. -/
 def targetToken (t : Token) (target : String) : Token :=
@@ -226,15 +216,9 @@ def requireVisibleCall (t : Token) : Compile Unit := do
 
 /-- A missing procedure in an expression may still name a constructor. -/
 def lookupCall (t : Token) (expression := false) : Compile (Option Callable) := do
-  let st ← get
-  let target := t.text
-  match st.calls.lookup target with
-  | .ok (some c) => return some c
-  | .error reason => problem t reason
-  | .ok none =>
-    unless expression do requireVisibleCall t
-    rememberMiss (Source.Targets.name target)
-    return none
+  let call ← checkedCall (some t) ((← get).calls.lookup t.text)
+  if !expression && call.isNone then requireVisibleCall t
+  return call
 
 /-- Implicit destinations can reuse lexical places, but never a temporary
     whose physical name happens to match a formal or a field. -/

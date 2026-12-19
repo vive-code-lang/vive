@@ -33,12 +33,14 @@ private def explain (expected : Proc) (bindings : List (String × Ty)) (target :
     else if expected.capabilities.yes != target.capabilities.yes then "success" else "refusal"
   return s!"capability grants differ on {side}"
 
+def methodName (d : Proc) : String :=
+  match d.interfaceMember with
+  | some m => m.protocol ++ "." ++ m.name
+  | none => d.sourceName
+
 /-- Explain a failed comparison using the substituted types and positional
     loan origins that the checker compared. -/
 def frameMismatch (expected : Proc) (bindings : List (String × Ty)) (target : Proc) : String :=
-  let name := match expected.interfaceMember with
-    | some m => m.protocol ++ "." ++ m.name
-    | none => expected.sourceName
-  s!"'{target.sourceName}' does not match the types and modes of '{name}' ({explain expected bindings target})"
+  s!"'{target.sourceName}' does not match the types and modes of '{methodName expected}' ({explain expected bindings target})"
 
 end Vive.Core.Methods

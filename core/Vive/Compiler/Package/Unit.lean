@@ -63,6 +63,8 @@ structure Unit where
   records : List Record
   /-- Applied defaults and forwarded implementations in compiled workers. -/
   choices? : Option (List (ProcInstance × Option ProcInstance)) := none
+  /-- Authored type operands named by this issuer's public bindings. -/
+  selectorTypes? : Option (List String) := none
 
 /-- Complete normalized declarations belonging to the persisted frames. -/
 abbrev RecordTerms := List (String × String)

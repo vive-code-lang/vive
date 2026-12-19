@@ -151,7 +151,7 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
 private def lexicalWorker (calls : Surface.Frame.Callables) (line : Line) (t : Surface.Token)
     (qualifier := "") : Except String String := do
   match calls.targetAt qualifier t with
-  | .ok (worker,_) =>
+  | .ok worker =>
     -- The header bound explicit arguments at their own sites.
     let n := Targets.name t.text
     return if n == t.text then worker else Targets.withName t.text n (Targets.name worker)

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from functools import cache
 import json
 
+from .images import selected_workers
 from .manifest import encode
 
 
@@ -217,30 +218,21 @@ def fp_companions(units, linked, pack):
     return protected
 
 
-def _callers_of(callers, seeds):
-    reached = set(seeds)
-    pending = list(reached)
-    while pending:
-        for caller in callers[pending.pop()]:
-            if caller not in reached:
-                reached.add(caller)
-                pending.append(caller)
-    return reached
-
-
 def cleanup_masks(objects):
     """A control scope must finish before a cleanup can deliver cancellation."""
     threaded = {n for n, obj in objects.items() if obj.get("threadedCleanup")}
+    if not threaded:
+        return threaded
     scopes = {n for n, obj in objects.items() if obj.get("controlScope")}
-    if not threaded or not scopes:
-        return set()
+    if not scopes:
+        return scopes
     callers = defaultdict(list)
     for n, obj in objects.items():
         for callee in obj["calls"]:
             callers[callee].append(n)
     # Ordinary cleanup restores its own controls. Only extend the mask
     # if an enclosing scope or opted-in release can delegate restoration.
-    return _callers_of(callers, scopes & _callers_of(callers, threaded))
+    return selected_workers(callers, scopes & selected_workers(callers, threaded))
 
 
 def worker_frames(units):
@@ -295,6 +287,7 @@ def computed_rows(plan, units):
 
 def joined_unit(first, group):
     return dict(first, members=[u["symbol"] for u in group],
+                definitions=sorted({n for u in group for n in u["definitions"]}),
                 revision=[[u["symbol"], u["revision"]] for u in group],
                 runtime=any(u["runtime"] for u in group),
                 calls=sorted({n for u in group for n in u["calls"]}))

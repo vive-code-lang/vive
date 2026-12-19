@@ -211,7 +211,12 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
   let mut changed := false
   for h : pc in [:q.code.size] do
     if let some ins := plan.edit pc q.code[pc] then
-      changed := true
+      -- Carry a numeric read alias along with other edits. A register
+      -- substitution alone leaves the value intact and needs no new graph.
+      changed := changed || match q.code[pc],ins with
+        | .step (.scalar _ (.integer _ a b)) .., .step (.scalar _ (.integer _ x y)) .. =>
+          (a != x && (x matches .lit _)) || (b != y && (y matches .lit _))
+        | _,_ => true
       code := code.set! pc ins
   if let some coalesced := SSA.coalesce q.decl code then
     return q.withCode coalesced (inputs.getD · [])

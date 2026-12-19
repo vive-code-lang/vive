@@ -82,7 +82,7 @@ implements step(parent,spare,cursor)
     for mode in ('source','bodies','objects'):
         if mode == 'bodies':
             for pkg in (queue, pair):
-                for kind, flags in [('bodies',['--body','*']), ('objects',['--no-summaries'])]:
+                for kind, flags in [('bodies',['--body','*']), ('objects',[])]:
                     invoke(pkg, cache, 'pack', *flags, '-o', tmp/f'{pkg.name}-{kind}.vpkg')
             shutil.rmtree(queue)
             shutil.rmtree(pair)

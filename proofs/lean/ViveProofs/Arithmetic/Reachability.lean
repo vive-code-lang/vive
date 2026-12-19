@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Typed
 import ViveProofs.Arithmetic.Frame
+import ViveProofs.Typing.Refinement
 
 /-!
 # VC-001 · Reachable integer instructions
@@ -22,7 +23,7 @@ theorem IntegerFrame.weaken (holds : IntegerFrame g held slots) (fit : Typing.Fi
     IntegerFrame g other slots := by
   refine ⟨holds.1, fun i d bound ty => ?_⟩
   obtain ⟨rep, valid⟩ := holds.2 i d bound ty
-  exact ⟨rep, fun live => valid (holds_of_fits fit live)⟩
+  exact ⟨rep, fun live => valid (ViveProofs.Typing.holds_of_fits fit live)⟩
 
 theorem refusal_checked (refusal : meaning op a b = none) : op.fn.checked := by
   obtain ⟨fn, src, d⟩ := op

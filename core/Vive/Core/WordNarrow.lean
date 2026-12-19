@@ -36,17 +36,20 @@ private theorem high_fits (x k : UInt64) (high : 32 ≤ k.toNat % 64) : Fits ((.
 /-- One slot's value may be vacant or a different type. Only observable
     words need an upper bound. -/
 private def At (s : Slots) (i : Nat) := ∀ v, s[i]? = some (some (.word v)) → Fits v
-private def Holds (s : Slots) (narrow : List Nat) := ∀ i ∈ narrow, At s i
+private def Holds (s : Slots) (narrow : Nat → Bool) := ∀ i, narrow i → At s i
 
-private theorem arg_fits (h : Holds s narrow) (known : arg narrow.contains a = true)
+private theorem marked {c : Selection} (used : c.contains i) : Selection.marked c i :=
+  (Bool.and_eq_true_iff.mp used).2
+
+private theorem arg_fits (h : Holds s narrow) (known : arg narrow a = true)
     (read : readArg s a = .ok v) : Fits v := by
   cases a with
   | lit x => change Except.ok x = _ at read; cases read; exact of_decide_eq_true known
-  | reg i => exact h i (List.contains_iff_mem.mp known) _ (readArg_reg_iff.mp read)
+  | reg i => exact h i known _ (readArg_reg_iff.mp read)
 
-private theorem bin_fits (h : Holds s narrow) (known : bin narrow.contains op a b = true)
+private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
     (ra : readArg s a = .ok x) (rb : readArg s b = .ok y) : Fits (op.eval x y) := by
-  by_cases bitwise : LowWord.bitwise32 (arg narrow.contains) op a b
+  by_cases bitwise : LowWord.bitwise32 (arg narrow) op a b
   · exact (LowWord.bitwise32_fits bitwise (fun hx => arg_fits h hx ra) (fun hy => arg_fits h hy rb)).2
   cases op <;> simp [bin,bitwise] at known
   · rcases known with left|right
@@ -59,20 +62,19 @@ private theorem bin_fits (h : Holds s narrow) (known : bin narrow.contains op a 
   · simp only [IR.Bin.eval]
     split <;> first | decide | (split <;> decide)
 
-private theorem set_preserves (keep : At s i) (assign : i = d → Fits v) :
+private theorem set_preserves (keep : At s i) (fit : Fits v) :
     At (s.set! d (some (.word v))) i := by
   intro w read
   by_cases same : d = i
   · subst i
-    by_cases hd : d < s.size
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt hd] at read
-      cases read
-      exact assign rfl
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,hd] at read
+    have inside : d < s.size := by simpa using (Array.getElem?_eq_some_iff.mp read).1
+    simp [inside] at read
+    cases read
+    exact fit
   · rw [Range.set_other d _ i (by simpa using Ne.symm same)] at read
     exact keep w read
 
-private theorem scalar_fits (small : smallScalar op = true)
+private theorem scalar_fits (small : keepsBound sel i (.scalar d op) = true)
     (produced : scalarResult s op = .ok (some v)) : ∃ w, v = .word w ∧ Fits w := by
   cases op <;> try contradiction
   case bits precision src =>
@@ -83,18 +85,24 @@ private theorem scalar_fits (small : smallScalar op = true)
     change bits.toNat % 2^64 < 2^32
     exact Nat.lt_of_le_of_lt (Nat.mod_le ..) bits.isLt
 
-@[simp] private theorem unknown_writes (op : Op) : writes unknown op = op := by
+@[simp] private theorem unknown_writes (op : Op) : writes unknown op = Range.writtenSlots true op := by
   unfold writes
   split <;> rfl
 
-private theorem ordinary_writes (raw : runOp policy s m op = .ok out) : writes f op = op := by
+private theorem ordinary_writes (raw : runOp policy s m op = .ok out) : writes f op = Range.writtenSlots true op := by
   unfold writes
   split <;> first | rfl | contradiction
 
-private theorem at_pc {proc : CheckedProc} {pc yes no : Nat} (closed : allowed proc narrow f i = true)
-    (atPC : proc.code[pc]? = some (.step op yes no)) : keeps narrow.contains i (writes f op) = true := by
-  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
-  simpa [same] using Array.all_eq_true.mp closed pc bound
+private theorem at_pc {pc yes no : Nat} (c : Plan f q) (mark : c.selected.marked i)
+    (site : q.code[pc]? = some (.step op yes no)) :
+    (writes f op).any (!·.contains i) ∨ keepsBound c.selected i op := by
+  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp site
+  have ok := Array.all_eq_true.mp (c.checked mark).2 pc bound
+  cases eq : writes f op <;> simp [same,valid,eq] at ok ⊢
+  rename_i dsts
+  by_cases hit : i ∈ dsts
+  · exact .inr (by simpa [mark] using ok i hit)
+  · exact .inl hit
 
 private theorem unchanged (raw : runOp policy s m op = .ok out) (known : Range.preservesSlot i op = true)
     (old : At s i) : At out.slots i := by
@@ -107,10 +115,18 @@ private theorem byte_fits (view : ByteView) (mem : Memory) (i : Nat) (width : la
   have cap : layout.bytes ≤ 4 → layout.maxValue.toNat < 2^32 := by cases layout <;> decide
   exact Nat.lt_of_le_of_lt (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view mem i layout)) (cap width)
 
-private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
-    (known : keeps narrow.contains i op = true) (raw : runOp policy s m op = .ok out) : At out.slots i := by
-  have old := h i mark
-  cases op <;> try exact unchanged raw known old
+private theorem op_preserves {pc yes no : Nat} (c : Plan f q) (mark : c.selected.marked i)
+    (site : q.code[pc]? = some (.step op yes no)) (old : At s i)
+    (locals_ : Holds s c.selected.contains) (raw : runOp policy s m op = .ok out) : At out.slots i := by
+  rcases at_pc c mark site with keep|small
+  · rw [ordinary_writes raw] at keep
+    exact unchanged raw keep old
+  have h : Holds s (c.selected.supports i) := by
+    intro j hit
+    rcases Bool.or_eq_true_iff.mp hit with same|used
+    · rwa [beq_iff_eq.mp same]
+    · exact locals_ j used
+  cases op <;> try contradiction
   case clear d =>
     cases raw
     intro w read
@@ -122,121 +138,106 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
   case countZeros side d a =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases done
-    apply set_preserves old
-    intro _
-    exact Nat.lt_of_le_of_lt (side.count_le v) (by decide)
+    exact set_preserves old (Nat.lt_of_le_of_lt (side.count_le v) (by decide))
   case scalar d op =>
     obtain ⟨value,produced,done⟩ := Result.bind_ok raw
     cases value with
     | none => cases done; exact old
     | some v =>
       cases done
-      by_cases same : i = d
-      · subst i
-        obtain ⟨w,rfl,fit⟩ := scalar_fits (by simpa [keeps] using known) produced
-        exact set_preserves old fun _ => fit
-      · intro w read
-        rw [Range.set_other d _ i (by simpa using same)] at read
-        exact old w read
+      obtain ⟨w,rfl,fit⟩ := scalar_fits small produced
+      exact set_preserves old fit
   case set d a =>
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases done
-    apply set_preserves old
-    rintro rfl
-    exact arg_fits h (by simpa [keeps] using known) read
+    exact set_preserves old (arg_fits h small read)
   case bin op d a b =>
     obtain ⟨v,ra,next⟩ := Result.bind_ok raw
     obtain ⟨w,rb,done⟩ := Result.bind_ok next
     cases done
-    apply set_preserves old
-    rintro rfl
-    exact bin_fits h (by simpa [keeps] using known) ra rb
+    exact set_preserves old (bin_fits h small ra rb)
   case select cmp d a b yes no =>
     obtain ⟨x,_,next⟩ := Result.bind_ok raw
     obtain ⟨y,_,next⟩ := Result.bind_ok next
     obtain ⟨v,read,done⟩ := Result.bind_ok next
     cases done
     apply set_preserves old
-    rintro rfl
     apply arg_fits h _ read
-    split <;> simp_all [keeps]
+    split <;> simp_all [keepsBound]
   case lookup d table =>
     obtain ⟨v,_,done⟩ := Result.bind_ok raw
     cases hit : table.words[v.toNat]? <;> simp [hit,pure,Except.pure] at done <;> subst out
     · exact old
     · apply set_preserves old
-      rintro rfl
-      have all := Array.all_eq_true.mp (by simpa [keeps] using known :
+      have all := Array.all_eq_true.mp (small :
         table.words.all (fun w => decide (Fits w)) = true)
       obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp hit
-      exact of_decide_eq_true (by simpa [same] using all v.toNat bound)
+      have fit := all v.toNat bound
+      rw [same] at fit
+      exact of_decide_eq_true fit
   case byteLoad d src a layout =>
     obtain ⟨view,_,next⟩ := Result.bind_ok raw
     obtain ⟨v,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> cases done
     · exact old
-    · apply set_preserves old
-      rintro rfl
-      exact byte_fits view m v.toNat (by simpa [keeps] using known)
+    · exact set_preserves old (byte_fits view m v.toNat (of_decide_eq_true small))
 
-private def Stable (p : Checked) (q : CheckedProc) (safe : Array Bool) : Prop :=
-  safe.size = q.decl.args.length ∧
-  ∀ {policy argv pc slots j}, History p policy q (entrySlots q argv) pc slots →
-    argv.size = q.decl.args.length → safe[j]? = some true →
+private def Stable (p : Checked) (q : CheckedProc) (safe : Selection) : Prop :=
+  ∀ {j}, safe.marked j → safe.first = q.decl.args.length ∧
+  ∀ {policy argv pc slots}, History p policy q (entrySlots q argv) pc slots →
+    argv.size = q.decl.args.length →
     At (entrySlots q argv) j → At slots j
 
-/-- A formal may rely on itself and the locals. Each local uses only the locals. -/
-private def Closed (proc : CheckedProc) (f : Callees) (narrow : List Nat) :=
-  ∀ i ∈ narrow, ∃ inputs, i ∈ inputs ∧ inputs ⊆ narrow ∧ allowed proc inputs f i = true
+private theorem initialized (c : Plan f q) (arity : argv.size = q.decl.args.length) :
+    Holds (entrySlots q argv) c.selected.contains := by
+  intro j used w seen
+  have loc := c.localSlot used
+  exact False.elim (entry_local_not_word q argv j (by omega) w seen)
 
 private theorem history (trace : History p policy proc start pc s)
-    (sound : Sound p (Stable p) f) (closed : Closed proc f narrow)
-    (input : Holds start narrow) : Holds s narrow := by
+    (sound : Sound p (Stable p) f) (c : Plan f proc)
+    (input : Holds start c.selected.contains) : ∀ i, c.selected.marked i → At start i → At s i := by
   induction trace with
-  | entry => exact input
-  | jump _ _ ih => exact ih closed input
-  | op _ atPC raw ih =>
-    intro i mark
-    obtain ⟨_,here,within,allowed⟩ := closed i mark
-    exact op_preserves (fun k m => ih closed input k (within m)) here
-      (by simpa only [ordinary_writes raw] using at_pc allowed atPC) raw
-  | windowRefused _ _ _ ih => exact ih closed input
+  | entry => exact fun _ _ prior => prior
+  | jump _ _ ih => exact ih c input
+  | op _ site raw ih =>
+    intro i mark prior
+    exact op_preserves c mark site (ih c input i mark prior)
+      (fun j used => ih c input j (marked used) (input j used)) raw
+  | windowRefused _ _ _ ih => exact ih c input
   | @call outer _ _ slots name _ actual windows _ _ _ _ q _ returned _ prior atPC prepared found body ret ih _ =>
-    have priorH := ih closed input
-    intro i mark w read
-    obtain ⟨_,_,_,allowed⟩ := closed i mark
-    have ok := at_pc allowed atPC
+    intro i mark init w read
+    have before := ih c input i mark init
+    have ok := at_pc c mark atPC
     by_cases passed : i ∉ actual
     · rw [Range.call_other _ _ _ i passed] at read
-      exact priorH i mark w read
+      exact before w read
     have passed := Classical.not_not.mp passed
     cases windows with
-    | cons hd tl => simp [writes,keeps,passed] at ok
+    | cons hd tl => simp [writes,keepsBound,Range.writtenSlots,passed] at ok
     | nil =>
       simp only [prepare_empty,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prepared
       obtain ⟨rfl,rfl⟩ := prepared
-      simp only [writes] at ok
+      simp only [keepsBound,writes,Bool.false_eq_true,or_false] at ok
       cases result : f name with
-      | none => simp [result,keeps,passed] at ok
+      | none => simp [result,passed] at ok
       | some safe =>
-        by_cases unequal : safe.size ≠ actual.length
-        · simp [result,unequal,keeps,passed] at ok
+        by_cases unequal : safe.first ≠ actual.length
+        · simp [result,unequal,passed] at ok
         have arity := Classical.not_not.mp unequal
-        have miss : i ∉ losses actual safe := by simpa [result,arity,keeps] using ok
-        obtain ⟨size,stable⟩ := sound found result
+        have miss : i ∉ losses actual safe := by simpa [result,arity] using ok
         have inside : i < slots.size := by
           simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp read).1
         obtain ⟨j,pos,restored⟩ := SlotTransfer.received (out := returned) passed inside
         have valid : j < actual.length := (List.getElem?_eq_some_iff.mp pos).1
-        have marked : safe[j]? = some true := by
-          have inRange : j < safe.size := by omega
-          rw [getElem?_pos safe j inRange]
-          by_cases h : safe[j] = true
-          · rw [h]
+        have marked : safe.marked j := by
+          by_cases h : safe.marked j
+          · exact h
           exfalso
           apply miss
-          exact List.mem_filterMap.mpr ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,by simp [inRange,h]⟩
+          exact List.mem_filterMap.mpr ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,by simp [h]⟩
+        obtain ⟨size,stable⟩ := sound found result marked
         have room : j < returned.size := by
           rw [body.frame_size]
           simp [entrySlots]
@@ -244,27 +245,16 @@ private theorem history (trace : History p policy proc start pc s)
         have initial : At (entrySlots q (gatherArgs slots actual)) j := by
           intro v seen
           rw [SlotTransfer.entered_slot pos inside] at seen
-          exact priorH i mark _ seen
+          exact before _ seen
         change (SlotTransfer.restored slots actual returned)[i]? = _ at read
         rw [restored room] at read
-        exact stable body (by simp; omega) marked initial w read
+        exact stable body (by simp; omega) initial w read
 
-private theorem summary_sound (h : Sound p (Stable p) f) (checked : Preserves f q safe) : Stable p q safe := by
-  obtain ⟨size,c,ok⟩ := checked
-  refine ⟨size,?_⟩
-  intro policy argv pc slots j trace arity mark incoming
-  have closed : Closed q f (j :: c.slots) := by
-    intro i hit
-    rcases List.mem_cons.mp hit with rfl | m
-    · exact ⟨_,hit,fun _ e => e,ok _ mark⟩
-    · exact ⟨c.slots,m,fun _ e => List.mem_cons_of_mem _ e,c.closed i m⟩
-  have initial : Holds (entrySlots q argv) (j :: c.slots) := by
-    intro i hit
-    rcases List.mem_cons.mp hit with rfl | m
-    · exact incoming
-    · have loc := c.localSlot i m
-      exact fun _ seen => False.elim (entry_local_not_word q _ i (by omega) _ seen)
-  exact history trace h closed initial j (by simp)
+private theorem summary_sound (h : Sound p (Stable p) f) (c : Plan f q) : Stable p q c.selected := by
+  intro j mark
+  refine ⟨(c.checked mark).1,?_⟩
+  intro policy argv pc slots trace arity
+  exact history trace h c (initialized c arity) j mark
 
 /-- Every word read from a selected slot fits in 32 bits at any reachable instruction. -/
 theorem selected_fit (reach : Reachable p policy root args initial proc pc s)
@@ -272,14 +262,11 @@ theorem selected_fit (reach : Reachable p policy root args initial proc pc s)
     (arity : incomingArity p proc = true) (selected : i ∈ select p proc)
     (read : readArg s (.reg i) = .ok v) : Fits v := by
   obtain ⟨argv,shape,trace⟩ := reach.entry_history rootMember rootShape arity
-  have start : Holds (entrySlots proc argv) (select p proc).toList := by
-    intro j hj w seen
-    have localSlot := selected_local (graph := p) (proc := proc) hj
-    exact False.elim (entry_local_not_word proc argv j (by omega) w seen)
-  have closed : Closed proc (summaries p).lookup (select p proc).toList :=
-    fun i m => ⟨_,m,fun _ e => e,selected_closed m⟩
-  exact arg_fits (a := .reg i) (history trace (summaries_sound p summary_sound) closed start)
-    (List.contains_iff_mem.mpr selected) read
+  let c := plan (summaries p).lookup proc
+  have used : c.selected.contains i := Selection.contains_iff_mem.mpr selected
+  have bound := (summary_sound (summaries_sound p summary_sound) c (marked used)).2 trace shape
+    (initialized c shape i used)
+  exact bound _ (readArg_reg_iff.mp read)
 
 /-- On every reachable interpreter prefix, the selected C expression has the
     exact Core word value. Every emitted 32-bit shift has a defined count. -/
@@ -299,12 +286,10 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
   · exact ⟨count,shift_eq fit count⟩
   · exact shift_zero fit (by omega)
 
-def Frame (proc : CheckedProc) (slots : Slots) := ∀ c : Locals proc, Holds slots c.slots
+def Frame (proc : CheckedProc) (slots : Slots) := ∀ c : Locals proc, Holds slots c.selected.contains
 
 theorem Frame.entry (arity : args.size = proc.decl.args.length) : Frame proc (entrySlots proc args) := by
-  intro c j mark w seen
-  have localSlot := c.localSlot j mark
-  exact False.elim (entry_local_not_word proc args j (by omega) w seen)
+  exact fun c => initialized c arity
 
 theorem Frame.read {a : Arg} (h : Frame proc slots) (plan : Locals proc) (cap : plan.upper? a = some bound)
     (seen : readArg slots a = .ok w) : w.toNat ≤ bound := by
@@ -314,14 +299,14 @@ theorem Frame.read {a : Arg} (h : Frame proc slots) (plan : Locals proc) (cap : 
     change (if plan.selected.contains i then some (2^32-1) else none) = some bound at cap
     split at cap <;> try contradiction
     rename_i marked
-    have fit := arg_fits (a := .reg i) (h plan) (List.contains_iff_mem.mpr (Selection.contains_iff_mem.mp marked)) seen
+    have fit := arg_fits (a := .reg i) (h plan) marked seen
     unfold Fits at fit
     cases cap
     omega
 
 theorem Frame.op {pc : Nat} {op : Op} (h : Frame proc slots) (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy slots m op = .ok out) : Frame proc out.slots :=
-  fun c i mark => op_preserves (h c) mark (by simpa using at_pc (c.closed i mark) site) ran
+  fun c i mark => op_preserves c (marked mark) site (h c i mark) (h c) ran
 
 theorem Frame.float (h : Frame proc slots) {d : Nat} : Frame proc (slots.set! d (some (.fp p bits))) := by
   intro c i mark w seen
@@ -334,8 +319,8 @@ theorem Frame.float (h : Frame proc slots) {d : Nat} : Frame proc (slots.set! d 
 theorem Frame.call {pc : Nat} (h : Frame proc slots) (site : proc.code[pc]? = some (.step (.call name types args ws) yes no))
     (untouched : ∀ i, i ∉ args → out[i]? = slots[i]?) : Frame proc out := by
   intro c i mark w seen
-  have condition := at_pc (c.closed i mark) site
-  have away : i ∉ args := by simpa [keeps] using condition
+  have condition := at_pc c (marked mark) site
+  have away : i ∉ args := by simpa [keepsBound,Range.writtenSlots] using condition
   exact h c i mark w ((untouched i away).symm.trans seen)
 
 end Vive.Core.WordNarrow

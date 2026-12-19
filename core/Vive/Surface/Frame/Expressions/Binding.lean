@@ -47,7 +47,7 @@ def resolveCall? (t : Token) (args : Array Expr) (expression := true)
   if t.isIntrinsic || t.isConstructor || contextualConstructor t.text then return none
   if t.isReceiver || t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := targetToken t (← target.elim (callAt t) pure)
-  if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
+  if t.text.contains '.' && !(← get).calls.contains (Source.Targets.name token.text) then
     if let some c ← receiverCall? t args then return some c
   return (← lookupCall token expression).map fun c => ⟨token, args, c⟩
 
@@ -110,8 +110,7 @@ def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compil
 def numericConstructor? (t : Token) : Compile (Option String) := do
   let s ← get
   if t.isReceiver then return none
-  let bound := if t.isConstructor then fun _ => pure false else hasCall
-  s.shapes.numericConstructor? s.calls.nominals bound t.text
+  return s.calls.numericConstructor? s.shapes t
 
 def encodingType? (field : Token) (ty : String) : Compile (Option Core.Ty) := do
   let s ← get

@@ -23,15 +23,17 @@ private theorem test (g : Bool) (f : Result α) (err : String) :
 theorem owner_iff (names : Thunk (RecordIndex records)) (b : MethodBinding) (m : Proc) :
     checkOwner names b m = .ok () ↔ CanBind records b m := by
   unfold checkOwner CanBind
-  split
-  · cases e : b.types.head? with
-    | none => simp
+  cases hp : m.isMethod || m.policyDefault with
+  | true =>
+    cases e : b.types.head? with
+    | none => simp [registrar,bind,Except.bind]
     | some ty =>
-      cases ty <;> try simp [test,pure,Except.pure]
+      cases ty <;> try simp [registrar,test,pure,Except.pure,bind,Except.bind]
       rename_i n args
       cases f : findDecl? records Record.name n <;>
-        simp [Check.requireRecord,RecordIndex.lookup_eq,f,test,pure,Except.pure,bind,Except.bind]
-  · simp [test,pure,Except.pure,bind,Except.bind,and_assoc]
+        simp [registrar,Check.requireRecord,RecordIndex.lookup_eq,f,test,pure,Except.pure,bind,Except.bind]
+  | false =>
+    simp [registrar,test,pure,Except.pure,bind,Except.bind,and_assoc]
     split <;> simp_all [and_assoc]
 
 def OpenArguments (b : MethodBinding) (m : Proc) (t : Option Ty) :=

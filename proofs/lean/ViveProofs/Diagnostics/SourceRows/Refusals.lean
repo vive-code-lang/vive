@@ -1,42 +1,40 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Bodies
+import ViveProofs.CoreSyntax.Refusal.Expansion
 import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! A refusal suffix redirects control to an ordinary refusal exit. -/
 namespace ViveProofs.Diagnostics.SourceRows
 open Vive.Core Check
 
-private def redirect (line : Line) := if refusalRequest line then
-  {line with content := line.words.dropLast ++ ["else",refusalLabel]} else line
+open CoreSyntax.Refusal (rewrite)
 
-private theorem follows (line : Line) : Follows line (redirect line) := by
-  unfold redirect
-  split
+private theorem follows (line : Line) : Follows line (rewrite line) := by
+  by_cases h : CoreSyntax.Refusal.Request line
   · apply Follows.new
-    refine ⟨rfl,fun eq => ?_⟩
-    have size := congrArg List.length eq
-    change (line.words.dropLast ++ ["else",refusalLabel]).length = 1 at size
+    refine ⟨by rw [CoreSyntax.Refusal.rewrite_line h],?_⟩
+    rw [CoreSyntax.Refusal.rewrite_asked h]
+    intro bad
+    have size := congrArg List.length bad
     simp at size
-  · exact .refl _
+  · rw [CoreSyntax.Refusal.rewrite_same h]
+    exact .refl _
 
-private theorem rows (d : Proc) : All (Source d) (d.body.map redirect) := by
+private theorem rows (d : Proc) : All (Source d) (d.body.map rewrite) := by
   intro row hit
   obtain ⟨line,member,rfl⟩ := Array.mem_map.mp hit
   exact (Source.original member).follows (follows line)
 
 theorem expanded (d : Proc) : Carries d (expandRefusals d) := by
-  unfold expandRefusals
-  split
-  · rename_i first hit
-    have source : Source d first := Source.original (Array.mem_of_find?_eq_some hit)
-    refine ⟨rfl,?_⟩
-    let inserted : Line := {location := first.location,content := ["return","err"]}
-    let target := d.body.findIdx? (·.words == ["return","err"])
-    change All (Source d) (if target.isSome then d.body.map redirect else (d.body.map redirect).push inserted)
-    split
-    · exact rows d
-    · exact All.push.mpr ⟨rows d, source.new ⟨rfl,by simp [inserted,Line.words,Vive.Source.Instruction.words]⟩⟩
-  · exact Carries.refl _
+  generalize he : expandRefusals d = q
+  cases CoreSyntax.Refusal.expand_iff.mp he with
+  | idle _ => exact Carries.refl _
+  | reused _ _ => exact ⟨rfl,rows d⟩
+  | appended first _ =>
+    obtain ⟨_,i,hi,eq,_⟩ := first
+    have src := Source.original (Array.mem_iff_getElem.mpr ⟨i,hi,eq⟩)
+    refine ⟨rfl,All.push.mpr ⟨rows d,src.new ⟨rfl,?_⟩⟩⟩
+    simp [CoreSyntax.Refusal.errorLine,Line.words,Vive.Source.Instruction.words]
 
 theorem routing (s : Admission.CallScope) (b : Elaboration.Body) : Carries b.decl (s.apply b).decl := by
   refine ⟨rfl,fun _ hit => ?_⟩

@@ -1,5 +1,5 @@
 """Project checked images into caller contracts and native revision facts."""
-from .images import admission_bodies, bounded_worker, method_targets
+from .images import admission_bodies, bounded_worker, method_targets, selected_workers
 from .manifest import encode, public_names
 
 
@@ -24,20 +24,10 @@ def signature_key(sig):
     return (sig["origin"], sig["sourceName"]) if sig["isPrivate"] else sig["name"]
 
 
-def selected_workers(edges, seeds):
-    reached = set(seeds)
-    pending = list(reached)
-    while pending:
-        for child in edges.get(pending.pop(), ()):
-            if child not in reached:
-                reached.add(child)
-                pending.append(child)
-    return reached
-
-
 def selection_inputs(image):
     """Index actual host grants, including those reached through opaque workers."""
-    storage = bool(image["records"]) or any(not d["procedure"] for h in image["headers"] for d in h["declarations"])
+    storage = bool(image["records"] or image.get("selectorTypes")) or any(
+        not d["procedure"] for h in image["headers"] for d in h["declarations"])
     workers, calls = [], {}
     for m in image["members"]:
         frame = m["signature"]
@@ -77,15 +67,13 @@ def selection_paths(indices):
     roots = {w for i in indices for w in i["workers"]}
     if not roots:
         return {}, [], []
-    calls = {}
+    calls, parents = {}, {}
     for i in indices:
         for name, children in i["calls"].items():
             # A second image can extend the first supplier's method.
             calls[name] = calls[name] + children if name in calls else children
-    parents = {}
-    for caller, children in calls.items():
-        for child in children:
-            parents.setdefault(child, []).append(caller)
+            for child in children:
+                parents.setdefault(child, []).append(name)
     selected = selected_workers(parents, roots)
     paths = {n: calls.get(n, []) for n in selected}
     cleanup = [n for i in indices for n in i["disposers"] if n in selected]
@@ -95,12 +83,12 @@ def selection_paths(indices):
 
 def review_workers(index, roots):
     paths, generic, cleanup = index
-    used = selected_workers(paths, roots.intersection(paths))
+    seeds = roots & paths.keys()
     # Closed applications already carry cleanup calls. A generic caller
     # can fix one stored type while another type is still open.
     if not roots.isdisjoint(generic):
-        used.update(selected_workers(paths, cleanup))
-    return used
+        seeds.update(cleanup)
+    return selected_workers(paths, seeds)
 
 
 def reviewed_imports(logical, own, imports):
@@ -193,29 +181,31 @@ def contract_index(image):
                 type_headers[declaration_name(words[1])] = words[2:]
             else:
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
+    clients = image.get("clientSignatures", {})
     for m in image["members"]:
-        if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
+        abi = m["abi"]
+        if "isolated" not in abi or "byteBankWrites" not in abi:
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
-        if "resourceFlow" not in m["abi"]:
+        if "resourceFlow" not in abi:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "clobbersFP" not in m["abi"]:
+        if "clobbersFP" not in abi:
             raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
-        if "ownerReads" not in m["abi"] or "withoutDestinations" not in m["abi"]:
+        if "ownerReads" not in abi or "withoutDestinations" not in abi:
             raise ValueError("package lacks owner read permissions. Rebuild it with the current compiler")
-        s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
-        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
+        physical = m["signature"]
+        s = caller_signature(clients.get(physical["name"], physical), frames)
+        if "requiredReadOnly" not in physical or "requiredReadOnly" not in s:
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         obligations = [[u["goal"], u["selectedBodies"] or None] for u in m["requirements"]]
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
-        index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
-                                     m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
-                                     m["abi"]["withoutDestinations"], m["abi"]["fp"], m["abi"]["clobbersFP"],
-                                     m["abi"]["parallel"], m["abi"]["retained"]]
-        if checks := m["abi"].get("conditionalReads"):
-            index[kind + s["name"]].append(checks)
+        worker = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"], abi["readOnly"], obligations,
+                  abi["isolated"], abi["byteBankWrites"], abi["resourceFlow"], abi["grants"], abi["ownerReads"],
+                  abi["withoutDestinations"], abi["fp"], abi["clobbersFP"], abi["parallel"], abi["retained"]]
+        if checks := abi.get("conditionalReads"):
+            worker.append(checks)
+        index[kind + s["name"]] = worker
     for r in image["records"]:
         name = r["name"]
         if name in type_headers:
@@ -274,14 +264,12 @@ def public_interface(project):
     wanted = {"proc/" + n for n in workers} | {"type/" + n for n in types} | {"template/" + n for n in templates}
     missing = workers | types | templates | symbols("codes")
     contracts = {"module/" + k: m for k, m in modules.items()}
-    public, vocabulary = {}, {}
-    policies = set()
+    public, optimization, vocabulary = {}, {}, {}
     strict = set()
     for pkg in reversed(project.packages):
         if not missing:
             break
         index = project.index(pkg)
-        policies.update(name for name, _ in index["bindings"])
         found = wanted & index.keys()
         contracts.update((k, index[k]) for k in sorted(found))
         bounded = {}
@@ -293,39 +281,57 @@ def public_interface(project):
         if bounded or any(k.startswith("proc/") for k in found):
             for member in project.images.header(pkg)["members"]:
                 if "proc/" + (name := member["signature"]["name"]) in found:
-                    public[name] = member
-                elif name not in bounded:
+                    public[name] = member["signature"]
+                    optimization[name] = member["effects"]
+                elif name in bounded:
+                    public[name] = vocabulary[bounded[name]]["source"]
+                else:
                     continue
                 if member["abi"]["fp"]:
                     strict.add(bounded.get(name, name))
         missing.difference_update(k.split("/", 1)[1] for k in found)
         missing.difference_update(vocabulary)
     contracts["vocabulary"] = [vocabulary[n] for n in sorted(vocabulary)]
-    contracts["bindings"] = public_bindings(project, public) if policies.intersection(public) else []
+    contracts["bindings"] = public_bindings(project, public)
     return {"package": root.identity, "contracts": contracts, "modules": modules,
             **({"data": dict(data)} if (data := root.data_symbols) else {}),
             "requires_default_fp": sorted(label for label, key in public_names(root.identity, modules, "core")
                                           if key in strict),
-            "optimization": {n: m["effects"] for n, m in public.items()}}
+            "optimization": optimization}
 
 
 def public_bindings(project, public):
     """Keep public methods and their constraints without exposing private targets."""
+    # An image can contribute a binding even after all public names are resolved.
+    if not any(d["params"] or d["isMethod"] for d in public.values()):
+        return []
     providers = [project.index(p) for p in project.packages]
     declarations = {value[0]["name"]: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}
     methods = {}
-    for provider in providers:
+    unnamed = set()
+    for pkg, provider in zip(project.packages, providers):
+        private = {r["name"] for key, r in provider.items() if key.startswith("type/") and r["isPrivate"]}
+        if private:
+            named = defining_types(project.images.header(pkg), private)
+            unnamed.update(private.difference(n for n, _ in named))
         for name, row in provider["bindings"]:
             if name in public:
                 methods.setdefault(name, []).append(row)
+
+    def receiver(key):
+        if isinstance(key, list):
+            key = key[0] if key else None
+        return key.get("named", {}).get("name") if isinstance(key, dict) else key
+
     bindings = []
     for name, rows in methods.items():
         # A dependency can extend a method or repeat a shared archive's targets.
         def entries(kind):
-            return {encode(k): (k, v) for row in rows for k, v in row[kind]}.values()
+            return {encode(k): (k, v) for row in rows for k, v in row[kind]
+                    if receiver(k) not in unnamed}.values()
 
-        targets = [[types, target if target in public else None]
+        targets = [[types, public[target]["name"] if target in public else None]
                    for types, target in entries("targets")]
         entry = dict(hasDefault=rows[0]["hasDefault"], targets=targets)
         if families := entries("families"):
@@ -341,7 +347,7 @@ def public_bindings(project, public):
             receivers.append(dict(receiver=receiver, bounds=bounds))
         if receivers:
             entry["methodReceiverBindings"] = receivers
-        bindings.append([name, entry])
+        bindings.append([public[name]["name"], entry])
     return bindings
 
 

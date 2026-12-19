@@ -59,7 +59,7 @@ private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
     change ((reader.decode (write t)) >>= fun x => some (Ty.view w x)) = _
     rw [ih]; rfl
   case named n ts ih =>
-    rw [List.map_toArray,List.attach_map_val]
+    rw [← List.foldl_map, List.foldl_push, Array.empty_append]
     change (((ts.map write).attach.mapM fun c => reader.decode c.val) >>= fun xs => some (Ty.named n xs)) = _
     rw [Reference.ObjectCodec.attached,ih]; rfl
   case cell t ih => exact unary Ty.cell ih

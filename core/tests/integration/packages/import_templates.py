@@ -105,7 +105,7 @@ def replace_interface(archive, payload, api):
 
 def pack_dependency(lib, app):
     name = lib.name
-    invoke(lib, "pack", "--no-summaries", "-o", lib.parent / (name + ".vpkg"))
+    invoke(lib, "pack", "-o", lib.parent / (name + ".vpkg"))
     manifest = app / "vive.toml"
     source = f'{name}="../{name}"'
     archive = f'{name}={{artifact="../{name}.vpkg"}}'
@@ -917,10 +917,10 @@ pub fn run():word
     invoke(app, error="expected a nonempty signature with inputs only")
 
     invalid = package(work, "invalid", "pub signature Bad<T:invalid>(x:T):T\n")
-    invoke(invalid, "pack", "--no-summaries", "-o", work / "invalid.vpkg", error="unknown bound 'invalid'")
+    invoke(invalid, "pack", "-o", work / "invalid.vpkg", error="unknown bound 'invalid'")
     for exits in (":word()", ":bytes@(src)", " ok(src:bytes@(src)) err(=)", " ok(=) err(src:word())"):
         (invalid / "lib.vive").write_text(f"pub signature Bad(src:bytes){exits}\n")
-        invoke(invalid, "pack", "--no-summaries", "-o", work / "invalid.vpkg", error="invalid name")
+        invoke(invalid, "pack", "-o", work / "invalid.vpkg", error="invalid name")
 
 
 def family_signatures(work):
@@ -961,7 +961,7 @@ pub fn run() -> direct nested lifted:word
     invoke(app, error="unknown signature 'Whole'")
     (lib / "lib.vive").write_text(source)
     assert invoke(app, *entry)["result"] == [9, 9, 256]
-    invoke(lib, "pack", "--no-summaries", "-o", work / "factory.vpkg")
+    invoke(lib, "pack", "-o", work / "factory.vpkg")
     shutil.rmtree(lib)
     manifest = app / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../factory"', '{artifact="../factory.vpkg"}'))

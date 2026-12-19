@@ -71,12 +71,10 @@ theorem Batch.saved [LawfulBEq β] (s : Batch units rows key value out) (u : Ima
 def application (methods : MethodTable) (call : ProcInstance) :=
   (methods.step call ProcedureBindings.receiverTarget?).resolve call
 
-private theorem selected_choices {methods : MethodTable} (enabled : ¬methods.isEmpty)
+private theorem selected_choices {methods : MethodTable}
     (ok : checkChoices methods choices = .ok ()) :
     ∀ c ∈ choices, fixedChoice methods.direct.lookup c.1 false ∧ application methods c.1 = .ok (c.2.getD c.1) := by
   unfold checkChoices at ok
-  rw [if_neg enabled] at ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,loop,_⟩ := Result.bind_ok ok
   refine Result.each loop ?_
   rintro ⟨call,target⟩ prev ack done
@@ -90,14 +88,21 @@ private theorem selected_choices {methods : MethodTable} (enabled : ¬methods.is
     exact ⟨⟨_,rfl⟩,same.2,run⟩
   next => cases accept
 
+theorem same_keys [BEq α] [Hashable α] [LawfulBEq α] (a b : List α) :
+    Vive.Compiler.Package.differentKey? a b = none ↔ ∀ k, k ∈ a ↔ k ∈ b := by
+  unfold Vive.Compiler.Package.differentKey?
+  have both (x y : Option α) : (x <|> y) = none ↔ x = none ∧ y = none := by cases x <;> simp
+  simp [Vive.Analysis.withMembers,both,List.find?_eq_none]
+  exact ⟨fun ⟨l,r⟩ k => ⟨l k,r k⟩,fun h => ⟨fun k => (h k).mp,fun k => (h k).mpr⟩⟩
+
 structure Catalog (units : List Image) (out : Image) : Prop where
   headers : Batch units (·.headers) (fun h => h.file.getD "") (Normalized.header ∘ headerContract) out.headers
   records : Batch units (·.records) Record.name id out.records
   slices : Batch units (·.slices) (fun s => s.source.name) Normalized.slice out.slices
   residents : Batch units (·.residents) Prod.fst id out.residents
   methods : mergeMethods units = .ok out.methods
-  /-- A nonempty merged policy preserves each recorded fixed choice. -/
-  applications : ¬out.methods.isEmpty → ∀ u ∈ units, ∀ c ∈ u.choices?.getD [],
+  /-- The merged policy preserves each recorded fixed choice. -/
+  applications : ∀ u ∈ units, ∀ c ∈ u.choices?.getD [],
     fixedChoice out.methods.direct.lookup c.1 false ∧ application out.methods c.1 = .ok (c.2.getD c.1)
 
 theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
@@ -106,14 +111,17 @@ theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,records,ok⟩ := Result.bind_ok ok
   obtain ⟨_,slices,ok⟩ := Result.bind_ok ok
   obtain ⟨_,residents,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,methods,finish⟩ := Result.bind_ok ok
+  obtain ⟨table,methods,finish⟩ := Result.bind_ok ok
   cases finish
-  obtain ⟨_,merged,step⟩ := Result.bind_ok methods
+  obtain ⟨joint,merged,step⟩ := Result.bind_ok methods
   obtain ⟨_,choices,finish⟩ := Result.bind_ok step
-  cases finish
+  have eq : joint = table := by
+    dsimp only at finish
+    split at finish <;> obtain ⟨_,_,finish⟩ := Result.bind_ok finish <;> cases finish <;> rfl
+  subst table
   refine ⟨batch headers,batch records,batch slices,batch residents,merged,?_⟩
-  intro enabled unit inside choice recorded
-  exact selected_choices enabled choices choice (List.mem_flatMap.mpr ⟨unit,inside,recorded⟩)
+  intro unit inside choice recorded
+  exact selected_choices choices choice (List.mem_flatMap.mpr ⟨unit,inside,recorded⟩)
 
 theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name id g.records := by
   obtain ⟨combined,join,more⟩ := Result.bind_ok ok

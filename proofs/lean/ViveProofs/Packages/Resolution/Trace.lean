@@ -11,7 +11,7 @@ abbrev Sources := List (List Vive.Source.Module)
 
 inductive Trace (inputs : Sources) : Vive.Compiler.Package.Unit → String → Binding → Prop where
   | here (c : Contribution modules deps img) (own : modules ∈ inputs)
-      (declared : Derived c.resolved c.bodies.sourceScope c.source.program.bindings n i)
+      (declared : Derived c.resolved c.bindingScope c.source.program.bindings n i)
       (fresh : ¬Claimed (c.lib.methods.lookup (relocate c.bodies n)) (i.rename (relocate c.bodies))) :
       Trace inputs img (relocate c.bodies n) (i.rename (relocate c.bodies))
   | via (c : Contribution modules deps img) (own : modules ∈ inputs)
@@ -33,7 +33,7 @@ private theorem rename_twice (b : Binding) (f g : String → String) : (b.rename
     names transported from this binding to the requested image. -/
 def Origin (inputs : Sources) (name : String) (item : Binding) :=
   ∃ modules ∈ inputs, ∃ deps img, ∃ c : Contribution modules deps img, ∃ b ∈ c.source.program.bindings,
-    ∃ key before m dest f, Authorizes c.resolved.records c.bodies.sourceScope b key before m dest ∧
+    ∃ key before m dest f, Authorizes c.resolved.records c.bindingScope b key before m dest ∧
       name = f key ∧ item = before.rename f
 
 theorem Trace.origin (h : Trace inputs img n i) : Origin inputs n i := by

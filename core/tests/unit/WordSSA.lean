@@ -49,6 +49,15 @@ private def joined (third : Bool) (left right : Nat) : Bool := Id.run do
     step 10 (.bin .add 2 (.reg 2) (.lit 1)), .jump 3, step 12 (.set 2 (.reg 0)), .ret true, .ret false]
   return (SSA.build d code).valueAt? 12 0 == some (.result 1 0 true)
 
+-- Loop motion asks for the home of an invariant at the header even
+-- when the first instruction that reads it is inside the body.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "sum",slot "n"], yes := ["sum"]}
+  let code := #[step 0 (.bin .mul 0 (.reg 0) (.lit 3)), step 1 (.set 1 (.lit 0)),
+    .step (.cmp .eq (.reg 2) (.lit 0)) 6 3,
+    step 3 (.bin .add 1 (.reg 1) (.reg 0)), step 4 (.bin .sub 2 (.reg 2) (.lit 1)), .jump 2, .ret true]
+  return (SSA.build d code).valueAt? 2 0 == some (.result 0 0 true)
+
 private abbrev Env := Std.HashMap SSA.Value UInt64
 
 private def value (env : Env) : SSA.Value → UInt64

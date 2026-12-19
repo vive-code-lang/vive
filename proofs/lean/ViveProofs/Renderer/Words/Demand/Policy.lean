@@ -24,7 +24,7 @@ def Chosen (q : Optimizer.Procedure) := ∃ mask, Linked q.proc q.storedWords q.
 private theorem selection (p : CheckedProc) (b : StoredWord.Plan p) (joined : Bool) :
     let mask := if joined then #[] else (WordDemand.analyze p b).elim #[] (·.mask)
     Linked p b ⟨0,mask⟩ mask := by
-  refine ⟨?_,fun i => by simp [WordNarrow.Selection.contains,narrow]⟩
+  refine ⟨?_,fun i => by simp [WordNarrow.Selection.contains,WordNarrow.Selection.marked,narrow]⟩
   cases joined
   · cases WordDemand.analyze p b with
     | none => exact .full

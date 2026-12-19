@@ -7,25 +7,26 @@ namespace Vive.Core.Check
 
 /-- A propagation marker occupies the complete continuation. A call
     retains its parsed edge separately from its operand names. -/
-def propagationSuffix : Vive.Source.Instruction → Bool
+def refusalRequest (line : Line) : Bool :=
+  match line.content with
   | .invoke call => (call.edge matches .propagate)
   | .supplied call => call.suffix == ["?"]
-  | .text words => words.dropWhile Vive.Source.Call.argument == ["?"]
+  | .text words => match words with
+    | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
+    | _ => words.dropWhile Vive.Source.Call.argument == ["?"]
 
-/-- An operation can use a refusal suffix. Direct control instructions
-    carry their complete set of operands, including any named targets. -/
-def refusalRequest (line : Line) :=
-  match line.words with
-  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
-  | _ => propagationSuffix line.content
+/-- Redirect the edge without flattening a call's checked operands. -/
+def refusalEdge : Vive.Source.Instruction → Vive.Source.Instruction
+  | .invoke c => .invoke {c with edge := .otherwise refusalLabel}
+  | row => .text (row.words.dropLast ++ ["else",refusalLabel])
 
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
 def expandRefusals (d : Proc) : Proc := Id.run do
   let some first := d.body.find? refusalRequest | return d
-  let target := d.body.findIdx? (·.words == ["return", "err"])
+  let target := d.body.findIdx? (fun line => line.content matches .text ["return","err"])
   let body := d.body.map fun line => if refusalRequest line then
-    { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
+    { line with content := refusalEdge line.content } else line
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
     body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }

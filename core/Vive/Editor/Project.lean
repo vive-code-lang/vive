@@ -205,7 +205,7 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
   let (origins,moduleHeaders) := moduleSources r docs loaded.files
   let (symbols,privateIds) := catalog a docs
   return {
-    unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
+    unit := a.image, api := modules a.sources.logical, admitted := some a, docs
     templates := a.sources.templates, templateBindings := a.templateBindings
     symbols, privateIds, origins, moduleHeaders, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls

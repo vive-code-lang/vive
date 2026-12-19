@@ -48,7 +48,7 @@ abbrev Exit (n : Typing.Notes) (ok : Bool) :=
   b.site.exit ok = C.label (b.edge ok) ∧ b.edge ok ∈ b.caller.pcs ∧ b.Provides n ok
 
 abbrev Enter (n : Typing.Notes) :=
-  Group.Enter b.caller.worker b.site b.args b.profile.length b.handler.params b.profile (b.mode n)
+  Group.Enter b.caller b.site b.args b.profile.length b.handler.params b.profile (b.mode n)
 
 instance : Decidable (b.Enter n) := by
   letI (i j : Nat) (x y : Variable) (s : Port) : Decidable (b.mode n i j x y s) := by unfold mode; infer_instance

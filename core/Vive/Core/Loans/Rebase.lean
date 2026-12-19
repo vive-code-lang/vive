@@ -58,12 +58,14 @@ def state : List Nat → SlotState
   | [] => .unresolved
   | first :: rest => .fromOrigins first rest
 
-def active (f : Frame) (ends : List Nat) (i : Nat) :=
-  (parents f i).any ends.contains && (f[i]?.getD .vacant).isRead && !ends.contains i
+@[inline] def active (f : Frame) (ends : List Nat) (i : Nat) :=
+  let slot := f[i]?.getD .vacant
+  -- Skip inactive slots before constructing parents. Inline the list and its first test together.
+  slot.isRead && (inline ((inline slot.parents).any ends.contains) && !ends.contains i)
 
 theorem active_iff :
     active f ends i ↔ (f[i]?.getD .vacant).isRead ∧ (parents f i).any ends.contains ∧ i ∉ ends := by
-  simp [active, and_assoc, and_left_comm]
+  simp [active, parents]
 
 def Productive (f : Frame) (ends xs : List Nat) :=
   ∀ i ∈ xs, active f ends i → sources f ends i ≠ []
@@ -94,7 +96,7 @@ def lenders (origin : Nat → Option (LoanOrigin String)) (windows : List Nat) :
     retire intermediate projections but cannot erase that dependency. -/
 def retained? (name : Nat → String) (origin : Nat → Option (LoanOrigin String))
     (f : Frame) (ends windows : List Nat) (known := lenders origin windows) : Option Nat := Id.run do
-  if windows.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
+  if known.isEmpty || !ends.any (fun j => known.contains (name j)) then return none
   let ended := Std.HashSet.ofList ends
   let names := endingNames ends name
   return windows.find? fun i => f[i]!.isRead && !ended.contains i &&

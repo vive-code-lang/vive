@@ -44,8 +44,9 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
     (FieldProjection.resolve records d.layoutSite (← slot root).ty path).toOption.map Prod.snd
   match ty with
   | some (Ty.array count elem) =>
-    if elem.useParams records .duplicate == some [] && elem.useParams records .forget == some []
-      then .array count else .ownedArray count
+    let numeric := fun n => d.bounds.contains (.integer,n) || d.bounds.contains (.floating,n)
+    let permits := fun use => (elem.useParams records use).any (·.all numeric)
+    if permits .duplicate && permits .forget then .array count else .ownedArray count
   | some (Ty.buf _) => .buffer
   | some (Ty.cell _) => .cell
   | some (Ty.slots _) => .slots

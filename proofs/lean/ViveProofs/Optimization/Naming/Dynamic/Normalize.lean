@@ -51,7 +51,7 @@ private theorem agrees {p q : Parameter} (h : p.agrees q norm) :
   exact eq_of_beq (List.all_eq_true.mp ok e mem)
 
 open ViveProofs.Optimization.Parameters (join shape inputs lookup) in
-private theorem supplied {path : Routes cfg} (layout : Layout cfg) (src : Supplied cfg p) :
+private theorem supplied {path : Routes cfg} (src : Supplied cfg p) :
     ∃ i, p.value = .param p.block i ∧ ∀ e, path.enters p.block e →
       e ∈ p.edges ∧ p.onEdge e ∈ p.inputs ∧ Sends path e i (p.onEdge e) := by
   cases src with
@@ -70,12 +70,12 @@ private theorem supplied {path : Routes cfg} (layout : Layout cfg) (src : Suppli
     obtain ⟨⟨_,k⟩,m,rfl⟩ := List.mem_map.mp mem
     have picked := lookup (key:=.param pc i) m
     exact ⟨keys.symm ▸ mem,(inputs rs).mpr (List.mem_map_of_mem (f:=Prod.snd) picked),
-      expand_input layout (origins _ _ picked)⟩
+      expand_input (origins _ _ picked)⟩
 
-private theorem uniform_key {path : Routes cfg} (layout : Layout cfg) (src : Supplied cfg p)
+private theorem uniform_key {path : Routes cfg} (src : Supplied cfg p)
     (norm : Value → Value) (move : ∀ w, Redirect path w (norm w)) (one : p.uniform? norm = some v) :
     Redirect path p.value v := by
-  obtain ⟨i,eq,source⟩ := supplied (path:=path) layout src
+  obtain ⟨i,eq,source⟩ := supplied (path:=path) src
   have current : Names path p.block i v := by
     apply Symbol.common (fun e => norm (p.onEdge e)) (fun e arc => move _ (source e arc).2.2)
     intro e arc
@@ -86,11 +86,11 @@ private theorem uniform_key {path : Routes cfg} (layout : Layout cfg) (src : Sup
   intro _ _ prior
   exact .redirect prior current
 
-private theorem shared_key {path : Routes cfg} (layout : Layout cfg) (src : Supplied cfg p) (dst : Supplied cfg q)
+private theorem shared_key {path : Routes cfg} (src : Supplied cfg p) (dst : Supplied cfg q)
     (norm : Value → Value) (move : ∀ w, Redirect path w (norm w)) (same : p.agrees q norm) :
     Redirect path p.value q.value := by
-  obtain ⟨i,l,from_⟩ := supplied (path:=path) layout src
-  obtain ⟨j,r,to_⟩ := supplied (path:=path) layout dst
+  obtain ⟨i,l,from_⟩ := supplied (path:=path) src
+  obtain ⟨j,r,to_⟩ := supplied (path:=path) dst
   obtain ⟨pc,edges⟩ := agrees same
   rw [←pc] at r to_
   have col : Names path p.block i (.param p.block j) := by
@@ -102,23 +102,23 @@ private theorem shared_key {path : Routes cfg} (layout : Layout cfg) (src : Supp
   intro _ _ prior
   exact .redirect prior col
 
-theorem justified {path : Routes cfg} (layout : Layout cfg) (ps : Parameters cfg)
+theorem justified {path : Routes cfg} (ps : Parameters cfg)
     (sub : Derives {} ps.val v w) : Redirect path v w := by
   induction sub with
   | id => exact fun x => x
   | seed hit => simp at hit
   | trans _ _ a b => exact fun x => b (a x)
-  | uniform mem f _ choice ih => exact uniform_key layout (ps.property _ mem) f ih choice
-  | merge x y f _ same ih => exact shared_key layout (ps.property _ x) (ps.property _ y) f ih same
+  | uniform mem f _ choice ih => exact uniform_key (ps.property _ mem) f ih choice
+  | merge x y f _ same ih => exact shared_key (ps.property _ x) (ps.property _ y) f ih same
 
-theorem normalized_key {path : Routes cfg} (layout : Layout cfg) (ps : Parameters cfg) (v : Value) :
+theorem normalized_key {path : Routes cfg} (ps : Parameters cfg) (v : Value) :
     Redirect path v (normalized ps.val v) :=
-  justified layout ps ((simplify {} ps.val).resolveParameter v)
+  justified ps ((simplify {} ps.val).resolveParameter v)
 
-theorem renamed {path : Routes cfg} (layout : Layout cfg) (origin : Origins cfg vs)
+theorem renamed {path : Routes cfg} (origin : Origins cfg vs)
     (found : vs[pc]![i]? = some v) : Names path pc i v := by
   obtain ⟨ps,read⟩ := origin
   obtain ⟨k,src,rfl⟩ := read _ _ _ found
-  exact normalized_key layout ps k (expand layout src)
+  exact normalized_key ps k (expand src)
 
 end ViveProofs.Optimization.Naming.Dynamic

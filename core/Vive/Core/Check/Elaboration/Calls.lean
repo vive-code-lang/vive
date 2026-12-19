@@ -195,13 +195,15 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList tokens
   let atCall := b.lines.size + b.before.size
   let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
+  -- A redirect retains the requested declaration and its inferred operands.
+  -- A local import alias cannot identify that declaration in another package.
+  let direct := match op with
+    | .call target .. => target == callee.name
+    | _ => true
+  let request := if direct || name == callee.name then spec else callee.name
   let placed := b.addLine {line with
-    content := .invoke ⟨spec,source,edge⟩
-    -- The operation carries the implementation's type arguments after dispatch.
-    -- Keep the requested method's inferred arguments for its provider contract.
-    resolvedCall := match op with
-      | .call target .. => if target == callee.name then line.resolvedCall else some types
-      | _ => line.resolvedCall
+    content := .invoke ⟨request,source,edge⟩
+    resolvedCall := if direct then line.resolvedCall else some types
     requiresSpawn := line.requiresSpawn || callee.spawn? == some true}
   return {placed with calls := b.calls.insert atCall (op,edge)}
 

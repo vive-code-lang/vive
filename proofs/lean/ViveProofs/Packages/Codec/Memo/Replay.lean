@@ -44,11 +44,8 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
       merged,decls,bind,Except.bind] at accepted ⊢
     rw [accepted]
     rfl
-  dsimp only
-  have review : contractReads r src p deps = contractReads r src q deps := by
-    unfold contractReads
-    rw [same]
-  rw [review]
+  dsimp only [Vive.Compiler.Package.Admitted.image]
+  rw [same]
   repeat' first
     | (obtain ⟨rfl,rfl⟩ := Returned.given.mp done; rfl)
     | (obtain ⟨x,y,w,done⟩ := Returned.then_.mp done; refine Returned.then_.mpr ⟨x,y,w,?_⟩)

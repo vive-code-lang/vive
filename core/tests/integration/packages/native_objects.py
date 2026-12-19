@@ -1,10 +1,12 @@
 """Check which native objects a consumer receives and rebuilds."""
 import ctypes
 import json
+import shlex
 import shutil
 from zipfile import ZipFile
 
 from check import HERE, ROOT, invoke, run
+from scoped_imports import package
 
 
 def loop_helpers(work):
@@ -84,7 +86,15 @@ pub fn second() -> out:word
         changed = observe(step, values)
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
-    invoke(app, cache, "pack", "-o", work/"readers.vpkg")
+    # A reexport-only pack can rebuild these readers from an identical live copy.
+    relay = package(work, "relay", "pub import readers (read, bump, second)\n")
+    book = package(work, "book", "pub import relay (read, bump, second)\n", "readers")
+    for provider, buyer in ((app, relay), (relay, book)):
+        name = provider.name
+        invoke(provider, cache, "pack", "-o", work / f"{name}.vpkg")
+        with (buyer / "vive.toml").open("a") as f:
+            f.write(f'{name}={{artifact="../{name}.vpkg"}}\n')
+    invoke(book, cache, "pack", "-o", work / "book.vpkg")
     old = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
     invoke(data, cache, "pack", "-o", work/"prices.vpkg")
     source.unlink()
@@ -99,6 +109,11 @@ pub fn second() -> out:word
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     (consumer/"lib.vive").write_text("pub import readers (read, bump, second)\npub import literal (prices)\n")
+    saved = (consumer / "vive.toml").read_text()
+    (consumer / "vive.toml").write_text(saved.replace('artifact="../readers.vpkg"', 'package="book",artifact="../book.vpkg"'))
+    source.write_text("pub table prices u16\n  3 17\n")
+    observe("repacked", [3, 17], consumer)
+    (consumer / "vive.toml").write_text(saved)
     source.write_text(f"pub table prices u64\n  {larger[0]}\n")
     current = invoke(data, cache, "contract", "--entry", "prices")["prices"]["table"]
     assert current["cells"] == [str(larger[0])]
@@ -283,6 +298,62 @@ def check_archive_reuse(project, cache):
     assert not json.loads(output.getvalue())["linked"]
 
 
+def embedded_price(work):
+    """Each opaque caller must supply the shared implementation it embedded."""
+    cache = work / "price-cache"
+    fee = "pub fn fee(n:word):word => n +% {}\n"
+    rates = package(work, "rates", fee.format(19))
+    vendors = [package(work, name, f"import rates (fee)\npub fn {name}(n:word):word => fee(n)\n",
+                       "rates") for name in ("quote", "debit")]
+    buyer = package(work, "bill", """import quote (quote)
+import debit (debit)
+pub fn invoice(n:word):word => quote(n) *% 100 +% debit(n)
+""")
+    with (buyer / "vive.toml").open("a") as manifest:
+        for p in vendors:
+            invoke(p, cache, "pack", "-o", p.with_suffix(".vpkg"))
+            manifest.write(f'{p.name}="../{p.name}.vpkg"\n')
+        manifest.write('[exports]\ninvoice="vive_invoice"\n')
+
+    path = work / "invoice.so"
+    path.write_bytes(b"prior")
+    conflict = "embedded implementation of rates@1/lib.vive::fee"
+    message = invoke(buyer, cache, "build", "-o", path, error=conflict)
+    assert path.read_bytes() == b"prior"
+    invoke(buyer, cache, "pack", "-o", work / "joint.vpkg", error=conflict)
+    selector = shlex.split(message.split("--body ", 1)[1])[0]
+    for amount in (19, 11):
+        (rates / "lib.vive").write_text(fee.format(amount))
+        for p in vendors:
+            archive = p.with_suffix(".vpkg")
+            invoke(p, cache, "pack", "--body", selector, "-o", archive)
+            with ZipFile(archive) as ar:
+                members = json.loads(ar.read("interface.json"))["members"]
+                retained = [m["signature"]["sourceName"] for i, m in enumerate(members)
+                            if f"bodies/{i}.json" in ar.namelist()]
+                assert retained == ["fee"]
+            if p == vendors[0]:
+                # Reissuing one supplier cannot attest to the other's embedded price.
+                invoke(buyer, cache, "build", "-o", path, error=conflict if amount == 19 else "conflicting")
+                assert path.read_bytes() == b"prior"
+        if amount == 11:
+            # The last copy of quote omits fee. Use the original quote
+            # object and its own checked definition together.
+            relay = package(work, "relay", "pub import quote (quote)\n")
+            with (relay / "vive.toml").open("a") as f:
+                f.write('quote="../quote.vpkg"\n')
+            invoke(relay, cache, "pack", "-o", work / "relay.vpkg")
+            manifest = buyer / "vive.toml"
+            manifest.write_text(manifest.read_text().replace("[exports]", 'relay="../relay.vpkg"\n[exports]'))
+        output = work / f"invoice-{amount}.so"
+        invoke(buyer, cache, "build", "-o", output)
+        invoice = ctypes.CDLL(str(output)).vive_invoice
+        word = ctypes.c_uint64
+        invoice.argtypes, invoice.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+        total = word()
+        assert invoice(4, ctypes.byref(total)) and total.value == 101 * (amount + 4)
+
+
 def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
@@ -457,13 +528,53 @@ def helper_objects(work):
     assert "vive_compute" in observe(src, "import-again", (17, 12))
 
 
+def carried_price(work):
+    work = work / "carried-price"
+    work.mkdir()
+    cache = work / "cache"
+
+    def pack(provider, buyer):
+        name = provider.name
+        invoke(provider, cache, "pack", "-o", work / f"{name}.vpkg")
+        with (buyer / "vive.toml").open("a") as f:
+            f.write(f'{name}={{artifact="../{name}.vpkg"}}\n')
+
+    # The prebuilt quote calls an opaque fee through its worker symbol.
+    rate = package(work, "rate", "pub fn fee():word => 11\n")
+    quote = package(work, "quote", "import rate (fee)\npub fn value():word => fee()\n")
+    relay = package(work, "relay", "pub import quote (value)\n")
+    pack(rate, quote)
+    pack(quote, relay)
+
+    # An unused supplier carries the checked fee, with no native fee object.
+    (rate / "lib.vive").write_text("pub fn fee():word => 3\n")
+    shelf = package(work, "shelf", "pub fn marker():word => 0\n", "rate")
+    pack(shelf, relay)
+    for step in ("live", "packed"):
+        bill = package(work, "bill", "pub import relay (value)\n")
+        if step == "packed":
+            pack(relay, bill)
+            with ZipFile(work / "relay.vpkg") as archive:
+                assert not any(name.startswith("bodies/") for name in archive.namelist())
+        with (bill / "vive.toml").open("a") as f:
+            if step == "live":
+                f.write('relay="../relay"\n')
+            f.write('[exports]\nvalue="vive_value"\n')
+        lib = work / (step + ".so")
+        invoke(bill, cache, "build", "-o", lib)
+        value = ctypes.CDLL(str(lib)).vive_value
+        value.restype = ctypes.c_bool
+        out = ctypes.c_uint64()
+        assert value(ctypes.byref(out)) and out.value == 3
+
+
 def emit_selected_supplier(work):
     provider, app, cache = work/"supplier", work/"choice", work/"choice-cache"
     provider.mkdir()
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="supplier"\nversion="1"\n')
     (provider/"lib.vive").write_text("pub fn outside() -> out:word => 21\n")
-    invoke(provider, cache, "pack", "--no-summaries", "-o", work/"supplier.vpkg")
+    invoke(provider, cache, "pack", "-o", work/"supplier.vpkg")
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="choice"\nversion="1"\n'
                                 '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n'
                                 '[exports]\nobserved="vive_observed"\n[native]\nlocal=["lib.vive#supplied"]\n')
@@ -485,5 +596,21 @@ pub fn observed() -> out:word => through<{ty}>()
     invoke(app, cache, "emit", "-o", work/"selected")
 
 
+def shared_checked_body(work):
+
+    # Neither entry calls price. The bundle still carries its checked body.
+    cache = work/"rates-cache"
+    bank = package(work, "rates", "pub fn price(x:word):word => x +% 3\n")
+    idle = package(work, "idle", "pub fn mark():word => 7\n", "rates")
+    invoke(idle, cache, "pack", "-o", work/"idle.vpkg")
+    buyer = package(work, "bundle", "pub import idle (mark)\n", "rates")
+    with (buyer/"vive.toml").open("a") as f:
+        f.write('idle="../idle.vpkg"\n')
+    bundle = work/"bundle.vpkg"
+    invoke(buyer, cache, "pack", "-o", bundle)
+    (bank/"lib.vive").write_text("pub fn price(x:word):word => x +% 11\n")
+    invoke(buyer, cache, "pack", "-o", bundle, error="conflicting checked definitions")
+
+
 if __name__ == "__main__":
-    run(loop_helpers, literal_objects, transpose_providers, helper_objects, emit_selected_supplier)
+    run(loop_helpers, literal_objects, transpose_providers, embedded_price, helper_objects, carried_price, emit_selected_supplier, shared_checked_body)

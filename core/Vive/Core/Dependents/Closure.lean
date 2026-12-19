@@ -79,19 +79,10 @@ theorem Dependents.members_iff
   by_cases empty : seeds.isEmpty
   · simp [dependents,empty] at ok
     simp [members,empty,ok]
-  rw [members,if_neg empty,Std.HashSet.mem_iff_contains,Analysis.Reachable.visit_exact]
-  have prev {x y : α} : x ∈ Analysis.Reachable.Adjacency.next (predecessors edges) y ↔ (x,y) ∈ edges := by
-    change x ∈ (predecessors edges).getD y [] ↔ _
-    rw [Std.HashMap.getD_eq_getD_getElem?]
-    exact predecessor_iff
-  obtain ⟨roots,step⟩ := dependents_closed ok
-  constructor
-  · intro path
-    induction path with
-    | start seed => exact roots seed
-    | follow _ edge ih => exact step _ _ (prev.mp edge) ih
-  · exact dependents_generated ok _ (fun _ mem => .start mem)
-      (fun _ _ e hit => .follow hit (prev.mpr e)) n
+  rw [ordered] at ok
+  rw [members,if_neg empty,Analysis.Reachable.visit_reach,(Analysis.Reachable.reachableFromRoots_exact ok).2.1]
+  change Analysis.Reachable.Reach seeds (fun x => .ok ((predecessors edges).getD x [])) n ↔ _
+  simp only [Std.HashMap.getD_eq_getD_getElem?]
 
 theorem Dependents.closed (edges : List (α × α)) (seeds : List α) :
     (∀ n ∈ seeds, n ∈ members edges seeds) ∧

@@ -14,7 +14,7 @@ def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   Cause.window root (c.scope.slotLabel root) note
 
 def anchors (c : Config) (s : Live) (op : Op) : CheckedStep Unit :=
-  if c.returnedWindows.isEmpty then .ok () else
+  if c.lenders.val.isEmpty then .ok () else
     match WindowOrigins.retained? (fun i => (c.scope.slot i).name)
         (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val with
     | some i => .error (.anchor i (c.scope.slotLabel i))
@@ -24,7 +24,7 @@ private theorem anchors_eq (c : Config) (pc : Nat) (s : Live) (op : Op) :
     checkAnchors c pc s op = publish c.scope.decl pc (anchors c s op) := by
   unfold checkAnchors anchors
   generalize WindowOrigins.retained? _ _ _ _ _ _ = child
-  cases c.returnedWindows.isEmpty <;> cases child <;> rfl
+  cases c.lenders.val.isEmpty <;> cases child <;> rfl
 
 def places (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit :=
   match c.places with

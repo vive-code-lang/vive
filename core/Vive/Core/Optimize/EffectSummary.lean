@@ -137,10 +137,11 @@ private def walk (cursor : EffectCursor) (code : Array Instr) : Array EffectTran
   return (rows,live,ends,cycle)
 
 /-- Ambient leaves have a checked scalar signature. Evaluation can observe
-    rounding, set flags or math-library errno, and trap. Integer range checks
-    refuse before evaluation, without touching those effects or any view. -/
+    rounding, set flags or math-library errno, and trap. Range checks and a
+    missing binary16 capability refuse before evaluation. -/
 private def ambientSummary (op : AmbientOp) : CallSummary :=
   let fallible := match op with
+    | .fromBinary16Bits _ | .toBinary16Bits _ => true
     | .truncI32 _ | .truncI64 _ | .truncU32 _ | .truncU64 _ => true
     | _ => op.argumentKinds.toOption.get!.any fun k => k matches .i32 | .u32
   let fp : Footprint := {fpEnvironment := true}

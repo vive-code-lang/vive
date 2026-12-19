@@ -57,8 +57,20 @@ private theorem members (xs : List Member) :
       (unionWith xs Member.key Member.merge).map (List.map member) :=
   Declarations.transport (by intro x; simp only [Member.key,signature_name,worker_name]) merge xs
 
+open Vive.Compiler.Package (redirectConflict) in
+private theorem redirect (us : List Image) (n : String) :
+    redirectConflict (us.map image) n = redirectConflict us n := by
+  let find := fun u : Image => u.members.find? (·.signature.name == n)
+  have hit : (us.map image).findSome? find = (us.findSome? find).map member := by
+    simp only [find,List.findSome?_map,List.map_findSome?,Function.comp_def,image,List.find?_map,signature_name]
+  funext first
+  unfold redirectConflict
+  rw [List.length_map,hit]
+  simp only [List.findSome?_map,Function.comp_def,image]
+  cases us.findSome? find <;> rfl
+
 theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us := by
-  unfold mergeMethods; simp only [List.forIn_map]; rfl
+  unfold mergeMethods; simp only [List.forIn_map,redirect]; rfl
 
 private theorem contract_stable (x : Vive.Source.Module) : header (headerContract (header x)) = header (headerContract x) := by
   have commute : headerContract (header x) = header (headerContract x) := by
@@ -77,7 +89,10 @@ theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce u
       (value := header ∘ headerContract) (fun _ => rfl) contract_stable xs
   have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name)
       (value := slice) (fun _ => rfl) slice_stable xs
-  simp only [coalesce,table,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
+  simp only [coalesce,table,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map,
+    List.map_map,List.filterMap_map,List.length_map]
+  have empty (xs : List Vive.Source.Module) : (xs.map header).isEmpty = xs.isEmpty := by cases xs <;> rfl
+  simp only [Function.comp_def,image,List.filterMap_map,empty]
   rfl
 
 private theorem joinedHeaders (h : coalesce us = .ok d) :

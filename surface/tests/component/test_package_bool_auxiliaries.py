@@ -33,7 +33,7 @@ class PackageBoolAuxiliaries(PackageCase):
     def test_offline_generic_specialization(self):
         with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
             archive = root / 'bool-scheme-library.vpkg'
-            self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', archive)
+            self.invoke(root, 'pack', root / 'library', '-o', archive)
             shutil.rmtree(root / 'library')
             signature = self.invoke(root, 'signature', archive, '--entry', 'extrema.extreme')
             row, = signature['signatures']
@@ -75,8 +75,7 @@ class PackageBoolAuxiliaries(PackageCase):
         with workspace(PACKET, 'library', 'client_count') as root:
             (root / 'library/source.vive').write_text('module extrema\n'
                 'pub fn extreme<Bool:integer>(a b prefer_max:Bool):Bool => a\n')
-            self.invoke(root, 'pack', root / 'library', '--no-summaries',
-                '-o', root / 'bool-scheme-library.vpkg')
+            self.invoke(root, 'pack', root / 'library', '-o', root / 'bool-scheme-library.vpkg')
             shutil.rmtree(root / 'library')
             client = root / 'client_count/source.vive'
             client.write_text('module client\nimport bool_scheme_library.extrema as e\n'
@@ -91,7 +90,7 @@ class PackageBoolAuxiliaries(PackageCase):
 
     def test_Bool_cannot_select_numeric_identity_or_merge_equal_ranges(self):
         with workspace(PACKET, 'library', 'client_count') as root:
-            self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', root / 'bool-scheme-library.vpkg')
+            self.invoke(root, 'pack', root / 'library', '-o', root / 'bool-scheme-library.vpkg')
             self.invoke(root, 'check', root / 'client_count')
             for name, reason in (('numeric-for-bool', 'bool'), ('bool-for-numeric', 'bool'),
                                  ('equal-range-nominals', 'Other')):

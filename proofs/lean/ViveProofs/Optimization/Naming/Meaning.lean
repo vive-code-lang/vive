@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Optimization.Naming.Trail
+import ViveProofs.Optimization.Naming.Arrival
 
 /-! An SSA key denotes a ground definition or the possible definitions reaching a join slot. -/
 namespace ViveProofs.Optimization.Naming

@@ -7,11 +7,11 @@ namespace Vive.HostView
     named accessors, so a Rust provider can keep its own physical layout. -/
 inductive Element where
   | text | record (name : String)
-  deriving BEq, DecidableEq, Repr, Inhabited
+  deriving BEq, DecidableEq, Repr, Inhabited, Hashable
 
 inductive Kind where
   | text | record (name : String) | slice (element : Element)
-  deriving BEq, DecidableEq, Repr, Inhabited
+  deriving BEq, DecidableEq, Repr, Inhabited, Hashable
 
 def Element.type : Element → Kind
   | .text => .text

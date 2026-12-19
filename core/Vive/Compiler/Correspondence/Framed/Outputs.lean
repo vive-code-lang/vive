@@ -10,25 +10,9 @@ open Core Core.Reference
 namespace CallOutputs
 open Frame.Order (Passage)
 
-/-- Writing the same destination again, including the conventional
-    throwaway place, replaces the preceding result there. -/
-def effective : List CallResult → List CallResult
-  | [] => []
-  | r::rs => if r.destination ∈ rs.map CallResult.destination then effective rs else r :: effective rs
-
-theorem effective_last (pre post : List CallResult) (last : r.destination ∉ post.map CallResult.destination) :
-    r ∈ effective (pre ++ r::post) := by
-  induction pre with
-  | nil => simp [effective,last]
-  | cons x pre ih =>
-    simp only [List.cons_append,effective]
-    split
-    · exact ih
-    · exact .tail _ ih
-
 def Transfers (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (sig : Source.Signature) (first last : Nat) :=
-  ∀ r ∈ effective xs.places, ∃ d : Delivery, d.Bound p.script inv sig r ∧ d.Valid p q inv first last
+  ∀ r ∈ xs.places, ∃ d : Delivery, d.Bound p.script inv sig r ∧ d.Valid p q inv first last
 
 def Released (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (sig : Source.Signature) (first last : Nat) :=
@@ -80,7 +64,7 @@ def route (xs : CallOutputs) (inv : Invocation)
       | .error e => throw e
       | .ok last =>
         if advances : Passage p first last then
-          let proof ← Certification.all (transfer p q inv sig first last) (effective xs.places)
+          let proof ← Certification.all (transfer p q inv sig first last) xs.places
           let drops ← Certification.all (discard p q inv sig first last) xs.drops
           return ⟨last,h ▸ hit,at_,advances,proof.down,drops.down⟩
         else throw "publication leaves the result interval"

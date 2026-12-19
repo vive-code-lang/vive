@@ -104,7 +104,7 @@ def scalarValue (build : Producer) : Producer := do
 def link (x y : Key) (retained := false) : Build Unit := modify fun g => {g with pending := (x,y,retained) :: g.pending}
 
 def windowElement? : Ty → Option Ty
-  | .view false t | .slice t => some t
+  | .view _ t | .slice t | .named "mutslice" [t] => some t
   | .bytes | .packedBytes false _ => some .octet
   | _ => none
 
@@ -120,7 +120,7 @@ def joinWindows (x y : Key) : Build Key := do
   link i (← element y)
   application (.slice .word) [i]
 
-/-- A shared window borrows the producer's storage at its element type.
+/-- A window borrows the producer's storage at its element type.
     Its count and owning shape stay local to the producer. -/
 private def receive (ty : Ty) (source : Key) : Build (Ty × Key) := do
   let some t := windowElement? ty | return (ty,source)
@@ -160,7 +160,7 @@ private def supply (ty : Application) (req : Request) : Build Unit := do
     for part in parts.attach do supply {ty with args} part.val
     return
   if let .element out := req then
-    if ty.head matches .array .. | .slice .. | .view .. | .buf .. then
+    if ty.head matches .array .. | .slice .. | .view .. | .buf .. | .compact .. | .named "mutslice" _ then
       if let [v] := ty.args then return ← link out v
     if ty.head matches .bytes | .mutbytes | .packedBytes .. then return ← link out (← known .octet)
     throw "expected an array or window"

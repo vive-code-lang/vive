@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.BitDemand.Calls.Network
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.IndexedExact
 
 namespace ViveProofs.Optimization.BitDemand.Calls
 open Vive.Core

@@ -62,7 +62,7 @@ theorem Issued.clear (made : Issued q c t) (same : Retained q.decl) (pt : Point)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step (.bank .cleanup) y n) row).live (.bank .cleanup) = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (.bank .cleanup) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (.bank .cleanup) false).frame := by
-  simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run,pure] at ran
+  rw [Check.Flow.promote_no_end] at ran <;> try rfl
   have size : row.live.size = c.scope.decl.slots.length := width.trans (made.length (p:=p) (plan:=plan))
   have hit := Check.Flow.Cleanup.success (made.releases (p:=p) (plan:=plan) same) size ran
   exact hit.1

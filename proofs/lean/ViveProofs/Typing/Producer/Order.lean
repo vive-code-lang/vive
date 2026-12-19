@@ -77,7 +77,7 @@ private theorem retired (le : LE g a b) (fit : Fits g a b) (ready : Check.Flow.R
   have bound := size.1 ▸ (Array.getElem?_eq_some_iff.mp hx).1
   have first_ : (retire g a op)[i]! = x := by simp [getElem!_def,hx]
   have last : (retire g b op)[i]! = y := by simp [getElem!_def,hy]
-  rcases ready.effects fit bound with ⟨l,r⟩ | plain
+  rcases ready.effects (i:=i) fit with ⟨l,r⟩ | plain
   · exact old i x y (present (fit.1 ▸ bound) (l.symm.trans first_)) (present (fit.2.1 ▸ bound) (r.symm.trans last))
   have weak := size.get i
   rw [hx,hy] at weak

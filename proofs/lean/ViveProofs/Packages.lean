@@ -12,6 +12,7 @@ import ViveProofs.Packages.NativeLayout.Validated
 import ViveProofs.Packages.Retained.ScalarValues
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
+import ViveProofs.Packages.Registrations
 import ViveProofs.Packages.Resolution
 import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Resolution.Roles.Package

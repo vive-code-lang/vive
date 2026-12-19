@@ -6,13 +6,14 @@ from io import BytesIO
 import json
 from operator import itemgetter
 from pathlib import Path
+from shlex import quote
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
 
 from .contracts import worker_label
 from .images import declarations, shared_rows
 
-FORMAT = "vive-core-package-6"
+FORMAT = "vive-core-package-8"
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,11 +55,9 @@ def read(path):
         if any(None in h["declarations"] for h in image["headers"]):
             raise ValueError(f"Missing declaration in {path}. Repack the dependency from source.")
         names = set(archive.namelist())
-        summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
         for i, m in enumerate(image["members"]):
             key = f"bodies/{i}.json"
             m["body"] = json.loads(archive.read(key)) if key in names else None
-            m["effects"] = summaries.get(m["abi"]["symbol"])
         return info, image
 
 
@@ -77,9 +76,10 @@ def shared_methods(rows):
     return list(ordered.values())
 
 
-def share_imports(unit, body_keys, encoded_body):
-    """Compact shared declarations and remap the ZIP body indices."""
+def share_imports(unit):
+    """Compact shared declarations before assigning archive body indices."""
     for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
+                         ("members", lambda m: m["signature"]["name"]),
                          ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
                          ("choices", lambda row: json.dumps(row[0], sort_keys=True)),
                          ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
@@ -87,24 +87,8 @@ def share_imports(unit, body_keys, encoded_body):
             unit[field] = list(shared_rows(unit[field], label))
     unit["methods"] = shared_methods(unit["methods"])
 
-    positions, bodies = {}, {}
-    members = []
-    for i, member in enumerate(unit["members"]):
-        name = member["signature"]["name"]
-        j = positions.get(name)
-        key, old = body_keys.get(i), bodies.get(j)
-        # Either path can supply the checked body for a shared worker.
-        if (j is None or members[j] != member or
-                (key and old and key != old and encoded_body(key) != encoded_body(old))):
-            j = positions[name] = len(members)
-            members.append(member)
-        if key:
-            bodies[j] = key
-    unit["members"] = members
-    return bodies
 
-
-def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
+def assemble(project, objects, requested, *, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
     unit = declarations(images)
@@ -125,19 +109,16 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
     body_names.update(d["procedure"]["name"] for file in unit["headers"] for d in file["declarations"]
                       if d.get("emptyValue") and d["procedure"])
     missing = requested.keys() - {"*"}
-    effects, body_keys = {}, {}
+    body_keys = {}
     members = (row for p in project.packages for row in project.images.members(p))
-    for i, (member, key) in enumerate(members):
-        effect = member.pop("effects")
+    for member, key in members:
         symbol = member["abi"]["symbol"]
-        if summaries and effect is not None:
-            effects[symbol] = effect
         # Generic definitions and initializers can be requested at new types
         # or during compile-time execution in a downstream package.
         d = member["signature"]
         required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
         if key and (required or "*" in body_names or d["name"] in body_names):
-            body_keys[i] = key
+            body_keys[d["name"]] = key
             missing.discard(d["name"])
         unit["members"].append(member)
     if missing:
@@ -151,7 +132,7 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         source = {h["file"]: h for p, image in zip(project.packages, images)
                   if not p.binary for h in image["headers"]}
         unit["headers"] = [source.get(h["file"], h) for h in unit["headers"]]
-        body_keys = share_imports(unit, body_keys, project.images.encoded_body)
+        share_imports(unit)
     info = dict(format=FORMAT, name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
@@ -161,15 +142,16 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         def put(name, item):
             archive.writestr(name, json.dumps(item, separators=(",", ":")))
         put("interface.json", unit)
-        if summaries:
-            put("optimization.json", effects)
         # Admission stores checked bodies as JSON. Read only the selected
         # definitions and transfer their encoding without another parse.
-        for i, key in body_keys.items():
-            archive.writestr(f"bodies/{i}.json", project.images.encoded_body(key))
+        for i, member in enumerate(unit["members"]):
+            if key := body_keys.get(member["signature"]["name"]):
+                archive.writestr(f"bodies/{i}.json", project.images.encoded_body(key))
         for i, (symbol, (payload, spec)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
             record = dict(path=path, calls=spec["calls"], runtime=spec["runtime"])
+            if embedded := sorted(set(spec.get("definitions", ())) - {symbol}):
+                record["definitions"] = embedded
             for key in ("threadedCleanup", "controlScope", "foreignFunctions"):
                 if spec.get(key):
                     record[key] = spec[key]
@@ -214,3 +196,119 @@ def install(installed, package, *, restored):
                     raise ValueError(f"conflicting prebuilt workers for {label} in {shared[name].archive} "
                                      f"and {package.path}. Repack both archives for the same target and sources.")
     installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())
+
+
+def _select_issuers(project, linked, callers, bodies, active, pending):
+    """Choose whole archived callers with evidence for every competing implementation."""
+    archives = {p.path: p.archive for p in project.packages if p.binary}
+
+    def options(key):
+        original = linked[key].spec
+        names = active.intersection(original["definitions"])
+        paths = archives.keys() if not names else set.intersection(*(bodies[n] for n in names))
+        choices = set()
+        for path in paths & archives.keys():
+            row = archives[path]["objects"].get(key)
+            # Installation compared targets and bytes. Keep the planned
+            # calls, grants and embedded definitions with the object.
+            if row is not None and dict(row, path=original["path"]) == original:
+                choices.add(path)
+        return choices
+
+    def select(group, shared):
+        eligible = set.intersection(*(choices[key] for key in group), *(bodies[n] for n in shared))
+        if not eligible:
+            return False
+        path = min(eligible)
+        archive = archives[path]
+        for key in group:
+            linked[key] = ArchivedWorker(path, archive["target"], archive["objects"][key])
+        return True
+
+    def groups(pending, opaque):
+        while pending:
+            todo, group, definitions = {pending.pop()}, set(), set()
+            while todo:
+                key = todo.pop()
+                group.add(key)
+                for n in linked[key].spec["definitions"]:
+                    if n not in definitions and n in opaque:
+                        todo.update(callers[n] - group)
+                    definitions.add(n)
+            pending.difference_update(group)
+            yield group, definitions & callers.keys()
+
+    # Prefer a common issuer for callers of an unread definition. If
+    # any caller lacks a copy issued with that body, the group cannot
+    # split there, even when a separate supplier offers the body.
+    unread = callers.keys() - active
+    for group, names in groups(pending, unread):
+        choices = {key: options(key) for key in group}
+        if select(group, ()) or len(group) == 1:
+            continue
+        opaque = set()
+        remaining = names & unread
+        while remaining:
+            n = remaining.pop()
+            allowed = set.intersection(*(choices[k] for k in callers[n]))
+            if any(choices[k].isdisjoint(bodies[n]) for k in callers[n]):
+                opaque.add(n)
+            else:
+                allowed.update(bodies[n])
+            for key in callers[n]:
+                if not choices[key] <= allowed:
+                    choices[key].intersection_update(allowed)
+                    remaining.update(unread.intersection(linked[key].spec["definitions"]))
+        for peers, embedded in groups(group, opaque):
+            shared = {n for n in embedded if not callers[n].issubset(peers)}
+            # This split is legal only with bodies for the crossing names.
+            active.update(shared)
+            select(peers, shared)
+
+
+def check_definitions(project, linked, plan, pack):
+    """Only the embedding issuer can attest to the checked body it used."""
+    callers = defaultdict(set)
+    for name, worker in linked.items():
+        for n in worker.spec.get("definitions", ()):
+            callers[n].add(name)
+    if not callers:
+        return
+    bodies = defaultdict(set)
+    declarations = {}
+    for pkg in project.packages:
+        for m in project.images.header(pkg)["members"]:
+            symbol = m["abi"]["symbol"]
+            if symbol in callers:
+                declarations[symbol] = m["signature"]
+                if m["hasBody"]:
+                    bodies[symbol].add(pkg.path)
+
+    # Repacking can combine any supplied body with a prebuilt caller.
+    active = set(bodies) if pack else {n for unit in plan for n in unit["definitions"] if n in bodies}
+
+    def conflicts():
+        for n in declarations:
+            issuers = {linked[key].archive for key in callers[n]}
+            if len(issuers) > 1 or n in active:
+                if missing := issuers - bodies[n]:
+                    yield n, missing
+
+    pending = {key for n, missing in conflicts() for key in callers[n] if linked[key].archive in missing}
+    # A dormant body can allow either shared custody or separate checked
+    # implementations. Resolve these choices even if the last installed
+    # copies happen to agree, so package ordering cannot decide admission.
+    for n, paths in bodies.items():
+        if paths and n not in active and len(callers[n]) > 1:
+            pending.add(next(iter(callers[n])))
+    if not pending:
+        return
+    concrete = {n: callers[n] for n in declarations}
+    _select_issuers(project, linked, concrete, bodies, active, pending)
+    # A caller from a different issuer can introduce a new overlap.
+    for n, missing in conflicts():
+        decl = declarations[n]
+        names = ", ".join(str(path) for path in sorted(missing))
+        raise ValueError(f"Cannot compare an embedded implementation of {worker_label(decl)} in {names}. "
+                         f"Repack from source with --body {quote(decl['name'])} "
+                         "and keep this body on each repack.")

@@ -14,7 +14,7 @@ from the repository root with a built compiler.
 python3 -m unittest surface.tests.component.test_package_bool_auxiliaries
 ```
 
-The test packs the generic function without summaries, removes the
+The test packs the generic function, removes the
 library source, then checks both clients against the six independent
 [histories](EXPECTED.json). The value 10 is outside `Count`. The
 package runner reports `S_INPUT` and the native export returns false

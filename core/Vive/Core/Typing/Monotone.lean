@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.RebasePaths
 import Vive.Core.Typing.Contexts
+import Vive.Core.Typing.Retirement
 
 /-! Explicit weakening respects all Core transfers, including the closure
     of descriptor origins through a group of retiring loans. -/
@@ -12,10 +13,7 @@ theorem Fits.widens (h : Fits g a b) : WindowOrigins.Widens a b :=
 theorem promoted (hit : WindowOrigins.active f ending i) :
     unprojected (promote f ending i) ∧ (promote f ending i).parents = WindowOrigins.sources f ending i := by
   simp only [promote,WindowOrigins.update,hit,if_true]
-  cases WindowOrigins.sources f ending i
-  · exact ⟨rfl,rfl⟩
-  rename_i first rest
-  cases rest <;> exact ⟨rfl,rfl⟩
+  exact States.state_spec _
 
 theorem inactive (off : ¬WindowOrigins.active f ending i) : promote f ending i = f[i]?.getD .vacant := by
   simp [promote,WindowOrigins.update,off]
@@ -70,19 +68,13 @@ private theorem write (h : Fits g a b) (v : Weakens (g.slot i) x y) :
 theorem returned_loan (m : i ∈ returnedWindows g) : (g.slot i).ty.isLoan := by
   exact Check.Flow.rebases_loan (List.mem_filter.mp m).2
 
-private theorem retire_all (h : Fits g a b) (cur : Fits g x y) (mem : ids ⊆ returnedWindows g) :
-    let update := fun frame (out : Frame) i => out.setIfInBounds i (promote frame ending i)
-    Fits g (ids.foldl (update a) x) (ids.foldl (update b) y) := by
-  induction ids generalizing x y with
-  | nil => exact cur
-  | cons i rest ih =>
-    exact ih (write cur (promote_weaker h (returned_loan (mem List.mem_cons_self)))) (fun _ hj => mem (.tail _ hj))
-
 theorem Fits.retired (h : Fits g a b) (op : Op) : Fits g (retire g a op) (retire g b op) := by
-  simp only [retire]
+  refine ⟨(retired_slots g a op).1.trans h.1,(retired_slots g b op).1.trans h.2.1,?_⟩
+  intro i _
+  rw [retired_value,retired_value]
   split
-  · exact h
-  exact retire_all h h (by simp)
+  · exact promote_weaker h (returned_loan (by assumption))
+  exact h.get i
 
 private theorem write_all (xs : List (Nat × SlotState)) (h : Fits g a b) :
     let save := fun (f : Frame) v => f.setIfInBounds v.1 v.2

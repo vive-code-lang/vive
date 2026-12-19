@@ -61,7 +61,7 @@ def check(work):
     library = package(POOL, native)
     cli = [sys.executable, '-S', CORE.parent / 'vive', 'package']
     subprocess.check_output([*cli, 'pack', library, '--cache', work / 'producer-cache',
-                             '--no-summaries', '-o', work / 'pool.vpkg'])
+                             '-o', work / 'pool.vpkg'])
     shutil.rmtree(library)
     app = package(CLIENT, '[dependencies]\npool={artifact="../pool.vpkg"}\n'
                           '[exports]\ntemp="vive_hidden"\n')

@@ -17,6 +17,8 @@ def declarations(images):
     """Collect physical declarations in package order. Select workers separately."""
     unit = {field: [] if field == "members" else [row for image in images for row in image[field]]
             for field in UNIT_FIELDS}
+    if selectors := sorted({n for image in images for n in image.get("selectorTypes", ())}):
+        unit["selectorTypes"] = selectors
     if choices := [row for image in images for row in image.get("choices", ())]:
         unit["choices"] = choices
     return unit
@@ -74,6 +76,21 @@ def admission_bodies(image):
             yield d["name"]
 
 
+def selected_workers(edges, seeds, methods=None):
+    """Visit each reachable worker once, including supplied method targets."""
+    reached = set(seeds)
+    pending = list(reached)
+    for name in pending:
+        children = edges.get(name, ())
+        if methods and (targets := methods.get(name)):
+            children = (*children, *targets)
+        for child in children:
+            if child not in reached:
+                reached.add(child)
+                pending.append(child)
+    return reached
+
+
 class CallIndex:
     def __init__(self, headers):
         self.calls, self.methods = {}, {}
@@ -95,15 +112,7 @@ class CallIndex:
                 self.calls[n] = [*self.calls.get(n, []), edit["target"]]
 
     def reachable(self, roots):
-        pending = list(roots)
-        needed = set()
-        while pending:
-            name = pending.pop()
-            if name not in needed:
-                needed.add(name)
-                pending.extend(self.calls.get(name, []))
-                pending.extend(self.methods.get(name, []))
-        return needed
+        return selected_workers(self.calls, roots, self.methods)
 
     def archive_workers(self):
         # Archives can reach different roots of the same dependency. Decide
@@ -228,17 +237,39 @@ class Images:
                 out.write("," + encode(member)[1:])
             out.write("]," + encode(header)[1:])
 
-    def admission_path(self, pkg, full=False):
+    def admission_paths(self, packages, full=False):
+        # Equal encodings decode identically. Supply differing copies to
+        # Core even when no current entry needs their definitions.
+        shared, first = set(), {}
+        if not full and len(packages) > 1 and any(p.binary for p in packages):
+            for p in packages:
+                for member in self.header(p)["members"]:
+                    d = member["signature"]
+                    if member["hasBody"] and not d["params"]:
+                        n = d["name"]
+                        prior = first.setdefault(n, p.key)
+                        if prior != p.key and n not in shared:
+                            if self.encoded_body(encode([p.key, n])) != self.encoded_body(encode([prior, n])):
+                                shared.add(n)
+        shared = frozenset(shared)
+        return [self.admission_path(p, full, shared) for p in packages]
+
+    def admission_path(self, pkg, full=False, shared=frozenset()):
         with self.lock:
             paths = self.paths.setdefault(pkg.key, {})
-            if full not in paths:
+            selection = full, shared
+            if selection not in paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
                 image = self.header(pkg)
-                required = None if full else set(admission_bodies(image))
+                required = None if full else shared.union(admission_bodies(image))
                 self.write_unit(path, declarations([image]), self.members(pkg, required=required))
-                paths[full] = str(path)
-            return paths[full]
+                paths[selection] = str(path)
+            return paths[selection]
+
+    def principal(self, packages, name):
+        slices = (s for pkg in reversed(packages) for s in self.header(pkg)["slices"])
+        return next((bounded_worker(s) for s in slices if s["source"]["name"] == name), name)
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)

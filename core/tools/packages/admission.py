@@ -103,7 +103,7 @@ def source_request(p, deps, project, *, full):
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
                 templateBindings=[s for d in deps for s in images.header(d).get("templateBindings", ())],
                 logicalImports=list(images.logical_interfaces(deps).values()),
-                imports=[images.admission_path(d, full) for d in supplier_order(deps)])
+                imports=images.admission_paths(supplier_order(deps), full))
 
 
 def source_inputs(pkg, driver):
@@ -196,7 +196,7 @@ class CheckedPackages:
 
 def attach_metadata(image, source):
     """Carry public names and table reads through both admission and refresh."""
-    for key in ("dataReads", "logical", "clientSignatures", "templates", "templateBindings"):
+    for key in ("dataReads", "logical", "clientSignatures", "templates", "templateBindings", "selectorTypes"):
         if value := source.get(key):
             image[key] = value
 
@@ -286,7 +286,7 @@ class PackageReader:
     def refresh(self, deps):
         """Update imported native facts without asking Core to recheck the source."""
         paths = [self.images.admission_path(self.package, full=True),
-                 *[self.images.admission_path(d) for d in deps]]
+                 *self.images.admission_paths(deps)]
         dest = self.path("refreshed")
         self.compiler("refresh", write(self.path("refresh-request"), paths), dest)
         image = json.loads(dest.read_bytes())

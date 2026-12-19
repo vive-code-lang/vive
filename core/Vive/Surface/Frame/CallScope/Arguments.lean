@@ -296,9 +296,58 @@ def allocationResult? (s : Callables) (t : Token) (expected : Option String) : O
   if ty != "buffer" && ty != "slots" then return ty
   return ((expected.bind s.storageType?).map (·.referent.spelling)).getD ty
 
+private def bindInput (widen : Bool) (bindings : Core.TypeBindings.Env) (f a : Core.Ty) : Core.TypeBindings.Env :=
+  let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
+  Core.TypeBindings.gather (m := Id) (fun bs p ty =>
+    -- The lexical query can preserve an open field in a compound
+    -- argument. A slot needs a complete type from another input or result.
+    if ty == .var openArgument || ty.anyTerm (· == .named openArgument []) then bs else
+    let replace := fun old : Core.Ty =>
+      widen && ty.isScalar && (!old.isScalar || (scalarFit old ty false).promotion?.isSome)
+    if (bs.lookup p).all replace then (p,ty) :: bs else bs)
+    bindings f a
+
+/-- Match the supplied arguments in declaration order. A caller
+    selecting a shared width considers every scalar occurrence,
+    including fields and loans. Defaults fill remaining parameters. -/
+def inputBindings (s : Callables) (c : Callable) (evidence defaults : TypeEvidence)
+    (widen := false) (lexical := false) : Except String Core.TypeBindings.Env := do
+  let scope : Core.TypeScope ← s.aliasScope.elim (pure {}) (·.get)
+  let params := if lexical then openArgument :: s.parameters else s.parameters
+  let typeOf := c.frame.withTypes id
+  let gather := fun (inputs : TypeEvidence) (select : Bool) (initial : Core.TypeBindings.Env) => Id.run do
+    let mut bindings := initial
+    for (formal,actual) in inputs do
+      let some declared := typeOf formal | continue
+      let .ok f := if c.typeParams.contains declared then .ok (.var declared)
+        else scope.resolve c.typeParams (unanchored declared) | continue
+      let .ok a := scope.resolve params (unanchored actual) | continue
+      bindings := bindInput select bindings f a
+      if !select && c.typeParams.all (fun n => (bindings.lookup n).isSome) then return bindings
+    return bindings
+  return gather defaults false (gather evidence widen [])
+
+/-- The argument list retains declaration order. A receiver can
+    select an interface implementation and its associated types. -/
+def inferArguments (s : Callables) (c : Callable) (evidence defaults : TypeEvidence)
+    (widen := false) (lexical := false) : Except String (Callable × List (String × String)) := do
+  let bindings ← s.inputBindings c evidence defaults widen lexical
+  if c.frame.member.isSome then
+    if let some receiver := bindings.lookup "Self" then
+      if let some types := c.associatedTypes? s.associated s.captured receiver then
+        return (← c.specialize types,[])
+  let typeParams := c.typeParams.filter fun n => (bindings.lookup n).isNone
+  let args := c.typeParams.filterMap fun n => (bindings.lookup n).map fun t => (n,s.spelling t)
+  return ({c with typeParams},args)
+
 def inferStorage (s : Callables) (c : Callable) (evidence : TypeEvidence)
-    (defaults : TypeEvidence := #[]) (allTypes := false) : Except String Callable :=
-  c.inferStorage evidence defaults s.associated s.captured s.parameters s.aliasScope allTypes
+    (defaults : TypeEvidence := #[]) (allTypes := false) (widen := false) : Except String Callable := do
+  if c.typeParams.isEmpty then return c
+  let (proc,args) ← s.inferArguments c evidence defaults widen
+  if args.isEmpty then return proc
+  let resolved := proc.mapTypes (TypeNames.substitute args)
+  let inferred := if allTypes && proc.typeParams.isEmpty then args.map Prod.snd else []
+  return {resolved with inferred}
 
 def inferExpression (s : Callables) (c : Callable) (evidence : TypeEvidence)
     (expected : Option String) (defaults : TypeEvidence := #[]) : Except String Callable := do

@@ -67,19 +67,6 @@ private def RequirementView.visible (v : RequirementView) (app : ProcInstance) :
 private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
   {duty.subst bindings with location := site.location, origin := site.origin}
 
-private noncomputable def remaining (v : RequirementView) (path : List String) :=
-  v.procedures.keys.filter (!path.contains ·)
-
-private theorem forward_lt (v : RequirementView) (fresh : ¬path.contains name)
-    (hit : v.procedures[name]? = some impl) :
-    (remaining v (name :: path)).length < (remaining v path).length := by
-  have sub : remaining v (name :: path) = (remaining v path).filter (· != name) := by
-    simp only [remaining,List.filter_filter,List.contains_cons,Bool.not_or,bne]
-  rw [sub,List.length_filter_lt_length_iff_exists]
-  refine ⟨name,?_,by simp⟩
-  simpa [remaining,Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,
-        Std.HashMap.contains_eq_isSome_getElem?,hit] using fresh
-
 /-- Visit each receiver application once per public declaration. Seeing the same
     implementation again with different arguments can require further concrete
     specialization. Its public caller is the name the client can actually check. -/
@@ -114,16 +101,14 @@ private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
       | .missing => if (choices.receiverTarget? app.types).isSome then return deferred app
       | .original => pure ()
     return [u]
-termination_by (remaining v path).length
-decreasing_by exact forward_lt v _fresh _found
+termination_by (v.procedures.keys.filter (!path.contains ·)).length
+decreasing_by
+  have key : inst.name ∈ v.procedures.keys := by
+    simp [Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,_found]
+  simpa only [List.contains_cons, BEq.comm] using Analysis.discover_lt path.contains key _fresh
 
 private def RequirementView.publish (v : RequirementView) (root : ProcInstance) (u : Use) : Use :=
-  let accessible := match u.selectedBody with
-    | some app => v.visible app
-    | none => match u.goal with
-      | .property _ ty | .integerLimit ty _ | .bytePlain ty => v.visibleType ty
-      | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
-      | .disposeOnFault app ty => v.visible app && v.visibleType ty
+  let accessible := foldOperands (inline u.reported) v.visible (fun t ok => ok && v.visibleType t) true
   if !accessible then {u with selectedBodies := [root]} else
     ExclusiveSlices.frameUse (fun n => v.frames[n]?) u
 
@@ -549,11 +534,7 @@ def RequirementView.applications (v : RequirementView) (name : String)
     -- The default owns its guarded selections. Attributing them here
     -- would hide a new unconditional call to the same inner method.
     if u.selectedBody.any selected.contains then [] else
-    let chosen := u.selectedBodies
-    match u.goal with
-    | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
-      a :: chosen
-    | _ => chosen
+    foldOperands (.inl u.goal) (· :: u.selectedBodies) (fun _ => id) u.selectedBodies
 
 /-- A public generic or a nominal receiver can bring implementations into
     scope without re-exporting the method. Follow the original duties since

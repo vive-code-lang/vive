@@ -75,6 +75,22 @@ def Admission.bindBody (scope : ProcedureScope) (d : Proc) : Result Proc := do
   else
     return d
 
+/-- An imported child already has a method-table key. Check new bindings
+    against its authored frame without registering a second method. -/
+def Admission.methodScope (scope : ProcedureScope) (slices : List SliceInterface) : ProcedureScope :=
+  if slices.isEmpty then scope else Id.run do
+    let mut aliases : Std.HashSet String := {}
+    let mut publics := scope.publics
+    let mut locals := scope.locals
+    for s in slices do
+      let some name := s.entries.lookup "" | continue
+      let d := {s.source with name}
+      aliases := aliases.insert s.source.name
+      if d.isPrivate then locals := locals.insert (d.origin,s.source.name.takeWhile (· != '@')) d
+      else publics := publics.insert s.source.name d
+    let procs := scope.procs.filter fun d => !aliases.contains d.name
+    return {scope with procs,publics,locals,linked := procIndex _}
+
 def Admission.bindBodies (p : Program) (rechecking : Bool)
     (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.BoundBodies := do
   let sources ← p.procs.mapM (Admission.expandInput rechecking)
@@ -92,7 +108,7 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
   let p : Program := { p with procs := localBodies ++ headers }
   let records ← Check.checkDeclarations p (some localBodies) rechecking
   let sourceScope := (authored.map (·.scope)).getD scope
-  let sourceMethods ← Methods.link p sourceScope imports.methods
+  let sourceMethods ← Methods.link p (Admission.methodScope sourceScope imports.slices) imports.methods
   let methods ← match authored with
     | none => pure sourceMethods
     | some source => source.linkMethods scope sourceMethods

@@ -139,6 +139,7 @@ class NativeBuild:
         else:
             link, recent, previous = self.refresh(recipes, reads, source_dirs, archive_workers)
         plan, linked = planning.linked_plan(link, project.installed, pack=pack)
+        distribution.check_definitions(project, linked, plan, pack)
         if args.action == "loops":
             return self.loop_report(link, plan, recipes, linked), None
 
@@ -199,16 +200,17 @@ class NativeBuild:
                     spec = dict(spec, foreignFunctions=functions)
                 artifacts[unit.symbol] = (self.session.store.get("object", unit.key), spec)
         header = self.project.images.header(self.root)
-        # A private worker ID can end in a source filename, even in a mixed package.
+        # An exact worker key can end in a source filename, even in a mixed package.
         index = self.project.call_index
         requested = {}
         for name in self.args.body:
             symbol = name
-            if name != "*" and name not in index.private:
+            if name != "*" and name not in index.calls:
                 symbol, _ = selected_member(self.root, header, name, bodies=index)
+                symbol = self.project.images.principal(self.project.packages, symbol)
             requested[symbol] = name
-        return distribution.assemble(self.project, artifacts, requested, summaries=not self.args.no_summaries,
-                                     target=self.tools.target, sources=lock(self.project.packages), data=self.data,
+        return distribution.assemble(self.project, artifacts, requested, target=self.tools.target,
+                                     sources=lock(self.project.packages), data=self.data,
                                      source_members=self.source_members)
 
     @cached_property

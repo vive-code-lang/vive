@@ -43,19 +43,20 @@ def published_scalar_expression(work):
     subprocess.run([tool, "declarations", request, result], check=True)
 
 
-def readers(path, order, width):
+def readers(path, order, width, *, reject_zero=False):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
         fn = getattr(lib, f"vive_{name}_read")
         word = ctypes.c_uint64
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, word, ctypes.POINTER(word), ctypes.POINTER(word)]
         fn.restype = ctypes.c_bool
-        data = b"abcdefg"
+        data = b"abc" + bytes(4)
         for index in (0, 1, 3, 4, 7, 2**64-1):
             a, b = word(13), word(17)
             result = fn(data, len(data), index, ctypes.byref(a), ctypes.byref(b))
-            assert result == (index <= len(data)-4)
-            expected = (int.from_bytes(data[index:index+4], order), width) if result else (13, 17)
+            value = int.from_bytes(data[index:index+4], order)
+            assert result == (index <= len(data)-4 and (not reject_zero or value != 0))
+            expected = (value, width) if result else (13, 17)
             assert (a.value, b.value) == expected, (name, index, a.value, b.value, expected)
 
 
@@ -168,21 +169,23 @@ int main(void) {
     reason = invoke(app, cache, "check", error="wire.vpkg")
     assert "vive package pack" in reason, reason
 
-    invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
+    # Rejecting a zero word makes the load alone insufficient. The callers
+    # must preserve that refusal when they only have the prebuilt worker.
+    wire.write_text(original.replace("  set out loaded", "  lt 0 loaded ?\n  set out loaded"))
+    invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg")
     with ZipFile(work/"wire.vpkg") as ar:
         meta = json.loads(ar.read("interface.json"))
         reader = next(i for i, m in enumerate(meta["members"]) if m["signature"]["name"] == wire_names["wire_read"])
         assert f"bodies/{reader}.json" not in ar.namelist()
-        assert "optimization.json" not in ar.namelist()
     shutil.rmtree(source/"wire")
     binary, lib = build("opaque", "--emit-dir", work/"opaque-c")
     assert not reader_sites(work/"opaque-c")
-    readers(lib, "little", 4)
+    readers(lib, "little", 4, reject_zero=True)
     # The archive retains generic bodies for specialization by either caller.
     assert all(name == copy for bodies in binary["imported_bodies"].values() for name in bodies)
     assert read_unit not in binary["objects"]
     thin, lib = build("thin", "--thinlto", "--cc", "clang")
-    readers(lib, "little", 4)
+    readers(lib, "little", 4, reject_zero=True)
     for name in ("guarded", "direct"):
         invoke(source/name,cache,"pack","-o",work/(name+".vpkg"))
         shutil.rmtree(source/name)
@@ -190,7 +193,7 @@ int main(void) {
         'path = "../guarded"', 'artifact = "../../guarded.vpkg"').replace(
         'path = "../direct"', 'artifact = "../../direct.vpkg"'))
     diamond, lib = build("binary-diamond")
-    readers(lib, "little", 4)
+    readers(lib, "little", 4, reject_zero=True)
     assert len(diamond["objects"]) <= 2
     return cold, clean, private, order, generic, binary, thin
 
@@ -308,7 +311,7 @@ pub fn network [deadlock_free]() !{spawn}
     cache = work/"resource-cache"
     def pack(body):
         (provider/"lib.vive").write_text(body)
-        invoke(provider, cache, "pack", "--no-summaries", "-o", work/"effects.vpkg")
+        invoke(provider, cache, "pack", "-o", work/"effects.vpkg")
     pack(original)
     invoke(app, cache, "check")
     for alternative, reason in [
@@ -359,7 +362,7 @@ pub proc split in a:{kind} b:{kind} scratch:bytes ok = err =
   return ok
 end
 """)
-        invoke(provider, cache, "pack", "--no-summaries", "-o", work/"banked.vpkg")
+        invoke(provider, cache, "pack", "-o", work/"banked.vpkg")
         if home == "scratch":
             invoke(app, cache, "check")
         else:

@@ -137,16 +137,15 @@ private def normalizeLocals (d : Source.Declaration) : Source.Declaration := Id.
     body := d.body.map fun row => {row with content := rename row.content}
     sourceSlots := d.sourceSlots.filter fun (n,_) => !names.contains n}
 
-/-- A fresh read replaces source intervals, private completion names
-    and negative lookups. Authored label bindings are compared below. -/
+/-- A fresh read replaces source intervals and private completion names.
+    Authored label bindings are compared below. -/
 private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : Source.Declaration :=
   let d := if allowLocalRenaming then normalizeLocals d else d
   { d with
     header := withoutPosition d.header
     body := d.body.map withoutPosition
     labelPlaces := []
-    scopedPlaces? := none
-    missingCalls? := none}
+    scopedPlaces? := none}
 
 /-- An opening may add names to completion at a label. Preserve every
     previously visible name and physical place at that label. -/

@@ -59,46 +59,6 @@ private theorem index (ok : reopen us = .ok vs) : Declarations.owner vs = Declar
 theorem layers (ok : reopen us = .ok vs) : Declarations.Layered vs ↔ Declarations.Layered us := by
   simp only [Declarations.Layered,Declarations.OrderedBy,index ok,supplied ok]
 
-private def table (methods : MethodTable) : Image := ⟨[],[],[],methods,[],[],none⟩
-
-private theorem methods (same : vs.map (·.methods) = us.map (·.methods)) : mergeMethods vs = mergeMethods us := by
-  have strip (xs : List Image) : mergeMethods xs = mergeMethods ((xs.map (·.methods)).map table) := by
-    unfold mergeMethods
-    simp only [List.forIn_map]
-    rfl
-  rw [strip vs,strip us,same]
-
-private theorem shared (ok : reopen us = .ok vs) (left : coalesce us = .ok u) (right : coalesce vs = .ok v) :
-    Claims u v := by
-  have a := Declarations.coalesced left
-  have b := Declarations.coalesced right
-  have mt : vs.map (·.methods) = us.map (·.methods) := inputs (fun _ _ h => h.methods) ok
-  have edits : vs.map (·.residents) = us.map (·.residents) := inputs (fun _ _ h => h.residents) ok
-  constructor
-  · rw [a.records.order,b.records.order]
-    exact supplied ok
-  · exact Except.ok.inj (b.methods.symm.trans ((methods mt).trans a.methods))
-  · rw [a.residents.order,b.residents.order]
-    unfold List.flatMap
-    rw [edits]
-
-private theorem local_ (ran : link us = .ok g) :
-    ∃ u, coalesce us = .ok u ∧ g.records = u.records ∧ mergeMethods [u] = .ok g.methods ∧ g.residentEdits = u.residents := by
-  obtain ⟨u,snap,more⟩ := Result.bind_ok ran
-  obtain ⟨_,parse,rest⟩ := Result.bind_ok more
-  obtain ⟨_,table,finish⟩ := Result.bind_ok (Vive.Compiler.Package.linkedImports_ok parse)
-  cases finish; cases rest
-  rw [Compiler.ByteLiterals.intern_eq]
-  exact ⟨u,snap,by simp,table,by simp⟩
-
-theorem linked (ok : reopen us = .ok vs) (orig : link us = .ok a) (copy : link vs = .ok b) :
-    b.records = a.records ∧ b.methods = a.methods ∧ b.residentEdits = a.residentEdits := by
-  obtain ⟨u,h,rs,mt,ed⟩ := local_ orig
-  obtain ⟨v,k,rs',mt',ed'⟩ := local_ copy
-  obtain ⟨r,m,e⟩ := shared ok h k
-  have matched := methods (vs := [v]) (us := [u]) (by simp [m])
-  exact ⟨rs'.trans (r.trans rs.symm),Except.ok.inj (mt'.symm.trans (matched.trans mt)),ed'.trans (e.trans ed.symm)⟩
-
 theorem qualified (owned : Declarations.Owned us) (order : Declarations.Layered us)
     (ok : reopen us = .ok vs) (link_ : link vs = .ok g) :
     g.records = Declarations.supplied us ∧ Records.Valid g.records :=

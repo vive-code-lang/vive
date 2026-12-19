@@ -2,6 +2,7 @@
 import Vive.Analysis.Unique
 import Vive.Analysis.Membership
 import Vive.Core.CallEnvironment
+import Vive.Core.Check.Elaboration.Inputs
 import Vive.Core.CallEffects.Permissions
 import Vive.Core.Optimize.Inputs
 import Vive.Core.TypeLabel
@@ -86,7 +87,7 @@ def selectedMethod? (q : CheckedProc) (methods : MethodTable) (pc : Nat) (target
     Option (String × List Ty) := do
   let line ← q.decl.body[pc]?
   let args ← line.resolvedCall
-  let key ← (Source.Targets.ofInstruction line.content).head?
+  let key ← (Source.Targets.ofInstructionAs Check.Elaboration.resolvedName line.content).head?
   guard (key != target && (methods.lookup key).isSome)
   return (key,args)
 

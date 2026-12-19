@@ -23,7 +23,7 @@ variable {p : Checked} {texts : List String}
 private def Member.children (f : Member p texts) : List Key :=
   f.pcs.filterMap fun pc => do
     let .step (.call name ..) .. ← f.proc.code[pc]? | none
-    let .call site ← f.worker.fetch (C.label pc) | none
+    let .call site ← f.frame.targets.blocks.get (C.label pc) | none
     guard (!((p.findProc? name).any (·.decl.nativeLeaf.isSome)))
     return (name,site.symbol)
 
@@ -77,29 +77,25 @@ private def checkCall (notes : Typing.Notes) (calls : Calls members claims)
     | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (calls : Calls members claims)
-    (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs)
-    (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
+    (f : Member p texts) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
   match i,body with
   | .step (.call n ts args []) y z,.call site =>
-    letI := frame.targets.present
+    letI := f.frame.targets.present
     checkCall notes calls f pc site n ts args y z
   | ins,block =>
-    match Workers.checkRule frame pc ins block with
+    match Workers.checkRule f.frame pc ins block with
     | some h => .ok ⟨.scalar h.down⟩
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
 private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (calls : Calls members claims)
-    (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs) (pc : Nat) :
+    (f : Member p texts) (pc : Nat) :
     Result (PLift (Point notes claims members f pc e)) :=
-  match a : f.proc.code[pc]?, frame.targets.blocks.read (C.label pc) with
+  match a : f.proc.code[pc]?, f.frame.targets.blocks.read (C.label pc) with
   | some i,some ⟨block,b⟩ => do
     if let some proof ← read notes f pc i block then return ⟨i,block,a,b,.inr proof.down⟩
-    let plain ← inspect notes calls f frame pc i block
+    let plain ← inspect notes calls f pc i block
     return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
-
-private def Member.frame (f : Member p texts) : Workers.Frame f.proc f.worker f.pcs :=
-  .prepare f.worker.labelIndex f.pcs ⟨f.entry.2.1,f.entry.2.2.2.2⟩
 
 abbrev Member.Projection (f : Member p texts) := {c : Low.Certificate f.proc f.worker // c.pcs = f.pcs}
 
@@ -116,7 +112,7 @@ private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes 
   match f.projected? root with
   | some _ => .ok ⟨fun no => by cases no⟩
   | none => do
-    let blocks ← Certification.all (checkPoint read notes calls f f.frame) f.pcs
+    let blocks ← Certification.all (checkPoint read notes calls f) f.pcs
     return ⟨fun _ => blocks.down⟩
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)

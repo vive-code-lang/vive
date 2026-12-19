@@ -545,9 +545,9 @@ The selected file takes the original file's role in `packet`. Its own
 directory determines relative imports, and diagnostics refer to the
 selected file. This rule applies to both `sources` and `interface`.
 A packed dependency retains its public
-contracts. Reference needs a checked body for every reachable worker.
-When several archives supply the same worker, one copy of the body
-suffices if their contracts agree. Use a published name such as
+contracts. Reference needs one matching body for each reachable
+worker. A [native link](#what-a-library-publishes) also checks definitions
+already embedded in callers. Use a published name such as
 `--body packet.valid` or include every body with
 `./vive package pack "$packet" --body '*' -o packets.vpkg`.
 If a relay publishes the worker as `Amount`, pack the relay with
@@ -2605,7 +2605,11 @@ The caller can pass `Measures` and a value such as `(make<Measures>(1))`.
 A separate fragment can construct that value in its body. Publish
 and pin the type if its provider roles matter to the buyer. Opaque
 storage stays private.
-`package contract --entry` uses the same public names as a full review.
+The first `package contract` query reads the whole public interface
+from the admitted package and its suppliers. `--entry` selects one row
+of that report. Warm queries read just the requested rows. The cache
+can reuse them after a body edit if the compiler,
+ordered suppliers, checked headers and published names are unchanged.
 Publishing a declaration that exposes a previously private operand type
 can therefore change an existing entry’s provider grant.
 Each host call lists its slots in order. A function pointer and the view
@@ -4979,7 +4983,8 @@ tuple. Otherwise it calls `rank_by_value<word>` in the worker’s module.
 An exact binding for `rank_by_value<word>` therefore applies to both
 the receiver and a direct call. A parameterized interface implementation
 does the same with the receiver constructor’s type arguments. A compiled
-supplier records each fixed choice independently. If a worker gains
+supplier can retain a fixed default or forwarding choice. An exact
+application can already call its selected worker directly. If a worker gains
 an override, a generic caller holding a value across the call can gain
 a `disposeOnFault` obligation in `requires`.
 
@@ -4987,6 +4992,25 @@ To keep the earlier body for receiver calls, give it a separate name
 and bind the receiver to that worker. Repack suppliers and check the
 values and edits on both exits, even if all saved approvals still pass.
 A specialization can change what a call returns or charges.
+
+If the client reexports `rank_by_value` as `rank`, inspect
+`bindings.targets` with `vive package contract CLIENT --entry rank`.
+When two dependencies carry the same declaration, both must carry
+the same bindings owned by it, even if the client imports nothing
+from one of them. A generic worker owns its specializations. A method
+or policy binding belongs to the nominal receiver for a named type, and to
+the callee for a primitive receiver. If two copies bind the same arguments
+to different workers, `conflicting registrations` names the owner's module
+and the operation to review. After changing
+`rank_by_value<word>`, rebuild the dependencies that carry the earlier
+binding set and review the client’s contract again. Distinct nominal
+receivers can still add their own bindings.
+`vive package interface CLIENT` lists the same specialization in
+`contracts.bindings`, with `null` for a private target’s name.
+Both commands omit generated closure receivers. Renaming a private function
+that creates a closure leaves the binding list unchanged. If an older
+approval includes a generated receiver, review the named selections before
+updating that approval.
 
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
@@ -5086,7 +5110,7 @@ this restriction on every call that uses that body. A C driver with
 A `null` index means the loan already reaches a destination in fixed
 storage, so no choice of type arguments can satisfy that read. A binding
 can select a different worker. Check the selected target’s own requirements.
-Compiled workers keep inferred owner permissions even with `--no-summaries`.
+Compiled workers keep inferred owner permissions even without a checked body.
 Repack older archives that lack these facts with the current compiler.
 These permissions leave the declared modes and the rules for repeating an
 actual unchanged.
@@ -5268,6 +5292,14 @@ receivers and receiver families, their associated types and the layouts
 those choices expose. It identifies public targets and records declared
 bounds by parameter position. Private worker names and bodies stay
 private. A generic with only a default can pin the absence of overrides.
+For an exclusive slice parameter, save the same field under the authored
+name or its re-export alias. It records the bounded worker’s choices
+and names public targets by their source declarations.
+In the receiver’s defining module, use the imported method’s local
+name in `bind`. Its implementation can come from another module.
+The compiler checks the slice parameters and both exits against the
+authored method frame. For a primitive receiver, put the binding in
+the method’s defining module.
 
 For example, `pub import "relay.vive" (Keys_one as first)` exposes just
 one method. If its implementation for `word` changes the associated
@@ -5533,13 +5565,26 @@ by two callbacks changes the approval even if the same two pools remain
 reachable from the entry.
 
 An authority’s `operations` names public callees that reach it and
-gives their type arguments. Suppose `decode<Score>` can call one C
-symbol and `encode<Score>` another. Exchanging those symbols changes
+gives their type arguments. Types listed in a public worker’s `bindings`
+keep their names here, including bindings published under an exported
+type’s methods. A registration on an imported operation counts when
+the registering package or a package that depends on it reexports the
+operation. An independent reexport cannot publish that registration.
+Suppose `decode<Score>` can call one C symbol and
+`encode<Score>` another. Exchanging those symbols changes
 the approval even though the entry can still reach both. The same
 rule applies to ordinary and generated workers. When a receiver or
 interface forwards type arguments to a public worker, the approval
 includes that worker and its arguments. Extracting a private forwarding
 worker preserves the association.
+
+If a helper passes its exclusive slice to an imported `debit<u16>`,
+the authority lists the public `debit` and its `u16` argument even
+when a private specialization makes the host call. Earlier draft
+reports could omit these `operations` or hide a published selector’s type
+name. Repack the suppliers, compare each operation with its C symbol
+or disposer, and check the charges on both exits before approving the
+revised `providers`.
 
 With `dispose via finish`, each host reached by a public `finish`
 names that worker in `operations`. This holds for fixed residents
@@ -5704,9 +5749,26 @@ come from that build. Editable sources and VIR go through admission.
 Admission and a saved approval cannot establish that a body or native
 object came from the build that supplied the interface.
 
-Format 6 covers both ordinary declarations and declarations issued by a
-family. [Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
-in dependency order and check the new contracts and fees.
+Format 8 requires all copies of a declaration to agree on the bindings
+it owns, including declarations issued by a family. Each worker also
+carries its checked call summary, even when it ships as a native object
+without a body. Older archives can lose the facts used to compile a
+caller or combine incompatible binding sets.
+
+Drop `--no-summaries` from pack commands. If you inspect archive
+contents, read each member’s `effects` in `interface.json`. The
+archive no longer has a separate `optimization.json` file.
+[Rebuild all earlier archives](../../docs/migration.md#rebuild-packages-and-proofs)
+from their sources, starting with the leaves. Choose each intended
+specialization and review the new contract. Check the fees and edits
+on both exits, even when the client’s saved approval still matches.
+
+For a mutable-slice operation, check `bindings.targets` and
+`bindings.default` in its new offer. An older approval can omit
+specializations or report a default for a required method such as
+`visit_mut_chunk`, `visit_mut_chunk_pair`, `visit_mut_chunk_rows`
+or `visit_disjoint_mut`. Removing an override to match an older
+approval can change the charge or turn a refusal into a success.
 
 For a shared declaration, `logicalCall.formals` preserves its public
 labels and modes even when the implementation renames its slots.
@@ -5771,19 +5833,54 @@ archives and source modules must agree on
 [shared declarations](../Vive/Compiler/Package/Union.lean) and where
 they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
-defines it in `deque_storage.vive`. Optional summaries supplied for the same
-worker must also agree. Native workers with the same symbol must match in
-target and object bytes. When the dependency graph stays the same, editing
+defines it in `deque_storage.vive`. Copies of a worker must agree
+on their call summaries. Native objects with the same symbol must match
+in target and bytes. When the dependency graph stays the same, editing
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
+
+A prebuilt caller can already contain a worker's implementation. For
+example, two readers may inline the same private `charge` when they
+compile their quotes. Giving the worker the same summary and native
+object in both archives cannot establish which definition each quote
+used. An object entry in `package.json` lists embedded worker symbols
+under `definitions`, including those used to compute initializers.
+The archive can still omit optional checked bodies.
+
+If another issuer embeds the same worker, or the consumer uses a
+checked definition of it, each embedding issuer must supply that
+worker's matching checked body. This also applies when repacking.
+If two relays forward the same prebuilt quote, the linker can choose
+the copy with all the required bodies. Splitting its fee and rebate
+bodies between relays can let you call the opaque quote yet prevent
+you from repacking it with both definitions. A native call to a
+separate symbol follows the selected worker.
+
+For `Cannot compare an embedded implementation`, rebuild each listed
+dependency from the intended sources. Copy the exact `--body`
+argument in the diagnostic, including its shell quoting, and repeat
+it on any intermediate packs. For example, `--body 'charge@stock@1/lib.vive'`
+can select one private worker. The printed key works even when the
+worker came through a private import or shares its source label with
+another generated entry. `--body '*'` shares every available checked
+definition, including unrelated private ones. A new consumer approval
+cannot resolve a difference between two implementations. See the
+[paid invoice example](../tests/integration/packages/native_objects.py).
 
 A packed private procedure keeps its declared sibling even when that
 file is absent. The sibling must import the owner to call it. Selecting
 `std.btree` directly or through `std.btree_set` gives its private names
 the same identity. Older archives can disagree on these grants or names.
 
-If a new compiler infers a fact the old archive lacks, the build can
-report `conflicting effects`. A `duplicate visible declaration` names
+For example, `locate` can promise at least four bytes remain at the
+returned index. A compiled reader can use that promise to omit the
+check on a four-byte read. If another copy of `locate` promises
+only one byte, a difference in those bounds alone causes
+`conflicting effects`. Choose
+the definition you intend and repack every supplier that carries it,
+including relays the buyer never calls.
+
+A `duplicate visible declaration` names
 the two packages that disagree. A label such as
 `owner@1/lib.vive::Index` points to the original member even if an
 import renamed it. A `conflicting checked calls` error names a shared worker
@@ -5828,12 +5925,15 @@ shows that every source field pair uses the object form.
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
 | Required checked definitions | [Instantiate generics](../../surface/tests/inference/package-numeric-schemes/README.md), initialize types that grant `derive zero` and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
-| Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+| Call summaries | Reuse checked facts about memory, returned indices and both exits. A worker carries its summary even if it has no available body. |
+
+For an operation taking a writable slice, use its public name or reexport
+with `--body` to include the worker shown by `vive package calls ROOT --entry NAME`.
 
 A concrete worker can forward a read-only scalar to a private generic
 helper. The archive records the permission checked at the concrete type,
 so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
-can forward the same argument even with `--no-summaries`.
+can forward the same argument.
 
 For example, suppose `pub proc hold(ctx:word,other:word)` forwards both
 inputs through private helpers. A read can require checking a generic
@@ -5881,7 +5981,7 @@ measures what it costs to publish these summaries.
 
 For example, a callee can establish that an index it returns has four bytes available in a particular view. The caller can reuse that bound for a four-byte read and a one-byte read on the same exit. Replacing the index or descriptor invalidates the fact, and a join keeps the width both paths establish. A window argument needs its own preflight before the callee runs. The [returned-index fixture](../tests/integration/packages/returned_indices.py) checks these rules for source edits and object-only dependencies.
 
-If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/native_ownership.py) exercise both cases alongside a successful call.
+If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/native_ownership.py) exercise both cases alongside a successful call.
 
 ## What the compiler reuses
 
@@ -5947,8 +6047,10 @@ updates readers that use its bounds or layout. When the optimizer knows
 the index at a call site, it replaces the read with the selected value
 or follows the refusal edge. It tracks the provider's body in the
 reader's recipe, so editing a value can also rebuild that reader.
-Packed readers call the provider. A later link can change a word table’s
-values, length and cell width while keeping its checked signature.
+Packed readers call the provider even when a package with only reexports
+rebuilds a reader from source alongside its prebuilt copy. A later link
+can change a word table’s values, length and cell width while keeping
+its checked signature.
 If the link includes a source supplier and a packed reader with an earlier
 copy of that supplier, the public table offer and a new archive use the
 source supplier's data. A saved table promise still pins the exact
@@ -5965,9 +6067,25 @@ When a live supplier and an archive share a worker, the native plan
 tracks edits to the live body. A library or executable follows the selected
 calls from its entries, including imports made by prebuilt objects. A host grant
 needed only by an unselected binding stays out of that build. Repacking also
-keeps workers for later buyers. If both paths supply checked bodies,
-they must agree. A packed reader can already contain code inlined from
-the old body. Repack the reader to update that code.
+keeps workers for later buyers. Supplied checked bodies for the same
+worker must agree even if the current package only reexports the worker
+under two names. A conflicting pair prevents the repack. A packed
+reader can already contain code inlined from the old body. Repack
+the reader to update that code.
+
+Even without `--body`, a relay can retain a checked body for a worker
+it never compiled. Suppose a new provider ships only a native object
+for `premium` that charges 17. The relay supplies only the earlier
+checked body that charges 11. If the declarations, bindings and other
+checked facts agree and no prebuilt caller embedded the charge of 17,
+the buyer can compile the relay’s body and pay
+11 under the same approval. A call from a prebuilt object to the
+`premium` symbol also uses that selection. When no archive supplied
+the body together with the object, repacking builds the object from
+the selected body. See the [carried price example](../tests/integration/packages/native_objects.py).
+To update a fixed charge, rebuild every
+dependency that carries the earlier worker and test the buyer with
+the complete set of suppliers.
 
 A shared worker must have the same type requirements, including the
 implementation choices that make each requirement apply. Checking
@@ -5985,24 +6103,28 @@ the new workers.
 The combined bindings must preserve the implementation a checked worker
 selected for a call with known type arguments. This includes private
 workers outside the selected entry. For example, a reader that uses
-the default for `price<word>` can share a supplier with an added
-`price<u8>` binding if their declarations agree. Adding a binding
-for `price<word>` conflicts with the reader's selection.
+the default for `price<word>` keeps that choice when you specialize
+the ordinary worker `price` for `u8`. Repack every dependency that
+supplies the earlier `price` declaration before combining them.
+Specializing `price` for `word` also changes the reader’s choice.
 
 An archive can record a choice while some type arguments remain open.
-Suppose the ordinary helper `ask<A,B>` calls `levy<Local,A,B>`, which
-has a default and one override for `levy<Local,u16,u8>`. A call from
+Suppose the ordinary helper `ask<A,B>` calls a policy `levy<Local,A,B>`
+with a default and one override for `levy<Local,u16,u8>`. A call from
 `quote<T>` to `ask<T,T>` always selects the helper and the default.
-The archive records both choices. Adding `levy<Local,u8,u16>`
-preserves those choices. An override for `levy<Local,u16,u16>` or
-`ask<u16,u16>` conflicts, even if this buyer calls only `quote<u8>`.
-A policy call with an open receiver can still select a new implementation.
+Adding `levy<Local,u8,u16>` preserves both recorded choices. You
+still need to repack dependencies that supply the earlier `Local`
+declaration because that receiver owns the binding. An override for
+`levy<Local,u16,u16>` or `ask<u16,u16>` conflicts with a recorded
+choice even if this buyer calls only `quote<u8>`. A policy call with
+an open receiver can still select a new implementation.
 
 Both opaque and retained bodies follow this rule. An archived binding
 can also conflict with a worker checked against a live supplier. If you
-see `conflicting compiled application`, use matching suppliers and
-repack the affected dependencies. Rebuild older archives that lack
-these selections with `vive package pack DIR -o NAME.vpkg`.
+see `conflicting compiled application` or `conflicting registrations`,
+select the intended bindings and repack the affected dependencies with
+`vive package pack DIR -o NAME.vpkg`. Compare the results, charges
+and edits on both exits even if the caller’s earlier approval matches.
 
 A method or policy can acquire an implementation from the module that
 defines the receiver type. In the example below, `price` calls `step<R>`
@@ -6163,6 +6285,13 @@ parameter. If `hold<Row,T>` calls `keep<Row,T>`, a new binding for
 `keep<Row,word>` can change whether `hold` preserves its input. The
 cache checks the exact tuples registered for `Row` in this case.
 
+A fixed call can also occur inside a worker whose selection is open.
+Suppose the default body of `ask<Coin,T>` calls `levy<Coin,T>`.
+An override for `ask<Coin,u16>` leaves that body in use at other
+types. Adding or withdrawing `levy<Coin,u8>` can change which calls
+the reader saves as fixed. When you repack the reader, Vive observes
+the nested binding and the bodies on that route, including private calls.
+
 An imported fragment can call a private function with an omitted
 argument. If the function’s default changes, Vive rechecks the caller
 against the new default in the defining file. A same-named function in
@@ -6194,6 +6323,11 @@ location. An unchanged build skips admission.
 When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
+
+The driver records the API of each imported module and the absence of any
+competing module path. It also tracks the signatures of selected methods.
+Changing a template or its defining scope can require a fresh expansion
+in a client, even when the client’s source is unchanged.
 
 With `import tree (TreeKey as Key, tree_lookup as lookup)`, the
 client uses the chosen type and procedure. Adding `OtherKey` leaves
@@ -6271,9 +6405,10 @@ relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
 encodes the changes in one pass over the mask array. An empty row
 reuses the previous mask. [The decoder restores every mask](../Vive/Compiler/Package/MaskDeltas.lean).
-Existing archives with full masks remain readable. To share a checked body with an older
-compiler that cannot read `xor64`, pack it with that compiler. Native
-objects, headers and the calling convention are unaffected.
+Within the supported archive format, Vive can also read full masks.
+Use the consumer’s compiler to pack a checked body. The choice of
+mask encoding leaves native objects, headers and the calling convention
+unchanged.
 
 For a replan, the driver streams the selected checked bodies from the
 cache. Derived equality, ordering and hashing workers have names based

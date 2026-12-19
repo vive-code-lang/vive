@@ -6,31 +6,26 @@ import Vive.Core.IR.ReadTypes
     type and obeys the permission for its operand role. -/
 namespace Vive.Core.SSA
 
-structure HomeChoice (slots : Array Slot) (homes : List (Value × Nat)) (allow : Nat → Bool)
+structure HomeChoice (slots : Array Slot) (homes : List (Value × Nat)) (locked : Bool)
     (key : Value) (i j : Nat) : Prop where
   typed : Slot.typeAt? slots j = Slot.typeAt? slots i
   selected : j = i ∨ homes.lookup key = some j
-  permitted : j = i ∨ allow j
+  kept : locked → j = i
 
-theorem HomeChoice.identity : HomeChoice slots homes allow key i i := ⟨rfl,.inl rfl,.inl rfl⟩
+theorem HomeChoice.identity : HomeChoice slots homes locked key i i := ⟨rfl,.inl rfl,fun _ => rfl⟩
 
-theorem selected_home {site : Site} (ok : selectHome slots site.homes allow i key) :
-    HomeChoice slots site.homes allow key i (site.homeOf key) := by
+theorem selected_home {site : Site} (ok : selectHome locked slots site.homes i key) :
+    HomeChoice slots site.homes locked key i (site.homeOf key) := by
   unfold selectHome at ok
   cases hit : site.homes.lookup key with
   | none => simp [hit] at ok
   | some j =>
     have home : site.homeOf key = j := by unfold Site.homeOf; rw [hit]; rfl
     rw [home]
-    simp only [hit,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
-    rcases ok with rfl | ⟨typed,allowed⟩
+    simp only [hit,Option.any_some,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
+    rcases ok with rfl | ⟨free,typed⟩
     · exact .identity
-    exact ⟨typed.symm,.inr hit,.inr allowed⟩
-
-def Approved (layout : Array Slot) (ins : Option Core.Instr) (r : ReadMap) :=
-  match ins with
-  | some (.step op ..) => scopedReads layout → ∀ i, r.slot i = i ∨ explicitRead op (r.slot i)
-  | _ => True
+    exact ⟨typed.symm,.inr hit,by simp_all⟩
 
 def wordHome (site : Site) (fixed : Array Bool) (row : Std.TreeMap Nat Value) (perm : Naming) (i : Nat) :=
   let v := keyAt fixed row i
@@ -43,13 +38,10 @@ theorem Binding.original : (Binding.atHome perm role b).home = b.home := by
   · rfl
 
 theorem word_choice (s : Site) (i : Nat) :
-    HomeChoice slots s.homes (fun _ => true) (keyAt fixed row i) i
-      (wordHome s fixed row (selectWords active slots s.homes) i) := by
+    HomeChoice slots s.homes locked (keyAt fixed row i) i
+      (wordHome s fixed row (selectHome locked slots s.homes) i) := by
   simp only [wordHome]
-  split
-  · rename_i allowed
-    exact selected_home (Bool.and_eq_true_iff.mp allowed).2
-  · exact .identity
+  split <;> first | exact selected_home (by assumption) | exact .identity
 
 theorem word_lower (s : Site) :
     s.lowerWord ∘ bindWord fixed row perm = ReadMap.argument ⟨anySlot,wordHome s fixed row perm⟩ := by
@@ -86,7 +78,7 @@ def Graph.Selects (g : Graph) (slots : Array Slot) (code : Array Core.Instr) :=
 
 def Graph.Assignments (g : Graph) (slots : Array Slot) (code : Array Core.Instr) :=
   ∀ pc, ∃ r : ReadMap, Selection slots (g.key pc) ((g.sites[pc]?.map (·.homes)).getD []) r ∧
-    Approved slots code[pc]? r ∧ g.frame[pc]? = code[pc]?.map r.instruction
+    (scopedReads slots → r.slot = id) ∧ g.frame[pc]? = code[pc]?.map r.instruction
 
 theorem Selection.identity (slots key) (h : Representatives key homes) : Selection slots key homes ⟨id,id⟩ :=
   ⟨ReadMap.Typed.identity _,h,fun _ => .inl rfl,fun _ => .inl rfl⟩

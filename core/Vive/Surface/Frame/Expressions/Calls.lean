@@ -701,19 +701,22 @@ structure PreparedCall extends SuppliedInputs where
 
 def PreparedCall.captures (c : PreparedCall) := c.cuts
 
+private def inputHints (t : Token) (c : Callable) (args : Array Expr)
+    (results : Unit → Compile (List (Option String))) (complete := false) : Compile (Std.HashMap String String) := do
+  if c.typeParams.isEmpty then return {}
+  let targets ← results ()
+  letI := operandLift t
+  (operandHints (← get) (bindingHint true)).nestedHints c args.toList targets complete
+
 def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
     (test? : Option TestedCall := none)
     (captures? : Option WorkerCaptures := none) (separate := captures?.isNone) : Compile PreparedCall := do
   let ⟨t,_,callee⟩ := call
   let args ← call.operands
-  let hints ← if !callee.typeParams.isEmpty then do
-    let results ← match dests with
-      | some ds => ds.toList.mapM Destination.expectedType
-      | none => pure [expected]
-    letI := operandLift t
-    (operandHints (← get) (bindingHint true)).nestedHints callee args.toList results
-  else pure {}
+  let hints ← inputHints t callee args fun _ => match dests with
+    | some ds => ds.toList.mapM Destination.expectedType
+    | none => pure [expected]
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
@@ -1019,10 +1022,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
         continue
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)
-  let hints ← if c.typeParams.isEmpty then pure {} else do
-    let results ← c.vacantHints outputs.toList nameType
-    letI := operandLift target
-    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList results true
+  let hints ← inputHints target c inputs (fun _ => c.vacantHints outputs.toList nameType) true
   let p ← Observe.group <| eval.captureInputs target c inputs hints separate true cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}

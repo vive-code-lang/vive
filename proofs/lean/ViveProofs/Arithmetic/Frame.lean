@@ -15,20 +15,6 @@ def AtFrame (valid : Typing.Env → Typing.Frame → Slots → Prop)
   Typing.Reached p root notes f.proc f.pc ∧ ∃ s, notes.point f.proc.decl.name f.pc = some s ∧
     valid (Typing.env p f.proc.decl notes.plan) s.frame f.slots
 
-theorem holds_of_fits (fit : Typing.Fits g f t) (live : Typing.Holds t i true) :
-    Typing.Holds f i true := by
-  obtain ⟨s, found, occ⟩ := live
-  have inside : i < f.size := by
-    rw [fit.1, ← fit.2.1]
-    exact (Array.getElem?_eq_some_iff.mp found).1
-  refine ⟨f[i], getElem?_pos f i inside, ?_⟩
-  have weak := fit.get i
-  simp only [getElem?_pos f i inside, found, Option.getD_some] at weak
-  rcases weak with same | ⟨_, rfl, _⟩ | ⟨reader, _, _, _⟩
-  · rwa [same]
-  · contradiction
-  · cases e : f[i] <;> simp [e, Typing.reader, Typing.occupied] at reader ⊢
-
 /-- The operand rules hold at a reachable instruction. A value relation
     preserved by the instruction and context weakening also holds at
     the selected continuation. -/

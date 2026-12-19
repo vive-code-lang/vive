@@ -258,12 +258,9 @@ def RecordShapes.floatPrecisions? (shapes : RecordShapes) (ty : String) : Option
   | some (.var n) => if shapes.floatParam n then some Core.floatPrecisions else none
   | _ => none
 
-/-- In call position, a declared procedure takes priority over a numeric type. -/
-def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
-    (types : TypeNames) (bound : String → m Bool) (target : String) : m (Option String) := do
-  if ← bound target then return none
+def RecordShapes.numericName? (shapes : RecordShapes) (types : TypeNames) (target : String) :=
   let name := types.annotation target
-  return (shapes.bitType? name).map fun _ => name
+  (shapes.bitType? name).map fun _ => name
 
 /-- Ambient integer leaves take a full word containing a canonical signed
     or unsigned input. Small representations fit their 32-bit leaf. -/

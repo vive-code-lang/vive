@@ -46,10 +46,11 @@ private def promiseReads (identity : String) (modules : List Surface.Package.Int
   let layouts := fun (row : Json) =>
     let types := (Surface.Package.jsonPairs (get row "referencedTypes")).toOption.getD []
     types.filterMap fun (name,_) => (records.get[name]?).map ("type/" ++ ·)
+  let dispatch := Core.deferredIndex fun _ => Std.HashMap.ofList (Promises.principalWorkers units)
   let reads := fun (row : Json) symbol =>
     match row.getObjVal? "bindings" with
     | .error _ => layouts row
-    | .ok b => ("bindings/" ++ symbol) :: layouts b ++ layouts row
+    | .ok b => ("bindings/" ++ dispatch.get.getD symbol symbol) :: layouts b ++ layouts row
   let workers := published.flatMap fun w => reads (get expected w.name) w.worker.signature.name
   let types := Surface.Package.exportedNames identity modules (·.nominals)
   workers ++ types.flatMap fun e =>
@@ -57,12 +58,12 @@ private def promiseReads (identity : String) (modules : List Surface.Package.Int
     (e.source.exports.inherent.getD e.symbol {}).toList.flatMap fun (label,key) => reads (get methods label) key
 
 /-- Reads added to the captured source by a successful promise review. -/
-def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (result : Product)
+def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (image : Unit)
     (deps : List Unit) (expected : Json) : Result (List String) := do
-  let units := result.image :: deps
+  let units := image :: deps
   let interfaces := prepared.scope.modules.toList.map Prod.snd
   let forms := prepared.templates ++ r.templateImports.getD []
-  let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
+  let bindings := linkedTemplates prepared.templateBindings image.templateMembers ++ r.templateBindings.getD []
   let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
   Promises.check published expected shapes
   return promiseReads r.identity interfaces units published expected
@@ -85,15 +86,18 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
       let wanted := (tableImports source.program dep).toOption.getD []
       let dep ← if wanted.isEmpty then pure dep else do
         let more ← supply wanted
-        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[],none⟩]))
+        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[],none,none⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
+  let exposed := prepared.scope.modules.values.filterMap fun m => if m.package == r.identity then some m.exports else none
+  let selectors := Promises.issuedSelectors exposed result.image deps
+  let admitted : Admitted := ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,selectors⟩
   let mut prepared := prepared
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← JsonInput.readFile path
-    let reads ← IO.ofExcept ((contractReads r prepared result deps expected).mapError fun err => s!"{path}: {err}")
+    let reads ← IO.ofExcept ((contractReads r prepared admitted.image deps expected).mapError fun err => s!"{path}: {err}")
     prepared := {prepared with uses := reads ++ prepared.uses}
-  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
+  return {admitted with sources := prepared}
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
     (overlay : Option (Std.HashMap String String) := none) (openTables? : Option OpenTables := none) : IO Admitted := do

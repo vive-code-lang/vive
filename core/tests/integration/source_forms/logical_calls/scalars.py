@@ -1434,6 +1434,9 @@ pub fn caller(flag:bool) -> selected matched cost:word
         self.check_framed("sourceProgram")
         self.source.write_text(source.replace("a:u8 :=", "a :="))
         self.assert_rejected([VIVE, "check", self.source])
+        for test in ("pick(edit fee) == flag", "flag == pick(edit fee)"):
+            self.source.write_text(source.replace("if flag then true else pick(edit fee)", test))
+            self.assert_rejected([VIVE, "check", self.source])
 
     def test_numeric_peer_selects_a_worker_with_independent_inputs(self):
         fn = self.export("""fn ask<T:integer>(edit fee:word,x:u8):T
@@ -1540,6 +1543,17 @@ pub fn caller(x:u8) -> value loan:word
         fn = self.export(source, [c.c_uint8], outputs=2)
         assert observe(fn, 255) == (1262, 1262)
         self.check_framed("sourceProgram")
+
+    def test_integer_specialization_preserves_sibling_reads(self):
+        fn = self.export("""record Pair<T> left right:T derive copy forget
+fn total<T:integer>(n:T):word
+  pair := Pair(n,n)
+  pair.left = T(7)
+  return word(pair.left) +% word(pair.right)
+pub fn caller(n:u16):word => total(n)
+""", [c.c_uint16], outputs=1)
+        assert observe(fn, 65535) == (65542,)
+        self.check_framed("selectedLink", "sourceProgram")
 
     def test_integer_call_uses_typed_inputs_before_the_destination(self):
         source = """type Number<T> = T
@@ -1929,6 +1943,13 @@ pub fn caller(x:u8) -> least low wide peak:word
         assert observe(fn, 1) == (0, 0, 260, 1)
         assert observe(fn, 255) == (0, 254, 514, 256)
         self.check_framed()
+
+    def test_signed_extremum_before_word_conversion(self):
+        fn = self.export("""fn choose<T>(a b:T):T => a
+pub fn caller():word => word(choose(max(255 +% 1, -1), -1 +% 2))
+""", [], outputs=1)
+        assert observe(fn) == (256,)
+        self.check_framed("sourceProgram")
 
     def test_fragment_extrema_keep_their_defining_scope(self):
         (self.work / "ops.vive").write_text("""pub fragment Pick(place dst, x, syntax combine)
@@ -2351,7 +2372,7 @@ pub fn caller(x:i8) -> total high bits:word
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32,n:i8) -> low high:word
-  lower:f32 := min(id(1), id(2), x)
+  lower:f32 := min(id(1), id(max(min(2, 3), 1)), x)
   upper := max(-id(1), id(-2), x)
   return lower.bits, max((if n < 0 then .(n) else 0), upper).bits
 """, [c.c_uint32, c.c_int8], outputs=2)

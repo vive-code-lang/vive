@@ -52,27 +52,26 @@ private abbrev Names := Std.HashMap String String
 
 private structure Projection where
   aliases : Names
-  window : String → String := id
+  working : Option Names := none
 
-/-- Keep the elaborated operand names. A checked window can use an
-    equivalent word home whose value differs after a block edit. On a
-    flattened row the checked arity separates operands from the edge,
-    even when an operand itself is named `else`. -/
-private def Projection.call (names : Projection) (line : Line) (target : String) (arity : Nat) :
-    Source.Invocation :=
-  let source := match line.content with
-    | .invoke c => c.binding
-    | .supplied c => Source.Call.parse c.inputs
-    | .text words => Source.Call.parse (words.drop 2)
-  let args := ((source.operands.getD []).take arity).map fun arg =>
-    if arg.contains '[' then names.window arg else names.aliases.getD arg arg
-  let grants := if line.grantCut.isSome then source.grants else []
-  ⟨target, ⟨if args.isEmpty then none else some args, grants⟩, .next⟩
+/-- Inline windows retain the caller's body-visible names, including
+    copies of value inputs. Standalone slots use their frame aliases. -/
+private def Projection.argument (names : Projection) (word : String) :=
+  if word.contains '[' then
+    match names.working with
+    | none => word
+    | some w => Id.run (Surface.Frame.mapArgument (fun n => pure (w.getD n (names.aliases.getD n n))) word)
+  else names.aliases.getD word word
 
+/-- An issued call retains the operand names after elaboration. A
+    window can name a word whose home changes after editing a block. -/
 private def Projection.instruction (names : Projection) (line : Line) (op : Op) : Source.Instruction :=
-  match op with
-  | .call target _ args _ => .invoke (names.call line target args.length)
-  | _ =>
+  match op, line.content with
+  | .call target .., .invoke c =>
+    let operands := c.binding.operands.map (List.map names.argument)
+    let grants := if line.grantCut.isSome then c.binding.grants else []
+    .invoke ⟨target, ⟨operands, grants⟩, .next⟩
+  | _, _ =>
     let words := line.words.takeWhile Vive.Source.Call.argument
     match words with
     | head :: args => .text (head :: args.map fun w => names.aliases.getD w w)
@@ -118,23 +117,16 @@ def Frame.sameBlocks (issued saved : Frame) : Bool :=
   issued.blocks.isEqv saved.blocks fun a b =>
     a == b || ({b with instruction := a.instruction} == a && a.sameInstruction b)
 
-/-- Inline windows retain the caller's body-visible names, including
-    copies of value inputs. Standalone slots use their frame aliases. -/
-private def readArgument (names working : Names) (word : String) : String :=
-  if word.contains '[' then
-    Id.run (Surface.Frame.mapArgument (fun n => pure (working.getD n (names.getD n n))) word)
-  else names.getD word word
-
-private def readLine (p : Proc) (names working : Names) (location : String) (words : List String) : Result Line := do
+private def readLine (p : Proc) (names : Projection) (location : String) (words : List String) : Result Line := do
   let verb :: args := words | throw "missing instruction"
-  let actual := fun w => names.getD w w
+  let actual := fun w => names.aliases.getD w w
   match Source.CallMode.parse? verb with
   | none | some .tail => return {location, content := verb :: args.map actual}
   | some mode =>
     let callee :: rest := args | throw "call requires a named target"
     let effectLimit ← if mode matches .permit _ then some <$> Core.Syntax.limitFor p verb rest else pure none
     let binding := Source.Call.parse rest
-    let binding := {binding with operands := binding.operands.map (List.map (readArgument names working))}
+    let binding := {binding with operands := binding.operands.map (List.map names.argument)}
     return {location, content := .invoke ⟨callee,binding,.next⟩,
             isolatedCall := mode matches .isolated, effectLimit}
 
@@ -147,6 +139,8 @@ def frameMismatch (reason : String) : String :=
     instruction without a refusal must pass Core's fallthrough check. -/
 private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
     (infallible : Bool) : Result (List Line) := do
+  if let (.invoke c, some yes, some no) := (line.content,b.success,b.refusal) then
+    return [{line with content := .invoke {c with edge := .branch (label yes) (label no)}}]
   let words := line.words
   if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
     throw s!"{name} [{pc}]: terminal instruction has a successor"
@@ -154,8 +148,6 @@ private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
     throw s!"{name} [{pc}]: jump needs one successor"
   match b.success,b.refusal with
   | some yes, some no =>
-    if let .invoke c := line.content then
-      return [{line with content := .invoke {c with edge := .branch (label yes) (label no)}}]
     let op := if words matches ["branch",_,_] then ["branch"] else words ++ ["->"]
     return [{line with content := op ++ [label yes,label no]}]
   | some yes, none =>
@@ -169,16 +161,19 @@ private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
     throw s!"{name} [{pc}]: missing successor"
   | none, some _ => throw "refusal requires a success edge"
 
-def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
+/-- Bind only the concrete calls in the original checked instruction stream. -/
+abbrev BindCall := Line → String → List Ty → Line
+
+def Frame.declaration (f original : Frame) (p : CheckedProc) (bind : BindCall) : Result Proc := do
   unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
     throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
   let working := ValueInputs.bodyScope p.decl
   let actual := p.decl.slots.map (·.name)
   let aliases := Std.HashMap.ofList ((working.slots.map (·.name)).zip actual)
-  let physical : Projection := ⟨aliases, readArgument {} aliases⟩
-  let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip actual)
+  let physical : Projection := ⟨aliases, some aliases⟩
+  let read : Projection := ⟨.ofList ((original.slots.map (·.name)).zip actual), some aliases⟩
   let edited := fun (location text : String) => do
-    let line ← readLine p.decl read physical.aliases location (← wordsOf text)
+    let line ← readLine p.decl read location (← wordsOf text)
     pure (line, false)
   let mut body := #[]
   let mut labels := []
@@ -196,22 +191,14 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
           let number := fun (n : Option Nat) => n.elim "none" toString
           throw (frameMismatch s!"{f.name} [{pc}]: template source line differs (saved {number b.sourceLine}, current {number template.sourceLine})")
         let old := p.decl.body[i]!
-        match b.sameInstruction template, p.code[i]! with
-        | true, .step op .. =>
-          let line : Line := {
-            location := old.location, content := physical.instruction old op,
-            resolvedCall := old.resolvedCall, literalTable := old.literalTable,
-            isolatedCall := old.isolatedCall, effectLimit := old.effectLimit}
-          pure (line, !op.mayFail)
-        | false, .step (.call name types ..) .. =>
-          let (line,_) ← edited old.location b.instruction
-          -- A linked private name can lie outside the source grammar.
-          -- New operands keep the target only if its symbol is unchanged.
-          let bound := match line.content with
-            | .invoke c => c.target == name
-            | _ => false
-          pure ({line with resolvedCall := if bound then some types else none}, false)
-        | _, _ => edited old.location b.instruction
+        let .step op .. := p.code[i]! | edited old.location b.instruction
+        let (line,infallible) ← if b.sameInstruction template then
+            pure ({old with content := physical.instruction old op}, !op.mayFail)
+          else edited old.location b.instruction
+        let line := match op, line.content with
+          | .call name types .., .invoke c => if c.target == name then bind line name types else line
+          | _, _ => line
+        pure (line,infallible)
     for item in ← b.lines f.name pc line infallible do body := body.push item
   -- The blocks already include entry copies and result publication.
   -- Keep the physical formal's role so cleanup still retains value inputs.

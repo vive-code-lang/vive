@@ -36,7 +36,7 @@ structure Built (spec : PackageInput) (img : PackageImage) (a : Admitted) where
   documents : Returned (forIn a.paths ({} : Map) (capture (request spec deps) files old)) middle img.docs stop
   catalog : img.symbols = (Project.catalog a img.docs).1
   privateIds : img.privateIds = Vive.Compiler.Package.privateNames a.product.image.members
-  unit : img.unit = a.product.image
+  unit : img.unit = a.image
   source : img.admitted = some a
 
 theorem Built.files_read (h : Built spec img a) : Ready img.docs ∧ Complete (request spec h.deps) a.paths h.files img.docs :=

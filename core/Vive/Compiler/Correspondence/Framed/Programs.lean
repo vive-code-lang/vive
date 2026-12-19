@@ -543,11 +543,11 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
   body
   if ← fallsThrough then closeTo keep
 
-def resolveTarget (ctx : Context) (spelling : String) : Except String String := do
-  return (← ctx.calls.resolveTarget ctx.source.body.logical.qualifier spelling (Surface.Frame.declaresLocal ctx.localCalls spelling)).1
+def resolveTarget (ctx : Context) (spelling : String) : Except String String :=
+  ctx.calls.resolveTarget ctx.source.body.logical.qualifier spelling (Surface.Frame.declaresLocal ctx.localCalls spelling)
 
-def Context.targetAt (ctx : Context) (t : Surface.Token) : Except String String := do
-  return (← ctx.calls.targetAt ctx.source.body.logical.qualifier t (Surface.Frame.declaresLocal ctx.localCalls t.text)).1
+def Context.targetAt (ctx : Context) (t : Surface.Token) : Except String String :=
+  ctx.calls.targetAt ctx.source.body.logical.qualifier t (Surface.Frame.declaresLocal ctx.localCalls t.text)
 
 def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
   ⟨ctx.calls,p.shapes,fun n => p.shapes.placeType? p.types (p.names.place n)⟩

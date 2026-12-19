@@ -91,32 +91,50 @@ def suite(work):
             f"pub proc {name} in data:bytes other:bytes i:word out?:word ok = out err =\n"
             f"  locals k:word t:word part:bytes\n  {body}\n  return ok\nend\n")
 
-    def build(stage, minimum, summaries=True):
+    def build(stage, minimum, bounded_refusal=True):
         output = work/f"{stage}.so"
         plan = invoke(client, cache, "build", "-o", output, "--emit-dir", work/stage)
         # An object-only provider makes the summaries the sole source of
         # cross-unit bounds, even for a check small enough to inline.
-        if stage in ("binary", "opaque"):
+        if stage in ("binary", "guarded"):
             assert not any(plan["imported_bodies"].values()), plan
         sites = json.loads((work/stage/"bounds.json").read_text())
         for name in CASES:
             checks = [s["proved"] for s in sites if s["location"].startswith(f"client@1/{name}.vive:")]
-            expected = ([summaries and minimum >= 4, True] if name == "reader"
-                        else [summaries and name == "inside"])
+            expected = ([minimum >= 4, True] if name == "reader"
+                        else [bounded_refusal and name == "inside"])
             assert checks == expected, (stage, name, sites)
         exercise(c.CDLL(str(output)), minimum)
 
     build("source", 4)
-    source.write_text(HELPERS.replace("le 4 room", "le 1 room"))
+    narrower = HELPERS.replace("le 4 room", "le 1 room")
+    source.write_text(narrower)
     build("edited", 1)
     source.write_text(HELPERS)
     manifest.write_text(manifest.read_text().replace('path="../index"', 'artifact="../index.vpkg"'))
-    for stage, options in (("binary", ()), ("opaque", ("--no-summaries",))):
-        invoke(provider, cache, "pack", "-o", work/"index.vpkg", *options)
-        build(stage, 4, not options)
+    invoke(provider, cache, "pack", "-o", work/"index.vpkg")
+    build("binary", 4)
+
+    # The packed reader has already used the width-four promise.
+    invoke(client, cache, "pack", "-o", work/"client.vpkg")
+    buyer = work/"buyer"
+    buyer.mkdir()
+    (buyer/"vive.toml").write_text('[package]\nlanguage="1"\nname="buyer"\nversion="1"\n'
+                                   '[dependencies]\nclient="../client.vpkg"\nindex="../index"\n'
+                                   '[exports]\nreader="vive_reader"\n')
+    (buyer/"lib.vive").write_text("pub import client (reader)\n")
+    invoke(buyer, cache, "build", "-o", work/"shared.so")
+    source.write_text(narrower)
+    invoke(buyer, cache, "build", "-o", work/"shared.so", error="conflicting effects")
+
+    # A one-byte success promise leaves the u32 read in reader unproved.
+    # Refusing an empty view also requires inside to check its byte load.
+    source.write_text(narrower.replace("  lt i length", "  le 1 length ?\n  lt i length"))
+    invoke(provider, cache, "pack", "-o", work/"index.vpkg")
+    build("guarded", 1, bounded_refusal=False)
 
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="vive-returned-index-") as tmp:
         suite(Path(tmp))
-    print("Checked returned indices across source, edited, object-only and opaque workers.")
+    print("Checked returned indices across source, edited, object-only and shared workers.")

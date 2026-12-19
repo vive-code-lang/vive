@@ -16,14 +16,14 @@ From the repository root, pack the library and run an isolated client.
 samples=surface/tests/inference/package-numeric-schemes
 work=$(mktemp -d)
 cp -R "$samples/client_count" "$work/"
-./vive package pack "$samples/library" --cache "$work/cache" --no-summaries -o "$work/scheme-library.vpkg"
+./vive package pack "$samples/library" --cache "$work/cache" -o "$work/scheme-library.vpkg"
 ./vive package run "$work/client_count" --cache "$work/cache" --entry client.run_private --inputs '[2,5]'
 ```
 
 You get `{"status":"ok","result":5}`. The
 [dependency](client_count/vive.toml) names the artifact. The generic
-definition travels with it, even when the producer omits optimization
-summaries. You can remove the temporary directory when finished.
+definition travels with it. The client can choose its own types
+without the library source. Remove the temporary directory when finished.
 
 ## Replace the implementation
 

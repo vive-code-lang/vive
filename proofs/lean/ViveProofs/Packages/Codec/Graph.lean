@@ -96,4 +96,12 @@ theorem link_image (us : List Image) : link (us.map image) = (link us).map graph
 theorem reopened_link (us : List Image) : (reopen us >>= link) = (link us).map graph := by
   rw [reopen_image]; exact link_image us
 
+theorem linked (ok : reopen us = .ok vs) (orig : link us = .ok a) (copy : link vs = .ok b) :
+    b.records = a.records ∧ b.methods = a.methods ∧ b.residentEdits = a.residentEdits := by
+  have out := reopened_link us
+  rw [ok,orig] at out
+  have hit : link vs = .ok (graph a) := out
+  cases Except.ok.inj (copy.symm.trans hit)
+  exact ⟨rfl,rfl,rfl⟩
+
 end ViveProofs.Packages.Codec

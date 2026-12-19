@@ -1,4 +1,6 @@
 """Check receiver calls, projected fields and explicit implementation choices."""
+import json
+
 from check import run
 from scoped_imports import invoke, package
 
@@ -307,6 +309,34 @@ pub fn total(rate:word) -> n:word
         assert invoke(app, *args, cache=cache)["result"] == 48
 
 
+def closure_bindings(work):
+    authored = "impl Fetch for Coin\n  get = value\n"
+    source = """pub interface Fetch
+  fn get(edit self:Self) -> value:word
+record Coin n:word derive copy forget
+fn value(edit coin:Coin):word => coin.n
+""" + authored + """fn first(n:word):word
+  using action:Fetch := fn => n
+  return Fetch.get(edit action)
+fn second<T>(n:word):word
+  using action:Fetch := fn => n
+  return Fetch.get(edit action)
+pub fn buy(n:word):word => first(n) +% second<u8>(n)
+"""
+    mint = package(work, "mint", source)
+    grant = invoke(mint, "contract", "--entry", "Fetch_get")
+    bindings = invoke(mint, "interface")["contracts"]["bindings"]
+    (mint / "grant.json").write_text(json.dumps(grant))
+    manifest = mint / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="grant.json"'))
+    renamed = source.replace("first", "local").replace("second", "generic")
+    (mint / "lib.vive").write_text(renamed)
+    assert invoke(mint, "run", "--entry", "buy", "--inputs", "17")["result"] == 34
+    assert invoke(mint, "interface")["contracts"]["bindings"] == bindings
+    (mint / "lib.vive").write_text(renamed.replace(authored, ""))
+    invoke(mint, "check", error="Fetch_get.bindings changed")
+
+
 def conversion_input(work):
     declaration = "pub type Counter = u16\n"
     provider = package(work, "counter", declaration)
@@ -335,4 +365,4 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))
 if __name__ == "__main__":
     run(qualified_selections, explicit_selections, packed_diamond, private_worker_width, partial_layout_queries,
         receiver_calls, qualified_receivers, template_qualifiers, template_selection, projected_inputs,
-        conversion_input)
+        conversion_input, closure_bindings)

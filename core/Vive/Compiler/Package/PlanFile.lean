@@ -34,6 +34,15 @@ private def Recipe.productNames (r : Recipe) : List String := Id.run do
       for (t,_) in slots do used := add used t
   return used.toList.mergeSort
 
+/-- Definitions available while computing this object, including its
+    initializer graph and bodies already substituted in a caller. A linked
+    signature supplies an ABI and checked facts. -/
+private def Recipe.definitions (r : Recipe) : List String :=
+  let init := (r.initializers?.map Initializers.bodies).getD []
+  let names := (r.bodies ++ r.inlineBodies ++ init).filterMap fun b =>
+    if b.decl.nativeLeaf matches some (.linked _) then none else some b.decl.name
+  Analysis.unique (r.imports ++ names)
+
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
   -- A scope can stop entry preflight while a local worker still calls
@@ -58,7 +67,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
     ("productSources",toJson (Std.HashSet.ofList (products.map Record.origin)).toList),
     ("products",toJson r.productNames),
     ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson (r.host && !r.symbol.startsWith StorageProvider.cleanupPrefix)),
-    ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
+    ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("definitions",toJson r.definitions), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("strict",toJson strict), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
     ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]

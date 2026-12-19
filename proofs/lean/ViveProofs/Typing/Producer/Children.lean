@@ -25,7 +25,7 @@ theorem Issued.child {pc : Nat} (sent : Issued q c t) (names : Names q.decl)
   rename_i dst first count
   obtain ⟨eq,_,_⟩ := IR.Instruction.step.inj (Option.some.inj (fetch.symm.trans (keep _ (some dst) _ _ _ _ orig)))
   rw [eq]
-  simp [Check.Flow.promote,Check.Flow.retireWindows,Id.run,pure] at ran
+  rw [Check.Flow.promote_no_end] at ran <;> try rfl
   exact (sent.parents (p:=p) (plan:=plan) names records).slice sent.childWindows (sent.origins _).symm ran
 
 end ViveProofs.Typing.Producer

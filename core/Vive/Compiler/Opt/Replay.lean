@@ -57,17 +57,19 @@ deriving instance DecidableEq for ResidentCall
 /-- An untouched worker keeps its source labels unless the checker has
     inserted copies or loan ends. Bind calls to their checked symbols:
     two modules may have used the same spelling for private callees. -/
-private def Frame.originalDeclaration (frame : Frame) (p : CheckedProc) : Result Proc := do
+private def Frame.originalDeclaration (frame : Frame) (p : CheckedProc) (bind : BindCall) : Result Proc := do
   if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
-    return ← frame.declaration frame p
+    return ← frame.declaration frame p bind
   let mut d := p.decl
   for h : pc in [:p.code.size] do
     match p.code[pc] with
-    | .step (.endLoans _) .. => return ← frame.declaration frame p
-    | .step (.call name ..) .. =>
+    | .step (.endLoans _) .. => return ← frame.declaration frame p bind
+    | .step (.call name types ..) .. =>
       let line := d.body[pc]!
-      unless line.words[1]? == some name do
-        d := {d with body := d.body.set! pc (Check.retargetWorker name line)}
+      if let .invoke c := line.content then
+        unless c.target == name do
+          let line := {line with content := .invoke {c with target := name}}
+          d := {d with body := d.body.set! pc (bind line name types)}
     | _ => pure ()
   return d
 
@@ -75,14 +77,20 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   let (graph,_) ← linked.entry.concrete.get
   unless frames.map (·.name) == linked.frames.map (·.name) do
     throw (frameMismatch "concrete closure disagrees with the linked declarations")
+  -- A dispatched implementation can differ in visibility and arity from
+  -- the requested method. Recover its issuer only from the checked graph.
+  let grants := deferredIndex fun _ => graph.indexByName fun q =>
+    if q.decl.isPrivate then #[some q.decl.origin] else #[]
+  let bind : BindCall := fun line name types =>
+    {line with resolvedCall := some types, issuers := grants.get.getD name #[]}
   let mut edits : Std.HashMap String Proc := {}
   for f in frames, p in graph.procs, original in linked.frames do
     original.checkLayout f
-    unless original.sameBlocks f do edits := edits.insert f.name (← f.declaration original p)
+    unless original.sameBlocks f do edits := edits.insert f.name (← f.declaration original p bind)
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
-    frame.originalDeclaration p
+    frame.originalDeclaration p bind
   let result ← Core.check {records := graph.records,procs}
   unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"

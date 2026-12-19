@@ -40,6 +40,32 @@ Looking up those changes recovers the exact row at each instruction.
 Extra projections can increase memory use. See the
 [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
+## Inspect the inputs to a byte access
+
+The [crossed windows](../tests/integration/checked_optimizer/frontier.vive)
+example reads a four-byte field. The first branch selects eight bytes starting
+at offset zero and leaves seven bytes from the index. The second selects five
+bytes at offset eight and leaves one. The report pairs each window with its
+own index at the read.
+
+```sh
+./dev opt inspect core/tests/integration/checked_optimizer/frontier.vive crossed --through frontier --at bytes.read --json
+```
+
+Each row identifies one incoming control-flow edge and its two operands.
+The descriptor names the input or the instruction that opened the window.
+Writing bytes preserves that identity. A loop can supply a different pair on
+its backedge. Window preflight can refuse before the callee runs, so this
+refusal has its own row. If the descriptor has several possible producers on
+one edge, or its producer is unknown, that row reports a null descriptor.
+
+`complete` means every edge has a named descriptor and index. The
+`guaranteedGap` is the lower bound from the worker’s difference certificates.
+It can be null when another pass already proved the access. `allFit` requires
+a sufficient gap on every edge. `ordinaryProved` records the production
+optimizer’s decision. The [original pilot](../../docs/research/math-corpus-coverage/experiments.md)
+describes the earlier acyclic analysis.
+
 ## Build a batch before reading its prefix
 
 The native worker can skip a repeated initializer on a private fixed array.
@@ -166,7 +192,7 @@ octet array as bytes preserves that width.
 | `calls` | Graph after call planning and context specialization |
 | `bounds` (default) | Ordinary, guarded and full worker decisions for each access |
 | `guards` | The outcome selected for a folded ordinary word comparison, operand bounds and their origins |
-| `frontier` | Experimental predecessor, descriptor, SSA index and gap table for the typed byte access selected with `--at`. See the [experiment](../../docs/research/math-corpus-coverage/experiments.md). |
+| `frontier` | [Descriptor, index and gap for each incoming edge](#inspect-the-inputs-to-a-byte-access) at the typed byte access selected with `--at`. |
 | `loops` | Candidate loop implementations, selections and reasons |
 | `c` | Complete C translation unit for the reachable export named `vive_probe` |
 
@@ -298,7 +324,7 @@ An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-a
 
 In an edited block, `call f with else` passes the slots named `with` and `else`. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
 
-Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
+Two modules can each declare a private `helper`. An [imported family](../tests/integration/optimizer_replay.py) can select its own private worker for a method call in another module’s procedure. To edit the operands, keep the saved target (for example, `helper@3`). Replay gets the worker’s type arguments and private issuer from the checked module images. A replacement callee must be visible to the caller.
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
