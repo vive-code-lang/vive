@@ -460,7 +460,7 @@ static for (kind, direction) in [(seek, 0), (seek_back, 1)]
   pub fn btree_cursor_{kind}<K,V> [wrapping] take tree(..) edit query:K exclusive -> cur ! tree
     needle := &query
     reverse := direction
-    path, depth := tree_bound_path(..)
+    path, depth := tree_bound_path(&nodes, &entries, ..)
     drop(needle)
     pack cur ..
 
