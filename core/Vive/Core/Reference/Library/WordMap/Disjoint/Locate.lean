@@ -20,10 +20,13 @@ private def locateOut (p : Pattern Mark (Payload Mark Data)) (hit : Bool) : Patt
   {p with out := if hit then (p.args.set! 2 (.word (.ref .cursor))).set! 3 (.object (.ref bucket)) else p.args}
 
 def locator [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) :
-    Cases (locate (K:=K)) Bool Mark (Payload Mark Data) p :=
+    Cases (locate (K:=K)) (Option Bool) Mark (Payload Mark Data) p :=
   let c := paths (K:=K) .pair p
-  ⟨c.all,c.covers,c.classify,c.world,fun h => locateOut (c.pattern h) h,fun h x => by
-    have is_ : x.val.hit.isSome=h := x.property
+  ⟨c.all,c.covers,c.classify,c.world,fun h => locateOut (c.pattern h) (h.getD false),fun h x => by
+    have is_ : x.val.hit.isSome=h.getD false := by
+      have proof := congrArg Call.ok (c.meaning h x)
+      change h.getD false=(x.val.hit.map _).isSome at proof
+      simpa only [Option.isSome_map'] using proof.symm
     simp only [locate,locateOut,is_,Pattern.eval,←c.meaning h x]
-    cases h <;> rfl,c.reader⟩
+    cases h.getD false <;> rfl,c.reader⟩
 end Vive.Core.Reference.Library.WordMap.Borrow
