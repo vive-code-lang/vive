@@ -459,17 +459,18 @@ private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
 /-- Align each explicit end by storage width. Open a declared group
     when a supplied operand crosses its boundary. Omitted groups
     keep their names for forwarding. -/
-private def framePositions (calls : Callables) (scope : Source.InputGroups)
-    (layout : CallLayout) (args : List FrameActual) : List Source.Field := Id.run do
+@[specialize] private def framePositions (calls : Callables) (scope : Source.InputGroups)
+    (layout : CallLayout) (args : List FrameActual)
+    (slot : Source.Field → α) (bundle : String → List Source.Field → α) : List α := Id.run do
   let fields := layout.callee.frame.entry
   if calls.frames.isEmpty || (layout.slots?.isSome && !args.any (fun a => (marker? a).isSome)) then
-    return fields
+    return fields.map slot
   let positional := args.filter (·.label?.isNone)
   let (before,rest) := positional.span fun a => !a.range || (sourceWidth? a).isSome
-  let some (leading,remaining) := consume before fields false | return fields
-  if rest.isEmpty then return leading ++ remaining
-  let some (trailing,middle) := consume rest.tail.reverse remaining.reverse true | return fields
-  return leading ++ middle.reverse ++ trailing.reverse
+  let some (leading,remaining) := consume before fields false | return fields.map slot
+  if rest.isEmpty then return leading ++ remaining.map slot
+  let some (trailing,middle) := consume rest.tail.reverse remaining.reverse true | return fields.map slot
+  return leading ++ middle.reverse.map slot ++ trailing.reverse
 where
   marker? (a : FrameActual) : Option String := do
     let .place n := a.value | none
@@ -479,7 +480,7 @@ where
     let .resident e := a.value | none
     groupRangeWidth? scope (operandRange? e)
   consume (xs : List FrameActual) (roles : List Source.Field) (back : Bool) :
-      Option (List Source.Field × List Source.Field) := do
+      Option (List α × List Source.Field) := do
     let mut slots := roles
     let mut placed := #[]
     for a in xs do
@@ -488,19 +489,28 @@ where
       if let some key := marker then
         if let f@(.group g) :: tail := slots then
           if FrameSyntax.storageKey g == key then
-            placed := placed.push f
+            placed := placed.push (slot f)
             slots := tail
             continue
         width := (← calls.frame? key).1.fields.length
-        placed := placed.push (.group key)
+      let mut chunk := []
       for _ in [:width] do
         if let f@(.group _) :: tail := slots then
           let members ← CallLayout.atCut.expand calls layout.callee.modulePath f
           slots := (if back then members.reverse else members) ++ tail
         let field :: tail := slots | none
-        if marker.isNone then placed := placed.push field
+        if marker.isNone then placed := placed.push (slot field) else chunk := field :: chunk
         slots := tail
+      if let some n := marker then placed := placed.push (bundle n (if back then chunk else chunk.reverse))
     return (placed.toList,slots)
+
+/-- Count the resident places before the two written ends of a handler's
+    range. Their names are immaterial to the alignment. -/
+@[specialize] def Callables.handlerFields (calls : Callables) (c : Callable) (skip : Nat) (args : List String)
+    (slot : Source.Field → α) (bundle : String → List Source.Field → α) : List α :=
+  if skip == 0 || calls.frames.isEmpty || !args.contains ".." then (c.argumentFields skip).map slot else
+    let written := List.replicate skip (FrameActual.place "") ++ args.map FrameActual.place
+    (framePositions calls {} (c.cutFrame []).layout written slot bundle).drop skip
 
 /-- Open source groups, align a forwarding range, then bind labels and
     input defaults against the same ordered formals. -/
@@ -512,7 +522,7 @@ private def bindFrame (site : Token) (args : List FrameActual) (layout : CallLay
   unless range || args.any (·.label?.isSome) || ((roles.bind (·.defaults?)).isSome && args.length < c.frame.entry.length) do
     return args
   let s ← get
-  let fields := framePositions views.calls s.logical.inputGroups layout args
+  let fields := framePositions views.calls s.logical.inputGroups layout args id (fun n _ => .group n)
   let args ← if args.any FrameActual.sourceRange then do
       let place : Expr → String → FrameActual := fun e _ => match e with
         | .name t => .atName t

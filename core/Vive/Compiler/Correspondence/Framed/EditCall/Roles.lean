@@ -51,6 +51,15 @@ def memberSlots (layouts : Frame.Schemas) (file : String) (labels roles : List S
 def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
   let roles := if s.layouts.modules.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>
     if script.operands.get.val.contains key then some n else none
+  -- Only an explicit marker can span several formal positions. Blank
+  -- the range to check the written token and its actual storage width.
+  if w.extra.positions.any (fun p => !p.2.isEmpty) then
+    let explicit ← forwarded (places w.written) (w.extra.positions.map fun _ => "") id
+    for (key,cols) in w.extra.positions, n in explicit do
+      unless cols.isEmpty do
+        let members ← memberSlots s.layouts file roles [n] (some s.declaration)
+        unless key == n && Vive.Source.hasMarker n '%' && members.length == cols.length do
+          throw "different storage width in handler range"
   let slots ← memberSlots s.layouts file roles w.state (some s.declaration)
   slots.mapM (Capture.operand script)
 

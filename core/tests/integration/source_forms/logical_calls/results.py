@@ -625,6 +625,33 @@ pub fn caller(k:word):word
             assert observe(fn, 1)[0] == 64
             self.check_framed("sourceProgram")
 
+    def test_handler_range_between_two_frames(self):
+        source = """frame Pay left:word right:word
+frame Results lo:word hi:word
+proc fee(edit price:word, view a b middle:word, %Results)
+  price = a *% 10000 +% b *% 1000 +% middle *% 100 +% lo *% 10 +% hi
+  if middle == 0 fail
+proc buy(edit paid:word, %Pay, view middle:word)
+  b := 9
+  lo := 4
+  hi := 5
+  rows:word[1] := ..0
+  if try edit.call(fee, rows, 0, %Pay, .., lo, hi)
+    paid = rows[0]
+  else
+    paid = rows[0] +% 100000
+pub fn caller(amount:word):word
+  first := 1
+  second := 2
+  paid := 0
+  invoke buy(paid,first,second,amount)?
+  return paid
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert observe(fn, 3) == (12345,)
+        assert observe(fn, 0) == (112045,)
+        self.check_framed("sourceProgram")
+
     def test_linked_predicate_keeps_the_supplied_width(self):
         worker = """record Cell<T> item:T derive copy forget
 fn left<T:integer,U:integer>() -> x y:T row:Cell<U>

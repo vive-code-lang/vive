@@ -17,12 +17,16 @@ def operands (range? : Option RangeScope) (fields : List String) (defaults : Std
 def places (words : List String) := words.filter (!Vive.Source.hasMarker · '@')
 
 structure Extra (range? : Option RangeScope) (written : List String) where
-  fields : List String
+  positions : List (String × List String)
   defaults : Std.HashMap String String
   supplied : List String
   values : List String
-  expansion : Forward id (places written) (operands range? fields defaults) supplied
+  expansion : Forward id (places written) (operands range? (positions.map Prod.fst) defaults) supplied
   inferred : List String
+
+/-- Recover the formal labels covered by both supplied ends and the gap. -/
+def Extra.fields (e : Extra range? written) :=
+  e.positions.flatMap fun (name,cols) => if cols.isEmpty then [name] else cols
 
 structure Plan where
   site : Surface.Site
