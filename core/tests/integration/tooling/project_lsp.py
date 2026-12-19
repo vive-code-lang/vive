@@ -1188,11 +1188,11 @@ pub fn grouped() -> result:word
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nlanguage = "1"\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
     source = (HERE / "forward.vive").read_text()
-    source += "fn inline_copy(src:&Pair) -> result:word => joined(src.first, src.second)\n"
+    source += "fn inline_borrow(src:&Pair) -> result:word => joined(&src.first, src.second)\n"
     inline = len(source.splitlines())
     (project / "forward.vive").write_text(source)
     stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
-    for entry, line in [("copy", 13), ("relay", 15), ("inline_copy", inline)]:
+    for entry, line in [("copy", 13), ("relay", 15), ("inline_borrow", inline)]:
         stream.append(message("vive/inspect", {
             "textDocument": {**doc("forward"), "version": 1}, "entry": entry, "position": at(line - 1, 2),
             "shorten": True,
@@ -1200,7 +1200,8 @@ pub fn grouped() -> result:word
     stream += [message("shutdown", id=2), message("exit")]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
-    assert "shorter" not in values[13] and "shorter" not in values[inline]
+    assert values[13]["shorter"]["trial"]["line"].strip() == "return joined(..src)"
+    assert "shorter" not in values[inline]
     assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)"
 
     # An archived caller carries the old table. An unsaved edit to the
