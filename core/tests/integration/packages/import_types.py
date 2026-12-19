@@ -23,6 +23,15 @@ pub proc debit(edit charge:word, %Rate)
     assert invoke(till, "run", "--entry", "total", "--inputs", "3")["result"] == 31
     buyer = package(work, "buyer", "import till (debit)\n" + purchase, "till")
     invoke(buyer, error="frame mismatch")
+    relay = """import till (debit, Rate)
+pub proc relay(edit cash:word[2], %Rate)
+  invoke debit(edit cash[1], rate, unit)?
+"""
+    source = buyer / "lib.vive"
+    source.write_text(relay)
+    invoke(buyer)
+    source.write_text(relay.replace("rate, unit", "unit, rate"))
+    invoke(buyer, error="frame mismatch")
 
 
 def declaration_names(work):
