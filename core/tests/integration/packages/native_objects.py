@@ -596,6 +596,33 @@ pub fn observed() -> out:word => through<{ty}>()
     invoke(app, cache, "emit", "-o", work/"selected")
 
 
+def shared_object_receipt(work):
+    cache = work / "receipt-cache"
+
+    def pack(name, source, deps="", *, error=None):
+        p = package(work, name, source)
+        with (p / "vive.toml").open("a") as manifest:
+            manifest.write(deps)
+        invoke(p, cache, "pack", "-o", p.with_suffix(".vpkg"), error=error)
+
+    # The narrow input lets C remove the high rate from both objects.
+    # One producer had its definition and the other had an outgoing call.
+    pack("rates", "pub fn high(k:word):word => k +% 11\n")
+    source = """import rates (high)
+fn tariff(k:word):word
+  if k >= 256 return high(k)
+  return k *% 3 +% 11
+pub fn small(k:u8):word => tariff(word(k))
+"""
+    pack("catalog", source, 'rates="../rates"\n')
+    pack("shelf", "pub import catalog (small)\n", 'catalog="../catalog.vpkg"\n')
+    pack("catalog", source, 'rates="../rates.vpkg"\n')
+    inputs = 'catalog="../catalog.vpkg"\nshelf="../shelf.vpkg"\n'
+    pack("invoice", "pub import shelf (small)\n", inputs, error="conflicting prebuilt workers")
+    pack("catalog", source, 'rates="../rates"\n')
+    pack("invoice", "pub import shelf (small)\n", inputs)
+
+
 def shared_checked_body(work):
 
     # Neither entry calls price. The bundle still carries its checked body.
@@ -613,4 +640,4 @@ def shared_checked_body(work):
 
 
 if __name__ == "__main__":
-    run(loop_helpers, literal_objects, transpose_providers, embedded_price, helper_objects, carried_price, emit_selected_supplier, shared_checked_body)
+    run(loop_helpers, literal_objects, transpose_providers, embedded_price, helper_objects, carried_price, emit_selected_supplier, shared_object_receipt, shared_checked_body)

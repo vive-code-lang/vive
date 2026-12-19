@@ -189,12 +189,20 @@ def install(installed, package, *, restored):
     if not restored and (shared := {n: installed[n] for n in rows if n in installed}):
         with open_archive(package.path) as archive:
             for name, payload in objects(shared):
-                if shared[name].target != target or payload != archive.read(rows[name]["path"]):
+                old, row = shared[name], rows[name]
+                # Calls and embedded definitions are sorted by the producer.
+                fields = ("definitions", "calls", "runtime", "threadedCleanup", "controlScope")
+                different = [key for key in fields if old.spec.get(key) != row.get(key)]
+                if dict(old.spec.get("foreignFunctions", ())) != dict(row.get("foreignFunctions", ())):
+                    different.append("foreignFunctions")
+                if different or old.target != target or payload != archive.read(row["path"]):
                     members = json.loads(archive.read("interface.json"))["members"]
                     label = next((f"{worker_label(m['signature'])} ({name})"
                                   for m in members if m["abi"]["symbol"] == name), name)
-                    raise ValueError(f"conflicting prebuilt workers for {label} in {shared[name].archive} "
-                                     f"and {package.path}. Repack both archives for the same target and sources.")
+                    detail = f" Object metadata differs in {', '.join(different)}." if different else ""
+                    raise ValueError(f"conflicting prebuilt workers for {label} in {old.archive} "
+                                     f"and {package.path}.{detail} Repack both with the same sources, "
+                                     "native options, target and checked bodies available to each caller.")
     installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())
 
 
@@ -203,17 +211,11 @@ def _select_issuers(project, linked, callers, bodies, active, pending):
     archives = {p.path: p.archive for p in project.packages if p.binary}
 
     def options(key):
-        original = linked[key].spec
-        names = active.intersection(original["definitions"])
-        paths = archives.keys() if not names else set.intersection(*(bodies[n] for n in names))
-        choices = set()
-        for path in paths & archives.keys():
-            row = archives[path]["objects"].get(key)
-            # Installation compared targets and bytes. Keep the planned
-            # calls, grants and embedded definitions with the object.
-            if row is not None and dict(row, path=original["path"]) == original:
-                choices.add(path)
-        return choices
+        # Installation compared every copy of the caller and its native metadata.
+        paths = archives.keys()
+        for n in active.intersection(linked[key].spec["definitions"]):
+            paths = paths & bodies[n]
+        return {path for path in paths if key in archives[path]["objects"]}
 
     def select(group, shared):
         eligible = set.intersection(*(choices[key] for key in group), *(bodies[n] for n in shared))

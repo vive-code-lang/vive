@@ -550,9 +550,9 @@ worker. A [native link](#what-a-library-publishes) also checks definitions
 already embedded in callers. Use a published name such as
 `--body packet.valid` or include every body with
 `./vive package pack "$packet" --body '*' -o packets.vpkg`.
-If a relay publishes the worker as `Amount`, pack the relay with
-`--body Amount` or supply the original archive with the body alongside
-the relay. The [import client](../tests/integration/packages/import_files.py)
+If a relay publishes the worker as `Amount`, pack it with
+`--body Amount`. For Reference, you can also supply the original
+archive with the body alongside the relay. The [import client](../tests/integration/packages/import_files.py)
 exercises both routes.
 
 ### Name a dependency
@@ -5835,7 +5835,8 @@ they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
 defines it in `deque_storage.vive`. Copies of a worker must agree
 on their call summaries. Native objects with the same symbol must match
-in target and bytes. When the dependency graph stays the same, editing
+in target, bytes, embedded definitions, outgoing calls, foreign function
+signatures and runtime requirements. When the dependency graph stays the same, editing
 a source file keeps the comparisons between unchanged archives. Replacing
 an archive repeats the comparisons for it and subsequent suppliers.
 
@@ -5888,8 +5889,12 @@ whose ordered calls, concrete method selections or native storage hooks
 differ. The worker retains the keys of its pools and C disposers even
 when the only place using them is local and the archive omits its body. A `conflicting prebuilt workers` error identifies
 the two archives and their shared native symbol. For a checked procedure
-it also names the original file and member. Repack the affected
-archives with the same target, sources and SDK as the consumer. Update any
+it also names the original file and member. If `definitions` and
+`calls` differ, one producer may have embedded a helper where the
+other kept a call. Both can emit identical machine code. Rebuild with
+the same checked bodies available to both producers. For example,
+both readers can use the same opaque supplier. Match the sources, SDK,
+native options and target of the affected archives. Update any
 explicit revision pins and refresh `vive.lock` with `vive package lock`.
 Refreshing the lock alone leaves the archived definitions unchanged.
 

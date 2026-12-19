@@ -12,7 +12,7 @@ from .compiler import write
 from .images import Images, SavedFrames, supplier_order
 from .manifest import SDK_ROOT, closure, encode
 
-INDEX_SOURCES = (__file__, contracts.__file__, dependencies.__file__)
+INDEX_SOURCES = (__file__, contracts.__file__, dependencies.__file__, Path(__file__).with_name("distribution.py"))
 
 
 def source_aliases(files, root=None):
