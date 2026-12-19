@@ -561,10 +561,10 @@ each scalar value at its argument position before launch.
 
 ### Forward arguments by name
 
-A standalone logical call such as `add_to(.., word(n), field.x)`
-forwards required names, including edits and borrows, then
-evaluates the supplied arguments. Write `item: move item` to transfer
-an existing place. For a procedure with only inputs,
+A call such as `add_to(.., word(n), field.x)` fills the gap with
+required arguments by name. Each has the same meaning as the
+corresponding named operand, including a required edit. Write
+`item: move item` to transfer an existing place. For a procedure with only inputs,
 the short call can widen a value or read a field before its owner is
 edited. For example, these two calls have the same meaning.
 
@@ -596,18 +596,38 @@ tries a shorter argument list in memory. Look for `shorter` in the
 report. The suggestion appears only if the checked procedure stays
 the same. Review the proposed line before applying it.
 
-For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
-`count(..packet, limit)` borrows `&packet.data` before evaluating
-`limit`. The same rule applies to `count(..)` when `data` is a local
-owner or an opened field. An existing reference passes through unchanged.
-
-`count(..packet)` uses `packet.data` and `packet.limit`, including
+`count(..packet)` supplies `packet.data` and `packet.limit` if the
+parameters are named `data` and `limit`. It can also supply
 [selected nested fields](#declare-a-record-layout). Write
 `count(..packet, limit: limit)` to use the local `limit`. A missing
 required field needs an explicit argument.
-To bind the physical output of the same call, write
-`invoke count(..packet, result)?`. A record or literal range supplies
-live inputs. Pass a destination after the range or name it as an override.
+
+When a parameter needs a reference, the field expression follows
+the ordinary rules for that argument. To borrow an owned field
+explicitly, write `&` on the argument. Here `data: &packet.data` lends
+the buffer and `..packet` supplies `packet.limit`.
+
+<!-- vive:check -->
+```vive
+record Packet data:buffer<u8> limit:word
+fn count(data:&buffer<u8>, limit:word):word => min(data.len, limit)
+pub fn main():word
+  let data:buffer<u8>
+  buffer.repeat(data, 3, 7)?
+  using packet := Packet(move data, 2)
+  return count(..packet, data: &packet.data)
+```
+
+`main()` returns 2. You can also write `count(&packet.data, packet.limit)`.
+The bare `count(..packet)` has the same copy requirement as
+`count(packet.data, packet.limit)`, and this buffer cannot be copied.
+If you need a returned loan to refer to the original field, borrow
+that field explicitly. An existing reference passes through unchanged.
+
+In a physical call, `invoke count(..packet, result)?` supplies
+the places `packet.data`, `packet.limit` and `result` in order.
+A record or literal range supplies live inputs. Pass a destination
+after the range or name it as an override.
 For an editable scalar slot in a physical `proc`, `out := f(x)` passes
 the value. Use `out := f(edit x)` or `invoke f(x, out)?` to let the
 worker change `x`. For an `edit` word input, `invoke f(word.max, out)?`
