@@ -522,6 +522,10 @@ def Index.workerMethods (i : Index) (targets : Std.HashMap (Nat × Nat) String) 
   return out
 
 /-- Index the source spellings visible in this procedure. -/
+private def groupSites (calls : Surface.Frame.Callables) (file marker : String) (loc : Location)
+    (sites : Std.HashMap String Location) :=
+  (calls.framePlaces file marker).foldl (fun m s => m.insertIfNew s.name loc) sites
+
 private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (source : FrameSource)
     (headers : Index) (owner : Symbol) (lifted : Bool) (slots : Bindings) : Index × Range := Id.run do
   let inputs := index.supplied? owner
@@ -661,8 +665,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     -- Only the first header occurrence introduces the grant's places.
     if j ≥ body || grants.contains frame.key then continue
     grants := grants.insert frame.key
-    let places := index.calls.framePlaces doc.path marker
-    supplied := some (places.foldl (fun m s => m.insertIfNew s.name loc) (supplied.getD {}))
+    supplied := some (groupSites index.calls doc.path marker loc (supplied.getD {}))
   let mut locals := doc.parameters index.locals p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ (if lifted then p.locals else p.slots) do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
@@ -1444,7 +1447,11 @@ private def Document.inputSymbol? (d : Document) (line : Nat) : Option (Token ×
 private def inputHeader (kind : String) :=
   kind matches "fn" | "proc" | "signature" | "extern" | "asm" | "ambient"
 
-private abbrev InputForm := Array Token × Array (Token × Token × Bool)
+private inductive InputStyle where
+  | whole | flat | prefixed
+  deriving BEq
+
+private abbrev InputForm := Array Token × Array (Token × Token × InputStyle)
 
 open Surface.Frame.Logical in
 /-- A prefixed group binds at its prefix. An anonymous group or whole
@@ -1467,7 +1474,7 @@ private def Document.inputSites (d : Document) (row : Array Token) (worker : Boo
     let k := if flat then j+1 else j+3
     if k < ts.size then
       let (target,extra) := signatureAt ts k
-      sites := sites.push (target,ts[k+extra]!,flat)
+      sites := sites.push (target,ts[k+extra]!,if start then .whole else if flat then .flat else .prefixed)
   let computed := generated && ts.any (fun t => t.text.contains '{') arg body
   return (if computed then ts.extract arg body else #[],sites)
 
@@ -1559,10 +1566,13 @@ def Index.suppliedSites (idx : Index) (units : List Source.Module) (docs : Std.H
               if t.text.contains '{' && !groups.any (fun g => g.1.column == t.column && g.1.line == t.line) then
                 fields := fields.insert name (doc.atToken t)
           let labels := if groups.isEmpty then {} else Surface.Frame.inputLabels frame.logical
-          for (t,last,flat) in groups do
-            unless flat do continue
+          for (t,last,style) in groups do
+            if style == .prefixed then continue
             let supplied := suppliedToken expansion (t.line + n - line) t
             let loc := doc.atSpan (t,last)
+            if style == .whole then
+              for input in frame.entry do
+                if let .group marker := input then fields := groupSites idx.calls doc.path marker loc fields
             for slot in Surface.Frame.Logical.signatureRoles scope supplied do
               let name := (Surface.Frame.inputLabel labels slot).takeWhile (· != '.')
               if startsName name then fields := fields.insert name loc
@@ -1656,7 +1666,7 @@ private def Index.inputLabels (idx : Index) (imported? : Option SymbolLookup)
         let (ts,stop) := Surface.Authoring.continuedRow d.rows (site.number-1)
         if j+1 == site.number then next := stop
         uses := (d.inputSites (Surface.Frame.rowTemplate ts) (!signature) false keyword?).2
-      for (t,last,_) in decl.elim uses (fun (t,_) => uses.push (t,t,false)) do
+      for (t,last,_) in decl.elim uses (fun (t,_) => uses.push (t,t,InputStyle.flat)) do
         let root := Surface.Frame.Family.operandKey (t.tagName.takeWhile (· != '.'))
         let composed := t.text.contains '{'
         let dynamic := composed || copies.any (·.caller.contains root)

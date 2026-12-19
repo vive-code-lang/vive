@@ -249,6 +249,11 @@ such as `..left:Point`, type `left.` to see its members. Hover over
 or `x` in `left.x` to find the group in the header, even if an import
 also uses the name `left`. If `left.x` holds a record, select a field
 such as `n` in `left.x.n` to find that field’s declaration.
+If a procedure uses a whole signature, as in `proc sum: Tally`, and
+`Tally` includes the frame `%Counter`, **Go to Definition** on a field
+supplied by that frame opens `Tally` in the procedure header. A local
+place with the same name shadows the field inside its block.
+
 For a method on a place or array element, `meters[i].read(step)` links to
 the procedure the compiler selected, even when an alias has its own
 method. In a project this includes private procedures visible in the
