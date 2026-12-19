@@ -31,8 +31,9 @@ def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let projections := inputs.projections.insertMany h.inputGroups.members
   let scope : Scope := {declared := inputs.visible.union formals, names := {projections}}
-  let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
-  let h := Surface.Frame.Closure.capturedLoans h inputs.fields
+  let fields := inputs.allFields
+  let scope := fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
+  let h := Surface.Frame.Closure.capturedLoans h fields
   let targets := Surface.Frame.Closure.workerCalls ctx.calls b h ctx.source.environment.shapes shadow bindings
   (h,⟨inputs.captures,inputs.outer,inputs.calls,scope,targets⟩)
 
