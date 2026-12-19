@@ -18,6 +18,7 @@ namespace map
       slots.release_empty cells ?
 
   pub fn contains<K,V> &map query -> found:bool
+    if map.cells.len == 0 return false
     if try invoke map_get(map, query, value) return true
     return false
 
