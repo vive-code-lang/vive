@@ -26,7 +26,7 @@ on:
       study:
         description: Measurements to run
         type: choice
-        options: [both, builds, native, placement]
+        options: [both, builds, native, placement, variants]
         default: both
 permissions:
   contents: read
@@ -62,7 +62,12 @@ jobs:
           CANDIDATE_RUN: ${{ inputs.candidate_run }}
           EXPECTED: ${{ inputs.candidate_revision }}
           DRAFT_SOURCES: ${{ inputs.draft_sources }}
+          STUDY: ${{ inputs.study }}
         run: |
+          if [[ "$STUDY" == variants && ( "$BASELINE_RUN" != 50394411538 || "$CANDIDATE_RUN" != 50394411538 || "$DRAFT_SOURCES" != false ) ]]; then
+            echo "::error::Use run 50394411538 for both variants inputs and disable draft sources."
+            exit 1
+          fi
           results="$RUNNER_TEMP/results"
           mkdir "$results"
           echo "RESULTS=$results" >> "$GITHUB_ENV"
@@ -111,7 +116,7 @@ jobs:
             --after "$CANDIDATE_TREE" "$CANDIDATE_VIVE" \
             --out "$RESULTS/builds" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Prepare native runtime studies
-        if: inputs.study == 'both' || inputs.study == 'native' || inputs.study == 'placement'
+        if: inputs.study != 'builds'
         run: |
           rustc --version | tee -a "$RESULTS/tools.txt"
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -143,8 +148,15 @@ jobs:
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
             --out "$RESULTS/placement"
+      - name: Compare library variants with the draft 519 compiler
+        if: inputs.study == 'variants'
+        run: |
+          python -m benchmarks.variants \
+            --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
+            --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
+            --out "$RESULTS/variants"
       - name: Check Surface authoring on the installed candidate
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.study != 'placement' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.study != 'placement' && inputs.study != 'variants' }}
         run: |
           # Keep the study clients and tokenizer setup outside both timed arms.
           out="$RESULTS/authoring"
@@ -165,6 +177,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ${{ inputs.study == 'placement' && 'placement' || 'comparison' }}-${{ env.PLATFORM }}
+          name: ${{ inputs.study == 'variants' && 'variants' || inputs.study == 'placement' && 'placement' || 'comparison' }}-${{ env.PLATFORM }}
           path: ${{ runner.temp }}/results/
           if-no-files-found: error

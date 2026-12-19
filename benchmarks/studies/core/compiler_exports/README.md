@@ -85,7 +85,7 @@ and build artifacts.
 | `baseline_run`, `candidate_run` | Numeric IDs from the two wheel run URLs. |
 | `candidate_revision` | Full commit ID shown by the candidate wheel run. |
 | `draft_sources` | Enable this to time draft 491 workloads with a compatible baseline wheel. Only the baseline source checkout changes. |
-| `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. Choose `placement` separately to [compare function offsets](../../../README.md#compare-function-placement). |
+| `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. Run `placement` to [compare function offsets](../../../README.md#compare-function-placement) or `variants` to [isolate library changes](../stdlib_variants/README.md). |
 | `target` | Choose `both` for the paired study, or `linux` or `macos` to collect a missing target without repeating the other host. |
 
 The artifact for each platform records the two wheel commits and the
@@ -99,6 +99,12 @@ The `placement` diagnostic runs only its fixed cases. Download the
 `placement-<platform>` artifact and inspect `placement/placement.json`
 and `placement/comparison.tsv`. This diagnostic skips authoring checks
 and does not replace the full comparison.
+
+For `variants`, use run `50394411538` on both sides, set `candidate_revision`
+to `48c3600fa1939bf5095aa952906e435182a9d691` and disable `draft_sources`.
+Only the temporary copy of the library varies. The `variants-<platform>`
+artifact contains a directory per edit under `variants/`. This diagnostic
+also skips authoring checks.
 
 After ordinary timing, the study runs the [Surface authoring checks](../../../../surface/authoring/README.md#check-current-source-before-a-lock)
 against the installed candidate only. The baseline need not support these
